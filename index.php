@@ -16,7 +16,7 @@ header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
       }
     });
   }
-  var dartBuildStamp = '639314756018391756';
+  var dartBuildStamp = '639315094773813760';
   var dartVersion = '?v=' + dartBuildStamp;
   if (window.fetch) {
     var _origFetch = window.fetch;
@@ -249,6 +249,6 @@ header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
       }
     }, { capture: true, passive: true });
   </script>
-  <script src="flutter_bootstrap.js?v=639314756018391756" async></script>
+  <script src="flutter_bootstrap.js?v=639315094773813760" async></script>
 </body>
 </html>
