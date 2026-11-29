@@ -1023,6 +1023,7 @@ table.pos-grid tbody td select {
 .hdr-6pod-mic{background:linear-gradient(135deg,#450a0a 0%,#b91c1c 55%,#7e22ce 100%) !important;border:1.5px solid #fbbf24 !important;}
 .hdr-6pod-themes{background:linear-gradient(135deg,#3b0764 0%,#7e22ce 50%,#be185d 100%) !important;border:1.5px solid #f472b6 !important;}
 .hdr-6pod-back{background:linear-gradient(135deg,#2b1202 0%,#6b2e05 55%,#92400e 100%) !important;border:1.5px solid #fbbf24 !important;}
+.hdr-6pod-logout{background:linear-gradient(135deg,#450a0a 0%,#991b1b 55%,#dc2626 100%) !important;border:1.5px solid #f87171 !important;}
 </style>
         <div id="magaiees-royal-6pod" class="hdr-royal-6pod">
             <button id="desktop-sync-shield-btn" type="button" class="hdr-6pod-btn hdr-6pod-shield" onclick="if(window.openMagaiesGuardianVault){window.openMagaiesGuardianVault();}else if(window.openDesktopSyncAuditModal){window.openDesktopSyncAuditModal();}" title="🛡️ درع الحماية وسجل المزامنة والرقابة">
@@ -1050,6 +1051,10 @@ table.pos-grid tbody td select {
             <button id="magaiees-master-back-btn" type="button" class="hdr-6pod-btn hdr-6pod-back" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="↩️ الرجوع للخلف (الشاشة السابقة)">
                 <span class="hdr-6pod-ico">↩️</span>
                 <span class="hdr-6pod-lbl">الرجوع</span>
+            </button>
+            <button id="magaiees-master-logout-btn" type="button" class="hdr-6pod-btn hdr-6pod-logout" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="🚪 تسجيل الخروج والدخول بحساب أو شركة أخرى">
+                <span class="hdr-6pod-ico">🚪</span>
+                <span class="hdr-6pod-lbl">خروج</span>
             </button>
         </div>
         <script>(function(){try{var lg=localStorage.getItem('erp_lang');if(lg&&lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=<?= @filemtime(__DIR__ . "/../js/lang-6pack.js") ?: time() ?>';(document.head||document.documentElement).appendChild(s);}}catch(e){}})();</script>

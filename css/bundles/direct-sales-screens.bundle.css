@@ -1447,3 +1447,22 @@ html body #invoice-editor-view .pur-promissory-preview-btn span{color:#090300 !i
 :root.light-theme body #invoice-editor-view #payment-panel .pay-method-row-lbl{color:#120500 !important;-webkit-text-fill-color:#120500 !important;text-shadow:none !important}
 html body #invoice-editor-view #payment-panel .payment-row-item{display:grid !important;grid-template-columns:85px 22% 18% 18% minmax(0, 1fr) 30px !important;gap:10px !important;align-items:center !important;width:100% !important;box-sizing:border-box !important}
 html body #invoice-editor-view #payment-panel .payment-row-item input,html body #invoice-editor-view #payment-panel .payment-row-item select{width:100% !important;min-width:0 !important;max-width:100% !important;box-sizing:border-box !important;margin:0 !important}
+
+/* Pure White Crisp Text on Colored Financial Strip Capsules (الرصيد / المديونية / الشيكات / الحد / المتاح) in Light Theme */
+html.light-theme[data-light-tone] body #customer-financial-card .fin-metric-pill,
+html.light-theme[data-light-tone] body #customer-financial-card .fin-metric-pill *,
+html.light-theme body #customer-financial-card .fin-metric-pill,
+html.light-theme body #customer-financial-card .fin-metric-pill *,
+html.light-theme body #customer-financial-card .fin-metric-pill .fin-lbl,
+html.light-theme body #customer-financial-card .fin-metric-pill .fin-val,
+:root.light-theme body #customer-financial-card .fin-metric-pill,
+:root.light-theme body #customer-financial-card .fin-metric-pill *,
+:root.light-theme body #customer-financial-card #fin-ledger,
+:root.light-theme body #customer-financial-card #fin-total-debt,
+:root.light-theme body #customer-financial-card #fin-checks,
+:root.light-theme body #customer-financial-card #fin-credit-limit,
+:root.light-theme body #customer-financial-card #fin-remaining {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    opacity: 1 !important;
+}

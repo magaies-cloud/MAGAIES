@@ -800,7 +800,7 @@ html body #purchase-editor-view button,html body #purchase-editor-view .btn-acti
 html body #purchase-editor-view #hdr-customer-ledger-btn,html body #purchase-editor-view #hdr-customer-ledger-btn.ledger-btn-2027{position:absolute !important}
 @keyframes purBtnGlassShimmer{0%, 68% { left: -130%; } 90%, 100% { left: 165%; }}
 html body #purchase-editor-view button:not(#hdr-customer-ledger-btn):hover,html body #purchase-editor-view .btn-action:hover,html body #purchase-editor-view .tot-toggle-btn:hover,html body #purchase-editor-view .pay-toggle-btn:hover{transform:scale(1.038) !important;border-color:#fde047 !important;box-shadow:0 0 0 3px rgba(250, 204, 21, 0.52), 0 0 22px rgba(250, 204, 21, 0.68), inset 0 2px 0 #ffffff, inset 0 0 12px rgba(255, 255, 255, 0.42) !important;filter:brightness(1.09) !important}
-:root.light-theme,:root.light-theme[data-light-tone="ivory_default"]{--lt-canvas-1:#dfd0b4;--lt-canvas-2:#d2be9a;--lt-hdr-1:#eadbc0;--lt-hdr-2:#dec9a4;--lt-hdr-3:#d1b689;--lt-card-1:#fffdf8;--lt-card-2:#f7efe0;--lt-sub-1:#fffefb;--lt-sub-2:#f6ecda;--lt-th-1:#f5ead4;--lt-th-2:#e6d4b5;--lt-row-odd:#ffffff;--lt-row-even:#fdf9f0;--lt-border:#5c2808;--lt-border-hover:#b45309;--lt-glow:rgba(245, 158, 11, 0.45);--lt-ink:#120500;--lt-placeholder:#3b1704}
+:root.light-theme,:root.light-theme[data-light-tone="ivory_default"]{--lt-canvas-1:#d4be96;--lt-canvas-2:#c2a574;--lt-hdr-1:#e5d0ab;--lt-hdr-2:#d5ba8b;--lt-hdr-3:#c4a168;--lt-card-1:#fffcf5;--lt-card-2:#f2e4cc;--lt-sub-1:#ffffff;--lt-sub-2:#eddcc0;--lt-th-1:#e8d3b0;--lt-th-2:#d6b989;--lt-row-odd:#ffffff;--lt-row-even:#f7eedf;--lt-border:#3a1402;--lt-border-hover:#92400e;--lt-glow:rgba(180, 83, 9, 0.45);--lt-ink:#000000;--lt-placeholder:#2b1204}
 :root.light-theme[data-light-tone="royal_bronze"]{--lt-canvas-1:#d4b08c;--lt-canvas-2:#c29970;--lt-hdr-1:#e2be98;--lt-hdr-2:#d4a679;--lt-hdr-3:#c48f5c;--lt-card-1:#fdf6ee;--lt-card-2:#f3e2ce;--lt-sub-1:#fef9f3;--lt-sub-2:#efd8be;--lt-th-1:#edd5ba;--lt-th-2:#dfbda0;--lt-row-odd:#fffcf8;--lt-row-even:#f9efe2;--lt-border:#4a2106;--lt-border-hover:#9a3412;--lt-glow:rgba(217, 119, 6, 0.48);--lt-ink:#140600;--lt-placeholder:#431407}
 :root.light-theme[data-light-tone="platinum_gray"]{--lt-canvas-1:#c2d0e0;--lt-canvas-2:#aebfd4;--lt-hdr-1:#cfdeee;--lt-hdr-2:#bccfe4;--lt-hdr-3:#a8bfd9;--lt-card-1:#f7faff;--lt-card-2:#e6eef8;--lt-sub-1:#fafdff;--lt-sub-2:#e1ebf6;--lt-th-1:#dee9f6;--lt-th-2:#cbdbed;--lt-row-odd:#ffffff;--lt-row-even:#f1f6fc;--lt-border:#1e293b;--lt-border-hover:#0284c7;--lt-glow:rgba(56, 189, 248, 0.45);--lt-ink:#020617;--lt-placeholder:#1e293b}
 :root.light-theme[data-light-tone="crystal_silver"]{--lt-canvas-1:#d2d8e2;--lt-canvas-2:#bfc7d4;--lt-hdr-1:#dfe4ec;--lt-hdr-2:#cfd6e2;--lt-hdr-3:#bec7d5;--lt-card-1:#fafbfd;--lt-card-2:#edf1f7;--lt-sub-1:#ffffff;--lt-sub-2:#e7ecf3;--lt-th-1:#e5eaf1;--lt-th-2:#d5dce7;--lt-row-odd:#ffffff;--lt-row-even:#f4f6f9;--lt-border:#111827;--lt-border-hover:#2563eb;--lt-glow:rgba(59, 130, 246, 0.45);--lt-ink:#030712;--lt-placeholder:#1f2937}
@@ -1240,4 +1240,23 @@ html:root.light-theme body #purchase-editor-view #payment-panel #bank-transfers-
 html:root.light-theme body #purchase-editor-view #payment-panel #cheques-list input.ch-amount-input:focus,
 html:root.light-theme body #purchase-editor-view #payment-panel #cheques-list input.ch-no-input:focus {
   font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; background: #fef9c3 !important; background-color: #fef9c3 !important; color: #1d4ed8 !important; -webkit-text-fill-color: #1d4ed8 !important; border: 3px solid #1d4ed8 !important; box-shadow: 0 0 0 4px rgba(29,78,216,0.3), 0 0 0 1000px #fef9c3 inset !important; z-index: 12 !important;
+}
+
+/* Pure White Crisp Text on Colored Financial Strip Capsules (الرصيد / المديونية / الشيكات / الحد / المتاح) in Light Theme */
+html.light-theme[data-light-tone] body #customer-financial-card .fin-metric-pill,
+html.light-theme[data-light-tone] body #customer-financial-card .fin-metric-pill *,
+html.light-theme body #customer-financial-card .fin-metric-pill,
+html.light-theme body #customer-financial-card .fin-metric-pill *,
+html.light-theme body #customer-financial-card .fin-metric-pill .fin-lbl,
+html.light-theme body #customer-financial-card .fin-metric-pill .fin-val,
+:root.light-theme body #customer-financial-card .fin-metric-pill,
+:root.light-theme body #customer-financial-card .fin-metric-pill *,
+:root.light-theme body #customer-financial-card #fin-ledger,
+:root.light-theme body #customer-financial-card #fin-total-debt,
+:root.light-theme body #customer-financial-card #fin-checks,
+:root.light-theme body #customer-financial-card #fin-credit-limit,
+:root.light-theme body #customer-financial-card #fin-remaining {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    opacity: 1 !important;
 }

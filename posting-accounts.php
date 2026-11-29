@@ -150,60 +150,53 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         <?php $header_theme_class = 'header-theme-reports'; ?>
         <?php include 'includes/header.php'; ?>
 
-        <!-- Filters -->
+        <!-- Filters (2 Clean, Spacious Rows) -->
         <div class="filters-wrapper pa-inbound-twin-bar">
-            <div class="pa-twin-header-row">
-                <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-                    <div style="width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#0284c7,#10b981);border:1.5px solid #7dd3fc;display:flex;align-items:center;justify-content:center;font-size:1.05rem;">📑</div>
-                    <h3 style="margin:0;font-size:1.08rem;font-weight:900;color:#ffffff;display:flex;align-items:center;gap:8px;white-space:nowrap;">
-                        <span>ترحيل الحسابات والقيود المجمعة</span>
-                        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;"></span>
-                    </h3>
+            <!-- السطر 1: ترحيل الحسابات + معلق/مرحل + بحث + من/إلى + إجمالي + الأعمدة + تحديث -->
+            <div class="pa-twin-header-row pa-row-1">
+                <h3 class="pa-title-compact">ترحيل الحسابات</h3>
+
+                <div class="status-toggle">
+                    <button class="status-btn active unposted" id="status-unposted" onclick="setStatus('unposted')">المعلق (<span id="pa-kpi-unposted-count">0</span>)</button>
+                    <button class="status-btn posted" id="status-posted" onclick="setStatus('posted')">المرحل (<span id="pa-kpi-posted-count">0</span>)</button>
                 </div>
 
-                <div class="status-toggle" style="height:36px;padding:3px;border-radius:9px;background:#060b16;border:1.5px solid rgba(56,189,248,0.35);">
-                    <button class="status-btn active unposted" id="status-unposted" onclick="setStatus('unposted')" style="height:28px;padding:0 14px;font-size:0.85rem;font-weight:900;">⏳ معلقة (<span id="pa-kpi-unposted-count">0</span>)</button>
-                    <button class="status-btn posted" id="status-posted" onclick="setStatus('posted')" style="height:28px;padding:0 14px;font-size:0.85rem;font-weight:900;">✅ مرحّلة (<span id="pa-kpi-posted-count">0</span>)</button>
+                <div class="search-box pa-search-compact">
+                    <input type="text" id="search-input" placeholder="بحث بالرقم والحساب والمبلغ..." oninput="window.debouncedPaFilter ? window.debouncedPaFilter() : handleFilterChange()">
                 </div>
 
-                <div class="search-box" style="flex:1;min-width:210px;max-width:340px;">
-                    <span class="icon" style="font-size:0.95rem;">🔍</span>
-                    <input type="text" id="search-input" placeholder="بحث فوري بالمرجع أو الحساب أو المبلغ..." oninput="window.debouncedPaFilter ? window.debouncedPaFilter() : handleFilterChange()" style="height:36px;padding:0 34px 0 10px;border-radius:8px;background:#0f172a;border:1.6px solid rgba(56,189,248,0.45);font-size:0.86rem;font-weight:900;">
+                <div class="pa-date-compact">
+                    <span class="pa-lbl-sm">من</span>
+                    <input type="date" id="date-from" class="date-input" onchange="handleFilterChange()">
+                    <span class="pa-lbl-sm">إلى</span>
+                    <input type="date" id="date-to" class="date-input" onchange="handleFilterChange()">
                 </div>
 
-                <div class="date-filters" style="gap:6px;">
-                    <span style="font-size:0.82rem;font-weight:900;color:#94a3b8;">من</span>
-                    <input type="date" id="date-from" class="date-input" onchange="handleFilterChange()" style="height:36px;padding:0 8px;border-radius:8px;background:#0f172a;border:1.5px solid rgba(148,163,184,0.32);font-size:0.84rem;font-weight:900;">
-                    <span style="font-size:0.82rem;font-weight:900;color:#94a3b8;">إلى</span>
-                    <input type="date" id="date-to" class="date-input" onchange="handleFilterChange()" style="height:36px;padding:0 8px;border-radius:8px;background:#0f172a;border:1.5px solid rgba(148,163,184,0.32);font-size:0.84rem;font-weight:900;">
-                </div>
+                <span class="pa-pending-sum-pill">الإجمالي: <strong id="pa-kpi-unposted-sum">0.00</strong></span>
+                <span id="pa-kpi-balance-seal" style="display:none;"></span>
+                <span id="pa-kpi-unposted-tafqeet" style="display:none;"></span>
 
-                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                    <button type="button" onclick="if(window.InboundBankakManager){InboundBankakManager.toggleDrawer(true);InboundBankakManager.setFilter('awaiting_approval');}" style="height:36px;padding:0 13px;border-radius:8px;background:linear-gradient(135deg,#059669,#0d9488);border:1.6px solid #34d399;color:#ffffff!important;font-family:'Cairo','Tajawal',sans-serif;font-size:0.86rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
-                        <span>📥</span><span>إشعارات واتساب</span>
-                    </button>
-                    <button type="button" onclick="toggleAllRows({checked:true});postAllChecked();" style="height:36px;padding:0 14px;border-radius:8px;background:linear-gradient(135deg,#0e7490,#0f766e);border:1.6px solid #2dd4bf;color:#f0fdfa!important;font-family:'Cairo','Tajawal',sans-serif;font-size:0.86rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;" title="تحديد وترحيل كافة الحركات المعلقة المعروضة">
-                        <span>✔️</span><span>ترحيل الكل</span>
-                    </button>
-                    <button type="button" onclick="if(window.resetPaFiltersAndSearch)window.resetPaFiltersAndSearch();loadAllTransactions();" style="height:36px;width:36px;border-radius:8px;background:rgba(56,189,248,0.16);border:1.5px solid #38bdf8;color:#7dd3fc;font-size:0.95rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;" title="تحديث وتصفير الفلاتر">🔄</button>
+                <div class="pa-actions-compact">
+                    <button type="button" class="pa-act-btn pa-act-cols" onclick="if(window.openPaColumnCustomizerModal)window.openPaColumnCustomizerModal();" title="تخصيص الأعمدة: إظهار، ترتيب، عرض، خط ولون">الأعمدة</button>
+                    <button type="button" class="pa-act-btn pa-act-refresh" onclick="if(window.resetPaFiltersAndSearch)window.resetPaFiltersAndSearch();loadAllTransactions();" title="تحديث">↻</button>
                 </div>
             </div>
 
-            <div class="pa-twin-tabs-row" id="type-filters">
-                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <!-- السطر 2: تبويبات التصفية + زر إشعارات واتساب المستقل في نفس الحيز -->
+            <div class="pa-twin-tabs-row pa-row-2" id="type-filters">
+                <div class="pa-chips-group">
                     <button class="type-chip active" id="type-all" onclick="setType('all')">الكل</button>
-                    <button class="type-chip" id="type-whatsapp" onclick="setType('whatsapp')" style="border-color:rgba(16,185,129,0.5);color:#34d399;">📲 إشعارات واتساب</button>
-                    <button class="type-chip" id="type-sales" onclick="setType('sales')">🛒 المبيعات</button>
-                    <button class="type-chip" id="type-purchases" onclick="setType('purchases')">📦 المشتريات</button>
-                    <button class="type-chip" id="type-receipt" onclick="setType('receipt')">📥 حركة مالية / قبض مجمع</button>
-                    <button class="type-chip" id="type-payment" onclick="setType('payment')">📤 حركة مالية / صرف مجمع</button>
-                    <button class="type-chip" id="type-transfer" onclick="setType('transfer')">🏦 تحويلات بنكية وخزن</button>
-                    <button class="type-chip" id="type-journal" onclick="setType('journal')">📒 قيود يومية</button>
+                    <button class="type-chip" id="type-sales" onclick="setType('sales')">المبيعات</button>
+                    <button class="type-chip" id="type-purchases" onclick="setType('purchases')">المشتريات</button>
+                    <button class="type-chip" id="type-single_receipt" onclick="setType('single_receipt')">قبض مفرد</button>
+                    <button class="type-chip" id="type-single_payment" onclick="setType('single_payment')">صرف مفرد</button>
+                    <button class="type-chip" id="type-grouped_receipt" onclick="setType('grouped_receipt')">قبض مجمع</button>
+                    <button class="type-chip" id="type-grouped_payment" onclick="setType('grouped_payment')">صرف مجمع</button>
+                    <button class="type-chip" id="type-transfer" onclick="setType('transfer')">تحويلات بنكية وخزن</button>
+                    <button class="type-chip" id="type-journal" onclick="setType('journal')">قيود يومية</button>
                 </div>
-                <div style="display:flex;align-items:center;gap:10px;font-size:0.85rem;font-weight:900;font-variant-numeric:tabular-nums;">
-                    <span style="padding:5px 11px;border-radius:8px;background:#0f172a;border:1.5px solid rgba(245,158,11,0.45);color:#fde047;">💰 إجمالي المعلق: <strong id="pa-kpi-unposted-sum">0.00</strong></span>
-                    <span id="pa-kpi-balance-seal" style="padding:5px 10px;border-radius:8px;background:rgba(16,185,129,0.16);border:1.5px solid #10b981;color:#34d399;">⚖️ القيد المزدوج متوازن 100%</span>
-                    <span id="pa-kpi-unposted-tafqeet" style="display:none;"></span>
+                <div class="pa-wa-standalone-wrap">
+                    <button type="button" class="pa-act-btn pa-act-wa pa-wa-standalone-btn" onclick="if(window.InboundBankakManager){InboundBankakManager.toggleDrawer(true);InboundBankakManager.setFilter('awaiting_approval');}" title="فتح شاشة إشعارات الواتساب">إشعارات واتساب <span class="chip-count" id="pa-wa-pending-count">0</span></button>
                 </div>
             </div>
             <div id="pa-parked-batches-bar" style="display:none;"></div>
@@ -221,10 +214,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                                 <th style="width: 40px; text-align: center;" onclick="event.stopPropagation()">
                                     <input type="checkbox" id="check-all-rows" onchange="toggleAllRows(this)" onclick="event.stopPropagation()" title="تحديد الكل">
                                 </th>
-                                <th style="width: 100px;">النوع</th>
-                                <th style="width: 100px;">التاريخ</th>
-                                <th style="width: 130px;">رقم المرجع</th>
-                                <th>العميل / المورد / البيان</th>
+                                <th style="width: 110px;">النوع</th>
+                                <th style="width: 110px;">التاريخ</th>
+                                <th style="width: 110px;">الرقم</th>
+                                <th id="pa-col-party-hdr">العميل / المورد / البيان</th>
                                 <th class="extra-column" style="width: 200px;">الصنف</th>
                                 <th class="extra-column" style="width: 70px; text-align: center;">الكمية</th>
                                 <th class="extra-column" style="width: 100px; text-align: left;">سعر الوحدة</th>
@@ -395,6 +388,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     </script>
     <?php include_once 'includes/inbound-bankak-drawer.php'; ?>
 <script src="js/screens/posting-accounts-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/posting-accounts-j1.js') ?: '2027' ?>"></script>
+<script defer src="js/pa-column-customizer-2027.js?v=<?= @filemtime(__DIR__ . '/js/pa-column-customizer-2027.js') ?: '2027' ?>"></script>
+<link rel="stylesheet" href="css/screens/posting-accounts-royal-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-royal-2027.css') ?: '2027' ?>">
 </body>
 </html>
 

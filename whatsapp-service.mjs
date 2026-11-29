@@ -1246,7 +1246,13 @@ class WhatsAppClient {
 
             // Clear any Borsa follow-up state when an actual bank receipt image arrives
             if (this.pendingBrokerModeByJid) this.pendingBrokerModeByJid.delete(remoteJid);
-            batchState.ackSent = true;
+            if (!batchState.ackSent) {
+                batchState.ackSent = true;
+                // Instant 0.3s reassurance ack on arrival (zero impact on OCR quality or accounting audit)
+                sock.sendMessage(remoteJid, {
+                    text: '⏳ *تم استلام الإشعار البنكي* — جاري التدقيق والمطابقة الفورية...'
+                }, { quoted: msg }).catch(() => {});
+            }
 
             if (batchState.timer) {
                 clearTimeout(batchState.timer);
@@ -1343,21 +1349,37 @@ class WhatsAppClient {
             }
         } catch (_) {}
 
-        // Process each receipt in the batch (skip slow pre-OCR when streaming directly to active 3-column desktop session!)
-        for (const item of currentBatch) {
-            try {
-                const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
-                let precomputedOcr = null;
-                if (!hasActiveDesktopSession && item.filePath && fs.existsSync(item.filePath)) {
-                    try {
-                        precomputedOcr = await Promise.race([
-                            runFastOcrOnImage({ imagePath: item.filePath }),
-                            new Promise((_, rej) => setTimeout(() => rej(new Error('Pre-OCR timeout')), 11500))
-                        ]);
-                    } catch (ocrPreErr) {
-                        logErr(this.userId, 'Pre-OCR skipped/timed out:', ocrPreErr.message);
+        // Parallel Pre-OCR across batch (concurrency 3, 100% original image quality & full 11.5s audit timeout!)
+        // Database posting & duplicate checking below remain STRICTLY sequential for 100% accounting integrity.
+        const precomputedOcrByIndex = new Array(currentBatch.length).fill(null);
+        if (!hasActiveDesktopSession && currentBatch.length > 0) {
+            const OCR_CONCURRENCY = Math.min(3, currentBatch.length);
+            let ocrCursor = 0;
+            const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async () => {
+                while (ocrCursor < currentBatch.length) {
+                    const idx = ocrCursor++;
+                    const it = currentBatch[idx];
+                    if (it && it.filePath && fs.existsSync(it.filePath)) {
+                        try {
+                            precomputedOcrByIndex[idx] = await Promise.race([
+                                runFastOcrOnImage({ imagePath: it.filePath }),
+                                new Promise((_, rej) => setTimeout(() => rej(new Error('Pre-OCR timeout')), 11500))
+                            ]);
+                        } catch (ocrPreErr) {
+                            logErr(this.userId, 'Pre-OCR skipped/timed out:', ocrPreErr.message);
+                        }
                     }
                 }
+            });
+            await Promise.all(ocrWorkers);
+        }
+
+        // Process & post each receipt strictly sequentially for guaranteed duplicate-lock & balance accuracy
+        for (let itemIdx = 0; itemIdx < currentBatch.length; itemIdx++) {
+            const item = currentBatch[itemIdx];
+            try {
+                const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
+                const precomputedOcr = precomputedOcrByIndex[itemIdx];
                 const payload = {
                     action: 'upload',
                     tenant_id: item.tenantId,

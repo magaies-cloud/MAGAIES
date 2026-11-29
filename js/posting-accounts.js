@@ -388,66 +388,61 @@ function updateFilterChipsCounts() {
         return currentStatus === 'posted' ? isPosted : !isPosted;
     });
 
+    const isSingleReceipt = (item) => item && item._metaKey === 'erp_single_receipts_v1';
+    const isSinglePayment = (item) => item && item._metaKey === 'erp_single_payments_v1';
+    const isGroupedReceipt = (item) => item && item._metaKey === 'erp_receipts_v1';
+    const isGroupedPayment = (item) => item && (item._metaKey === 'erp_payments_v1' || item._metaKey === 'erp_multi_payments_v1');
+
     const counts = {
         all: statusData.length,
-        whatsapp: statusData.filter(item => isWhatsAppReceiptItem(item)).length,
         sales: statusData.filter(item => item._typeEn === 'sales').length,
         purchases: statusData.filter(item => item._typeEn === 'purchases').length,
-        receipt: statusData.filter(item => item._typeEn === 'receipt').length,
-        payment: statusData.filter(item => item._typeEn === 'payment').length,
+        single_receipt: statusData.filter(isSingleReceipt).length,
+        single_payment: statusData.filter(isSinglePayment).length,
+        grouped_receipt: statusData.filter(isGroupedReceipt).length,
+        grouped_payment: statusData.filter(isGroupedPayment).length,
         transfer: statusData.filter(item => item._typeEn === 'transfer').length,
         journal: statusData.filter(item => item._typeEn === 'journal').length
     };
 
     const labels = {
         all: 'الكل',
-        whatsapp: 'إشعارات واتساب',
-        sales: 'مبيعات',
-        purchases: 'مشتريات',
-        receipt: 'سندات قبض',
-        payment: 'سندات صرف',
+        sales: 'المبيعات',
+        purchases: 'المشتريات',
+        single_receipt: 'قبض مفرد',
+        single_payment: 'صرف مفرد',
+        grouped_receipt: 'قبض مجمع',
+        grouped_payment: 'صرف مجمع',
         transfer: 'تحويلات بنكية وخزن',
         journal: 'قيود يومية'
     };
 
-    const icons = {
-        all: '📂',
-        whatsapp: '📲',
-        sales: '🛍️',
-        purchases: '📥',
-        receipt: '💰',
-        payment: '💸',
-        transfer: '🏦',
-        journal: '📊'
-    };
-
-    // If the currently active type filter count becomes 0, reset currentType to 'all'
-    if (currentType !== 'all' && counts[currentType] === 0) {
-        currentType = 'all';
-        document.querySelectorAll('.type-chip').forEach(chip => chip.classList.remove('active'));
-        const allBtn = document.getElementById('type-all');
-        if (allBtn) allBtn.classList.add('active');
-    }
-
     for (const type in counts) {
         const btn = document.getElementById(`type-${type}`);
         if (btn) {
-            if (counts[type] === 0 && type !== 'whatsapp') {
-                btn.style.display = 'none';
-            } else {
-                btn.style.display = 'flex';
-                btn.innerHTML = `
-                    <span class="chip-icon">${icons[type]}</span>
-                    <span class="chip-text">${labels[type]}</span>
-                    <span class="chip-count">${counts[type]}</span>
-                `;
-            }
+            btn.style.display = 'inline-flex';
+            btn.innerHTML = `<span class="chip-text">${labels[type]}</span><span class="chip-count">${counts[type]}</span>`;
         }
     }
 }
 
 function applyFiltersAndRender() {
     updateFilterChipsCounts();
+    const partyHdr = document.getElementById('pa-col-party-hdr');
+    if (partyHdr) {
+        const hdrMap = {
+            sales: 'العميل',
+            purchases: 'المورد',
+            single_receipt: 'المُودِع / الحساب',
+            single_payment: 'المستفيد / الحساب',
+            grouped_receipt: 'الحساب / البيان',
+            grouped_payment: 'الحساب / البيان',
+            transfer: 'من حساب ⇄ إلى حساب',
+            journal: 'البيان / القيد',
+            all: 'العميل / المورد / البيان'
+        };
+        partyHdr.textContent = hdrMap[currentType] || 'العميل / المورد / البيان';
+    }
 
     let fromTime = dateFrom ? new Date(dateFrom).getTime() : 0;
     let toTime = dateTo ? new Date(dateTo).getTime() : Infinity;
@@ -457,9 +452,15 @@ function applyFiltersAndRender() {
         const statusMatch = currentStatus === 'unposted' ? !item.isPosted : item.isPosted;
         if (!statusMatch) return false;
         
-        // Type Filter
-        if (currentType === 'whatsapp') {
-            if (!isWhatsAppReceiptItem(item)) return false;
+        // Type Filter (strict separation: single vs grouped receipt/payment)
+        if (currentType === 'single_receipt') {
+            if (item._metaKey !== 'erp_single_receipts_v1') return false;
+        } else if (currentType === 'single_payment') {
+            if (item._metaKey !== 'erp_single_payments_v1') return false;
+        } else if (currentType === 'grouped_receipt') {
+            if (item._metaKey !== 'erp_receipts_v1') return false;
+        } else if (currentType === 'grouped_payment') {
+            if (!(item._metaKey === 'erp_payments_v1' || item._metaKey === 'erp_multi_payments_v1')) return false;
         } else if (currentType !== 'all' && item._typeEn !== currentType) {
             return false;
         }
@@ -499,6 +500,10 @@ async function syncWhatsAppReceiptsIntoLocalBeforeLoad() {
         }
 
         const waReceipts = Array.isArray(data.data) ? data.data : [];
+        const badWaReasons = ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'];
+        const waAwaitingCount = waReceipts.filter(r => r && r.status !== 'duplicate_rejected' && !badWaReasons.includes(r.issue_reason) && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)).length;
+        const paWaCntEl = document.getElementById('pa-wa-pending-count');
+        if (paWaCntEl) paWaCntEl.textContent = String(waAwaitingCount);
         if (waReceipts.length === 0) return;
 
         let localReceipts = [];
@@ -604,11 +609,11 @@ async function loadAllTransactions() {
             { key: 'erp_sales_returns_v1', type: 'مرتجع مبيعات', typeEn: 'sales', class: 'type-sales' },
             { key: 'erp_purchase_invoices_v1', type: 'مشتريات', typeEn: 'purchases', class: 'type-purchases' },
             { key: 'erp_purchase_returns_v1', type: 'مرتجع مشتريات', typeEn: 'purchases', class: 'type-purchases' },
-            { key: 'erp_single_receipts_v1', type: 'حركة قبض مفردة', typeEn: 'receipt', class: 'type-receipt' },
-            { key: 'erp_receipts_v1', type: 'حركة قبض مجمعة', typeEn: 'receipt', class: 'type-receipt' },
-            { key: 'erp_single_payments_v1', type: 'حركة صرف مفردة', typeEn: 'payment', class: 'type-payment' },
-            { key: 'erp_payments_v1', type: 'حركة صرف مجمعة', typeEn: 'payment', class: 'type-payment' },
-            { key: 'erp_multi_payments_v1', type: 'حركة صرف مجمعة', typeEn: 'payment', class: 'type-payment' },
+            { key: 'erp_single_receipts_v1', type: 'قبض مفرد', typeEn: 'receipt', class: 'type-receipt' },
+            { key: 'erp_receipts_v1', type: 'قبض مجمع', typeEn: 'receipt', class: 'type-receipt' },
+            { key: 'erp_single_payments_v1', type: 'صرف مفرد', typeEn: 'payment', class: 'type-payment' },
+            { key: 'erp_payments_v1', type: 'صرف مجمع', typeEn: 'payment', class: 'type-payment' },
+            { key: 'erp_multi_payments_v1', type: 'صرف مجمع', typeEn: 'payment', class: 'type-payment' },
             { key: 'erp_bank_transfers_v1', type: 'تحويل بنكي', typeEn: 'transfer', class: 'type-receipt' },
             { key: 'erp_safe_transfers_v1', type: 'تحويل خزنة', typeEn: 'transfer', class: 'type-payment' },
             { key: 'erp_journal_vouchers_v1', type: 'قيد يومية', typeEn: 'journal', class: 'type-journal' }
@@ -662,6 +667,7 @@ async function loadAllTransactions() {
                     }
 
                     const isWA = isWhatsAppReceiptItem(item);
+                    if (isWA) return; // إشعارات الواتساب تُدار حصراً من زر إشعارات واتساب المستقل
                     const rawSt = String(item.status || '').toLowerCase();
                     const isUnpostedStatus = (rawSt === 'draft' || rawSt === 'pending' || rawSt === 'unposted' || rawSt === 'awaiting_posting' || (rawSt === 'pending_delivery' && item.isPosted !== true));
                     const normalizedPosted = isWA
@@ -817,9 +823,8 @@ function selectRow(index) {
     document.querySelectorAll('.main-row').forEach(r => r.classList.remove('selected'));
     const row = document.getElementById('row-' + index);
     if(row) row.classList.add('selected');
-    
     selectedRowIndex = index;
-    renderDetailPane(index);
+    // Left detail pane permanently removed per user request (full-width table only)
 }
 
 function hideDetailPane() {

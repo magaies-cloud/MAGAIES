@@ -775,6 +775,8 @@ window.InboundBankakManager = {
         if (elAw) elAw.textContent = awaiting;
         const elTabAw = document.getElementById('tab-awaiting-count');
         if (elTabAw) elTabAw.textContent = awaiting;
+        const elPaWaPending = document.getElementById('pa-wa-pending-count');
+        if (elPaWaPending) elPaWaPending.textContent = awaiting;
         const elDup = document.getElementById('stat-duplicate-count');
         if (elDup) elDup.textContent = dup;
         const elPen = document.getElementById('stat-pending-count');
@@ -980,7 +982,39 @@ window.InboundBankakManager = {
         d.innerHTML = `<div style="width:min(490px,94vw);background:linear-gradient(155deg,#450a0a,#1a0508);border:2.2px solid #ef4444;border-radius:16px;padding:20px 22px;color:#fff;box-shadow:0 28px 70px rgba(0,0,0,0.95);text-align:center;"><h3 style="margin:0 0 10px;font-size:1.15rem;font-weight:900;color:#fca5a5;">تنبيه هام قبل التعديل</h3><div style="font-size:0.94rem;color:#fee2e2;line-height:1.75;margin-bottom:18px;font-weight:800;background:rgba(220,38,38,0.22);padding:12px;border-radius:10px;border:1.4px solid rgba(248,113,113,0.55);">تنبيه هام: سوف يتم حذف الرصيد (<strong style="color:#fde047;">${fmtAmt}</strong>) من حساب (<strong style="color:#ffffff;">${escapeHtml(origRecName)}</strong>) وإضافته في الحساب الجديد فور الحفظ.</div><div style="display:flex;justify-content:center;gap:10px;"><button type="button" id="inbound-warn-cancel" style="height:38px;padding:0 22px;border-radius:9px;background:rgba(148,163,184,0.18);border:1.4px solid rgba(148,163,184,0.45);color:#e2e8f0;font-family:inherit;font-weight:900;font-size:0.9rem;cursor:pointer;">إلغاء</button><button type="button" id="inbound-warn-ok" style="height:38px;padding:0 26px;border-radius:9px;background:linear-gradient(135deg,#dc2626,#991b1b);border:1.5px solid #fca5a5;color:#ffffff;font-family:inherit;font-weight:900;font-size:0.92rem;cursor:pointer;">موافق ومتابعة التعديل</button></div></div>`;
         document.body.appendChild(d);
         d.querySelector('#inbound-warn-cancel').onclick = () => d.remove();
-        d.querySelector('#inbound-warn-ok').onclick = () => {
+        d.querySelector('#inbound-warn-ok').onclick = async () => {
+            const okBtn = d.querySelector('#inbound-warn-ok');
+            if (okBtn) { okBtn.disabled = true; okBtn.textContent = 'جاري التحويل للانتظار...'; }
+            const tId = this.getActiveTenantId();
+            try {
+                const res = await fetch('api/inbound_receipts.php?action=unpost_to_pending&tenant_id=' + encodeURIComponent(tId), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'unpost_to_pending', tenant_id: tId, id: rid })
+                });
+                const data = await res.json();
+                if (data && data.success) {
+                    const prevVNo = data.old_voucher_no || r.voucher_no || '';
+                    if (prevVNo) {
+                        try {
+                            const getTK = window.getTenantKey || ((k) => k);
+                            ['erp_receipts_v1', getTK('erp_receipts_v1')].forEach(k => {
+                                const arr = JSON.parse(localStorage.getItem(k) || '[]');
+                                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => v && String(v.id) !== String(prevVNo) && String(v.receiptNo) !== String(prevVNo))));
+                            });
+                        } catch (_) {}
+                    }
+                    r.status = 'pending';
+                    r.issue_reason = 'manual_edit_pending';
+                    r.voucher_no = null;
+                    delete this._editingRows[rid];
+                    d.remove();
+                    this.updateStats(this.stats || {});
+                    this.renderList();
+                    if (typeof showToast === 'function') showToast('تم نقل الإشعار من (مرحّل) إلى (انتظار) وحفظ الحالة بنجاح — اختر الحساب ثم اضغط ترحيل', 'warning');
+                    setTimeout(() => { const inp = document.querySelector(`.inbound-row-rec-input[data-row-id="${rid}"]`); if (inp) { inp.focus(); inp.select(); } }, 40);
+                    return;
+                }
+            } catch (_) {}
             d.remove();
             this._editingRows[rid] = { origCustName: origCust, origRecId, origRecName, newRecId: origRecId, newRecName: origRecName, dirty: false };
             this.renderList();
@@ -1123,10 +1157,11 @@ window.InboundBankakManager = {
         if (rLocal) { rLocal.bank_code = bankId; rLocal.bank_name = resolvedName; }
         this.syncHeaderBankFromRows();
         const tId = this.getActiveTenantId();
+        const isCurrentlyPending = !rLocal || !rLocal.voucher_no || (rLocal.status !== 'verified' && rLocal.status !== 'reconciled');
         try {
             const res = await fetch('api/inbound_receipts.php?action=change_target_bank&tenant_id=' + encodeURIComponent(tId), {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'change_target_bank', tenant_id: tId, id: receiptId, bank_id: bankId, bank_name: resolvedName })
+                body: JSON.stringify({ action: 'change_target_bank', tenant_id: tId, id: receiptId, bank_id: bankId, bank_name: resolvedName, keep_pending: isCurrentlyPending })
             });
             const data = await res.json();
             if (data && data.success) {
@@ -1134,7 +1169,11 @@ window.InboundBankakManager = {
                     const prevVNo = rLocal.voucher_no || '';
                     rLocal.bank_code = data.bank_id || bankId;
                     rLocal.bank_name = data.bank_name || resolvedName;
-                    if (data.posting && data.posting.voucher_no) {
+                    if (isCurrentlyPending) {
+                        rLocal.status = 'pending';
+                        rLocal.issue_reason = 'manual_edit_pending';
+                        rLocal.voucher_no = null;
+                    } else if (data.posting && data.posting.voucher_no) {
                         rLocal.voucher_no = data.posting.voucher_no;
                         if (prevVNo && prevVNo !== rLocal.voucher_no) {
                             try {
@@ -1148,8 +1187,9 @@ window.InboundBankakManager = {
                     }
                     if (rLocal.voucher_no) this.syncPostedReceiptToLocalErp(rLocal, data.posting || null);
                 }
+                this.updateStats(this.stats || {});
                 this.syncHeaderBankFromRows();
-                if (typeof showToast === 'function') showToast(`✅ تم تحديد الحساب المستلم: ${data.bank_name || resolvedName}`, 'success');
+                if (typeof showToast === 'function') showToast(`تم حفظ الحساب المستلم (${data.bank_name || resolvedName}) في قائمة الانتظار بنجاح`, 'success');
             }
         } catch (e) {}
     },
