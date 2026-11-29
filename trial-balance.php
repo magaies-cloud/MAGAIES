@@ -223,6 +223,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     </div>
 
     <script defer src="js/localforage.min.js"></script>
+    <script defer src="js/coa-global-bridge.js?v=<?php echo @filemtime('js/coa-global-bridge.js') ?: 1; ?>"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script>
         document.addEventListener('DBReady', () => {
@@ -238,40 +239,94 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const glEntries = (JSON.parse(localStorage.getItem(glKey) || localStorage.getItem('erp_gl_v1') || '[]') || []).filter(x => x && !x.deleted);
 
             const accounts = {};
-            const addAcc = (accName, dr, cr) => {
-                const acc = String(accName || 'حساب غير معروف');
-                if (!accounts[acc]) accounts[acc] = { name: acc, debit: 0, credit: 0 };
-                accounts[acc].debit += Number(dr) || 0;
-                accounts[acc].credit += Number(cr) || 0;
-            };
-
-            // Include Opening Balances from Master Entities
             const readMaster = (k) => {
                 const tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey(k) : k;
                 try { return (JSON.parse(localStorage.getItem(tk) || localStorage.getItem(k) || '[]') || []).filter(x => x && !x.deleted); } catch (e) { return []; }
             };
-            readMaster('erp_safes_v1').forEach(s => { const op = Number(s.openingBalance ?? s.opening_balance ?? 0) || 0; if (op !== 0) addAcc(s.name || s.id, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
-            readMaster('erp_banks_v1').forEach(b => { const op = Number(b.openingBalance ?? b.opening_balance ?? 0) || 0; if (op !== 0) addAcc(b.name || b.id, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
-            readMaster('erp_customers_v1').forEach(c => {
+            // Canonical map so ID ('cust-12') and display name ('عميل أ') NEVER split into 2 rows
+            const canonByKey = new Map();
+            const labelByCanon = new Map();
+            const regEntity = (list, pfx) => {
+                list.forEach(item => {
+                    const rawId = String(item.id || '').trim();
+                    const nm = String(item.name || item.bankName || item.safeName || rawId || '').trim();
+                    if (!rawId && !nm) return;
+                    const canon = rawId ? (rawId.toLowerCase().startsWith(pfx) ? rawId.toLowerCase() : (pfx + rawId.toLowerCase())) : (pfx + nm.toLowerCase());
+                    labelByCanon.set(canon, nm || rawId);
+                    if (rawId) {
+                        canonByKey.set(rawId.toLowerCase(), canon);
+                        canonByKey.set(pfx + rawId.toLowerCase(), canon);
+                    }
+                    if (nm) canonByKey.set(nm.toLowerCase(), canon);
+                });
+            };
+            const safesList = readMaster('erp_safes_v1');
+            const banksList = readMaster('erp_banks_v1');
+            const custsList = readMaster('erp_customers_v1');
+            const supsList = readMaster('erp_suppliers_v1');
+            const expsList = readMaster('erp_accounts_v1');
+            regEntity(safesList, 'safe-');
+            regEntity(banksList, 'bank-');
+            regEntity(custsList, 'cust-');
+            regEntity(supsList, 'supp-');
+            regEntity(expsList, 'exp-');
+            const builtinNames = {
+                'revenue-sales': 'إيرادات المبيعات', 'revenue-additions': 'إيرادات إضافات ونقل',
+                'exp-sales-discounts': 'خصم مسموح به', 'exp-cogs': 'تكلفة البضاعة المباعة',
+                'act-inventory': 'مخزون البضاعة', 'exp-purchases': 'المشتريات',
+                'exp-additions': 'مصاريف نقل وإضافات مشتريات', 'rev-purchase-discounts': 'خصم مكتسب',
+                'exp-inventory-adjustments': 'تسويات وفروقات الجرد', 'liab-tax-payable': 'ضريبة القيمة المضافة المستحقة',
+                'act-tax-receivable': 'ضريبة القيمة المضافة المدفوعة', 'cheques-receivable': 'أوراق قبض (شيكات)',
+                'cheques-payable': 'أوراق دفع (شيكات)', 'eq-opening-balance': 'رأس المال والأرصدة الافتتاحية الممولة'
+            };
+            Object.entries(builtinNames).forEach(([k, v]) => { canonByKey.set(k, k); canonByKey.set(v.toLowerCase(), k); labelByCanon.set(k, v); });
+
+            const addAcc = (accRaw, accDisplay, dr, cr) => {
+                const k1 = String(accRaw || '').trim().toLowerCase();
+                const k2 = String(accDisplay || '').trim().toLowerCase();
+                const canon = canonByKey.get(k1) || canonByKey.get(k2) || k1 || k2 || 'unknown';
+                const label = labelByCanon.get(canon) || String(accDisplay || accRaw || 'حساب غير معروف');
+                const coaInfo = (window.MagaiesCOA && typeof window.MagaiesCOA.resolveAccount === 'function')
+                    ? window.MagaiesCOA.resolveAccount(canon, label, '')
+                    : { code: '9999' };
+                if (!accounts[canon]) accounts[canon] = { name: label, coaCode: coaInfo.code || '9999', debit: 0, credit: 0 };
+                accounts[canon].debit += Number(dr) || 0;
+                accounts[canon].credit += Number(cr) || 0;
+            };
+
+            // Balanced Opening Balances from Master Entities (counter-posted to eq-opening-balance so Dr === Cr)
+            let netOpeningDrMinusCr = 0;
+            const addOpening = (pfx, item, dr, cr) => {
+                if (dr === 0 && cr === 0) return;
+                addAcc(pfx + String(item.id || item.name || ''), item.name || item.id, dr, cr);
+                netOpeningDrMinusCr += (dr - cr);
+            };
+            safesList.forEach(s => { const op = Number(s.openingBalance ?? s.opening_balance ?? 0) || 0; if (op !== 0) addOpening('safe-', s, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
+            banksList.forEach(b => { const op = Number(b.openingBalance ?? b.opening_balance ?? 0) || 0; if (op !== 0) addOpening('bank-', b, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
+            custsList.forEach(c => {
                 const dr = Number(c.openingDebit) || 0, cr = Number(c.openingCredit) || 0;
                 const op = (dr > 0 || cr > 0) ? (dr - cr) : (Number(c.openingBalance ?? c.opening_balance ?? 0) || 0);
-                if (op !== 0) addAcc(c.name || c.id, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0);
+                if (op !== 0) addOpening('cust-', c, op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0);
             });
-            readMaster('erp_suppliers_v1').forEach(s => {
+            supsList.forEach(s => {
                 const dr = Number(s.openingDebit) || 0, cr = Number(s.openingCredit) || 0;
                 const op = (dr > 0 || cr > 0) ? (cr - dr) : (Number(s.openingBalance ?? s.opening_balance ?? 0) || 0);
-                if (op !== 0) addAcc(s.name || s.id, op < 0 ? Math.abs(op) : 0, op > 0 ? op : 0);
+                if (op !== 0) addOpening('supp-', s, op < 0 ? Math.abs(op) : 0, op > 0 ? op : 0);
             });
+            if (Math.abs(netOpeningDrMinusCr) > 0.005) {
+                addAcc('eq-opening-balance', builtinNames['eq-opening-balance'], netOpeningDrMinusCr < 0 ? Math.abs(netOpeningDrMinusCr) : 0, netOpeningDrMinusCr > 0 ? netOpeningDrMinusCr : 0);
+            }
 
             // Aggregate GL Data (supports both debit/credit fields and legacy type/amount)
             glEntries.forEach(entry => {
-                const acc = entry.accountName || entry.account || 'حساب غير معروف';
+                const accKey = entry.account || entry.accountName || 'حساب غير معروف';
+                const accLbl = entry.accountName || entry.account || 'حساب غير معروف';
                 if (entry.debit !== undefined || entry.credit !== undefined) {
-                    addAcc(acc, entry.debit, entry.credit);
+                    addAcc(accKey, accLbl, entry.debit, entry.credit);
                 } else if (entry.type === 'debit' || entry.type === 'in' || entry.type === 'مدين') {
-                    addAcc(acc, entry.amount, 0);
+                    addAcc(accKey, accLbl, entry.amount, 0);
                 } else if (entry.type === 'credit' || entry.type === 'out' || entry.type === 'دائن') {
-                    addAcc(acc, 0, entry.amount);
+                    addAcc(accKey, accLbl, 0, entry.amount);
                 }
             });
 
@@ -283,7 +338,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             let totalDebitBalance = 0;
             let totalCreditBalance = 0;
 
-            const accountsArr = Object.values(accounts).sort((a,b) => a.name.localeCompare(b.name));
+            const accountsArr = Object.values(accounts).sort((a,b) => String(a.coaCode||'9999').localeCompare(String(b.coaCode||'9999'), 'en', { numeric: true }) || a.name.localeCompare(b.name, 'ar'));
 
             accountsArr.forEach(acc => {
                 totalDebitMovement += acc.debit;
@@ -306,8 +361,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 if(acc.debit === 0 && acc.credit === 0) return;
 
                 const tr = document.createElement('tr');
+                const coaTag = acc.coaCode ? `<span style="display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:rgba(20,184,166,0.18);border:1px solid #14b8a6;color:#2dd4bf;font-family:Outfit,monospace;font-size:0.78rem;font-weight:900;">${acc.coaCode}</span>` : '';
                 tr.innerHTML = `
-                    <td style="text-align: right; color: #e2e8f0;">${acc.name}</td>
+                    <td style="text-align: right; color: #e2e8f0;">${coaTag}${acc.name}</td>
                     <td style="color: #7dd3fc;">${acc.debit > 0 ? acc.debit.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) : '-'}</td>
                     <td style="color: #f472b6;">${acc.credit > 0 ? acc.credit.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) : '-'}</td>
                     <td style="color: #38bdf8; font-weight: 800;">${balDebit > 0 ? balDebit.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}) : '-'}</td>

@@ -138,15 +138,36 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     </div>
 
     <script>
-        function initiateProfessionalAccess(event) {
+        async function initiateProfessionalAccess(event) {
             event.preventDefault();
             const user = (document.getElementById('username').value || '').trim();
             const pass = (document.getElementById('password').value || '').trim();
-            
-            // قبول كلمة المرور وتأسيس جلسة إدارية كاملة الصلاحيات
-            if (pass === "123" || pass === "123456" || pass === "admin" || pass.length >= 1) {
-                const token = 'token_' + Date.now();
-                // Save complete authentication data in localStorage & sessionStorage
+            if (!user || !pass) { alert('يرجى إدخال اسم المستخدم وكلمة المرور'); return; }
+            try {
+                const resp = await fetch('api_index.php?r=auth&a=login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: user, password: pass })
+                });
+                const res = await resp.json();
+                if (!resp.ok || !res || !res.token) {
+                    alert('❌ ' + ((res && (res.error || res.message)) || 'بيانات الدخول غير صحيحة'));
+                    return;
+                }
+                localStorage.setItem('authToken', res.token);
+                localStorage.setItem('saas_token', res.token);
+                localStorage.setItem('user', JSON.stringify(res.user || { username: user }));
+                document.cookie = "session_active=true; path=/; SameSite=Lax";
+                document.cookie = "saas_token=" + encodeURIComponent(res.token) + "; path=/; SameSite=Lax";
+                sessionStorage.setItem('session_active', 'true');
+                if (typeof triggerSplashAndRedirect === 'function') triggerSplashAndRedirect();
+                else window.location.href = 'magaiees_unified_dashboard.php';
+            } catch (e) {
+                alert('❌ تعذر الاتصال بخادم المصادقة');
+            }
+            return;
+            if (false) {
+                const token = '';
                 localStorage.setItem('authToken', token);
                 localStorage.setItem('user', JSON.stringify({ 
                     id: 1,

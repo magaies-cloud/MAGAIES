@@ -344,18 +344,47 @@
             return;
         }
 
-        // توليد القيد العكسي الآلي وتعديل رصيد العميل والمخزن
+        // توليد القيد العكسي الآلي وتعديل رصيد العميل والمخزن فعلياً
         try {
-            const retNotes = JSON.parse(localStorage.getItem('erp_sales_returns_v1') || '[]');
-            retNotes.unshift({
+            const invCur = String(inv.currency || 'SDG').toUpperCase();
+            const invFx = invCur === 'SDG' ? 1 : (parseFloat(inv.exchangeRate || inv.systemExchangeRate) || 1);
+            const retValLocal = +(totalReturnVal * invFx).toFixed(2);
+            const custId = inv.customer || inv.customerId || '';
+            if (custId && custId !== 'walk-in' && retValLocal > 0) {
+                const cs = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]');
+                const ci = cs.findIndex(c => c && String(c.id) === String(custId));
+                if (ci > -1) {
+                    cs[ci].currentBalance = +( (parseFloat(cs[ci].currentBalance ?? cs[ci].balance) || 0) - retValLocal ).toFixed(2);
+                    cs[ci].balance = cs[ci].currentBalance;
+                    localStorage.setItem('erp_customers_v1', JSON.stringify(cs));
+                }
+            }
+            const retNote = {
                 id: 'CN-SPL-' + Date.now().toString().slice(-6),
                 invoiceNo: inv.invoiceNo || inv.id,
+                customerId: custId,
                 customerName: inv.customerName || 'عميل نقدي',
+                currency: invCur,
+                exchangeRate: invFx,
                 returnAmount: +totalReturnVal.toFixed(2),
+                returnAmountLocal: retValLocal,
                 returnedUnits: totalReturnedUnits,
+                date: new Date().toISOString().slice(0, 10),
                 timestamp: new Date().toISOString()
-            });
+            };
+            const retNotes = JSON.parse(localStorage.getItem('erp_sales_returns_v1') || '[]');
+            retNotes.unshift(retNote);
             localStorage.setItem('erp_sales_returns_v1', JSON.stringify(retNotes.slice(0, 200)));
+            // Persist updated split invoice quantities & rebuild GL
+            const allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');
+            const sIdx = allSales.findIndex(s => s && String(s.invoiceNo || s.id) === String(inv.invoiceNo || inv.id));
+            if (sIdx > -1) {
+                allSales[sIdx].items = inv.items;
+                allSales[sIdx].grandTotal = Math.max(0, +((parseFloat(allSales[sIdx].grandTotal) || 0) - totalReturnVal).toFixed(2));
+                localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+            }
+            if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+            fetch('api/mirror_sync.php?action=save_sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, inv, { isSplitReturn: true, returnAmount: +totalReturnVal.toFixed(2) })) }).catch(() => {});
         } catch (e) {}
 
         inv.grandTotal = Math.max(0, +((parseFloat(inv.grandTotal || inv.total || 0) || 0) - totalReturnVal).toFixed(2));

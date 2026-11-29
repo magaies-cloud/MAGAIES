@@ -543,19 +543,8 @@
                 accountsData.push({ id: c.id, name: c.name, phone: c.phone || '', group: 'العملاء' });
             });
 
-            // 2. الموردين
-            let suppliers = (JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]')).filter(x => !x.deleted);
-            if ((!suppliers || suppliers.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
-                suppliers = [
-    { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', currentBalance: 0, creditLimit: 50000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', currentBalance: 0, creditLimit: 30000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-003', code: 'SUP-003', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', currentBalance: 0, creditLimit: 20000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-004', code: 'SUP-004', name: 'مجمع جياد الصناعي', phone: '0901234567', currentBalance: 0, creditLimit: 100000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-005', code: 'SUP-005', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', currentBalance: 0, creditLimit: 15000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-006', code: 'SUP-006', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', currentBalance: 0, creditLimit: 25000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-007', code: 'SUP-007', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', currentBalance: 0, creditLimit: 40000000, status: 'active', securityLevel: 1 }
-];
-            }
+            // 2. الموردين (بيانات حقيقية فقط بدون موردين وهميين)
+            let suppliers = (JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]')).filter(x => x && !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 suppliers = window.MagaieesPermissions.filterEntitiesByClearance(suppliers);
             }
@@ -721,6 +710,17 @@
     }
 
     function loadTransactions(accountId) {
+        if (accountId === 'all_accounts') {
+            transactions = [];
+            let runAll = 0;
+            const glAll = (JSON.parse(localStorage.getItem('erp_gl_v1') || '[]')).filter(x => x && !x.deleted).sort((a,b) => String(a.date||'').localeCompare(String(b.date||'')));
+            glAll.forEach(t => {
+                const dr = parseFloat(t.debit) || 0, cr = parseFloat(t.credit) || 0;
+                runAll += (dr - cr);
+                transactions.push({ date: t.date || '-', ref: t.ref || '-', voucher: t.ref || t.id || '-', desc: (t.accountName || t.account || '') + ' — ' + (t.statement || t.typeLabel || 'قيد'), contraAccount: t.counterAccount || '-', notes: t.additionalNote || '', costCenter: t.costCenter || '-', dr, cr, bal: runAll, curr: t.currency || 'SDG', rate: parseFloat(t.exchangeRate) || 1, dr_fc: dr / (parseFloat(t.exchangeRate) || 1), cr_fc: cr / (parseFloat(t.exchangeRate) || 1), bal_fc: runAll / (parseFloat(t.exchangeRate) || 1) });
+            });
+            return;
+        }
         if (typeof window.MagaiesBuildUnifiedStatementRows === 'function') {
             transactions = window.MagaiesBuildUnifiedStatementRows(accountId, getAccountName);
             return;
@@ -807,9 +807,43 @@
                 }
                 updatePrintTimestamp();
                 
-                // Fetch real data
+                // Fetch real data and apply custom date range if active
                 if(typeof loadTransactions === 'function') {
                     loadTransactions(accSelect.value);
+                    const isCustomDt = document.getElementById('date_custom') && document.getElementById('date_custom').checked;
+                    const dtFromVal = (document.getElementById('fromDate')?.value || '').trim();
+                    const dtToVal = (document.getElementById('toDate')?.value || '').trim();
+                    if (isCustomDt && (dtFromVal || dtToVal) && Array.isArray(transactions)) {
+                        const toIso = (s) => {
+                            const str = String(s || '').trim();
+                            if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+                            const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                            return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+                        };
+                        let bfBal = 0, bfBalFc = 0;
+                        const kept = [];
+                        transactions.forEach(t => {
+                            const iso = toIso(t.date);
+                            if (dtFromVal && (t.ref === 'OPEN-BAL' || (iso && iso < dtFromVal))) {
+                                bfBal += (Number(t.dr || 0) - Number(t.cr || 0));
+                                bfBalFc += (Number(t.dr_fc || 0) - Number(t.cr_fc || 0));
+                                return;
+                            }
+                            if (dtToVal && iso && iso > dtToVal) return;
+                            kept.push(t);
+                        });
+                        let run = bfBal, runFc = bfBalFc;
+                        const out = [];
+                        if (dtFromVal && Math.abs(bfBal) > 0.005) {
+                            out.push({ date: dtFromVal, ref: 'BF-BAL', voucher: 'رصيد مرحّل سابق', desc: 'الرصيد السابق حتى ' + dtFromVal, contraAccount: 'رصيد منقول', notes: '', costCenter: '-', dr: bfBal > 0 ? bfBal : 0, cr: bfBal < 0 ? Math.abs(bfBal) : 0, bal: bfBal, curr: 'SDG', rate: 1, dr_fc: bfBalFc > 0 ? bfBalFc : 0, cr_fc: bfBalFc < 0 ? Math.abs(bfBalFc) : 0, bal_fc: bfBalFc });
+                        }
+                        kept.forEach(t => {
+                            run += (Number(t.dr || 0) - Number(t.cr || 0));
+                            runFc += (Number(t.dr_fc || 0) - Number(t.cr_fc || 0));
+                            out.push(Object.assign({}, t, { bal: run, bal_fc: runFc }));
+                        });
+                        transactions = out;
+                    }
                     if(typeof renderEnterprise === 'function') renderEnterprise();
                     if(typeof renderOthers === 'function') renderOthers();
                 }
@@ -839,10 +873,10 @@
                 
                 <!-- Right Side: Company Details -->
                 <div style="flex: 1; text-align: right; color: #111827;">
-                    <h2 id="hdr-c-name" style="margin: 0 0 5px 0; font-size: 1.6rem; font-weight: 900;">شركة الأفق للتجارة</h2>
-                    <p id="hdr-c-reg" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;">سجل تجاري: 1010101010</p>
-                    <p id="hdr-c-vat" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;">الرقم الضريبي: 300000000000003</p>
-                    <p id="hdr-c-addr" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;">الرياض، المملكة العربية السعودية</p>
+                    <h2 id="hdr-c-name" style="margin: 0 0 5px 0; font-size: 1.6rem; font-weight: 900;">الشركة</h2>
+                    <p id="hdr-c-reg" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;"></p>
+                    <p id="hdr-c-vat" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;"></p>
+                    <p id="hdr-c-addr" style="margin: 0 0 3px 0; font-size: 0.95rem; font-weight: 600;"></p>
                 </div>
 
                 <!-- Center Side: Report Title -->
@@ -950,8 +984,8 @@
         </div>
 
         <!-- HTML structures for the rest of the 24 models to be populated by JS -->
-        <div id="v-classic-inv" class="template-view classic-base"><h1 style="color:var(--primary); font-size:3rem; margin:0;">INVOICE STATEMENT</h1><h2 style="color:#111827;">شركة الأفق للتجارة</h2><br><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody id="tbl-inv"></tbody></table></div>
-        <div id="v-classic-t" class="template-view"><h2 style="text-align:center;">حـ/ شركة الأفق للتجارة</h2><div class="t-grid"><div class="t-side"><h3 style="background:#eee; text-align:center;">منه (مدين)</h3><table id="tbl-t-dr"></table></div><div class="t-divider"></div><div class="t-side"><h3 style="background:#eee; text-align:center;">له (دائن)</h3><table id="tbl-t-cr"></table></div></div></div>
+        <div id="v-classic-inv" class="template-view classic-base"><h1 style="color:var(--primary); font-size:3rem; margin:0;">INVOICE STATEMENT</h1><h2 class="dyn-c-name" style="color:#111827;">كشف الحساب</h2><br><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th><th>الرصيد</th></tr></thead><tbody id="tbl-inv"></tbody></table></div>
+        <div id="v-classic-t" class="template-view"><h2 class="dyn-c-name" style="text-align:center;">حـ/ كشف الحساب</h2><div class="t-grid"><div class="t-side"><h3 style="background:#eee; text-align:center;">منه (مدين)</h3><table id="tbl-t-dr"></table></div><div class="t-divider"></div><div class="t-side"><h3 style="background:#eee; text-align:center;">له (دائن)</h3><table id="tbl-t-cr"></table></div></div></div>
         <div id="v-classic-min" class="template-view classic-base"><h2>كشف حساب مبسط</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody id="tbl-min"></tbody></table></div>
         <div id="v-classic-mat" class="template-view classic-base"><h2>مصفوفة التفاصيل</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>مركز التكلفة</th><th>الملاحظات</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody id="tbl-mat"></tbody></table></div>
         <div id="v-classic-bank" class="template-view classic-base"><div class="bank-head"><h1>كشف حساب بنكي - BANK STATEMENT</h1><p>Customer: Al-Ofuq Co.</p></div><table><thead><tr><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody id="tbl-bank"></tbody></table></div>
@@ -968,7 +1002,7 @@
         <div id="v-mod-saas" class="template-view classic-base"><h2 style="color:#0f172a;">Account Statement</h2><table><thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Balance</th></tr></thead><tbody id="tbl-saas"></tbody></table></div>
 
         <div id="v-ana-dash" class="template-view classic-base"><div class="dash-grid"><div class="dash-card"><div>إجمالي المدين</div><h2 class="num val-dr">19,500.00</h2></div><div class="dash-card"><div>إجمالي الدائن</div><h2 class="num val-cr">10,000.00</h2></div><div class="dash-card"><div>الرصيد الصافي</div><h2 class="num val-bal">9,500.00</h2></div></div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="tbl-dash"></tbody></table></div>
-        <div id="v-ana-split" class="template-view classic-base"><div class="side"><h2>شركة الأفق</h2><br><p>الرصيد:</p><h1 class="num val-bal">9,500.00</h1></div><div class="main"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="tbl-split"></tbody></table></div></div>
+        <div id="v-ana-split" class="template-view classic-base"><div class="side"><h2 class="dyn-c-name">كشف الحساب</h2><br><p>الرصيد:</p><h1 class="num val-bal">0.00</h1></div><div class="main"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="tbl-split"></tbody></table></div></div>
         <div id="v-ana-month" class="template-view classic-base"><div class="m-group"><div class="m-head">يونيو 2026</div><table><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody id="tbl-month"></tbody></table></div></div>
         <div id="v-ana-databar" class="template-view classic-base"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead><tbody id="tbl-databar"></tbody></table></div>
         <div id="v-ana-neon" class="template-view classic-base"><h2 style="color:#fff; text-shadow:0 0 10px #fff;">// NEON_LEDGER</h2><table><thead><tr><th>DATE</th><th>DESC</th><th>DEBIT</th><th>CREDIT</th></tr></thead><tbody id="tbl-neon"></tbody></table></div>

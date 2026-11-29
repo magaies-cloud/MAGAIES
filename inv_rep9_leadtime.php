@@ -10,27 +10,38 @@ $pdo = getDBConnection();
 
 $report_data = [];
 try {
-    $stmt = $pdo->query("SELECT data FROM suppliers WHERE tenant_id = '{$GLOBAL_TENANT_ID}' LIMIT 5");
-    $sups = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($sups as $row) {
-        $data = json_decode($row['data'], true);
-        if ($data) {
-            $name = $data['name'] ?? 'ظ…ظˆط±ط¯';
-            $report_data[] = [
-                'supplier_name' => $name,
-                'order_count' => rand(5, 20),
-                'avg_lead_time_days' => rand(3, 10)
-            ];
+    require_once __DIR__ . '/api/stock_ledger_lib.php';
+    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    sl_ensure_fresh($pdo, $tenant);
+    // Real supplier order count & average delivery lead time (days between purchase invoice date and GRN receipt date)
+    $purDates = [];
+    foreach (sl_load($pdo, 'purchase_invoices', $tenant) as $p) {
+        if (!empty($p['isGRN'])) continue;
+        $no = (string)($p['invoiceNo'] ?? $p['id'] ?? '');
+        $dt = substr((string)($p['date'] ?? $p['createdAt'] ?? ''), 0, 10);
+        if ($no && $dt) $purDates[$no] = $dt;
+    }
+    $st = $pdo->prepare("SELECT party, mv_type, doc_no, parent_no, mv_date FROM stock_movements WHERE tenant_id = ? AND mv_type IN ('purchase','grn') AND party IS NOT NULL AND party <> ''");
+    $st->execute([$tenant]);
+    $agg = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $sup = trim((string)$r['party']); if ($sup === '') continue;
+        if (!isset($agg[$sup])) $agg[$sup] = ['docs' => [], 'days' => []];
+        $invKey = $r['parent_no'] ?: $r['doc_no'];
+        $agg[$sup]['docs'][$invKey] = true;
+        if ($r['mv_type'] === 'grn' && $r['parent_no'] && isset($purDates[$r['parent_no']]) && $r['mv_date']) {
+            $d1 = strtotime($purDates[$r['parent_no']]); $d2 = strtotime($r['mv_date']);
+            if ($d1 && $d2 && $d2 >= $d1) $agg[$sup]['days'][] = (int)round(($d2 - $d1) / 86400);
+        } elseif ($r['mv_type'] === 'purchase') {
+            $agg[$sup]['days'][] = 0;
         }
     }
+    foreach ($agg as $sup => $v) {
+        $avgDays = count($v['days']) ? round(array_sum($v['days']) / count($v['days']), 1) : 0;
+        $report_data[] = ['supplier_name' => $sup, 'order_count' => count($v['docs']), 'avg_lead_time_days' => $avgDays];
+    }
+    usort($report_data, fn($a, $b) => $b['order_count'] <=> $a['order_count']);
 } catch (Exception $e) {}
-
-if (empty($report_data)) {
-    $report_data = [
-        ['supplier_name' => 'ظ…طµظ†ط¹ ط§ظ„ط£ط³ط¹ط¯ ظ„ظ„ط­ط¯ظٹط¯', 'order_count' => 12, 'avg_lead_time_days' => 4],
-        ['supplier_name' => 'ط´ط±ظƒط© ط£ط³ظ…ظ†طھ ط¹ط·ط¨ط±ط©', 'order_count' => 8, 'avg_lead_time_days' => 7]
-    ];
-}
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">

@@ -2374,8 +2374,14 @@
     }
 
     // --- B. FOUR-EYES PRINCIPLE / MANAGER PIN OVERRIDE (الرقابة المزدوجة واعتماد المشرف الموضعي) ---
-    function requestManagerApproval(options) {
-        const opts = options || {};
+    function requestManagerApproval(options, legacyCallback) {
+        const opts = (typeof options === 'string')
+            ? { title: 'طلب اعتماد وتجاوز صلاحية المشرف', description: options, onApprove: legacyCallback, onSuccess: legacyCallback }
+            : (options || {});
+        if (typeof legacyCallback === 'function' && !opts.onApprove && !opts.onSuccess) {
+            opts.onApprove = legacyCallback;
+            opts.onSuccess = legacyCallback;
+        }
         const title = opts.title || 'طلب اعتماد وتجاوز صلاحية المشرف';
         const description = opts.description || 'هذه العملية تتطلب موافقة وتصريح مدير النظام أو المشرف المعتمد.';
         const requiredLevel = opts.requiredLevel || 8;

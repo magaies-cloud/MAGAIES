@@ -597,6 +597,10 @@
                         setMasterLocalData('erp_users_v1', mergedEmp);
                         setMasterLocalData('erp_employees_v1', mergedEmp);
                     }
+                    if (Array.isArray(d.accounts)) {
+                        const locAcc = JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]');
+                        setMasterLocalData('erp_accounts_v1', mergeCrdtEntityLists(locAcc, d.accounts, pendingQ));
+                    }
                     if (d.currency_rates) {
                         setMasterLocalData('erp_currency_rates_v1', d.currency_rates);
                     }
@@ -677,6 +681,7 @@
             if(typeof renderBanks === 'function') renderBanks();
             if(typeof renderSafes === 'function') renderSafes();
             if(typeof renderItems === 'function') renderItems();
+            if(typeof renderAccounts === 'function') renderAccounts();
             renderWarehouses();
             if(typeof renderCostCenters === 'function') renderCostCenters();
         }
@@ -3589,9 +3594,8 @@
             
             const existingIdx = employees.findIndex(e => e.id === id);
             
-            const rawPassword = document.getElementById('emp-password').value;
+            const rawPassword = (document.getElementById('emp-password').value || '').trim();
             const existingObj = existingIdx > -1 ? employees[existingIdx] : {};
-            const existingPassword = existingObj.password ? existingObj.password : '123456';
             const salary = parseFloat(document.getElementById('emp-salary')?.value || 0) || 0;
             const opBal = parseFloat(document.getElementById('emp-opening-balance')?.value || 0) || 0;
             const oldOpBal = parseFloat(existingObj.openingBalance || 0) || 0;
@@ -3602,7 +3606,6 @@
                 username: existingObj.username || (name || '').trim().toLowerCase(),
                 fullName: name,
                 phone: document.getElementById('emp-phone').value,
-                password: rawPassword ? rawPassword : existingPassword,
                 role: document.getElementById('emp-role').value,
                 salary,
                 openingBalance: opBal,
@@ -3613,6 +3616,13 @@
                 securityLevel: parseInt(document.getElementById('emp-security').value) || 1,
                 status: document.getElementById('emp-status').value
             });
+            if (rawPassword) {
+                empData.password = rawPassword;
+            } else if (existingIdx === -1) {
+                empData.password = '123456';
+            } else {
+                delete empData.password;
+            }
             
             if (existingIdx > -1) {
                 employees[existingIdx] = empData;
@@ -4273,18 +4283,31 @@
             
             const ei = items.findIndex(i => i.id === id);
             if(ei > -1) {
-                const oldOpQty = parseFloat(items[ei].openingQty ?? items[ei].openingStock ?? items[ei].openingBalance) || 0;
+                const prev = items[ei];
+                const oldOpQty = parseFloat(prev.openingQty ?? prev.openingStock ?? prev.openingBalance) || 0;
                 const deltaOpQty = opQtyVal - oldOpQty;
-                if(items[ei].units) {
+                if(prev.units) {
                     itemData.units.forEach((u,i) => {
-                        if(items[ei].units[i]) {
-                            u.stock = (parseFloat(items[ei].units[i].stock) || 0) + (i === 0 ? deltaOpQty : 0);
+                        if(prev.units[i]) {
+                            u.stock = (parseFloat(prev.units[i].stock) || 0) + (i === 0 ? deltaOpQty : 0);
                         }
                     });
                 }
-                itemData.stock = parseFloat(itemData.units[0]?.stock) || opQtyVal;
-                itemData.currentStock = itemData.stock;
-                itemData.quantity = itemData.stock;
+                // Preserve per-warehouse stock{} map and live cost metadata so editing an item NEVER wipes warehouse balances
+                if (prev.stock && typeof prev.stock === 'object' && !Array.isArray(prev.stock)) {
+                    itemData.stock = Object.assign({}, prev.stock);
+                    const totalWhStock = Object.entries(itemData.stock).reduce((s, [wk, v]) => wk === 'PENDING_RECEIPT' ? s : s + (parseFloat(v) || 0), 0);
+                    itemData.currentStock = totalWhStock;
+                    itemData.quantity = totalWhStock;
+                } else {
+                    itemData.stock = parseFloat(itemData.units[0]?.stock) || opQtyVal;
+                    itemData.currentStock = itemData.stock;
+                    itemData.quantity = itemData.stock;
+                }
+                if (prev.actualStock && typeof prev.actualStock === 'object') itemData.actualStock = Object.assign({}, prev.actualStock);
+                ['averageCost','averageCostFc','lastPurchaseCost','lastPurchaseCostFc','lastPurchaseDate','lastPurchaseUnit','lastPurchaseSupplier'].forEach(k => {
+                    if (prev[k] !== undefined && itemData[k] === undefined) itemData[k] = prev[k];
+                });
                 items[ei] = itemData;
             } else {
                 itemData.units[0].stock = opQtyVal;
@@ -9595,4 +9618,209 @@ window.executeSmartClipboardImport = function () {
             });
         } catch (_) {}
     })();
+})();
+
+
+// ═══ Chart of Accounts (شجرة الحسابات) Management Module ═══
+(function(){
+    const TYPE_META = {
+        asset:     { label: 'أصول',        color: '#38bdf8', bg: 'rgba(56,189,248,0.14)' },
+        liability: { label: 'التزامات',    color: '#f59e0b', bg: 'rgba(245,158,11,0.14)' },
+        equity:    { label: 'حقوق ملكية', color: '#a78bfa', bg: 'rgba(167,139,250,0.14)' },
+        revenue:   { label: 'إيرادات',     color: '#10b981', bg: 'rgba(16,185,129,0.14)' },
+        expense:   { label: 'مصروفات',     color: '#f43f5e', bg: 'rgba(244,63,94,0.14)' }
+    };
+    function getAccList(){
+        try { return (JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]') || []).filter(a => a && !a.deleted); } catch(e){ return []; }
+    }
+    function readLiveList(key){
+        try { return (JSON.parse(localStorage.getItem(key) || '[]') || []).filter(x => x && !x.deleted); } catch(e){ return []; }
+    }
+    // All operational folders (الخزائن، البنوك، العملاء، المخازن، الموظفين، الموردين) start collapsed as clean clickable folders
+    window._coaExpanded = window._coaExpanded || {};
+    window.toggleCoaBranch = function(code){
+        window._coaExpanded[code] = !window._coaExpanded[code];
+        window.renderAccounts();
+    };
+    function buildLiveSubNodes(){
+        const safes = readLiveList('erp_safes_v1');
+        const banks = readLiveList('erp_banks_v1');
+        const custs = readLiveList('erp_customers_v1');
+        const supps = readLiveList('erp_suppliers_v1');
+        const whs   = readLiveList('erp_warehouses_v1');
+        const items = readLiveList('erp_items_v1');
+        const emps  = readLiveList('erp_employees_v1');
+
+        const whValMap = {};
+        items.forEach(it => {
+            const cost = parseFloat(it.costPrice ?? it.averageCost ?? it.lastPurchaseCost ?? it.purchasePrice ?? 0) || 0;
+            if (it.stock && typeof it.stock === 'object') {
+                Object.entries(it.stock).forEach(([wk, qty]) => {
+                    if (wk === 'PENDING_RECEIPT') return;
+                    const q = parseFloat(qty) || 0;
+                    whValMap[wk] = (whValMap[wk] || 0) + (q * cost);
+                });
+            }
+        });
+
+        const fmtRow = (code, name, bal, op, tabId, icon) => ({ code, name, bal: Math.round(bal*100)/100, op: Math.round(op*100)/100, tabId, icon });
+        return {
+            '1101': safes.map((s,i) => fmtRow('1101-'+(i+1), s.safeName||s.name||'خزينة', parseFloat(s.currentBalance??s.balance??s.openingBalance??0)||0, parseFloat(s.openingBalance??0)||0, 'tab-safes', '💰')),
+            '1102': banks.map((b,i) => fmtRow('1102-'+(i+1), b.bankName||b.name||'بنك', parseFloat(b.currentBalance??b.balance??b.openingBalance??0)||0, parseFloat(b.openingBalance??0)||0, 'tab-banks', '🏦')),
+            '1103': custs.map((c,i) => fmtRow('1103-'+(i+1), c.name||'عميل', parseFloat(c.currentBalance??c.balance??c.openingBalance??0)||0, parseFloat(c.openingBalance??0)||0, 'tab-customers', '👥')),
+            '1105': whs.map((w,i) => fmtRow('1105-'+(i+1), w.name||'مخزن', whValMap[w.id] ?? whValMap[w.name] ?? 0, 0, 'tab-warehouses', '🏢')),
+            '1107': emps.map((e,i) => fmtRow('1107-'+(i+1), e.name||e.fullName||e.username||'موظف', parseFloat(e.currentBalance??e.balance??0)||0, parseFloat(e.openingBalance??0)||0, 'tab-employees', '👤')),
+            '2101': supps.map((s,i) => fmtRow('2101-'+(i+1), s.name||'مورد', parseFloat(s.currentBalance??s.balance??s.openingBalance??0)||0, parseFloat(s.openingBalance??0)||0, 'tab-suppliers', '🏭'))
+        };
+    }
+    window.renderAccounts = function(){
+        const tbody = document.getElementById('accounts-tbody');
+        if (!tbody) return;
+        const q = (document.getElementById('account-search-input')?.value || '').trim().toLowerCase();
+        const fType = document.getElementById('account-type-filter')?.value || 'all';
+        const subMap = buildLiveSubNodes();
+        const allBase = getAccList();
+
+        // Compute live rolled-up balances per control account & parent group
+        const liveBal = {};
+        allBase.forEach(a => {
+            const c = String(a.code || '');
+            const kids = subMap[c];
+            liveBal[c] = kids ? kids.reduce((s,k) => s + k.bal, 0) : (parseFloat(a.currentBalance ?? a.openingBalance) || 0);
+        });
+        ['11','12','21','1','2','3','4','5'].forEach(p => {
+            const sum = allBase.filter(a => !a.isGroup && String(a.code||'').startsWith(p)).reduce((s,a) => s + (liveBal[String(a.code||'')] || 0), 0);
+            liveBal[p] = Math.round(sum * 100) / 100;
+        });
+
+        const list = allBase.filter(a => {
+            if (fType !== 'all' && String(a.type || '') !== fType) return false;
+            if (!q) return true;
+            const c = String(a.code || '');
+            if (c.toLowerCase().includes(q) || String(a.name || '').toLowerCase().includes(q)) return true;
+            return (subMap[c] || []).some(k => k.name.toLowerCase().includes(q) || k.code.toLowerCase().includes(q));
+        }).sort((a,b) => String(a.code || '').localeCompare(String(b.code || ''), 'en', { numeric: true }));
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;opacity:0.7;">لا توجد حسابات مطابقة</td></tr>';
+            return;
+        }
+        const rowsHtml = [];
+        list.forEach(a => {
+            const code = String(a.code || '');
+            const depth = code.length <= 1 ? 0 : (code.length === 2 ? 1 : 2);
+            const padR = depth * 20;
+            const meta = TYPE_META[a.type] || TYPE_META.expense;
+            const isGrp = !!a.isGroup;
+            const kids = subMap[code] || [];
+            const hasKids = kids.length > 0;
+            const isExp = !!window._coaExpanded[code] || (q.length > 0 && hasKids);
+            const op = parseFloat(a.openingBalance) || 0;
+            const cur = liveBal[code] ?? (parseFloat(a.currentBalance ?? a.openingBalance) || 0);
+            const natLbl = a.nature === 'credit' ? 'دائن' : 'مدين';
+            const delBtn = a.isSystem ? '<span style="opacity:0.55;font-size:0.78rem;">🔒 نظامي</span>' : `<button type="button" class="btn-del" onclick="deleteAccount('${a.id}')" title="حذف">🗑️</button>`;
+            const toggleBtn = hasKids ? `<button type="button" onclick="event.stopPropagation();toggleCoaBranch('${code}')" style="margin-left:6px;padding:2px 8px;border-radius:7px;border:1.5px solid ${meta.color};background:${meta.bg};color:${meta.color};font-size:0.76rem;font-weight:900;cursor:pointer;">${isExp ? '📂 مفتوح' : '📁 مجلد'} (${kids.length})</button>` : '';
+            rowsHtml.push(`<tr ${hasKids ? `onclick="toggleCoaBranch('${code}')" style="cursor:pointer;font-weight:900;background:rgba(56,189,248,0.08);"` : (isGrp ? 'style="font-weight:900;background:rgba(56,189,248,0.06);"' : '')}>
+                <td style="font-family:Outfit,monospace;font-weight:900;">${code}</td>
+                <td style="padding-right:${12 + padR}px;font-weight:${isGrp || hasKids ? 900 : 700};">${toggleBtn}${isGrp ? '🗂️ ' : (hasKids ? '' : '↳ ')}${a.name || ''}</td>
+                <td><span style="padding:3px 9px;border-radius:8px;font-size:0.78rem;font-weight:800;color:${meta.color};background:${meta.bg};">${meta.label}</span></td>
+                <td>${natLbl}</td>
+                <td style="font-family:Outfit,monospace;">${op.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                <td style="font-family:Outfit,monospace;font-weight:900;">${cur.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="btn-edit" onclick="editAccount('${a.id}')" title="تعديل">✏️</button>
+                    ${delBtn}
+                </td>
+            </tr>`);
+            if (hasKids && isExp) {
+                const filteredKids = q ? kids.filter(k => k.name.toLowerCase().includes(q) || k.code.toLowerCase().includes(q) || String(a.name||'').toLowerCase().includes(q)) : kids;
+                filteredKids.forEach(k => {
+                    rowsHtml.push(`<tr style="opacity:0.92;background:rgba(148,163,184,0.04);">
+                        <td style="font-family:Outfit,monospace;font-size:0.82rem;opacity:0.8;">${k.code}</td>
+                        <td style="padding-right:${32 + padR}px;font-size:0.9rem;">${k.icon} ${k.name}</td>
+                        <td><span style="font-size:0.75rem;opacity:0.8;">حساب فرعي حي</span></td>
+                        <td>${natLbl}</td>
+                        <td style="font-family:Outfit,monospace;font-size:0.85rem;">${k.op.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                        <td style="font-family:Outfit,monospace;font-weight:800;">${k.bal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+                        <td><button type="button" class="btn-edit" onclick="openTab(null,'${k.tabId}')" title="فتح البطاقة">🔗 فتح</button></td>
+                    </tr>`);
+                });
+            }
+        });
+        tbody.innerHTML = rowsHtml.join('');
+    };
+    window.openAccountForm = function(){
+        const f = document.getElementById('account-form'); if (!f) return;
+        f.style.display = 'block';
+        ['account-id','account-code','account-name','account-parent','account-notes'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        const op = document.getElementById('account-opening'); if (op) op.value = '0';
+        const tp = document.getElementById('account-type'); if (tp) tp.value = 'expense';
+        const nt = document.getElementById('account-nature'); if (nt) nt.value = 'debit';
+        const gr = document.getElementById('account-isgroup'); if (gr) gr.value = '0';
+        const cd = document.getElementById('account-code'); if (cd) { cd.disabled = false; cd.focus(); }
+    };
+    window.closeAccountForm = function(){
+        const f = document.getElementById('account-form'); if (f) f.style.display = 'none';
+    };
+    window.editAccount = function(id){
+        const a = getAccList().find(x => String(x.id) === String(id)); if (!a) return;
+        const f = document.getElementById('account-form'); if (f) f.style.display = 'block';
+        document.getElementById('account-id').value = a.id;
+        const cd = document.getElementById('account-code'); cd.value = a.code || ''; cd.disabled = !!a.isSystem;
+        document.getElementById('account-name').value = a.name || '';
+        document.getElementById('account-parent').value = a.parentCode || '';
+        document.getElementById('account-type').value = a.type || 'expense';
+        document.getElementById('account-nature').value = a.nature || 'debit';
+        document.getElementById('account-opening').value = a.openingBalance || 0;
+        document.getElementById('account-isgroup').value = a.isGroup ? '1' : '0';
+        document.getElementById('account-notes').value = a.notes || '';
+    };
+    window.saveAccount = function(){
+        const idVal = (document.getElementById('account-id')?.value || '').trim();
+        const code = (document.getElementById('account-code')?.value || '').trim();
+        const name = (document.getElementById('account-name')?.value || '').trim();
+        if (!code || !name) { if (typeof showToast === 'function') showToast('يرجى إدخال كود واسم الحساب', 'error'); else alert('يرجى إدخال كود واسم الحساب'); return; }
+        let all = JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]') || [];
+        const existingIdx = idVal ? all.findIndex(x => x && String(x.id) === idVal) : all.findIndex(x => x && !x.deleted && String(x.code) === code);
+        if (!idVal && existingIdx > -1) { if (typeof showToast === 'function') showToast('كود الحساب مستخدم مسبقاً', 'error'); return; }
+        const opening = parseFloat(document.getElementById('account-opening')?.value || '0') || 0;
+        const prev = existingIdx > -1 ? all[existingIdx] : {};
+        const oldOp = parseFloat(prev.openingBalance) || 0;
+        const curBal = existingIdx > -1 ? ((parseFloat(prev.currentBalance) || 0) + (opening - oldOp)) : opening;
+        const obj = Object.assign({}, prev, {
+            id: idVal || ('acc-' + code),
+            code,
+            name,
+            parentCode: (document.getElementById('account-parent')?.value || '').trim(),
+            type: document.getElementById('account-type')?.value || 'expense',
+            nature: document.getElementById('account-nature')?.value || 'debit',
+            isGroup: document.getElementById('account-isgroup')?.value === '1',
+            openingBalance: opening,
+            currentBalance: Math.round(curBal * 100) / 100,
+            notes: (document.getElementById('account-notes')?.value || '').trim(),
+            status: 'active',
+            deleted: 0,
+            updatedAt: new Date().toISOString()
+        });
+        if (existingIdx > -1) all[existingIdx] = obj; else all.push(obj);
+        if (typeof setMasterLocalData === 'function') setMasterLocalData('erp_accounts_v1', all); else localStorage.setItem('erp_accounts_v1', JSON.stringify(all));
+        if (typeof syncToBackend === 'function') syncToBackend('save_account', obj);
+        else fetch('api/save_master_data.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'save_account', data: obj }) }).catch(()=>{});
+        closeAccountForm();
+        renderAccounts();
+        if (typeof showToast === 'function') showToast('✅ تم حفظ الحساب في شجرة الحسابات بنجاح', 'success');
+    };
+    window.deleteAccount = async function(id){
+        const a = getAccList().find(x => String(x.id) === String(id)); if (!a) return;
+        if (a.isSystem) { if (typeof showToast === 'function') showToast('🔒 لا يمكن حذف حساب نظامي أساسي', 'warning'); return; }
+        if (!confirm(`هل أنت متأكد من حذف الحساب (${a.code} - ${a.name})؟`)) return;
+        try {
+            const res = await fetch('api/save_master_data.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'delete_account', data: a }) });
+            const j = await res.json();
+            if (!j.success) { if (typeof showToast === 'function') showToast('❌ ' + (j.error || 'تعذر الحذف'), 'error'); return; }
+        } catch(e){}
+        let all = (JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]') || []).filter(x => x && String(x.id) !== String(id));
+        if (typeof setMasterLocalData === 'function') setMasterLocalData('erp_accounts_v1', all); else localStorage.setItem('erp_accounts_v1', JSON.stringify(all));
+        renderAccounts();
+        if (typeof showToast === 'function') showToast('🗑️ تم حذف الحساب بنجاح', 'success');
+    };
 })();

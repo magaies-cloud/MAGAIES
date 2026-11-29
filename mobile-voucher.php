@@ -533,7 +533,9 @@ if (!function_exists('mutateSingleAccountBalance')) {
 
                     if ($rName === $accountName || $rName === $baseName) {
                         $oldBal = (float)($d['currentBalance'] ?? ($d['balance'] ?? 0));
-                        $newBal = round($oldBal + $deltaSdg, 2);
+                        // الموردون ذمم دائنة بطبيعتها: الدفع للمورد (مدين +) يخفض المديونية، والقبض/الشراء (دائن -) يزيدها
+                        $effectiveDelta = ($tbl === 'suppliers') ? -$deltaSdg : $deltaSdg;
+                        $newBal = round($oldBal + $effectiveDelta, 2);
                         $d['currentBalance'] = $newBal;
                         $d['balance'] = $newBal;
                         $d['updatedAt'] = date('c');

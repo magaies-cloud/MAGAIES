@@ -1946,30 +1946,46 @@ function executeDeleteTransaction() {
         }
     }
 
-    // 3. Revert Inventory (since return added stock in, deleting the return deducts it back)
+    // 3. Revert Inventory & erp_items_v1 (since return added stock or damagedStock, deleting deducts it back)
     let currentInvData = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
+    let erpItemsMaster = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
     const mainWh = oldInv.warehouse || 'wh-001';
     if (oldInv.items && Array.isArray(oldInv.items)) {
         for (const row of oldInv.items) {
             const item = ITEMS.find(i => String(i.id) === String(row.itemId));
-            if (!item) continue;
+            const mItem = erpItemsMaster.find(i => i && String(i.id) === String(row.itemId));
+            if (!item && !mItem) continue;
             
             let selectedUnitFactor = row.customFactor !== undefined ? row.customFactor : 1;
-            let baseQty = row.customBaseQty !== undefined ? row.customBaseQty : (item ? row.quantity * selectedUnitFactor * item.conversionFactor : 0);
+            let baseQty = row.customBaseQty !== undefined ? row.customBaseQty : (row.quantity * selectedUnitFactor * ((item && item.conversionFactor) || 1));
 
             const whId = row.warehouseId || mainWh;
             const whName = WAREHOUSES.find(w => w.id === whId)?.name || 'المخزن الرئيسي';
+            const isDamaged = String(row.condition || row.returnCondition || '').toLowerCase() === 'damaged' || row.isDamaged === true;
             
-            let itemInv = currentInvData.find(inv => String(inv.itemId) === String(row.itemId) && inv.warehouse === whName);
-            if (itemInv) {
-                itemInv.qty = Math.max(0, (parseFloat(itemInv.qty) || parseFloat(itemInv.quantity) || 0) - baseQty);
-            }
-            if (item.actualStock && item.actualStock[whId] !== undefined) {
-                item.actualStock[whId] = Math.max(0, item.actualStock[whId] - baseQty);
+            if (!isDamaged) {
+                let itemInv = currentInvData.find(inv => String(inv.itemId) === String(row.itemId) && inv.warehouse === whName);
+                if (itemInv) {
+                    itemInv.qty = Math.max(0, (parseFloat(itemInv.qty) || parseFloat(itemInv.quantity) || 0) - baseQty);
+                }
+                if (item && item.actualStock && item.actualStock[whId] !== undefined) {
+                    item.actualStock[whId] = Math.max(0, item.actualStock[whId] - baseQty);
+                }
+                if (mItem) {
+                    if (!mItem.stock || typeof mItem.stock !== 'object') mItem.stock = {};
+                    mItem.stock[whId] = Math.max(0, (parseFloat(mItem.stock[whId]) || 0) - baseQty);
+                    const totR = Object.entries(mItem.stock).filter(([k]) => k !== 'PENDING_RECEIPT').reduce((a, [, v]) => a + (parseFloat(v) || 0), 0);
+                    mItem.currentStock = totR;
+                    mItem.quantity = totR;
+                }
+            } else if (mItem) {
+                mItem.damagedStock = Math.max(0, (parseFloat(mItem.damagedStock) || 0) - baseQty);
             }
         }
     }
     localStorage.setItem('erp_inventory_v1', JSON.stringify(currentInvData));
+    localStorage.setItem('erp_items_v1', JSON.stringify(erpItemsMaster));
+    if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
 
     // 4. Mark deleted in sales invoices list
     let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');

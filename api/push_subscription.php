@@ -1,8 +1,20 @@
 <?php
 session_start();
 require_once __DIR__ . '/../db_bridge.php';
-// Security: Require authentication for all push API actions
-if (empty($_SESSION['user_id']) && empty($_SESSION['admin_id']) && empty($_SESSION['tenant_id'])) {
+// Security: Require valid session or bearer/cookie token
+$hasValidSession = !empty($_SESSION['user']) || !empty($_SESSION['user_id']) || !empty($_SESSION['admin_id']) || !empty($_SESSION['tenant_id']) || !empty($_SESSION['saas_token']);
+$bearerTok = '';
+$authHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+if (preg_match('/Bearer\s+(\S+)/i', $authHdr, $bm)) $bearerTok = trim($bm[1]);
+if ($bearerTok === '' && !empty($_COOKIE['saas_token'])) $bearerTok = trim((string)$_COOKIE['saas_token']);
+if (!$hasValidSession && $bearerTok !== '' && isset($pdo)) {
+    try {
+        $stTok = $pdo->prepare("SELECT id FROM saas_sessions WHERE token = ? AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1");
+        $stTok->execute([$bearerTok]);
+        if ($stTok->fetch()) $hasValidSession = true;
+    } catch (Throwable $e) {}
+}
+if (!$hasValidSession) {
     http_response_code(403);
     echo json_encode(['success' => false, 'error' => 'Authentication required']);
     exit;
@@ -117,40 +129,40 @@ if ($action === 'test_push' || $action === 'broadcast_risk_alert') {
     $subs = file_exists($subsFile) ? json_decode(file_get_contents($subsFile), true) : [];
     $count = is_array($subs) ? count($subs) : 0;
 
-    // Check if custom FCM Server Key exists to push via Google Firebase
+    // Check if FCM HTTP v1 config (project_id + OAuth2 Bearer token) exists to push via Google Firebase
     $config = file_exists($configFile) ? json_decode(file_get_contents($configFile), true) : [];
-    $fcmKey = $config['fcm_server_key'] ?? '';
+    $fcmProjectId = trim((string)($config['fcm_project_id'] ?? ''));
+    $fcmOauthToken = trim((string)($config['fcm_oauth_token'] ?? ''));
 
     $fcmSuccess = 0;
-    if (!empty($fcmKey) && $count > 0) {
+    if ($fcmProjectId !== '' && $fcmOauthToken !== '' && $count > 0) {
+        $v1Url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($fcmProjectId) . '/messages:send';
         foreach ($subs as $sub) {
-            $ep = $sub['endpoint'];
-            // If it's an FCM or Google endpoint
+            $ep = (string)($sub['endpoint'] ?? '');
             if (strpos($ep, 'fcm.googleapis.com') !== false || strpos($ep, 'android.googleapis.com') !== false) {
                 $fcmToken = basename($ep);
                 $fcmMsg = [
-                    'to' => $fcmToken,
-                    'notification' => [
-                        'title' => $title,
-                        'body' => $body,
-                        'icon' => './assets/icon-192.png',
-                        'sound' => 'default'
-                    ],
-                    'data' => $payload['data']
+                    'message' => [
+                        'token' => $fcmToken,
+                        'notification' => ['title' => $title, 'body' => $body],
+                        'data' => array_map('strval', $payload['data'])
+                    ]
                 ];
-                $ch = curl_init('https://fcm.googleapis.com/fcm/send');
+                $ch = curl_init($v1Url);
                 curl_setopt_array($ch, [
                     CURLOPT_POST => true,
                     CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_TIMEOUT => 8,
                     CURLOPT_HTTPHEADER => [
                         'Content-Type: application/json',
-                        'Authorization: key=' . $fcmKey
+                        'Authorization: Bearer ' . $fcmOauthToken
                     ],
-                    CURLOPT_POSTFIELDS => json_encode($fcmMsg)
+                    CURLOPT_POSTFIELDS => json_encode($fcmMsg, JSON_UNESCAPED_UNICODE)
                 ]);
-                $fcmRes = curl_exec($ch);
+                curl_exec($ch);
+                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
                 curl_close($ch);
-                $fcmSuccess++;
+                if ($httpCode >= 200 && $httpCode < 300) $fcmSuccess++;
             }
         }
     }

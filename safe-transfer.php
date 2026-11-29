@@ -216,7 +216,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     }
 
     function showDropdown(type) {
-        renderDropdown(type, document.getElementById(type + '-search').value);
+        const inp = document.getElementById('t-' + type + '-search') || document.getElementById(type + '-search');
+        renderDropdown(type, inp ? inp.value : '');
         document.getElementById(type + '-dropdown-list').classList.add('show');
     }
 
@@ -227,7 +228,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     }
 
     function filterDropdown(type) {
-        renderDropdown(type, document.getElementById(type + '-search').value);
+        const inp = document.getElementById('t-' + type + '-search') || document.getElementById(type + '-search');
+        renderDropdown(type, inp ? inp.value : '');
     }
 
     window.selectAccount = function(type, id, name) {
@@ -288,25 +290,34 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
                 // 3. Create matching single receipt entries for the ledger
                 const receipts = JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || [];
-                receipts.push({
+                const transferVoucher = {
                     id: 'sr-st-' + Date.now(),
+                    voucherNo: 'ST-' + Date.now().toString().slice(-6),
                     fromAccount: 'safe-' + fromId,
                     toAccount: 'safe-' + toId,
+                    fromAccountName: fromSafe.name || fromSafe.safeName,
+                    toAccountName: toSafe.name || toSafe.safeName,
                     amountLocal: amt,
+                    amount: amt,
+                    currency: 'SDG',
                     date: date,
                     time: new Date().toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}),
                     description: 'تحويل بين خزن: ' + (fromSafe.name || fromSafe.safeName) + ' ← ' + (toSafe.name || toSafe.safeName),
+                    statement: 'تحويل بين خزن: ' + (fromSafe.name || fromSafe.safeName) + ' ← ' + (toSafe.name || toSafe.safeName),
                     notes: notes,
                     isPosted: true,
                     type: 'SAFE_TRANSFER'
-                });
+                };
+                receipts.push(transferVoucher);
                 localStorage.setItem('erp_single_receipts_v1', JSON.stringify(receipts));
+                if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
 
-                // 4. Sync to DB if available
+                // 4. Sync to DB (MySQL mirror + local saveToDB)
                 if (window.saveToDB) {
                     window.saveToDB('safes', safes);
                     window.saveToDB('single_receipts', receipts);
                 }
+                fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(transferVoucher) }).catch(() => {});
 
                 // 5. Update UI
                 ACCOUNTS = safes.filter(x => !x.deleted).map(x => ({

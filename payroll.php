@@ -1,5 +1,9 @@
 <?php
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (session_status() === PHP_SESSION_NONE) @session_start();
+require_once __DIR__ . '/db_bridge.php';
+$prAuthed = !empty($_SESSION['user']) || !empty($_SESSION['user_id']) || !empty($_SESSION['admin_id']) || !empty($_COOKIE['saas_token']) || !empty($_COOKIE['session_active']);
+if (!$prAuthed) { header('Location: login.php'); exit; }
  $page_title = 'الرواتب والأجور'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -375,12 +379,15 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 const isPaid = !!rec;
                 const net    = isPaid ? rec.net : emp.salary || 0;
 
+                const empName = emp.name || emp.fullName || emp.username || 'موظف';
+                const safeEmpName = String(empName).replace(/'/g, "\\'");
+
                 return `
                 <div class="employee-card glass-panel">
                     <div class="emp-header">
                         <div>
-                            <div class="emp-name">${emp.name}</div>
-                            <div class="emp-role">${emp.role || 'موظف'}</div>
+                            <div class="emp-name">${empName}</div>
+                            <div class="emp-role">${emp.role || emp.jobTitle || 'موظف'}</div>
                         </div>
                         <span class="emp-status ${isPaid ? 'paid' : 'unpaid'}">
                             ${isPaid ? '✓ مدفوع' : '✗ غير مدفوع'}
@@ -402,7 +409,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     </div>
                     <div style="display:flex; gap:8px;">
                         <button class="btn-pay ${isPaid ? 'paid-btn' : ''}"
-                            onclick="openPayModal('${emp.id}', '${emp.name}', ${emp.salary || 0})"
+                            onclick="openPayModal('${emp.id}', '${safeEmpName}', ${emp.salary || 0})"
                             ${isPaid ? 'disabled' : ''}>
                             ${isPaid ? 'تم الدفع' : 'تسجيل دفع الراتب'}
                         </button>
@@ -518,8 +525,12 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 }
             });
             const pmtList = JSON.parse(localStorage.getItem('erp_single_payments_v1') || '[]');
-            pmtList.unshift({ id: record.id, paymentNo: 'PAY-SAL-' + currentMonth + '-' + empId, date: new Date().toISOString().slice(0, 10), partnerId: empId, toAccount: empId, partnerName: emp?.name || empId, amount: net, amountLocal: net, currency: 'SDG', rate: 1, accountId: accountId, fromAccount: accountId, notes: notes || ('صرف راتب شهر ' + currentMonth + ' - ' + (emp?.name || empId)), isPosted: true });
+            const empDisp = emp?.name || emp?.fullName || emp?.username || empId;
+            const salVoucher = { id: record.id, voucherNo: 'PAY-SAL-' + currentMonth + '-' + empId, paymentNo: 'PAY-SAL-' + currentMonth + '-' + empId, type: 'payment', date: new Date().toISOString().slice(0, 10), partnerId: empId, toAccount: empId, toAccountName: empDisp, partnerName: empDisp, amount: net, amountLocal: net, currency: 'SDG', rate: 1, accountId: accountId, fromAccount: (sIdx > -1 ? 'safe-' : (accIdx > -1 ? 'bank-' : '')) + accountId, statement: notes || ('صرف راتب شهر ' + currentMonth + ' - ' + empDisp), notes: notes || ('صرف راتب شهر ' + currentMonth + ' - ' + empDisp), isPosted: true };
+            pmtList.unshift(salVoucher);
             localStorage.setItem('erp_single_payments_v1', JSON.stringify(pmtList));
+            if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+            fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(salVoucher) }).catch(() => {});
             if (window.logSystemAction) {
                 window.logSystemAction('Payroll', 'finance', `صرف راتب ${emp?.name || empId} بقيمة ${net.toLocaleString()} SDG لشهر ${currentMonth}`);
             }

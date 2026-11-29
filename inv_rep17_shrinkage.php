@@ -10,13 +10,15 @@ $pdo = getDBConnection();
 $raw_data = getInventoryReportData($pdo);
 $report_data = [];
 foreach ($raw_data as $row) {
-    $variance = rand(0, 100) > 85 ? rand(1, 3) : 0; 
-    
+    $ledger_qty = (float)$row['stock_qty'];
+    $diff = (float)($row['card_diff'] ?? 0);
+    $card_qty = round($ledger_qty + $diff, 2);
+
     $report_data[] = [
         'item_name' => $row['item_name'],
-        'db_qty' => $row['stock_qty'],
-        'physical_qty' => max($row['stock_qty'] - $variance, 0),
-        'discrepancy' => $variance
+        'db_qty' => $ledger_qty,
+        'physical_qty' => $card_qty,
+        'discrepancy' => round(abs($diff), 2)
     ];
 }
 ?>

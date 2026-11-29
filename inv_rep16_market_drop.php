@@ -10,14 +10,20 @@ $pdo = getDBConnection();
 $raw_data = getInventoryReportData($pdo);
 $report_data = [];
 foreach ($raw_data as $row) {
-    $std_price = $row['selling_price'];
-    $current_market_price = $std_price * 0.95; 
-    $hazard = rand(2, 8); 
-    
+    $std_price = (float)$row['selling_price'];
+    $cost = (float)$row['cost_price'];
+    $last_cost = (float)($row['last_cost_price'] ?? $cost);
+    // Real price-risk %: if cost exceeds selling price, or latest purchase cost rose above weighted average cost
+    $hazard = 0.0;
+    if ($std_price > 0 && $cost > $std_price) {
+        $hazard = round((($cost - $std_price) / $std_price) * 100, 1);
+    } elseif ($cost > 0 && $last_cost > $cost) {
+        $hazard = round((($last_cost - $cost) / $cost) * 100, 1);
+    }
     $report_data[] = [
         'item_name' => $row['item_name'],
         'std_price' => $std_price,
-        'current_market_price' => $current_market_price,
+        'current_market_price' => $last_cost > 0 ? $last_cost : $cost,
         'hazard_pct' => $hazard
     ];
 }

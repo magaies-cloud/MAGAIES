@@ -542,6 +542,16 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 const multiReceipts = JSON.parse(localStorage.getItem('erp_receipts_v1')) || [];
                 multiReceipts.forEach(mr => {
                     const mainAcc = mr.mainAccount || mr.toAccount || '';
+                    const matchCashBank = (rawAcct) => {
+                        if (rawAcct === undefined || rawAcct === null || rawAcct === '') return false;
+                        const s = String(rawAcct).trim();
+                        const clean = s.replace(/^(safe|bank)-/i, '');
+                        const cleanTarget = String(accountId).replace(/^(safe|bank)-/i, '').trim();
+                        if (s === String(accountId) || clean === cleanTarget) return true;
+                        if (typeof accountName !== 'undefined' && accountName && (s === accountName || clean === accountName)) return true;
+                        return false;
+                    };
+                    const mrFx = (mr.currency && String(mr.currency).toUpperCase() !== 'SDG' && parseNum(mr.exchangeRate || mr.rate) > 1) ? parseNum(mr.exchangeRate || mr.rate) : 1;
                     if (mr.items && Array.isArray(mr.items)) {
                         mr.items.forEach(item => {
                             const pms = item.paymentMethods || [item.paymentMethod || 'cash'];
@@ -549,12 +559,12 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             // Cash
                             if (pms.includes('cash') && parseNum(item.cashAmount) > 0) {
                                 const safeAcct = item.cashSafe || mainAcc;
-                                if (parseInt(safeAcct) === accountId || String(safeAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                if (matchCashBank(safeAcct)) {
                                     txns.push({
                                         date: mr.date,
                                         ref: 'س.ق.م-' + mr.id,
                                         note: item.cashStatement || item.statement || mr.description || 'مقبوضات نقداً مجمعة',
-                                        in: parseNum(item.cashAmount),
+                                        in: parseNum(item.cashAmount) * mrFx,
                                         out: 0
                                     });
                                 }
@@ -564,13 +574,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             if (pms.includes('bank') && parseNum(item.bankAmount) > 0) {
                                 const transfers = (item.bankTransfers && item.bankTransfers.length > 0) ? item.bankTransfers : [{ amount: item.bankAmount, bankName: item.bankName, transferNo: item.transferNo, statement: item.bankStatement || '' }];
                                 transfers.forEach(bt => {
-                                    const bankAcct = bt.bankName || mainAcc;
-                                    if (parseInt(bankAcct) === accountId || String(bankAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                    const bankAcct = bt.bankAccountId || bt.bankId || bt.bankName || mainAcc;
+                                    if (matchCashBank(bankAcct)) {
                                         txns.push({
                                             date: mr.date,
                                             ref: 'س.ق.م-' + mr.id,
                                             note: bt.statement || item.statement || mr.description || 'مقبوضات تحويل مجمعة',
-                                            in: parseNum(bt.amount),
+                                            in: parseNum(bt.amount) * mrFx,
                                             out: 0
                                         });
                                     }
@@ -581,25 +591,25 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             if (pms.includes('cheque') && parseNum(item.chequeAmount) > 0) {
                                 const cheques = (item.cheques && item.cheques.length > 0) ? item.cheques : [{ amount: item.chequeAmount, chequeBank: item.chequeBank, chequeNo: item.chequeNo || item.checkNo, statement: item.chequeStatement || '' }];
                                 cheques.forEach(ch => {
-                                    const chequeAcct = ch.chequeBank || mainAcc;
-                                    if (parseInt(chequeAcct) === accountId || String(chequeAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                    const chequeAcct = ch.bankAccountId || ch.chequeBank || mainAcc;
+                                    if (matchCashBank(chequeAcct)) {
                                         txns.push({
                                             date: mr.date,
                                             ref: 'س.ق.م-' + mr.id,
                                             note: ch.statement || item.statement || mr.description || 'مقبوضات شيك مجمعة',
-                                            in: parseNum(ch.amount),
+                                            in: parseNum(ch.amount) * mrFx,
                                             out: 0
                                         });
                                     }
                                 });
                             }
                         });
-                    } else if (parseInt(mainAcc) === accountId) {
+                    } else if (matchCashBank(mainAcc)) {
                         txns.push({
                             date: mr.date,
                             ref: 'س.ق.م-' + mr.id,
                             note: mr.description || 'مقبوضات مجمعة',
-                            in: parseNum(mr.totalAmount),
+                            in: parseNum(mr.totalAmount) * mrFx,
                             out: 0
                         });
                     }
@@ -609,6 +619,16 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 const multiPayments = JSON.parse(localStorage.getItem('erp_payments_v1')) || [];
                 multiPayments.forEach(mp => {
                     const mainAcc = mp.mainAccount || mp.fromAccount || '';
+                    const matchCashBankP = (rawAcct) => {
+                        if (rawAcct === undefined || rawAcct === null || rawAcct === '') return false;
+                        const s = String(rawAcct).trim();
+                        const clean = s.replace(/^(safe|bank)-/i, '');
+                        const cleanTarget = String(accountId).replace(/^(safe|bank)-/i, '').trim();
+                        if (s === String(accountId) || clean === cleanTarget) return true;
+                        if (typeof accountName !== 'undefined' && accountName && (s === accountName || clean === accountName)) return true;
+                        return false;
+                    };
+                    const mpFx = (mp.currency && String(mp.currency).toUpperCase() !== 'SDG' && parseNum(mp.exchangeRate || mp.rate) > 1) ? parseNum(mp.exchangeRate || mp.rate) : 1;
                     if (mp.items && Array.isArray(mp.items)) {
                         mp.items.forEach(item => {
                             const pms = item.paymentMethods || [item.paymentMethod || 'cash'];
@@ -616,13 +636,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             // Cash
                             if (pms.includes('cash') && parseNum(item.cashAmount) > 0) {
                                 const safeAcct = item.cashSafe || mainAcc;
-                                if (parseInt(safeAcct) === accountId || String(safeAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                if (matchCashBankP(safeAcct)) {
                                     txns.push({
                                         date: mp.date,
                                         ref: 'س.ص.م-' + mp.id,
                                         note: item.cashStatement || item.statement || mp.description || 'مدفوعات نقداً مجمعة',
                                         in: 0,
-                                        out: parseNum(item.cashAmount)
+                                        out: parseNum(item.cashAmount) * mpFx
                                     });
                                 }
                             }
@@ -631,14 +651,14 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             if (pms.includes('bank') && parseNum(item.bankAmount) > 0) {
                                 const transfers = (item.bankTransfers && item.bankTransfers.length > 0) ? item.bankTransfers : [{ amount: item.bankAmount, bankName: item.bankName, transferNo: item.transferNo, statement: item.bankStatement || '' }];
                                 transfers.forEach(bt => {
-                                    const bankAcct = bt.bankName || mainAcc;
-                                    if (parseInt(bankAcct) === accountId || String(bankAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                    const bankAcct = bt.bankAccountId || bt.bankId || bt.bankName || mainAcc;
+                                    if (matchCashBankP(bankAcct)) {
                                         txns.push({
                                             date: mp.date,
                                             ref: 'س.ص.م-' + mp.id,
                                             note: bt.statement || item.statement || mp.description || 'مدفوعات تحويل مجمعة',
                                             in: 0,
-                                            out: parseNum(bt.amount)
+                                            out: parseNum(bt.amount) * mpFx
                                         });
                                     }
                                 });
@@ -648,8 +668,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             if (pms.includes('cheque') && parseNum(item.chequeAmount) > 0) {
                                 const cheques = (item.cheques && item.cheques.length > 0) ? item.cheques : [{ amount: item.chequeAmount, chequeBank: item.chequeBank, chequeNo: item.chequeNo || item.checkNo, statement: item.chequeStatement || '' }];
                                 cheques.forEach(ch => {
-                                    const chequeAcct = ch.chequeBank || mainAcc;
-                                    if (parseInt(chequeAcct) === accountId || String(chequeAcct).replace(/^(safe|bank)-/, '') == accountId) {
+                                    const chequeAcct = ch.bankAccountId || ch.chequeBank || mainAcc;
+                                    if (matchCashBankP(chequeAcct)) {
                                         txns.push({
                                             date: mp.date,
                                             ref: 'س.ص.م-' + mp.id,

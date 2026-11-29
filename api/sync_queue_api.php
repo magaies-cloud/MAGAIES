@@ -28,6 +28,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../db_bridge.php';
 
+if (session_status() === PHP_SESSION_NONE) @session_start();
+$sqAuthed = !empty($_SESSION['user']) || !empty($_SESSION['user_id']) || !empty($_SESSION['admin_id']) || !empty($_SESSION['saas_token']);
+if (!$sqAuthed) {
+    $sqTok = '';
+    $sqHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if (preg_match('/Bearer\s+(\S+)/i', $sqHdr, $m)) $sqTok = trim($m[1]);
+    if ($sqTok === '' && !empty($_COOKIE['saas_token'])) $sqTok = trim((string)$_COOKIE['saas_token']);
+    if ($sqTok !== '' && isset($pdo)) {
+        try {
+            $stS = $pdo->prepare("SELECT tenant_id FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended') LIMIT 1");
+            $stS->execute([$sqTok]);
+            if ($rS = $stS->fetch(PDO::FETCH_ASSOC)) { $sqAuthed = true; $GLOBAL_TENANT_ID = (int)$rS['tenant_id']; }
+        } catch (Throwable $e) {}
+    }
+}
+if (!$sqAuthed) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+    exit;
+}
+
 function ensureSyncInfrastructure($pdo) {
     static $initialized = false;
     if ($initialized) return;
@@ -527,10 +548,11 @@ try {
         $entityFilter = $_GET['entity_name'] ?? null;
         $limit = min(100, max(1, intval($_GET['limit'] ?? 50)));
 
-        $sql = "SELECT `id`, `entity_name`, `record_id`, `operation`, `payload`, `status`, `retry_count`, `created_at`, `synced_at` 
-                FROM `sync_queue` WHERE (JSON_UNQUOTE(JSON_EXTRACT(`payload`, '$.tenant_id')) = :tid OR `payload` LIKE :tidLike)";
-        $pullTenantId = intval($_GET['tenant_id'] ?? ($GLOBAL_TENANT_ID ?: 1));
-        $params = [':tid' => (string)$pullTenantId, ':tidLike' => '%"tenant_id":' . $pullTenantId . '%'];
+        $pullTenantId = (int)($GLOBAL_TENANT_ID ?: 0);
+        if ($pullTenantId <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Invalid tenant']); exit; }
+        $sql = "SELECT `id`, `entity_name`, `record_id`, `operation`, `payload`, `status`, `retry_count`, `created_at`, `synced_at`
+                FROM `sync_queue` WHERE CAST(JSON_UNQUOTE(JSON_EXTRACT(`payload`, '$.tenant_id')) AS UNSIGNED) = :tid";
+        $params = [':tid' => $pullTenantId];
 
         if (!empty($statusFilter)) {
             $sql .= " AND `status` = :status";

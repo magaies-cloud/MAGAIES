@@ -384,6 +384,31 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
     if ($endpoint === 'wa-proxy' || $endpoint === 'wa-tenant' || $endpoint === 'wa') {
         $endpoint = 'status';
     }
+    // Security guard: require valid authenticated user or SaaS admin token for privileged WhatsApp operations
+    $waPrivileged = in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'send', 'send-media', 'send-file', 'ocr', 'qr', 'restart', 'reset', 'delete-session'], true);
+    if ($waPrivileged && !isLocalLaptopEnvironment()) {
+        $waAuthHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        $waTok = '';
+        if (preg_match('/Bearer\s(\S+)/', $waAuthHdr, $wm)) $waTok = $wm[1];
+        elseif (!empty($_COOKIE['saas_token'])) $waTok = $_COOKIE['saas_token'];
+        elseif (!empty($_GET['token'])) $waTok = $_GET['token'];
+        $waSaasSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
+        $waAuthorized = ($waTok !== '' && hash_equals((string)$waSaasSec, (string)$waTok));
+        if (!$waAuthorized && $waTok !== '') {
+            try {
+                $stWa = $pdo->prepare("SELECT id, role FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
+                $stWa->execute([$waTok]);
+                $waU = $stWa->fetch(PDO::FETCH_ASSOC);
+                if ($waU) {
+                    $isAdminOnly = in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'restart', 'reset', 'delete-session'], true);
+                    $waAuthorized = !$isAdminOnly || in_array(strtolower((string)$waU['role']), ['admin', 'super_admin', 'owner', 'manager'], true);
+                }
+            } catch (Throwable $e) {}
+        }
+        if (!$waAuthorized) {
+            jsonResponse(['success' => false, 'error' => 'Unauthorized WhatsApp endpoint access'], 401);
+        }
+    }
     
     // Build query params for target NodeJS service
     $queryParams = $_GET;
@@ -757,6 +782,16 @@ if ($resource === 'tenant-exchange-rate') {
         jsonResponse(['success' => true, 'payload' => $payload]);
     }
     if ($method === 'POST') {
+        if (!isLocalLaptopEnvironment()) {
+            $rxAuth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+            $rxTok = '';
+            if (preg_match('/Bearer\s(\S+)/', $rxAuth, $rxm)) $rxTok = $rxm[1];
+            elseif (!empty($_COOKIE['saas_token'])) $rxTok = $_COOKIE['saas_token'];
+            if ($rxTok === '') jsonResponse(['success' => false, 'error' => 'Unauthorized exchange rate write'], 401);
+            $stRx = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
+            $stRx->execute([$rxTok]);
+            if (!$stRx->fetchColumn()) jsonResponse(['success' => false, 'error' => 'Invalid session token'], 401);
+        }
         $payload = $input['payload'] ?? $input ?? null;
         if (is_array($payload)) {
             $newRate = (float)($payload['rateUSD'] ?? ($payload['current'] ?? ($payload['rate'] ?? 0)));
@@ -1489,7 +1524,10 @@ if ($resource === 'report-layout') {
     }
     
     if ($method === 'POST') {
-        $reportKey = trim($input['reportKey'] ?? '');
+        if (!isLocalLaptopEnvironment() && $layoutTenantId === 'default') {
+            jsonResponse(['error' => 'Unauthorized layout write'], 401);
+        }
+        $reportKey = preg_replace('/[^a-zA-Z0-9_.:-]/', '', trim((string)($input['reportKey'] ?? '')));
         $layoutData = $input['layout'] ?? null;
         $perUserOnly = !empty($input['perUser']);
         if (empty($reportKey) || $layoutData === null) {
@@ -1504,7 +1542,6 @@ if ($resource === 'report-layout') {
             $defGlobalKey = 'report_layout_default_' . $reportKey;
             $stmt->execute([$defGlobalKey, $val, $val]);
         }
-        $stmt->execute([$reportKey, $val, $val]);
         
         jsonResponse(['success' => true]);
     }
@@ -1579,7 +1616,11 @@ if (preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
     $token = $_COOKIE['saas_token'];
 }
 
-if (empty($token) && (isLocalLaptopEnvironment() || !empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']))) {
+$validLocalForward = !empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && (
+    isLocalLaptopEnvironment() ||
+    (!empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET']) && hash_equals((string)(defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026')), (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET']))
+);
+if (empty($token) && (isLocalLaptopEnvironment() || $validLocalForward)) {
     $token = 'offline_token_fallback';
 }
 
@@ -1851,16 +1892,17 @@ if ($token === $saasSecret) {
         exit;
     }
 } else {
-    // Validate normal user token and get tenant_id
+    // Validate normal user token and get tenant_id (strictly reject suspended/disabled/deleted users)
     $session = false;
+    $userActiveClause = "(status IS NULL OR LOWER(status) NOT IN ('suspended','inactive','disabled','blocked')) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')), 'active')) NOT IN ('suspended','inactive','disabled','blocked')";
     if (!empty($token) && strpos($token, 'offline_token_') !== 0) {
-        $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, token_expires_at FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended')");
+        $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, role, token_expires_at FROM users WHERE token = ? AND {$userActiveClause}");
         $stmt->execute([$token]);
         $session = $stmt->fetch();
     }
 
     if (!$session && !empty($_COOKIE['saas_token']) && $_COOKIE['saas_token'] !== $token && strpos($_COOKIE['saas_token'], 'offline_token_') !== 0) {
-        $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, token_expires_at FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended')");
+        $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, role, token_expires_at FROM users WHERE token = ? AND {$userActiveClause}");
         $stmt->execute([$_COOKIE['saas_token']]);
         $session = $stmt->fetch();
     }
@@ -1908,8 +1950,8 @@ if ($token === $saasSecret) {
         }
         $tenant_id = $session['tenant_id'];
         $userId = $session['user_id'] ?? null;
-    } elseif ((strpos($token, 'offline_token_') === 0 || isLocalLaptopEnvironment()) && (isLocalLaptopEnvironment() || !empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']))) {
-        // Strictly resolve the explicit tenant for an offline session or local-to-cloud mirror
+    } elseif ((strpos($token, 'offline_token_') === 0 || isLocalLaptopEnvironment()) && (isLocalLaptopEnvironment() || !empty($validLocalForward))) {
+        // Strictly resolve the explicit tenant for an offline session or verified local-to-cloud mirror
         $explicitTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? ($_COOKIE['mg_tenant_id'] ?? 0))));
         if ($explicitTid <= 0 && !empty($_SERVER['HTTP_X_TENANT_SUBDOMAIN'])) {
             try {
@@ -1918,7 +1960,7 @@ if ($token === $saasSecret) {
                 $explicitTid = (int)$stSub->fetchColumn();
             } catch (Throwable $e) {}
         }
-        if ($explicitTid <= 0 && (!empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) || isLocalLaptopEnvironment())) {
+        if ($explicitTid <= 0 && (!empty($validLocalForward) || isLocalLaptopEnvironment())) {
             $explicitTid = 12;
         }
         if ($explicitTid > 0) {

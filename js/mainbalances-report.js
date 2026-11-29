@@ -1039,7 +1039,7 @@ function runReport(isAutoInit = false) {
         p.lastDate = balRes.lastDate;
     });
 
-    if (ccFilter === 'ALL') {
+    if (ccFilter === 'ALL' && postedFilter === 'ALL') {
         try {
             const getTK = window.getTenantKey || ((k) => k);
             const balByType = { CUST: new Map(), SUPP: new Map(), BANK: new Map(), SAFE: new Map(), EXP: new Map() };

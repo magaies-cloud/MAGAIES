@@ -339,6 +339,13 @@ try {
                     iconBox.style.background = 'rgba(239,68,68,0.2)';
                     document.getElementById('resTitle').textContent = 'تنبيه: إشعار مكرر مسجل مسبقاً!';
                     document.getElementById('resMessage').textContent = 'رقم العملية المصرفية المرسل مسجل ومعتمد مسبقاً في النظام المالي.';
+                } else if (['rejected', 'invalid', 'failed', 'fraud_rejected', 'error'].includes(String(data.status || '').toLowerCase()) || (!data.voucher_no && data.approval_mode !== 'review_first' && data.approval_mode !== 'session_review' && data.status !== 'pending_review' && data.issue_reason)) {
+                    const iconBox = document.getElementById('resIconBox');
+                    iconBox.textContent = '❌';
+                    iconBox.style.borderColor = '#ef4444';
+                    iconBox.style.background = 'rgba(239,68,68,0.2)';
+                    document.getElementById('resTitle').textContent = 'تعذّر اعتماد الإشعار!';
+                    document.getElementById('resMessage').textContent = data.message || data.error || data.issue_reason || 'الإشعار غير مكتمل أو مرفوض من نظام التحقق.';
                 } else if (data.voucher_no) {
                     document.getElementById('resVoucherRow').style.display = 'block';
                     document.getElementById('resVoucherNo').textContent = data.voucher_no;

@@ -10,27 +10,23 @@ $pdo = getDBConnection();
 
 $report_data = [];
 try {
-    $stmt = $pdo->query("SELECT * FROM purchase_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}' AND status_val = 'pending' LIMIT 5");
-    $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($purchases as $p) {
-        $data = json_decode($p['data'], true);
-        if ($data) {
-            $report_data[] = [
-                'order_no' => $data['invoiceNo'] ?? 'PO',
-                'supplier_name' => $data['supplierName'] ?? 'ظ…ظˆط±ط¯',
-                'expected_date' => $data['date'] ?? date('Y-m-d', strtotime('+7 days')),
-                'status' => 'ظ‚ظٹط¯ ط§ظ„ط´ط­ظ†'
-            ];
-        }
+    require_once __DIR__ . '/api/stock_ledger_lib.php';
+    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    sl_ensure_fresh($pdo, $tenant);
+    $st = $pdo->prepare("SELECT doc_no, MAX(party) AS supplier_name, MAX(mv_date) AS mv_date,
+        ROUND(SUM(qty_base), 2) AS pending_qty, COUNT(*) AS lines_cnt
+        FROM stock_movements WHERE tenant_id = ? AND bucket = 'pending_in'
+        GROUP BY doc_no ORDER BY mv_date DESC LIMIT 30");
+    $st->execute([$tenant]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $report_data[] = [
+            'order_no' => $r['doc_no'],
+            'supplier_name' => $r['supplier_name'] ?: 'مورد',
+            'expected_date' => $r['mv_date'] ?: date('Y-m-d'),
+            'status' => 'قيد الاستلام (' . number_format((float)$r['pending_qty'], 2) . ')'
+        ];
     }
 } catch (Exception $e) {}
-
-if (empty($report_data)) {
-    $report_data = [
-        ['order_no' => 'PO-2026-08', 'supplier_name' => 'ظ…طµظ†ط¹ ط§ظ„ط£ط³ط¹ط¯ ظ„ظ„ط­ط¯ظٹط¯', 'expected_date' => date('Y-m-d', strtotime('+3 days')), 'status' => 'ظ‚ظٹط¯ ط§ظ„ط§ط³طھظٹط±ط§ط¯'],
-        ['order_no' => 'PO-2026-11', 'supplier_name' => 'ط´ط±ظƒط© ط£ط³ظ…ظ†طھ ط¹ط·ط¨ط±ط©', 'expected_date' => date('Y-m-d', strtotime('+5 days')), 'status' => 'طھط­طھ ط§ظ„ظ†ظ‚ظ„']
-    ];
-}
 
 // ط­ط³ط§ط¨ ط¹ط¯ط¯ ط§ظ„ط­ط§ظ„ط§طھ
 $import_count = 0;

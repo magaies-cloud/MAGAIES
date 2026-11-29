@@ -39,13 +39,20 @@ function runLiveForensicAnomalyScan(PDO $pdo, int $tid): array {
         'credit_breaches' => 0, 'fx_anomalies' => 0, 'dup_refs' => 0
     ];
 
-    // A) Double-entry GL balance check
+    // A) Double-entry GL balance check (reads actual JSON debit/credit fields in gl_entries)
     try {
-        $st = $pdo->prepare("SELECT COALESCE(SUM(debit),0) AS d, COALESCE(SUM(credit),0) AS c FROM gl_entries WHERE tenant_id = ?");
+        $st = $pdo->prepare("SELECT data FROM gl_entries WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
         $st->execute([$tid]);
-        if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-            $metrics['gl_debit'] = round((float)$r['d'], 2);
-            $metrics['gl_credit'] = round((float)$r['c'], 2);
+        $totD = 0.0; $totC = 0.0;
+        while ($gr = $st->fetch(PDO::FETCH_ASSOC)) {
+            $gd = json_decode($gr['data'] ?? '', true);
+            if (!is_array($gd) || !empty($gd['deleted'])) continue;
+            $totD += (float)($gd['debit'] ?? ($gd['debit_val'] ?? 0));
+            $totC += (float)($gd['credit'] ?? ($gd['credit_val'] ?? 0));
+        }
+        if ($totD > 0 || $totC > 0) {
+            $metrics['gl_debit'] = round($totD, 2);
+            $metrics['gl_credit'] = round($totC, 2);
             $metrics['gl_diff'] = round(abs($metrics['gl_debit'] - $metrics['gl_credit']), 2);
             if ($metrics['gl_diff'] > 1.0) {
                 $anomalies[] = [

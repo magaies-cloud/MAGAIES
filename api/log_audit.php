@@ -1,7 +1,27 @@
 <?php
 require_once __DIR__ . '/db.php';
-
 header('Content-Type: application/json; charset=utf-8');
+if (session_status() === PHP_SESSION_NONE) @session_start();
+
+$isAuditAuthed = !empty($_SESSION['user']) || !empty($_SESSION['user_id']) || !empty($_SESSION['admin_id']) || !empty($_SESSION['saas_token']);
+if (!$isAuditAuthed) {
+    $aTok = '';
+    $aHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if (preg_match('/Bearer\s+(\S+)/i', $aHdr, $m)) $aTok = trim($m[1]);
+    if ($aTok === '' && !empty($_COOKIE['saas_token'])) $aTok = trim((string)$_COOKIE['saas_token']);
+    if ($aTok !== '' && isset($pdo)) {
+        try {
+            $st = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended') LIMIT 1");
+            $st->execute([$aTok]);
+            if ($st->fetch()) $isAuditAuthed = true;
+        } catch (Throwable $e) {}
+    }
+}
+if (!$isAuditAuthed) {
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'message' => 'Authentication required']);
+    exit;
+}
 
 $input = file_get_contents('php://input');
 $data = $input ? json_decode($input, true) : null;

@@ -3430,11 +3430,14 @@ function applyGroupedVoucherEffect(voucher, isRevert = false) {
     const mainAccIdFallback = voucher.mainAccount || (type === 'payment' ? voucher.fromAccount : voucher.toAccount);
 
     // Update Items Accounts & Specific Payment Sources
+    const vCurr = String(voucher.currency || 'SDG').toUpperCase();
+    const vRate = parseFloat(voucher.exchangeRate || voucher.rate || 1) || 1;
+    const fxMult = (vCurr !== 'SDG' && vRate > 1) ? vRate : 1;
     if (voucher.items && Array.isArray(voucher.items)) {
         voucher.items.forEach(item => {
             const itemAccId = item.account;
             if (!itemAccId) return;
-            const itemAmt = (parseFloat(item.amount) || 0) * multiplier;
+            const itemAmt = (parseFloat(item.amount) || 0) * fxMult * multiplier;
             
             // 1. Process Destination (Supplier/Customer/Expense)
             let destEffect = 0;
@@ -3449,23 +3452,20 @@ function applyGroupedVoucherEffect(voucher, isRevert = false) {
             }
             applyBalanceChange(itemAccId, destEffect);
 
-            // 2. Process Sources (Cash/Bank/Cheque)
-            // In Payment: source loses money (-)
-            // In Receipt: source gains money (+)
+            // 2. Process Sources (Cash/Bank/Cheque) — supports both positive apply (+1) and negative revert (-1)
             const sourceEffectMultiplier = (type === 'payment') ? -1 : 1;
             
             // Cash
-            const cashAmt = (parseFloat(item.cashAmount) || 0) * multiplier;
-            if (cashAmt > 0) {
+            const cashAmt = (parseFloat(item.cashAmount) || 0) * fxMult * multiplier;
+            if (Math.abs(cashAmt) > 0.0001) {
                 const sourceAcc = item.cashSafe || mainAccIdFallback;
                 applyBalanceChange(sourceAcc, cashAmt * sourceEffectMultiplier);
             }
             
             // Bank Transfers
-            const bankAmt = (parseFloat(item.bankAmount) || 0) * multiplier;
-            if (bankAmt > 0) {
+            const bankAmt = (parseFloat(item.bankAmount) || 0) * fxMult * multiplier;
+            if (Math.abs(bankAmt) > 0.0001) {
                 let sourceAcc = mainAccIdFallback;
-                // Try to find the specific bank by name
                 if (item.bankTransfers && item.bankTransfers.length > 0) {
                     const bName = item.bankTransfers[0].bankName;
                     if (bName) {
@@ -3479,13 +3479,12 @@ function applyGroupedVoucherEffect(voucher, isRevert = false) {
             }
             
             // Cheques
-            const chequeAmt = (parseFloat(item.chequeAmount) || 0) * multiplier;
-            if (chequeAmt > 0) {
+            const chequeAmt = (parseFloat(item.chequeAmount) || 0) * fxMult * multiplier;
+            if (Math.abs(chequeAmt) > 0.0001) {
                 let sourceAcc = mainAccIdFallback;
-                // Cheques usually hit main bank or stay as notes, fallback to main account for local balance
                 applyBalanceChange(sourceAcc, chequeAmt * sourceEffectMultiplier);
             }
-            if (cashAmt === 0 && bankAmt === 0 && chequeAmt === 0 && itemAmt !== 0 && mainAccIdFallback) {
+            if (Math.abs(cashAmt) < 0.0001 && Math.abs(bankAmt) < 0.0001 && Math.abs(chequeAmt) < 0.0001 && Math.abs(itemAmt) > 0.0001 && mainAccIdFallback) {
                 applyBalanceChange(mainAccIdFallback, itemAmt * sourceEffectMultiplier);
             }
         });

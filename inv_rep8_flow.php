@@ -9,46 +9,17 @@ require_once 'db_bridge.php';
 $pdo = getDBConnection();
 
 try {
-    $stmt = $pdo->query("SELECT date_val, COUNT(*) as cnt FROM sales_invoices WHERE tenant_id = '{$GLOBAL_TENANT_ID}' GROUP BY date_val ORDER BY date_val DESC LIMIT 10");
-    $dates = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    $report_data = [];
-    foreach ($dates as $d) {
-        $date = $d['date_val'];
-        
-        $in_qty = 0;
-        $pstmt = $pdo->prepare("SELECT data FROM purchase_invoices WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (date_val = ? AND status_val = 'confirmed')");
-        $pstmt->execute([$date]);
-        while ($row = $pstmt->fetch()) {
-            $data = json_decode($row['data'], true);
-            foreach ($data['items'] ?? [] as $item) {
-                $in_qty += (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-            }
-        }
-        
-        $out_qty = 0;
-        $sstmt = $pdo->prepare("SELECT data FROM sales_invoices WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (date_val = ? AND status_val = 'delivered')");
-        $sstmt->execute([$date]);
-        while ($row = $sstmt->fetch()) {
-            $data = json_decode($row['data'], true);
-            foreach ($data['items'] ?? [] as $item) {
-                $out_qty += (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-            }
-        }
-        
-        $report_data[] = [
-            'flow_date' => $date,
-            'inbound_qty' => $in_qty,
-            'outbound_qty' => $out_qty,
-            'net_flow' => $in_qty - $out_qty
-        ];
-    }
-    
-    if (empty($report_data)) {
-        $report_data = [
-            ['flow_date' => date('Y-m-d'), 'inbound_qty' => 500, 'outbound_qty' => 350, 'net_flow' => 150],
-            ['flow_date' => date('Y-m-d', strtotime('-1 day')), 'inbound_qty' => 1200, 'outbound_qty' => 900, 'net_flow' => 300]
-        ];
-    }
+    require_once __DIR__ . '/api/stock_ledger_lib.php';
+    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    sl_ensure_fresh($pdo, $tenant);
+    $st = $pdo->prepare("SELECT mv_date AS flow_date,
+        ROUND(SUM(CASE WHEN qty_base > 0 THEN qty_base ELSE 0 END), 2) AS inbound_qty,
+        ROUND(SUM(CASE WHEN qty_base < 0 THEN ABS(qty_base) ELSE 0 END), 2) AS outbound_qty,
+        ROUND(SUM(qty_base), 2) AS net_flow
+        FROM stock_movements WHERE tenant_id = ? AND bucket = 'actual' AND mv_date IS NOT NULL
+        GROUP BY mv_date ORDER BY mv_date DESC LIMIT 15");
+    $st->execute([$tenant]);
+    $report_data = $st->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {
     $report_data = [];
 }

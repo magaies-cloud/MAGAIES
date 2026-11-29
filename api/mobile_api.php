@@ -849,16 +849,19 @@ try {
             // 13. Real Alert Logs & Audit Logs (التنبيهات وسجل الرقابة الحقيقي)
             $realAlerts = [];
             try {
-                $stmtAlerts = $pdo->prepare("SELECT id, data, created_at FROM alert_logs WHERE tenant_id = ? ORDER BY id DESC LIMIT 15");
+                $stmtAlerts = $pdo->prepare("SELECT id, rule_key, severity, message, screen_file, created_at FROM alert_logs WHERE tenant_id = ? ORDER BY id DESC LIMIT 20");
                 $stmtAlerts->execute([$tenant_id]);
                 while ($al = $stmtAlerts->fetch(PDO::FETCH_ASSOC)) {
-                    $ad = !empty($al['data']) ? json_decode($al['data'], true) : [];
+                    $sevRaw = strtoupper(trim((string)($al['severity'] ?? 'YELLOW')));
+                    $sev = ($sevRaw === 'RED' || $sevRaw === 'CRITICAL') ? 'critical' : (($sevRaw === 'GREEN' || $sevRaw === 'INFO') ? 'info' : 'warning');
                     $realAlerts[] = [
                         'id' => 'ALT-' . $al['id'],
-                        'title' => $ad['title'] ?? ($ad['type'] ?? 'تنبيه تشغيلي من القاعدة'),
-                        'message' => $ad['message'] ?? ($ad['description'] ?? ($ad['details'] ?? 'حركة مسجلة في النظام')),
-                        'severity' => $ad['severity'] ?? ($ad['level'] ?? 'warning'),
-                        'time' => date('Y-m-d H:i', strtotime($al['created_at']))
+                        'rule_key' => $al['rule_key'] ?? '',
+                        'title' => $al['rule_key'] ? ('تنبيه: ' . $al['rule_key']) : 'تنبيه تشغيلي من القاعدة',
+                        'message' => $al['message'] ?? 'حركة مسجلة في النظام',
+                        'screen' => $al['screen_file'] ?? '',
+                        'severity' => $sev,
+                        'time' => !empty($al['created_at']) ? date('Y-m-d H:i', strtotime($al['created_at'])) : date('Y-m-d H:i')
                     ];
                 }
             } catch (Exception $e) {}

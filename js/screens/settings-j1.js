@@ -2098,7 +2098,7 @@
                 }
 
                 let payloadStore = data;
-                if (data.magaiees_backup_v2 || data.isProtected || data.pinHash) {
+                if (data.magaiees_backup_v3 || data.magaiees_backup_v2 || data.isProtected || data.pinHash) {
                     if (data.isProtected && data.pinHash) {
                         const refCode = data.refCode || '';
                         const enteredPin = await promptCustomPin({

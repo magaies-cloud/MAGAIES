@@ -84,7 +84,9 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             var ua = navigator.userAgent || '';
             var isLaptop = /Windows NT|Macintosh|X11; Linux x86_64|CrOS/i.test(ua) && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua);
             var defaultTarget = isLaptop ? 'magaiees_unified_dashboard.php?force_desktop=1' : 'mobile-dashboard.php';
-            window.location.replace(ssoParams.get('redirect') || defaultTarget);
+            var rawRedirect = String(ssoParams.get('redirect') || '').trim();
+            var safeRedirect = (rawRedirect && /^[a-zA-Z0-9_\-\/\.\?\=&%#]+$/.test(rawRedirect) && !/^(https?:|\/\/|\\\\|javascript:|data:)/i.test(rawRedirect) && rawRedirect.indexOf('..') === -1) ? rawRedirect : defaultTarget;
+            window.location.replace(safeRedirect);
         }
     } catch (e) {}
 })();

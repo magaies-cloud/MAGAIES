@@ -10,23 +10,25 @@ $pdo = getDBConnection();
 
 $report_data = [];
 try {
-    $stmt = $pdo->query("SELECT * FROM sales_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}' ORDER BY id DESC LIMIT 10");
-    $sales = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    foreach ($sales as $s) {
-        $data = json_decode($s['data'], true);
-        if ($data) {
-            $inv_no = $data['invoiceNo'] ?? 'INV';
-            $cust = $data['customerName'] ?? 'ط¹ظ…ظٹظ„';
-            $status = $s['status_val'] ?? ($data['status'] ?? 'pending');
-            $rate = ($status === 'delivered') ? 100 : 0;
-            
-            $report_data[] = [
-                'invoice_no' => $inv_no,
-                'customer_name' => $cust,
-                'status' => $status,
-                'fulfillment_pct' => $rate
-            ];
-        }
+    require_once __DIR__ . '/api/stock_ledger_lib.php';
+    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    sl_ensure_fresh($pdo, $tenant);
+    $st = $pdo->prepare("SELECT COALESCE(parent_no, doc_no) AS inv_no, MAX(party) AS customer_name, MAX(mv_date) AS last_dt,
+        SUM(CASE WHEN bucket='actual' AND qty_base < 0 THEN ABS(qty_base) ELSE 0 END) AS del_qty,
+        SUM(CASE WHEN bucket='reserved' THEN ABS(qty_base) ELSE 0 END) AS rem_qty
+        FROM stock_movements WHERE tenant_id = ? AND mv_type IN ('sale','gdn','reserved')
+        GROUP BY COALESCE(parent_no, doc_no) ORDER BY last_dt DESC LIMIT 30");
+    $st->execute([$tenant]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $del = (float)$r['del_qty']; $rem = (float)$r['rem_qty']; $tot = $del + $rem;
+        $pct = $tot > 0 ? round(($del / $tot) * 100, 1) : 0;
+        $stLabel = $rem <= 0.0001 && $del > 0 ? 'delivered' : ($del > 0 ? 'partial' : 'pending');
+        $report_data[] = [
+            'invoice_no' => $r['inv_no'],
+            'customer_name' => $r['customer_name'] ?: 'عميل',
+            'status' => $stLabel,
+            'fulfillment_pct' => $pct
+        ];
     }
 } catch (Exception $e) {}
 

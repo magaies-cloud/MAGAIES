@@ -226,6 +226,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
     <!-- Required for DBReady and IndexedDB -->
     <script defer src="js/localforage.min.js"></script>
+    <script defer src="js/coa-global-bridge.js?v=<?php echo @filemtime('js/coa-global-bridge.js') ?: 1; ?>"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script>
         document.addEventListener('DBReady', () => {
@@ -254,12 +255,22 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 if (dr === 0 && cr === 0) return;
                 
                 if (rawAcc.startsWith('revenue-') || rawAcc === 'exp-sales-discounts' || name.includes('مبيعات') || name.includes('إيراد') || name.includes('ايراد')) {
-                    if (!revenueAccounts[labelAcc]) revenueAccounts[labelAcc] = 0;
-                    revenueAccounts[labelAcc] += (cr - dr);
+                    if (rawAcc === 'exp-cogs' || name.includes('تكلفة')) {
+                        const cogsLbl = rawAcc === 'exp-cogs' ? 'تكلفة البضاعة المباعة (جرد مستمر)' : labelAcc;
+                        if (!cogsAccounts[cogsLbl]) cogsAccounts[cogsLbl] = 0;
+                        cogsAccounts[cogsLbl] += (dr - cr);
+                    } else {
+                        if (!revenueAccounts[labelAcc]) revenueAccounts[labelAcc] = 0;
+                        revenueAccounts[labelAcc] += (cr - dr);
+                    }
                 } 
-                else if (rawAcc === 'exp-purchases' || rawAcc === 'rev-purchase-discounts' || name.includes('مشتريات') || name.includes('تكلفة')) {
-                    if (!cogsAccounts[labelAcc]) cogsAccounts[labelAcc] = 0;
-                    cogsAccounts[labelAcc] += (dr - cr);
+                else if (rawAcc === 'exp-cogs' || rawAcc === 'rev-purchase-discounts' || rawAcc === 'exp-inventory-adjustments' || name.includes('تكلفة')) {
+                    const cogsLbl = rawAcc === 'exp-cogs' ? 'تكلفة البضاعة المباعة (جرد مستمر)' : labelAcc;
+                    if (!cogsAccounts[cogsLbl]) cogsAccounts[cogsLbl] = 0;
+                    cogsAccounts[cogsLbl] += (dr - cr);
+                }
+                else if (rawAcc === 'act-inventory' || rawAcc === 'exp-purchases') {
+                    // Inventory asset purchases stay on Balance Sheet until sold via exp-cogs
                 }
                 else if (rawAcc.startsWith('exp-') || name.includes('مصروف') || name.includes('راتب') || name.includes('رواتب') || name.includes('أجور') || name.includes('كهرباء') || name.includes('ايجار') || name.includes('إيجار') || name.includes('نثريات')) {
                     if (!expenseAccounts[labelAcc]) expenseAccounts[labelAcc] = 0;

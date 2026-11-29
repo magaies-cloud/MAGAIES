@@ -544,8 +544,8 @@ class WhatsAppClient {
                                     this.pendingBrokerModeByJid.delete(jid);
                                 }
 
-                                // Check if user sent standalone "ع" / "عرض" or "م" / "مطلوب" / "ط" / "طلب" header to open a 2-minute follow-up window
-                                if (!isBotReplyTxt && !isBrokerImg && /^(?:ع|عرض|العرض|عروض\s*اسعار|عرض\s*اسعار|عرض\s*أسعار|م|ط|طلب|الطلب|طلبية|الطلبية|طلبيه|الطلبيه|طلب\s*شراء|مطلوب|المطلوب|بورصة|للبيع)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                // Standalone "ع" / "ط" queries live bourse offers/orders from market_broker_ticker.php; other headers open a 2-minute follow-up window
+                                if (!isBotReplyTxt && !isBrokerImg && /^(?:عرض|العرض|عروض\s*اسعار|عرض\s*اسعار|عرض\s*أسعار|م|طلب|الطلب|طلبية|الطلبية|طلبيه|الطلبيه|طلب\s*شراء|مطلوب|المطلوب|بورصة|للبيع)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^(?:م|ط|طلب|الطلب|طلبية|الطلبية|طلبيه|الطلبيه|مطلوب|المطلوب)/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
@@ -1447,7 +1447,7 @@ class WhatsAppClient {
 
                 if (data.status === 'duplicate_rejected') {
                     duplicateReceipts.push(data);
-                } else if (data.approval_mode === 'review_first' || data.issue_reason === 'awaiting_posting_approval') {
+                } else if (data.approval_mode === 'review_first' || data.approval_mode === 'session_review' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval' || data.issue_reason === 'session_review') {
                     reviewHoldReceipts.push(data);
                 } else if (data.voucher_no && Number(data.amount) > 0) {
                     postedReceipts.push(data);
@@ -3906,12 +3906,12 @@ app.use((err, req, res, next) => {
 //  STARTUP
 // ═══════════════════════════════════════════════════════════════
 
-// Clean stale uploads
+// Clean ONLY transient WhatsApp temp files — NEVER delete market_broker_* or blacklist JSON files!
 try {
     if (fs.existsSync(UPLOADS_DIR)) {
-        const stale = fs.readdirSync(UPLOADS_DIR);
+        const stale = fs.readdirSync(UPLOADS_DIR).filter(f => /^wa_tmp_|^temp_media_/i.test(f));
         stale.forEach(f => { try { fs.unlinkSync(path.join(UPLOADS_DIR, f)); } catch (_) {} });
-        if (stale.length) log('STARTUP', `Cleaned ${stale.length} stale uploads`);
+        if (stale.length) log('STARTUP', `Cleaned ${stale.length} transient WhatsApp temp files`);
     }
 } catch (_) {}
 
@@ -3920,8 +3920,8 @@ const server = app.listen(PORT, () => {
     log('STARTUP', `📁 Auth: ${AUTH_BASE_DIR}`);
     log('STARTUP', `📦 Node ${process.version} | ${process.platform}/${process.arch}`);
 
-    // Auto-discover and connect any saved WhatsApp sessions on disk
-    const allowStartupConnect = true;
+    // Auto-discover and connect saved WhatsApp sessions ONLY on Linux cloud hub (prevents 440 conflict from Windows laptop)
+    const allowStartupConnect = (process.platform !== 'win32') || (process.env.WA_FORCE_LOCAL_CONNECT === '1');
     if (!allowStartupConnect) {
         log('STARTUP', '☁️ Running on Windows local laptop — skipping local Baileys auto-connect so 24/7 Cloud Hub (c.elsajana.com) retains exclusive connection.');
     } else {

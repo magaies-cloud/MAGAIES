@@ -44,6 +44,7 @@
             <button class="md-tab-btn tab-safes" onclick="openTab(event, 'tab-safes')"><span class="md-tab-icon">💰</span> الخزائن</button>
             <button class="md-tab-btn tab-items" onclick="openTab(event, 'tab-items')"><span class="md-tab-icon">📦</span> الأصناف</button>
             <button class="md-tab-btn tab-employees" onclick="openTab(event, 'tab-employees')"><span class="md-tab-icon">👤</span> الموظفين</button>
+            <button class="md-tab-btn tab-accounts" onclick="openTab(event, 'tab-accounts')"><span class="md-tab-icon">🌳</span> شجرة الحسابات</button>
             <button class="md-tab-btn tab-costcenters" onclick="openTab(event, 'tab-costcenters')">مراكز التكلفة</button>
             <button class="md-tab-btn tab-exit" onclick="goBackOrExit()"><span class="md-tab-icon">🚪</span> خروج</button>
         </aside>
@@ -1373,6 +1374,76 @@
                         <table class="pro-table">
                             <thead><tr><th>الاسم</th><th>الدور</th><th>الراتب الشهري</th><th>الرصيد الحالي</th><th>الهاتف</th><th>الحالة</th><th>الصلاحيات والإجراءات</th></tr></thead>
                             <tbody id="tab-employees-table"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-accounts" class="md-tab-content">
+                <div class="md-card">
+                    <div class="md-card-header" style="flex-wrap: wrap; gap: 10px;">
+                        <h3 class="md-card-title">🌳 شجرة الحسابات (Chart of Accounts)</h3>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <select id="account-type-filter" onchange="renderAccounts()" style="height:36px; border-radius:9px; padding:0 10px; font-weight:800;">
+                                <option value="all">الكل (5 تصنيفات)</option>
+                                <option value="asset">1 — الأصول</option>
+                                <option value="liability">2 — الالتزامات</option>
+                                <option value="equity">3 — حقوق الملكية</option>
+                                <option value="revenue">4 — الإيرادات</option>
+                                <option value="expense">5 — التكاليف والمصروفات</option>
+                            </select>
+                            <div class="input-group" style="width: 240px; position: relative; margin-bottom: 0;">
+                                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 1rem; pointer-events: none;">🔍</span>
+                                <input type="text" id="account-search-input" oninput="renderAccounts()" placeholder="بحث برقم أو اسم الحساب..." style="padding-right: 36px; height: 36px; border-radius: 9px;">
+                            </div>
+                            <button class="btn-add" onclick="openAccountForm()">+ إضافة حساب جديد</button>
+                        </div>
+                    </div>
+
+                    <div id="account-form" class="md-card" style="display: none;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                            <h4 style="margin:0;">بيانات الحساب المحاسبي</h4>
+                            <button class="btn-c3-cancel" id="btn-cancel-account" onclick="closeAccountForm()">✖ إلغاء</button>
+                        </div>
+                        <div class="form-grid">
+                            <input type="hidden" id="account-id">
+                            <div class="input-group"><label>كود الحساب *</label><input type="text" id="account-code" placeholder="مثال: 5205"></div>
+                            <div class="input-group"><label>اسم الحساب *</label><input type="text" id="account-name" placeholder="مثال: مصاريف دعاية وإعلان"></div>
+                            <div class="input-group"><label>الحساب الأب (كود)</label><input type="text" id="account-parent" placeholder="مثال: 5 أو 11"></div>
+                            <div class="input-group"><label>التصنيف الرئيسي *</label>
+                                <select id="account-type" onchange="if(this.value==='asset'||this.value==='expense'){document.getElementById('account-nature').value='debit';}else{document.getElementById('account-nature').value='credit';}">
+                                    <option value="asset">أصول (1)</option>
+                                    <option value="liability">التزامات (2)</option>
+                                    <option value="equity">حقوق ملكية (3)</option>
+                                    <option value="revenue">إيرادات (4)</option>
+                                    <option value="expense" selected>تكاليف ومصروفات (5)</option>
+                                </select>
+                            </div>
+                            <div class="input-group"><label>طبيعة الحساب</label>
+                                <select id="account-nature">
+                                    <option value="debit">مدين (Debit)</option>
+                                    <option value="credit">دائن (Credit)</option>
+                                </select>
+                            </div>
+                            <div class="input-group"><label>الرصيد الافتتاحي (ج.س)</label><input type="number" step="0.01" id="account-opening" value="0"></div>
+                            <div class="input-group"><label>نوع الحساب</label>
+                                <select id="account-isgroup">
+                                    <option value="0">حساب فرعي (يقبل القيود)</option>
+                                    <option value="1">حساب رئيسي تجميعي</option>
+                                </select>
+                            </div>
+                            <div class="input-group"><label>ملاحظات</label><input type="text" id="account-notes" placeholder="وصف مختصر للحساب..."></div>
+                        </div>
+                        <div class="md-c3-form-footer">
+                            <button type="button" class="btn-c3-save" onclick="saveAccount()">💾 حفظ الحساب</button>
+                            <button type="button" class="btn-c3-cancel" onclick="closeAccountForm()">✖ إلغاء</button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive" style="overflow-x: auto;">
+                        <table class="pro-table">
+                            <thead><tr><th>الكود</th><th>اسم الحساب</th><th>التصنيف</th><th>الطبيعة</th><th>الرصيد الافتتاحي</th><th>الرصيد الحالي</th><th>الإجراء</th></tr></thead>
+                            <tbody id="accounts-tbody"></tbody>
                         </table>
                     </div>
                 </div>

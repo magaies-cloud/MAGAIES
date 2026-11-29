@@ -460,21 +460,20 @@
     function applyTranslations() {
         const lang = getLang();
 
-        // Translate elements with data-i18n attribute
+        // Translate elements with data-i18n attribute (preserve non-ar/en languages via lang-6pack instead of forcing Arabic)
         document.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
             const entry = translations[key];
             if (entry) {
+                const txt = entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']);
                 if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
                     if (el.getAttribute('placeholder')) {
-                        el.setAttribute('placeholder', entry[lang] || entry['ar']);
+                        el.setAttribute('placeholder', txt);
                     } else {
-                        el.value = entry[lang] || entry['ar'];
+                        el.value = txt;
                     }
-                } else if (el.tagName === 'OPTION') {
-                    el.textContent = entry[lang] || entry['ar'];
                 } else {
-                    el.textContent = entry[lang] || entry['ar'];
+                    el.textContent = txt;
                 }
             }
         });
@@ -484,7 +483,7 @@
             const key = el.getAttribute('data-i18n-placeholder');
             const entry = translations[key];
             if (entry) {
-                el.setAttribute('placeholder', entry[lang] || entry['ar']);
+                el.setAttribute('placeholder', entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']));
             }
         });
 
@@ -493,7 +492,7 @@
             const key = el.getAttribute('data-i18n-title');
             const entry = translations[key];
             if (entry) {
-                el.setAttribute('title', entry[lang] || entry['ar']);
+                el.setAttribute('title', entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']));
             }
         });
 
@@ -503,7 +502,7 @@
             const key = titleEl.getAttribute('data-i18n');
             const entry = translations[key];
             if (entry) {
-                document.title = entry[lang] || entry['ar'];
+                document.title = entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']);
             }
         }
 
@@ -1477,30 +1476,6 @@
         ensureGoogleFontsAndFallbackCSS();
         applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), getSavedHierarchy());
         syncUIControls();
-        try {
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.includes('erp_settings_v1')) {
-                    const parsed = JSON.parse(localStorage.getItem(k) || '{}');
-                    if (parsed && parsed.smtpServer && parsed.smtpUser && parsed.smtpPass && parsed.smtpPass !== '********') {
-                        fetch('api_index.php?r=smtp_settings', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                payload: {
-                                    smtpServer: parsed.smtpServer,
-                                    smtpPort: parsed.smtpPort || '587',
-                                    smtpUser: parsed.smtpUser,
-                                    smtpPass: parsed.smtpPass,
-                                    backupEmail: parsed.backupEmail || ''
-                                }
-                            })
-                        }).catch(function(){});
-                        break;
-                    }
-                }
-            }
-        } catch (e) {}
     });
 
     window.addEventListener('storage', function(ev) {

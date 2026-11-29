@@ -1043,6 +1043,23 @@
                 formData.append('phone', phone);
                 formData.append('message', messageText);
 
+                // Attach visual PDF/PNG document when available in modal context or rendered preview
+                let attachedBlob = activeModalContext.attachmentBlob || ctxData.attachmentBlob || window.__lastWADocBlob || null;
+                let attachedName = activeModalContext.attachmentName || ctxData.attachmentName || ('document_' + (ctxData.invoiceNo || ctxData.voucherNo || ctxData.id || Date.now()) + '.png');
+                if (!attachedBlob && typeof window.html2canvas === 'function') {
+                    const previewNode = document.getElementById('erp-wa-doc-preview') || document.querySelector('#print-container, .invoice-paper, .voucher-paper');
+                    if (previewNode && previewNode.offsetWidth > 0 && previewNode.offsetHeight > 0) {
+                        try {
+                            const cvs = await window.html2canvas(previewNode, { scale: 1.5, useCORS: true, backgroundColor: '#ffffff' });
+                            attachedBlob = await new Promise(resolve => cvs.toBlob(resolve, 'image/png', 0.92));
+                        } catch (_) {}
+                    }
+                }
+                if (attachedBlob) {
+                    formData.append('file', attachedBlob, attachedName);
+                    formData.append('caption', messageText);
+                }
+
                 const res = await fetch(`api_index.php?r=wa-tenant&endpoint=send&userId=${encodeURIComponent(userId)}`, {
                     method: 'POST',
                     body: formData

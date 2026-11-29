@@ -1331,26 +1331,26 @@ $header_theme_class = "header-theme-inventory";
             purchases.unshift(adjVoucher);
             localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(purchases));
 
-            // Update erp_items_v1 & erp_inventory_v1 physical balances immediately
+            // Update erp_items_v1 & erp_inventory_v1 physical balances immediately using canonical warehouse ID
             try {
                 let allItems = getStorageList('erp_items_v1');
                 let invCache = getStorageList('erp_inventory_v1');
+                let whList = getStorageList('erp_warehouses_v1');
+                const matchedWh = whList.find(w => w && (String(w.id) === String(targetWh) || String(w.name).trim() === String(targetWh).trim()));
+                const targetWhId = matchedWh ? String(matchedWh.id) : String(targetWh);
                 adjustments.forEach(adj => {
                     let dbIt = allItems.find(i => i && String(i.id) === String(adj.itemId));
                     if (dbIt) {
-                        const prevTotal = parseFloat(dbIt.currentStock ?? dbIt.quantity ?? dbIt.qty ?? dbIt.stockQty ?? (typeof dbIt.stock === 'number' ? dbIt.stock : 0)) || 0;
-                        const newTotal = Math.max(0, prevTotal + adj.diffQty);
-                        if (dbIt.stock && typeof dbIt.stock === 'object' && !Array.isArray(dbIt.stock)) {
-                            dbIt.stock[targetWh] = adj.actualQty;
-                        } else {
-                            dbIt.stock = newTotal;
-                        }
+                        if (!dbIt.stock || typeof dbIt.stock !== 'object' || Array.isArray(dbIt.stock)) dbIt.stock = {};
+                        dbIt.stock[targetWhId] = adj.actualQty;
+                        if (targetWhId !== targetWh && dbIt.stock[targetWh] !== undefined) delete dbIt.stock[targetWh];
+                        const newTotal = Object.entries(dbIt.stock).reduce((s, [wk, v]) => wk === 'PENDING_RECEIPT' ? s : s + (parseFloat(v) || 0), 0);
                         dbIt.currentStock = newTotal; dbIt.quantity = newTotal; dbIt.qty = newTotal; dbIt.stockQty = newTotal;
                         if (Array.isArray(dbIt.units) && dbIt.units[0]) dbIt.units[0].stock = newTotal;
                     }
-                    let invEntry = invCache.find(inv => inv && String(inv.itemId) === String(adj.itemId) && inv.warehouse === targetWh);
-                    if (invEntry) invEntry.qty = adj.actualQty;
-                    else invCache.push({ itemId: adj.itemId, warehouse: targetWh, qty: adj.actualQty, minQty: 10 });
+                    let invEntry = invCache.find(inv => inv && String(inv.itemId) === String(adj.itemId) && (String(inv.warehouseId || inv.warehouse) === targetWhId || String(inv.warehouse) === String(targetWh)));
+                    if (invEntry) { invEntry.warehouseId = targetWhId; invEntry.warehouse = targetWhId; invEntry.qty = adj.actualQty; }
+                    else invCache.push({ itemId: adj.itemId, warehouseId: targetWhId, warehouse: targetWhId, qty: adj.actualQty, minQty: 10 });
                 });
                 localStorage.setItem('erp_items_v1', JSON.stringify(allItems));
                 localStorage.setItem('erp_inventory_v1', JSON.stringify(invCache));

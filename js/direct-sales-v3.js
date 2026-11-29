@@ -4517,39 +4517,42 @@ async function submitInvoice(ignoreWarnings = false) {
         try { safes = JSON.parse(localStorage.getItem('erp_safes_v1')) || []; } catch(e) {}
         
         // A. Cash Safe / Bank Portion
-        if (cashAmt > 0 && paymentAccountId) {
+        const salesCur = String(cur || 'SDG').toUpperCase();
+        const salesFx = salesCur === 'SDG' ? 1 : (parseFloat(data.exchangeRate || data.systemExchangeRate || (typeof window.getExchangeRateForCurrency === 'function' ? window.getExchangeRateForCurrency(salesCur) : 1)) || 1);
+        const cashAmtLocal = cashAmt * salesFx;
+        if (cashAmtLocal > 0 && paymentAccountId) {
             const sIdx = safes.findIndex(s => String(s.id) === String(paymentAccountId));
             const bIdx = banks.findIndex(b => String(b.id) === String(paymentAccountId));
             if (sIdx > -1) {
                 if (safes[sIdx].openingBalance === undefined && safes[sIdx].opening_balance === undefined) safes[sIdx].openingBalance = parseFloat(safes[sIdx].balance || 0) || 0;
                 let curSafeBal = parseFloat(safes[sIdx].currentBalance ?? safes[sIdx].balance ?? safes[sIdx].openingBalance ?? 0) || 0;
-                safes[sIdx].currentBalance = curSafeBal + cashAmt;
+                safes[sIdx].currentBalance = curSafeBal + cashAmtLocal;
                 safeAccountName = safes[sIdx].safeName || safes[sIdx].name || '';
                 localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
             } else if (bIdx > -1) {
                 if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = parseFloat(banks[bIdx].balance || 0) || 0;
                 let currentBalance = parseFloat(banks[bIdx].currentBalance ?? banks[bIdx].balance ?? banks[bIdx].openingBalance ?? 0) || 0;
-                banks[bIdx].currentBalance = currentBalance + cashAmt;
+                banks[bIdx].currentBalance = currentBalance + cashAmtLocal;
                 safeAccountName = banks[bIdx].bankName || banks[bIdx].name || '';
             }
         }
         
-        // B. Bank Transfer Portions
+        // B. Bank Transfer Portions (converted to local base currency)
         bankTransfers.forEach(bt => {
             const bIdx = banks.findIndex(b => String(b.id) === String(bt.bankAccountId));
             if (bIdx > -1) {
                 if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = parseFloat(banks[bIdx].balance || 0) || 0;
                 let currentBalance = parseFloat(banks[bIdx].currentBalance ?? banks[bIdx].balance ?? banks[bIdx].openingBalance ?? 0) || 0;
-                banks[bIdx].currentBalance = currentBalance + bt.amount;
+                banks[bIdx].currentBalance = currentBalance + ((parseFloat(bt.amount) || 0) * salesFx);
                 bankTransferNames.push(banks[bIdx].bankName || banks[bIdx].name);
             }
         });
         
         localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
         
-        // C. Customer Credit Debt / Surplus Portion (also handles Dual Partner in erp_suppliers_v1)
+        // C. Customer Credit Debt / Surplus Portion (converted to local base currency)
         if ((creditAmt > 0 || overpaidAmt > 0) && custId && custId !== 'walk-in') {
-            const deltaCust = (creditAmt > 0 ? creditAmt : -overpaidAmt);
+            const deltaCust = (creditAmt > 0 ? creditAmt : -overpaidAmt) * salesFx;
             const updatedBal = adjustSalesPartnerBalance(custId, deltaCust);
             if (cust && updatedBal !== null) cust.ledger = updatedBal;
         }
@@ -4621,7 +4624,7 @@ async function submitInvoice(ignoreWarnings = false) {
             if (tkSR !== 'erp_single_receipts_v1') saveFinToKey(tkSR);
             saveFinToKey('magaies_vouchers_cache');
             if (navigator.onLine) {
-                fetch('single-cash-payment.php?api=save_voucher&type=receipt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finRecord) }).catch(() => {});
+                fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finRecord) }).catch(() => {});
             }
         } catch (eFin) { console.warn('[Sales Linked Fin] error:', eFin); }
     }
@@ -4980,10 +4983,22 @@ function executeDeleteTransaction() {
     // Revert effects
     revertSalesInvoiceEffects(currentInvNo, true);
 
-    // 4. Remove from sales invoices list
+    // 4. Soft-delete in sales invoices list & sync deletion to MySQL (prevents Zombie Invoices)
     let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
-    allSales = allSales.filter(inv => inv.invoiceNo !== currentInvNo);
+    let delSaleObj = null;
+    allSales.forEach(inv => {
+        if (inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))) {
+            inv.deleted = true;
+            inv.isDeleted = true;
+            inv.deletedAt = new Date().toISOString();
+            delSaleObj = inv;
+        }
+    });
     localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+    if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+    if (delSaleObj) {
+        fetch('api/mirror_sync.php?action=save_sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delSaleObj) }).catch(() => {});
+    }
 
     if (window.logSystemAction) {
         window.logSystemAction('حذف فاتورة مبيعات', 'المبيعات', currentInvNo, `تم حذف فاتورة المبيعات رقم ${currentInvNo} وإلغاء تأثيراتها المالية والمخزنية`);
@@ -8124,59 +8139,68 @@ function revertSalesInvoiceEffects(invNo, revertInventory = true) {
                     if (sIdx > -1) safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - parseFloat(oldInv.cashAmount);
                 }
             }
+            const oldCurRev = String(oldInv.currency || 'SDG').toUpperCase();
+            const oldFxRev = oldCurRev === 'SDG' ? 1 : (parseFloat(oldInv.exchangeRate || oldInv.systemExchangeRate) || 1);
             if (oldInv.bankTransfers && oldInv.bankTransfers.length > 0) {
                 oldInv.bankTransfers.forEach(bt => {
-                    const bIdx = banks.findIndex(b => b.id === bt.bankAccountId);
-                    if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - parseFloat(bt.amount);
-                    else {
-                        const sIdx = safes.findIndex(s => s.id === bt.bankAccountId);
-                        if (sIdx > -1) safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - parseFloat(bt.amount);
-                    }
+                    const btLoc = (parseFloat(bt.amount) || 0) * oldFxRev;
+                    const bIdx = banks.findIndex(b => String(b.id) === String(bt.bankAccountId));
+                    if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - btLoc;
                 });
             }
             localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
             localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
-        } else if (oldInv.paymentMethod !== 'credit' && oldInv.paymentAccountId) {
-            const bIdx = banks.findIndex(b => b.id === oldInv.paymentAccountId);
+        } else if (oldInv.paymentMethod !== 'credit' && oldInv.paymentMethod !== 'check' && oldInv.paymentMethod !== 'cheque' && oldInv.paymentAccountId) {
+            const oldCurRev2 = String(oldInv.currency || 'SDG').toUpperCase();
+            const oldFxRev2 = oldCurRev2 === 'SDG' ? 1 : (parseFloat(oldInv.exchangeRate || oldInv.systemExchangeRate) || 1);
+            const grandLocRev = grandAmount * oldFxRev2;
+            const bIdx = banks.findIndex(b => String(b.id) === String(oldInv.paymentAccountId));
             if (bIdx > -1) {
-                banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - grandAmount;
+                banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - grandLocRev;
                 localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
-            } else {
-                const sIdx = safes.findIndex(s => s.id === oldInv.paymentAccountId);
+            } else if (oldInv.paymentMethod !== 'bank') {
+                const sIdx = safes.findIndex(s => String(s.id) === String(oldInv.paymentAccountId));
                 if (sIdx > -1) {
-                    safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - grandAmount;
+                    safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - grandLocRev;
                     localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
                 }
             }
         }
     }
 
-    if (revertInventory) {
-        // 3. Revert Inventory (Only for backwards compatibility if needed, or if deleting entirely)
+    const oldDelStatus = String(oldInv.deliveryStatus || oldInv.status || '');
+    const wasNeverDelivered = (oldDelStatus === 'pending_delivery' || oldDelStatus === 'pending' || oldDelStatus === 'reserved' || oldDelStatus === 'preliminary' || oldInv.saleType === 'preliminary' || (oldInv.isDelivered === false && oldDelStatus !== 'partial'));
+    if (revertInventory && !wasNeverDelivered) {
+        // 3. Revert Inventory ONLY for quantities actually delivered (base units + canonical warehouseId)
         let currentInvData = JSON.parse(localStorage.getItem('erp_inventory_v1')) || [];
         let erpItemsMaster = JSON.parse(localStorage.getItem('erp_items_v1')) || [];
-        const mainWh = oldInv.warehouse || 'wh-001';
+        const mainWh = oldInv.deliveredWarehouse || oldInv.warehouseId || oldInv.warehouse || 'wh-001';
         if (oldInv.items && Array.isArray(oldInv.items)) {
             for (const row of oldInv.items) {
                 const item = ITEMS.find(i => String(i.id) === String(row.itemId));
                 if (!item) continue;
-                
-                let selectedUnitFactor = row.customFactor !== undefined ? row.customFactor : 1;
+                let selectedUnitFactor = parseFloat(row.customFactor ?? row.factor ?? 1) || 1;
+                let convF = parseFloat(item.conversionFactor) || 1;
                 let baseQty = 0;
-                if (row.customBaseQty !== undefined) {
-                    baseQty = row.customBaseQty;
+                if (oldDelStatus === 'partial') {
+                    const delQ = parseFloat(row.deliveredQty) || 0;
+                    if (delQ <= 0) continue;
+                    baseQty = delQ * selectedUnitFactor;
+                } else if (row.customBaseQty !== undefined && !isNaN(parseFloat(row.customBaseQty))) {
+                    baseQty = parseFloat(row.customBaseQty);
                 } else {
-                    baseQty = item ? row.quantity * selectedUnitFactor * item.conversionFactor : 0;
+                    baseQty = (parseFloat(row.quantity ?? row.qty ?? 0) || 0) * selectedUnitFactor * convF;
                 }
+                if (baseQty <= 0) continue;
 
                 const whId = row.warehouseId || mainWh;
-                const whName = WAREHOUSES.find(w => w.id === whId)?.name || 'المخزن الرئيسي';
-                
-                let itemInv = currentInvData.find(inv => inv.itemId === row.itemId && inv.warehouse === whName);
+                const whName = WAREHOUSES.find(w => w.id === whId)?.name || whId;
+                let itemInv = currentInvData.find(inv => String(inv.itemId) === String(row.itemId) && (String(inv.warehouseId || inv.warehouse) === String(whId) || inv.warehouse === whName));
                 if (itemInv) {
+                    itemInv.warehouseId = whId;
                     itemInv.qty = (parseFloat(itemInv.qty) || parseFloat(itemInv.quantity) || 0) + baseQty;
                 } else {
-                    currentInvData.push({ itemId: row.itemId, warehouse: whName, qty: baseQty, minQty: 10 });
+                    currentInvData.push({ itemId: row.itemId, warehouse: whId, warehouseId: whId, qty: baseQty, minQty: 10 });
                 }
                 
                 if (item.actualStock && item.actualStock[whId] !== undefined) {

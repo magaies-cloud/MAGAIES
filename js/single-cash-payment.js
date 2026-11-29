@@ -2233,11 +2233,6 @@ function submitVoucherInner() {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(Object.assign({}, voucherData, { isEdit: true }))
-                    }).catch(() => {});
-                    fetch('single-cash-payment.php?api=save_voucher', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(voucherData)
                     }).catch(e => {
                         console.warn('[MariaDB Sync] Edit sync failed:', e);
                         if (window.MagaiesOffline && typeof window.MagaiesOffline.enqueue === 'function') {
@@ -2279,11 +2274,6 @@ function submitVoucherInner() {
                     }
                 } else {
                     fetch('api/mirror_sync.php?action=save_voucher', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(voucherData)
-                    }).catch(() => {});
-                    fetch('single-cash-payment.php?api=save_voucher', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(voucherData)
@@ -2980,7 +2970,10 @@ function confirmDelete() {
                 try { return JSON.parse(localStorage.getItem(getTenantKey(key)) || localStorage.getItem(key)) || []; } catch(e) { return []; }
             };
             const saveEntity = (key, data) => {
-                localStorage.setItem(key, JSON.stringify(data));
+                const s = JSON.stringify(data);
+                const tk = getTenantKey(key);
+                localStorage.setItem(tk, s);
+                if (tk !== key) localStorage.setItem(key, s);
             };
 
             // Revert fromAccount
@@ -3042,11 +3035,20 @@ function confirmDelete() {
         
         applyPaymentEffectDel(oldVoucher.fromAccount, oldVoucher.toAccount, oldVoucher.amountLocal, true);
 
+        const deletedVoucher = Object.assign({}, oldVoucher, { deleted: true, isDeleted: true, updatedAt: new Date().toISOString() });
         singlePaymentsData.splice(currentViewedIndex, 1);
         const getTenantKey = window.getTenantKey || ((k) => k);
         const tKey = getTenantKey('erp_single_payments_v1');
         localStorage.setItem(tKey, JSON.stringify(singlePaymentsData));
+        if (tKey !== 'erp_single_payments_v1') localStorage.setItem('erp_single_payments_v1', JSON.stringify(singlePaymentsData));
         window.SERVER_SINGLE_PAYMENTS = singlePaymentsData;
+        try {
+            fetch('api/mirror_sync.php?action=save_voucher', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({}, deletedVoucher, { isEdit: true }))
+            }).catch(() => {});
+        } catch(_) {}
         if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
         if (window.logSystemAction) {
             window.logSystemAction('حذف سند صرف', 'المعاملات المالية', oldVoucher.id, `تم حذف سند الصرف رقم ${oldVoucher.id} بمبلغ ${oldVoucher.amountLocal} ${oldVoucher.currency}`);

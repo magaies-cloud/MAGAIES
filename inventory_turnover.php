@@ -58,108 +58,44 @@ try {
     // fallback
 }
 
-// ====================================================================
-// 2. جلب بيانات المبيعات: الكمية المباعة لكل صنف + آخر تاريخ بيع
-// ====================================================================
-$sales_data = []; // itemName => ['totalQty' => X, 'totalRevenue' => Y, 'lastSaleDate' => 'YYYY-MM-DD']
+// 2 & 3. جلب المبيعات والمشتريات الفعلية من سجل الحركة الموحد (stock_movements) بالوحدة الأساسية
+$sales_data = [];
+$purchase_data = [];
+$purchase_by_name = [];
 try {
     if (isset($pdo)) {
-        $sql = "SELECT date_val, data FROM sales_invoices WHERE tenant_id = '{$GLOBAL_TENANT_ID}'";
-        $params = [];
-        $conditions = [];
-        if ($date_from) {
-            $conditions[] = "date_val >= ?";
-            $params[] = $date_from;
-        }
-        if ($date_to) {
-            $conditions[] = "date_val <= ?";
-            $params[] = $date_to;
-        }
-        if (!empty($conditions)) {
-            $sql .= " WHERE " . implode(" AND ", $conditions);
-        }
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $salesRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        foreach ($salesRows as $row) {
-            $inv = json_decode($row['data'], true);
-            if (!$inv) continue;
-            // التاريخ: نستخدم date_val من العمود أولاً ثم من JSON
-            $invDate = !empty($row['date_val']) ? $row['date_val'] : (isset($inv['date']) ? $inv['date'] : '');
-
-            if (isset($inv['items']) && is_array($inv['items'])) {
-                foreach ($inv['items'] as $itm) {
-                    $itemName = isset($itm['itemName']) ? trim($itm['itemName']) : '';
-                    if (empty($itemName)) continue;
-                    $qty   = isset($itm['qty']) ? floatval($itm['qty']) : 0;
-                    $price = isset($itm['price']) ? floatval($itm['price']) : 0;
-                    $total = isset($itm['total']) ? floatval($itm['total']) : ($qty * $price);
-
-                    if (!isset($sales_data[$itemName])) {
-                        $sales_data[$itemName] = ['totalQty' => 0, 'totalRevenue' => 0, 'lastSaleDate' => ''];
-                    }
-                    $sales_data[$itemName]['totalQty'] += $qty;
-                    $sales_data[$itemName]['totalRevenue'] += $total;
-                    if ($invDate > $sales_data[$itemName]['lastSaleDate']) {
-                        $sales_data[$itemName]['lastSaleDate'] = $invDate;
-                    }
-                }
+        require_once __DIR__ . '/api/stock_ledger_lib.php';
+        $slTenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        sl_ensure_fresh($pdo, $slTenant);
+        $conds = ["tenant_id = ?", "bucket = 'actual'"];
+        $params = [$slTenant];
+        if ($date_from) { $conds[] = "mv_date >= ?"; $params[] = $date_from; }
+        if ($date_to) { $conds[] = "mv_date <= ?"; $params[] = $date_to; }
+        $st = $pdo->prepare("SELECT item_id, MAX(item_name) item_name,
+            SUM(CASE WHEN qty_base < 0 THEN ABS(qty_base) ELSE 0 END) sold_qty,
+            SUM(CASE WHEN qty_base < 0 THEN COALESCE(line_value, 0) ELSE 0 END) sold_rev,
+            MAX(CASE WHEN qty_base < 0 THEN mv_date ELSE NULL END) last_sale,
+            SUM(CASE WHEN qty_base > 0 THEN qty_base ELSE 0 END) pur_qty
+            FROM stock_movements WHERE " . implode(" AND ", $conds) . " GROUP BY item_id");
+        $st->execute($params);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $nm = trim((string)$r['item_name']);
+            $id = (string)$r['item_id'];
+            if ($nm !== '' && (float)$r['sold_qty'] > 0) {
+                $sales_data[$nm] = [
+                    'totalQty' => round((float)$r['sold_qty'], 4),
+                    'totalRevenue' => round((float)$r['sold_rev'], 2),
+                    'lastSaleDate' => $r['last_sale'] ?: ''
+                ];
+            }
+            if ((float)$r['pur_qty'] > 0) {
+                if ($id !== '') $purchase_data[$id] = round((float)$r['pur_qty'], 4);
+                if ($nm !== '') $purchase_by_name[$nm] = round((float)$r['pur_qty'], 4);
             }
         }
     }
 } catch (Exception $e) {
-    // fallback
-}
-
-// ====================================================================
-// 3. جلب بيانات المشتريات: الكمية المشتراة لكل صنف
-// ====================================================================
-$purchase_data = []; // itemId => totalQty
-$purchase_by_name = []; // itemName => totalQty (fallback)
-try {
-    if (isset($pdo)) {
-        $sql = "SELECT date_val, data FROM purchase_invoices WHERE tenant_id = '{$GLOBAL_TENANT_ID}'";
-        $params = [];
-        $conditions = [];
-        if ($date_from) {
-            $conditions[] = "date_val >= ?";
-            $params[] = $date_from;
-        }
-        if ($date_to) {
-            $conditions[] = "date_val <= ?";
-            $params[] = $date_to;
-        }
-        if (!empty($conditions)) {
-            $sql .= " WHERE " . implode(" AND ", $conditions);
-        }
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $purchaseRows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        foreach ($purchaseRows as $row) {
-            $inv = json_decode($row['data'], true);
-            if (!$inv) continue;
-            if (isset($inv['items']) && is_array($inv['items'])) {
-                foreach ($inv['items'] as $itm) {
-                    $qty = isset($itm['quantity']) ? floatval($itm['quantity']) : 0;
-                    $itemId = isset($itm['itemId']) ? $itm['itemId'] : '';
-                    if ($itemId) {
-                        if (!isset($purchase_data[$itemId])) $purchase_data[$itemId] = 0;
-                        $purchase_data[$itemId] += $qty;
-                    }
-                    // أيضاً نحفظ بالاسم إن وجد
-                    $iName = isset($itm['itemName']) ? trim($itm['itemName']) : '';
-                    if ($iName) {
-                        if (!isset($purchase_by_name[$iName])) $purchase_by_name[$iName] = 0;
-                        $purchase_by_name[$iName] += $qty;
-                    }
-                }
-            }
-        }
-    }
-} catch (Exception $e) {
-    // fallback
+    // fallback handled gracefully
 }
 
 // ====================================================================

@@ -652,7 +652,10 @@ switch ($action) {
                     $imagePath = 'uploads/receipts_inbox/' . $activeTenantId . '/' . $filename;
                 }
             } elseif (!empty($_POST['receipt_image']) || !empty($jsonData['receipt_image'])) {
-                $imagePath = $_POST['receipt_image'] ?? $jsonData['receipt_image'];
+                $candImg = str_replace('\\', '/', trim((string)($_POST['receipt_image'] ?? $jsonData['receipt_image'])));
+                if (strpos($candImg, '..') === false && preg_match('#^uploads/receipts_inbox/[A-Za-z0-9_./-]+$#', ltrim($candImg, '/'))) {
+                    $imagePath = ltrim($candImg, '/');
+                }
             }
 
             // تحويل فوري إلى شاشة الفحص ثلاثية الأعمدة إذا كانت هناك جلسة نشطة مربوطة بالشاشة (دون اعتراض الرسائل التي تحمل رقماً سرياً صريحاً لعميل مثل عبد الرحمن)
@@ -789,8 +792,11 @@ switch ($action) {
             if ($initialStatus === 'duplicate_rejected' || in_array($issueReason, ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'], true)) {
                 $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ?")->execute([$newId]);
                 if (!empty($imagePath)) {
-                    $absDel = dirname(__DIR__) . '/' . ltrim($imagePath, '/');
-                    if (is_file($absDel)) @unlink($absDel);
+                    $inboxRoot = realpath(dirname(__DIR__) . '/uploads/receipts_inbox');
+                    $absDel = realpath(dirname(__DIR__) . '/' . ltrim($imagePath, '/'));
+                    if ($inboxRoot && $absDel && strpos($absDel, $inboxRoot . DIRECTORY_SEPARATOR) === 0 && is_file($absDel)) {
+                        @unlink($absDel);
+                    }
                 }
                 echo json_encode([
                     'success' => true,
@@ -804,8 +810,8 @@ switch ($action) {
                 exit;
             }
 
-            // Automatic Account Posting if receipt is verified and valid (and not already posted inside performBackendReceiptOCR)
-            if (empty($postingResult) && $initialStatus === 'verified' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
+            // Automatic Account Posting ONLY when receipt has a verified real image (blocks forged imageless auto-posting)
+            if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
                 $postingResult = postInboundReceiptToAccounts($pdo, $newId, [
                     'force_post' => $forcePostUpload,
                     'target_bank_id' => $targetBankId,
@@ -5697,7 +5703,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                 if (!is_array($pd)) continue;
                 $pidClean = preg_replace('/^(cust|supp?)-/i', '', trim((string)($pd['id'] ?? '')));
                 if ($pidClean === $cleanId || ($entityName !== '' && trim((string)($pd['name'] ?? '')) === $entityName)) {
-                    $pd['currentBalance'] = round($runningNetDebit, 2);
+                    $pd['currentBalance'] = round($isCustomer ? $runningNetDebit : -$runningNetDebit, 2);
                     $pdo->prepare("UPDATE `$partyTable` SET data = ? WHERE id = ?")->execute([json_encode($pd, JSON_UNESCAPED_UNICODE), $pr['id']]);
                     break;
                 }

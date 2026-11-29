@@ -1525,6 +1525,38 @@ function submitReservedInvoice(ignoreWarnings = false) {
         securityHash: generateHash(committedNo + document.getElementById('hdr-ref-doc').value + grandTotal)
     };
 
+    // Revert old reservation's financial & reservedStock effects when editing
+    if (currentViewedInvoiceNo) {
+        let prevSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');
+        const oldRes = prevSales.find(inv => inv && !inv.deleted && String(inv.invoiceNo) === String(currentViewedInvoiceNo));
+        if (oldRes) {
+            const oldAmt = parseFloat(oldRes.grandTotal) || 0;
+            if (oldRes.paymentMethod !== 'credit' && oldRes.paymentAccountId && oldAmt > 0) {
+                let bks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]');
+                const ob = bks.findIndex(b => String(b.id) === String(oldRes.paymentAccountId));
+                if (ob > -1) { bks[ob].currentBalance = (parseFloat(bks[ob].currentBalance) || 0) - oldAmt; localStorage.setItem('erp_banks_v1', JSON.stringify(bks)); }
+            }
+            if (oldRes.paymentMethod === 'credit' && oldRes.customer && oldRes.customer !== 'walk-in' && oldAmt > 0) {
+                let cs = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]');
+                const oc = cs.findIndex(c => String(c.id) === String(oldRes.customer));
+                if (oc > -1) { cs[oc].currentBalance = (parseFloat(cs[oc].currentBalance) || 0) - oldAmt; localStorage.setItem('erp_customers_v1', JSON.stringify(cs)); }
+            }
+            let invArr = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
+            let itArr = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
+            (oldRes.items || []).forEach(orow => {
+                const oWhId = orow.warehouseId || oldRes.warehouse || 'w-main';
+                const oWhNm = WAREHOUSES.find(w => w.id === oWhId)?.name || 'المخزن الرئيسي';
+                const oBase = parseFloat(orow.baseQty || orow.customBaseQty || ((parseFloat(orow.quantity || orow.qty) || 0) * (parseFloat(orow.factor || orow.customFactor) || 1))) || 0;
+                const oi = invArr.find(x => String(x.itemId) === String(orow.itemId) && x.warehouse === oWhNm);
+                if (oi) oi.reservedQuantity = Math.max(0, (parseFloat(oi.reservedQuantity) || 0) - oBase);
+                const om = itArr.findIndex(x => String(x.id) === String(orow.itemId));
+                if (om !== -1 && itArr[om].reservedStock) itArr[om].reservedStock[oWhId] = Math.max(0, (parseFloat(itArr[om].reservedStock[oWhId]) || 0) - oBase);
+            });
+            localStorage.setItem('erp_inventory_v1', JSON.stringify(invArr));
+            localStorage.setItem('erp_items_v1', JSON.stringify(itArr));
+        }
+    }
+
     // Update Bank/Safe balance
     const paymentAccountId = document.getElementById('hdr-payment-account').value;
     const grandAmount = parseNum(grandTotal);
@@ -1842,10 +1874,29 @@ function executeDeleteTransaction() {
         }
     }
     localStorage.setItem('erp_inventory_v1', JSON.stringify(currentInvData));
+    try {
+        let erpItemsDel = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
+        const oldDelInv = JSON.parse(localStorage.getItem('erp_inv_' + currentInvNo) || 'null');
+        ((oldDelInv && oldDelInv.items) || []).forEach(r => {
+            const wId = r.warehouseId || (oldDelInv && oldDelInv.warehouse) || 'w-main';
+            const bq = parseFloat(r.baseQty || r.customBaseQty || ((parseFloat(r.quantity || r.qty) || 0) * (parseFloat(r.factor || r.customFactor) || 1))) || 0;
+            const mi = erpItemsDel.findIndex(x => String(x.id) === String(r.itemId));
+            if (mi !== -1 && erpItemsDel[mi].reservedStock) erpItemsDel[mi].reservedStock[wId] = Math.max(0, (parseFloat(erpItemsDel[mi].reservedStock[wId]) || 0) - bq);
+        });
+        localStorage.setItem('erp_items_v1', JSON.stringify(erpItemsDel));
+    } catch (_) {}
 
     let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
-    allSales = allSales.filter(inv => inv.invoiceNo !== currentInvNo);
+    let delPayload = null;
+    allSales.forEach(inv => {
+        if (inv && String(inv.invoiceNo) === String(currentInvNo)) {
+            inv.deleted = true; inv.isDeleted = true; inv.deletedAt = new Date().toISOString();
+            delPayload = inv;
+        }
+    });
     localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+    if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+    if (delPayload) fetch('api/mirror_sync.php?action=save_sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delPayload) }).catch(() => {});
 
     localStorage.removeItem('erp_inv_' + currentInvNo);
     localStorage.removeItem('erp_draft_' + currentInvNo);
@@ -2401,9 +2452,26 @@ function releaseReservationStock(invNo) {
     localStorage.setItem('erp_inventory_v1', JSON.stringify(currentInvData));
     localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
 
+    // Reverse Customer / Bank financial impact on reservation cancellation
+    const relAmt = parseFloat(inv.grandTotal) || 0;
+    if (relAmt > 0) {
+        if (inv.paymentMethod === 'credit' && inv.customer && inv.customer !== 'walk-in') {
+            let cs = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]');
+            const ci = cs.findIndex(c => String(c.id) === String(inv.customer));
+            if (ci > -1) { cs[ci].currentBalance = (parseFloat(cs[ci].currentBalance) || 0) - relAmt; localStorage.setItem('erp_customers_v1', JSON.stringify(cs)); }
+        } else if (inv.paymentAccountId) {
+            let bks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]');
+            const bi = bks.findIndex(b => String(b.id) === String(inv.paymentAccountId));
+            if (bi > -1) { bks[bi].currentBalance = (parseFloat(bks[bi].currentBalance) || 0) - relAmt; localStorage.setItem('erp_banks_v1', JSON.stringify(bks)); }
+        }
+    }
+
     allSales[idx].deleted = true;
+    allSales[idx].isDeleted = true;
     allSales[idx].releasedAt = new Date().toISOString();
     localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+    if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+    fetch('api/mirror_sync.php?action=save_sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(allSales[idx]) }).catch(() => {});
     if (typeof window.logSystemAction === 'function') {
         window.logSystemAction('فك وإلغاء حجز مبيعات', 'المبيعات / الحجوزات', invNo, `تم فك الحجز #${invNo} وإعادة الأصناف للرصيد المتاح`);
     }

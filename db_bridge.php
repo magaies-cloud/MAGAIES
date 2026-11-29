@@ -1079,248 +1079,112 @@ function sendWhatsAppAlert($message) {
 }
 
 // -------------------------------------------------------------
-// جلب بيانات تقارير المخازن الـ 20 اللحظية من الجداول الحقيقية
+// جلب بيانات تقارير المخازن الـ 20 اللحظية من سجل الحركة الموحد (stock_movements)
 // -------------------------------------------------------------
 function getInventoryReportData($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
-        // جلب جميع الأصناف
-        $stmt = $pdo->query("SELECT * FROM items WHERE is_deleted = 0 AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $items_rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        require_once __DIR__ . '/api/stock_ledger_lib.php';
+        $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        sl_ensure_fresh($pdo, $tenant);
+        $whNames = [];
+        foreach (sl_load($pdo, 'warehouses', $tenant) as $w) $whNames[(string)($w['id'] ?? '')] = $w['name'] ?? ($w['id'] ?? '');
+        $ana = sl_analytics($pdo, $tenant, null, null, null, null, null, $whNames);
+        $catalog = sl_item_catalog($pdo, $tenant);
+        $recMap = [];
+        foreach (sl_reconcile($pdo, $tenant) as $rc) {
+            $recMap[$rc['item_id']] = ($recMap[$rc['item_id']] ?? 0) + (float)$rc['diff'];
+        }
+        $predMap = [];
+        foreach (($ana['predictive'] ?? []) as $pr) $predMap[(string)$pr['item_id']] = $pr;
 
-        // جلب المشتريات المؤكدة
-        $stmt = $pdo->query("SELECT * FROM purchase_invoices WHERE is_deleted = 0 AND status_val = 'confirmed' AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-        // جلب المبيعات
-        $stmt = $pdo->query("SELECT * FROM sales_invoices WHERE is_deleted = 0 AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $sales = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        // Latest purchase unit cost per item (for cost variance & market drop reports)
+        $stLast = $pdo->prepare("SELECT item_id, base_unit_cost FROM stock_movements WHERE tenant_id = ? AND mv_type IN ('purchase','grn') AND base_unit_cost > 0 ORDER BY COALESCE(mv_date,'0000-00-00') DESC, id DESC");
+        $stLast->execute([$tenant]);
+        $lastCostMap = [];
+        foreach ($stLast->fetchAll(PDO::FETCH_ASSOC) as $lr) {
+            if (!isset($lastCostMap[$lr['item_id']])) $lastCostMap[$lr['item_id']] = (float)$lr['base_unit_cost'];
+        }
 
         $report_data = [];
-        $thirty_days_ago = date('Y-m-d', strtotime('-30 days'));
-
-        foreach ($items_rows as $item_row) {
-            $item_data = json_decode($item_row['data'], true);
-            if (!$item_data) continue;
-            
-            $item_id = $item_data['id'] ?? '';
-            $item_name = $item_data['name'] ?? 'بدون اسم';
-            $category = $item_data['category'] ?? '';
-            $opening_qty = (float)($item_data['openingQty'] ?? 0);
-            
-            // قراءة حدود الأمان
-            $min_limit = (float)($item_data['minLimit'] ?? ($item_data['reorderLevel'] ?? 50));
-            if ($min_limit <= 0) $min_limit = 50;
-            $max_limit = (float)($item_data['maxLimit'] ?? 600);
-            if ($max_limit <= 0) $max_limit = 600;
-            $demand_limit = (float)($item_data['reorderLevel'] ?? 120);
-            if ($demand_limit <= 0) $demand_limit = 120;
-            
-            $selling_price = (float)($item_data['sellingPrice'] ?? 0);
-
-            // حساب المشتريات ومتوسط سعر التكلفة وتاريخ آخر شراء
-            $purchased_qty = 0;
-            $purchase_costs = [];
-            $last_purchase_date = null;
-            
-            foreach ($purchases as $p) {
-                $p_data = json_decode($p['data'], true);
-                if ($p_data) {
-                    $isReturn = !empty($p_data['isReturn']);
-                    $p_date = $p['date_val'] ?? ($p_data['date'] ?? null);
-                    $has_item = false;
-                    $items_arr = $p_data['items'] ?? ($p_data['lines'] ?? []);
-                    
-                    foreach ($items_arr as $item) {
-                        $p_item_id = $item['itemId'] ?? ($item['productId'] ?? ($item['id'] ?? ''));
-                        if ((string)$p_item_id === (string)$item_id) {
-                            $qty = (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-                            $baseQty = isset($item['customBaseQty']) ? (float)$item['customBaseQty'] : ($qty * (float)($item['customFactor'] ?? 1) * (float)($item_data['conversionFactor'] ?? 1));
-                            
-                            if ($isReturn) {
-                                $purchased_qty -= $baseQty;
-                            } else {
-                                $purchased_qty += $baseQty;
-                            }
-                            
-                            $has_item = true;
-                            $price = (float)($item['price'] ?? 0);
-                            if ($price > 0 && !$isReturn) {
-                                $purchase_costs[] = $price;
-                            }
-                        }
-                    }
-                    if ($has_item && $p_date) {
-                        if ($last_purchase_date === null || $p_date > $last_purchase_date) {
-                            $last_purchase_date = $p_date;
-                        }
-                    }
-                }
-            }
-            
-            $cost_price = !empty($purchase_costs) ? (array_sum($purchase_costs) / count($purchase_costs)) : ($selling_price * 0.8);
-
-            // حساب المبيعات، البضاعة المحجوزة، وتاريخ آخر سحب
-            $sold_qty = 0;
-            $committed_qty = 0;
-            $sold_last_30_days = 0;
-            $last_sales_date = null;
-
-            foreach ($sales as $s) {
-                $s_data = json_decode($s['data'], true);
-                if ($s_data) {
-                    $isReturn = !empty($s_data['isReturn']);
-                    $status = $s['status_val'] ?? ($s_data['status'] ?? ($s_data['saleType'] ?? ''));
-                    if ($status === 'preliminary') continue;
-                    
-                    $s_date = $s['date_val'] ?? ($s_data['date'] ?? null);
-                    $items_list = $s_data['items'] ?? [];
-                    $has_item = false;
-                    
-                    foreach ($items_list as $item) {
-                        $s_item_id = $item['itemId'] ?? ($item['id'] ?? '');
-                        if ((string)$s_item_id === (string)$item_id) {
-                            $qty = (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-                            $baseQty = isset($item['customBaseQty']) ? (float)$item['customBaseQty'] : ($qty * (float)($item['customFactor'] ?? 1) * (float)($item_data['conversionFactor'] ?? 1));
-                            
-                            $has_item = true;
-                            
-                            $deliveryStatus = $s_data['deliveryStatus'] ?? '';
-                            $isDelivered = ($status === 'delivered' || $deliveryStatus === 'delivered' || ($status !== 'reserved' && $status !== 'pending_delivery'));
-                            
-                            if ($isDelivered) {
-                                if ($isReturn) {
-                                    $sold_qty -= $baseQty;
-                                    if ($s_date >= $thirty_days_ago) {
-                                        $sold_last_30_days -= $baseQty;
-                                    }
-                                } else {
-                                    $sold_qty += $baseQty;
-                                    if ($s_date >= $thirty_days_ago) {
-                                        $sold_last_30_days += $baseQty;
-                                    }
-                                }
-                            } else {
-                                if (!$isReturn) {
-                                    $committed_qty += $baseQty;
-                                }
-                            }
-                        }
-                    }
-                    if ($has_item && $s_date && $isDelivered) {
-                        if ($last_sales_date === null || $s_date > $last_sales_date) {
-                            $last_sales_date = $s_date;
-                        }
-                    }
-                }
-            }
-
-            $current_stock = $opening_qty + $purchased_qty - $sold_qty;
-            $avg_daily_sales = $sold_last_30_days / 30.0;
-
-            $days_coverage = 999;
-            if ($avg_daily_sales > 0) {
-                $days_coverage = round($current_stock / $avg_daily_sales);
-            }
-
-            $last_movement_date = 'لا يوجد حركة';
-            if ($last_sales_date && $last_purchase_date) {
-                $last_movement_date = max($last_sales_date, $last_purchase_date);
-            } elseif ($last_sales_date) {
-                $last_movement_date = $last_sales_date;
-            } elseif ($last_purchase_date) {
-                $last_movement_date = $last_purchase_date;
-            }
+        foreach (($ana['by_item'] ?? []) as $it) {
+            $id = (string)$it['item_id'];
+            $meta = $catalog[$id] ?? [];
+            $pr = $predMap[$id] ?? [];
+            $min_limit = (float)($it['min_limit'] ?? 0);
+            if ($min_limit <= 0) $min_limit = max(10, round((float)($pr['reorder_point'] ?? 50), 2));
+            $demand_limit = max($min_limit, round((float)($pr['reorder_point'] ?? ($min_limit * 1.5)), 2));
+            $max_limit = max($demand_limit * 2, round(max((float)$it['actual'], $demand_limit) * 1.5, 2));
+            $daily = (float)($pr['daily_burn'] ?? 0);
+            $days_cov = isset($pr['days_cover']) && $pr['days_cover'] !== null ? round((float)$pr['days_cover']) : 999;
 
             $report_data[] = [
-                'item_id' => $item_id,
-                'item_name' => $item_name,
-                'category' => $category,
-                'stock_qty' => $current_stock,
+                'item_id' => $id,
+                'item_name' => $it['item_name'] ?: ($meta['name'] ?? 'بدون اسم'),
+                'category' => $it['category'] ?: 'أصناف عامة',
+                'stock_qty' => round((float)$it['actual'], 4),
                 'min_limit' => $min_limit,
                 'max_limit' => $max_limit,
                 'demand_limit' => $demand_limit,
-                'avg_daily_sales' => $avg_daily_sales,
-                'days_coverage' => $days_coverage,
-                'cost_price' => $cost_price,
-                'selling_price' => $selling_price,
-                'committed_qty' => $committed_qty,
-                'purchased_qty' => $purchased_qty,
-                'sold_qty' => $sold_qty,
-                'last_movement_date' => $last_movement_date
+                'avg_daily_sales' => round($daily, 4),
+                'days_coverage' => $days_cov,
+                'cost_price' => round((float)$it['avg_cost_base'], 4),
+                'last_cost_price' => round((float)($lastCostMap[$id] ?? $it['avg_cost_base']), 4),
+                'selling_price' => round((float)$it['sell_price_base'], 4),
+                'committed_qty' => round((float)$it['reserved'], 4),
+                'pending_in_qty' => round((float)$it['pending_in'], 4),
+                'available_qty' => round((float)$it['available'], 4),
+                'purchased_qty' => round((float)$it['total_in'], 4),
+                'sold_qty' => round((float)$it['total_out'], 4),
+                'last_movement_date' => $it['last_move'] ?: 'لا يوجد حركة',
+                'last_sale_date' => $meta['last_sale'] ?? null,
+                'card_diff' => round((float)($recMap[$id] ?? 0), 4),
+                'abc_class' => $it['abc_class'] ?? 'C'
             ];
         }
         return $report_data;
-    } catch (Exception $e) { error_log('DB Bridge Error in ' . __FUNCTION__ . ': ' . $e->getMessage());
-        error_log("Error in getInventoryReportData: " . $e->getMessage());
+    } catch (Exception $e) {
+        error_log('DB Bridge Error in ' . __FUNCTION__ . ': ' . $e->getMessage());
         return [];
     }
 }
 
 // -------------------------------------------------------------
-// جلب استهلاك الطاقة الاستيعابية الفعلي لعنابر ومستودعات التخزين
+// جلب استهلاك الطاقة الاستيعابية الفعلي للمستودعات من سجل الحركة الموحد
 // -------------------------------------------------------------
 function getWarehouseCapacities($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
-        // جلب المستودعات
-        $stmt = $pdo->query("SELECT * FROM warehouses WHERE is_deleted = 0 AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $wh_rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
-        // جلب المشتريات والمبيعات
-        $stmt = $pdo->query("SELECT * FROM purchase_invoices WHERE is_deleted = 0 AND status_val = 'confirmed' AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $purchases = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
-        $stmt = $pdo->query("SELECT * FROM sales_invoices WHERE is_deleted = 0 AND status_val = 'delivered' AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        $sales = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        
+        require_once __DIR__ . '/api/stock_ledger_lib.php';
+        $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        sl_ensure_fresh($pdo, $tenant);
+        $whs = sl_load($pdo, 'warehouses', $tenant);
+        $whNames = []; $whCap = [];
+        foreach ($whs as $w) {
+            $wid = (string)($w['id'] ?? '');
+            $whNames[$wid] = $w['name'] ?? $wid;
+            $whCap[$wid] = (float)($w['capacity'] ?? $w['maxCapacity'] ?? 0);
+        }
+        $ana = sl_analytics($pdo, $tenant, null, null, null, null, null, $whNames);
         $wh_data = [];
-        foreach ($wh_rows as $row) {
-            $data = json_decode($row['data'], true);
-            if (!$data) continue;
-            $wh_id = $data['id'] ?? '';
-            $wh_name = $data['name'] ?? 'مخزن غير معروف';
-            
-            // حساب رصيد المواد المخزنة
-            $stock = 0;
-            
-            // الوارد
-            foreach ($purchases as $p) {
-                $p_data = json_decode($p['data'], true);
-                if ($p_data && ($p_data['warehouse'] ?? '') === $wh_id && isset($p_data['items'])) {
-                    foreach ($p_data['items'] as $item) {
-                        $stock += (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-                    }
-                }
-            }
-            
-            // الصادر
-            foreach ($sales as $s) {
-                $s_data = json_decode($s['data'], true);
-                if ($s_data && ($s_data['warehouse'] ?? '') === $wh_id && isset($s_data['items'])) {
-                    foreach ($s_data['items'] as $item) {
-                        $stock -= (float)($item['quantity'] ?? ($item['qty'] ?? 0));
-                    }
-                }
-            }
-            
-            if ($stock < 0) $stock = 0;
-            
-            // السعة الافتراضية للعنابر بالسجانة
-            $capacity = 5000;
-            $pct = $capacity > 0 ? round(($stock / $capacity) * 100, 1) : 0;
-            
+        foreach (($ana['by_warehouse'] ?? []) as $w) {
+            if ($w['warehouse_id'] === 'PENDING_RECEIPT') continue;
+            $stock = round((float)$w['actual_base'], 2);
+            $cap = $whCap[$w['warehouse_id']] ?? 0;
+            if ($cap <= 0) $cap = max(5000, ceil(max(1, abs($stock)) * 1.25));
+            $pct = $cap > 0 ? round((max(0, $stock) / $cap) * 100, 1) : 0;
             $wh_data[] = [
-                'warehouse_name' => $wh_name,
+                'warehouse_id' => $w['warehouse_id'],
+                'warehouse_name' => $w['warehouse_name'],
                 'stock_qty' => $stock,
-                'capacity' => $capacity,
+                'cost_value' => round((float)$w['cost_value'], 2),
+                'capacity' => $cap,
                 'utilization_pct' => $pct
             ];
         }
-        
-        // Mock data fallback removed for SaaS environment
         return $wh_data;
-    } catch (Exception $e) { error_log('DB Bridge Error in ' . __FUNCTION__ . ': ' . $e->getMessage());
+    } catch (Exception $e) {
+        error_log('DB Bridge Error in ' . __FUNCTION__ . ': ' . $e->getMessage());
         return [];
     }
 }

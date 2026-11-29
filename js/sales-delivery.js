@@ -1547,7 +1547,7 @@ function executeDelivery() {
 
         if (qtyInputs[idx]) {
             const parsed = parseFloat(qtyInputs[idx].value);
-            if (!isNaN(parsed)) deliverNow = Math.min(origQty, Math.max(0, parsed));
+            if (!isNaN(parsed)) deliverNow = Math.min(wasAlreadyDelivered ? origQty : maxRem, Math.max(0, parsed));
         }
 
         item.name = meta.name;
@@ -1561,6 +1561,7 @@ function executeDelivery() {
         }
 
         if (deliverNow > 0) {
+            const lineFactor = parseFloat(meta.factor) || 1;
             deliveredItemsPayload.push({
                 ...item,
                 name: meta.name,
@@ -1569,6 +1570,12 @@ function executeDelivery() {
                 qty: deliverNow,
                 quantity: deliverNow,
                 orderedQty: origQty,
+                factor: lineFactor,
+                customFactor: lineFactor,
+                baseUnit: meta.baseUnit,
+                customBaseQty: +(deliverNow * lineFactor).toFixed(4),
+                baseQty: +(deliverNow * lineFactor).toFixed(4),
+                stockBasis: 'base',
                 warehouseId: selectedWhObj.id,
                 warehouseName: selectedWhObj.name
             });
@@ -1586,7 +1593,7 @@ function executeDelivery() {
         let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
         deliveredItemsPayload.forEach(dItem => {
-            const deductQty = parseFloat(dItem.qty || 0);
+            const deductQty = parseFloat(dItem.customBaseQty ?? ((parseFloat(dItem.qty) || 0) * (parseFloat(dItem.customFactor || dItem.factor) || 1))) || 0;
             const itemNameClean = String(dItem.name || '').trim();
 
             let invEntry = inventory.find(x =>
@@ -1632,8 +1639,13 @@ function executeDelivery() {
     const driverName        = document.getElementById('gate-driver-name')?.value.trim() || '';
     const truckPlate        = document.getElementById('gate-truck-plate')?.value.trim() || '';
     const gatePassNo        = document.getElementById('gate-pass-no')?.value.trim() || ('GP-' + Date.now().toString().slice(-5));
-    const gdnNo             = inv.deliveryNo || ('GDN-' + Date.now().toString().slice(-6));
+    const prevInvGdns       = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+    const gdnRoot           = String(inv.rootSplitNo || (prevInvGdns[0] && (prevInvGdns[0].rootSplitNo || prevInvGdns[0].id)) || inv.deliveryNo || ('GDN-' + Date.now().toString().slice(-6))).split('/')[0];
+    const gdnIsSplit        = !wasAlreadyDelivered && (isPartialDelivery || prevInvGdns.length > 0);
+    const gdnNo             = wasAlreadyDelivered ? (inv.deliveryNo || gdnRoot) : (gdnIsSplit ? `${gdnRoot}/${prevInvGdns.length + 1}` : gdnRoot);
     const nowIso            = new Date().toISOString();
+    inv.rootSplitNo         = gdnRoot;
+    inv.stockBasis          = 'base';
 
     const curUser = (typeof window.getCurrentUserInfo === 'function') ? window.getCurrentUserInfo() : { id: 1, name: 'المسؤول', username: 'admin' };
 
@@ -1688,7 +1700,10 @@ function executeDelivery() {
     };
 
     let deliveryNotes = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
-    deliveryNotes = deliveryNotes.filter(n => String(n.invoiceNo) !== invNo);
+    deliveryNotes = deliveryNotes.filter(n => String(n.id || n.deliveryNo) !== String(gdnNo));
+    gdnRecord.rootSplitNo = gdnRoot;
+    gdnRecord.isSplitPart = gdnIsSplit;
+    gdnRecord.splitSeq = gdnIsSplit ? prevInvGdns.length + 1 : 1;
     deliveryNotes.unshift(gdnRecord);
     localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(deliveryNotes));
 
@@ -1744,14 +1759,24 @@ function undoCurrentGateDelivery() {
     let inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
     let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
-    (inv.items || []).forEach(it => {
-        const retQty = parseFloat(it.deliveredQty || it.qty || it.quantity || 0);
-        it.deliveredQty = 0;
+    const gateGdns = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+    const gateReturns = [];
+    gateGdns.forEach(n => (n.items || []).forEach(ln => {
+        const q = ln.customBaseQty !== undefined ? (parseFloat(ln.customBaseQty) || 0) : (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0);
+        if (q > 0) gateReturns.push({ it: ln, wh: ln.warehouseId || whId, q });
+    }));
+    if (!gateGdns.length) (inv.items || []).forEach(it => {
+        const dq = parseFloat(it.deliveredQty || it.qty || it.quantity || 0) || 0;
+        const q = inv.stockBasis === 'base' ? dq * (parseFloat(resolveGateItemMeta(it).factor) || 1) : dq;
+        if (q > 0) gateReturns.push({ it, wh: whId, q });
+    });
+    (inv.items || []).forEach(it => { it.deliveredQty = 0; });
+    gateReturns.forEach(({ it, wh, q: retQty }) => {
         const meta = resolveGateItemMeta(it);
 
         let invEntry = inventory.find(x =>
             (String(x.id || x.itemId) === String(it.itemId || it.id) || String(x.name || '').trim() === meta.name.trim()) &&
-            String(x.warehouseId || x.warehouse || 1) === String(whId)
+            String(x.warehouseId || x.warehouse || 1) === String(wh)
         );
         if (invEntry) invEntry.qty = (parseFloat(invEntry.qty || 0) + retQty);
 
@@ -1761,8 +1786,8 @@ function undoCurrentGateDelivery() {
         if (mIdx !== -1) {
             if (!erpItems[mIdx].stock) erpItems[mIdx].stock = {};
             if (!erpItems[mIdx].actualStock) erpItems[mIdx].actualStock = {};
-            erpItems[mIdx].stock[whId] = (parseFloat(erpItems[mIdx].stock[whId]) || 0) + retQty;
-            erpItems[mIdx].actualStock[whId] = (parseFloat(erpItems[mIdx].actualStock[whId]) || 0) + retQty;
+            erpItems[mIdx].stock[wh] = (parseFloat(erpItems[mIdx].stock[wh]) || 0) + retQty;
+            erpItems[mIdx].actualStock[wh] = (parseFloat(erpItems[mIdx].actualStock[wh]) || 0) + retQty;
             if (erpItems[mIdx].quantity !== undefined) {
                 erpItems[mIdx].quantity = (parseFloat(erpItems[mIdx].quantity) || 0) + retQty;
             }

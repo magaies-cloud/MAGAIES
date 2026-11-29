@@ -1,5 +1,23 @@
 <?php
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (session_status() === PHP_SESSION_NONE) @session_start();
+require_once __DIR__ . '/db_bridge.php';
+$drRole = strtolower((string)($_SESSION['user']['role'] ?? ($_SESSION['role'] ?? '')));
+$drIsAdmin = !empty($_SESSION['admin_id']) || in_array($drRole, ['admin', 'super_admin', 'owner'], true);
+if (!$drIsAdmin && !empty($_COOKIE['saas_token']) && isset($pdo)) {
+    try {
+        $stDr = $pdo->prepare("SELECT role, data FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended') LIMIT 1");
+        $stDr->execute([trim((string)$_COOKIE['saas_token'])]);
+        if ($uDr = $stDr->fetch(PDO::FETCH_ASSOC)) {
+            $udDr = json_decode($uDr['data'] ?? '{}', true) ?: [];
+            if (in_array(strtolower((string)($uDr['role'] ?? ($udDr['role'] ?? ''))), ['admin', 'super_admin', 'owner'], true)) $drIsAdmin = true;
+        }
+    } catch (Throwable $e) {}
+}
+if (!$drIsAdmin) {
+    http_response_code(403);
+    die('<!DOCTYPE html><html dir="rtl" lang="ar"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div></body></html>');
+}
  $page_title = 'تصفير بيانات التطبيق'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -213,7 +231,22 @@ function doReset() {
 
     if (!confirm(`هل أنت متأكد تماماً من مسح ${selected.length} جداول محددة؟\n\nهذه العملية لا يمكن التراجع عنها!`)) return;
 
-    selected.forEach(key => localStorage.removeItem(key));
+    const tid = localStorage.getItem('currentTenantId') || '';
+    const tPrefix = tid ? ('tenant_' + tid + '_') : '';
+    selected.forEach(key => {
+        localStorage.removeItem(key);
+        if (tPrefix) localStorage.removeItem(tPrefix + key);
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const lk = localStorage.key(i);
+            if (lk && (lk === key || lk.endsWith('_' + key))) localStorage.removeItem(lk);
+        }
+        try {
+            if (typeof localforage !== 'undefined') {
+                localforage.removeItem(key).catch(() => {});
+                if (tPrefix) localforage.removeItem(tPrefix + key).catch(() => {});
+            }
+        } catch (e) {}
+    });
 
     const toast = document.getElementById('result-toast');
     toast.textContent = `✓ تم مسح ${selected.length} جداول بنجاح!`;

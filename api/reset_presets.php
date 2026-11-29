@@ -1,6 +1,17 @@
 <?php
 require 'db.php';
 header('Content-Type: text/plain; charset=UTF-8');
+if (session_status() === PHP_SESSION_NONE) @session_start();
+
+$isAuthedReset = !empty($_SESSION['user']) || !empty($_SESSION['admin_id']) || !empty($_SESSION['user_id']);
+if (!$isAuthedReset && !empty($_COOKIE['saas_token'])) {
+    try {
+        $st = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended') LIMIT 1");
+        $st->execute([trim((string)$_COOKIE['saas_token'])]);
+        if ($st->fetch()) $isAuthedReset = true;
+    } catch (Throwable $e) {}
+}
+if (!$isAuthedReset) { http_response_code(401); exit('Unauthorized'); }
 
 try {
     $tenantId = resolveCurrentTenantId($pdo);

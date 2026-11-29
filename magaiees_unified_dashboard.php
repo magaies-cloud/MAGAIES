@@ -67,14 +67,13 @@ $page_title = 'لوحة التحكم';
         }
     } catch (e) {}
     var _earlyTok = localStorage.getItem('authToken') || localStorage.getItem('saas_token');
-    if (!_earlyTok || _earlyTok === 'local-offline-token' || _earlyTok.indexOf('offline_token_') === 0) {
-        _earlyTok = 'magaiees-direct-access-token';
-        localStorage.setItem('authToken', _earlyTok);
-        localStorage.setItem('saas_token', _earlyTok);
-        document.cookie = "session_active=true; path=/; max-age=2592000; SameSite=Lax";
-        document.cookie = "saas_token=" + encodeURIComponent(_earlyTok) + "; path=/; max-age=2592000; SameSite=Lax";
-        sessionStorage.setItem('session_active', 'true');
-        sessionStorage.setItem('dashboard_unlocked', '1');
+    var _isLocalHost = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+    if (!_earlyTok || _earlyTok === 'magaiees-direct-access-token') {
+        if (!_isLocalHost) {
+            localStorage.removeItem('authToken');
+            localStorage.removeItem('saas_token');
+            window.location.replace('login.php');
+        }
     }
     // Check force desktop flag or mobile auto-redirect
     var ua = navigator.userAgent || '';

@@ -1941,10 +1941,31 @@ function runReport() {
             });
         }
 
-        // Date Filter
+        // Date Filter — preserve brought-forward prior balance before fromDate
+        let glPriorPeriodDelta = 0, glPriorPeriodDeltaFc = 0;
         if (currentDateMode === 'range') {
-            if (fromDate) filtered = filtered.filter(t => t && t.date >= fromDate);
+            if (fromDate) {
+                filtered.forEach(t => {
+                    if (t && t.date && t.date < fromDate) {
+                        glPriorPeriodDelta += ((parseFloat(t.debit) || 0) - (parseFloat(t.credit) || 0));
+                        glPriorPeriodDeltaFc += ((parseFloat(t.debitForeign) || 0) - (parseFloat(t.creditForeign) || 0));
+                    }
+                });
+                filtered = filtered.filter(t => t && t.date >= fromDate);
+            }
             if (toDate) filtered = filtered.filter(t => t && t.date <= toDate);
+            if (fromDate && accVal !== 'ALL' && Math.abs(glPriorPeriodDelta) > 0.005) {
+                filtered.unshift({
+                    date: fromDate, time: '00:00', ref: 'BF-BAL', type: 'opening', typeLabel: 'رصيد سابق مرحّل',
+                    account: accVal, counterAccount: '-', statement: 'رصيد مرحّل ما قبل ' + fromDate,
+                    additionalNote: 'مجموع الحركات السابقة للفترة المختارة',
+                    debit: glPriorPeriodDelta > 0 ? glPriorPeriodDelta : 0,
+                    credit: glPriorPeriodDelta < 0 ? Math.abs(glPriorPeriodDelta) : 0,
+                    debitForeign: glPriorPeriodDeltaFc > 0 ? glPriorPeriodDeltaFc : 0,
+                    creditForeign: glPriorPeriodDeltaFc < 0 ? Math.abs(glPriorPeriodDeltaFc) : 0,
+                    costCenter: 'بدون مركز', currency: 'SDG', exchangeRate: 1, isPosted: true
+                });
+            }
         }
 
         // Currency Filter

@@ -3367,12 +3367,16 @@ function submitInvoice(ignoreWarnings = false) {
         data.status = 'pending';
     }
 
-    // If edit mode is active AND the old invoice was posted, revert effects first
+    // If edit mode is active AND the old invoice had applied effects (posted/received/completed/mobile), revert effects first
     if (currentViewedInvoiceNo) {
         const oldStr = localStorage.getItem('erp_pur_' + currentViewedInvoiceNo);
         let oldInv = null;
         if (oldStr) try { oldInv = JSON.parse(oldStr); } catch(e) {}
-        if (oldInv && oldInv.status === 'posted') {
+        if (!oldInv) {
+            const allP = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
+            oldInv = allP.find(x => x && String(x.invoiceNo || x.id) === String(currentViewedInvoiceNo)) || null;
+        }
+        if (oldInv && !oldInv.deleted && oldInv.status !== 'pending' && oldInv.status !== 'draft' && oldInv.status !== 'preliminary') {
             revertOldInvoiceEffects(currentViewedInvoiceNo);
         }
     }
@@ -3418,10 +3422,21 @@ function submitInvoice(ignoreWarnings = false) {
             if (bankTransfers && bankTransfers.length > 0) {
                 localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
             }
+        } else if (paymentMethod === 'check' || paymentMethod === 'cheque') {
+            // Cheques enter portfolio — bank balance is only deducted upon clearance
+        } else if (paymentMethod === 'bank' && bankTransfers && bankTransfers.length > 0) {
+            bankTransfers.forEach(bt => {
+                const bIdx = banks.findIndex(b => String(b.id) === String(bt.bankAccountId));
+                if (bIdx > -1) {
+                    const localBtAmt = isBase ? bt.amount : bt.amount * rate;
+                    banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - localBtAmt;
+                }
+            });
+            localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
         } else if (paymentMethod !== 'credit') {
             const paymentAccountId = document.getElementById('hdr-payment-account') ? document.getElementById('hdr-payment-account').value : '';
-            let bIdx = banks.findIndex(b => b.id === paymentAccountId);
-            let sIdx = safes.findIndex(s => s.id === paymentAccountId);
+            let bIdx = banks.findIndex(b => String(b.id) === String(paymentAccountId));
+            let sIdx = safes.findIndex(s => String(s.id) === String(paymentAccountId));
             
             const actualPaidLocal = cashAmt > 0 ? (isBase ? cashAmt : cashAmt * rate) : localGrandAmount;
 
@@ -3430,7 +3445,7 @@ function submitInvoice(ignoreWarnings = false) {
                 localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
                 data.paymentAccountId = paymentAccountId;
                 usedAccountName = banks[bIdx].name;
-            } else if (sIdx > -1) {
+            } else if (sIdx > -1 && paymentMethod !== 'bank') {
                 safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - actualPaidLocal;
                 localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
                 data.paymentAccountId = paymentAccountId;
@@ -3662,22 +3677,25 @@ function submitInvoice(ignoreWarnings = false) {
             const item = ITEMS.find(i => String(i.id) === String(row.itemId));
             if (!item) continue;
             
-            let selectedUnitFactor = row.customFactor !== undefined ? row.customFactor : 1;
-            let baseQty = row.customBaseQty !== undefined ? row.customBaseQty : (item ? row.quantity * selectedUnitFactor * item.conversionFactor : 0);
+            let selectedUnitFactor = parseFloat(row.customFactor !== undefined ? row.customFactor : 1) || 1;
+            let convF = parseFloat(item.conversionFactor) || 1;
+            let baseQty = (row.customBaseQty !== undefined && !isNaN(parseFloat(row.customBaseQty))) ? parseFloat(row.customBaseQty) : ((parseFloat(row.quantity) || 0) * selectedUnitFactor * convF);
             const whId = row.warehouseId || mainWh;
             const whName = WAREHOUSES.find(w => w.id === whId)?.name || 'المخزن الرئيسي';
             const isReserveOrPendingWh = (!whId || whId === 'PENDING_RECEIPT' || /(حجز|قيد الاستلام|بالطريق|تحت الاستلام)/.test(String(whName || '')));
-            
-            let oldQty = parseFloat(item.stock ? Object.values(item.stock).reduce((a,b)=>a+b,0) : 0) || 0;
+            if (!item.stock || typeof item.stock !== 'object' || Array.isArray(item.stock)) item.stock = {};
+            let oldQty = Object.entries(item.stock).filter(([k]) => k !== 'PENDING_RECEIPT').reduce((a, [, b]) => a + (parseFloat(b) || 0), 0);
             if (!isReserveOrPendingWh) {
-                let itemInv = currentInvData.find(iv => String(iv.itemId) === String(row.itemId) && iv.warehouse === whName);
+                let itemInv = currentInvData.find(iv => String(iv.itemId) === String(row.itemId) && (String(iv.warehouseId || iv.warehouse) === String(whId) || iv.warehouse === whName));
                 if (itemInv) {
+                    itemInv.warehouseId = whId;
                     itemInv.qty = (parseFloat(itemInv.qty) || parseFloat(itemInv.quantity) || 0) + baseQty;
                 } else {
-                    currentInvData.push({ itemId: row.itemId, warehouse: whName, qty: baseQty, minQty: 10 });
+                    currentInvData.push({ itemId: row.itemId, warehouse: whId, warehouseId: whId, qty: baseQty, minQty: 10 });
                 }
-                if (item.stock && item.stock[whId] !== undefined) item.stock[whId] += baseQty;
-                else if (item.stock) item.stock[whId] = baseQty;
+                item.stock[whId] = (parseFloat(item.stock[whId]) || 0) + baseQty;
+            } else {
+                item.stock['PENDING_RECEIPT'] = (parseFloat(item.stock['PENDING_RECEIPT']) || 0) + baseQty;
             }
             
             // Costing Updates
@@ -4425,10 +4443,11 @@ function revertOldInvoiceEffects(currentInvNo) {
                 }
             });
         }
-        // Revert cheques
+        // Cheques were not deducted from bank at invoice creation (portfolio stage), so only revert cleared cheques if ever flagged
         if (oldInv.cheques && oldInv.cheques.length > 0) {
             oldInv.cheques.forEach(ch => {
-                const bIdx = banks.findIndex(b => b.id === ch.bankAccountId);
+                if (!ch._bankDeducted) return;
+                const bIdx = banks.findIndex(b => String(b.id) === String(ch.bankAccountId));
                 if (bIdx > -1) {
                     const localChAmt = isOldBase ? ch.amount : ch.amount * oldRate;
                     banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + localChAmt;
@@ -4566,7 +4585,7 @@ function executeDeleteTransaction() {
         // 0-B. External Manual Payment Voucher Lock
         try {
             const pLog = JSON.parse(localStorage.getItem('erp_single_payments_v1') || '[]');
-            const extPayment = Array.isArray(pLog) && pLog.find(p => p && !p.deleted && String(p.refInvoice) === String(currentInvNo) && !String(p.paymentNo || '').startsWith('PMT-PUR-'));
+            const extPayment = Array.isArray(pLog) && pLog.find(p => p && !p.deleted && String(p.refInvoice) === String(currentInvNo) && !/^(PMT-PUR-|PV-PUR-|PUR-PMT-|AUTO-PUR-)/i.test(String(p.paymentNo || p.voucherNo || p.id || '')) && !p.autoGenerated);
             if (extPayment) {
                 showToast(`❌ محمية من الحذف: مرتبطة بسند صرف مستقل رقم (${extPayment.paymentNo || extPayment.id}). يرجى فك ارتباط السند أو حذفه أولاً.`, 'error', 6500);
                 return;
@@ -4575,7 +4594,7 @@ function executeDeleteTransaction() {
 
         // 1. Cheque Processing Lock
         let checksLog = JSON.parse(localStorage.getItem('erp_checks_v1')) || [];
-        let processedCheque = checksLog.find(ch => ch.refInvoice === currentInvNo && ch.status && ch.status !== 'issued' && ch.status !== 'pending');
+        let processedCheque = checksLog.find(ch => ch && !ch.deleted && String(ch.refInvoice || ch.sourceRef) === String(currentInvNo) && ch.status && !['issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'].includes(String(ch.status)));
         if (processedCheque) {
             showToast('❌ عذراً، لا يمكن حذف الفاتورة لوجود شيكات مرتبطة بها تم تحصيلها أو صرفها.', 'error', 6000);
             return;
@@ -4611,15 +4630,26 @@ function executeDeleteTransaction() {
 
     revertOldInvoiceEffects(currentInvNo);
 
+    let deletedInvPayload = null;
     ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(storageKey => {
         try {
             let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
             if (Array.isArray(arr)) {
-                arr = arr.filter(inv => inv && String(inv.invoiceNo) !== String(currentInvNo) && String(inv.id) !== String(currentInvNo));
+                arr.forEach(inv => {
+                    if (inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))) {
+                        inv.deleted = true;
+                        inv.isDeleted = true;
+                        inv.deletedAt = new Date().toISOString();
+                        if (!deletedInvPayload) deletedInvPayload = inv;
+                    }
+                });
                 localStorage.setItem(storageKey, JSON.stringify(arr));
             }
         } catch (_ed) {}
     });
+    if (deletedInvPayload) {
+        fetch('api/mirror_sync.php?action=save_purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deletedInvPayload) }).catch(() => {});
+    }
 
     if (typeof window.rebuildGLFromAllTables === 'function') {
         try { window.rebuildGLFromAllTables(false); } catch (_egl) {}

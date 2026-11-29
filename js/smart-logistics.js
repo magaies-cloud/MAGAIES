@@ -1615,14 +1615,23 @@ function executeSlSalesDelivery() {
         if (deliverNow > 0) {
             const cleanRow = { ...item };
             delete cleanRow._isSplitChild; delete cleanRow._parentIdx; delete cleanRow._tempExecQty; delete cleanRow._splitGroup; delete cleanRow._groupTotalRem;
+            const lineFactor = parseFloat(meta.factor) || 1;
             deliveredItemsPayload.push({
                 ...cleanRow,
                 name: meta.name,
                 itemName: meta.name,
                 unit: meta.unit,
+                unitName: meta.unit,
+                selectedUnit: meta.unit,
                 qty: deliverNow,
                 quantity: deliverNow,
                 orderedQty: origQty,
+                factor: lineFactor,
+                customFactor: lineFactor,
+                baseUnit: meta.baseUnit,
+                customBaseQty: +(deliverNow * lineFactor).toFixed(4),
+                baseQty: +(deliverNow * lineFactor).toFixed(4),
+                stockBasis: 'base',
                 warehouseId: rowWhObj.id,
                 warehouseName: rowWhObj.name,
                 deductedByLevel: slDeductionLevel
@@ -1669,13 +1678,14 @@ function executeSlSalesDelivery() {
     inv.items = updatedInvItems;
     if (Array.isArray(inv.rows)) inv.rows = updatedInvItems;
     inv.deliveredByLevel = slDeductionLevel;
+    inv.stockBasis = 'base';
 
-    // Deduct stock from erp_inventory_v1 and erp_items_v1 (- Stock Out)
+    // Deduct stock from erp_inventory_v1 and erp_items_v1 (- Stock Out) — always in BASE units (qty × unit factor)
     let inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
     let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
     deliveredItemsPayload.forEach(dItem => {
-        const deductQty = parseFloat(dItem.qty || 0);
+        const deductQty = parseFloat(dItem.customBaseQty ?? ((parseFloat(dItem.qty) || 0) * (parseFloat(dItem.customFactor || dItem.factor) || 1))) || 0;
         const itemNameClean = String(dItem.name || '').trim();
         const whId = dItem.warehouseId;
 
@@ -1810,7 +1820,7 @@ function executeSlSalesDelivery() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             keepalive: true,
-            body: JSON.stringify(inv)
+            body: JSON.stringify(Object.assign({}, inv, { isEdit: true }))
         }).catch(() => {});
     } catch (e) {}
 
@@ -1904,28 +1914,33 @@ function executeSlPurchaseReceipt() {
     let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
     grnItems.forEach(gItem => {
-        const baseQtyToAdd = parseFloat(gItem.customBaseQty || gItem.quantity || 0);
+        const gFactor = parseFloat(gItem.customFactor || gItem.factor || 1) || 1;
+        const baseQtyToAdd = (gItem.customBaseQty !== undefined && gItem.customBaseQty !== null && !isNaN(parseFloat(gItem.customBaseQty)))
+            ? parseFloat(gItem.customBaseQty)
+            : ((parseFloat(gItem.quantity || 0) || 0) * gFactor);
         const whName = gItem.warehouseName;
         const whId = gItem.warehouseId;
 
         let itemInv = inventory.find(inv =>
-            (String(inv.itemId || inv.id) === String(gItem.itemId) || String(inv.name || '').trim() === gItem.name.trim()) &&
-            (String(inv.warehouse) === String(whName) || String(inv.warehouseId) === String(whId))
+            (gItem.itemId ? String(inv.itemId || inv.id) === String(gItem.itemId) : String(inv.name || '').trim() === gItem.name.trim()) &&
+            (String(inv.warehouseId || inv.warehouse) === String(whId) || String(inv.warehouse) === String(whName))
         );
         if (itemInv) {
+            itemInv.warehouseId = whId;
             itemInv.qty = (parseFloat(itemInv.qty || itemInv.quantity || 0) + baseQtyToAdd);
         } else {
             inventory.push({
                 itemId: gItem.itemId,
                 name: gItem.name,
-                warehouse: whName,
+                warehouse: whId,
                 warehouseId: whId,
                 qty: baseQtyToAdd,
                 minQty: 10
             });
         }
 
-        const masterIdx = erpItems.findIndex(x => String(x.id) === String(gItem.itemId) || String(x.name || '').trim() === gItem.name.trim());
+        let masterIdx = gItem.itemId ? erpItems.findIndex(x => String(x.id) === String(gItem.itemId)) : -1;
+        if (masterIdx === -1) masterIdx = erpItems.findIndex(x => String(x.name || '').trim() === gItem.name.trim());
         if (masterIdx !== -1) {
             const mItem = erpItems[masterIdx];
             if (!mItem.stock || typeof mItem.stock !== 'object') mItem.stock = {};
@@ -2359,6 +2374,15 @@ window.slPrintInspectionSheet = function(invNo) {
 };
 window.slRowPrintDoc = function(invNo, noteId = null) { if (loadSlDocument(invNo)) printSlOfficialNote(noteId); };
 window.slRowWhatsAppDoc = function(invNo, noteId = null) { if (loadSlDocument(invNo)) shareSlWhatsApp(noteId); };
+// Tell the server a reversed GRN is void, so stale receipts never re-appear in reports or inflate "received" qty
+window._slSyncVoidGrns = function(ids, invNo, hasRemainingGrns = false) {
+    try {
+        (ids || []).filter(Boolean).forEach(id => fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+            body: JSON.stringify({ id: String(id), originalInvoiceId: String(invNo || ''), hasRemainingGrns: !!hasRemainingGrns })
+        }).catch(() => {}));
+    } catch (_) {}
+};
 window.slRowUndoSingleNote = function(noteId, invNo) {
     if (!noteId || slCurrentMode === 'sales') return window.slRowDeleteUndoDoc(invNo, 'done');
     window.openSlModernConfirm(
@@ -2397,6 +2421,7 @@ window._execSlUndoSingleNote = function(noteId, invNo) {
     });
     window._lastSlGrnSig = null; window._lastSlGrnTs = 0;
     allPur[gIdx].deleted = true; allPur[gIdx].isDeleted = true;
+    window._slSyncVoidGrns([noteId], invNo, allPur.some((x, i) => i !== gIdx && x && x.isGRN && !x.deleted && !x.isDeleted && String(x.originalInvoiceId) === String(invNo)));
     try {
         const delGrns = JSON.parse(localStorage.getItem('erp_deleted_grns_v1') || '[]');
         if (!delGrns.includes(String(noteId))) { delGrns.push(String(noteId)); localStorage.setItem('erp_deleted_grns_v1', JSON.stringify(delGrns)); }
@@ -2529,37 +2554,34 @@ function undoSlTransaction(skipConfirm = false) {
         let inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
         let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
-        (inv.items || inv.rows || []).forEach(it => {
-            const retQty = parseFloat(it.deliveredQty || 0) || 0;
-            it.deliveredQty = 0;
-            it.remainingQty = parseFloat(it.qty ?? it.quantity ?? 0) || 0;
-            if (retQty <= 0) return;
-
-            const rowWhId = it.warehouseId || fallbackWhId;
-            const meta = resolveSlItemMeta(it);
+        // Reverse exactly what each delivery note deducted, per warehouse (multi-warehouse safe)
+        const invGdnsToVoid = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && !n.isDeleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+        const returnsList = [];
+        invGdnsToVoid.forEach(n => (n.items || []).forEach(ln => {
+            const q = ln.customBaseQty !== undefined ? (parseFloat(ln.customBaseQty) || 0) : (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0);
+            if (q > 0) returnsList.push({ line: ln, whId: ln.warehouseId || fallbackWhId, whName: ln.warehouseName || '', qty: q });
+        }));
+        if (!invGdnsToVoid.length) {
+            (inv.items || inv.rows || []).forEach(it => {
+                const dq = parseFloat(it.deliveredQty || 0) || 0;
+                const q = inv.stockBasis === 'base' ? dq * (parseFloat(resolveSlItemMeta(it).factor) || 1) : dq;
+                if (q > 0) returnsList.push({ line: it, whId: it.warehouseId || fallbackWhId, whName: it.warehouseName || '', qty: q });
+            });
+        }
+        (inv.items || inv.rows || []).forEach(it => { it.deliveredQty = 0; it.remainingQty = parseFloat(it.qty ?? it.quantity ?? 0) || 0; });
+        returnsList.forEach(({ line, whId: rowWhId, whName, qty: retQty }) => {
+            const meta = resolveSlItemMeta(line);
             const itemNameClean = String(meta.name || '').trim();
-
-            const entry = inventory.find(x =>
-                x &&
-                (String(x.id || x.itemId) === String(meta.itemId) || String(x.name || '').trim() === itemNameClean) &&
-                (String(x.warehouseId || x.warehouse) === String(rowWhId) || String(x.warehouse) === String(it.warehouseName || ''))
-            );
-            if (entry) {
-                entry.qty = +((parseFloat(entry.qty || 0) || 0) + retQty).toFixed(4);
-            }
-
-            const masterIdx = erpItems.findIndex(x =>
-                x && (String(x.id) === String(meta.itemId) || String(x.name || '').trim() === itemNameClean)
-            );
+            const entry = inventory.find(x => x && (String(x.id || x.itemId) === String(meta.itemId) || String(x.name || '').trim() === itemNameClean) && (String(x.warehouseId || x.warehouse) === String(rowWhId) || (whName && String(x.warehouse) === String(whName))));
+            if (entry) entry.qty = +((parseFloat(entry.qty || 0) || 0) + retQty).toFixed(4);
+            const masterIdx = erpItems.findIndex(x => x && (String(x.id) === String(meta.itemId) || String(x.name || '').trim() === itemNameClean));
             if (masterIdx !== -1) {
                 const mItem = erpItems[masterIdx];
                 if (!mItem.stock || typeof mItem.stock !== 'object') mItem.stock = {};
                 if (!mItem.actualStock || typeof mItem.actualStock !== 'object') mItem.actualStock = {};
                 mItem.stock[rowWhId] = +((parseFloat(mItem.stock[rowWhId]) || 0) + retQty).toFixed(4);
                 mItem.actualStock[rowWhId] = +((parseFloat(mItem.actualStock[rowWhId]) || 0) + retQty).toFixed(4);
-                if (mItem.quantity !== undefined) {
-                    mItem.quantity = +((parseFloat(mItem.quantity) || 0) + retQty).toFixed(4);
-                }
+                if (mItem.quantity !== undefined) mItem.quantity = +((parseFloat(mItem.quantity) || 0) + retQty).toFixed(4);
                 erpItems[masterIdx] = mItem;
             }
         });
@@ -2578,6 +2600,12 @@ function undoSlTransaction(skipConfirm = false) {
         delNotes = delNotes.filter(n => String(n.invoiceNo || n.relatedInvoice) !== invNo);
         localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(delNotes));
         invalidateSlStoreCache();
+        try {
+            invGdnsToVoid.forEach(n => fetch('api/mirror_sync.php?action=save_delivery_note', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+                body: JSON.stringify({ id: n.id || n.deliveryNo, deliveryNo: n.id || n.deliveryNo, invoiceNo: invNo, voided: true, updatedInvoiceItems: inv.items })
+            }).catch(() => {}));
+        } catch (_) {}
 
         loadSlDocument(invNo);
         showSlToast(`↩️ تم إلغاء صرف الفاتورة #${invNo} وإعادة الكميات للمخازن بدقة`, 'warning');
@@ -2648,6 +2676,7 @@ function undoSlTransaction(skipConfirm = false) {
         localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
         localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
         localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
+        window._slSyncVoidGrns(grnsToUndo.map(g => g.id), invNo);
         if (typeof window.pushToCloud === 'function') window.pushToCloud(true);
         if (typeof window.logSystemAction === 'function') {
             window.logSystemAction('تحديث استلام مشتريات (GRN)', 'المشتريات / المخازن', String(invNo || ''), `تحديث حالة استلام فاتورة المشتريات #${invNo}`);

@@ -1447,7 +1447,10 @@ ensureAlertTablesExist($pdo, $GLOBAL_TENANT_ID);
 function runAlertEngine($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
-        $pdo->prepare("DELETE FROM alert_logs WHERE tenant_id = ?")->execute([$GLOBAL_TENANT_ID]);
+        // Refresh only engine-computed live rule alerts (preserve manual/historical audit alerts)
+        $engineKeys = ['sales_credit_limit_exceeded','credit_debt_concentration_risk','fin_negative_cash_balance','master_selling_below_cost','sales_negative_stock','inv_critical_zero_stock','inv_low_stock','inv_overstock_capacity','fin_bounced_cheques','fin_overdue_checks','fin_duplicate_transfer_no','sec_missed_db_backup'];
+        $ph = implode(',', array_fill(0, count($engineKeys), '?'));
+        $pdo->prepare("DELETE FROM alert_logs WHERE tenant_id = ? AND rule_key IN ($ph)")->execute(array_merge([$GLOBAL_TENANT_ID], $engineKeys));
         
         $stmtSet = $pdo->prepare("SELECT rule_key, is_enabled, warning_threshold, critical_threshold FROM alert_settings WHERE is_enabled = 1 AND tenant_id = ?");
         $stmtSet->execute([$GLOBAL_TENANT_ID]);
@@ -1502,16 +1505,18 @@ function runAlertEngine($pdo) {
         // 2. فحص الرصيد السالب للخزائن والبنوك
         if (isset($settings['fin_negative_cash_balance'])) {
             try {
-                $stmt = $pdo->prepare("SELECT data FROM safes WHERE tenant_id = ?");
-                $stmt->execute([$GLOBAL_TENANT_ID]);
-                while ($row = $stmt->fetch()) {
-                    $safe = json_decode($row['data'], true);
-                    if ($safe) {
-                        $name = $safe['name'] ?? 'خزينة';
-                        $bal = (float)($safe['balance'] ?? 0);
-                        if ($bal < 0) {
-                            $msg = "🚨 عجز نقدي حرج! رصيد الخزينة/الحساب [" . $name . "] أصبح سالباً بمبلغ (" . number_format($bal, 2) . ")!";
-                            $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_negative_cash_balance', 'RED', ?, 'single-cash-payment.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
+                foreach (['safes' => 'خزينة', 'banks' => 'بنك'] as $tbl => $lbl) {
+                    $stmt = $pdo->prepare("SELECT data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                    $stmt->execute([$GLOBAL_TENANT_ID]);
+                    while ($row = $stmt->fetch()) {
+                        $acc = json_decode($row['data'], true);
+                        if ($acc && empty($acc['deleted'])) {
+                            $name = $acc['name'] ?? $lbl;
+                            $bal = (float)($acc['currentBalance'] ?? ($acc['balance'] ?? 0));
+                            if ($bal < 0) {
+                                $msg = "🚨 عجز نقدي حرج! رصيد {$lbl} [" . $name . "] أصبح سالباً بمبلغ (" . number_format($bal, 2) . ")!";
+                                $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_negative_cash_balance', 'RED', ?, 'single-cash-payment.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
+                            }
                         }
                     }
                 }
@@ -1561,25 +1566,28 @@ function runAlertEngine($pdo) {
             } catch (Exception $ex) {}
         }
 
-        // 4. فحص الشيكات المتأخرة والمرتدة
+        // 4. فحص الشيكات المتأخرة والمرتدة (يدعم الحالات العربية والإنجليزية)
         if (isset($settings['fin_overdue_checks']) || isset($settings['fin_bounced_cheques'])) {
             try {
-                $stmt = $pdo->prepare("SELECT data FROM `checks` WHERE tenant_id = ?");
+                $stmt = $pdo->prepare("SELECT data FROM `checks` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                 $stmt->execute([$GLOBAL_TENANT_ID]);
                 while ($row = $stmt->fetch()) {
                     $ch = json_decode($row['data'], true);
-                    if ($ch) {
+                    if ($ch && empty($ch['deleted'])) {
                         $no = $ch['checkNo'] ?? ($ch['no'] ?? '---');
                         $amt = (float)($ch['amount'] ?? 0);
-                        $status = strtoupper($ch['status'] ?? '');
-                        if (in_array($status, ['BOUNCED', 'REJECTED', 'RETURNED']) && isset($settings['fin_bounced_cheques'])) {
+                        $rawSt = trim((string)($ch['status'] ?? ''));
+                        $status = strtoupper($rawSt);
+                        $isBounced = in_array($status, ['BOUNCED', 'REJECTED', 'RETURNED'], true) || in_array($rawSt, ['مرتجع', 'مرتد', 'مرفوض'], true);
+                        $isPending = in_array($status, ['PENDING', 'IN_SAFE', 'UNDER_COLLECTION'], true) || in_array($rawSt, ['في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'], true);
+                        if ($isBounced && isset($settings['fin_bounced_cheques'])) {
                             $msg = "🚨 شيك مرتد! الشيك رقم [" . $no . "] بمبلغ (" . number_format($amt, 2) . ") تم رفضه من البنك!";
-                            $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_bounced_cheques', 'RED', ?, 'vouchers-hub.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
-                        } elseif ($status === 'PENDING' && isset($settings['fin_overdue_checks'])) {
+                            $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_bounced_cheques', 'RED', ?, 'checks-cycle.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
+                        } elseif ($isPending && isset($settings['fin_overdue_checks'])) {
                             $due = $ch['dueDate'] ?? ($ch['due_date'] ?? '');
                             if ($due && $due < date('Y-m-d')) {
                                 $msg = "⚠️ شيك متأخر! الشيك رقم [" . $no . "] بمبلغ (" . number_format($amt, 2) . ") تجاوز تاريخ استحقاقه (" . $due . ").";
-                                $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_overdue_checks', 'YELLOW', ?, 'vouchers-hub.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
+                                $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'fin_overdue_checks', 'YELLOW', ?, 'checks-cycle.php')")->execute([$GLOBAL_TENANT_ID, $msg]);
                             }
                         }
                     }
@@ -1587,26 +1595,26 @@ function runAlertEngine($pdo) {
             } catch (Exception $ex) {}
         }
 
-        // 5. فحص تكرار أرقام التحويلات والشيكات
+        // 5. فحص تكرار أرقام التحويلات البنكية عبر الجداول الحقيقية
         if (isset($settings['fin_duplicate_transfer_no'])) {
             try {
-                $stmt = $pdo->prepare("SELECT data FROM vouchers WHERE tenant_id = ?");
-                $stmt->execute([$GLOBAL_TENANT_ID]);
                 $transferMap = [];
-                while ($row = $stmt->fetch()) {
-                    $v = json_decode($row['data'], true);
-                    if ($v) {
-                        $transfers = $v['transfers'] ?? [];
-                        if (empty($transfers) && !empty($v['mobileTransferNo'])) {
-                            $transfers = [['transferNo' => $v['mobileTransferNo']]];
-                        }
-                        foreach ($transfers as $tr) {
-                            $tNo = trim($tr['transferNo'] ?? '');
-                            if ($tNo !== '' && $tNo !== '0') {
-                                $transferMap[$tNo] = ($transferMap[$tNo] ?? 0) + 1;
+                foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vTbl) {
+                    try {
+                        $stmt = $pdo->prepare("SELECT data FROM `$vTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                        $stmt->execute([$GLOBAL_TENANT_ID]);
+                        while ($row = $stmt->fetch()) {
+                            $v = json_decode($row['data'], true);
+                            if (!$v || !empty($v['deleted'])) continue;
+                            $transfers = $v['bankTransfers'] ?? ($v['transfers'] ?? []);
+                            if (empty($transfers) && !empty($v['mobileTransferNo'])) $transfers = [['transferNo' => $v['mobileTransferNo']]];
+                            if (empty($transfers) && !empty($v['transferNo'])) $transfers = [['transferNo' => $v['transferNo']]];
+                            foreach ($transfers as $tr) {
+                                $tNo = trim((string)($tr['transferNo'] ?? ''));
+                                if ($tNo !== '' && $tNo !== '0' && strlen($tNo) >= 5) $transferMap[$tNo] = ($transferMap[$tNo] ?? 0) + 1;
                             }
                         }
-                    }
+                    } catch (Throwable $tEx) {}
                 }
                 foreach ($transferMap as $tNo => $cnt) {
                     if ($cnt > 1) {

@@ -591,6 +591,50 @@ if (!function_exists('checkEntityUsageInDatabase')) {
             }
         }
 
+        // Additional integrity checks: active non-zero balance/stock, gl_entries, checks, inbound_bank_receipts
+        try {
+            if (in_array($entityType, ['customer', 'supplier', 'bank', 'safe', 'item'], true)) {
+                $tblMap = ['customer'=>'customers','supplier'=>'suppliers','bank'=>'banks','safe'=>'safes','item'=>'items'];
+                $selfTbl = $tblMap[$entityType];
+                $stSelf = $pdo->prepare("SELECT data FROM `$selfTbl` WHERE $tSql (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1");
+                $stSelf->execute([$entityId, $entityId, $entityId]);
+                if ($rSelf = $stSelf->fetch(PDO::FETCH_ASSOC)) {
+                    $sd = json_decode($rSelf['data'] ?? '{}', true) ?: [];
+                    if ($entityType === 'item') {
+                        $totSt = (float)($sd['currentStock'] ?? 0);
+                        if (isset($sd['stock']) && is_array($sd['stock'])) {
+                            foreach ($sd['stock'] as $sv) if (is_numeric($sv)) $totSt += abs((float)$sv);
+                        }
+                        if (abs($totSt) > 0.0001) {
+                            $usages[] = ['type' => 'رصيد مخزني نشط', 'doc_no' => (string)$entityId, 'date' => date('Y-m-d'), 'label' => 'الصنف لديه رصيد مخزني نشط لا يمكن حذفه'];
+                        }
+                    } else {
+                        $bal = (float)($sd['currentBalance'] ?? ($sd['balance'] ?? 0));
+                        if (abs($bal) > 0.009) {
+                            $usages[] = ['type' => 'رصيد مالي نشط', 'doc_no' => (string)$entityId, 'date' => date('Y-m-d'), 'label' => 'الحساب لديه رصيد مالي نشط (' . number_format($bal, 2) . ')'];
+                        }
+                    }
+                }
+            }
+            foreach (['gl_entries' => 'الأستاذ العام', 'checks' => 'الشيكات', 'inbound_bank_receipts' => 'إشعارات بنكية'] as $xTbl => $xLbl) {
+                try {
+                    $stX = $pdo->prepare("SELECT id, data FROM `$xTbl` WHERE $tSql (is_deleted = 0 OR is_deleted IS NULL) LIMIT 300");
+                    $stX->execute();
+                    while ($xr = $stX->fetch(PDO::FETCH_ASSOC)) {
+                        $raw = (string)($xr['data'] ?? '');
+                        if ($raw === '') continue;
+                        $hit = false;
+                        foreach ($idsToMatch as $mId) { if (strlen($mId) >= 2 && stripos($raw, '"' . $mId . '"') !== false) { $hit = true; break; } }
+                        if (!$hit) { foreach ($namesToMatch as $mNm) { if (mb_strlen($mNm) >= 3 && mb_stripos($raw, $mNm) !== false) { $hit = true; break; } } }
+                        if ($hit) {
+                            $usages[] = ['type' => $xLbl, 'doc_no' => (string)$xr['id'], 'date' => '', 'label' => "مرتبط بسجل في {$xLbl} (#{$xr['id']})"];
+                            break;
+                        }
+                    }
+                } catch (Throwable $xEx) {}
+            }
+        } catch (Throwable $eExtra) {}
+
         return [
             'entity_type' => $entityType,
             'is_used' => count($usages) > 0,

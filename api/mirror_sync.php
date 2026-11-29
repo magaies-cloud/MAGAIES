@@ -45,6 +45,43 @@ if (empty($action) && is_array($rawInput) && !empty($rawInput['action'])) {
     $action = $rawInput['action'];
 }
 
+// ═══ GLOBAL GOVERNANCE GATE: Fiscal Lock (#4), Smart Credit Hold (#18), 2-Currency FX History (#6), Forensic Audit (#22) ═══
+require_once __DIR__ . '/erp_governance_lib.php';
+if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/', $action)) {
+    try {
+        $__gPayload = is_array($rawInput) ? $rawInput : $_POST;
+        $__gDocDate = (string)($__gPayload['date'] ?? $__gPayload['invoiceDate'] ?? $__gPayload['voucherDate'] ?? ($__gPayload['record']['date'] ?? ''));
+        if ($__gDocDate !== '') {
+            assertFiscalPeriodOpen($pdo, (int)$tenantId, $__gDocDate);
+        }
+        if ($action === 'save_sales_invoice' && empty($__gPayload['deleted'])) {
+            $__gCustId = $__gPayload['customerId'] ?? ($__gPayload['customer_id'] ?? null);
+            $__gRate = (float)($__gPayload['exchangeRate'] ?? 1);
+            $__gCur = strtoupper((string)($__gPayload['currency'] ?? 'SDG'));
+            $__gCredit = (float)($__gPayload['remaining'] ?? $__gPayload['creditAmount'] ?? $__gPayload['credit'] ?? 0);
+            if ($__gCredit > 0 && $__gCustId) {
+                $__gCreditSdg = ($__gCur !== 'SDG' && $__gRate > 1) ? ($__gCredit * $__gRate) : $__gCredit;
+                $__gHold = checkSmartCreditHold($pdo, (int)$tenantId, $__gCustId, $__gCreditSdg, $__gPayload['approvalCode'] ?? null);
+                if (empty($__gHold['allowed'])) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'credit_hold' => true, 'error' => $__gHold['reason'], 'details' => $__gHold], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
+        }
+        if ($action === 'save_currency_rate' && !empty($__gPayload['rate'])) {
+            recordTwoCurrencyRate($pdo, (int)$tenantId, (float)$__gPayload['rate'], (string)($__gPayload['primary'] ?? 'SDG'), (string)($__gPayload['secondary'] ?? 'USD'), (string)($__gPayload['user'] ?? 'system'));
+        }
+        $__gActor = (string)($__gPayload['user'] ?? $__gPayload['createdBy'] ?? $_SESSION['user']['username'] ?? 'system');
+        $__gRecId = (string)($__gPayload['id'] ?? $__gPayload['invoiceNo'] ?? $__gPayload['voucherNo'] ?? 'batch');
+        logForensicAudit($pdo, (int)$tenantId, $__gActor, $action, 'mirror_sync', $__gRecId, null, ['date' => $__gDocDate, 'total' => $__gPayload['total'] ?? $__gPayload['amount'] ?? null]);
+    } catch (RuntimeException $__gEx) {
+        http_response_code(423);
+        echo json_encode(['success' => false, 'fiscal_locked' => true, 'error' => $__gEx->getMessage()], JSON_UNESCAPED_UNICODE);
+        exit;
+    } catch (Throwable $__gSoft) {}
+}
+
 // Mirror mutating POST operations from Local Laptop to 24/7 Cloud Server (https://c.elsajana.com)
 $__mirrorHost = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '');
 $__isLocalMirrorEnv = (strpos($__mirrorHost, 'elsajana.com') === false) && (strpos($__mirrorHost, 'localhost') !== false || strpos($__mirrorHost, '127.0.0.1') !== false || strpos($__mirrorHost, '192.168.') === 0 || (bool)stristr(PHP_OS, 'WIN'));
@@ -134,7 +171,7 @@ function extractUniversalDocSeq($rawNo, $letter, $currentPrefix) {
     if (preg_match('/^' . preg_quote($letter, '/') . '\d{4}(\d{4})$/i', $rawNo, $m4)) {
         return (int)$m4[1];
     }
-    if (preg_match('/^' . preg_quote($letter, '/') . '[-_]?(\d{1,4})$/i', $rawNo, $mShort)) {
+    if (preg_match('/^' . preg_quote($letter, '/') . 'V?[-_]?(\d{1,6})$/i', $rawNo, $mShort)) {
         return (int)$mShort[1];
     }
     if (preg_match('/^\d{1,5}$/', $rawNo)) {
@@ -145,7 +182,7 @@ function extractUniversalDocSeq($rawNo, $letter, $currentPrefix) {
 }
 
 function getFinanceSequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'E' . date('ym');
+    $prefix = 'E-';
     $maxSeq = 0;
     $lastVoucher = null;
     $lastRowId = 0;
@@ -181,9 +218,9 @@ function getFinanceSequence($pdo, $tenantId, $includeLast = false) {
         if ($rawLast) $lastVoucher = json_decode($rawLast, true);
     }
 
-    $nextVNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+    $nextVNo = 'E-' . ($maxSeq + 1);
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'E-',
         'maxSeq' => $maxSeq,
         'lastVoucherNo' => $lastVoucherNo,
         'nextVoucherNo' => $nextVNo,
@@ -194,7 +231,7 @@ function getFinanceSequence($pdo, $tenantId, $includeLast = false) {
 }
 
 function getSalesSequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'S' . date('ym');
+    $prefix = 'S-';
     $maxSeq = 0;
     $lastSale = null;
     $lastRowId = 0;
@@ -247,9 +284,9 @@ function getSalesSequence($pdo, $tenantId, $includeLast = false) {
         }
     }
 
-    $nextInvNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+    $nextInvNo = 'S-' . ($maxSeq + 1);
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'S-',
         'maxSeq' => $maxSeq,
         'lastInvoiceNo' => $lastInvoiceNo,
         'nextInvoiceNo' => $nextInvNo,
@@ -260,7 +297,7 @@ function getSalesSequence($pdo, $tenantId, $includeLast = false) {
 }
 
 function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'P' . date('ym');
+    $prefix = 'P-';
     $maxSeq = 0;
     $lastPur = null;
     $lastRowId = 0;
@@ -314,9 +351,9 @@ function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
         }
     }
 
-    $nextPurNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+    $nextPurNo = 'P-' . ($maxSeq + 1);
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'P-',
         'maxSeq' => $maxSeq,
         'lastInvoiceNo' => $lastInvoiceNo,
         'nextPurchaseNo' => $nextPurNo,
@@ -327,7 +364,7 @@ function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
 }
 
 function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'DEL-' . date('ym');
+    $prefix = 'DLV-';
     $maxSeq = 0;
     $lastDel = null;
     $lastRowId = 0;
@@ -346,10 +383,10 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
             }
             $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
             $dNo = (string)($jNo ?: ($r['frontend_id'] ?? ''));
-            if (strpos($dNo, $prefix) === 0) {
-                $s = (int)substr($dNo, strlen($prefix));
+            if (preg_match('/^(?:DLV|DEL)[-_]?\d{4}(\d{4})$/i', $dNo, $m4)) {
+                $s = (int)$m4[1];
                 if ($s > $maxSeq) $maxSeq = $s;
-            } elseif (preg_match('/(\d+)$/', $dNo, $m)) {
+            } elseif (preg_match('/^(?:DLV|DEL)[-_]?(\d{1,6})$/i', $dNo, $m)) {
                 $s = (int)$m[1];
                 if ($s > $maxSeq) $maxSeq = $s;
             }
@@ -362,9 +399,9 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
         }
     } catch (Exception $e) {}
 
-    $nextDelNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+    $nextDelNo = 'DLV-' . ($maxSeq + 1);
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'DLV-',
         'maxSeq' => $maxSeq,
         'nextDeliveryNo' => $nextDelNo,
         'totalCount' => $totalCount
@@ -374,7 +411,7 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
 }
 
 function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'GRN-' . date('ym');
+    $prefix = 'GRN-';
     $maxSeq = 0;
     $lastRec = null;
     $lastRowId = 0;
@@ -393,10 +430,10 @@ function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
             }
             $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
             $rNo = (string)($r['invoice_no'] ?: $jNo);
-            if (strpos($rNo, $prefix) === 0) {
-                $s = (int)substr($rNo, strlen($prefix));
+            if (preg_match('/^(?:GRN|Z)[-_]?\d{4}(\d{4})$/i', $rNo, $m4)) {
+                $s = (int)$m4[1];
                 if ($s > $maxSeq) $maxSeq = $s;
-            } elseif (preg_match('/(\d+)$/', $rNo, $m)) {
+            } elseif (preg_match('/^(?:GRN|Z)[-_]?(\d{1,6})$/i', $rNo, $m)) {
                 $s = (int)$m[1];
                 if ($s > $maxSeq) $maxSeq = $s;
             }
@@ -409,9 +446,9 @@ function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
         }
     } catch (Exception $e) {}
 
-    $nextRecNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+    $nextRecNo = 'GRN-' . ($maxSeq + 1);
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'GRN-',
         'maxSeq' => $maxSeq,
         'nextReceiptNo' => $nextRecNo,
         'totalCount' => $totalCount
@@ -421,7 +458,7 @@ function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
 }
 
 function getJournalSequence($pdo, $tenantId, $includeLast = false) {
-    $prefix = 'J' . date('ym');
+    $prefix = 'JV-';
     $maxSeq = 0;
     $lastRec = null;
     $totalCount = 0;
@@ -448,9 +485,9 @@ function getJournalSequence($pdo, $tenantId, $includeLast = false) {
     } catch (Exception $e) {}
 
     $nextSeq = $maxSeq + 1;
-    $nextJournalNo = $prefix . str_pad((string)$nextSeq, 4, '0', STR_PAD_LEFT);
+    $nextJournalNo = 'JV-' . $nextSeq;
     $res = [
-        'prefix' => $prefix,
+        'prefix' => 'JV-',
         'maxSeq' => $maxSeq,
         'nextJournalNo' => $nextJournalNo,
         'totalCount' => $totalCount
@@ -461,7 +498,7 @@ function getJournalSequence($pdo, $tenantId, $includeLast = false) {
 
 function getInventorySequence($pdo, $tenantId, $prefixLetter = 'I', $includeLast = false) {
     $letter = strtoupper(substr(trim($prefixLetter ?: 'I'), 0, 1));
-    $prefix = $letter . date('ym');
+    $prefix = $letter . '-';
     $maxSeq = 0;
     $lastRec = null;
     $totalCount = 0;
@@ -488,7 +525,7 @@ function getInventorySequence($pdo, $tenantId, $prefixLetter = 'I', $includeLast
     } catch (Exception $e) {}
 
     $nextSeq = $maxSeq + 1;
-    $nextDocNo = $prefix . str_pad((string)$nextSeq, 4, '0', STR_PAD_LEFT);
+    $nextDocNo = $letter . '-' . $nextSeq;
     $res = [
         'prefix' => $prefix,
         'maxSeq' => $maxSeq,
@@ -592,6 +629,24 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     }
                 }
             }
+            if (!empty($prev['financeDeltas']) && is_array($prev['financeDeltas'])) {
+                foreach ($prev['financeDeltas'] as $fd) {
+                    $fTbl = in_array($fd['table'] ?? '', ['suppliers', 'customers', 'safes', 'banks', 'accounts'], true) ? $fd['table'] : '';
+                    $fRowId = (int)($fd['rowId'] ?? 0);
+                    $fDelta = (float)($fd['delta'] ?? 0);
+                    if ($fTbl !== '' && $fRowId > 0 && abs($fDelta) > 0.0001) {
+                        $stRevF = $pdo->prepare("SELECT id, data FROM `$fTbl` WHERE id = ? LIMIT 1");
+                        $stRevF->execute([$fRowId]);
+                        if ($rRevF = $stRevF->fetch(PDO::FETCH_ASSOC)) {
+                            $fObj = json_decode($rRevF['data'], true) ?: [];
+                            $curB = (float)($fObj['currentBalance'] ?? ($fObj['balance'] ?? ($fObj['openingBalance'] ?? 0)));
+                            $fObj['currentBalance'] = round($curB - $fDelta, 2);
+                            if (isset($fObj['balance'])) $fObj['balance'] = $fObj['currentBalance'];
+                            $pdo->prepare("UPDATE `$fTbl` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($fObj, JSON_UNESCAPED_UNICODE), $rRevF['id']]);
+                        }
+                    }
+                }
+            }
         }
 
         // إذا تم حذف الفاتورة أو تقسيمها (أرشفة الأصل بعد التقسيم)، نكتفي بعكس أثرها القديم ولا نرحل أثراً جديداً لها منعاً لازدواجية المديونية والمخزون
@@ -620,7 +675,15 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
 
         // 2. تحديث رصيد العميل أو المورد في جدول customers / suppliers
         if (in_array($docType, ['sales', 'sales_split', 'purchase', 'purchase_split'], true)) {
+            $invStatusLow = strtolower(trim((string)($data['status'] ?? '')));
+            $invSaleTypeLow = strtolower(trim((string)($data['saleType'] ?? '')));
+            if (!empty($data['isCancelled']) || !empty($data['wasSplit']) || !empty($data['isGDN']) || !empty($data['isGRN']) || (isset($data['isPosted']) && $data['isPosted'] === false) || in_array($invStatusLow, ['draft', 'preliminary', 'proforma', 'cancelled'], true) || $invSaleTypeLow === 'preliminary') {
+                return $postedMeta;
+            }
             $isSales = ($docType === 'sales' || $docType === 'sales_split');
+            $invCurr = strtoupper(trim((string)($data['currency'] ?? 'SDG')));
+            $invRate = (float)($data['exchangeRate'] ?? ($data['rate'] ?? 1));
+            $fxMult = ($invCurr !== 'SDG' && $invRate > 1) ? $invRate : 1.0;
             $partnerTable = $isSales ? 'customers' : 'suppliers';
             $partnerName = trim((string)($isSales
                 ? ($data['customerName'] ?? ($data['customer_name'] ?? ''))
@@ -644,6 +707,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             } elseif (isset($data['remainingBalance']) && (float)$data['remainingBalance'] > 0) {
                 $partnerDelta = (float)$data['remainingBalance'];
             }
+            $partnerDelta = round($partnerDelta * $fxMult, 2);
 
             $isGenericCashPartner = in_array($partnerName, ['عميل نقدي', 'عميل نقدي عام', 'مورد نقدي', 'مورد نقدي عام'], true);
             if ($partnerDelta != 0 && (!$isGenericCashPartner || $partnerId !== '')) {
@@ -665,75 +729,79 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 }
             }
 
-            // 3. تحديث كمية المخزون وآخر سعر شراء في جدول items
-            $defaultWh = trim((string)($data['warehouse'] ?? ($data['warehouseName'] ?? 'المستودع الرئيسي'))) ?: 'المستودع الرئيسي';
+            // 3. تحديث كمية المخزون وآخر سعر شراء في جدول items (بمعرّف المخزن والوحدة الأساسية بدون ازدواجية)
+            $whNameToId = [];
+            try {
+                $stW = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stW->execute([$tenantId]);
+                foreach ($stW->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) {
+                        $whNameToId[trim((string)($wd['name'] ?? ''))] = (string)$wd['id'];
+                        $whNameToId[(string)$wd['id']] = (string)$wd['id'];
+                    }
+                }
+            } catch (Throwable $e) {}
+            $resolveWhId = function ($rawWh) use ($whNameToId) {
+                $w = trim((string)$rawWh);
+                if ($w === '' || $w === 'PENDING_RECEIPT' || strpos($w, 'قيد الاستلام') !== false) return $w === '' ? '' : 'PENDING_RECEIPT';
+                return $whNameToId[$w] ?? $w;
+            };
+            $invDeliveryStatus = (string)($data['deliveryStatus'] ?? ($data['status'] ?? ''));
+            $skipSalesActual = $isSales && in_array($invDeliveryStatus, ['pending_delivery', 'pending', 'reserved', 'partial', 'draft', 'proforma'], true);
+            $defaultWhId = $resolveWhId($data['warehouseId'] ?? ($data['deliveredWarehouse'] ?? ($data['warehouse'] ?? ($data['warehouseName'] ?? ''))));
             $lines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
             foreach ($lines as $line) {
                 if (!is_array($line)) continue;
                 $itName = trim((string)($line['name'] ?? ($line['itemName'] ?? '')));
-                $itId = trim((string)($line['id'] ?? ($line['itemId'] ?? '')));
+                $itId = trim((string)($line['itemId'] ?? ($line['id'] ?? '')));
                 $qty = (float)($line['qty'] ?? ($line['quantity'] ?? 0));
-                $factor = (float)($line['factor'] ?? ($line['unitFactor'] ?? 1));
+                $factor = (float)($line['customFactor'] ?? ($line['factor'] ?? ($line['unitFactor'] ?? 1)));
                 if ($factor <= 0) $factor = 1.0;
-                $lineWh = trim((string)($line['warehouse'] ?? $defaultWh)) ?: 'المستودع الرئيسي';
+                $baseQtyAbs = (isset($line['customBaseQty']) && is_numeric($line['customBaseQty']) && (float)$line['customBaseQty'] > 0) ? (float)$line['customBaseQty'] : ($qty * $factor);
+                $lineWhId = $resolveWhId($line['warehouseId'] ?? ($line['warehouse'] ?? $defaultWhId));
                 $linePrice = (float)($line['price'] ?? 0);
 
                 if ($qty <= 0 || ($itName === '' && $itId === '')) continue;
 
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
-                    $baseQtyDelta = ($isSales ? -1.0 : 1.0) * ($qty * $factor);
-
-                    if (isset($itData['stock']) && is_array($itData['stock'])) {
-                        $isAssoc = count($itData['stock']) > 0 && (array_keys($itData['stock']) !== range(0, count($itData['stock']) - 1));
-                        if ($isAssoc) {
-                            $itData['stock'][$lineWh] = round((float)($itData['stock'][$lineWh] ?? 0) + $baseQtyDelta, 3);
-                        } else {
-                            $matchedWh = false;
-                            foreach ($itData['stock'] as &$stEntry) {
-                                if (is_array($stEntry) && isset($stEntry['warehouse']) && $stEntry['warehouse'] === $lineWh) {
-                                    $stEntry['qty'] = round((float)($stEntry['qty'] ?? 0) + $baseQtyDelta, 3);
-                                    $matchedWh = true;
-                                    break;
-                                }
-                            }
-                            unset($stEntry);
-                            if (!$matchedWh) {
-                                if (isset($itData['stock'][0]) && is_array($itData['stock'][0]) && isset($itData['stock'][0]['qty'])) {
-                                    $itData['stock'][0]['qty'] = round((float)$itData['stock'][0]['qty'] + $baseQtyDelta, 3);
-                                } else {
-                                    $itData['stock'][$lineWh] = round($baseQtyDelta, 3);
-                                }
-                            }
-                        }
-                    } else {
-                        $curStock = (float)($itData['stock'] ?? ($itData['quantity'] ?? 0));
-                        $itData['stock'] = round($curStock + $baseQtyDelta, 3);
+                    $baseQtyDelta = ($isSales ? -1.0 : 1.0) * $baseQtyAbs;
+                    $shouldPostStock = !$skipSalesActual && ($lineWhId !== '');
+                    if ($shouldPostStock) {
+                        if (!isset($itData['stock']) || !is_array($itData['stock'])) $itData['stock'] = [];
+                        $itData['stock'][$lineWhId] = round((float)($itData['stock'][$lineWhId] ?? 0) + $baseQtyDelta, 4);
+                        $realTot = 0.0;
+                        foreach ($itData['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
+                        $itData['currentStock'] = round($realTot, 4);
+                        $itData['quantity'] = $itData['currentStock'];
                     }
 
-                    // في حالة المشتريات: حفظ آخر سعر شراء وتحديث تكلفة الصنف في قاعدة البيانات
+                    // في حالة المشتريات: حفظ آخر سعر شراء وتكلفة الوحدة الأساسية بدقة (محولة للجنيه)
                     if (!$isSales && $linePrice > 0) {
-                        $unitCost = ($factor > 1 && $linePrice > $factor) ? round($linePrice / $factor, 2) : $linePrice;
-                        $itData['lastPurchaseCost'] = $linePrice;
-                        $itData['lastPurchaseUnit'] = trim((string)($line['unit'] ?? ''));
+                        $unitCostBase = $factor > 0 ? round(($linePrice * $fxMult) / $factor, 4) : round($linePrice * $fxMult, 4);
+                        $itData['lastPurchaseCost'] = $unitCostBase;
+                        $itData['lastPurchaseUnit'] = trim((string)($line['selectedUnit'] ?? ($line['unit'] ?? '')));
                         $itData['lastPurchaseSupplier'] = $partnerName;
                         $itData['lastPurchaseDate'] = $data['date'] ?? date('Y-m-d');
-                        if (empty($itData['costPrice']) || $unitCost > 0) {
-                            $itData['costPrice'] = $linePrice;
+                        if (empty($itData['costPrice']) || $unitCostBase > 0) {
+                            $itData['costPrice'] = $unitCostBase;
                         }
                     }
 
                     $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
                     $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
 
-                    $postedMeta['stockDeltas'][] = [
-                        'itemRowId' => (int)$rowIt['id'],
-                        'warehouse' => $lineWh,
-                        'delta' => $baseQtyDelta
-                    ];
+                    if ($shouldPostStock) {
+                        $postedMeta['stockDeltas'][] = [
+                            'itemRowId' => (int)$rowIt['id'],
+                            'warehouse' => $lineWhId,
+                            'delta' => $baseQtyDelta
+                        ];
+                    }
                 }
             }
         } elseif ($docType === 'finance') {
@@ -743,7 +811,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $fromAcc = trim((string)($data['fromAccountName'] ?? ($data['from'] ?? ($data['fromAccount'] ?? ''))));
             $toAcc = trim((string)($data['toAccountName'] ?? ($data['to'] ?? ($data['toAccount'] ?? ($data['beneficiaryName'] ?? ($data['accountName'] ?? ($data['customerName'] ?? ($data['supplierName'] ?? ''))))))));
 
-            $adjustPartyOrTreasury = function($accIdentifier, $signedEffectForDebitNormal, $signedEffectForSupplier) use ($pdo, $tenantId) {
+            $adjustPartyOrTreasury = function($accIdentifier, $signedEffectForDebitNormal, $signedEffectForSupplier) use ($pdo, $tenantId, &$postedMeta) {
                 if ($accIdentifier === '' || $accIdentifier === 'حسابات فرعية متعددة') return;
                 $cleanId = preg_replace('/^(cust|supp|bank|safe|exp)-/', '', $accIdentifier);
                 $tables = ['safes', 'banks', 'customers', 'suppliers', 'accounts'];
@@ -766,6 +834,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                             if (isset($obj['balance'])) $obj['balance'] = $newBal;
                             $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
                             $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $row['id']]);
+                            if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
+                            $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$row['id'], 'delta' => $delta];
                             return;
                         }
                     } catch (Throwable $e) {}
@@ -880,7 +950,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $amount = (float)($data['amount'] ?? ($data['totalDebit'] ?? 0));
             $debitName = trim((string)($data['debitAccountName'] ?? ''));
             $creditName = trim((string)($data['creditAccountName'] ?? ''));
-            $updatePartyByName = function($accName, $deltaSign) use ($pdo, $tenantId, $amount) {
+            $updatePartyByName = function($accName, $deltaSign) use ($pdo, $tenantId, $amount, &$postedMeta) {
                 if ($accName === '' || $amount <= 0) return;
                 // تنظيف الاسم في حال كان يحتوي على الرصيد بين قوسين
                 $cleanName = trim(preg_replace('/\s*\(.*$/u', '', $accName));
@@ -894,10 +964,13 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                             $cur = (float)($obj['currentBalance'] ?? ($obj['balance'] ?? ($obj['openingBalance'] ?? 0)));
                             // بالنسبة للموردين: المدين يخفض مديونيتهم والدائن يزيدها، وللعملاء والخزائن: المدين يزيد والدائن ينقص
                             $effectiveSign = ($tbl === 'suppliers') ? (-1.0 * $deltaSign) : $deltaSign;
-                            $obj['currentBalance'] = round($cur + ($effectiveSign * $amount), 2);
+                            $delta = round($effectiveSign * $amount, 2);
+                            $obj['currentBalance'] = round($cur + $delta, 2);
                             if (isset($obj['balance'])) $obj['balance'] = $obj['currentBalance'];
                             $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
                             $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $r['id']]);
+                            if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
+                            $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$r['id'], 'delta' => $delta];
                             return;
                         }
                     } catch (Throwable $e) {}
@@ -1585,14 +1658,27 @@ try {
             }
             $data['deliveryNo'] = $delNo;
             $data['id'] = $delNo;
+            $isVoided = !empty($data['voided']);
             $data['date'] = $data['date'] ?? date('Y-m-d');
-            $data['status'] = 'delivered';
-            $data['deleted'] = 0;
+            $data['status'] = $isVoided ? 'voided' : 'delivered';
+            $data['deleted'] = $isVoided ? 1 : 0;
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
             try {
-                $stmtDel = $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
-                $stmtDel->execute([$tenantId, $jsonRecord]);
+                // Upsert by note number: never duplicate the same delivery note; voided notes are soft-deleted.
+                // NOTE: frontend_id / is_deleted are GENERATED columns (from data.id / data.deleted) — only `data` is written.
+                $stmtFind = $pdo->prepare("SELECT id FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+                $stmtFind->execute([$tenantId, $delNo]);
+                $existingDelId = $stmtFind->fetchColumn();
+                if ($existingDelId) {
+                    if ($isVoided) {
+                        $pdo->prepare("UPDATE delivery_notes SET data = JSON_SET(data, '$.deleted', 1, '$.status', 'voided'), updated_at = NOW() WHERE id = ?")->execute([$existingDelId]);
+                    } else {
+                        $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
+                    }
+                } elseif (!$isVoided) {
+                    $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
+                }
             } catch (Throwable $e) {}
 
             // Update associated sales invoice if provided
@@ -1605,14 +1691,21 @@ try {
                     if ($row) {
                         $invD = json_decode($row['data'], true) ?: [];
                         $isPartialDel = !empty($data['isPartialDelivery']);
-                        $invD['deliveryStatus'] = $isPartialDel ? 'partial' : 'delivered';
-                        $invD['isDelivered'] = !$isPartialDel;
                         if (!empty($data['updatedInvoiceItems']) && is_array($data['updatedInvoiceItems'])) {
                             $invD['items'] = $data['updatedInvoiceItems'];
                         }
-                        $invD['status'] = $isPartialDel ? 'partial' : 'delivered';
-                        $invD['deliveryNo'] = $delNo;
-                        $invD['deliveredAt'] = date('Y-m-d H:i:s');
+                        if ($isVoided) {
+                            $stillDelivered = array_sum(array_map(fn($l) => (float)($l['deliveredQty'] ?? 0), $invD['items'] ?? [])) > 0.0001;
+                            $invD['deliveryStatus'] = $stillDelivered ? 'partial' : 'pending';
+                            $invD['status'] = $stillDelivered ? 'partial' : 'pending_delivery';
+                            $invD['isDelivered'] = false;
+                        } else {
+                            $invD['deliveryStatus'] = $isPartialDel ? 'partial' : 'delivered';
+                            $invD['isDelivered'] = !$isPartialDel;
+                            $invD['status'] = $isPartialDel ? 'partial' : 'delivered';
+                            $invD['deliveryNo'] = $delNo;
+                            $invD['deliveredAt'] = date('Y-m-d H:i:s');
+                        }
                         $upStmt = $pdo->prepare("UPDATE sales_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                         $upStmt->execute([json_encode($invD, JSON_UNESCAPED_UNICODE), $row['id']]);
                     }
@@ -1671,17 +1764,21 @@ try {
                 }
             } catch (Throwable $e) {}
 
-            // Update parent purchase invoice if provided
+            // Update parent purchase invoice if provided (preserving receiptNos history)
             if (!empty($relatedPurNo)) {
                 try {
-                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)");
+                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?) AND (JSON_EXTRACT(data, '$.isGRN') IS NULL OR JSON_EXTRACT(data, '$.isGRN') = false) LIMIT 1");
                     $stmtPur->execute([$tenantId, $relatedPurNo, $relatedPurNo]);
                     $row = $stmtPur->fetch(PDO::FETCH_ASSOC);
                     if ($row) {
                         $pD = json_decode($row['data'], true) ?: [];
-                        $isFull = !isset($data['isFullyReceived']) || !empty($data['isFullyReceived']); $pD['receiptStatus'] = $isFull ? 'received' : 'partially_received';
+                        $isFull = !isset($data['isFullyReceived']) || !empty($data['isFullyReceived']);
+                        $pD['receiptStatus'] = $isFull ? 'received' : 'partially_received';
                         if (!empty($isFull)) { $pD['status'] = 'received'; }
                         $pD['receiptNo'] = $recNo;
+                        $recList = is_array($pD['receiptNos'] ?? null) ? $pD['receiptNos'] : [];
+                        if (!in_array($recNo, $recList, true)) $recList[] = $recNo;
+                        $pD['receiptNos'] = $recList;
                         $pD['receivedAt'] = date('Y-m-d H:i:s');
                         $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                         $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id']]);
@@ -1888,8 +1985,10 @@ try {
                     $type = 'sales_return';
                 } elseif (in_array($rawType, ['purchase_return', 'return_purchase', 'purchase_returns'], true)) {
                     $type = 'purchase_return';
-                } elseif (in_array($rawType, ['save_item', 'item_master', 'new_item'], true) || strpos($rawType, 'save_master_data') !== false) {
+                } elseif (in_array($rawType, ['save_item', 'item_master', 'new_item', 'save_master_data_item'], true)) {
                     $type = 'save_item';
+                } elseif (strpos($rawType, 'save_master_data') !== false) {
+                    $type = 'save_master_generic';
                 } else {
                     $type = $rawType;
                 }
@@ -1993,8 +2092,9 @@ try {
                     $payload = normalizeInvoiceRecord($payload, 'sales', $realId);
                     $payload['status'] = 'returned';
                     $payload['deleted'] = 0;
-                    // عكس الأثر المخزني والمالي لمرتجع المبيعات
-                    applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', null, $payload);
+                    // عكس الأثر المخزني والمالي لمرتجع المبيعات (بدون تمرير null بالمرجع)
+                    $delPlaceholder = ['deleted' => true, 'invoiceNo' => $realId];
+                    applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', $delPlaceholder, $payload);
                     $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
                     $stmt = $pdo->prepare("INSERT INTO sales_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                     $stmt->execute([$tenantId, $realId, $json]);
@@ -2047,8 +2147,9 @@ try {
                     $payload = normalizeInvoiceRecord($payload, 'purchase', $realId);
                     $payload['status'] = 'returned';
                     $payload['deleted'] = 0;
-                    // عكس الأثر المخزني والمالي لمرتجع المشتريات
-                    applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', null, $payload);
+                    // عكس الأثر المخزني والمالي لمرتجع المشتريات (بدون تمرير null بالمرجع)
+                    $delPurPlaceholder = ['deleted' => true, 'invoiceNo' => $realId];
+                    applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $delPurPlaceholder, $payload);
                     $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
                     $stmt = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                     $stmt->execute([$tenantId, $realId, $json]);
@@ -2102,7 +2203,7 @@ try {
                     applyInvoiceEffectsInDB($pdo, $tenantId, 'finance', $payload, null);
                     $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
                     if (!empty($payload['isGrouped'])) {
-                        $targetTbl = (isset($payload['type']) && $payload['type'] === 'receipt') ? 'receipt_vouchers' : 'payment_vouchers';
+                        $targetTbl = (isset($payload['type']) && $payload['type'] === 'receipt') ? 'receipts' : 'payments';
                         $stmt = $pdo->prepare("INSERT INTO `$targetTbl` (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
                         $stmt->execute([$tenantId, $json]);
                     } else {
@@ -2544,13 +2645,25 @@ try {
             break;
 
         case 'save_currency_rate':
+            if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+                throw new Exception('يجب استخدام طلب POST مصادق عليه لتعديل سعر الصرف');
+            }
+            $isLocalEnvRate = in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true) || strpos($_SERVER['HTTP_HOST'] ?? '', 'localhost:') === 0;
+            if (!$isLocalEnvRate) {
+                $rAuthHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+                $rTok = '';
+                if (preg_match('/Bearer\s(\S+)/', $rAuthHdr, $rm)) $rTok = $rm[1];
+                elseif (!empty($_COOKIE['saas_token'])) $rTok = $_COOKIE['saas_token'];
+                if ($rTok === '') throw new Exception('غير مصرح بتعديل سعر الصرف بدون تسجيل دخول');
+                $stRt = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
+                $stRt->execute([$rTok]);
+                if (!$stRt->fetchColumn()) throw new Exception('رمز الجلسة غير صالح');
+            }
             $newRate = 0;
             if (isset($_POST['rate'])) {
                 $newRate = (float)$_POST['rate'];
             } elseif (isset($rawInput['rate'])) {
                 $newRate = (float)$rawInput['rate'];
-            } elseif (isset($_GET['rate'])) {
-                $newRate = (float)$_GET['rate'];
             }
             if ($newRate <= 0) {
                 throw new Exception('القيمة المدخلة لسعر الصرف غير صالحة');

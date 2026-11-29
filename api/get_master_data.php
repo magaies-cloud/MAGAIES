@@ -325,18 +325,11 @@ try {
     }
     $response['employees'] = $users;
 
-    // 12. Accounts (General Ledger / Chart of Accounts)
+    // 12. Accounts (General Ledger / Chart of Accounts — auto-seeds standard tree & computes live automated balances)
     try {
-        $stmtAccs = $pdo->prepare("SELECT data FROM accounts WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-        $stmtAccs->execute([$tenant_id]);
-        $accsList = [];
-        while ($row = $stmtAccs->fetch(PDO::FETCH_ASSOC)) {
-            if (!empty($row['data'])) {
-                $d = json_decode($row['data'], true);
-                if ($d && empty($d['deleted'])) $accsList[] = $d;
-            }
-        }
-        $response['accounts'] = $accsList;
+        require_once __DIR__ . '/coa_seed_lib.php';
+        $baseAccs = ensureTenantChartOfAccounts($pdo, (int)$tenant_id);
+        $response['accounts'] = computeAutomatedCoaBalances($pdo, (int)$tenant_id, $baseAccs);
     } catch(Exception $ex) {
         $response['accounts'] = [];
     }

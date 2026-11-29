@@ -44,9 +44,8 @@ function loadAndHarvestChecks() {
         if (!Array.isArray(stored)) stored = Object.values(stored || {});
     } catch (e) { stored = []; }
 
-    if (stored.length === 0) {
-        stored = getDefaultSeedChecks();
-    }
+    // Do NOT inject fake demo checks when tenant storage is empty — rely only on real checks
+    if (!Array.isArray(stored)) stored = [];
 
     stored.forEach(c => {
         if (c) c.status = normalizeCheckStatus(c.status);
@@ -106,9 +105,9 @@ function saveChecksDB() {
     try {
         localStorage.setItem(tk, JSON.stringify(checksDB));
         localStorage.setItem(CHECKS_STORAGE_KEY, JSON.stringify(checksDB));
-        if (typeof localforage !== 'undefined') {
-            localforage.setItem(tk, checksDB);
-        }
+        if (typeof localforage !== 'undefined') localforage.setItem(tk, checksDB);
+        if (typeof window.saveToDB === 'function') window.saveToDB('checks', checksDB);
+        if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
     } catch (e) { console.error(e); }
     updateChecksKPIs();
 }
@@ -258,19 +257,30 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
         const amt = Number(check.amount || 0) || 0;
         if (amt <= 0 || oldStatus === newStatus) return;
 
-        // 1. Update Bank Balance when cleared
-        if (newStatus === 'محصل') {
-            const bKey = getTenantStorageKey('erp_banks_v1');
-            let banks = JSON.parse(localStorage.getItem(bKey) || localStorage.getItem('erp_banks_v1') || '[]');
-            if (Array.isArray(banks) && banks.length > 0) {
-                let targetBank = banks.find(b => b && String(b.name || '').includes(check.bank)) || banks[0];
-                if (targetBank) {
-                    const delta = check.type === 'incoming' ? amt : -amt;
-                    targetBank.balance = (Number(targetBank.balance || 0) || 0) + delta;
-                    localStorage.setItem(bKey, JSON.stringify(banks));
-                }
+        // 1. Update Bank Balance safely (use currentBalance + prevent double posting + reverse on bounce)
+        const bKey = getTenantStorageKey('erp_banks_v1');
+        let banks = JSON.parse(localStorage.getItem(bKey) || localStorage.getItem('erp_banks_v1') || '[]');
+        let targetBank = Array.isArray(banks) ? (banks.find(b => b && String(b.name || '').includes(check.bank)) || banks[0]) : null;
+        if (targetBank && !check._voucherAlreadyPostedBank) {
+            const baseDelta = check.type === 'incoming' ? amt : -amt;
+            let bankDelta = 0;
+            if (newStatus === 'محصل' && oldStatus !== 'محصل' && !check._bankClearedPosted) {
+                bankDelta = baseDelta;
+                check._bankClearedPosted = true;
+            } else if (oldStatus === 'محصل' && newStatus !== 'محصل' && check._bankClearedPosted) {
+                bankDelta = -baseDelta;
+                check._bankClearedPosted = false;
+            }
+            if (bankDelta !== 0) {
+                const curB = Number(targetBank.currentBalance ?? targetBank.balance ?? 0) || 0;
+                targetBank.currentBalance = Math.round((curB + bankDelta) * 100) / 100;
+                targetBank.balance = targetBank.currentBalance;
+                const bs = JSON.stringify(banks);
+                localStorage.setItem(bKey, bs);
+                if (bKey !== 'erp_banks_v1') localStorage.setItem('erp_banks_v1', bs);
             }
         }
+        const resolvedBankAccId = targetBank ? ('bank-' + targetBank.id) : 'bank-001';
 
         // 2. Post Auto Journal Voucher into erp_journal_vouchers_v1
         const jvKey = getTenantStorageKey('erp_journal_vouchers_v1');
@@ -304,6 +314,8 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
         }
 
         const jvNo = 'JV-CHK-' + String(check.checkNo || Date.now()).replace(/[^A-Z0-9]/gi, '').slice(-6);
+        const drAccId = (newStatus === 'محصل' && check.type === 'incoming') ? resolvedBankAccId : (check.type === 'outgoing' && newStatus === 'محصل' ? 'cheques-payable' : (newStatus === 'مرتجع' ? (check.partnerId || check.partner || 'cheques-receivable') : 'cheques-receivable'));
+        const crAccId = (newStatus === 'محصل' && check.type === 'outgoing') ? resolvedBankAccId : (check.type === 'incoming' && newStatus === 'محصل' ? 'cheques-receivable' : (newStatus === 'مرتجع' ? 'cheques-receivable' : 'cheques-payable'));
         jvs.unshift({
             id: jvNo + '-' + Date.now().toString().slice(-3),
             voucherNo: jvNo,
@@ -314,8 +326,8 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
             isPosted: true,
             source: 'checks_cycle',
             lines: [
-                { accountName: debitAcc, debit: amt, credit: 0, note: `شيك ${check.checkNo} - ${newStatus}` },
-                { accountName: creditAcc, debit: 0, credit: amt, note: `شيك ${check.checkNo} - ${check.partner}` }
+                { account: drAccId, accountId: drAccId, accountName: debitAcc, debit: amt, credit: 0, note: `شيك ${check.checkNo} - ${newStatus}` },
+                { account: crAccId, accountId: crAccId, accountName: creditAcc, debit: 0, credit: amt, note: `شيك ${check.checkNo} - ${check.partner}` }
             ],
             createdAt: new Date().toISOString()
         });
@@ -368,10 +380,18 @@ function changeSelectedStatus(newStatus) {
 
 window.deleteCheckRecord = function(id) {
     if (!confirm('هل أنت متأكد من حذف هذا الشيك من السجل؟')) return;
-    checksDB = checksDB.filter(c => Number(c.id) !== Number(id));
+    const chk = checksDB.find(c => Number(c.id) === Number(id));
+    if (chk) {
+        const oldSt = normalizeCheckStatus(chk.status);
+        if (oldSt === 'محصل' && chk._bankClearedPosted) {
+            recordCheckAccountingEffect(chk, 'محصل', 'في الخزينة');
+        }
+        chk.deleted = true;
+        chk.deletedAt = new Date().toISOString();
+    }
     saveChecksDB();
     renderTable();
-    if (typeof showToast === 'function') showToast('تم حذف الشيك بنجاح', 'success');
+    if (typeof showToast === 'function') showToast('تم حذف الشيك وعكس أثره المحاسبي بنجاح', 'success');
 };
 
 window.sendCheckWhatsAppAlert = function(id) {

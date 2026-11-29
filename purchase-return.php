@@ -1084,7 +1084,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
             localStorage.setItem('erp_items_v1', JSON.stringify(itemsDbLocal));
 
-            const exRate = parseFloat(currentInvoice.exchangeRate) || parseFloat(currentInvoice.currencyRate) || 1;
+            const invCur = String(currentInvoice.currency || 'SDG').toUpperCase();
+            const exRate = invCur === 'SDG' ? 1 : (parseFloat(currentInvoice.exchangeRate) || parseFloat(currentInvoice.currencyRate) || 1);
             const grandLocal = grand * exRate;
 
             // --- Apply Financial Effects (Treasury / Bank / Supplier) ---
@@ -1242,6 +1243,40 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             });
             localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
             localStorage.setItem('erp_items_v1', JSON.stringify(itemsDbLocal));
+
+            // Reverse Financial Effects (Supplier / Safe / Bank + Linked Receipt + Soft-Delete Return)
+            const rCur = String(ret.currency || 'SDG').toUpperCase();
+            const rRate = rCur === 'SDG' ? 1 : (parseFloat(ret.exchangeRate) || parseFloat(ret.currencyRate) || 1);
+            const retValLocal = Math.abs(parseFloat(ret.grandTotal || 0)) * rRate;
+            const rMethod = ret.refundMethod || 'supplier';
+            if (rMethod === 'supplier') {
+                let sups = JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]');
+                const supId = ret.supplierId || ret.customerId || ret.customer;
+                const sIdx = sups.findIndex(s => s && String(s.id) === String(supId));
+                if (sIdx > -1) {
+                    sups[sIdx].currentBalance = (parseFloat(sups[sIdx].currentBalance ?? sups[sIdx].balance) || 0) + retValLocal;
+                    sups[sIdx].balance = sups[sIdx].currentBalance;
+                    localStorage.setItem('erp_suppliers_v1', JSON.stringify(sups));
+                }
+            } else if (rMethod === 'cash' || rMethod === 'bank') {
+                const sKey = rMethod === 'cash' ? 'erp_safes_v1' : 'erp_banks_v1';
+                let accs = JSON.parse(localStorage.getItem(sKey) || '[]');
+                const aIdx = accs.findIndex(a => a && String(a.id) === String(ret.refundAccountId || ''));
+                if (aIdx > -1) {
+                    accs[aIdx].currentBalance = (parseFloat(accs[aIdx].currentBalance ?? accs[aIdx].balance) || 0) - retValLocal;
+                    accs[aIdx].balance = accs[aIdx].currentBalance;
+                    localStorage.setItem(sKey, JSON.stringify(accs));
+                }
+                let recs = JSON.parse(localStorage.getItem('erp_single_receipts_v1') || '[]');
+                recs.forEach(rc => { if (rc && String(rc.originalReturnId) === String(retId)) { rc.deleted = true; rc.isDeleted = true; } });
+                localStorage.setItem('erp_single_receipts_v1', JSON.stringify(recs));
+            }
+            allPurchases[retIdx].deleted = true;
+            allPurchases[retIdx].isDeleted = true;
+            allPurchases[retIdx].deletedAt = new Date().toISOString();
+            localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
+            if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
+            fetch('api/mirror_sync.php?action=save_purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(allPurchases[retIdx]) }).catch(() => {});
 
             allPurchases[retIdx].deleted = true;
             const ser = JSON.stringify(allPurchases);

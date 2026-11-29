@@ -9,8 +9,18 @@ $page_title = 'بورصة الحديد والتنبؤ بالمخاطر';
 $header_theme_class = 'header-theme-reports';
 
 require_once 'db_bridge.php';
-$selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
+$selected_currency = isset($_GET['currency']) ? strtoupper(trim((string)$_GET['currency'])) : (isset($_COOKIE['currency']) ? strtoupper(trim((string)$_COOKIE['currency'])) : 'SDG');
+if (!in_array($selected_currency, ['SDG', 'USD'], true)) $selected_currency = 'SDG';
+if (isset($_GET['currency'])) @setcookie('currency', $selected_currency, time() + 86400 * 30, '/');
 $pdo = getDBConnection();
+
+// Fetch system USD/SDG rate from DB first (Single Source of Truth)
+$db_usd_rate = 0.0;
+try {
+    $stFx = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('currency_rate_usd','erp_rate_usd','erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 1");
+    $valFx = $stFx ? (float)$stFx->fetchColumn() : 0.0;
+    if ($valFx > 1) $db_usd_rate = $valFx;
+} catch (Throwable $e) {}
 
 // -------------------------------------------------------------
 // 1. خوارزمية جلب أسعار بورصة الحديد والمعادن الحية والربط العالمي
@@ -72,7 +82,7 @@ function fetchLiveSteelMarketData() {
 
 $market = fetchLiveSteelMarketData();
 $global_steel_prices = $market['prices'];
-$usd_to_sdg = $market['usd_sdg_rate'];
+$usd_to_sdg = ($db_usd_rate > 1) ? $db_usd_rate : $market['usd_sdg_rate'];
 $ocean_freight = $market['ocean_freight_per_ton'];
 
 // حساب التغير وسعر الطن المحلي المتوقع

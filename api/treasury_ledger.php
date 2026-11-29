@@ -1,0 +1,230 @@
+<?php
+/**
+ * 🏦 Unified Treasury, Banks & Checks Ledger API
+ * محرك سجل النقدية والبنوك والشيكات الموحد (1101 الخزائن · 1102 البنوك · 1104 أوراق القبض · 2102 أوراق الدفع)
+ */
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store, no-cache, must-revalidate');
+if (session_status() === PHP_SESSION_NONE) @session_start();
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/../db_bridge.php';
+
+getDBConnection();
+global $GLOBAL_TENANT_ID;
+$tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
+if ($tid <= 0) $tid = (int)($GLOBAL_TENANT_ID ?: 12);
+
+$filterAcc = trim((string)($_GET['account_key'] ?? ''));
+$dateFrom  = trim((string)($_GET['from'] ?? ''));
+$dateTo    = trim((string)($_GET['to'] ?? ''));
+
+$usdRate = 6000.0;
+try {
+    $rFx = (float)$pdo->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('currency_rate_usd','erp_rate_usd','erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 1")->fetchColumn();
+    if ($rFx > 1) $usdRate = $rFx;
+} catch (Throwable $e) {}
+
+$toSdg = static function(float $amt, string $cur, float $rate) use ($usdRate): float {
+    $c = strtoupper(trim($cur ?: 'SDG'));
+    if ($c === 'SDG' || $c === 'ج.س') return $amt;
+    $r = ($rate > 1 && $rate < 100000) ? $rate : $usdRate;
+    return $amt * $r;
+};
+$toStr = static function($v): string {
+    if (is_array($v)) {
+        foreach (['id','accountId','account','accountName','name'] as $k) {
+            if (isset($v[$k]) && is_scalar($v[$k]) && trim((string)$v[$k]) !== '') return trim((string)$v[$k]);
+        }
+        return '';
+    }
+    return is_scalar($v) ? trim((string)$v) : '';
+};
+
+// 1. Load Safes (1101) & Banks (1102)
+$accounts = [];
+$lookup = [];
+foreach (['safe' => 'safes', 'bank' => 'banks'] as $kind => $tbl) {
+    $st = $pdo->prepare("SELECT id, frontend_id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC");
+    $st->execute([$tid]);
+    $seq = 0;
+    while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+        $d = json_decode($r['data'] ?? '{}', true);
+        if (!is_array($d) || !empty($d['deleted'])) continue;
+        $seq++;
+        $fid = trim((string)($d['id'] ?? ($r['frontend_id'] ?: $r['id'])));
+        $nm = trim((string)($d['name'] ?? ($d['safeName'] ?? ($d['bankName'] ?? ($kind === 'safe' ? 'خزينة' : 'بنك')))));
+        $key = $kind . ':' . $r['id'];
+        $accounts[$key] = [
+            'key' => $key,
+            'id' => $fid,
+            'kind' => $kind,
+            'coa_parent' => $kind === 'safe' ? '1101' : '1102',
+            'coa_code' => ($kind === 'safe' ? '1101-' : '1102-') . $seq,
+            'name' => $nm,
+            'opening' => round((float)($d['openingBalance'] ?? ($d['opening_balance'] ?? 0)), 2),
+            'balance' => round((float)($d['currentBalance'] ?? ($d['balance'] ?? ($d['openingBalance'] ?? 0))), 2),
+            'total_in' => 0.0,
+            'total_out' => 0.0,
+            'tx_count' => 0
+        ];
+        foreach ([$kind.'-'.$fid, $fid, (string)$r['id'], trim((string)($r['frontend_id'] ?? '')), mb_strtolower($nm)] as $k) {
+            if ($k !== '' && !isset($lookup[$k])) $lookup[$k] = $key;
+        }
+    }
+}
+
+$resolveAcc = static function(string $raw) use ($lookup): ?string {
+    $s = trim($raw);
+    if ($s === '') return null;
+    $clean = preg_replace('/^(safe|bank)-/i', '', $s);
+    foreach ([$s, $clean, mb_strtolower($s), mb_strtolower($clean)] as $c) {
+        if ($c !== '' && isset($lookup[$c])) return $lookup[$c];
+    }
+    return null;
+};
+
+// 2. Collect Cashbook Movements (Vouchers + Direct Cash/Bank Invoices)
+$movements = [];
+$seenV = [];
+foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) {
+    try {
+        $st = $pdo->prepare("SELECT data FROM `$vt` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 600");
+        $st->execute([$tid]);
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            $d = json_decode($r['data'] ?? '{}', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+            $vno = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
+            if ($vno !== '' && isset($seenV[$vno])) continue;
+            if ($vno !== '') $seenV[$vno] = true;
+            $rawLoc = (float)($d['amountLocal'] ?? ($d['sdg'] ?? 0));
+            $rawAmt = (float)($d['amount'] ?? ($d['totalAmount'] ?? 0));
+            $sdg = round($rawLoc > 0 ? $rawLoc : $toSdg($rawAmt, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1))), 2);
+            if ($sdg <= 0) continue;
+            $dt = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
+            $fromA = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
+            $toA   = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? '')));
+            $stmtTxt = trim((string)($d['statement'] ?? ($d['description'] ?? ($d['notes'] ?? 'حركة مالية'))));
+
+            if ($akTo = $resolveAcc($toA)) {
+                $accounts[$akTo]['total_in'] = round($accounts[$akTo]['total_in'] + $sdg, 2);
+                $accounts[$akTo]['tx_count']++;
+                if ((!$filterAcc || $filterAcc === $akTo) && (!$dateFrom || $dt >= $dateFrom) && (!$dateTo || $dt <= $dateTo)) {
+                    $movements[] = ['date'=>$dt,'ref'=>$vno?:'-','acc_key'=>$akTo,'coa_code'=>$accounts[$akTo]['coa_code'],'acc_name'=>$accounts[$akTo]['name'],'kind'=>$accounts[$akTo]['kind'],'counter'=>$fromA?:'-','in'=>$sdg,'out'=>0.0,'note'=>$stmtTxt];
+                }
+            }
+            if ($akFr = $resolveAcc($fromA)) {
+                $accounts[$akFr]['total_out'] = round($accounts[$akFr]['total_out'] + $sdg, 2);
+                $accounts[$akFr]['tx_count']++;
+                if ((!$filterAcc || $filterAcc === $akFr) && (!$dateFrom || $dt >= $dateFrom) && (!$dateTo || $dt <= $dateTo)) {
+                    $movements[] = ['date'=>$dt,'ref'=>$vno?:'-','acc_key'=>$akFr,'coa_code'=>$accounts[$akFr]['coa_code'],'acc_name'=>$accounts[$akFr]['name'],'kind'=>$accounts[$akFr]['kind'],'counter'=>$toA?:'-','in'=>0.0,'out'=>$sdg,'note'=>$stmtTxt];
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+}
+
+usort($movements, static fn($a,$b) => strcmp($b['date'], $a['date']));
+$movements = array_slice($movements, 0, 300);
+
+// 3. Load Checks Portfolio (1104 Incoming & 2102 Outgoing)
+$checks = [];
+$chIn = 0.0; $chInCnt = 0; $chOut = 0.0; $chOutCnt = 0; $chBad = 0; $due30In = 0.0; $due30Out = 0.0;
+$today = date('Y-m-d');
+$in30  = date('Y-m-d', strtotime('+30 days'));
+try {
+    $stC = $pdo->prepare("SELECT data FROM `checks` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+    $stC->execute([$tid]);
+    while ($r = $stC->fetch(PDO::FETCH_ASSOC)) {
+        $c = json_decode($r['data'] ?? '{}', true);
+        if (!is_array($c) || !empty($c['deleted'])) continue;
+        $amt = round((float)($c['amount'] ?? 0), 2);
+        $stStr = trim((string)($c['status'] ?? 'في الخزينة'));
+        $type = strtolower((string)($c['type'] ?? 'incoming'));
+        $due = substr((string)($c['dueDate'] ?? ($c['due_date'] ?? '')), 0, 10);
+        $isPending = in_array($stStr, ['في الخزينة','في الخزنة','تحت التحصيل','برسم التحصيل','pending','PENDING'], true);
+        $isBounced = in_array($stStr, ['مرتجع','مرتد','مرفوض','bounced','BOUNCED','REJECTED'], true);
+        if ($isPending && $type === 'incoming') { $chIn += $amt; $chInCnt++; if ($due && $due <= $in30) $due30In += $amt; }
+        if ($isPending && $type === 'outgoing') { $chOut += $amt; $chOutCnt++; if ($due && $due <= $in30) $due30Out += $amt; }
+        if ($isBounced || ($isPending && $due && $due < $today)) $chBad++;
+        $checks[] = [
+            'checkNo' => (string)($c['checkNo'] ?? ($c['no'] ?? '-')),
+            'type' => $type,
+            'coa_code' => $type === 'incoming' ? '1104' : '2102',
+            'partner' => (string)($c['partner'] ?? '-'),
+            'bank' => (string)($c['bank'] ?? '-'),
+            'dueDate' => $due ?: '-',
+            'amount' => $amt,
+            'status' => $stStr,
+            'overdue' => ($isPending && $due && $due < $today)
+        ];
+    }
+} catch (Throwable $e) {}
+
+$safeTot = 0.0; $safeCnt = 0; $bankTot = 0.0; $bankCnt = 0;
+foreach ($accounts as $a) {
+    if ($a['kind'] === 'safe') { $safeTot += $a['balance']; $safeCnt++; }
+    else { $bankTot += $a['balance']; $bankCnt++; }
+}
+$liqNow = round($safeTot + $bankTot, 2);
+
+// True 30 / 60 / 90 Day Predictive Cash Forecast (#17)
+$d30 = date('Y-m-d', strtotime('+30 days'));
+$d60 = date('Y-m-d', strtotime('+60 days'));
+$d90 = date('Y-m-d', strtotime('+90 days'));
+$due60In = $due30In; $due60Out = $due30Out; $due90In = $due30In; $due90Out = $due30Out;
+foreach ($checks as $ck) {
+    $stL = mb_strtolower($ck['status']);
+    $pend = !in_array($stL, ['cleared','collected','paid','cashed','cancelled','bounced','returned','rejected','محصل','مصروف','ملغي','مرتد','مرفوض'], true);
+    if (!$pend || empty($ck['dueDate']) || $ck['dueDate'] === '-') continue;
+    $isIn = (($ck['type'] ?? '') === 'incoming');
+    if ($ck['dueDate'] > $d30 && $ck['dueDate'] <= $d60) {
+        if ($isIn) { $due60In += $ck['amount']; $due90In += $ck['amount']; } else { $due60Out += $ck['amount']; $due90Out += $ck['amount']; }
+    } elseif ($ck['dueDate'] > $d60 && $ck['dueDate'] <= $d90) {
+        if ($isIn) $due90In += $ck['amount']; else $due90Out += $ck['amount'];
+    }
+}
+
+// True Operating / Investing / Financing Cash Flow Statement (#15) from real treasury movements
+$cfOpIn = 0.0; $cfOpOut = 0.0; $cfInvIn = 0.0; $cfInvOut = 0.0; $cfFinIn = 0.0; $cfFinOut = 0.0;
+foreach ($movements as $m) {
+    $txt = mb_strtolower(($m['party'] ?? '') . ' ' . ($m['note'] ?? '') . ' ' . ($m['type'] ?? ''));
+    $in = (float)($m['in'] ?? 0); $out = (float)($m['out'] ?? 0);
+    if (preg_match('/(أصل|أصول|معدات|سيار|عقار|مبنى|asset|equipment|fixed)/u', $txt)) {
+        $cfInvIn += $in; $cfInvOut += $out;
+    } elseif (preg_match('/(رأس مال|شريك|قرض|تمويل|سحب شخصي|أرباح موزعة|capital|partner|loan|equity)/u', $txt)) {
+        $cfFinIn += $in; $cfFinOut += $out;
+    } else {
+        $cfOpIn += $in; $cfOpOut += $out;
+    }
+}
+$cashFlowStmt = [
+    'operating' => ['inflow' => round($cfOpIn, 2), 'outflow' => round($cfOpOut, 2), 'net' => round($cfOpIn - $cfOpOut, 2), 'coa' => '1101/1102 ← 4101/5101'],
+    'investing' => ['inflow' => round($cfInvIn, 2), 'outflow' => round($cfInvOut, 2), 'net' => round($cfInvIn - $cfInvOut, 2), 'coa' => '1201-1203'],
+    'financing' => ['inflow' => round($cfFinIn, 2), 'outflow' => round($cfFinOut, 2), 'net' => round($cfFinIn - $cfFinOut, 2), 'coa' => '3101/2201'],
+    'net_change' => round(($cfOpIn - $cfOpOut) + ($cfInvIn - $cfInvOut) + ($cfFinIn - $cfFinOut), 2)
+];
+
+echo json_encode([
+    'success' => true,
+    'tenant_id' => $tid,
+    'usd_rate' => $usdRate,
+    'kpis' => [
+        'safes_total' => round($safeTot, 2),
+        'safes_count' => $safeCnt,
+        'banks_total' => round($bankTot, 2),
+        'banks_count' => $bankCnt,
+        'liquidity_now' => $liqNow,
+        'checks_in_total' => round($chIn, 2),
+        'checks_in_count' => $chInCnt,
+        'checks_out_total' => round($chOut, 2),
+        'checks_out_count' => $chOutCnt,
+        'checks_bad_count' => $chBad,
+        'forecast_30d' => round($liqNow + $due30In - $due30Out, 2),
+        'forecast_60d' => round($liqNow + $due60In - $due60Out, 2),
+        'forecast_90d' => round($liqNow + $due90In - $due90Out, 2)
+    ],
+    'cash_flow_statement' => $cashFlowStmt,
+    'accounts' => array_values($accounts),
+    'movements' => $movements,
+    'checks' => $checks
+], JSON_UNESCAPED_UNICODE);

@@ -10,13 +10,14 @@ $pdo = getDBConnection();
 $raw_data = getInventoryReportData($pdo);
 $report_data = [];
 foreach ($raw_data as $row) {
-    $std_cost = $row['selling_price'] * 0.75;
-    $var = $row['cost_price'] - $std_cost;
-    
+    $std_cost = (float)$row['cost_price'];
+    $actual_cost = (float)($row['last_cost_price'] ?? $row['cost_price']);
+    $var = round($actual_cost - $std_cost, 4);
+
     $report_data[] = [
         'item_name' => $row['item_name'],
         'std_cost' => $std_cost,
-        'actual_cost' => $row['cost_price'],
+        'actual_cost' => $actual_cost,
         'variance' => $var
     ];
 }

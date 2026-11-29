@@ -349,18 +349,18 @@ async function saveUser() {
     const warehouse = document.getElementById('user-warehouse').value;
     const status = document.getElementById('user-status').value;
 
-    const geoRestricted = document.getElementById('user-geo-restricted').checked;
-    const geoLat = parseFloat(document.getElementById('user-geo-lat').value) || null;
-    const geoLng = parseFloat(document.getElementById('user-geo-lng').value) || null;
-    const geoRadius = parseInt(document.getElementById('user-geo-radius').value) || 100;
+    let geoRestricted = document.getElementById('user-geo-restricted').checked;
+    let geoLat = parseFloat(document.getElementById('user-geo-lat').value) || null;
+    let geoLng = parseFloat(document.getElementById('user-geo-lng').value) || null;
+    let geoRadius = parseInt(document.getElementById('user-geo-radius').value) || 100;
 
     const deviceRestricted = document.getElementById('user-device-restricted').checked;
     const deviceUuid = document.getElementById('user-device-uuid').value.trim();
 
-    const timeRestricted = document.getElementById('user-time-restricted').checked;
-    const timeFrom = document.getElementById('user-time-from').value;
-    const timeTo = document.getElementById('user-time-to').value;
-    const allowedDays = Array.from(document.querySelectorAll('#user-allowed-days input:checked')).map(cb => parseInt(cb.value));
+    let timeRestricted = document.getElementById('user-time-restricted').checked;
+    let timeFrom = document.getElementById('user-time-from').value;
+    let timeTo = document.getElementById('user-time-to').value;
+    let allowedDays = Array.from(document.querySelectorAll('#user-allowed-days input:checked')).map(cb => parseInt(cb.value));
 
     const dataScope = document.getElementById('user-data-scope') ? document.getElementById('user-data-scope').value : 'all';
     const permissionsOverrides = {};

@@ -281,11 +281,25 @@ try {
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
 
-                $stmtCheck = $pdo->prepare("SELECT id FROM items WHERE tenant_id = ? AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $itemId, $itemId, $itemId]);
-                $existingId = $stmtCheck->fetchColumn();
+                $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                $existingId = $existRow ? $existRow['id'] : false;
 
                 if ($existingId) {
+                    if (empty($data['_forceStockOverride'])) {
+                        $prevIt = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        foreach (['stock','currentStock','quantity','reservedStock','damagedStock','warehouseStocks','averageCost','averageCostFc','lastPurchaseCost','lastPurchaseCostFc'] as $pk) {
+                            if (isset($prevIt[$pk]) && (!isset($data[$pk]) || $data[$pk] === '' || $data[$pk] === [] || (is_numeric($prevIt[$pk]) && abs((float)$prevIt[$pk]) > 0 && empty($data[$pk])))) {
+                                $data[$pk] = $prevIt[$pk];
+                            } elseif (in_array($pk, ['stock','currentStock','quantity','reservedStock','damagedStock'], true) && isset($prevIt[$pk]) && empty($data['_allowStockEdit'])) {
+                                $data[$pk] = $prevIt[$pk];
+                            }
+                        }
+                        if (!empty($prevIt['costPrice']) && (empty($data['costPrice']) || (float)$data['costPrice'] <= 0)) $data['costPrice'] = $prevIt['costPrice'];
+                        if (!empty($prevIt['purchasePrice']) && (empty($data['purchasePrice']) || (float)$data['purchasePrice'] <= 0)) $data['purchasePrice'] = $prevIt['purchasePrice'];
+                        $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
+                    }
                     $stmtUp = $pdo->prepare("UPDATE items SET item_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUp->execute([$itemId, $itemId, $jsonData, $existingId]);
                 } else {
@@ -551,10 +565,21 @@ try {
                 if (!isset($data['balance_type'])) $data['balance_type'] = 'debit';
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                $stmtCheck = $pdo->prepare("SELECT id FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $cId, $cId, $cId]);
-                $existingId = $stmtCheck->fetchColumn();
+                $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                $existingId = $existRow ? $existRow['id'] : false;
                 if ($existingId) {
+                    if (empty($data['_forceBalanceOverride'])) {
+                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
+                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
+                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
+                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
+                            $data['balance'] = $data['currentBalance'];
+                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
+                        }
+                    }
                     $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUp->execute([$cId, $cId, $jsonData, $existingId]);
                 } else {
@@ -747,10 +772,21 @@ try {
                 $data['deleted'] = 0;
                 $sPhoneVal = trim((string)($data['phone'] ?? $data['whatsapp'] ?? ''));
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                $stmtCheck = $pdo->prepare("SELECT id FROM suppliers WHERE tenant_id = ? AND (frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM suppliers WHERE tenant_id = ? AND (frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $sId, $sId, $sId]);
-                $existingId = $stmtCheck->fetchColumn();
+                $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                $existingId = $existRow ? $existRow['id'] : false;
                 if ($existingId) {
+                    if (empty($data['_forceBalanceOverride'])) {
+                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
+                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
+                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
+                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
+                            $data['balance'] = $data['currentBalance'];
+                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
+                        }
+                    }
                     $stmtUp = $pdo->prepare("UPDATE suppliers SET supplier_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
                     $stmtUp->execute([$sId, $sId, $jsonData, $existingId, $tenant_id]);
                 } else {
@@ -843,10 +879,21 @@ try {
                 }
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                $stmtCheck = $pdo->prepare("SELECT id FROM banks WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $bId, $bId]);
-                $existingId = $stmtCheck->fetchColumn();
+                $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                $existingId = $existRow ? $existRow['id'] : false;
                 if ($existingId) {
+                    if (empty($data['_forceBalanceOverride'])) {
+                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
+                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
+                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
+                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
+                            $data['balance'] = $data['currentBalance'];
+                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
+                        }
+                    }
                     $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUp->execute([$jsonData, $existingId]);
                 } else {
@@ -926,10 +973,21 @@ try {
                 }
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
-                $stmtCheck = $pdo->prepare("SELECT id FROM safes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM safes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
                 $stmtCheck->execute([$tenant_id, $sId, $sId]);
-                $existingId = $stmtCheck->fetchColumn();
+                $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                $existingId = $existRow ? $existRow['id'] : false;
                 if ($existingId) {
+                    if (empty($data['_forceBalanceOverride'])) {
+                        $prevObj = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        if (isset($prevObj['currentBalance']) && is_numeric($prevObj['currentBalance'])) {
+                            $oldOp = (float)($prevObj['openingBalance'] ?? ($prevObj['opening_balance'] ?? 0));
+                            $newOp = (float)($data['openingBalance'] ?? ($data['opening_balance'] ?? $oldOp));
+                            $data['currentBalance'] = round((float)$prevObj['currentBalance'] + ($newOp - $oldOp), 2);
+                            $data['balance'] = $data['currentBalance'];
+                            $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
+                        }
+                    }
                     $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUp->execute([$jsonData, $existingId]);
                 } else {
@@ -1185,6 +1243,7 @@ try {
                     $stmtUp->execute(['erp_global_units_v1', $newUnitsJson]);
                 }
 
+                if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
                 echo json_encode([
                     'success' => true,
                     'type' => 'delete_unit',
@@ -1237,6 +1296,7 @@ try {
                     $stmtUp->execute(['erp_cost_centers_v1', $newCcJson]);
                 }
 
+                if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
                 echo json_encode([
                     'success' => true,
                     'type' => 'delete_cost_center',
@@ -1284,6 +1344,7 @@ try {
                     $stmtUp->execute(['erp_categories_v1', $newCatsJson]);
                 }
 
+                if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
                 echo json_encode([
                     'success' => true,
                     'type' => 'delete_category',
@@ -1291,6 +1352,63 @@ try {
                     'is_used' => false,
                     'message' => 'تم حذف الفئة نهائياً من قاعدة البيانات بنجاح.'
                 ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            break;
+        // --- 13. Chart of Accounts (شجرة الحسابات) ---
+        case 'save_account':
+            if ($data && isset($data['id'])) {
+                $aId = (string)$data['id'];
+                $aName = trim((string)($data['name'] ?? ''));
+                $aCode = trim((string)($data['code'] ?? ''));
+                if ($aName === '' || $aCode === '') {
+                    echo json_encode(['success' => false, 'error' => 'يرجى إدخال كود واسم الحساب'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $data['deleted'] = 0;
+                $stmtChk = $pdo->prepare("SELECT id, data FROM accounts WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.code')) = ?) LIMIT 1");
+                $stmtChk->execute([$tenant_id, $aId, $aId, $aCode]);
+                $existRow = $stmtChk->fetch(PDO::FETCH_ASSOC);
+                if ($existRow) {
+                    if (empty($data['_forceBalanceOverride'])) {
+                        $prevA = json_decode($existRow['data'] ?? '{}', true) ?: [];
+                        if (isset($prevA['currentBalance']) && is_numeric($prevA['currentBalance'])) {
+                            $oldOp = (float)($prevA['openingBalance'] ?? 0);
+                            $newOp = (float)($data['openingBalance'] ?? $oldOp);
+                            $data['currentBalance'] = round((float)$prevA['currentBalance'] + ($newOp - $oldOp), 2);
+                        }
+                    }
+                    $pdo->prepare("UPDATE accounts SET frontend_id = ?, data = ?, is_deleted = 0, updated_at = NOW() WHERE id = ?")->execute([$aId, json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
+                } else {
+                    $data['currentBalance'] = (float)($data['currentBalance'] ?? ($data['openingBalance'] ?? 0));
+                    $pdo->prepare("INSERT INTO accounts (tenant_id, frontend_id, data, is_deleted) VALUES (?, ?, ?, 0)")->execute([$tenant_id, $aId, json_encode($data, JSON_UNESCAPED_UNICODE)]);
+                }
+            }
+            break;
+
+        case 'delete_account':
+            if ($data && (isset($data['id']) || isset($data['code']))) {
+                $aId = (string)($data['id'] ?? '');
+                $aName = (string)($data['name'] ?? '');
+                $stSys = $pdo->prepare("SELECT id, data FROM accounts WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stSys->execute([$tenant_id, $aId, $aId]);
+                $aRow = $stSys->fetch(PDO::FETCH_ASSOC);
+                if ($aRow) {
+                    $ad = json_decode($aRow['data'] ?? '{}', true) ?: [];
+                    if (!empty($ad['isSystem'])) {
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'can_delete' => false, 'error' => 'لا يمكن حذف حساب رئيسي نظامي من شجرة الحسابات.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (abs((float)($ad['currentBalance'] ?? 0)) > 0.009) {
+                        http_response_code(400);
+                        echo json_encode(['success' => false, 'can_delete' => false, 'error' => 'لا يمكن حذف حساب لديه رصيد مالي نشط.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $pdo->prepare("DELETE FROM accounts WHERE id = ? AND tenant_id = ?")->execute([$aRow['id'], $tenant_id]);
+                }
+                if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
+                echo json_encode(['success' => true, 'type' => 'delete_account', 'can_delete' => true, 'message' => 'تم حذف الحساب من شجرة الحسابات بنجاح.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
             break;

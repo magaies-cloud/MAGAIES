@@ -57,7 +57,7 @@ $notesPayable = 0.0;
 $pendingChecksList = [];
 foreach ($checks as $ch) {
     $st = strtolower((string)($ch['status'] ?? 'pending'));
-    if (in_array($st, ['collected', 'paid', 'cleared', 'محصل', 'مصروف', 'ملغي', 'cancelled'], true)) continue;
+    if (in_array($st, ['collected', 'paid', 'cleared', 'bounced', 'returned', 'rejected', 'محصل', 'مصروف', 'ملغي', 'مرتد', 'مرتجع', 'مرفوض', 'cancelled'], true)) continue;
     $amt = (float)($ch['amount'] ?? 0);
     $dir = strtolower((string)($ch['type'] ?? $ch['direction'] ?? 'in'));
     $isIn = in_array($dir, ['in', 'incoming', 'receivable', 'قبض', 'وارد'], true);
@@ -87,32 +87,32 @@ foreach ($suppliers as $s) {
     if ($b >= 0) $suppPayables += $b; else $suppAdvances += abs($b);
 }
 
-// 4) Inventory Valuation (Actual Physical Stock at Cost)
+// 4) Inventory Valuation (100% Unified Stock Ledger Single Source of Truth)
 $inventoryValue = 0.0;
 $inventoryMarketValue = 0.0;
-foreach ($items as $it) {
-    $sell = (float)($it['sellingPrice'] ?? 0);
-    $cost = (float)($it['costPrice'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? $it['openingValue'] ?? ($sell * 0.8));
-    $qty = 0.0;
-    if (isset($it['currentStock']) && is_numeric($it['currentStock'])) {
-        $qty = (float)$it['currentStock'];
-    } elseif (isset($it['quantity']) && is_numeric($it['quantity'])) {
-        $qty = (float)$it['quantity'];
-    } elseif (isset($it['stock']) && is_array($it['stock'])) {
-        foreach ($it['stock'] as $whKey => $whQty) {
-            if ($whKey !== 'PENDING_RECEIPT') $qty += (float)$whQty;
+$bsUsdRate = 2600.0;
+$bsItemCostMap = [];
+try {
+    require_once __DIR__ . '/api/stock_ledger_lib.php';
+    $bsUsdRate = (float)sl_get_usd_rate($pdo, $tid);
+    if ($bsUsdRate <= 0) $bsUsdRate = 2600.0;
+    sl_ensure_fresh($pdo, $tid, false);
+    $slAn = sl_analytics($pdo, $tid, ['date_from' => '', 'date_to' => '', 'wh' => '', 'cat' => '', 'q' => '']);
+    $inventoryValue = (float)($slAn['kpis']['total_cost_value'] ?? 0);
+    $inventoryMarketValue = (float)($slAn['kpis']['total_market_value'] ?? 0);
+    foreach (($slAn['by_item'] ?? []) as $sli) {
+        $cb = (float)($sli['avg_cost_base'] ?? 0);
+        if ($cb > 0) {
+            if (!empty($sli['item_id'])) $bsItemCostMap[mb_strtolower(trim((string)$sli['item_id']), 'UTF-8')] = $cb;
+            if (!empty($sli['item_name'])) $bsItemCostMap[mb_strtolower(trim((string)$sli['item_name']), 'UTF-8')] = $cb;
         }
-    } elseif (!empty($it['units']) && is_array($it['units'])) {
-        foreach ($it['units'] as $u) {
-            $f = max(1.0, (float)($u['factor'] ?? 1));
-            $qty += ((float)($u['stock'] ?? 0)) * $f;
-        }
-    } else {
-        $qty = (float)(is_scalar($it['stock'] ?? null) ? $it['stock'] : ($it['openingQty'] ?? $it['openingBalance'] ?? 0));
     }
-    if ($qty > 0) {
-        $inventoryValue += ($qty * $cost);
-        $inventoryMarketValue += ($qty * $sell);
+} catch (Throwable $slEx) {}
+foreach ($items as $it) {
+    $cCard = (float)($it['costPrice'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? $it['openingValue'] ?? 0);
+    if ($cCard > 0) {
+        if (!empty($it['id']) && !isset($bsItemCostMap[mb_strtolower(trim((string)$it['id']), 'UTF-8')])) $bsItemCostMap[mb_strtolower(trim((string)$it['id']), 'UTF-8')] = $cCard;
+        if (!empty($it['name']) && !isset($bsItemCostMap[mb_strtolower(trim((string)$it['name']), 'UTF-8')])) $bsItemCostMap[mb_strtolower(trim((string)$it['name']), 'UTF-8')] = $cCard;
     }
 }
 
@@ -144,36 +144,51 @@ $estimatedCogs = 0.0;
 $whPerformance = [];
 
 foreach ($sales as $inv) {
-    if (!empty($inv['isCancelled']) || ($inv['status'] ?? '') === 'cancelled') continue;
-    $sub = (float)($inv['subtotal'] ?? $inv['totalAmount'] ?? $inv['grandTotal'] ?? $inv['total'] ?? 0);
-    $vat = (float)($inv['taxAmount'] ?? $inv['vatAmount'] ?? $inv['tax'] ?? 0);
-    $disc = (float)($inv['discount'] ?? $inv['discountAmount'] ?? 0);
-    $netRev = max(0.0, $sub - $disc);
+    $stLow = strtolower((string)($inv['status'] ?? ''));
+    if (!empty($inv['isCancelled']) || !empty($inv['isGDN']) || !empty($inv['wasSplit']) || ($inv['saleType'] ?? '') === 'preliminary' || in_array($stLow, ['cancelled', 'draft', 'preliminary', 'proforma'], true)) continue;
+    $isRet = !empty($inv['isReturn']) || (($inv['type'] ?? '') === 'return');
+    $sign = $isRet ? -1.0 : 1.0;
+    $curr = strtoupper(trim((string)($inv['currency'] ?? 'SDG')));
+    $rate = (float)($inv['exchangeRate'] ?? ($inv['rate'] ?? 1));
+    $fx = ($curr !== 'SDG') ? ($rate > 1 ? $rate : $bsUsdRate) : 1.0;
+    $sub = (float)($inv['subtotal'] ?? $inv['totalAmount'] ?? $inv['grandTotal'] ?? $inv['total'] ?? 0) * $fx;
+    $vat = (float)($inv['taxAmount'] ?? $inv['vatAmount'] ?? $inv['tax'] ?? 0) * $fx;
+    $disc = (float)($inv['discount'] ?? $inv['discountAmount'] ?? 0) * $fx;
+    $netRev = max(0.0, $sub - $disc) * $sign;
     $totalSalesNet += $netRev;
-    $outputVat += $vat;
+    $outputVat += ($vat * $sign);
 
     $whName = $inv['warehouseName'] ?? $inv['deliveredWarehouseName'] ?? $inv['warehouse'] ?? 'المخزن الرئيسي';
     if (!isset($whPerformance[$whName])) $whPerformance[$whName] = ['sales' => 0.0, 'cogs' => 0.0, 'purchases' => 0.0, 'count' => 0];
     $whPerformance[$whName]['sales'] += $netRev;
-    $whPerformance[$whName]['count']++;
+    if (!$isRet) $whPerformance[$whName]['count']++;
 
     $invCogs = 0.0;
     foreach (($inv['items'] ?? []) as $ln) {
         $q = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
-        $c = (float)($ln['costPrice'] ?? $ln['buyPrice'] ?? (((float)($ln['price'] ?? 0)) * 0.78));
-        $invCogs += ($q * $c);
+        $fac = max(1.0, (float)($ln['customFactor'] ?? $ln['factor'] ?? $ln['unitFactor'] ?? 1));
+        $baseQ = (isset($ln['customBaseQty']) && is_numeric($ln['customBaseQty']) && (float)$ln['customBaseQty'] > 0) ? (float)$ln['customBaseQty'] : ($q * $fac);
+        $idK = mb_strtolower(trim((string)($ln['itemId'] ?? $ln['id'] ?? '')), 'UTF-8');
+        $nmK = mb_strtolower(trim((string)($ln['name'] ?? $ln['itemName'] ?? '')), 'UTF-8');
+        $expCost = (float)($ln['costPrice'] ?? $ln['buyPrice'] ?? 0);
+        $unitCost = $expCost > 0 ? ($expCost * $fx) : (float)($bsItemCostMap[$idK] ?? $bsItemCostMap[$nmK] ?? 0);
+        if ($baseQ > 0 && $unitCost > 0) $invCogs += ($baseQ * $unitCost);
     }
-    if ($invCogs <= 0 && $netRev > 0) $invCogs = $netRev * 0.78;
-    $estimatedCogs += $invCogs;
-    $whPerformance[$whName]['cogs'] += $invCogs;
+    $estimatedCogs += ($invCogs * $sign);
+    $whPerformance[$whName]['cogs'] += ($invCogs * $sign);
 }
 
 $totalPurchasesNet = 0.0;
 $inputVat = 0.0;
 foreach ($purchases as $pinv) {
-    if (!empty($pinv['isCancelled']) || ($pinv['status'] ?? '') === 'cancelled') continue;
-    $sub = (float)($pinv['subtotal'] ?? $pinv['totalAmount'] ?? $pinv['grandTotal'] ?? $pinv['total'] ?? 0);
-    $vat = (float)($pinv['taxAmount'] ?? $pinv['vatAmount'] ?? $pinv['tax'] ?? 0);
+    $stLow = strtolower((string)($pinv['status'] ?? ''));
+    if (!empty($pinv['isCancelled']) || !empty($pinv['isGRN']) || !empty($pinv['isAdjustment']) || in_array($stLow, ['cancelled', 'draft', 'preliminary', 'proforma'], true)) continue;
+    $sign = (!empty($pinv['isReturn']) || (($pinv['type'] ?? '') === 'return')) ? -1.0 : 1.0;
+    $curr = strtoupper(trim((string)($pinv['currency'] ?? 'SDG')));
+    $rate = (float)($pinv['exchangeRate'] ?? ($pinv['rate'] ?? 1));
+    $fx = ($curr !== 'SDG') ? ($rate > 1 ? $rate : $bsUsdRate) : 1.0;
+    $sub = (float)($pinv['subtotal'] ?? $pinv['totalAmount'] ?? $pinv['grandTotal'] ?? $pinv['total'] ?? 0) * $fx * $sign;
+    $vat = (float)($pinv['taxAmount'] ?? $pinv['vatAmount'] ?? $pinv['tax'] ?? 0) * $fx * $sign;
     $totalPurchasesNet += $sub;
     $inputVat += $vat;
     $whName = $pinv['warehouseName'] ?? $pinv['warehouse'] ?? 'المخزن الرئيسي';
@@ -211,11 +226,10 @@ $totalAssets += $taxAsset;
 $totalCurrentAssets += $taxAsset;
 
 $totalLiabilities = $suppPayables + $notesPayable + $custAdvances + $taxLiability;
-$targetTotalEquity = $totalAssets - $totalLiabilities;
-$openingAndPaidCapital = $explicitCapital > 0 ? $explicitCapital : ($targetTotalEquity - $retainedEarnings - $netProfit + $ownerDrawings);
-$equityReconciliationReserve = $targetTotalEquity - ($openingAndPaidCapital + $retainedEarnings + $netProfit - $ownerDrawings);
-$totalEquity = $openingAndPaidCapital + $retainedEarnings + $netProfit - $ownerDrawings + $equityReconciliationReserve;
-$balanceDiff = round($totalAssets - ($totalLiabilities + $totalEquity), 2);
+$openingAndPaidCapital = $explicitCapital;
+$totalEquity = $openingAndPaidCapital + $retainedEarnings + $netProfit - $ownerDrawings;
+$equityReconciliationReserve = round($totalAssets - ($totalLiabilities + $totalEquity), 2);
+$balanceDiff = $equityReconciliationReserve;
 
 // Executive Ratios
 $workingCapital = $totalCurrentAssets - $totalLiabilities;
@@ -372,11 +386,14 @@ $roePct = $totalEquity > 0 ? (($netProfit / $totalEquity) * 100) : 0.0;
                         <tr class="bs-subrow"><td colspan="2">إجمالي الالتزامات (Total Liabilities)</td><td class="num bs-money" data-sdg="<?= $totalLiabilities ?>"><?= number_format($totalLiabilities, 2) ?></td></tr>
 
                         <tr><td colspan="3" style="color:#10b981; font-weight:900; background:rgba(16,185,129,0.08);">ب) حقوق الملكية (Owners' Equity)</td></tr>
-                        <tr><td>رأس المال والأرصدة الافتتاحية الممولة</td><td><a href="trial-balance.php" style="color:#10b981;">ميزان المراجعة</a></td><td class="num bs-money" data-sdg="<?= $openingAndPaidCapital + $equityReconciliationReserve ?>"><?= number_format($openingAndPaidCapital + $equityReconciliationReserve, 2) ?></td></tr>
+                        <tr><td>رأس المال المدفوع المسجّل بشجرة الحسابات</td><td><a href="trial-balance.php" style="color:#10b981;">ميزان المراجعة</a></td><td class="num bs-money" data-sdg="<?= $openingAndPaidCapital ?>"><?= number_format($openingAndPaidCapital, 2) ?></td></tr>
                         <tr><td>الأرباح المبقاة والاحتياطيات المدورة</td><td><span>مدور</span></td><td class="num bs-money" data-sdg="<?= $retainedEarnings ?>"><?= number_format($retainedEarnings, 2) ?></td></tr>
                         <tr><td>صافي <?= $netProfit >= 0 ? 'ربح' : 'خسارة' ?> الفترة الجارية</td><td><a href="pl-statement.php" style="color:#10b981;">قائمة الدخل</a></td><td class="num bs-money" data-sdg="<?= $netProfit ?>"><?= number_format($netProfit, 2) ?></td></tr>
                         <?php if ($ownerDrawings > 0): ?>
                         <tr><td>يُطرح: المسحوبات الشخصية للشركاء/المالك</td><td><span>جاري المالك</span></td><td class="num bs-money" data-sdg="<?= -$ownerDrawings ?>">(<?= number_format($ownerDrawings, 2) ?>)</td></tr>
+                        <?php endif; ?>
+                        <?php if (abs($balanceDiff) >= 0.05): ?>
+                        <tr style="background:rgba(245,158,11,0.14);"><td style="color:#f59e0b;">⚠️ فرق تسوية / أرصدة افتتاحية تاريخية غير مرحّلة</td><td><span>فارق حقيقي</span></td><td class="num bs-money" style="color:#f59e0b;" data-sdg="<?= $balanceDiff ?>"><?= number_format($balanceDiff, 2) ?></td></tr>
                         <?php endif; ?>
                         <tr class="bs-subrow"><td colspan="2">إجمالي حقوق الملكية (Total Equity)</td><td class="num bs-money" data-sdg="<?= $totalEquity ?>"><?= number_format($totalEquity, 2) ?></td></tr>
 

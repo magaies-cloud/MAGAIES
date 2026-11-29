@@ -242,6 +242,27 @@
             accentRgb: '167, 139, 250',
             items: [
                 {
+                    title: 'سجل الأصناف',
+                    icon: '📑',
+                    color: '#0d9488',
+                    rgb: '13, 148, 136',
+                    href: 'stock-ledger.php?rep=item_reg'
+                },
+                {
+                    title: 'ملخص الأرصدة الشامل',
+                    icon: '📄',
+                    color: '#2563eb',
+                    rgb: '37, 99, 235',
+                    href: 'stock-ledger.php?rep=wh_sheet'
+                },
+                {
+                    title: 'سجل الحركة الموحد',
+                    icon: '📒',
+                    color: '#0ea5e9',
+                    rgb: '14, 165, 233',
+                    href: 'stock-ledger.php'
+                },
+                {
                     title: 'حركات البضائع',
                     icon: '📦',
                     color: '#38bdf8',
@@ -294,6 +315,7 @@
                 { title: 'جرد تاريخي للصلاحية', icon: '⏳', color: '#f87171', rgb: '248, 113, 113', href: 'commercial-reports-suite.php?rep=historical_expiry_inventory' },
                 { title: 'حركة المراجع المرتبطة', icon: '🔗', color: '#c084fc', rgb: '192, 132, 252', href: 'commercial-reports-suite.php?rep=linked_references_audit' },
                 { title: 'تقارير المخزن الذكية', icon: '🤖', color: '#22d3ee', rgb: '34, 211, 238', href: 'smart_inventory_report.php' },
+                { title: 'سلسلة الإمداد العالمية (FEFO/FIFO/جرد)', icon: '🌐', color: '#10b981', rgb: '16, 185, 129', href: 'supply-chain-pro.php' },
                 { title: 'مستشار AI للبضائع والمخازن', icon: '📦', color: '#34d399', rgb: '52, 211, 153', href: 'ai_goods_advisor.php' }
             ]
         },
@@ -307,6 +329,9 @@
                 { title: 'دفتر الأستاذ العام', icon: '📓', color: '#fbbf24', rgb: '251, 191, 36', href: 'general-ledger.php' },
                 { title: 'أرصدة الحسابات', icon: '🏦', color: '#10b981', rgb: '16, 185, 129', href: 'mainbalances-report.php' },
                 { title: 'دفتر اليومية العامة', icon: '📒', color: '#a78bfa', rgb: '167, 139, 250', href: 'journal.php' },
+                { title: 'شجرة الحسابات الموحدة', icon: '🌳', color: '#14b8a6', rgb: '20, 184, 166', href: 'master-data.php?tab=accounts' },
+                { title: 'سجل الذمم الموحد (عملاء/موردين)', icon: '👥', color: '#0ea5e9', rgb: '14, 165, 233', href: 'ar-ap-ledger.php' },
+                { title: 'سجل النقدية والبنوك والشيكات', icon: '🏦', color: '#10b981', rgb: '16, 185, 129', href: 'treasury-ledger.php' },
                 { title: 'ميزان المراجعة العام', icon: '⚖️', color: '#34d399', rgb: '52, 211, 153', href: 'trial-balance.php' },
                 { title: 'الميزانية العمومية', icon: '🏛️', color: '#10b981', rgb: '16, 185, 129', href: 'balance-sheet.php' },
                 { title: 'قائمة الدخل والأرباح', icon: '📈', color: '#38bdf8', rgb: '56, 189, 248', href: 'pl-statement.php' },
@@ -324,7 +349,8 @@
                 { title: 'مولد التقارير الحر', icon: '🛠️', color: '#a855f7', rgb: '168, 85, 247', href: 'distributive-reports.php?type=generator' },
                 { title: 'التحليل البصري الشامل', icon: '📊', color: '#ec4899', rgb: '236, 72, 153', href: 'visual-analytics.php' },
                 { title: 'رادار المخاطر وتمركز الائتمان', icon: '🛡️', color: '#f43f5e', rgb: '244, 63, 94', href: 'credit_concentration.php' },
-                { title: 'بوابة القوائم الختامية والزكاة', icon: '🚀', color: '#60a5fa', rgb: '96, 165, 250', href: 'financial-reports.php' }
+                { title: 'بوابة القوائم الختامية والزكاة', icon: '🚀', color: '#60a5fa', rgb: '96, 165, 250', href: 'financial-reports.php' },
+                { title: 'مركز الحوكمة والإقفال والمطابقة البنكية', icon: '🔒', color: '#0ea5e9', rgb: '14, 165, 233', href: 'governance-center.php' }
             ]
         },
         'master-data.php': {
@@ -388,6 +414,14 @@
                     rgb: '34, 211, 238',
                     href: 'master-data.php?tab=employees',
                     samePageTab: 'tab-employees'
+                },
+                {
+                    title: 'شجرة الحسابات',
+                    icon: '🌳',
+                    color: '#14b8a6',
+                    rgb: '20, 184, 166',
+                    href: 'master-data.php?tab=accounts',
+                    samePageTab: 'tab-accounts'
                 },
                 {
                     title: 'مركز التكلفة',

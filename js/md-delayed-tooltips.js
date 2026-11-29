@@ -992,8 +992,9 @@
         if (typeof window.stopMdExplanationPanelAudio === 'function') window.stopMdExplanationPanelAudio();
         if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
 
+        const smartEnt = (window.MagaiesEntitySmartRC && typeof window.MagaiesEntitySmartRC.detectEntity === 'function') ? window.MagaiesEntitySmartRC.detectEntity(raw) : null;
         const hasDirectTip = !!resolveTipForElement(raw);
-        const explainableTarget = hasDirectTip
+        const explainableTarget = (hasDirectTip || smartEnt)
             ? raw
             : raw.closest('button, a, input, select, textarea, th, label, .filter-group, .pro-field-card, .input-group, .form-group, .kpi-card, .stat-card, .fin-metric-pill, .gl-summary-strip > div, [onclick], [data-md-tip], [data-col-id], [data-rc-invoice-no], [data-rc-account-name], [data-rc-item-id], [data-rc-item-name], #sl-lbl-inv-no, #sl-lbl-party-name');
 
@@ -1116,20 +1117,25 @@
             '</div>'
         ) : '';
 
-        m.style.minWidth = '272px';
+        const hasSidePanels = !!(smartEnt || rcAcc || rcItemHtml || rcInvHtml || numTarget || screenBtnTarget);
+        m.style.minWidth = hasSidePanels ? '560px' : '340px';
+        m.style.maxWidth = 'min(680px, 95vw)';
+        m.style.maxHeight = '88vh';
+        m.style.overflowY = 'auto';
         m.style.background = isLight ? 'var(--lt-card-1, #ffffff)' : 'linear-gradient(165deg,#0f1d3a 0%,#060c1d 100%)';
         m.style.border = isLight ? '2.5px solid var(--lt-border, #3b1806)' : '1.8px solid rgba(56,189,248,0.65)';
         m.style.boxShadow = isLight ? '0 14px 34px rgba(0,0,0,0.26)' : '0 18px 42px rgba(0,0,0,0.82)';
+        const rcLeftPane = (smartEnt && window.MagaiesEntitySmartRC ? window.MagaiesEntitySmartRC.renderHtml(smartEnt, isLight) : '<button type="button" id="rc-smart-ai-btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;margin-bottom:6px;border-radius:8px;border:1.6px solid #a855f7;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>🤖</span><span>تحليل وتنبؤ الذكاء الاصطناعي للشاشة</span></button>') + rcItemHtml + rcInvHtml + rcAccHtml;
         m.innerHTML =
-            '<div style="padding:3px 10px 5px;font-size:11.5px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;"><span>🎓 شرح البروفيسور الموسوعي 360°</span><span style="font-size:10px;color:' + accTxt + ';">عند الطلب</span></div>' +
+            '<div style="padding:3px 10px 5px;font-size:11.5px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;"><span>🎓 شرح البروفيسور والوصول الذكي السريع 360°</span><span style="font-size:10px;color:' + accTxt + ';">عرضي كامل</span></div>' +
+            '<div style="display:grid;grid-template-columns:' + (hasSidePanels ? '1fr 1fr' : '1fr') + ';gap:10px;align-items:start;">' +
+            '<div>' + rcLeftPane + '</div>' +
+            '<div>' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px;">' +
                 '<button type="button" data-rc-act="audio" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 8px;border:1.8px solid ' + (isLight ? '#0284c7' : 'rgba(56,189,248,0.4)') + ';border-radius:8px;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.14)') + ';color:' + (isLight ? '#000000' : '#ffffff') + ';font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;"><span>🔊</span><span>شرح صوتي كامل</span></button>' +
                 '<button type="button" data-rc-act="text" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 8px;border:1.8px solid ' + (isLight ? '#b45309' : 'rgba(250,204,21,0.4)') + ';border-radius:8px;background:' + (isLight ? '#fef3c7' : 'rgba(250,204,21,0.14)') + ';color:' + (isLight ? '#000000' : '#fde047') + ';font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;"><span>📖</span><span>شرح كتابي كامل</span></button>' +
             '</div>' +
             '<button type="button" data-rc-act="guide" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;margin-bottom:6px;border-radius:8px;border:1.8px solid ' + (isLight ? '#6d28d9' : '#a78bfa') + ';background:' + (isLight ? '#ede9fe' : 'rgba(139,92,246,0.18)') + ';color:' + (isLight ? '#1e1b4b' : '#ede9fe') + ';font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>🎓</span><span>المرشد الذكي التفاعلي لكامل الشاشة</span></button>' +
-            rcItemHtml +
-            rcInvHtml +
-            rcAccHtml +
             (screenBtnTarget
                 ? '<div style="padding:5px 10px;font-size:12px;font-weight:900;color:' + accTxt + ';border-top:1px solid ' + divBdr + ';border-bottom:1px solid ' + divBdr + ';margin:4px 0 6px;display:flex;justify-content:space-between;align-items:center;"><span>🖥️ أبعاد الشاشة (عرض وامتداد طولي)</span><button type="button" id="rc-scr-reset" style="padding:1px 7px;border-radius:5px;border:1.5px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-size:10.5px;font-weight:900;cursor:pointer;">↺ 100%</button></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 10px;font-size:12.5px;color:' + fgTxt + ';font-weight:900;"><span>↔️ عرض الشاشة (<b id="rc-scr-w">' + liveW + '%</b>)</span><div style="display:flex;gap:5px;"><button type="button" data-rc-scr="w+" style="padding:3px 10px;border-radius:6px;border:1.8px solid #0284c7;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➕</button><button type="button" data-rc-scr="w-" style="padding:3px 10px;border-radius:6px;border:1.8px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➖</button></div></div>' +
@@ -1150,7 +1156,7 @@
             (canColCfg
                 ? '<div style="height:1px;background:' + divBdr + ';margin:5px 0;"></div>' +
                   '<button type="button" data-rc-act="colcfg" style="width:100%;display:flex;align-items:center;gap:9px;padding:7px 11px;border:none;border-radius:9px;background:transparent;color:' + accTxt + ';font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;text-align:right;"><span>⚙️</span><span>تخصيص وتنسيق الأعمدة</span></button>'
-                : '');
+                : '') + '</div></div>';
 
         const rcColTh = raw.closest('th');
         const resolveRcColKeyAndSel = (th) => {
@@ -1292,6 +1298,9 @@
                 if (typeof window.showToast === 'function') window.showToast(sc === 'page' ? '📌 تم حفظ مقاس هذه الشاشة فقط' : '🌐 تم تعميم وحفظ مقاس الشاشة على كل الشاشات', 'success', 2200);
             };
         });
+        if (window.MagaiesEntitySmartRC && typeof window.MagaiesEntitySmartRC.wireMenu === 'function') {
+            window.MagaiesEntitySmartRC.wireMenu(m, smartEnt, hideRcMenu);
+        }
         const glGoBtn = m.querySelector('#rc-goto-general-ledger');
         if (glGoBtn && rcAcc) {
             glGoBtn.onclick = (ev) => {

@@ -326,7 +326,12 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 $type = $hasPriceNumber ? 'offer' : 'order';
             }
         }
-        $dealCode = (string)(101 + count($items));
+        $maxDealCode = 100;
+        foreach ($items as $existingIt) {
+            $dc = (int)($existingIt['deal_code'] ?? 0);
+            if ($dc > $maxDealCode) $maxDealCode = $dc;
+        }
+        $dealCode = (string)($maxDealCode + 1);
         $wantsMasked = ($privacy === 'masked') || preg_match('/(?:^|\s)(?:سري|خاص|مخفي|بدون\s*اسم|بدون\s*رقم|دلالة|سمسار)(?:\s|$)/u', $rawText);
 
         $explicitName = '';
@@ -420,9 +425,30 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
         $replyMsg = ($type === 'order' ? "🏛️ *بورصة السيطرة التجارية — تم اعتماد ونشر طلب الشراء بنجاح!*\n" : "🏛️ *بورصة السيطرة التجارية — تم اعتماد ونشر عرض الأسعار بنجاح!*\n")
             . $privacyNote . "\n📊 للأسعار أرسل: *ع* | 🛒 للطلبات أرسل: *ط*";
 
-        echo json_encode(['success' => true, 'mode' => 'added', 'item' => $newItem, 'reply' => $replyMsg, 'items' => $items], JSON_UNESCAPED_UNICODE);
+        $sanitizeBrokerItems = static function(array $arr): array {
+            return array_map(static function($it) {
+                if (!is_array($it)) return $it;
+                if (($it['privacy'] ?? '') === 'masked') {
+                    unset($it['real_name'], $it['phone']);
+                    $it['phone'] = '';
+                    $it['real_name'] = $it['sender_name'] ?? 'عضو معتمد';
+                }
+                return $it;
+            }, $arr);
+        };
+        $safeItems = $sanitizeBrokerItems($items);
+        $safeNew = $sanitizeBrokerItems([$newItem])[0];
+        echo json_encode(['success' => true, 'mode' => 'added', 'item' => $safeNew, 'reply' => $replyMsg, 'items' => $safeItems], JSON_UNESCAPED_UNICODE);
         exit;
     }
 }
 
-echo json_encode(['success' => true, 'items' => $items, 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);
+$publicItems = array_map(static function($it) {
+    if (!is_array($it)) return $it;
+    if (($it['privacy'] ?? '') === 'masked') {
+        $it['phone'] = '';
+        $it['real_name'] = $it['sender_name'] ?? 'عضو معتمد';
+    }
+    return $it;
+}, $items);
+echo json_encode(['success' => true, 'items' => $publicItems, 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);

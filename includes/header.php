@@ -82,12 +82,15 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
                 if (!el) return;
                 var curSel = document.getElementById('hdr-currency') || document.getElementById('currency');
                 var cur = curSel ? curSel.value : 'SDG';
-                if (cur === 'SDG' || cur === 'USD' || !cur) {
+                // Keep #hdr-exchange-rate synced for USD strip toggle; only update generic #exchange-rate when currency is USD
+                if (id === 'hdr-exchange-rate' || cur === 'USD') {
                     var curVal = parseFloat(String(el.value || '').replace(/,/g, '')) || 0;
                     if (curVal <= 1 || curVal === 3000 || curVal === 2850 || curVal === 2600 || !el.dataset.userEdited) {
                         el.value = r;
                         el.dataset.raw = r;
                     }
+                } else {
+                    el.dataset.usdRate = r;
                 }
             });
         };
@@ -2036,7 +2039,8 @@ try {
                         : (ageM <= 180 ? 'background:#f97316!important;border:1.5px solid #fdba74!important;' : 'background:#16a34a!important;border:1.5px solid #86efac!important;');
                     var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:900;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
                     var lbl = it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> ';
-                    return '<span style="color:' + clr + ';">' + nBadge + lbl + (it.text || '') + '</span>';
+                    var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                    return '<span style="color:' + clr + ';">' + nBadge + lbl + safeTxt + '</span>';
                 }).join(' <span style="color:#fb923c;">❖</span> ');
                 if (!document.getElementById('mkt-global-marquee-kf')) {
                     var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
@@ -2084,6 +2088,9 @@ try {
 
         try { if (!localStorage.getItem('magaies_purge_sw_20261119_gold_v9')) { localStorage.setItem('magaies_purge_sw_20261119_gold_v9', '1'); if ('caches' in window) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())); } } } catch(e) {}
 </script>
+<script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>"></script>
+<script defer src="js/universal-export-2027.js?v=<?= @filemtime(__DIR__ . '/../js/universal-export-2027.js') ?: '2027.1' ?>"></script>
+<script defer src="js/entity-smart-ai-context.js?v=<?= @filemtime(__DIR__ . '/../js/entity-smart-ai-context.js') ?: '2027.1' ?>"></script>
 <script defer src="js/global-professor-ai-chat.js?v=<?= @filemtime(__DIR__ . '/../js/global-professor-ai-chat.js') ?: '2027.300' ?>"></script>
 
 

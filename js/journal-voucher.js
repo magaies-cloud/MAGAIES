@@ -201,7 +201,13 @@ function addGridRow(data = {}) {
 
     const accName = data.account ? getAccountName(data.account) : (data.accountName || '');
     const cur = data.currency || 'SDG';
-    const rate = data.rate || (cur === 'SDG' ? '1.0' : (localStorage.getItem('erp_exchange_rate') || '600'));
+    const rate = parseFloat(data.rate) || (cur === 'SDG' ? 1 : (parseFloat(localStorage.getItem('erp_rate_usd') || localStorage.getItem('erp_exchange_rate') || '6000') || 6000));
+    const dispDebit = (cur !== 'SDG' && rate > 1)
+        ? (data.foreignDebit !== undefined && data.foreignDebit !== null ? parseFloat(data.foreignDebit) : (parseFloat(data.debit || 0) / rate))
+        : parseFloat(data.debit || 0);
+    const dispCredit = (cur !== 'SDG' && rate > 1)
+        ? (data.foreignCredit !== undefined && data.foreignCredit !== null ? parseFloat(data.foreignCredit) : (parseFloat(data.credit || 0) / rate))
+        : parseFloat(data.credit || 0);
 
     tr.innerHTML = `
         <td>
@@ -211,8 +217,8 @@ function addGridRow(data = {}) {
                 <div class="custom-dropdown-list" id="acc-${jvRowIdCounter}-dropdown-list" style="display:none; position: absolute; top: 100%; left: 0; right: 0; z-index: 9999; background: #0f172a; border: 1.5px solid #c084fc; border-radius: 10px; max-height: 240px; overflow-y: auto; text-align: right; box-shadow: 0 12px 30px rgba(0,0,0,0.65);"></div>
             </div>
         </td>
-        <td><input type="text" class="jv-input debit" value="${data.debit ? fmtNum(data.debit) : ''}" placeholder="0.00" onfocus="this.select()" oninput="handleInput(this, 'debit')" onblur="formatInput(this)"></td>
-        <td><input type="text" class="jv-input credit" value="${data.credit ? fmtNum(data.credit) : ''}" placeholder="0.00" onfocus="this.select()" oninput="handleInput(this, 'credit')" onblur="formatInput(this)"></td>
+        <td><input type="text" class="jv-input debit" value="${dispDebit ? fmtNum(dispDebit) : ''}" placeholder="0.00" onfocus="this.select()" oninput="handleInput(this, 'debit')" onblur="formatInput(this)"></td>
+        <td><input type="text" class="jv-input credit" value="${dispCredit ? fmtNum(dispCredit) : ''}" placeholder="0.00" onfocus="this.select()" oninput="handleInput(this, 'credit')" onblur="formatInput(this)"></td>
         <td>
             <select class="jv-input currency" onchange="calcRowEquiv(this)">
                 <option value="SDG" ${cur === 'SDG' ? 'selected' : ''}>SDG</option>

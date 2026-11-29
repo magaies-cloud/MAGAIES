@@ -3078,9 +3078,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (!window.__MagaieesPanoramicSidebarLoaded && !document.querySelector('script[src*="sidebar-panoramic-flyout.js"]')) {
         const pfScript = document.createElement('script');
-        pfScript.src = 'js/sidebar-panoramic-flyout.js?v=20261128_v6';
+        pfScript.src = 'js/sidebar-panoramic-flyout.js?v=20261128_v8';
         pfScript.defer = true;
         document.head.appendChild(pfScript);
+    }
+    // One-time approved inventory data repair (runs inside the browser so the corrected data is what sync sends)
+    if (!window.MagaiesInvRepair && !document.querySelector('script[src*="inventory-repair-v1.js"]')) {
+        const irScript = document.createElement('script');
+        irScript.src = 'js/inventory-repair-v1.js?v=20261128_2';
+        irScript.defer = true;
+        document.head.appendChild(irScript);
+    }
+    // Unified Stock Ledger live sync bridge across all ERP purchase/sales/inventory/report screens
+    if (!window.__UNIFIED_LEDGER_BRIDGE_LOADED && !document.querySelector('script[src*="unified-ledger-bridge.js"]')) {
+        const ulbScript = document.createElement('script');
+        ulbScript.src = 'js/unified-ledger-bridge.js?v=20261128_1';
+        ulbScript.defer = true;
+        document.head.appendChild(ulbScript);
     }
 
 
@@ -5812,9 +5826,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     // Helper: resolve the effective exchange rate for a transaction
     // Priority: 1) systemExchangeRate saved at creation, 2) rate if foreign, 3) current ledgerExchangeRate
     function getEffectiveRate(item, txnRate) {
+        if (txnRate && txnRate > 1) return txnRate;
         const saved = parseNum(item.systemExchangeRate || 0);
         if (saved > 1) return saved;
-        if (txnRate && txnRate > 1) return txnRate;
         return (typeof ledgerExchangeRate !== "undefined" && ledgerExchangeRate > 0 ? ledgerExchangeRate : 1);
     }
 
@@ -5857,6 +5871,19 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     const banks = loadSourceTable('erp_banks_v1');
     const safes = loadSourceTable('erp_safes_v1');
     const accounts = loadSourceTable('erp_accounts_v1');
+    const glItemsCatalog = loadSourceTable('erp_items_v1');
+    const itemCostMap = new Map();
+    glItemsCatalog.forEach(it => {
+        if (!it) return;
+        const costBase = parseNum(it.costPrice || it.lastPurchaseCost || it.purchasePrice || it.buyPrice || it.openingValue || 0);
+        if (costBase <= 0) return;
+        const idK = String(it.id || '').trim().toLowerCase();
+        const nmK = String(it.name || '').trim().toLowerCase();
+        const cdK = String(it.code || '').trim().toLowerCase();
+        if (idK) itemCostMap.set(idK, costBase);
+        if (nmK) itemCostMap.set(nmK, costBase);
+        if (cdK) itemCostMap.set(cdK, costBase);
+    });
 
     const accountMap = new Map();
     const registerAcc = (item, prefix) => {
@@ -5905,13 +5932,14 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const time = v.time || timeNow;
         const isPosted = v.isPosted !== false;
         
-        const rate = parseNum(v.rate || 1);
+        const rate = parseNum(v.rate || v.exchangeRate || 1);
         const effRate = getEffectiveRate(v, rate);
         const isBaseSDG = (currency === 'SDG');
-        const amount = parseNum(v.amount !== undefined ? v.amount : (isBaseSDG ? v.amountLocal : v.amountForeign));
-        const amountLocal = parseNum(v.amountLocal || (amount * effRate));
-        const valLoc = amountLocal;
-        const valFc = isBaseSDG ? (amountLocal / effRate) : amount;
+        const rawLoc = parseNum(v.amountLocal || 0);
+        const rawFor = parseNum(v.amountForeign || 0);
+        const rawAmt = parseNum(v.amount !== undefined ? v.amount : (isBaseSDG ? rawLoc : rawFor));
+        const valLoc = isBaseSDG ? (rawLoc > 0 ? rawLoc : rawAmt) : (rawLoc > 0 ? rawLoc : (rawFor > 0 ? rawFor * effRate : rawAmt * effRate));
+        const valFc = isBaseSDG ? (valLoc / effRate) : (rawFor > 0 ? rawFor : (rawLoc > 0 && Math.abs(rawAmt - rawLoc) < 1 ? (rawLoc / effRate) : rawAmt));
         const toAcct = resolveAccount(v.toAccount || 'safe-001');
         const fromAcct = resolveAccount(v.fromAccount);
         const refNo = v.voucherNo || v.id;
@@ -6049,13 +6077,14 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const time = v.time || timeNow;
         const isPosted = v.isPosted !== false;
         
-        const rate = parseNum(v.rate || 1);
+        const rate = parseNum(v.rate || v.exchangeRate || 1);
         const effRate = getEffectiveRate(v, rate);
         const isBaseSDG = (currency === 'SDG');
-        const amount = parseNum(v.amount !== undefined ? v.amount : (isBaseSDG ? v.amountLocal : v.amountForeign));
-        const amountLocal = parseNum(v.amountLocal || (amount * effRate));
-        const valLoc = amountLocal;
-        const valFc = isBaseSDG ? (amountLocal / effRate) : amount;
+        const rawLoc = parseNum(v.amountLocal || 0);
+        const rawFor = parseNum(v.amountForeign || 0);
+        const rawAmt = parseNum(v.amount !== undefined ? v.amount : (isBaseSDG ? rawLoc : rawFor));
+        const valLoc = isBaseSDG ? (rawLoc > 0 ? rawLoc : rawAmt) : (rawLoc > 0 ? rawLoc : (rawFor > 0 ? rawFor * effRate : rawAmt * effRate));
+        const valFc = isBaseSDG ? (valLoc / effRate) : (rawFor > 0 ? rawFor : (rawLoc > 0 && Math.abs(rawAmt - rawLoc) < 1 ? (rawLoc / effRate) : rawAmt));
         const fromAcct = resolveAccount(v.fromAccount || 'safe-001');
         const toAcct = resolveAccount(v.toAccount);
         const refNo = v.voucherNo || v.id;
@@ -6688,15 +6717,16 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             const costCenter = line.costCenter || v.costCenter || 'بدون مركز';
             const currency = line.currency || v.currency || 'SDG';
 
-            const rate = parseNum(line.rate || 1);
+            const rate = parseNum(line.rate || v.exchangeRate || 1);
             const effRate = getEffectiveRate(v, rate);
             const isBaseSDG = (currency === 'SDG');
             const deb = parseNum(line.debit);
             const cred = parseNum(line.credit);
-            const debLoc = isBaseSDG ? deb : deb * effRate;
-            const debFc = isBaseSDG ? (deb / effRate) : deb;
-            const credLoc = isBaseSDG ? cred : cred * effRate;
-            const credFc = isBaseSDG ? (cred / effRate) : cred;
+            const alreadyLocal = isBaseSDG || v.amountsInLocal === true || line.isLocal === true;
+            const debLoc = parseNum(line.debitLocal) > 0 ? parseNum(line.debitLocal) : (alreadyLocal ? deb : deb * effRate);
+            const debFc = parseNum(line.debitForeign) > 0 ? parseNum(line.debitForeign) : (alreadyLocal ? (debLoc / effRate) : deb);
+            const credLoc = parseNum(line.creditLocal) > 0 ? parseNum(line.creditLocal) : (alreadyLocal ? cred : cred * effRate);
+            const credFc = parseNum(line.creditForeign) > 0 ? parseNum(line.creditForeign) : (alreadyLocal ? (credLoc / effRate) : cred);
 
             txns.push({
                 date: v.date, time: time, ref: v.id, type: 'jv', typeLabel: 'قيد يومي',
@@ -6820,6 +6850,47 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 additionalNote: 'خصم لعميل — ' + (inv.customerName || inv.customer || ''),
                 debit: isReturn ? 0 : discAmt.loc, credit: isReturn ? discAmt.loc : 0, 
                 debitForeign: isReturn ? 0 : discAmt.fc, creditForeign: isReturn ? discAmt.fc : 0,
+                costCenter, currency, exchangeRate: effRate, isPosted
+            });
+        }
+
+        // 5b. Perpetual Cost of Goods Sold (COGS <-> Inventory) synced with real item unit cost
+        let invCogsLoc = 0;
+        if (Array.isArray(inv.items) && inv.items.length > 0) {
+            inv.items.forEach(ln => {
+                if (!ln) return;
+                const q = parseNum(ln.quantity || ln.qty || 0);
+                const fac = Math.max(1, parseNum(ln.customFactor || ln.factor || ln.unitFactor || 1));
+                const baseQ = parseNum(ln.customBaseQty || 0) > 0 ? parseNum(ln.customBaseQty) : (q * fac);
+                if (baseQ <= 0) return;
+                const idK = String(ln.itemId || ln.id || '').trim().toLowerCase();
+                const nmK = String(ln.name || ln.itemName || '').trim().toLowerCase();
+                const explicitCost = parseNum(ln.costPrice || ln.buyPrice || 0);
+                const unitCostBase = explicitCost > 0
+                    ? (isBaseSDG ? explicitCost : explicitCost * effRate)
+                    : (itemCostMap.get(idK) || itemCostMap.get(nmK) || 0);
+                if (unitCostBase > 0) invCogsLoc += (baseQ * unitCostBase);
+            });
+        }
+        invCogsLoc = Math.round(invCogsLoc * 100) / 100;
+        if (invCogsLoc > 0) {
+            const invCogsFc = invCogsLoc / (effRate > 0 ? effRate : 1);
+            txns.push({
+                date: inv.date, time: time, ref: refNo + '-COGS', type: isReturn ? 'sales-return-cogs' : 'cogs', typeLabel: isReturn ? 'عكس تكلفة مبيعات' : 'تكلفة بضاعة مباعة',
+                account: 'exp-cogs', accountName: 'تكلفة البضاعة المباعة', counterAccount: 'act-inventory',
+                statement: (isReturn ? 'عكس تكلفة مرتجع مبيعات #' : 'تكلفة بضاعة مباعة #') + refNo,
+                additionalNote: 'قيد جرد مستمر مطابق لسجل المخزون — ' + (inv.customerName || inv.customer || ''),
+                debit: isReturn ? 0 : invCogsLoc, credit: isReturn ? invCogsLoc : 0,
+                debitForeign: isReturn ? 0 : invCogsFc, creditForeign: isReturn ? invCogsFc : 0,
+                costCenter, currency, exchangeRate: effRate, isPosted
+            });
+            txns.push({
+                date: inv.date, time: time, ref: refNo + '-COGS', type: isReturn ? 'sales-return-cogs' : 'cogs', typeLabel: isReturn ? 'عكس تكلفة مبيعات' : 'تكلفة بضاعة مباعة',
+                account: 'act-inventory', accountName: 'مخزون البضاعة', counterAccount: 'exp-cogs',
+                statement: (isReturn ? 'إعادة بضاعة للمخزون #' : 'صرف بضاعة من المخزون #') + refNo,
+                additionalNote: 'تخفيض/استرداد المخزون — ' + (inv.customerName || inv.customer || ''),
+                debit: isReturn ? invCogsLoc : 0, credit: isReturn ? 0 : invCogsLoc,
+                debitForeign: isReturn ? invCogsFc : 0, creditForeign: isReturn ? 0 : invCogsFc,
                 costCenter, currency, exchangeRate: effRate, isPosted
             });
         }
@@ -6954,7 +7025,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             let bankAmt = parseFloat(inv.bankTransfers ? inv.bankTransfers.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0) : inv.bankAmount) || 0;
             let chequeAmt = parseFloat(inv.cheques ? inv.cheques.reduce((s, c) => s + (parseFloat(c.amount) || 0), 0) : inv.chequeAmount) || 0;
             
-            const totalForFallback = typeof totalAmt !== 'undefined' ? totalAmt.fc : (typeof amtFc !== 'undefined' ? amtFc : 0);
+            const totalForFallback = typeof totalAmt !== 'undefined' ? (isBaseSDG ? totalAmt.loc : totalAmt.fc) : (typeof amtFc !== 'undefined' ? amtFc : 0);
             
             if (totalForFallback > 0 && cashAmt <= 0 && bankAmt <= 0 && chequeAmt <= 0) {
                 if (pms.includes('bank')) bankAmt = totalForFallback;
@@ -7187,13 +7258,13 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             costCenter, currency, exchangeRate: effRate, isPosted
         });
 
-        // 2. Purchases Expense / Inventory
+        // 2. Perpetual Inventory Asset (replaces immediate Purchases expense so unsold stock stays an Asset)
         if (subtotal > 0) {
             txns.push({
                 date: inv.date, time: time, ref: refNo, type: isReturn ? 'purchase-return' : 'purchase', typeLabel: isReturn ? 'مرتجع مشتريات' : 'مشتريات',
-                account: 'exp-purchases', counterAccount: supplierAcct,
+                account: 'act-inventory', accountName: 'مخزون البضاعة', counterAccount: supplierAcct,
                 statement: (isReturn ? 'مرتجع مشتريات #' : 'فاتورة مشتريات #') + refNo,
-                additionalNote: (isReturn ? `تخفيض مشتريات — ` : `مشتريات آجلة — `) + (inv.supplierName || inv.supplier || ''),
+                additionalNote: (isReturn ? `تخفيض مخزون مشتريات — ` : `إضافة مخزون مشتريات — `) + (inv.supplierName || inv.supplier || ''),
                 debit: isReturn ? 0 : subAmt.loc, credit: isReturn ? subAmt.loc : 0, 
                 debitForeign: isReturn ? 0 : subAmt.fc, creditForeign: isReturn ? subAmt.fc : 0,
                 costCenter, currency, exchangeRate: effRate, isPosted
@@ -7252,7 +7323,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             let bankAmt = parseFloat(inv.bankTransfers ? inv.bankTransfers.reduce((s, b) => s + (parseFloat(b.amount) || 0), 0) : inv.bankAmount) || 0;
             let chequeAmt = parseFloat(inv.cheques ? inv.cheques.reduce((s, c) => s + (parseFloat(c.amount) || 0), 0) : inv.chequeAmount) || 0;
 
-            const totalForFallback = typeof totalAmt !== 'undefined' ? totalAmt.fc : (typeof amtFc !== 'undefined' ? amtFc : 0);
+            const totalForFallback = typeof totalAmt !== 'undefined' ? (isBaseSDG ? totalAmt.loc : totalAmt.fc) : (typeof amtFc !== 'undefined' ? amtFc : 0);
 
             if (totalForFallback > 0 && cashAmt <= 0 && bankAmt <= 0 && chequeAmt <= 0) {
                 if (pms.includes('bank')) bankAmt = totalForFallback;
@@ -7469,7 +7540,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     });
 
     // Recalibrate true exchange rate if both debit/credit exist in local and foreign
-    txns.forEach(t => {
+    txns.forEach((t, idx) => {
         const d = parseFloat(t.debit) || 0;
         const c = parseFloat(t.credit) || 0;
         const df = parseFloat(t.debitForeign || t.dr_foreign) || 0;
@@ -7480,6 +7551,53 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         
         if (loc > 0 && forgn > 0) {
             t.exchangeRate = loc / forgn;
+        }
+    });
+
+    // Auto-post Balanced Opening Balance Double-Entries (OPEN-BAL <-> 3103 eq-opening-balance) into GL if not already posted
+    try {
+        const hasOpeningGL = txns.some(t => t && (t.type === 'opening' || String(t.ref || '') === 'OPEN-BAL'));
+        if (!hasOpeningGL) {
+            let netOpenDrMinusCr = 0;
+            const addOpLine = (accId, accName, dr, cr) => {
+                if (dr <= 0 && cr <= 0) return;
+                txns.push({
+                    date: '2026-01-01', time: '00:00', ref: 'OPEN-BAL', type: 'opening', typeLabel: 'رصيد افتتاحي',
+                    account: accId, accountName: accName, counterAccount: '3103 الأرصدة الافتتاحية الوسيطة',
+                    statement: 'قيد رصيد افتتاحي — ' + accName, debit: Math.round(dr * 100) / 100, credit: Math.round(cr * 100) / 100,
+                    currency: 'SDG', exchangeRate: 1, isPosted: true
+                });
+                netOpenDrMinusCr += (dr - cr);
+            };
+            const rdM = (k) => { try { return (JSON.parse(localStorage.getItem(k) || '[]') || []).filter(x => x && !x.deleted); } catch(e) { return []; } };
+            rdM('erp_safes_v1').forEach(s => { const op = parseFloat(s.openingBalance ?? s.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('safe-' + s.id, s.safeName || s.name || 'خزينة', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
+            rdM('erp_banks_v1').forEach(b => { const op = parseFloat(b.openingBalance ?? b.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('bank-' + b.id, b.bankName || b.name || 'بنك', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
+            rdM('erp_customers_v1').forEach(c => { const op = parseFloat(c.openingBalance ?? c.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('cust-' + c.id, c.name || 'عميل', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
+            rdM('erp_suppliers_v1').forEach(s => { const op = parseFloat(s.openingBalance ?? s.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('supp-' + s.id, s.name || 'مورد', op < 0 ? Math.abs(op) : 0, op > 0 ? op : 0); });
+            if (Math.abs(netOpenDrMinusCr) > 0.005) {
+                txns.push({
+                    date: '2026-01-01', time: '00:00', ref: 'OPEN-BAL', type: 'opening', typeLabel: 'مقابل الأرصدة الافتتاحية',
+                    account: 'eq-opening-balance', accountName: 'حساب الأرصدة الافتتاحية الوسيط (3103)', counterAccount: 'الأرصدة الافتتاحية',
+                    statement: 'الطرف المقابل لموازنة الأرصدة الافتتاحية',
+                    debit: netOpenDrMinusCr < 0 ? Math.round(Math.abs(netOpenDrMinusCr) * 100) / 100 : 0,
+                    credit: netOpenDrMinusCr > 0 ? Math.round(netOpenDrMinusCr * 100) / 100 : 0,
+                    currency: 'SDG', exchangeRate: 1, isPosted: true
+                });
+            }
+        }
+    } catch (eOp) {}
+
+    // Stamp stable IDs + official Chart of Accounts codes on every GL line
+    txns.forEach((t, idx) => {
+        const d = parseFloat(t.debit) || 0;
+        if (!t.id) {
+            const refKey = String(t.ref || t.voucherNo || 'ROW').replace(/[^A-Za-z0-9_-]/g, '_');
+            const accKey = String(t.account || 'ACC').replace(/[^A-Za-z0-9_-]/g, '_');
+            t.id = 'GLD-' + refKey + '-' + String(t.type || 'tx') + '-' + accKey + '-' + (d > 0 ? 'D' : 'C') + '-' + idx;
+        }
+        if (!t.voucherNo) t.voucherNo = String(t.ref || t.id);
+        if (window.MagaiesCOA && typeof window.MagaiesCOA.enrichGLEntry === 'function') {
+            window.MagaiesCOA.enrichGLEntry(t);
         }
     });
 
