@@ -1,0 +1,89 @@
+<?php
+/** API: سجل الحركة الموحد للمخزون — v2 (Valuation, Categories, Drill-Down + Smart Guide, Analytics). */
+header('Content-Type: application/json; charset=UTF-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/stock_ledger_lib.php';
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+try {
+    $pdo = getDBConnection();
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $action = $_GET['action'] ?? 'summary';
+    $item = isset($_GET['item']) && $_GET['item'] !== '' ? (string)$_GET['item'] : null;
+    $wh = isset($_GET['wh']) && $_GET['wh'] !== '' ? (string)$_GET['wh'] : null;
+    $cat = isset($_GET['cat']) && $_GET['cat'] !== '' ? (string)$_GET['cat'] : null;
+    $from = isset($_GET['from']) && $_GET['from'] !== '' ? (string)$_GET['from'] : null;
+    $to = isset($_GET['to']) && $_GET['to'] !== '' ? (string)$_GET['to'] : null;
+    $fresh = $action === 'rebuild' ? ['rebuilt' => true, 'rows' => sl_rebuild($pdo, $tenant), 'built_at' => date('Y-m-d H:i:s')] : sl_ensure_fresh($pdo, $tenant);
+
+    $usdRate = sl_get_usd_rate($pdo);
+    $whNames = []; foreach (sl_load($pdo, 'warehouses', $tenant) as $w) $whNames[(string)$w['id']] = $w['name'] ?? $w['id'];
+    $whNames['PENDING_RECEIPT'] = 'قيد الاستلام';
+    $res = ['success' => true, 'tenant' => $tenant, 'usd_rate' => $usdRate, 'ledger' => $fresh, 'warehouses' => $whNames];
+
+    switch ($action) {
+        case 'balances':
+            $res['rows'] = sl_balances($pdo, $tenant, $item, $wh, $cat, $from, $to);
+            break;
+        case 'drilldown':
+            $mode = (string)($_GET['mode'] ?? 'all');
+            $res['drill'] = sl_drilldown($pdo, $tenant, $mode, $item, $wh, $cat, $from, $to, $whNames);
+            break;
+        case 'analytics':
+            $res['analytics'] = sl_analytics($pdo, $tenant, $item, $wh, $cat, $from, $to, $whNames);
+            break;
+        case 'item_card':
+            if (!$item) throw new Exception('item required');
+            $res['card'] = sl_item_card($pdo, $tenant, $item, $wh, $from, $to);
+            break;
+        case 'reconcile':
+            $rows = sl_reconcile($pdo, $tenant);
+            $res['rows'] = $rows;
+            $res['mismatches'] = count(array_filter($rows, fn($r) => abs($r['diff']) > 0.0001));
+            break;
+        case 'save_prefs':
+            $raw = file_get_contents('php://input');
+            $p = json_decode($raw, true);
+            if (!is_array($p)) throw new Exception('invalid prefs payload');
+            $val = json_encode($p, JSON_UNESCAPED_UNICODE);
+            $stChk = $pdo->prepare("SELECT id FROM global_settings WHERE tenant_id = ? AND setting_key = 'stock_ledger_ui_prefs_v1' LIMIT 1");
+            $stChk->execute([$tenant]);
+            $eid = $stChk->fetchColumn();
+            if ($eid) {
+                $pdo->prepare("UPDATE global_settings SET setting_value = ?, updated_at = NOW() WHERE id = ?")->execute([$val, $eid]);
+            } else {
+                $pdo->prepare("INSERT INTO global_settings (tenant_id, setting_key, setting_value, updated_at) VALUES (?, 'stock_ledger_ui_prefs_v1', ?, NOW())")->execute([$tenant, $val]);
+            }
+            $res['saved'] = true;
+            break;
+        case 'rebuild': case 'summary': default:
+            $st = $pdo->prepare("SELECT bucket, mv_type, COUNT(*) n, ROUND(SUM(qty_base),2) base FROM stock_movements WHERE tenant_id = ? GROUP BY bucket, mv_type"); $st->execute([$tenant]);
+            $res['summary'] = $st->fetchAll(PDO::FETCH_ASSOC);
+            $catalog = sl_item_catalog($pdo, $tenant);
+            $cats = [];
+            $items = [];
+            foreach ($catalog as $c) {
+                $cats[$c['category']] = true;
+                $items[] = [
+                    'id' => $c['id'], 'name' => $c['name'], 'baseUnit' => $c['baseUnit'],
+                    'category' => $c['category'], 'sub_category' => $c['sub_category'],
+                    'avg_cost_base' => $c['avg_cost_base'], 'sell_price_base' => $c['sell_price_base'],
+                    'units' => $c['units']
+                ];
+            }
+            $res['items'] = $items;
+            $res['categories'] = array_values(array_keys($cats));
+            try {
+                $stPr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE tenant_id = ? AND setting_key = 'stock_ledger_ui_prefs_v1' LIMIT 1");
+                $stPr->execute([$tenant]);
+                $prRaw = $stPr->fetchColumn();
+                if ($prRaw) $res['prefs'] = json_decode($prRaw, true);
+            } catch (Throwable $e) {}
+    }
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+}
