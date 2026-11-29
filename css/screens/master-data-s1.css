@@ -27,8 +27,8 @@ html:not(.light-theme):not([data-theme="warm_cream"]):not([data-theme="ultra_whi
 .md-num-live-badge{font-family:var(--md-font-num);font-size:0.72rem;font-weight:900;padding:1px 6px;border-radius:5px;background:rgba(56, 189, 248, 0.15);border:1px solid rgba(56, 189, 248, 0.35);direction:ltr;display:inline-block}
 @keyframes mdSavePulse{0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }}
 .md-save-flash{animation:mdSavePulse 0.65s ease-out}
-html{scroll-behavior:auto;overflow-y:auto !important;overflow-x:clip !important;height:auto !important}
-body{background-color:var(--bg-color);margin:0;padding:0;min-height:100vh;height:auto !important;display:flex;flex-direction:column;overflow-x:clip !important;overflow-y:visible !important;font-family:'Tajawal', sans-serif;color:#fff}
+html{scroll-behavior:auto;overflow-y:visible !important;overflow-x:clip !important;height:auto !important}
+body,html.has-sidebar body,body.has-sidebar{background-color:var(--bg-color);margin:0;padding:0;min-height:100vh;height:auto !important;display:flex;flex-direction:column;overflow-x:clip !important;overflow-y:visible !important;font-family:'Tajawal', sans-serif;color:#fff}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-track{background:rgba(0, 0, 0, 0.2)}
 ::-webkit-scrollbar-thumb{background:rgba(99, 102, 241, 0.4);border-radius:10px}

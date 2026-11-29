@@ -429,6 +429,7 @@ table.pos-grid tbody td select {
 <link rel="stylesheet" href="css/theme.css?v=<?= file_exists(__DIR__ . '/../css/theme.css') ? filemtime(__DIR__ . '/../css/theme.css') : '12' ?>">
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
+<link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
 <script>
 // Early sidebar injector - runs BEFORE deferred app.js (340KB)
 // This tiny inline script injects the sidebar immediately when body is available
@@ -1179,9 +1180,7 @@ $_hdrAllowedChartPages = [
 ];
 if (in_array($_hdrCurPage, $_hdrAllowedChartPages, true)):
 ?>
-<script src="js/auto-charts-domains-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/auto-charts-domains-2027.js') ? filemtime(__DIR__ . '/../js/auto-charts-domains-2027.js') : '2027'; ?>" defer></script>
-<script src="js/hybrid-exchange-charts-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/hybrid-exchange-charts-2027.js') ? filemtime(__DIR__ . '/../js/hybrid-exchange-charts-2027.js') : '2027'; ?>" defer></script>
-<script src="js/auto-charts.js?v=<?php echo file_exists(__DIR__ . '/../js/auto-charts.js') ? filemtime(__DIR__ . '/../js/auto-charts.js') : '2027'; ?>" defer></script>
+<!-- STRICT 2G LAZY RULE: auto-charts loaded strictly on demand via window.MagaiesLazy.ensureAutoCharts() -->
 <?php endif; ?>
 <?php if (basename($_SERVER['PHP_SELF'] ?? '') === 'engineering_tools.php'): ?>
 <script src="js/quran_reciters_data.js?v=<?php echo file_exists(__DIR__ . '/../js/quran_reciters_data.js') ? filemtime(__DIR__ . '/../js/quran_reciters_data.js') : '2027'; ?>" defer></script>
@@ -1279,10 +1278,11 @@ if (in_array($_hdrCurPage, $_hdrAllowedChartPages, true)):
     });
 })();
 </script>
+<script src="js/featherweight-ram-cache-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/featherweight-ram-cache-2027.js') ? filemtime(__DIR__ . '/../js/featherweight-ram-cache-2027.js') : '2027'; ?>" defer></script>
+<script src="js/lazy-on-demand-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/lazy-on-demand-2027.js') ? filemtime(__DIR__ . '/../js/lazy-on-demand-2027.js') : '2027'; ?>" defer></script>
 <script src="js/magaiees-royal-buttons.js?v=<?php echo file_exists(__DIR__ . '/../js/magaiees-royal-buttons.js') ? filemtime(__DIR__ . '/../js/magaiees-royal-buttons.js') : time(); ?>" defer></script>
 <script src="js/auto-header-scroll.js?v=<?php echo file_exists(__DIR__ . '/../js/auto-header-scroll.js') ? filemtime(__DIR__ . '/../js/auto-header-scroll.js') : time(); ?>" defer></script>
-<script src="js/magaies-live-tasks-board.js?v=20261126" defer></script>
-<script src="js/magaies-guardian-vault.js?v=<?php echo file_exists(__DIR__ . '/../js/magaies-guardian-vault.js') ? filemtime(__DIR__ . '/../js/magaies-guardian-vault.js') : '2027'; ?>" defer></script>
+<!-- STRICT 2G LAZY RULE: live-tasks-board & guardian-vault load ONLY when clicked via lazy-on-demand-2027.js -->
 
 
 <!-- ═══════════════════════════════════════════════════════════════════
@@ -2088,9 +2088,7 @@ try {
 
         try { if (!localStorage.getItem('magaies_purge_sw_20261119_gold_v9')) { localStorage.setItem('magaies_purge_sw_20261119_gold_v9', '1'); if ('caches' in window) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())); } } } catch(e) {}
 </script>
-<script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>"></script>
-<script defer src="js/universal-export-2027.js?v=<?= @filemtime(__DIR__ . '/../js/universal-export-2027.js') ?: '2027.1' ?>"></script>
-<script defer src="js/entity-smart-ai-context.js?v=<?= @filemtime(__DIR__ . '/../js/entity-smart-ai-context.js') ?: '2027.1' ?>"></script>
-<script defer src="js/global-professor-ai-chat.js?v=<?= @filemtime(__DIR__ . '/../js/global-professor-ai-chat.js') ?: '2027.300' ?>"></script>
+<script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>" defer></script>
+<!-- STRICT 2G LAZY RULE: universal-export, entity-smart-ai-context & global-professor-ai-chat load strictly on demand -->
 
 

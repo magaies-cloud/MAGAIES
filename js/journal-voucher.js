@@ -529,14 +529,17 @@ function setNextVoucherNumber() {
     let max = 0;
     const jvs = readAllStoredJVs();
     jvs.forEach(j => {
-        const str = String(j.id || j.voucherNo || j.jvNo || '');
-        const num = parseInt(str.replace(/\D/g, ''), 10);
-        if (!isNaN(num) && num > max) max = num;
+        if (!j || j.deleted || j.isDeleted) return;
+        const str = String(j.id || j.voucherNo || j.jvNo || '').trim();
+        const m = str.match(/^JV[-_]?(\d+)$/i);
+        if (m) {
+            const num = parseInt(m[1], 10);
+            if (!isNaN(num) && num > max && num < 100000000) max = num;
+        }
     });
-    const savedSeq = parseInt(localStorage.getItem('erp_jv_seq') || '0', 10);
-    const nextSeq = Math.max(savedSeq, max) + 1;
+    const nextSeq = max + 1;
     const el = document.getElementById('voucher-number');
-    if (el) el.innerText = 'JV-' + String(nextSeq).padStart(5, '0');
+    if (el) el.innerText = 'JV-' + nextSeq;
 }
 
 function resetVoucher() {

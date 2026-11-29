@@ -9,50 +9,15 @@
  * - Zero Cache Staleness for Critical Real-Time APIs
  */
 
-const CACHE_NAME = 'magaiees-pwa-v2027.99-11-27-ultra2g-v88';
+const CACHE_NAME = 'magaiees-pwa-v2027.99-11-29-feather2g-v89';
 
+// STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
+// Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!
 const PRECACHE_ASSETS = [
-    './',
     './manifest.json',
-    './index.php',
-    './mobile-suite.html',
-    './mobile-suite.php',
-    './mobile-voucher.php',
-    './mobile-dashboard.php',
-    './magaiees_unified_dashboard.php',
-    './single-cash-payment.php',
-    './multi-cash-payment.php',
-    './direct-sales.php',
-    './purchase.php',
-    './purchase-receipt.php',
-    './sales-delivery.php',
-    './delivery-note.php',
-    './assets/logo.png',
-    './assets/icon-192.png',
-    './assets/apple-touch-icon.png',
     './assets/favicon.ico',
-    './css/tailwind.min.css',
-    './css/all.min.css',
-    './css/local-fonts.css?v=2027',
-    './css/local-fonts.css',
-    './css/design-system.css',
-    './css/header-enterprise-bundle.css',
-    './css/theme.css',
-    './css/components.css',
-    './css/magaiees-royal-buttons.css?v2027.99_royal_v2027.99',
-    './css/mobile-suite.css?v2027.99_10_15_v2027.99',
-    './js/tailwind.min.js',
-    './js/localforage.min.js',
-    './js/magaiees-royal-buttons.js?v2027.99_royal_v2027.99',
-    './js/pwa-manager.js?v2027.99_10_15_v2027.99',
-    './js/magaies-offline-sync.js',
-    './js/mobile-suite.js?v2027.99_10_15_v2027.99',
-    './js/app.js',
-    './js/single-cash-payment.js',
-    './js/multi-cash-payment.js',
-    './js/direct-sales-v3.js',
-    './js/purchase-pro-v5.js',
-    './js/sales-delivery.js'
+    './css/featherweight-layers-2027.css',
+    './js/lazy-on-demand-2027.js'
 ];
 
 function isValidCacheableResponse(res, requireHtml = false) {

@@ -355,7 +355,8 @@
                 if (!Array.isArray(q)) q = [];
                 const itemKey = (data && data.id) ? `${type}::${data.id}` : `${type}::bulk`;
                 const existingIdx = q.findIndex(entry => entry.k === itemKey);
-                const packet = { k: itemKey, type, data, ts: Date.now(), uuid: (data && data._crdtUuid) || `${__mdDeviceId}-${Date.now()}` };
+                const curTid = String(localStorage.getItem('currentTenantId') || '');
+                const packet = { k: itemKey, type, data, tenantId: curTid, ts: Date.now(), uuid: (data && data._crdtUuid) || `${__mdDeviceId}-${Date.now()}` };
                 if (existingIdx > -1) {
                     q[existingIdx] = Object.assign({}, q[existingIdx], packet, { data: Object.assign({}, q[existingIdx].data || {}, data) });
                 } else {
@@ -379,8 +380,10 @@
                 if (!rawQ && typeof localforage !== 'undefined' && localforage && typeof localforage.getItem === 'function') {
                     try { rawQ = await localforage.getItem('erp_master_offline_queue_v1'); } catch (_) {}
                 }
-                const q = JSON.parse(rawQ || '[]');
-                if (!Array.isArray(q) || q.length === 0) return;
+                const rawList = JSON.parse(rawQ || '[]');
+                const activeTid = String(localStorage.getItem('currentTenantId') || '');
+                const q = Array.isArray(rawList) ? rawList.filter(it => it && (!it.tenantId || !activeTid || String(it.tenantId) === activeTid)) : [];
+                if (q.length === 0) return;
                 __mdFlushingQueue = true;
                 // Sub-Second Parallel Nano-Packet Burst Upload for brief 2G connectivity sparks
                 const results = await Promise.allSettled(
@@ -9103,23 +9106,28 @@ window.executeSmartClipboardImport = function () {
 
     if (typeof MutationObserver !== 'undefined') {
         let constObserverTimer = null;
+        let pendingRoots = new Set();
         const constObserver = new MutationObserver((mutations) => {
-            let hasAddedNodes = false;
             for (const m of mutations) {
-                if (m.addedNodes && m.addedNodes.length > 0) { hasAddedNodes = true; break; }
+                if (m.addedNodes && m.addedNodes.length > 0) {
+                    m.addedNodes.forEach(n => { if (n && n.nodeType === 1) pendingRoots.add(n); });
+                }
             }
-            if (!hasAddedNodes) return;
+            if (pendingRoots.size === 0) return;
             if (constObserverTimer) clearTimeout(constObserverTimer);
             constObserverTimer = setTimeout(() => {
-                window.applyConstitutionalRulesToSubtree(document.body);
-                if (typeof window.syncDynamicDomElementsIntoSmartGuide === 'function') {
-                    window.syncDynamicDomElementsIntoSmartGuide();
-                }
-            }, 120);
+                const roots = Array.from(pendingRoots);
+                pendingRoots.clear();
+                const run = () => {
+                    roots.forEach(r => { if (r.isConnected) window.applyConstitutionalRulesToSubtree(r); });
+                };
+                if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 600 });
+                else run();
+            }, 450);
         });
         const startConstObserver = () => {
             window.applyConstitutionalRulesToSubtree(document.body);
-            if (document.body) constObserver.observe(document.body, { childList: true, subtree: true });
+            if (document.body) constObserver.observe(document.body, { childList: true });
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startConstObserver);
         else startConstObserver();

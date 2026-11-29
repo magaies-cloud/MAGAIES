@@ -1639,8 +1639,16 @@ function executeDelivery() {
     const driverName        = document.getElementById('gate-driver-name')?.value.trim() || '';
     const truckPlate        = document.getElementById('gate-truck-plate')?.value.trim() || '';
     const gatePassNo        = document.getElementById('gate-pass-no')?.value.trim() || ('GP-' + Date.now().toString().slice(-5));
-    const prevInvGdns       = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
-    const gdnRoot           = String(inv.rootSplitNo || (prevInvGdns[0] && (prevInvGdns[0].rootSplitNo || prevInvGdns[0].id)) || inv.deliveryNo || ('GDN-' + Date.now().toString().slice(-6))).split('/')[0];
+    const allDelNotes       = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(Boolean);
+    const prevInvGdns       = allDelNotes.filter(n => !n.deleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+    let _maxDlvSeq          = 0;
+    allDelNotes.forEach(n => {
+        const s = String(n.deliveryNo || n.id || '').split('/')[0].trim();
+        const m = s.match(/^(?:DLV|GDN)[-_]?(\d+)$/i);
+        if (m) { const num = parseInt(m[1], 10); if (!isNaN(num) && num > _maxDlvSeq && num < 100000000) _maxDlvSeq = num; }
+    });
+    const nextCleanDlv      = 'DLV-' + (_maxDlvSeq + 1);
+    const gdnRoot           = String(inv.rootSplitNo || (prevInvGdns[0] && (prevInvGdns[0].rootSplitNo || prevInvGdns[0].id)) || inv.deliveryNo || nextCleanDlv).split('/')[0];
     const gdnIsSplit        = !wasAlreadyDelivered && (isPartialDelivery || prevInvGdns.length > 0);
     const gdnNo             = wasAlreadyDelivered ? (inv.deliveryNo || gdnRoot) : (gdnIsSplit ? `${gdnRoot}/${prevInvGdns.length + 1}` : gdnRoot);
     const nowIso            = new Date().toISOString();

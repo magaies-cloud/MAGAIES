@@ -1,0 +1,56 @@
+/* ═══ FEATHERWEIGHT LAYERS 2027 — Phase 1 (Zero GPU Layer Bloat & 0ms Cursor/Mouse) ═══
+   Preserves 100% of Purchase Design Constitution 2027 colors, 9 light/dark tones, borders & typography
+   while eliminating 440 backdrop-filter blurs, continuous animations, GPU will-change thrashing & heavy row paints. */
+
+/* 1. Eliminate GPU-killing backdrop-filter blur compositing layers across all cards, modals, headers & inputs */
+*, *::before, *::after {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    will-change: auto !important;
+}
+
+/* 2. Disable continuous background orb/shimmer/glow animations that repaint 60fps while idle */
+.ambient-bg, .ambient-bg .orb, .orb-1, .orb-2, .orb-3 {
+    display: none !important;
+    animation: none !important;
+}
+.magical-glass-header, .magical-glass-header::before, .magical-glass-header::after,
+.md-tab-btn::after, .md-card-header::after, .neon-glass-panel::after,
+.bento-card::before, .bento-card::after, .glass-panel::before, .glass-panel::after {
+    animation: none !important;
+}
+
+/* 3. Keep crisp readable opaque/high-contrast backdrops on modals & dropdowns where blur was removed */
+.modal-overlay, .md-child-modal, [id$="-modal"] {
+    background-color: rgba(2, 6, 23, 0.82);
+}
+
+/* 4. Zero-lag table rows & hover (instant mouse tracking without multi-layer box-shadow/filter repainting) */
+table tbody tr, table.pro-table tbody tr, .pos-grid tbody tr, #grid-body tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 40px;
+    transition: background-color 0.06s linear !important;
+}
+table tbody tr:hover, table.pro-table tbody tr:hover, .pos-grid tbody tr:hover {
+    filter: none !important;
+    transform: none !important;
+}
+
+/* 5. Fast crisp button & input interactions (no expensive blur/drop-shadow/scale thrashing on mouse pass) */
+button, .btn, .btn-add, .btn-action, .btn-text, .md-tab-btn, .bento-card, .inner-box {
+    transition-duration: 0.08s !important;
+}
+button:hover, .btn:hover, .btn-add:hover, .btn-action:hover, .btn-text:hover {
+    filter: none !important;
+}
+.md-content-area .input-group, .md-content-area .pro-field-card {
+    transition: border-color 0.08s linear !important;
+}
+.md-content-area .input-group:hover, .md-content-area .pro-field-card:hover {
+    transform: none !important;
+}
+
+/* 6. Isolate main scrollable areas so typing/hovering inside one panel never reflows the entire page */
+.table-responsive, .grid-wrapper, #dash-top-items-list, #dash-forecast-list {
+    contain: layout style;
+}

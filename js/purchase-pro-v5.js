@@ -289,47 +289,34 @@ const SALE_PREFIX = { direct:'', split:'', delivery:'', proforma:'' };
 // Peek: show the next number WITHOUT incrementing (safe for refresh)
 function peekNextInvoiceNumber(type) {
     let list = getPurchaseInvoicesList();
-    const now = new Date();
-    const yy = String(now.getFullYear()).substring(2, 4);
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const isProforma = (type === 'proforma' || window.currentSaleType === 'proforma');
-    const datePrefix = isProforma ? ('D' + yy + mm) : ('P' + yy + mm);
-    
+    const t = String(type || window.currentSaleType || 'direct').toLowerCase();
+    const prefixMap = { direct: 'P-', split: 'PS-', delivery: 'PD-', proforma: 'PP-' };
+    const prefix = prefixMap[t] || 'P-';
+    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
     let max = 0;
-    const extractPurchaseSeq = (raw) => {
+    const extractSeq = (raw) => {
         const s = String(raw || '').trim();
         if (!s) return 0;
-        if (s.startsWith(datePrefix)) {
-            const n = parseInt(s.substring(datePrefix.length), 10);
-            if (!isNaN(n) && n > 0 && n < 1000000) return n;
-        }
-        if (!isProforma) {
-            const m = s.match(/^P\d{4}(\d{3,6})$/i);
-            if (m) {
-                const n = parseInt(m[1], 10);
-                if (!isNaN(n) && n > 0 && n < 1000000) return n;
-            }
-            if (/^\d{8}$/.test(s) || /^C-\d+$/.test(s)) {
-                const n = parseInt(s.replace(/\D/g, ''), 10) % 10000;
-                if (!isNaN(n) && n > 0 && n < 1000000) return n;
-            }
+        const m = s.match(rx);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (!isNaN(n) && n > 0 && n < 100000000) return n;
         }
         return 0;
     };
-
     list.forEach(inv => {
-        const seq = extractPurchaseSeq(inv.invoiceNo || inv.id);
+        const seq = extractSeq(inv.invoiceNo || inv.id);
         if (seq > max) max = seq;
     });
-    if (!isProforma && window._mirrorNextPurchaseNo) {
-        const mSeq = extractPurchaseSeq(window._mirrorNextPurchaseNo);
+    if (prefix === 'P-' && window._mirrorNextPurchaseNo) {
+        const mSeq = extractSeq(window._mirrorNextPurchaseNo);
         if (mSeq - 1 > max) max = mSeq - 1;
     }
-    if (!isProforma && window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
+    if (prefix === 'P-' && window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
         const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_purchase_invoice');
-        if (offMax > max) max = offMax;
+        if (offMax > max && offMax < 1000000) max = offMax;
     }
-    return `${datePrefix}${String(max + 1).padStart(4, '0')}`;
+    return `${prefix}${max + 1}`;
 }
 
 // Commit: actually increment the counter (only on real save/submit)

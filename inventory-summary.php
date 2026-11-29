@@ -328,7 +328,7 @@ $header_theme_class = "header-theme-inventory";
             let summaryMap = {}; 
 
             let warehousesDb = JSON.parse(localStorage.getItem('erp_warehouses_v1')) || [];
-            if (warehousesDb.length === 0) warehousesDb = [{ id: 'w-main', name: 'المخزن الرئيسي' }];
+            if (warehousesDb.length === 0) warehousesDb = [];
             const allWarehouses = [{ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام' }, ...warehousesDb];
 
             let getWarehouseName = (id) => {

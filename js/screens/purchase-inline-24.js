@@ -164,15 +164,9 @@ function applyStylingPrefs() {
         if (tLocal && tFc) {
             if (dynLoc && dynLoc.textContent !== tLocal.textContent) {
                 dynLoc.textContent = tLocal.textContent;
-                dynLoc.classList.remove('animate-total');
-                void dynLoc.offsetWidth; // force reflow
-                dynLoc.classList.add('animate-total');
             }
             if (dynFc && dynFc.textContent !== tFc.textContent) {
                 dynFc.textContent = tFc.textContent;
-                dynFc.classList.remove('animate-total');
-                void dynFc.offsetWidth; // force reflow
-                dynFc.classList.add('animate-total');
             }
         }
     };

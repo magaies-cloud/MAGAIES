@@ -2189,7 +2189,16 @@ function exportPDF() {
     }
     showToast('⏳ جاري تصدير التقرير كملف PDF...');
     
-    // Using html2pdf if included
+    // Strict on-demand load of html2pdf only when user clicks Export PDF
+    if (typeof html2pdf === 'undefined' && window.MagaiesLazy) {
+        window.MagaiesLazy.ensureHtml2Pdf().then(() => {
+            if (typeof html2pdf !== 'undefined') {
+                var opt = { margin: 0.5, filename: 'Balances-Report.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' } };
+                html2pdf().set(opt).from(element).save().then(() => showToast('✅ تم التصدير بنجاح!', 'success'));
+            } else { window.print(); }
+        }).catch(() => window.print());
+        return;
+    }
     if(typeof html2pdf !== 'undefined') {
         var opt = {
           margin:       0.5,
@@ -2745,9 +2754,15 @@ function renderVisualAnalytics(results) {
     }
     if (indHealthBar) indHealthBar.style.width = `${healthScore}%`;
 
-    // 3. Render ApexCharts
+    // 3. Render ApexCharts strictly on demand
     if (typeof ApexCharts === 'undefined') {
-        console.warn('ApexCharts library not loaded yet');
+        if (window.MagaiesLazy && !window._mbApexLoading) {
+            window._mbApexLoading = true;
+            window.MagaiesLazy.ensureApexCharts().then(() => {
+                window._mbApexLoading = false;
+                if (typeof renderVisualAnalytics === 'function') renderVisualAnalytics();
+            }).catch(() => { window._mbApexLoading = false; });
+        }
         return;
     }
 

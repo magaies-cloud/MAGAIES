@@ -90,7 +90,7 @@ function setNextVoucherNumber() {
     });
     const savedSeq = parseInt(localStorage.getItem('erp_payment_seq') || '0', 10);
     const nextSeq = Math.max(savedSeq, max) + 1;
-    document.getElementById('voucher-number').innerText = String(nextSeq).padStart(6, '0');
+    document.getElementById('voucher-number').innerText = 'CP-' + nextSeq;
 }
 
 // ════════════════════════════════════════

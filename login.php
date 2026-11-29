@@ -1642,6 +1642,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     localStorage.removeItem('company_logo_base64');
                     localStorage.removeItem('companyName');
                     localStorage.removeItem('erp_settings_v1');
+                    localStorage.removeItem('erp_master_offline_queue_v1');
+                    localStorage.removeItem('magaies_offline_queue_v1');
+                    for (let _kIdx = localStorage.length - 1; _kIdx >= 0; _kIdx--) {
+                        const _kName = localStorage.key(_kIdx);
+                        if (_kName && /^erp_/.test(_kName) && _kName !== 'erp_theme' && _kName !== 'erp_lang') {
+                            localStorage.removeItem(_kName);
+                        }
+                    }
                     document.cookie = "erp_settings_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                     document.cookie = "erp_rate_usd_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                 } catch(e) {}
@@ -1891,6 +1899,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     localStorage.removeItem('company_logo_base64');
                     localStorage.removeItem('companyName');
                     localStorage.removeItem('erp_settings_v1');
+                    localStorage.removeItem('erp_master_offline_queue_v1');
+                    localStorage.removeItem('magaies_offline_queue_v1');
+                    for (let _kIdx = localStorage.length - 1; _kIdx >= 0; _kIdx--) {
+                        const _kName = localStorage.key(_kIdx);
+                        if (_kName && /^erp_/.test(_kName) && _kName !== 'erp_theme' && _kName !== 'erp_lang') {
+                            localStorage.removeItem(_kName);
+                        }
+                    }
                     document.cookie = "erp_settings_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                     document.cookie = "erp_rate_usd_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                 } catch(e) {}

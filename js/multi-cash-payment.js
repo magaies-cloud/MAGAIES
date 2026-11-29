@@ -2993,34 +2993,21 @@ async function loadNextMultiVoucherNumber() {
     const type = document.getElementById('voucher-type') ? document.getElementById('voucher-type').value : 'payment';
     const storageKey = type === 'payment' ? 'erp_payments_v1' : 'erp_receipts_v1';
     let existingData = getStoredVouchers(storageKey);
-    
-    // Base prefix on selected voucher date, not current system date
-    const dateEl = document.getElementById('voucher-date');
-    const selectedDate = (dateEl && dateEl.value) ? new Date(dateEl.value) : new Date();
-    const validDate = isNaN(selectedDate.getTime()) ? new Date() : selectedDate;
-    const yy = String(validDate.getFullYear()).substring(2, 4);
-    const mm = String(validDate.getMonth() + 1).padStart(2, '0');
-    const datePrefix = yy + mm;
-    const prefix = (type === 'receipt') ? 'BR' : 'BP';
-    
+    const prefix = (type === 'receipt') ? 'BR-' : 'BP-';
+    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
     let max = 0;
-    const groupedVouchers = existingData.filter(v => v.isGrouped);
+    const groupedVouchers = existingData.filter(v => v && v.isGrouped && !v.deleted && !v.isDeleted);
     groupedVouchers.forEach(v => {
-        const vNo = String(v.voucherNo || v.id || '');
-        const matchPrefix = prefix + datePrefix;
-        if (vNo.startsWith(matchPrefix)) {
-            const seqStr = vNo.substring(matchPrefix.length);
-            const seq = parseInt(seqStr, 10);
-            if (!isNaN(seq) && seq > max) {
-                max = seq;
-            }
+        const vNo = String(v.voucherNo || v.id || '').trim();
+        const m = vNo.match(rx);
+        if (m) {
+            const seq = parseInt(m[1], 10);
+            if (!isNaN(seq) && seq > max && seq < 100000000) max = seq;
         }
     });
-    
-    const padNum = String(max + 1).padStart(4, '0');
     const displayEl = document.getElementById('voucher-no-display');
     if (displayEl) {
-        displayEl.value = `${prefix}${datePrefix}${padNum}`;
+        displayEl.value = `${prefix}${max + 1}`;
     }
 }
 

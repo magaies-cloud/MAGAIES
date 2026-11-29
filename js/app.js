@@ -390,7 +390,8 @@ JSON.parse = function(val) {
                     });
                 } catch(e) {}
                 
-                for (const pref of prefixSet) {
+                // Legacy YYMM0001 auto-rewriter disabled to preserve clean sequential numbering (P-1, S-1, E-1, BP-1, BR-1 -> ∞)
+                for (const pref of []) {
                     const salesKey = pref + 'erp_sales_invoices_v1';
                     const purchaseKey = pref + 'erp_purchase_invoices_v1';
                     const singlePayKey = pref + 'erp_single_payments_v1';
@@ -814,7 +815,8 @@ JSON.parse = function(val) {
                                 purByMonth[yymm].push(inv);
                             });
 
-                            for (const yymm of Object.keys(purByMonth)) {
+                            // Legacy P+YYMM rewriter disabled to preserve clean sequential P-1, P-2...
+                            for (const yymm of []) {
                                 purByMonth[yymm].sort((a, b) => {
                                     const cmpDate = (a.date || a.createdAt || '').localeCompare(b.date || b.createdAt || '');
                                     if (cmpDate !== 0) return cmpDate;
@@ -933,7 +935,8 @@ JSON.parse = function(val) {
                                 salesByMonth[yymm].push(inv);
                             });
 
-                            for (const yymm of Object.keys(salesByMonth)) {
+                            // Legacy S+YYMM rewriter disabled to preserve clean sequential S-1, S-2...
+                            for (const yymm of []) {
                                 salesByMonth[yymm].sort((a, b) => {
                                     const cmpDate = (a.date || a.createdAt || '').localeCompare(b.date || b.createdAt || '');
                                     if (cmpDate !== 0) return cmpDate;
@@ -4622,9 +4625,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!window.location.pathname.includes('login.php') && !window.location.pathname.includes('register.php')) {
-        ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(evt => {
-            document.addEventListener(evt, resetActivityTimer, { passive: true });
+        let _lastActivityResetTs = 0;
+        const throttledResetActivity = () => {
+            const now = Date.now();
+            if (now - _lastActivityResetTs < 5000) return;
+            _lastActivityResetTs = now;
+            resetActivityTimer();
+        };
+        ['keydown', 'click', 'touchstart'].forEach(evt => {
+            document.addEventListener(evt, throttledResetActivity, { passive: true });
         });
+        document.addEventListener('pointerdown', throttledResetActivity, { passive: true });
         document.addEventListener('DOMContentLoaded', resetActivityTimer);
         resetActivityTimer();
     }

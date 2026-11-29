@@ -6684,13 +6684,29 @@
             const ny = Math.max(2, Math.min(window.innerHeight - 40, origTop + (cy - startY)));
             el.style.left = nx + 'px'; el.style.top = ny + 'px';
         };
-        const onEnd = () => { if (dragging) { dragging = false; el.style.cursor = ''; } };
-        el.addEventListener('mousedown', (e) => { if (e.button === 0 && onStart(e.clientX, e.clientY, e.target)) e.preventDefault(); });
-        window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY), { passive: true });
-        window.addEventListener('mouseup', onEnd, { passive: true });
-        el.addEventListener('touchstart', (e) => { if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
-        window.addEventListener('touchmove', (e) => { if (dragging && e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-        window.addEventListener('touchend', onEnd, { passive: true });
+        const onMoveEv = (e) => onMove(e.clientX, e.clientY);
+        const onTouchMoveEv = (e) => { if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY); };
+        const onEnd = () => {
+            if (!dragging) return;
+            dragging = false; el.style.cursor = '';
+            window.removeEventListener('mousemove', onMoveEv);
+            window.removeEventListener('mouseup', onEnd);
+            window.removeEventListener('touchmove', onTouchMoveEv);
+            window.removeEventListener('touchend', onEnd);
+        };
+        el.addEventListener('mousedown', (e) => {
+            if (e.button === 0 && onStart(e.clientX, e.clientY, e.target)) {
+                e.preventDefault();
+                window.addEventListener('mousemove', onMoveEv, { passive: true });
+                window.addEventListener('mouseup', onEnd, { passive: true });
+            }
+        });
+        el.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1 && onStart(e.touches[0].clientX, e.touches[0].clientY, e.target)) {
+                window.addEventListener('touchmove', onTouchMoveEv, { passive: true });
+                window.addEventListener('touchend', onEnd, { passive: true });
+            }
+        }, { passive: true });
     };
 
     let hoverTooltipTimer = null;

@@ -488,7 +488,7 @@ $header_theme_class = "header-theme-inventory";
             itemsDb = getStorageData('erp_items_v1').filter(i => !i.deleted);
             warehousesDb = getStorageData('erp_warehouses_v1') || [];
             if (warehousesDb.length === 0) {
-                warehousesDb = [{ id: 'w-main', name: 'المخزن الرئيسي' }];
+                warehousesDb = [];
             }
 
             // Populate Warehouse Selects

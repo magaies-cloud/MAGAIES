@@ -106,13 +106,13 @@ try {
     <link rel="stylesheet" href="css/sales-invoice.css?v=20261101_crystal">
     <link rel="stylesheet" href="css/print-invoice.css">
     <link rel="stylesheet" href="css/purchase-module-v2.css?v=<?php echo file_exists('css/purchase-module-v2.css') ? filemtime('css/purchase-module-v2.css') : '20261104_v2'; ?>">
-<link rel="stylesheet" href="css/screens/purchase-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-s1.css') ?: '2027' ?>">
+">
 
-    <link rel="stylesheet" href="css/screens/purchase-inline-10.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-10.css') ?: '2027' ?>">
-    <link rel="stylesheet" href="css/screens/purchase-inline-11.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-11.css') ?: '2027' ?>">
-    <link rel="stylesheet" href="css/screens/purchase-inline-12.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-12.css') ?: '2027' ?>">
+    ">
+    ">
+    ">
 
-<link rel="stylesheet" href="css/screens/purchase-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-s2.css') ?: '2027' ?>">
+">
 
     <!-- Server-Side Pre-Rendered Grid Configuration from MySQL Database -->
     <script>
@@ -159,7 +159,7 @@ try {
     </style>
 
     <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
-<link rel="stylesheet" id="invoice-ultra-contrast-2027" href="css/screens/purchase-s3.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-s3.css') ?: '2027' ?>">
+">
     <script id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
 </head>
 <body class="has-sidebar">
@@ -371,7 +371,7 @@ try {
     <!-- Form Fields (Now first in DOM, rendering on the Right in RTL) -->
         
 <!-- WRAPPER FOR TOP SECTION -->
-<link rel="stylesheet" id="purchase-worldclass-ux-styles" href="css/screens/purchase-inline-13.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-13.css') ?: '2027' ?>">
+">
 <div id="purchase-top-container" class="form-expanded" style="display: flex; gap: 0; align-items: stretch; transition: all 0.5s ease; width: 100%; margin: 0; padding: 0;">
 <div class="neo-card expanded-form purchase-glass-card" id="form-fields-card" style="margin: 0; width: 100%; box-sizing: border-box;">
             <div style="display: flex; flex-direction: column; gap: 9px;">
@@ -493,7 +493,7 @@ try {
 
     </div> <!-- End purchase-top-row -->
 
-    <link rel="stylesheet" href="css/screens/purchase-inline-14.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-14.css') ?: '2027' ?>">
+    ">
     
     <!-- BOTTOM PANEL (Items Table) -->
     <div class="purchase-bottom" style="flex: none; display: flex; flex-direction: column; padding: 0 0 15px 0; overflow: visible; margin-top: 8px; width: 100%; box-sizing: border-box;">
@@ -644,7 +644,7 @@ try {
         </div>
 
         <!-- ══ INLINE TOTALS & EXTRA COSTS ══ -->
-        <link rel="stylesheet" href="css/screens/purchase-inline-15.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-15.css') ?: '2027' ?>">
+        ">
         <div id="inline-totals-container" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: flex-start; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 15px;">
             
             <!-- Left Side (Visual Right in RTL): Toggles -->
@@ -683,7 +683,7 @@ try {
 
             <!-- ══ FULL-WIDTH: تفاصيل الدفع ══ -->
             <div class="panel" id="payment-panel" style="display: none; z-index: 40; margin-top: 15px; padding: 0 !important;">
-                <link rel="stylesheet" href="css/screens/purchase-inline-16.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-16.css') ?: '2027' ?>">
+                ">
                 <div class="panel-header-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 18px; background: rgba(15,23,42,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); border-top-left-radius: 12px; border-top-right-radius: 12px; margin: 0;">
                     <div style="display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div class="panel-title" style="background: linear-gradient(135deg, #ff4d4d, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 1.12rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
@@ -764,7 +764,7 @@ try {
         <!-- Posting Status Bar (visible only in manual posting mode) -->
         <div id="posting-status-bar" style="display: none; align-items: center; justify-content: space-between; padding: 12px 20px; border-radius: 12px; border: 1px solid rgba(251,191,36,0.3); margin-top: 15px; direction: rtl; font-family: 'Tajawal', sans-serif; transition: all 0.3s ease;"></div>
 
-        <link rel="stylesheet" id="purchase-bottom-toolbar-autofit-styles" href="css/screens/purchase-inline-17.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-17.css') ?: '2027' ?>">
+        ">
         <div class="items-toolbar" style="display: flex; align-items: center; justify-content: center; padding: 10px 12px; border-radius: 14px; background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(18, 15, 28, 0.92)); border: 1px solid rgba(56, 189, 248, 0.16); margin-top: 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06);">
             
             <div class="toolbar-actions" style="display: flex; gap: 7px; width: 100%; align-items: center; flex-wrap: nowrap;">
@@ -934,16 +934,13 @@ try {
     </div>
 </div>
     <script defer src="js/localforage.min.js"></script>
-    <script>window.addEventListener('load',function(){var f=function(){if(!window.html2pdf&&!document.getElementById('lazy-h2p')){var s=document.createElement('script');s.id='lazy-h2p';s.src='js/html2pdf.bundle.min.js';document.body.appendChild(s);}};if(window.requestIdleCallback)requestIdleCallback(f,{timeout:1800});else setTimeout(f,900);},{once:true});</script>
+    <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on explicit PDF export click -->
     <script defer src="js/whatsapp-integration.js?v=20261029_fast"></script>
     <script defer src="js/erp-whatsapp-suite.js?v=20261029_fast"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script defer src="js/print-engine.js"></script>
     <script defer src="js/accounting-engine.js?v=<?php echo file_exists('js/accounting-engine.js') ? filemtime('js/accounting-engine.js') : '1.0.0'; ?>"></script>
     <script defer src="js/purchase-pro-v5.js?v=<?php echo file_exists('js/purchase-pro-v5.js') ? filemtime('js/purchase-pro-v5.js') : '20261030_v5'; ?>"></script>
-
-<script src="js/screens/purchase-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-j1.js') ?: '2027' ?>"></script>
-    <script src="js/screens/purchase-inline-22.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-22.js') ?: '2027' ?>"></script>
 
 <!-- Barcode Scanner Modal -->
 <div id="barcode-scanner-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85);  z-index: 999999; justify-content: center; align-items: center; direction: rtl;">
@@ -955,9 +952,6 @@ try {
         <div id="scanner-status" style="margin-top: 15px; color: #fbbf24; font-weight: bold; font-size: 0.9rem;">جاري تهيئة الكاميرا...</div>
     </div>
 </div>
-
-<script src="js/screens/purchase-inline-23.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-23.js') ?: '2027' ?>"></script>
-
 
 <!-- Numeric Custom Context Menu -->
 <div id="num-context-menu" class="glass-panel" style="
@@ -1046,12 +1040,7 @@ try {
     </div>
 </div>
 
-<script src="js/screens/purchase-inline-24.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-24.js') ?: '2027' ?>"></script>
-
-<script src="js/screens/purchase-inline-25.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-25.js') ?: '2027' ?>"></script>
-
-    
-    <!-- Context Menu for Columns -->
+<!-- Context Menu for Columns -->
     <div id="col-context-menu" class="grid-context-menu" style="display:none; position:fixed; z-index:999999; background:#1e293b; border:1px solid #38bdf8; border-radius:10px; box-shadow:0 15px 35px rgba(0,0,0,0.7); min-width:240px; padding:8px 0; color:#fff; font-family:'Tajawal', sans-serif;">
         <div class="grid-context-title" style="padding:8px 16px; font-weight:bold; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.1); font-size:1rem;">🛠️ خيارات وتخصيص الجدول</div>
         <div class="context-item-custom" onclick="openGridSettingsModal()" style="padding:10px 16px; cursor:pointer; display:flex; align-items:center; gap:8px; font-weight:bold;">⚙️ تخصيص وترتيب وتنسيق الأعمدة...</div>
@@ -1300,9 +1289,7 @@ try {
         </div>
     </div>
 
-<script src="js/screens/purchase-j2.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-j2.js') ?: '2027' ?>"></script>
-
-    <!-- Hidden OCR File/Camera Input -->
+<!-- Hidden OCR File/Camera Input -->
     <input type="file" id="ocr-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleOCRFileSelect(event)">
 
     <!-- OCR Scanning Loading Overlay -->
@@ -1371,17 +1358,15 @@ try {
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
-<script defer src="js/screens/purchase-j3.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-j3.js') ?: '2027' ?>"></script>
-
-<link rel="stylesheet" id="pur-clean-theme-style" href="css/screens/purchase-s4.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-s4.css') ?: '2027' ?>">
-<script defer id="pur-fin-strip-and-tfoot-organizer" src="js/screens/purchase-j4.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-j4.js') ?: '2027' ?>"></script>
-    <!-- ══════════════════════════════════════════════════════════════════════════
+">
+<!-- ══════════════════════════════════════════════════════════════════════════
          PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW (#purchase-hub-view)
          9 Tones + 3px Sculpted Borders + Crisp White Inputs + Dual Currency Toggle
          ══════════════════════════════════════════════════════════════════════════ -->
-    <link rel="stylesheet" id="purchase-hub-constitution-2027-style" href="css/screens/purchase-inline-18.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-inline-18.css') ?: '2027' ?>">
+    <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>">
+">
 
-    <script defer id="purchase-hub-constitution-2027-script" src="js/screens/purchase-inline-26.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-26.js') ?: '2027' ?>"></script>
+    <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
 <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </body>
 </html>

@@ -327,67 +327,34 @@ const SALE_PREFIX = { direct:'', split:'', delivery:'', proforma:'', costcenter:
 // Peek: show the next number WITHOUT incrementing (safe for refresh)
 function peekNextInvoiceNumber(type) {
     let list = getSortedSalesInvoices();
-    
-    if (type === 'preliminary') {
-        let prefix = 'PRE-';
-        let max = 0;
-        list.forEach(inv => {
-            if (inv.saleType === 'preliminary' || (inv.invoiceNo && inv.invoiceNo.startsWith('PRE-'))) {
-                let parts = (inv.invoiceNo || '').split('-');
-                let noStr = parts.length > 1 ? parts[1] : parts[0];
-                let no = parseInt(noStr || '0', 10);
-                if (!isNaN(no) && no > max) {
-                    max = no;
-                }
-            }
-        });
-        return `${prefix}${String(max + 1).padStart(6, '0')}`;
-    } else {
-        const now = new Date();
-        const yy = String(now.getFullYear()).substring(2, 4);
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const datePrefix = 'S' + yy + mm;
-        
-        let max = 0;
-        const extractSalesSeq = (raw) => {
-            const s = String(raw || '').trim();
-            if (!s || s === 'preliminary' || s.startsWith('PRE-')) return 0;
-            if (s.startsWith(datePrefix)) {
-                const n = parseInt(s.substring(datePrefix.length), 10);
-                if (!isNaN(n) && n > 0 && n < 1000000) return n;
-            }
-            const m = s.match(/^S\d{4}(\d{3,6})$/i);
-            if (m) {
-                const n = parseInt(m[1], 10);
-                if (!isNaN(n) && n > 0 && n < 1000000) return n;
-            }
-            if (s.includes('-')) {
-                let parts = s.split('-');
-                let noStr = parts.length > 1 ? parts[1] : parts[0];
-                if (noStr.length > 4) {
-                    const n = parseInt(noStr.substring(4), 10);
-                    if (!isNaN(n) && n > 0 && n < 1000000) return n;
-                }
-            }
-            return 0;
-        };
-
-        list.forEach(inv => {
-            if (inv.saleType !== 'preliminary' && (!inv.invoiceNo || !inv.invoiceNo.startsWith('PRE-'))) {
-                const seq = extractSalesSeq(inv.invoiceNo || inv.id);
-                if (seq > max) max = seq;
-            }
-        });
-        if (window._mirrorNextSalesNo) {
-            const mSeq = extractSalesSeq(window._mirrorNextSalesNo);
-            if (mSeq - 1 > max) max = mSeq - 1;
+    const t = String(type || window.currentSaleType || 'direct').toLowerCase();
+    const prefixMap = { direct: 'S-', delivery: 'SD-', split: 'SS-', preliminary: 'PRE-', proforma: 'PRE-', costcenter: 'SC-' };
+    const prefix = prefixMap[t] || 'S-';
+    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
+    let max = 0;
+    const extractSeq = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s || s === 'preliminary') return 0;
+        const m = s.match(rx);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (!isNaN(n) && n > 0 && n < 100000000) return n;
         }
-        if (window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
-            const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_sales_invoice');
-            if (offMax > max) max = offMax;
-        }
-        return `${datePrefix}${String(max + 1).padStart(4, '0')}`;
+        return 0;
+    };
+    list.forEach(inv => {
+        const seq = extractSeq(inv.invoiceNo || inv.id);
+        if (seq > max) max = seq;
+    });
+    if (prefix === 'S-' && window._mirrorNextSalesNo) {
+        const mSeq = extractSeq(window._mirrorNextSalesNo);
+        if (mSeq - 1 > max) max = mSeq - 1;
     }
+    if (prefix === 'S-' && window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
+        const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_sales_invoice');
+        if (offMax > max && offMax < 1000000) max = offMax;
+    }
+    return `${prefix}${max + 1}`;
 }
 
 // Commit: actually increment the counter (only on real save/submit)
@@ -402,8 +369,9 @@ function initSalesApp() {
     const isFirstInit = !window._salesAppInitialized;
     window._salesAppInitialized = true;
 
-    // ────── MIGRATE OLD INVOICE NUMBERS TO S+YYMM+SEQ (Once per session) ──────
-    if (!window._salesMigrationDone) {
+    // Clean sequential numbering (S-1, SD-1, SS-1, PRE-1, SC-1 -> ∞); legacy YYMM rewriter disabled
+    window._salesMigrationDone = true;
+    if (false && !window._salesMigrationDone) {
         window._salesMigrationDone = true;
         try {
             let allInv = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];

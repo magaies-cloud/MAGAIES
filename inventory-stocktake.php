@@ -684,7 +684,7 @@ $header_theme_class = "header-theme-inventory";
             if (!select) return;
             select.innerHTML = '<option value="ALL">🏢 جميع المخازن (الجرد العام)</option>';
             let warehousesDb = getStorageList('erp_warehouses_v1');
-            if (warehousesDb.length === 0) warehousesDb = [{ id: 'w-main', name: 'المخزن الرئيسي' }];
+            if (warehousesDb.length === 0) warehousesDb = [];
             
             const displayWh = [{ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام' }, ...warehousesDb];
             displayWh.forEach(wh => {
@@ -770,7 +770,7 @@ $header_theme_class = "header-theme-inventory";
             let reservedStockMap = {};
 
             let warehousesDb = getStorageList('erp_warehouses_v1');
-            if (warehousesDb.length === 0) warehousesDb = [{ id: 'w-main', name: 'المخزن الرئيسي' }];
+            if (warehousesDb.length === 0) warehousesDb = [];
             const allWarehouses = [{ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام' }, ...warehousesDb];
 
             let getWarehouseName = (id) => {
@@ -1181,7 +1181,7 @@ $header_theme_class = "header-theme-inventory";
 
             whSelect.innerHTML = '';
             let warehousesDb = getStorageList('erp_warehouses_v1');
-            if (warehousesDb.length === 0) warehousesDb = [{ id: 'w-main', name: 'المخزن الرئيسي' }];
+            if (warehousesDb.length === 0) warehousesDb = [];
             warehousesDb.forEach(wh => {
                 const opt = document.createElement('option');
                 opt.value = wh.name;

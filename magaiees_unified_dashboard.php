@@ -917,20 +917,10 @@ function switchToMobileEdition() {
                                 <div class="flex flex-wrap justify-center gap-1.5 mt-1.5 text-xs font-black"><span class="text-sky-400">●نقد 70%</span><span class="text-purple-400">●آجل 30%</span></div>
                             </div>
                         </div>
-                        <div class="inner-box p-3 flex flex-col justify-between gap-2 flex-1">
-                            <div class="flex items-center justify-between text-xs font-black"><span class="text-slate-200" id="center-chart-period-lbl">📊 أعمدة وخطوط التدفق والربحية (اليوم)</span><span class="text-emerald-400" id="center-chart-growth-lbl">▲ +12.4% نمو</span></div>
-                            <div class="grid grid-cols-7 gap-1.5 items-end h-14 pt-2 px-1 border-b border-white/10" id="center-chart-cols-grid">
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-emerald-500/75" style="height:24px"></div><span class="text-[10px] text-slate-300 font-bold">8ص</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-sky-500/75" style="height:32px"></div><span class="text-[10px] text-slate-300 font-bold">10ص</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-emerald-500/80" style="height:38px"></div><span class="text-[10px] text-slate-300 font-bold">12ظ</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-amber-500/85" style="height:42px"></div><span class="text-[10px] text-slate-300 font-bold">2م</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-sky-500/85" style="height:36px"></div><span class="text-[10px] text-slate-300 font-bold">4م</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-emerald-400" style="height:46px"></div><span class="text-[10px] text-slate-300 font-bold">6م</span></div>
-                                <div class="flex flex-col items-center gap-1"><div class="w-full rounded-t bg-emerald-400 shadow-lg" style="height:52px"></div><span class="text-[10px] text-emerald-300 font-black">الآن</span></div>
-                            </div>
-                            <div class="space-y-1.5 pt-0.5 text-xs font-black">
-                                <div><div class="flex justify-between mb-0.5"><span class="text-slate-300">🏦 سيولة البنوك والخزائن الجاهزة</span><span class="text-emerald-300">86%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:86%"></div></div></div>
-                                <div><div class="flex justify-between mb-0.5"><span class="text-slate-300">⚡ كفاءة التحصيل النقدي الفوري</span><span class="text-sky-300">78%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-sky-500 rounded-full" style="width:78%"></div></div></div>
+                        <div class="inner-box p-3 flex flex-col justify-center gap-2">
+                            <div class="space-y-2 text-xs font-black">
+                                <div><div class="flex justify-between mb-1"><span class="text-slate-300">🏦 سيولة البنوك والخزائن الجاهزة</span><span class="text-emerald-300">86%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:86%"></div></div></div>
+                                <div><div class="flex justify-between mb-1"><span class="text-slate-300">⚡ كفاءة التحصيل النقدي الفوري</span><span class="text-sky-300">78%</span></div><div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-sky-500 rounded-full" style="width:78%"></div></div></div>
                             </div>
                         </div>
                     </div>

@@ -47,7 +47,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
     <link rel="stylesheet" href="css/components.css?v=20260726">
     <link rel="stylesheet" href="css/sales-invoice.css?v=20260726">
     <link rel="stylesheet" href="css/purchase-module-v2.css?v=<?php echo file_exists('css/purchase-module-v2.css') ? filemtime('css/purchase-module-v2.css') : '2027'; ?>">
-    <script src="js/vendor/apexcharts.min.js" defer></script>
+    <!-- STRICT 2G LAZY RULE: ApexCharts loads strictly on demand via MagaiesLazy -->
     <style>
         /* ── Modern Launcher Styling ── */
         .report-header { 
@@ -1839,7 +1839,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
 <!-- Core JS -->
 <script src="js/localforage.min.js"></script>
 <script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : time() ?>"></script>
-<script defer src="js/html2pdf.bundle.min.js"></script>
+<!-- STRICT 2G LAZY RULE: html2pdf loads strictly on demand via MagaiesLazy -->
 <script defer src="js/whatsapp-integration.js?v=20261029_fast"></script>
 <script defer src="js/erp-whatsapp-suite.js?v=20261029_fast"></script>
 <script src="js/general-ledger.js?v=<?= file_exists(__DIR__ . '/js/general-ledger.js') ? filemtime(__DIR__ . '/js/general-ledger.js') : time() ?>"></script>

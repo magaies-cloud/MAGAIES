@@ -1065,45 +1065,35 @@
         }
     }
 
+    function hasVisibleAutoChart() {
+        const dash = document.querySelector('.auto-chart-dashboard');
+        return !!(dash && dash.offsetParent !== null);
+    }
+
     function bootAutoCharts() {
         renderGolden7Dashboard();
-        // Watch table / invoice changes
-        const observer = new MutationObserver(function (mutations) {
-            let shouldUpdate = false;
-            for (const m of mutations) {
-                if (m.target && m.target.closest && m.target.closest('.auto-chart-dashboard')) continue;
-                if (m.target && m.target.closest && (m.target.closest('table') || m.target.id === 'inv-tbody')) {
-                    shouldUpdate = true;
-                    break;
-                }
-            }
-            if (shouldUpdate) {
-                clearTimeout(window._g7AutoChartTimer);
-                window._g7AutoChartTimer = setTimeout(renderGolden7Dashboard, 350);
-            }
-        });
-        if (document.body) {
-            observer.observe(document.body, { childList: true, subtree: true });
-        }
-        // Watch Light/Dark Theme & Light Tone changes on <html> so charts re-render in <10ms
+        // Watch theme changes only when a chart dashboard is actually visible on screen
         const themeObserver = new MutationObserver(function () {
+            if (!hasVisibleAutoChart()) return;
             clearTimeout(window._g7ThemeChartTimer);
-            window._g7ThemeChartTimer = setTimeout(renderGolden7Dashboard, 40);
+            window._g7ThemeChartTimer = setTimeout(renderGolden7Dashboard, 150);
         });
-        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone', 'style'] });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-light-tone'] });
 
         document.addEventListener('click', function (e) {
+            if (!hasVisibleAutoChart()) return;
             if (e.target && e.target.closest && e.target.closest('.md-tab-btn, .tab-btn, [role="tab"], .nav-item, [onclick*="switchTab"]')) {
                 clearTimeout(window._g7AutoChartTimer);
-                window._g7AutoChartTimer = setTimeout(renderGolden7Dashboard, 180);
+                window._g7AutoChartTimer = setTimeout(renderGolden7Dashboard, 300);
             }
-        });
+        }, { passive: true });
         document.addEventListener('input', function (e) {
+            if (!hasVisibleAutoChart()) return;
             if (e.target && e.target.closest && e.target.closest('#inv-tbody')) {
                 clearTimeout(window._g7AutoChartTimer);
-                window._g7AutoChartTimer = setTimeout(renderGolden7Dashboard, 400);
+                window._g7AutoChartTimer = setTimeout(renderGolden7Dashboard, 900);
             }
-        });
+        }, { passive: true });
     }
 
     if (document.readyState === 'loading') {

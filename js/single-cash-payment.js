@@ -783,19 +783,15 @@ function setNextVoucherNumber() {
         spData = window.getAllSinglePayments();
     } catch(e) {}
 
-    // Base prefix on current date (or selected date) and extract universal sequence across all E-vouchers
-    const dateInput = document.getElementById('hdr-date');
-    const selectedDate = (dateInput && dateInput.value) ? new Date(dateInput.value) : new Date();
-    const validDate = isNaN(selectedDate.getTime()) ? new Date() : selectedDate;
-    const yy = String(validDate.getFullYear()).substring(2, 4);
-    const mm = String(validDate.getMonth() + 1).padStart(2, '0');
-    const datePrefix = 'E' + yy + mm;
-
+    // Clean universal sequence: E-1, E-2, E-3... -> ∞
     const extractVoucherSeq = (raw) => {
         const s = String(raw || '').trim();
-        if (!s || !s.startsWith(datePrefix)) return 0;
-        const n = parseInt(s.substring(datePrefix.length), 10);
-        return (!isNaN(n) && n > 0 && n < 999999) ? n : 0;
+        const m = s.match(/^E[-_]?(\d+)$/i);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (!isNaN(n) && n > 0 && n < 100000000) return n;
+        }
+        return 0;
     };
 
     let max = 0;
@@ -810,10 +806,10 @@ function setNextVoucherNumber() {
     }
     if (window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
         const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_voucher');
-        if (offMax > max) max = offMax;
+        if (offMax > max && offMax < 1000000) max = offMax;
     }
 
-    const nextNo = `${datePrefix}${String(max + 1).padStart(4, '0')}`;
+    const nextNo = `E-${max + 1}`;
     const vNumEl = document.getElementById('voucher-number');
     if (vNumEl) {
         vNumEl.innerText = nextNo;
@@ -4088,19 +4084,10 @@ window.unifyVoucherSequences = function() {
 
     let seqMap = {};
 
-    spData.forEach(v => {
-        const d = new Date(v.date || Date.now());
-        const yy = String(d.getFullYear()).substring(2, 4);
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const prefix = 'E' + yy + mm;
-        
-        if (!seqMap[prefix]) seqMap[prefix] = 1;
-        
-        const newId = `${prefix}${String(seqMap[prefix]).padStart(4, '0')}`;
+    spData.forEach((v, idx) => {
+        const newId = `E-${idx + 1}`;
         v.id = newId;
-        if(v.voucherNo !== undefined) v.voucherNo = newId;
-        
-        seqMap[prefix]++;
+        if (v.voucherNo !== undefined) v.voucherNo = newId;
     });
 
     localStorage.setItem('erp_single_payments_v1', JSON.stringify(spData));

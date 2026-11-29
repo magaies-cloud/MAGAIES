@@ -606,7 +606,7 @@
             select.innerHTML = '<option value="ALL">🏢 جميع المخازن (الجرد العام)</option>';
             let warehousesDb = JSON.parse(localStorage.getItem('erp_warehouses_v1')) || [];
             if (warehousesDb.length === 0) {
-                warehousesDb = [{ id:'w-main', name:'المخزن الرئيسي' }];
+                warehousesDb = [];
             }
             warehousesDb.unshift({ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام' });
             warehousesDb.forEach(wh => {
@@ -629,7 +629,7 @@
 
             let warehousesDb = JSON.parse(localStorage.getItem('erp_warehouses_v1')) || [];
             if (warehousesDb.length === 0) {
-                warehousesDb = [{ id:'w-main', name:'المخزن الرئيسي' }];
+                warehousesDb = [];
             }
             // Include pending receipt so items can have 0 balance there too
             warehousesDb.unshift({ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام' });
@@ -1199,7 +1199,7 @@
             const fType = document.getElementById('im-log-type-filter') ? document.getElementById('im-log-type-filter').value : 'ALL';
 
             let warehousesDb = JSON.parse(localStorage.getItem('erp_warehouses_v1')) || [];
-            if (warehousesDb.length === 0) warehousesDb = [{ id:'w-main', name:'المخزن الرئيسي' }];
+            if (warehousesDb.length === 0) warehousesDb = [];
             let getWarehouseName = (id) => {
                 if (id === 'PENDING_RECEIPT') return '⏳ بضاعة قيد الاستلام';
                 let w = warehousesDb.find(w => String(w.id) === String(id) || w.name === id);

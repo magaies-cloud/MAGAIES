@@ -143,15 +143,15 @@ try {
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/sales-invoice.css">
     <link rel="stylesheet" href="css/print-invoice.css">
-<link rel="stylesheet" href="css/screens/direct-sales-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-s1.css') ?: '2027' ?>">
+">
 
 
-    <link rel="stylesheet" href="css/screens/direct-sales-inline-10.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-10.css') ?: '2027' ?>">
-<link rel="stylesheet" href="css/screens/direct-sales-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-s2.css') ?: '2027' ?>">
+    ">
+">
     
 <link rel="stylesheet" href="css/choices.min.css?v=<?php echo file_exists('css/choices.min.css') ? filemtime('css/choices.min.css') : '11.2.3'; ?>" />
 <script defer src="js/choices.min.js?v=<?php echo file_exists('js/choices.min.js') ? filemtime('js/choices.min.js') : '11.2.3'; ?>"></script>
- <link rel="stylesheet" href="css/screens/direct-sales-inline-11.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-11.css') ?: '2027' ?>">
+ ">
 
     <!-- Server-Side Pre-Rendered Grid Configuration from MySQL Database -->
     <script>
@@ -227,7 +227,7 @@ try {
     ?>
     </style>
 <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
-<link rel="stylesheet" id="invoice-ultra-contrast-2027" href="css/screens/direct-sales-s3.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-s3.css') ?: '2027' ?>">
+">
     <script id="invoice-faint-zero-hint-engine" src="js/screens/direct-sales-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-20.js') ?: '2027' ?>"></script>
 </head>
 <body class="has-sidebar">
@@ -689,7 +689,7 @@ try {
                         </div>
 
         <!-- ROW 0 WRAPPER (Unified Slim Level: Title Badge, Invoice No, Date, Financial Strip with SDG/USD Toggle) -->
-    <link rel="stylesheet" id="sales-worldclass-ux-styles" href="css/screens/direct-sales-inline-12.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-12.css') ?: '2027' ?>">
+    ">
 
     <!-- ROW 0: ONE SINGLE UNBROKEN LINE (الرقم مع السهمين + التاريخ + جنيه ⇄ + الرصيد + المديونية + الشيكات + الحد + المتاح) -->
     <div id="sales-row0-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; width: 100%; margin: 0;">
@@ -994,7 +994,7 @@ try {
             </div><!-- end items-panel -->
 
             <!-- ══ INLINE TOTALS & EXTRA COSTS ══ -->
-            <link rel="stylesheet" href="css/screens/direct-sales-inline-13.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-13.css') ?: '2027' ?>">
+            ">
             <div id="inline-totals-container" style="display: none !important;">
                 <!-- Right Side is now handled inside tfoot -->
                 <div id="amounts-area" style="display: none;"></div>
@@ -1013,11 +1013,11 @@ try {
             <script src="js/screens/direct-sales-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-21.js') ?: '2027' ?>"></script>
 
             
-    <link rel="stylesheet" id="grand-total-dynamic-anim-css" href="css/screens/direct-sales-inline-14.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-14.css') ?: '2027' ?>">
+    ">
 
             <!-- ══ FULL-WIDTH: تفاصيل الدفع (نسخة مطابقة 100% للمشتريات) ══ -->
             <div class="panel" id="payment-panel" style="display: none; z-index: 40; margin-top: 15px; padding: 0 !important;">
-                <link rel="stylesheet" href="css/screens/direct-sales-inline-15.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-15.css') ?: '2027' ?>">
+                ">
                 <div class="panel-header-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 18px; background: rgba(15,23,42,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); border-top-left-radius: 12px; border-top-right-radius: 12px; margin: 0;">
                     <div style="display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div class="panel-title" style="background: linear-gradient(135deg, #ff4d4d, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 1.12rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
@@ -1117,7 +1117,7 @@ try {
         <style id="dynamic-studio-styles"></style>
 
 
-        <link rel="stylesheet" id="sales-buttons-typography-2027" href="css/screens/direct-sales-inline-16.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-16.css') ?: '2027' ?>">
+        ">
 
         <div class="items-toolbar">
             <div class="toolbar-actions">
@@ -1285,7 +1285,7 @@ try {
     
     <script defer src="js/localforage.min.js"></script>
     <script defer src="js/direct-sales-studio.js?v=<?php echo file_exists('js/direct-sales-studio.js') ? filemtime('js/direct-sales-studio.js') : '1.0.0'; ?>"></script>
-    <script>window.addEventListener('load',function(){var f=function(){if(!window.html2pdf&&!document.getElementById('lazy-h2p')){var s=document.createElement('script');s.id='lazy-h2p';s.src='js/html2pdf.bundle.min.js';document.body.appendChild(s);}};if(window.requestIdleCallback)requestIdleCallback(f,{timeout:1800});else setTimeout(f,900);},{once:true});</script>
+    <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on explicit PDF export click -->
     <script defer src="js/whatsapp-integration.js?v=<?php echo file_exists('js/whatsapp-integration.js') ? filemtime('js/whatsapp-integration.js') : '1.0.0'; ?>"></script>
     <script defer src="js/erp-whatsapp-suite.js?v=<?php echo file_exists('js/erp-whatsapp-suite.js') ? filemtime('js/erp-whatsapp-suite.js') : '1.0.0'; ?>"></script>
     <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : '20261104'; ?>"></script>
@@ -1298,10 +1298,7 @@ try {
     }
     </script>
 
-<script src="js/screens/direct-sales-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j1.js') ?: '2027' ?>"></script>
-    
-    
-    <!-- Context Menu for Columns -->
+<!-- Context Menu for Columns -->
     <div id="col-context-menu" class="grid-context-menu" style="display:none; position:fixed; z-index:999999; background:#1e293b; border:1px solid #38bdf8; border-radius:10px; box-shadow:0 15px 35px rgba(0,0,0,0.7); min-width:240px; padding:8px 0; color:#fff; font-family:'Tajawal', sans-serif;">
         <div class="grid-context-title" style="padding:8px 16px; font-weight:bold; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.1); font-size:1rem;">🛠️ خيارات وتخصيص الجدول</div>
         <div class="context-item-custom" onclick="openGridSettingsModal()" style="padding:10px 16px; cursor:pointer; display:flex; align-items:center; gap:8px; font-weight:bold;">⚙️ تخصيص وترتيب وتنسيق الأعمدة...</div>
@@ -1551,9 +1548,7 @@ try {
         </div>
     </div>
 
-<script src="js/screens/direct-sales-j2.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j2.js') ?: '2027' ?>"></script>
-    
-    <!-- Invoice Deletion Modal -->
+<!-- Invoice Deletion Modal -->
     <div id="invoice-delete-modal" class="modal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85);  z-index:999999; justify-content:center; align-items:center; direction:rtl; font-family:'Tajawal', sans-serif;">
         <div class="glass-panel" style="width:90%; max-width:600px; padding:30px; border-radius:24px; border:1px solid rgba(255,255,255,0.1); background:rgba(15,23,42,0.95); box-shadow:0 25px 50px -12px rgba(0,0,0,0.8);">
             
@@ -1662,11 +1657,10 @@ try {
     <!-- Financial OCR Modal & Script -->
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
-    <script src="js/screens/direct-sales-inline-22.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-22.js') ?: '2027' ?>"></script>
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
     <!-- LIGHTWEIGHT, ULTRA-SMOOTH SALES DELIVERY HUB (GDN) & UNIT EQUIVALENCE ENGINE   -->
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
-<link rel="stylesheet" id="world-class-sales-delivery-styles" href="css/screens/direct-sales-s4.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-s4.css') ?: '2027' ?>">
+">
 
     <!-- QR Scanner, Continuous Zero-Click Stream & Mobile-to-Laptop Bridge Modal -->
     <div id="gdn-qr-scanner-modal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.88);  z-index:99999; align-items:center; justify-content:center; padding:16px;">
@@ -1758,18 +1752,13 @@ try {
         </div>
     </div>
 
-<script defer src="js/screens/direct-sales-j3.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j3.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="pur-clean-theme-style" href="css/screens/direct-sales-s5.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-s5.css') ?: '2027' ?>">
-    <script defer id="sales-fin-strip-and-tfoot-organizer" src="js/screens/direct-sales-inline-23.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-23.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution1-engine-style" href="css/screens/direct-sales-inline-17.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-17.css') ?: '2027' ?>">
+">
+    ">
 
-<script defer id="split-constitution1-engine-script" src="js/screens/direct-sales-inline-24.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-24.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution2-silk-style" href="css/screens/direct-sales-inline-18.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-18.css') ?: '2027' ?>">
-<script defer id="split-constitution2-silk-engine" src="js/screens/direct-sales-inline-25.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-25.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution3-dna-style" href="css/screens/direct-sales-inline-19.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-19.css') ?: '2027' ?>">
+">
+">
 
-<script defer id="split-constitution3-dna-engine" src="js/screens/direct-sales-inline-26.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-26.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution4-microhud-style" href="css/screens/direct-sales-inline-20.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-20.css') ?: '2027' ?>">
+">
 <style id="split-constitution5-spotlight-style">
     /* الدستور الخامس (5 من 14): البؤرة الضوئية المركزة (Spotlight) على العنصر المشروح */
     #msg-live-target-ring {
@@ -1780,43 +1769,33 @@ try {
         pointer-events: none !important;
     }
 </style>
-<script defer id="split-constitution5-dynamic-guide-engine" src="js/screens/direct-sales-inline-27.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-27.js') ?: '2027' ?>"></script>
-<script defer id="split-constitution6-flash-sync-engine" src="js/screens/direct-sales-inline-28.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-28.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution7-optical-style" href="css/screens/direct-sales-inline-21.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-21.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution7-foundations-engine" src="js/screens/direct-sales-inline-29.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-29.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution8-cognitive-style" href="css/screens/direct-sales-inline-22.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-22.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution8-cognitive-engine" src="js/screens/direct-sales-j4.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j4.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution9-wms-style" href="css/screens/direct-sales-inline-23.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-23.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution9-wms-engine" src="js/screens/direct-sales-inline-30.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-30.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution10-commercial-style" href="css/screens/direct-sales-inline-24.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-24.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution10-commercial-engine" src="js/screens/direct-sales-j5.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j5.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution11-banking-style" href="css/screens/direct-sales-inline-25.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-25.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution11-banking-engine" src="js/screens/direct-sales-j6.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j6.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution12-security-style" href="css/screens/direct-sales-inline-26.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-26.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution12-security-engine" src="js/screens/direct-sales-inline-31.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-31.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution13-cyber-style" href="css/screens/direct-sales-inline-27.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-27.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution13-cyber-engine" src="js/screens/direct-sales-j7.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j7.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution14-reports-mobile-style" href="css/screens/direct-sales-inline-28.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-28.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution14-reports-mobile-engine" src="js/screens/direct-sales-j8.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j8.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution15-zero-error-audit-style" href="css/screens/direct-sales-inline-29.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-29.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution15-zero-error-audit-engine" src="js/screens/direct-sales-inline-32.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-32.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" id="split-constitution16-zero-error-master-style" href="css/screens/direct-sales-inline-30.css?v=<?= @filemtime(__DIR__ . '/css/screens/direct-sales-inline-30.css') ?: '2027' ?>">
+">
 
-<script defer id="split-constitution16-zero-error-master-engine" src="js/screens/direct-sales-j9.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-j9.js') ?: '2027' ?>"></script>
+<script defer src="js/bundles/direct-sales-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/direct-sales-screens.bundle.js') ?: '2027' ?>"></script>
 <script defer src="js/split-purchase-constitution-2027.js?v=2027_clean_v2"></script>
 <script>window.DB_NEXT_SALES_FIN_VOUCHER_NO = <?= json_encode($salNextFinNo) ?>;</script>
 <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
-<link rel="stylesheet" id="sales-cloned-purchase-card-2027" href="css/screens/sales-cloned-purchase-card.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-cloned-purchase-card.css') ?: '2027' ?>">
-<link rel="stylesheet" id="sales-payment-panel-2027" href="css/screens/sales-payment-panel-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-payment-panel-2027.css') ?: '2027' ?>">
+">
+<link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>">
+">
 <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </body>
 </html>

@@ -41,7 +41,7 @@ $page_title = 'حساب الأرصدة الأساسية';
     <link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : 1; ?>">
     <link rel="stylesheet" href="css/components.css?v=<?php echo file_exists('css/components.css') ? filemtime('css/components.css') : 1; ?>">
     <link rel="stylesheet" href="css/sales-invoice.css?v=<?php echo file_exists('css/sales-invoice.css') ? filemtime('css/sales-invoice.css') : 1; ?>">
-    <script defer src="js/vendor/apexcharts.min.js"></script>
+    <!-- STRICT 2G LAZY RULE: ApexCharts loads strictly on demand via MagaiesLazy -->
     <script defer src="js/vendor/Sortable.min.js"></script>
     <style>
         /* Motion Engine & Dynamic Animation System */
@@ -1903,7 +1903,7 @@ $page_title = 'حساب الأرصدة الأساسية';
 </div>
 
 <!-- Include html2pdf library to export PDF -->
-<script defer src="js/html2pdf.bundle.min.js"></script>
+<!-- STRICT 2G LAZY RULE: html2pdf loads strictly on demand via MagaiesLazy -->
 
 <script defer src="js/localforage.min.js"></script>
 <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : 1; ?>"></script>

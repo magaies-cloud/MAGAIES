@@ -117,10 +117,9 @@
             if (!Array.isArray(suppliersDb)) suppliersDb = [];
             warehousesDb = loadKey('erp_warehouses_v1');
             usersDb = loadKey('erp_users_v1');
-            if(warehousesDb.length === 0) warehousesDb = [{ id:'w-main', name:'المخزن الرئيسي' }];
 
-            // Auto-migrate and fix any old GRN sequences or duplicates
-            if (!localStorage.getItem('grns_renumbered_clean_z2')) {
+            // Clean GRN-1, GRN-2... -> ∞ sequence (legacy Z+YYMM rewriter disabled)
+            if (false && !localStorage.getItem('grns_renumbered_clean_z2')) {
                 let allGrns = allPurchases.filter(p => p.isGRN);
                 if (allGrns.length > 0) {
                     allGrns.sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -920,25 +919,18 @@
         }
 
         function generateGRNNumber() {
-            const d = new Date();
-            const yy = d.getFullYear().toString().slice(-2);
-            const mm = (d.getMonth() + 1).toString().padStart(2, '0');
-            const prefix = `Z${yy}${mm}`;
-            
-            let maxSeq = -1;
-            if (typeof allPurchases !== 'undefined' && allPurchases) {
+            let maxSeq = 0;
+            if (typeof allPurchases !== 'undefined' && Array.isArray(allPurchases)) {
                 allPurchases.forEach(p => {
-                    if (p.isGRN && p.id && p.id.startsWith(prefix)) {
-                        const seqStr = p.id.substring(prefix.length);
-                        const seqNum = parseInt(seqStr, 10);
-                        if (!isNaN(seqNum) && seqNum > maxSeq) {
-                            maxSeq = seqNum;
-                        }
+                    const id = String((p && (p.invoiceNo || p.id)) || '').trim();
+                    const m = id.match(/^GRN[-_]?(\d+)$/i);
+                    if (m) {
+                        const n = parseInt(m[1], 10);
+                        if (!isNaN(n) && n > maxSeq && n < 100000000) maxSeq = n;
                     }
                 });
             }
-            const nextSeq = maxSeq === -1 ? 0 : maxSeq + 1;
-            return prefix + nextSeq.toString().padStart(5, '0');
+            return 'GRN-' + (maxSeq + 1);
         }
 
         function saveReceiptNote() {

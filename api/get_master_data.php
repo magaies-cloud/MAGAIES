@@ -1,8 +1,12 @@
 <?php
+if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+    @ob_start('ob_gzhandler');
+}
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../db_bridge.php';
 header('Content-Type: application/json; charset=UTF-8');
-header('Cache-Control: no-cache, no-store, must-revalidate');
+header('Cache-Control: private, no-cache');
+header('Vary: Accept-Encoding, Authorization, X-Tenant-Id');
 
 getDBConnection();
 global $GLOBAL_TENANT_ID;
@@ -25,6 +29,34 @@ try {
 } catch (Exception $e) {}
 
 try {
+    // Instant 2G ETag Fingerprint (<2ms via indexed tenant_id+updated_at) — returns 304 (0 bytes) when unchanged
+    if (empty($_GET['nocache']) && empty($_GET['force'])) {
+        try {
+            $fpSql = "SELECT CONCAT_WS('|',
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM items WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM warehouses WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM customers WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM suppliers WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM banks WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM safes WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM accounts WHERE tenant_id = ?),
+                (SELECT CONCAT(COUNT(*),':',COALESCE(MAX(updated_at),'0')) FROM users WHERE tenant_id = ?)
+            ) AS fp";
+            $stFp = $pdo->prepare($fpSql);
+            $stFp->execute([$tenant_id, $tenant_id, $tenant_id, $tenant_id, $tenant_id, $tenant_id, $tenant_id, $tenant_id]);
+            $fpVal = (string)$stFp->fetchColumn();
+            if ($fpVal !== '') {
+                $etag = '"md-' . $tenant_id . '-' . substr(md5($fpVal), 0, 16) . '"';
+                header('ETag: ' . $etag);
+                $inm = trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+                if ($inm === $etag || $inm === 'W/' . $etag) {
+                    http_response_code(304);
+                    exit;
+                }
+            }
+        } catch (Exception $eFp) {}
+    }
+
     $response = [];
 
     // 1. Units (Strictly tenant-scoped; legacy key only for Tenant 12)

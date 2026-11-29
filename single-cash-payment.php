@@ -1464,7 +1464,7 @@ $voucher_no = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
     <script defer src="js/localforage.min.js"></script>
     <script defer src="js/promissory-flight-animation.js?v=20261029_fast"></script>
     <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : '20261117'; ?>"></script>
-    <script>window.addEventListener('load',function(){var f=function(){if(!window.html2pdf&&!document.getElementById('lazy-h2p')){var s=document.createElement('script');s.id='lazy-h2p';s.src='js/html2pdf.bundle.min.js';document.body.appendChild(s);}};if(window.requestIdleCallback)requestIdleCallback(f,{timeout:1800});else setTimeout(f,900);},{once:true});</script>
+    <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on explicit PDF export click -->
     <script defer src="js/whatsapp-integration.js?v=<?php echo file_exists('js/whatsapp-integration.js') ? filemtime('js/whatsapp-integration.js') : '20261117'; ?>"></script>
     
     <script>

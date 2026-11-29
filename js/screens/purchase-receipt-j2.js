@@ -13361,14 +13361,15 @@
         }
 
         let _c4ObserverTimer = null;
-        if (typeof MutationObserver !== 'undefined') {
+        const _grnItemsBody = document.getElementById('items-tbody');
+        if (_grnItemsBody && typeof MutationObserver !== 'undefined') {
             const c4Observer = new MutationObserver(() => {
                 if (_c4ObserverTimer) clearTimeout(_c4ObserverTimer);
                 _c4ObserverTimer = setTimeout(() => {
                     if (typeof window.autoFitGrnInputs === 'function') window.autoFitGrnInputs();
-                }, 600);
+                }, 400);
             });
-            c4Observer.observe(document.body, { childList: true, subtree: true });
+            c4Observer.observe(_grnItemsBody, { childList: true });
         }
         setTimeout(() => {
             window.syncSelfUpdatingGrnGuideAndInheritance();

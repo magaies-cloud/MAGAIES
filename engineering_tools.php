@@ -35,7 +35,7 @@ $pdo = getDBConnection();
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/tailwind.min.css">
     <!-- Font Awesome Local (Ultra-Fast & Offline Robust) + CDN Fallback -->
-    <link rel="stylesheet" href="css/fontawesome/all.min.css">
+    <link rel="stylesheet" href="css/all.min.css">
     <link rel="stylesheet" href="css/all.min.css?v=2027" crossorigin="anonymous" referrerpolicy="no-referrer">
     <script defer src="js/hls.light.min.js"></script>
     <script defer src="js/inheritance_engine.js?v=2026_v8_evidence_1788629214503"></script>

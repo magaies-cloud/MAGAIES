@@ -25,15 +25,13 @@
     <script src="js/app.js?v=<?= @filemtime(__DIR__ . '/js/app.js') ?: '2027' ?>"></script>
     
     <!-- مكتبة PDF -->
-    <script defer src="js/html2pdf.bundle.min.js"></script>
+    <!-- STRICT 2G LAZY RULE: html2pdf, xlsx & ApexCharts load ONLY on explicit user button click -->
     <!-- مكتبة الواتساب الموحدة -->
     <script defer src="js/whatsapp-integration.js?v=<?php echo time(); ?>"></script>
     <!-- مكتبة السحب والإفلات -->
     <script defer src="js/vendor/Sortable.min.js"></script>
     <!-- مكتبة إكسل -->
-    <script defer src="js/xlsx.full.min.js"></script>
-    <!-- مكتبة ApexCharts للرسوم التفاعلية -->
-    <script defer src="js/vendor/apexcharts.min.js"></script>
+    <!-- Lazy Excel & Charts via MagaiesLazy -->
 
     <style>
         /* ==============================================================
@@ -1832,7 +1830,12 @@ input:checked + .slider:before { transform: translateX(20px); }
     let chartsInstance = {};
 
     function renderAnalytics() {
-        if (typeof ApexCharts === 'undefined') return;
+        if (typeof ApexCharts === 'undefined') {
+            if (window.MagaiesLazy) {
+                window.MagaiesLazy.ensureApexCharts().then(() => renderAnalytics()).catch(() => {});
+            }
+            return;
+        }
 
         let categories = [];
         let drData = [];
@@ -1980,7 +1983,10 @@ input:checked + .slider:before { transform: translateX(20px); }
         chartsInstance.scatter.render();
     }
 
-    function exportPDF() {
+    async function exportPDF() {
+        if (typeof html2pdf === 'undefined' && window.MagaiesLazy) {
+            try { await window.MagaiesLazy.ensureHtml2Pdf(); } catch (e) { return window.print(); }
+        }
         const element = document.getElementById('print-container');
         const opt = {
             margin:       [10, 10, 15, 10],
@@ -2003,8 +2009,11 @@ input:checked + .slider:before { transform: translateX(20px); }
         }).save();
     }
 
-    function exportExcel() {
-        if(typeof XLSX === 'undefined') {
+    async function exportExcel() {
+        if (typeof XLSX === 'undefined' && window.MagaiesLazy) {
+            try { await window.MagaiesLazy.ensureXlsx(); } catch (e) { return alert('تعذر تحميل مكتبة إكسل.'); }
+        }
+        if (typeof XLSX === 'undefined') {
             alert('يتم الآن تحميل مكتبة إكسل، يرجى المحاولة بعد قليل.');
             return;
         }
@@ -2194,6 +2203,6 @@ function runAISmartSearch() {
 <script defer src="js/permissions-manager.js?v=20261016_v28"></script>
 <script>(function(){var l=0,q=[];window.ensureGlobalBgMedia=function(c){if(l&&typeof window.quickHeaderPlay==='function'){if(c)c();return;}if(c)q.push(c);if(document.querySelector('script[data-lazy-bgm]'))return;var s=document.createElement('script');s.src='js/global_background_media.js?v=<?= @filemtime(__DIR__."/js/global_background_media.js")?:2027 ?>';s.dataset.lazyBgm='1';s.onload=function(){l=1;q.splice(0).forEach(function(fn){try{fn();}catch(_){}});};document.body.appendChild(s);};['quickHeaderPlay','setHeaderMediaVolume','quickHeaderStop','openBackgroundPopout','toggleHeaderMediaDropdown','playPersistentMedia'].forEach(function(fn){if(typeof window[fn]!=='function')window[fn]=function(){var a=arguments;window.ensureGlobalBgMedia(function(){if(typeof window[fn]==='function')window[fn].apply(window,a);});};});try{if(localStorage.getItem('erp_bg_media_playing')==='1'||localStorage.getItem('magaies_live_tv_active')==='1')window.addEventListener('DOMContentLoaded',function(){setTimeout(function(){window.ensureGlobalBgMedia();},300);},{once:true});}catch(_){}})();</script>
 <script src="js/magaiees_back.js?v=2026_back_v2" defer></script>
-<script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});window.addEventListener('contextmenu',function(){window.loadMagaiesSmartGuide();},{once:true,passive:true});})();</script>
+<script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>
 </body>
 </html>
