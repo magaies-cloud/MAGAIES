@@ -766,8 +766,56 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
             <button class="tab-btn" onclick="switchTab('tab-health', this)">🩺 حالة الخادم (Health)</button>
             <button class="tab-btn" onclick="switchTab('tab-tickets', this)">🎫 تذاكر الدعم الفني</button>
             <button class="tab-btn" onclick="switchTab('tab-security', this)">🛡️ الأمان (Security)</button>
+            <button class="tab-btn" onclick="switchTab('tab-governance-matrix', this); if(window.SaasGov)window.SaasGov.load();">🎛️ حوكمة الشاشات والدرع (AI)</button>
             <button class="tab-btn" onclick="switchTab('tab-settings', this)">⚙️ الإعدادات</button>
         </div>
+
+        <!-- TAB: AI GOVERNANCE & GRANULAR SCREEN VISIBILITY MATRIX -->
+        <div id="tab-governance-matrix" class="tab-content">
+            <div class="glass-panel" style="padding:24px;border:2px solid rgba(56,189,248,0.45);">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+                    <div>
+                        <h3 style="margin:0;color:#38bdf8;font-size:1.25rem;font-weight:900;">🎛️ مركز الحوكمة السيبرانية والتحكم الذكي في الشريط الجانبي والشاشات المنبثقة</h3>
+                        <p style="margin:5px 0 0;color:#cbd5e1;font-size:0.86rem;">تحكّم بدقة في كل أيقونة بالشريط الجانبي وكل شاشة منبثقة وكل بروتوكول أمني — على مستوى <strong>كل الشركات</strong>، أو <strong>الشركات الجديدة تلقائياً</strong>، أو <strong>شركة محددة بعينها</strong>.</p>
+                    </div>
+                    <div id="sgov-summary-pill" style="padding:8px 14px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.14);font-size:0.86rem;color:#e2e8f0;">جاري التحميل...</div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;padding:14px;border-radius:12px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.1);">
+                    <button type="button" class="sgov-scope-btn" data-scope="global" onclick="window.SaasGov.switchScope('global')" style="padding:9px 16px;border-radius:10px;border:1.5px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">🌐 تعميم على الكل (Global)</button>
+                    <button type="button" class="sgov-scope-btn" data-scope="new_tenants" onclick="window.SaasGov.switchScope('new_tenants')" style="padding:9px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:900;cursor:pointer;">🆕 الشركات الجديدة تلقائياً</button>
+                    <button type="button" class="sgov-scope-btn" data-scope="tenant" onclick="window.SaasGov.switchScope('tenant')" style="padding:9px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:900;cursor:pointer;">🏢 تخصيص لشركة محددة</button>
+                    <div id="sgov-tenant-wrap" style="display:none;align-items:center;gap:8px;flex:1;min-width:240px;">
+                        <select id="sgov-tenant-select" onchange="window.SaasGov.onTenantChange(this.value)" style="flex:1;padding:9px 12px;border-radius:10px;background:#0f172a;border:1.5px solid #38bdf8;color:#fff;font-weight:800;"></select>
+                        <button type="button" id="sgov-reset-tenant-btn" onclick="window.SaasGov.resetTenantOverride()" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(244,63,94,0.2);border:1.5px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">↺ إلغاء التخصيص</button>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:7px;color:#fde047;font-weight:900;cursor:pointer;margin-right:auto;">
+                        <input type="checkbox" id="sgov-enabled" checked style="width:18px;height:18px;accent-color:#10b981;"> تفعيل هذه السياسة
+                    </label>
+                    <select id="sgov-target-roles" style="padding:9px 12px;border-radius:10px;background:#0f172a;border:1.5px solid rgba(251,191,36,0.5);color:#fef08a;font-weight:800;">
+                        <option value="all">👥 تطبيق على الجميع (شاملاً مدير الشركة)</option>
+                        <option value="non_admin">🛡️ استثناء مدير/مالك الشركة (تطبيق على الموظفين فقط)</option>
+                    </select>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;">
+                    <span style="color:#c084fc;font-weight:900;font-size:0.88rem;">🤖 قوالب الحوكمة الذكية (AI Presets):</span>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('purchase_receive_only')" style="padding:7px 12px;border-radius:8px;background:rgba(251,146,60,0.2);border:1px solid #fb923c;color:#fed7aa;font-weight:800;cursor:pointer;">📦 المشتريات والاستلام فقط + قفل المسح</button>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('control_no_forecast')" style="padding:7px 12px;border-radius:8px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#bae6fd;font-weight:800;cursor:pointer;">🎛️ فتح التحكم وقفل التنبؤ AI</button>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('max_security')" style="padding:7px 12px;border-radius:8px;background:rgba(244,63,94,0.2);border:1px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">🛡️ حوكمة سيبرانية قصوى (Zero-Trust)</button>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('starter_new_company')" style="padding:7px 12px;border-radius:8px;background:rgba(168,85,247,0.2);border:1px solid #a855f7;color:#e9d5ff;font-weight:800;cursor:pointer;">🚀 قالب الشركات الجديدة</button>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('full_open')" style="padding:7px 12px;border-radius:8px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#a7f3d0;font-weight:800;cursor:pointer;">🔓 فتح شامل للكل</button>
+                </div>
+                <div style="margin-bottom:16px;">
+                    <h4 style="margin:0 0 10px;color:#fb7185;font-size:1rem;font-weight:900;">🔐 أقفال البروتوكولات والعمليات الحساسة داخل الشاشات</h4>
+                    <div id="sgov-locks-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
+                </div>
+                <h4 style="margin:0 0 10px;color:#34d399;font-size:1rem;font-weight:900;">🧭 الشريط الجانبي الكامل والشاشات المنبثقة (حدّد ما يظهر وما يُخفى)</h4>
+                <div id="sgov-tree-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:16px;"></div>
+                <input type="text" id="sgov-notes" placeholder="ملاحظة إدارية اختيارية لهذه السياسة (مثال: تقييد المشتريات للعميل حتى السداد)..." style="width:100%;padding:11px 14px;border-radius:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.16);color:#fff;margin-bottom:12px;">
+                <div id="sgov-status-msg" style="display:none;padding:11px 14px;border-radius:10px;font-weight:900;margin-bottom:12px;"></div>
+                <button type="button" onclick="window.SaasGov.save()" style="width:100%;padding:15px;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);border:2px solid #38bdf8;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">💾 حفظ وتفعيل سياسة الحوكمة والتحكم فوراً</button>
+            </div>
+        </div>
+        <script src="js/saas-governance-matrix.js?v=<?= time() ?>"></script>
 
         <!-- TAB: ANALYTICS -->
         <div id="tab-analytics" class="tab-content active">
@@ -1379,6 +1427,65 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
         
         <button class="btn-primary" onclick="saveGlobalSettings()" style="width:100%; margin-top: 25px; padding: 16px; font-size: 1.1rem; border-radius: 14px;">💾 حفظ إعدادات الصرف والتسعير</button>
     </div>
+
+    <!-- 🛡️ أرقام واتساب إشعارات الدرع السيادي (للمالك فقط — حتى 6 أرقام معتمدة) -->
+    <div class="glass-panel" style="padding: 26px; margin-top: 22px; border: 2px solid rgba(16, 185, 129, 0.55); background: linear-gradient(145deg, rgba(6, 78, 59, 0.25), rgba(15, 23, 42, 0.85));">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+            <h3 style="color:#34d399; margin:0; font-size:1.15rem; font-weight:900;">🛡️ أرقام واتساب «درع السيادة» والتحقق الثنائي OTP (حتى 6 أرقام للمالك)</h3>
+            <button type="button" onclick="loadSaasGuardianWaNumbers()" style="padding:6px 14px; border-radius:9px; background:rgba(56,189,248,0.18); border:1.5px solid #38bdf8; color:#e0f2fe; font-weight:900; cursor:pointer;">↻ تحديث الأرقام</button>
+        </div>
+        <p style="margin:0 0 14px; color:#cbd5e1; font-size:0.88rem; line-height:1.6;">أدخل حتى <strong>6 أرقام واتساب معتمدة للمالك</strong> — عند الدخول لـ «درع السيادة» يُرسل رمز التحقق (OTP) وتنبيهات الحماية تلقائياً إلى <strong>كافة الأرقام المسجلة</strong>.</p>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 1 (الرئيسي)</label><input type="text" id="saas-mgv-wa-1" dir="ltr" placeholder="249912300622" style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 2</label><input type="text" id="saas-mgv-wa-2" dir="ltr" placeholder="249912300105" style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.45);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 3</label><input type="text" id="saas-mgv-wa-3" dir="ltr" placeholder="249912306075" style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.45);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 4</label><input type="text" id="saas-mgv-wa-4" dir="ltr" placeholder="2499..." style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 5</label><input type="text" id="saas-mgv-wa-5" dir="ltr" placeholder="2499..." style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.84rem;margin-bottom:5px;">📲 واتساب المالك 6</label><input type="text" id="saas-mgv-wa-6" dir="ltr" placeholder="2499..." style="width:100%;padding:11px 12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;"></div>
+        </div>
+        <div id="saas-mgv-wa-status" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;font-weight:900;font-size:0.9rem;"></div>
+        <button type="button" onclick="saveSaasGuardianWaNumbers()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#059669,#047857);border:1.8px solid #34d399;color:#fff;font-size:1.05rem;font-weight:900;cursor:pointer;">💾 حفظ أرقام واتساب «درع السيادة» للمالك (حتى 6 أرقام)</button>
+    </div>
+    <script>
+        function getSaasAdminTokForMgv() {
+            return (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('saas_admin_token') || localStorage.getItem('saas_admin_token') || '';
+        }
+        async function loadSaasGuardianWaNumbers() {
+            const st = document.getElementById('saas-mgv-wa-status');
+            try {
+                const r = await fetch('api/guardian_vault_api.php', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': getSaasAdminTokForMgv() },
+                    body: JSON.stringify({ action: 'saas_get_owner_wa', target_tenant_id: 12, admin_token: getSaasAdminTokForMgv() })
+                });
+                const d = await r.json();
+                if (d && d.success && Array.isArray(d.slots)) {
+                    for (let i = 1; i <= 6; i++) {
+                        const el = document.getElementById('saas-mgv-wa-' + i);
+                        if (el) el.value = d.slots[i - 1] || '';
+                    }
+                }
+            } catch (e) { if (st) { st.style.display='block'; st.style.background='rgba(220,38,38,0.22)'; st.style.color='#fecaca'; st.textContent='تعذر تحميل الأرقام.'; } }
+        }
+        async function saveSaasGuardianWaNumbers() {
+            const st = document.getElementById('saas-mgv-wa-status');
+            const slots = [1,2,3,4,5,6].map(i => (document.getElementById('saas-mgv-wa-' + i)?.value || '').trim()).filter(Boolean);
+            try {
+                const r = await fetch('api/guardian_vault_api.php', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Token': getSaasAdminTokForMgv() },
+                    body: JSON.stringify({ action: 'saas_save_owner_wa', target_tenant_id: 12, slots, admin_token: getSaasAdminTokForMgv() })
+                });
+                const d = await r.json();
+                if (st) {
+                    st.style.display = 'block';
+                    st.style.background = (d && d.success) ? 'rgba(5,150,105,0.25)' : 'rgba(220,38,38,0.25)';
+                    st.style.color = (d && d.success) ? '#a7f3d0' : '#fecaca';
+                    st.textContent = (d && d.success) ? ('✅ ' + d.message) : ('⚠️ ' + ((d && d.error) || 'فشل الحفظ'));
+                }
+                if (d && d.success) loadSaasGuardianWaNumbers();
+            } catch (e) {}
+        }
+        setTimeout(() => { if (getSaasAdminTokForMgv()) loadSaasGuardianWaNumbers(); }, 1200);
+    </script>
 </div>
 
 <div id="settings-activation" class="tab-content fade-in">

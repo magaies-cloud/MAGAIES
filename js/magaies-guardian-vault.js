@@ -4,7 +4,17 @@
 
     let vaultState = { pending_count: 0, has_custom_pass: false, unlocked: false, active_tab: 'audit', last_data: null };
 
+    function isOwnerRoleAllowed() {
+        try {
+            if (window.__saasIsItemHidden && window.__saasIsItemHidden('system-self-audit.php', true)) return false;
+            const u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
+            const r = String(u.role || u.userRole || '').toLowerCase();
+            return (r === 'admin' || r === 'super_admin' || r === 'owner' || r === 'مدير' || r === 'المالك' || !!localStorage.getItem('saas_admin_token'));
+        } catch (e) { return false; }
+    }
+
     function ensureSidebarBadgeUnderMobile() {
+        if (!isOwnerRoleAllowed()) return;
         const nav = document.querySelector('.global-sidebar .sidebar-nav');
         if (!nav || nav.querySelector('.mgv-sidebar-slot')) return;
         const slot = document.createElement('a');
@@ -125,8 +135,17 @@
                     </div>
                     ${isFirstSetup ? `<input id="mgv-wa-input" class="mgv-imp-inp" type="text" dir="ltr" placeholder="📲 رقم واتساب مجلس الإدارة المعتمد (اختياري: 2499...)" style="width:100%;box-sizing:border-box;padding:12px 15px;border-radius:13px;font-family:inherit;font-size:0.95rem;font-weight:900;">` : ''}
                     <button type="button" class="mgv-imp-btn" onclick="window.submitGuardianPass(${isFirstSetup})" style="width:100%;padding:14px;border-radius:14px;font-family:inherit;font-size:1.08rem;font-weight:900;cursor:pointer;letter-spacing:0.3px;">
-                        ${isFirstSetup ? '👑 اعتماد الشفرة السيادية وفتح غرفة القيادة والسيطرة' : '👑 فتح البوابة السيادية — غرفة القيادة والسيطرة'}
+                        ${isFirstSetup ? '👑 اعتماد الشفرة السيادية وفتح غرفة القيادة والسيطرة' : '👑 فتح البوابة السيادية بكلمة المرور'}
                     </button>
+                    ${!isFirstSetup ? `
+                    <div style="border-top:1.5px dashed rgba(250,204,21,0.35);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:8px;">
+                        <button type="button" id="mgv-wa-otp-req-btn" onclick="window.requestGuardianWaOtp()" style="width:100%;padding:11px;border-radius:12px;background:linear-gradient(135deg,#065f46,#047857);border:1.8px solid #34d399;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;font-family:inherit;font-size:0.95rem;font-weight:900;cursor:pointer;">📲 الطريقة الثانية: إرسال رمز تحقق (OTP) إلى واتساب المالك المعتمد</button>
+                        <div id="mgv-wa-otp-box" style="display:none;gap:8px;align-items:center;">
+                            <input id="mgv-otp-input" class="mgv-imp-inp" type="text" dir="ltr" maxlength="6" placeholder="أدخل رمز الواتساب (6 أرقام)" style="flex:1;padding:11px 14px;border-radius:11px;font-family:monospace;font-size:1.1rem;font-weight:900;text-align:center;" onkeydown="if(event.key==='Enter')window.verifyGuardianWaOtp()">
+                            <button type="button" onclick="window.verifyGuardianWaOtp()" style="padding:11px 18px;border-radius:11px;background:#0284c7;border:1.6px solid #7dd3fc;color:#fff !important;-webkit-text-fill-color:#fff !important;font-family:inherit;font-size:0.95rem;font-weight:900;cursor:pointer;white-space:nowrap;">تأكيد الدخول</button>
+                        </div>
+                        <div id="mgv-wa-otp-msg" style="font-size:0.84rem;font-weight:800;color:#6ee7b7 !important;-webkit-text-fill-color:#6ee7b7 !important;display:none;"></div>
+                    </div>` : ''}
                 </div>
             </div>`;
         setTimeout(() => document.getElementById(savedRep ? 'mgv-pass-input' : 'mgv-rep-name')?.focus(), 50);
@@ -147,6 +166,35 @@
             updateRedBadge(d.pending_count);
             renderInboxData(d);
         } catch (e) { renderPasswordGate('تعذر الاتصال بالخادم.'); }
+    };
+
+    window.requestGuardianWaOtp = async function() {
+        const btn = document.getElementById('mgv-wa-otp-req-btn');
+        const box = document.getElementById('mgv-wa-otp-box');
+        const msg = document.getElementById('mgv-wa-otp-msg');
+        if (btn) { btn.disabled = true; btn.textContent = 'جاري إرسال الرمز للواتساب...'; }
+        try {
+            const r = await fetch('api/guardian_vault_api.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'request_wa_otp' }) });
+            const d = await r.json();
+            if (btn) { btn.disabled = false; btn.textContent = '📲 إعادة إرسال رمز التحقق للواتساب'; }
+            if (!d || !d.success) return renderPasswordGate((d && d.error) || 'تعذر إرسال رمز الواتساب.');
+            if (box) box.style.display = 'flex';
+            if (msg) { msg.style.display = 'block'; msg.textContent = '✅ ' + (d.message || 'تم إرسال الرمز') + (d.targets ? (' (' + d.targets.join(' ، ') + ')') : ''); }
+            setTimeout(() => document.getElementById('mgv-otp-input')?.focus(), 40);
+        } catch (e) { renderPasswordGate('تعذر الاتصال بخادم التحقق.'); }
+    };
+
+    window.verifyGuardianWaOtp = async function() {
+        const otp = (document.getElementById('mgv-otp-input')?.value || '').trim();
+        if (otp.length < 6) return renderPasswordGate('يرجى إدخال رمز التحقق المكون من 6 أرقام.');
+        try {
+            const r = await fetch('api/guardian_vault_api.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify_wa_otp', otp }) });
+            const d = await r.json();
+            if (!d || !d.success) return renderPasswordGate((d && d.error) || 'رمز التحقق غير صحيح.');
+            vaultState.unlocked = true; vaultState.has_custom_pass = true; vaultState.last_data = d;
+            updateRedBadge(d.pending_count);
+            renderInboxData(d);
+        } catch (e) { renderPasswordGate('تعذر التحقق من الرمز.'); }
     };
 
     async function loadUnlockedInbox(extraAction = 'list', payload = {}) {
@@ -368,7 +416,7 @@
                         ${tabBtn('ai', '🧠 المجلس الفائق (AI Max)', (d.forensic_anomalies || []).length, '#6d28d9')}
                         ${tabBtn('radar', '🌐 رادار التطور العالمي', radarPending.length, '#7c3aed')}
                         ${tabBtn('archive', '📜 الأرشيف (تم التنفيذ)', archiveItems.length, '#0284c7')}
-                        ${tabBtn('settings', '🔐 الباسورد والمفاتيح', slots.length + '/4', '#d97706')}
+                        ${tabBtn('settings', '🔐 الباسورد والواتساب (SaaS)', slots.length + '/6', '#d97706')}
                     </div>
                     <span style="font-size:0.82rem;font-weight:900;color:#059669;">🟢 التفكير العميق متعدد النماذج + الشفاء الآمن مفعلان</span>
                 </div>
@@ -394,11 +442,12 @@
     };
 
     const boot = () => {
+        if (!isOwnerRoleAllowed()) return;
         ensureSidebarBadgeUnderMobile();
-        setTimeout(() => { if (!document.hidden) fetchCount(); }, 2200);
+        setTimeout(() => { if (!document.hidden) { fetchCount(); fetch('api/guardian_vault_api.php?action=live_watchdog&_t=' + Date.now(), { cache: 'no-store' }).catch(()=>{}); } }, 2200);
         syncContScan();
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
-    setInterval(() => { if (!document.hidden) fetchCount(); }, 300000);
+    setInterval(() => { if (!document.hidden && isOwnerRoleAllowed()) { fetchCount(); fetch('api/guardian_vault_api.php?action=live_watchdog&_t=' + Date.now(), { cache: 'no-store' }).catch(()=>{}); } }, 300000);
 })();

@@ -30,7 +30,67 @@ if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
         }
     } catch (Throwable $e) {}
 }
+$saasEffectivePolicy = null;
+try {
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) { @session_start(); }
+    $govTid = (int)($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
+    if (isset($pdo) && $pdo && $govTid > 0) {
+        $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
+        $stGov->execute([$govTid]);
+        $govRows = [];
+        foreach ($stGov->fetchAll(PDO::FETCH_ASSOC) as $gr) {
+            $govRows[$gr['scope_type']] = json_decode((string)$gr['policy_json'], true) ?: [];
+        }
+        if (isset($govRows['tenant'])) {
+            if (!empty($govRows['tenant']['enabled'])) $saasEffectivePolicy = $govRows['tenant'];
+        } else {
+            $usedNew = false;
+            if (!empty($govRows['new_tenants']['enabled'])) {
+                $stCr = $pdo->prepare("SELECT created_at FROM tenants WHERE id=? LIMIT 1");
+                $stCr->execute([$govTid]);
+                $tCr = (string)$stCr->fetchColumn();
+                $cut = (string)($govRows['new_tenants']['new_tenants_cutoff'] ?? '');
+                if ($tCr !== '' && ($cut === '' || $tCr >= $cut)) {
+                    $saasEffectivePolicy = $govRows['new_tenants'];
+                    $usedNew = true;
+                }
+            }
+            if (!$usedNew && !empty($govRows['global']['enabled'])) {
+                $saasEffectivePolicy = $govRows['global'];
+            }
+        }
+    }
+} catch (Throwable $e) {}
 ?>
+<script>
+window.__SAAS_SCREEN_POLICY = <?= json_encode($saasEffectivePolicy, JSON_UNESCAPED_UNICODE) ?>;
+window.__saasPolicyAppliesToMe = function() {
+    var pol = window.__SAAS_SCREEN_POLICY;
+    if (!pol || !pol.enabled) return false;
+    if (pol.target_roles === 'non_admin') {
+        try {
+            var u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
+            var r = String(u.role || u.userRole || '').toLowerCase();
+            if (r === 'admin' || r === 'super_admin' || r === 'owner' || r === 'مدير' || r === 'المالك') return false;
+        } catch(e) {}
+    }
+    return true;
+};
+window.__saasIsItemHidden = function(href, isSidebar) {
+    if (!window.__saasPolicyAppliesToMe()) return false;
+    var pol = window.__SAAS_SCREEN_POLICY;
+    var h = String(href || '').trim();
+    var hBase = h.split('?')[0];
+    var list = isSidebar ? (pol.hidden_sidebar || []) : (pol.hidden_items || []);
+    if (list.indexOf(h) !== -1) return true;
+    if (!isSidebar && (pol.hidden_sidebar || []).indexOf(hBase) !== -1) return true;
+    return false;
+};
+window.__saasIsFeatureLocked = function(lockId) {
+    if (!window.__saasPolicyAppliesToMe()) return false;
+    return ((window.__SAAS_SCREEN_POLICY.locked_features || []).indexOf(lockId) !== -1);
+};
+</script>
 <script>
 window.SYSTEM_USD_RATE = <?= json_encode((float)$systemUsdRate) ?>;
 window._cachedGlobalRate = window.SYSTEM_USD_RATE;
@@ -470,10 +530,40 @@ table.pos-grid tbody td select {
     var nav = '';
     for(var i=0;i<items.length;i++){
         var it=items[i], ac=(p===it[0]?' active':'');
+        if (window.__saasIsItemHidden && window.__saasIsItemHidden(it[0], true)) continue;
         var clk = (it[0] === 'mobile-dashboard.php') ? "try{localStorage.setItem('magaiees_view_preference','mobile');document.cookie='magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax';}catch(e){}; window.location.href='mobile-dashboard.php?force_mobile=1';" : "window.location.href='"+it[0]+"';";
         nav+='<a href="'+it[0]+'" style="cursor:pointer" data-href="'+it[0]+'" onclick="'+clk+'" class="sidebar-item'+ac+'"><span class="sidebar-icon" style="color:'+it[2]+'">'+mk(it[3],it[2])+'</span><span class="sidebar-text">'+it[1]+'</span></a>';
     }
-    nav+='<a href="#" data-href="system-self-audit.php" onclick="if(window.openMagaiesGuardianVault)window.openMagaiesGuardianVault();return false;" class="sidebar-item mgv-sidebar-slot magaiees-guardian-red-box" title="درع السيادة — غرفة القيادة والسيطرة"><span class="sidebar-icon mgv-shield-icon" style="color:#10b981"><span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;">'+mk('shd','#10b981')+'<span class="mgv-num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:inherit;font-weight:900;font-size:8.5px;line-height:1;padding-top:1px;color:currentColor;">0</span></span></span><span class="sidebar-text" style="font-family:inherit !important;font-weight:900 !important;letter-spacing:0;">درع السيادة</span></a>';
+    var __mgvIsOwnerRole = false;
+    try {
+        var __uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
+        var __rLow = String(__uObj.role || __uObj.userRole || '').toLowerCase();
+        __mgvIsOwnerRole = (__rLow === 'admin' || __rLow === 'super_admin' || __rLow === 'owner' || __rLow === 'مدير' || __rLow === 'المالك' || !!localStorage.getItem('saas_admin_token'));
+    } catch(_e) {}
+    if (__mgvIsOwnerRole && !(window.__saasIsItemHidden && window.__saasIsItemHidden('system-self-audit.php', true))) {
+        nav+='<a href="#" data-href="system-self-audit.php" onclick="if(window.openMagaiesGuardianVault)window.openMagaiesGuardianVault();return false;" class="sidebar-item mgv-sidebar-slot magaiees-guardian-red-box" title="درع السيادة — غرفة القيادة والسيطرة (للمالك فقط)"><span class="sidebar-icon mgv-shield-icon" style="color:#10b981"><span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;">'+mk('shd','#10b981')+'<span class="mgv-num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:inherit;font-weight:900;font-size:8.5px;line-height:1;padding-top:1px;color:currentColor;">0</span></span></span><span class="sidebar-text" style="font-family:inherit !important;font-weight:900 !important;letter-spacing:0;">درع السيادة</span></a>';
+    }
+    // Live SaaS Direct-URL & Protocol Feature Guard
+    try {
+        if (window.__saasPolicyAppliesToMe && window.__saasPolicyAppliesToMe()) {
+            var curFull = p + (window.location.search || '');
+            var blockedPage = window.__saasIsItemHidden(p, true) || window.__saasIsItemHidden(curFull, false) || window.__saasIsItemHidden(p, false);
+            if (blockedPage && p !== 'magaiees_unified_dashboard.php') {
+                window.addEventListener('DOMContentLoaded', function() {
+                    var ov = document.createElement('div');
+                    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.96);display:flex;align-items:center;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+                    ov.innerHTML = '<div style="max-width:460px;padding:30px;border-radius:18px;background:#0f172a;border:2px solid #f43f5e;text-align:center;color:#fff;"><div style="font-size:2.6rem;margin-bottom:10px;">🔒</div><h2 style="margin:0 0 10px;color:#fda4af;">هذه الشاشة مقفلة من الإدارة المركزية</h2><p style="color:#cbd5e1;font-size:0.95rem;margin-bottom:20px;">تم تقييد الوصول لهذه الشاشة وفق سياسة الحوكمة المعتمدة لحسابك.</p><a href="magaiees_unified_dashboard.php" style="display:inline-block;padding:11px 24px;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;text-decoration:none;">العودة للوحة الرئيسية</a></div>';
+                    document.body.appendChild(ov);
+                });
+            }
+            var lockCss = '';
+            if (window.__saasIsFeatureLocked('lock_purchase_delete') && p.indexOf('purchase') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
+            if (window.__saasIsFeatureLocked('lock_sales_delete') && p.indexOf('sales') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
+            if (window.__saasIsFeatureLocked('lock_voucher_delete') && (p.indexOf('cash-payment') !== -1 || p.indexOf('journal') !== -1 || p.indexOf('posting') !== -1)) lockCss += '[onclick*="delete" i],[onclick*="Delete"],[data-action="delete"]{display:none !important;}';
+            if (window.__saasIsFeatureLocked('lock_export_excel')) lockCss += '[onclick*="export" i],[onclick*="Excel" i],[onclick*="CSV" i]{display:none !important;}';
+            if (lockCss) { var st = document.createElement('style'); st.textContent = lockCss; document.head.appendChild(st); }
+        }
+    } catch(_ge) {}
     var html='<aside class="global-sidebar"><div class="sidebar-header"><span class="sidebar-logo-icon"><svg width="24" height="24" fill="none" stroke="#38bdf8" viewBox="0 0 24 24">'+icons.brand+'</svg></span><span class="sidebar-logo-text" style="font-size:0.86rem !important;font-weight:900 !important;letter-spacing:0 !important;">السيطرة (AL-SAYTARA)</span></div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';
     
     function inject(){

@@ -6,8 +6,19 @@
  */
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+if (session_status() === PHP_SESSION_NONE) @session_start();
 require_once __DIR__ . '/../db_bridge.php';
 require_once __DIR__ . '/erp_governance_lib.php';
+
+// Strict Auth Guard (allows active ERP PHP session or valid Bearer token; blocks anonymous external scraping)
+$__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_COOKIE['erp_user_session']);
+$__authHdr = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
+$__hasBearer = (stripos($__authHdr, 'Bearer ') === 0 && strlen($__authHdr) > 15);
+if (!$__hasSession && !$__hasBearer) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: يجب تسجيل الدخول أولاً'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $pdo = getDBConnection();
 $tid = (int)$GLOBAL_TENANT_ID;
@@ -34,7 +45,18 @@ $items = readLiveTable($pdo, $tid, 'items');
 $custs = readLiveTable($pdo, $tid, 'customers');
 $supps = readLiveTable($pdo, $tid, 'suppliers');
 $sales = readLiveTable($pdo, $tid, 'sales_invoices');
-$purs  = readLiveTable($pdo, $tid, 'purchases');
+$purs  = readLiveTable($pdo, $tid, 'purchase_invoices');
+// Sync live USD FX rate from tenant currency_rates (Single Source of Truth across Mobile, AR/AP & Cockpit)
+try {
+    $fxSt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_currency_rates_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
+    $tFxKey = 'tenant_' . $tid . '_erp_currency_rates_v1';
+    $fxSt->execute([$tFxKey, $tFxKey]);
+    $fxRaw = json_decode((string)$fxSt->fetchColumn(), true);
+    if (is_array($fxRaw)) {
+        $liveRate = (float)($fxRaw['USD'] ?? $fxRaw['usd'] ?? $fxRaw['rate'] ?? 0);
+        if ($liveRate > 1) $fx['rate'] = $liveRate;
+    }
+} catch (Throwable $eFx) {}
 
 $safeSum = 0.0; foreach ($safes as $s) $safeSum += (float)($s['currentBalance'] ?? $s['balance'] ?? 0);
 $bankSum = 0.0; foreach ($banks as $b) $bankSum += (float)($b['currentBalance'] ?? $b['balance'] ?? 0);

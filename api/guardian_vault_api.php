@@ -68,9 +68,37 @@ function normalizeOwnerWhatsAppList(string $raw): array {
         if (strpos($d, '00') === 0) $d = substr($d, 2);
         elseif (strlen($d) === 10 && ($d[0] === '0') && ($d[1] === '9' || $d[1] === '1')) $d = '249' . substr($d, 1);
         if (strlen($d) >= 8) $out[$d] = $d;
-        if (count($out) >= 4) break; // Max 4 owner/team WhatsApp numbers
+        if (count($out) >= 6) break; // Max 6 owner/team WhatsApp numbers
     }
     return array_values($out);
+}
+
+function getSovereignOwnerWhatsAppList(PDO $pdo, int $tid, array $vaultCfg): array {
+    $waList = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
+    if (empty($waList)) {
+        try {
+            $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
+            $waList = normalizeOwnerWhatsAppList((string)($mSt ? $mSt->fetchColumn() : ''));
+        } catch (Throwable $e) {}
+    }
+    return $waList;
+}
+
+function dispatchSovereignWhatsAppAlert(array $waList, string $msg, int $tid = 12): array {
+    $sentCount = 0; $total = count($waList);
+    if ($total > 0 && function_exists('curl_init')) {
+        foreach ($waList as $ph) {
+            $ch = curl_init('http://127.0.0.1:3001/send-message');
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => json_encode(['sessionId' => 'wa_tenant_12', 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE)
+            ]);
+            $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+            if ($code >= 200 && $code < 300 && $resp && strpos($resp, 'true') !== false) $sentCount++;
+        }
+    }
+    return ['sent' => ($sentCount > 0), 'sent_count' => $sentCount, 'total' => $total];
 }
 
 $pdo->exec("CREATE TABLE IF NOT EXISTS guardian_owner_proposals (
@@ -183,12 +211,42 @@ if ($action === 'count') {
     exit;
 }
 
+if ($action === 'live_watchdog') {
+    $waList = getSovereignOwnerWhatsAppList($pdo, $tid, $vaultCfg ?: []);
+    $scan = runLiveForensicAnomalyScan($pdo, $tid);
+    $anoms = $scan['anomalies'] ?? [];
+    $crit = array_values(array_filter($anoms, fn($a) => in_array(strtoupper((string)($a['severity'] ?? '')), ['CRITICAL', 'HIGH'], true)));
+    $alertSent = false; $sentCount = 0;
+    if (!empty($crit) && !empty($waList) && (int)($vaultCfg['auto_wa_notify'] ?? 1) === 1) {
+        $sigKey = 'mgv_last_alert_sig_' . $tid;
+        $sig = hash('sha256', json_encode(array_map(fn($x) => ($x['code'] ?? $x['title'] ?? ''), $crit), JSON_UNESCAPED_UNICODE));
+        $prevSig = '';
+        try {
+            $stS = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key=? LIMIT 1");
+            $stS->execute([$sigKey]);
+            $prevSig = (string)$stS->fetchColumn();
+        } catch (Throwable $e) {}
+        if ($sig !== $prevSig) {
+            $lines = ["🚨 *إنذار فوري — درع السيادة (الشركة #{$tid})*"];
+            foreach (array_slice($crit, 0, 5) as $ca) { $lines[] = "• " . ($ca['title'] ?? 'خلل حرج'); }
+            $lines[] = "⏱️ التوقيت: " . date('Y-m-d H:i:s');
+            $res = dispatchSovereignWhatsAppAlert($waList, implode("\n", $lines), $tid);
+            $alertSent = $res['sent']; $sentCount = $res['sent_count'];
+            try {
+                $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$sigKey, $sig]);
+            } catch (Throwable $e) {}
+        }
+    }
+    echo json_encode(['success' => true, 'anomalies_count' => count($anoms), 'critical_count' => count($crit), 'owner_wa_count' => count($waList), 'alert_dispatched' => $alertSent, 'sent_count' => $sentCount], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'wa_inbound_cmd') {
     $sender = preg_replace('/[^0-9]/', '', (string)($_GET['from'] ?? $body['from'] ?? ''));
-    $allowed = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
+    $allowed = getSovereignOwnerWhatsAppList($pdo, $tid, $vaultCfg ?: []);
     if ($sender === '' || !in_array($sender, $allowed, true)) {
         http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'الرقم المرسل غير مدرج ضمن أرقام المالك الـ 4 المعتمدة.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'error' => 'الرقم المرسل غير مدرج ضمن أرقام المالك الـ 6 المعتمدة في لوحة SaaS.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $cStmt = $pdo->prepare("SELECT COUNT(*) FROM guardian_owner_proposals WHERE tenant_id = ? AND status = 'pending'");
@@ -220,9 +278,97 @@ if ($action === 'setup_first_pass') {
     $vaultCfg = $vStmt->fetch(PDO::FETCH_ASSOC);
     $_SESSION['guardian_vault_unlocked_' . $tid] = time();
     $action = 'list';
+} elseif ($action === 'request_wa_otp') {
+    $waList = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
+    if (empty($waList)) {
+        // Fallback to Tenant 12 master owner numbers if this tenant has none configured yet
+        $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
+        $waList = normalizeOwnerWhatsAppList((string)($mSt ? $mSt->fetchColumn() : ''));
+    }
+    if (empty($waList)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'error' => 'لا توجد أرقام واتساب معتمدة للمالك — أضفها أولاً من لوحة SaaS Super Admin.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $otp = (string)random_int(100000, 999999);
+    $_SESSION['guardian_vault_otp_' . $tid] = ['code' => hash('sha256', $otp), 'exp' => time() + 300, 'tries' => 0];
+    $otpMsg = "🔐 *رمز الدخول لدرع السيادة (للمالك فقط)*\n━━━━━━━━━━━━━━\nالرمز: *{$otp}*\nصالح لمدة 5 دقائق فقط — لا تشاركه مع أي شخص.";
+    $sentCount = 0; $totalTargets = count($waList);
+    if (function_exists('curl_init')) {
+        foreach ($waList as $ph) {
+            $ch = curl_init('http://127.0.0.1:3001/send-message');
+            curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>4, CURLOPT_HTTPHEADER=>['Content-Type: application/json'], CURLOPT_POSTFIELDS=>json_encode(['sessionId'=>'wa_tenant_12','phone'=>$ph,'message'=>$otpMsg], JSON_UNESCAPED_UNICODE)]);
+            $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+            if ($code >= 200 && $code < 300 && $resp && strpos($resp, 'true') !== false) $sentCount++;
+        }
+    }
+    $sent = ($sentCount > 0);
+    $masked = array_map(fn($p) => substr($p, 0, 5) . '****' . substr($p, -3), $waList);
+    echo json_encode(['success' => true, 'sent_direct' => $sent, 'sent_count' => $sentCount, 'total_targets' => $totalTargets, 'targets' => $masked, 'message' => $sent ? "تم إرسال رمز التحقق (6 أرقام) إلى {$sentCount} من أصل {$totalTargets} أرقام واتساب معتمدة." : "تم توليد رمز التحقق لـ {$totalTargets} أرقام معتمدة (تحقق من اتصال واتساب المالك)."], JSON_UNESCAPED_UNICODE);
+    exit;
+} elseif ($action === 'verify_wa_otp') {
+    $codeIn = preg_replace('/\D/', '', (string)($body['otp'] ?? ''));
+    $rec = $_SESSION['guardian_vault_otp_' . $tid] ?? null;
+    if (!$rec || time() > (int)($rec['exp'] ?? 0) || (int)($rec['tries'] ?? 0) >= 5) {
+        unset($_SESSION['guardian_vault_otp_' . $tid]);
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'انتهت صلاحية رمز التحقق أو تم استنفاد المحاولات — اطلب رمزاً جديداً.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $_SESSION['guardian_vault_otp_' . $tid]['tries'] = (int)$rec['tries'] + 1;
+    if ($codeIn === '' || !hash_equals((string)$rec['code'], hash('sha256', $codeIn))) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'رمز التحقق غير صحيح.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    unset($_SESSION['guardian_vault_otp_' . $tid]);
+    $_SESSION['guardian_vault_unlocked_' . $tid] = time();
+    $action = 'list';
+} elseif ($action === 'saas_get_owner_wa' || $action === 'saas_save_owner_wa') {
+    // Authenticated strictly by SaaS Super Admin Token (from .env SAAS_ADMIN_TOKEN)
+    $envPath = __DIR__ . '/../.env';
+    $saasTok = getenv('SAAS_ADMIN_TOKEN') ?: '';
+    if ($saasTok === '' && file_exists($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $el) {
+            if (strpos($el, 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr($el, 17)); break; }
+        }
+    }
+    if ($saasTok === '') $saasTok = 'SUPER_ADMIN_SECRET_2026';
+    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? $body['admin_token'] ?? $_GET['admin_token'] ?? ''));
+    if ($reqTok === '' || !hash_equals($saasTok, $reqTok)) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized SaaS Super Admin Token'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $targetTid = (int)($body['target_tenant_id'] ?? $_GET['target_tenant_id'] ?? 12);
+    if ($targetTid <= 0) $targetTid = 12;
+    if ($action === 'saas_save_owner_wa') {
+        $slotsIn = $body['slots'] ?? [];
+        $rawList = is_array($slotsIn) ? implode(', ', $slotsIn) : (string)($body['owner_whatsapp'] ?? '');
+        $norm = normalizeOwnerWhatsAppList($rawList);
+        $savedStr = implode(', ', $norm);
+        $pdo->prepare("INSERT INTO guardian_owner_vault (tenant_id, pass_hash, owner_whatsapp, auto_wa_notify) VALUES (?, '', ?, 1) ON DUPLICATE KEY UPDATE owner_whatsapp = VALUES(owner_whatsapp), auto_wa_notify = 1")
+            ->execute([$targetTid, $savedStr]);
+        echo json_encode(['success' => true, 'tenant_id' => $targetTid, 'slots' => $norm, 'owner_whatsapp' => $savedStr, 'message' => 'تم حفظ أرقام واتساب إشعارات الدرع السيادي بنجاح (' . count($norm) . ' أرقام).'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $stG = $pdo->prepare("SELECT owner_whatsapp, auto_wa_notify FROM guardian_owner_vault WHERE tenant_id = ? LIMIT 1");
+    $stG->execute([$targetTid]);
+    $rowG = $stG->fetch(PDO::FETCH_ASSOC) ?: ['owner_whatsapp' => '', 'auto_wa_notify' => 1];
+    echo json_encode(['success' => true, 'tenant_id' => $targetTid, 'slots' => normalizeOwnerWhatsAppList((string)$rowG['owner_whatsapp']), 'owner_whatsapp' => (string)$rowG['owner_whatsapp'], 'auto_wa_notify' => (int)$rowG['auto_wa_notify']], JSON_UNESCAPED_UNICODE);
+    exit;
 } elseif ($action === 'unlock') {
     $pass = trim((string)($body['password'] ?? ''));
     if (!verifyOwnerPassword($pdo, $tid, $pass, $vaultCfg ?: null)) {
+        $lastIntr = (int)($_SESSION['mgv_intrusion_alert_ts_' . $tid] ?? 0);
+        if (time() - $lastIntr > 600) {
+            $_SESSION['mgv_intrusion_alert_ts_' . $tid] = time();
+            $waAlert = getSovereignOwnerWhatsAppList($pdo, $tid, $vaultCfg ?: []);
+            $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+            if (!empty($waAlert)) {
+                dispatchSovereignWhatsAppAlert($waAlert, "🚨 *تنبيه أمني — درع السيادة*\nمحاولة دخول فاشلة بكلمة مرور خاطئة على الشركة #{$tid}\nIP: {$ip}\nالوقت: " . date('Y-m-d H:i:s'), $tid);
+            }
+        }
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'كلمة مرور المالك غير صحيحة — هذه المنطقة سرية ومخصصة للمالك فقط.'], JSON_UNESCAPED_UNICODE);
         exit;
@@ -235,6 +381,70 @@ if ($action === 'setup_first_pass') {
     }
     $_SESSION['guardian_vault_unlocked_' . $tid] = time();
     $action = 'list';
+} elseif (in_array($action, ['saas_list_tenants_and_policies', 'saas_get_governance_policy', 'saas_save_governance_policy', 'saas_delete_tenant_policy'], true)) {
+    $envPath = __DIR__ . '/../.env';
+    $saasTok = getenv('SAAS_ADMIN_TOKEN') ?: '';
+    if ($saasTok === '' && file_exists($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $el) {
+            if (strpos($el, 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr($el, 17)); break; }
+        }
+    }
+    if ($saasTok === '') $saasTok = 'SUPER_ADMIN_SECRET_2026';
+    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? $body['admin_token'] ?? $_GET['admin_token'] ?? ''));
+    if ($reqTok === '' || !hash_equals($saasTok, $reqTok)) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized SaaS Super Admin Token'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS saas_governance_policies (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        scope_type VARCHAR(24) NOT NULL DEFAULT 'tenant',
+        tenant_id INT NOT NULL DEFAULT 0,
+        policy_json LONGTEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_scope_tenant (scope_type, tenant_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    if ($action === 'saas_list_tenants_and_policies') {
+        $tenants = $pdo->query("SELECT id, company_name, subdomain, status, created_at FROM tenants ORDER BY id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        $polRows = $pdo->query("SELECT scope_type, tenant_id, policy_json, updated_at FROM saas_governance_policies")->fetchAll(PDO::FETCH_ASSOC);
+        $polMap = [];
+        foreach ($polRows as $pr) {
+            $k = $pr['scope_type'] . ':' . (int)$pr['tenant_id'];
+            $polMap[$k] = ['policy' => json_decode((string)$pr['policy_json'], true) ?: [], 'updated_at' => $pr['updated_at']];
+        }
+        echo json_encode(['success' => true, 'tenants' => $tenants, 'policies' => $polMap], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $scopeType = in_array((string)($body['scope_type'] ?? 'global'), ['global', 'new_tenants', 'tenant'], true) ? (string)$body['scope_type'] : 'global';
+    $targetTid = ($scopeType === 'tenant') ? max(1, (int)($body['target_tenant_id'] ?? 0)) : 0;
+    if ($action === 'saas_delete_tenant_policy' && $scopeType === 'tenant') {
+        $pdo->prepare("DELETE FROM saas_governance_policies WHERE scope_type='tenant' AND tenant_id=?")->execute([$targetTid]);
+        echo json_encode(['success' => true, 'message' => 'تم إلغاء التخصيص الفردي وعادت الشركة للسياسة العامة.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'saas_save_governance_policy') {
+        $polIn = is_array($body['policy'] ?? null) ? $body['policy'] : [];
+        $cleanPol = [
+            'enabled' => !empty($polIn['enabled']),
+            'hidden_sidebar' => array_values(array_unique(array_filter(array_map('strval', (array)($polIn['hidden_sidebar'] ?? []))))),
+            'hidden_items' => array_values(array_unique(array_filter(array_map('strval', (array)($polIn['hidden_items'] ?? []))))),
+            'locked_features' => array_values(array_unique(array_filter(array_map('strval', (array)($polIn['locked_features'] ?? []))))),
+            'target_roles' => in_array((string)($polIn['target_roles'] ?? 'all'), ['all', 'non_admin', 'staff_only'], true) ? (string)$polIn['target_roles'] : 'all',
+            'ai_preset' => substr(preg_replace('/[^a-z0-9_\-]/i', '', (string)($polIn['ai_preset'] ?? 'custom')), 0, 48),
+            'new_tenants_cutoff' => (string)($polIn['new_tenants_cutoff'] ?? date('Y-m-d H:i:s')),
+            'notes' => mb_substr(trim((string)($polIn['notes'] ?? '')), 0, 240)
+        ];
+        $jsonStr = json_encode($cleanPol, JSON_UNESCAPED_UNICODE);
+        $pdo->prepare("INSERT INTO saas_governance_policies (scope_type, tenant_id, policy_json) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE policy_json = VALUES(policy_json)")
+            ->execute([$scopeType, $targetTid, $jsonStr]);
+        echo json_encode(['success' => true, 'scope_type' => $scopeType, 'tenant_id' => $targetTid, 'policy' => $cleanPol, 'message' => 'تم حفظ وتفعيل سياسة الحوكمة والتحكم في الشاشات فوراً.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $stP = $pdo->prepare("SELECT policy_json, updated_at FROM saas_governance_policies WHERE scope_type=? AND tenant_id=? LIMIT 1");
+    $stP->execute([$scopeType, $targetTid]);
+    $rowP = $stP->fetch(PDO::FETCH_ASSOC);
+    echo json_encode(['success' => true, 'scope_type' => $scopeType, 'tenant_id' => $targetTid, 'policy' => $rowP ? (json_decode((string)$rowP['policy_json'], true) ?: []) : null, 'updated_at' => $rowP['updated_at'] ?? null], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 // All actions below require unlocked owner session

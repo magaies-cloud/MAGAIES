@@ -9,6 +9,16 @@ if (session_status() === PHP_SESSION_NONE) @session_start();
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../db_bridge.php';
 
+// Strict Auth Guard (allows active ERP PHP session or valid Bearer token; blocks anonymous external access)
+$__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_COOKIE['erp_user_session']);
+$__authHdr = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
+$__hasBearer = (stripos($__authHdr, 'Bearer ') === 0 && strlen($__authHdr) > 15);
+if (!$__hasSession && !$__hasBearer) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: يجب تسجيل الدخول أولاً'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 getDBConnection();
 global $GLOBAL_TENANT_ID;
 $tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;

@@ -1177,7 +1177,8 @@
             const grid = document.getElementById('pf-grid');
             window.__pfDomCache = window.__pfDomCache || {};
             if (!window.__pfDomCache[rawHref]) {
-                const cards = menuConfig.items.map((item, idx) => {
+                const visibleItems = menuConfig.items.filter(item => !(window.__saasIsItemHidden && window.__saasIsItemHidden(item.href, false)));
+                const cards = visibleItems.map((item, idx) => {
                     const card = document.createElement('a');
                     card.href = item.href;
                     card.className = 'pf-bento-card';
@@ -1195,6 +1196,7 @@
                 window.__pfDomCache[rawHref] = cards;
             }
             const cachedCards = window.__pfDomCache[rawHref];
+            if (!cachedCards.length) { hidePanoramicFlyout(false); return; }
             cachedCards.forEach(c => c.classList.remove('pf-hidden-layer'));
             grid.replaceChildren(...cachedCards);
         }

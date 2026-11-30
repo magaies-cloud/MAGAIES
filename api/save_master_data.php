@@ -281,8 +281,8 @@ try {
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
 
-                $stmtCheck = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-                $stmtCheck->execute([$tenant_id, $itemId, $itemId, $itemId]);
+                $stmtCheck = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stmtCheck->execute([$tenant_id, $itemId, $itemId]);
                 $existRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 $existingId = $existRow ? $existRow['id'] : false;
 
@@ -300,11 +300,11 @@ try {
                         if (!empty($prevIt['purchasePrice']) && (empty($data['purchasePrice']) || (float)$data['purchasePrice'] <= 0)) $data['purchasePrice'] = $prevIt['purchasePrice'];
                         $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                     }
-                    $stmtUp = $pdo->prepare("UPDATE items SET item_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$itemId, $itemId, $jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE items SET frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
+                    $stmtUp->execute([$itemId, $jsonData, $existingId]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, item_id, frontend_id, data) VALUES (?, ?, ?, ?)");
-                    $stmtIns->execute([$tenant_id, $itemId, $itemId, $jsonData]);
+                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, frontend_id, data) VALUES (?, ?, ?)");
+                    $stmtIns->execute([$tenant_id, $itemId, $jsonData]);
                 }
             }
             break;
@@ -1378,10 +1378,12 @@ try {
                             $data['currentBalance'] = round((float)$prevA['currentBalance'] + ($newOp - $oldOp), 2);
                         }
                     }
-                    $pdo->prepare("UPDATE accounts SET frontend_id = ?, data = ?, is_deleted = 0, updated_at = NOW() WHERE id = ?")->execute([$aId, json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
+                    $data['deleted'] = 0;
+                    $pdo->prepare("UPDATE accounts SET frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?")->execute([$aId, json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
                 } else {
+                    $data['deleted'] = 0;
                     $data['currentBalance'] = (float)($data['currentBalance'] ?? ($data['openingBalance'] ?? 0));
-                    $pdo->prepare("INSERT INTO accounts (tenant_id, frontend_id, data, is_deleted) VALUES (?, ?, ?, 0)")->execute([$tenant_id, $aId, json_encode($data, JSON_UNESCAPED_UNICODE)]);
+                    $pdo->prepare("INSERT INTO accounts (tenant_id, frontend_id, data) VALUES (?, ?, ?)")->execute([$tenant_id, $aId, json_encode($data, JSON_UNESCAPED_UNICODE)]);
                 }
             }
             break;
