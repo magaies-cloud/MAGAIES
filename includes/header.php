@@ -1308,7 +1308,17 @@ $_hdrAllowedChartPages = [
 ];
 if (in_array($_hdrCurPage, $_hdrAllowedChartPages, true)):
 ?>
-<!-- STRICT 2G LAZY RULE: auto-charts loaded strictly on demand via window.MagaiesLazy.ensureAutoCharts() -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(function() {
+        try {
+            if (window.MagaiesLazy && typeof window.MagaiesLazy.ensureAutoCharts === 'function') {
+                window.MagaiesLazy.ensureAutoCharts().catch(function(){});
+            }
+        } catch(_) {}
+    }, 320);
+});
+</script>
 <?php endif; ?>
 <?php if (basename($_SERVER['PHP_SELF'] ?? '') === 'engineering_tools.php'): ?>
 <script src="js/quran_reciters_data.js?v=<?php echo file_exists(__DIR__ . '/../js/quran_reciters_data.js') ? filemtime(__DIR__ . '/../js/quran_reciters_data.js') : '2027'; ?>" defer></script>

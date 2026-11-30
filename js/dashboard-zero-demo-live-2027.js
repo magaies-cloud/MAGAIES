@@ -8,17 +8,48 @@
     if (window.__DashZeroDemoLiveLoaded) return;
     window.__DashZeroDemoLiveLoaded = true;
 
-    // Compact, crisp readability CSS requested for dashboard radars & debt ledger
+    // Modern 2027 Sovereign AI Bento Card styling + Proportional Heights + Balanced Crisp Readability
     const st = document.createElement('style');
     st.id = 'dash-zero-demo-compact-typography';
     st.textContent = `
-        #dash-top-items-list .inner-box, #dash-forecast-list .inner-box, #dash-partners-radar-list .inner-box, #dash-debt-aging-box .inner-box { padding: 6px 9px !important; gap: 6px !important; align-items: center !important; }
-        #dash-top-items-list span, #dash-forecast-list span, #dash-partners-radar-list span, #dash-debt-aging-box span { font-size: 11.5px !important; line-height: 1.3 !important; white-space: normal !important; overflow: visible !important; text-overflow: unset !important; }
-        #dash-top-items-list strong, #dash-forecast-list strong, #dash-partners-radar-list strong, #dash-debt-aging-box strong { font-size: 11.5px !important; white-space: nowrap !important; }
-        #dash-top-items-list small, #dash-partners-radar-list small, #dash-debt-aging-box small { font-size: 10.5px !important; }
-        #dash-debt-aging-box .dz-debt-meta { display: inline-flex !important; align-items: center !important; gap: 4px !important; margin-right: auto !important; flex-shrink: 0 !important; }
-        .dz-badge { padding: 1px 6px !important; border-radius: 6px !important; font-size: 10.5px !important; font-weight: 800 !important; white-space: nowrap !important; flex-shrink: 0 !important; width: auto !important; }
-        .dz-empty { padding: 12px 10px; text-align: center; color: #94a3b8; font-size: 11.5px; font-weight: 800; border: 1px dashed rgba(148,163,184,0.3); border-radius: 10px; background: rgba(15,23,42,0.35); }
+        #new-unified-dashboard-design .bento-card {
+            border-radius: 20px !important;
+            border: 1.5px solid rgba(56,189,248,0.28) !important;
+            border-top: 3px solid rgba(16,185,129,0.7) !important;
+            box-shadow: 0 14px 36px rgba(2,6,23,0.52), inset 0 1px 0 rgba(255,255,255,0.14) !important;
+            background: linear-gradient(165deg, rgba(11,19,38,0.96) 0%, rgba(5,10,24,0.98) 100%) !important;
+            padding: 14px 16px !important;
+        }
+        html.light-theme #new-unified-dashboard-design .bento-card {
+            background: linear-gradient(155deg, var(--lt-card-1, #fffdf9) 0%, var(--lt-card-2, #f5ead6) 100%) !important;
+            border: 2px solid var(--lt-border, #5c2808) !important;
+            border-top: 4px solid var(--lt-accent, #059669) !important;
+            box-shadow: 0 10px 26px rgba(45,20,5,0.12), inset 0 1px 0 #ffffff !important;
+        }
+        #sec-calm > .bento-card, #sec-global-ai-innovations > .bento-card, #sec-flow > .bento-card, #sec-ops-audit > .bento-card {
+            min-height: 0 !important;
+            height: auto !important;
+            justify-content: flex-start !important;
+            gap: 10px !important;
+        }
+        #dash-top-items-list .inner-box, #dash-forecast-list .inner-box, #dash-partners-radar-list .inner-box, #dash-debt-aging-box .inner-box {
+            padding: 8px 11px !important;
+            gap: 8px !important;
+            align-items: center !important;
+            border-radius: 12px !important;
+        }
+        #dash-top-items-list span, #dash-forecast-list span, #dash-partners-radar-list span, #dash-debt-aging-box span {
+            font-size: 13px !important;
+            line-height: 1.4 !important;
+        }
+        #dash-top-items-list strong, #dash-forecast-list strong, #dash-partners-radar-list strong, #dash-debt-aging-box strong {
+            font-size: 13.5px !important;
+            white-space: nowrap !important;
+        }
+        #dash-debt-aging-box .dz-debt-meta { display: inline-flex !important; align-items: center !important; gap: 6px !important; margin-right: auto !important; flex-shrink: 0 !important; }
+        .dz-badge { padding: 2px 9px !important; border-radius: 8px !important; font-size: 12px !important; font-weight: 800 !important; white-space: nowrap !important; flex-shrink: 0 !important; width: auto !important; }
+        .dz-empty { padding: 14px 12px; text-align: center; color: #cbd5e1; font-size: 13px; font-weight: 800; border: 1.5px dashed rgba(56,189,248,0.35); border-radius: 12px; background: rgba(15,23,42,0.45); }
+        html.light-theme .dz-empty { color: #1e293b; background: rgba(255,255,255,0.75); border-color: var(--lt-border, #5c2808); }
     `;
     document.head.appendChild(st);
 

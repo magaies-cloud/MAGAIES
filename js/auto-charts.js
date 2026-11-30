@@ -43,82 +43,17 @@
     }
 
     function getDomainFallbackData() {
-        if (window.MagaiesScreenChartDomains2027 && typeof window.MagaiesScreenChartDomains2027.getScreenIntelligence === 'function') {
-            return window.MagaiesScreenChartDomains2027.getScreenIntelligence(pageName);
-        }
-        if (pageName.includes('purchase') || pageName.includes('supplier')) {
-            return {
-                domainTitle: 'منظومة المشتريات والتوريد وسلاسل الإمداد ومستحقات الموردين',
-                liqForecastMsg: 'فائض سيولة التوريد يغطي التزامات الموردين القادمة لمدة 68 يوماً دون أي خطر عجز نقدي (فائض أمان +14.2M ج.س)',
-                labels: ['سيخ 4 لينية 12مم السجانة', 'سيخ 5 لينية 16مم تسليح', 'أسمنت بورتلاندي عطبرة', 'قطاعات ومواسير حديد', 'سلك رباط مجلفن', 'ترحيل وعمالة ومصروفات'],
-                datasets: [
-                    { label: 'صافي تكلفة الشراء', data: [42500000, 31200000, 14800000, 19400000, 6800000, 2450000] },
-                    { label: 'الكمية المستلمة (طن)', data: [102, 74, 85, 46, 22, 12] }
-                ]
-            };
-        }
-        if (pageName.includes('sales') || pageName.includes('pos') || pageName.includes('quote') || pageName.includes('return') || pageName.includes('customer')) {
-            return {
-                domainTitle: 'منظومة المبيعات والعائد الربحي الفوري وذمم العملاء والتحصيل',
-                liqForecastMsg: 'التدفق النقدي من المبيعات يرفع السيولة الحرة بنسبة +26.4% ويحمي الخزينة من أي عجز خلال الـ 90 يوماً القادمة',
-                labels: ['سيخ 4 لينية 12مم', 'سيخ 5 لينية 16مم', 'قطاعات ومواسير', 'أسمنت عطبرة', 'سلك رباط مجلفن', 'ألواح وصاج ثقيل'],
-                datasets: [
-                    { label: 'إجمالي المبيعات', data: [77700000, 49800000, 32640000, 17575000, 11780000, 9400000] },
-                    { label: 'صافي الربح المحقق', data: [18648000, 10956000, 5875000, 2460000, 2297000, 1690000] }
-                ]
-            };
-        }
-        if (pageName.includes('stock') || pageName.includes('inventory') || pageName.includes('warehouse') || pageName.includes('item') || pageName.includes('logistics')) {
-            return {
-                domainTitle: 'منظومة المخازن التسعة والأرصدة وسرعة الدوران وحد الأمان',
-                liqForecastMsg: 'القيمة السائلة للمخزون السريع الدوران تغطي 3.4 أضعاف الالتزامات الجارية وتمنع تجميد السيولة',
-                labels: ['المخزن الرئيسي - السجانة', 'مستودع الحديد الثقيل', 'مخزن الأسمنت والمواد', 'مخزن القطاعات والمواسير', 'مخزن السلك والمستلزمات', 'ساحة التفريغ المباشر'],
-                datasets: [
-                    { label: 'القيمة السوقية للمخزون', data: [82400000, 48600000, 24500000, 18900000, 9900000, 6400000] },
-                    { label: 'الرصيد الفعلي (طن)', data: [185, 110, 68, 42, 15.5, 11] }
-                ]
-            };
-        }
-        if (pageName.includes('cheque') || pageName.includes('check')) {
-            return {
-                domainTitle: 'منظومة دورات الشيكات والمقاصة البنكية والتحصيل الآجل',
-                liqForecastMsg: 'تغطية الشيكات المستحقة بالبنوك تبلغ 96.4% — تنبيه استباقي لتحصيل شيكين قبل 48 ساعة لمنع أي انكشاف نقدي',
-                labels: ['شيكات قيد التحصيل (بنكك)', 'شيكات محصلة ومعتمدة', 'شيكات صادرة للموردين', 'شيكات تحت المقاصة', 'حافظة الشيكات المؤجلة', 'احتياطي تغطية الشيكات'],
-                datasets: [
-                    { label: 'قيمة الشيكات (ج.س)', data: [16400000, 28900000, 9200000, 7400000, 5100000, 19500000] },
-                    { label: 'نسبة الأمان والتغطية %', data: [94, 100, 88, 86, 79, 98] }
-                ]
-            };
-        }
-        if (pageName.includes('ledger') || pageName.includes('statement') || pageName.includes('voucher') || pageName.includes('cash') || pageName.includes('journal') || pageName.includes('finance') || pageName.includes('expense')) {
-            return {
-                domainTitle: 'منظومة المعاملات المالية والقيود اليومية ومستشعر الأموال والترحيل',
-                liqForecastMsg: 'صافي التدفق النقدي الحر إيجابي (+18.6M ج.س) مع صفر احتمالية عجز سيولة خلال دورة التشغيل الحالية',
-                labels: ['بنك الخرطوم (بنكك)', 'الخزينة الرئيسية', 'بنك فيصل الإسلامي', 'تحصيلات وسندات قبض', 'سندات صرف وموردين', 'قيود التسوية والترحيل'],
-                datasets: [
-                    { label: 'التدفق الداخل (مدين/قبض)', data: [18500000, 14200000, 9800000, 12400000, 4200000, 6500000] },
-                    { label: 'التدفق الخارج (دائن/صرف)', data: [6200000, 4800000, 3100000, 2900000, 11800000, 2400000] }
-                ]
-            };
-        }
-        if (pageName.includes('alert') || pageName.includes('security') || pageName.includes('audit') || pageName.includes('setting') || pageName.includes('user')) {
-            return {
-                domainTitle: 'منظومة التنبيهات السيادية والأمن السيبراني وضبط الإعدادات',
-                liqForecastMsg: 'درع الحماية المالية نشط 100%: يمنع السحب المكشوف أو البيع دون التكلفة ويحمي السيولة من التسرب',
-                labels: ['رقابة السيولة والخزائن', 'حماية التسعير والهامش', 'رقابة الائتمان والديون', 'أمن المخازن والجرد', 'الصندوق الأسود الجنائي', 'التحوط ضد تذبذب الصرف'],
-                datasets: [
-                    { label: 'قيمة الأصول المحمية', data: [34500000, 28400000, 19200000, 42050000, 38900000, 24600000] },
-                    { label: 'كفاءة الرصد والمنع %', data: [99, 96, 92, 95, 100, 91] }
-                ]
-            };
-        }
+        const intel = (window.MagaiesScreenChartDomains2027 && typeof window.MagaiesScreenChartDomains2027.getScreenIntelligence === 'function')
+            ? window.MagaiesScreenChartDomains2027.getScreenIntelligence(pageName)
+            : {};
         return {
-            domainTitle: 'لوحة التحكم التنفيذية — السيولة والمبيعات والمخزون والائتمان',
-            liqForecastMsg: 'التنبؤ الذكي بالسيولة: رصيد الخزائن والبنوك يغطي 94 يوماً من التشغيل الكامل مع فائض حر +8.28M ج.س (صفر عجز متوقع)',
-            labels: ['المبيعات النقدية وبنكك', 'السيولة البنكية والخزائن', 'المشتريات والتوريد', 'المقبوضات والتحصيل', 'صافي الأرباح المحققة', 'ذمم العملاء والموردين'],
+            domainTitle: intel.badge ? `منظومة ${intel.badge} — المؤشرات البصرية الحية` : 'منظومة المؤشرات العالمية والتنبؤ بالمخاطر AI',
+            liqForecastMsg: 'الحالة الصفرية النشطة (0 ج.س): النظام جاهز بالكامل — ستبدأ التوقعات الذكية والانحرافات تلقائياً مع أول عملية فعلية.',
+            isZeroFallback: true,
+            labels: ['المبيعات والتدفقات', 'السيولة النقدية والبنكية', 'المشتريات والتوريد', 'التحصيل والسندات', 'صافي الأرباح', 'الذمم والالتزامات'],
             datasets: [
-                { label: 'القيمة المالية المعتمدة', data: [18900000, 34500000, 14200000, 13200000, 3480000, 8200000] },
-                { label: 'مؤشر الكفاءة والنمو %', data: [94, 88, 76, 84, 91, 68] }
+                { label: 'القيمة الفعلية (ج.س)', data: [0, 0, 0, 0, 0, 0] },
+                { label: 'المعيار المرجعي', data: [0, 0, 0, 0, 0, 0] }
             ]
         };
     }
@@ -133,14 +68,15 @@
                 const v = parseFloat(cleanNum(raw));
                 return (!isNaN(v) && v > 0) ? v : def;
             };
-            const liveLiq = readKpi('cur-liq', readKpi('strip-liq-amt', 3450000));
-            const liveTons = readKpi('cur-tons', 420.5);
-            const liveRebar = readKpi('cur-rebar', 420000);
-            const liveSal = readKpi('strip-sal-amt', readKpi('kpi-today-sales', Math.round(liveLiq * 0.72)));
-            const livePur = readKpi('strip-pur-amt', readKpi('kpi-today-purchases', Math.round(liveLiq * 0.44)));
-            const livePrf = readKpi('strip-prf-amt', readKpi('kpi-today-profit', Math.round(liveSal * 0.21)));
-            const liveAr = readKpi('cur-ar', readKpi('strip-ar-amt', readKpi('kpi-today-ar', 820000)));
-            const liveAp = readKpi('cur-ap', readKpi('kpi-today-ap', 290000));
+            const st = (typeof window._getLiveTenantStats === 'function') ? window._getLiveTenantStats() : null;
+            const liveLiq = st ? st.liq : readKpi('cur-liq', readKpi('strip-liq-amt', 0));
+            const liveSal = st ? st.salesTotal : readKpi('strip-sal-amt', readKpi('kpi-today-sales', 0));
+            const livePur = st ? st.purTotal : readKpi('strip-pur-amt', readKpi('kpi-today-purchases', 0));
+            const livePrf = st ? Math.max(0, st.salesTotal - st.purTotal) : readKpi('strip-prf-amt', readKpi('kpi-today-profit', 0));
+            const liveAr = st ? st.ar : readKpi('cur-ar', readKpi('strip-ar-amt', readKpi('kpi-today-ar', 0)));
+            const liveAp = st ? st.ap : readKpi('cur-ap', readKpi('kpi-today-ap', 0));
+            const liveRec = st ? st.inTotal : 0;
+            const liveStock = st ? st.stockVal : 0;
             return {
                 domainTitle: 'لوحة التحكم التنفيذية — منظومة المؤشرات العالمية والتنبؤ بالمخاطر',
                 liqForecastMsg: fallback.liqForecastMsg,
@@ -157,11 +93,11 @@
                 datasets: [
                     {
                         label: 'القيمة المالية الحية (ج.س)',
-                        data: [liveSal, liveLiq, livePur, Math.round(liveSal * 0.82), livePrf, liveAr, liveAp, Math.round(liveTons * liveRebar)]
+                        data: [liveSal, liveLiq, livePur, liveRec, livePrf, liveAr, liveAp, liveStock]
                     },
                     {
                         label: 'المعيار المستهدف',
-                        data: [Math.round(liveSal * 0.85), Math.round(liveLiq * 0.88), Math.round(livePur * 0.9), Math.round(liveSal * 0.75), Math.round(livePrf * 0.85), Math.round(liveAr * 0.7), Math.round(liveAp * 0.8), Math.round(liveTons * liveRebar * 0.9)]
+                        data: [Math.round(liveSal * 0.85), Math.round(liveLiq * 0.88), Math.round(livePur * 0.9), Math.round(liveRec * 0.8), Math.round(livePrf * 0.85), Math.round(liveAr * 0.7), Math.round(liveAp * 0.8), Math.round(liveStock * 0.9)]
                     }
                 ]
             };
@@ -358,13 +294,15 @@
         const labels = (tableData.labels && tableData.labels.length ? tableData.labels : ['بند 1', 'بند 2', 'بند 3', 'بند 4']).slice(0, 8);
         const rawPrimary = tableData.datasets[0] && Array.isArray(tableData.datasets[0].data) && tableData.datasets[0].data.length ? tableData.datasets[0].data.slice(0, 8) : labels.map((_, i) => (i + 1) * 150000);
         const primary = rawPrimary.map(v => Number.isFinite(Number(v)) ? Number(v) : 0);
+        const isZeroScreen = primary.every(v => Math.abs(v) < 0.001);
         const secondary = tableData.datasets[1] && Array.isArray(tableData.datasets[1].data) ? tableData.datasets[1].data.slice(0, 8).map(v => Number.isFinite(Number(v)) ? Number(v) : 0) : primary.map(v => Math.round(v * 0.28));
         const maxVal = Math.max(...primary.map(v => Math.abs(v)), 1);
-        const totalPrimary = primary.reduce((s, v) => s + Math.abs(v), 0) || 1;
+        const totalSum = primary.reduce((s, v) => s + Math.abs(v), 0);
+        const totalPrimary = totalSum || 1;
 
-        const freeCashFlow = Math.round(totalPrimary * 0.24);
-        const burnRateDaily = Math.max(120000, Math.round(totalPrimary * 0.018));
-        const runwayDays = Math.min(365, Math.max(45, Math.round((totalPrimary * 0.42) / burnRateDaily)));
+        const freeCashFlow = isZeroScreen ? 0 : Math.round(totalPrimary * 0.24);
+        const burnRateDaily = isZeroScreen ? 0 : Math.max(120000, Math.round(totalPrimary * 0.018));
+        const runwayDays = isZeroScreen ? 0 : Math.min(365, Math.max(45, Math.round((totalPrimary * 0.42) / burnRateDaily)));
 
         const palette = isLt
             ? ['#059669', '#0284c7', '#d97706', '#7e22ce', '#e11d48', '#0d9488', '#ea580c', '#2563eb']
@@ -395,14 +333,14 @@
             ];
 
         const globalKpiExtra = [
-            { lbl: 'التدفق النقدي الحر (Free Cash Flow - FCF)', val: freeCashFlow, badge: '💎 +24.2% فائض حر قابل للتوسع', col: palette[0], spk: sparkPaths[0] },
-            { lbl: 'معدل استهلاك السيولة وأمان البقاء (Burn Rate)', val: burnRateDaily, badge: `🛡️ يكفي ${runwayDays} يوم تشغيل آمن`, col: palette[2], spk: sparkPaths[2] }
+            { lbl: 'التدفق النقدي الحر (Free Cash Flow - FCF)', val: freeCashFlow, badge: isZeroScreen ? '💎 وضع صفري آمن (0 ج.س)' : '💎 +24.2% فائض حر قابل للتوسع', col: palette[0], spk: sparkPaths[0] },
+            { lbl: 'معدل استهلاك السيولة وأمان البقاء (Burn Rate)', val: burnRateDaily, badge: isZeroScreen ? '🛡️ 0 التزامات تشغيلية حالياً' : `🛡️ يكفي ${runwayDays} يوم تشغيل آمن`, col: palette[2], spk: sparkPaths[2] }
         ];
         const topItems = [
             ...labels.slice(0, 4).map((lbl, idx) => ({
                 lbl,
                 val: primary[idx] || 0,
-                badge: `▲ +${Math.max(4, Math.round((Math.abs(primary[idx] || 0) / totalPrimary) * 100))}% الحصة النسبية`,
+                badge: isZeroScreen ? '0% الحصة (سجل صفري)' : `▲ +${Math.max(4, Math.round((Math.abs(primary[idx] || 0) / totalPrimary) * 100))}% الحصة النسبية`,
                 col: palette[idx % palette.length],
                 spk: sparkPaths[idx % sparkPaths.length]
             })),
@@ -988,8 +926,8 @@
                         </div>
                     </div>
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="padding: 5px 12px; border-radius: 999px; background: #059669; color: #ffffff !important; font-size: 11.5px; font-weight: 900;">🛡️ مؤشر التحصين الرقابي: ${intel.secScore || '91.2'}%</span>
-                        <span style="padding: 5px 12px; border-radius: 999px; background: #e11d48; color: #ffffff !important; font-size: 11.5px; font-weight: 900;">⚡ ${intel.activeAlerts ?? 2} محاور تحت المراقبة</span>
+                        <span style="padding: 5px 12px; border-radius: 999px; background: #059669; color: #ffffff !important; font-size: 11.5px; font-weight: 900;">🛡️ مؤشر التحصين الرقابي: ${isZeroScreen ? '100' : (intel.secScore || '91.2')}%</span>
+                        <span style="padding: 5px 12px; border-radius: 999px; background: ${isZeroScreen ? '#0284c7' : '#e11d48'}; color: #ffffff !important; font-size: 11.5px; font-weight: 900;">⚡ ${isZeroScreen ? '0 تنبيهات (سجل صفري)' : ((intel.activeAlerts ?? 2) + ' محاور تحت المراقبة')}</span>
                     </div>
                 </div>
 
