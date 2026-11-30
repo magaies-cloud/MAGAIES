@@ -495,8 +495,8 @@ class WhatsAppClient {
                                 this.messageCache.delete(oldestKey);
                             }
 
-                            // Skip only disconnected/placeholder 'default' session; allow Borsa handler on active sessions before strict accounting gate
-                            if (this.userId === 'default' || this.userId === 'default-saas-admin') {
+                            // Allow Boursa Al-Saytara handler on SaaS OTP WhatsApp (default-saas-admin) & tenant sessions; line 673 still blocks company receipt/statement bots on SaaS session
+                            if (this.userId === 'default') {
                                 continue;
                             }
 

@@ -18,7 +18,7 @@ require_once __DIR__ . '/erp_governance_lib.php';
 
 $pdo = getDBConnection();
 $tenantId = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : (int)$GLOBAL_TENANT_ID;
-if (!$tenantId) $tenantId = 12;
+if ($tenantId <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
 $auth = resolveAuthenticatedErpActor($pdo, $tenantId);
 if (empty($auth['authenticated'])) {
     http_response_code(401);

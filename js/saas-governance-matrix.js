@@ -165,6 +165,7 @@
     ];
 
     const PROTOCOL_LOCKS = [
+        { id: 'hide_bourse_ticker', label: '🏛️ إخفاء شريط «بورصة السيطرة التجارية»', desc: 'يخفي شريط وزر بورصة السيطرة بالكامل من هذه الشركة (الافتراضي: ظاهر للكل)' },
         { id: 'lock_purchase_delete', label: '🔒 قفل مسح/حذف فواتير المشتريات', desc: 'يمنع حذف فواتير المشتريات ويخفي زر الحذف' },
         { id: 'lock_sales_delete', label: '🔒 قفل مسح/حذف فواتير المبيعات', desc: 'يمنع حذف فواتير المبيعات نهائياً' },
         { id: 'lock_voucher_delete', label: '🔒 قفل حذف السندات والقيود المالية', desc: 'يحظر حذف سندات القبض والصرف والقيود' },
@@ -241,6 +242,11 @@
         if (enEl) enEl.checked = !!p.enabled;
         if (roleEl) roleEl.value = p.target_roles || 'all';
         if (notesEl) notesEl.value = p.notes || '';
+        const bTop = document.getElementById('sgov-show-bourse-top');
+        const bLbl = document.getElementById('sgov-show-bourse-lbl');
+        const bVisible = !lf.has('hide_bourse_ticker');
+        if (bTop) bTop.checked = bVisible;
+        if (bLbl) { bLbl.textContent = bVisible ? '✅ إظهار شريط البورصة' : '🙈 إخفاء شريط البورصة'; bLbl.style.color = bVisible ? '#a7f3d0' : '#fda4af'; }
 
         const totalSub = MENU_TREE.reduce((a, m) => a + m.items.length, 0);
         const shownSb = MENU_TREE.length - hs.size;
@@ -352,6 +358,14 @@
         onTenantChange(val) {
             state.tenantId = Number(val) || 0;
             state.cur = getPolicyForCurrentScope();
+            renderTree();
+        },
+        toggleBourseTop(showIt) {
+            if (!state.cur) return;
+            const set = new Set(state.cur.locked_features || []);
+            if (showIt) set.delete('hide_bourse_ticker'); else set.add('hide_bourse_ticker');
+            state.cur.locked_features = Array.from(set);
+            state.cur.enabled = true;
             renderTree();
         },
         toggleGroup(modHref, showAll) {

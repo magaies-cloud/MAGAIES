@@ -861,7 +861,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 const el = document.getElementById(`otp-${i}`);
                 if (el) code += el.value.trim();
             }
-            return code;
+            return code.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/\D/g, '');
         }
 
         let otpInterval;

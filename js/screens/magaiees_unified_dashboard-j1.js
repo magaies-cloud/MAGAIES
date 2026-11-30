@@ -94,16 +94,37 @@
                     if (rebarUnitEl) rebarUnitEl.innerText = unit;
 
                     const activeScope = window._currentDashScope || 'today';
-                    const salesRaw = { today: 1890000, week: 9450000, month: 38200000, all: 142000000 };
-                    const profitRaw = { today: 348000, week: 1740000, month: 7120000, all: 26400000 };
-                    document.getElementById('main-sales').innerHTML = window._fmtDualSub(salesRaw[activeScope] || 1890000, '', 'text-sky-400');
-                    document.getElementById('main-profit').innerHTML = window._fmtDualSub(profitRaw[activeScope] || 348000, '+', 'text-emerald-300');
+                    const _rdLive = k => {
+                        try {
+                            const tid = localStorage.getItem('currentTenantId') || '';
+                            const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]';
+                            const arr = JSON.parse(raw);
+                            return Array.isArray(arr) ? arr.filter(x => x && !x.deleted && !x.isDeleted) : [];
+                        } catch(_) { return []; }
+                    };
+                    const _liveSales = _rdLive('erp_sales_invoices_v1');
+                    const _livePurs = _rdLive('erp_purchase_invoices_v1');
+                    const _sumInv = (arr) => arr.reduce((s, inv) => {
+                        const t = parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0;
+                        const isU = (inv.currency === 'USD' || inv.currency === '$');
+                        const r = parseFloat(inv.exchangeRate) || usd || 1;
+                        return s + (isU ? t * r : t);
+                    }, 0);
+                    const realSalesTotal = _sumInv(_liveSales);
+                    const realPurTotal = _sumInv(_livePurs);
+                    const realProfitTotal = Math.max(0, realSalesTotal - realPurTotal);
+                    const _liveRec = [..._rdLive('erp_receipts_v1'), ..._rdLive('erp_single_receipts_v1')];
+                    const _livePay = [..._rdLive('erp_payments_v1'), ..._rdLive('erp_single_payments_v1')];
+                    const realInTotal = _liveRec.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const realOutTotal = _livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    document.getElementById('main-sales').innerHTML = window._fmtDualSub(realSalesTotal, '', 'text-sky-400');
+                    document.getElementById('main-profit').innerHTML = window._fmtDualSub(realProfitTotal, realProfitTotal > 0 ? '+' : '', 'text-emerald-300');
 
                     calcSajanaWeights();
                     const cfInEl = document.getElementById('cf-in-val');
-                    if (cfInEl) cfInEl.innerText = '+' + Math.round(1320000 / factor).toLocaleString() + ' ' + unit;
+                    if (cfInEl) cfInEl.innerText = '+' + Math.round(realInTotal / factor).toLocaleString() + ' ' + unit;
                     const cfOutEl = document.getElementById('cf-out-val');
-                    if (cfOutEl) cfOutEl.innerText = '-' + Math.round(410000 / factor).toLocaleString() + ' ' + unit;
+                    if (cfOutEl) cfOutEl.innerText = '-' + Math.round(realOutTotal / factor).toLocaleString() + ' ' + unit;
                     const nwEl = document.getElementById('net-worth-val');
                     if (nwEl) nwEl.innerText = Math.round((liq + ar - ap) / factor).toLocaleString() + ' ' + unit;
                     document.querySelectorAll('#radar-feed [data-sdg]').forEach(el => {
@@ -883,18 +904,28 @@
                         });
                     }
                     if (typeof window.updateCalmPulseBadge === 'function') setTimeout(window.updateCalmPulseBadge, 50);
-                    const rdArr = k => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a.filter(x => x && !x.deleted) : []; } catch (_) { return []; } };
+                    const rdArr = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]'; const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch (_) { return []; } };
                     const liveSafes = rdArr('erp_safes_v1'), liveBanks = rdArr('erp_banks_v1'), liveCusts = rdArr('erp_customers_v1'), liveSups = rdArr('erp_suppliers_v1');
+                    const liveSales = rdArr('erp_sales_invoices_v1'), livePurs = rdArr('erp_purchase_invoices_v1'), liveItems = rdArr('erp_items_v1');
+                    const liveRec = [...rdArr('erp_receipts_v1'), ...rdArr('erp_single_receipts_v1')];
+                    const livePay = [...rdArr('erp_payments_v1'), ...rdArr('erp_single_payments_v1')];
+                    const sumInv = arr => arr.reduce((s, inv) => { const t = parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0; const isU = (inv.currency === 'USD' || inv.currency === '$'); const r = parseFloat(inv.exchangeRate) || usd || 1; return s + (isU ? t * r : t); }, 0);
                     const liveLiqSum = [...liveSafes, ...liveBanks].reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usd : 1)), 0);
                     const liveArSum = liveCusts.reduce((s, c) => s + Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0), 0);
                     const liveApSum = liveSups.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
-                    const effLiq = liveLiqSum > 0 ? liveLiqSum : (3450000 * (1 + (p.mult - 1) * 0.08));
+                    const liveSalSum = sumInv(liveSales);
+                    const livePurSum = sumInv(livePurs);
+                    const liveStockVal = liveItems.reduce((s, it) => s + ((parseFloat(it.quantity ?? it.qty ?? it.stock ?? 0) || 0) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? 0) || 0)), 0);
+                    const liveInSum = liveRec.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const liveOutSum = livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const liveExpSum = livePay.filter(v => String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف')).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const effLiq = liveLiqSum; // Zero-Demo Policy: NEVER inject fake 3,450,000 when tenant balance is 0!
                     const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
-                    setHtml('strip-sal-amt', m(1890000 * p.mult));
-                    setHtml('strip-pur-amt', m(1420000 * p.mult));
+                    setHtml('strip-sal-amt', m(liveSalSum));
+                    setHtml('strip-pur-amt', m(livePurSum));
                     const liqEl = document.getElementById('strip-liq-amt'); if (liqEl) liqEl.setAttribute('data-sdg', String(Math.round(effLiq)));
                     setHtml('strip-liq-amt', m(effLiq));
-                    const prfVal = Math.round(348000 * p.mult);
+                    const prfVal = Math.round(liveSalSum - livePurSum);
                     const prfLbl = document.getElementById('strip-prf-lbl');
                     const prfAmt = document.getElementById('strip-prf-amt');
                     if (prfLbl && prfAmt) {
@@ -902,7 +933,7 @@
                             prfLbl.innerText = 'الأرباح:';
                             prfAmt.className = 'exec-jewel-val text-emerald-400';
                             prfAmt.style.cssText = 'color:#4ade80!important;-webkit-text-fill-color:#4ade80!important;';
-                            prfAmt.innerHTML = '+' + m(prfVal);
+                            prfAmt.innerHTML = (prfVal > 0 ? '+' : '') + m(prfVal);
                         } else {
                             prfLbl.innerText = 'الخسائر:';
                             prfAmt.className = 'exec-jewel-val text-rose-400';
@@ -910,13 +941,13 @@
                             prfAmt.innerHTML = '-' + m(Math.abs(prfVal));
                         }
                     }
-                    setHtml('strip-exp-amt', m(42000 * p.mult));
-                    setHtml('stock-mkt-val', `${(((p.mktSdg / factor) / 1000000).toFixed(1))}M ${uTag}`);
-                    setHtml('strip-in-amt', '+' + m(1320000 * p.mult));
-                    setHtml('strip-out-amt', '-' + m(368000 * p.mult));
-                    const apEl = document.getElementById('strip-ap-amt'); if (apEl && liveApSum > 0) apEl.setAttribute('data-sdg', String(Math.round(liveApSum)));
-                    setHtml('strip-ap-amt', m(liveApSum > 0 ? liveApSum : p.apSdg));
-                    setHtml('strip-ar-amt', m(liveArSum > 0 ? liveArSum : p.arSdg));
+                    setHtml('strip-exp-amt', m(liveExpSum));
+                    setHtml('stock-mkt-val', liveStockVal >= 1000000 ? `${(((liveStockVal / factor) / 1000000).toFixed(1))}M ${uTag}` : m(liveStockVal));
+                    setHtml('strip-in-amt', (liveInSum > 0 ? '+' : '') + m(liveInSum));
+                    setHtml('strip-out-amt', (liveOutSum > 0 ? '-' : '') + m(liveOutSum));
+                    const apEl = document.getElementById('strip-ap-amt'); if (apEl) apEl.setAttribute('data-sdg', String(Math.round(liveApSum)));
+                    setHtml('strip-ap-amt', m(liveApSum));
+                    setHtml('strip-ar-amt', m(liveArSum));
                     if (!skipScopeSync) {
                         const liqMap = ['day', 'week', 'week', 'month', 'year', 'year', 'year', 'year'];
                         window._liqPeriod = liqMap[window._execSumPeriodIdx] || 'day';
@@ -966,25 +997,32 @@
                     const mainEl = document.getElementById('main-liquidity');
                     const bdgEl = document.getElementById('dash-liq-card-badge');
                     if (!box) return;
+                    const rdLive = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]'; const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch(_) { return []; } };
+                    const usdRate = parseFloat(document.getElementById('cur-usd')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 12000;
+                    const safesList = rdLive('erp_safes_v1'), banksList = rdLive('erp_banks_v1'), checksList = rdLive('erp_checks_v1');
+                    const calcBal = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usdRate : 1)), 0);
+                    const realCash = calcBal(safesList);
+                    const realBanks = calcBal(banksList);
+                    const realLiq = realCash + realBanks;
+                    const realChecksIn = checksList.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
+                    const realChecksOut = checksList.filter(c => c.type === 'out' || c.direction === 'out').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
                     const p = window._liqPeriod || 'day';
-                    const mult = { day: 1, week: 2.4, month: 6.8, year: 34 }[p] || 1;
-                    const pLbl = { day: 'اليوم', week: 'الأسبوع', month: 'الشهر', year: 'السنة' }[p];
-                    const gLbl = { day: 'نمو +12.4% ▲', week: 'نمو +18.2% ▲', month: 'نمو +24.6% ▲', year: 'نمو +38.5% ▲' }[p];
-                    const covRatio = { day: '15.9x آمن ✓', week: '11.8x آمن ✓', month: '9.4x آمن ✓', year: '12.6x آمن ✓' }[p];
-                    if (bdgEl) bdgEl.innerText = gLbl;
-                    if (mainEl) mainEl.innerHTML = typeof window._fmtDualHero === 'function' ? window._fmtDualHero(Math.round(3450000 * mult), 'text-emerald-400') : `${m(Math.round(3450000 * mult))}`;
+                    const pLbl = { day: 'اليوم', week: 'الأسبوع', month: 'الشهر', year: 'السنة' }[p] || 'اليوم';
+                    if (bdgEl) bdgEl.innerText = realLiq > 0 ? 'رصيد فعلي ✓' : 'بداية نظيفة (0)';
+                    if (mainEl) mainEl.innerHTML = typeof window._fmtDualHero === 'function' ? window._fmtDualHero(Math.round(realLiq), 'text-emerald-400') : `${m(Math.round(realLiq))}`;
                     if (mode === 'banks') {
-                        if (sub) sub.innerText = `🏦 توزيع السيولة البنكية (${pLbl}) • اضغط (+) أو (📊) لعرض كل البنوك والخزائن`;
-                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🏦 بنك الخرطوم:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round(1250000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🏦 فيصل وأم درمان:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round(750000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الخزنة والفرع:</span><strong class="text-emerald-300 text-sm font-extrabold">${m(Math.round(1450000 * mult))}</strong></div>`;
+                        if (sub) sub.innerText = `🏦 توزيع السيولة البنكية الحقيقية (${pLbl}) • ${banksList.length} بنوك / ${safesList.length} خزن`;
+                        const topBanks = banksList.slice(0, 2).map(b => `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🏦 ${b.name || 'بنك'}:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round((parseFloat(b.currentBalance ?? b.balance ?? 0) || 0) * ((b.currency && b.currency !== 'SDG') ? usdRate : 1)))}</strong></div>`).join('');
+                        box.innerHTML = (topBanks || `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🏦 البنوك:</span><strong class="text-sky-300 text-sm font-extrabold">${m(0)}</strong></div>`) + `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الخزن والصناديق:</span><strong class="text-emerald-300 text-sm font-extrabold">${m(Math.round(realCash))}</strong></div>`;
                     } else if (mode === 'coverage') {
-                        if (sub) sub.innerText = `🛡️ كفاية السيولة لتغطية الشيكات الصادرة والتزامات الموردين خلال (${pLbl}): ${covRatio}`;
-                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🟢 شيكات واردة:</span><strong class="text-emerald-300 text-sm font-extrabold">${m(Math.round(4250000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🔴 شيكات صادرة:</span><strong class="text-rose-400 text-sm font-extrabold">${m(Math.round(266000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🛡️ نسبة التغطية:</span><strong class="text-amber-300 text-sm font-extrabold">${covRatio}</strong></div>`;
+                        if (sub) sub.innerText = `🛡️ كفاية السيولة الحقيقية لتغطية الشيكات خلال (${pLbl})`;
+                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🟢 شيكات واردة:</span><strong class="text-emerald-300 text-sm font-extrabold">${m(Math.round(realChecksIn))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🔴 شيكات صادرة:</span><strong class="text-rose-400 text-sm font-extrabold">${m(Math.round(realChecksOut))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🛡️ السيولة الصافية:</span><strong class="text-amber-300 text-sm font-extrabold">${m(Math.round(realLiq))}</strong></div>`;
                     } else if (mode === 'ai_cash') {
-                        if (sub) sub.innerText = `🤖 معادلة التنبؤ (${pLbl}): الرصيد الحالي + (مبيعات وتحصيل ديون متوقع) - سداد الموردين`;
-                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">📈 مبيعات وتحصيل:</span><strong class="text-emerald-300 text-sm font-extrabold">+${m(Math.round(5800000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">📉 سداد موردين:</span><strong class="text-rose-400 text-sm font-extrabold">-${m(Math.round(980000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💎 السيولة المتوقعة:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round(8270000 * mult))}</strong></div>`;
+                        if (sub) sub.innerText = `🤖 السيولة الفعلية المتوقعة (${pLbl}) من واقع القيود الحية`;
+                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 النقدية المتاحة:</span><strong class="text-emerald-300 text-sm font-extrabold">${m(Math.round(realCash))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🏦 أرصدة البنوك:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round(realBanks))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💎 الإجمالي الفعلي:</span><strong class="text-sky-300 text-sm font-extrabold">${m(Math.round(realLiq))}</strong></div>`;
                     } else {
-                        if (sub) sub.innerText = `▲ تدفق إيجابي متصاعد (+${m(Math.round(910000 * mult))} صافي ${pLbl} • نسبة التغطية ${covRatio})`;
-                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الصندوق:</span><strong class="text-emerald-300 text-sm font-extrabold" id="sub-cash">${m(Math.round(1450000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💳 البنوك:</span><strong class="text-sky-300 text-sm font-extrabold" id="sub-bank">${m(Math.round(2000000 * mult))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🧾 شيكات بالتحصيل:</span><strong class="text-amber-300 text-sm font-extrabold" id="sub-checks-in">${m(Math.round(4250000 * mult))}</strong></div>`;
+                        if (sub) sub.innerText = realLiq > 0 ? `✓ أرصدة حية مطابقة للخزن والبنوك (${pLbl})` : `✓ المنشأة جاهزة — أضف أول خزنة أو بنك لبدء الرصد الحي`;
+                        box.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الصندوق:</span><strong class="text-emerald-300 text-sm font-extrabold" id="sub-cash">${m(Math.round(realCash))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💳 البنوك:</span><strong class="text-sky-300 text-sm font-extrabold" id="sub-bank">${m(Math.round(realBanks))}</strong></div><div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🧾 شيكات بالتحصيل:</span><strong class="text-amber-300 text-sm font-extrabold" id="sub-checks-in">${m(Math.round(realChecksIn))}</strong></div>`;
                     }
                 }
                 function switchCashflowCardView(mode, btn) {

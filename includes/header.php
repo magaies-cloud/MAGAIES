@@ -63,6 +63,36 @@ try {
 } catch (Throwable $e) {}
 ?>
 <script>
+// === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
+(function() {
+    try {
+        var phpTid = <?= json_encode((int)($govTid ?? 0)) ?>;
+        var uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
+        var activeTid = String((phpTid > 0 ? phpTid : (uObj.tenant_id || uObj.tenantId || localStorage.getItem('currentTenantId') || '')) || '').trim();
+        if (activeTid && /^\d+$/.test(activeTid)) {
+            document.cookie = 'currentTenantId=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
+            document.cookie = 'mg_tenant_id=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
+            localStorage.setItem('currentTenantId', activeTid);
+            var prevTid = localStorage.getItem('magaies_last_active_tenant_id') || '';
+            var purgeStamp = 'magaies_clean_iso_v2027_' + activeTid;
+            var needPurge = (prevTid && prevTid !== activeTid) || (activeTid !== '12' && !localStorage.getItem(purgeStamp));
+            if (needPurge) {
+                var toDel = [];
+                for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (!k) continue;
+                    if (k.indexOf('tenant_' + activeTid + '_') === 0) continue;
+                    if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_current_user' && k !== 'erp_rate_usd') {
+                        toDel.push(k);
+                    }
+                }
+                toDel.forEach(function(k) { try { localStorage.removeItem(k); } catch(_) {} });
+                localStorage.setItem(purgeStamp, '1');
+            }
+            localStorage.setItem('magaies_last_active_tenant_id', activeTid);
+        }
+    } catch(e) {}
+})();
 window.__SAAS_SCREEN_POLICY = <?= json_encode($saasEffectivePolicy, JSON_UNESCAPED_UNICODE) ?>;
 window.__saasPolicyAppliesToMe = function() {
     var pol = window.__SAAS_SCREEN_POLICY;
@@ -557,6 +587,7 @@ table.pos-grid tbody td select {
                 });
             }
             var lockCss = '';
+            if (window.__saasIsFeatureLocked('hide_bourse_ticker')) lockCss += '#header-magaiees-bourse-btn,#market-broker-ticker-wrap,#global-screens-broker-ticker{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_purchase_delete') && p.indexOf('purchase') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_sales_delete') && p.indexOf('sales') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_voucher_delete') && (p.indexOf('cash-payment') !== -1 || p.indexOf('journal') !== -1 || p.indexOf('posting') !== -1)) lockCss += '[onclick*="delete" i],[onclick*="Delete"],[data-action="delete"]{display:none !important;}';

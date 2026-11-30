@@ -408,7 +408,7 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             'privacy' => $finalPrivacy,
             'sender_name' => $displaySender,
             'real_name' => $effectiveRealName,
-            'phone' => $phone ?: '249123005622',
+            'phone' => $phone ?: '201550886559',
             'text' => $rawText,
             'time' => date('H:i'),
             'ts' => time(),

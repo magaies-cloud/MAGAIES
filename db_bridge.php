@@ -118,17 +118,21 @@ function getDBConnection() {
         }
 
         if (!$tenantId) {
-            try {
-                // البحث الذكي عن رقم الشركة الفعلي الأكثر نشاطاً في قاعدة البيانات (الافتراضي 12 لشركة C)
-                $stmtBest = $pdo->query("SELECT tenant_id FROM sales_invoices WHERE tenant_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) GROUP BY tenant_id ORDER BY COUNT(*) DESC LIMIT 1");
-                $bestTenant = $stmtBest ? $stmtBest->fetchColumn() : false;
-                $tenantId = $bestTenant ? (int)$bestTenant : 12;
-            } catch (Exception $e) {
-                $tenantId = 12;
+            $reqHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+            $isLocalDev = ($reqHost === '' || $reqHost === 'localhost' || $reqHost === '127.0.0.1' || PHP_SAPI === 'cli');
+            if ($isLocalDev) {
+                try {
+                    $stmtBest = $pdo->query("SELECT tenant_id FROM sales_invoices WHERE tenant_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) GROUP BY tenant_id ORDER BY COUNT(*) DESC LIMIT 1");
+                    $bestTenant = $stmtBest ? $stmtBest->fetchColumn() : false;
+                    $tenantId = $bestTenant ? (int)$bestTenant : 12;
+                } catch (Exception $e) { $tenantId = 12; }
+            } else {
+                // Production Zero-Leak Isolation: NEVER silently leak Tenant 12 data to an unauthenticated/unknown tenant!
+                $tenantId = 0;
             }
         }
         $GLOBAL_TENANT_ID = (int)$tenantId;
-        if (empty($_COOKIE['currentTenantId']) && !headers_sent()) {
+        if ($tenantId > 0 && empty($_COOKIE['currentTenantId']) && !headers_sent()) {
             @setcookie('currentTenantId', (string)$tenantId, time() + 31536000, '/');
         }
     }

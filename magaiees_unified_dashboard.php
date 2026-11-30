@@ -682,9 +682,9 @@ function switchToMobileEdition() {
                     window.updateCalmPulseBadge = function() {
                         const cb = document.getElementById('exec-calm-pulse-badge');
                         if (!cb) return;
-                        const liq = parseFloat(document.getElementById('strip-liq-amt')?.getAttribute('data-sdg') || '3450000') || 0;
-                        const ap = parseFloat(document.getElementById('strip-ap-amt')?.getAttribute('data-sdg') || '290000') || 1;
-                        const ratio = liq / Math.max(1, ap);
+                        const liq = parseFloat(document.getElementById('strip-liq-amt')?.getAttribute('data-sdg') || '0') || 0;
+                        const ap = parseFloat(document.getElementById('strip-ap-amt')?.getAttribute('data-sdg') || '0') || 0;
+                        const ratio = ap > 0 ? (liq / ap) : (liq > 0 ? 2 : 1);
                         if (ratio >= 1.5) { cb.innerHTML = '🟢 سيولة مطمئنة'; cb.style.background = 'linear-gradient(135deg,#065f46,#047857)'; }
                         else if (ratio >= 0.8) { cb.innerHTML = '🟡 سيولة متوازنة'; cb.style.background = 'linear-gradient(135deg,#b45309,#92400e)'; }
                         else { cb.innerHTML = '🔴 تنبيه التزامات'; cb.style.background = 'linear-gradient(135deg,#be123c,#881337)'; }
@@ -697,43 +697,43 @@ function switchToMobileEdition() {
                 <div class="exec-jewel-grid num-font">
                     <button type="button" onclick="switchSalesProfitCardView('day')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0284c7; --jewel-glow: rgba(56,189,248,0.78); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📈 المبيعات</span><small style="font-size:10px;color:#38bdf8;">مؤشر حي</small></span>
-                        <strong class="exec-jewel-val text-amber-300" id="strip-sal-amt" data-sdg="1890000">1,890,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-amber-300" id="strip-sal-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchSalesProfitCardView('purchases', document.getElementById('btn-card2-purchases'))" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #d97706; --jewel-glow: rgba(245,158,11,0.75); --jewel-bg: linear-gradient(165deg, rgba(251,191,36,0.15), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>🛒 المشتريات</span><small style="font-size:10px;color:#fbbf24;">توريد</small></span>
-                        <strong class="exec-jewel-val text-amber-300" id="strip-pur-amt" data-sdg="1420000">1,420,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-amber-300" id="strip-pur-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchLiquidityCardView('overview')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #059669; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>💎 السيولة</span><small style="font-size:10px;color:#6ee7b7;">خزن وبنوك</small></span>
-                        <strong class="exec-jewel-val text-emerald-300" id="strip-liq-amt" data-sdg="3450000">3,450,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-emerald-300" id="strip-liq-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchSalesProfitCardView('day')" class="inner-box exec-jewel-btn text-right cursor-pointer" id="strip-prf-card" style="--jewel-accent: #15803d; --jewel-glow: rgba(16,185,129,0.8); --jewel-bg: linear-gradient(165deg, rgba(16,185,129,0.18), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl" id="strip-prf-lbl"><span>🏆 الأرباح</span><small style="font-size:10px;color:#4ade80;">صافي</small></span>
-                        <strong class="exec-jewel-val text-emerald-400" id="strip-prf-amt" data-sdg="348000">+348,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-emerald-400" id="strip-prf-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchCashflowCardView('ai_cf')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #e11d48; --jewel-glow: rgba(244,63,94,0.75); --jewel-bg: linear-gradient(165deg, rgba(244,63,94,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl" id="strip-exp-lbl"><span>📉 المصروفات</span><small style="font-size:10px;color:#fda4af;">تشغيل</small></span>
-                        <strong class="exec-jewel-val text-rose-300" id="strip-exp-amt" data-sdg="42000">42,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-rose-300" id="strip-exp-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchSalesProfitCardView('warehouses')" title="القيمة السوقية الإجمالية = الكاش + البنوك + الشيكات + قيمة البضاعة بسعر السوق اليوم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #1d4ed8; --jewel-glow: rgba(14,165,233,0.8); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>🏛️ القيمة السوقية</span><small style="font-size:10px;color:#7dd3fc;">إجمالي</small></span>
-                        <strong class="exec-jewel-val text-sky-300" id="stock-mkt-val" data-sdg="184300000">184.3M <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-sky-300" id="stock-mkt-val" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchLiveRadarFeed('vouchers')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0f766e; --jewel-glow: rgba(20,184,166,0.75); --jewel-bg: linear-gradient(165deg, rgba(20,184,166,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📥 المقبوضات</span><small style="font-size:10px;color:#5eead4;">تحصيل</small></span>
-                        <strong class="exec-jewel-val text-emerald-300" id="strip-in-amt" data-sdg="1320000">+1,320,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-emerald-300" id="strip-in-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="switchLiveRadarFeed('vouchers')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #c2410c; --jewel-glow: rgba(249,115,22,0.75); --jewel-bg: linear-gradient(165deg, rgba(249,115,22,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📤 المدفوعات</span><small style="font-size:10px;color:#fb7185;">منصرف</small></span>
-                        <strong class="exec-jewel-val text-rose-400" id="strip-out-amt" data-sdg="368000">-368,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-rose-400" id="strip-out-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="openFullCardModal('debt_aging')" title="مجموع المبالغ التي يريدها منا الموردون كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #7c3aed; --jewel-glow: rgba(168,85,247,0.75); --jewel-bg: linear-gradient(165deg, rgba(168,85,247,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl-ap"><span>🚚 مستحقات الموردين</span><small style="font-size:10px;color:#d8b4fe;">التزامات</small></span>
-                        <strong class="exec-jewel-val text-amber-300" id="strip-ap-amt" data-sdg="290000">290,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-amber-300" id="strip-ap-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                     <button type="button" onclick="openFullCardModal('debt_aging')" title="مجموع المبالغ التي نريدها من العملاء كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #047857; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>👥 ديون العملاء</span><small style="font-size:10px;color:#4ade80;">لنا بالسوق</small></span>
-                        <strong class="exec-jewel-val text-emerald-300" id="strip-ar-amt" data-sdg="820,000">820,000 <small class="exec-unit-tag">ج.س</small></strong>
+                        <strong class="exec-jewel-val text-emerald-300" id="strip-ar-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
                 </div>
             </div>
@@ -1197,20 +1197,20 @@ function switchToMobileEdition() {
                     <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-xs num-font">
                         <div class="inner-box p-2.5"><span class="text-slate-300 block text-xs mb-1">1. التدفقات الداخلة</span><strong class="text-emerald-400 text-sm font-black" id="cf-in-val">+1,320,000</strong></div>
                         <div class="inner-box p-2.5"><span class="text-slate-300 block text-xs mb-1">2. التدفقات الخارجة</span><strong class="text-rose-400 text-sm font-black" id="cf-out-val">-410,000</strong></div>
-                        <div class="inner-box p-2.5"><span class="text-slate-300 block text-xs mb-1">3. صافي المركز المالي</span><strong class="text-amber-300 text-sm font-black" id="net-worth-val">3,980,000</strong></div>
+                        <div class="inner-box p-2.5"><span class="text-slate-300 block text-xs mb-1">3. صافي المركز المالي</span><strong class="text-amber-300 text-sm font-black" id="net-worth-val">0</strong></div>
                     </div>
-                    <div style="display:none" aria-hidden="true"><input id="sajana-tons" type="hidden" value="1.0"><input id="sajana-amount" type="hidden" value="420,000"><span id="res-comm"></span><span id="res-weight"></span><span id="res-bundles"></span></div>
+                    <div style="display:none" aria-hidden="true"><input id="sajana-tons" type="hidden" value="0"><input id="sajana-amount" type="hidden" value="0"><span id="res-comm"></span><span id="res-weight"></span><span id="res-bundles"></span></div>
                 </div>
             </section>
             <!-- 5.5 المنظومة العالمية للتحليل البياني البصري التلقائي ورادار التنبؤ بالذكاء الاصطناعي للمخاطر -->
             <div id="auto-charts-slot" class="w-full mt-4"></div>
             <div id="curtain-drawer" style="display:none!important;" aria-hidden="true">
-                <input id="cur-liq" type="hidden" value="3450000">
-                <input id="cur-usd" type="hidden" value="600">
-                <input id="cur-ar" type="hidden" value="820000">
-                <input id="cur-ap" type="hidden" value="290000">
-                <input id="cur-tons" type="hidden" value="420.5">
-                <input id="cur-rebar" type="hidden" value="420000">
+                <input id="cur-liq" type="hidden" value="0">
+                <input id="cur-usd" type="hidden" value="12000">
+                <input id="cur-ar" type="hidden" value="0">
+                <input id="cur-ap" type="hidden" value="0">
+                <input id="cur-tons" type="hidden" value="0">
+                <input id="cur-rebar" type="hidden" value="0">
             </div>
 
             <!-- 7. نافذة طباعة الفاتورة الفورية -->

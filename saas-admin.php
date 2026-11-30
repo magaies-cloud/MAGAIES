@@ -783,6 +783,19 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     </div>
                     <div id="sgov-summary-pill" style="padding:8px 14px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.14);font-size:0.86rem;color:#e2e8f0;">جاري التحميل...</div>
                 </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding:13px 16px;border-radius:12px;background:linear-gradient(135deg,rgba(6,78,59,0.42),rgba(15,23,42,0.85));border:1.8px solid #10b981;">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <span style="font-size:1.25rem;">🏛️</span>
+                        <div>
+                            <div style="color:#fde047;font-weight:900;font-size:1rem;">شريط «بورصة السيطرة التجارية» (يظهر افتراضياً في كل الشركات)</div>
+                            <div style="color:#a7f3d0;font-size:0.82rem;">رقم واتساب البورصة والـ OTP الموحّد في SaaS: <b dir="ltr" id="sgov-bourse-wa-num">+201550886559</b></div>
+                        </div>
+                    </div>
+                    <label style="display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:10px;background:rgba(0,0,0,0.4);border:1.5px solid #34d399;color:#fff;font-weight:900;cursor:pointer;">
+                        <input type="checkbox" id="sgov-show-bourse-top" checked onchange="if(window.SaasGov)window.SaasGov.toggleBourseTop(this.checked)" style="width:19px;height:19px;accent-color:#10b981;">
+                        <span id="sgov-show-bourse-lbl">✅ إظهار شريط البورصة</span>
+                    </label>
+                </div>
                 <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;padding:14px;border-radius:12px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.1);">
                     <button type="button" class="sgov-scope-btn" data-scope="global" onclick="window.SaasGov.switchScope('global')" style="padding:9px 16px;border-radius:10px;border:1.5px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">🌐 تعميم على الكل (Global)</button>
                     <button type="button" class="sgov-scope-btn" data-scope="new_tenants" onclick="window.SaasGov.switchScope('new_tenants')" style="padding:9px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:900;cursor:pointer;">🆕 الشركات الجديدة تلقائياً</button>

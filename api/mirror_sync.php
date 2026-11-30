@@ -35,7 +35,11 @@ if (session_status() === PHP_SESSION_ACTIVE) {
 
 $pdo = getDBConnection();
 $tenantId = (int)$GLOBAL_TENANT_ID;
-if (!$tenantId) $tenantId = 12;
+if ($tenantId <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: active tenant context required', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $rawBodyString = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') ? file_get_contents('php://input') : '';
 $rawInput = !empty($rawBodyString) ? json_decode($rawBodyString, true) : null;
