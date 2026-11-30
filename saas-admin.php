@@ -130,10 +130,16 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
         .sidebar.pinned .sidebar-pin { color: var(--primary-accent); background: rgba(245,158,11,0.1); }
 
         .dash-main {
-            margin-right: 72px; width: calc(100% - 72px);
-            padding: 0px 20px 20px 20px; box-sizing: border-box;
+            margin-right: 76px; width: calc(100% - 76px); max-width: calc(100vw - 76px);
+            padding: 12px 20px 24px 20px; box-sizing: border-box; overflow-x: hidden;
             transition: margin-right 0.35s cubic-bezier(0.16, 1, 0.3, 1), width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        .sidebar.pinned ~ .dash-main {
+            margin-right: 256px; width: calc(100% - 256px); max-width: calc(100vw - 256px);
+        }
+        .dash-main .glass-panel, .dash-main .table-responsive { max-width: 100%; box-sizing: border-box; }
+        .dash-main .table-responsive { overflow-x: auto; }
+        .section-inner-tabs { flex-wrap: wrap; }
 
         /* Keep legacy .tabs-container hidden but functional for inner tabs (tenant drawer) */
         .tabs-container {
