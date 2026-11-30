@@ -1,4 +1,5 @@
 <?php
+if (!headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache'); }
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
  $page_title = 'تسجيل شركة جديدة - السيطرة (MAGAIEES) SaaS'; ?>
 <!DOCTYPE html>
@@ -317,18 +318,18 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     <label>الاسم الكامل لمالك الحساب</label>
                 </div>
                 <div class="input-group">
-                    <input type="email" class="input-field step-2-input" id="owner_email" placeholder=" " oninput="debounceCheckUnique('owner_email', 'email', 'البريد الإلكتروني هذا مستخدم مسبقاً')" onblur="checkUnique('owner_email', 'email', 'البريد الإلكتروني هذا مستخدم مسبقاً')">
+                    <input type="email" class="input-field step-2-input" id="owner_email" placeholder=" ">
                     <label>البريد الإلكتروني للإدارة</label>
                 </div>
                 <div class="input-group" style="position: relative;">
-                    <input type="tel" class="input-field step-2-input" id="owner_phone" placeholder=" " oninput="debounceCheckUnique('owner_phone', 'phone', 'رقم الهاتف هذا مسجل لدينا مسبقاً')" onblur="checkUnique('owner_phone', 'phone', 'رقم الهاتف هذا مسجل لدينا مسبقاً')" style="padding-left: 45px;">
+                    <input type="tel" class="input-field step-2-input" id="owner_phone" placeholder=" " style="padding-left: 45px;">
                     <label>رقم الواتساب لاستلام الـ OTP (مثال: 05xxxxxxx)</label>
                     <span style="position: absolute; left: 15px; top: 12px; font-size: 1.4rem; z-index: 15; pointer-events: none; display: flex; align-items: center;">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#25D366"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.625 1.451 5.436 0 9.86-4.418 9.863-9.848.002-2.63-1.019-5.101-2.874-6.958C16.405 1.982 13.926.96 11.3.96 5.86.96 1.436 5.38 1.433 10.81c-.001 1.564.417 3.09 1.21 4.453l-.994 3.63 3.733-.979zm11.433-5.234c-.22-.11-1.306-.644-1.506-.719-.2-.075-.346-.112-.492.11-.146.22-.566.719-.694.869-.128.15-.256.169-.476.059-.22-.11-.93-.343-1.77-1.093-.655-.584-1.096-1.305-1.225-1.525-.128-.22-.014-.339.096-.449.1-.1.22-.256.33-.385.11-.128.146-.22.22-.366.075-.147.037-.275-.018-.385-.056-.11-.492-1.186-.674-1.62-.177-.428-.355-.37-.492-.377-.127-.007-.273-.008-.42-.008-.146 0-.384.055-.585.275-.2.22-.766.75-.766 1.83 0 1.078.783 2.119.892 2.269.11.15 1.542 2.355 3.736 3.3.522.226.93.36 1.246.46.524.167 1.002.143 1.379.087.42-.063 1.306-.534 1.489-1.05.183-.515.183-.956.128-1.05-.055-.094-.2-.15-.42-.26z"/></svg>
                     </span>
                 </div>
                 <div class="input-group" style="margin-bottom: 30px;">
-                    <input type="tel" class="input-field step-2-input" id="owner_phone2" placeholder=" " oninput="debounceCheckUnique('owner_phone2', 'phone', 'رقم الهاتف هذا مسجل لدينا مسبقاً')" onblur="checkUnique('owner_phone2', 'phone', 'رقم الهاتف هذا مسجل لدينا مسبقاً')">
+                    <input type="tel" class="input-field step-2-input" id="owner_phone2" placeholder=" ">
                     <label>رقم هاتف إضافي (اختياري)</label>
                 </div>
 
@@ -557,18 +558,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     showModal('error', 'نقص البيانات', 'يرجى إكمال بيانات التواصل الأساسية');
                     return;
                 }
-                
-                document.querySelector('#step-2 .btn-submit:nth-child(2)').innerText = 'جاري التحقق...';
-                const uPhone = await checkUnique('owner_phone', 'phone', 'رقم الهاتف هذا مسجل لدينا مسبقاً');
-                const uPhone2 = await checkUnique('owner_phone2', 'phone', 'رقم الهاتف مسجل لدينا مسبقاً');
-                const uEmail = await checkUnique('owner_email', 'email', 'البريد الإلكتروني مستخدم مسبقاً');
-                document.querySelector('#step-2 .btn-submit:nth-child(2)').innerText = 'التالي ⬅️';
-                
-                let p2Val = document.getElementById('owner_phone2').value;
-                if (!uPhone || (!uPhone2 && p2Val) || !uEmail) {
-                    showModal('error', 'بيانات مكررة', 'بعض البيانات المدخلة (كالهاتف أو الإيميل) مسجلة مسبقاً باللون الأحمر. يرجى تصحيحها.');
-                    return;
-                }
+                // Strict Tenant Isolation: Same phone/WhatsApp/email can own multiple independent companies
             }
             
             document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
@@ -616,13 +606,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 return;
             }
             
-            // Re-verify uniqueness quickly
+            // Re-verify uniqueness strictly for subdomain & login username only (phone/email are tenant-independent)
             const uSub = await checkUnique('subdomain', 'subdomain', '');
-            const uPhone = await checkUnique('owner_phone', 'phone', '');
-            const uEmail = await checkUnique('owner_email', 'email', '');
             const uUser = await checkUnique('username', 'username', '');
-            if(!uSub || !uPhone || !uEmail || !uUser) {
-                showModal('error', 'خطأ', 'يرجى تصحيح الأخطاء (بيانات مكررة)');
+            if(!uSub || !uUser) {
+                showModal('error', 'خطأ', 'يرجى تصحيح الأخطاء (النطاق أو اسم المستخدم مكرر)');
                 return;
             }
             

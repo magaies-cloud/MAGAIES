@@ -929,15 +929,9 @@ if ($resource === 'public' && $action === 'check-unique' && $method === 'GET') {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM tenants WHERE subdomain = ?");
         $stmt->execute([$value]);
         $exists = ($stmt->fetchColumn() > 0);
-    } elseif ($field === 'email') {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM tenants WHERE owner_email = ?");
-        $stmt->execute([$value]);
-        $exists = ($stmt->fetchColumn() > 0);
-    } elseif ($field === 'phone') {
-        $normalized = normalizePhoneNumber($value);
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM tenants WHERE owner_phone = ? OR phone2 = ? OR owner_phone = ? OR phone2 = ?");
-        $stmt->execute([$normalized, $normalized, $value, $value]);
-        $exists = ($stmt->fetchColumn() > 0);
+    } elseif ($field === 'email' || $field === 'phone') {
+        // Multi-Tenant Isolation Policy: Same person/phone/email may own or belong to unlimited independent companies!
+        $exists = false;
     } else {
         jsonResponse(['success' => false, 'error' => 'Invalid field'], 400);
     }

@@ -204,7 +204,7 @@
     let state = { tenants: [], policies: {}, scope: 'global', tenantId: 0, cur: null };
 
     function tok() {
-        return (typeof window.adminToken !== 'undefined' && window.adminToken) || sessionStorage.getItem('saas_admin_token') || localStorage.getItem('saas_admin_token') || '';
+        return (typeof window.SAAS_TOKEN !== 'undefined' && window.SAAS_TOKEN) || sessionStorage.getItem('saas_token') || (typeof window.adminToken !== 'undefined' && window.adminToken) || sessionStorage.getItem('saas_admin_token') || localStorage.getItem('saas_admin_token') || '';
     }
 
     async function apiCall(payload) {
