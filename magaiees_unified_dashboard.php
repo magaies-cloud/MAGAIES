@@ -763,15 +763,15 @@ function switchToMobileEdition() {
                     </div>
                     <div class="my-2 num-font flex items-center justify-between">
                         <div>
-                            <div class="text-4xl font-black text-white flex items-baseline flex-wrap gap-2" id="main-liquidity">3,450,000 <span class="text-base font-bold text-emerald-400">ج.س</span> <span style="font-size:16px;font-weight:900;color:#fde68a;">(≈ $5,750 دولار)</span></div>
-                            <div class="text-[11px] font-bold text-emerald-400 mt-1" id="main-liquidity-sub">▲ تدفق إيجابي متصاعد (+910,000 صافي اليوم • يغطي الالتزامات 11.8 مرة)</div>
+                            <div class="text-4xl font-black text-white flex items-baseline flex-wrap gap-2" id="main-liquidity">0 <span class="text-base font-bold text-emerald-400">ج.س</span> <span style="font-size:16px;font-weight:900;color:#fde68a;">(≈ $0 دولار)</span></div>
+                            <div class="text-[11px] font-bold text-emerald-400 mt-1" id="main-liquidity-sub">✓ المنشأة جاهزة — أرصدة حية تبدأ من الصفر</div>
                         </div>
-                        <svg width="56" height="56" viewBox="0 0 36 36" class="-rotate-90 shrink-0"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(16,185,129,0.18)" stroke-width="3.6"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="#10b981" stroke-width="3.6" stroke-dasharray="86, 100" stroke-linecap="round"/></svg>
+                        <svg width="56" height="56" viewBox="0 0 36 36" class="-rotate-90 shrink-0"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(16,185,129,0.18)" stroke-width="3.6"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="#10b981" stroke-width="3.6" stroke-dasharray="0, 100" stroke-linecap="round"/></svg>
                     </div>
                     <div id="dash-liq-bottom-boxes" class="grid grid-cols-3 gap-2.5 pt-3 border-t border-white/10 text-xs num-font">
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الصندوق:</span><strong class="text-emerald-300 text-sm font-extrabold" id="sub-cash">1,450,000</strong></div>
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💳 البنوك:</span><strong class="text-sky-300 text-sm font-extrabold" id="sub-bank">2,000,000</strong></div>
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🧾 شيكات بالتحصيل:</span><strong class="text-amber-300 text-sm font-extrabold" id="sub-checks-in">4,250,000</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💵 الصندوق:</span><strong class="text-emerald-300 text-sm font-extrabold" id="sub-cash">0</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">💳 البنوك:</span><strong class="text-sky-300 text-sm font-extrabold" id="sub-bank">0</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">🧾 شيكات بالتحصيل:</span><strong class="text-amber-300 text-sm font-extrabold" id="sub-checks-in">0</strong></div>
                     </div>
                 </div>
 
@@ -800,22 +800,22 @@ function switchToMobileEdition() {
                     </div>
                     <div id="dash-sales-profit-mid" class="grid grid-cols-3 gap-3 my-2 num-font">
                         <div class="inner-box p-3">
-                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box1">إجمالي مبيعات اليوم <b class="text-emerald-400">▲ 16%</b></span>
-                            <div class="text-xl font-black text-white" id="main-sales">1,890,000 <span class="text-xs text-sky-400">ج.س</span></div>
+                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box1">إجمالي مبيعات اليوم</span>
+                            <div class="text-xl font-black text-white" id="main-sales">0 <span class="text-xs text-sky-400">ج.س</span></div>
                         </div>
                         <div class="inner-box p-3">
-                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box2">صافي أرباح اليوم <b class="text-emerald-400">▲ 18.4%</b></span>
-                            <div class="text-xl font-black text-emerald-400" id="main-profit">+348,000 <span class="text-xs text-emerald-300">ج.س</span></div>
+                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box2">صافي أرباح اليوم</span>
+                            <div class="text-xl font-black text-emerald-400" id="main-profit">0 <span class="text-xs text-emerald-300">ج.س</span></div>
                         </div>
                         <div class="inner-box p-3">
-                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box3">النقد المحصل اليوم <b class="text-amber-400">▲ 70%</b></span>
-                            <div class="text-xl font-black text-amber-400" id="main-tons-box">1,320,000 <span class="text-xs font-bold text-amber-200">ج.س</span> <span id="main-tons" style="display:none">420.5</span></div>
+                            <span class="text-xs text-slate-300 block mb-1" id="lbl-card2-box3">النقد المحصل اليوم</span>
+                            <div class="text-xl font-black text-amber-400" id="main-tons-box">0 <span class="text-xs font-bold text-amber-200">ج.س</span> <span id="main-tons" style="display:none">0</span></div>
                         </div>
                     </div>
                     <div id="dash-sales-profit-bot" class="grid grid-cols-3 gap-3 pt-2.5 border-t border-white/10 text-xs num-font">
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">مبيعات آجلة اليوم:</span><strong class="text-rose-400 font-bold" id="sub-sales-cash">570,000 ج.س</strong></div>
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">الفواتير والأصناف اليوم:</span><strong class="text-amber-300 font-bold" id="main-bars-bundles">38 فاتورة (20 صنفاً)</strong></div>
-                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">الوحدات المباعة اليوم:</span><strong class="text-sky-300 font-bold" id="sub-hourly-profit">32.5 طن • 410 كرتونة • 180 لوح</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">مبيعات آجلة اليوم:</span><strong class="text-rose-400 font-bold" id="sub-sales-cash">0 ج.س</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">الفواتير والأصناف اليوم:</span><strong class="text-amber-300 font-bold" id="main-bars-bundles">0 فاتورة (0 صنف)</strong></div>
+                        <div class="inner-box p-2.5 flex items-center justify-between"><span class="text-slate-300">الوحدات المباعة اليوم:</span><strong class="text-sky-300 font-bold" id="sub-hourly-profit">0 وحدة</strong></div>
                     </div>
                 </div>
             </section>
@@ -947,20 +947,20 @@ function switchToMobileEdition() {
                     </div>
                     <div id="dash-forecast-list" class="gap-1.5 text-sm num-font flex-1 flex flex-col justify-between">
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-black truncate" style="font-size:15px!important;">📈 سيولة متوقعة نهاية الشهر:</span>
-                            <strong class="text-emerald-400 font-black shrink-0" style="font-size:15px!important;" id="ai-forecast-liq">▲ 4,820,000 ج.س</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">📈 سيولة متوقعة نهاية الشهر:</span>
+                            <strong class="text-emerald-400 font-black shrink-0" style="font-size:12.5px!important;" id="ai-forecast-liq">0 ج.س</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-black truncate" style="font-size:15px!important;">🛡️ فحص الانحرافات السعرية:</span>
-                            <strong class="text-sky-300 font-black shrink-0" style="font-size:15px!important;">0 انحراف (آمن 100% ✓)</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">🛡️ فحص الانحرافات السعرية:</span>
+                            <strong class="text-sky-300 font-black shrink-0" style="font-size:12.5px!important;">0 انحراف ✓</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-black truncate" style="font-size:15px!important;">⚡ تغطية الالتزامات والتعادل:</span>
-                            <strong class="text-amber-300 font-black shrink-0" style="font-size:15px!important;">مغطى بـ 11.8 ضعفاً ▲</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">⚡ تغطية الالتزامات والتعادل:</span>
+                            <strong class="text-amber-300 font-black shrink-0" style="font-size:12.5px!important;">0 التزامات</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-black truncate" style="font-size:15px!important;">📦 كفاية المخزون الاستراتيجي:</span>
-                            <strong class="text-emerald-300 font-black shrink-0" style="font-size:15px!important;">يكفي 45 يوماً (آمن ✓)</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">📦 كفاية المخزون الاستراتيجي:</span>
+                            <strong class="text-emerald-300 font-black shrink-0" style="font-size:12.5px!important;">0 صنف مسجل</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
                             <span class="text-slate-200 font-black truncate" style="font-size:15px!important;">🎯 تحصيل الديون المتوقع (7 أيام):</span>
@@ -1149,8 +1149,7 @@ function switchToMobileEdition() {
                             <span id="pending-badge" class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-xs font-bold">يتطلب إجراء</span>
                         </div>
                         <div id="alerts-list" class="space-y-2 text-sm">
-                            <div class="inner-box p-2.5 border-r-4 border-r-amber-400 flex items-center justify-between"><div><div class="font-bold text-white text-sm">إذن استلام مخزني #1084 (لم يُستلم بعد)</div><div class="text-xs text-slate-300">شحنة 20 طن سيخ 12مم - بانتظار مطابقة الميزان</div></div><button onclick="resolveTask(this)" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs">اعتماد ✓</button></div>
-                            <div class="inner-box p-2.5 border-r-4 border-r-rose-500 flex items-center justify-between"><div><div class="font-bold text-white text-sm">مهمة: تحصيل دفعة مغلق السجانة</div><div class="text-xs text-slate-300">تجاوز سقف الائتمان المسموح بنسبة 94%</div></div><button onclick="resolveTask(this)" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs">معالجة</button></div>
+                            <div class="inner-box p-3 text-center text-xs text-slate-400 font-bold">✅ لا توجد أذونات استلام معلقة أو مهام متأخرة حالياً</div>
                         </div>
                     </div>
                 </div>
@@ -1548,6 +1547,7 @@ function switchToMobileEdition() {
 </script>
 <script src="js/magaies-offline-sync.js?v=20261014"></script>
 <script src="js/unified-brain.js?v=20260722"></script>
+<script src="js/dashboard-zero-demo-live-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-zero-demo-live-2027.js') ?: '2027' ?>"></script>
     <!-- ══════════════════════════════════════════════════════════════════════════
          PURCHASE DESIGN CONSTITUTION 2027 — UNIFIED DASHBOARD
          9 Tones + 3px Sculpted Borders + 3D KPI Capsules + Radar Lamps + FX Toggle

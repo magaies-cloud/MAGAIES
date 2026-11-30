@@ -1966,7 +1966,11 @@ try {
             if (!empty($req['tenant_id']) && is_numeric($req['tenant_id']) && (int)$req['tenant_id'] > 0 && !$tenantId) {
                 $tenantId = (int)$req['tenant_id'];
             }
-            if (!$tenantId) $tenantId = 12;
+            if (!$tenantId) {
+                http_response_code(401);
+                echo json_encode(['status' => 'error', 'message' => 'Unauthorized: Tenant context required']);
+                exit;
+            }
 
             $syncedResults = [];
             foreach ($items as $item) {
@@ -2673,7 +2677,12 @@ try {
                 throw new Exception('القيمة المدخلة لسعر الصرف غير صالحة');
             }
 
-            $activeTidSync = intval($tenantId ?: 12);
+            $activeTidSync = intval($tenantId ?: 0);
+            if ($activeTidSync <= 0) {
+                http_response_code(401);
+                echo json_encode(['status' => 'error', 'message' => 'Unauthorized: Tenant context required']);
+                exit;
+            }
             $tKeySync = 'tenant_rate_' . $activeTidSync;
             $tCrKeySync = 'tenant_' . $activeTidSync . '_erp_currency_rates_v1';
 

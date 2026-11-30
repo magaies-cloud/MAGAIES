@@ -22,7 +22,7 @@ if (!$__hasSession && !$__hasBearer) {
 
 $pdo = getDBConnection();
 $tid = (int)$GLOBAL_TENANT_ID;
-if (!$tid) $tid = 12;
+if ($tid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
 $fx = getTwoCurrencyConfig($pdo, $tid);
 
 function readLiveTable(PDO $pdo, int $tid, string $tbl): array {

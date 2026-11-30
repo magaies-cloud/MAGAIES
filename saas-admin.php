@@ -809,6 +809,7 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     <div id="sgov-tenant-wrap" style="display:none;align-items:center;gap:8px;flex:1;min-width:240px;">
                         <select id="sgov-tenant-select" onchange="window.SaasGov.onTenantChange(this.value)" style="flex:1;padding:9px 12px;border-radius:10px;background:#0f172a;border:1.5px solid #38bdf8;color:#fff;font-weight:800;"></select>
                         <button type="button" id="sgov-reset-tenant-btn" onclick="window.SaasGov.resetTenantOverride()" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(244,63,94,0.2);border:1.5px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">↺ إلغاء التخصيص</button>
+                        <button type="button" id="sgov-factory-reset-btn" onclick="window.SaasGov.factoryResetTenant()" style="display:none;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#be123c,#881337);border:1.5px solid #fde047;color:#fff;font-weight:900;cursor:pointer;">🧹 ضبط المصنع (00)</button>
                     </div>
                     <label style="display:flex;align-items:center;gap:7px;color:#fde047;font-weight:900;cursor:pointer;margin-right:auto;">
                         <input type="checkbox" id="sgov-enabled" checked style="width:18px;height:18px;accent-color:#10b981;"> تفعيل هذه السياسة

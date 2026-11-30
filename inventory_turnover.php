@@ -65,7 +65,7 @@ $purchase_by_name = [];
 try {
     if (isset($pdo)) {
         require_once __DIR__ . '/api/stock_ledger_lib.php';
-        $slTenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        $slTenant = (int)$GLOBAL_TENANT_ID;
         sl_ensure_fresh($pdo, $slTenant);
         $conds = ["tenant_id = ?", "bucket = 'actual'"];
         $params = [$slTenant];

@@ -41,22 +41,26 @@ try {
         $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
         if ($pdo) {
             global $GLOBAL_TENANT_ID;
-            $tid = (!empty($GLOBAL_TENANT_ID) && is_numeric($GLOBAL_TENANT_ID) && (int)$GLOBAL_TENANT_ID > 1) ? (int)$GLOBAL_TENANT_ID : 12;
+            $tid = (!empty($GLOBAL_TENANT_ID) && is_numeric($GLOBAL_TENANT_ID) && (int)$GLOBAL_TENANT_ID > 0) ? (int)$GLOBAL_TENANT_ID : 0;
             $dbParts = [];
+            if ($tid > 0) {
             try {
-                $st = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END),0) AS debt FROM customers");
+                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END),0) AS debt FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tid]);
                 if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                     $dbParts[] = "عدد العملاء بالقاعدة: {$r['cnt']} | إجمالي ذمم العملاء: " . number_format((float)$r['debt'], 0) . " ج.س";
                 }
             } catch ( Throwable $e ) {}
             try {
-                $st = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(balance),0) AS bal FROM suppliers");
+                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(balance),0) AS bal FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tid]);
                 if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                     $dbParts[] = "عدد الموردين: {$r['cnt']} | أرصدة الموردين: " . number_format((float)$r['bal'], 0) . " ج.س";
                 }
             } catch ( Throwable $e ) {}
             try {
-                $st = $pdo->query("SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity * COALESCE(cost_price, price, 0)),0) AS val FROM items");
+                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity * COALESCE(cost_price, price, 0)),0) AS val FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$tid]);
                 if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
                     $dbParts[] = "عدد الأصناف بالمخزون: {$r['cnt']} | القيمة التقديرية للمخزون: " . number_format((float)$r['val'], 0) . " ج.س";
                 }
@@ -68,6 +72,7 @@ try {
                     $dbParts[] = "إشعارات بنكك الواردة قيد المراجعة: {$r['cnt']} إشعار بقيمة " . number_format((float)$r['tot'], 0) . " ج.س";
                 }
             } catch ( Throwable $e ) {}
+            }
             if (!empty($dbParts)) {
                 $liveDbSummary = implode(" | ", $dbParts);
             }

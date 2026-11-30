@@ -3,6 +3,12 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
     header('Content-Type: application/json; charset=UTF-8');
     require_once __DIR__ . '/api/db.php';
     if (!isset($pdo) || !$pdo) { require_once __DIR__ . '/db_bridge.php'; $pdo = getDBConnection(); }
+    $activeTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : (int)($_SESSION['tenant_id'] ?? 0);
+    if ($activeTid <= 0) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized: Tenant context required'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $tblMap = [
         'erp_sales_invoices_v1' => 'sales_invoices',
         'erp_purchase_invoices_v1' => 'purchase_invoices',
@@ -24,8 +30,10 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
                 $out[$metaKey] = [];
                 if (!isset($existingTbls[$tbl])) continue;
                 try {
-                    // Fetch latest 220 rows + any unposted rows directly in SQL for <15ms speed
-                    $rows = $pdo->query('SELECT id, data FROM `' . $tbl . '` ORDER BY id DESC LIMIT 350')->fetchAll(PDO::FETCH_ASSOC);
+                    // Strict tenant isolation: fetch latest 350 rows ONLY for active tenant
+                    $stRows = $pdo->prepare('SELECT id, data FROM `' . $tbl . '` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 350');
+                    $stRows->execute([$activeTid]);
+                    $rows = $stRows->fetchAll(PDO::FETCH_ASSOC);
                     $seenIds = [];
                     foreach ($rows as $r) {
                         $rid = (int)$r['id'];
@@ -66,8 +74,10 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
         }
         foreach ($byTbl as $tbl => $refMap) {
             try {
-                $rows = $pdo->query("SELECT id, data FROM `{$tbl}`")->fetchAll(PDO::FETCH_ASSOC);
-                $upd = $pdo->prepare("UPDATE `{$tbl}` SET data = ? WHERE id = ?");
+                $stRows = $pdo->prepare("SELECT id, data FROM `{$tbl}` WHERE tenant_id = ?");
+                $stRows->execute([$activeTid]);
+                $rows = $stRows->fetchAll(PDO::FETCH_ASSOC);
+                $upd = $pdo->prepare("UPDATE `{$tbl}` SET data = ? WHERE id = ? AND tenant_id = ?");
                 foreach ($rows as $r) {
                     $d = json_decode($r['data'], true);
                     if (!is_array($d)) continue;
@@ -84,7 +94,7 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
                         $d['status'] = $matched ? 'posted' : 'pending';
                     }
                     $d['updatedAtMs'] = $nowMs;
-                    $upd->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $r['id']]);
+                    $upd->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $r['id'], $activeTid]);
                     $updated++;
                 }
             } catch (Exception $e) {}

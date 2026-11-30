@@ -74,7 +74,7 @@ try {
             document.cookie = 'mg_tenant_id=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
             localStorage.setItem('currentTenantId', activeTid);
             var prevTid = localStorage.getItem('magaies_last_active_tenant_id') || '';
-            var purgeStamp = 'magaies_clean_iso_v2027_' + activeTid;
+            var purgeStamp = 'magaies_clean_iso_v2027_b_' + activeTid;
             var needPurge = (prevTid && prevTid !== activeTid) || (activeTid !== '12' && !localStorage.getItem(purgeStamp));
             if (needPurge) {
                 var toDel = [];
@@ -87,6 +87,8 @@ try {
                     }
                 }
                 toDel.forEach(function(k) { try { localStorage.removeItem(k); } catch(_) {} });
+                try { if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') { indexedDB.deleteDatabase('localforage'); } } catch(_) {}
+                try { if (window.localforage && typeof window.localforage.clear === 'function') { window.localforage.clear(); } } catch(_) {}
                 localStorage.setItem(purgeStamp, '1');
             }
             localStorage.setItem('magaies_last_active_tenant_id', activeTid);

@@ -9,7 +9,8 @@ if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 try {
     $pdo = getDBConnection();
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $tenant = (int)$GLOBAL_TENANT_ID;
+    if ($tenant <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
     $action = $_GET['action'] ?? 'summary';
     $item = isset($_GET['item']) && $_GET['item'] !== '' ? (string)$_GET['item'] : null;
     $wh = isset($_GET['wh']) && $_GET['wh'] !== '' ? (string)$_GET['wh'] : null;

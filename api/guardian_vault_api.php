@@ -381,7 +381,7 @@ if ($action === 'setup_first_pass') {
     }
     $_SESSION['guardian_vault_unlocked_' . $tid] = time();
     $action = 'list';
-} elseif (in_array($action, ['saas_list_tenants_and_policies', 'saas_get_governance_policy', 'saas_save_governance_policy', 'saas_delete_tenant_policy'], true)) {
+} elseif (in_array($action, ['saas_list_tenants_and_policies', 'saas_get_governance_policy', 'saas_save_governance_policy', 'saas_delete_tenant_policy', 'saas_factory_reset_tenant'], true)) {
     $envPath = __DIR__ . '/../.env';
     $saasTok = getenv('SAAS_ADMIN_TOKEN') ?: '';
     if ($saasTok === '' && file_exists($envPath)) {
@@ -413,6 +413,22 @@ if ($action === 'setup_first_pass') {
             $polMap[$k] = ['policy' => json_decode((string)$pr['policy_json'], true) ?: [], 'updated_at' => $pr['updated_at']];
         }
         echo json_encode(['success' => true, 'tenants' => $tenants, 'policies' => $polMap], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'saas_factory_reset_tenant') {
+        $wipeTid = (int)($body['target_tenant_id'] ?? 0);
+        if ($wipeTid <= 0 || $wipeTid === 12) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'محمي سيادياً: لا يمكن تصفير الشركة الرئيسية #12 (شركة C) من هذا الزر.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $wipeTables = ['sales_invoices','purchase_invoices','direct_purchases','items','customers','suppliers','warehouses','banks','safes','accounts','receipts','payments','single_receipts','single_payments','journal_vouchers','gl_entries','delivery_notes','reserved_sales','inventory','checks','audit_logs','inbound_bank_receipts','financial_periods','alert_logs','stock_ledger'];
+        $cleared = 0;
+        foreach ($wipeTables as $wt) {
+            try { $stW = $pdo->prepare("DELETE FROM `{$wt}` WHERE tenant_id = ?"); $stW->execute([$wipeTid]); $cleared += $stW->rowCount(); } catch (Throwable $e) {}
+        }
+        try { $pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ?")->execute(['tenant_' . $wipeTid . '_erp_%']); } catch (Throwable $e) {}
+        echo json_encode(['success' => true, 'tenant_id' => $wipeTid, 'deleted_rows' => $cleared, 'message' => "تم ضبط المصنع وتصفير كافة بيانات المنشأة #{$wipeTid} بالكامل (حُذف {$cleared} سجل — جاهزة من الصفر 00)."], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $scopeType = in_array((string)($body['scope_type'] ?? 'global'), ['global', 'new_tenants', 'tenant'], true) ? (string)$body['scope_type'] : 'global';

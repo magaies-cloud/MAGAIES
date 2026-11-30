@@ -12,7 +12,8 @@ require_once __DIR__ . '/../db_bridge.php';
 getDBConnection();
 global $GLOBAL_TENANT_ID;
 $tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
-if ($tid <= 0) $tid = (int)($GLOBAL_TENANT_ID ?: 12);
+if ($tid <= 0) $tid = (int)$GLOBAL_TENANT_ID;
+if ($tid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
 
 $filterAcc = trim((string)($_GET['account_key'] ?? ''));
 $dateFrom  = trim((string)($_GET['from'] ?? ''));

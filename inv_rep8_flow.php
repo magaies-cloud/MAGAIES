@@ -10,7 +10,7 @@ $pdo = getDBConnection();
 
 try {
     require_once __DIR__ . '/api/stock_ledger_lib.php';
-    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $tenant = (int)$GLOBAL_TENANT_ID;
     sl_ensure_fresh($pdo, $tenant);
     $st = $pdo->prepare("SELECT mv_date AS flow_date,
         ROUND(SUM(CASE WHEN qty_base > 0 THEN qty_base ELSE 0 END), 2) AS inbound_qty,

@@ -269,9 +269,16 @@ if (!function_exists('checkBankReferenceDuplicateInDB')) {
                 }
             }
 
-            // Also check verified/reconciled inbound_bank_receipts whose voucher is still active
+            // Also check verified/reconciled inbound_bank_receipts whose voucher is still active (strictly tenant-scoped)
             try {
-                $stmtIn = $pdo->query("SELECT id, transfer_no, customer_name, customer_phone, amount, voucher_no, status, created_at FROM inbound_bank_receipts WHERE status IN ('verified', 'reconciled', 'approved')");
+                global $GLOBAL_TENANT_ID;
+                $__ocrTid = (int)($GLOBAL_TENANT_ID ?? 0);
+                if ($__ocrTid > 0) {
+                    $stmtIn = $pdo->prepare("SELECT id, transfer_no, customer_name, customer_phone, amount, voucher_no, status, created_at FROM inbound_bank_receipts WHERE tenant_id = ? AND status IN ('verified', 'reconciled', 'approved')");
+                    $stmtIn->execute([(string)$__ocrTid]);
+                } else {
+                    $stmtIn = null;
+                }
                 if ($stmtIn) {
                     while ($row = $stmtIn->fetch(PDO::FETCH_ASSOC)) {
                         if ($excludeInboundId > 0 && (int)$row['id'] === (int)$excludeInboundId) continue;

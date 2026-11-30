@@ -350,8 +350,10 @@
             });
             const tw = document.getElementById('sgov-tenant-wrap');
             const rst = document.getElementById('sgov-reset-tenant-btn');
+            const fr = document.getElementById('sgov-factory-reset-btn');
             if (tw) tw.style.display = (sc === 'tenant') ? 'flex' : 'none';
             if (rst) rst.style.display = (sc === 'tenant') ? 'inline-flex' : 'none';
+            if (fr) fr.style.display = (sc === 'tenant') ? 'inline-flex' : 'none';
             state.cur = getPolicyForCurrentScope();
             renderTree();
         },
@@ -413,6 +415,12 @@
             if (state.scope !== 'tenant' || !state.tenantId) return;
             const d = await apiCall({ action: 'saas_delete_tenant_policy', scope_type: 'tenant', target_tenant_id: state.tenantId });
             if (d && d.success) { setMsg('✅ ' + d.message, true); this.load(); }
+        },
+        async factoryResetTenant() {
+            if (state.scope !== 'tenant' || !state.tenantId) return;
+            if (!confirm(`⚠️ تأكيد ضبط المصنع الكامل للمنشأة #${state.tenantId}؟ سيتم تصفير كافة فواتيرها وبياناتها الأساسية وأرصدتها لتبدأ صفحة بيضاء (00) دون مساس بأي شركة أخرى.`)) return;
+            const d = await apiCall({ action: 'saas_factory_reset_tenant', target_tenant_id: state.tenantId });
+            setMsg(d && d.success ? ('✅ ' + d.message) : ('⚠️ ' + ((d && d.error) || 'تعذر التصفير')), !!(d && d.success));
         }
     };
 })();

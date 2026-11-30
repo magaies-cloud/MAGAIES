@@ -22,7 +22,8 @@ if (!$__hasSession && !$__hasBearer) {
 getDBConnection();
 global $GLOBAL_TENANT_ID;
 $tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
-if ($tid <= 0) $tid = (int)($GLOBAL_TENANT_ID ?: 12);
+if ($tid <= 0) $tid = (int)$GLOBAL_TENANT_ID;
+if ($tid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
 
 $action = trim((string)($_GET['action'] ?? 'summary'));
 $partyKey = trim((string)($_GET['party_id'] ?? ''));

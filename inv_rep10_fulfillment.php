@@ -11,7 +11,7 @@ $pdo = getDBConnection();
 $report_data = [];
 try {
     require_once __DIR__ . '/api/stock_ledger_lib.php';
-    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $tenant = (int)$GLOBAL_TENANT_ID;
     sl_ensure_fresh($pdo, $tenant);
     $st = $pdo->prepare("SELECT COALESCE(parent_no, doc_no) AS inv_no, MAX(party) AS customer_name, MAX(mv_date) AS last_dt,
         SUM(CASE WHEN bucket='actual' AND qty_base < 0 THEN ABS(qty_base) ELSE 0 END) AS del_qty,

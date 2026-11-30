@@ -11,7 +11,7 @@ $pdo = getDBConnection();
 $report_data = [];
 try {
     require_once __DIR__ . '/api/stock_ledger_lib.php';
-    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $tenant = (int)$GLOBAL_TENANT_ID;
     sl_ensure_fresh($pdo, $tenant);
     $st = $pdo->prepare("SELECT doc_no, MAX(party) AS supplier_name, MAX(mv_date) AS mv_date,
         ROUND(SUM(qty_base), 2) AS pending_qty, COUNT(*) AS lines_cnt

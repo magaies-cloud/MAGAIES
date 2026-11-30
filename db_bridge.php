@@ -1089,7 +1089,8 @@ function getInventoryReportData($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
         require_once __DIR__ . '/api/stock_ledger_lib.php';
-        $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        $tenant = (int)$GLOBAL_TENANT_ID;
+        if ($tenant <= 0) return ['items' => [], 'warehouses' => [], 'kpis' => []];
         sl_ensure_fresh($pdo, $tenant);
         $whNames = [];
         foreach (sl_load($pdo, 'warehouses', $tenant) as $w) $whNames[(string)($w['id'] ?? '')] = $w['name'] ?? ($w['id'] ?? '');
@@ -1160,7 +1161,8 @@ function getWarehouseCapacities($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
         require_once __DIR__ . '/api/stock_ledger_lib.php';
-        $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+        $tenant = (int)$GLOBAL_TENANT_ID;
+        if ($tenant <= 0) return [];
         sl_ensure_fresh($pdo, $tenant);
         $whs = sl_load($pdo, 'warehouses', $tenant);
         $whNames = []; $whCap = [];

@@ -11,7 +11,7 @@ $pdo = getDBConnection();
 $report_data = [];
 try {
     require_once __DIR__ . '/api/stock_ledger_lib.php';
-    $tenant = (int)$GLOBAL_TENANT_ID ?: 12;
+    $tenant = (int)$GLOBAL_TENANT_ID;
     sl_ensure_fresh($pdo, $tenant);
     // Real supplier order count & average delivery lead time (days between purchase invoice date and GRN receipt date)
     $purDates = [];

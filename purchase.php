@@ -11,12 +11,12 @@ try {
     $systemUsdRate = function_exists('getSystemUsdExchangeRate') ? getSystemUsdExchangeRate($pdo ?? null) : 5999.0;
     if (isset($pdo)) {
         if (function_exists('getDBConnection')) { $pdo = getDBConnection(); }
-        $activePurchaseTenantId = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo ?? null) : (!empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 12);
+        $activePurchaseTenantId = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo ?? null) : (!empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 0);
         try {
             $purFinPrefix = 'E' . date('ym');
             $purMaxFinSeq = 0;
             $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ?");
-            $stFinTop->execute([$activePurchaseTenantId ?: 12]);
+            $stFinTop->execute([(int)$activePurchaseTenantId]);
             while ($rFinTop = $stFinTop->fetch(PDO::FETCH_ASSOC)) {
                 $dFinTop = json_decode($rFinTop['data'], true);
                 if (!empty($dFinTop['deleted'])) continue;

@@ -489,7 +489,8 @@ function applyFiltersAndRender() {
 
 async function syncWhatsAppReceiptsIntoLocalBeforeLoad() {
     try {
-        const tId = localStorage.getItem('magaies_active_tenant') || 'default';
+        const tId = localStorage.getItem('currentTenantId') || (function(){ try { const u = JSON.parse(localStorage.getItem('user')||'{}'); return u.tenant_id || u.tenantId || ''; } catch(e){ return ''; } })() || '';
+        if (!tId) return;
         const res = await fetch('api/inbound_receipts.php?action=list&tenant_id=' + encodeURIComponent(tId));
         const data = await res.json();
         if (!data || !data.success) return;
@@ -580,7 +581,8 @@ async function syncWhatsAppReceiptsIntoLocalBeforeLoad() {
             }
         });
         if (changed || waReceipts.length > 0) {
-            localStorage.setItem('erp_receipts_v1', JSON.stringify(localReceipts));
+            const rKey = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_receipts_v1') : 'erp_receipts_v1';
+            localStorage.setItem(rKey, JSON.stringify(localReceipts));
         }
     } catch (e) {
         console.warn('syncWhatsAppReceiptsIntoLocalBeforeLoad warn:', e);
@@ -625,14 +627,15 @@ async function loadAllTransactions() {
             const tKey = getTenantKey(meta.key);
             const sources = [];
             if (Array.isArray(serverMovements[meta.key])) sources.push(serverMovements[meta.key]);
-            try { sources.push(JSON.parse(localStorage.getItem(meta.key) || '[]')); } catch(e){}
             try { sources.push(JSON.parse(localStorage.getItem(tKey) || '[]')); } catch(e){}
+            if (tKey === meta.key) {
+                try { sources.push(JSON.parse(localStorage.getItem(meta.key) || '[]')); } catch(e){}
+            }
             const hasImmediate = sources.some(arr => Array.isArray(arr) && arr.length > 0);
             if (!hasImmediate && typeof localforage !== 'undefined') {
                 try {
-                    const [lfA, lfB] = await Promise.all([localforage.getItem(meta.key), tKey !== meta.key ? localforage.getItem(tKey) : null]);
-                    if (lfA) sources.push(lfA);
-                    if (lfB) sources.push(lfB);
+                    const lfVal = await localforage.getItem(tKey);
+                    if (lfVal) sources.push(lfVal);
                 } catch(e){}
             }
             const getRecTs = (x) => Number(x && (x.updatedAtMs || x._crdtLamportTs || 0)) || (x && x.updatedAt ? (Date.parse(x.updatedAt) || 0) : 0);
@@ -1241,7 +1244,8 @@ async function onChangeWhatsAppTargetBank(index, bankId) {
 
     if (item.inboundReceiptId) {
         try {
-            const tId = localStorage.getItem('magaies_active_tenant') || 'default';
+            const tId = localStorage.getItem('currentTenantId') || (function(){ try { const u = JSON.parse(localStorage.getItem('user')||'{}'); return u.tenant_id || u.tenantId || ''; } catch(e){ return ''; } })() || '';
+        if (!tId) return;
             await fetch('api/inbound_receipts.php?action=change_target_bank&tenant_id=' + encodeURIComponent(tId), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -1450,7 +1454,8 @@ async function saveItemPosted(item) {
     try {
         if (isWhatsAppReceiptItem(item) && item.inboundReceiptId) {
             try {
-                const tId = localStorage.getItem('magaies_active_tenant') || 'default';
+                const tId = localStorage.getItem('currentTenantId') || (function(){ try { const u = JSON.parse(localStorage.getItem('user')||'{}'); return u.tenant_id || u.tenantId || ''; } catch(e){ return ''; } })() || '';
+        if (!tId) return;
                 const bankId = item.bankAccountId || item.toAccount || '';
                 const res = await fetch(`api/inbound_receipts.php?action=post_to_accounts&id=${encodeURIComponent(item.inboundReceiptId)}&force_post=1&bank_id=${encodeURIComponent(bankId)}&tenant_id=${encodeURIComponent(tId)}`);
                 const bData = await res.json();
