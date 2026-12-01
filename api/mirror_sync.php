@@ -577,8 +577,9 @@ function recordImmutableAccountingAudit($pdo, $tenantId, $docType, $actionType, 
             'integrityHash' => hash('sha256', $tenantId . '|' . $docType . '|' . $actionType . '|' . $docNo . '|' . $oldAmt . '|' . $newAmt . '|' . $ts)
         ];
 
-        $stAudit = $pdo->prepare("INSERT INTO audit_logs (tenant_id, data, frontend_id) VALUES (?, ?, ?)");
-        $stAudit->execute([(int)$tenantId, json_encode($auditPayload, JSON_UNESCAPED_UNICODE), $fid]);
+        $auditPayload['id'] = $fid;
+        $stAudit = $pdo->prepare("INSERT INTO audit_logs (tenant_id, data) VALUES (?, ?)");
+        $stAudit->execute([(int)$tenantId, json_encode($auditPayload, JSON_UNESCAPED_UNICODE)]);
     } catch (Throwable $eAudit) {}
 }
 
@@ -721,15 +722,36 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 $stmtP = $pdo->prepare("SELECT id, data FROM `$partnerTable` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $partnerWhere LIMIT 1");
                 $stmtP->execute([$tenantId, $partnerId ?: $partnerName, $partnerName, $partnerName]);
                 $rowP = $stmtP->fetch(PDO::FETCH_ASSOC);
+                $effectiveTbl = $partnerTable;
+                $effectiveDelta = $partnerDelta;
+                if (!$rowP) {
+                    // Fallback for Dual Partner (`عميل مزدوج`) stored in opposite table (`customers` <-> `suppliers`)
+                    $altTbl = ($partnerTable === 'customers') ? 'suppliers' : 'customers';
+                    $altWhere = ($altTbl === 'customers')
+                        ? "(frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
+                        : "(frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)";
+                    $stmtAlt = $pdo->prepare("SELECT id, data FROM `$altTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $altWhere LIMIT 1");
+                    $stmtAlt->execute([$tenantId, $partnerId ?: $partnerName, $partnerName, $partnerName]);
+                    $candAlt = $stmtAlt->fetch(PDO::FETCH_ASSOC);
+                    if ($candAlt) {
+                        $candData = json_decode($candAlt['data'], true) ?: [];
+                        if (!empty($candData['isDualPartner'])) {
+                            $rowP = $candAlt;
+                            $effectiveTbl = $altTbl;
+                            $effectiveDelta = -$partnerDelta;
+                        }
+                    }
+                }
                 if ($rowP) {
                     $pData = json_decode($rowP['data'], true) ?: [];
                     $curBal = (float)($pData['currentBalance'] ?? ($pData['openingBalance'] ?? 0));
-                    $pData['currentBalance'] = round($curBal + $partnerDelta, 2);
-                    $upP = $pdo->prepare("UPDATE `$partnerTable` SET data = ?, updated_at = NOW() WHERE id = ?");
+                    $pData['currentBalance'] = round($curBal + $effectiveDelta, 2);
+                    if (isset($pData['balance'])) $pData['balance'] = $pData['currentBalance'];
+                    $upP = $pdo->prepare("UPDATE `$effectiveTbl` SET data = ?, updated_at = NOW() WHERE id = ?");
                     $upP->execute([json_encode($pData, JSON_UNESCAPED_UNICODE), $rowP['id']]);
-                    $postedMeta['partnerTable'] = $partnerTable;
+                    $postedMeta['partnerTable'] = $effectiveTbl;
                     $postedMeta['partnerRowId'] = (int)$rowP['id'];
-                    $postedMeta['partnerDelta'] = $partnerDelta;
+                    $postedMeta['partnerDelta'] = $effectiveDelta;
                 }
             }
 

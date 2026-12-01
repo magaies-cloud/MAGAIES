@@ -77,7 +77,7 @@ function getSovereignOwnerWhatsAppList(PDO $pdo, int $tid, array $vaultCfg): arr
     $waList = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
     if (empty($waList)) {
         try {
-            $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
+            $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 0) DESC, (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
             $waList = normalizeOwnerWhatsAppList((string)($mSt ? $mSt->fetchColumn() : ''));
         } catch (Throwable $e) {}
     }
@@ -87,15 +87,24 @@ function getSovereignOwnerWhatsAppList(PDO $pdo, int $tid, array $vaultCfg): arr
 function dispatchSovereignWhatsAppAlert(array $waList, string $msg, int $tid = 12): array {
     $sentCount = 0; $total = count($waList);
     if ($total > 0 && function_exists('curl_init')) {
+        $candidateSessions = array_values(array_unique(['default-saas-admin', 'wa_tenant_' . $tid, 'wa_tenant_12']));
         foreach ($waList as $ph) {
-            $ch = curl_init('http://127.0.0.1:3001/send-message');
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 4,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode(['sessionId' => 'wa_tenant_12', 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE)
-            ]);
-            $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-            if ($code >= 200 && $code < 300 && $resp && strpos($resp, 'true') !== false) $sentCount++;
+            $delivered = false;
+            foreach ($candidateSessions as $sessUid) {
+                $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5,
+                    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_POSTFIELDS => json_encode(['userId' => $sessUid, 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE)
+                ]);
+                $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+                $dec = $resp ? json_decode((string)$resp, true) : null;
+                if ($code >= 200 && $code < 300 && is_array($dec) && !empty($dec['success'])) {
+                    $delivered = true;
+                    break;
+                }
+            }
+            if ($delivered) $sentCount++;
         }
     }
     return ['sent' => ($sentCount > 0), 'sent_count' => $sentCount, 'total' => $total];
@@ -279,12 +288,7 @@ if ($action === 'setup_first_pass') {
     $_SESSION['guardian_vault_unlocked_' . $tid] = time();
     $action = 'list';
 } elseif ($action === 'request_wa_otp') {
-    $waList = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
-    if (empty($waList)) {
-        // Fallback to Tenant 12 master owner numbers if this tenant has none configured yet
-        $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
-        $waList = normalizeOwnerWhatsAppList((string)($mSt ? $mSt->fetchColumn() : ''));
-    }
+    $waList = getSovereignOwnerWhatsAppList($pdo, $tid, is_array($vaultCfg) ? $vaultCfg : []);
     if (empty($waList)) {
         http_response_code(400);
         echo json_encode(['success' => false, 'error' => 'لا توجد أرقام واتساب معتمدة للمالك — أضفها أولاً من لوحة SaaS Super Admin.'], JSON_UNESCAPED_UNICODE);
@@ -293,15 +297,9 @@ if ($action === 'setup_first_pass') {
     $otp = (string)random_int(100000, 999999);
     $_SESSION['guardian_vault_otp_' . $tid] = ['code' => hash('sha256', $otp), 'exp' => time() + 300, 'tries' => 0];
     $otpMsg = "🔐 *رمز الدخول لدرع السيادة (للمالك فقط)*\n━━━━━━━━━━━━━━\nالرمز: *{$otp}*\nصالح لمدة 5 دقائق فقط — لا تشاركه مع أي شخص.";
-    $sentCount = 0; $totalTargets = count($waList);
-    if (function_exists('curl_init')) {
-        foreach ($waList as $ph) {
-            $ch = curl_init('http://127.0.0.1:3001/send-message');
-            curl_setopt_array($ch, [CURLOPT_POST=>true, CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>4, CURLOPT_HTTPHEADER=>['Content-Type: application/json'], CURLOPT_POSTFIELDS=>json_encode(['sessionId'=>'wa_tenant_12','phone'=>$ph,'message'=>$otpMsg], JSON_UNESCAPED_UNICODE)]);
-            $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-            if ($code >= 200 && $code < 300 && $resp && strpos($resp, 'true') !== false) $sentCount++;
-        }
-    }
+    $disp = dispatchSovereignWhatsAppAlert($waList, $otpMsg, $tid);
+    $sentCount = (int)($disp['sent_count'] ?? 0);
+    $totalTargets = count($waList);
     $sent = ($sentCount > 0);
     $masked = array_map(fn($p) => substr($p, 0, 5) . '****' . substr($p, -3), $waList);
     echo json_encode(['success' => true, 'sent_direct' => $sent, 'sent_count' => $sentCount, 'total_targets' => $totalTargets, 'targets' => $masked, 'message' => $sent ? "تم إرسال رمز التحقق (6 أرقام) إلى {$sentCount} من أصل {$totalTargets} أرقام واتساب معتمدة." : "تم توليد رمز التحقق لـ {$totalTargets} أرقام معتمدة (تحقق من اتصال واتساب المالك)."], JSON_UNESCAPED_UNICODE);
@@ -557,29 +555,8 @@ if ($action === 'send_whatsapp') {
     $upPh = $pdo->prepare("INSERT INTO guardian_owner_vault (tenant_id, pass_hash, owner_whatsapp) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE owner_whatsapp = VALUES(owner_whatsapp)");
     $upPh->execute([$tid, $savedList]);
 
-    $sentDirect = false;
-    if (function_exists('curl_init')) {
-        foreach ($waList as $targetPhone) {
-            $ch = curl_init('http://127.0.0.1:3001/send-message');
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 4,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode([
-                    'sessionId' => 'wa_tenant_' . $tid,
-                    'phone'     => $targetPhone,
-                    'message'   => $fullText
-                ], JSON_UNESCAPED_UNICODE)
-            ]);
-            $resp = @curl_exec($ch);
-            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-            if ($code >= 200 && $code < 300 && $resp && strpos($resp, 'true') !== false) {
-                $sentDirect = true;
-            }
-        }
-    }
+    $dispSum = dispatchSovereignWhatsAppAlert($waList, $fullText, $tid);
+    $sentDirect = !empty($dispSum['sent']);
 
     echo json_encode([
         'success' => true,

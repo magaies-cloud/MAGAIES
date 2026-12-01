@@ -71,12 +71,12 @@ if (!function_exists('getStandardChartOfAccounts')) {
         if (count($list) > 0) return $list;
 
         $defaults = getStandardChartOfAccounts();
-        $ins = $pdo->prepare("INSERT INTO accounts (tenant_id, frontend_id, data, is_deleted) VALUES (?, ?, ?, 0)");
+        $ins = $pdo->prepare("INSERT INTO accounts (tenant_id, data, is_deleted) VALUES (?, ?, 0)");
         foreach ($defaults as $acc) {
             $acc['status'] = 'active';
             $acc['deleted'] = 0;
             $acc['createdAt'] = date('Y-m-d H:i:s');
-            $ins->execute([$tenantId, $acc['id'], json_encode($acc, JSON_UNESCAPED_UNICODE)]);
+            $ins->execute([$tenantId, json_encode($acc, JSON_UNESCAPED_UNICODE)]);
             $list[] = $acc;
         }
         return $list;

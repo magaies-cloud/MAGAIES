@@ -67,8 +67,9 @@ function getDBConnection() {
                     $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
                     if (hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2])) {
                         $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
-                        if (!empty($dec['t']) && (int)$dec['t'] > 0) {
-                            $tenantId = (int)$dec['t'];
+                        $decTid = (int)($dec['t'] ?? $dec['tid'] ?? 0);
+                        if ($decTid > 0 && (empty($dec['exp']) || $dec['exp'] >= time())) {
+                            $tenantId = $decTid;
                         }
                     }
                 }

@@ -836,16 +836,19 @@ switch ($action) {
 
             $adminNotificationText = $postingResult['admin_notification'] ?? null;
 
-            // توجيه تلقائي لإشعار التحويل وصورته لأرقام المدراء والموظفين (1..12) المحددين في تنبيه الإشعارات الواردة
+            // توجيه تلقائي لإشعار التحويل وصورته لأرقام المدراء والموظفين (1..12) المسجلين في النظام
             $mgrCfgFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
             if (is_file($mgrCfgFile) && ($finalRow['status'] ?? '') !== 'duplicate_rejected') {
                 $mgrCfg = json_decode(@file_get_contents($mgrCfgFile), true) ?: [];
-                $checkedSlots = (isset($mgrCfg['alertMap']['wa_receipts_tray']) && is_array($mgrCfg['alertMap']['wa_receipts_tray'])) ? array_map('intval', $mgrCfg['alertMap']['wa_receipts_tray']) : [];
+                $hasExplicitTrayMap = isset($mgrCfg['alertMap']) && is_array($mgrCfg['alertMap']) && array_key_exists('wa_receipts_tray', $mgrCfg['alertMap']) && !empty($mgrCfg['alertMap']['wa_receipts_tray']);
+                $checkedSlots = $hasExplicitTrayMap ? array_map('intval', (array)$mgrCfg['alertMap']['wa_receipts_tray']) : range(1, 12);
                 $targetPhones = [];
                 foreach (($mgrCfg['recipients'] ?? []) as $rcp) {
                     $sl = intval($rcp['slot'] ?? 0);
                     $ph = preg_replace('/\D+/', '', (string)($rcp['phone'] ?? ''));
-                    if ($ph !== '' && in_array($sl, $checkedSlots, true)) {
+                    if (strpos($ph, '00') === 0) $ph = substr($ph, 2);
+                    elseif (strlen($ph) === 10 && $ph[0] === '0' && ($ph[1] === '9' || $ph[1] === '1')) $ph = '249' . substr($ph, 1);
+                    if (strlen($ph) >= 8 && ($sl <= 0 || in_array($sl, $checkedSlots, true))) {
                         $targetPhones[$ph] = $ph;
                     }
                 }
@@ -2038,10 +2041,20 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                             $candPhList[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp;
                         }
                     }
-                    $matchedPin5 = ((string)$tok === $cPin);
+                    $senderDigitsCheck = preg_replace('/\D/', '', normalizeInboundDigits((string)$custPhone));
+                    $senderLast9Check = strlen($senderDigitsCheck) >= 9 ? substr($senderDigitsCheck, -9) : '';
+                    $isSenderRegistered = false;
+                    $hasAnyRegPhone = false;
                     $pin3Core = (strlen($cPin) > 3) ? substr($cPin, -3) : $cPin;
+                    $matchedPin5 = false;
                     foreach ($candPhList as $cPh) {
                         $waDigits = preg_replace('/\D/', '', normalizeInboundDigits((string)$cPh));
+                        if (strlen($waDigits) >= 7) {
+                            $hasAnyRegPhone = true;
+                            if ($senderDigitsCheck !== '' && ($waDigits === $senderDigitsCheck || ($senderLast9Check !== '' && strlen($waDigits) >= 9 && substr($waDigits, -9) === $senderLast9Check))) {
+                                $isSenderRegistered = true;
+                            }
+                        }
                         if (strlen($waDigits) >= 2) {
                             $waLast2 = substr($waDigits, -2);
                             if ((string)$tok === ($waLast2 . $cPin) || (string)$tok === ($cPin . $waLast2) || (string)$tok === ($waLast2 . $pin3Core) || (string)$tok === ($pin3Core . $waLast2)) {
@@ -2049,6 +2062,9 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                                 break;
                             }
                         }
+                    }
+                    if (!$matchedPin5 && ((string)$tok === $cPin) && (!$hasAnyRegPhone || $isSenderRegistered || strlen($cPin) >= 5)) {
+                        $matchedPin5 = true;
                     }
                     if ($matchedPin5) {
                         $fId = $cRow['frontend_id'] ?: ($cObj['id'] ?? '');
@@ -2075,8 +2091,7 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                     $cNum = isset($cObj['receiptCodeNum']) ? (int)$cObj['receiptCodeNum'] : 0;
                     $cPin = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($cObj['statementPin'] ?? '')));
                     $isCombinedMatch = ($cPin !== '' && $cNum >= 1 && ($tok === ($cPin . $cNum) || $tok === ($cNum . $cPin)));
-                    // Only match bare 1-digit receiptCodeNum if the user explicitly typed ONLY that code or prefixed it
-                    $isBareCodeMatch = ($cNum >= 1 && $cNum === $targetCodeNum && (string)$cNum === (string)$tok && ($isExplicitTok || $cNum >= 10));
+                    $isBareCodeMatch = false; // Unregistered senders must provide the 5-digit PIN (last2_whatsapp + 3-digit PIN), never bare code number
                     if ($isCombinedMatch || $isBareCodeMatch) {
                         $fId = $cRow['frontend_id'] ?: ($cObj['id'] ?? '');
                         return [
@@ -2794,8 +2809,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $updCust = $pdo->prepare("UPDATE {$targetPartyTbl} SET data = ? WHERE id = ?");
         $updCust->execute([json_encode($custObj, JSON_UNESCAPED_UNICODE), $matchedCustomerRow['id']]);
     } else {
-        $insCust = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, frontend_id, data) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)");
-        $insCust->execute([$tenantId, $custFrontendId, $custFrontendId, json_encode($custObj, JSON_UNESCAPED_UNICODE)]);
+        $insCust = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data)");
+        $insCust->execute([$tenantId, $custFrontendId, json_encode($custObj, JSON_UNESCAPED_UNICODE)]);
     }
 
     // 2. Resolve Target Receiving Bank (`تحديد البنك المستلم للإشعارات`)
@@ -4025,15 +4040,6 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                 }
             }
         }
-        if (!$pinOwner && !empty($senderName) && !str_starts_with($senderName, 'عميل واتساب')) {
-            $normSn = mb_strtolower(trim($senderName));
-            foreach ($entities as $ent) {
-                if (!empty($ent['name']) && mb_strtolower(trim($ent['name'])) === $normSn) {
-                    $pinOwner = $ent;
-                    break;
-                }
-            }
-        }
         if ($pinOwner) {
             $pin3 = $pinOwner['statement_pin'] ?: (string)$pinOwner['code_num'];
             $l2List = $extractEntityWaLast2List($pinOwner);
@@ -4101,18 +4107,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             $matchedEntity = $phoneCandidates[0];
         }
 
-        // 1b. Fallback: Check if sender's WhatsApp pushName matches an existing Customer/Supplier name
-        if (!$matchedEntity && !empty($senderName) && !str_starts_with($senderName, 'عميل واتساب')) {
-            $normSenderName = mb_strtolower(trim($senderName));
-            foreach ($entities as $ent) {
-                if (!empty($ent['name']) && mb_strtolower(trim($ent['name'])) === $normSenderName) {
-                    $matchedEntity = $ent;
-                    $pinVerified = true;
-                    break;
-                }
-            }
-        }
-
+        // Never match by WhatsApp display pushName (`senderName`) from unregistered numbers — unregistered numbers MUST enter the 5-digit PIN!
         // If sender wrote "كشف" or "رصيد" without a password and their phone is NOT registered to any account:
         if (!$matchedEntity) {
             $reqTypeLabel = $explicitBalanceOnlyRequest ? 'رصيد' : 'كشف';

@@ -1927,10 +1927,11 @@ if ($token === $saasSecret) {
             if (hash_equals($expectedSig, $parts[2])) {
                 $payloadJson = base64_decode(strtr($parts[1], '-_', '+/'), true);
                 $payloadData = $payloadJson ? json_decode($payloadJson, true) : null;
-                if (is_array($payloadData) && !empty($payloadData['tid']) && (empty($payloadData['exp']) || $payloadData['exp'] >= time())) {
+                $resolvedHmacTid = is_array($payloadData) ? (int)($payloadData['tid'] ?? $payloadData['t'] ?? 0) : 0;
+                if ($resolvedHmacTid > 0 && (empty($payloadData['exp']) || $payloadData['exp'] >= time())) {
                     $session = [
-                        'tenant_id' => (int)$payloadData['tid'],
-                        'user_id' => !empty($payloadData['uid']) ? (int)$payloadData['uid'] : null,
+                        'tenant_id' => $resolvedHmacTid,
+                        'user_id' => !empty($payloadData['uid']) ? (int)$payloadData['uid'] : (!empty($payloadData['u']) ? (int)$payloadData['u'] : null),
                         'token_expires_at' => null
                     ];
                 }

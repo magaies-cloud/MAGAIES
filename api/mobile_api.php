@@ -1104,8 +1104,9 @@ try {
             ];
 
             $jsonData = json_encode($partnerData, JSON_UNESCAPED_UNICODE);
-            $stmt = $pdo->prepare("INSERT INTO `$table` (tenant_id, frontend_id, search_name, search_phone, data) VALUES (?, ?, ?, ?, ?)");
-            $stmt->execute([$tenant_id, $frontendId, $name, $phone, $jsonData]);
+            $idCol = ($table === 'suppliers') ? 'supplier_id' : 'customer_id';
+            $stmt = $pdo->prepare("INSERT INTO `$table` (tenant_id, `$idCol`, data) VALUES (?, ?, ?)");
+            $stmt->execute([$tenant_id, $frontendId, $jsonData]);
 
             echo json_encode([
                 'success' => true,

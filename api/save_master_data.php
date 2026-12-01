@@ -300,10 +300,10 @@ try {
                         if (!empty($prevIt['purchasePrice']) && (empty($data['purchasePrice']) || (float)$data['purchasePrice'] <= 0)) $data['purchasePrice'] = $prevIt['purchasePrice'];
                         $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                     }
-                    $stmtUp = $pdo->prepare("UPDATE items SET frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
+                    $stmtUp = $pdo->prepare("UPDATE items SET item_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUp->execute([$itemId, $jsonData, $existingId]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, frontend_id, data) VALUES (?, ?, ?)");
+                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, item_id, data) VALUES (?, ?, ?)");
                     $stmtIns->execute([$tenant_id, $itemId, $jsonData]);
                 }
             }
@@ -331,8 +331,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numItemId = ctype_digit($itemId) ? (int)$itemId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM items WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $itemId, $itemId, $itemName, $itemId]);
+                $stmtDel->execute([$tenant_id, $itemId, $numItemId, $itemName, $itemId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -437,8 +438,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numWhId = ctype_digit($whId) ? (int)$whId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM warehouses WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $whId, $whId, $whId]);
+                $stmtDel->execute([$tenant_id, $whId, $numWhId, $whId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -580,11 +582,11 @@ try {
                             $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                         }
                     }
-                    $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$cId, $cId, $jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
+                    $stmtUp->execute([$cId, $jsonData, $existingId]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, frontend_id, data) VALUES (?, ?, ?, ?)");
-                    $stmtIns->execute([$tenant_id, $cId, $cId, $jsonData]);
+                    $stmtIns = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?)");
+                    $stmtIns->execute([$tenant_id, $cId, $jsonData]);
                 }
             }
             break;
@@ -644,8 +646,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numCustId = ctype_digit($cId) ? (int)$cId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $cId, $cId, $cName, $cId]);
+                $stmtDel->execute([$tenant_id, $cId, $numCustId, $cName, $cId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -787,11 +790,11 @@ try {
                             $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                         }
                     }
-                    $stmtUp = $pdo->prepare("UPDATE suppliers SET supplier_id = ?, frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
-                    $stmtUp->execute([$sId, $sId, $jsonData, $existingId, $tenant_id]);
+                    $stmtUp = $pdo->prepare("UPDATE suppliers SET supplier_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$sId, $jsonData, $existingId, $tenant_id]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO suppliers (tenant_id, supplier_id, frontend_id, data) VALUES (?, ?, ?, ?)");
-                    $stmtIns->execute([$tenant_id, $sId, $sId, $jsonData]);
+                    $stmtIns = $pdo->prepare("INSERT INTO suppliers (tenant_id, supplier_id, data) VALUES (?, ?, ?)");
+                    $stmtIns->execute([$tenant_id, $sId, $jsonData]);
                 }
             }
             break;
@@ -853,8 +856,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numSupId = ctype_digit($sId) ? (int)$sId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM suppliers WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $sId, $sId, $sName, $sId]);
+                $stmtDel->execute([$tenant_id, $sId, $numSupId, $sName, $sId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -947,8 +951,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numBankId = ctype_digit($bId) ? (int)$bId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM banks WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $bId, $bId, $bId]);
+                $stmtDel->execute([$tenant_id, $bId, $numBankId, $bId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -1041,8 +1046,9 @@ try {
                 }
 
                 // Hard delete from database
+                $numSafeId = ctype_digit($sId) ? (int)$sId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM safes WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $sId, $sId, $sId]);
+                $stmtDel->execute([$tenant_id, $sId, $numSafeId, $sId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -1131,8 +1137,9 @@ try {
                     exit;
                 }
 
+                $numUsrId = ctype_digit($uId) ? (int)$uId : -1;
                 $stmtDel = $pdo->prepare("DELETE FROM users WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR username = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $uId, $uId, $uName, $uId]);
+                $stmtDel->execute([$tenant_id, $uId, $numUsrId, $uName, $uId]);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -1151,8 +1158,9 @@ try {
             if ($data && isset($data['id'])) {
                 $uId = (string)$data['id'];
                 $newStatus = ($data['status'] === 'inactive') ? 'inactive' : 'active';
+                $numUsrId = ctype_digit($uId) ? (int)$uId : -1;
                 $stmtCheck = $pdo->prepare("SELECT id, data FROM users WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-                $stmtCheck->execute([$tenant_id, $uId, $uId, $uId]);
+                $stmtCheck->execute([$tenant_id, $uId, $numUsrId, $uId]);
                 $userRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                 if ($userRow) {
                     $uData = json_decode($userRow['data'] ?? '{}', true) ?: [];
@@ -1187,8 +1195,9 @@ try {
                     unset($itemToSave['password']);
                     $jsonData = json_encode($itemToSave, JSON_UNESCAPED_UNICODE);
 
+                    $numUsrId = ctype_digit($uId) ? (int)$uId : -1;
                     $stmtCheck = $pdo->prepare("SELECT id, password FROM users WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR LOWER(TRIM(username)) = LOWER(TRIM(?)) OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) ORDER BY (LOWER(TRIM(username)) = LOWER(TRIM(?))) DESC, id ASC LIMIT 1");
-                    $stmtCheck->execute([$tenant_id, $uId, $uId, $uName, $uId, $uName]);
+                    $stmtCheck->execute([$tenant_id, $uId, $numUsrId, $uName, $uId, $uName]);
                     $existingRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
                     if ($existingRow) {
                         if (!empty($item['password'])) {
@@ -1379,11 +1388,11 @@ try {
                         }
                     }
                     $data['deleted'] = 0;
-                    $pdo->prepare("UPDATE accounts SET frontend_id = ?, data = ?, updated_at = NOW() WHERE id = ?")->execute([$aId, json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
+                    $pdo->prepare("UPDATE accounts SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
                 } else {
                     $data['deleted'] = 0;
                     $data['currentBalance'] = (float)($data['currentBalance'] ?? ($data['openingBalance'] ?? 0));
-                    $pdo->prepare("INSERT INTO accounts (tenant_id, frontend_id, data) VALUES (?, ?, ?)")->execute([$tenant_id, $aId, json_encode($data, JSON_UNESCAPED_UNICODE)]);
+                    $pdo->prepare("INSERT INTO accounts (tenant_id, data) VALUES (?, ?)")->execute([$tenant_id, json_encode($data, JSON_UNESCAPED_UNICODE)]);
                 }
             }
             break;

@@ -199,15 +199,21 @@ if (!function_exists('resolveCurrentTenantId')) {
             $token = trim((string)($_COOKIE['saas_token'] ?? $_COOKIE['authToken'] ?? $_COOKIE['mg_device_auth'] ?? ''));
         }
 
+        if (!function_exists('magaiees_offline_token_hmac_secret')) {
+            function magaiees_offline_token_hmac_secret() {
+                return getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+            }
+        }
         if ($token !== '') {
             if (strpos($token, 'MGD1.') === 0) {
                 $parts = explode('.', $token);
                 if (count($parts) === 3) {
-                    $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                    $secret = magaiees_offline_token_hmac_secret();
                     if (hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2])) {
                         $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
-                        if (!empty($dec['t']) && (int)$dec['t'] > 0) {
-                            return (int)$dec['t'];
+                        $decTid = (int)($dec['t'] ?? $dec['tid'] ?? 0);
+                        if ($decTid > 0 && (empty($dec['exp']) || $dec['exp'] >= time())) {
+                            return $decTid;
                         }
                     }
                 }
