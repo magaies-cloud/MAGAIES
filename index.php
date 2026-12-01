@@ -38,7 +38,7 @@ if ($reqSubdomain === '') {
     }
 }
 
-if ($reqSubdomain !== '' && !isset($_GET['landing'])) {
+if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['c', 'www', 'app', 'portal'], true) && !isset($_GET['landing'])) {
     header("Location: login.php{$qs}");
     exit;
 }
@@ -1382,7 +1382,7 @@ $page_title = 'السيطرة (MAGAIEES) - المنظومة السحابية ا�
 
         <div style="display: flex; gap: 12px;">
             <a href="login.php" class="btn-nav">🔐 تسجيل الدخول</a>
-            <a href="#pricing" class="btn-nav active">🚀 اشترك الآن</a>
+            <a href="register.php" class="btn-nav active">✨ إنشاء حساب جديد</a>
         </div>
     </nav>
 
@@ -1404,12 +1404,12 @@ $page_title = 'السيطرة (MAGAIEES) - المنظومة السحابية ا�
             </p>
 
             <div class="hero-cta-group">
-                <a href="#pricing" class="btn-primary">
-                    <span>ابدأ اشتراك مؤسستك الآن</span>
+                <a href="register.php" class="btn-primary">
+                    <span>✨ إنشاء حساب / منشأة جديدة</span>
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
                 </a>
                 <a href="login.php" class="btn-secondary-hero">
-                    <span>بوابة دخول المشتركين</span>
+                    <span>🔐 تسجيل الدخول (بوابة المشتركين)</span>
                 </a>
             </div>
 
