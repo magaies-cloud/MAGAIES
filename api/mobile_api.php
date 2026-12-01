@@ -541,7 +541,7 @@ try {
             $totalReceivablesSdg = 0.0;
             $agingDebtors = [];
 
-            $stmtCust = $pdo->prepare("SELECT id, frontend_id, search_name, search_phone, data, updated_at, created_at FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+            $stmtCust = $pdo->prepare("SELECT id, frontend_id, data, updated_at, created_at FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
             $stmtCust->execute([$tenant_id]);
             while ($row = $stmtCust->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
@@ -621,7 +621,7 @@ try {
             // 8. Real Suppliers (الموردون الحقيقيون)
             $suppliers = [];
             $totalPayablesSdg = 0.0;
-            $stmtSupp = $pdo->prepare("SELECT id, frontend_id, search_name, search_phone, data FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+            $stmtSupp = $pdo->prepare("SELECT id, frontend_id, data FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
             $stmtSupp->execute([$tenant_id]);
             while ($row = $stmtSupp->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
@@ -783,7 +783,7 @@ try {
             $totalInventoryValuationSdg = 0.0;
             $lowStockItems = [];
 
-            $stmtItems = $pdo->prepare("SELECT id, frontend_id, search_name, search_barcode, category_val, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+            $stmtItems = $pdo->prepare("SELECT id, frontend_id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
             $stmtItems->execute([$tenant_id]);
             while ($row = $stmtItems->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
@@ -1147,9 +1147,11 @@ try {
 
             $updateEntityBalance = function($id, $delta) use ($pdo, $tenant_id) {
                 $tables = ['banks', 'safes', 'customers', 'suppliers'];
+                $idStr = (string)$id;
+                $numId = ctype_digit($idStr) ? (int)$idStr : -1;
                 foreach ($tables as $tbl) {
-                    $stmt = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR search_name = ?) LIMIT 1");
-                    $stmt->execute([$tenant_id, $id, $id, $id]);
+                    $stmt = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                    $stmt->execute([$tenant_id, $idStr, $numId, $idStr]);
                     $row = $stmt->fetch(PDO::FETCH_ASSOC);
                     if ($row) {
                         $d = !empty($row['data']) ? json_decode($row['data'], true) : [];

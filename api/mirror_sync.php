@@ -249,23 +249,24 @@ function getSalesSequence($pdo, $tenantId, $includeLast = false) {
         $totalCount = (int)$stmtCnt->fetchColumn();
     } catch (Exception $e) {}
 
-    $stmt = $pdo->prepare("SELECT id, invoice_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), '0') AS is_del FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+    $stmt = $pdo->prepare("SELECT id, invoice_no, is_deleted, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), '0') AS is_del FROM sales_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 1000");
     $stmt->execute([$tenantId]);
+    $takenSalesNos = [];
     while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $isDel = strtolower((string)($r['is_del'] ?? '0'));
-        if ($isDel === 'true' || $isDel === '1') continue;
-        if ($lastRowId === 0) {
-            $lastRowId = (int)$r['id'];
-        }
         $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
         $invNo = (string)($r['invoice_no'] ?: $jNo);
-        if ($lastInvoiceNo === '' && $invNo !== '') {
-            $lastInvoiceNo = $invNo;
-        }
-
+        if ($invNo !== '') $takenSalesNos[strtoupper($invNo)] = true;
         $s = extractUniversalDocSeq($invNo, 'S', $prefix);
         if ($s > 0) {
             $candidates[] = ['no' => $invNo, 'seq' => $s];
+        }
+        $isDel = strtolower((string)($r['is_del'] ?? '0'));
+        if (!empty($r['is_deleted']) || $isDel === 'true' || $isDel === '1') continue;
+        if ($lastRowId === 0) {
+            $lastRowId = (int)$r['id'];
+        }
+        if ($lastInvoiceNo === '' && $invNo !== '') {
+            $lastInvoiceNo = $invNo;
         }
     }
 
@@ -273,6 +274,11 @@ function getSalesSequence($pdo, $tenantId, $includeLast = false) {
         if ($c['no'] === 'S26101012' && $totalCount < 900) continue;
         if ($c['seq'] > $maxSeq) $maxSeq = $c['seq'];
     }
+    $candSeq = $maxSeq + 1;
+    while (isset($takenSalesNos['S-' . $candSeq]) || isset($takenSalesNos[(string)$candSeq])) {
+        $candSeq++;
+    }
+    $maxSeq = $candSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
         $stLast = $pdo->prepare("SELECT invoice_no, total_val, data FROM sales_invoices WHERE id = ? LIMIT 1");
@@ -315,25 +321,26 @@ function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
         $totalCount = (int)$stmtCnt->fetchColumn();
     } catch (Exception $e) {}
 
-    $stmt = $pdo->prepare("SELECT id, invoice_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), '0') AS is_del, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isGRN')), '0') AS is_grn FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+    $stmt = $pdo->prepare("SELECT id, invoice_no, is_deleted, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), '0') AS is_del, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.isGRN')), '0') AS is_grn FROM purchase_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 1000");
     $stmt->execute([$tenantId]);
+    $takenPurNos = [];
     while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
-        $isDel = strtolower((string)($r['is_del'] ?? '0'));
-        $isGrn = strtolower((string)($r['is_grn'] ?? '0'));
-        if ($isDel === 'true' || $isDel === '1' || $isGrn === 'true' || $isGrn === '1') continue;
         $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
         $invNo = (string)($r['invoice_no'] ?: $jNo);
-        if (stripos($invNo, 'GRN') === 0 || stripos($invNo, 'Z') === 0) continue;
+        if ($invNo !== '') $takenPurNos[strtoupper($invNo)] = true;
+        $isGrn = strtolower((string)($r['is_grn'] ?? '0'));
+        if ($isGrn === 'true' || $isGrn === '1' || stripos($invNo, 'GRN') === 0 || stripos($invNo, 'Z') === 0) continue;
+        $s = extractUniversalDocSeq($invNo, 'P', $prefix);
+        if ($s > 0) {
+            $candidates[] = ['no' => $invNo, 'seq' => $s];
+        }
+        $isDel = strtolower((string)($r['is_del'] ?? '0'));
+        if (!empty($r['is_deleted']) || $isDel === 'true' || $isDel === '1') continue;
         if ($lastRowId === 0) {
             $lastRowId = (int)$r['id'];
         }
         if ($lastInvoiceNo === '' && $invNo !== '') {
             $lastInvoiceNo = $invNo;
-        }
-
-        $s = extractUniversalDocSeq($invNo, 'P', $prefix);
-        if ($s > 0) {
-            $candidates[] = ['no' => $invNo, 'seq' => $s];
         }
     }
 
@@ -341,6 +348,11 @@ function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
         if ($c['no'] === 'P26100045' && $totalCount < 40) continue;
         if ($c['seq'] > $maxSeq) $maxSeq = $c['seq'];
     }
+    $candPurSeq = $maxSeq + 1;
+    while (isset($takenPurNos['P-' . $candPurSeq]) || isset($takenPurNos[(string)$candPurSeq])) {
+        $candPurSeq++;
+    }
+    $maxSeq = $candPurSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
         $stLast = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE id = ? LIMIT 1");
@@ -1571,17 +1583,17 @@ try {
             $data['currency'] = $currencyVal;
             $data['exchangeRate'] = $rateVal;
             $data['createdBy'] = $userVal;
-            $data['deleted'] = 0;
+            $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted']) || !empty($data['wasSplit'])) ? 1 : 0;
 
             applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
             if ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, is_deleted = ?, updated_at = NOW() WHERE id = ?");
+                $stmtUp->execute([$purNo, $jsonRecord, (int)$data['deleted'], $existingId]);
             } else {
-                $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
-                $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
+                $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, is_deleted, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())");
+                $stmtIns->execute([$tenantId, $purNo, $jsonRecord, (int)$data['deleted']]);
             }
 
             try {

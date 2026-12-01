@@ -62,6 +62,12 @@ if (!function_exists('loadEnv')) {
 
 loadEnv(__DIR__ . '/../.env');
 
+if (!function_exists('magaiees_offline_token_hmac_secret')) {
+    function magaiees_offline_token_hmac_secret() {
+        return getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+    }
+}
+
 $host = $_ENV['DB_HOST'] ?? '127.0.0.1';
 if ($host === 'localhost') $host = '127.0.0.1';
 $port = $_ENV['DB_PORT'] ?? '3306';
