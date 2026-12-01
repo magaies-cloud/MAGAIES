@@ -44,8 +44,8 @@ if ($reqMethod === 'OPTIONS') {
     exit(0);
 }
 
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
-    ob_start('ob_gzhandler');
+if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+    @ob_start('ob_gzhandler');
 }
 
 // 1. Strict Authentication & Tenant Isolation (MGD1. HMAC / users.token / PHP Session) — NEVER fallback to Tenant #12
@@ -55,7 +55,11 @@ $rawBodyCache = ($reqMethod === 'POST') ? (string)file_get_contents('php://input
 $parsedBodyCache = $rawBodyCache !== '' ? json_decode($rawBodyCache, true) : null;
 
 $authToken = '';
-$authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+if ($authHeader === '' && function_exists('apache_request_headers')) {
+    $reqHdrs = apache_request_headers();
+    $authHeader = $reqHdrs['Authorization'] ?? $reqHdrs['authorization'] ?? '';
+}
 if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $mAuth)) {
     $authToken = trim($mAuth[1]);
 } elseif (!empty($_SERVER['HTTP_X_AUTH_TOKEN'])) {

@@ -117,6 +117,10 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
 
     $tok = '';
     $authHdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($authHdr === '' && function_exists('apache_request_headers')) {
+        $ah = apache_request_headers();
+        $authHdr = (string)($ah['Authorization'] ?? $ah['authorization'] ?? '');
+    }
     if ($authHdr !== '') $tok = trim(preg_replace('/^Bearer\s+/i', '', $authHdr));
     if ($tok === '') $tok = trim((string)($_SERVER['HTTP_X_AUTH_TOKEN'] ?? $_COOKIE['saas_token'] ?? $_COOKIE['authToken'] ?? $_COOKIE['mg_device_auth'] ?? ''));
 
@@ -212,26 +216,44 @@ function nextAtomicDocNumber(PDO $pdo, int $tenantId, string $docType): string {
     $prefix = $prefixes[$docType] ?? strtoupper(substr(preg_replace('/[^a-zA-Z0-9]/', '', $docType), 0, 4) ?: 'DOC');
     ensureGovernanceTables($pdo);
 
-    $ownTx = !$pdo->inTransaction();
-    if ($ownTx) $pdo->beginTransaction();
+    // Pre-seed row outside transaction to prevent InnoDB gap-lock deadlocks under high peak concurrency
     try {
         $ins = $pdo->prepare("INSERT IGNORE INTO doc_sequences (tenant_id, doc_type, prefix, last_seq) VALUES (?, ?, ?, 0)");
         $ins->execute([$tenantId, $docType, $prefix]);
+    } catch (Throwable $eSeed) {}
 
-        $sel = $pdo->prepare("SELECT last_seq, prefix FROM doc_sequences WHERE tenant_id = ? AND doc_type = ? FOR UPDATE");
-        $sel->execute([$tenantId, $docType]);
-        $r = $sel->fetch(PDO::FETCH_ASSOC);
-        $next = ((int)($r['last_seq'] ?? 0)) + 1;
-        $pfx = $r['prefix'] ?: $prefix;
+    $attempts = 0;
+    while ($attempts < 5) {
+        $attempts++;
+        $ownTx = !$pdo->inTransaction();
+        if ($ownTx) $pdo->beginTransaction();
+        try {
+            $sel = $pdo->prepare("SELECT last_seq, prefix FROM doc_sequences WHERE tenant_id = ? AND doc_type = ? FOR UPDATE");
+            $sel->execute([$tenantId, $docType]);
+            $r = $sel->fetch(PDO::FETCH_ASSOC);
+            if (!$r) {
+                $pdo->prepare("INSERT IGNORE INTO doc_sequences (tenant_id, doc_type, prefix, last_seq) VALUES (?, ?, ?, 0)")->execute([$tenantId, $docType, $prefix]);
+                $sel->execute([$tenantId, $docType]);
+                $r = $sel->fetch(PDO::FETCH_ASSOC);
+            }
+            $next = ((int)($r['last_seq'] ?? 0)) + 1;
+            $pfx = $r['prefix'] ?: $prefix;
 
-        $upd = $pdo->prepare("UPDATE doc_sequences SET last_seq = ? WHERE tenant_id = ? AND doc_type = ?");
-        $upd->execute([$next, $tenantId, $docType]);
-        if ($ownTx) $pdo->commit();
-        return $pfx . '-' . $next;
-    } catch (Throwable $e) {
-        if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
-        throw $e;
+            $upd = $pdo->prepare("UPDATE doc_sequences SET last_seq = ? WHERE tenant_id = ? AND doc_type = ?");
+            $upd->execute([$next, $tenantId, $docType]);
+            if ($ownTx) $pdo->commit();
+            return $pfx . '-' . $next;
+        } catch (Throwable $e) {
+            if ($ownTx && $pdo->inTransaction()) $pdo->rollBack();
+            $msg = $e->getMessage();
+            if ($attempts < 5 && (strpos($msg, '1213') !== false || strpos($msg, '1205') !== false || stripos($msg, 'Deadlock') !== false)) {
+                usleep(25000 * $attempts);
+                continue;
+            }
+            throw $e;
+        }
     }
+    throw new RuntimeException('Failed to allocate atomic sequence after retries');
 }
 
 /**

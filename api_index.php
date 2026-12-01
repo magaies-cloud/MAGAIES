@@ -1958,10 +1958,18 @@ if ($token === $saasSecret) {
     // Validate normal user token and get tenant_id (strictly reject suspended/disabled/deleted users)
     $session = false;
     $userActiveClause = "(status IS NULL OR LOWER(status) NOT IN ('suspended','inactive','disabled','blocked')) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')), 'active')) NOT IN ('suspended','inactive','disabled','blocked')";
-    if (!empty($token) && strpos($token, 'offline_token_') !== 0) {
-        $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, role, token_expires_at FROM users WHERE token = ? AND {$userActiveClause}");
-        $stmt->execute([$token]);
-        $session = $stmt->fetch();
+    if (!empty($token) && strpos($token, 'offline_token_') !== 0 && strpos($token, 'MGD1.') !== 0) {
+        try {
+            $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, role, token_expires_at FROM users WHERE token = ? AND {$userActiveClause}");
+            $stmt->execute([$token]);
+            $session = $stmt->fetch();
+        } catch (Throwable $eTok) {
+            try {
+                $stmt = $pdo->prepare("SELECT tenant_id, id AS user_id, role, token_expires_at FROM users WHERE token = ? AND (status IS NULL OR LOWER(status) NOT IN ('suspended','inactive','disabled','blocked'))");
+                $stmt->execute([$token]);
+                $session = $stmt->fetch();
+            } catch (Throwable $eTok2) {}
+        }
     }
 
     if (!$session && !empty($_COOKIE['saas_token']) && $_COOKIE['saas_token'] !== $token && strpos($_COOKIE['saas_token'], 'offline_token_') !== 0) {

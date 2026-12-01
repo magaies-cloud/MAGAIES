@@ -930,8 +930,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
 
                 if ($qty <= 0 || ($itName === '' && $itId === '')) continue;
 
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
@@ -1068,8 +1068,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 $lnWhRaw = trim((string)($gl['warehouseId'] ?? $gl['warehouse'] ?? $defWhId));
                 $lnWhId = $whMap[$lnWhRaw] ?? $lnWhRaw;
                 if ($baseQty <= 0 || $lnWhId === '' || $lnWhId === 'PENDING_RECEIPT' || ($itName === '' && $itId === '')) continue;
-                $stIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
-                $stIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
+                $stIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName]);
                 if ($rIt = $stIt->fetch(PDO::FETCH_ASSOC)) {
                     $itD = json_decode((string)$rIt['data'], true) ?: [];
                     if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
@@ -1113,8 +1113,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $varianceQty = isset($data['varianceDelta']) ? (float)$data['varianceDelta'] : (($actualQty !== null && $bookQty !== null) ? ($actualQty - $bookQty) : 0.0);
 
             if ($itName !== '' || $itId !== '') {
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
@@ -1160,8 +1160,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $qty = (float)($data['qty'] ?? ($data['quantity'] ?? 0));
 
             if ($qty > 0 && ($itName !== '' || $itId !== '') && $fromWh !== $toWh) {
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];

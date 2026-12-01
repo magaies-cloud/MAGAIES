@@ -11,8 +11,12 @@ require_once __DIR__ . '/../db_bridge.php';
 require_once __DIR__ . '/erp_governance_lib.php';
 
 // Strict Auth Guard (allows active ERP PHP session or valid Bearer token; blocks anonymous external scraping)
-$__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_COOKIE['erp_user_session']);
+$__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_SESSION['mg_tenant_id']) || !empty($_COOKIE['erp_user_session']) || !empty($_COOKIE['saas_token']) || !empty($_COOKIE['mg_device_auth']);
 $__authHdr = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
+if ($__authHdr === '' && function_exists('apache_request_headers')) {
+    $__ah = apache_request_headers();
+    $__authHdr = trim((string)($__ah['Authorization'] ?? $__ah['authorization'] ?? ''));
+}
 $__hasBearer = (stripos($__authHdr, 'Bearer ') === 0 && strlen($__authHdr) > 15);
 if (!$__hasSession && !$__hasBearer) {
     http_response_code(401);

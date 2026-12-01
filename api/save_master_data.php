@@ -356,11 +356,11 @@ try {
                         if (!empty($prevIt['purchasePrice']) && (empty($data['purchasePrice']) || (float)$data['purchasePrice'] <= 0)) $data['purchasePrice'] = $prevIt['purchasePrice'];
                         $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                     }
-                    $stmtUp = $pdo->prepare("UPDATE items SET item_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$itemId, $jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, item_id, data) VALUES (?, ?, ?)");
-                    $stmtIns->execute([$tenant_id, $itemId, $jsonData]);
+                    $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, data) VALUES (?, ?)");
+                    $stmtIns->execute([$tenant_id, $jsonData]);
                 }
             }
             break;
@@ -409,16 +409,16 @@ try {
                     $item['deleted'] = !empty($item['deleted']) ? 1 : 0;
                     $jsonData = json_encode($item, JSON_UNESCAPED_UNICODE);
 
-                    $stmtCheck = $pdo->prepare("SELECT id FROM items WHERE tenant_id = ? AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-                    $stmtCheck->execute([$tenant_id, $itemId, $itemId, $itemId]);
+                    $stmtCheck = $pdo->prepare("SELECT id FROM items WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stmtCheck->execute([$tenant_id, $itemId, $itemId]);
                     $existingId = $stmtCheck->fetchColumn();
 
                     if ($existingId) {
-                        $stmtUp = $pdo->prepare("UPDATE items SET item_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$itemId, $jsonData, $existingId]);
+                        $stmtUp = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                     } else {
-                        $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, item_id, data) VALUES (?, ?, ?)");
-                        $stmtIns->execute([$tenant_id, $itemId, $jsonData]);
+                        $stmtIns = $pdo->prepare("INSERT INTO items (tenant_id, data) VALUES (?, ?)");
+                        $stmtIns->execute([$tenant_id, $jsonData]);
                     }
                 }
             }
