@@ -560,10 +560,16 @@ $header_theme_class = "header-theme-inventory";
                 };
             });
             
-            // 2. Purchases & Adjustments (+ In, - Out for returns)
+            // 2. Purchases & Adjustments (+ In, - Out for returns) — prevent Purchase + GRN double counting!
+            const grnParentSet = new Set(purchases.filter(p => p.isGRN && p.originalInvoiceId).map(p => String(p.originalInvoiceId)));
             purchases.forEach(inv => {
+                if (['draft', 'preliminary', 'cancelled', 'void'].includes(String(inv.status || '').toLowerCase()) || inv.wasSplit) return;
+                const invKeyId = String(inv.invoiceNo || inv.id || '');
+                if (!inv.isGRN && !inv.isReturn && !inv.isAdjustment && invKeyId && grnParentSet.has(invKeyId)) return;
+                if (String(inv.warehouseId || inv.warehouse || '').toUpperCase() === 'PENDING_RECEIPT') return;
                 const hdrWh = getWhName(inv.warehouseName || inv.warehouse || inv.warehouseId || inv.warehouse_id);
                 (inv.items || inv.lines || []).forEach(l => {
+                    if (String(l.warehouseId || '').toUpperCase() === 'PENDING_RECEIPT') return;
                     const w = l.warehouseId ? getWhName(l.warehouseId) : hdrWh;
                     const q = l.customBaseQty !== undefined ? (parseFloat(l.customBaseQty) || 0) : ((parseFloat(l.quantity || 0)) * (parseFloat(l.factor || l.customFactor || 1)));
                     const key = (l.itemId || l.productId || l.id) + '_' + w;
@@ -830,17 +836,22 @@ $header_theme_class = "header-theme-inventory";
             adjustments.unshift(adjustmentRecord);
             setStorageData('erp_inventory_adjustments_v1', adjustments);
 
-                        // 2. Sync Adjustment Voucher to erp_purchase_invoices_v1 so all warehouse ledgers & stocktake screens reflect it immediately
+            // 2. Sync Adjustment Voucher to erp_purchase_invoices_v1 with grandTotal: 0 so stocktake adjustments NEVER inflate purchase totals!
             const allPurchases = getStorageData('erp_purchase_invoices_v1') || [];
             allPurchases.unshift({
                 id: voucherId,
                 invoiceNo: voucherId,
+                type: 'stocktake_adjustment',
                 isAdjustment: true,
+                excludeFromPurchases: true,
                 warehouse: targetWh,
                 warehouseId: targetWh,
                 date: adjDate,
                 notes: 'إذن تسوية جردية معتمد #' + voucherId,
-                grandTotal: adjustmentRecord.netValue,
+                grandTotal: 0,
+                totalAmount: 0,
+                total: 0,
+                adjustmentNetValue: adjustmentRecord.netValue,
                 status: 'completed',
                 items: changedItems.map(i => ({
                     itemId: i.itemId,

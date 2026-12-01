@@ -633,7 +633,7 @@ $header_theme_class = 'header-theme-dashboard';
 
         function loadFXSettings() {
             try {
-                const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
+                const cfg = readJobLS('erp_settings_v1', '{}') || {};
                 baseCurCode = cfg.currency || 'SDG';
                 foreignCurCode = cfg.foreignCurrency || 'USD';
                 currentRateUSD = parseFloat(cfg.rateUSD) || 1;
@@ -665,11 +665,25 @@ $header_theme_class = 'header-theme-dashboard';
             renderJobs();
         }
 
+        function getJobTK(baseKey) {
+            if (typeof window.getTenantKey === 'function') return window.getTenantKey(baseKey);
+            const tid = localStorage.getItem('currentTenantId') || '';
+            return tid ? ('tenant_' + tid + '_' + baseKey) : baseKey;
+        }
+        function readJobLS(baseKey, fallback = '[]') {
+            try {
+                const tk = getJobTK(baseKey);
+                const tRaw = localStorage.getItem(tk);
+                const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(baseKey) || fallback);
+                return JSON.parse(raw);
+            } catch (e) { return JSON.parse(fallback); }
+        }
+
         function initJobsSystem() {
             loadFXSettings();
             populateEmployeesAndEntities();
             try {
-                jobs = JSON.parse(localStorage.getItem('erp_jobs_v1') || '[]');
+                jobs = readJobLS('erp_jobs_v1', '[]');
                 if (!Array.isArray(jobs)) jobs = [];
             } catch (e) { jobs = []; }
             renderJobs();
@@ -678,16 +692,16 @@ $header_theme_class = 'header-theme-dashboard';
         document.addEventListener('DBReady', initJobsSystem);
         if (window.APP_READY) initJobsSystem();
         window.addEventListener('storage', (e) => {
-            if (e.key === 'erp_settings_v1' || e.key === 'erp_jobs_v1') {
+            if (e.key === getJobTK('erp_settings_v1') || e.key === getJobTK('erp_jobs_v1') || e.key === 'erp_settings_v1' || e.key === 'erp_jobs_v1') {
                 loadFXSettings();
-                try { jobs = JSON.parse(localStorage.getItem('erp_jobs_v1') || '[]'); } catch(err){}
+                try { jobs = readJobLS('erp_jobs_v1', '[]'); if (!Array.isArray(jobs)) jobs = []; } catch(err){}
                 renderJobs();
             }
         });
 
         function populateEmployeesAndEntities() {
-            const users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-            const emps = JSON.parse(localStorage.getItem('erp_employees_v1') || '[]').filter(x => !x.deleted);
+            const users = readJobLS('erp_users_v1', '[]');
+            const emps = readJobLS('erp_employees_v1', '[]').filter(x => x && !x.deleted);
             const jUser = document.getElementById('jUser');
             const fUser = document.getElementById('filter-user');
             const namesMap = new Map();
@@ -730,9 +744,9 @@ $header_theme_class = 'header-theme-dashboard';
 
             const dl = document.getElementById('entities-datalist');
             if (dl) {
-                const custs = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]').filter(x => !x.deleted);
-                const sups = JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]').filter(x => !x.deleted);
-                const items = JSON.parse(localStorage.getItem('erp_items_v1') || '[]').filter(x => !x.deleted);
+                const custs = readJobLS('erp_customers_v1', '[]').filter(x => x && !x.deleted);
+                const sups = readJobLS('erp_suppliers_v1', '[]').filter(x => x && !x.deleted);
+                const items = readJobLS('erp_items_v1', '[]').filter(x => x && !x.deleted);
                 let html = '';
                 custs.forEach(c => { if (c.name) html += `<option value="عميل: ${c.name}">`; });
                 sups.forEach(s => { if (s.name) html += `<option value="مورد: ${s.name}">`; });
@@ -742,7 +756,7 @@ $header_theme_class = 'header-theme-dashboard';
         }
 
         function saveJobsStore() {
-            localStorage.setItem('erp_jobs_v1', JSON.stringify(jobs));
+            localStorage.setItem(getJobTK('erp_jobs_v1'), JSON.stringify(jobs));
         }
 
         function renderJobs() {
@@ -1101,11 +1115,11 @@ $header_theme_class = 'header-theme-dashboard';
             let addedCount = 0;
 
             const existingTitles = new Set(jobs.filter(j => j.status !== 'done').map(j => j.title));
-            const invoices = (JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]')).filter(x => !x.deleted && x.saleType !== 'preliminary');
-            const items = (JSON.parse(localStorage.getItem('erp_items_v1') || '[]')).filter(x => !x.deleted);
-            const inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
-            const customers = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]')).filter(x => !x.deleted);
-            const checks = (JSON.parse(localStorage.getItem('erp_checks_v1') || '[]')).filter(x => !x.deleted);
+            const invoices = readJobLS('erp_sales_invoices_v1', '[]').filter(x => x && !x.deleted && x.saleType !== 'preliminary');
+            const items = readJobLS('erp_items_v1', '[]').filter(x => x && !x.deleted);
+            const inventory = readJobLS('erp_inventory_v1', '[]');
+            const customers = readJobLS('erp_customers_v1', '[]').filter(x => x && !x.deleted);
+            const checks = readJobLS('erp_checks_v1', '[]').filter(x => x && !x.deleted);
 
             // 1. Overdue credit invoices & High Customer Debts
             customers.forEach(c => {

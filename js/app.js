@@ -5843,13 +5843,21 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         return (typeof ledgerExchangeRate !== "undefined" && ledgerExchangeRate > 0 ? ledgerExchangeRate : 1);
     }
 
-    // Helper: merge data across tenant-prefixed key and base key by recency (zero stale overwrites or vanished invoices)
+    // Helper: strict tenant isolation — NEVER merge global un-isolated key on top of an active tenant_{id}_ key!
     function loadSourceTable(baseKey) {
         const getTK = window.getTenantKey || ((k) => k);
         const tk = getTK(baseKey);
+        const hasTenantScope = (tk !== baseKey);
+        const rawTenant = hasTenantScope ? localStorage.getItem(tk) : null;
         let list1 = [], list2 = [];
-        try { list1 = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
-        try { list2 = JSON.parse(localStorage.getItem(baseKey) || '[]'); } catch(e){}
+        if (hasTenantScope && rawTenant !== null) {
+            try { list1 = JSON.parse(rawTenant || '[]'); } catch(e){}
+        } else {
+            try { list1 = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
+            if (!hasTenantScope) {
+                try { list2 = JSON.parse(localStorage.getItem(baseKey) || '[]'); } catch(e){}
+            }
+        }
         if (!Array.isArray(list1)) list1 = Object.values(list1 || {});
         if (!Array.isArray(list2)) list2 = Object.values(list2 || {});
         const recTs = (r) => {
@@ -5872,7 +5880,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             });
         };
         ingest(list1);
-        ingest(list2);
+        if (!hasTenantScope || rawTenant === null) ingest(list2);
         return Array.from(map.values()).filter(v => v && !v.deleted);
     }
 
@@ -6429,8 +6437,8 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         }
     });
 
-    // 2b2. Comprehensive Receipts (erp_comprehensive_receipts_v1)
-    const compReceipts = (JSON.parse(localStorage.getItem('erp_comprehensive_receipts_v1')) || []).filter(v => v && !v.deleted);
+    // 2b2. Comprehensive Receipts (erp_comprehensive_receipts_v1) — strictly tenant-isolated
+    const compReceipts = loadSourceTable('erp_comprehensive_receipts_v1');
     compReceipts.forEach(v => {
         const costCenter = v.costCenter || 'بدون مركز';
         const currency = v.currency || 'SDG';
@@ -7052,7 +7060,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 
                 let safeName = 'الخزينة';
                 try {
-                    const allSafes = JSON.parse(localStorage.getItem('erp_safes_v1') || '[]');
+                    const allSafes = loadSourceTable('erp_safes_v1');
                     const sObj = allSafes.find(s => String(s.id) === String(paymentAcct));
                     if (sObj) safeName = sObj.name;
                 } catch(e) {}
@@ -7083,7 +7091,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Bank
             if (bankAmt > 0 && inv.bankTransfers && inv.bankTransfers.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = loadSourceTable('erp_banks_v1'); } catch(e) {}
                 inv.bankTransfers.forEach((bt, idx) => {
                     const btFc = parseFloat(bt.amount) || 0;
                     if (btFc <= 0) return;
@@ -7121,7 +7129,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Cheque
             if (chequeAmt > 0 && inv.cheques && inv.cheques.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = loadSourceTable('erp_banks_v1'); } catch(e) {}
                 inv.cheques.forEach((ch, idx) => {
                     const chFc = parseFloat(ch.amount) || 0;
                     if (chFc <= 0) return;
@@ -7350,7 +7358,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 
                 let safeName = 'الخزينة';
                 try {
-                    const allSafes = JSON.parse(localStorage.getItem('erp_safes_v1') || '[]');
+                    const allSafes = loadSourceTable('erp_safes_v1');
                     const sObj = allSafes.find(s => String(s.id) === String(paymentAcct));
                     if (sObj) safeName = sObj.name;
                 } catch(e) {}

@@ -2142,44 +2142,48 @@
                 `;
                 document.body.appendChild(loader);
 
-                // 1. Preserve critical session tokens
-                const sessionKeys = ['authToken', 'saas_token', 'user', 'erp_lang', 'magaiees_global_theme'];
+                // 1. Preserve critical session tokens & language
+                const tenantLangKey = window.getTenantKey ? window.getTenantKey('erp_lang') : 'erp_lang';
+                const sessionKeys = ['authToken', 'saas_token', 'mg_device_auth', 'user', 'erp_lang', tenantLangKey, 'magaiees_global_theme', 'currentTenantId'];
+                const excludedImportTokens = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
                 const preservedSession = {};
                 sessionKeys.forEach(k => {
                     const val = localStorage.getItem(k);
                     if (val !== null) preservedSession[k] = val;
                 });
 
-                // 2. Clear current localforage
+                // 2. Clear current localforage for THIS tenant only
                 const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
                 try {
                     if (typeof localforage !== 'undefined') {
                         const keys = await localforage.keys();
                         for (let k of keys) {
-                            if (k.startsWith(prefix) || prefix === '') {
+                            if (prefix !== '' ? k.startsWith(prefix) : !/^tenant_\d+_/.test(k)) {
                                 await localforage.removeItem(k);
                             }
                         }
                     }
                 } catch(err) {}
 
-                // 3. Clear current localStorage erp_ & tenant_ keys
+                // 3. Clear current localStorage keys for THIS tenant only
                 const lsKeys = [];
                 for (let i = 0; i < localStorage.length; i++) {
                     lsKeys.push(localStorage.key(i));
                 }
                 for (let k of lsKeys) {
-                    if (k && !sessionKeys.includes(k) && (k.startsWith('erp_') || k.startsWith('tenant_') || k.startsWith(prefix))) {
+                    if (!k || sessionKeys.includes(k)) continue;
+                    if (prefix !== '' ? k.startsWith(prefix) : k.startsWith('erp_')) {
                         localStorage.removeItem(k);
                     }
                 }
 
-                // 4. Populate imported backup with Smart Deduplicated Merging
+                // 4. Populate imported backup with Smart Deduplicated Merging (strictly skipping auth tokens)
                 let restoredCount = 0;
                 const currentPrefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
                 const mergedStore = {};
 
                 for (let [key, val] of Object.entries(payloadStore)) {
+                    if (!key || excludedImportTokens.has(key) || /(?:^|_)(?:authToken|saas_token|mg_device_auth)$/i.test(key)) continue;
                     let targetKey = key;
                     if (currentPrefix && key.startsWith('tenant_')) {
                         targetKey = key.replace(/^tenant_[^_]+_/, currentPrefix);
@@ -2231,6 +2235,11 @@
                     restoredCount++;
                 }
 
+                // 5. Restore preserved session tokens so active auth session is never corrupted
+                Object.entries(preservedSession).forEach(([k, v]) => {
+                    try { localStorage.setItem(k, v); } catch(e) {}
+                });
+
                 if (typeof window.logSystemAction === 'function') {
                     window.logSystemAction('Database Import', 'system', 'استعادة نسخة احتياطية ومعالجة البيانات بنجاح');
                 }
@@ -2246,6 +2255,129 @@
         };
         reader.readAsText(file);
     }
+
+    // ─── Server-Side Encrypted / Partial Backup & Safe Restore (Governance Vault API) ───
+    function _getGovHeaders() {
+        const tok = localStorage.getItem('authToken') || localStorage.getItem('saas_token') || '';
+        const h = { 'Content-Type': 'application/json' };
+        if (tok) h['Authorization'] = 'Bearer ' + tok;
+        return h;
+    }
+
+    function _downloadVaultBlob(contentStr, filename) {
+        const blob = new Blob([contentStr], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    window.triggerServerEncryptedBackup = async function() {
+        const passphrase = prompt('🔐 أدخل كلمة مرور قوية لتشفير النسخة الاحتياطية الكاملة (6 أحرف على الأقل):');
+        if (!passphrase || passphrase.trim().length < 6) {
+            if (passphrase !== null) alert('⚠️ يجب إدخال كلمة مرور لا تقل عن 6 أحرف.');
+            return;
+        }
+        try {
+            const res = await fetch('api/governance_api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _getGovHeaders(),
+                body: JSON.stringify({ action: 'encrypted_backup', passphrase: passphrase.trim() })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success || !data.encrypted_blob) {
+                throw new Error(data.error || 'تعذر إنشاء النسخة المشفرة الكاملة');
+            }
+            const outPayload = JSON.stringify({
+                format: 'magaies_encrypted_vault_v1',
+                cipher_alg: data.cipher_alg || 'AES-256-CBC+HMAC-SHA256',
+                tables_count: data.tables_count || 0,
+                encrypted_blob: data.encrypted_blob
+            }, null, 2);
+            _downloadVaultBlob(outPayload, data.filename || ('magaies_vault_' + new Date().toISOString().slice(0, 10) + '.menc'));
+            alert(`✅ تم تنزيل النسخة الاحتياطية المشفرة الكاملة بنجاح (${data.tables_count || 0} جدول محمي بـ AES-256).`);
+        } catch (err) {
+            alert('❌ خطأ في النسخ الاحتياطي المشفر: ' + err.message);
+        }
+    };
+
+    window.triggerServerPartialBackup = async function() {
+        const boxes = Array.from(document.querySelectorAll('.partial-bkp-sec:checked')).map(el => el.value);
+        if (!boxes.length) {
+            alert('⚠️ يرجى اختيار قسم واحد على الأقل للنسخ الاحتياطي الجزئي.');
+            return;
+        }
+        const passphrase = prompt('📦 أدخل كلمة مرور لتشفير النسخة الاحتياطية الجزئية (6 أحرف على الأقل):');
+        if (!passphrase || passphrase.trim().length < 6) {
+            if (passphrase !== null) alert('⚠️ يجب إدخال كلمة مرور لا تقل عن 6 أحرف.');
+            return;
+        }
+        try {
+            const res = await fetch('api/governance_api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _getGovHeaders(),
+                body: JSON.stringify({ action: 'partial_backup', sections: boxes, passphrase: passphrase.trim() })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success || !data.encrypted_blob) {
+                throw new Error(data.error || 'تعذر إنشاء النسخة الاحتياطية الجزئية');
+            }
+            const outPayload = JSON.stringify({
+                format: 'magaies_partial_vault_v1',
+                sections: boxes,
+                cipher_alg: data.cipher_alg || 'AES-256-CBC+HMAC-SHA256',
+                tables_count: data.tables_count || 0,
+                encrypted_blob: data.encrypted_blob
+            }, null, 2);
+            _downloadVaultBlob(outPayload, data.filename || ('magaies_partial_' + boxes.join('_') + '_' + new Date().toISOString().slice(0, 10) + '.menc'));
+            alert(`✅ تم تنزيل النسخة الاحتياطية الجزئية بنجاح للأقسام (${boxes.join('، ')}).`);
+        } catch (err) {
+            alert('❌ خطأ في النسخ الاحتياطي الجزئي: ' + err.message);
+        }
+    };
+
+    window.triggerServerRestoreBackup = async function(inputEl) {
+        const file = inputEl && inputEl.files ? inputEl.files[0] : null;
+        if (!file) return;
+        const passphrase = prompt('🛡️ أدخل كلمة مرور فك التشفير للاستعادة الخادمية الآمنة:');
+        if (!passphrase || passphrase.trim().length < 6) {
+            inputEl.value = '';
+            return;
+        }
+        if (!confirm('⚠️ تأكيد الاستعادة الخادمية الآمنة: سيتم فك تشفير الملف والتحقق من سلامته واستعادة الجداول المتضمنة لشركتك فقط على الخادم. هل تريد المتابعة؟')) {
+            inputEl.value = '';
+            return;
+        }
+        try {
+            const rawText = (await file.text()).trim();
+            let blobStr = rawText;
+            try {
+                const parsed = JSON.parse(rawText);
+                if (parsed && parsed.encrypted_blob) blobStr = parsed.encrypted_blob;
+            } catch(_) {}
+            const res = await fetch('api/governance_api.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _getGovHeaders(),
+                body: JSON.stringify({ action: 'restore_encrypted_backup', passphrase: passphrase.trim(), encrypted_blob: blobStr })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || 'فشلت عملية الاستعادة الخادمية');
+            }
+            alert('✅ تمت الاستعادة الخادمية الآمنة بنجاح! ' + (data.message || 'سيتم تحديث النظام الآن.'));
+            window.location.reload();
+        } catch (err) {
+            alert('❌ فشل الاستعادة الخادمية: ' + err.message);
+            inputEl.value = '';
+        }
+    };
 
     document.addEventListener('DBReady', loadSettings);
     document.addEventListener('strictDataReady', loadSettings);

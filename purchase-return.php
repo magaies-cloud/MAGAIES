@@ -1016,7 +1016,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 isReturn: true,
                 originalInvoiceId: currentInvId,
                 type: 'purchase',
+                currency: currentInvoice.currency || 'SDG',
+                exchangeRate: parseFloat(currentInvoice.exchangeRate || currentInvoice.currencyRate || currentInvoice.rate || 1) || 1,
                 customerId: currentInvoice.customer || currentInvoice.customerId || currentInvoice.supplierId,
+                supplierId: currentInvoice.supplierId || currentInvoice.customer || currentInvoice.customerId,
                 supplierName: currentInvoice.supplierName || getSupplierName(currentInvoice.customer || currentInvoice.customerId || currentInvoice.supplierId),
                 date: new Date().toISOString(),
                 warehouse: selectedWhId,
@@ -1274,9 +1277,24 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             allPurchases[retIdx].deleted = true;
             allPurchases[retIdx].isDeleted = true;
             allPurchases[retIdx].deletedAt = new Date().toISOString();
+            // Soft-delete any linked journal voucher created for this return
+            ['erp_journal_vouchers_v1', 'erp_journal_entries_v1'].forEach(jKey => {
+                try {
+                    const jArr = JSON.parse(localStorage.getItem(jKey) || '[]');
+                    if (Array.isArray(jArr)) {
+                        let changed = false;
+                        jArr.forEach(j => {
+                            if (j && (String(j.refNo || j.refId || j.sourceRef || '') === String(retId) || String(j.description || j.notes || '').includes(String(retId)))) {
+                                j.deleted = true; j.isDeleted = true; changed = true;
+                            }
+                        });
+                        if (changed) localStorage.setItem(jKey, JSON.stringify(jArr));
+                    }
+                } catch (_ej) {}
+            });
             localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
             if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
-            fetch('api/mirror_sync.php?action=save_purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(allPurchases[retIdx]) }).catch(() => {});
+            fetch('api/mirror_sync.php?action=save_purchase_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, allPurchases[retIdx], { isEdit: true, deleted: 1, isDeleted: true })) }).catch(() => {});
 
             allPurchases[retIdx].deleted = true;
             const ser = JSON.stringify(allPurchases);

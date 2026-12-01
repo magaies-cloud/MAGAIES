@@ -1058,19 +1058,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     }
                 } catch(e){}
             }
-            // 4. Scan all localStorage keys
-            try {
-                for (let i = 0; i < localStorage.length; i++) {
-                    const lk = localStorage.key(i);
-                    if (lk && (lk.includes('erp_items') || lk.endsWith('_items_v1') || lk === 'items')) {
-                        const raw = localStorage.getItem(lk);
-                        if (raw) {
-                            const parsed = JSON.parse(raw);
-                            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-                        }
-                    }
-                }
-            } catch(e){}
+            // Tenant isolation: NEVER scan unrelated localStorage keys belonging to other tenants!
             return [];
         }
 

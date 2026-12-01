@@ -4541,20 +4541,22 @@ function executeDeleteTransaction() {
     }
 
     if (oldInv && oldInv.status !== 'draft' && oldInv.saleType !== 'proforma') {
-        // 0. Linked Goods Receipt Notes (GRN) / Warehouse Split Deliveries Lock
-        const grnKeys = ['erp_grn_v1', 'erp_purchase_grn_v1', 'erp_split_deliveries_v1', 'erp_warehouse_receipts_v1'];
+        // 0. Linked Goods Receipt Notes (GRN) / Warehouse Split Deliveries Lock (checks live purchase_receipts & isGRN records too!)
+        const grnKeys = ['erp_purchase_receipts_v1', 'erp_purchase_invoices_v1', 'erp_grn_v1', 'erp_purchase_grn_v1', 'erp_split_deliveries_v1', 'erp_warehouse_receipts_v1'];
         for (const gKey of grnKeys) {
             try {
                 const gList = JSON.parse(localStorage.getItem(gKey) || '[]');
                 if (Array.isArray(gList)) {
-                    const linkedGrn = gList.find(g => g && !g.deleted && g.status !== 'cancelled' && (
+                    const linkedGrn = gList.find(g => g && !g.deleted && g.status !== 'cancelled' && (gKey !== 'erp_purchase_invoices_v1' || g.isGRN === true || g.type === 'purchase_receipt') && (
+                        String(g.originalInvoiceId) === String(currentInvNo) ||
+                        String(g.originalInvoiceNo) === String(currentInvNo) ||
                         String(g.invoiceNo) === String(currentInvNo) ||
                         String(g.refInvoice) === String(currentInvNo) ||
                         String(g.parentInvoiceNo) === String(currentInvNo) ||
                         String(g.purchaseInvoiceNo) === String(currentInvNo)
                     ));
                     if (linkedGrn) {
-                        showToast(`❌ محمية من الحذف: توجد أذونات استلام مخزني مرتبطة بهذه الفاتورة (${linkedGrn.grnNo || linkedGrn.id || currentInvNo}). يجب إلغاء إذن الاستلام أولاً.`, 'error', 6500);
+                        showToast(`❌ محمية من الحذف: توجد أذونات استلام مخزني مرتبطة بهذه الفاتورة (${linkedGrn.receiptNo || linkedGrn.grnNo || linkedGrn.id || currentInvNo}). يجب إلغاء إذن الاستلام أولاً.`, 'error', 6500);
                         return;
                     }
                 }
@@ -4627,7 +4629,7 @@ function executeDeleteTransaction() {
         } catch (_ed) {}
     });
     if (deletedInvPayload) {
-        fetch('api/mirror_sync.php?action=save_purchase', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deletedInvPayload) }).catch(() => {});
+        fetch('api/mirror_sync.php?action=save_purchase_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, deletedInvPayload, { isEdit: true, deleted: 1, isDeleted: true })) }).catch(() => {});
     }
 
     if (typeof window.rebuildGLFromAllTables === 'function') {

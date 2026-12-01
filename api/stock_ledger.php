@@ -19,7 +19,7 @@ try {
     $to = isset($_GET['to']) && $_GET['to'] !== '' ? (string)$_GET['to'] : null;
     $fresh = $action === 'rebuild' ? ['rebuilt' => true, 'rows' => sl_rebuild($pdo, $tenant), 'built_at' => date('Y-m-d H:i:s')] : sl_ensure_fresh($pdo, $tenant);
 
-    $usdRate = sl_get_usd_rate($pdo);
+    $usdRate = sl_get_usd_rate($pdo, $tenant);
     $whNames = []; foreach (sl_load($pdo, 'warehouses', $tenant) as $w) $whNames[(string)$w['id']] = $w['name'] ?? $w['id'];
     $whNames['PENDING_RECEIPT'] = 'قيد الاستلام';
     $res = ['success' => true, 'tenant' => $tenant, 'usd_rate' => $usdRate, 'ledger' => $fresh, 'warehouses' => $whNames];
@@ -49,13 +49,13 @@ try {
             $p = json_decode($raw, true);
             if (!is_array($p)) throw new Exception('invalid prefs payload');
             $val = json_encode($p, JSON_UNESCAPED_UNICODE);
-            $stChk = $pdo->prepare("SELECT id FROM global_settings WHERE tenant_id = ? AND setting_key = 'stock_ledger_ui_prefs_v1' LIMIT 1");
-            $stChk->execute([$tenant]);
-            $eid = $stChk->fetchColumn();
-            if ($eid) {
-                $pdo->prepare("UPDATE global_settings SET setting_value = ?, updated_at = NOW() WHERE id = ?")->execute([$val, $eid]);
+            $prefKey = 'tenant_' . $tenant . '_stock_ledger_ui_prefs_v1';
+            $stChk = $pdo->prepare("SELECT setting_key FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stChk->execute([$prefKey]);
+            if ($stChk->fetchColumn()) {
+                $pdo->prepare("UPDATE global_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?")->execute([$val, $prefKey]);
             } else {
-                $pdo->prepare("INSERT INTO global_settings (tenant_id, setting_key, setting_value, updated_at) VALUES (?, 'stock_ledger_ui_prefs_v1', ?, NOW())")->execute([$tenant, $val]);
+                $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW())")->execute([$prefKey, $val]);
             }
             $res['saved'] = true;
             break;
@@ -77,8 +77,9 @@ try {
             $res['items'] = $items;
             $res['categories'] = array_values(array_keys($cats));
             try {
-                $stPr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE tenant_id = ? AND setting_key = 'stock_ledger_ui_prefs_v1' LIMIT 1");
-                $stPr->execute([$tenant]);
+                $prefKey = 'tenant_' . $tenant . '_stock_ledger_ui_prefs_v1';
+                $stPr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stPr->execute([$prefKey]);
                 $prRaw = $stPr->fetchColumn();
                 if ($prRaw) $res['prefs'] = json_decode($prRaw, true);
             } catch (Throwable $e) {}

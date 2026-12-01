@@ -4965,7 +4965,7 @@ function executeDeleteTransaction() {
     localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
     if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
     if (delSaleObj) {
-        fetch('api/mirror_sync.php?action=save_sales', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delSaleObj) }).catch(() => {});
+        fetch('api/mirror_sync.php?action=save_sales_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, delSaleObj, { isEdit: true, deleted: 1, isDeleted: true })) }).catch(() => {});
     }
 
     if (window.logSystemAction) {

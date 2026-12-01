@@ -360,7 +360,8 @@ $header_theme_class = "header-theme-inventory";
             });
 
             let purchases = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1')) || [];
-            purchases = purchases.filter(x => !x.deleted);
+            purchases = purchases.filter(x => x && !x.deleted && !x.wasSplit && !['draft','preliminary','cancelled','void'].includes(String(x.status || '').toLowerCase()));
+            const grnParentIds = new Set(purchases.filter(p => p.isGRN && p.originalInvoiceId).map(p => String(p.originalInvoiceId)));
             let pReturns = (JSON.parse(localStorage.getItem('erp_purchase_returns_v1') || '[]') || []).filter(x => x && !x.deleted && !x.reversed);
             const seenPRet = new Set(purchases.map(p => String(p.id || p.invoiceNo || '')));
             pReturns.forEach(pr => {
@@ -371,8 +372,10 @@ $header_theme_class = "header-theme-inventory";
             let sales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
             sales = sales.filter(x => !x.deleted && !x.wasSplit && x.saleType !== 'preliminary' && x.status !== 'preliminary' && x.status !== 'draft' && (x.saleType !== 'reserved' || x.deliveryStatus === 'delivered'));
 
-            // 1. Process Purchases & Adjustments
+            // 1. Process Purchases & Adjustments (prevent Purchase + GRN double counting!)
             purchases.forEach(inv => {
+                const invKeyId = String(inv.invoiceNo || inv.id || '');
+                if (!inv.isGRN && !inv.isReturn && !inv.isAdjustment && invKeyId && grnParentIds.has(invKeyId)) return;
                 let rawHdrWh = inv.warehouseId || inv.warehouse;
                 if (rawHdrWh === 'PENDING_RECEIPT') return;
                 let invDate = new Date(inv.date || inv.invoiceDate || inv.receiveDate || inv.createdAt);

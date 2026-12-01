@@ -6,8 +6,25 @@ require_once __DIR__ . '/db_bridge.php';
 
 $pdo = getDBConnection();
 global $GLOBAL_TENANT_ID;
-$tid = (int)($GLOBAL_TENANT_ID ?: 1);
+$tid = (int)($GLOBAL_TENANT_ID ?? 0);
+if ($tid <= 0) {
+    header('Location: login.php');
+    exit;
+}
 $rep = $_GET['rep'] ?? 'items_catalog';
+
+// Load real tenant USD exchange rate
+$crsUsdRate = 6000.0;
+try {
+    $fxSt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+    $fxSt->execute(['tenant_rate_' . $tid, 'tenant_' . $tid . '_erp_currency_rates_v1']);
+    foreach ($fxSt->fetchAll(PDO::FETCH_ASSOC) as $fr) {
+        $v = $fr['setting_value'] ?? '';
+        if (is_numeric($v) && (float)$v > 1) { $crsUsdRate = (float)$v; break; }
+        $dec = json_decode((string)$v, true);
+        if (is_array($dec) && (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate'] ?? 0) > 1) { $crsUsdRate = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate']); break; }
+    }
+} catch (Throwable $e) {}
 
 if (!function_exists('crsFetch')) {
 function crsFetch(PDO $pdo, string $tbl, $tid): array {
@@ -19,16 +36,36 @@ function crsFetch(PDO $pdo, string $tbl, $tid): array {
         $st->execute([$tid]);
         while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($r['data'] ?? '', true);
-            if (is_array($d) && empty($d['deleted']) && empty($d['isCancelled'])) $out[] = $d;
+            if (is_array($d) && empty($d['deleted']) && empty($d['isDeleted']) && empty($d['isCancelled'])) $out[] = $d;
         }
     } catch (Throwable $e) {}
     return $out;
 }
 }
 
-$items = array_merge(crsFetch($pdo, 'items', $tid), crsFetch($pdo, 'inventory', $tid));
-$sales = crsFetch($pdo, 'sales_invoices', $tid);
-$purchases = crsFetch($pdo, 'purchase_invoices', $tid);
+$crsIsExcludedDoc = static function(array $doc): bool {
+    if (!empty($doc['deleted']) || !empty($doc['isDeleted']) || !empty($doc['isCancelled']) || !empty($doc['isGRN']) || !empty($doc['isAdjustment']) || !empty($doc['wasSplit']) || !empty($doc['isGDN'])) return true;
+    $st = strtolower((string)($doc['status'] ?? ''));
+    if (in_array($st, ['draft','preliminary','cancelled','void','split','archived'], true)) return true;
+    $tp = strtolower((string)($doc['saleType'] ?? $doc['type'] ?? ''));
+    if ($tp === 'preliminary' || $tp === 'purchase_receipt' || $tp === 'stocktake_adjustment') return true;
+    $no = strtoupper((string)($doc['invoiceNo'] ?? $doc['invoiceNumber'] ?? $doc['id'] ?? ''));
+    if (strpos($no, 'GRN-') === 0 || strpos($no, 'ADJ-') === 0) return true;
+    return false;
+};
+$crsFx = static function(array $doc) use ($crsUsdRate): float {
+    $cur = strtoupper(trim((string)($doc['currency'] ?? 'SDG')));
+    if ($cur === '' || $cur === 'SDG' || $cur === 'ج.س') return 1.0;
+    $r = (float)($doc['exchangeRate'] ?? $doc['rate'] ?? 0);
+    return $r > 1 ? $r : $crsUsdRate;
+};
+$crsIsRet = static function(array $doc): bool {
+    return !empty($doc['isReturn']) || strtolower((string)($doc['type'] ?? $doc['saleType'] ?? '')) === 'return' || strtolower((string)($doc['status'] ?? '')) === 'returned';
+};
+
+$items = crsFetch($pdo, 'items', $tid);
+$sales = array_values(array_filter(crsFetch($pdo, 'sales_invoices', $tid), fn($d) => !$crsIsExcludedDoc($d)));
+$purchases = array_values(array_filter(crsFetch($pdo, 'purchase_invoices', $tid), fn($d) => !$crsIsExcludedDoc($d)));
 $customers = crsFetch($pdo, 'customers', $tid);
 $suppliers = crsFetch($pdo, 'suppliers', $tid);
 $receipts = array_merge(crsFetch($pdo, 'receipts', $tid), crsFetch($pdo, 'single_receipts', $tid));
@@ -61,18 +98,30 @@ $catalog = [
 if (!isset($catalog[$rep])) $rep = 'items_catalog';
 [$repTitle, $repDesc] = $catalog[$rep];
 
-// Build item lookup & movements
+// Build item lookup & movements (supports $it['stock'] warehouse array, factor, exchangeRate, and returns)
 $itemStats = [];
 foreach ($items as $it) {
     $nm = (string)($it['name'] ?? 'صنف');
-    $buy = (float)($it['costPrice'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? $it['openingValue'] ?? 0);
-    $sell = (float)($it['sellingPrice'] ?? 0);
-    $openQty = (float)($it['openingQty'] ?? 0);
+    $buy = (float)($it['costPrice'] ?? $it['averageCost'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? 0);
+    if ($buy <= 0 && !empty($it['openingQty']) && !empty($it['openingValue'])) {
+        $buy = (float)$it['openingValue'] / max(0.0001, (float)$it['openingQty']);
+    }
+    $sell = (float)($it['sellingPrice'] ?? $it['sellPrice'] ?? $it['price'] ?? 0);
+    $openQty = (float)($it['openingQty'] ?? $it['openingBalance'] ?? $it['opening_balance'] ?? 0);
     $curStock = 0.0;
-    if (!empty($it['units']) && is_array($it['units'])) {
+    if (isset($it['stock']) && is_array($it['stock'])) {
+        foreach ($it['stock'] as $whK => $qV) {
+            if (strtoupper((string)$whK) === 'PENDING_RECEIPT') continue;
+            if (is_numeric($qV)) $curStock += (float)$qV;
+        }
+    } elseif (!empty($it['units']) && is_array($it['units'])) {
         foreach ($it['units'] as $u) $curStock += ((float)($u['stock'] ?? 0)) * max(1.0, (float)($u['factor'] ?? 1));
+    } elseif (isset($it['currentStock']) && is_numeric($it['currentStock'])) {
+        $curStock = (float)$it['currentStock'];
+    } elseif (isset($it['stock']) && is_numeric($it['stock'])) {
+        $curStock = (float)$it['stock'];
     } else {
-        $curStock = (float)($it['stock'] ?? $it['currentStock'] ?? $openQty);
+        $curStock = $openQty;
     }
     $expDate = (string)($it['expiryDate'] ?? $it['expDate'] ?? '');
     $itemStats[$nm] = ['name'=>$nm,'code'=>$it['code']??$it['barcode']??'-','unit'=>$it['baseUnit']??($it['units'][0]['name']??'وحدة'),'buy'=>$buy,'sell'=>$sell,'open'=>$openQty,'inQty'=>0.0,'inVal'=>0.0,'outQty'=>0.0,'outVal'=>0.0,'stock'=>$curStock,'exp'=>$expDate];
@@ -81,32 +130,44 @@ foreach ($items as $it) {
 $detailedItemLines = [];
 foreach ($purchases as $p) {
     $dt = substr((string)($p['date'] ?? date('Y-m-d')), 0, 10);
-    $no = (string)($p['invoiceNumber'] ?? $p['number'] ?? 'PUR');
+    $no = (string)($p['invoiceNo'] ?? $p['invoiceNumber'] ?? $p['number'] ?? 'PUR');
     $wh = (string)($p['warehouseName'] ?? $p['warehouse'] ?? 'المخزن الرئيسي');
+    $fx = $crsFx($p);
+    $isRet = $crsIsRet($p);
+    $sign = $isRet ? -1.0 : 1.0;
     foreach (($p['items'] ?? []) as $ln) {
         $nm = (string)($ln['name'] ?? $ln['itemName'] ?? 'صنف');
-        $q = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
-        $pr = (float)($ln['price'] ?? $ln['buyPrice'] ?? 0);
-        $tot = $q * $pr;
-        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>$pr,'sell'=>$pr*1.2,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
-        $itemStats[$nm]['inQty'] += $q;
+        $rawQ = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
+        $fac = max(0.0001, (float)($ln['customFactor'] ?? $ln['factor'] ?? $ln['unitFactor'] ?? 1));
+        $baseQ = (isset($ln['customBaseQty']) && is_numeric($ln['customBaseQty']) && (float)$ln['customBaseQty'] > 0) ? (float)$ln['customBaseQty'] : ($rawQ * $fac);
+        $pr = (float)($ln['price'] ?? $ln['buyPrice'] ?? 0) * $fx;
+        $tot = ($rawQ * $pr) * $sign;
+        $baseUnitCost = $baseQ > 0 ? (($rawQ * $pr) / $baseQ) : $pr;
+        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>$baseUnitCost,'sell'=>0.0,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
+        $itemStats[$nm]['inQty'] += ($baseQ * $sign);
         $itemStats[$nm]['inVal'] += $tot;
-        $detailedItemLines[] = [$dt, 'وارد مشتريات', $no, $nm, $wh, $q, 0.0, $pr, $tot];
+        $detailedItemLines[] = [$dt, $isRet ? 'مرتجع مشتريات' : 'وارد مشتريات', $no, $nm, $wh, $isRet ? 0.0 : $baseQ, $isRet ? $baseQ : 0.0, $baseUnitCost, $tot];
     }
 }
 foreach ($sales as $s) {
     $dt = substr((string)($s['date'] ?? date('Y-m-d')), 0, 10);
-    $no = (string)($s['invoiceNumber'] ?? $s['number'] ?? 'SALE');
+    $no = (string)($s['invoiceNo'] ?? $s['invoiceNumber'] ?? $s['number'] ?? 'SALE');
     $wh = (string)($s['warehouseName'] ?? $s['deliveredWarehouseName'] ?? 'المخزن الرئيسي');
+    $fx = $crsFx($s);
+    $isRet = $crsIsRet($s);
+    $sign = $isRet ? -1.0 : 1.0;
     foreach (($s['items'] ?? []) as $ln) {
         $nm = (string)($ln['name'] ?? $ln['itemName'] ?? 'صنف');
-        $q = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
-        $pr = (float)($ln['price'] ?? 0);
-        $tot = $q * $pr;
-        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>$pr*0.8,'sell'=>$pr,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
-        $itemStats[$nm]['outQty'] += $q;
+        $rawQ = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
+        $fac = max(0.0001, (float)($ln['customFactor'] ?? $ln['factor'] ?? $ln['unitFactor'] ?? 1));
+        $baseQ = (isset($ln['customBaseQty']) && is_numeric($ln['customBaseQty']) && (float)$ln['customBaseQty'] > 0) ? (float)$ln['customBaseQty'] : ($rawQ * $fac);
+        $pr = (float)($ln['price'] ?? 0) * $fx;
+        $tot = ($rawQ * $pr) * $sign;
+        $baseUnitSell = $baseQ > 0 ? (($rawQ * $pr) / $baseQ) : $pr;
+        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>0.0,'sell'=>$baseUnitSell,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
+        $itemStats[$nm]['outQty'] += ($baseQ * $sign);
         $itemStats[$nm]['outVal'] += $tot;
-        $detailedItemLines[] = [$dt, 'منصرف مبيعات', $no, $nm, $wh, 0.0, $q, $pr, $tot];
+        $detailedItemLines[] = [$dt, $isRet ? 'مرتجع مبيعات' : 'منصرف مبيعات', $no, $nm, $wh, $isRet ? $baseQ : 0.0, $isRet ? 0.0 : $baseQ, $baseUnitSell, $tot];
     }
 }
 
@@ -139,9 +200,10 @@ switch ($rep) {
         break;
 
     case 'items_profitability':
-        $headers = ['اسم الصنف', 'الكمية المباعة', 'إيراد المبيعات', 'تكلفة المبيعات التقديرية', 'مجمل ربح الصنف', 'نسبة الربحية %'];
+        $headers = ['اسم الصنف', 'الكمية المباعة', 'إيراد المبيعات', 'تكلفة المبيعات الفعلية', 'مجمل ربح الصنف', 'نسبة الربحية %'];
         foreach ($itemStats as $st) {
-            $costSold = $st['outQty'] * ($st['buy'] > 0 ? $st['buy'] : ($st['sell'] * 0.78));
+            $unitCost = $st['buy'] > 0 ? $st['buy'] : ($st['inQty'] > 0 ? ($st['inVal'] / $st['inQty']) : 0.0);
+            $costSold = $st['outQty'] * $unitCost;
             $prof = $st['outVal'] - $costSold;
             $pct = $st['outVal'] > 0 ? round(($prof / $st['outVal']) * 100, 1) . '%' : '0.0%';
             $rows[] = [$st['name'], $st['outQty'], $st['outVal'], $costSold, $prof, $pct];
@@ -151,9 +213,10 @@ switch ($rep) {
     case 'historical_expiry_inventory':
         $headers = ['اسم الصنف', 'الوحدة', 'الرصيد المتاح', 'تاريخ الصلاحية / الفحص', 'الأيام المتبقية', 'حالة الصلاحية', 'قيمة المخزون'];
         foreach ($itemStats as $st) {
-            $exp = $st['exp'] ?: 'صلاحية مفتوحة / قياسية';
-            $daysLeft = ($st['exp'] && strtotime($st['exp'])) ? (int)round((strtotime($st['exp']) - $nowTs) / 86400) : 365;
-            $status = $daysLeft < 0 ? '🔴 منتهي الصلاحية' : ($daysLeft <= 30 ? '🟡 قريب الانتهاء' : '🟢 صالح ومعتمد');
+            $hasExp = ($st['exp'] !== '' && strtotime($st['exp']) !== false);
+            $exp = $hasExp ? $st['exp'] : 'غير محدد';
+            $daysLeft = $hasExp ? (int)round((strtotime($st['exp']) - $nowTs) / 86400) : '—';
+            $status = !$hasExp ? '⚪ بدون تاريخ صلاحية' : ($daysLeft < 0 ? '🔴 منتهي الصلاحية' : ($daysLeft <= 30 ? '🟡 قريب الانتهاء' : '🟢 صالح ومعتمد'));
             $rows[] = [$st['name'], $st['unit'], $st['stock'], $exp, $daysLeft, $status, $st['stock'] * $st['buy']];
         }
         break;

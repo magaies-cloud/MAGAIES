@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v3_full_docs');
+define('SL_SCHEMA_VER', 'v4_opening_and_inv_adj');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -37,17 +37,34 @@ function sl_ensure_schema(PDO $pdo): void {
     }
 }
 
-function sl_get_usd_rate(PDO $pdo): float {
+function sl_get_usd_rate(PDO $pdo, int $tenant = 0): float {
+    if ($tenant > 0) {
+        try {
+            $tRateKey = 'tenant_rate_' . $tenant;
+            $tJsonKey = 'tenant_' . $tenant . '_erp_currency_rates_v1';
+            $st = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?) ORDER BY (setting_key = ?) DESC LIMIT 2");
+            $st->execute([$tRateKey, $tJsonKey, $tRateKey]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $v = $r['setting_value'] ?? '';
+                if (is_numeric($v) && (float)$v > 1) return (float)$v;
+                $d = json_decode((string)$v, true);
+                if (is_array($d)) {
+                    $cand = (float)($d['USD'] ?? $d['usd'] ?? $d['rate'] ?? $d['current'] ?? $d['rateUSD'] ?? 0);
+                    if ($cand > 1) return $cand;
+                }
+            }
+        } catch (Throwable $e) {}
+    }
     if (function_exists('getSystemUsdExchangeRate')) {
         $r = (float)getSystemUsdExchangeRate($pdo);
         if ($r > 1) return $r;
     }
     try {
-        $v = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key='exchange_rate' LIMIT 1")->fetchColumn();
+        $v = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('currency_rate_usd','exchange_rate','erp_rate_usd') ORDER BY updated_at DESC LIMIT 1")->fetchColumn();
         if (is_numeric($v) && (float)$v > 1) return (float)$v;
         $d = json_decode((string)$v, true);
         if (is_array($d)) {
-            $r = (float)($d['rate'] ?? $d['current'] ?? $d['rateUSD'] ?? 0);
+            $r = (float)($d['USD'] ?? $d['rate'] ?? $d['current'] ?? $d['rateUSD'] ?? 0);
             if ($r > 1) return $r;
         }
     } catch (Throwable $e) {}
@@ -56,7 +73,7 @@ function sl_get_usd_rate(PDO $pdo): float {
 
 function sl_source_signature(PDO $pdo, int $tenant): string {
     $parts = [SL_SCHEMA_VER];
-    foreach (['items', 'warehouses', 'purchase_invoices', 'sales_invoices', 'delivery_notes', 'reserved_sales', 'stock_transfers'] as $t) {
+    foreach (['items', 'warehouses', 'purchase_invoices', 'sales_invoices', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'inventory'] as $t) {
         try {
             $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(updated_at), '') m FROM `$t` WHERE tenant_id = ?");
             $st->execute([$tenant]); $r = $st->fetch(PDO::FETCH_ASSOC);
@@ -106,8 +123,8 @@ function sl_classify_item(array $it): array {
     return ['category' => 'أصناف عامة', 'sub_category' => $sub, 'source' => 'auto'];
 }
 
-/** Derive every movement from ALL source documents (purchases, GRN, purchase returns, adjustments, sales, GDN, sales returns, reserved sales, transfers). */
-function sl_derive(array $items, array $whs, array $pur, array $sales, array $gdns, float $defaultUsdRate = 12000.0, array $resSales = [], array $transfers = []): array {
+/** Derive every movement from ALL source documents (opening balances, purchases, GRN, purchase returns, adjustments, sales, GDN, sales returns, reserved sales, transfers, inventory adjustments/transfers). */
+function sl_derive(array $items, array $whs, array $pur, array $sales, array $gdns, float $defaultUsdRate = 12000.0, array $resSales = [], array $transfers = [], array $inventoryRows = []): array {
     $byId = []; $byName = [];
     foreach ($items as $it) { $byId[(string)($it['id'] ?? '')] = $it; $byName[trim((string)($it['name'] ?? ''))] = $it; }
     $whIds = []; $whByName = [];
@@ -159,6 +176,33 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         ];
     };
     $key = function ($l) use ($itemOf) { $it = $itemOf($l); return (string)($it['id'] ?? $l['itemId'] ?? $l['name'] ?? ''); };
+    $defaultWhId = !empty($whs[0]['id']) ? (string)$whs[0]['id'] : 'UNKNOWN';
+
+    // 0. Item Opening Balances (openingBalance / openingQty / opening_balance / openingStock) so ledger matches card stock with zero card_diff
+    foreach ($items as $it) {
+        $iid = (string)($it['id'] ?? '');
+        if ($iid === '') continue;
+        $opQty = (float)($it['openingQty'] ?? $it['openingBalance'] ?? $it['opening_balance'] ?? $it['openingStock'] ?? 0);
+        if (abs($opQty) <= 0.00001) continue;
+        $opWh = (string)($it['openingBalanceWarehouseId'] ?? $it['warehouseId'] ?? $it['warehouse'] ?? $it['defaultWarehouse'] ?? $defaultWhId);
+        if (strtoupper($opWh) === 'PENDING_RECEIPT') $opWh = $defaultWhId;
+        $opCost = (float)($it['costPrice'] ?? $it['averageCost'] ?? $it['purchasePrice'] ?? 0);
+        if ($opCost <= 0 && !empty($it['openingValue']) && $opQty > 0) $opCost = (float)$it['openingValue'] / $opQty;
+        $opLine = [
+            'itemId' => $iid,
+            'name' => (string)($it['name'] ?? ''),
+            'quantity' => abs($opQty),
+            'customBaseQty' => abs($opQty),
+            'customFactor' => 1.0,
+            'unit' => (string)($it['baseUnit'] ?? $it['unit'] ?? ''),
+            'price' => $opCost > 0 ? $opCost : null
+        ];
+        $opDate = substr((string)($it['openingDate'] ?? $it['createdAt'] ?? $it['created_at'] ?? '2000-01-01'), 0, 10) ?: null;
+        $push('actual', 'opening', 'OPEN-' . $iid, null, $opDate, $opLine, abs($opQty), $opWh, $opQty >= 0 ? 1 : -1, 'رصيد افتتاحي', 'SDG', 1.0, 'رصيد أول المدة لبطاقة الصنف', $opCost > 0 ? $opCost : null);
+    }
+
+    // Track already-emitted adjustment/transfer doc numbers to prevent double counting with inventory table
+    $seenAdjDocs = [];
 
     // Purchases, receipt notes (GRN), purchase returns, and stocktake adjustments
     $grnBy = []; foreach ($pur as $p) if (!empty($p['isGRN'])) $grnBy[(string)($p['originalInvoiceId'] ?? '')][] = $p;
@@ -177,6 +221,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         }
         // Inventory adjustment voucher saved in purchases -> signed actual adjustment
         if (!empty($p['isAdjustment']) || ($p['type'] ?? '') === 'stocktake_adjustment') {
+            if ($no !== '') $seenAdjDocs[$no] = true;
             foreach (($p['items'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
                 $qv = $q($l); $sign = $qv >= 0 ? 1 : -1;
@@ -295,6 +340,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     foreach ($transfers as $tr) {
         if (in_array($tr['status'] ?? '', ['draft', 'cancelled'], true)) continue;
         $no = (string)($tr['transferNo'] ?? $tr['id'] ?? 'TRF');
+        if ($no !== '') $seenAdjDocs[$no] = true;
         $fromWh = $tr['fromWarehouseId'] ?? $tr['fromWarehouse'] ?? '';
         $toWh = $tr['toWarehouseId'] ?? $tr['toWarehouse'] ?? '';
         foreach (($tr['items'] ?? []) as $l) {
@@ -303,12 +349,53 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
             if ($toWh) $push('actual', 'transfer_in', $no, null, $date($tr), $l, $qv, $toWh, 1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل وارد من ' . $fromWh);
         }
     }
+
+    // Inventory table adjustments & transfers (so adjustments/transfers saved directly in `inventory` table are reflected with zero card_diff)
+    foreach ($inventoryRows as $ir) {
+        if (!is_array($ir) || !empty($ir['deleted']) || !empty($ir['isDeleted'])) continue;
+        $irType = strtolower(trim((string)($ir['type'] ?? $ir['movementType'] ?? $ir['mv_type'] ?? '')));
+        $isAdj = !empty($ir['isAdjustment']) || in_array($irType, ['adjustment', 'stocktake_adjustment', 'stock_adjustment', 'damage', 'shrinkage'], true);
+        $isTrf = !empty($ir['isTransfer']) || in_array($irType, ['transfer', 'transfer_in', 'transfer_out', 'warehouse_transfer'], true);
+        if (!$isAdj && !$isTrf) continue;
+        $docNo = (string)($ir['voucherNo'] ?? $ir['refNo'] ?? $ir['transferNo'] ?? $ir['docNo'] ?? $ir['id'] ?? '');
+        if ($docNo !== '' && isset($seenAdjDocs[$docNo])) continue;
+        if ($docNo !== '') $seenAdjDocs[$docNo] = true;
+        $dtIr = $date($ir);
+        if (!empty($ir['items']) && is_array($ir['items'])) {
+            foreach ($ir['items'] as $l) {
+                $qv = $q($l);
+                if (abs($qv) <= 0.00001) continue;
+                if ($isTrf) {
+                    $fW = $ir['fromWarehouseId'] ?? $ir['fromWarehouse'] ?? '';
+                    $tW = $ir['toWarehouseId'] ?? $ir['toWarehouse'] ?? '';
+                    if ($fW) $push('actual', 'transfer_out', $docNo ?: 'TRF-INV', null, $dtIr, $l, abs($qv), $fW, -1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل صادر (سجل المخزون)');
+                    if ($tW) $push('actual', 'transfer_in', $docNo ?: 'TRF-INV', null, $dtIr, $l, abs($qv), $tW, 1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل وارد (سجل المخزون)');
+                } else {
+                    $wh = $l['warehouseId'] ?? $ir['warehouseId'] ?? $ir['warehouse'] ?? $defaultWhId;
+                    $push('actual', 'adjustment', $docNo ?: 'ADJ-INV', null, $dtIr, $l, abs($qv), $wh, $qv >= 0 ? 1 : -1, 'تسوية جردية', 'SDG', 1.0, (string)($ir['notes'] ?? 'تسوية من جدول المخزون'));
+                }
+            }
+        } else {
+            $qv = (float)($ir['diff'] ?? $ir['delta'] ?? $ir['quantity'] ?? $ir['qty'] ?? 0);
+            if (abs($qv) <= 0.00001) continue;
+            $lineIr = ['itemId' => $ir['itemId'] ?? $ir['productId'] ?? '', 'name' => $ir['itemName'] ?? $ir['name'] ?? '', 'quantity' => abs($qv), 'factor' => (float)($ir['factor'] ?? 1) ?: 1.0, 'price' => isset($ir['costPrice']) ? (float)$ir['costPrice'] : null];
+            if ($isTrf) {
+                $fW = $ir['fromWarehouseId'] ?? $ir['fromWarehouse'] ?? ($irType === 'transfer_out' ? ($ir['warehouseId'] ?? $ir['warehouse'] ?? '') : '');
+                $tW = $ir['toWarehouseId'] ?? $ir['toWarehouse'] ?? ($irType === 'transfer_in' ? ($ir['warehouseId'] ?? $ir['warehouse'] ?? '') : '');
+                if ($fW) $push('actual', 'transfer_out', $docNo ?: 'TRF-INV', null, $dtIr, $lineIr, abs($qv), $fW, -1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل صادر');
+                if ($tW) $push('actual', 'transfer_in', $docNo ?: 'TRF-INV', null, $dtIr, $lineIr, abs($qv), $tW, 1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل وارد');
+            } else {
+                $wh = $ir['warehouseId'] ?? $ir['warehouse'] ?? $defaultWhId;
+                $push('actual', 'adjustment', $docNo ?: 'ADJ-INV', null, $dtIr, $lineIr, abs($qv), $wh, $qv >= 0 ? 1 : -1, 'تسوية جردية', 'SDG', 1.0, (string)($ir['notes'] ?? 'تسوية مخزنية'));
+            }
+        }
+    }
     return $mv;
 }
 
 function sl_rebuild(PDO $pdo, int $tenant): int {
     sl_ensure_schema($pdo);
-    $rate = sl_get_usd_rate($pdo);
+    $rate = sl_get_usd_rate($pdo, $tenant);
     $mv = sl_derive(
         sl_load($pdo, 'items', $tenant),
         sl_load($pdo, 'warehouses', $tenant),
@@ -317,7 +404,8 @@ function sl_rebuild(PDO $pdo, int $tenant): int {
         sl_load($pdo, 'delivery_notes', $tenant),
         $rate,
         sl_load($pdo, 'reserved_sales', $tenant),
-        sl_load($pdo, 'stock_transfers', $tenant)
+        sl_load($pdo, 'stock_transfers', $tenant),
+        sl_load($pdo, 'inventory', $tenant)
     );
     $pdo->beginTransaction();
     try {

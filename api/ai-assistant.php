@@ -45,25 +45,50 @@ try {
             $dbParts = [];
             if ($tid > 0) {
             try {
-                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN balance > 0 THEN balance ELSE 0 END),0) AS debt FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st = $pdo->prepare("SELECT data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                 $st->execute([$tid]);
-                if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-                    $dbParts[] = "عدد العملاء بالقاعدة: {$r['cnt']} | إجمالي ذمم العملاء: " . number_format((float)$r['debt'], 0) . " ج.س";
+                $cCnt = 0; $cDebt = 0.0;
+                while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode((string)($r['data'] ?? ''), true);
+                    if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+                    $cCnt++;
+                    $b = (float)($d['currentBalance'] ?? ($d['balance'] ?? ($d['openingBalance'] ?? 0)));
+                    if ($b > 0) $cDebt += $b;
                 }
+                $dbParts[] = "عدد العملاء بالقاعدة: {$cCnt} | إجمالي ذمم العملاء: " . number_format($cDebt, 0) . " ج.س";
             } catch ( Throwable $e ) {}
             try {
-                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(balance),0) AS bal FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st = $pdo->prepare("SELECT data FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                 $st->execute([$tid]);
-                if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-                    $dbParts[] = "عدد الموردين: {$r['cnt']} | أرصدة الموردين: " . number_format((float)$r['bal'], 0) . " ج.س";
+                $sCnt = 0; $sBal = 0.0;
+                while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode((string)($r['data'] ?? ''), true);
+                    if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+                    $sCnt++;
+                    $sBal += (float)($d['currentBalance'] ?? ($d['balance'] ?? ($d['openingBalance'] ?? 0)));
                 }
+                $dbParts[] = "عدد الموردين: {$sCnt} | أرصدة الموردين: " . number_format($sBal, 0) . " ج.س";
             } catch ( Throwable $e ) {}
             try {
-                $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(quantity * COALESCE(cost_price, price, 0)),0) AS val FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                 $st->execute([$tid]);
-                if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-                    $dbParts[] = "عدد الأصناف بالمخزون: {$r['cnt']} | القيمة التقديرية للمخزون: " . number_format((float)$r['val'], 0) . " ج.س";
+                $iCnt = 0; $iVal = 0.0;
+                while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode((string)($r['data'] ?? ''), true);
+                    if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+                    $iCnt++;
+                    $qty = 0.0;
+                    if (isset($d['stock']) && is_array($d['stock'])) {
+                        foreach ($d['stock'] as $whK => $qV) {
+                            if (strtoupper((string)$whK) !== 'PENDING_RECEIPT' && is_numeric($qV)) $qty += (float)$qV;
+                        }
+                    } else {
+                        $qty = (float)($d['currentStock'] ?? ($d['quantity'] ?? ($d['qty'] ?? ($d['stock'] ?? 0))));
+                    }
+                    $cost = (float)($d['costPrice'] ?? ($d['averageCost'] ?? ($d['lastPurchaseCost'] ?? ($d['purchasePrice'] ?? ($d['price'] ?? 0)))));
+                    $iVal += max(0.0, $qty) * max(0.0, $cost);
                 }
+                $dbParts[] = "عدد الأصناف بالمخزون: {$iCnt} | القيمة التقديرية للمخزون: " . number_format($iVal, 0) . " ج.س";
             } catch ( Throwable $e ) {}
             try {
                 $st = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS tot FROM inbound_bank_receipts WHERE tenant_id = ? AND status = 'pending'");

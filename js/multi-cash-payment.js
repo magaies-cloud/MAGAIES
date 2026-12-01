@@ -1812,14 +1812,16 @@ async function confirmDelete() {
         
         const idx = existingData.findIndex(v => v && (v.voucherNo === voucherNo || v.id === voucherNo) && v.isGrouped === true);
         if (idx > -1) {
-            // Revert balance effects before deleting
+            // Revert balance effects before soft-deleting and syncing deletion to MySQL
+            const delVoucher = Object.assign({}, existingData[idx], { deleted: 1, isDeleted: true, isEdit: true, deletedAt: new Date().toISOString() });
             if (typeof applyGroupedVoucherEffect === 'function') {
                 applyGroupedVoucherEffect(existingData[idx], true);
             }
-            existingData.splice(idx, 1);
+            existingData[idx] = delVoucher;
             saveStoredVouchers(storageKey, existingData);
+            fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delVoucher) }).catch(() => {});
         try {
-            const savedSeq = window.extractUniversalVoucherSeq ? window.extractUniversalVoucherSeq(vNo) : 0;
+            const savedSeq = window.extractUniversalVoucherSeq ? window.extractUniversalVoucherSeq(voucherNo) : 0;
             if (savedSeq > 0) {
                 window.DB_UNIVERSAL_MAX_SEQ = Math.max(parseInt(window.DB_UNIVERSAL_MAX_SEQ, 10) || 0, savedSeq);
                 const known = JSON.parse(localStorage.getItem('magaies_last_known_sequences_v1') || '{}');

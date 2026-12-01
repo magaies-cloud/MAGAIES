@@ -847,12 +847,22 @@ $header_theme_class = 'header-theme-settings';
     function readTenantAwareArray(baseKey) {
         const results = [];
         const seenIds = new Set();
-        const keysToRead = [baseKey];
+        let tId = '';
         try {
             const u = JSON.parse(localStorage.getItem('user') || '{}');
-            const tId = u.tenant_id || localStorage.getItem('currentTenantId') || '';
-            if (tId) keysToRead.unshift(`tenant_${tId}_${baseKey}`);
+            tId = String(u.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
         } catch (e) {}
+
+        // Strict tenant isolation: NEVER mix global un-isolated key when a tenant key exists!
+        let keysToRead = [baseKey];
+        if (tId) {
+            const tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey(baseKey) : `tenant_${tId}_${baseKey}`;
+            if (localStorage.getItem(tk) !== null) {
+                keysToRead = [tk];
+            } else {
+                keysToRead = [tk, baseKey];
+            }
+        }
 
         keysToRead.forEach(k => {
             try {
@@ -861,7 +871,7 @@ $header_theme_class = 'header-theme-settings';
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) {
                     parsed.forEach(item => {
-                        if (!item) return;
+                        if (!item || item.deleted || item.isDeleted) return;
                         const sig = item.id || item.invoiceNo || item.voucherNo || item.entryNo || JSON.stringify(item).slice(0, 80);
                         if (!seenIds.has(sig)) {
                             seenIds.add(sig);
@@ -887,7 +897,7 @@ $header_theme_class = 'header-theme-settings';
             const party = inv.customerName || inv.clientName || 'عميل نقدي';
             const cur = inv.currency || 'SDG';
             const isReturn = (inv.type === 'return' || inv.isReturn || String(docNo).includes('RET'));
-            const url = isReturn ? `sales-return.php?id=${encodeURIComponent(docNo)}` : `direct-sales.php?inv=${encodeURIComponent(docNo)}`;
+            const url = isReturn ? `sales.php?return=${encodeURIComponent(docNo)}` : `direct-sales.php?inv=${encodeURIComponent(docNo)}`;
 
             docs.push({
                 docNo: String(docNo),
@@ -928,22 +938,28 @@ $header_theme_class = 'header-theme-settings';
         ];
         const seenPur = new Set();
         purList.forEach(inv => {
+            if (!inv || inv.deleted || inv.isDeleted) return;
             const docNo = String(inv.invoiceNo || inv.number || inv.id || 'PUR');
             if (seenPur.has(docNo)) return;
             seenPur.add(docNo);
 
+            const isGRN = !!inv.isGRN || String(docNo).toUpperCase().startsWith('GRN-') || inv.type === 'purchase_receipt';
+            const isAdj = !!inv.isAdjustment || inv.type === 'stocktake_adjustment';
+            const isPurRet = !!inv.isReturn || inv.type === 'return';
             const user = inv.createdByName || inv.createdBy || inv.user || 'مدير النظام';
             const ts = parseTimestampSafe(inv.createdAt || inv.timestamp || inv.date);
-            const amt = Number(inv.netTotal || inv.total || inv.amount || 0);
-            const party = inv.supplierName || inv.vendorName || inv.supplier || 'مورد عام';
+            const amt = Number(inv.grandTotal || inv.netTotal || inv.total || inv.amount || 0);
+            const party = inv.supplierName || inv.vendorName || inv.supplier || (isAdj ? (inv.warehouse || 'تسوية جردية') : 'مورد عام');
             const cur = inv.currency || 'SDG';
-            const url = `purchase.php?invoice=${encodeURIComponent(docNo)}`;
+            const url = isGRN ? `purchase-receipt.php?id=${encodeURIComponent(docNo)}` : (isAdj ? 'inventory-adjustment.php' : `purchase.php?invoice=${encodeURIComponent(docNo)}`);
+            const badge = isGRN ? '📥 إذن استلام مخزني (GRN)' : (isAdj ? '📋 تسوية جردية' : (isPurRet ? '🔄 مرتجع مشتريات' : '📦 فاتورة مشتريات'));
+            const actType = isGRN ? 'إذن استلام مخزني (GRN)' : (isAdj ? 'تسوية جردية' : (isPurRet ? 'مرتجع مشتريات' : 'فاتورة مشتريات'));
 
             docs.push({
                 docNo: docNo,
-                docType: 'purchases',
-                typeBadge: '📦 فاتورة مشتريات',
-                module: 'المشتريات',
+                docType: isGRN || isAdj ? 'inventory' : 'purchases',
+                typeBadge: badge,
+                module: isGRN || isAdj ? 'المخازن' : 'المشتريات',
                 creator: user,
                 modifier: inv.updatedByName || inv.updatedBy || '',
                 updatedAt: inv.updatedAt || '',
@@ -959,10 +975,10 @@ $header_theme_class = 'header-theme-settings';
             syntheticLogs.push({
                 id: 'syn_pur_' + docNo,
                 userName: user,
-                actionType: 'فاتورة مشتريات',
-                module: 'المشتريات',
+                actionType: actType,
+                module: isGRN || isAdj ? 'المخازن' : 'المشتريات',
                 docId: docNo,
-                description: `فاتورة مشتريات رقم (${docNo}) — المورد: ${party}`,
+                description: `${actType} رقم (${docNo}) — ${party}`,
                 timestamp: ts,
                 url: url,
                 party: party,
@@ -1024,14 +1040,14 @@ $header_theme_class = 'header-theme-settings';
             });
         });
 
-        // 4. Journal Entries
-        readTenantAwareArray('erp_journal_entries_v1').forEach(j => {
+        // 4. Journal Vouchers (erp_journal_vouchers_v1)
+        readTenantAwareArray('erp_journal_vouchers_v1').forEach(j => {
             const docNo = String(j.entryNo || j.voucherNo || j.id || 'JRN');
             const user = j.createdByName || j.createdBy || 'مدير النظام';
             const ts = parseTimestampSafe(j.createdAt || j.timestamp || j.date);
-            const amt = Number(j.totalDebit || j.amount || j.total || 0);
+            const amt = Number(j.totalDebit || j.totalAmount || j.amount || j.total || 0);
             const cur = j.currency || 'SDG';
-            const url = `journal.php?entry=${encodeURIComponent(docNo)}`;
+            const url = `journal-voucher.php?id=${encodeURIComponent(j.id || docNo)}`;
 
             docs.push({
                 docNo: docNo,
@@ -1041,7 +1057,7 @@ $header_theme_class = 'header-theme-settings';
                 creator: user,
                 modifier: j.updatedByName || '',
                 updatedAt: j.updatedAt || '',
-                party: j.description || j.notes || 'قيد يومية',
+                party: j.statement || j.description || j.notes || 'قيد يومية',
                 amount: amt,
                 currency: cur,
                 dateStr: j.date || new Date(ts).toISOString().slice(0, 10),
@@ -1056,10 +1072,10 @@ $header_theme_class = 'header-theme-settings';
                 actionType: 'قيد يومية',
                 module: 'القيود والأستاذ',
                 docId: docNo,
-                description: `قيد يومية رقم (${docNo}) — ${j.description || 'قيد محاسبي'}`,
+                description: `قيد يومية رقم (${docNo}) — ${j.statement || j.description || 'قيد محاسبي'}`,
                 timestamp: ts,
                 url: url,
-                party: j.description || 'قيد محاسبي',
+                party: j.statement || j.description || 'قيد محاسبي',
                 amount: amt,
                 currency: cur
             });
@@ -1071,7 +1087,7 @@ $header_theme_class = 'header-theme-settings';
             const user = adj.createdByName || adj.user || 'أمين المخزن';
             const ts = parseTimestampSafe(adj.createdAt || adj.timestamp || adj.date);
             const wh = adj.warehouseName || adj.warehouse || 'المخزن الرئيسي';
-            const amt = Number(adj.totalDiffValue || adj.amount || 0);
+            const amt = Number(adj.totalDiffValue || adj.netValue || adj.amount || 0);
 
             docs.push({
                 docNo: docNo,
@@ -1086,7 +1102,7 @@ $header_theme_class = 'header-theme-settings';
                 currency: 'SDG',
                 dateStr: adj.date || new Date(ts).toISOString().slice(0, 10),
                 timestamp: ts,
-                url: 'inventory-adjustments.php'
+                url: 'inventory-adjustment.php'
             });
 
             syntheticLogs.push({
@@ -1097,7 +1113,7 @@ $header_theme_class = 'header-theme-settings';
                 docId: docNo,
                 description: `تسوية جرد رقم (${docNo}) — ${wh}`,
                 timestamp: ts,
-                url: 'inventory-adjustments.php',
+                url: 'inventory-adjustment.php',
                 party: wh,
                 amount: amt,
                 currency: 'SDG'
@@ -1124,7 +1140,7 @@ $header_theme_class = 'header-theme-settings';
                 currency: 'وحدة',
                 dateStr: tr.date || new Date(ts).toISOString().slice(0, 10),
                 timestamp: ts,
-                url: 'warehouse-transfers.php'
+                url: 'inventory-adjustment.php'
             });
 
             syntheticLogs.push({
@@ -1135,7 +1151,7 @@ $header_theme_class = 'header-theme-settings';
                 docId: docNo,
                 description: `تحويل مخزني رقم (${docNo}) — ${party}`,
                 timestamp: ts,
-                url: 'warehouse-transfers.php',
+                url: 'inventory-adjustment.php',
                 party: party,
                 amount: qty,
                 currency: 'وحدة'

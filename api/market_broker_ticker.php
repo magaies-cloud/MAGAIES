@@ -1,100 +1,52 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
+if (session_status() === PHP_SESSION_NONE) @session_start();
 
-$storageFile = __DIR__ . '/../uploads/market_broker_offers.json';
+// Resolve active tenant & authentication state
+$__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_COOKIE['erp_user_session']);
+$__authHdr = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
+$__hasBearer = (stripos($__authHdr, 'Bearer ') === 0 && strlen($__authHdr) > 15);
+$__isAuthed = ($__hasSession || $__hasBearer);
+
+$tid = 0;
+try {
+    if (file_exists(__DIR__ . '/../db_bridge.php')) {
+        if (!defined('ALLOW_OFFLINE_DB_FALLBACK')) define('ALLOW_OFFLINE_DB_FALLBACK', true);
+        require_once __DIR__ . '/../db_bridge.php';
+        $pdoTmp = function_exists('getDBConnection') ? getDBConnection() : null;
+        global $GLOBAL_TENANT_ID;
+        $tid = (int)($GLOBAL_TENANT_ID ?? ($_SESSION['tenant_id'] ?? 0));
+    }
+} catch (Throwable $eT) {}
+if ($tid <= 0 && !empty($_SESSION['tenant_id'])) $tid = (int)$_SESSION['tenant_id'];
+if ($tid <= 0 && isset($_REQUEST['tenant_id']) && is_numeric($_REQUEST['tenant_id']) && $__isAuthed) {
+    $tid = (int)$_REQUEST['tenant_id'];
+}
+
+$tenantSuffix = $tid > 0 ? ('_' . $tid) : '_public';
+$storageFile = __DIR__ . '/../uploads/market_broker_offers' . $tenantSuffix . '.json';
 if (!is_dir(dirname($storageFile))) {
     @mkdir(dirname($storageFile), 0777, true);
 }
 
 $today = date('Y-m-d');
 $nowTs = time();
-$defaultItems = [
-    [
-        'id' => 'mk_101',
-        'deal_code' => '101',
-        'type' => 'offer',
-        'privacy' => 'public',
-        'sender_name' => 'مهدي للحديد والأسمنت',
-        'phone' => '249123005622',
-        'text' => 'سيخ 3 لينية: 415,000 ج.س | 4 لينية: 420,000 ج.س | 5 لينية: 418,000 ج.س | أسمنت عطبرة: 170,000 ج.س',
-        'time' => date('H:i', $nowTs - 7200),
-        'ts' => $nowTs - 7200,
-        'date' => $today
-    ],
-    [
-        'id' => 'mk_102',
-        'deal_code' => '102',
-        'type' => 'order',
-        'privacy' => 'masked',
-        'sender_name' => 'تاجر معتمد',
-        'real_name' => 'شركة النيل للمقاولات',
-        'phone' => '249123005622',
-        'text' => 'مطلوب شراء عاجل: 35 طن سيخ 4 لينية (12مم) + 50 طن أسمنت عطبرة تسليم الخرطوم نقداً',
-        'time' => date('H:i', $nowTs - 14400),
-        'ts' => $nowTs - 14400,
-        'date' => $today
-    ],
-    [
-        'id' => 'mk_103',
-        'deal_code' => '103',
-        'type' => 'offer',
-        'privacy' => 'masked',
-        'sender_name' => 'مورد معتمد',
-        'real_name' => 'مغلق البركة التجاري',
-        'phone' => '249123005622',
-        'text' => 'سيخ 4 لينية: 419,000 ج.س | 6 لينية: 417,000 ج.س | سلك رباط مجلفن: 48,000 ج.س',
-        'time' => date('H:i', $nowTs - 90000),
-        'ts' => $nowTs - 90000,
-        'date' => $today
-    ],
-    [
-        'id' => 'mk_104',
-        'deal_code' => '104',
-        'type' => 'order',
-        'privacy' => 'public',
-        'sender_name' => 'مؤسسة البنيان الحديثة',
-        'phone' => '249123005622',
-        'text' => 'مطلوب شراء: 20 طن كمر حديد ومواسير تسليح + 15 طن سيخ 3 لينية الدفع بنكك فوري',
-        'time' => date('H:i', $nowTs - 93600),
-        'ts' => $nowTs - 93600,
-        'date' => $today
-    ]
-];
-
+// Zero-Demo Policy: Never seed fake default offers!
 $items = [];
 if (file_exists($storageFile)) {
     $raw = @json_decode(@file_get_contents($storageFile), true);
     if (is_array($raw)) {
         $items = array_values(array_filter($raw, function ($it) use ($nowTs) {
+            if (!is_array($it)) return false;
             $itemTs = isset($it['ts']) ? (int)$it['ts'] : strtotime(($it['date'] ?? date('Y-m-d')) . ' ' . ($it['time'] ?? '12:00'));
             return ($nowTs - $itemTs) < (7 * 86400);
         }));
     }
 }
-if (empty($items)) {
-    $items = $defaultItems;
-    @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-} else {
-    $hasRecent24h = false;
-    foreach ($items as $chkIt) {
-        $chkTs = isset($chkIt['ts']) ? (int)$chkIt['ts'] : $nowTs;
-        if (($nowTs - $chkTs) < 82800) { $hasRecent24h = true; break; }
-    }
-    if (!$hasRecent24h) {
-        $onlyDefaults = true;
-        foreach ($items as $chkIt) {
-            if (strpos((string)($chkIt['id'] ?? ''), 'mk_10') !== 0) { $onlyDefaults = false; break; }
-        }
-        if ($onlyDefaults) {
-            $items = $defaultItems;
-            @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        }
-    }
-}
 
 $action = $_REQUEST['action'] ?? 'list';
-$prefsFile = __DIR__ . '/../uploads/market_broker_prefs.json';
+$prefsFile = __DIR__ . '/../uploads/market_broker_prefs' . $tenantSuffix . '.json';
 $defaultPrefs = [
     'fontStep' => 2,
     'offersSec' => 160,
@@ -109,10 +61,15 @@ $defaultPrefs = [
 ];
 $filePrefs = file_exists($prefsFile) ? (@json_decode(@file_get_contents($prefsFile), true) ?: []) : [];
 $savedPrefs = array_merge($defaultPrefs, $filePrefs);
-$blacklistFile = __DIR__ . '/../uploads/market_broker_blacklist.json';
+$blacklistFile = __DIR__ . '/../uploads/market_broker_blacklist' . $tenantSuffix . '.json';
 $blacklist = file_exists($blacklistFile) ? (@json_decode(@file_get_contents($blacklistFile), true) ?: ['senders' => [], 'items' => []]) : ['senders' => [], 'items' => []];
 
 if ($action === 'save_prefs') {
+    if (!$__isAuthed || $tid <= 0) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized: يجب تسجيل الدخول لحفظ التفضيلات'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $inPrefs = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     if (is_array($inPrefs)) {
         $savedPrefs = array_merge($savedPrefs, $inPrefs);
@@ -123,6 +80,11 @@ if ($action === 'save_prefs') {
 }
 
 if ($action === 'report') {
+    if (!$__isAuthed || $tid <= 0) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized: يجب تسجيل الدخول لتسجيل بلاغ'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $inRep = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $itemId = trim((string)($inRep['id'] ?? ''));
     $senderKey = trim((string)($inRep['phone'] ?? $inRep['sender_name'] ?? 'unknown'));
@@ -354,13 +316,14 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
         }
 
         $registeredPartyName = '';
-        if (strlen($phone) >= 9 && file_exists(__DIR__ . '/db.php')) {
+        if ($tid > 0 && strlen($phone) >= 9 && file_exists(__DIR__ . '/db.php')) {
             try {
                 require_once __DIR__ . '/db.php';
                 $pdoB = getDBConnection();
                 $last9B = substr($phone, -9);
                 foreach (['customers' => 'عميل معتمد', 'suppliers' => 'مورد معتمد'] as $bTbl => $bRole) {
-                    $stB = $pdoB->query("SELECT data FROM {$bTbl} WHERE (is_deleted = 0 OR is_deleted IS NULL)");
+                    $stB = $pdoB->prepare("SELECT data FROM `{$bTbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                    $stB->execute([$tid]);
                     while ($rB = $stB->fetch(PDO::FETCH_ASSOC)) {
                         $oB = json_decode($rB['data'] ?? '{}', true) ?: [];
                         if (!empty($oB['deleted']) || empty($oB['name'])) continue;
@@ -378,7 +341,8 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                     }
                 }
                 if ($registeredPartyName === '') {
-                    $stU = $pdoB->query("SELECT full_name, username, phone FROM users");
+                    $stU = $pdoB->prepare("SELECT full_name, username, phone FROM users WHERE tenant_id = ?");
+                    $stU->execute([$tid]);
                     while ($rU = $stU->fetch(PDO::FETCH_ASSOC)) {
                         $dU = preg_replace('/\D/', '', (string)($rU['phone'] ?? ''));
                         if (strlen($dU) >= 9 && substr($dU, -9) === $last9B) {
@@ -408,7 +372,7 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             'privacy' => $finalPrivacy,
             'sender_name' => $displaySender,
             'real_name' => $effectiveRealName,
-            'phone' => $phone ?: '201550886559',
+            'phone' => $phone ?: '',
             'text' => $rawText,
             'time' => date('H:i'),
             'ts' => time(),

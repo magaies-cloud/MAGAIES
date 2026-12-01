@@ -14,8 +14,28 @@ $pdo = getDBConnection();
 
 $selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
 $expData = getCustomerExposureData($pdo);
-$sqlCustomers = $expData['customers'] ?? [];
-$sqlTotalDebt = (float)($expData['total_debt'] ?? 0);
+$sqlCustomers = [];
+$sqlTotalDebt = 0.0;
+if (is_array($expData)) {
+    // Handle both numerically-indexed array from getCustomerExposureData($pdo) and legacy associative wrapper
+    $rawList = isset($expData['customers']) && is_array($expData['customers']) ? $expData['customers'] : $expData;
+    foreach ($rawList as $row) {
+        if (!is_array($row)) continue;
+        $nm = trim((string)($row['customer_name'] ?? ($row['name'] ?? '')));
+        if ($nm === '') continue;
+        $debt = (float)($row['ledger_balance'] ?? ($row['total_debt'] ?? ($row['currentBalance'] ?? ($row['balance'] ?? 0))));
+        if ($debt > 0) $sqlTotalDebt += $debt;
+        $sqlCustomers[] = [
+            'id' => $row['customer_id'] ?? ($row['id'] ?? ''),
+            'name' => $nm,
+            'phone' => $row['phone'] ?? '',
+            'total_debt' => $debt,
+            'pending_checks' => (float)($row['pending_checks_total'] ?? 0),
+            'total_exposure' => (float)($row['total_exposure'] ?? $debt),
+            'credit_limit' => (float)($row['credit_limit'] ?? ($row['creditLimit'] ?? 0))
+        ];
+    }
+}
 
 $serverPayload = json_encode([
     'customers' => $sqlCustomers,
@@ -400,24 +420,30 @@ let M_STATE = {
 
 function readLSArray(k) {
     try {
-        const r = JSON.parse(localStorage.getItem(k) || '[]');
-        return Array.isArray(r) ? r : Object.values(r || {});
+        const tk = (typeof window.getTenantKey === 'function')
+            ? window.getTenantKey(k)
+            : (localStorage.getItem('currentTenantId') ? ('tenant_' + localStorage.getItem('currentTenantId') + '_' + k) : k);
+        const tRaw = localStorage.getItem(tk);
+        const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(k) || '[]');
+        const r = JSON.parse(raw);
+        const arr = Array.isArray(r) ? r : Object.values(r || {});
+        return arr.filter(x => x && !x.deleted && !x.isDeleted);
     } catch (e) { return []; }
 }
 function fmtM(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
 
 function initMoneyAdvisor() {
-    const safes = readLSArray('erp_safes_v1');
+    const safes = [...readLSArray('erp_safes_v1'), ...readLSArray('erp_vaults_v1')];
     const banks = readLSArray('erp_banks_v1');
     const lsCust = readLSArray('erp_customers_v1');
     const lsSupp = readLSArray('erp_suppliers_v1');
     const checks = readLSArray('erp_checks_v1');
-    const sales  = readLSArray('erp_sales_invoices_v1').filter(x => !x.isDeleted && !x.wasSplit);
+    const sales  = readLSArray('erp_sales_invoices_v1').filter(x => !x.isDeleted && !x.wasSplit && !x.isGRN && x.status !== 'draft' && x.status !== 'preliminary');
     const gl     = readLSArray('erp_gl_v1');
     const sp     = readLSArray('erp_single_payments_v1').filter(x => !x.deleted);
 
-    M_STATE.safesCash = safes.reduce((s, x) => s + (parseFloat(x.balance ?? x.openingBalance ?? 0) || 0), 0);
-    M_STATE.banksCash = banks.reduce((s, x) => s + (parseFloat(x.balance ?? x.openingBalance ?? 0) || 0), 0);
+    M_STATE.safesCash = safes.reduce((s, x) => s + (parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
+    M_STATE.banksCash = banks.reduce((s, x) => s + (parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
     M_STATE.totalCash = M_STATE.safesCash + M_STATE.banksCash;
 
     const cMap = new Map();
@@ -426,19 +452,20 @@ function initMoneyAdvisor() {
         cMap.set(c.name.trim(), {
             name: c.name.trim(),
             phone: c.phone || '',
-            debt: parseFloat(c.total_debt ?? c.balance ?? 0) || 0,
-            limit: parseFloat(c.credit_limit ?? 5000000) || 5000000
+            debt: parseFloat(c.total_debt ?? c.currentBalance ?? c.balance ?? 0) || 0,
+            limit: parseFloat(c.credit_limit ?? c.creditLimit ?? 5000000) || 5000000
         });
     });
     lsCust.forEach(c => {
         const nm = (c.name || c.customerName || '').trim();
         if (!nm) return;
-        const d = parseFloat(c.balance ?? c.currentBalance ?? c.openingBalance ?? 0) || 0;
+        const d = parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0;
         const l = parseFloat(c.creditLimit ?? c.credit_limit ?? 5000000) || 5000000;
         if (cMap.has(nm)) {
             const ex = cMap.get(nm);
             ex.debt = Math.max(ex.debt, d);
             if (c.phone) ex.phone = c.phone;
+            if (l > 0) ex.limit = l;
         } else {
             cMap.set(nm, { name: nm, phone: c.phone || c.mobile || '', debt: d, limit: l });
         }
@@ -447,7 +474,7 @@ function initMoneyAdvisor() {
     M_STATE.customers = Array.from(cMap.values()).sort((a, b) => b.debt - a.debt);
     M_STATE.totalDebt = M_STATE.customers.reduce((s, c) => s + (c.debt > 0 ? c.debt : 0), 0);
     M_STATE.overLimit = M_STATE.customers.filter(c => c.debt > 0 && c.debt >= c.limit * 0.85);
-    M_STATE.supplierDebt = lsSupp.reduce((s, x) => s + Math.max(0, parseFloat(x.balance ?? x.currentBalance ?? 0) || 0), 0);
+    M_STATE.supplierDebt = lsSupp.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
 
     const now = Date.now();
     checks.forEach(chk => {

@@ -131,6 +131,37 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <button id="btn-cloud-import" class="btn-massive" style="background: #a855f7;" onclick="importCloud()">تحميل واستعادة من السحاب</button>
             </div>
 
+            <!-- Server Encrypted Full Backup Card -->
+            <div class="action-card" style="border-top: 4px solid #14b8a6; padding: 25px;">
+                <div class="icon-circle" style="background:rgba(20,184,166,0.2); color:#2dd4bf;">🔐</div>
+                <h3 style="margin:0; color:#fff; font-size:1.3rem;">النسخ الاحتياطي المشفر الكامل</h3>
+                <p style="color:#94a3b8; font-size:0.88rem; margin:15px 0 0 0; line-height:1.6; min-height: 80px;">تصدير خادمي كامل لجداول شركتك من MySQL مشفراً بخوارزمية AES-256 + HMAC-SHA256.</p>
+                <button id="btn-enc-backup" class="btn-massive" style="background: #0d9488;" onclick="serverEncryptedBackup()">🔐 تنزيل نسخة مشفرة كاملة</button>
+            </div>
+
+            <!-- Server Partial Backup Card -->
+            <div class="action-card" style="border-top: 4px solid #0284c7; padding: 25px;">
+                <div class="icon-circle" style="background:rgba(2,132,199,0.2); color:#38bdf8;">📦</div>
+                <h3 style="margin:0; color:#fff; font-size:1.3rem;">النسخ الاحتياطي الجزئي</h3>
+                <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:12px; font-size:0.86rem; color:#e2e8f0;">
+                    <label style="cursor:pointer;"><input type="checkbox" class="bkp-partial-sec" value="master" checked> البيانات الأساسية</label>
+                    <label style="cursor:pointer;"><input type="checkbox" class="bkp-partial-sec" value="inventory" checked> المخزون</label>
+                    <label style="cursor:pointer;"><input type="checkbox" class="bkp-partial-sec" value="sales" checked> المبيعات</label>
+                    <label style="cursor:pointer;"><input type="checkbox" class="bkp-partial-sec" value="purchases" checked> المشتريات</label>
+                    <label style="cursor:pointer;"><input type="checkbox" class="bkp-partial-sec" value="finance" checked> المالية</label>
+                </div>
+                <button id="btn-partial-backup" class="btn-massive" style="background: #0284c7;" onclick="serverPartialBackup()">📦 تنزيل النسخة الجزئية</button>
+            </div>
+
+            <!-- Server Safe Restore Card -->
+            <div class="action-card" style="border-top: 4px solid #7c3aed; padding: 25px;">
+                <div class="icon-circle" style="background:rgba(124,58,237,0.2); color:#c4b5fd;">🛡️</div>
+                <h3 style="margin:0; color:#fff; font-size:1.3rem;">الاستعادة الخادمية الآمنة</h3>
+                <p style="color:#94a3b8; font-size:0.88rem; margin:15px 0 0 0; line-height:1.6; min-height: 80px;">فك تشفير وتحقق سلامة ملف النسخة المشفرة واستعادتها على خادم MySQL لشركتك فقط.</p>
+                <button id="btn-server-restore" class="btn-massive" style="background: #7c3aed;" onclick="document.getElementById('serverRestoreFile').click()">🛡️ رفع واستعادة خادمية</button>
+                <input type="file" id="serverRestoreFile" class="file-input" accept=".menc,.json,.bak" onchange="serverRestoreBackup(event)">
+            </div>
+
         </div>
 
         <div class="warning-box">
@@ -187,32 +218,42 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 }
             };
 
-            // 1. Gather all keys from localStorage
+            const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
+            const excludedTokens = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
+            const isExportableTenantKey = (k) => {
+                if (!k || excludedTokens.has(k) || /(?:^|_)(?:authToken|saas_token|mg_device_auth|password|secret)$/i.test(k)) return false;
+                if (prefix !== '') return k.startsWith(prefix);
+                return !/^tenant_\d+_/.test(k);
+            };
+
+            // 1. Gather ONLY tenant-isolated keys from localStorage (excluding auth tokens)
             for (let i = 0; i < localStorage.length; i++) {
                 const k = localStorage.key(i);
-                if (k) {
+                if (isExportableTenantKey(k)) {
                     const val = localStorage.getItem(k);
                     if (val !== null) mergeData(k, val);
                 }
             }
 
-            // 2. Overlay DB_STORE memory proxy
+            // 2. Overlay DB_STORE memory proxy (tenant-isolated, excluding auth tokens)
             if (window.DB_STORE) {
                 for (let [k, v] of Object.entries(window.DB_STORE)) {
-                    if (v !== null && v !== undefined) {
+                    if (isExportableTenantKey(k) && v !== null && v !== undefined) {
                         mergeData(k, v);
                     }
                 }
             }
 
-            // 3. Gather all keys from localforage (async) - Highest priority for massive data
+            // 3. Gather ONLY tenant-isolated keys from localforage (async)
             if (typeof localforage !== 'undefined') {
                 try {
                     const lfKeys = await localforage.keys();
                     for (let k of lfKeys) {
-                        const val = await localforage.getItem(k);
-                        if (val !== null) {
-                            mergeData(k, val);
+                        if (isExportableTenantKey(k)) {
+                            const val = await localforage.getItem(k);
+                            if (val !== null) {
+                                mergeData(k, val);
+                            }
                         }
                     }
                 } catch(e) {
@@ -294,40 +335,44 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     document.body.appendChild(loader);
 
                     // 1. Preserve critical session tokens
-                    const sessionKeys = ['authToken', 'saas_token', 'user', 'erp_lang', 'magaiees_global_theme'];
+                    const tenantLangKey = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_lang') : 'erp_lang';
+                    const sessionKeys = ['authToken', 'saas_token', 'mg_device_auth', 'user', 'erp_lang', tenantLangKey, 'magaiees_global_theme', 'currentTenantId'];
+                    const blockedImportKeys = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
                     const preservedSession = {};
                     sessionKeys.forEach(k => {
                         const val = localStorage.getItem(k);
                         if (val !== null) preservedSession[k] = val;
                     });
 
-                    // 2. Clear current localforage
+                    // 2. Clear current localforage for THIS tenant only
                     const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
                     try {
                         if (typeof localforage !== 'undefined') {
                             const keys = await localforage.keys();
                             for (let k of keys) {
-                                if (k.startsWith(prefix) || prefix === '') {
+                                if (prefix !== '' ? k.startsWith(prefix) : !/^tenant_\d+_/.test(k)) {
                                     await localforage.removeItem(k);
                                 }
                             }
                         }
                     } catch(err) {}
 
-                    // 3. Clear current localStorage erp_ & tenant_ keys
+                    // 3. Clear current localStorage keys for THIS tenant only
                     const lsKeys = [];
                     for (let i = 0; i < localStorage.length; i++) {
                         lsKeys.push(localStorage.key(i));
                     }
                     for (let k of lsKeys) {
-                        if (k && !sessionKeys.includes(k) && (k.startsWith('erp_') || k.startsWith('tenant_') || k.startsWith(prefix))) {
+                        if (!k || sessionKeys.includes(k)) continue;
+                        if (prefix !== '' ? k.startsWith(prefix) : k.startsWith('erp_')) {
                             localStorage.removeItem(k);
                         }
                     }
 
-                    // 4. Populate new data into localStorage, localforage, & window.DB_STORE
+                    // 4. Populate new data into localStorage, localforage, & window.DB_STORE (excluding tokens)
                     let restoredCount = 0;
                     for (let [key, val] of Object.entries(data)) {
+                        if (!key || blockedImportKeys.has(key) || /(?:^|_)(?:authToken|saas_token|mg_device_auth)$/i.test(key)) continue;
                         const valStr = typeof val === 'string' ? val : JSON.stringify(val);
                         
                         try { localStorage.setItem(key, valStr); } catch(err) {}
@@ -377,13 +422,22 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
             try {
                 const token = localStorage.getItem('authToken');
+                const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
+                const excludedTokens = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
+                const isolatedBackup = {};
+                for (let [k, v] of Object.entries(window.DB_STORE || {})) {
+                    if (!k || excludedTokens.has(k) || /(?:^|_)(?:authToken|saas_token|mg_device_auth)$/i.test(k)) continue;
+                    if (prefix !== '' ? k.startsWith(prefix) : !/^tenant_\d+_/.test(k)) {
+                        isolatedBackup[k] = v;
+                    }
+                }
                 const res = await fetch('api_index.php?r=cloud-backup', {
                     method: 'POST',
                     headers: { 
                         'Content-Type': 'application/json',
                         'Authorization': 'Bearer ' + token
                     },
-                    body: JSON.stringify({ backup: window.DB_STORE })
+                    body: JSON.stringify({ backup: isolatedBackup })
                 });
                 const data = await res.json();
                 if (res.ok && data.success) {
@@ -436,22 +490,38 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 `;
                 document.body.appendChild(loader);
 
+                // 0. Preserve critical session tokens
+                const tenantLangKey = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_lang') : 'erp_lang';
+                const sessionKeys = ['authToken', 'saas_token', 'mg_device_auth', 'user', 'erp_lang', tenantLangKey, 'magaiees_global_theme', 'currentTenantId'];
+                const blockedImportKeys = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
+                const preservedSession = {};
+                sessionKeys.forEach(k => {
+                    const val = localStorage.getItem(k);
+                    if (val !== null) preservedSession[k] = val;
+                });
+
                 // 1. Clear Current localforage completely for this tenant
                 const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
                 const keys = await localforage.keys();
                 for (let k of keys) {
-                    if (k.startsWith(prefix) || prefix === '') {
+                    if (prefix !== '' ? k.startsWith(prefix) : !/^tenant_\d+_/.test(k)) {
                         await localforage.removeItem(k);
                     }
                 }
 
-                // 2. Populate new data
+                // 2. Populate new data (skipping auth tokens)
                 for (let [key, val] of Object.entries(data.backup)) {
+                    if (!key || blockedImportKeys.has(key) || /(?:^|_)(?:authToken|saas_token|mg_device_auth)$/i.test(key)) continue;
                     const valStr = typeof val === 'string' ? val : JSON.stringify(val);
                     try { localStorage.setItem(key, valStr); } catch(e) {}
                     await localforage.setItem(key, valStr);
                     if (window.DB_STORE) window.DB_STORE[key] = valStr;
                 }
+
+                // 3. Restore preserved session tokens
+                Object.entries(preservedSession).forEach(([k, v]) => {
+                    try { localStorage.setItem(k, v); } catch(e) {}
+                });
 
                 window.logSystemAction('Cloud Database Import', 'system', 'استعادة نسخة احتياطية من السحاب');
 
@@ -464,6 +534,140 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 btn.innerText = 'تحميل واستعادة من السحاب';
                 const loader = document.getElementById('import-loader');
                 if(loader) loader.remove();
+            }
+        }
+
+        function _govVaultHeaders() {
+            const tok = localStorage.getItem('authToken') || localStorage.getItem('saas_token') || '';
+            const h = { 'Content-Type': 'application/json' };
+            if (tok) h['Authorization'] = 'Bearer ' + tok;
+            return h;
+        }
+
+        function _downloadEncryptedFile(contentStr, fileName) {
+            const blob = new Blob([contentStr], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        async function serverEncryptedBackup() {
+            const passphrase = prompt('🔐 أدخل كلمة مرور قوية لتشفير النسخة الاحتياطية الكاملة (6 أحرف على الأقل):');
+            if (!passphrase || passphrase.trim().length < 6) {
+                if (passphrase !== null) alert('⚠️ يجب إدخال كلمة مرور لا تقل عن 6 أحرف.');
+                return;
+            }
+            const btn = document.getElementById('btn-enc-backup');
+            if (btn) { btn.disabled = true; btn.innerText = 'جاري التشفير والتنزيل...'; }
+            try {
+                const res = await fetch('api/governance_api.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: _govVaultHeaders(),
+                    body: JSON.stringify({ action: 'encrypted_backup', passphrase: passphrase.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success || !data.encrypted_blob) {
+                    throw new Error(data.error || 'تعذر إنشاء النسخة الاحتياطية المشفرة');
+                }
+                const out = JSON.stringify({
+                    format: 'magaies_encrypted_vault_v1',
+                    cipher_alg: data.cipher_alg || 'AES-256-CBC+HMAC-SHA256',
+                    tables_count: data.tables_count || 0,
+                    encrypted_blob: data.encrypted_blob
+                }, null, 2);
+                _downloadEncryptedFile(out, data.filename || ('magaies_vault_' + new Date().toISOString().slice(0, 10) + '.menc'));
+                alert(`✅ تم تنزيل النسخة الاحتياطية المشفرة الكاملة بنجاح (${data.tables_count || 0} جدول).`);
+            } catch (err) {
+                alert('❌ خطأ: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '🔐 تنزيل نسخة مشفرة كاملة'; }
+            }
+        }
+
+        async function serverPartialBackup() {
+            const sections = Array.from(document.querySelectorAll('.bkp-partial-sec:checked')).map(el => el.value);
+            if (!sections.length) {
+                alert('⚠️ يرجى اختيار قسم واحد على الأقل للنسخ الاحتياطي الجزئي.');
+                return;
+            }
+            const passphrase = prompt('📦 أدخل كلمة مرور لتشفير النسخة الاحتياطية الجزئية (6 أحرف على الأقل):');
+            if (!passphrase || passphrase.trim().length < 6) {
+                if (passphrase !== null) alert('⚠️ يجب إدخال كلمة مرور لا تقل عن 6 أحرف.');
+                return;
+            }
+            const btn = document.getElementById('btn-partial-backup');
+            if (btn) { btn.disabled = true; btn.innerText = 'جاري تجهيز النسخة الجزئية...'; }
+            try {
+                const res = await fetch('api/governance_api.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: _govVaultHeaders(),
+                    body: JSON.stringify({ action: 'partial_backup', sections: sections, passphrase: passphrase.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success || !data.encrypted_blob) {
+                    throw new Error(data.error || 'تعذر إنشاء النسخة الجزئية');
+                }
+                const out = JSON.stringify({
+                    format: 'magaies_partial_vault_v1',
+                    sections: sections,
+                    cipher_alg: data.cipher_alg || 'AES-256-CBC+HMAC-SHA256',
+                    tables_count: data.tables_count || 0,
+                    encrypted_blob: data.encrypted_blob
+                }, null, 2);
+                _downloadEncryptedFile(out, data.filename || ('magaies_partial_' + sections.join('_') + '_' + new Date().toISOString().slice(0, 10) + '.menc'));
+                alert(`✅ تم تنزيل النسخة الاحتياطية الجزئية بنجاح للأقسام (${sections.join('، ')}).`);
+            } catch (err) {
+                alert('❌ خطأ: ' + err.message);
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '📦 تنزيل النسخة الجزئية'; }
+            }
+        }
+
+        async function serverRestoreBackup(event) {
+            const file = event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+            const passphrase = prompt('🛡️ أدخل كلمة مرور فك التشفير للاستعادة الخادمية الآمنة:');
+            if (!passphrase || passphrase.trim().length < 6) {
+                event.target.value = '';
+                return;
+            }
+            if (!confirm('⚠️ تأكيد الاستعادة الخادمية الآمنة: سيتم فك تشفير الملف واستعادة الجداول المتضمنة لشركتك على الخادم. هل تريد الاستمرار؟')) {
+                event.target.value = '';
+                return;
+            }
+            const btn = document.getElementById('btn-server-restore');
+            if (btn) { btn.disabled = true; btn.innerText = 'جاري الاستعادة الخادمية...'; }
+            try {
+                const rawText = (await file.text()).trim();
+                let blobStr = rawText;
+                try {
+                    const parsed = JSON.parse(rawText);
+                    if (parsed && parsed.encrypted_blob) blobStr = parsed.encrypted_blob;
+                } catch(_) {}
+                const res = await fetch('api/governance_api.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: _govVaultHeaders(),
+                    body: JSON.stringify({ action: 'restore_encrypted_backup', passphrase: passphrase.trim(), encrypted_blob: blobStr })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || 'فشلت الاستعادة الخادمية');
+                }
+                alert('✅ تمت الاستعادة الخادمية الآمنة بنجاح! ' + (data.message || 'سيتم إعادة تحميل النظام الآن.'));
+                window.location.href = 'dashboard-pro.php';
+            } catch (err) {
+                alert('❌ خطأ في الاستعادة الخادمية: ' + err.message);
+                event.target.value = '';
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = '🛡️ رفع واستعادة خادمية'; }
             }
         }
     </script>

@@ -6,26 +6,24 @@
     if (window.__magaiesLiveTasksLoaded) return;
     window.__magaiesLiveTasksLoaded = true;
 
-    const KEY = 'magaies_live_numbered_tasks_v1';
-    const SEED = [
-        { id: 1, text: 'استعادة الأزرار الستة المنسقة في أعلى اليسار (درع الحماية • المرشد • القرآن / الحوار • السمات • الرجوع)', done: true },
-        { id: 2, text: 'إلغاء التلفاز نهائياً وتحويله لإذاعة القرآن الكريم فقط بصوت خفيف هادئ (35%) أثناء العمل', done: true },
-        { id: 3, text: 'إضافة اللغات الست داخل شاشة الضبط (عربي، إنجليزي، هندي، باكستاني، تركي، صيني) بصفر ثقل (0ms)', done: true },
-        { id: 4, text: 'إزالة مايك الحوار المكرر في الأسفل والإبقاء على الحوار بالأعلى والمساعد الذكي الشامل للشات الكتابي', done: true },
-        { id: 5, text: 'تفعيل لوحة المهام المرقمة الحية على الشاشة لتسجيل الأوامر (1، 2، 3...) ووضع علامة صح (✅) دون تعليق المايك', done: true }
-    ];
+    const BASE_KEY = 'magaies_live_numbered_tasks_v1';
+    function getStorageKey() {
+        if (typeof window.getTenantKey === 'function') return window.getTenantKey(BASE_KEY);
+        const tid = localStorage.getItem('currentTenantId') || '';
+        return tid ? ('tenant_' + tid + '_' + BASE_KEY) : BASE_KEY;
+    }
 
     function loadTasks() {
         try {
-            const raw = localStorage.getItem(KEY);
-            if (!raw) { localStorage.setItem(KEY, JSON.stringify(SEED)); return SEED.slice(); }
+            const raw = localStorage.getItem(getStorageKey());
+            if (!raw) return [];
             const arr = JSON.parse(raw);
-            return Array.isArray(arr) ? arr : SEED.slice();
-        } catch (e) { return SEED.slice(); }
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
     }
 
     function saveTasks(list) {
-        try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+        try { localStorage.setItem(getStorageKey(), JSON.stringify(list)); } catch (e) {}
         syncBadge(list);
     }
 

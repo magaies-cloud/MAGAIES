@@ -1092,9 +1092,22 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             
             let idx = data.findIndex(v => String(v.id) === String(id) || String(v.voucherNo) === String(id));
             if(idx > -1) {
-                data[idx].deleted = true;
+                data[idx].deleted = 1;
+                data[idx].isDeleted = true;
+                data[idx].deletedAt = new Date().toISOString();
+                const delPayload = Object.assign({}, data[idx], { isEdit: true, deleted: 1, isDeleted: true });
+                const mirrorAction = (storeKey === 'erp_journal_vouchers_v1') ? 'save_journal_entry' : 'save_voucher';
+                try {
+                    const srvResp = await fetch('api/mirror_sync.php?action=' + mirrorAction, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delPayload) });
+                    const srvJson = await srvResp.json().catch(() => ({}));
+                    if (srvResp.status === 403 || srvJson.rbac_denied || srvJson.fiscal_locked) {
+                        alert(srvJson.error || 'تعذر حذف السند من الخادم (صلاحية أو فترة مقفلة).');
+                        return;
+                    }
+                } catch (_es) {}
                 await localforage.setItem(storeKey, data);
                 localStorage.setItem(storeKey, JSON.stringify(data)); // Fallback
+                if (typeof window.updateAllLiveBalances === 'function') { try { window.updateAllLiveBalances(); } catch(_eb){} }
                 if (window.rebuildGLFromAllTables) window.rebuildGLFromAllTables(false);
                 if (window.logSystemAction) {
                     window.logSystemAction('حذف سند من المركز المالي', 'المعاملات المالية', id, `تم حذف السند رقم ${id}`);

@@ -2672,6 +2672,8 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const nowIso = new Date().toISOString();
             
+            const fxMultCust = (String(currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
+            const openingBaseCust = Math.round(((openingDebit - openingCredit) * fxMultCust) * 100) / 100;
             const custData = {
                 id, name, phone, whatsapp, email, contactPerson, address, 
                 receiptCodeNum,
@@ -2684,11 +2686,12 @@
                 defaultBankName,
                 subPhones,
                 openingDebit, openingCredit,
-                openingBalance: (openingDebit - openingCredit),
-                opening_balance: (openingDebit - openingCredit),
+                openingBalanceFc: (openingDebit - openingCredit),
+                openingBalance: openingBaseCust,
+                opening_balance: openingBaseCust,
                 currency, exRate, exchangeRate: exRate, taxNumber, accountNo,
-                currentBalance: (openingDebit - openingCredit),
-                balance: (openingDebit - openingCredit),
+                currentBalance: openingBaseCust,
+                balance: openingBaseCust,
                 balance_type: 'debit',
                 balanceType: 'debit',
                 creditLimit: limit,
@@ -2702,9 +2705,12 @@
 
             const prevCustomersSnapshot = JSON.parse(JSON.stringify(customers));
             if (existingIdx > -1) {
-                const oldOp = (parseFloat(customers[existingIdx].openingDebit) || 0) - (parseFloat(customers[existingIdx].openingCredit) || 0);
-                const newOp = (openingDebit - openingCredit);
-                custData.currentBalance = (parseFloat(customers[existingIdx].currentBalance) || 0) + (newOp - oldOp);
+                const oldFxC = (String(customers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) > 1) ? parseFloat(customers[existingIdx].exRate || customers[existingIdx].exchangeRate) : 1;
+                const oldOp = (customers[existingIdx].openingBalance !== undefined && customers[existingIdx].openingBalanceFc !== undefined)
+                    ? (parseFloat(customers[existingIdx].openingBalance) || 0)
+                    : (((parseFloat(customers[existingIdx].openingDebit) || 0) - (parseFloat(customers[existingIdx].openingCredit) || 0)) * oldFxC);
+                const newOp = openingBaseCust;
+                custData.currentBalance = Math.round(((parseFloat(customers[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 custData.balance = custData.currentBalance;
                 if (customers[existingIdx].whatsappLid && !custData.whatsappLid) {
                     custData.whatsappLid = customers[existingIdx].whatsappLid;
@@ -3179,6 +3185,8 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const nowIso = new Date().toISOString();
 
+            const fxMultSup = (String(currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(exRate) > 1) ? parseFloat(exRate) : 1;
+            const openingBaseSup = Math.round(((openingCredit - openingDebit) * fxMultSup) * 100) / 100;
             const supData = {
                 id, name, phone, whatsapp, email, address, 
                 receiptCodeNum,
@@ -3191,11 +3199,12 @@
                 defaultBankName,
                 subPhones,
                 openingDebit, openingCredit,
-                openingBalance: (openingCredit - openingDebit),
-                opening_balance: (openingCredit - openingDebit),
+                openingBalanceFc: (openingCredit - openingDebit),
+                openingBalance: openingBaseSup,
+                opening_balance: openingBaseSup,
                 currency, exRate, exchangeRate: exRate, taxNumber, accountNo,
-                currentBalance: (openingCredit - openingDebit),
-                balance: (openingCredit - openingDebit),
+                currentBalance: openingBaseSup,
+                balance: openingBaseSup,
                 balance_type: 'credit',
                 balanceType: 'credit',
                 creditLimit: limit,
@@ -3208,9 +3217,12 @@
 
             const prevSuppliersSnapshot = JSON.parse(JSON.stringify(suppliers));
             if (existingIdx > -1) {
-                const oldOp = (parseFloat(suppliers[existingIdx].openingCredit) || 0) - (parseFloat(suppliers[existingIdx].openingDebit) || 0);
-                const newOp = (openingCredit - openingDebit);
-                supData.currentBalance = (parseFloat(suppliers[existingIdx].currentBalance) || 0) + (newOp - oldOp);
+                const oldFxS = (String(suppliers[existingIdx].currency || 'SDG').toUpperCase() !== 'SDG' && parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) > 1) ? parseFloat(suppliers[existingIdx].exRate || suppliers[existingIdx].exchangeRate) : 1;
+                const oldOp = (suppliers[existingIdx].openingBalance !== undefined && suppliers[existingIdx].openingBalanceFc !== undefined)
+                    ? (parseFloat(suppliers[existingIdx].openingBalance) || 0)
+                    : (((parseFloat(suppliers[existingIdx].openingCredit) || 0) - (parseFloat(suppliers[existingIdx].openingDebit) || 0)) * oldFxS);
+                const newOp = openingBaseSup;
+                supData.currentBalance = Math.round(((parseFloat(suppliers[existingIdx].currentBalance) || 0) + (newOp - oldOp)) * 100) / 100;
                 supData.balance = supData.currentBalance;
                 if (suppliers[existingIdx].whatsappLid && !supData.whatsappLid) supData.whatsappLid = suppliers[existingIdx].whatsappLid;
                 if (suppliers[existingIdx].bankAccounts && !supData.bankAccounts) supData.bankAccounts = suppliers[existingIdx].bankAccounts;

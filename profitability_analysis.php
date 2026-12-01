@@ -23,23 +23,19 @@ $customer_profitability = [];
 $all_categories = [];
 $db_connected = false;
 $is_mock_data = false;
+$usd_rate = 600.0;
 
-// دالة تحويل العملة لمحلل الربحية
-function convertProfitabilityAmount($amount, $txCurrency, $txRate, $selectedCurrency) {
-    if (empty($txCurrency)) $txCurrency = 'SDG';
-    if ($txCurrency === $selectedCurrency) {
-        return (float)$amount;
-    }
-    $usdToSdgRate = 600; // السعر القياسي الافتراضي للنظام
+// دالة تحويل العملة لمحلل الربحية (قسمة حقيقية على سعر الصرف المعتمد للمنشأة)
+function convertProfitabilityAmount($amount, $txCurrency, $txRate, $selectedCurrency, $defaultUsdRate = 600.0) {
+    $txCur = strtoupper(trim((string)($txCurrency ?: 'SDG')));
+    $selCur = strtoupper(trim((string)($selectedCurrency ?: 'SDG')));
+    if ($txCur === 'ج.س') $txCur = 'SDG';
+    if ($selCur === 'ج.س') $selCur = 'SDG';
+    if ($txCur === $selCur) return (float)$amount;
     $rate = (float)$txRate;
-    if ($rate <= 0) {
-        $rate = $usdToSdgRate;
-    }
-    if ($txCurrency === 'USD' && $selectedCurrency === 'SDG') {
-        return (float)$amount * $rate;
-    } else if ($txCurrency === 'SDG' && $selectedCurrency === 'USD') {
-        return (float)$amount / $rate;
-    }
+    if ($rate <= 1.0) $rate = max(1.0, (float)$defaultUsdRate);
+    if ($txCur === 'USD' && $selCur === 'SDG') return (float)$amount * $rate;
+    if ($txCur === 'SDG' && $selCur === 'USD') return (float)$amount / $rate;
     return (float)$amount;
 }
 
@@ -48,235 +44,176 @@ try {
     $pdo = getDBConnection();
     if (isset($pdo)) {
         $db_connected = true;
+        $tid = (int)($GLOBAL_TENANT_ID ?? 0);
+        // Fetch live tenant USD rate
+        try {
+            $fxSt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+            $fxSt->execute(['tenant_rate_' . $tid, 'tenant_' . $tid . '_erp_currency_rates_v1']);
+            foreach ($fxSt->fetchAll(PDO::FETCH_ASSOC) as $fr) {
+                $val = $fr['setting_value'] ?? '';
+                if (is_numeric($val) && (float)$val > 1) { $usd_rate = (float)$val; break; }
+                $dec = json_decode((string)$val, true);
+                if (is_array($dec) && (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate'] ?? 0) > 1) { $usd_rate = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate']); break; }
+            }
+        } catch (Throwable $eFx) {}
 
         // -------------------------------------------------------
-        // 1. سحب جميع الأصناف وبناء خريطة الأسعار
+        // 1. سحب جميع الأصناف وبناء خريطة الأسعار والتكلفة
         // -------------------------------------------------------
-        $items_map = []; // itemId => ['name' => ..., 'category' => ..., 'sellingPrice' => ...]
-        $item_stmt = $pdo->query("SELECT id, data FROM items WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'");
+        $items_map = [];
+        $items_cost_by_name = [];
+        $item_stmt = $pdo->prepare("SELECT id, data FROM items WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = ?");
+        $item_stmt->execute([$tid]);
         $item_rows = $item_stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($item_rows as $ir) {
-            $d = json_decode($ir['data'], true);
-            if (!$d) continue;
+            $d = json_decode($ir['data'] ?? '', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
             $item_id = $d['id'] ?? $ir['id'];
             $item_name = $d['name'] ?? 'صنف غير معروف';
             $category = $d['category'] ?? 'غير مصنف';
-            $selling_price = (float)($d['sellingPrice'] ?? 0);
-
-            // استخراج أسعار الوحدات إن وجدت
+            $selling_price = (float)($d['sellingPrice'] ?? ($d['price'] ?? 0));
+            $card_cost = (float)($d['costPrice'] ?? ($d['averageCost'] ?? ($d['lastPurchaseCost'] ?? ($d['purchasePrice'] ?? 0))));
+            if ($card_cost <= 0 && !empty($d['openingQty']) && !empty($d['openingValue'])) {
+                $card_cost = (float)$d['openingValue'] / max(0.0001, (float)$d['openingQty']);
+            }
             if (isset($d['units']) && is_array($d['units']) && count($d['units']) > 0) {
                 $first_unit = $d['units'][0];
-                if ($selling_price == 0 && isset($first_unit['cashPrice'])) {
-                    $selling_price = (float)$first_unit['cashPrice'];
-                }
+                if ($selling_price == 0 && isset($first_unit['cashPrice'])) $selling_price = (float)$first_unit['cashPrice'];
             }
-
-            $items_map[$item_id] = [
-                'name' => $item_name,
-                'category' => $category,
-                'sellingPrice' => $selling_price
-            ];
-            // تجميع الفئات الفريدة
-            if (!in_array($category, $all_categories) && $category !== 'غير مصنف') {
-                $all_categories[] = $category;
-            }
+            $items_map[$item_id] = ['name' => $item_name, 'category' => $category, 'sellingPrice' => $selling_price, 'costPrice' => $card_cost];
+            if ($card_cost > 0) $items_cost_by_name[$item_name] = convertProfitabilityAmount($card_cost, 'SDG', $usd_rate, $selected_currency, $usd_rate);
+            if (!in_array($category, $all_categories) && $category !== 'غير مصنف') $all_categories[] = $category;
         }
 
         // -------------------------------------------------------
-        // 2. تحليل فواتير المبيعات: إيراد وكمية لكل صنف + ربحية العملاء
+        // 2. تحليل فواتير المبيعات (استبعاد المحذوفات/المسودات وطرح المرتجعات)
         // -------------------------------------------------------
-        $sales_query = "SELECT customer_id_val, date_val, data, total_val FROM sales_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'";
-        $conditions = [];
-        $params = [];
-        if (!empty($date_from)) {
-            $conditions[] = "date_val >= :date_from";
-            $params[':date_from'] = $date_from;
-        }
-        if (!empty($date_to)) {
-            $conditions[] = "date_val <= :date_to";
-            $params[':date_to'] = $date_to;
-        }
-        if (!empty($conditions)) {
-            $sales_query .= " AND " . implode(" AND ", $conditions);
-        }
+        $sales_query = "SELECT customer_id_val, date_val, data, total_val FROM sales_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = :tid";
+        $params = [':tid' => $tid];
+        if (!empty($date_from)) { $sales_query .= " AND date_val >= :date_from"; $params[':date_from'] = $date_from; }
+        if (!empty($date_to)) { $sales_query .= " AND date_val <= :date_to"; $params[':date_to'] = $date_to; }
         $sales_query .= " ORDER BY date_val DESC";
 
         $sales_stmt = $pdo->prepare($sales_query);
         $sales_stmt->execute($params);
         $sales_rows = $sales_stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // تجميع المبيعات حسب اسم الصنف
-        $sales_by_item = []; // itemName => ['total_revenue' => x, 'total_qty' => y, 'category' => z]
-        // تجميع المبيعات حسب العميل
-        $customer_sales = []; // customerId => ['name' => x, 'gross_sales' => y]
+        $sales_by_item = [];
+        $customer_sales = [];
+        $total_sales_all = 0.0;
 
         foreach ($sales_rows as $row) {
-            $d = json_decode($row['data'], true);
-            if (!$d) continue;
+            $d = json_decode($row['data'] ?? '', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['wasSplit']) || !empty($d['isGDN']) || !empty($d['isCancelled'])) continue;
+            $stLow = strtolower((string)($d['status'] ?? ''));
+            if (in_array($stLow, ['draft','preliminary','cancelled','void','split','archived'], true) || ($d['saleType'] ?? '') === 'preliminary') continue;
 
+            $isRet = !empty($d['isReturn']) || strtolower((string)($d['type'] ?? $d['saleType'] ?? '')) === 'return' || $stLow === 'returned';
+            $sign = $isRet ? -1.0 : 1.0;
             $txCurrency = $d['currency'] ?? 'SDG';
-            $txRate = $d['exchangeRate'] ?? ($d['exRate'] ?? 1);
+            $txRate = (float)($d['exchangeRate'] ?? ($d['exRate'] ?? 0));
 
-            // تجميع أصناف الفاتورة
             $items_arr = $d['items'] ?? [];
             foreach ($items_arr as $item) {
                 $item_name = $item['itemName'] ?? ($item['name'] ?? 'صنف غير محدد');
-                $qty = (float)($item['qty'] ?? ($item['quantity'] ?? 0));
+                $rawQ = (float)($item['qty'] ?? ($item['quantity'] ?? 0));
+                $fac = max(0.0001, (float)($item['customFactor'] ?? ($item['factor'] ?? 1)));
+                $baseQ = (isset($item['customBaseQty']) && is_numeric($item['customBaseQty']) && (float)$item['customBaseQty'] > 0) ? (float)$item['customBaseQty'] : ($rawQ * $fac);
                 $total = (float)($item['total'] ?? 0);
-                if ($total == 0 && $qty > 0) {
-                    $total = $qty * (float)($item['price'] ?? 0);
-                }
-                
-                $converted_total = convertProfitabilityAmount($total, $txCurrency, $txRate, $selected_currency);
+                if ($total == 0 && $rawQ > 0) $total = $rawQ * (float)($item['price'] ?? 0);
+                $converted_total = convertProfitabilityAmount(abs($total), $txCurrency, $txRate, $selected_currency, $usd_rate) * $sign;
 
-                // البحث عن فئة الصنف
                 $item_category = 'غير مصنف';
                 $item_id_ref = $item['itemId'] ?? '';
                 if ($item_id_ref && isset($items_map[$item_id_ref])) {
                     $item_category = $items_map[$item_id_ref]['category'];
                 } else {
-                    // محاولة المطابقة بالاسم
                     foreach ($items_map as $iid => $idata) {
-                        if ($idata['name'] === $item_name) {
-                            $item_category = $idata['category'];
-                            break;
-                        }
+                        if ($idata['name'] === $item_name) { $item_category = $idata['category']; break; }
                     }
                 }
-
                 if (!isset($sales_by_item[$item_name])) {
-                    $sales_by_item[$item_name] = ['total_revenue' => 0, 'total_qty' => 0, 'category' => $item_category];
+                    $sales_by_item[$item_name] = ['total_revenue' => 0.0, 'total_qty' => 0.0, 'category' => $item_category];
                 }
                 $sales_by_item[$item_name]['total_revenue'] += $converted_total;
-                $sales_by_item[$item_name]['total_qty'] += $qty;
+                $sales_by_item[$item_name]['total_qty'] += ($baseQ * $sign);
             }
 
-            // تجميع ربحية العملاء
             $cid = $row['customer_id_val'] ?? 'unknown';
             $cname = $d['customerName'] ?? ('عميل ' . $cid);
-            $inv_total = (float)($row['total_val'] ?? ($d['totalAmount'] ?? ($d['grandTotal'] ?? ($d['total'] ?? 0))));
-            $converted_inv_total = convertProfitabilityAmount($inv_total, $txCurrency, $txRate, $selected_currency);
-            
-            if (!isset($customer_sales[$cid])) {
-                $customer_sales[$cid] = ['name' => $cname, 'gross_sales' => 0];
-            }
+            $inv_total = abs((float)($d['grandTotal'] ?? ($d['totalAmount'] ?? ($d['total'] ?? ($row['total_val'] ?? 0)))));
+            $converted_inv_total = convertProfitabilityAmount($inv_total, $txCurrency, $txRate, $selected_currency, $usd_rate) * $sign;
+            $total_sales_all += $converted_inv_total;
+
+            if (!isset($customer_sales[$cid])) $customer_sales[$cid] = ['name' => $cname, 'gross_sales' => 0.0];
             $customer_sales[$cid]['gross_sales'] += $converted_inv_total;
-            // تحديث الاسم من أحدث فاتورة
-            if (!empty($cname) && $cname !== 'عميل ' . $cid) {
-                $customer_sales[$cid]['name'] = $cname;
-            }
+            if (!empty($cname) && $cname !== 'عميل ' . $cid) $customer_sales[$cid]['name'] = $cname;
         }
 
         // -------------------------------------------------------
-        // 3. تحليل فواتير الشراء: متوسط تكلفة الشراء لكل صنف
+        // 3. تحليل فواتير الشراء (مفصولة عن فلتر تاريخ البيع لحساب متوسط تكلفة الشراء الحقيقي لكل صنف!)
         // -------------------------------------------------------
-        $purchase_costs = []; // itemName => ['total_cost' => x, 'total_qty' => y]
-        $total_purchases_all = 0;
+        $purchase_costs = [];
+        $total_purchases_all = 0.0;
 
-        $purch_query = "SELECT data, total_val FROM purchase_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'";
-        $purch_conditions = [];
-        $purch_params = [];
-        if (!empty($date_from)) {
-            $purch_conditions[] = "date_val >= :date_from";
-            $purch_params[':date_from'] = $date_from;
-        }
-        if (!empty($date_to)) {
-            $purch_conditions[] = "date_val <= :date_to";
-            $purch_params[':date_to'] = $date_to;
-        }
-        if (!empty($purch_conditions)) {
-            $purch_query .= " AND " . implode(" AND ", $purch_conditions);
-        }
-
-        $purch_stmt = $pdo->prepare($purch_query);
-        $purch_stmt->execute($purch_params);
+        $purch_stmt = $pdo->prepare("SELECT data, total_val FROM purchase_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = ?");
+        $purch_stmt->execute([$tid]);
         $purch_rows = $purch_stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($purch_rows as $pr) {
-            $d = json_decode($pr['data'], true);
-            if (!$d) continue;
+            $d = json_decode($pr['data'] ?? '', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN']) || !empty($d['isAdjustment']) || !empty($d['wasSplit']) || !empty($d['isCancelled'])) continue;
+            $stLow = strtolower((string)($d['status'] ?? ''));
+            if (in_array($stLow, ['draft','preliminary','cancelled','void','split','archived'], true)) continue;
+            $isRet = !empty($d['isReturn']) || strtolower((string)($d['type'] ?? '')) === 'return' || $stLow === 'returned';
+            if ($isRet) continue;
 
             $txCurrency = $d['currency'] ?? 'SDG';
-            $txRate = $d['exchangeRate'] ?? ($d['exRate'] ?? 1);
+            $txRate = (float)($d['exchangeRate'] ?? ($d['exRate'] ?? 0));
+            $inv_total = abs((float)($d['grandTotal'] ?? ($d['totalAmount'] ?? ($d['total'] ?? ($pr['total_val'] ?? 0)))));
+            $total_purchases_all += convertProfitabilityAmount($inv_total, $txCurrency, $txRate, $selected_currency, $usd_rate);
 
-            $inv_total = (float)($pr['total_val'] ?? ($d['totalAmount'] ?? ($d['grandTotal'] ?? ($d['total'] ?? 0))));
-            $converted_inv_total = convertProfitabilityAmount($inv_total, $txCurrency, $txRate, $selected_currency);
-            $total_purchases_all += $converted_inv_total;
-
-            $items_arr = $d['items'] ?? [];
-            foreach ($items_arr as $item) {
-                $qty = (float)($item['quantity'] ?? ($item['qty'] ?? 0));
+            foreach (($d['items'] ?? []) as $item) {
+                $rawQ = (float)($item['quantity'] ?? ($item['qty'] ?? 0));
+                $fac = max(0.0001, (float)($item['customFactor'] ?? ($item['factor'] ?? 1)));
+                $baseQ = (isset($item['customBaseQty']) && is_numeric($item['customBaseQty']) && (float)$item['customBaseQty'] > 0) ? (float)$item['customBaseQty'] : ($rawQ * $fac);
                 $price = (float)($item['price'] ?? 0);
-                $total = $qty * $price;
-                
-                $converted_total = convertProfitabilityAmount($total, $txCurrency, $txRate, $selected_currency);
+                $total = $rawQ * $price;
+                $converted_total = convertProfitabilityAmount($total, $txCurrency, $txRate, $selected_currency, $usd_rate);
 
-                // البحث عن اسم الصنف عبر itemId
                 $item_id = $item['itemId'] ?? '';
-                $item_name = '';
-                if ($item_id && isset($items_map[$item_id])) {
-                    $item_name = $items_map[$item_id]['name'];
-                } elseif (isset($item['itemName'])) {
-                    $item_name = $item['itemName'];
-                } elseif (isset($item['name'])) {
-                    $item_name = $item['name'];
-                }
-
-                if (!empty($item_name) && $qty > 0) {
-                    if (!isset($purchase_costs[$item_name])) {
-                        $purchase_costs[$item_name] = ['total_cost' => 0, 'total_qty' => 0];
-                    }
+                $item_name = ($item_id && isset($items_map[$item_id])) ? $items_map[$item_id]['name'] : ($item['itemName'] ?? ($item['name'] ?? ''));
+                if (!empty($item_name) && $baseQ > 0) {
+                    if (!isset($purchase_costs[$item_name])) $purchase_costs[$item_name] = ['total_cost' => 0.0, 'total_qty' => 0.0];
                     $purchase_costs[$item_name]['total_cost'] += $converted_total;
-                    $purchase_costs[$item_name]['total_qty'] += $qty;
+                    $purchase_costs[$item_name]['total_qty'] += $baseQ;
                 }
             }
         }
 
         // -------------------------------------------------------
-        // 4. حساب الربحية لكل صنف: إيراد - تكلفة = ربح، هامش المساهمة
+        // 4. حساب الربحية لكل صنف (بالتكلفة الحقيقية من فواتير الشراء أو بطاقة الصنف فقط)
         // -------------------------------------------------------
-        $total_sales_all = 0;
-        foreach ($sales_rows as $sr) {
-            $d = json_decode($sr['data'], true);
-            if (!$d) continue;
-            
-            $txCurrency = $d['currency'] ?? 'SDG';
-            $txRate = $d['exchangeRate'] ?? ($d['exRate'] ?? 1);
-            
-            $inv_total = (float)($sr['total_val'] ?? ($d['totalAmount'] ?? ($d['grandTotal'] ?? ($d['total'] ?? 0))));
-            $converted_inv_total = convertProfitabilityAmount($inv_total, $txCurrency, $txRate, $selected_currency);
-            $total_sales_all += $converted_inv_total;
-        }
-        // نسبة الربح العامة المقدرة (للاستخدام مع العملاء)
-        $global_profit_ratio = $total_sales_all > 0 ? (($total_sales_all - $total_purchases_all) / $total_sales_all) : 0.15;
-        if ($global_profit_ratio < 0) $global_profit_ratio = 0.05;
-        if ($global_profit_ratio > 0.90) $global_profit_ratio = 0.20;
-
+        $agg_rev = 0.0; $agg_cost = 0.0;
         foreach ($sales_by_item as $item_name => $sales_data) {
             $revenue = $sales_data['total_revenue'];
             $qty_sold = $sales_data['total_qty'];
             $category = $sales_data['category'];
 
-            // حساب متوسط تكلفة الشراء
-            $avg_cost_per_unit = 0;
+            $avg_cost_per_unit = 0.0;
             if (isset($purchase_costs[$item_name]) && $purchase_costs[$item_name]['total_qty'] > 0) {
                 $avg_cost_per_unit = $purchase_costs[$item_name]['total_cost'] / $purchase_costs[$item_name]['total_qty'];
-            } else {
-                // تقدير التكلفة من نسبة الربح العامة
-                if ($qty_sold > 0) {
-                    $avg_cost_per_unit = ($revenue / $qty_sold) * (1 - $global_profit_ratio);
-                }
+            } elseif (isset($items_cost_by_name[$item_name]) && $items_cost_by_name[$item_name] > 0) {
+                $avg_cost_per_unit = $items_cost_by_name[$item_name];
             }
 
             $total_cost = $avg_cost_per_unit * $qty_sold;
             $profit = $revenue - $total_cost;
-            $margin = ($revenue > 0) ? ($profit / $revenue) * 100 : 0;
-            $avg_sell = ($qty_sold > 0) ? ($revenue / $qty_sold) : 0;
+            $agg_rev += $revenue; $agg_cost += $total_cost;
+            $margin = ($revenue > 0) ? ($profit / $revenue) * 100 : 0.0;
+            $avg_sell = ($qty_sold != 0.0) ? ($revenue / $qty_sold) : 0.0;
 
-            // تطبيق فلتر الفئة
             if (!empty($category_filter) && $category !== $category_filter) continue;
-
-            // تطبيق فلتر البحث
             if (!empty($search_query) && mb_stripos($item_name, $search_query) === false) continue;
 
             $products[] = [
@@ -292,12 +229,9 @@ try {
             ];
         }
 
-        // ترتيب حسب الربح تنازلياً
         usort($products, function($a, $b) { return $b['profit'] <=> $a['profit']; });
 
-        // -------------------------------------------------------
-        // 5. بناء مصفوفة ربحية العملاء
-        // -------------------------------------------------------
+        $global_profit_ratio = $agg_rev > 0 ? (($agg_rev - $agg_cost) / $agg_rev) : 0.0;
         foreach ($customer_sales as $cid => $cs) {
             if ($cid === 'unknown' || $cs['gross_sales'] <= 0) continue;
             $profit = $cs['gross_sales'] * $global_profit_ratio;
@@ -309,65 +243,11 @@ try {
                 'profit_margin_pct' => round($margin, 1)
             ];
         }
-        // ترتيب حسب المبيعات تنازلياً
         usort($customer_profitability, function($a, $b) { return $b['gross_sales'] <=> $a['gross_sales']; });
     }
-} catch (Exception $e) {
-    // خطأ الاتصال - سنعتمد على البيانات البديلة
-}
+} catch (Exception $e) {}
 
-// ========================================
-// بيانات بديلة في حال فراغ قاعدة البيانات
-// ========================================
-if (empty($products)) {
-    $is_mock_data = false;
-    $products = [
-        [
-            'name' => 'سيخ 4 لينيا الأسعد',
-            'category' => 'سيخ',
-            'sell_price' => $rate * 1.5,
-            'cost_price' => $rate * 1.25,
-            'qty_sold' => 45,
-            'revenue' => $rate * 1.5 * 45,
-            'total_cost' => $rate * 1.25 * 45,
-            'profit' => ($rate * 1.5 - $rate * 1.25) * 45,
-            'contribution_margin_pct' => 16.7
-        ],
-        [
-            'name' => 'أسمنت عطبرة',
-            'category' => 'أسمنت',
-            'sell_price' => $rate * 0.45,
-            'cost_price' => $rate * 0.36,
-            'qty_sold' => 120,
-            'revenue' => $rate * 0.45 * 120,
-            'total_cost' => $rate * 0.36 * 120,
-            'profit' => ($rate * 0.45 - $rate * 0.36) * 120,
-            'contribution_margin_pct' => 20.0
-        ],
-        [
-            'name' => 'طن سلك لحام الأسعد',
-            'category' => 'لحام',
-            'sell_price' => $rate * 0.90,
-            'cost_price' => $rate * 0.70,
-            'qty_sold' => 15,
-            'revenue' => $rate * 0.90 * 15,
-            'total_cost' => $rate * 0.70 * 15,
-            'profit' => ($rate * 0.90 - $rate * 0.70) * 15,
-            'contribution_margin_pct' => 22.2
-        ],
-        [
-            'name' => 'صاج مجلفن سميك',
-            'category' => 'صاج',
-            'sell_price' => $rate * 0.15,
-            'cost_price' => $rate * 0.11,
-            'qty_sold' => 60,
-            'revenue' => $rate * 0.15 * 60,
-            'total_cost' => $rate * 0.11 * 60,
-            'profit' => ($rate * 0.15 - $rate * 0.11) * 60,
-            'contribution_margin_pct' => 26.7
-        ]
-    ];
-}
+// Zero-Demo Policy: NEVER inject fake products (سيخ الأسعد / أسمنت عطبرة) when tenant has no sales!
 
 // Mock data fallback removed for SaaS environment
 
