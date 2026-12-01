@@ -118,13 +118,20 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             box-sizing: border-box;
             font-family: 'Tajawal', 'Inter', sans-serif;
         }
-        html, body, body.magaiees-login-body {
+        html {
+            height: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow-x: hidden;
+        }
+        body, body.magaiees-login-body {
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
             min-height: 100dvh;
-            height: 100dvh;
+            height: auto !important;
             background-color: #060b16 !important;
             background: #060b16 url('assets/user_bg_fast.jpg') no-repeat center center fixed !important;
             background-size: cover !important;
@@ -132,30 +139,29 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             overflow-x: hidden;
             overflow-y: auto !important;
             position: relative;
-            padding: max(14px, env(safe-area-inset-top, 14px)) max(14px, env(safe-area-inset-right, 14px)) max(14px, env(safe-area-inset-bottom, 14px)) max(14px, env(safe-area-inset-left, 14px)) !important;
+            padding: 16px !important;
             margin: 0 !important;
         }
 
         .login-card {
-            width: 94%;
-            max-width: 420px;
-            padding: 34px 30px 28px 30px !important;
+            width: 92vw;
+            max-width: 460px;
+            padding: 22px 28px 20px 28px !important;
             display: flex;
             flex-direction: column;
             gap: 0 !important;
             text-align: center;
-            /* gpu-opt */
-            /* gpu-opt */
-            border-radius: 26px;
-            border: 1.5px solid rgba(56, 189, 248, 0.28) !important;
-            box-shadow: 0 28px 65px rgba(0, 0, 0, 0.78),
-                        0 0 40px rgba(14, 165, 233, 0.14),
+            border-radius: 24px;
+            border: 1.5px solid rgba(56, 189, 248, 0.32) !important;
+            box-shadow: 0 24px 55px rgba(0, 0, 0, 0.78),
+                        0 0 36px rgba(14, 165, 233, 0.14),
                         inset 0 1px 1px rgba(255, 255, 255, 0.18) !important;
-            background: linear-gradient(165deg, rgba(15, 23, 42, 0.92) 0%, rgba(7, 11, 22, 0.96) 100%) !important;
+            background: linear-gradient(165deg, rgba(15, 23, 42, 0.94) 0%, rgba(7, 11, 22, 0.97) 100%) !important;
             z-index: 10;
             position: relative;
             margin: auto !important;
             overflow: hidden;
+            flex-shrink: 0;
         }
 
         .login-card::before {
@@ -486,48 +492,48 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     </script>
     <div class="login-card">
         <!-- 🌟 شعار السيطرة والكتابة الواضحة الرسمية -->
-        <div class="logo-container" style="margin-bottom: 8px;">
-            <img src="assets/logo.png?v=saytara_shield_v3" alt="AL-SAYTARA Logo" loading="eager" style="width: 88px; max-width: 24vw; height: auto; filter: drop-shadow(0 10px 22px rgba(0,0,0,0.65));">
+        <div class="logo-container" style="margin-bottom: 4px;">
+            <img src="assets/logo.png?v=saytara_shield_v3" alt="AL-SAYTARA Logo" loading="eager" style="width: 64px; max-width: 18vw; height: auto; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65));">
         </div>
-        <div class="title" style="background: linear-gradient(135deg, #ffffff 25%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 4px; font-weight: 900; font-size: 1.45rem; letter-spacing: 0.5px;">
+        <div class="title" style="background: linear-gradient(135deg, #ffffff 25%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 2px; font-weight: 900; font-size: 1.32rem; letter-spacing: 0.4px;">
             السيطرة ERP
         </div>
-        <p id="login-company-subtitle" style="color: #cbd5e1; font-size: 0.92rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '24px'; ?> 0; font-weight: 700;">
+        <p id="login-company-subtitle" style="color: #cbd5e1; font-size: 0.88rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '6px' : '14px'; ?> 0; font-weight: 700;">
             <?php echo htmlspecialchars($detectedCompanyName, ENT_QUOTES, 'UTF-8'); ?>
         </p>
         <?php if ($detectedSubdomain !== ''): ?>
-        <div style="margin: 0 auto 22px auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 15px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); color: #38bdf8; font-size: 0.8rem; font-weight: 700; direction: ltr;">
+        <div style="margin: 0 auto 12px auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); color: #38bdf8; font-size: 0.78rem; font-weight: 700; direction: ltr;">
             <span>🌐</span>
             <span><?php echo htmlspecialchars($detectedSubdomain . '.elsajana.com', ENT_QUOTES, 'UTF-8'); ?></span>
         </div>
         <?php endif; ?>
 
         <!-- 👤 اسم المستخدم -->
-        <div class="login-field-group" style="text-align: right; margin-bottom: 18px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
-            <label for="username" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: #f8fafc !important; font-size: 0.93rem; font-weight: 800;">
-                <i class="fa-solid fa-user" style="color: #38bdf8; font-size: 0.88rem;"></i>
+        <div class="login-field-group" style="text-align: right; margin-bottom: 12px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
+            <label for="username" style="display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #f8fafc !important; font-size: 0.9rem; font-weight: 800;">
+                <i class="fa-solid fa-user" style="color: #38bdf8; font-size: 0.85rem;"></i>
                 <span>اسم المستخدم</span>
             </label>
-            <input type="text" class="input-field" id="username" placeholder="أدخل اسم المستخدم" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; padding: 14px 16px; font-size: 1.02rem; font-weight: 700; border-radius: 14px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
+            <input type="text" class="input-field" id="username" placeholder="أدخل اسم المستخدم" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; padding: 11px 14px; font-size: 0.98rem; font-weight: 700; border-radius: 12px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
         </div>
         
         <!-- 🔑 كلمة المرور -->
-        <div class="login-field-group" style="position: relative; text-align: right; margin-bottom: 12px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
-            <label for="password" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: #f8fafc !important; font-size: 0.93rem; font-weight: 800;">
-                <i class="fa-solid fa-lock" style="color: #38bdf8; font-size: 0.88rem;"></i>
+        <div class="login-field-group" style="position: relative; text-align: right; margin-bottom: 8px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
+            <label for="password" style="display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #f8fafc !important; font-size: 0.9rem; font-weight: 800;">
+                <i class="fa-solid fa-lock" style="color: #38bdf8; font-size: 0.85rem;"></i>
                 <span>كلمة المرور</span>
             </label>
             <div style="position: relative; width: 100%;">
-                <input type="password" class="input-field" id="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" autocapitalize="none" autocorrect="off" style="width: 100%; padding: 14px 46px 14px 16px; font-size: 1.02rem; font-weight: 700; border-radius: 14px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
-                <button type="button" class="toggle-pwd-btn" onclick="togglePassword()" title="إظهار/إخفاء كلمة المرور" id="toggle-pwd-icon" style="position: absolute; top: 50%; left: 12px; transform: translateY(-50%); font-size: 1.05rem; background: transparent !important; border: none !important; color: #94a3b8;">
+                <input type="password" class="input-field" id="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" autocapitalize="none" autocorrect="off" style="width: 100%; padding: 11px 42px 11px 14px; font-size: 0.98rem; font-weight: 700; border-radius: 12px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
+                <button type="button" class="toggle-pwd-btn" onclick="togglePassword()" title="إظهار/إخفاء كلمة المرور" id="toggle-pwd-icon" style="position: absolute; top: 50%; left: 12px; transform: translateY(-50%); font-size: 1.02rem; background: transparent !important; border: none !important; color: #94a3b8;">
                     <i class="fa-regular fa-eye"></i>
                 </button>
             </div>
         </div>
 
         <!-- سطر نسيت كلمة المرور -->
-        <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 22px; padding: 0 4px;">
-            <a href="javascript:void(0)" onclick="openResetModal('identity')" style="color: #94a3b8; text-decoration: none; font-size: 0.85rem; font-weight: 700; transition: all 0.2s;" onmouseover="this.style.color='#38bdf8';" onmouseout="this.style.color='#94a3b8';">نسيت كلمة المرور؟</a>
+        <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 14px; padding: 0 4px;">
+            <a href="javascript:void(0)" onclick="openResetModal('identity')" style="color: #94a3b8; text-decoration: none; font-size: 0.84rem; font-weight: 700; transition: all 0.2s;" onmouseover="this.style.color='#38bdf8';" onmouseout="this.style.color='#94a3b8';">نسيت كلمة المرور؟</a>
         </div>
         
         <script>
@@ -545,7 +551,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         </script>
 
         <!-- 🛡️ زر دخول آمن -->
-        <button class="btn-login" onclick="handleLogin()" style="width: 100%; padding: 15px; border-radius: 14px; background: linear-gradient(135deg, #0284c7 0%, #2563eb 55%, #4f46e5 100%); box-shadow: 0 10px 26px rgba(2, 132, 199, 0.45); color: #ffffff !important; font-size: 1.08rem; font-weight: 800; border: 1px solid rgba(125, 211, 252, 0.35); cursor: pointer; transition: all 0.25s; display: flex; align-items: center; justify-content: center; gap: 10px;">
+        <button class="btn-login" onclick="handleLogin()" style="width: 100%; padding: 12px; border-radius: 12px; background: linear-gradient(135deg, #0284c7 0%, #2563eb 55%, #4f46e5 100%); box-shadow: 0 10px 24px rgba(2, 132, 199, 0.45); color: #ffffff !important; font-size: 1.04rem; font-weight: 800; border: 1px solid rgba(125, 211, 252, 0.35); cursor: pointer; transition: all 0.25s; display: flex; align-items: center; justify-content: center; gap: 8px;">
             <i class="fa-solid fa-shield-halved" style="font-size: 1.08rem; color: #7dd3fc;"></i>
             <span>تسجيل الدخول الآمن</span>
         </button>
