@@ -20,6 +20,10 @@ if (file_exists(__DIR__ . '/../db_bridge.php')) {
 if (file_exists(__DIR__ . '/../mobile_auth_guard.php')) {
     require_once __DIR__ . '/../mobile_auth_guard.php';
 }
+if (file_exists(__DIR__ . '/cyber_defense_guard.php')) {
+    require_once __DIR__ . '/cyber_defense_guard.php';
+    mg_cyber_emit_headers();
+}
 if (!isset($pdo) || !$pdo) {
     $pdo = new PDO("mysql:host=127.0.0.1;dbname=magaees;charset=utf8mb4", "root", "", [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -77,6 +81,11 @@ if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $mAuth)) {
 }
 
 // A. Verify MGD1. HMAC device token + DB active check
+if ($authToken !== '' && function_exists('mg_cyber_is_token_revoked') && mg_cyber_is_token_revoked($pdo, $authToken)) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'session_revoked' => true, 'auth_required' => true, 'error' => '🛡️ تم إلغاء هذه الجلسة عن بُعد من درع الأمان السيبراني'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if ($authToken !== '' && strpos($authToken, 'MGD1.') === 0 && function_exists('mg_verify_device_token')) {
     $vDev = mg_verify_device_token($authToken);
     if ($vDev && function_exists('mg_verify_device_user_in_db')) {

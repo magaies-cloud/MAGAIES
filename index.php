@@ -1334,14 +1334,68 @@ $page_title = 'منظومة السيطرة السيادية - المنظومة �
             .card-left, .card-right { display: none; }
         }
         @media (max-width: 768px) {
+            html, body { max-width: 100vw !important; overflow-x: hidden !important; }
+            .aurora-canvas, .hero-bg-img { max-width: 100vw !important; overflow: hidden !important; }
+            /* 1. Top Ads Banner — Clean Responsive Mobile Card */
+            .ads-banner-shell { padding: 8px 10px 4px !important; background: #020617 !important; overflow: hidden !important; }
+            .ads-banner { width: 100% !important; min-height: 155px !important; max-height: 215px !important; aspect-ratio: 16 / 9 !important; border-radius: 16px !important; overflow: hidden !important; border: 1px solid rgba(56,189,248,0.28) !important; }
+            .ads-banner-overlay-bar { top: 14px !important; right: 16px !important; left: 16px !important; gap: 6px !important; }
+            .ads-banner-title { font-size: 0.72rem !important; padding: 4px 10px !important; }
+            .ads-dots { padding: 4px 8px !important; gap: 5px !important; }
+            .ad-slide img { width: 100% !important; height: 100% !important; object-fit: cover !important; object-position: center !important; }
+            .ad-badge { bottom: 10px !important; right: 12px !important; font-size: 0.74rem !important; padding: 4px 10px !important; }
+            /* 2. Navbar — Centered Brand + Centered Auth Buttons */
+            nav#navbar, nav.glass-panel { position: relative !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; border-radius: 0 0 18px 18px !important; padding: 12px 14px !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 10px !important; box-sizing: border-box !important; }
+            nav#navbar .logo { justify-content: center !important; margin: 0 auto !important; }
+            nav#navbar .nav-auth-actions { width: 100% !important; display: flex !important; flex-wrap: wrap !important; justify-content: center !important; align-items: center !important; gap: 10px !important; }
+            nav#navbar .nav-auth-actions .btn-nav { flex: 1 1 140px !important; max-width: 200px !important; text-align: center !important; justify-content: center !important; display: inline-flex !important; align-items: center !important; padding: 10px 12px !important; font-size: 0.9rem !important; white-space: nowrap !important; }
+            /* 3. Hero Section — Strictly Centered, Zero Horizontal Drift */
+            .hero { width: 100% !important; max-width: 100% !important; padding: 22px 16px 28px !important; margin: 0 !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important; gap: 20px !important; box-sizing: border-box !important; overflow: hidden !important; }
+            .hero-content { width: 100% !important; max-width: 100% !important; text-align: center !important; padding: 0 !important; }
+            .hero-badge { margin: 0 auto 14px !important; font-size: 0.78rem !important; padding: 6px 12px !important; max-width: 100% !important; }
+            .hero h1 { font-size: 1.85rem !important; line-height: 1.35 !important; text-align: center !important; }
+            .hero p { font-size: 0.95rem !important; line-height: 1.7 !important; text-align: center !important; margin: 0 auto 18px !important; max-width: 100% !important; }
+            .hero-cta-group { width: 100% !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 10px !important; margin: 0 auto 20px !important; }
+            .hero-cta-group a, .hero-cta-group .btn-primary, .hero-cta-group .btn-secondary-hero { width: 100% !important; max-width: 330px !important; margin: 0 auto !important; justify-content: center !important; text-align: center !important; padding: 13px 18px !important; font-size: 0.98rem !important; box-sizing: border-box !important; }
+            .hero-metrics-bar { width: 100% !important; grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; }
+            .hero-metric-item { padding: 10px 8px !important; }
+            .hero-metric-num { font-size: 1.25rem !important; }
+            /* 4. Hero 3D Mockup & Promo Ads Cards — Contained Inside Screen */
+            .hero-visual { width: 100% !important; max-width: 100% !important; margin: 4px auto 0 !important; padding: 0 !important; overflow: hidden !important; }
+            .dash-mockup { width: 100% !important; max-width: 100% !important; min-width: 0 !important; transform: none !important; grid-template-columns: 1fr !important; padding: 12px !important; box-sizing: border-box !important; overflow: hidden !important; }
+            .dash-sidebar { display: none !important; }
+            .dash-main { width: 100% !important; min-width: 0 !important; }
+            .dash-stats-row, .dash-kpi-grid { grid-template-columns: 1fr !important; gap: 8px !important; }
+            .exec-promo-showcase { padding: 0 12px !important; margin: 0 auto 22px !important; width: 100% !important; box-sizing: border-box !important; }
+            .exec-promo-grid { grid-template-columns: 1fr !important; padding: 12px !important; gap: 12px !important; border-radius: 18px !important; }
+            .features-section, .capabilities-section, .pricing-section, section { padding-left: 14px !important; padding-right: 14px !important; max-width: 100vw !important; overflow-x: hidden !important; box-sizing: border-box !important; }
+            .features-grid, .pricing-grid, .cap-grid { grid-template-columns: 1fr !important; gap: 14px !important; }
+            .section-title { font-size: 1.65rem !important; text-align: center !important; }
             .footer-bottom { flex-direction: column; text-align: center; }
             .footer-bottom-links { justify-content: center; }
         }
+        /* Smart UA Mobile Device Auto-Detection (applies even if mobile browser uses wide viewport) */
+        body.mg-mobile-view { max-width: 100vw !important; overflow-x: hidden !important; }
+        body.mg-mobile-view .nav-center-links, body.mg-mobile-view .dash-sidebar, body.mg-mobile-view .card-left, body.mg-mobile-view .card-right { display: none !important; }
+        body.mg-mobile-view .ads-banner-shell { padding: 8px 10px 4px !important; background: #020617 !important; overflow: hidden !important; }
+        body.mg-mobile-view .ads-banner { width: 100% !important; min-height: 155px !important; max-height: 220px !important; aspect-ratio: 16 / 9 !important; border-radius: 16px !important; overflow: hidden !important; }
+        body.mg-mobile-view nav#navbar { position: relative !important; top: 0 !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; border-radius: 0 0 18px 18px !important; padding: 12px 14px !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 10px !important; box-sizing: border-box !important; }
+        body.mg-mobile-view nav#navbar .logo { justify-content: center !important; margin: 0 auto !important; }
+        body.mg-mobile-view nav#navbar .nav-auth-actions { width: 100% !important; justify-content: center !important; flex-wrap: wrap !important; }
+        body.mg-mobile-view nav#navbar .nav-auth-actions .btn-nav { flex: 1 1 140px !important; max-width: 210px !important; justify-content: center !important; text-align: center !important; display: inline-flex !important; }
+        body.mg-mobile-view .hero { flex-direction: column !important; text-align: center !important; padding: 22px 16px 28px !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
+        body.mg-mobile-view .hero-content { text-align: center !important; width: 100% !important; }
+        body.mg-mobile-view .hero-cta-group { flex-direction: column !important; align-items: center !important; justify-content: center !important; width: 100% !important; gap: 10px !important; }
+        body.mg-mobile-view .hero-cta-group a { width: 100% !important; max-width: 330px !important; margin: 0 auto !important; justify-content: center !important; text-align: center !important; }
+        body.mg-mobile-view .dash-mockup { width: 100% !important; max-width: 100% !important; transform: none !important; grid-template-columns: 1fr !important; }
+        body.mg-mobile-view .exec-promo-grid, body.mg-mobile-view .features-grid, body.mg-mobile-view .pricing-grid { grid-template-columns: 1fr !important; }
     </style>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
 </head>
-<body>
+<?php $__isMobUa = (bool)preg_match('/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')); ?>
+<body class="<?= $__isMobUa ? 'mg-mobile-view' : '' ?>">
+<script>(function(){if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||window.innerWidth<=820){document.body.classList.add('mg-mobile-view');}})();</script>
 
     <!-- Ambient Kinetic Aurora Background -->
     <div class="aurora-canvas">
@@ -1369,7 +1423,7 @@ $page_title = 'منظومة السيطرة السيادية - المنظومة �
             </div>
             <div>
                 السيطرة
-                <span class="logo-sub">AL-SAYTARA CLOUD ERP</span>
+                <span class="logo-sub">منظومة السيطرة السحابية</span>
             </div>
         </a>
 
@@ -1380,7 +1434,7 @@ $page_title = 'منظومة السيطرة السيادية - المنظومة �
             <a href="#" id="open-about-nav" onclick="document.getElementById('open-about').click(); return false;">الذكاء المحاسبي</a>
         </div>
 
-        <div style="display: flex; gap: 12px;">
+        <div class="nav-auth-actions" style="display: flex; gap: 12px;">
             <a href="login.php" class="btn-nav">🔐 تسجيل الدخول</a>
             <a href="register.php" class="btn-nav active">✨ إنشاء حساب جديد</a>
         </div>

@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v97';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v98';
 
 // STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
 // Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!
@@ -11,7 +11,8 @@ const PRECACHE_ASSETS = [
     './manifest.json',
     './assets/favicon.ico',
     './css/featherweight-layers-2027.css',
-    './js/lazy-on-demand-2027.js'
+    './js/lazy-on-demand-2027.js',
+    './js/mobile-ai-automation-2027.js'
 ];
 
 function isValidCacheableResponse(res, requireHtml = false) {

@@ -357,10 +357,10 @@
           <span class="row2-mini-tag bg-emerald-500 text-slate-950">📷 ذكي</span>
         </button>
 
-        <!-- 3. وضع التركيز السريع بيد واحدة (أيقونة قيادية أنيقة بدلاً من السرير) -->
-        <button id="quickZenBedModeBtn" onclick="toggleZenPocketBedMode(); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-indigo-300 relative cursor-pointer active:scale-95 transition" title="وضع التركيز السريع بيد واحدة (أزرار تنفيذية كبيرة لراحة العين وسهولة الاستخدام)">
-          <i class="fa-solid fa-bolt-lightning text-indigo-300 text-sm"></i>
-          <span class="row2-mini-tag bg-indigo-500 text-slate-950">تركيز</span>
+        <!-- 3. أيقونة صينية إشعارات الواتساب الواردة (تفتح نافذة إشعارات العملاء والاعتماد الفوري) -->
+        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-emerald-300 relative cursor-pointer active:scale-95 transition" title="صينية إشعارات الواتساب الواردة واعتماد حسابات العملاء">
+          <span class="text-sm">🔔</span>
+          <span class="row2-mini-tag bg-emerald-500 text-slate-950">إشعارات</span>
         </button>
 
         <!-- 4. زر الآلة الحاسبة الذكية (أيقونة آلة حاسبة مكبّرة وواضحة) -->
@@ -7651,11 +7651,7 @@
   <!-- ============================================================================ -->
   
 
-  <!-- شريط علوي يظهر عند تفعيل وضع اليد الواحدة (Reachability) للعودة بلمسة واحدة -->
-  <div id="mgOneHandTopBanner" onclick="window.MgConstitution1.toggleOneHandMode()" class="fixed top-2 left-3 right-3 z-[9999] h-[21vh] rounded-2xl bg-slate-950/95 border border-cyan-500/40 flex flex-col items-center justify-center text-center p-3 cursor-pointer shadow-2xl" dir="rtl">
-    <span class="text-xs font-black text-cyan-300 mb-1">👍 وضع الوصول بيد واحدة (قيادة الإبهام) نشط</span>
-    <span class="text-[11px] text-slate-300">تم تقريب نصف الشاشة العلوي ليكون تحت إبهامك مباشرة — المس هنا للعودة للوضع الكامل ▴</span>
-  </div>
+  <!-- تم حذف وضع الوصول بيد واحدة (قيادة الإبهام) نهائياً بناءً على طلب الإدارة لفتح الشاشة كاملة بدون عوائق -->
 
   <!-- 1️⃣ البوابة الخارجية للباسورد داخل شاشة الجوال (0ms Dual-Gateway Lock Screen) -->
   <div id="mgPasswordGatewayOverlay" class="hidden fixed inset-0 z-[9998] bg-slate-950/95 flex items-center justify-center p-3" dir="rtl">
@@ -9036,7 +9032,7 @@
 </div>
 
   
-  <script src="js/mobile-constitutions.js?v=2026_11_04_fw0ms" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v2" defer></script>
 <script src="js/magaies-smart-guide.js" defer></script>
 <script src="js/auto-charts-domains-2027.js?v=2027_d1" defer></script>
 <script src="js/auto-charts.js?v=2027_d1" defer></script>

@@ -237,6 +237,14 @@ class AuthController {
             jsonResponse(['error' => 'اسم المستخدم وكلمة المرور مطلوبان'], 400);
         }
 
+        if (file_exists(__DIR__ . '/../cyber_defense_guard.php')) {
+            require_once __DIR__ . '/../cyber_defense_guard.php';
+            $rl = mg_cyber_check_rate_limit($this->pdo, 'auth_login', $username . '@' . ($tenantSubdomain ?? ''));
+            if (empty($rl['allowed'])) {
+                jsonResponse(['error' => $rl['message'], 'rate_limited' => true, 'wait_seconds' => $rl['wait_seconds']], 429);
+            }
+        }
+
         $deviceUuid = trim($input['deviceUuid'] ?? $input['device_uuid'] ?? ($_SERVER['HTTP_X_DEVICE_UUID'] ?? ''));
         $deviceName = trim($input['deviceName'] ?? $input['device_name'] ?? '');
         $deviceType = trim($input['deviceType'] ?? $input['device_type'] ?? '');
@@ -728,12 +736,20 @@ class AuthController {
                 }
             }
 
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($this->pdo, 'auth_login', $username . '@' . ($tenantSubdomain ?? ''), true, (int)($user['tenant_id'] ?? 0));
+                mg_cyber_register_session($this->pdo, (int)($user['tenant_id'] ?? 0), (int)($user['id'] ?? 0), (string)($user['username'] ?? $username), (string)$token, (string)$deviceUuid);
+            }
+
             jsonResponse([
                 'success' => true,
                 'token'   => $token,
                 'user'    => $userData
             ]);
         } else {
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($this->pdo, 'auth_login', $username . '@' . ($tenantSubdomain ?? ''), false, (int)($user['tenant_id'] ?? 0));
+            }
             jsonResponse(['error' => 'اسم المستخدم أو كلمة المرور غير صحيحة'], 401);
         }
     }

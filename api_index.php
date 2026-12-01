@@ -48,6 +48,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . "/api/db.php";
 require_once __DIR__ . "/api/services/EmailService.php";
 require_once __DIR__ . "/api/controllers/AuthController.php";
+if (file_exists(__DIR__ . "/api/cyber_defense_guard.php")) {
+    require_once __DIR__ . "/api/cyber_defense_guard.php";
+    mg_cyber_emit_headers();
+}
 
 // -------------------------------------------------------
 // Utility: Send JSON response and exit
