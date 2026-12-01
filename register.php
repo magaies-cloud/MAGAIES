@@ -947,20 +947,51 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         localStorage.setItem('tenant_plan_' + res.tenant_id, selectedPlanId);
                     }
                     const targetSubdomainUrl = `https://${subdomain}.elsajana.com/login.php`;
+                    let regRemSecs = 900;
                     const successMsg = `
                         <div style="font-size: 0.92rem; line-height: 1.5; margin-bottom: 10px;">
                             تم إنشاء حساب شركتك بنجاح على الرابط المخصص الاحترافي:<br>
                             <span style="color: #38bdf8; font-weight: bold; word-break: break-all;">${targetSubdomainUrl}</span>
                         </div>
-                        <div style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 11px 15px; border-radius: 14px; font-weight: 800; font-size: 0.86rem; line-height: 1.55; margin-top: 6px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
-                            <div style="color:#fb923c;font-size:0.93rem;font-weight:900;margin-bottom:4px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
+                        <div id="reg-prov-card" style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 11px 15px; border-radius: 14px; font-weight: 800; font-size: 0.86rem; line-height: 1.55; margin-top: 6px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
+                            <div id="reg-prov-title" style="color:#fb923c;font-size:0.93rem;font-weight:900;margin-bottom:4px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
                             <div style="color:#e2e8f0;font-weight:600;font-size:0.82rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
-                            <div style="display:block;width:100%;padding:6px 10px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;font-weight:900;box-sizing:border-box;">⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة</div>
+                            <div id="reg-prov-timer" style="display:block;width:100%;padding:6px 10px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;font-weight:900;box-sizing:border-box;direction:rtl;">⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: <span id="reg-prov-clock" style="font-family:monospace;font-size:1.02rem;letter-spacing:0.5px;">15:00</span> دقيقة</div>
+                            <div style="width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden;margin-top:7px;">
+                                <div id="reg-prov-bar" style="width:8%;height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#10b981,#38bdf8);transition:width 0.8s ease;"></div>
+                            </div>
                         </div>
                     `;
+                    if (window._regProvInterval) clearInterval(window._regProvInterval);
                     showModal('success', 'تهانينا! 🎉', successMsg, true, () => {
-                        window.location.href = 'login.php?tenant=' + encodeURIComponent(subdomain);
+                        if (window._regProvInterval) clearInterval(window._regProvInterval);
+                        const waitQ = regRemSecs > 0 ? ('&wait=' + regRemSecs) : '';
+                        window.location.href = 'login.php?tenant=' + encodeURIComponent(subdomain) + waitQ;
                     });
+                    const regEndAt = Date.now() + 900000;
+                    window._regProvInterval = setInterval(() => {
+                        regRemSecs = Math.max(0, Math.ceil((regEndAt - Date.now()) / 1000));
+                        const clk = document.getElementById('reg-prov-clock');
+                        const bar = document.getElementById('reg-prov-bar');
+                        const tmr = document.getElementById('reg-prov-timer');
+                        const ttl = document.getElementById('reg-prov-title');
+                        const crd = document.getElementById('reg-prov-card');
+                        if (!tmr) { clearInterval(window._regProvInterval); return; }
+                        if (regRemSecs <= 0) {
+                            clearInterval(window._regProvInterval);
+                            tmr.innerHTML = '✅ اكتمل التشفير السيادي 100% — المنشأة جاهزة للدخول الآن!';
+                            tmr.style.color = '#34d399';
+                            tmr.style.borderColor = 'rgba(52,211,153,0.6)';
+                            if (ttl) { ttl.innerText = '🛡️ اكتمل توثيق وعزل قاعدة بيانات منشأتك بنجاح'; ttl.style.color = '#34d399'; }
+                            if (crd) { crd.style.borderColor = 'rgba(52,211,153,0.55)'; crd.style.background = 'rgba(16,185,129,0.12)'; }
+                            if (bar) bar.style.width = '100%';
+                            return;
+                        }
+                        const mm = String(Math.floor(regRemSecs / 60)).padStart(2, '0');
+                        const ss = String(regRemSecs % 60).padStart(2, '0');
+                        if (clk) clk.textContent = mm + ':' + ss;
+                        if (bar) bar.style.width = Math.min(99, Math.max(8, Math.round(((900 - regRemSecs) / 900) * 100))) + '%';
+                    }, 1000);
                 }
             } catch(e) {
                 showModal('error', 'حدث خطأ', e.message);

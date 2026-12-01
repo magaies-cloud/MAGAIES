@@ -806,14 +806,16 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         function showActivationWaitModal(remainingSecs) {
             openResetModal('activation-wait');
             if (activationTimerInterval) clearInterval(activationTimerInterval);
-            let rem = remainingSecs;
-            const TOTAL_ACTIVATION_SECS = 900; // always 15 minutes as the full hourglass
+            let rem = Math.max(0, parseInt(remainingSecs, 10) || 0);
+            const endAtMs = Date.now() + (rem * 1000);
+            const TOTAL_ACTIVATION_SECS = 900; // always 15 minutes as the full window
             const timerEl = document.getElementById('activation-live-timer');
             const topSand = document.getElementById('hg-top-sand');
             const bottomSand = document.getElementById('hg-bottom-sand');
             const sandStream = document.getElementById('hg-stream');
             
             function updateTimer() {
+                rem = Math.max(0, Math.ceil((endAtMs - Date.now()) / 1000));
                 if (rem <= 0) {
                     clearInterval(activationTimerInterval);
                     const hgSvg = document.querySelector('#reset-step-activation-wait svg');
@@ -882,7 +884,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     govEl.innerHTML = govSlides[Math.floor((TOTAL_ACTIVATION_SECS - rem) / 8) % govSlides.length];
                 }
 
-                rem--;
+                // Sync wall-clock countdown
             }
             updateTimer();
             activationTimerInterval = setInterval(updateTimer, 1000);
