@@ -77,20 +77,26 @@ function playSlTone(type = 'ok') {
 
 // ── FAST IN-MEMORY CACHE FOR LOCALSTORAGE (PREVENTS 1000x JSON.parse IN LOOPS) ──
 const _slStoreCache = {};
+function _slTenantKey(key) {
+    if (typeof window.getTenantKey === 'function') return window.getTenantKey(key);
+    const tid = localStorage.getItem('currentTenantId') || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || 'default';
+    return String(key).startsWith('tenant_') ? key : ('tenant_' + tid + '_' + key);
+}
 function getSlCachedStore(key, fallback = []) {
+    const tKey = _slTenantKey(key);
     const now = Date.now();
-    const hit = _slStoreCache[key];
+    const hit = _slStoreCache[tKey];
     if (hit && (now - hit.ts) < 1800) {
         return hit.data;
     }
     let parsed = fallback;
     try {
-        const raw = localStorage.getItem(key);
-        parsed = raw ? JSON.parse(raw) : fallback;
+        const raw = (window.DB_STORE && window.DB_STORE[tKey]) || localStorage.getItem(tKey);
+        parsed = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : fallback;
     } catch (e) {
         parsed = fallback;
     }
-    _slStoreCache[key] = { ts: now, data: parsed };
+    _slStoreCache[tKey] = { ts: now, data: parsed };
     return parsed;
 }
 function invalidateSlStoreCache() {
@@ -3411,33 +3417,43 @@ async function refreshAllSlData() {
         if (salesRes.status === 'fulfilled' && salesRes.value.ok) {
             const sData = await salesRes.value.json();
             if (sData && sData.success && Array.isArray(sData.sales)) {
-                let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');
-                let sChanged = false;
-                sData.sales.forEach(remoteInv => {
-                    const rNo = remoteInv.invoiceNo || remoteInv.id;
-                    if (!rNo) return;
-                    if (!allSales.some(s => String(s.invoiceNo || s.id) === String(rNo))) {
-                        allSales.unshift(remoteInv);
-                        sChanged = true;
-                    }
-                });
-                if (sChanged) localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+                const sKey = _slTenantKey('erp_sales_invoices_v1');
+                if (sData.sales.length === 0) {
+                    localStorage.setItem(sKey, '[]');
+                } else {
+                    let allSales = JSON.parse(localStorage.getItem(sKey) || '[]');
+                    let sChanged = false;
+                    sData.sales.forEach(remoteInv => {
+                        const rNo = remoteInv.invoiceNo || remoteInv.id;
+                        if (!rNo) return;
+                        if (!allSales.some(s => String(s.invoiceNo || s.id) === String(rNo))) {
+                            allSales.unshift(remoteInv);
+                            sChanged = true;
+                        }
+                    });
+                    if (sChanged) localStorage.setItem(sKey, JSON.stringify(allSales));
+                }
             }
         }
         if (purRes.status === 'fulfilled' && purRes.value.ok) {
             const pData = await purRes.value.json();
             if (pData && pData.success && Array.isArray(pData.purchases)) {
-                let allPurchases = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
-                let changed = false;
-                pData.purchases.forEach(remoteInv => {
-                    const rNo = remoteInv.invoiceNo || remoteInv.id;
-                    if (!rNo) return;
-                    if (!allPurchases.some(p => String(p.invoiceNo || p.id) === String(rNo))) {
-                        allPurchases.unshift(remoteInv);
-                        changed = true;
-                    }
-                });
-                if (changed) localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
+                const pKey = _slTenantKey('erp_purchase_invoices_v1');
+                if (pData.purchases.length === 0) {
+                    localStorage.setItem(pKey, '[]');
+                } else {
+                    let allPurchases = JSON.parse(localStorage.getItem(pKey) || '[]');
+                    let changed = false;
+                    pData.purchases.forEach(remoteInv => {
+                        const rNo = remoteInv.invoiceNo || remoteInv.id;
+                        if (!rNo) return;
+                        if (!allPurchases.some(p => String(p.invoiceNo || p.id) === String(rNo))) {
+                            allPurchases.unshift(remoteInv);
+                            changed = true;
+                        }
+                    });
+                    if (changed) localStorage.setItem(pKey, JSON.stringify(allPurchases));
+                }
             }
         }
     } catch (e) {}

@@ -922,9 +922,15 @@ if ($resource === 'public' && $action === 'check-unique' && $method === 'GET') {
     
     $exists = false;
     if ($field === 'username') {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE username = ?");
-        $stmt->execute([$value]);
-        $exists = ($stmt->fetchColumn() > 0);
+        $chkTenantId = (int)($_GET['tenant_id'] ?? 0);
+        if ($chkTenantId > 0) {
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM users WHERE tenant_id = ? AND username = ?");
+            $stmt->execute([$chkTenantId, $value]);
+            $exists = ($stmt->fetchColumn() > 0);
+        } else {
+            // New isolated company registration: any admin username (e.g. mmm, admin) is allowed per tenant!
+            $exists = false;
+        }
     } elseif ($field === 'subdomain') {
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM tenants WHERE subdomain = ?");
         $stmt->execute([$value]);

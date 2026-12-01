@@ -1,9 +1,44 @@
 <?php
 if (!headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache'); }
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
- $page_title = 'بوابة الاستلام والتسليم الذكية الموحدة — الأيقونة اللوجستية الشاملة (GRN ⇄ GDN)'; ?>
+require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/mobile_auth_guard.php';
+getDBConnection();
+global $GLOBAL_TENANT_ID;
+$page_title = 'بوابة الاستلام والتسليم الذكية الموحدة — الأيقونة اللوجستية الشاملة (GRN ⇄ GDN)'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
+<script>
+// === ZERO-LEAK MULTI-TENANT ISOLATION GUARD FOR SMART LOGISTICS ===
+(function() {
+    try {
+        var phpTid = <?= json_encode((int)($GLOBAL_TENANT_ID ?? 0)) ?>;
+        var uObj = JSON.parse(localStorage.getItem('user') || '{}');
+        var activeTid = String((phpTid > 0 ? phpTid : (uObj.tenant_id || localStorage.getItem('currentTenantId') || '')) || '').trim();
+        if (activeTid && /^\d+$/.test(activeTid)) {
+            document.cookie = 'currentTenantId=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
+            document.cookie = 'mg_tenant_id=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
+            localStorage.setItem('currentTenantId', activeTid);
+            var prevTid = localStorage.getItem('magaies_last_active_tenant_id') || '';
+            var purgeStamp = 'magaies_clean_iso_v2027_b_' + activeTid;
+            if ((prevTid && prevTid !== activeTid) || (activeTid !== '12' && !localStorage.getItem(purgeStamp))) {
+                for (var i = localStorage.length - 1; i >= 0; i--) {
+                    var k = localStorage.key(i);
+                    if (!k || k.indexOf('tenant_' + activeTid + '_') === 0) continue;
+                    if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|magaies_dirty_keys|magaies_offline_queue|sl_|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_lang') {
+                        localStorage.removeItem(k);
+                    }
+                }
+                if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') {
+                    ['localforage', 'MagaiesOfflineIDB_v1', 'ElsajanaGrnCrashVaultDB', 'ElsajanaCyberVaultDB_v1'].forEach(function(d) { try { indexedDB.deleteDatabase(d); } catch(_) {} });
+                }
+                localStorage.setItem(purgeStamp, '1');
+            }
+            localStorage.setItem('magaies_last_active_tenant_id', activeTid);
+        }
+    } catch(e) {}
+})();
+</script>
 <script src="js/lang.js"></script>
 <script>
 (function(){

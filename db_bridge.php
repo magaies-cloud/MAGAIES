@@ -135,6 +135,33 @@ function getDBConnection() {
         if ($tenantId > 0 && empty($_COOKIE['currentTenantId']) && !headers_sent()) {
             @setcookie('currentTenantId', (string)$tenantId, time() + 31536000, '/');
         }
+
+        // 🛡️ HARD 15-MINUTE SOVEREIGN GOVERNANCE GATE (Blocks ANY early entry to pages or APIs before 900s provisioning completes)
+        if ($tenantId > 0 && $tenantId !== 12 && PHP_SAPI !== 'cli') {
+            $reqHostGate = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+            $isLocalGate = ($reqHostGate === '' || $reqHostGate === 'localhost' || $reqHostGate === '127.0.0.1');
+            $scriptBase = basename($_SERVER['SCRIPT_NAME'] ?? '');
+            if (!$isLocalGate && !in_array($scriptBase, ['login.php', 'register.php', 'saas-admin.php'], true)) {
+                try {
+                    $stGate = $pdo->prepare("SELECT subdomain, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed FROM tenants WHERE id = ? LIMIT 1");
+                    $stGate->execute([$tenantId]);
+                    $gRow = $stGate->fetch(PDO::FETCH_ASSOC);
+                    if ($gRow && $gRow['elapsed'] !== null && (int)$gRow['elapsed'] < 900) {
+                        $remSec = min(900, max(1, 900 - max(0, (int)$gRow['elapsed'])));
+                        $isApiReq = (strpos($_SERVER['SCRIPT_NAME'] ?? '', '/api/') !== false) || ($scriptBase === 'api_index.php') || (stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false);
+                        if ($isApiReq) {
+                            if (!headers_sent()) { http_response_code(403); header('Content-Type: application/json; charset=UTF-8'); }
+                            echo json_encode(['success' => false, 'error' => 'جاري تفعيل بروتوكولات التشفير السيادي (15 دقيقة) — لا يُسمح بالدخول قبل اكتمال التهيئة.', 'remaining_seconds' => $remSec], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        } elseif (!headers_sent()) {
+                            $subParam = !empty($gRow['subdomain']) ? ('tenant=' . rawurlencode($gRow['subdomain']) . '&') : '';
+                            header('Location: login.php?' . $subParam . 'wait=' . $remSec);
+                            exit;
+                        }
+                    }
+                } catch (Throwable $eGate) {}
+            }
+        }
     }
     
     return $pdo;

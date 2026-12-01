@@ -164,27 +164,33 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             opacity: 1;
             pointer-events: all;
         }
+        @keyframes logoSparkleGlow {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(56,189,248,0.55)) drop-shadow(0 0 20px rgba(251,191,36,0.35)) brightness(1.04); }
+            50% { transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(251,191,36,0.85)) drop-shadow(0 0 30px rgba(56,189,248,0.75)) brightness(1.22); }
+        }
+        .saytara-sparkle-logo {
+            animation: logoSparkleGlow 2.1s ease-in-out infinite;
+        }
         .custom-modal {
-            background: rgba(15, 23, 42, 0.97);
-            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            background: rgba(15, 23, 42, 0.98);
+            border: 1.5px solid rgba(56, 189, 248, 0.42);
             border-radius: 20px;
-            padding: 22px 26px;
+            padding: 14px 22px;
             text-align: center;
-            max-width: 580px;
+            max-width: 620px;
             width: 92vw;
-            max-height: 92vh;
-            overflow-y: auto;
+            overflow: hidden !important;
             box-sizing: border-box;
             transform: translateY(20px) scale(0.95);
             transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
         }
         .custom-modal-overlay.active .custom-modal {
             transform: translateY(0) scale(1);
         }
         .custom-modal-icon {
-            font-size: 60px;
-            margin-bottom: 20px;
+            font-size: 46px;
+            margin-bottom: 6px;
             display: inline-block;
         }
         .custom-modal-icon.success {
@@ -197,15 +203,15 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         }
         .custom-modal-title {
             color: #f8fafc;
-            font-size: 1.5rem;
-            margin-bottom: 10px;
-            font-weight: bold;
+            font-size: 1.32rem;
+            margin-bottom: 6px;
+            font-weight: 900;
         }
         .custom-modal-message {
             color: #94a3b8;
-            font-size: 1rem;
-            line-height: 1.5;
-            margin-bottom: 25px;
+            font-size: 0.94rem;
+            line-height: 1.48;
+            margin-bottom: 14px;
         }
         .whatsapp-btn {
             display: inline-flex;
@@ -942,22 +948,18 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     }
                     const targetSubdomainUrl = `https://${subdomain}.elsajana.com/login.php`;
                     const successMsg = `
-                        <div style="font-size: 0.95rem; line-height: 1.6; margin-bottom: 15px;">
+                        <div style="font-size: 0.92rem; line-height: 1.5; margin-bottom: 10px;">
                             تم إنشاء حساب شركتك بنجاح على الرابط المخصص الاحترافي:<br>
                             <span style="color: #38bdf8; font-weight: bold; word-break: break-all;">${targetSubdomainUrl}</span>
                         </div>
-                        <div style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 13px 16px; border-radius: 14px; font-weight: 800; font-size: 0.88rem; line-height: 1.6; margin-top: 10px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
-                            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:6px;">
-                                <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:30px;height:30px;object-fit:contain;">
-                                <span style="color:#ffffff;font-size:0.9rem;font-weight:900;">منظومة السيطرة العالمية (AL-SAYTARA Global)</span>
-                            </div>
-                            <div style="color:#fb923c;font-size:0.95rem;font-weight:900;margin-bottom:5px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
-                            <div style="color:#e2e8f0;font-weight:600;font-size:0.83rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
-                            <div style="display:block;width:100%;padding:7px 10px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;font-weight:900;box-sizing:border-box;">⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة</div>
+                        <div style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 11px 15px; border-radius: 14px; font-weight: 800; font-size: 0.86rem; line-height: 1.55; margin-top: 6px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
+                            <div style="color:#fb923c;font-size:0.93rem;font-weight:900;margin-bottom:4px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
+                            <div style="color:#e2e8f0;font-weight:600;font-size:0.82rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
+                            <div style="display:block;width:100%;padding:6px 10px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;font-weight:900;box-sizing:border-box;">⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة</div>
                         </div>
                     `;
                     showModal('success', 'تهانينا! 🎉', successMsg, true, () => {
-                        window.location.href = 'login.php';
+                        window.location.href = 'login.php?tenant=' + encodeURIComponent(subdomain);
                     });
                 }
             } catch(e) {
@@ -977,7 +979,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const actionBtn = document.getElementById('modal-action-btn');
 
             if (type === 'success') {
-                icon.innerHTML = '✨';
+                icon.innerHTML = '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;"><img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:56px;height:56px;object-fit:contain;"><span style="font-size:0.86rem;font-weight:900;color:#38bdf8;letter-spacing:0.3px;text-shadow:0 0 12px rgba(56,189,248,0.45);">منظومة السيطرة العالمية</span></div>';
                 icon.className = 'custom-modal-icon success';
             } else {
                 icon.innerHTML = '⚠️';
@@ -996,11 +998,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             }
 
             modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
         }
 
         function closeModal() {
             const modal = document.getElementById('custom-modal');
             modal.classList.remove('active');
+            document.body.style.overflow = '';
             // Restore default modal state when closed
             hideInquiryForm();
             if (window.modalActionCallback) {

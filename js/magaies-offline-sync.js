@@ -87,10 +87,10 @@
                 const mDev = cookieStr.match(/(?:^|;\s*)mg_device_auth=([^;]+)/);
                 const mSaas = cookieStr.match(/(?:^|;\s*)saas_token=([^;]+)/);
                 const mTen = cookieStr.match(/(?:^|;\s*)currentTenantId=([^;]+)/);
-                authToken = (mDev ? decodeURIComponent(mDev[1]) : '') ||
-                            (mSaas ? decodeURIComponent(mSaas[1]) : '') ||
+                authToken = (mSaas ? decodeURIComponent(mSaas[1]) : '') ||
                             localStorage.getItem('saas_token') ||
-                            localStorage.getItem('authToken') || '';
+                            localStorage.getItem('authToken') ||
+                            (mDev ? decodeURIComponent(mDev[1]) : '') || '';
                 tenantId = (mTen ? decodeURIComponent(mTen[1]) : '') ||
                            localStorage.getItem('currentTenantId') ||
                            localStorage.getItem('erp_tenant_id') || '12';

@@ -1940,9 +1940,9 @@ try {
                 exit;
             }
 
-            // التحقق من هوية الشركة في الخلفية حتى لو انتهت جلسة PHP أثناء نوم المستخدم
-            if (!empty($req['auth_token']) || !empty($_COOKIE['mg_device_auth'])) {
-                $tok = trim((string)($req['auth_token'] ?? ($_COOKIE['mg_device_auth'] ?? '')));
+            // التحقق من هوية الشركة في الخلفية (الأولوية لتوكن الجلسة النشطة saas_token لمنع أي تداخل مع كوكي جهاز سابق)
+            if ($tenantId <= 0 && (!empty($req['auth_token']) || !empty($_COOKIE['saas_token']) || !empty($_COOKIE['mg_device_auth']))) {
+                $tok = trim((string)($_COOKIE['saas_token'] ?? ($req['auth_token'] ?? ($_COOKIE['mg_device_auth'] ?? ''))));
                 if (strpos($tok, 'MGD1.') === 0) {
                     $parts = explode('.', $tok);
                     if (count($parts) === 3) {

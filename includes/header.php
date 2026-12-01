@@ -82,12 +82,18 @@ try {
                     var k = localStorage.key(i);
                     if (!k) continue;
                     if (k.indexOf('tenant_' + activeTid + '_') === 0) continue;
-                    if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_current_user' && k !== 'erp_rate_usd') {
+                    if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|magaies_dirty_keys|magaies_offline_queue|sl_|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_current_user' && k !== 'erp_rate_usd') {
                         toDel.push(k);
                     }
                 }
                 toDel.forEach(function(k) { try { localStorage.removeItem(k); } catch(_) {} });
-                try { if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') { indexedDB.deleteDatabase('localforage'); } } catch(_) {}
+                try {
+                    if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') {
+                        ['localforage', 'MagaiesOfflineIDB_v1', 'ElsajanaGrnCrashVaultDB', 'ElsajanaCyberVaultDB_v1'].forEach(function(dbn) {
+                            try { indexedDB.deleteDatabase(dbn); } catch(_) {}
+                        });
+                    }
+                } catch(_) {}
                 try { if (window.localforage && typeof window.localforage.clear === 'function') { window.localforage.clear(); } } catch(_) {}
                 localStorage.setItem(purgeStamp, '1');
             }

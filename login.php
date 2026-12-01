@@ -680,87 +680,27 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             </div>
         </div>
 
-        <!-- STEP 6: ACTIVATION WAITING COUNTDOWN (Sovereign Wide Fit-In-Viewport) -->
-        <div id="reset-step-activation-wait" class="reset-modal-card" style="display:none; overflow-y:auto; overflow-x:hidden; position:relative; max-width:620px; width:92vw; max-height:92vh; padding:18px 24px; box-sizing:border-box; border:1.5px solid rgba(251,146,60,0.5);">
+        <!-- STEP 6: ACTIVATION WAITING COUNTDOWN (Sovereign Wide Fit-In-Viewport — Zero Scrollbar, Sparkling Logo, Cancel/Refresh) -->
+        <div id="reset-step-activation-wait" class="reset-modal-card" style="display:none; overflow:hidden !important; position:relative; max-width:660px; width:94vw; padding:12px 22px; box-sizing:border-box; border:1.5px solid rgba(251,146,60,0.5);">
+            <button type="button" onclick="closeResetModal()" title="إغلاق والعودة لشاشة الدخول (يستمر التفعيل تلقائياً في الخلفية)" style="position:absolute;top:10px;left:12px;z-index:5;width:30px;height:30px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.75);color:#cbd5e1;font-size:1rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
             
             <!-- Animated background glow -->
             <div style="position:absolute; top:-40%; left:-40%; width:180%; height:180%; background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.10) 0%, transparent 60%); animation: glowPulse 3s ease-in-out infinite; pointer-events:none;"></div>
             
             <div style="position:relative; z-index:2; text-align:center;">
-                <!-- Official Al-Saytara Brand + Compact Hourglass / Shield Row -->
-                <div style="margin-bottom: 8px; display:flex; align-items:center; justify-content:center; gap:14px;">
-                    <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.35);">
-                        <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(56,189,248,0.35));">
-                        <div style="text-align:right;line-height:1.25;">
-                            <div style="font-size:0.95rem;font-weight:900;color:#ffffff;">منظومة السيطرة</div>
+                <!-- Official Al-Saytara Sparkling Brand Header -->
+                <div style="margin-bottom: 6px; display:flex; align-items:center; justify-content:center; gap:12px;">
+                    <div style="display:inline-flex;align-items:center;gap:10px;padding:5px 16px;border-radius:14px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.45);box-shadow:0 6px 18px rgba(2,6,23,0.45);">
+                        <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:46px;height:46px;object-fit:contain;animation:saytaraLogoSparkle 2.1s ease-in-out infinite;">
+                        <div style="text-align:right;line-height:1.22;">
+                            <div style="font-size:1.0rem;font-weight:900;color:#ffffff;">منظومة السيطرة العالمية</div>
                             <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.6px;">AL-SAYTARA GLOBAL</div>
                         </div>
                     </div>
-                    <svg id="hourglass-svg" width="44" height="56" viewBox="0 0 70 90" style="filter: drop-shadow(0 4px 14px rgba(245, 158, 11, 0.42)); flex-shrink:0;">
-                        <defs>
-                            <linearGradient id="glass-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" style="stop-color:#fbbf24; stop-opacity:0.9"/>
-                                <stop offset="100%" style="stop-color:#f59e0b; stop-opacity:0.7"/>
-                            </linearGradient>
-                            <linearGradient id="sand-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-                                <stop offset="0%" style="stop-color:#fbbf24"/>
-                                <stop offset="100%" style="stop-color:#d97706"/>
-                            </linearGradient>
-                            <clipPath id="top-bulb-clip">
-                                <path d="M14,14 Q14,42 35,48 Q56,42 56,14 Z"/>
-                            </clipPath>
-                            <clipPath id="bottom-bulb-clip">
-                                <path d="M14,76 Q14,48 35,42 Q56,48 56,76 Z"/>
-                            </clipPath>
-                        </defs>
-                        
-                        <!-- Frame top bar -->
-                        <rect x="8" y="4" width="54" height="6" rx="3" fill="url(#glass-grad)" opacity="0.95"/>
-                        <!-- Frame bottom bar -->
-                        <rect x="8" y="80" width="54" height="6" rx="3" fill="url(#glass-grad)" opacity="0.95"/>
-                        
-                        <!-- Glass body outline -->
-                        <path d="M14,12 Q14,44 35,48 Q56,44 56,12" fill="none" stroke="rgba(251,191,36,0.5)" stroke-width="1.5"/>
-                        <path d="M14,78 Q14,46 35,42 Q56,46 56,78" fill="none" stroke="rgba(251,191,36,0.5)" stroke-width="1.5"/>
-                        
-                        <!-- Top sand (decreases over time) -->
-                        <g clip-path="url(#top-bulb-clip)">
-                            <rect id="hg-top-sand" x="12" y="14" width="46" height="34" fill="url(#sand-grad)" opacity="0.85">
-                            </rect>
-                        </g>
-                        
-                        <!-- Bottom sand (increases over time) -->
-                        <g clip-path="url(#bottom-bulb-clip)">
-                            <rect id="hg-bottom-sand" x="12" y="76" width="46" height="0" fill="url(#sand-grad)" opacity="0.85">
-                            </rect>
-                        </g>
-                        
-                        <!-- Falling sand stream in the neck -->
-                        <line id="hg-stream" x1="35" y1="42" x2="35" y2="48" stroke="#d97706" stroke-width="2" stroke-linecap="round" opacity="0.9">
-                            <animate attributeName="opacity" values="0.9;0.4;0.9" dur="0.8s" repeatCount="indefinite"/>
-                        </line>
-                        
-                        <!-- Sand particles falling -->
-                        <circle cx="35" cy="44" r="1" fill="#fbbf24" opacity="0.8">
-                            <animate attributeName="cy" values="43;50;56;62;68;74" dur="1.5s" repeatCount="indefinite"/>
-                            <animate attributeName="opacity" values="0.9;0.7;0.5;0.3;0.1;0" dur="1.5s" repeatCount="indefinite"/>
-                        </circle>
-                        <circle cx="34" cy="44" r="0.8" fill="#f59e0b" opacity="0.6">
-                            <animate attributeName="cy" values="43;52;58;64;70;76" dur="1.8s" repeatCount="indefinite"/>
-                            <animate attributeName="opacity" values="0.8;0.6;0.4;0.2;0.1;0" dur="1.8s" repeatCount="indefinite"/>
-                        </circle>
-                        <circle cx="36" cy="44" r="0.7" fill="#fbbf24" opacity="0.7">
-                            <animate attributeName="cy" values="44;51;57;63;69;75" dur="1.3s" repeatCount="indefinite"/>
-                            <animate attributeName="opacity" values="0.7;0.5;0.4;0.2;0.1;0" dur="1.3s" repeatCount="indefinite"/>
-                        </circle>
-                        
-                        <!-- Subtle glass shine -->
-                        <path d="M20,16 Q22,30 30,40" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5" stroke-linecap="round"/>
-                        <path d="M20,74 Q22,62 28,54" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" stroke-linecap="round"/>
-                    </svg>
+                    <svg id="hourglass-svg" width="0" height="0" style="display:none !important;"><rect id="hg-top-sand"/><rect id="hg-bottom-sand"/><line id="hg-stream"/></svg>
                     <!-- Sovereign Verified Shield (hidden until 00:00) -->
-                    <div id="activation-shield-done" style="display:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.28) 0%,rgba(5,150,105,0.08) 70%);border:2px solid rgba(52,211,153,0.7);box-shadow:0 0 28px rgba(16,185,129,0.45);align-items:center;justify-content:center;flex-shrink:0;">
-                        <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
+                    <div id="activation-shield-done" style="display:none;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.28) 0%,rgba(5,150,105,0.08) 70%);border:2px solid rgba(52,211,153,0.7);box-shadow:0 0 24px rgba(16,185,129,0.45);align-items:center;justify-content:center;flex-shrink:0;">
+                        <svg viewBox="0 0 64 64" width="30" height="30" fill="none">
                             <path d="M32 6L10 15V31C10 45.2 19.6 56.8 32 60C44.4 56.8 54 45.2 54 31V15L32 6Z" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="3" stroke-linejoin="round"/>
                             <path d="M22 33L29 40L43 25" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
@@ -822,17 +762,22 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 </div>
 
                 <!-- Bottom Reassurance Note -->
-                <p id="activation-subnote" style="color: #94a3b8; font-size: 0.78rem; line-height: 1.45; margin: 0 0 10px 0; font-weight: 700;">
-                    عملية التهيئة الأمنية تتم لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%، يرجى الانتظار حتى اكتمال التوثيق.
+                <p id="activation-subnote" style="color: #94a3b8; font-size: 0.76rem; line-height: 1.4; margin: 0 0 8px 0; font-weight: 700;">
+                    التهيئة تتم سحابياً لمرة واحدة (حتى عند إغلاق الصفحة أو إيقاف الجهاز يستمر العد تلقائياً بأمان تام 100%).
                 </p>
 
-                <!-- Sovereign Action Button -->
-                <div class="reset-modal-actions" style="margin-top: 4px;">
-                    <button type="button" id="activation-action-btn" class="btn-reset-submit" style="width:100%; padding:11px 16px; background: linear-gradient(135deg, #059669, #0284c7); border: 1px solid rgba(52,211,153,0.45); box-shadow: 0 8px 22px rgba(5, 150, 105, 0.38); font-size: 0.98rem; font-weight: 900;" onclick="closeResetModal()">تحديث حالة التوثيق</button>
+                <!-- Sovereign Action Buttons (Refresh Verification + Cancel/Exit) -->
+                <div class="reset-modal-actions" style="margin-top: 4px; display:flex; gap:8px;">
+                    <button type="button" id="activation-action-btn" class="btn-reset-submit" style="flex:1.6; padding:9px 14px; background: linear-gradient(135deg, #059669, #0284c7); border: 1px solid rgba(52,211,153,0.45); box-shadow: 0 6px 18px rgba(5, 150, 105, 0.35); font-size: 0.92rem; font-weight: 900;" onclick="refreshActivationStatus()">🔄 تحديث حالة التوثيق</button>
+                    <button type="button" class="btn-reset-cancel" style="flex:1; padding:9px 12px; background:rgba(30,41,59,0.9); border:1px solid rgba(148,163,184,0.35); color:#e2e8f0; border-radius:12px; font-size:0.88rem; font-weight:800; cursor:pointer;" onclick="closeResetModal()">✖ إغلاق والعودة</button>
                 </div>
             </div>
 
             <style>
+                @keyframes saytaraLogoSparkle {
+                    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(56,189,248,0.55)) drop-shadow(0 0 18px rgba(251,191,36,0.35)) brightness(1.04); }
+                    50% { transform: scale(1.08); filter: drop-shadow(0 0 16px rgba(251,191,36,0.85)) drop-shadow(0 0 28px rgba(56,189,248,0.75)) brightness(1.22); }
+                }
                 @keyframes glowPulse {
                     0%, 100% { opacity: 0.5; }
                     50% { opacity: 1; }
@@ -945,6 +890,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
 
         function openResetModal(step) {
             document.getElementById('reset-modal-overlay').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
             document.querySelectorAll('.reset-modal-card').forEach(c => c.style.display = 'none');
             
             if (step === 'identity') {
@@ -968,8 +914,19 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
 
         function closeResetModal() {
             document.getElementById('reset-modal-overlay').style.display = 'none';
+            document.body.style.overflow = '';
             if (resetTimerInterval) clearInterval(resetTimerInterval);
             if (activationTimerInterval) clearInterval(activationTimerInterval);
+        }
+
+        function refreshActivationStatus() {
+            const u = document.getElementById('username') ? document.getElementById('username').value.trim() : '';
+            const p = document.getElementById('password') ? document.getElementById('password').value : '';
+            if (u && p && typeof handleLogin === 'function') {
+                handleLogin();
+            } else {
+                closeResetModal();
+            }
         }
 
         function switchIdentityType(type, btn) {
@@ -1543,6 +1500,10 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         }
         
         document.getElementById('device-id-display').innerText = `معرف الجهاز: ${currentDevice.deviceUuid} (${currentDevice.deviceName})`;
+        (function() {
+            const wp = parseInt(new URLSearchParams(window.location.search).get('wait') || '0', 10);
+            if (wp > 0) setTimeout(() => { if (typeof showActivationWaitModal === 'function') showActivationWaitModal(wp); }, 150);
+        })();
 
         async function handleLogin() {
             const username = document.getElementById('username').value.trim().toLowerCase();
@@ -1574,6 +1535,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             const loginPayload = {
                 username,
                 password,
+                subdomain: tenantSubdomain || '',
                 deviceUuid: currentDevice.deviceUuid,
                 deviceName: currentDevice.deviceName,
                 deviceType: currentDevice.deviceType
@@ -1704,10 +1666,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     }
                 }
 
+                // Purge stale persistent device cookie from any prior tenant
+                document.cookie = "mg_device_auth=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+                document.cookie = "mg_device_auth=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.elsajana.com";
                 document.cookie = "session_active=true; path=/; max-age=2592000; SameSite=Lax";
                 document.cookie = "saas_token=" + encodeURIComponent(data.token) + "; path=/; max-age=2592000; SameSite=Lax";
                 if (data.user && data.user.tenant_id) {
                     document.cookie = "currentTenantId=" + encodeURIComponent(data.user.tenant_id) + "; path=/; max-age=2592000; SameSite=Lax";
+                    document.cookie = "mg_tenant_id=" + encodeURIComponent(data.user.tenant_id) + "; path=/; max-age=2592000; SameSite=Lax";
                     localStorage.setItem('currentTenantId', String(data.user.tenant_id));
                 }
                 if (data.user && data.user.subdomain) {
@@ -1721,21 +1687,31 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 localStorage.setItem('saas_token', data.token);
                 localStorage.setItem('user', JSON.stringify(data.user));
 
-                // 🛡️ IRON-CLAD BARRIER: Clear cross-tenant memory & legacy un-prefixed keys
+                // 🛡️ IRON-CLAD BARRIER: Clear cross-tenant memory, IndexedDB vaults & legacy un-prefixed keys
                 if (typeof window.DB_STORE !== 'undefined') window.DB_STORE = {};
                 if (typeof window._clearTenantCache === 'function') window._clearTenantCache();
                 try {
+                    const newTid = String((data.user && data.user.tenant_id) || '');
+                    const prevTid = localStorage.getItem('magaies_last_active_tenant_id') || '';
                     localStorage.removeItem('company_logo_base64');
                     localStorage.removeItem('companyName');
                     localStorage.removeItem('erp_settings_v1');
                     localStorage.removeItem('erp_master_offline_queue_v1');
                     localStorage.removeItem('magaies_offline_queue_v1');
+                    localStorage.removeItem('magaies_dirty_keys_v1');
                     for (let _kIdx = localStorage.length - 1; _kIdx >= 0; _kIdx--) {
                         const _kName = localStorage.key(_kIdx);
-                        if (_kName && /^erp_/.test(_kName) && _kName !== 'erp_theme' && _kName !== 'erp_lang') {
+                        if (!_kName || _kName === 'erp_theme' || _kName === 'erp_lang') continue;
+                        if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|sl_)/.test(_kName) || (newTid && /^tenant_\d+_/.test(_kName) && !_kName.startsWith('tenant_' + newTid + '_'))) {
                             localStorage.removeItem(_kName);
                         }
                     }
+                    if ((prevTid && prevTid !== newTid) || newTid !== '12') {
+                        if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') {
+                            ['localforage', 'MagaiesOfflineIDB_v1', 'ElsajanaGrnCrashVaultDB', 'ElsajanaCyberVaultDB_v1'].forEach(dbn => { try { indexedDB.deleteDatabase(dbn); } catch(_) {} });
+                        }
+                    }
+                    if (newTid) localStorage.setItem('magaies_last_active_tenant_id', newTid);
                     document.cookie = "erp_settings_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                     document.cookie = "erp_rate_usd_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
                 } catch(e) {}
@@ -1751,9 +1727,9 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 return;
             }
 
-            // If API explicitly rejected access (403: device limit/restriction, forbidden work shift, GPS violation, inactive)
-            if (res && res.status === 403 && data && data.error) {
-                alert(data.error);
+            // If API explicitly rejected access (401/403/400) — NEVER fall back to stale browser offline cache when server responded!
+            if (res && (res.status === 403 || res.status === 401 || res.status === 400)) {
+                alert((data && data.error) ? data.error : 'اسم المستخدم أو كلمة المرور غير صحيحة.');
                 return;
             }
 

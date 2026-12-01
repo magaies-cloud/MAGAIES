@@ -956,6 +956,7 @@ try {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     direction: rtl;
     font-family: 'Outfit', sans-serif;
+">
     <div style="font-weight: bold; color: #38bdf8; margin-bottom: 12px; font-size: 0.9rem; border-bottom: 1px dashed rgba(255,255,255,0.15); padding-bottom: 5px; display:flex; align-items:center; gap:6px;">
         <span>⚙️</span> خصائص عرض الأرقام
     </div>
