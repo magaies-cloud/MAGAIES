@@ -1589,11 +1589,11 @@ try {
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
             if ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, is_deleted = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$purNo, $jsonRecord, (int)$data['deleted'], $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
+                $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
             } else {
-                $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, is_deleted, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())");
-                $stmtIns->execute([$tenantId, $purNo, $jsonRecord, (int)$data['deleted']]);
+                $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
+                $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
             }
 
             try {
