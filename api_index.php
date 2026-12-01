@@ -1143,7 +1143,7 @@ function translateOtpErrorAr($rawErr, $channel = 'whatsapp') {
 }
 
 function sendWhatsAppOTP($phone, $otp, $purpose = 'التسجيل') {
-    $message = "🛡️ *منظومة السيطرة العالمية (AL-SAYTARA ERP)*\n\nرمز التحقق (OTP) الخاص بك لـ {$purpose} هو: *" . $otp . "*\n\n⏳ تنتهي صلاحية الرمز خلال 10 دقائق. يرجى عدم مشاركته مع أي شخص حفاظاً على أمن حسابك.";
+    $message = "🛡️ *منظومة السيطرة السيادية (AL-SAYTARA Sovereign)*\n\nرمز التحقق (OTP) الخاص بك لـ {$purpose} هو: *" . $otp . "*\n\n⏳ تنتهي صلاحية الرمز خلال 10 دقائق. يرجى عدم مشاركته مع أي شخص حفاظاً على أمن حسابك.";
     
     // Clean and normalize phone number
     $phone = normalizePhoneNumber($phone);

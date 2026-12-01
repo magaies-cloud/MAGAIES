@@ -43,7 +43,7 @@ if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['c', 'www', 'app', 'portal
     exit;
 }
 
-$page_title = 'السيطرة (MAGAIEES) - المنظومة السحابية العالمية لإدارة موارد المؤسسات والذكاء المحاسبي';
+$page_title = 'منظومة السيطرة السيادية - المنظومة السحابية السيادية لإدارة موارد المؤسسات والذكاء المحاسبي';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">

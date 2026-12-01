@@ -265,6 +265,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         }
     </style>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
+    <style>.saytara-sparkle-logo{animation:logoSparkleGlow 2.1s ease-in-out infinite !important;}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
 </head>
 <body>
@@ -279,7 +280,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
     <div class="register-card">
         <h2 style="margin-top:0;">🚀 إنشاء حساب جديد</h2>
-        <p style="color: #94a3b8; font-size:0.9rem;">أنشئ حساب شركتك في ثوانٍ لاستخدام السيطرة (MAGAIEES)</p>
+        <p style="color: #94a3b8; font-size:0.9rem;">أنشئ حساب شركتك في ثوانٍ عبر منظومة السيطرة السيادية</p>
         
         <div id="plan-info" style="display:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); padding:10px; border-radius:10px; margin-bottom:15px; color:#38bdf8; font-weight:bold;">
             الباقة المختارة: <span id="plan-name-display">جاري التحميل...</span>
@@ -1010,7 +1011,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const actionBtn = document.getElementById('modal-action-btn');
 
             if (type === 'success') {
-                icon.innerHTML = '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;"><img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:56px;height:56px;object-fit:contain;"><span style="font-size:0.86rem;font-weight:900;color:#38bdf8;letter-spacing:0.3px;text-shadow:0 0 12px rgba(56,189,248,0.45);">منظومة السيطرة العالمية</span></div>';
+                icon.innerHTML = '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;"><img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:56px;height:56px;object-fit:contain;"><span style="font-size:0.86rem;font-weight:900;color:#38bdf8;letter-spacing:0.3px;text-shadow:0 0 12px rgba(56,189,248,0.45);">منظومة السيطرة السيادية</span></div>';
                 icon.className = 'custom-modal-icon success';
             } else {
                 icon.innerHTML = '⚠️';

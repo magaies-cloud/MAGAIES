@@ -1405,7 +1405,7 @@
     <div class="hdr">
         <div>
             <h1>📦 سند استلام بضاعة مخزني (Official GRN)</h1>
-            <div style="color:#475569;font-weight:700;margin-top:4px;">منظومة السيطرة العالمية لإدارة المخازن وسلاسل الإمداد</div>
+            <div style="color:#475569;font-weight:700;margin-top:4px;">منظومة السيطرة السيادية لإدارة المخازن وسلاسل الإمداد</div>
         </div>
         <div style="text-align:left;font-weight:900;font-size:18px;color:#0369a1;">
             رقم الإذن: ${doc.grnNo}<br>

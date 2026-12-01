@@ -14,7 +14,7 @@ if ($detectedSubdomain === '') {
     }
 }
 $detectedSubdomain = preg_replace('/[^a-z0-9\-]/', '', $detectedSubdomain);
-$detectedCompanyName = 'مؤسسة اللسيطرة للتجارة والخدمات';
+$detectedCompanyName = 'منظومة السيطرة السيادية';
 $detectedTenantId = null;
 if ($detectedSubdomain !== '') {
     try {
@@ -38,7 +38,7 @@ if ($detectedSubdomain !== '') {
         }
     } catch (Throwable $e) {}
 }
-$page_title = 'السيطرة 2026 - ' . $detectedCompanyName . ' - تسجيل الدخول';
+$page_title = 'منظومة السيطرة السيادية - ' . $detectedCompanyName . ' - تسجيل الدخول';
 ?>
 <!-- c:\mynewapp\frontend-pwa\login.html -->
 <!DOCTYPE html>
@@ -471,6 +471,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         }
     </style>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
+    <style>.saytara-sparkle-logo{animation:saytaraLogoSparkle 2.1s ease-in-out infinite !important;}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
 </head>
 <body class="magaiees-login-body" style="background-color: #060b16 !important; color: #ffffff !important;">
@@ -691,10 +692,10 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 <!-- Official Al-Saytara Sparkling Brand Header -->
                 <div style="margin-bottom: 6px; display:flex; align-items:center; justify-content:center; gap:12px;">
                     <div style="display:inline-flex;align-items:center;gap:10px;padding:5px 16px;border-radius:14px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.45);box-shadow:0 6px 18px rgba(2,6,23,0.45);">
-                        <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:46px;height:46px;object-fit:contain;animation:saytaraLogoSparkle 2.1s ease-in-out infinite;">
+                        <img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:46px;height:46px;object-fit:contain;">
                         <div style="text-align:right;line-height:1.22;">
-                            <div style="font-size:1.0rem;font-weight:900;color:#ffffff;">منظومة السيطرة العالمية</div>
-                            <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.6px;">AL-SAYTARA GLOBAL</div>
+                            <div style="font-size:1.0rem;font-weight:900;color:#ffffff;">منظومة السيطرة السيادية</div>
+                            <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.6px;">AL-SAYTARA SOVEREIGN</div>
                         </div>
                     </div>
                     <svg id="hourglass-svg" width="0" height="0" style="display:none !important;"><rect id="hg-top-sand"/><rect id="hg-bottom-sand"/><line id="hg-stream"/></svg>
@@ -757,7 +758,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                         <div id="activation-stage-bar" style="width:25%;height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#10b981,#38bdf8);transition:width 0.8s ease;"></div>
                     </div>
                     <div id="activation-gov-card" style="font-size:0.75rem;line-height:1.5;color:#cbd5e1;font-weight:700;padding:6px 9px;border-radius:9px;background:rgba(2,6,23,0.55);border-right:3px solid #10b981;">
-                        🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (AL-SAYTARA Global):</strong> كيان مؤسسي دولي مملوك لشركاء ومساهمين دوليين، يعمل بحوكمة أمنية صارمة تمنع أي فرد أو جهة من الاطلاع على سجلات منشأتك.
+                        🌐 <strong style="color:#6ee7b7;">منظومة السيطرة السيادية (AL-SAYTARA Sovereign):</strong> كيان مؤسسي يعمل بحوكمة أمنية صارمة تمنع أي فرد أو جهة من الاطلاع على سجلات منشأتك.
                     </div>
                 </div>
 
@@ -877,7 +878,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 }
                 if (govEl) {
                     const govSlides = [
-                        '🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (AL-SAYTARA Global):</strong> كيان مؤسسي دولي مملوك لشركاء ومساهمين وتعمل بحوكمة مؤسسية مستقلة تمنع وصول أي فرد لبياناتك.',
+                        '🌐 <strong style="color:#6ee7b7;">منظومة السيطرة السيادية (AL-SAYTARA Sovereign):</strong> كيان مؤسسي يعمل بحوكمة أمنية مستقلة تمنع وصول أي فرد لبياناتك.',
                         '🔒 <strong style="color:#38bdf8;">عزل مالي ومحاسبي مطلق 100%:</strong> سجلاتك وفواتيرك وأرصدة عملائك ومورديك مشفّرة بالكامل ولا تتقاطع مع أي منشأة أخرى.',
                         '🛡️ <strong style="color:#fbbf24;">حماية مصرفية مستمرة (24/7):</strong> فحص أمني تلقائي للقيود والجلسات وشهادات SSL لضمان أقصى درجات الراحة والطمأنينة.'
                     ];
