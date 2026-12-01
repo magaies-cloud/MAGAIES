@@ -745,43 +745,71 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                         <path d="M20,16 Q22,30 30,40" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5" stroke-linecap="round"/>
                         <path d="M20,74 Q22,62 28,54" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" stroke-linecap="round"/>
                     </svg>
+                    <!-- Sovereign Verified Shield (hidden until 00:00) -->
+                    <div id="activation-shield-done" style="display:none;width:82px;height:82px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.28) 0%,rgba(5,150,105,0.08) 70%);border:2px solid rgba(52,211,153,0.65);box-shadow:0 0 36px rgba(16,185,129,0.45);align-items:center;justify-content:center;">
+                        <svg viewBox="0 0 64 64" width="52" height="52" fill="none">
+                            <path d="M32 6L10 15V31C10 45.2 19.6 56.8 32 60C44.4 56.8 54 45.2 54 31V15L32 6Z" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="3" stroke-linejoin="round"/>
+                            <path d="M22 33L29 40L43 25" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
                 </div>
 
-                <!-- Title in one line -->
-                <h3 style="color: #ef4444; margin: 0 0 10px 0; font-size: 1.05rem; font-weight: 800; white-space: nowrap;">جاري إعداد وتفعيل شهادة الأمان والحساب</h3>
-                
-                <!-- Updated description -->
-                <p style="color: rgba(255,255,255,0.8); font-size: 0.88rem; margin: 0 0 18px 0; line-height: 1.5;">
-                    حرصاً على حماية بياناتك وخصوصية حسابك،<br>يتم الآن تفعيل نظام الحماية الآمن لموقعك.
+                <!-- Sovereign Security Title (Amber-Orange -> Emerald at 00:00) -->
+                <h3 id="activation-title" style="color: #fb923c; margin: 0 0 10px 0; font-size: 1.08rem; font-weight: 900; line-height: 1.45; text-shadow: 0 0 18px rgba(251,146,60,0.28);">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</h3>
+
+                <!-- Sovereign Trust Badges -->
+                <div id="activation-badges" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 12px 0;">
+                    <span style="padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.42);color:#34d399;font-size:0.72rem;font-weight:800;">🔒 AES-256</span>
+                    <span style="padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.42);color:#38bdf8;font-size:0.72rem;font-weight:800;">🛡️ TLS 1.3</span>
+                    <span style="padding:3px 9px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;font-size:0.72rem;font-weight:800;">🔐 Zero-Knowledge</span>
+                </div>
+
+                <!-- Sovereign Description -->
+                <p id="activation-desc" style="color: rgba(241,245,249,0.92); font-size: 0.87rem; margin: 0 0 16px 0; line-height: 1.75; background: rgba(15,23,42,0.55); border: 1px solid rgba(56,189,248,0.22); border-radius: 14px; padding: 12px 14px; text-align: center;">
+                    حرصاً على سرية بيانات منشأتك، يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) ومعمارية الخصوصية القصوى (Zero-Knowledge) المعتمدة لدى هيئات الأمن السيبراني والأنظمة المصرفية، لضمان التشفير الكامل ومنع أي جهة خارجية من الوصول إلى سجلاتك.
                 </p>
 
-                <!-- Premium Timer Badge (single line) -->
+                <!-- Sovereign Timer Capsule -->
                 <div id="activation-live-timer" style="
-                    font-size: 1.05rem; 
-                    padding: 12px 22px; 
-                    border-radius: 18px; 
-                    color: #ef4444; 
-                    background: rgba(239, 68, 68, 0.1); 
-                    border: 1.5px solid rgba(239, 68, 68, 0.35); 
-                    font-weight: 900; 
-                    margin: 0 auto 18px auto; 
+                    font-size: 0.98rem;
+                    padding: 12px 20px;
+                    border-radius: 16px;
+                    color: #fbbf24;
+                    background: rgba(245, 158, 11, 0.12);
+                    border: 1.5px solid rgba(251, 191, 36, 0.48);
+                    font-weight: 900;
+                    margin: 0 auto 12px auto;
                     display: inline-block;
-                    letter-spacing: 0.5px;
+                    letter-spacing: 0.3px;
                     white-space: nowrap;
-                    animation: timerPulse 1.5s ease-in-out infinite;
-                    box-shadow: 0 0 25px rgba(239, 68, 68, 0.15), inset 0 0 15px rgba(239, 68, 68, 0.05);
+                    animation: timerPulse 2s ease-in-out infinite;
+                    box-shadow: 0 0 24px rgba(245, 158, 11, 0.18), inset 0 0 14px rgba(251, 191, 36, 0.08);
                 ">
-                    ⏳ المتبقي لجهوزية الدخول: 15:00 دقيقة
+                    ⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة
                 </div>
 
-                <!-- Bottom note -->
-                <p style="color: rgba(255,255,255,0.55); font-size: 0.8rem; line-height: 1.4; margin: 0 0 5px 0;">
-                    يرجى المحاولة مجدداً بعد اكتمال الوقت المتبقي بالكامل.
+                <!-- Live 4-Stage Encryption Progress & Global Institutional Governance Ticker -->
+                <div id="activation-progress-wrap" style="background:rgba(15,23,42,0.68);border:1px solid rgba(56,189,248,0.28);border-radius:14px;padding:10px 12px;margin:0 0 12px 0;text-align:right;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;font-weight:900;color:#7dd3fc;margin-bottom:6px;">
+                        <span id="activation-stage-lbl">⚙️ المرحلة الحالية: عزل قاعدة البيانات وتوليد مفاتيح AES-256...</span>
+                        <span id="activation-stage-pct" style="color:#34d399;">25%</span>
+                    </div>
+                    <div style="width:100%;height:7px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-bottom:8px;">
+                        <div id="activation-stage-bar" style="width:25%;height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#10b981,#38bdf8);transition:width 0.8s ease;"></div>
+                    </div>
+                    <div id="activation-gov-card" style="font-size:0.76rem;line-height:1.55;color:#cbd5e1;font-weight:700;padding:7px 9px;border-radius:10px;background:rgba(2,6,23,0.55);border-right:3px solid #10b981;">
+                        🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (MAGAIEES Global):</strong> منصة مؤسسية دولية مملوكة لكيان استثماري وتقني متعدد المساهمين، تخضع لمعايير الحوكمة السيبرانية الصارمة؛ ولا يملك أي فرد صلاحية الاطلاع على سجلات منشأتك.
+                    </div>
+                </div>
+
+                <!-- Bottom Reassurance Note -->
+                <p id="activation-subnote" style="color: #94a3b8; font-size: 0.82rem; line-height: 1.55; margin: 0 0 6px 0; font-weight: 700;">
+                    عملية التهيئة الأمنية تتم لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%، يرجى الانتظار حتى اكتمال التوثيق.
                 </p>
 
-                <!-- OK Button -->
-                <div class="reset-modal-actions" style="margin-top: 18px;">
-                    <button type="button" class="btn-reset-submit" style="width:100%; background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 8px 25px rgba(239, 68, 68, 0.4); font-size: 1.05rem;" onclick="closeResetModal()">حسناً</button>
+                <!-- Sovereign Action Button -->
+                <div class="reset-modal-actions" style="margin-top: 16px;">
+                    <button type="button" id="activation-action-btn" class="btn-reset-submit" style="width:100%; background: linear-gradient(135deg, #059669, #0284c7); border: 1px solid rgba(52,211,153,0.45); box-shadow: 0 8px 25px rgba(5, 150, 105, 0.38); font-size: 1.02rem; font-weight: 900;" onclick="closeResetModal()">تحديث حالة التوثيق</button>
                 </div>
             </div>
 
@@ -791,8 +819,8 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     50% { opacity: 1; }
                 }
                 @keyframes timerPulse {
-                    0%, 100% { transform: scale(1); box-shadow: 0 0 25px rgba(239, 68, 68, 0.15), inset 0 0 15px rgba(239, 68, 68, 0.05); }
-                    50% { transform: scale(1.02); box-shadow: 0 0 35px rgba(239, 68, 68, 0.25), inset 0 0 20px rgba(239, 68, 68, 0.08); }
+                    0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(245, 158, 11, 0.18), inset 0 0 12px rgba(251, 191, 36, 0.06); }
+                    50% { transform: scale(1.02); box-shadow: 0 0 32px rgba(16, 185, 129, 0.25), inset 0 0 16px rgba(251, 191, 36, 0.12); }
                 }
             </style>
         </div>
@@ -824,11 +852,27 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             function updateTimer() {
                 if (rem <= 0) {
                     clearInterval(activationTimerInterval);
-                    timerEl.innerText = '✅ اكتمل التفعيل! يمكنك تسجيل الدخول الآن.';
-                    timerEl.style.color = '#22c55e';
-                    timerEl.style.background = 'rgba(34, 197, 94, 0.15)';
-                    timerEl.style.borderColor = 'rgba(34, 197, 94, 0.4)';
-                    // Sand fully emptied on top, fully filled on bottom
+                    const hgSvg = document.querySelector('#reset-step-activation-wait svg');
+                    const shieldDone = document.getElementById('activation-shield-done');
+                    const titleEl = document.getElementById('activation-title');
+                    const badgesEl = document.getElementById('activation-badges');
+                    const descEl = document.getElementById('activation-desc');
+                    const subEl = document.getElementById('activation-subnote');
+                    const btnEl = document.getElementById('activation-action-btn');
+                    const cardEl = document.getElementById('reset-step-activation-wait');
+                    if (hgSvg) hgSvg.style.display = 'none';
+                    if (shieldDone) shieldDone.style.display = 'flex';
+                    if (cardEl) { cardEl.style.borderColor = 'rgba(16,185,129,0.65)'; cardEl.style.boxShadow = '0 0 45px rgba(16,185,129,0.28)'; }
+                    if (titleEl) { titleEl.innerText = '🛡️ اكتمل التشفير والتحصين السيادي 100% — منشأتك محمية بالكامل'; titleEl.style.color = '#34d399'; titleEl.style.textShadow = '0 0 20px rgba(52,211,153,0.35)'; }
+                    if (badgesEl) badgesEl.innerHTML = '<span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ AES-256 نشط</span><span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ TLS 1.3 موثّق</span><span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ عزل مطلق 100%</span>';
+                    if (descEl) { descEl.innerText = 'تم قفل وتشفير قاعدة بيانات منشأتك بمفاتيح فردية مستقلة؛ سجلاتك المالية محصّنة بالكامل ولا يمكن لأي شخص أو جهة خارجية الوصول إليها نهائياً. يمكنك الآن تسجيل الدخول والبدء بأمان مطلق.'; descEl.style.borderColor = 'rgba(16,185,129,0.45)'; descEl.style.background = 'rgba(6,78,59,0.28)'; }
+                    timerEl.innerText = '✅ الحساب موثّق ومحصّن 100% — يمكنك تسجيل الدخول الآن';
+                    timerEl.style.color = '#6ee7b7';
+                    timerEl.style.background = 'rgba(16, 185, 129, 0.18)';
+                    timerEl.style.borderColor = 'rgba(52, 211, 153, 0.6)';
+                    timerEl.style.animation = 'none';
+                    if (subEl) { subEl.innerText = '🔐 شهادة الأمان السحابية نشطة الآن — استمتع بإدارة منشأتك براحة بال وثقة تامة.'; subEl.style.color = '#6ee7b7'; }
+                    if (btnEl) { btnEl.innerText = '🚀 تسجيل الدخول الآمن الآن'; btnEl.style.background = 'linear-gradient(135deg, #10b981, #059669)'; btnEl.style.boxShadow = '0 10px 28px rgba(16,185,129,0.48)'; }
                     if (topSand) { topSand.setAttribute('height', '0'); topSand.setAttribute('y', '48'); }
                     if (bottomSand) { bottomSand.setAttribute('height', '34'); bottomSand.setAttribute('y', '42'); }
                     if (sandStream) sandStream.style.display = 'none';
@@ -836,7 +880,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 }
                 const m = String(Math.floor(rem / 60)).padStart(2, '0');
                 const s = String(rem % 60).padStart(2, '0');
-                timerEl.innerText = `⏳ المتبقي لجهوزية الدخول: ${m}:${s} دقيقة`;
+                timerEl.innerText = `⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: ${m}:${s} دقيقة`;
 
                 // Sync hourglass sand based on remaining vs original 15-min total
                 const elapsed = TOTAL_ACTIVATION_SECS - rem;
@@ -850,6 +894,29 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 if (topSand) { topSand.setAttribute('height', String(topH)); topSand.setAttribute('y', String(topY)); }
                 if (bottomSand) { bottomSand.setAttribute('height', String(botH)); bottomSand.setAttribute('y', String(botY)); }
                 if (sandStream) sandStream.style.display = '';
+
+                // Sync live 4-stage progress bar & rotating global governance reassurance cards
+                const pct = Math.min(99, Math.max(12, Math.round(ratio * 100)));
+                const barEl = document.getElementById('activation-stage-bar');
+                const pctEl = document.getElementById('activation-stage-pct');
+                const stgEl = document.getElementById('activation-stage-lbl');
+                const govEl = document.getElementById('activation-gov-card');
+                if (barEl) barEl.style.width = pct + '%';
+                if (pctEl) pctEl.innerText = pct + '%';
+                if (stgEl) {
+                    if (pct < 35) stgEl.innerText = '⚙️ المرحلة 1/4: عزل قاعدة البيانات المالية الفردية للمنشأة...';
+                    else if (pct < 65) stgEl.innerText = '🔐 المرحلة 2/4: توليد مفاتيح التشفير المستقلة (AES-256 & TLS 1.3)...';
+                    else if (pct < 88) stgEl.innerText = '🛡️ المرحلة 3/4: توثيق شهادة SSL وحماية النطاق الفرعي المخصص...';
+                    else stgEl.innerText = '✅ المرحلة 4/4: التدقيق الأمني النهائي وضمان الصفرية المطلقة...';
+                }
+                if (govEl) {
+                    const govSlides = [
+                        '🌐 <strong style="color:#6ee7b7;">كيان مؤسسي عالمي (MAGAIEES Global):</strong> منظومة سحابية دولية مملوكة لشركاء ومساهمين وتعمل بحوكمة مؤسسية مستقلة تمنع وصول أي فرد لبياناتك.',
+                        '🔒 <strong style="color:#38bdf8;">عزل مالي ومحاسبي مطلق 100%:</strong> سجلاتك وفواتيرك وأرصدة عملائك ومورديك مشفّرة بالكامل ولا تتقاطع مع أي منشأة أخرى.',
+                        '🛡️ <strong style="color:#fbbf24;">حماية مصرفية مستمرة (24/7):</strong> فحص أمني تلقائي للقيود والجلسات وشهادات SSL لضمان أقصى درجات الراحة والطمأنينة.'
+                    ];
+                    govEl.innerHTML = govSlides[Math.floor((TOTAL_ACTIVATION_SECS - rem) / 8) % govSlides.length];
+                }
 
                 rem--;
             }

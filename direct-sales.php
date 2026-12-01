@@ -227,7 +227,6 @@ try {
     ?>
     </style>
 <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
-">
     <script id="invoice-faint-zero-hint-engine" src="js/screens/direct-sales-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-20.js') ?: '2027' ?>"></script>
 </head>
 <body class="has-sidebar">
@@ -1116,10 +1115,7 @@ try {
         <!-- Dynamic Studio Styles for Invoice Grid -->
         <style id="dynamic-studio-styles"></style>
 
-
-        ">
-
-        <div class="items-toolbar">
+        <div class="items-toolbar" style="margin-top: 8px !important;">
             <div class="toolbar-actions">
                 <!-- Back Button (رجوع متسلسل) -->
                 <button type="button" id="btn-back-invoice" class="btn-action royal-crystal-btn royal-btn-back btn-back" style="flex: 0.78 1 0%; min-width: 0; height: 44px; font-weight: 900; border-radius: 11px;" onclick="if(typeof window.salesConstitutionalBack === 'function') { window.salesConstitutionalBack(); } else if(typeof showSalesHub === 'function' && document.getElementById('sales-hub-view')) { showSalesHub(); } else if(typeof magaieesGoBack === 'function') { magaieesGoBack(); }" title="القانون (4): الرجوع المتسلسل خطوة للخلف (Esc)">

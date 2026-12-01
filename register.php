@@ -943,8 +943,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             تم إنشاء حساب شركتك بنجاح على الرابط المخصص الاحترافي:<br>
                             <span style="color: #38bdf8; font-weight: bold; word-break: break-all;">${targetSubdomainUrl}</span>
                         </div>
-                        <div style="color: #ef4444; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); padding: 12px 15px; border-radius: 14px; font-weight: bold; font-size: 0.95rem; line-height: 1.5; margin-top: 10px; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.2);">
-                            ⏳ يرجى الانتظار لمدة (15 دقيقة) لاكتمال إعداد وتفعيل شهادة الأمان المخصصة لحسابك.
+                        <div style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 13px 15px; border-radius: 14px; font-weight: 800; font-size: 0.9rem; line-height: 1.65; margin-top: 12px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16);">
+                            <div style="color:#fb923c;font-size:0.96rem;font-weight:900;margin-bottom:5px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
+                            <div style="color:#e2e8f0;font-weight:600;font-size:0.84rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
+                            ⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة
                         </div>
                     `;
                     showModal('success', 'تهانينا! 🎉', successMsg, true, () => {

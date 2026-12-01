@@ -95,6 +95,34 @@ try {
         }
     } catch(e) {}
 })();
+// GLOBAL ZERO-AUTOFILL SHIELD: Prevents Chrome/Edge dark history popups leaking prior tenant notes/statements/names
+(function() {
+    function lockField(el) {
+        if (!el || !el.setAttribute) return;
+        var t = (el.type || '').toLowerCase();
+        if (t === 'hidden' || t === 'checkbox' || t === 'radio' || t === 'file' || t === 'submit' || t === 'button') return;
+        if (t === 'date') { if (!el.getAttribute('lang')) el.setAttribute('lang', 'en-GB'); return; }
+        el.setAttribute('autocomplete', (t === 'password') ? 'new-password' : 'off');
+        el.setAttribute('aria-autocomplete', 'none');
+        el.setAttribute('data-lpignore', 'true');
+        el.setAttribute('data-form-type', 'other');
+        if (t === 'text' || t === 'search' || el.tagName === 'TEXTAREA') {
+            if (!el.hasAttribute('data-no-ac-nonce')) {
+                el.setAttribute('data-no-ac-nonce', '1');
+                if (!el.getAttribute('name')) el.setAttribute('name', 'mg_nf_' + Math.random().toString(36).slice(2, 8));
+            }
+        }
+    }
+    function lockAll() {
+        try {
+            document.querySelectorAll('form').forEach(function(f){ f.setAttribute('autocomplete', 'off'); });
+            document.querySelectorAll('input, textarea').forEach(lockField);
+        } catch(_) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', lockAll, { once: true });
+    else lockAll();
+    document.addEventListener('focusin', function(e) { if (e && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) lockField(e.target); }, true);
+})();
 window.__SAAS_SCREEN_POLICY = <?= json_encode($saasEffectivePolicy, JSON_UNESCAPED_UNICODE) ?>;
 window.__saasPolicyAppliesToMe = function() {
     var pol = window.__SAAS_SCREEN_POLICY;
@@ -590,6 +618,7 @@ table.pos-grid tbody td select {
             }
             var lockCss = '';
             if (window.__saasIsFeatureLocked('hide_bourse_ticker')) lockCss += '#header-magaiees-bourse-btn,#market-broker-ticker-wrap,#global-screens-broker-ticker{display:none !important;}';
+            if (window.__saasIsFeatureLocked('hide_visual_analytics_charts')) lockCss += '#auto-charts-slot,.auto-chart-dashboard,#magaies-g7-host-slot,#els-global-7charts-btn,#auto-charts-toggle-btn{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_purchase_delete') && p.indexOf('purchase') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_sales_delete') && p.indexOf('sales') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_voucher_delete') && (p.indexOf('cash-payment') !== -1 || p.indexOf('journal') !== -1 || p.indexOf('posting') !== -1)) lockCss += '[onclick*="delete" i],[onclick*="Delete"],[data-action="delete"]{display:none !important;}';
@@ -1312,6 +1341,7 @@ if (in_array($_hdrCurPage, $_hdrAllowedChartPages, true)):
 document.addEventListener('DOMContentLoaded', function() {
     setTimeout(function() {
         try {
+            if (typeof window.__saasIsFeatureLocked === 'function' && window.__saasIsFeatureLocked('hide_visual_analytics_charts')) return;
             if (window.MagaiesLazy && typeof window.MagaiesLazy.ensureAutoCharts === 'function') {
                 window.MagaiesLazy.ensureAutoCharts().catch(function(){});
             }

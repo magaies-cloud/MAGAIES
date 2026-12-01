@@ -251,16 +251,22 @@
                 rowBg: 'bg-slate-900/60 border border-white/10'
             });
         }
+        const waSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.527 5.854l-1.527 5.576 5.713-1.498c1.693.923 3.633 1.448 5.699 1.448 6.627 0 12-5.373 12-12s-5.373-12-12.412-11.38z"/></svg>';
         box.className = 'flex flex-col gap-2 justify-between text-sm num-font flex-1';
-        box.innerHTML = rows.map(r => `
+        box.innerHTML = rows.map(r => {
+            const safeN = String(r.name).replace(/'/g, '');
+            const safeS = String(r.sub).replace(/'/g, '');
+            return `
             <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl ${r.rowBg} gap-2">
                 <div class="min-w-0 flex-1"><span class="font-black text-white text-sm block truncate">${r.name}</span><span class="text-xs font-bold block truncate" style="color:#fde68a;">${r.sub}</span></div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="py-1 rounded-lg bg-slate-800 text-sky-300 border border-sky-500/30 font-black" style="width:74px;font-size:13px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;">📦 الأصناف</span>
+                    <button type="button" onclick="if(typeof openAiPartnerWhatsAppModal==='function') openAiPartnerWhatsAppModal('${safeN}', '${safeS}')" title="مراسلة وتنبيه ذكي عبر واتساب" class="wa-svg-btn">${waSvg}</button>
+                    <button type="button" onclick="if(typeof showPartnerItemsDetail==='function') showPartnerItemsDetail('${safeN}')" class="py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-black cursor-pointer" style="width:74px;font-size:13px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;">📦 الأصناف</button>
                     <span class="px-2 py-1 rounded-lg bg-slate-800 text-white font-black" style="width:62px;font-size:14px!important;white-space:nowrap;text-align:center;display:inline-flex;align-items:center;justify-content:center;">${r.days}</span>
                     <span class="py-1 rounded-lg ${r.stCls} font-black" style="width:98px;font-size:14px!important;white-space:nowrap;display:inline-flex;align-items:center;justify-content:flex-start;padding:4px 8px;gap:5px;">${r.stLbl}</span>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
     };
 
     // 6. Debt Aging, Limits & Profits Ledger (Exact 6 rows geometry & original font sizes)
@@ -289,15 +295,21 @@
                 amtCls: 'text-slate-300'
             });
         }
+        const waSvg2 = '<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.527 5.854l-1.527 5.576 5.713-1.498c1.693.923 3.633 1.448 5.699 1.448 6.627 0 12-5.373 12-12s-5.373-12-12.412-11.38z"/></svg>';
         box.className = 'space-y-1.5 inner-box p-2.5 num-font text-sm flex-1 flex flex-col justify-between';
-        box.innerHTML = rows.map(r => `
+        box.innerHTML = rows.map(r => {
+            const safeN = String(r.name).replace(/'/g, '');
+            const safeS = String(r.amt + ' • ' + r.sub).replace(/'/g, '');
+            return `
             <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl ${r.bg} gap-2">
                 <div class="min-w-0 flex-1"><span class="font-black text-white text-sm block truncate">${r.name}</span><span class="text-xs font-bold block truncate" style="color:#fde68a;">${r.sub}</span></div>
                 <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="if(typeof openAiPartnerWhatsAppModal==='function') openAiPartnerWhatsAppModal('${safeN}', '${safeS}')" title="مراسلة ومطالبة سداد ذكية عبر واتساب" class="wa-svg-btn">${waSvg2}</button>
                     <span class="px-2 py-1 rounded-lg bg-slate-800 text-white font-black" style="width:68px;font-size:14px!important;text-align:center;display:inline-flex;align-items:center;justify-content:center;">${r.days}</span>
                     <strong class="${r.amtCls} font-black text-sm" style="width:118px;text-align:left;display:inline-block;white-space:nowrap;">${r.amt}</strong>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
     };
 
     // 7. Audit Command Room & Trial Balance (Exact original table classes & typography)

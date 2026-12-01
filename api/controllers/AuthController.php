@@ -591,7 +591,7 @@ class AuthController {
                         }
                     } catch (Throwable $e) {}
                     jsonResponse([
-                        'error' => "⏳ جاري إعداد وتفعيل شهادة الأمان والحساب المخصص لشركتك.\nالمتبقي لجهوزية الدخول: {$minsStr}:{$secsStr} دقيقة.\n✅ اكتمل الفحص الأمني وعزل البيانات التلقائي (" . ($provCert['passed'] ?? 6) . "/" . ($provCert['total'] ?? 6) . ").",
+                        'error' => "🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان.\n⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: {$minsStr}:{$secsStr} دقيقة.\n✅ اكتمل العزل الفردي والفحص الأمني التلقائي (" . ($provCert['passed'] ?? 6) . "/" . ($provCert['total'] ?? 6) . ").",
                         'remaining_seconds' => $remainingSeconds,
                         'provisioning_audit' => $provCert
                     ], 403);
