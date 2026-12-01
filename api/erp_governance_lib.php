@@ -185,6 +185,17 @@ function assertFiscalPeriodOpen(PDO $pdo, int $tenantId, ?string $docDate): void
     if ($row) {
         throw new RuntimeException("الفترة المحاسبية ({$row['period_key']}) مقفلة نهائياً بواسطة ({$row['locked_by']}) — لا يمكن إضافة أو تعديل أو حذف مستند بتاريخ {$d}.");
     }
+    // Also check legacy financial_periods table for full split-brain consistency
+    try {
+        $st2 = $pdo->prepare("SELECT name FROM financial_periods WHERE tenant_id = ? AND is_closed = 1 AND ? BETWEEN start_date AND end_date LIMIT 1");
+        $st2->execute([$tenantId, $d]);
+        $fpName = $st2->fetchColumn();
+        if ($fpName) {
+            throw new RuntimeException("الفترة المالية ({$fpName}) مقفلة نهائياً — لا يمكن الترحيل أو التعديل بتاريخ {$d}.");
+        }
+    } catch (RuntimeException $re) {
+        throw $re;
+    } catch (Throwable $e) {}
 }
 
 /**
@@ -289,11 +300,14 @@ function logForensicAudit(PDO $pdo, int $tenantId, string $actor, string $action
 /**
  * Smart Credit Hold (#18): checks customer creditLimit + bounced checks before credit sales.
  */
-function checkSmartCreditHold(PDO $pdo, int $tenantId, $customerId, float $newCreditSdg, ?string $approvalCode = null): array {
-    if ($newCreditSdg <= 0.01 || empty($customerId)) return ['allowed' => true];
+function checkSmartCreditHold(PDO $pdo, int $tenantId, $customerId, float $newCreditSdg, ?string $approvalCode = null, ?string $customerName = null): array {
+    if ($newCreditSdg <= 0.01 || (empty($customerId) && empty($customerName))) return ['allowed' => true];
     ensureGovernanceTables($pdo);
-    $st = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND id = ? LIMIT 1");
-    $st->execute([$tenantId, $customerId]);
+    $cidStr = trim((string)$customerId);
+    $cnameStr = trim((string)($customerName ?: $customerId));
+    $numCid = ctype_digit($cidStr) ? (int)$cidStr : -1;
+    $st = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR customer_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+    $st->execute([$tenantId, $cidStr, $cidStr, $numCid, $cidStr, $cnameStr]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
     if (!$row) return ['allowed' => true];
     $c = json_decode((string)$row['data'], true) ?: [];
@@ -301,34 +315,50 @@ function checkSmartCreditHold(PDO $pdo, int $tenantId, $customerId, float $newCr
     $curBal = (float)($c['currentBalance'] ?? $c['balance'] ?? 0);
     $projected = $curBal + $newCreditSdg;
 
-    // Check bounced / returned checks for this customer
+    // Check bounced / returned checks AND pending post-dated checks exposure for this customer
     $bouncedCount = 0;
+    $pendingChecksSdg = 0.0;
     try {
-        $cs = $pdo->prepare("SELECT data FROM checks WHERE tenant_id = ?");
+        $cs = $pdo->prepare("SELECT data FROM checks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
         $cs->execute([$tenantId]);
+        $cIdStr = (string)($c['id'] ?? $cidStr);
+        $cNmStr = trim((string)($c['name'] ?? ''));
         foreach ($cs->fetchAll(PDO::FETCH_COLUMN) as $raw) {
             $ch = json_decode((string)$raw, true);
             if (!is_array($ch) || !empty($ch['deleted'])) continue;
+            $matchesC = ((string)($ch['customerId'] ?? $ch['partyId'] ?? '') === $cIdStr) || ((string)($ch['customerId'] ?? $ch['partyId'] ?? '') === $cidStr) || ($cNmStr !== '' && trim((string)($ch['partyName'] ?? $ch['customerName'] ?? '')) === $cNmStr);
+            if (!$matchesC) continue;
             $stVal = mb_strtolower(trim((string)($ch['status'] ?? '')));
-            if (!in_array($stVal, ['bounced', 'returned', 'rejected', 'مرتد', 'مرتجع', 'مرفوض'], true)) continue;
-            if ((string)($ch['customerId'] ?? $ch['partyId'] ?? '') === (string)$customerId || (string)($ch['partyName'] ?? '') === (string)($c['name'] ?? '')) {
+            if (in_array($stVal, ['bounced', 'returned', 'rejected', 'مرتد', 'مرتجع', 'مرفوض'], true)) {
                 $bouncedCount++;
+            } elseif (in_array($stVal, ['pending', 'under_collection', 'تحت التحصيل', 'مؤجل'], true)) {
+                $chAmt = (float)($ch['amountLocal'] ?? $ch['amountSdg'] ?? $ch['amount'] ?? 0);
+                $chRate = (float)($ch['exchangeRate'] ?? 1);
+                $chCur = strtoupper((string)($ch['currency'] ?? 'SDG'));
+                if ($chCur !== 'SDG' && $chRate > 1 && empty($ch['amountLocal']) && empty($ch['amountSdg'])) $chAmt *= $chRate;
+                $pendingChecksSdg += max(0.0, $chAmt);
             }
         }
     } catch (Throwable $e) {}
 
+    $projected = $curBal + $pendingChecksSdg + $newCreditSdg;
     $violated = ($limit > 0 && $projected > $limit + 0.01) || ($bouncedCount > 0 && !empty($c['blockOnBounced']));
-    if (!$violated) return ['allowed' => true, 'projected' => $projected, 'limit' => $limit, 'bounced' => $bouncedCount];
+    if (!$violated) return ['allowed' => true, 'projected' => $projected, 'limit' => $limit, 'bounced' => $bouncedCount, 'pending_checks' => $pendingChecksSdg];
 
-    // Check server-verified manager approval code
+    // Check one-time server-verified manager approval code (scoped to this customer and consumed upon use)
     if ($approvalCode) {
-        $ap = $pdo->prepare("SELECT id FROM approval_requests WHERE tenant_id = ? AND req_code = ? AND status = 'approved' LIMIT 1");
-        $ap->execute([$tenantId, trim($approvalCode)]);
-        if ($ap->fetchColumn()) return ['allowed' => true, 'approved_override' => $approvalCode];
+        $codeClean = trim($approvalCode);
+        $ap = $pdo->prepare("SELECT id, entity_ref FROM approval_requests WHERE tenant_id = ? AND req_code = ? AND status = 'approved' LIMIT 1");
+        $ap->execute([$tenantId, $codeClean]);
+        $apRow = $ap->fetch(PDO::FETCH_ASSOC);
+        if ($apRow && (empty($apRow['entity_ref']) || $apRow['entity_ref'] === $cidStr || $apRow['entity_ref'] === ($c['id'] ?? '') || $apRow['entity_ref'] === ($c['name'] ?? ''))) {
+            try { $pdo->prepare("UPDATE approval_requests SET status = 'used', decided_at = NOW() WHERE id = ?")->execute([$apRow['id']]); } catch (Throwable $eU) {}
+            return ['allowed' => true, 'approved_override' => $codeClean];
+        }
     }
 
     $msg = $bouncedCount > 0
         ? "إيقاف ائتمان تلقائي: لدى العميل ({$c['name']}) عدد {$bouncedCount} شيك مرتد — يتطلب موافقة مدير معتمدة."
         : "إيقاف ائتمان تلقائي: الرصيد المتوقع (" . number_format($projected, 0) . ") يتجاوز السقف الائتماني (" . number_format($limit, 0) . ") للعميل ({$c['name']}) — يتطلب موافقة مدير.";
-    return ['allowed' => false, 'reason' => $msg, 'projected' => $projected, 'limit' => $limit, 'bounced' => $bouncedCount];
+    return ['allowed' => false, 'reason' => $msg, 'projected' => $projected, 'limit' => $limit, 'bounced' => $bouncedCount, 'pending_checks' => $pendingChecksSdg];
 }

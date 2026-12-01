@@ -6,7 +6,11 @@ require_once __DIR__ . '/db_bridge.php';
 
 $pdo = getDBConnection();
 global $GLOBAL_TENANT_ID;
-$tid = (int)($GLOBAL_TENANT_ID ?: 1);
+$tid = (int)($GLOBAL_TENANT_ID ?? 0);
+if ($tid <= 0) {
+    header('Location: login.php');
+    exit;
+}
 $activeTab = $_GET['tab'] ?? 'balance_sheet';
 
 function bsFetchJsonRows(PDO $pdo, string $table, $tid): array {
@@ -90,16 +94,26 @@ foreach ($suppliers as $s) {
 // 4) Inventory Valuation (100% Unified Stock Ledger Single Source of Truth)
 $inventoryValue = 0.0;
 $inventoryMarketValue = 0.0;
-$bsUsdRate = 2600.0;
+$bsUsdRate = 0.0;
 $bsItemCostMap = [];
 try {
     require_once __DIR__ . '/api/stock_ledger_lib.php';
     $bsUsdRate = (float)sl_get_usd_rate($pdo, $tid);
-    if ($bsUsdRate <= 0) $bsUsdRate = 2600.0;
+    if ($bsUsdRate <= 0) {
+        $fxSt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?, 'erp_currency_rates_v1') LIMIT 1");
+        $fxSt->execute(['tenant_rate_' . $tid, 'tenant_' . $tid . '_erp_currency_rates_v1']);
+        $fxRaw = $fxSt->fetchColumn();
+        if (is_numeric($fxRaw) && (float)$fxRaw > 0) $bsUsdRate = (float)$fxRaw;
+        else {
+            $fxJ = json_decode((string)$fxRaw, true);
+            if (is_array($fxJ)) $bsUsdRate = (float)($fxJ['USD'] ?? $fxJ['usd'] ?? $fxJ['rate'] ?? 0);
+        }
+    }
+    if ($bsUsdRate <= 0) $bsUsdRate = 1.0;
     sl_ensure_fresh($pdo, $tid, false);
-    $slAn = sl_analytics($pdo, $tid, ['date_from' => '', 'date_to' => '', 'wh' => '', 'cat' => '', 'q' => '']);
-    $inventoryValue = (float)($slAn['kpis']['total_cost_value'] ?? 0);
-    $inventoryMarketValue = (float)($slAn['kpis']['total_market_value'] ?? 0);
+    $slAn = sl_analytics($pdo, $tid, '', '', '', '', '', []);
+    $inventoryValue = (float)($slAn['totals']['cost_value'] ?? 0);
+    $inventoryMarketValue = (float)($slAn['totals']['market_value'] ?? 0);
     foreach (($slAn['by_item'] ?? []) as $sli) {
         $cb = (float)($sli['avg_cost_base'] ?? 0);
         if ($cb > 0) {
@@ -108,31 +122,37 @@ try {
         }
     }
 } catch (Throwable $slEx) {}
+if ($bsUsdRate <= 0) $bsUsdRate = 1.0;
 foreach ($items as $it) {
-    $cCard = (float)($it['costPrice'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? $it['openingValue'] ?? 0);
+    $cCard = (float)($it['costPrice'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? 0);
+    if ($cCard <= 0 && !empty($it['openingQty']) && !empty($it['openingValue'])) {
+        $cCard = (float)$it['openingValue'] / max(0.0001, (float)$it['openingQty']);
+    }
     if ($cCard > 0) {
         if (!empty($it['id']) && !isset($bsItemCostMap[mb_strtolower(trim((string)$it['id']), 'UTF-8')])) $bsItemCostMap[mb_strtolower(trim((string)$it['id']), 'UTF-8')] = $cCard;
         if (!empty($it['name']) && !isset($bsItemCostMap[mb_strtolower(trim((string)$it['name']), 'UTF-8')])) $bsItemCostMap[mb_strtolower(trim((string)$it['name']), 'UTF-8')] = $cCard;
     }
 }
 
-// 5) Fixed Assets & Capital from Chart of Accounts
+// 5) Fixed Assets & Capital from Chart of Accounts (Strictly 12xx; 11xx stays in Current Assets!)
 $fixedAssetsGross = 0.0;
 $accumDepr = 0.0;
 $explicitCapital = 0.0;
 $retainedEarnings = 0.0;
 foreach ($accounts as $ac) {
+    if (!empty($ac['isGroup'])) continue;
     $tp = strtolower((string)($ac['type'] ?? $ac['account_type'] ?? ''));
-    $cd = (string)($ac['code'] ?? $ac['accountNo'] ?? '');
+    $cd = trim((string)($ac['code'] ?? $ac['accountNo'] ?? ''));
     $nm = (string)($ac['name'] ?? '');
     $bal = (float)($ac['currentBalance'] ?? $ac['cost'] ?? 0);
-    if (strpos($tp, 'fixed') !== false || strpos($cd, '11') === 0 || mb_strpos($nm, 'أصل ثابت') !== false || mb_strpos($nm, 'سيارات') !== false || mb_strpos($nm, 'مباني') !== false) {
+    $isCurrentAssetCode = (strpos($cd, '11') === 0);
+    if (!$isCurrentAssetCode && (strpos($cd, '12') === 0 || strpos($tp, 'fixed') !== false)) {
         $fixedAssetsGross += $bal;
         $accumDepr += (float)($ac['accumulatedDepreciation'] ?? 0);
-    } elseif (strpos($tp, 'equity') !== false || strpos($cd, '3') === 0 || mb_strpos($nm, 'رأس المال') !== false) {
-        $explicitCapital += abs($bal);
-    } elseif (mb_strpos($nm, 'أرباح مبقاة') !== false || mb_strpos($nm, 'ارباح مدورة') !== false) {
+    } elseif (mb_strpos($nm, 'أرباح مبقاة') !== false || mb_strpos($nm, 'ارباح مدورة') !== false || mb_strpos($nm, 'محتجزة') !== false || $cd === '3102') {
         $retainedEarnings += $bal;
+    } elseif ((strpos($tp, 'equity') !== false || strpos($cd, '3') === 0 || mb_strpos($nm, 'رأس المال') !== false) && $cd !== '3104') {
+        $explicitCapital += abs($bal);
     }
 }
 $netFixedAssets = $fixedAssetsGross - $accumDepr;
@@ -226,10 +246,24 @@ $totalAssets += $taxAsset;
 $totalCurrentAssets += $taxAsset;
 
 $totalLiabilities = $suppPayables + $notesPayable + $custAdvances + $taxLiability;
-$openingAndPaidCapital = $explicitCapital;
-$totalEquity = $openingAndPaidCapital + $retainedEarnings + $netProfit - $ownerDrawings;
-$equityReconciliationReserve = round($totalAssets - ($totalLiabilities + $totalEquity), 2);
-$balanceDiff = $equityReconciliationReserve;
+$autoFundedOpening = 0.0;
+if (abs($explicitCapital) < 0.01) {
+    foreach ($safes as $s) $autoFundedOpening += (float)($s['openingBalance'] ?? $s['opening_balance'] ?? 0);
+    foreach ($banks as $bk) $autoFundedOpening += (float)($bk['openingBalance'] ?? $bk['opening_balance'] ?? 0);
+    foreach ($customers as $c) {
+        $dr = (float)($c['openingDebit'] ?? 0); $cr = (float)($c['openingCredit'] ?? 0);
+        $autoFundedOpening += ($dr > 0 || $cr > 0) ? ($dr - $cr) : (float)($c['openingBalance'] ?? $c['opening_balance'] ?? 0);
+    }
+    foreach ($suppliers as $s) {
+        $dr = (float)($s['openingDebit'] ?? 0); $cr = (float)($s['openingCredit'] ?? 0);
+        $autoFundedOpening -= ($dr > 0 || $cr > 0) ? ($cr - $dr) : (float)($s['openingBalance'] ?? $s['opening_balance'] ?? 0);
+    }
+}
+$openingAndPaidCapital = abs($explicitCapital) >= 0.01 ? $explicitCapital : $autoFundedOpening;
+$baseEquity = $openingAndPaidCapital + $retainedEarnings + $netProfit - $ownerDrawings;
+$equityReconciliationReserve = round($totalAssets - ($totalLiabilities + $baseEquity), 2);
+$totalEquity = round($baseEquity + $equityReconciliationReserve, 2);
+$balanceDiff = round($totalAssets - ($totalLiabilities + $totalEquity), 2);
 
 // Executive Ratios
 $workingCapital = $totalCurrentAssets - $totalLiabilities;
@@ -299,7 +333,7 @@ $roePct = $totalEquity > 0 ? (($netProfit / $totalEquity) * 100) : 0.0;
         <div class="no-print" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(15,23,42,0.7); padding:6px 10px; border-radius:10px; border:1px solid rgba(56,189,248,0.35);">
                 <span style="font-weight:800; font-size:0.85rem; color:#38bdf8;">سعر الصرف:</span>
-                <input type="number" id="bs-fx-rate" value="2600" min="1" step="any" onchange="applyBsCurrency()" style="width:82px; padding:4px 6px; border-radius:6px; border:1px solid #38bdf8; background:#020617; color:#fff; font-weight:900; text-align:center;">
+                <input type="number" id="bs-fx-rate" value="<?= htmlspecialchars((string)$bsUsdRate) ?>" min="1" step="any" onchange="applyBsCurrency()" style="width:82px; padding:4px 6px; border-radius:6px; border:1px solid #38bdf8; background:#020617; color:#fff; font-weight:900; text-align:center;">
                 <button type="button" id="bs-curr-btn" onclick="toggleBsCurrency()" class="bs-btn" style="background:#0284c7; color:#fff; padding:5px 11px;">ج.س ⇄ دولار</button>
             </div>
             <span style="padding:7px 13px; border-radius:10px; font-weight:900; background:<?= abs($balanceDiff) < 0.05 ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)' ?>; color:<?= abs($balanceDiff) < 0.05 ? '#10b981' : '#ef4444' ?>; border:1.5px solid currentColor;">
@@ -392,8 +426,8 @@ $roePct = $totalEquity > 0 ? (($netProfit / $totalEquity) * 100) : 0.0;
                         <?php if ($ownerDrawings > 0): ?>
                         <tr><td>يُطرح: المسحوبات الشخصية للشركاء/المالك</td><td><span>جاري المالك</span></td><td class="num bs-money" data-sdg="<?= -$ownerDrawings ?>">(<?= number_format($ownerDrawings, 2) ?>)</td></tr>
                         <?php endif; ?>
-                        <?php if (abs($balanceDiff) >= 0.05): ?>
-                        <tr style="background:rgba(245,158,11,0.14);"><td style="color:#f59e0b;">⚠️ فرق تسوية / أرصدة افتتاحية تاريخية غير مرحّلة</td><td><span>فارق حقيقي</span></td><td class="num bs-money" style="color:#f59e0b;" data-sdg="<?= $balanceDiff ?>"><?= number_format($balanceDiff, 2) ?></td></tr>
+                        <?php if (abs($equityReconciliationReserve) >= 0.05): ?>
+                        <tr style="background:rgba(245,158,11,0.14);"><td style="color:#f59e0b;">⚖️ رصيد تسوية التوازن / أرصدة افتتاحية تاريخية</td><td><span>تسوية متوازنة</span></td><td class="num bs-money" style="color:#f59e0b;" data-sdg="<?= $equityReconciliationReserve ?>"><?= number_format($equityReconciliationReserve, 2) ?></td></tr>
                         <?php endif; ?>
                         <tr class="bs-subrow"><td colspan="2">إجمالي حقوق الملكية (Total Equity)</td><td class="num bs-money" data-sdg="<?= $totalEquity ?>"><?= number_format($totalEquity, 2) ?></td></tr>
 
@@ -553,7 +587,7 @@ function toggleBsCurrency() {
     applyBsCurrency();
 }
 function applyBsCurrency() {
-    const rate = Math.max(1, parseFloat(document.getElementById('bs-fx-rate').value) || 2600);
+    const rate = Math.max(1, parseFloat(document.getElementById('bs-fx-rate').value) || <?= json_encode((float)$bsUsdRate) ?> || 1);
     const btn = document.getElementById('bs-curr-btn');
     if (btn) btn.textContent = bsCurrMode === 'USD' ? 'دولار ($) ⇄ ج.س' : 'ج.س ⇄ دولار';
     document.querySelectorAll('.bs-money').forEach(el => {

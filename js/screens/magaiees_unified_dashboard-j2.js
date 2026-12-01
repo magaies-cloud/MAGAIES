@@ -41,11 +41,9 @@
 
         // Check Authentication & Initialize Dashboard App
         function initDashboardApp() {
-            let token = localStorage.getItem('authToken') || localStorage.getItem('saas_token');
-            if (!token || token === 'local-offline-token' || token.indexOf('offline_token_') === 0) {
-                token = 'magaiees-direct-access-token';
-                localStorage.setItem('authToken', token);
-                localStorage.setItem('saas_token', token);
+            const token = localStorage.getItem('authToken') || localStorage.getItem('saas_token') || '';
+            if (!token) {
+                console.warn('[Dashboard] Active PHP session or login token expected.');
             }
 
             // تأكيد فتح القفل الموحد
@@ -706,20 +704,26 @@
             syncDashboardFXSettings();
             const curSuffix = window.dashDisplayCurrency || 'SDG';
 
-            // Fetch data
-            const invoices = (JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || []).filter(x => !x.deleted && x.saleType !== 'preliminary' && x.status !== 'preliminary');
-            const banks = (JSON.parse(localStorage.getItem('erp_banks_v1')) || []).filter(x => !x.deleted);
-            const vaults = (JSON.parse(localStorage.getItem('erp_vaults_v1')) || []).filter(x => !x.deleted);
-            const items = (JSON.parse(localStorage.getItem('erp_items_v1')) || []).filter(x => !x.deleted);
-            const gl = (JSON.parse(localStorage.getItem('erp_gl_v1')) || []).filter(x => !x.deleted);
-            const customers = (JSON.parse(localStorage.getItem('erp_customers_v1')) || []).filter(x => !x.deleted);
-            const inventory = JSON.parse(localStorage.getItem('erp_inventory_v1')) || [];
+            // Fetch data (strict tenant isolation + exclude GRN/draft/wasSplit/adjustment)
+            const _rdT = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const tRaw = tid ? localStorage.getItem('tenant_' + tid + '_' + k) : null; const raw = tRaw !== null ? tRaw : (localStorage.getItem(k) || '[]'); const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch (_) { return []; } };
+            const _okInv = x => x && !x.deleted && !x.isDeleted && !x.isGRN && !x.isAdjustment && !x.wasSplit && !['draft','preliminary','cancelled','void'].includes(String(x.status||'').toLowerCase()) && String(x.saleType||x.type||'').toLowerCase() !== 'preliminary' && !String(x.invoiceNo||x.id||'').toUpperCase().startsWith('GRN-');
+            const invoices = _rdT('erp_sales_invoices_v1').filter(_okInv);
+            const banks = _rdT('erp_banks_v1');
+            const vaults = [..._rdT('erp_vaults_v1'), ..._rdT('erp_safes_v1')];
+            const items = _rdT('erp_items_v1');
+            const gl = _rdT('erp_gl_v1');
+            const customers = _rdT('erp_customers_v1');
+            const inventory = _rdT('erp_inventory_v1');
 
-            // Helper to get total actual stock of an item across warehouses (ignoring virtual pending states)
+            // Helper to get total actual stock of an item across warehouses (supports stock object & erp_inventory_v1)
             function getItemActualStock(itemId) {
-                return inventory
-                    .filter(inv => inv.itemId === itemId && inv.warehouse !== 'PENDING_RECEIPT')
-                    .reduce((sum, inv) => sum + (Number(inv.qty) || 0), 0);
+                const itObj = items.find(i => i.id === itemId);
+                if (itObj && itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
+                    return Object.entries(itObj.stock).reduce((s, [w, q]) => String(w).toUpperCase() === 'PENDING_RECEIPT' ? s : s + (Number(q) || 0), 0);
+                }
+                const fromLedger = inventory.filter(inv => inv.itemId === itemId && inv.warehouse !== 'PENDING_RECEIPT').reduce((sum, inv) => sum + (Number(inv.qty) || 0), 0);
+                if (fromLedger !== 0) return fromLedger;
+                return Number(itObj?.currentStock ?? itObj?.quantity ?? itObj?.qty ?? itObj?.stock ?? 0) || 0;
             }
 
             // Get EXACT local date YYYY-MM-DD
@@ -748,10 +752,11 @@
                 if (document.getElementById('kpi-sales-title')) document.getElementById('kpi-sales-title').textContent = 'إجمالي المبيعات';
             }
 
-            // 1. Calculate Scoped Sales with Multi-Currency awareness
+            // 1. Calculate Scoped Sales with Multi-Currency awareness & returns subtraction
             const totalScopedSales = scopedInvoices.reduce((sum, inv) => {
-                const rawAmt = Number(inv.grandTotal) || Number(inv.totalAmount) || 0;
-                return sum + convertDashVal(rawAmt, inv.currency, inv.exchangeRate);
+                const rawAmt = Math.abs(Number(inv.grandTotal) || Number(inv.totalAmount) || 0);
+                const sign = (inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return') ? -1 : 1;
+                return sum + sign * convertDashVal(rawAmt, inv.currency, inv.exchangeRate);
             }, 0);
             animateValue('kpi-sales', 0, totalScopedSales, 1300, curSuffix);
 
@@ -812,65 +817,67 @@
             }).join('');
             document.getElementById('low-stock-list').innerHTML = lowStockHTML || '<div style="color:var(--text-secondary); font-size:0.85rem; background: rgba(255,255,255,0.02); padding: 15px; border-radius: 10px; text-align: center;">المخزون آمن حالياً ✅</div>';
 
-            // Dynamic cost calculation
-            const _cachedPurchases = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
+            // Dynamic cost calculation (real cost only - zero fake margin fallback)
+            const _cachedPurchases = _rdT('erp_purchase_invoices_v1').filter(_okInv);
+            const _allPayments = (() => {
+                const seen = new Set();
+                return [..._rdT('erp_payments_v1'), ..._rdT('erp_single_payments_v1')].filter(v => {
+                    const id = String(v.voucherNo || v.id || '');
+                    if (!id) return true;
+                    if (seen.has(id)) return false;
+                    seen.add(id);
+                    return true;
+                });
+            })();
             function getItemCost(itemId) {
                 const item = items.find(i => i.id === itemId);
+                if (item && Number(item.costPrice ?? item.cost ?? item.purchasePrice ?? 0) > 0) {
+                    return Number(item.costPrice ?? item.cost ?? item.purchasePrice ?? 0);
+                }
                 if (item && item.openingQty > 0 && item.openingValue > 0) {
                     return Number(item.openingValue) / Number(item.openingQty);
                 }
-                const purchases = _cachedPurchases;
-                let lastPrice = null;
-                for (let inv of purchases) {
-                    if (inv.deleted) continue;
+                for (let inv of _cachedPurchases) {
                     const line = (inv.items || inv.lines || []).find(l => l.itemId === itemId || l.productId === itemId);
-                    if (line && line.price) {
-                        lastPrice = Number(line.price);
-                        break;
-                    }
-                }
-                if (lastPrice !== null) return lastPrice;
-                if (item) {
-                    let sp = item.sellingPrice || (item.units && item.units[0] ? item.units[0].cashPrice : 0) || 0;
-                    return sp * 0.7; // default 30% margin fallback
+                    if (line && Number(line.price) > 0) return Number(line.price);
                 }
                 return 0;
             }
-
-            // Calculate Real Scoped Profit (using actual item costs)
-            const todayInvoices = scopedInvoices;
-            let todayProfitBase = 0;
-            todayInvoices.forEach(inv => {
-                let invProfit = 0;
-                (inv.items || []).forEach(line => {
-                    const cost = getItemCost(line.itemId);
-                    const sellPrice = Number(line.price) || 0;
-                    const qty = Number(line.quantity) || Number(line.qty) || 0;
-                    invProfit += (sellPrice - cost) * qty;
+            function calcNetProfitFor(invList, dateFilterFn) {
+                let netSales = 0, cogs = 0;
+                invList.forEach(inv => {
+                    const sign = (inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return') ? -1 : 1;
+                    const invTotal = Math.abs(Number(inv.totalLocal) || Number(inv.grandTotal) || Number(inv.totalAmount) || 0);
+                    const rate = (inv.currency && inv.currency !== 'SDG' && !Number(inv.totalLocal)) ? (Number(inv.exchangeRate) || window.dashRateUSD || 1) : 1;
+                    netSales += sign * invTotal * rate;
+                    (inv.items || inv.lines || []).forEach(line => {
+                        const qty = (Number(line.quantity) || Number(line.qty) || 0) * (Number(line.factor) || 1);
+                        const cost = Number(line.costPrice || line.cost) > 0 ? Number(line.costPrice || line.cost) * rate : getItemCost(line.itemId || line.productId);
+                        cogs += sign * (cost * qty);
+                    });
                 });
-                if (invProfit === 0 && (Number(inv.grandTotal) || Number(inv.totalAmount))) {
-                    invProfit = (Number(inv.grandTotal) || Number(inv.totalAmount)) * 0.22;
-                }
-                const disc = Number(inv.discount) || 0;
-                todayProfitBase += (invProfit - disc);
-            });
+                const expSum = _allPayments.filter(v => {
+                    const isExp = String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف');
+                    return isExp && (!dateFilterFn || dateFilterFn(v));
+                }).reduce((s, v) => s + (Number(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                return netSales - cogs - expSum;
+            }
+
+            // Calculate Real Scoped Net Profit (Net Sales - COGS - Expenses)
+            const scopeFilterFn = v => {
+                const d = String(v.date || '').slice(0, 10);
+                if (window.currentDashboardScope === 'today') return d.startsWith(todayStr);
+                if (window.currentDashboardScope === 'week') return d >= sevenDaysAgoStr;
+                if (window.currentDashboardScope === 'month') return d.startsWith(`${year}-${month}`);
+                return true;
+            };
+            const todayProfitBase = calcNetProfitFor(scopedInvoices, scopeFilterFn);
             const todayProfit = convertDashVal(todayProfitBase, window.dashBaseCurrency, window.dashRateUSD);
             animateValue('kpi-monthly-profit', 0, todayProfit, 1500, curSuffix);
 
             const currentMonthStr = `${year}-${month}`;
             const monthlyInvoices = invoices.filter(inv => inv.date && inv.date.startsWith(currentMonthStr));
-            let monthlyProfitBase = 0;
-            monthlyInvoices.forEach(inv => {
-                let invProfit = 0;
-                (inv.items || []).forEach(line => {
-                    const cost = getItemCost(line.itemId);
-                    const sellPrice = Number(line.price) || 0;
-                    const qty = Number(line.quantity) || Number(line.qty) || 0;
-                    invProfit += (sellPrice - cost) * qty;
-                });
-                const disc = Number(inv.discount) || 0;
-                monthlyProfitBase += (invProfit - disc);
-            });
+            const monthlyProfitBase = calcNetProfitFor(monthlyInvoices, v => String(v.date || '').startsWith(currentMonthStr));
             const monthlyProfit = convertDashVal(monthlyProfitBase, window.dashBaseCurrency, window.dashRateUSD);
 
             // Update Ticker
@@ -999,9 +1006,12 @@
             Chart.defaults.font.family = "'Tajawal', sans-serif";
             Chart.defaults.font.size = 11;
 
-            // 1. Cashflow Chart (Dynamic Weekly) using grandTotal/totalAmount
-            const sReceipts = JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || [];
-            const sPayments = JSON.parse(localStorage.getItem('erp_single_payments_v1')) || [];
+            // 1. Cashflow Chart (Dynamic Weekly) with voucher deduplication & tenant isolation
+            const _rdChart = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const tRaw = tid ? localStorage.getItem('tenant_' + tid + '_' + k) : null; const raw = tRaw !== null ? tRaw : (localStorage.getItem(k) || '[]'); const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch (_) { return []; } };
+            const _dedupChart = list => { const s = new Set(); return list.filter(v => { const id = String(v.voucherNo || v.id || ''); if (!id) return true; if (s.has(id)) return false; s.add(id); return true; }); };
+            const sReceipts = _dedupChart([..._rdChart('erp_receipts_v1'), ..._rdChart('erp_single_receipts_v1')]);
+            const sPayments = _dedupChart([..._rdChart('erp_payments_v1'), ..._rdChart('erp_single_payments_v1')]);
+            const purchasesAll = _rdChart('erp_purchase_invoices_v1').filter(x => !x.isGRN && !x.isAdjustment && !x.wasSplit && !['draft','preliminary','cancelled','void'].includes(String(x.status||'').toLowerCase()));
             
             let daysLabels = [];
             let receiptsData = [0,0,0,0,0,0,0];
@@ -1016,12 +1026,11 @@
                 
                 const dStr = d.toISOString().split('T')[0];
                 
-                let dayReceipts = sReceipts.filter(r => (r.date || '').startsWith(dStr) && !r.deleted).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-                let cashSales = data.invoices.filter(inv => (inv.date || '').startsWith(dStr) && inv.paymentMethod !== 'credit' && !inv.deleted).reduce((sum, inv) => sum + (Number(inv.grandTotal) || Number(inv.totalAmount) || 0), 0);
+                let dayReceipts = sReceipts.filter(r => (r.date || '').startsWith(dStr)).reduce((sum, r) => sum + (Number(r.amountSDG ?? r.amount) || 0), 0);
+                let cashSales = data.invoices.filter(inv => (inv.date || '').startsWith(dStr) && !inv.isReturn).reduce((sum, inv) => sum + (Number(inv.paidAmount ?? (inv.paymentMethod !== 'credit' ? (inv.grandTotal || inv.totalAmount) : 0)) || 0), 0);
                 
-                let dayPayments = sPayments.filter(p => (p.date || '').startsWith(dStr) && !p.deleted).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-                const purchases = (JSON.parse(localStorage.getItem('erp_purchase_invoices_v1')) || []).filter(x => !x.deleted);
-                let cashPurchases = purchases.filter(inv => (inv.date || '').startsWith(dStr) && inv.paymentMethod !== 'credit').reduce((sum, inv) => sum + (Number(inv.grandTotal) || Number(inv.totalAmount) || 0), 0);
+                let dayPayments = sPayments.filter(p => (p.date || '').startsWith(dStr)).reduce((sum, p) => sum + (Number(p.amountSDG ?? p.amount) || 0), 0);
+                let cashPurchases = purchasesAll.filter(inv => (inv.date || '').startsWith(dStr) && !inv.isReturn).reduce((sum, inv) => sum + (Number(inv.paidAmount ?? (inv.paymentMethod !== 'credit' ? (inv.grandTotal || inv.totalAmount) : 0)) || 0), 0);
 
                 receiptsData[6-i] = convertDashVal(dayReceipts + cashSales, window.dashBaseCurrency, window.dashRateUSD);
                 paymentsData[6-i] = convertDashVal(dayPayments + cashPurchases, window.dashBaseCurrency, window.dashRateUSD);
@@ -1089,11 +1098,14 @@
                 options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, padding: 10, font: {family: "'Tajawal'", size: 11} } }, tooltip: { callbacks: { label: function(context) { return ' ' + context.label + ': ' + context.raw.toLocaleString() + ' SDG'; } } } } }
             });
 
-            // 3. Inventory Radar (Dynamic - Lowest Stock Items)
+            // 3. Inventory Radar (Dynamic - Lowest Stock Items, supports stock object & erp_inventory_v1)
             function getItemActualStock(itemId) {
-                return inventory
-                    .filter(inv => inv.itemId === itemId && inv.warehouse !== 'PENDING_RECEIPT')
-                    .reduce((sum, inv) => sum + (Number(inv.qty) || 0), 0);
+                const itObj = data.items.find(i => i.id === itemId);
+                if (itObj && itObj.stock && typeof itObj.stock === 'object' && !Array.isArray(itObj.stock)) {
+                    return Object.entries(itObj.stock).reduce((s, [w, q]) => String(w).toUpperCase() === 'PENDING_RECEIPT' ? s : s + (Number(q) || 0), 0);
+                }
+                const fromInv = inventory.filter(inv => inv.itemId === itemId && inv.warehouse !== 'PENDING_RECEIPT').reduce((sum, inv) => sum + (Number(inv.qty) || 0), 0);
+                return fromInv !== 0 ? fromInv : (Number(itObj?.currentStock ?? itObj?.quantity ?? itObj?.qty ?? itObj?.stock ?? 0) || 0);
             }
             
             let radarItemsList = [...data.items].map(i => {

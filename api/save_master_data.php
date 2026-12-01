@@ -65,6 +65,7 @@ if ($__isLocalMasterEnv && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && $__
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../db_bridge.php';
 require_once __DIR__ . '/check_entity_usage.php';
+require_once __DIR__ . '/erp_governance_lib.php';
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 
@@ -97,6 +98,40 @@ if (!$input || !$type) {
     exit;
 }
 
+// Server-Side RBAC Guard: protect user/role administration & critical deletions from non-admin users
+$__adminOnlyMasterTypes = ['save_user', 'save_employee', 'users', 'users_bulk', 'employees_bulk', 'delete_user', 'delete_employee', 'toggle_user_status', 'update_user_status', 'delete_account'];
+$__deleteMasterTypes = ['delete_item', 'delete_warehouse', 'delete_customer', 'delete_supplier', 'delete_bank', 'delete_safe', 'delete_unit', 'delete_cost_center', 'delete_category'];
+if (in_array($type, $__adminOnlyMasterTypes, true) || in_array($type, $__deleteMasterTypes, true)) {
+    $__rbacActor = resolveAuthenticatedErpActor($pdo, (int)$tenant_id);
+    if (!empty($__rbacActor['authenticated']) && empty($__rbacActor['is_admin'])) {
+        if (in_array($type, $__adminOnlyMasterTypes, true)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'rbac_denied' => true, 'error' => 'صلاحية مدير النظام مطلوبة لإدارة المستخدمين والصلاحيات وشجرة الحسابات.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        // Check granular delete permission if stored on user record
+        $__canDel = false;
+        try {
+            $stP = $pdo->prepare("SELECT data FROM users WHERE tenant_id = ? AND LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1");
+            $stP->execute([$tenant_id, (string)$__rbacActor['actor']]);
+            $uDat = json_decode((string)$stP->fetchColumn(), true) ?: [];
+            $perms = $uDat['permissions'] ?? [];
+            if (is_array($perms) && (!empty($perms['master_data']['delete']) || !empty($perms['all']['delete']))) {
+                $__canDel = true;
+            }
+        } catch (Throwable $eP) {}
+        if (!$__canDel) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'rbac_denied' => true, 'error' => 'غير مصرح بحذف البيانات الأساسية — الصلاحية محجوبة خادمياً.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    } elseif (empty($__rbacActor['authenticated']) && !$__isLocalMasterEnv && in_array($type, $__adminOnlyMasterTypes, true)) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized: Admin authentication required'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
 $data = $input['data'] ?? $input['customer'] ?? null;
 
 function normalizeArabicNameStrict($str) {
@@ -126,6 +161,27 @@ function isDuplicateNameDB($pdo, $tenant_id, $table, $name, $currentId) {
         if ($rowName !== '' && normalizeArabicNameStrict($rowName) === $normTarget) return true;
     }
     return false;
+}
+
+function deleteEntityByTenantSafe(PDO $pdo, string $table, int $tenant_id, string $strId, string $name = '', string $extraCol = ''): int {
+    $conds = ["frontend_id = ?", "JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?"];
+    $params = [$tenant_id, $strId, $strId];
+    if ($strId !== '' && ctype_digit($strId)) {
+        $conds[] = "id = ?";
+        $params[] = (int)$strId;
+    }
+    if ($extraCol !== '' && $name !== '') {
+        $conds[] = "`$extraCol` = ?";
+        $params[] = $name;
+    }
+    if ($name !== '') {
+        $conds[] = "JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?";
+        $params[] = $name;
+    }
+    $sql = "DELETE FROM `$table` WHERE tenant_id = ? AND (" . implode(' OR ', $conds) . ")";
+    $st = $pdo->prepare($sql);
+    $st->execute($params);
+    return $st->rowCount();
 }
 
 try {
@@ -330,10 +386,8 @@ try {
                     exit;
                 }
 
-                // Hard delete from database
-                $numItemId = ctype_digit($itemId) ? (int)$itemId : -1;
-                $stmtDel = $pdo->prepare("DELETE FROM items WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $itemId, $numItemId, $itemName, $itemId]);
+                // Hard delete from database (strict-mode safe without nonexistent search_name)
+                deleteEntityByTenantSafe($pdo, 'items', (int)$tenant_id, $itemId, $itemName);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -645,10 +699,8 @@ try {
                     exit;
                 }
 
-                // Hard delete from database
-                $numCustId = ctype_digit($cId) ? (int)$cId : -1;
-                $stmtDel = $pdo->prepare("DELETE FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                $stmtDel->execute([$tenant_id, $cId, $numCustId, $cName, $cId]);
+                // Hard delete from database (strict-mode safe without nonexistent search_name)
+                deleteEntityByTenantSafe($pdo, 'customers', (int)$tenant_id, $cId, $cName);
                 if ($pdo instanceof PDO && $pdo->inTransaction()) { $pdo->commit(); }
 
                 echo json_encode([
@@ -1416,6 +1468,18 @@ try {
                         echo json_encode(['success' => false, 'can_delete' => false, 'error' => 'لا يمكن حذف حساب لديه رصيد مالي نشط.'], JSON_UNESCAPED_UNICODE);
                         exit;
                     }
+                    // Block deleting accounts that have historical GL or journal entries even if net balance is 0
+                    $aCodeChk = trim((string)($ad['code'] ?? ($data['code'] ?? '')));
+                    $aNameChk = trim((string)($ad['name'] ?? $aName));
+                    try {
+                        $stGl = $pdo->prepare("SELECT COUNT(*) FROM gl_entries WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.accountId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.accountCode')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.accountName')) = ?)");
+                        $stGl->execute([$tenant_id, $aId, $aCodeChk, $aNameChk]);
+                        if ((int)$stGl->fetchColumn() > 0) {
+                            http_response_code(400);
+                            echo json_encode(['success' => false, 'can_delete' => false, 'error' => 'لا يمكن حذف هذا الحساب لوجود قيود يومية/أستاذ تاريخية مسجلة عليه في النظام.'], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    } catch (Throwable $eGl) {}
                     $pdo->prepare("DELETE FROM accounts WHERE id = ? AND tenant_id = ?")->execute([$aRow['id'], $tenant_id]);
                 }
                 if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();

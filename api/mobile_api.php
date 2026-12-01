@@ -17,6 +17,9 @@ if (file_exists(__DIR__ . '/db.php')) {
 if (file_exists(__DIR__ . '/../db_bridge.php')) {
     require_once __DIR__ . '/../db_bridge.php';
 }
+if (file_exists(__DIR__ . '/../mobile_auth_guard.php')) {
+    require_once __DIR__ . '/../mobile_auth_guard.php';
+}
 if (!isset($pdo) || !$pdo) {
     $pdo = new PDO("mysql:host=127.0.0.1;dbname=magaees;charset=utf8mb4", "root", "", [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -24,15 +27,17 @@ if (!isset($pdo) || !$pdo) {
     ]);
 }
 
-if (session_status() === PHP_SESSION_ACTIVE) {
-    session_write_close();
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    @session_start(['read_and_close' => true]);
+} elseif (session_status() === PHP_SESSION_ACTIVE) {
+    @session_write_close();
 }
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Tenant-Id');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Tenant-Id, X-Auth-Token');
 
 $reqMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($reqMethod === 'OPTIONS') {
@@ -43,49 +48,90 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     ob_start('ob_gzhandler');
 }
 
-// 1. Determine Tenant ID with automatic verification against active Laptop DB (tenant 12)
-$tenant_id = null;
-if (!empty($_SERVER['HTTP_X_TENANT_ID'])) {
-    $tenant_id = (int)$_SERVER['HTTP_X_TENANT_ID'];
-} elseif (!empty($_GET['tenant_id'])) {
-    $tenant_id = (int)$_GET['tenant_id'];
-} elseif (!empty($_COOKIE['currentTenantId'])) {
-    $tenant_id = (int)$_COOKIE['currentTenantId'];
+// 1. Strict Authentication & Tenant Isolation (MGD1. HMAC / users.token / PHP Session) — NEVER fallback to Tenant #12
+$tenant_id = 0;
+$authUser = null;
+$rawBodyCache = ($reqMethod === 'POST') ? (string)file_get_contents('php://input') : '';
+$parsedBodyCache = $rawBodyCache !== '' ? json_decode($rawBodyCache, true) : null;
+
+$authToken = '';
+$authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+if (preg_match('/Bearer\s+(\S+)/i', $authHeader, $mAuth)) {
+    $authToken = trim($mAuth[1]);
+} elseif (!empty($_SERVER['HTTP_X_AUTH_TOKEN'])) {
+    $authToken = trim((string)$_SERVER['HTTP_X_AUTH_TOKEN']);
+} elseif (!empty($_COOKIE['saas_token'])) {
+    $authToken = trim((string)$_COOKIE['saas_token']);
+} elseif (!empty($_COOKIE['authToken'])) {
+    $authToken = trim((string)$_COOKIE['authToken']);
+} elseif (!empty($_COOKIE['mg_device_auth'])) {
+    $authToken = trim((string)$_COOKIE['mg_device_auth']);
+} elseif (!empty($_GET['token'])) {
+    $authToken = trim((string)$_GET['token']);
+} elseif (is_array($parsedBodyCache) && !empty($parsedBodyCache['auth_token'])) {
+    $authToken = trim((string)$parsedBodyCache['auth_token']);
 }
 
-$authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-$token = trim(str_replace('Bearer', '', $authHeader));
-if (!empty($token) && empty($tenant_id)) {
+// A. Verify MGD1. HMAC device token + DB active check
+if ($authToken !== '' && strpos($authToken, 'MGD1.') === 0 && function_exists('mg_verify_device_token')) {
+    $vDev = mg_verify_device_token($authToken);
+    if ($vDev && function_exists('mg_verify_device_user_in_db')) {
+        $vDev = mg_verify_device_user_in_db($pdo, $vDev);
+    }
+    if ($vDev && !empty($vDev['tenant_id'])) {
+        $authUser = $vDev;
+        $tenant_id = (int)$vDev['tenant_id'];
+    }
+}
+
+// B. Verify users.token in DB (must be active & not deleted/expired)
+if ($tenant_id <= 0 && $authToken !== '' && strpos($authToken, 'MGD1.') !== 0 && strpos($authToken, 'offline_token_') !== 0) {
     try {
-        $stmtAuth = $pdo->prepare('SELECT tenant_id FROM users WHERE token = ? LIMIT 1');
-        $stmtAuth->execute([$token]);
-        $t = $stmtAuth->fetchColumn();
-        if ($t) { $tenant_id = (int)$t; }
+        $stmtAuth = $pdo->prepare("SELECT id, tenant_id, username, role, status, is_deleted FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (is_deleted = 0 OR is_deleted IS NULL) AND (status IS NULL OR LOWER(status) NOT IN ('inactive','suspended','disabled','deleted','blocked')) LIMIT 1");
+        $stmtAuth->execute([$authToken]);
+        $uRow = $stmtAuth->fetch(PDO::FETCH_ASSOC);
+        if ($uRow && !empty($uRow['tenant_id'])) {
+            $tenant_id = (int)$uRow['tenant_id'];
+            $authUser = ['id' => (int)$uRow['id'], 'tenant_id' => $tenant_id, 'username' => (string)$uRow['username'], 'role' => (string)($uRow['role'] ?? 'user')];
+        }
     } catch (Exception $e) {}
 }
 
-// Verify that the requested tenant actually has data; if empty (e.g. old default '2'), switch to active Laptop tenant (12)
-try {
-    $hasData = false;
-    if (!empty($tenant_id)) {
-        $stmtChk = $pdo->prepare("SELECT (SELECT COUNT(*) FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)) + (SELECT COUNT(*) FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))");
-        $stmtChk->execute([$tenant_id, $tenant_id]);
-        $hasData = ((int)$stmtChk->fetchColumn() > 0);
+// C. Verify authenticated PHP Session
+if ($tenant_id <= 0 && !empty($_SESSION['mg_tenant_id']) && (int)$_SESSION['mg_tenant_id'] > 0) {
+    $tenant_id = (int)$_SESSION['mg_tenant_id'];
+    $authUser = ['id' => (int)($_SESSION['mg_user_id'] ?? 0), 'tenant_id' => $tenant_id, 'username' => (string)($_SESSION['user']['username'] ?? 'session_user'), 'role' => (string)($_SESSION['user']['role'] ?? 'user')];
+} elseif ($tenant_id <= 0 && !empty($_SESSION['user']['tenant_id']) && (int)$_SESSION['user']['tenant_id'] > 0) {
+    $tenant_id = (int)$_SESSION['user']['tenant_id'];
+    $authUser = ['id' => (int)($_SESSION['user']['id'] ?? 0), 'tenant_id' => $tenant_id, 'username' => (string)($_SESSION['user']['username'] ?? 'session_user'), 'role' => (string)($_SESSION['user']['role'] ?? 'user')];
+}
+
+// D. Secondary mg_device_auth cookie check if header token was stale
+if ($tenant_id <= 0 && !empty($_COOKIE['mg_device_auth']) && $_COOKIE['mg_device_auth'] !== $authToken && function_exists('mg_verify_device_token')) {
+    $vDev2 = mg_verify_device_token((string)$_COOKIE['mg_device_auth']);
+    if ($vDev2 && function_exists('mg_verify_device_user_in_db')) {
+        $vDev2 = mg_verify_device_user_in_db($pdo, $vDev2);
     }
-    if (!$hasData) {
-        $bestTenant = $pdo->query("SELECT tenant_id FROM sales_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) GROUP BY tenant_id ORDER BY COUNT(*) DESC LIMIT 1")->fetchColumn();
-        $tenant_id = $bestTenant ? (int)$bestTenant : 12;
+    if ($vDev2 && !empty($vDev2['tenant_id'])) {
+        $authUser = $vDev2;
+        $tenant_id = (int)$vDev2['tenant_id'];
     }
-} catch (Exception $e) {
-    $tenant_id = 12;
+}
+
+// E. CLI maintenance support only
+if ($tenant_id <= 0 && php_sapi_name() === 'cli') {
+    $tenant_id = !empty($_GET['tenant_id']) ? (int)$_GET['tenant_id'] : 12;
+}
+
+if ($tenant_id <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'auth_required' => true, 'error' => 'غير مصرح: يرجى تسجيل الدخول بحساب صالح للمتابعة'], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 $action = $_GET['action'] ?? ($_POST['action'] ?? '');
-if (empty($action) && $reqMethod === 'POST') {
-    $rawInput = json_decode(file_get_contents('php://input'), true);
-    if (!empty($rawInput['action'])) {
-        $action = $rawInput['action'];
-    }
+if (empty($action) && $reqMethod === 'POST' && is_array($parsedBodyCache) && !empty($parsedBodyCache['action'])) {
+    $action = $parsedBodyCache['action'];
 }
 
 /**
@@ -193,15 +239,59 @@ try {
                 }
             } catch (Exception $e) {}
 
-            // Pre-collect movements per partner name/id from invoices & vouchers for UnifiedStatementEngine
-            $accountMovements = [];
-            $addMovement = function($keyName, $mov) use (&$accountMovements) {
+            // Pre-collect movements per partner ID (primary) and name (fallback) without 25-row truncation
+            $accountMovementsById = [];
+            $accountMovementsByName = [];
+            $addMovement = function($keyName, $mov, $partyId = '') use (&$accountMovementsById, &$accountMovementsByName) {
+                $pid = trim((string)$partyId);
                 $k = trim((string)$keyName);
-                if ($k === '') return;
-                if (!isset($accountMovements[$k])) $accountMovements[$k] = [];
-                if (count($accountMovements[$k]) < 25) {
-                    $accountMovements[$k][] = $mov;
+                if ($pid !== '') {
+                    if (!isset($accountMovementsById[$pid])) $accountMovementsById[$pid] = [];
+                    $accountMovementsById[$pid][] = $mov;
                 }
+                if ($k !== '') {
+                    if (!isset($accountMovementsByName[$k])) $accountMovementsByName[$k] = [];
+                    $accountMovementsByName[$k][] = $mov;
+                }
+            };
+            $resolvePartyMovements = function($partyId, $numericId, $partyName, $openingBalSdg, $currency, $rateUsd) use (&$accountMovementsById, &$accountMovementsByName) {
+                $movs = [];
+                $seen = [];
+                $appendUnique = function($list) use (&$movs, &$seen) {
+                    foreach ($list as $m) {
+                        $sig = ($m['type'] ?? '') . '|' . ($m['ref'] ?? '') . '|' . ($m['date'] ?? '') . '|' . ($m['debitUsd'] ?? 0) . '|' . ($m['creditUsd'] ?? 0);
+                        if (!isset($seen[$sig])) {
+                            $seen[$sig] = true;
+                            $movs[] = $m;
+                        }
+                    }
+                };
+                $pid = trim((string)$partyId);
+                $nid = trim((string)$numericId);
+                if ($pid !== '' && !empty($accountMovementsById[$pid])) {
+                    $appendUnique($accountMovementsById[$pid]);
+                }
+                if ($nid !== '' && $nid !== $pid && !empty($accountMovementsById[$nid])) {
+                    $appendUnique($accountMovementsById[$nid]);
+                }
+                $pname = trim((string)$partyName);
+                if ($pname !== '' && !empty($accountMovementsByName[$pname])) {
+                    $appendUnique($accountMovementsByName[$pname]);
+                }
+                if (abs((float)$openingBalSdg) > 0.001) {
+                    $opNorm = normalizeEntityBalance($openingBalSdg, $currency, $rateUsd);
+                    array_unshift($movs, [
+                        'date' => '0000-00-00',
+                        'ref' => 'OPENING',
+                        'type' => 'opening',
+                        'typeLabel' => 'رصيد افتتاحي',
+                        'desc' => 'الرصيد الافتتاحي للحساب',
+                        'debitUsd' => $opNorm['usd'] > 0 ? abs($opNorm['usd']) : 0,
+                        'creditUsd' => $opNorm['usd'] < 0 ? abs($opNorm['usd']) : 0,
+                        'amountSdg' => abs($opNorm['sdg'])
+                    ]);
+                }
+                return $movs;
             };
 
             // 3. Scan Real Sales Invoices (فواتير المبيعات الحقيقية)
@@ -214,12 +304,23 @@ try {
             $prevMonthSalesSdg = 0.0;
             $weekSalesSdg = 0.0;
             $prevWeekSalesSdg = 0.0;
+            $curYearSalesSdg = 0.0;
+            $prevYearSalesSdg = 0.0;
+            $todayCogsSdg = 0.0;
+            $weekCogsSdg = 0.0;
+            $prevWeekCogsSdg = 0.0;
+            $monthCogsSdg = 0.0;
+            $prevMonthCogsSdg = 0.0;
+            $curYearCogsSdg = 0.0;
+            $prevYearCogsSdg = 0.0;
             $recentTransactions = [];
             $salesInvoicesList = [];
 
             $todayStr = date('Y-m-d');
             $curMonthPrefix = date('Y-m');
             $prevMonthPrefix = date('Y-m', strtotime('-1 month'));
+            $curYearPrefix = date('Y');
+            $prevYearPrefix = (string)((int)date('Y') - 1);
             $weekAgoTs = strtotime('-7 days');
             $twoWeeksAgoTs = strtotime('-14 days');
             $latestActiveSaleDate = $todayStr;
@@ -260,29 +361,52 @@ try {
 
                     $invDate = substr((string)($invData['date'] ?? $inv['created_at']), 0, 10);
                     $invTs = strtotime($invDate ?: $inv['created_at']);
+                    $custIdInv = trim((string)($invData['customerId'] ?? ($invData['customer_id'] ?? '')));
                     $custName = trim((string)($invData['customerName'] ?? ($invData['customer_name'] ?? 'عميل نقدي')));
                     $invNo = trim((string)($inv['invoice_no'] ?: ($invData['invoiceNo'] ?? ($invData['id'] ?? ('INV-' . $inv['id'])))));
                     $payMethod = strtolower(trim((string)($invData['paymentMethod'] ?? 'cash')));
                     $paidAmt = (float)($invData['paidAmount'] ?? ($payMethod === 'credit' || $payMethod === 'آجل' ? 0 : $total));
                     $usdVal = round($total / max(1, $currencyRateUSD), 2);
 
+                    // Compute real COGS from invoice data if recorded
+                    $invCogs = (float)($invData['totalCost'] ?? ($invData['cogs'] ?? 0));
+                    if ($invCogs <= 0 && !empty($invData['items']) && is_array($invData['items'])) {
+                        foreach ($invData['items'] as $itC) {
+                            $qC = (float)($itC['qty'] ?? ($itC['quantity'] ?? 0));
+                            $cC = (float)($itC['costPrice'] ?? ($itC['cost'] ?? ($itC['purchasePrice'] ?? 0)));
+                            if ($qC > 0 && $cC > 0) $invCogs += ($qC * $cC);
+                        }
+                    }
+
                     if ($invDate === $todayStr || $invDate === $latestActiveSaleDate) {
                         $todaySalesSdg += $total;
+                        $todayCogsSdg += $invCogs;
                         $todayCashSalesSdg += ($paidAmt > 0 ? $paidAmt : ($payMethod !== 'credit' && $payMethod !== 'آجل' ? $total : 0));
                         $todaySalesCount++;
                     }
                     if (strpos($invDate, $curMonthPrefix) === 0 || strpos($invDate, $activePulseMonth) === 0) {
                         $monthSalesSdg += $total;
+                        $monthCogsSdg += $invCogs;
                     } elseif (strpos($invDate, $prevMonthPrefix) === 0) {
                         $prevMonthSalesSdg += $total;
+                        $prevMonthCogsSdg += $invCogs;
+                    }
+                    if (strpos($invDate, $curYearPrefix) === 0) {
+                        $curYearSalesSdg += $total;
+                        $curYearCogsSdg += $invCogs;
+                    } elseif (strpos($invDate, $prevYearPrefix) === 0) {
+                        $prevYearSalesSdg += $total;
+                        $prevYearCogsSdg += $invCogs;
                     }
                     if ($invTs >= $weekAgoTs) {
                         $weekSalesSdg += $total;
+                        $weekCogsSdg += $invCogs;
                     } elseif ($invTs >= $twoWeeksAgoTs && $invTs < $weekAgoTs) {
                         $prevWeekSalesSdg += $total;
+                        $prevWeekCogsSdg += $invCogs;
                     }
 
-                    // Attach movement to customer statement
+                    // Attach movement to customer statement (customerId first, then name)
                     if ($total > 0) {
                         $itemsDesc = '';
                         if (!empty($invData['items']) && is_array($invData['items'])) {
@@ -300,7 +424,7 @@ try {
                             'debitUsd' => $usdVal,
                             'creditUsd' => round($paidAmt / max(1, $currencyRateUSD), 2),
                             'amountSdg' => $total
-                        ]);
+                        ], $custIdInv);
                     }
 
                     if (count($salesInvoicesList) < 40 && $total > 0) {
@@ -360,6 +484,7 @@ try {
                     $purchasesTotalSdg += $total;
 
                     $pDate = substr((string)($pData['date'] ?? $pur['created_at']), 0, 10);
+                    $suppIdPur = trim((string)($pData['supplierId'] ?? ($pData['supplier_id'] ?? '')));
                     $suppName = trim((string)($pData['supplierName'] ?? ($pData['supplier_name'] ?? 'مورد عام')));
                     $usdVal = round($total / max(1, $currencyRateUSD), 2);
 
@@ -380,7 +505,7 @@ try {
                             'debitUsd' => 0,
                             'creditUsd' => $usdVal,
                             'amountSdg' => $total
-                        ]);
+                        ], $suppIdPur);
                     }
 
                     if (count($purchaseInvoicesList) < 30 && $total > 0) {
@@ -441,6 +566,7 @@ try {
                         $todayCollectionsSdg += $amtSdg;
                     }
 
+                    $partyIdRec = trim((string)($rData['customerId'] ?? ($rData['customer_id'] ?? ($rData['fromAccountId'] ?? ($rData['accountId'] ?? '')))));
                     $party = trim((string)($rData['customerName'] ?? ($rData['from'] ?? ($rData['accountName'] ?? ($rData['partyName'] ?? 'عميل')))));
                     $vNo = trim((string)($rData['voucherNo'] ?? ($rData['id'] ?? ('RV-' . $rec['id']))));
                     $method = strtolower((string)($rData['paymentMethod'] ?? ($rData['method'] ?? 'cash')));
@@ -454,7 +580,7 @@ try {
                         'debitUsd' => 0,
                         'creditUsd' => $amtUsd,
                         'amountSdg' => $amtSdg
-                    ]);
+                    ], $partyIdRec);
 
                     if (strpos($method, 'check') !== false || strpos($method, 'cheque') !== false || strpos($method, 'شيك') !== false || !empty($rData['chequeNo']) || !empty($rData['checkNo'])) {
                         $chequesPortfolio[] = [
@@ -494,7 +620,12 @@ try {
             $paymentsCount = 0;
             $paymentsTotalSdg = 0.0;
             $todayExpensesSdg = 0.0;
+            $weekExpensesSdg = 0.0;
+            $prevWeekExpensesSdg = 0.0;
             $monthExpensesSdg = 0.0;
+            $prevMonthExpensesSdg = 0.0;
+            $curYearExpensesSdg = 0.0;
+            $prevYearExpensesSdg = 0.0;
 
             try {
                 $stmtPay = $pdo->prepare("SELECT id, data, created_at FROM single_payments WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
@@ -502,37 +633,150 @@ try {
                 while ($pay = $stmtPay->fetch(PDO::FETCH_ASSOC)) {
                     $pData = !empty($pay['data']) ? json_decode($pay['data'], true) : [];
                     if (!empty($pData['deleted']) || !empty($pData['isDeleted'])) continue;
-                    $amt = (float)($pData['amount'] ?? ($pData['totalAmount'] ?? ($pData['total'] ?? 0)));
-                    if ($amt <= 0 || $amt > 500000000) continue; // ignore corrupted test numbers
+                    $amt = (float)($pData['amountSdg'] ?? ($pData['amountLocal'] ?? ($pData['amount'] ?? ($pData['totalAmount'] ?? ($pData['total'] ?? 0)))));
+                    if ($amt <= 0 || $amt > 500000000000) continue;
 
                     $cur = strtoupper((string)($pData['currency'] ?? 'SDG'));
-                    $amtSdg = ($cur === 'USD' && $amt <= 50000) ? ($amt * $currencyRateUSD) : $amt;
+                    $amtSdg = (!isset($pData['amountSdg']) && !isset($pData['amountLocal']) && $cur === 'USD' && $amt <= 50000) ? ($amt * $currencyRateUSD) : $amt;
                     $amtUsd = round($amtSdg / max(1, $currencyRateUSD), 2);
 
                     $paymentsCount++;
                     $paymentsTotalSdg += $amtSdg;
 
                     $pDate = substr((string)($pData['date'] ?? $pay['created_at']), 0, 10);
+                    $pTs = strtotime($pDate ?: $pay['created_at']);
                     if ($pDate === $todayStr || $pDate === $latestActiveSaleDate) {
                         $todayExpensesSdg += $amtSdg;
                     }
                     if (strpos($pDate, $curMonthPrefix) === 0 || strpos($pDate, $activePulseMonth) === 0) {
                         $monthExpensesSdg += $amtSdg;
+                    } elseif (strpos($pDate, $prevMonthPrefix) === 0) {
+                        $prevMonthExpensesSdg += $amtSdg;
+                    }
+                    if (strpos($pDate, $curYearPrefix) === 0) {
+                        $curYearExpensesSdg += $amtSdg;
+                    } elseif (strpos($pDate, $prevYearPrefix) === 0) {
+                        $prevYearExpensesSdg += $amtSdg;
+                    }
+                    if ($pTs >= $weekAgoTs) {
+                        $weekExpensesSdg += $amtSdg;
+                    } elseif ($pTs >= $twoWeeksAgoTs && $pTs < $weekAgoTs) {
+                        $prevWeekExpensesSdg += $amtSdg;
                     }
 
-                    $beneficiary = trim((string)($pData['beneficiaryName'] ?? ($pData['to'] ?? ($pData['supplierName'] ?? ($pData['accountName'] ?? 'منصرف تشغيلي')))));
+                    $toPartyId = trim((string)($pData['toAccountId'] ?? ($pData['supplierId'] ?? ($pData['beneficiaryId'] ?? ''))));
+                    $beneficiary = trim((string)($pData['beneficiaryName'] ?? ($pData['toAccount'] ?? ($pData['to'] ?? ($pData['supplierName'] ?? ($pData['accountName'] ?? 'منصرف تشغيلي'))))));
+                    $fromPartyId = trim((string)($pData['fromAccountId'] ?? ($pData['customerId'] ?? '')));
+                    $fromPartyName = trim((string)($pData['fromAccount'] ?? ($pData['from'] ?? '')));
                     $vNo = trim((string)($pData['voucherNo'] ?? ($pData['id'] ?? ('PV-' . $pay['id']))));
+                    $descText = $pData['notes'] ?? ($pData['description'] ?? ($pData['statement'] ?? ('سند مالي #' . $vNo)));
 
                     $addMovement($beneficiary, [
                         'date' => $pDate ?: date('Y-m-d', strtotime($pay['created_at'])),
                         'ref' => $vNo,
                         'type' => 'payment',
-                        'typeLabel' => 'سند صرف',
-                        'desc' => $pData['notes'] ?? ($pData['description'] ?? ('سند صرف #' . $vNo)),
+                        'typeLabel' => 'سند صرف/تحويل',
+                        'desc' => $descText,
                         'debitUsd' => $amtUsd,
                         'creditUsd' => 0,
                         'amountSdg' => $amtSdg
-                    ]);
+                    ], $toPartyId);
+
+                    if ($fromPartyId !== '' || ($fromPartyName !== '' && $fromPartyName !== $beneficiary)) {
+                        $addMovement($fromPartyName, [
+                            'date' => $pDate ?: date('Y-m-d', strtotime($pay['created_at'])),
+                            'ref' => $vNo,
+                            'type' => 'receipt',
+                            'typeLabel' => 'تحويل/دفع من الحساب',
+                            'desc' => $descText,
+                            'debitUsd' => 0,
+                            'creditUsd' => $amtUsd,
+                            'amountSdg' => $amtSdg
+                        ], $fromPartyId);
+                    }
+                }
+            } catch (Exception $e) {}
+
+            // 6.1 Scan Journal Vouchers (قيود اليومية لكشف الحساب الكامل)
+            try {
+                $stmtJv = $pdo->prepare("SELECT id, data, created_at FROM journal_vouchers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+                $stmtJv->execute([$tenant_id]);
+                while ($jv = $stmtJv->fetch(PDO::FETCH_ASSOC)) {
+                    $jData = !empty($jv['data']) ? json_decode($jv['data'], true) : [];
+                    if (!empty($jData['deleted']) || !empty($jData['isDeleted'])) continue;
+                    $jvNo = trim((string)($jData['jvNo'] ?? ($jData['voucherNo'] ?? ($jData['id'] ?? ('JV-' . $jv['id'])))));
+                    $jvDate = substr((string)($jData['date'] ?? $jv['created_at']), 0, 10);
+                    $lines = $jData['lines'] ?? ($jData['entries'] ?? []);
+                    if (!is_array($lines)) continue;
+                    foreach ($lines as $ln) {
+                        if (!is_array($ln)) continue;
+                        $dr = (float)($ln['debit'] ?? ($ln['debitSdg'] ?? 0));
+                        $cr = (float)($ln['credit'] ?? ($ln['creditSdg'] ?? 0));
+                        if ($dr <= 0 && $cr <= 0) continue;
+                        $lnPid = trim((string)($ln['partyId'] ?? ($ln['customerId'] ?? ($ln['supplierId'] ?? ($ln['accountId'] ?? '')))));
+                        $lnName = trim((string)($ln['partyName'] ?? ($ln['accountName'] ?? ($ln['account'] ?? ''))));
+                        if ($lnPid === '' && $lnName === '') continue;
+                        $addMovement($lnName, [
+                            'date' => $jvDate ?: date('Y-m-d', strtotime($jv['created_at'])),
+                            'ref' => $jvNo,
+                            'type' => 'journal',
+                            'typeLabel' => 'قيد يومية',
+                            'desc' => trim((string)($ln['description'] ?? ($ln['notes'] ?? ($jData['description'] ?? ('قيد يومية #' . $jvNo))))),
+                            'debitUsd' => round($dr / max(1, $currencyRateUSD), 2),
+                            'creditUsd' => round($cr / max(1, $currencyRateUSD), 2),
+                            'amountSdg' => max($dr, $cr)
+                        ], $lnPid);
+                    }
+                }
+            } catch (Exception $e) {}
+
+            // 6.2 Scan Sales Returns & Purchase Returns (المرتجعات لكشف الحساب الكامل)
+            try {
+                $stmtSr = $pdo->prepare("SELECT id, data, created_at FROM sales_returns WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+                $stmtSr->execute([$tenant_id]);
+                while ($sr = $stmtSr->fetch(PDO::FETCH_ASSOC)) {
+                    $sData = !empty($sr['data']) ? json_decode($sr['data'], true) : [];
+                    if (!empty($sData['deleted']) || !empty($sData['isDeleted'])) continue;
+                    $tot = (float)($sData['grandTotal'] ?? ($sData['total'] ?? ($sData['netTotal'] ?? ($sData['amount'] ?? 0))));
+                    if ($tot <= 0) continue;
+                    $srNo = trim((string)($sData['returnNo'] ?? ($sData['invoiceNo'] ?? ($sData['id'] ?? ('SR-' . $sr['id'])))));
+                    $srDate = substr((string)($sData['date'] ?? $sr['created_at']), 0, 10);
+                    $cId = trim((string)($sData['customerId'] ?? ($sData['customer_id'] ?? '')));
+                    $cName = trim((string)($sData['customerName'] ?? ($sData['customer_name'] ?? '')));
+                    $addMovement($cName, [
+                        'date' => $srDate ?: date('Y-m-d', strtotime($sr['created_at'])),
+                        'ref' => $srNo,
+                        'type' => 'sales_return',
+                        'typeLabel' => 'مرتجع مبيعات',
+                        'desc' => $sData['notes'] ?? ('مرتجع مبيعات #' . $srNo),
+                        'debitUsd' => 0,
+                        'creditUsd' => round($tot / max(1, $currencyRateUSD), 2),
+                        'amountSdg' => $tot
+                    ], $cId);
+                }
+            } catch (Exception $e) {}
+            try {
+                $stmtPr = $pdo->prepare("SELECT id, data, created_at FROM purchase_returns WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC");
+                $stmtPr->execute([$tenant_id]);
+                while ($pr = $stmtPr->fetch(PDO::FETCH_ASSOC)) {
+                    $pData = !empty($pr['data']) ? json_decode($pr['data'], true) : [];
+                    if (!empty($pData['deleted']) || !empty($pData['isDeleted'])) continue;
+                    $tot = (float)($pData['grandTotal'] ?? ($pData['total'] ?? ($pData['netTotal'] ?? ($pData['amount'] ?? 0))));
+                    if ($tot <= 0) continue;
+                    $prNo = trim((string)($pData['returnNo'] ?? ($pData['invoiceNo'] ?? ($pData['id'] ?? ('PR-' . $pr['id'])))));
+                    $prDate = substr((string)($pData['date'] ?? $pr['created_at']), 0, 10);
+                    $sId = trim((string)($pData['supplierId'] ?? ($pData['supplier_id'] ?? '')));
+                    $sName = trim((string)($pData['supplierName'] ?? ($pData['supplier_name'] ?? '')));
+                    $addMovement($sName, [
+                        'date' => $prDate ?: date('Y-m-d', strtotime($pr['created_at'])),
+                        'ref' => $prNo,
+                        'type' => 'purchase_return',
+                        'typeLabel' => 'مرتجع مشتريات',
+                        'desc' => $pData['notes'] ?? ('مرتجع مشتريات #' . $prNo),
+                        'debitUsd' => round($tot / max(1, $currencyRateUSD), 2),
+                        'creditUsd' => 0,
+                        'amountSdg' => $tot
+                    ], $sId);
                 }
             } catch (Exception $e) {}
 
@@ -546,9 +790,10 @@ try {
             while ($row = $stmtCust->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
                 if (!empty($d['deleted'])) continue;
-                $name = trim((string)($d['name'] ?? ($row['search_name'] ?? ('عميل #' . $row['id']))));
-                $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? ($row['search_phone'] ?? ''))));
-                $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : (float)($d['openingBalance'] ?? 0);
+                $name = trim((string)($d['name'] ?? ($row['frontend_id'] ?: ('عميل #' . $row['id']))));
+                $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? '')));
+                $openingBal = (float)($d['openingBalance'] ?? ($d['opening_balance'] ?? 0));
+                $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : $openingBal;
                 $currency = $d['currency'] ?? 'SDG';
 
                 $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
@@ -563,7 +808,7 @@ try {
                 $natureClass = ($balSdg > 0) ? 'text-rose-400 bg-rose-950/60 border-rose-500/30' : (($balSdg < 0) ? 'text-cyan-400 bg-cyan-950/60 border-cyan-500/30' : 'text-slate-400 bg-slate-900 border-slate-700/40');
 
                 $custId = $row['frontend_id'] ?: ($d['id'] ?? ('CUST-' . $row['id']));
-                $movs = $accountMovements[$name] ?? [];
+                $movs = $resolvePartyMovements($custId, $row['id'], $name, $openingBal, $currency, $currencyRateUSD);
 
                 $customers[] = [
                     'id' => $custId,
@@ -626,9 +871,10 @@ try {
             while ($row = $stmtSupp->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
                 if (!empty($d['deleted'])) continue;
-                $name = trim((string)($d['name'] ?? ($row['search_name'] ?? ('مورد #' . $row['id']))));
-                $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? ($row['search_phone'] ?? ''))));
-                $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : (float)($d['openingBalance'] ?? 0);
+                $name = trim((string)($d['name'] ?? ($row['frontend_id'] ?: ('مورد #' . $row['id']))));
+                $phone = trim((string)($d['phone'] ?? ($d['whatsapp'] ?? '')));
+                $openingBal = (float)($d['openingBalance'] ?? ($d['opening_balance'] ?? 0));
+                $rawBal = isset($d['currentBalance']) ? (float)$d['currentBalance'] : $openingBal;
                 $currency = $d['currency'] ?? 'SDG';
 
                 $norm = normalizeEntityBalance($rawBal, $currency, $currencyRateUSD);
@@ -659,7 +905,7 @@ try {
                     'sdgFormatted' => number_format(abs($balSdg)) . ' ج.س',
                     'nature' => $nature,
                     'natureClass' => $natureClass,
-                    'movements' => $accountMovements[$name] ?? []
+                    'movements' => $resolvePartyMovements($suppId, $row['id'], $name, -$openingBal, $currency, $currencyRateUSD)
                 ];
             }
 
@@ -701,7 +947,7 @@ try {
                     'sdgFormatted' => number_format($balSdg) . ' ج.س',
                     'nature' => 'رصيد بنكي متاح',
                     'natureClass' => 'text-emerald-400 bg-emerald-950/60 border-emerald-500/30',
-                    'movements' => $accountMovements[$name] ?? []
+                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('BANK-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD)
                 ];
             }
 
@@ -749,7 +995,7 @@ try {
                     'sdgFormatted' => number_format($balSdg) . ' ج.س',
                     'nature' => 'نقدية بالصندوق',
                     'natureClass' => 'text-amber-400 bg-amber-950/60 border-amber-500/30',
-                    'movements' => $accountMovements[$name] ?? []
+                    'movements' => $resolvePartyMovements($row['frontend_id'] ?: ($d['id'] ?? ('SAFE-' . $row['id'])), $row['id'], $name, (float)($d['openingBalance'] ?? 0), $currency, $currencyRateUSD)
                 ];
             }
 
@@ -788,7 +1034,7 @@ try {
             while ($row = $stmtItems->fetch(PDO::FETCH_ASSOC)) {
                 $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
                 if (!empty($d['deleted'])) continue;
-                $name = trim((string)($d['name'] ?? ($row['search_name'] ?? ('صنف #' . $row['id']))));
+                $name = trim((string)($d['name'] ?? ($row['frontend_id'] ?: ('صنف #' . $row['id']))));
                 $unit = $d['unit'] ?? ($d['baseUnit'] ?? 'قطعة');
                 $price = (float)($d['price'] ?? ($d['cashPrice'] ?? ($d['sellingPrice'] ?? 0)));
                 $cost = (float)($d['costPrice'] ?? ($d['lastPurchaseCost'] ?? ($d['cost'] ?? ($price * 0.82))));
@@ -832,7 +1078,7 @@ try {
                     'id' => $row['frontend_id'] ?: ($d['id'] ?? ('ITEM-' . $row['id'])),
                     'numericId' => (int)$row['id'],
                     'name' => $name,
-                    'barcode' => $d['barcode'] ?? ($row['search_barcode'] ?? ''),
+                    'barcode' => $d['barcode'] ?? '',
                     'unit' => $unit,
                     'units' => $unitsArr,
                     'price' => $price,
@@ -842,7 +1088,7 @@ try {
                     'stock' => $stock,
                     'stockByWarehouse' => $stockByWh,
                     'stockFormatted' => number_format($stock) . ' ' . $unit,
-                    'category' => $d['category'] ?? ($row['category_val'] ?? 'عام')
+                    'category' => $d['category'] ?? 'عام'
                 ];
             }
 
@@ -892,7 +1138,35 @@ try {
             $todayCollectionsUsd = round($todayCollectionsSdg / max(1, $currencyRateUSD), 2);
             $todayPurchasesUsd = round($todayPurchasesSdg / max(1, $currencyRateUSD), 2);
             $todayExpensesUsd = round($todayExpensesSdg / max(1, $currencyRateUSD), 2);
-            $todayNetProfitUsd = round(max(0, $todaySalesUsd * 0.22 - $todayExpensesUsd), 2);
+            $todayCogsUsd = round($todayCogsSdg / max(1, $currencyRateUSD), 2);
+            $todayNetProfitUsd = round(max(0, $todaySalesUsd - $todayCogsUsd - $todayExpensesUsd), 2);
+
+            // Real period comparator calculations (WoW / MoM / YoY from real DB records — zero fabricated ratios)
+            $rateDiv = max(1, $currencyRateUSD);
+            $pctChange = function($cur, $prev) {
+                if ($prev <= 0.0001) return $cur > 0 ? 100.0 : 0.0;
+                return round((($cur - $prev) / $prev) * 100, 1);
+            };
+            $curWeekSalesUsd = round($weekSalesSdg / $rateDiv, 2);
+            $prevWeekSalesUsd = round($prevWeekSalesSdg / $rateDiv, 2);
+            $curWeekExpUsd = round($weekExpensesSdg / $rateDiv, 2);
+            $prevWeekExpUsd = round($prevWeekExpensesSdg / $rateDiv, 2);
+            $curWeekProfitUsd = round(($weekSalesSdg - $weekCogsSdg - $weekExpensesSdg) / $rateDiv, 2);
+            $prevWeekProfitUsd = round(($prevWeekSalesSdg - $prevWeekCogsSdg - $prevWeekExpensesSdg) / $rateDiv, 2);
+
+            $curMonthSalesUsd = round($monthSalesSdg / $rateDiv, 2);
+            $prevMonthSalesUsd = round($prevMonthSalesSdg / $rateDiv, 2);
+            $curMonthExpUsd = round($monthExpensesSdg / $rateDiv, 2);
+            $prevMonthExpUsd = round($prevMonthExpensesSdg / $rateDiv, 2);
+            $curMonthProfitUsd = round(($monthSalesSdg - $monthCogsSdg - $monthExpensesSdg) / $rateDiv, 2);
+            $prevMonthProfitUsd = round(($prevMonthSalesSdg - $prevMonthCogsSdg - $prevMonthExpensesSdg) / $rateDiv, 2);
+
+            $curYearSalesUsd = round($curYearSalesSdg / $rateDiv, 2);
+            $prevYearSalesUsd = round($prevYearSalesSdg / $rateDiv, 2);
+            $curYearExpUsd = round($curYearExpensesSdg / $rateDiv, 2);
+            $prevYearExpUsd = round($prevYearExpensesSdg / $rateDiv, 2);
+            $curYearProfitUsd = round(($curYearSalesSdg - $curYearCogsSdg - $curYearExpensesSdg) / $rateDiv, 2);
+            $prevYearProfitUsd = round(($prevYearSalesSdg - $prevYearCogsSdg - $prevYearExpensesSdg) / $rateDiv, 2);
 
             $dailyInflowUsd = $todayCashSalesUsd + $todayCollectionsUsd;
             $dailyOutflowUsd = $todayPurchasesUsd + $todayExpensesUsd;
@@ -1028,23 +1302,41 @@ try {
                     'banksUsd' => $effectiveBankUsd
                 ],
                 'comparator' => [
-                    'todaySalesUsd' => max(1, $todaySalesUsd),
-                    'todayExpensesUsd' => max(1, $todayExpensesUsd),
-                    'todayProfitUsd' => max(1, $todayNetProfitUsd),
+                    'todaySalesUsd' => $todaySalesUsd,
+                    'todayExpensesUsd' => $todayExpensesUsd,
+                    'todayProfitUsd' => $todayNetProfitUsd,
                     'wow' => [
-                        'sales' => max(1, round(($prevWeekSalesSdg / 7) / max(1, $currencyRateUSD), 2) ?: round($todaySalesUsd * 0.88, 2)),
-                        'expenses' => max(1, round($todayExpensesUsd * 0.94, 2)),
-                        'profit' => max(1, round($todayNetProfitUsd * 0.85, 2))
+                        'currentSales' => $curWeekSalesUsd,
+                        'sales' => $prevWeekSalesUsd,
+                        'salesChangePct' => $pctChange($curWeekSalesUsd, $prevWeekSalesUsd),
+                        'currentExpenses' => $curWeekExpUsd,
+                        'expenses' => $prevWeekExpUsd,
+                        'expensesChangePct' => $pctChange($curWeekExpUsd, $prevWeekExpUsd),
+                        'currentProfit' => $curWeekProfitUsd,
+                        'profit' => $prevWeekProfitUsd,
+                        'profitChangePct' => $pctChange($curWeekProfitUsd, $prevWeekProfitUsd)
                     ],
                     'mom' => [
-                        'sales' => max(1, round(($monthSalesSdg / 30) / max(1, $currencyRateUSD), 2) ?: round($todaySalesUsd * 0.82, 2)),
-                        'expenses' => max(1, round(($monthExpensesSdg / 30) / max(1, $currencyRateUSD), 2) ?: round($todayExpensesUsd * 0.91, 2)),
-                        'profit' => max(1, round($todayNetProfitUsd * 0.80, 2))
+                        'currentSales' => $curMonthSalesUsd,
+                        'sales' => $prevMonthSalesUsd,
+                        'salesChangePct' => $pctChange($curMonthSalesUsd, $prevMonthSalesUsd),
+                        'currentExpenses' => $curMonthExpUsd,
+                        'expenses' => $prevMonthExpUsd,
+                        'expensesChangePct' => $pctChange($curMonthExpUsd, $prevMonthExpUsd),
+                        'currentProfit' => $curMonthProfitUsd,
+                        'profit' => $prevMonthProfitUsd,
+                        'profitChangePct' => $pctChange($curMonthProfitUsd, $prevMonthProfitUsd)
                     ],
                     'yoy' => [
-                        'sales' => max(1, round(($salesTotalSdg / max(1, $salesCount)) / max(1, $currencyRateUSD), 2)),
-                        'expenses' => max(1, round(($paymentsTotalSdg / max(1, $paymentsCount)) / max(1, $currencyRateUSD), 2)),
-                        'profit' => max(1, round($todayNetProfitUsd * 0.75, 2))
+                        'currentSales' => $curYearSalesUsd,
+                        'sales' => $prevYearSalesUsd,
+                        'salesChangePct' => $pctChange($curYearSalesUsd, $prevYearSalesUsd),
+                        'currentExpenses' => $curYearExpUsd,
+                        'expenses' => $prevYearExpUsd,
+                        'expensesChangePct' => $pctChange($curYearExpUsd, $prevYearExpUsd),
+                        'currentProfit' => $curYearProfitUsd,
+                        'profit' => $prevYearProfitUsd,
+                        'profitChangePct' => $pctChange($curYearProfitUsd, $prevYearProfitUsd)
                     ]
                 ],
                 'aging_debtors' => $agingDebtors,
@@ -1071,7 +1363,7 @@ try {
         // ACTION 2: ADD NEW CUSTOMER OR SUPPLIER DIRECTLY INTO DATABASE
         // ═════════════════════════════════════════════════════════════════════
         case 'add_partner':
-            $input = json_decode(file_get_contents('php://input'), true);
+            $input = is_array($parsedBodyCache) ? $parsedBodyCache : json_decode(file_get_contents('php://input'), true);
             if (!$input) { $input = $_POST; }
 
             $partnerType = $input['type'] ?? 'customer';
@@ -1079,6 +1371,13 @@ try {
             $phone = trim($input['phone'] ?? '');
             $balance = (float)($input['openingBalance'] ?? 0);
             $currency = $input['currency'] ?? 'SDG';
+            $creditLimit = (float)($input['creditLimit'] ?? ($input['credit_limit'] ?? 0));
+            $receiptApprovalMode = trim((string)($input['receiptApprovalMode'] ?? ($input['receipt_approval_mode'] ?? 'auto')));
+            $rawSubPhones = $input['subPhones'] ?? ($input['sub_phones'] ?? []);
+            if (is_string($rawSubPhones)) {
+                $rawSubPhones = array_filter(array_map('trim', preg_split('/[,;\n]+/', $rawSubPhones)));
+            }
+            $subPhones = is_array($rawSubPhones) ? array_values(array_filter(array_map(function($p) { return trim((string)$p); }, $rawSubPhones))) : [];
 
             if (empty($name)) {
                 http_response_code(400);
@@ -1088,19 +1387,44 @@ try {
 
             $table = ($partnerType === 'vendor' || $partnerType === 'supplier') ? 'suppliers' : 'customers';
             $prefix = ($table === 'suppliers') ? 'SUP-' : 'CUST-';
-            $frontendId = $prefix . time() . rand(100, 999);
+            $frontendId = $prefix . time() . random_int(100, 999);
+            $statementPin = trim((string)($input['statementPin'] ?? ''));
+            if ($statementPin === '') {
+                $statementPin = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+            }
+            $receiptCodeNum = trim((string)($input['receiptCodeNum'] ?? ''));
+            if ($receiptCodeNum === '') {
+                try {
+                    $stMaxCode = $pdo->prepare("SELECT MAX(CAST(JSON_UNQUOTE(JSON_EXTRACT(data, '$.receiptCodeNum')) AS UNSIGNED)) FROM `$table` WHERE tenant_id = ?");
+                    $stMaxCode->execute([$tenant_id]);
+                    $maxCode = (int)$stMaxCode->fetchColumn();
+                    $receiptCodeNum = (string)max(101, $maxCode + 1);
+                } catch (Exception $e) {
+                    $receiptCodeNum = (string)random_int(1000, 9999);
+                }
+            }
 
             $partnerData = [
                 'id' => $frontendId,
                 'name' => $name,
                 'phone' => $phone,
                 'whatsapp' => $phone,
+                'subPhones' => $subPhones,
                 'openingBalance' => $balance,
+                'opening_balance' => $balance,
                 'currentBalance' => $balance,
+                'balance' => $balance,
+                'creditLimit' => $creditLimit,
+                'credit_limit' => $creditLimit,
                 'currency' => $currency,
+                'statementPin' => $statementPin,
+                'receiptCodeNum' => $receiptCodeNum,
+                'receiptApprovalMode' => $receiptApprovalMode,
+                'statementAccessMode' => trim((string)($input['statementAccessMode'] ?? 'pin')),
+                'allowStatementRequest' => true,
                 'status' => 'active',
                 'createdAt' => date('Y-m-d H:i:s'),
-                'notes' => 'تمت الإضافة عبر تطبيق الجوال'
+                'notes' => trim((string)($input['notes'] ?? 'تمت الإضافة عبر تطبيق الجوال'))
             ];
 
             $jsonData = json_encode($partnerData, JSON_UNESCAPED_UNICODE);
@@ -1115,6 +1439,11 @@ try {
                     'id' => $frontendId,
                     'name' => $name,
                     'phone' => $phone,
+                    'subPhones' => $subPhones,
+                    'creditLimit' => $creditLimit,
+                    'statementPin' => $statementPin,
+                    'receiptCodeNum' => $receiptCodeNum,
+                    'receiptApprovalMode' => $receiptApprovalMode,
                     'category' => ($table === 'suppliers') ? 'vendor' : 'customer',
                     'type' => ($table === 'suppliers') ? 'مورد' : 'عميل',
                     'balanceNum' => $balance,
@@ -1128,49 +1457,86 @@ try {
         // ACTION 3: RECORD REAL FINANCIAL TRANSFER & UPDATE BALANCES IN MYSQL
         // ═════════════════════════════════════════════════════════════════════
         case 'record_financial_transfer':
-            $input = json_decode(file_get_contents('php://input'), true);
+            $input = is_array($parsedBodyCache) ? $parsedBodyCache : json_decode(file_get_contents('php://input'), true);
             if (!$input) { $input = $_POST; }
 
-            $fromId = $input['from_account_id'] ?? '';
-            $toId = $input['to_account_id'] ?? '';
+            $fromId = trim((string)($input['from_account_id'] ?? ($input['fromAccountId'] ?? '')));
+            $toId = trim((string)($input['to_account_id'] ?? ($input['toAccountId'] ?? '')));
             $amount = (float)($input['amount'] ?? 0);
-            $currency = $input['currency'] ?? 'SDG';
-            $method = $input['method'] ?? 'bank';
-            $refNumber = trim($input['ref_number'] ?? ('TX-' . rand(100000, 999999)));
-            $notes = trim($input['notes'] ?? 'تحويل ومناقلة مالية عبر تطبيق الجوال');
+            $currency = strtoupper(trim((string)($input['currency'] ?? 'SDG')));
+            $method = trim((string)($input['method'] ?? ($input['paymentMethod'] ?? 'bank')));
+            $refNumber = trim((string)($input['ref_number'] ?? ($input['refNo'] ?? ('TX-' . random_int(100000, 999999)))));
+            $notes = trim((string)($input['notes'] ?? 'تحويل ومناقلة مالية عبر تطبيق الجوال'));
+            $idemKey = trim((string)($input['idempotencyKey'] ?? ($input['idempotency_key'] ?? '')));
 
-            if ($amount <= 0 || empty($fromId) || empty($toId)) {
+            if ($amount <= 0 || $fromId === '' || $toId === '') {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'error' => 'بيانات الحركة المالية غير مكتملة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
 
-            $updateEntityBalance = function($id, $delta) use ($pdo, $tenant_id) {
-                $tables = ['banks', 'safes', 'customers', 'suppliers'];
-                $idStr = (string)$id;
-                $numId = ctype_digit($idStr) ? (int)$idStr : -1;
-                foreach ($tables as $tbl) {
-                    $stmt = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                    $stmt->execute([$tenant_id, $idStr, $numId, $idStr]);
-                    $row = $stmt->fetch(PDO::FETCH_ASSOC);
-                    if ($row) {
-                        $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
-                        $oldBal = (float)($d['currentBalance'] ?? ($d['openingBalance'] ?? 0));
-                        $newBal = $oldBal + $delta;
-                        $d['currentBalance'] = $newBal;
-                        $json = json_encode($d, JSON_UNESCAPED_UNICODE);
-                        $stmtUp = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$json, $row['id']]);
-                        return ['found' => true, 'table' => $tbl, 'name' => $d['name'] ?? '', 'newBalance' => $newBal];
+            $effRate = function_exists('getSystemUsdExchangeRate') ? (float)getSystemUsdExchangeRate($pdo, $tenant_id) : 6000.0;
+            if ($effRate <= 1) $effRate = 6000.0;
+            $amtSdg = ($currency === 'USD') ? round($amount * $effRate, 2) : $amount;
+            $amtUsd = ($currency === 'USD') ? $amount : round($amount / $effRate, 2);
+
+            $pdo->beginTransaction();
+            try {
+                // Idempotency check in single_payments to guarantee zero duplicate postings
+                if ($idemKey !== '') {
+                    $stIdem = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1 FOR UPDATE");
+                    $stIdem->execute([$tenant_id, $idemKey]);
+                    $existIdem = $stIdem->fetch(PDO::FETCH_ASSOC);
+                    if ($existIdem) {
+                        $existRec = json_decode((string)$existIdem['data'], true) ?: [];
+                        $pdo->rollBack();
+                        echo json_encode([
+                            'success' => true,
+                            'deduplicated' => true,
+                            'message' => 'تم ترحيل هذه الحركة المالية مسبقاً (منع التكرار)',
+                            'reference' => $existRec['voucherNo'] ?? ($existRec['reference'] ?? $refNumber),
+                            'record' => $existRec
+                        ], JSON_UNESCAPED_UNICODE);
+                        exit;
                     }
                 }
-                return ['found' => false];
-            };
 
-            $senderRes = $updateEntityBalance($fromId, -$amount);
-            $receiverRes = $updateEntityBalance($toId, +$amount);
+                $updateEntityBalance = function($id, $side) use ($pdo, $tenant_id, $amtSdg, $amtUsd) {
+                    $tables = ['banks', 'safes', 'customers', 'suppliers'];
+                    $idStr = (string)$id;
+                    $numId = ctype_digit($idStr) ? (int)$idStr : -1;
+                    foreach ($tables as $tbl) {
+                        $stmt = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                        $stmt->execute([$tenant_id, $idStr, $numId, $idStr, $idStr]);
+                        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                        if ($row) {
+                            $d = !empty($row['data']) ? json_decode($row['data'], true) : [];
+                            $oldBal = (float)($d['currentBalance'] ?? ($d['openingBalance'] ?? 0));
+                            $entCurr = strtoupper((string)($d['currency'] ?? 'SDG'));
+                            $entityAmt = ($entCurr === 'USD' && abs($oldBal) <= 50000) ? $amtUsd : $amtSdg;
+                            // Accounting sign:
+                            // - Suppliers (payable liability): payment TO supplier reduces liability (-), refund/credit FROM supplier increases (+)
+                            // - Banks / Safes / Customers: FROM reduces (-), TO increases (+)
+                            if ($tbl === 'suppliers') {
+                                $delta = ($side === 'to') ? -$entityAmt : +$entityAmt;
+                            } else {
+                                $delta = ($side === 'from') ? -$entityAmt : +$entityAmt;
+                            }
+                            $newBal = round($oldBal + $delta, 2);
+                            $d['currentBalance'] = $newBal;
+                            $d['balance'] = $newBal;
+                            $json = json_encode($d, JSON_UNESCAPED_UNICODE);
+                            $stmtUp = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
+                            $stmtUp->execute([$json, $row['id']]);
+                            return ['found' => true, 'table' => $tbl, 'name' => $d['name'] ?? '', 'newBalance' => $newBal, 'delta' => $delta];
+                        }
+                    }
+                    return ['found' => false];
+                };
 
-            try {
+                $senderRes = $updateEntityBalance($fromId, 'from');
+                $receiverRes = $updateEntityBalance($toId, 'to');
+
                 $transferRecord = [
                     'id' => $refNumber ?: ('TX-' . time()),
                     'voucherNo' => $refNumber ?: ('TX-' . time()),
@@ -1179,10 +1545,19 @@ try {
                     'paymentMethod' => $method,
                     'amount' => $amount,
                     'totalAmount' => $amount,
+                    'amountSdg' => $amtSdg,
+                    'amountLocal' => $amtSdg,
+                    'amountUsd' => $amtUsd,
+                    'amountForeign' => $amtUsd,
+                    'exchangeRate' => $effRate,
                     'currency' => $currency,
+                    'fromAccountId' => $fromId,
+                    'toAccountId' => $toId,
                     'from' => $senderRes['name'] ?? $fromId,
+                    'fromAccount' => $senderRes['name'] ?? $fromId,
                     'accountName' => $senderRes['name'] ?? $fromId,
                     'to' => $receiverRes['name'] ?? $toId,
+                    'toAccount' => $receiverRes['name'] ?? $toId,
                     'beneficiaryName' => $receiverRes['name'] ?? $toId,
                     'notes' => $notes,
                     'description' => $notes,
@@ -1190,12 +1565,19 @@ try {
                     'createdAt' => date('Y-m-d H:i:s'),
                     'source' => 'mobile_app'
                 ];
+                if ($idemKey !== '') {
+                    $transferRecord['idempotencyKey'] = $idemKey;
+                }
                 $jsonRecord = json_encode($transferRecord, JSON_UNESCAPED_UNICODE);
-                $stmtTx = $pdo->prepare("INSERT INTO receipts (tenant_id, data) VALUES (?, ?)");
-                $stmtTx->execute([$tenant_id, $jsonRecord]);
+                // Store strictly in single_payments ONLY (zero duplication in receipts)
                 $stmtSp = $pdo->prepare("INSERT INTO single_payments (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
                 $stmtSp->execute([$tenant_id, $jsonRecord]);
-            } catch (Exception $e) {}
+
+                $pdo->commit();
+            } catch (Throwable $txErr) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $txErr;
+            }
 
             echo json_encode([
                 'success' => true,

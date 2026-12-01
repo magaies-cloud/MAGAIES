@@ -30,6 +30,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/mobile_auth_guard.php';
+if (file_exists(__DIR__ . '/api/erp_governance_lib.php')) {
+    require_once __DIR__ . '/api/erp_governance_lib.php';
+}
 
 $pdo = getDBConnection();
 global $GLOBAL_TENANT_ID;
@@ -864,24 +867,23 @@ if (isset($_GET['api']) || isset($_POST['api'])) {
         }
 
         try {
+            $effTid = (int)($currentTenantId ?: 12);
+            if (function_exists('ensureGovernanceTables')) {
+                ensureGovernanceTables($pdo);
+            }
             $pdo->beginTransaction();
 
             $previousRecord = null;
             $idemKeyReq = trim((string)($payload['idempotencyKey'] ?? ''));
             if ($isNew) {
-                $prefix = 'E' . date('ym');
-                $maxSeq = 0;
-                $existingVoucherNos = [];
-                $stmtSeq = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? FOR UPDATE");
-                $stmtSeq->execute([$currentTenantId ?: 12]);
-                while ($row = $stmtSeq->fetch(PDO::FETCH_ASSOC)) {
-                    $d = json_decode($row['data'], true);
-                    if (!$d || !empty($d['deleted'])) continue;
-                    $id = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
-                    if ($id !== '') $existingVoucherNos[strtoupper($id)] = true;
-
-                    // حماية صارمة ضد التكرار عند النقر المتعدد على زر الحفظ (أونلاين أو أوفلاين)
-                    if ($idemKeyReq !== '' && !empty($d['idempotencyKey']) && $d['idempotencyKey'] === $idemKeyReq) {
+                // حماية خفيفة وسريعة ضد التكرار بدون قفل الجدول الكامل
+                if ($idemKeyReq !== '') {
+                    $stmtIdem = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1 FOR UPDATE");
+                    $stmtIdem->execute([$effTid, $idemKeyReq]);
+                    $idemRow = $stmtIdem->fetch(PDO::FETCH_ASSOC);
+                    if ($idemRow) {
+                        $d = json_decode($idemRow['data'], true) ?: [];
+                        $id = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
                         $pdo->rollBack();
                         echo json_encode([
                             'success' => true,
@@ -895,32 +897,24 @@ if (isset($_GET['api']) || isset($_POST['api'])) {
                         ], JSON_UNESCAPED_UNICODE);
                         exit;
                     }
+                }
 
-                    // استخراج شامل لرقم التسلسل من كافة الصيغ (E2610XXXX، E260XXXX، 00625)
-                    $sUpper = strtoupper($id);
-                    if (!in_array($sUpper, ['840', '841', '842'], true)) {
-                        $seq = 0;
-                        if (strpos($sUpper, $prefix) === 0) {
-                            $tail = substr($sUpper, strlen($prefix));
-                            if (preg_match('/^\d{1,4}$/', $tail)) $seq = (int)$tail;
-                        } elseif (preg_match('/^(?:E|M|BP|BR)\d{3,4}(\d{3,6})$/', $sUpper, $m)) {
-                            $seq = (int)$m[1];
-                        } elseif (preg_match('/^E\d{3}(\d{4})$/', $sUpper, $m)) {
-                            $seq = (int)$m[1];
-                        } elseif (preg_match('/^E[-_]?(\d{1,5})$/', $sUpper, $m)) {
-                            $seq = (int)$m[1];
-                        } elseif (preg_match('/^\d{1,6}$/', $sUpper)) {
-                            $valNum = (int)$sUpper;
-                            if ($valNum > 0 && $valNum < 100000) $seq = $valNum;
-                        }
-                        if ($seq > $maxSeq) $maxSeq = $seq;
+                $requestedOfflineNo = trim((string)($payload['voucherNo'] ?? ($payload['id'] ?? '')));
+                $useRequested = false;
+                if ($requestedOfflineNo !== '' && strpos($requestedOfflineNo, 'أوفلاين') === false && stripos($requestedOfflineNo, 'OFF-') !== 0 && stripos($requestedOfflineNo, 'offline') === false) {
+                    $stmtExistNo = $pdo->prepare("SELECT id FROM single_payments WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stmtExistNo->execute([$effTid, $requestedOfflineNo, $requestedOfflineNo]);
+                    if (!$stmtExistNo->fetchColumn()) {
+                        $useRequested = true;
                     }
                 }
-                $requestedOfflineNo = trim((string)($payload['voucherNo'] ?? ($payload['id'] ?? '')));
-                if ($requestedOfflineNo !== '' && strpos($requestedOfflineNo, 'أوفلاين') === false && !isset($existingVoucherNos[strtoupper($requestedOfflineNo)])) {
+
+                if ($useRequested) {
                     $voucherNo = $requestedOfflineNo;
+                } elseif (function_exists('nextAtomicDocNumber')) {
+                    $voucherNo = nextAtomicDocNumber($pdo, $effTid, 'payment');
                 } else {
-                    $voucherNo = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+                    $voucherNo = 'E' . date('ym') . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
                 }
             } else {
                 $voucherNo = trim($payload['voucherNo'] ?? ($payload['id'] ?? ''));

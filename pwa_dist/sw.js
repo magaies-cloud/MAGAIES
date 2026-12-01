@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v96';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v97';
 
 // STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
 // Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!

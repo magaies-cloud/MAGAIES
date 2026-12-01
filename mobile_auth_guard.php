@@ -21,12 +21,38 @@ if (!function_exists('mg_is_loopback_request')) {
             if (!empty($_SERVER[$h])) return false;
         }
         $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-        if (in_array($ip, ['127.0.0.1', '::1'], true)) return true;
-        // دعم الشبكة المحلية الداخلية (Wi-Fi LAN) للهواتف المتصلة بنفس الراوتر المحلي
-        if (preg_match('/^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/', $ip)) {
-            return true;
+        return in_array($ip, ['127.0.0.1', '::1'], true);
+    }
+
+    function mg_verify_device_user_in_db(?PDO $pdo, array $verified): ?array {
+        if (!$pdo || (class_exists('MagaieesNullSafePDO') && $pdo instanceof MagaieesNullSafePDO)) {
+            return $verified;
         }
-        return false;
+        try {
+            $uid = (int)($verified['id'] ?? 0);
+            $tid = (int)($verified['tenant_id'] ?? 0);
+            $uname = trim((string)($verified['username'] ?? ''));
+            $stmt = $pdo->prepare("SELECT id, tenant_id, username, role, status, is_deleted, data FROM users WHERE tenant_id = ? AND ((? > 0 AND id = ?) OR (? != '' AND LOWER(username) = LOWER(?))) LIMIT 1");
+            $stmt->execute([$tid, $uid, $uid, $uname, $uname]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                if (!empty($row['is_deleted'])) return null;
+                $rowData = !empty($row['data']) ? (json_decode((string)$row['data'], true) ?: []) : [];
+                $colStatus = strtolower(trim((string)($row['status'] ?? 'active')));
+                $jsonStatus = strtolower(trim((string)($rowData['status'] ?? 'active')));
+                $blocked = ['inactive', 'suspended', 'disabled', 'deleted', 'blocked'];
+                if (in_array($colStatus, $blocked, true) || in_array($jsonStatus, $blocked, true)) {
+                    return null;
+                }
+                $dbRole = trim((string)($row['role'] ?? ($rowData['role'] ?? '')));
+                if ($dbRole !== '') $verified['role'] = $dbRole;
+                $verified['id'] = (int)$row['id'];
+                if (!empty($row['username'])) $verified['username'] = (string)$row['username'];
+            }
+        } catch (Throwable $e) {
+            error_log('mobile_auth_guard: device user DB verify skipped: ' . $e->getMessage());
+        }
+        return $verified;
     }
 
     function mg_get_hmac_secret(): string {
@@ -119,8 +145,11 @@ if (!function_exists('mg_is_loopback_request')) {
         if ($token !== '' && strpos($token, 'MGD1.') === 0) {
             $verified = mg_verify_device_token($token);
             if ($verified) {
-                mg_persist_device_cookie($verified);
-                return $verified;
+                $verified = mg_verify_device_user_in_db($pdo, $verified);
+                if ($verified) {
+                    mg_persist_device_cookie($verified);
+                    return $verified;
+                }
             }
         }
 
@@ -166,20 +195,23 @@ if (!function_exists('mg_is_loopback_request')) {
         if (!empty($_COOKIE['mg_device_auth'])) {
             $verified = mg_verify_device_token((string)$_COOKIE['mg_device_auth']);
             if ($verified) {
-                mg_persist_device_cookie($verified);
-                return $verified;
+                $verified = mg_verify_device_user_in_db($pdo, $verified);
+                if ($verified) {
+                    mg_persist_device_cookie($verified);
+                    return $verified;
+                }
             }
         }
 
-        // 3. دعم الوضع المحلي/الأوفلاين المرِن عند عدم توفر قاعدة البيانات أو في الشبكة المحلية
-        if (!$pdo || (class_exists('MagaieesNullSafePDO') && $pdo instanceof MagaieesNullSafePDO) || mg_is_loopback_request()) {
+        // 3. دعم الوضع المحلي الصارم فقط على 127.0.0.1 / ::1 (ممنوع منح admin تلقائياً لأي جهاز خارجي أو على Wi-Fi)
+        if (mg_is_loopback_request()) {
             $fallbackTid = !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) ? (int)$_COOKIE['currentTenantId'] : 12;
             $fallbackUser = [
                 'id'        => 9,
                 'tenant_id' => $fallbackTid,
                 'username'  => 'admin',
                 'role'      => 'admin',
-                'source'    => 'offline-resilient',
+                'source'    => 'loopback-local',
             ];
             mg_persist_device_cookie($fallbackUser);
             return $fallbackUser;

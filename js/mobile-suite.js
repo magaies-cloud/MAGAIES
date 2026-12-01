@@ -521,24 +521,13 @@
         registeredTransferReferences.add(refStr);
       }
 
-      // Send to real backend database (PWA Manager + Double-Entry Voucher Engine)!
-      if (window.PWAManager && typeof window.PWAManager.recordFinancialTransferToBackend === 'function') {
-        window.PWAManager.recordFinancialTransferToBackend({
-          from_account_id: fromVal,
-          to_account_id: toVal,
-          amount: amtUsd,
-          currency: currentFinTransferCurrency,
-          method: currentFinTransferMethod,
-          ref_number: refStr,
-          notes: notesInput ? notesInput.value : 'تحويل ومناقلة مالية'
-        });
-      }
-
-      // Sync directly with mirror_sync.php & mobile-voucher.php for atomic double-entry GL & balance mutation + full field preservation
+      // Single unified idempotent sync pathway via api/mirror_sync.php?action=save_voucher (no duplicate triple-posting)
       const fromNameStr = sender ? sender.name : (fromSelect.options[fromSelect.selectedIndex]?.text || '');
       const toNameStr = receiver ? receiver.name : (toSelect.options[toSelect.selectedIndex]?.text || '');
       const noteStr = notesInput && notesInput.value ? notesInput.value : 'تحويل ومناقلة مالية من الجناح التشغيلي';
       const bankNameStr = currentFinTransferMethod === 'bank' ? toNameStr : (currentFinTransferMethod === 'check' || currentFinTransferMethod === 'bank_check' ? fromNameStr : '');
+      const normCurrency = (String(currentFinTransferCurrency || 'SDG').toUpperCase() === 'USD') ? 'USD' : 'SDG';
+      const primaryAmount = normCurrency === 'USD' ? amtUsd : amtSdg;
       const voucherPayload = {
         idempotencyKey: 'FIN-' + finSig,
         id: refStr,
@@ -553,7 +542,9 @@
         to: toNameStr,
         toAccountId: toVal,
         paymentMethod: currentFinTransferMethod === 'cash' ? 'cash' : (currentFinTransferMethod === 'bank' ? 'bank' : 'check'),
-        currency: currentFinTransferCurrency,
+        currency: normCurrency,
+        amount: primaryAmount,
+        totalAmount: primaryAmount,
         amountSdg: amtSdg,
         sdg: amtSdg,
         amountLocal: amtSdg,
@@ -564,7 +555,7 @@
         rate: SDG_RATE,
         refNo: refStr,
         mobileTransferNo: refStr,
-        transferNo: currentFinTransferMethod === 'bank' ? refStr : refStr,
+        transferNo: refStr,
         checkNo: (currentFinTransferMethod === 'check' || currentFinTransferMethod === 'bank_check') ? refStr : '',
         bankName: bankNameStr,
         bank: bankNameStr,
@@ -595,15 +586,17 @@
         }
       } else {
         try {
+          const authTok = localStorage.getItem('authToken') || localStorage.getItem('saas_token') || '';
+          const syncHeaders = { 'Content-Type': 'application/json' };
+          if (authTok) syncHeaders['Authorization'] = 'Bearer ' + authTok;
           fetch('api/mirror_sync.php?action=save_voucher', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            headers: syncHeaders,
             body: JSON.stringify(voucherPayload)
-          }).catch(() => {});
-          fetch('mobile-voucher.php?api=save_voucher', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(voucherPayload)
+          }).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
           }).catch(() => {
             if (window.MagaiesOffline) MagaiesOffline.enqueue('finance', voucherPayload, refStr);
           });

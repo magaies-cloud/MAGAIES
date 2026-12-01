@@ -447,9 +447,31 @@
         return cleanPhoneNumber(obj.whatsapp || obj.phone || obj.mobile || obj.tel || obj.phone1 || obj.contactNumber || obj.whatsappLid || '');
     }
 
+    function extractSubPhonesFromEntity(obj) {
+        if (!obj) return [];
+        const list = [];
+        const seen = new Set();
+        const pushItem = (rawPhone, label) => {
+            const p = cleanPhoneNumber(rawPhone);
+            if (!p || seen.has(p)) return;
+            seen.add(p);
+            list.push({ phone: p, label: (label || '').trim() || `مندوب ${list.length + 1}` });
+        };
+        if (Array.isArray(obj.subPhones)) {
+            obj.subPhones.slice(0, 5).forEach((sp, i) => {
+                if (typeof sp === 'object' && sp) pushItem(sp.phone || sp.whatsapp || sp.mobile || '', sp.label || sp.name || `مندوب ${i + 1}`);
+                else if (sp) pushItem(sp, `مندوب ${i + 1}`);
+            });
+        }
+        ['phone2', 'phone3', 'phone4', 'phone5'].forEach((k, idx) => {
+            if (obj[k] && list.length < 5) pushItem(obj[k], `مندوب ${idx + 1}`);
+        });
+        return list.slice(0, 5);
+    }
+
     // ═══ Universal Party & Phone Resolver ═══
     function resolvePartyInfo(partyIdOrName) {
-        const result = { name: '', phone: '', type: 'party', id: '', statementPin: '' };
+        const result = { name: '', phone: '', subPhones: [], type: 'party', id: '', statementPin: '' };
         if (!partyIdOrName) return result;
 
         const rawStr = String(partyIdOrName).trim();
@@ -479,6 +501,7 @@
             if (found) {
                 result.name = found.name;
                 result.phone = extractPhoneFromEntity(found);
+                result.subPhones = extractSubPhonesFromEntity(found);
                 result.type = 'customer';
                 result.id = found.id;
                 result.statementPin = found.statementPin || '';
@@ -494,6 +517,7 @@
             if (found) {
                 result.name = found.name;
                 result.phone = extractPhoneFromEntity(found);
+                result.subPhones = extractSubPhonesFromEntity(found);
                 result.type = 'supplier';
                 result.id = found.id;
                 result.statementPin = found.statementPin || '';
@@ -515,6 +539,7 @@
             if (found) {
                 result.name = found.name;
                 result.phone = extractPhoneFromEntity(found);
+                result.subPhones = extractSubPhonesFromEntity(found);
                 result.type = 'customer';
                 result.id = found.id;
                 result.statementPin = found.statementPin || '';
@@ -533,6 +558,7 @@
             if (found) {
                 result.name = found.name;
                 result.phone = extractPhoneFromEntity(found);
+                result.subPhones = extractSubPhonesFromEntity(found);
                 result.type = 'supplier';
                 result.id = found.id;
                 result.statementPin = found.statementPin || '';

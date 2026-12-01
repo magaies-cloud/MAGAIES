@@ -617,15 +617,31 @@ async function confirmAndExecuteLogout() {
     }
 }
 
-function getWAUserId() {
+function resolveCurrentWATenantId() {
     try {
+        if (window.CURRENT_TENANT_ID) return String(window.CURRENT_TENANT_ID).trim();
         const userStr = localStorage.getItem('user') || '{}';
         const user = JSON.parse(userStr);
-        const tenantId = user.tenant_id || localStorage.getItem('currentTenantId') || localStorage.getItem('tenant_id') || localStorage.getItem('erp_tenant_id') || '12';
-        return 'wa_tenant_' + tenantId;
-    } catch (e) {
-        return 'wa_tenant_12';
-    }
+        const fromUser = user && (user.tenant_id || user.tenantId);
+        if (fromUser) return String(fromUser).trim();
+        const fromStorage = localStorage.getItem('currentTenantId') || localStorage.getItem('tenant_id') || localStorage.getItem('erp_tenant_id') || sessionStorage.getItem('tenant_id') || '';
+        if (fromStorage) return String(fromStorage).trim();
+        const m = document.cookie.match(/(?:^|;\s*)tenant_id=([^;]+)/);
+        if (m && m[1]) return decodeURIComponent(m[1]).trim();
+    } catch (e) {}
+    return '';
+}
+
+function getWATenantOutboxKey() {
+    if (typeof window.getTenantKey === 'function') return window.getTenantKey('erp_wa_outbox_queue_v1');
+    const tid = resolveCurrentWATenantId();
+    return tid ? ('tenant_' + tid + '_erp_wa_outbox_queue_v1') : 'erp_wa_outbox_queue_v1';
+}
+window.getWATenantOutboxKey = getWATenantOutboxKey;
+
+function getWAUserId() {
+    const tenantId = resolveCurrentWATenantId();
+    return tenantId ? ('wa_tenant_' + tenantId) : '';
 }
 window.getWAUserId = getWAUserId;
 
@@ -650,7 +666,8 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
             });
         } else {
             try {
-                const q = JSON.parse(localStorage.getItem('erp_wa_outbox_queue_v1') || '[]');
+                const outboxKey = getWATenantOutboxKey();
+                const q = JSON.parse(localStorage.getItem(outboxKey) || '[]');
                 q.push({
                     id: 'waq_' + Date.now(),
                     userId: getWAUserId(),
@@ -658,7 +675,7 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
                     message: message || 'تم إصدار مستند مالي جديد في حسابكم.',
                     createdAt: new Date().toISOString()
                 });
-                localStorage.setItem('erp_wa_outbox_queue_v1', JSON.stringify(q));
+                localStorage.setItem(outboxKey, JSON.stringify(q));
             } catch (e) {}
         }
         if (typeof showToast === 'function') {

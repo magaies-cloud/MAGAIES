@@ -11,10 +11,80 @@
     function rd(key) {
         try {
             const tid = localStorage.getItem('currentTenantId') || '';
-            const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + key)) || localStorage.getItem(key) || '[]';
+            const tRaw = tid ? localStorage.getItem('tenant_' + tid + '_' + key) : null;
+            const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(key) || '[]');
             const arr = JSON.parse(raw);
             return Array.isArray(arr) ? arr.filter(x => x && !x.deleted && !x.isDeleted) : [];
         } catch (_) { return []; }
+    }
+
+    function itemStockQty(it) {
+        if (!it) return 0;
+        if (it.stock && typeof it.stock === 'object' && !Array.isArray(it.stock)) {
+            return Object.entries(it.stock).reduce((s, [wh, q]) => String(wh).toUpperCase() === 'PENDING_RECEIPT' ? s : s + (parseFloat(q) || 0), 0);
+        }
+        return parseFloat(it.currentStock ?? it.quantity ?? it.qty ?? it.stock ?? 0) || 0;
+    }
+
+    function validInv(inv) {
+        if (!inv || inv.deleted || inv.isDeleted || inv.isGRN || inv.isAdjustment || inv.wasSplit) return false;
+        const st = String(inv.status || '').toLowerCase();
+        if (['draft', 'preliminary', 'cancelled', 'void'].includes(st)) return false;
+        const tp = String(inv.saleType || inv.type || '').toLowerCase();
+        if (tp === 'preliminary' || tp === 'draft' || tp === 'grn') return false;
+        if (String(inv.invoiceNo || inv.id || '').toUpperCase().startsWith('GRN-')) return false;
+        return true;
+    }
+
+    function dedupVouchers(list) {
+        const seen = new Set();
+        return list.filter(v => {
+            if (!v || v.deleted || v.isDeleted) return false;
+            const k = String(v.voucherNo || v.id || '');
+            if (!k) return true;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+        });
+    }
+
+    function invSdg(inv, usd) {
+        const raw = (inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '') ? (parseFloat(inv.totalLocal) || 0) : (parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0);
+        const cur = String(inv.currency || 'SDG').toUpperCase();
+        const isU = (cur && cur !== 'SDG' && cur !== 'ج.س') && !(inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '' && Number(inv.totalLocal) !== 0);
+        const r = parseFloat(inv.exchangeRate) || usd || 1;
+        const val = Math.abs(isU ? raw * r : raw);
+        const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
+        return isRet ? -val : val;
+    }
+
+    function calcCogsSdg(salesArr, itemsArr, usd) {
+        const costMap = {};
+        itemsArr.forEach(it => {
+            let c = parseFloat(it.costPrice ?? it.cost ?? it.purchasePrice ?? it.avgCost ?? 0) || 0;
+            if (c <= 0 && it.openingQty > 0 && it.openingValue > 0) c = (parseFloat(it.openingValue) || 0) / (parseFloat(it.openingQty) || 1);
+            if (it.id) costMap[String(it.id)] = c;
+        });
+        return salesArr.reduce((sum, inv) => {
+            const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
+            const sign = isRet ? -1 : 1;
+            const cur = String(inv.currency || 'SDG').toUpperCase();
+            const r = (cur && cur !== 'SDG' && cur !== 'ج.س') ? (parseFloat(inv.exchangeRate) || usd || 1) : 1;
+            const invCogs = (inv.items || inv.lines || []).reduce((ls, ln) => {
+                const q = (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0) * (parseFloat(ln.factor) || 1);
+                let c = parseFloat(ln.costPrice ?? ln.cost ?? 0) || 0;
+                if (c > 0) c *= r;
+                else if (ln.itemId && costMap[String(ln.itemId)]) c = costMap[String(ln.itemId)];
+                return ls + (q * c);
+            }, 0);
+            return sum + (sign * invCogs);
+        }, 0);
+    }
+
+    function isExpenseVoucher(v) {
+        const cat = String(v.category || v.accountType || v.type || '').toLowerCase();
+        const txt = String(v.notes || v.description || v.statement || v.accountName || '');
+        return cat.includes('exp') || txt.includes('مصروف') || txt.includes('رواتب') || txt.includes('إيجار') || txt.includes('كهرباء');
     }
 
     function usdRate() {
@@ -34,59 +104,58 @@
         return ((Number(v) || 0) > 0 ? prefix : '') + fmtM(v);
     }
 
-    function invSdg(inv, usd) {
-        const t = parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0;
-        const isU = (inv.currency === 'USD' || inv.currency === '$');
-        const r = parseFloat(inv.exchangeRate) || usd || 1;
-        return isU ? t * r : t;
-    }
-
     function invPaidSdg(inv, usd) {
         const p = parseFloat(inv.paidAmount ?? inv.cashPaid ?? inv.paid ?? 0) || 0;
-        const isU = (inv.currency === 'USD' || inv.currency === '$');
+        const cur = String(inv.currency || 'SDG').toUpperCase();
+        const isU = (cur && cur !== 'SDG' && cur !== 'ج.س');
         const r = parseFloat(inv.exchangeRate) || usd || 1;
-        return isU ? p * r : p;
+        const val = Math.abs(isU ? p * r : p);
+        const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
+        return isRet ? -val : val;
     }
 
     function filterByPeriod(arr, scope) {
         const now = Date.now();
-        const msMap = { hour: 3600e3, day: 86400e3, today: 86400e3, week: 7 * 86400e3, month: 30 * 86400e3, year: 365 * 86400e3 };
+        const msMap = { hour: 3600e3, day: 86400e3, today: 86400e3, week: 7 * 86400e3, '10d': 10 * 86400e3, month: 30 * 86400e3, '3m': 90 * 86400e3, '6m': 180 * 86400e3, '9m': 270 * 86400e3, year: 365 * 86400e3 };
         const win = msMap[scope];
         if (!win) return arr;
         return arr.filter(x => {
             const dStr = x.date || x.invoiceDate || x.createdAt || x.created_at || '';
             const ts = Date.parse(dStr);
-            if (!ts) return scope === 'year' || scope === 'month' || scope === 'day';
+            if (!ts) return false;
             return (now - ts) <= win;
         });
     }
 
     window._getLiveTenantStats = function () {
         const usd = usdRate();
-        const sales = rd('erp_sales_invoices_v1');
-        const purs = rd('erp_purchase_invoices_v1');
-        const safes = rd('erp_safes_v1');
+        const sales = rd('erp_sales_invoices_v1').filter(validInv);
+        const purs = rd('erp_purchase_invoices_v1').filter(validInv);
+        const safes = [...rd('erp_safes_v1'), ...rd('erp_vaults_v1')];
         const banks = rd('erp_banks_v1');
         const custs = rd('erp_customers_v1');
         const sups = rd('erp_suppliers_v1');
         const items = rd('erp_items_v1');
         const whs = rd('erp_warehouses_v1');
         const checks = rd('erp_checks_v1');
-        const recs = [...rd('erp_receipts_v1'), ...rd('erp_single_receipts_v1')];
-        const pays = [...rd('erp_payments_v1'), ...rd('erp_single_payments_v1')];
+        const recs = dedupVouchers([...rd('erp_receipts_v1'), ...rd('erp_single_receipts_v1')]);
+        const pays = dedupVouchers([...rd('erp_payments_v1'), ...rd('erp_single_payments_v1')]);
         const balOf = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usd : 1)), 0);
         const cash = balOf(safes), bank = balOf(banks), liq = cash + bank;
         const ar = custs.reduce((s, c) => s + Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0), 0);
         const ap = sups.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
-        const stockVal = items.reduce((s, it) => s + ((parseFloat(it.quantity ?? it.qty ?? it.stock ?? 0) || 0) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? 0) || 0)), 0);
-        const totalQty = items.reduce((s, it) => s + (parseFloat(it.quantity ?? it.qty ?? it.stock ?? 0) || 0), 0);
+        const stockVal = items.reduce((s, it) => s + (Math.max(0, itemStockQty(it)) * (parseFloat(it.costPrice ?? it.cost ?? it.sellPrice ?? it.price ?? 0) || 0)), 0);
+        const totalQty = items.reduce((s, it) => s + Math.max(0, itemStockQty(it)), 0);
         const salesTotal = sales.reduce((s, x) => s + invSdg(x, usd), 0);
         const purTotal = purs.reduce((s, x) => s + invSdg(x, usd), 0);
+        const cogsTotal = calcCogsSdg(sales, items, usd);
+        const expensesTotal = pays.filter(isExpenseVoucher).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+        const netProfit = salesTotal - cogsTotal - expensesTotal;
         const checksIn = checks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
         const checksOut = checks.filter(c => c.type === 'out' || c.direction === 'out').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
         const inTotal = recs.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
         const outTotal = pays.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-        return { usd, sales, purs, safes, banks, custs, sups, items, whs, checks, recs, pays, cash, bank, liq, ar, ap, stockVal, totalQty, salesTotal, purTotal, checksIn, checksOut, inTotal, outTotal };
+        return { usd, sales, purs, safes, banks, custs, sups, items, whs, checks, recs, pays, cash, bank, liq, ar, ap, stockVal, totalQty, salesTotal, purTotal, cogsTotal, expensesTotal, netProfit, checksIn, checksOut, inTotal, outTotal, itemStockQty };
     };
 
     function activateBtn(btn, cls) {
@@ -110,17 +179,21 @@
         } else if (scope === 'warehouses') {
             map = ['المخازن ⚖️', `عدد المخازن (${st.whs.length})`, `${st.whs.length} مخزن`, `عدد الأصناف (${st.items.length})`, `${st.items.length} صنف`, 'قيمة المخزون الحالية', fmtD(st.stockVal), 'إجمالي الكميات:', `${st.totalQty.toLocaleString()} وحدة`, 'إجمالي المبيعات:', fmtM(st.salesTotal), 'إجمالي المشتريات:', fmtM(st.purTotal)];
         } else if (scope === 'strategy') {
-            const netP = Math.max(0, st.salesTotal - st.purTotal);
+            const netP = st.netProfit;
             const margin = st.salesTotal > 0 ? ((netP / st.salesTotal) * 100).toFixed(1) + '%' : '0%';
-            map = ['العائد 🧠', 'هامش الربح الفعلي', margin, 'قيمة المخزون السوقية', fmtD(st.stockVal), 'صافي المركز المالي', fmtD(st.liq + st.ar - st.ap), 'عدد العملاء النشطين:', `${st.custs.length} عميل`, 'عدد الفواتير:', `${st.sales.length + st.purs.length} فاتورة`, 'حالة الحساب:', st.sales.length ? 'نشط ✓' : 'منشأة جديدة (0)'];
+            map = ['العائد 🧠', 'هامش صافي الربح الفعلي', margin, 'قيمة المخزون الحالية', fmtD(st.stockVal), 'صافي المركز المالي', fmtD(st.liq + st.ar - st.ap), 'عدد العملاء النشطين:', `${st.custs.length} عميل`, 'عدد الفواتير:', `${st.sales.length + st.purs.length} فاتورة`, 'حالة الحساب:', st.sales.length ? 'نشط ✓' : 'منشأة جديدة (0)'];
         } else {
             const pSales = filterByPeriod(st.sales, scope);
+            const pPays = filterByPeriod(st.pays, scope);
             const sSum = pSales.reduce((s, x) => s + invSdg(x, st.usd), 0);
+            const sCogs = calcCogsSdg(pSales, st.items, st.usd);
+            const sExp = pPays.filter(isExpenseVoucher).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+            const sNetProfit = sSum - sCogs - sExp;
             const sPaid = pSales.reduce((s, x) => s + invPaidSdg(x, st.usd), 0);
             const sCred = Math.max(0, sSum - sPaid);
             const sUnits = pSales.reduce((s, x) => s + (x.items ? x.items.reduce((q, it) => q + (parseFloat(it.qty || it.quantity || 0) || 0), 0) : 0), 0);
             const lbl = { hour: 'الساعة ⏱️', day: 'اليوم 📅', month: 'الشهر 📆', year: 'السنة 🏆' }[scope] || 'اليوم 📅';
-            map = [lbl, 'إجمالي المبيعات', fmtD(sSum), 'صافي الأرباح المحققة', fmtD(Math.max(0, sSum - st.purTotal)), 'النقد المحصل الفوري', fmtD(sPaid), 'المبيعات الآجلة:', fmtM(sCred), 'الفواتير والأصناف:', `${pSales.length} فاتورة (${st.items.length} صنف)`, 'الوحدات المباعة:', `${sUnits.toLocaleString()} وحدة`];
+            map = [lbl, 'صافي المبيعات', fmtD(sSum), 'صافي الأرباح (المبيعات - التكلفة - المصروفات)', fmtD(sNetProfit), 'النقد المحصل الفوري', fmtD(sPaid), 'المبيعات الآجلة:', fmtM(sCred), 'الفواتير والأصناف:', `${pSales.length} فاتورة (${st.items.length} صنف)`, 'الوحدات المباعة:', `${sUnits.toLocaleString()} وحدة`];
         }
         if (bdg) bdg.innerText = map[0];
         mid.innerHTML = `<div class="inner-box p-3"><span class="text-xs text-slate-300 block mb-1">${map[1]}</span><div class="text-xl font-black text-white">${map[2]}</div></div><div class="inner-box p-3"><span class="text-xs text-slate-300 block mb-1">${map[3]}</span><div class="text-xl font-black text-emerald-400">${map[4]}</div></div><div class="inner-box p-3"><span class="text-xs text-slate-300 block mb-1">${map[5]}</span><div class="text-xl font-black text-amber-400">${map[6]}</div></div>`;
@@ -186,7 +259,7 @@
         }));
         const rows = st.items.map(it => {
             const nm = it.name || 'صنف';
-            const qty = parseFloat(it.quantity ?? it.qty ?? it.stock ?? 0) || 0;
+            const qty = Math.max(0, itemStockQty(it));
             const sold = soldMap[nm] || 0;
             const pr = parseFloat(it.sellPrice ?? it.price ?? 0) || 0;
             return { nm, qty, sold, pr };

@@ -82,6 +82,18 @@ try {
                 VALUES (?, ?, ?, ?, ?, ?, NOW(), ?)
                 ON DUPLICATE KEY UPDATE start_date=VALUES(start_date), end_date=VALUES(end_date), status=VALUES(status), locked_by=VALUES(locked_by), locked_at=NOW(), notes=VALUES(notes)");
             $up->execute([$tenantId, $key, $start, $end, $newStatus, $actor, $notes]);
+            // Sync legacy financial_periods table so api_index.php & mirror_sync.php enforce identical locks
+            try {
+                $isClosedInt = ($newStatus === 'locked') ? 1 : 0;
+                $chkFp = $pdo->prepare("SELECT id FROM financial_periods WHERE tenant_id = ? AND name = ? LIMIT 1");
+                $chkFp->execute([$tenantId, $key]);
+                $fpId = $chkFp->fetchColumn();
+                if ($fpId) {
+                    $pdo->prepare("UPDATE financial_periods SET start_date = ?, end_date = ?, is_closed = ? WHERE id = ?")->execute([$start, $end, $isClosedInt, $fpId]);
+                } else {
+                    $pdo->prepare("INSERT INTO financial_periods (tenant_id, name, start_date, end_date, is_closed) VALUES (?,?,?,?,?)")->execute([$tenantId, $key, $start, $end, $isClosedInt]);
+                }
+            } catch (Throwable $eFp) {}
             logForensicAudit($pdo, $tenantId, $actor, $action, 'fiscal_periods', $key, null, ['status' => $newStatus, 'start' => $start, 'end' => $end]);
             echo json_encode(['success' => true, 'period_key' => $key, 'status' => $newStatus], JSON_UNESCAPED_UNICODE);
             break;
@@ -140,17 +152,31 @@ try {
         case 'bank_reconcile_auto':
             $bankId = trim((string)($body['bank_id'] ?? ''));
             $lines = is_array($body['lines'] ?? null) ? $body['lines'] : [];
-            // Load real bank movements from single_payments & inbound_bank_receipts
-            $bankMoves = [];
-            foreach (['single_payments', 'inbound_bank_receipts'] as $tbl) {
+            $bankNameMatch = '';
+            if ($bankId !== '' && $bankId !== 'all') {
                 try {
-                    $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ?");
+                    $sb = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                    $sb->execute([$tenantId, $bankId, $bankId, $bankId]);
+                    $bd = json_decode((string)$sb->fetchColumn(), true);
+                    if (is_array($bd)) $bankNameMatch = trim((string)($bd['name'] ?? ''));
+                } catch (Throwable $eB) {}
+            }
+            $bankMoves = [];
+            foreach (['single_payments', 'single_receipts', 'receipts', 'payments', 'inbound_bank_receipts'] as $tbl) {
+                try {
+                    $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
                     $st->execute([$tenantId]);
                     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
                         $d = json_decode((string)$row['data'], true);
                         if (!is_array($d) || !empty($d['deleted'])) continue;
-                        $amt = abs((float)($d['amountLocal'] ?? $d['amount'] ?? 0));
-                        $ref = (string)($d['reference'] ?? $d['trxId'] ?? $d['voucherNo'] ?? $row['id']);
+                        if ($bankId !== '' && $bankId !== 'all') {
+                            $rowTxt = mb_strtolower(json_encode($d, JSON_UNESCAPED_UNICODE));
+                            $idOk = mb_strpos($rowTxt, mb_strtolower($bankId)) !== false;
+                            $nmOk = $bankNameMatch !== '' && mb_strpos($rowTxt, mb_strtolower($bankNameMatch)) !== false;
+                            if (!$idOk && !$nmOk) continue;
+                        }
+                        $amt = abs((float)($d['amountLocal'] ?? $d['sdg'] ?? $d['amount'] ?? 0));
+                        $ref = (string)($d['refNo'] ?? $d['transferNo'] ?? $d['reference'] ?? $d['trxId'] ?? $d['voucherNo'] ?? $row['id']);
                         $bankMoves[] = ['source' => $tbl, 'id' => (string)$row['id'], 'amount' => $amt, 'ref' => $ref, 'used' => false];
                     }
                 } catch (Throwable $e) {}
@@ -180,21 +206,68 @@ try {
             break;
 
         case 'encrypted_backup':
+        case 'partial_backup':
             if (!$isAdmin) throw new RuntimeException('صلاحية المدير مطلوبة للنسخ الاحتياطي المشفر.');
             $pass = trim((string)($body['passphrase'] ?? ''));
             if (strlen($pass) < 6) throw new InvalidArgumentException('يرجى إدخال كلمة مرور للتشفير (6 أحرف على الأقل).');
-            $tables = ['accounts', 'customers', 'suppliers', 'safes', 'banks', 'warehouses', 'items', 'sales_invoices', 'purchases', 'single_payments', 'multi_payments', 'journal_entries', 'checks', 'fiscal_periods', 'doc_sequences', 'fx_rate_history'];
-            $dump = ['meta' => ['tenant_id' => $tenantId, 'created_at' => date('c'), 'actor' => $actor, 'version' => 'magaies-2027-enc-v1'], 'tables' => []];
+            $sectionMap = [
+                'master_data' => ['accounts', 'customers', 'suppliers', 'safes', 'banks', 'warehouses', 'items'],
+                'sales'       => ['sales_invoices', 'delivery_notes', 'reserved_sales'],
+                'purchases'   => ['purchase_invoices', 'direct_purchases'],
+                'finance'     => ['single_payments', 'single_receipts', 'receipts', 'payments', 'journal_vouchers', 'gl_entries', 'checks', 'inbound_bank_receipts'],
+                'inventory'   => ['items', 'warehouses', 'inventory', 'stock_movements'],
+                'governance'  => ['fiscal_periods', 'doc_sequences', 'fx_rate_history', 'bank_reconciliations']
+            ];
+            $isPartial = ($action === 'partial_backup');
+            $reqSections = is_array($body['sections'] ?? null) ? array_values(array_intersect(array_keys($sectionMap), $body['sections'])) : [];
+            $dateFrom = trim((string)($body['date_from'] ?? ''));
+            $dateTo   = trim((string)($body['date_to'] ?? ''));
+            if ($isPartial && !empty($reqSections)) {
+                $tables = [];
+                foreach ($reqSections as $sec) $tables = array_merge($tables, $sectionMap[$sec]);
+                $tables = array_values(array_unique($tables));
+            } else {
+                $tables = ['accounts', 'customers', 'suppliers', 'safes', 'banks', 'warehouses', 'items', 'sales_invoices', 'purchase_invoices', 'direct_purchases', 'delivery_notes', 'reserved_sales', 'single_payments', 'single_receipts', 'receipts', 'payments', 'journal_vouchers', 'gl_entries', 'checks', 'inventory', 'stock_movements', 'inbound_bank_receipts', 'fiscal_periods', 'doc_sequences', 'fx_rate_history', 'bank_reconciliations'];
+            }
+            $dump = [
+                'meta' => [
+                    'tenant_id' => $tenantId,
+                    'mode' => $isPartial ? 'partial' : 'full',
+                    'sections' => $isPartial ? $reqSections : ['all'],
+                    'date_from' => $dateFrom ?: null,
+                    'date_to' => $dateTo ?: null,
+                    'created_at' => date('c'),
+                    'actor' => $actor,
+                    'version' => 'magaies-2027-enc-v2'
+                ],
+                'tables' => [],
+                'tenant_settings' => []
+            ];
+            $dateFilterTables = ['sales_invoices','purchase_invoices','direct_purchases','delivery_notes','single_payments','single_receipts','receipts','payments','journal_vouchers','gl_entries','inbound_bank_receipts'];
             foreach ($tables as $t) {
                 try {
                     $st = $pdo->prepare("SELECT * FROM `$t` WHERE tenant_id = ?");
                     $st->execute([$tenantId]);
                     $rows = $st->fetchAll(PDO::FETCH_ASSOC);
-                    // Strip any sensitive credential fields defensively
-                    foreach ($rows as &$r) { unset($r['password'], $r['token'], $r['smtpPass']); }
-                    unset($r);
-                    $dump['tables'][$t] = $rows;
+                    $filtered = [];
+                    foreach ($rows as $r) {
+                        unset($r['password'], $r['token'], $r['smtpPass'], $r['frontend_id'], $r['is_deleted']);
+                        if (($dateFrom !== '' || $dateTo !== '') && in_array($t, $dateFilterTables, true)) {
+                            $jd = isset($r['data']) ? (json_decode((string)$r['data'], true) ?: []) : [];
+                            $rd = substr((string)($jd['date'] ?? $r['created_at'] ?? ''), 0, 10);
+                            if ($rd !== '' && (($dateFrom !== '' && $rd < $dateFrom) || ($dateTo !== '' && $rd > $dateTo))) continue;
+                        }
+                        $filtered[] = $r;
+                    }
+                    $dump['tables'][$t] = $filtered;
                 } catch (Throwable $e) {}
+            }
+            if (!$isPartial || in_array('master_data', $reqSections, true) || in_array('governance', $reqSections, true)) {
+                try {
+                    $stGs = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key LIKE ? OR setting_key = ?");
+                    $stGs->execute(['tenant_' . $tenantId . '_%', 'tenant_rate_' . $tenantId]);
+                    $dump['tenant_settings'] = $stGs->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+                } catch (Throwable $eGs) {}
             }
             $plain = gzencode(json_encode($dump, JSON_UNESCAPED_UNICODE), 6);
             $key = hash('sha256', $pass . '|magaies_vault_' . $tenantId, true);
@@ -202,8 +275,10 @@ try {
             $cipher = openssl_encrypt($plain, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
             $mac = hash_hmac('sha256', $iv . $cipher, $key, true);
             $payload = base64_encode($iv . $mac . $cipher);
-            logForensicAudit($pdo, $tenantId, $actor, 'encrypted_backup', 'system_vault', 'tenant_' . $tenantId, null, ['tables' => count($dump['tables']), 'bytes' => strlen($payload)]);
-            echo json_encode(['success' => true, 'filename' => 'magaies_vault_t' . $tenantId . '_' . date('Ymd_His') . '.menc', 'cipher_alg' => 'AES-256-CBC+HMAC-SHA256', 'tables_count' => count($dump['tables']), 'encrypted_blob' => $payload], JSON_UNESCAPED_UNICODE);
+            $counts = [];
+            foreach ($dump['tables'] as $tk => $tr) $counts[$tk] = count($tr);
+            logForensicAudit($pdo, $tenantId, $actor, $action, 'system_vault', 'tenant_' . $tenantId, null, ['mode' => $dump['meta']['mode'], 'tables' => count($dump['tables']), 'bytes' => strlen($payload)]);
+            echo json_encode(['success' => true, 'mode' => $dump['meta']['mode'], 'filename' => 'magaies_' . ($isPartial ? 'partial_' : 'full_') . 't' . $tenantId . '_' . date('Ymd_His') . '.menc', 'cipher_alg' => 'AES-256-CBC+HMAC-SHA256', 'tables_count' => count($dump['tables']), 'table_counts' => $counts, 'settings_count' => count($dump['tenant_settings']), 'encrypted_blob' => $payload], JSON_UNESCAPED_UNICODE);
             break;
 
         case 'verify_encrypted_backup':
@@ -221,9 +296,74 @@ try {
             $plain = @gzdecode((string)openssl_decrypt($cipher, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv));
             $decoded = json_decode((string)$plain, true);
             if (!is_array($decoded) || empty($decoded['meta'])) throw new RuntimeException('فشل فك ضغط بيانات النسخة.');
+            if ((int)($decoded['meta']['tenant_id'] ?? 0) !== $tenantId) throw new RuntimeException('هذه النسخة تخص منشأة أخرى ولا يمكن استعادتها هنا.');
             $counts = [];
             foreach (($decoded['tables'] ?? []) as $t => $rs) $counts[$t] = count($rs);
-            echo json_encode(['success' => true, 'verified' => true, 'meta' => $decoded['meta'], 'table_counts' => $counts], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['success' => true, 'verified' => true, 'meta' => $decoded['meta'], 'table_counts' => $counts, 'settings_count' => count($decoded['tenant_settings'] ?? [])], JSON_UNESCAPED_UNICODE);
+            break;
+
+        case 'restore_encrypted_backup':
+            if (!$isAdmin) throw new RuntimeException('صلاحية المدير مطلوبة لاستعادة النسخة الاحتياطية.');
+            $pass = trim((string)($body['passphrase'] ?? ''));
+            $blob = base64_decode((string)($body['encrypted_blob'] ?? ''), true);
+            if (!$blob || strlen($blob) < 49) throw new InvalidArgumentException('ملف النسخة المشفرة تالف أو غير صالح.');
+            $iv = substr($blob, 0, 16);
+            $mac = substr($blob, 16, 32);
+            $cipher = substr($blob, 48);
+            $key = hash('sha256', $pass . '|magaies_vault_' . $tenantId, true);
+            if (!hash_equals($mac, hash_hmac('sha256', $iv . $cipher, $key, true))) {
+                throw new RuntimeException('فشل الاستعادة: كلمة المرور غير صحيحة أو ملف النسخة غير مطابق لهذه المنشأة.');
+            }
+            $plain = @gzdecode((string)openssl_decrypt($cipher, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv));
+            $decoded = json_decode((string)$plain, true);
+            if (!is_array($decoded) || (int)($decoded['meta']['tenant_id'] ?? 0) !== $tenantId) {
+                throw new RuntimeException('ملف النسخة الاحتياطية لا يطابق المنشأة النشطة.');
+            }
+            $allowedRestoreTables = ['accounts','customers','suppliers','safes','banks','warehouses','items','sales_invoices','purchase_invoices','direct_purchases','delivery_notes','reserved_sales','single_payments','single_receipts','receipts','payments','journal_vouchers','gl_entries','checks','inventory','inbound_bank_receipts','fiscal_periods','doc_sequences','fx_rate_history','bank_reconciliations'];
+            $selectedTables = is_array($body['tables'] ?? null) ? array_values(array_intersect($allowedRestoreTables, $body['tables'])) : array_values(array_intersect($allowedRestoreTables, array_keys($decoded['tables'] ?? [])));
+            $restoredCounts = [];
+            $pdo->beginTransaction();
+            try {
+                foreach ($selectedTables as $rt) {
+                    $rows = $decoded['tables'][$rt] ?? null;
+                    if (!is_array($rows)) continue;
+                    $colsInfo = $pdo->query("SHOW COLUMNS FROM `$rt`")->fetchAll(PDO::FETCH_ASSOC);
+                    $writableCols = [];
+                    foreach ($colsInfo as $ci) {
+                        if (stripos((string)($ci['Extra'] ?? ''), 'GENERATED') !== false) continue;
+                        if ($ci['Field'] === 'id') continue;
+                        $writableCols[] = $ci['Field'];
+                    }
+                    $pdo->prepare("DELETE FROM `$rt` WHERE tenant_id = ?")->execute([$tenantId]);
+                    $insCnt = 0;
+                    foreach ($rows as $row) {
+                        if (!is_array($row)) continue;
+                        $row['tenant_id'] = $tenantId;
+                        $useCols = array_values(array_intersect($writableCols, array_keys($row)));
+                        if (empty($useCols)) continue;
+                        $ph = implode(',', array_fill(0, count($useCols), '?'));
+                        $colSql = implode(',', array_map(fn($c) => "`$c`", $useCols));
+                        $vals = array_map(fn($c) => $row[$c], $useCols);
+                        $pdo->prepare("INSERT INTO `$rt` ($colSql) VALUES ($ph)")->execute($vals);
+                        $insCnt++;
+                    }
+                    $restoredCounts[$rt] = $insCnt;
+                }
+                if (!empty($decoded['tenant_settings']) && is_array($decoded['tenant_settings'])) {
+                    $stSet = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
+                    foreach ($decoded['tenant_settings'] as $sk => $sv) {
+                        if (strpos((string)$sk, 'tenant_' . $tenantId . '_') === 0 || $sk === 'tenant_rate_' . $tenantId) {
+                            $stSet->execute([(string)$sk, (string)$sv]);
+                        }
+                    }
+                }
+                $pdo->commit();
+                logForensicAudit($pdo, $tenantId, $actor, 'restore_encrypted_backup', 'system_vault', 'tenant_' . $tenantId, null, $restoredCounts);
+                echo json_encode(['success' => true, 'restored' => true, 'restored_counts' => $restoredCounts], JSON_UNESCAPED_UNICODE);
+            } catch (Throwable $eRest) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                throw $eRest;
+            }
             break;
 
         default:

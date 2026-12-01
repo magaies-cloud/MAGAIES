@@ -390,18 +390,25 @@ window.saveManagerAlerts12 = async function() {
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(tKey) || '{}') || {}; } catch (_) {}
     const recipients = [];
+    const filledSlots = [];
     for (let i = 1; i <= 12; i++) {
         const el = document.getElementById('mgr-phone-slot-' + i);
-        recipients.push({ slot: i, role: i <= 4 ? `مدير ${i}` : `موظف ${i}`, phone: el ? el.value.trim() : '' });
+        const phoneVal = el ? el.value.trim() : '';
+        recipients.push({ slot: i, role: i <= 4 ? `مدير ${i}` : `موظف ${i}`, phone: phoneVal });
+        if (phoneVal.replace(/\D/g, '').length >= 7) filledSlots.push(i);
     }
     cfg.recipients = recipients;
-    if (!cfg.alertMap) cfg.alertMap = {};
+    if (!cfg.alertMap || typeof cfg.alertMap !== 'object') cfg.alertMap = {};
+    // فعّل تلقائياً جميع الخانات المعبأة داخل wa_receipts_tray لتصل إشعارات الواتساب للمدراء فوراً دون خطوة يدوية إضافية
+    const existingTray = Array.isArray(cfg.alertMap.wa_receipts_tray) ? cfg.alertMap.wa_receipts_tray.map(Number) : [];
+    const mergedTray = Array.from(new Set([...existingTray.filter(s => filledSlots.includes(s)), ...filledSlots])).sort((a, b) => a - b);
+    cfg.alertMap.wa_receipts_tray = mergedTray;
     localStorage.setItem(tKey, JSON.stringify(cfg));
     try {
         await fetch('api/inbound_receipts.php?action=save_manager_alerts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ recipients, alertMap: cfg.alertMap }) });
     } catch (_) {}
-    if (typeof showToast === 'function') showToast('✅ تم حفظ أرقام المدراء (1-4) والموظفين (5-12) بنجاح', 'success');
-    else alert('✅ تم حفظ الأرقام الـ 12 بنجاح');
+    if (typeof showToast === 'function') showToast('✅ تم حفظ أرقام المدراء (1-4) والموظفين (5-12) وتفعيل تنبيهات الواتساب تلقائياً', 'success');
+    else alert('✅ تم حفظ الأرقام الـ 12 وتفعيل تنبيهات الواتساب بنجاح');
 };
 document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {

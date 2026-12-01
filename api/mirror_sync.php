@@ -58,14 +58,19 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
         if ($__gDocDate !== '') {
             assertFiscalPeriodOpen($pdo, (int)$tenantId, $__gDocDate);
         }
-        if ($action === 'save_sales_invoice' && empty($__gPayload['deleted'])) {
-            $__gCustId = $__gPayload['customerId'] ?? ($__gPayload['customer_id'] ?? null);
+        if ($action === 'save_sales_invoice' && empty($__gPayload['deleted']) && empty($__gPayload['isDeleted']) && !in_array(strtolower(trim((string)($__gPayload['status'] ?? ''))), ['draft', 'preliminary', 'proforma', 'cancelled'], true) && strtolower(trim((string)($__gPayload['saleType'] ?? ''))) !== 'preliminary') {
+            $__gCustId = $__gPayload['customerId'] ?? ($__gPayload['customer_id'] ?? ($__gPayload['customerName'] ?? null));
+            $__gCustName = $__gPayload['customerName'] ?? ($__gPayload['customer_name'] ?? null);
             $__gRate = (float)($__gPayload['exchangeRate'] ?? 1);
             $__gCur = strtoupper((string)($__gPayload['currency'] ?? 'SDG'));
-            $__gCredit = (float)($__gPayload['remaining'] ?? $__gPayload['creditAmount'] ?? $__gPayload['credit'] ?? 0);
-            if ($__gCredit > 0 && $__gCustId) {
+            $__gPayMethod = strtolower(trim((string)($__gPayload['paymentMethod'] ?? '')));
+            $__gCalcRem = in_array($__gPayMethod, ['credit', 'آجل', 'اجل', 'deferred'], true)
+                ? max(0.0, (float)($__gPayload['grandTotal'] ?? $__gPayload['total'] ?? 0) - (float)($__gPayload['paidAmount'] ?? $__gPayload['downPayment'] ?? 0))
+                : 0.0;
+            $__gCredit = (float)($__gPayload['remaining'] ?? $__gPayload['remainingBalance'] ?? $__gPayload['creditAmount'] ?? $__gPayload['credit'] ?? $__gCalcRem);
+            if ($__gCredit > 0 && ($__gCustId || $__gCustName)) {
                 $__gCreditSdg = ($__gCur !== 'SDG' && $__gRate > 1) ? ($__gCredit * $__gRate) : $__gCredit;
-                $__gHold = checkSmartCreditHold($pdo, (int)$tenantId, $__gCustId, $__gCreditSdg, $__gPayload['approvalCode'] ?? null);
+                $__gHold = checkSmartCreditHold($pdo, (int)$tenantId, $__gCustId, $__gCreditSdg, $__gPayload['approvalCode'] ?? null, $__gCustName);
                 if (empty($__gHold['allowed'])) {
                     http_response_code(403);
                     echo json_encode(['success' => false, 'credit_hold' => true, 'error' => $__gHold['reason'], 'details' => $__gHold], JSON_UNESCAPED_UNICODE);

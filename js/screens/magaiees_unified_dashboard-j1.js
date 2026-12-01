@@ -97,26 +97,45 @@
                     const _rdLive = k => {
                         try {
                             const tid = localStorage.getItem('currentTenantId') || '';
-                            const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]';
+                            const tRaw = tid ? localStorage.getItem('tenant_' + tid + '_' + k) : null;
+                            const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(k) || '[]');
                             const arr = JSON.parse(raw);
                             return Array.isArray(arr) ? arr.filter(x => x && !x.deleted && !x.isDeleted) : [];
                         } catch(_) { return []; }
                     };
-                    const _liveSales = _rdLive('erp_sales_invoices_v1');
-                    const _livePurs = _rdLive('erp_purchase_invoices_v1');
+                    const _validInv = inv => inv && !inv.deleted && !inv.isDeleted && !inv.isGRN && !inv.isAdjustment && !inv.wasSplit && !['draft','preliminary','cancelled','void'].includes(String(inv.status||'').toLowerCase()) && String(inv.saleType||inv.type||'').toLowerCase() !== 'preliminary' && !String(inv.invoiceNo||inv.id||'').toUpperCase().startsWith('GRN-');
+                    const _dedupV = list => { const s = new Set(); return list.filter(v => { const id = String(v.voucherNo || v.id || ''); if (!id) return true; if (s.has(id)) return false; s.add(id); return true; }); };
+                    const _liveSales = _rdLive('erp_sales_invoices_v1').filter(_validInv);
+                    const _livePurs = _rdLive('erp_purchase_invoices_v1').filter(_validInv);
+                    const _liveItems = _rdLive('erp_items_v1');
+                    const _costMap = {}; _liveItems.forEach(it => { let c = parseFloat(it.costPrice ?? it.cost ?? it.purchasePrice ?? it.avgCost ?? 0) || 0; if (c <= 0 && it.openingQty > 0 && it.openingValue > 0) c = (parseFloat(it.openingValue)||0)/(parseFloat(it.openingQty)||1); if (it.id) _costMap[String(it.id)] = c; });
                     const _sumInv = (arr) => arr.reduce((s, inv) => {
-                        const t = parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0;
-                        const isU = (inv.currency === 'USD' || inv.currency === '$');
+                        const raw = (inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '' && Number(inv.totalLocal) !== 0) ? (parseFloat(inv.totalLocal) || 0) : (parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0);
+                        const cur = String(inv.currency || 'SDG').toUpperCase();
+                        const isU = (cur && cur !== 'SDG' && cur !== 'ج.س') && !(inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '' && Number(inv.totalLocal) !== 0);
                         const r = parseFloat(inv.exchangeRate) || usd || 1;
-                        return s + (isU ? t * r : t);
+                        const amt = Math.abs(isU ? raw * r : raw);
+                        const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
+                        return s + (isRet ? -amt : amt);
                     }, 0);
                     const realSalesTotal = _sumInv(_liveSales);
-                    const realPurTotal = _sumInv(_livePurs);
-                    const realProfitTotal = Math.max(0, realSalesTotal - realPurTotal);
-                    const _liveRec = [..._rdLive('erp_receipts_v1'), ..._rdLive('erp_single_receipts_v1')];
-                    const _livePay = [..._rdLive('erp_payments_v1'), ..._rdLive('erp_single_payments_v1')];
+                    const realCogsTotal = _liveSales.reduce((sum, inv) => {
+                        const sign = (!!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return') ? -1 : 1;
+                        const cur = String(inv.currency || 'SDG').toUpperCase();
+                        const r = (cur && cur !== 'SDG' && cur !== 'ج.س') ? (parseFloat(inv.exchangeRate) || usd || 1) : 1;
+                        return sum + sign * (inv.items || inv.lines || []).reduce((ls, ln) => {
+                            const q = (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0) * (parseFloat(ln.factor) || 1);
+                            let c = parseFloat(ln.costPrice ?? ln.cost ?? 0) || 0;
+                            if (c > 0) c *= r; else if (ln.itemId && _costMap[String(ln.itemId)]) c = _costMap[String(ln.itemId)];
+                            return ls + (q * c);
+                        }, 0);
+                    }, 0);
+                    const _liveRec = _dedupV([..._rdLive('erp_receipts_v1'), ..._rdLive('erp_single_receipts_v1')]);
+                    const _livePay = _dedupV([..._rdLive('erp_payments_v1'), ..._rdLive('erp_single_payments_v1')]);
                     const realInTotal = _liveRec.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
                     const realOutTotal = _livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const realExpTotal = _livePay.filter(v => String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف')).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const realProfitTotal = realSalesTotal - realCogsTotal - realExpTotal;
                     document.getElementById('main-sales').innerHTML = window._fmtDualSub(realSalesTotal, '', 'text-sky-400');
                     document.getElementById('main-profit').innerHTML = window._fmtDualSub(realProfitTotal, realProfitTotal > 0 ? '+' : '', 'text-emerald-300');
 
@@ -290,7 +309,7 @@
                 }
                 function _safeBrkSet(k, v) {
                     try { localStorage.setItem(k, v); } catch (e) {
-                        try { ['erp_auto_backups', 'erp_audit_logs', 'erp_items_v1'].forEach(rk => localStorage.removeItem(rk)); localStorage.setItem(k, v); } catch (e2) {}
+                        try { ['erp_auto_backups', 'erp_audit_logs'].forEach(rk => localStorage.removeItem(rk)); localStorage.setItem(k, v); } catch (e2) {}
                     }
                 }
                 const _savedBrkPrefs = (() => {
@@ -877,18 +896,18 @@
                 window._execSumPeriodIdx = 0;
                 function cycleExecutiveSummaryPeriod(targetIdx, skipScopeSync) {
                     const periods = [
-                        { lbl: 'اليوم ⇄', scope: 'today', mult: 1, mktSdg: 184300000, apSdg: 290000, arSdg: 820000 },
-                        { lbl: 'أسبوع ⇄', scope: 'week', mult: 6.5, mktSdg: 186800000, apSdg: 410000, arSdg: 1150000 },
-                        { lbl: '10 أيام ⇄', scope: 'week', mult: 9.2, mktSdg: 188400000, apSdg: 480000, arSdg: 1340000 },
-                        { lbl: 'شهر ⇄', scope: 'month', mult: 28, mktSdg: 194200000, apSdg: 690000, arSdg: 2400000 },
-                        { lbl: '3 شهور ⇄', scope: 'all', mult: 82, mktSdg: 208500000, apSdg: 920000, arSdg: 4100000 },
-                        { lbl: '6 شهور ⇄', scope: 'all', mult: 162, mktSdg: 225000000, apSdg: 1180000, arSdg: 5800000 },
-                        { lbl: '9 شهور ⇄', scope: 'all', mult: 240, mktSdg: 241600000, apSdg: 1350000, arSdg: 6900000 },
-                        { lbl: 'سنة ⇄', scope: 'all', mult: 335, mktSdg: 264000000, apSdg: 1540000, arSdg: 8200000 }
+                        { lbl: 'اليوم ⇄', scope: 'today', days: 1 },
+                        { lbl: 'أسبوع ⇄', scope: 'week', days: 7 },
+                        { lbl: '10 أيام ⇄', scope: '10d', days: 10 },
+                        { lbl: 'شهر ⇄', scope: 'month', days: 30 },
+                        { lbl: '3 شهور ⇄', scope: '3m', days: 90 },
+                        { lbl: '6 شهور ⇄', scope: '6m', days: 180 },
+                        { lbl: '9 شهور ⇄', scope: '9m', days: 270 },
+                        { lbl: 'سنة ⇄', scope: 'year', days: 365 }
                     ];
                     window._execSumPeriodIdx = (typeof targetIdx === 'number') ? targetIdx : ((window._execSumPeriodIdx + 1) % periods.length);
                     const p = periods[window._execSumPeriodIdx] || periods[0];
-                    const usd = parseFloat(document.getElementById('cur-usd')?.value) || 600;
+                    const usd = parseFloat(document.getElementById('cur-usd')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 600;
                     const factor = displayUSD ? usd : 1;
                     const unit = displayUSD ? '$' : 'ج.س';
                     const uTag = `<small class="exec-unit-tag">${unit}</small>`;
@@ -904,28 +923,66 @@
                         });
                     }
                     if (typeof window.updateCalmPulseBadge === 'function') setTimeout(window.updateCalmPulseBadge, 50);
-                    const rdArr = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const raw = (tid && localStorage.getItem('tenant_' + tid + '_' + k)) || localStorage.getItem(k) || '[]'; const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch (_) { return []; } };
-                    const liveSafes = rdArr('erp_safes_v1'), liveBanks = rdArr('erp_banks_v1'), liveCusts = rdArr('erp_customers_v1'), liveSups = rdArr('erp_suppliers_v1');
-                    const liveSales = rdArr('erp_sales_invoices_v1'), livePurs = rdArr('erp_purchase_invoices_v1'), liveItems = rdArr('erp_items_v1');
-                    const liveRec = [...rdArr('erp_receipts_v1'), ...rdArr('erp_single_receipts_v1')];
-                    const livePay = [...rdArr('erp_payments_v1'), ...rdArr('erp_single_payments_v1')];
-                    const sumInv = arr => arr.reduce((s, inv) => { const t = parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0; const isU = (inv.currency === 'USD' || inv.currency === '$'); const r = parseFloat(inv.exchangeRate) || usd || 1; return s + (isU ? t * r : t); }, 0);
+                    const rdArr = k => { try { const tid = localStorage.getItem('currentTenantId') || ''; const tRaw = tid ? localStorage.getItem('tenant_' + tid + '_' + k) : null; const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(k) || '[]'); const a = JSON.parse(raw); return Array.isArray(a) ? a.filter(x => x && !x.deleted && !x.isDeleted) : []; } catch (_) { return []; } };
+                    const validInv = inv => inv && !inv.deleted && !inv.isDeleted && !inv.isGRN && !inv.isAdjustment && !inv.wasSplit && !['draft','preliminary','cancelled','void'].includes(String(inv.status||'').toLowerCase()) && String(inv.saleType||inv.type||'').toLowerCase() !== 'preliminary' && !String(inv.invoiceNo||inv.id||'').toUpperCase().startsWith('GRN-');
+                    const dedupV = list => { const s = new Set(); return list.filter(v => { const id = String(v.voucherNo || v.id || ''); if (!id) return true; if (s.has(id)) return false; s.add(id); return true; }); };
+                    const inPeriod = arr => {
+                        const now = new Date();
+                        const todayStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+                        const cutoff = new Date(now.getTime() - (p.days * 86400e3));
+                        const cutoffStr = cutoff.getFullYear() + '-' + String(cutoff.getMonth()+1).padStart(2,'0') + '-' + String(cutoff.getDate()).padStart(2,'0');
+                        return arr.filter(x => {
+                            const dStr = String(x.date || x.invoiceDate || x.createdAt || x.created_at || '').slice(0, 10);
+                            if (!dStr) return false;
+                            if (p.days === 1) return dStr === todayStr;
+                            return dStr >= cutoffStr;
+                        });
+                    };
+                    const itemQty = it => { if (it && it.stock && typeof it.stock === 'object' && !Array.isArray(it.stock)) return Object.entries(it.stock).reduce((s, [w, q]) => String(w).toUpperCase() === 'PENDING_RECEIPT' ? s : s + (parseFloat(q) || 0), 0); return parseFloat(it?.currentStock ?? it?.quantity ?? it?.qty ?? it?.stock ?? 0) || 0; };
+                    const liveSafes = [...rdArr('erp_safes_v1'), ...rdArr('erp_vaults_v1')], liveBanks = rdArr('erp_banks_v1'), liveCusts = rdArr('erp_customers_v1'), liveSups = rdArr('erp_suppliers_v1');
+                    const liveItems = rdArr('erp_items_v1');
+                    const costMap = {}; liveItems.forEach(it => { let c = parseFloat(it.costPrice ?? it.cost ?? it.purchasePrice ?? it.avgCost ?? 0) || 0; if (c <= 0 && it.openingQty > 0 && it.openingValue > 0) c = (parseFloat(it.openingValue)||0)/(parseFloat(it.openingQty)||1); if (it.id) costMap[String(it.id)] = c; });
+                    const liveSales = inPeriod(rdArr('erp_sales_invoices_v1').filter(validInv));
+                    const livePurs = inPeriod(rdArr('erp_purchase_invoices_v1').filter(validInv));
+                    const liveRec = inPeriod(dedupV([...rdArr('erp_receipts_v1'), ...rdArr('erp_single_receipts_v1')]));
+                    const livePay = inPeriod(dedupV([...rdArr('erp_payments_v1'), ...rdArr('erp_single_payments_v1')]));
+                    const sumInv = arr => arr.reduce((s, inv) => {
+                        const hasLoc = inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '' && Number(inv.totalLocal) !== 0;
+                        const raw = hasLoc ? (parseFloat(inv.totalLocal) || 0) : (parseFloat(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? 0) || 0);
+                        const cur = String(inv.currency || 'SDG').toUpperCase();
+                        const isU = (cur && cur !== 'SDG' && cur !== 'ج.س') && !hasLoc;
+                        const r = parseFloat(inv.exchangeRate) || usd || 1;
+                        const amt = Math.abs(isU ? raw * r : raw);
+                        const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
+                        return s + (isRet ? -amt : amt);
+                    }, 0);
                     const liveLiqSum = [...liveSafes, ...liveBanks].reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usd : 1)), 0);
                     const liveArSum = liveCusts.reduce((s, c) => s + Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0), 0);
                     const liveApSum = liveSups.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
                     const liveSalSum = sumInv(liveSales);
                     const livePurSum = sumInv(livePurs);
-                    const liveStockVal = liveItems.reduce((s, it) => s + ((parseFloat(it.quantity ?? it.qty ?? it.stock ?? 0) || 0) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? 0) || 0)), 0);
+                    const liveCogsSum = liveSales.reduce((sum, inv) => {
+                        const sign = (!!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return') ? -1 : 1;
+                        const cur = String(inv.currency || 'SDG').toUpperCase();
+                        const r = (cur && cur !== 'SDG' && cur !== 'ج.س') ? (parseFloat(inv.exchangeRate) || usd || 1) : 1;
+                        return sum + sign * (inv.items || inv.lines || []).reduce((ls, ln) => {
+                            const q = (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0) * (parseFloat(ln.factor) || 1);
+                            let c = parseFloat(ln.costPrice ?? ln.cost ?? 0) || 0;
+                            if (c > 0) c *= r; else if (ln.itemId && costMap[String(ln.itemId)]) c = costMap[String(ln.itemId)];
+                            return ls + (q * c);
+                        }, 0);
+                    }, 0);
+                    const liveStockVal = liveItems.reduce((s, it) => s + (Math.max(0, itemQty(it)) * (parseFloat(it.costPrice ?? it.cost ?? it.sellPrice ?? it.price ?? 0) || 0)), 0);
                     const liveInSum = liveRec.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
                     const liveOutSum = livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
                     const liveExpSum = livePay.filter(v => String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف')).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-                    const effLiq = liveLiqSum; // Zero-Demo Policy: NEVER inject fake 3,450,000 when tenant balance is 0!
+                    const effLiq = liveLiqSum;
                     const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
                     setHtml('strip-sal-amt', m(liveSalSum));
                     setHtml('strip-pur-amt', m(livePurSum));
                     const liqEl = document.getElementById('strip-liq-amt'); if (liqEl) liqEl.setAttribute('data-sdg', String(Math.round(effLiq)));
                     setHtml('strip-liq-amt', m(effLiq));
-                    const prfVal = Math.round(liveSalSum - livePurSum);
+                    const prfVal = Math.round(liveSalSum - liveCogsSum - liveExpSum);
                     const prfLbl = document.getElementById('strip-prf-lbl');
                     const prfAmt = document.getElementById('strip-prf-amt');
                     if (prfLbl && prfAmt) {
@@ -1429,167 +1486,69 @@
                         modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.82);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;';
                         document.body.appendChild(modal);
                     }
-                    const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
+                    const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => Math.round(Number(v)||0).toLocaleString() + ' ج.س');
+                    const st = typeof window._getLiveTenantStats === 'function' ? window._getLiveTenantStats() : { usd: 600, safes: [], banks: [], items: [], custs: [], sups: [], sales: [], purs: [], whs: [], checks: [], liq: 0, ar: 0, ap: 0, stockVal: 0, totalQty: 0, salesTotal: 0, purTotal: 0, netProfit: 0, inTotal: 0, outTotal: 0, checksIn: 0 };
+                    const qtyOf = it => (st.itemStockQty ? st.itemStockQty(it) : (it && it.stock && typeof it.stock === 'object' ? Object.entries(it.stock).reduce((s,[w,q])=>String(w).toUpperCase()==='PENDING_RECEIPT'?s:s+(parseFloat(q)||0),0) : (parseFloat(it?.currentStock??it?.quantity??it?.qty??it?.stock??0)||0)));
                     const titles = {
-                        vaults: '🏦 كشف الخزائن والحسابات البنكية والشيكات تحت التحصيل بالكامل',
-                        sales_stock: '📈 التحليل التفصيلي للمبيعات وصافي الأرباح ومركز أوزان المخازن',
-                        items: (document.getElementById('dash-items-radar-title')?.innerText || 'كشف الأصناف').replace('الـ 6', 'الـ 20 (القائمة الكاملة)'),
-                        partners: (document.getElementById('dash-partners-radar-title')?.innerText || 'كشف الشركات والعملاء') + ' (20 شركة بالكامل)',
-                        debt: (document.getElementById('dash-debt-aging-title')?.innerText || 'أعمار الديون والسقوفات') + ' (20 عميلاً بالكامل)',
+                        vaults: '🏦 كشف الخزائن والحسابات البنكية والشيكات (بيانات حية)',
+                        sales_stock: '📈 التحليل التفصيلي للمبيعات وصافي الأرباح والمخازن (بيانات حية)',
+                        sales: '📈 التحليل التفصيلي للأصناف والمخازن (بيانات حية)',
+                        items: (document.getElementById('dash-items-radar-title')?.innerText || 'كشف الأصناف') + ' (بيانات حية)',
+                        partners: (document.getElementById('dash-partners-radar-title')?.innerText || 'كشف الشركات والعملاء') + ' (بيانات حية)',
+                        debt: (document.getElementById('dash-debt-aging-title')?.innerText || 'أعمار الديون والسقوفات') + ' (بيانات حية)',
                         donuts: '🍩 الكعكات المفرغة للسيولة والمبيعات (تحليل 360°)',
                         forecast: '🤖 التنبؤ الذكي الشامل (السيولة • الأصناف • الموردين)',
                         audit: '⚖️ غرفة القيادة وميزان المطابقة والتدقيق الشامل',
                         live_radar: '📡 الرادار المحاسبي الحي والأذونات والتنبيهات',
                         cashflow: '◎ مؤشرات التدفق النقدي والمبيعات والمخزون'
                     };
+                    const emptyBox = txt => '<div class="inner-box p-6 text-center text-slate-300 font-bold">' + txt + '</div>';
                     let bodyHtml = '';
                     if (section === 'vaults') {
-                        const vRows = [
-                            ['💵 1. الخزينة الرئيسية - الإدارة العامة', 'نقدية جاهزة ومطابقة للجرد الفعلي اليومي', 'مطابق ✓', m(1100000), 'emerald'],
-                            ['💵 2. خزينة مبيعات المغلق الرئيسي', 'متحصلات مبيعات اليوم النقدية المباشرة', 'نشط الآن', m(350000), 'emerald'],
-                            ['💵 3. خزينة الفرع والمخزن الفرعي', 'متحصلات الفرع النقدية وعهدة التشغيل', 'مطابق ✓', m(180000), 'emerald'],
-                            ['🏦 4. بنك الخرطوم (حساب بنكك الرئيسي)', 'تحويلات بنكك الفورية والشيكات المقاصة', 'متاح فوري', m(1250000), 'sky'],
-                            ['🏦 5. بنك فيصل الإسلامي (حساب الشركات)', 'مخصص لسداد اعتمادات وشحنات الموردين', 'متاح فوري', m(480000), 'sky'],
-                            ['🏦 6. بنك أم درمان الوطني (الحساب التجاري)', 'حساب تحصيل شيكات المقاولين والمؤسسات', 'متاح فوري', m(270000), 'sky'],
-                            ['🏦 7. بنك النيلين (حساب التوريدات)', 'حساب جاري لسداد المصانع والشركات', 'متاح فوري', m(195000), 'sky'],
-                            ['🏦 8. البنك الزراعي السوداني', 'حساب تحصيل مشاريع الولايات والمقاولات', 'متاح فوري', m(140000), 'sky'],
-                            ['🏦 9. بنك السلام (حساب العملات والتجارة)', 'حساب استيراد وتغطية شحنات الحديد', 'متاح فوري', m(115000), 'sky'],
-                            ['🏦 10. بنك البركة السوداني', 'حساب ودائع وتسهيلات ائتمانية جارية', 'متاح فوري', m(90000), 'sky'],
-                            ['🧾 11. حافظة شيكات العملاء برسم التحصيل', 'شيكات مستحقة الصرف خلال 1 إلى 5 أيام', 'تحت التحصيل', m(4250000), 'amber'],
-                            ['🛡️ 12. صافي التغطية النقدية للالتزامات', 'السيولة المتاحة تغطي التزامات الموردين بـ 11.8 ضعفاً', 'آمن 100%', m(3450000), 'emerald']
+                        const rows = [
+                            ...st.safes.map((s, i) => ['💵 ' + (i+1) + '. ' + (s.name || 'خزينة'), 'خزينة نقدية • عملة: ' + (s.currency || 'SDG'), 'متاح ✓', m((parseFloat(s.currentBalance ?? s.balance ?? s.openingBalance ?? 0)||0) * ((s.currency && s.currency !== 'SDG') ? st.usd : 1)), 'emerald']),
+                            ...st.banks.map((b, i) => ['🏦 ' + (st.safes.length + i + 1) + '. ' + (b.name || 'بنك'), 'حساب بنكي • عملة: ' + (b.currency || 'SDG'), 'متاح ✓', m((parseFloat(b.currentBalance ?? b.balance ?? b.openingBalance ?? 0)||0) * ((b.currency && b.currency !== 'SDG') ? st.usd : 1)), 'sky'])
                         ];
-                        bodyHtml = vRows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="width:95px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('');
+                        if (st.checksIn > 0) rows.push(['🧾 شيكات برسم التحصيل', 'شيكات واردة قيد التحصيل', 'تحت التحصيل', m(st.checksIn), 'amber']);
+                        bodyHtml = rows.length ? rows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="width:95px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('') : emptyBox('لا توجد خزائن أو حسابات بنكية مسجلة لهذه المنشأة بعد (0 ج.س).');
                     } else if (section === 'sales_stock' || section === 'sales') {
-                        const sRows = [
-                            ['🏪 1. المخزن الرئيسي — سيخ تسليح 12مم و16مم (بالوزن والربطة)', 'رصيد: 240 طن (2,160 ربطة / 32,400 سيخة) • مبيعات اليوم: 22 طن', 'ربح +' + m(145000), m(98400000), 'emerald'],
-                            ['🏪 2. المخزن الرئيسي — أسمنت بورتلاندي عطبرة (بالطن والجوال)', 'رصيد: 110 طن (2,200 جوال) • مبيعات اليوم: 10.5 طن (210 جوال)', 'ربح +' + m(42000), m(20350000), 'emerald'],
-                            ['🏪 3. المخزن الرئيسي — مسامير وأقفال وأقراص قطع (بالكرتونة والصندوق)', 'رصيد: 620 كرتونة وصندوق • مبيعات اليوم: 240 كرتونة', 'ربح +' + m(25000), m(14200000), 'sky'],
-                            ['🏬 4. المخزن الفرعي — قطاعات ومواسير وزوايا (بالقطعة والربطة)', 'رصيد: 45 طن (1,150 ماسورة وزاوية) • مبيعات اليوم: 95 قطعة', 'ربح +' + m(68000), m(22800000), 'amber'],
-                            ['🏬 5. المخزن الفرعي — صاج أسود ومجلفن وألواح (باللوح والمتر)', 'رصيد: 25.5 طن (480 لوح ومتر) • مبيعات اليوم: 180 لوح', 'ربح +' + m(41000), m(12450000), 'amber'],
-                            ['🏬 6. المخزن الفرعي — سلك رباط وشبك مباني (باللفة والحجم)', 'رصيد: 340 لفة وشبك • مبيعات اليوم: 170 كرتونة ولفة', 'ربح +' + m(27000), m(8400000), 'sky'],
-                            ['💎 7. تحليل العائد على الاستثمار (ROI) للأصناف', 'سيخ 12مم (عائد 28.4%) • سيخ 16مم (عائد 25.2%) • أسمنت عطبرة (عائد 21.8%)', 'ROI +24.6%', '+' + m(9860000), 'emerald'],
-                            ['💱 8. تنبيه تقلبات سعر الصرف وحماية قيمة المخزون', 'تقييم المخزون بسعر الصرف اللحظي يحقق فائض إحلال +4.2% ولا توجد أي فاتورة خاسرة', 'محمي 100% ✓', m(176600000), 'amber']
-                        ];
-                        bodyHtml = sRows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="min-width:115px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('');
+                        const rows = st.items.slice(0, 30).map((it, i) => {
+                            const q = Math.max(0, qtyOf(it));
+                            const c = parseFloat(it.costPrice ?? it.cost ?? 0) || 0;
+                            const sp = parseFloat(it.sellPrice ?? it.price ?? 0) || 0;
+                            return ['📦 ' + (i+1) + '. ' + (it.name || 'صنف'), 'الرصيد المتاح: ' + q.toLocaleString() + ' وحدة • سعر البيع: ' + m(sp), 'التكلفة ' + m(c), m(q * (c || sp)), q > 0 ? 'emerald' : 'rose'];
+                        });
+                        bodyHtml = rows.length ? rows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="min-width:115px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('') : emptyBox('لا توجد أصناف مسجلة بالمخازن بعد.');
                     } else if (section === 'items') {
-                        const base = window._fullItemsRadarData || [];
-                        const extraItems = [
-                            ['9. سيخ 10مم السجانة', `(${m(425000)} • 18 طن)`, '🟢 ▲ 52 طن', 'emerald'],
-                            ['10. سيخ 20مم تسليح ثقيل', `(${m(412000)} • 15 طن)`, '🟢 ▲ 48 طن', 'emerald'],
-                            ['11. سيخ 25مم كباري وأبراج', `(${m(410000)} • 12 طن)`, '🟡 ▲ 39 طن', 'amber'],
-                            ['12. أسمنت مقاوم للملوحة', `(${m(195000)} • 14 طن)`, '🟡 ▲ 36 طن', 'amber'],
-                            ['13. صاج مجلفن 2مم', `(${m(480000)} • 10 طن)`, '🟢 ▲ 31 طن', 'emerald'],
-                            ['14. مواسير مياه 2 بوصة', `(${m(28000)}/ماسورة)`, '🟡 ▲ 140 ماسورة', 'amber'],
-                            ['15. مواسير مربعة 60×60مم', `(${m(34000)}/ماسورة)`, '🟡 ▲ 115 ماسورة', 'amber'],
-                            ['16. زوايا حديد 40×40مم', `(${m(435000)} • 9 طن)`, '🟡 ▲ 26 طن', 'amber'],
-                            ['17. كمر حديد U-Channel', `(${m(455000)} • 8 طن)`, '🟢 ▲ 22 طن', 'emerald'],
-                            ['18. شبك بقلاوة ممدد', `(${m(19000)}/لفة)`, '🟡 ▼ 85 لفة', 'amber'],
-                            ['19. أقفال ومفصلات بوابات ثقيلة', `(${m(95000)}/كرتونة)`, '🔴 ▼ 40 كرتونة', 'rose'],
-                            ['20. أقراص قطع وجلخ حديد', `(${m(65000)}/صندوق)`, '🟢 ▲ 95 صندوق', 'emerald']
-                        ];
-                        const full20 = base.concat(extraItems).slice(0, 20);
-                        bodyHtml = full20.map(r => `<div class="inner-box py-3 px-4 flex items-center justify-between gap-3"><span style="font-size:17px;font-weight:900;color:#fff;">${r[0]} <small style="color:#e2e8f0;font-weight:800;font-size:15px;">${r[1]}</small></span><span class="px-3 py-1 rounded-lg bg-${r[3]}-500/20 text-${r[3]}-300 font-black" style="font-size:15px;width:155px;white-space:nowrap;display:inline-flex;align-items:center;">${r[2]}</span></div>`).join('');
+                        const rows = st.items.slice(0, 50).map((it, i) => {
+                            const q = Math.max(0, qtyOf(it));
+                            const sp = parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? 0) || 0;
+                            const clr = q <= 0 ? 'rose' : (q <= (parseFloat(it.minStock ?? it.safeLimit ?? 0) || 0) ? 'amber' : 'emerald');
+                            return [(i+1) + '. ' + (it.name || 'صنف'), '(' + m(sp) + ')', (clr === 'rose' ? '🔴 ' : clr === 'amber' ? '🟡 ' : '🟢 ') + q.toLocaleString() + ' وحدة', clr];
+                        });
+                        bodyHtml = rows.length ? rows.map(r => `<div class="inner-box py-3 px-4 flex items-center justify-between gap-3"><span style="font-size:17px;font-weight:900;color:#fff;">${r[0]} <small style="color:#e2e8f0;font-weight:800;font-size:15px;">${r[1]}</small></span><span class="px-3 py-1 rounded-lg bg-${r[3]}-500/20 text-${r[3]}-300 font-black" style="font-size:15px;width:155px;white-space:nowrap;display:inline-flex;align-items:center;">${r[2]}</span></div>`).join('') : emptyBox('لا توجد أصناف مسجلة بعد.');
                     } else if (section === 'partners') {
-                        const base = window._fullPartnersRadarData || [];
-                        const extraPartners = [
-                            ['8. مغلق النور لمواد البناء', `كل 6 أيام ⬅️ تأخر يومين (${m(4600000)})`, '🟡 استعداد', 'amber'],
-                            ['9. مقاولات الأمل الحديث', `كل 7 أيام ⬅️ منتظم اليوم (${m(5800000)})`, '🟢 منتظم', 'emerald'],
-                            ['10. ورشة الصفا الهندسية', `كل 5 أيام ⬅️ تأخر 4 أيام (${m(3900000)})`, '🔴 خطر', 'rose'],
-                            ['11. مغلق البركة التجاري', `كل 8 أيام ⬅️ منتظم (${m(6100000)})`, '🟢 منتظم', 'emerald'],
-                            ['12. مقاولات الجزيرة العمرانية', `كل 6 أيام ⬅️ تأخر 3 أيام (${m(4200000)})`, '🟡 استعداد', 'amber'],
-                            ['13. مؤسسة النهضة للمباني', `كل 10 أيام ⬅️ منتظم (${m(7300000)})`, '🟢 منتظم', 'emerald'],
-                            ['14. شركة التعمير الكبرى', `كل 5 أيام ⬅️ تأخر 5 أيام (${m(5100000)})`, '🔴 خطر', 'rose'],
-                            ['15. مغلق الإخلاص للحديد', `كل 7 أيام ⬅️ منتظم (${m(4900000)})`, '🟢 منتظم', 'emerald'],
-                            ['16. شركة الرواد للمقاولات', `كل 6 أيام ⬅️ تأخر يومين (${m(3700000)})`, '🟡 استعداد', 'amber'],
-                            ['17. مؤسسة المجد الهندسية', `كل 5 أيام ⬅️ تأخر 8 أيام (${m(2100000)})`, '⬛ متوقف', 'black'],
-                            ['18. مغلق بحري للحديد والأسمنت', `كل 7 أيام ⬅️ منتظم (${m(6800000)})`, '🟢 منتظم', 'emerald'],
-                            ['19. مقاولات النخبة الحديثة', `كل 6 أيام ⬅️ تأخر 4 أيام (${m(3300000)})`, '🔴 خطر', 'rose'],
-                            ['20. ورشة المستقبل للإنشاءات', `كل 5 أيام ⬅️ منتظم (${m(4400000)})`, '🟢 منتظم', 'emerald']
-                        ];
-                        const full20 = base.concat(extraPartners).slice(0, 20);
-                        bodyHtml = full20.map(r => {
-                            const c = r[3] || 'emerald';
-                            const cardCls = c === 'black' ? 'border border-white/30" style="background:rgba(2,6,23,0.92);' : `bg-${c}-500/15 border border-${c}-500/40`;
-                            const badgeStyle = c === 'black' ? 'width:110px;display:inline-flex;align-items:center;justify-content:flex-start;padding:5px 12px;gap:6px;background:#020617;color:#fff;border:1px solid #fff;font-size:14px;' : 'width:110px;display:inline-flex;align-items:center;justify-content:flex-start;padding:5px 12px;gap:6px;font-size:14px;';
-                            const badgeCls = c === 'black' ? 'py-1 rounded-lg font-black' : (c === 'amber' ? 'py-1 rounded-lg bg-amber-500 text-slate-950 font-black' : `py-1 rounded-lg bg-${c}-600 text-white font-black`);
-                            const safeName = r[0].replace(/'/g, '');
-                            const safeSub = r[1].replace(/<[^>]*>/g, '').replace(/'/g, '');
-                            const waIcon = window._waIconSvg || `<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.527 5.854l-1.527 5.576 5.713-1.498c1.693.923 3.633 1.448 5.699 1.448 6.627 0 12-5.373 12-12s-5.373-12-12.412-11.38z"/></svg>`;
-                            return `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl gap-3 ${cardCls}"><div class="min-w-0 flex-1"><span style="font-size:17px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:14px;font-weight:800;color:#e2e8f0;display:block;">${r[1]}</span></div><div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openAiPartnerWhatsAppModal('${safeName}', '${safeSub}')" title="مراسلة وتنبيه ذكي عبر واتساب" class="wa-svg-btn">${waIcon}</button><button type="button" onclick="showPartnerItemsDetail('${safeName}')" class="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-black text-sm cursor-pointer">📦 الأصناف</button><span class="${badgeCls}" style="${badgeStyle}">${r[2]}</span></div></div>`;
-                        }).join('');
+                        const isSupp = window._partnersGroupMode === 'supp';
+                        const list = (isSupp ? st.sups : st.custs).slice(0, 50);
+                        bodyHtml = list.length ? list.map((p, i) => {
+                            const bal = parseFloat(p.currentBalance ?? p.balance ?? p.openingBalance ?? 0) || 0;
+                            const safeName = String((i+1) + '. ' + (p.name || 'شريك')).replace(/'/g, '');
+                            const safeSub = ('الرصيد: ' + m(bal)).replace(/'/g, '');
+                            return `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl gap-3 bg-emerald-500/15 border border-emerald-500/40"><div class="min-w-0 flex-1"><span style="font-size:17px;font-weight:900;color:#fff;display:block;">${safeName}</span><span style="font-size:14px;font-weight:800;color:#e2e8f0;display:block;">${safeSub}</span></div><div class="flex items-center gap-2 shrink-0"><button type="button" onclick="showPartnerItemsDetail('${safeName}')" class="py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-black text-sm cursor-pointer">📦 الأصناف</button><span class="py-1 px-3 rounded-lg bg-emerald-600 text-white font-black text-sm">${bal > 0 ? 'مدين' : (bal < 0 ? 'دائن' : 'متزن')}</span></div></div>`;
+                        }).join('') : emptyBox('لا توجد سجلات عملاء أو موردين مسجلة بعد.');
                     } else if (section === 'debt') {
-                        if (window._debtAgingMode === 'profit_checks') {
-                            const profs = [
-                                ['🟢 1. مؤسسة البنيان الحديثة', 18400000, '22.4%', 3120000, 'emerald'],
-                                ['🟢 2. شركة النيل للمقاولات', 12600000, '20.8%', 2450000, 'emerald'],
-                                ['🟢 3. شركة الرواد للمقاولات', 9800000, '19.2%', 1880000, 'emerald'],
-                                ['🟡 4. مغلق الوادي للحديد', 9200000, '16.5%', 1518000, 'amber'],
-                                ['🟡 5. مقاولات أبراج الخرطوم', 7500000, '15.4%', 1155000, 'amber'],
-                                ['🟡 6. مقاولات السلام السكنية', 6400000, '14.7%', 940000, 'amber'],
-                                ['🟡 7. شركة إعمار الهندسية', 6200000, '13.8%', 855000, 'amber'],
-                                ['🔴 8. مغلق السجانة الهندسي', 8900000, '6.2%', 551000, 'rose'],
-                                ['🔴 9. مقاولات الأمل الحديث', 4100000, '5.8%', 237800, 'rose'],
-                                ['⬛ 10. ورشة الأمانة للحدادة', 2400000, '4.1%', 98400, 'black']
-                            ];
-                            bodyHtml = profs.map(p => {
-                                const c = p[4];
-                                const cardCls = c === 'black' ? 'border border-white/30" style="background:rgba(2,6,23,0.92);' : `bg-${c}-500/15 border border-${c}-500/40`;
-                                const bStyle = c === 'black' ? 'background:#020617;color:#fff;border:1px solid #fff;' : (c === 'amber' ? 'color:#000000!important;-webkit-text-fill-color:#000000!important;' : '');
-                                const bCls = c === 'black' ? 'px-3 py-1 rounded-lg font-black text-base' : (c === 'amber' ? 'px-3 py-1 rounded-lg bg-amber-500 font-black text-base' : `px-3 py-1 rounded-lg bg-${c}-600 text-white font-black text-base`);
-                                return `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl gap-3 ${cardCls}"><div class="min-w-0 flex-1"><span style="font-size:17px;font-weight:900;color:#fff;display:block;">${p[0]}</span><span style="font-size:14px;font-weight:800;color:#fde68a;display:block;">مبيعات العميل: ${m(p[1])} • هامش الربح: ${p[2]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="${bCls}" style="min-width:74px;text-align:center;${bStyle}">${p[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;min-width:115px;text-align:left;">+${m(p[3])}</strong></div></div>`;
-                            }).join('');
-                        } else if (window._debtAgingMode === 'limits') {
-                            const lims = [
-                                ['🔴 1. مغلق السجانة الهندسي', 235000, 250000, 94, 'rose'],
-                                ['🔴 2. مؤسسة البنيان الحديثة', 420000, 500000, 84, 'rose'],
-                                ['🟡 3. مقاولات أبراج الخرطوم', 195000, 250000, 78, 'amber'],
-                                ['🟡 4. شركة إعمار الهندسية', 290000, 400000, 72, 'amber'],
-                                ['🟡 5. مغلق الوادي للحديد', 140000, 220000, 64, 'amber'],
-                                ['🟡 6. مقاولات الأمل الحديث', 165000, 300000, 55, 'amber'],
-                                ['🟢 7. ورشة الصفا الهندسية', 120000, 250000, 48, 'emerald'],
-                                ['🟢 8. مغلق البركة التجاري', 135000, 320000, 42, 'emerald'],
-                                ['🟢 9. مقاولات السلام السكنية', 110000, 300000, 37, 'emerald'],
-                                ['🟢 10. مقاولات الجزيرة العمرانية', 95000, 300000, 32, 'emerald'],
-                                ['🟢 11. شركة النيل للمقاولات والتعمير', 165000, 600000, 27, 'emerald'],
-                                ['🟢 12. مؤسسة النهضة للمباني', 88000, 400000, 22, 'emerald'],
-                                ['🟢 13. شركة التعمير الكبرى', 90000, 500000, 18, 'emerald'],
-                                ['🟢 14. مغلق الإخلاص للحديد', 52000, 350000, 15, 'emerald'],
-                                ['🟢 15. شركة الرواد للمقاولات', 40000, 400000, 10, 'emerald']
-                            ];
-                            bodyHtml = lims.map(L => `<div class="p-3 rounded-xl bg-${L[4]}-500/15 border border-${L[4]}-500/40"><div class="flex justify-between mb-1.5" style="font-size:16px;"><span class="font-black text-white">${L[0]}</span><span class="font-black text-${L[4]}-300">${m(L[1])} / ${m(L[2])} (${L[3]}%)</span></div><div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden"><div class="bg-${L[4]}-500 h-full rounded-full" style="width:${L[3]}%"></div></div></div>`).join('');
-                        } else {
-                            const debts = [
-                                ['🟢 1. شركة الرواد للمقاولات', 'يسدد كل 10 أيام ⬅️ مرّ يومان', 'يومان', 40000, 'emerald'],
-                                ['🟢 2. مقاولات السلام السكنية', 'يسدد كل 10 أيام ⬅️ مرّ 3 أيام', '3 أيام', 110000, 'emerald'],
-                                ['🟢 3. شركة النيل للمقاولات', 'يسدد كل 15 يوماً ⬅️ مرّ 4 أيام', '4 أيام', 165000, 'emerald'],
-                                ['🟢 4. مغلق الإخلاص للحديد', 'يسدد كل 12 يوماً ⬅️ مرّ 5 أيام', '5 أيام', 52000, 'emerald'],
-                                ['🟢 5. مؤسسة النهضة للمباني', 'يسدد كل 14 يوماً ⬅️ مرّ 6 أيام', '6 أيام', 88000, 'emerald'],
-                                ['🟡 6. مغلق البركة التجاري', 'يسدد كل 7 أيام ⬅️ مرّ 7 أيام', '7 أيام', 135000, 'amber'],
-                                ['🟡 7. مؤسسة البنيان الحديثة', 'يسدد كل 7 أيام ⬅️ مرّ 8 أيام (+1 يوم)', '8 أيام', 420000, 'amber'],
-                                ['🟡 8. مغلق الوادي للحديد', 'يسدد كل 6 أيام ⬅️ مرّ 9 أيام (+3 أيام)', '9 أيام', 140000, 'amber'],
-                                ['🟡 9. مقاولات الأمل الحديث', 'يسدد كل 7 أيام ⬅️ مرّ 9 أيام (+2 يوم)', '9 أيام', 165000, 'amber'],
-                                ['🔴 10. مغلق السجانة الهندسي', 'يسدد كل 5 أيام ⬅️ مرّ 10 أيام (+5 أيام)', '10 أيام', 235000, 'rose'],
-                                ['🔴 11. شركة إعمار الهندسية', 'يسدد كل 6 أيام ⬅️ مرّ 10 أيام (+4 أيام)', '10 أيام', 290000, 'rose'],
-                                ['⬛ 12. مقاولات أبراج الخرطوم', 'يسدد كل 7 أيام ⬅️ مرّ 12 يوماً (+5 أيام)', '12 يوماً', 195000, 'black'],
-                                ['⬛ 13. ورشة الصفا الهندسية', 'يسدد كل 5 أيام ⬅️ مرّ 14 يوماً (+9 أيام)', '14 يوماً', 120000, 'black'],
-                                ['⬛ 14. ورشة الأمانة للحدادة', 'يسدد كل 5 أيام ⬅️ مرّ 16 يوماً (+11 يوماً)', '16 يوماً', 195000, 'black'],
-                                ['⬛ 15. مؤسسة المجد الهندسية', 'يسدد كل 6 أيام ⬅️ مرّ 19 يوماً (+13 يوماً)', '19 يوماً', 210000, 'black']
-                            ];
-                            bodyHtml = debts.map(d => {
-                                const c = d[4];
-                                const cardCls = c === 'black' ? 'border border-white/30" style="background:rgba(2,6,23,0.92);' : `bg-${c}-500/15 border border-${c}-500/40`;
-                                const bStyle = c === 'black' ? 'background:#020617;color:#fff;border:1px solid #fff;' : '';
-                                const bCls = c === 'black' ? 'px-3 py-1 rounded-lg font-black text-base' : (c === 'amber' ? 'px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-black text-base' : `px-3 py-1 rounded-lg bg-${c}-600 text-white font-black text-base`);
-                                const safeName = d[0].replace(/'/g, '');
-                                const safeSub = (d[1].replace(/<[^>]*>/g, '') + ' • ' + m(d[3])).replace(/'/g, '');
-                                const waIcon = window._waIconSvg || `<svg viewBox="0 0 24 24" width="16" height="16" fill="#ffffff"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.556 4.122 1.527 5.854l-1.527 5.576 5.713-1.498c1.693.923 3.633 1.448 5.699 1.448 6.627 0 12-5.373 12-12s-5.373-12-12.412-11.38z"/></svg>`;
-                                return `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl gap-3 ${cardCls}"><div class="min-w-0 flex-1"><span style="font-size:17px;font-weight:900;color:#fff;display:block;">${d[0]}</span><span style="font-size:14px;font-weight:800;color:#e2e8f0;display:block;">المعتاد: ${d[1]}</span></div><div class="flex items-center gap-3 shrink-0"><button type="button" onclick="openAiPartnerWhatsAppModal('${safeName}', '${safeSub}')" title="مراسلة وتنبيه ذكي عبر واتساب" class="wa-svg-btn">${waIcon}</button><span class="${bCls}" style="width:78px;text-align:center;display:inline-flex;align-items:center;justify-content:center;${bStyle}">${d[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:120px;text-align:left;display:inline-block;white-space:nowrap;">${m(d[3])}</strong></div></div>`;
-                            }).join('');
-                        }
+                        const debtors = st.custs.filter(c => (parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0) !== 0).sort((a, b) => (parseFloat(b.currentBalance ?? b.balance ?? 0)||0) - (parseFloat(a.currentBalance ?? a.balance ?? 0)||0)).slice(0, 50);
+                        bodyHtml = debtors.length ? debtors.map((c, i) => {
+                            const bal = parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0;
+                            const lim = parseFloat(c.creditLimit || 0) || 0;
+                            const pct = lim > 0 ? Math.min(100, Math.round((Math.max(0, bal) / lim) * 100)) : 0;
+                            const clr = pct >= 85 ? 'rose' : (pct >= 55 ? 'amber' : 'emerald');
+                            return `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl gap-3 bg-${clr}-500/15 border border-${clr}-500/40"><div class="min-w-0 flex-1"><span style="font-size:17px;font-weight:900;color:#fff;display:block;">${i+1}. ${c.name || 'عميل'}</span><span style="font-size:14px;font-weight:800;color:#fde68a;display:block;">${lim > 0 ? 'السقف الائتماني: ' + m(lim) + ' (' + pct + '%)' : 'سجل حي بدون سقف محدد'}</span></div><strong style="font-size:16px;font-weight:900;color:#34d399;">${m(bal)}</strong></div>`;
+                        }).join('') : emptyBox('لا توجد مديونيات قائمة مسجلة حالياً (0 ج.س).');
                     } else {
-                        const srcMap = { debt: 'dash-debt-aging-box', donuts: 'sec-global-ai-innovations', forecast: 'dash-forecast-list', audit: 'sec-ops-audit', live_radar: 'radar-feed', cashflow: 'sec-ops-audit' };
+                        const srcMap = { donuts: 'sec-global-ai-innovations', forecast: 'dash-forecast-list', audit: 'sec-ops-audit', live_radar: 'radar-feed', cashflow: 'sec-ops-audit' };
                         const srcEl = document.getElementById(srcMap[section] || 'dash-debt-aging-box');
-                        bodyHtml = srcEl ? srcEl.innerHTML : '';
+                        bodyHtml = srcEl ? srcEl.innerHTML : emptyBox('لا توجد بيانات متاحة حالياً.');
                     }
                     const isLt = document.documentElement.classList.contains('light-theme') || document.body.classList.contains('light-theme');
                     const mBg = isLt ? 'linear-gradient(145deg, var(--lt-card-1, #fffdf8) 0%, var(--lt-card-2, #f7efe0) 100%)' : 'var(--card-bg, linear-gradient(155deg, rgba(16, 26, 48, 0.98) 0%, rgba(8, 14, 28, 0.99) 100%))';
@@ -1608,18 +1567,23 @@
 
                 function showPartnerItemsDetail(name) {
                     const m = _fmtRadarMoney;
-                    const catalog = [
-                        ['1. سيخ تسليح 12مم السجانة', '18 طن (2,430 سيخة)', m(7560000), '🟢 تركيز 42%'],
-                        ['2. سيخ تسليح 16مم السجانة', '12 طن (912 سيخة)', m(4980000), '🟢 تركيز 27%'],
-                        ['3. أسمنت بورتلاندي عطبرة', '240 شوال (12 طن)', m(2220000), '🟡 سحب مستمر'],
-                        ['4. سلك رباط مجلفن ناعم', '45 لفة (22.5 كجم/لفة)', m(1710000), '🟢 سحب مستمر'],
-                        ['5. كمر حديد H-Beam ثقيل', '3 طن (قطاعات)', m(1350000), '🟡 موسمي'],
-                        ['6. زوايا حديد متساوية 50×50مم', '2 طن (ربطات)', m(880000), '🟡 موسمي'],
-                        ['7. صاج أسود 3مم ثقيل', '1.5 طن (ألواح)', m(690000), '🔴 منخفض'],
-                        ['8. مواسير مربعة 40×40مم', '85 ماسورة', m(510000), '🟡 متوسط'],
-                        ['9. شبك حديد ملحوم للمباني', '60 قطعة', m(360000), '🔴 منخفض'],
-                        ['10. مسامير صلب فولاذية', '25 كرتونة', m(175000), '🟢 تكميلي']
-                    ];
+                    const cleanName = String(name || '').replace(/^\d+\.\s*/, '').trim();
+                    const st = typeof window._getLiveTenantStats === 'function' ? window._getLiveTenantStats() : { sales: [], purs: [] };
+                    const map = {};
+                    const addLines = list => list.forEach(inv => {
+                        const pName = String(inv.customerName || inv.supplierName || '').trim();
+                        if (cleanName && pName && !pName.includes(cleanName) && !cleanName.includes(pName)) return;
+                        (inv.items || inv.lines || []).forEach(ln => {
+                            const nm = ln.name || ln.itemName || 'صنف';
+                            const q = parseFloat(ln.qty ?? ln.quantity ?? 0) || 0;
+                            const val = parseFloat(ln.total ?? (q * (parseFloat(ln.price) || 0))) || 0;
+                            if (!map[nm]) map[nm] = { q: 0, val: 0 };
+                            map[nm].q += q;
+                            map[nm].val += val;
+                        });
+                    });
+                    addLines(st.sales || []); addLines(st.purs || []);
+                    const catalog = Object.entries(map).sort((a, b) => b[1].val - a[1].val).slice(0, 15).map(([nm, d], i) => [(i+1) + '. ' + nm, d.q.toLocaleString() + ' وحدة', m(d.val), '🟢 سجل حي']);
                     let modal = document.getElementById('partner-items-modal');
                     if (!modal) {
                         modal = document.createElement('div');
@@ -1635,11 +1599,11 @@
                     const tCol = isLt ? 'var(--lt-ink, #120500)' : '#ffffff';
                     modal.innerHTML = `<div class="bento-card" style="background:${mBg}!important;border:2.5px solid ${bCol}!important;color:${tCol}!important;border-radius:18px;width:100%;max-width:640px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.65);overflow:hidden;">
                         <div style="padding:14px 18px;background:${hBg}!important;border-bottom:1.5px solid ${bCol};display:flex;align-items:center;justify-content:space-between;">
-                            <strong style="color:${tCol}!important;font-size:15px;font-weight:900;">📦 كشف الأصناف المسحوبة بالتفصيل (10 أصناف): ${name}</strong>
+                            <strong style="color:${tCol}!important;font-size:15px;font-weight:900;">📦 كشف الأصناف المسحوبة بالتفصيل: ${cleanName || name}</strong>
                             <button type="button" onclick="document.getElementById('partner-items-modal').style.display='none'" style="background:#e11d48;color:#fff!important;-webkit-text-fill-color:#fff!important;border:none;border-radius:8px;padding:4px 12px;font-weight:900;cursor:pointer;">✕ إغلاق</button>
                         </div>
                         <div style="padding:14px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
-                            ${catalog.map(it => `<div class="inner-box" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:${rBg}!important;border:1px solid ${bCol};border-radius:10px;font-size:12px;"><span style="color:${tCol};font-weight:900;flex:1.3;">${it[0]}</span><span style="color:${isLt ? '#1e3a8a' : '#38bdf8'};font-weight:900;flex:1;text-align:center;">${it[1]}</span><span style="color:${isLt ? '#065f46' : '#34d399'};font-weight:900;flex:0.9;text-align:left;">${it[2]}</span><span style="color:${isLt ? '#92400e' : '#fcd34d'};font-weight:900;flex:0.8;text-align:left;">${it[3]}</span></div>`).join('')}
+                            ${catalog.length ? catalog.map(it => `<div class="inner-box" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:${rBg}!important;border:1px solid ${bCol};border-radius:10px;font-size:12px;"><span style="color:${tCol};font-weight:900;flex:1.3;">${it[0]}</span><span style="color:${isLt ? '#1e3a8a' : '#38bdf8'};font-weight:900;flex:1;text-align:center;">${it[1]}</span><span style="color:${isLt ? '#065f46' : '#34d399'};font-weight:900;flex:0.9;text-align:left;">${it[2]}</span><span style="color:${isLt ? '#92400e' : '#fcd34d'};font-weight:900;flex:0.8;text-align:left;">${it[3]}</span></div>`).join('') : '<div class="inner-box p-5 text-center text-slate-300 font-bold">لا توجد فواتير مسجلة لهذا الشريك حتى الآن.</div>'}
                         </div>
                     </div>`;
                     modal.style.display = 'flex';
@@ -1845,139 +1809,106 @@
                         document.body.appendChild(modal);
                     }
                     const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
+                    const st = typeof window._getLiveTenantStats === 'function' ? window._getLiveTenantStats() : { usd: 600, safes: [], banks: [], items: [], custs: [], sups: [], sales: [], purs: [], whs: [], checks: [], cash: 0, bank: 0, liq: 0, ar: 0, ap: 0, stockVal: 0, totalQty: 0, salesTotal: 0, purTotal: 0, cogsTotal: 0, expensesTotal: 0, netProfit: 0, inTotal: 0, outTotal: 0, checksIn: 0 };
+                    const qtyOf = it => (st.itemStockQty ? st.itemStockQty(it) : (it && it.stock && typeof it.stock === 'object' ? Object.entries(it.stock).reduce((s,[w,q])=>String(w).toUpperCase()==='PENDING_RECEIPT'?s:s+(parseFloat(q)||0),0) : (parseFloat(it?.currentStock??it?.quantity??it?.qty??it?.stock??0)||0)));
+                    const mkBars = (arr, emptyLbl) => arr.length ? arr : [[emptyLbl || 'لا توجد بيانات مسجلة بعد', 0, '0%', '#334155', m(0)]];
+                    const itemList = st.items.map(it => ({ nm: it.name || 'صنف', q: Math.max(0, qtyOf(it)), min: parseFloat(it.minStock ?? it.safeLimit ?? 0) || 0, val: Math.max(0, qtyOf(it)) * (parseFloat(it.costPrice ?? it.cost ?? it.sellPrice ?? 0) || 0) }));
+                    const maxQ = Math.max(1, ...itemList.map(x => x.q));
+                    const maxVal = Math.max(1, ...itemList.map(x => x.val));
                     const itemSubViews = {
-                        stock_need: [
-                            ['🔴 1. سيخ 4 لينية 12مم (رصيد 50 طن)', 95, 'يكفي يومين فقط! (بيع 25ط/يوم)', '#e11d48', 'اطلب 100 طن فوراً'],
-                            ['🔴 2. سلك رباط مجلفن (رصيد 6 طن)', 88, 'يكفي 3 أيام (بيع 2ط/يوم)', '#e11d48', 'اطلب 20 طن فوراً'],
-                            ['🟡 3. أسمنت عطبرة (رصيد 35 طن)', 68, 'يكفي 4 أيام (بيع 9ط/يوم)', '#d97706', 'اطلب 50 طن'],
-                            ['🟡 4. مواسير مربعة 40×40 (رصيد 15 طن)', 52, 'يكفي 7 أيام (بيع 2.1ط/يوم)', '#d97706', 'اطلب 25 طن'],
-                            ['🟢 5. سيخ 5 لينية 16مم (رصيد 140 طن)', 30, 'يكفي 14 يوماً (بيع 10ط/يوم)', '#059669', 'مخزون آمن ✓'],
-                            ['🟢 6. سيخ 3 لينية 10مم (رصيد 5 طن فقط)', 12, 'يكفي 60 يوماً (بيع 2.5ط/شهر)', '#059669', 'لا يحتاج طلب ✓']
-                        ],
-                        stock_most: [
-                            ['1. سيخ 5 لينية 16مم', 92, '33% من المخزن (يكفي 14 يوماً)', '#059669', '140 طن بالمخزن'],
-                            ['2. أسمنت بورتلاندي عطبرة', 76, '26% من المخزن (يكفي 11 يوماً)', '#0284c7', '110 طن بالمخزن'],
-                            ['3. سيخ 4 لينية 12مم', 48, '12% من المخزن (يكفي يومين فقط!)', '#e11d48', '50 طن بالمخزن'],
-                            ['4. قطاعات ومواسير حديد', 42, '11% من المخزن (يكفي 18 يوماً)', '#059669', '45 طن بالمخزن'],
-                            ['5. كمر حديد H-Beam ثقيل', 32, '8% من المخزن (يكفي 24 يوماً)', '#d97706', '32 طن بالمخزن']
-                        ],
-                        stock_least: [
-                            ['1. سيخ 3 لينية 10مم', 12, '1.2% من المخزن (يكفي شهرين ✓)', '#059669', '5 طن (لا تطلب)'],
-                            ['2. سلك رباط مجلفن', 16, '1.4% من المخزن (يكفي 3 أيام!)', '#e11d48', '6 طن (اطلب فوراً)'],
-                            ['3. صاج أسود 3مم ثقيل', 22, '2.1% من المخزن (يكفي 45 يوماً)', '#059669', '9 طن (مكتفٍ)'],
-                            ['4. زوايا حديد 50×50مم', 28, '2.8% من المخزن (يكفي 40 يوماً)', '#0284c7', '12 طن (مكتفٍ)'],
-                            ['5. مواسير مربعة 40×40', 35, '3.5% من المخزن (يكفي 7 أيام)', '#d97706', '15 طن (متابعة)']
-                        ],
-                        sales_profit: [
-                            ['1. سيخ 4 لينية 12مم السجانة', 92, '🟢 ▲ +24% ربح', '#059669', m(77700000)],
-                            ['2. سيخ 5 لينية 16مم تسليح', 78, '🟢 ▲ +22% ربح', '#059669', m(49800000)],
-                            ['3. قطاعات ومواسير حديد', 64, '🟡 ▲ +18% ربح', '#d97706', m(32640000)],
-                            ['4. أسمنت بورتلاندي عطبرة', 52, '🟡 ▲ +14% ربح', '#0284c7', m(17575000)],
-                            ['5. سلك رباط مجلفن', 44, '🟡 ▲ +19.5% ربح', '#d97706', m(11780000)]
-                        ]
+                        stock_need: mkBars(itemList.slice().sort((a,b) => (a.q - a.min) - (b.q - b.min)).slice(0, 6).map((x, i) => [(i+1)+'. '+x.nm, Math.min(100, Math.round((x.q / maxQ) * 100)), x.q <= x.min ? 'يحتاج طلب' : 'آمن ✓', x.q <= x.min ? '#e11d48' : '#059669', x.q.toLocaleString() + ' وحدة']), 'لا توجد أصناف مسجلة'),
+                        stock_most: mkBars(itemList.slice().sort((a,b) => b.q - a.q).slice(0, 6).map((x, i) => [(i+1)+'. '+x.nm, Math.min(100, Math.round((x.q / maxQ) * 100)), 'بالمخزن', '#059669', x.q.toLocaleString() + ' وحدة']), 'لا توجد أصناف مسجلة'),
+                        stock_least: mkBars(itemList.slice().sort((a,b) => a.q - b.q).slice(0, 6).map((x, i) => [(i+1)+'. '+x.nm, Math.min(100, Math.round((x.q / maxQ) * 100)), 'الأقل كمية', '#d97706', x.q.toLocaleString() + ' وحدة']), 'لا توجد أصناف مسجلة'),
+                        sales_profit: mkBars(itemList.slice().sort((a,b) => b.val - a.val).slice(0, 6).map((x, i) => [(i+1)+'. '+x.nm, Math.min(100, Math.round((x.val / maxVal) * 100)), 'قيمة المخزون', '#0284c7', m(x.val)]), 'لا توجد مبيعات مسجلة')
                     };
+                    const custBars = (() => {
+                        const cs = st.custs.map(c => ({ nm: c.name || 'عميل', b: Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? 0) || 0) })).sort((a,b) => b.b - a.b).slice(0, 7);
+                        const mx = Math.max(1, ...cs.map(x => x.b));
+                        return mkBars(cs.map((x, i) => [(i+1)+'. '+x.nm, Math.round((x.b / mx) * 100), x.b > 0 ? 'مدين' : 'متزن', x.b > 0 ? '#0284c7' : '#059669', m(x.b)]), 'لا يوجد عملاء مسجلون');
+                    })();
+                    const vaultBars = (() => {
+                        const vs = [...st.safes.map(s => ({ nm: '💵 ' + (s.name || 'خزينة'), b: (parseFloat(s.currentBalance ?? s.balance ?? 0)||0) * ((s.currency && s.currency !== 'SDG') ? st.usd : 1), clr: '#059669', tag: 'خزينة' })), ...st.banks.map(b => ({ nm: '🏦 ' + (b.name || 'بنك'), b: (parseFloat(b.currentBalance ?? b.balance ?? 0)||0) * ((b.currency && b.currency !== 'SDG') ? st.usd : 1), clr: '#0284c7', tag: 'بنك' }))];
+                        const mx = Math.max(1, ...vs.map(x => Math.abs(x.b)));
+                        return mkBars(vs.slice(0, 7).map((x, i) => [(i+1)+'. '+x.nm, Math.min(100, Math.round((Math.abs(x.b) / mx) * 100)), x.tag, x.clr, m(x.b)]), 'لا توجد خزائن أو بنوك مسجلة');
+                    })();
+                    const totAssets = Math.max(1, st.stockVal + st.liq + st.ar);
                     const cfg = {
                         items: {
-                            title: '📊 التحليل البياني للأصناف والمخزون (الكميات وسرعة البيع وأيام التغطية)',
-                            kpis: [['🚨 حوجة عاجلة (يومين)', 'سيخ 4 لينية (50 طن)', '#e11d48'], ['🟢 أقل كمية ومكتفٍ', 'سيخ 3 لينية (5 طن/شهرين)', '#059669'], ['📦 الأكثر بالمخزن', 'سيخ 5 لينية (140 طن)', '#0284c7'], ['⚡ إجمالي المخزون', '420.5 طن (20 صنفاً)', '#d97706']],
+                            title: '📊 التحليل البياني للأصناف والمخزون (بيانات المنشأة الحية)',
+                            kpis: [['📦 عدد الأصناف', st.items.length + ' صنف', '#0284c7'], ['📊 إجمالي الكميات', st.totalQty.toLocaleString() + ' وحدة', '#059669'], ['💰 قيمة المخزون', m(st.stockVal), '#d97706'], ['🏪 عدد المخازن', st.whs.length + ' مخزن', '#059669']],
                             bars: itemSubViews[sMode] || itemSubViews.stock_need
                         },
                         partners: {
-                            title: '📊 المؤشرات والأعمدة البيانية للعملاء والموردين (تستوعب كافة الشركات)',
-                            kpis: [['🟢 ملتزمون بالدورية', '12 شركة (60%)', '#059669'], ['🟡 استعداد ومتابعة', '4 شركات (20%)', '#d97706'], ['🔴 خطر تأخر', '3 شركات (15%)', '#e11d48'], ['⬛ متوقفون', 'شركة واحدة (5%)', '#334155']],
-                            bars: [
-                                ['1. مؤسسة البنيان الحديثة', 95, '🟢 منتظم (اليوم)', '#059669', m(18400000)],
-                                ['2. شركة النيل للمقاولات', 82, '🟢 منتظم (1 يوم)', '#059669', m(12600000)],
-                                ['3. مغلق الوادي للحديد', 68, '🟡 استعداد (يومان)', '#d97706', m(9200000)],
-                                ['4. مقاولات أبراج الخرطوم', 62, '🔴 خطر (4 أيام)', '#e11d48', m(8900000)],
-                                ['5. مقاولات السلام السكنية', 54, '🟡 استعداد (3 أيام)', '#d97706', m(6400000)],
-                                ['6. شركة إعمار الهندسية', 42, '🔴 خطر (5 أيام)', '#e11d48', m(5100000)],
-                                ['7. ورشة الأمانة للحدادة', 22, '⬛ متوقف (7 أيام)', '#334155', m(2400000)]
-                            ]
+                            title: '📊 المؤشرات البيانية للعملاء والموردين (بيانات حية)',
+                            kpis: [['👥 العملاء', st.custs.length + ' عميل', '#059669'], ['🏭 الموردين', st.sups.length + ' مورد', '#0284c7'], ['📥 ذمم العملاء', m(st.ar), '#d97706'], ['📤 التزامات الموردين', m(st.ap), '#e11d48']],
+                            bars: custBars
                         },
                         debt: {
-                            title: '📊 المؤشرات والأعمدة البيانية لأعمار الديون والسقوفات والربحية والشيكات',
-                            kpis: [['🟢 ديون آمنة ومنتظمة', m(510000), '#059669'], ['🟡 قريبة الاستحقاق', m(560000), '#d97706'], ['🔴 تجاوزت الدورية', m(525000), '#e11d48'], ['⬛ متوقفة (+10 أيام)', m(195000), '#334155']],
-                            bars: [
-                                ['🟢 1. مقاولات السلام السكنية', 32, '3 أيام (آمن ✓)', '#059669', m(110000)],
-                                ['🟢 2. شركة النيل للمقاولات', 42, '4 أيام (آمن ✓)', '#059669', m(165000)],
-                                ['🟡 3. مؤسسة البنيان الحديثة', 65, '8 أيام (+1 يوم)', '#d97706', m(420000)],
-                                ['🟡 4. مغلق الوادي للحديد', 72, '9 أيام (+2 يوم)', '#d97706', m(140000)],
-                                ['🔴 5. مغلق السجانة الهندسي', 85, '10 أيام (+5 أيام)', '#e11d48', m(235000)],
-                                ['🔴 6. شركة إعمار الهندسية', 88, '10 أيام (+4 أيام)', '#e11d48', m(290000)],
-                                ['⬛ 7. ورشة الأمانة للحدادة', 98, '16 يوماً (+11 يوماً)', '#334155', m(195000)]
-                            ]
+                            title: '📊 المؤشرات البيانية لأعمار الديون والذمم (بيانات حية)',
+                            kpis: [['📥 ذمم العملاء', m(st.ar), '#0284c7'], ['📤 التزامات الموردين', m(st.ap), '#e11d48'], ['🧾 شيكات واردة', m(st.checksIn), '#d97706'], ['🛡️ صافي الذمم', m(st.ar - st.ap), '#059669']],
+                            bars: custBars
                         },
                         sales_stock: {
-                            title: '📊 تحليل المبيعات والأرباح والعائد على الاستثمار (ROI) وتقلبات سعر الصرف',
-                            kpis: [['💎 متوسط العائد (ROI)', '+24.6% سنوياً', '#059669'], ['💱 أثر سعر الصرف', '+4.2% مكسب إحلال', '#0284c7'], ['🔄 دوران المخزون', '2.4 دورة/شهر', '#d97706'], ['🛡️ حماية الربح', '0 فاتورة خاسرة', '#059669']],
+                            title: '📊 تحليل المبيعات والتكلفة وصافي الربح (بيانات حية)',
+                            kpis: [['📈 صافي المبيعات', m(st.salesTotal), '#0284c7'], ['📦 تكلفة المبيعات COGS', m(st.cogsTotal), '#d97706'], ['💸 المصروفات', m(st.expensesTotal), '#e11d48'], ['💎 صافي الربح', m(st.netProfit), '#059669']],
                             bars: [
-                                ['1. سيخ 12مم السجانة (أعلى عائد استثمار ROI)', 94, '🟢 عائد ROI +28.4%', '#059669', m(77700000)],
-                                ['2. سيخ 16مم تسليح (عائد ممتاز + دوران سريع)', 86, '🟢 عائد ROI +25.2%', '#059669', m(49800000)],
-                                ['3. أسمنت بورتلاندي عطبرة (دوران 3.8x شهرياً)', 78, '🟢 عائد ROI +21.8%', '#0284c7', m(17575000)],
-                                ['4. قطاعات ومواسير حديد (محمي بسعر الصرف)', 68, '🟡 عائد ROI +19.5%', '#d97706', m(32640000)],
-                                ['5. سلك رباط ومسلتزمات بالكرتونة واللفة', 62, '🟡 عائد ROI +22.0%', '#d97706', m(11780000)]
+                                ['1. صافي المبيعات', st.salesTotal > 0 ? 100 : 0, 'إيراد فعلي', '#0284c7', m(st.salesTotal)],
+                                ['2. تكلفة البضاعة المباعة (COGS)', st.salesTotal > 0 ? Math.min(100, Math.round((st.cogsTotal / st.salesTotal) * 100)) : 0, 'تكلفة', '#d97706', m(st.cogsTotal)],
+                                ['3. المصروفات التشغيلية', st.salesTotal > 0 ? Math.min(100, Math.round((st.expensesTotal / st.salesTotal) * 100)) : 0, 'مصروف', '#e11d48', m(st.expensesTotal)],
+                                ['4. صافي الربح الفعلي', st.salesTotal > 0 ? Math.min(100, Math.max(0, Math.round((st.netProfit / st.salesTotal) * 100))) : 0, 'ربح صافي', '#059669', m(st.netProfit)]
                             ]
                         },
                         vaults: {
-                            title: '📊 التوزيع البياني للخزائن والبنوك الـ 10 والشيكات برسم التحصيل',
-                            kpis: [['💵 إجمالي الخزائن', m(1630000), '#059669'], ['🏦 إجمالي البنوك (7 بنوك)', m(2540000), '#0284c7'], ['🧾 شيكات برسم التحصيل', m(4250000), '#d97706'], ['🛡️ نسبة تغطية الشيكات', '11.8x ضعفاً', '#059669']],
-                            bars: [
-                                ['1. بنك الخرطوم (حساب بنكك الرئيسي)', 88, '🏦 متاح فوري', '#0284c7', m(1250000)],
-                                ['2. الخزينة الرئيسية - الإدارة العامة', 82, '💵 نقدية جاهزة', '#059669', m(1100000)],
-                                ['3. بنك فيصل الإسلامي (حساب الشركات)', 58, '🏦 متاح فوري', '#0284c7', m(480000)],
-                                ['4. خزينة مبيعات المغلق الرئيسي', 48, '💵 نقدية نشطة', '#059669', m(350000)],
-                                ['5. بنك أم درمان الوطني + النيلين + الزراعي + السلام', 64, '🏦 5 بنوك نشطة', '#d97706', m(810000)]
-                            ]
+                            title: '📊 التوزيع البياني للخزائن والبنوك (بيانات حية)',
+                            kpis: [['💵 الخزائن', m(st.cash), '#059669'], ['🏦 البنوك', m(st.bank), '#0284c7'], ['🧾 شيكات واردة', m(st.checksIn), '#d97706'], ['💎 إجمالي السيولة', m(st.liq), '#059669']],
+                            bars: vaultBars
                         },
                         forecast: {
-                            title: '📊 الرسوم البيانية للتنبؤ الذكي ومخاطر التوريد والسيولة',
-                            kpis: [['🔮 دقة التنبؤ الذكي', '94.8% (AI)', '#059669'], ['📦 طلب متوقع (7 أيام)', '185 طن حديد وأسمنت', '#0284c7'], ['⚠️ مخاطر نقص مخزون', 'صنفان (سيخ 12مم وسلك)', '#e11d48'], ['💹 توقع التدفق النقدي', '+18.5% فائض', '#d97706']],
+                            title: '📊 مؤشرات السيولة والتغطية الحية',
+                            kpis: [['💰 السيولة المتاحة', m(st.liq), '#059669'], ['📥 متوقع تحصيله', m(st.ar), '#0284c7'], ['📤 التزامات مستحقة', m(st.ap), '#e11d48'], ['🛡️ صافي المركز', m(st.liq + st.ar - st.ap), '#d97706']],
                             bars: [
-                                ['1. توقع الطلب على سيخ 4 لينية 12مم', 94, '🔥 طلب مرتفع جداً', '#e11d48', '110 طن بالأسبوع'],
-                                ['2. توقع الطلب على أسمنت بورتلاندي عطبرة', 82, '🟢 نمو مستمر', '#059669', '95 طن بالأسبوع'],
-                                ['3. توقع السيولة النقدية المحصلة', 78, '🟢 تدفق آمن', '#0284c7', m(4200000)],
-                                ['4. مؤشر استقرار أسعار التوريد والإحلال', 66, '🟡 تذبذب معتدل', '#d97706', '+3.8% فرق إحلال']
+                                ['1. النقدية بالخزائن والبنوك', Math.min(100, Math.round((st.liq / totAssets) * 100)), 'سيولة فورية', '#059669', m(st.liq)],
+                                ['2. ذمم العملاء المتوقع تحصيلها', Math.min(100, Math.round((st.ar / totAssets) * 100)), 'ذمم مدينة', '#0284c7', m(st.ar)],
+                                ['3. قيمة المخزون السلعي', Math.min(100, Math.round((st.stockVal / totAssets) * 100)), 'مخزون', '#d97706', m(st.stockVal)]
                             ]
                         },
                         audit: {
-                            title: '📊 الرسم البياني للمركز المالي وميزانية المطابقة والتدقيق',
-                            kpis: [['⚖️ مطابقة الميزان', '100% متطابق ✓', '#059669'], ['🏛️ إجمالي الأصول', m(180870000), '#0284c7'], ['🛡️ صافي حقوق الملكية', m(180290000), '#059669'], ['🚨 فروقات معلقة', '0 ج.س (صفري)', '#d97706']],
+                            title: '📊 المركز المالي وميزان المطابقة (بيانات حية)',
+                            kpis: [['🏛️ إجمالي الأصول', m(st.stockVal + st.liq + st.ar), '#0284c7'], ['📦 المخزون', m(st.stockVal), '#059669'], ['👥 الذمم المدينة', m(st.ar), '#d97706'], ['🏛️ الذمم الدائنة', m(st.ap), '#e11d48']],
                             bars: [
-                                ['1. قيمة المخزون السلعي بالمستودعات', 92, '📦 أصل متداول', '#059669', m(176600000)],
-                                ['2. النقدية بالخزائن والبنوك', 76, '🏦 سيولة جاهزة', '#0284c7', m(3450000)],
-                                ['3. ذمم العملاء المدينين بالسوق', 54, '👥 ذمم مدينة', '#d97706', m(820000)],
-                                ['4. التزامات الموردين الدائنين', 22, '🏛️ ذمم دائنة', '#e11d48', m(290000)]
+                                ['1. قيمة المخزون بالمستودعات', Math.min(100, Math.round((st.stockVal / totAssets) * 100)), 'أصل متداول', '#059669', m(st.stockVal)],
+                                ['2. النقدية بالخزائن والبنوك', Math.min(100, Math.round((st.liq / totAssets) * 100)), 'سيولة', '#0284c7', m(st.liq)],
+                                ['3. ذمم العملاء', Math.min(100, Math.round((st.ar / totAssets) * 100)), 'ذمم مدينة', '#d97706', m(st.ar)],
+                                ['4. التزامات الموردين', Math.min(100, Math.round((st.ap / totAssets) * 100)), 'ذمم دائنة', '#e11d48', m(st.ap)]
                             ]
                         },
                         live_radar: {
-                            title: '📊 الرسم البياني للحركات اليومية والأذونات المخزنية الفورية',
-                            kpis: [['⚡ فواتير اليوم', '18 عملية نشطة', '#059669'], ['🚚 أذونات تسليم وصرف', '14 إذن مكتمل', '#0284c7'], ['📥 توريد واستلام مخزني', '4 شحنات واردة', '#d97706'], ['⏱️ سرعة الإنجاز', '1.8 دقيقة/عملية', '#059669']],
+                            title: '📊 الحركات المسجلة للمنشأة (بيانات حية)',
+                            kpis: [['⚡ فواتير المبيعات', st.sales.length + ' فاتورة', '#059669'], ['🛒 فواتير المشتريات', st.purs.length + ' فاتورة', '#0284c7'], ['💵 سندات القبض', (st.recs || []).length + ' سند', '#059669'], ['💸 سندات الصرف', (st.pays || []).length + ' سند', '#e11d48']],
                             bars: [
-                                ['1. فواتير مبيعات نقدية وبنكك', 90, '🟢 12 فاتورة', '#059669', m(2840000)],
-                                ['2. أذونات صرف وتسليم مخزني للعملاء', 82, '🚚 14 إذن صرف', '#0284c7', '64.5 طن منصرف'],
-                                ['3. سندات قبض وتحصيل مديونيات', 68, '💵 6 سندات قبض', '#059669', m(950000)],
-                                ['4. أذونات استلام وتوريد بضاعة', 56, '📥 4 شحنات واردة', '#d97706', '120 طن وارد']
+                                ['1. صافي المبيعات', st.salesTotal > 0 ? 100 : 0, st.sales.length + ' فاتورة', '#059669', m(st.salesTotal)],
+                                ['2. صافي المشتريات', st.purTotal > 0 ? 80 : 0, st.purs.length + ' فاتورة', '#d97706', m(st.purTotal)],
+                                ['3. سندات القبض', st.inTotal > 0 ? 70 : 0, 'تدفق داخل', '#0284c7', m(st.inTotal)],
+                                ['4. سندات الصرف', st.outTotal > 0 ? 50 : 0, 'تدفق خارج', '#e11d48', m(st.outTotal)]
                             ]
                         },
                         cashflow: {
-                            title: '📊 الرسم البياني لمؤشرات التدفق النقدي والمبيعات والمخزون',
-                            kpis: [['📥 التدفق النقدي الداخل', m(3450000), '#059669'], ['📤 التدفق النقدي الخارج', m(1120000), '#e11d48'], ['💎 صافي الفائض النقدي', m(2330000), '#0284c7'], ['📈 نسبة السيولة السريعة', '3.08x ممتاز', '#059669']],
+                            title: '📊 التدفق النقدي الحي للمنشأة',
+                            kpis: [['📥 التدفق الداخل', m(st.inTotal), '#059669'], ['📤 التدفق الخارج', m(st.outTotal), '#e11d48'], ['💎 صافي التدفق', m(st.inTotal - st.outTotal), '#0284c7'], ['🏦 السيولة الحالية', m(st.liq), '#059669']],
                             bars: [
-                                ['1. متحصلات المبيعات النقدية وبنكك', 92, '🟢 تدفق داخل', '#059669', m(2500000)],
-                                ['2. تحصيلات ذمم العملاء والشيكات', 74, '🟢 تدفق داخل', '#0284c7', m(950000)],
-                                ['3. سداد دفعات الموردين والمصانع', 48, '🟡 تدفق خارج', '#d97706', m(890000)],
-                                ['4. المصروفات التشغيلية والترحيل', 26, '🔴 تدفق خارج', '#e11d48', m(230000)]
+                                ['1. إجمالي المقبوضات', st.inTotal > 0 ? 100 : 0, 'تدفق داخل', '#059669', m(st.inTotal)],
+                                ['2. إجمالي المدفوعات', st.inTotal > 0 ? Math.min(100, Math.round((st.outTotal / Math.max(1, st.inTotal)) * 100)) : (st.outTotal > 0 ? 100 : 0), 'تدفق خارج', '#e11d48', m(st.outTotal)],
+                                ['3. صافي السيولة المتاحة', st.liq > 0 ? 100 : 0, 'رصيد فعلي', '#0284c7', m(st.liq)]
                             ]
                         }
                     }[section] || {
-                        title: '📊 المؤشرات والأعمدة البيانية الشاملة للسيولة والمبيعات والمخزون',
-                        kpis: [['🏦 صافي السيولة', m(3450000), '#059669'], ['📦 قيمة المخزون', m(176600000), '#d97706'], ['👥 ذمم العملاء', m(820000), '#0284c7'], ['🏛️ التزامات الموردين', m(290000), '#e11d48']],
+                        title: '📊 المؤشرات البيانية الشاملة (بيانات حية)',
+                        kpis: [['🏦 صافي السيولة', m(st.liq), '#059669'], ['📦 قيمة المخزون', m(st.stockVal), '#d97706'], ['👥 ذمم العملاء', m(st.ar), '#0284c7'], ['🏛️ التزامات الموردين', m(st.ap), '#e11d48']],
                         bars: [
-                            ['🟢 صافي السيولة البنكية والنقدية', 88, '🟢 ▲ +12.4%', '#059669', m(3450000)],
-                            ['🟡 قيمة المخزون السوقية', 76, '🟡 ▲ 420.5 طن', '#d97706', m(176600000)],
-                            ['🔵 ذمم العملاء (لنا بالسوق)', 52, '🟢 ▲ تحصيل 84%', '#0284c7', m(820000)],
-                            ['🔴 التزامات الموردين (علينا)', 24, '🟢 ▼ مغطى بالكامل', '#e11d48', m(290000)]
+                            ['🟢 صافي السيولة', Math.min(100, Math.round((st.liq / totAssets) * 100)), 'سيولة', '#059669', m(st.liq)],
+                            ['🟡 قيمة المخزون', Math.min(100, Math.round((st.stockVal / totAssets) * 100)), 'مخزون', '#d97706', m(st.stockVal)],
+                            ['🔵 ذمم العملاء', Math.min(100, Math.round((st.ar / totAssets) * 100)), 'ذمم مدينة', '#0284c7', m(st.ar)],
+                            ['🔴 التزامات الموردين', Math.min(100, Math.round((st.ap / totAssets) * 100)), 'ذمم دائنة', '#e11d48', m(st.ap)]
                         ]
                     };
                     if (window.MagaiesHybridExchange2027 && typeof window.MagaiesHybridExchange2027.getLiveCardConfig === 'function') {

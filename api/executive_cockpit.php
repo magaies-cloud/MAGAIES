@@ -58,17 +58,59 @@ try {
     }
 } catch (Throwable $eFx) {}
 
+function cockpitItemStock(array $it): float {
+    if (isset($it['stock']) && is_array($it['stock'])) {
+        $sum = 0.0;
+        foreach ($it['stock'] as $wh => $qty) {
+            if (strtoupper((string)$wh) === 'PENDING_RECEIPT') continue;
+            $sum += (float)$qty;
+        }
+        return $sum;
+    }
+    if (isset($it['currentStock']) && is_numeric($it['currentStock'])) return (float)$it['currentStock'];
+    if (isset($it['stock']) && is_numeric($it['stock'])) return (float)$it['stock'];
+    return (float)($it['quantity'] ?? $it['qty'] ?? 0);
+}
+
+function cockpitExcludedInv(array $inv): bool {
+    if (!empty($inv['deleted']) || !empty($inv['isDeleted']) || !empty($inv['isGRN']) || !empty($inv['isAdjustment']) || !empty($inv['wasSplit'])) return true;
+    $st = strtolower((string)($inv['status'] ?? ''));
+    if (in_array($st, ['draft', 'preliminary', 'cancelled', 'void'], true)) return true;
+    $tp = strtolower((string)($inv['saleType'] ?? $inv['type'] ?? ''));
+    if ($tp === 'preliminary' || $tp === 'draft' || $tp === 'grn') return true;
+    $no = strtoupper((string)($inv['invoiceNo'] ?? $inv['id'] ?? ''));
+    if (strpos($no, 'GRN-') === 0) return true;
+    return false;
+}
+
+function cockpitInvSdg(array $inv, float $fallbackRate): float {
+    if (isset($inv['totalLocal']) && is_numeric($inv['totalLocal']) && (float)$inv['totalLocal'] != 0.0) {
+        return (float)$inv['totalLocal'];
+    }
+    $tot = (float)($inv['grandTotal'] ?? $inv['totalAmount'] ?? $inv['total'] ?? $inv['netTotal'] ?? 0);
+    $cur = strtoupper(trim((string)($inv['currency'] ?? 'SDG')));
+    if ($cur !== '' && $cur !== 'SDG' && $cur !== 'ج.س') {
+        $histRate = (float)($inv['exchangeRate'] ?? $inv['rate'] ?? 0);
+        $tot *= ($histRate > 0 ? $histRate : $fallbackRate);
+    }
+    return $tot;
+}
+
 $safeSum = 0.0; foreach ($safes as $s) $safeSum += (float)($s['currentBalance'] ?? $s['balance'] ?? 0);
 $bankSum = 0.0; foreach ($banks as $b) $bankSum += (float)($b['currentBalance'] ?? $b['balance'] ?? 0);
-$invVal = 0.0; $lowStockCnt = 0; $topItems = [];
+$invVal = 0.0; $lowStockCnt = 0; $topItems = []; $itemCostMap = [];
 foreach ($items as $it) {
-    $q = max(0, (float)($it['stock'] ?? 0));
-    $c = max(0, (float)($it['costPrice'] ?? 0));
+    $q = max(0.0, cockpitItemStock($it));
+    $c = max(0.0, (float)($it['costPrice'] ?? $it['cost'] ?? $it['purchasePrice'] ?? $it['avgCost'] ?? 0));
+    if ($c <= 0 && !empty($it['openingQty']) && !empty($it['openingValue'])) {
+        $c = max(0.0, (float)$it['openingValue'] / max(0.0001, (float)$it['openingQty']));
+    }
+    if (!empty($it['id'])) $itemCostMap[(string)$it['id']] = $c;
     $v = $q * $c;
     $invVal += $v;
-    $min = (float)($it['minStock'] ?? $it['reorderLevel'] ?? 0);
+    $min = (float)($it['minStock'] ?? $it['reorderLevel'] ?? $it['safeLimit'] ?? 0);
     if ($min > 0 && $q <= $min) $lowStockCnt++;
-    $topItems[] = ['name' => (string)($it['name'] ?? 'صنف'), 'stock' => $q, 'value' => round($v, 2)];
+    $topItems[] = ['name' => (string)($it['name'] ?? 'صنف'), 'stock' => round($q, 4), 'value' => round($v, 2)];
 }
 usort($topItems, fn($a, $b) => $b['value'] <=> $a['value']);
 
@@ -89,24 +131,36 @@ foreach ($supps as $s) {
 $today = date('Y-m-d'); $monthStart = date('Y-m-01');
 $salesToday = 0.0; $salesMonth = 0.0; $cogsMonth = 0.0;
 foreach ($sales as $s) {
-    $d = substr((string)($s['date'] ?? ''), 0, 10);
-    $tot = (float)($s['totalLocal'] ?? $s['total'] ?? 0);
-    if (strtoupper((string)($s['currency'] ?? 'SDG')) !== 'SDG' && empty($s['totalLocal'])) $tot *= $fx['rate'];
+    if (cockpitExcludedInv($s)) continue;
+    $d = substr((string)($s['date'] ?? $s['invoiceDate'] ?? ''), 0, 10);
+    $isRet = !empty($s['isReturn']) || strtolower((string)($s['type'] ?? $s['saleType'] ?? '')) === 'return';
+    $sign = $isRet ? -1.0 : 1.0;
+    $tot = $sign * abs(cockpitInvSdg($s, (float)$fx['rate']));
+    $cur = strtoupper(trim((string)($s['currency'] ?? 'SDG')));
+    $histRate = ($cur !== '' && $cur !== 'SDG' && $cur !== 'ج.س') ? ((float)($s['exchangeRate'] ?? 0) > 0 ? (float)$s['exchangeRate'] : (float)$fx['rate']) : 1.0;
     if ($d === $today) $salesToday += $tot;
     if ($d >= $monthStart) {
         $salesMonth += $tot;
-        foreach (($s['items'] ?? []) as $ln) {
-            $cogsMonth += ((float)($ln['qty'] ?? $ln['quantity'] ?? 0)) * ((float)($ln['costPrice'] ?? $ln['cost'] ?? 0));
+        foreach (($s['items'] ?? $s['lines'] ?? []) as $ln) {
+            $lnQty = (float)($ln['qty'] ?? $ln['quantity'] ?? 0) * ((float)($ln['factor'] ?? 1) ?: 1.0);
+            $lnCost = (float)($ln['costPrice'] ?? $ln['cost'] ?? 0);
+            if ($lnCost <= 0 && !empty($ln['itemId']) && isset($itemCostMap[(string)$ln['itemId']])) {
+                $lnCost = $itemCostMap[(string)$ln['itemId']];
+            } else {
+                $lnCost *= $histRate;
+            }
+            $cogsMonth += $sign * ($lnQty * $lnCost);
         }
     }
 }
 $pursMonth = 0.0;
 foreach ($purs as $p) {
-    $d = substr((string)($p['date'] ?? ''), 0, 10);
+    if (cockpitExcludedInv($p)) continue;
+    $d = substr((string)($p['date'] ?? $p['invoiceDate'] ?? ''), 0, 10);
     if ($d >= $monthStart) {
-        $tot = (float)($p['totalLocal'] ?? $p['total'] ?? 0);
-        if (strtoupper((string)($p['currency'] ?? 'SDG')) !== 'SDG' && empty($p['totalLocal'])) $tot *= $fx['rate'];
-        $pursMonth += $tot;
+        $isRet = !empty($p['isReturn']) || strtolower((string)($p['type'] ?? '')) === 'return';
+        $sign = $isRet ? -1.0 : 1.0;
+        $pursMonth += $sign * abs(cockpitInvSdg($p, (float)$fx['rate']));
     }
 }
 

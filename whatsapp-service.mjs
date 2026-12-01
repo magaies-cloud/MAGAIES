@@ -125,10 +125,7 @@ class WhatsAppClient {
 
         // Message cache for retry requests (prevents phantom messages)
         this.messageCache           = new Map();
-        this.lidToPhoneMap          = new Map([
-            ['29523806523570@lid', '249912300622'],
-            ['29523806523570', '249912300622']
-        ]);
+        this.lidToPhoneMap          = new Map();
         this.processedWaMsgIds      = new Set();
         this.inboundBatchQueues     = new Map();
         this.pendingRoutingPinByJid = new Map();
@@ -544,9 +541,10 @@ class WhatsAppClient {
                                     this.pendingBrokerModeByJid.delete(jid);
                                 }
 
-                                // Standalone "ع" / "ط" queries live bourse offers/orders from market_broker_ticker.php; other headers open a 2-minute follow-up window
-                                if (!isBotReplyTxt && !isBrokerImg && /^(?:عرض|العرض|عروض\s*اسعار|عرض\s*اسعار|عرض\s*أسعار|م|طلب|الطلب|طلبية|الطلبية|طلبيه|الطلبيه|طلب\s*شراء|مطلوب|المطلوب|بورصة|للبيع)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
-                                    const bType = /^(?:م|ط|طلب|الطلب|طلبية|الطلبية|طلبيه|الطلبيه|مطلوب|المطلوب)/iu.test(normBrokerTxt) ? 'order' : 'offer';
+                                // Only explicit Borsa commands (#بورصة / عرض بورصة / طلب بورصة) open a broker session or route to Borsa — never hijack normal customer orders/chats!
+                                const hasExplicitBorsaCommand = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt);
+                                if (!isBotReplyTxt && !isBrokerImg && /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                    const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
                                     if (bMsgId0) this.processedWaMsgIds.add(bMsgId0);
@@ -560,7 +558,8 @@ class WhatsAppClient {
                                 const resolvedBrkPhone = (msg.key?.fromMe && this.phoneNumber)
                                     ? String(this.phoneNumber).replace(/\D/g, '')
                                     : (this._resolveSenderPhone(msg, sock) || (jid.includes('@lid') ? (this.lidToPhoneMap.get(jid) || this.lidToPhoneMap.get(jid.split('@')[0]) || '') : jid.split('@')[0]).replace(/:.*$/, ''));
-                                const senderNum = resolvedBrkPhone || String(this.phoneNumber || '249123005622').replace(/\D/g, '');
+                                const senderNum = resolvedBrkPhone || String(this.phoneNumber || '').replace(/\D/g, '');
+                                const brokerTenantId = this.tenantId || null;
                                 const hasWinLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
                                 const hasLinuxLocalBroker = fs.existsSync('/var/www/magaees/api/market_broker_ticker.php');
                                 const primaryBrokerUrl = hasWinLocalBroker
@@ -570,14 +569,14 @@ class WhatsAppClient {
                                     ? { 'Content-Type': 'application/json', 'Host': 'c.elsajana.com', 'User-Agent': 'MagaieesBrokerInternal/1.0' }
                                     : { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
 
-                                const hasOfferKwAnywhere = /(?:^|[\s:：\-،,|.\r\n()\[\]/]+)(?:عرض\s*اسعار|عرض\s*أسعار|عروض\s*اسعار|عروض\s*أسعار|عرض|العرض|عروض|للبيع)(?:$|[\s:：\-،,|.\r\n()\[\]/]+)/iu.test(normBrokerTxt) || /^(?:ع)(?:[\s:：\-،,.\r\n]+|$)|(?:[\s:：\-،,.\r\n]+)(?:ع)\s*[:：\-،.]?$/iu.test(normBrokerTxt);
-                                const hasOrderKwAnywhere = /(?:^|[\s:：\-،,|.\r\n()\[\]/]+)(?:مطلوب\s*شراء|طلب\s*شراء|مطلوب|المطلوب|طلبية|الطلبية|طلبيه|الطلبيه|طلب|الطلب)(?:$|[\s:：\-،,|.\r\n()\[\]/]+)/iu.test(normBrokerTxt) || /^(?:م|ط)(?:[\s:：\-،,.\r\n]+|$)|(?:^|[\r\n]+)\s*(?:م|ط)(?:[\s:：\-،,.]+)|(?:[\s:：\-،,.]+)(?:م|ط)\s*[:：\-،.]?(?:$|[\r\n]+)/iu.test(normBrokerTxt);
-                                const hasExplicitBrokerPrefix = hasOfferKwAnywhere || hasOrderKwAnywhere || /^(?:بورصة|دلالة)(?:[\s:：\-،,\r\n]+|$)/iu.test(normBrokerTxt);
-                                // Handle single image or album/group of images sent to Broker ONLY when explicitly tagged for Borsa or inside active 2-min Borsa header session (NEVER hijack captionless bank receipts!)
+                                const hasOfferKwAnywhere = /^(?:عرض\s*بورصة|#\s*بورصة\s+عرض)/iu.test(normBrokerTxt);
+                                const hasOrderKwAnywhere = /^(?:طلب\s*بورصة|#\s*بورصة\s+طلب)/iu.test(normBrokerTxt);
+                                const hasExplicitBrokerPrefix = hasExplicitBorsaCommand;
+                                // Handle image(s) for Borsa ONLY when explicitly tagged with #بورصة / عرض بورصة / طلب بورصة or inside active 2-min Borsa session
                                 const isPinCaptionOnly = /^\d{1,8}$/.test(normBrokerTxt);
                                 const isSelfChatMsg = Boolean(this.phoneNumber && senderNum === String(this.phoneNumber).replace(/\D/g, ''));
                                 const allowBrokerMsg = !msg.key?.fromMe || hasExplicitBrokerPrefix || isFollowUpBroker || isSelfChatMsg;
-                                if (isBrokerImg && allowBrokerMsg && !isBotReplyTxt && !isPinCaptionOnly && !isStmtBalOrPinMsg && (!this.isTenantSession || isFollowUpBroker || hasExplicitBrokerPrefix || /(?:عرض|عروض|طلب|طلبية|مطلوب|بورصة|للبيع|أسعار|اسعار|سيخ|اسمنت|أسمنت)/iu.test(normBrokerTxt))) {
+                                if (isBrokerImg && allowBrokerMsg && !isBotReplyTxt && !isPinCaptionOnly && !isStmtBalOrPinMsg && (isFollowUpBroker || hasExplicitBrokerPrefix)) {
                                     const bMsgId = msg.key?.id || '';
                                     if (!bMsgId || !this.processedWaMsgIds.has(bMsgId)) {
                                         if (bMsgId) this.processedWaMsgIds.add(bMsgId);
@@ -600,6 +599,7 @@ class WhatsAppClient {
                                                 alb.timer = setTimeout(() => {
                                                     this.pendingBrokerAlbumByJid.delete(jid);
                                                     const payload = JSON.stringify({
+                                                        tenant_id: brokerTenantId,
                                                         images_base64: alb.images,
                                                         text: alb.captions.join(' | '),
                                                         type: alb.type,
@@ -621,17 +621,7 @@ class WhatsAppClient {
                                 }
 
                                 if (rawBrokerTxt && allowBrokerMsg && !isBrokerImg && rawBrokerTxt.length <= 4000 && !isBotReplyTxt && !isStmtBalOrPinMsg) {
-                                    const hasTradeItemOrUnit = /(?:سيخ|اسمنت|أسمنت|عطبرة|عطبره|الأسعد|الاسعد|لينية|لينيه|قنطار|كرتونة|كرتونه|جوال|شوال|بن|قهوة|سكر|دقيق|زيت|حديد|كمر|مواسير|ماسورة|سلك\s*رباط|صاج|زنك|لمبة|لمبه|كشاف|كيبل)/iu.test(normBrokerTxt) || hasOfferKwAnywhere || hasOrderKwAnywhere || (/(?:دلالة|سمسار|بورصة|متوفر|تسعيرة|التسعيرة|تسعيره)/iu.test(normBrokerTxt) && !/كشف|رصيد|إشعار|اشعار/iu.test(normBrokerTxt));
-                                    const hasDirectPriceOffer = /[\u0600-\u06FF]{2,}/u.test(normBrokerTxt) && !/(?:كشف|رصيد|إشعار|اشعار|تحويل|بنكك|حسابي|فاتورة\s*رقم|سند)/iu.test(normBrokerTxt) && /(?:\d+(?:[.,]\d+)?\s*(?:ج\.س|جنيه|سوداني|دولار|\$|ألف|الف|مليون)|(?:=|بـ|بسعر|سعر|السعر)\s*:?\s*\d{2,}|\b\d{1,3}[,،]\d{3}\b|\b[\u0600-\u06FF]{2,}(?:\s+[\u0600-\u06FF0-9]+){0,4}[\s:：\-=]+\d{3,9}\b)/iu.test(normBrokerTxt);
-                                    const isPriceOnlyCandidate = Boolean(this.isTenantSession && !isFollowUpBroker && !hasExplicitBrokerPrefix && !hasTradeItemOrUnit && hasDirectPriceOffer);
-                                    const isBrokerMatch = (
-                                        isFollowUpBroker ||
-                                        !this.isTenantSession ||
-                                        hasExplicitBrokerPrefix ||
-                                        /^(?:اسعار|أسعار|عروض|الاسعار|الأسعار|تسعيرة|التسعيرة|تسعيره|طلبات|طلبيات|الطلبات|(?:تواصل|شراء|توريد|صفقة|صفقه|كود|بلاغ|ابلاغ|إبلاغ)\s*#?\d{2,5})$/isu.test(normBrokerTxt) ||
-                                        (hasTradeItemOrUnit && normBrokerTxt.length >= 3) ||
-                                        hasDirectPriceOffer
-                                    );
+                                    const isBrokerMatch = Boolean(isFollowUpBroker || hasExplicitBrokerPrefix);
                                     if (isBrokerMatch) {
                                         const bMsgId = msg.key?.id || '';
                                         if (!bMsgId || !this.processedWaMsgIds.has(bMsgId)) {
@@ -639,9 +629,10 @@ class WhatsAppClient {
                                             this.pendingBrokerModeByJid.delete(jid);
                                             const explicitBType = (hasOrderKwAnywhere && !hasOfferKwAnywhere) ? 'order' : ((hasOfferKwAnywhere && !hasOrderKwAnywhere) ? 'offer' : '');
                                             const brokerPayload = JSON.stringify({
+                                                tenant_id: brokerTenantId,
                                                 text: normBrokerTxt,
-                                                type: explicitBType || activeBrokerSession?.type || (hasDirectPriceOffer ? 'offer' : ''),
-                                                require_registered: isPriceOnlyCandidate ? 1 : 0,
+                                                type: explicitBType || activeBrokerSession?.type || '',
+                                                require_registered: 0,
                                                 pushName: msg.pushName || 'تاجر بالسوق',
                                                 phone: senderNum
                                             });
@@ -1333,6 +1324,9 @@ class WhatsAppClient {
 
         const postedReceipts = [];
         const reviewHoldReceipts = [];
+        const sessionReviewReceipts = [];
+        const pinRequiredReceipts = [];
+        const invalidPinReceipts = [];
         const duplicateReceipts = [];
         const invalidReceipts = [];
         const allProcessedIds = [];
@@ -1469,7 +1463,15 @@ class WhatsAppClient {
 
                 if (data.status === 'duplicate_rejected') {
                     duplicateReceipts.push(data);
-                } else if (data.approval_mode === 'review_first' || data.approval_mode === 'session_review' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval' || data.issue_reason === 'session_review') {
+                } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
+                    invalidPinReceipts.push(data);
+                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
+                } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
+                    pinRequiredReceipts.push(data);
+                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
+                } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
+                    sessionReviewReceipts.push(data);
+                } else if (data.approval_mode === 'review_first' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval') {
                     reviewHoldReceipts.push(data);
                 } else if (data.voucher_no && Number(data.amount) > 0) {
                     postedReceipts.push(data);
@@ -1556,6 +1558,27 @@ class WhatsAppClient {
                 );
             }
 
+            if (sessionReviewReceipts.length === 1) {
+                replyParts.push(
+                    `👁️ تم استلام الإشعار البنكي وهو الآن *قيد الفحص المباشر والمراجعة* على الشاشة لدى الإدارة المالية، وسيتم اعتماده وترحيله لحسابكم قريباً.`
+                );
+            } else if (sessionReviewReceipts.length > 1) {
+                replyParts.push(
+                    `👁️ تم استلام (*${sessionReviewReceipts.length}*) إشعارات بنكية وهي الآن *قيد الفحص المباشر والمراجعة* على الشاشة لدى الإدارة المالية، وسيتم اعتمادها وترحيلها لحسابكم قريباً.`
+                );
+            }
+
+            if (invalidPinReceipts.length > 0) {
+                replyParts.push(
+                    `⚠️ الرقم السري (الباسورد) المدخل *غير صحيح*. يرجى التأكد وإرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري) ليتم توجيه الإشعار وترحيله لحسابكم فوراً.`
+                );
+            } else if (pinRequiredReceipts.length > 0) {
+                const cntTxt = pinRequiredReceipts.length > 1 ? `عدد (*${pinRequiredReceipts.length}*) إشعارات بنكية` : 'الإشعار البنكي';
+                replyParts.push(
+                    `🔐 تم استلام ${cntTxt} بنجاح، ولكن الرقم المرسل غير مسجل في الحسابات.\nيرجى الرد بكتابة *الباسورد الخماسي* للحساب (آخر رقمين من واتساب العميل + الرقم السري) ليتم توجيه الإشعار وترحيله فوراً.`
+                );
+            }
+
             if (duplicateReceipts.length > 0) {
                 const dupRefs = duplicateReceipts.map(d => d.transfer_no || `#${d.id}`).join('، ');
                 replyParts.push(`❌ الإشعار مرفوض ومكرر: تم استخدام رقم العملية (${dupRefs}) من قبل ولا يمكن قبوله.`);
@@ -1612,7 +1635,7 @@ class WhatsAppClient {
                         ? `👁️ الإشعارات جاهزة للمراجعة والتمرير في شاشة الترحيل وصينية الإشعارات.`
                         : `📒 تم الحفظ والترحيل أوتوماتيكياً في كشف حساب (${resolvedCustomerName}).`);
 
-                const adminPhoneClean = (this.phoneNumber || '249123005622').replace(/\D/g, '');
+                const adminPhoneClean = String(this.phoneNumber || '').replace(/\D/g, '');
                 if (adminPhoneClean) {
                     const adminJid = `${adminPhoneClean}@s.whatsapp.net`;
                     await sock.sendMessage(adminJid, { text: adminMsg });
@@ -1651,6 +1674,7 @@ class WhatsAppClient {
                 `https://c.elsajana.com/api/inbound_receipts.php?action=assign_batch_by_code&tenant_id=${tenantId}`
             ];
 
+        let rejectedData = null;
         for (const ep of candidateEndpoints) {
             try {
                 const res = await fetch(ep, {
@@ -1673,8 +1697,19 @@ class WhatsAppClient {
                         log(this.userId, `🔀 Rerouted ${recentBatch.receiptIds.length} receipt(s) to ${data.customer_name} via follow-up PIN ${pinCode}`);
                         return;
                     }
+                    if (data && data.success === false) {
+                        rejectedData = data;
+                        break;
+                    }
                 }
             } catch (_) {}
+        }
+        recentBatch.routedPin = '';
+        if (rejectedData) {
+            const errMsg = rejectedData.invalid_pin
+                ? `⚠️ الرقم السري (${pinCode}) *غير صحيح*. يرجى التأكد وإرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري) لتوجيه الإشعار.`
+                : `⚠️ لم يتم العثور على حساب مطابق للرمز (${pinCode}). يرجى إرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري).`;
+            await sock.sendMessage(remoteJid, { text: errMsg }, { quoted: msg }).catch(() => {});
         }
     }
 
