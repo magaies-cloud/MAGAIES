@@ -621,9 +621,9 @@
       triggerHapticPulse([80, 50, 80]);
 
       showFloatingToast(navigator.onLine
-        ? `✓ تم بنجاح ترحيل التحويل المالي برقم مرجع [${refStr}] وتحديث أرصدة الطرفين ودفتر الأستاذ فوراً!`
-        : `⚡ تم حفظ الحركة المالية أوفلاين برقم [${refStr}] وستعتمد تلقائياً فور توفر الشبكة!`);
-      closeModal('modalOpFinance');
+        ? `✓ تم حفظ الحركة المالية برقم [${refStr}] بنجاح — البيانات باقية للمشاركة أو الطباعة (اضغط جديد/مسح للتفريغ)`
+        : `⚡ تم حفظ الحركة المالية أوفلاين برقم [${refStr}] — البيانات باقية على الشاشة`);
+      if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false, 'modalOpFinance');
       setTimeout(() => { window._isSavingFinTransfer = false; }, 600);
     }
 
@@ -9304,12 +9304,12 @@ async function commitOpSales(andPay = false) {
         }
 
         if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
+        const invInputEl = document.getElementById('opSalesInvNo');
+        if (invInputEl && invoiceNumber) invInputEl.value = invoiceNumber;
         if (typeof showFloatingToast === 'function') {
-          showFloatingToast(`✅ تم بنجاح حفظ فاتورة المبيعات #${invoiceNumber} للعميل [${cust}] بمبلغ [${grandTotal.toLocaleString()}]!`);
-        } else {
-          alert(`✓ تم بنجاح حفظ فاتورة المبيعات [#${invoiceNumber}]!`);
+          showFloatingToast(`✅ تم حفظ فاتورة المبيعات #${invoiceNumber} [${cust}] — الشاشة باقية للمشاركة أو التعديل (اضغط جديد/مسح للتفريغ)`);
         }
-        SuiteSalesPOS.newInvoice();
+        // Keep saved invoice on screen until user clicks جديد or مسح
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
       };
 
@@ -9373,7 +9373,7 @@ async function commitOpSales(andPay = false) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
         if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
         showFloatingToast(`⚡ تم حفظ تقسيم المبيعات أوفلاين [${offId}]`);
-        closeModal('modalOpSalesSplit');
+        // Keep screen open after save until user clicks مسح or جديد
         return;
       }
       try {
@@ -9386,17 +9386,17 @@ async function commitOpSales(andPay = false) {
         if (out && out.success) {
           if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
           showFloatingToast(`✓ تم بنجاح حفظ وتقسيم المبيعات [${out.invoiceNo}]`);
-          closeModal('modalOpSalesSplit');
+        // Keep screen open after save until user clicks مسح or جديد
           fetchMirrorNumbers();
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
           alert(`⚡ تم حفظ التقسيم أوفلاين برقم: [${offId}]\nستُرفع تلقائياً فور توفر الشبكة.`);
-          closeModal('modalOpSalesSplit');
+        // Keep screen open after save until user clicks مسح or جديد
         }
       } catch (err) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('sales_split', payload) : 'أوفلاين';
         alert(`⚡ شبكة النت منقطعة! تم حفظ التقسيم في الجوال أوفلاين.\nالرقم: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        closeModal('modalOpSalesSplit');
+        // Keep screen open after save until user clicks مسح or جديد
       }
     }
 
@@ -9429,7 +9429,7 @@ async function commitOpSales(andPay = false) {
       if (!navigator.onLine) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
         showFloatingToast(`⚡ تم حفظ إذن تسليم المبيعات أوفلاين [${offId}]`);
-        closeModal('modalOpDelivery');
+        // Keep screen open after save until user clicks مسح or جديد
         return;
       }
       try {
@@ -9441,17 +9441,17 @@ async function commitOpSales(andPay = false) {
         const out = await res.json();
         if (out && out.success) {
           showFloatingToast(`✓ تم بنجاح اعتماد إذن التسليم: [${out.deliveryNo}]`);
-          closeModal('modalOpDelivery');
+        // Keep screen open after save until user clicks مسح or جديد
           fetchMirrorNumbers();
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
           alert(`⚡ تم حفظ إذن التسليم أوفلاين برقم: [${offId}]\nستُرفع تلقائياً فور توفر الشبكة.`);
-          closeModal('modalOpDelivery');
+        // Keep screen open after save until user clicks مسح or جديد
         }
       } catch (err) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('delivery', payload) : 'أوفلاين';
         alert(`⚡ شبكة النت منقطعة! تم حفظ إذن التسليم أوفلاين في الجوال.\nالرقم: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        closeModal('modalOpDelivery');
+        // Keep screen open after save until user clicks مسح or جديد
       }
     }
 
@@ -9652,12 +9652,12 @@ async function commitOpSales(andPay = false) {
         }
 
         if (window.AudioEngine && AudioEngine.play) AudioEngine.play('success');
+        const purInputEl = document.getElementById('opPurchaseInvNo');
+        if (purInputEl && invoiceNumber) purInputEl.value = invoiceNumber;
         if (typeof showFloatingToast === 'function') {
-          showFloatingToast(`✅ تم بنجاح حفظ فاتورة المشتريات #${invoiceNumber} للمورد [${supp}] بمبلغ [${grandTotal.toLocaleString()}]!`);
-        } else {
-          alert(`✓ تم بنجاح حفظ فاتورة المشتريات [#${invoiceNumber}]!`);
+          showFloatingToast(`✅ تم حفظ فاتورة المشتريات #${invoiceNumber} [${supp}] — الشاشة باقية للمشاركة أو الطباعة (اضغط جديد/مسح للتفريغ)`);
         }
-        if (SuitePurchasePOS && SuitePurchasePOS.newInvoice) SuitePurchasePOS.newInvoice(true);
+        // Keep saved purchase invoice on screen until user clicks جديد or مسح
         if (typeof fetchMirrorNumbers === 'function') fetchMirrorNumbers();
       };
 
@@ -9727,7 +9727,7 @@ async function commitOpSales(andPay = false) {
       if (!navigator.onLine) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_split', payload, purNo) : purNo;
         showFloatingToast(`⚡ تم حفظ تقسيم المشتريات أوفلاين [${offId}]`);
-        closeModal('modalOpPurchaseSplit');
+        // Keep screen open after save until user clicks مسح or جديد
         fetchMirrorNumbers();
         return;
       }
@@ -9741,18 +9741,18 @@ async function commitOpSales(andPay = false) {
         const out = await res.json();
         if (out && out.success) {
           showFloatingToast(`✓ تم حفظ واعتماد تقسيم المشتريات [${out.invoiceNo || purNo}]`);
-          closeModal('modalOpPurchaseSplit');
+        // Keep screen open after save until user clicks مسح or جديد
           fetchMirrorNumbers();
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_split', payload, purNo) : purNo;
           showFloatingToast(`⚡ تم حفظ تقسيم المشتريات أوفلاين [${offId}]`);
-          closeModal('modalOpPurchaseSplit');
+        // Keep screen open after save until user clicks مسح or جديد
           fetchMirrorNumbers();
         }
       } catch (err) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_split', payload, purNo) : purNo;
         showFloatingToast(`⚡ تم حفظ تقسيم المشتريات أوفلاين [${offId}]`);
-        closeModal('modalOpPurchaseSplit');
+        // Keep screen open after save until user clicks مسح or جديد
         fetchMirrorNumbers();
       }
     }
@@ -9788,7 +9788,7 @@ async function commitOpSales(andPay = false) {
       if (!navigator.onLine) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
         showFloatingToast(`⚡ تم حفظ استلام المشتريات أوفلاين [${offId}]`);
-        closeModal('modalOpReceipt');
+        // Keep screen open after save until user clicks مسح or جديد
         return;
       }
       try {
@@ -9800,17 +9800,17 @@ async function commitOpSales(andPay = false) {
         const out = await res.json();
         if (out && out.success) {
           showFloatingToast(`✓ تم بنجاح فحص واستلام بضاعة المشتريات [${out.receiptNo}]`);
-          closeModal('modalOpReceipt');
+        // Keep screen open after save until user clicks مسح or جديد
           fetchMirrorNumbers();
         } else {
           const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
           alert(`⚡ تم حفظ استلام المشتريات أوفلاين برقم مؤقت: [${offId}]\nستُرفع وتعتمد في السيرفر فور توفر الشبكة.`);
-          closeModal('modalOpReceipt');
+        // Keep screen open after save until user clicks مسح or جديد
         }
       } catch (err) {
         const offId = window.MagaiesOffline ? MagaiesOffline.enqueue('purchase_receipt', payload) : 'أوفلاين';
         alert(`⚡ شبكة النت منقطعة! تم حفظ استلام المشتريات أوفلاين في الجوال.\nالرقم المؤقت: [${offId}]\nستُرفع تلقائياً فور عودة الاتصال.`);
-        closeModal('modalOpReceipt');
+        // Keep screen open after save until user clicks مسح or جديد
       }
     }
 
@@ -9994,20 +9994,9 @@ async function commitOpSales(andPay = false) {
       if (window.AppHaptics) AppHaptics.success();
       else if (window.triggerHapticPulse) triggerHapticPulse(40);
       if (window.SafeInvoiceGuard) SafeInvoiceGuard.setUnsavedChanges(false);
-      alert("✓ تم بنجاح ترحيل واعتماد: [" + opName + "]\nتم تحديث الخزينة والمخزون وحساب العميل/المورد في شجرة الحسابات فوراً!");
-      closeModal('modalOpFinance');
-      closeModal('modalOpSales');
-      closeModal('modalOpSalesSplit');
-      closeModal('modalOpDelivery');
-      closeModal('modalOpPurchase');
-      closeModal('modalOpReceipt');
-      closeModal('modalOpJournal');
-      closeModal('modalOpStatement');
-      closeModal('modalOpBalanceInquiry');
-      closeModal('modalOpStockLocation');
-      closeModal('modalOpStockAdjustment');
-      closeModal('modalOpWarehouseTransfer');
-      closeModal('modalOpVouchers');
+      if (typeof showFloatingToast === 'function') {
+        showFloatingToast(`✓ تم حفظ واعتماد [${opName}] — البيانات باقية على الشاشة للمشاركة أو المراجعة`);
+      }
     }
 
     // 1. اعتماد وترحيل قيد التسوية المحاسبي (modalOpJournal -> journal_vouchers + gl_entries + أرصدة الحسابات)
@@ -10058,7 +10047,7 @@ async function commitOpSales(andPay = false) {
           if (window.SuiteSalesPOS && typeof SuiteSalesPOS.refreshPartnersFromServer === 'function') {
             SuiteSalesPOS.refreshPartnersFromServer();
           }
-          closeModal('modalOpJournal');
+        // Keep screen open after save until user clicks مسح or جديد
           return;
         }
       } catch (err) {
@@ -10069,7 +10058,7 @@ async function commitOpSales(andPay = false) {
           if (typeof showFloatingToast === 'function') {
             showFloatingToast(`📴 تم حفظ القيد #${docId} محلياً وسيُرحّل تلقائياً فور عودة الشبكة`);
           }
-          closeModal('modalOpJournal');
+        // Keep screen open after save until user clicks مسح or جديد
           return;
         }
       }

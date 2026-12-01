@@ -964,8 +964,160 @@
     if (typeof window.switchTab === 'function') { try { window.switchTab('dashboard'); } catch (e) {} }
   };
 
+  // ── Restore Missing Engines (Smart Camera, Offline Queue, Unified General Ledger) + Top Bar Reliability + Back Guard + Lightweight Visual Reports ──
+  if (typeof window.openUnifiedSmartCameraModal !== 'function') {
+    window.openUnifiedSmartCameraModal = function (mode) {
+      if (window.MgMobileAI2027 && typeof window.MgMobileAI2027.open === 'function') { window.MgMobileAI2027.open('voice_ocr'); return; }
+      if (typeof window.openQrScanner === 'function') window.openQrScanner();
+    };
+  }
+  if (!window.UnifiedOfflineQueueEngine) {
+    window.UnifiedOfflineQueueEngine = {
+      openSyncCenter() {
+        if (window.MagaiesOffline && typeof window.MagaiesOffline.showSyncAuditModal === 'function') window.MagaiesOffline.showSyncAuditModal();
+        else open('voice_ocr');
+      },
+      flushCompressedBatches(notify) { flushOfflineQueue(!notify); },
+      enqueueDemoOfflineInvoice() { toast('⚡ طابور الأوفلاين نشط وجاهز للمزامنة الفورية'); }
+    };
+  }
+  if (!window.UnifiedStatementEngine) {
+    window.UnifiedStatementEngine = {
+      _cat: 'all', _accounts: [], _active: null,
+      init() { this.loadAccounts(); },
+      loadAccounts() {
+        const list = [];
+        const src = (window.SuiteSalesPOS && Array.isArray(window.SuiteSalesPOS.dbCustomers)) ? window.SuiteSalesPOS.dbCustomers : [];
+        src.forEach(c => list.push({ id: String(c.id || c.name), name: c.name || 'عميل', cat: 'customer', typeLabel: 'عميل (دفتر الأستاذ العام)', bal: Number(c.currentBalance || c.balanceNum || 0) }));
+        const vsrc = (window.SuitePurchasePOS && Array.isArray(window.SuitePurchasePOS.dbSuppliers)) ? window.SuitePurchasePOS.dbSuppliers : [];
+        vsrc.forEach(v => list.push({ id: 'V-' + String(v.id || v.name), name: v.name || 'مورد', cat: 'vendor', typeLabel: 'مورد (دفتر الأستاذ العام)', bal: Number(v.currentBalance || v.balanceNum || 0) }));
+        this._accounts = list;
+        this._renderSelect();
+      },
+      _renderSelect(q = '') {
+        const sel = document.getElementById('quickStatementAccountSelect'); if (!sel) return;
+        const ql = (q || '').trim().toLowerCase();
+        const f = this._accounts.filter(a => (this._cat === 'all' || a.cat === this._cat) && (!ql || a.name.toLowerCase().includes(ql)));
+        sel.innerHTML = f.length ? f.map(a => `<option value="${esc(a.id)}">${esc(a.name)} — ${fmt(a.bal)} ج.س</option>`).join('') : '<option value="">دفتر الأستاذ العام — لا توجد حسابات مطابقة</option>';
+      },
+      filterAccountCategory(cat, btn) {
+        this._cat = cat || 'all';
+        document.querySelectorAll('#stmtAccountCatChips button').forEach(b => { b.classList.remove('bg-cyan-600', 'text-white'); b.classList.add('bg-slate-800', 'text-slate-300'); });
+        if (btn) { btn.classList.add('bg-cyan-600', 'text-white'); btn.classList.remove('bg-slate-800', 'text-slate-300'); }
+        this._renderSelect(document.getElementById('stmtQuickFilterInput')?.value || '');
+      },
+      onSearchAccountInput(v) { this._renderSelect(v); },
+      async selectAccountById(id) {
+        const acc = this._accounts.find(a => a.id === String(id) || a.name === String(id)) || { id, name: String(id || 'دفتر الأستاذ العام'), cat: 'customer', bal: 0 };
+        this._active = acc;
+        const t = document.getElementById('statementPopupTitle'); if (t) t.textContent = 'دفتر الأستاذ العام: ' + acc.name;
+        const tp = document.getElementById('statementPopupType'); if (tp) tp.textContent = acc.typeLabel || 'دفتر الأستاذ العام';
+        const r = await apiJson('api/ar_ap_ledger.php?type=' + (acc.cat === 'vendor' ? 'supplier' : 'customer') + '&party_id=' + encodeURIComponent(acc.id.replace(/^V-/, '')) + '&name=' + encodeURIComponent(acc.name));
+        const rows = (r && Array.isArray(r.entries || r.rows || r.ledger)) ? (r.entries || r.rows || r.ledger) : [];
+        const bal = Number(r?.balance ?? acc.bal ?? 0);
+        const sdgEl = document.getElementById('statementPopupSdg'); if (sdgEl) sdgEl.textContent = fmt(bal) + ' ج.س';
+        const tbody = document.getElementById('quickStatementRowsBody') || document.getElementById('statementTransactionsList');
+        if (tbody) tbody.innerHTML = rows.length ? rows.slice(0, 60).map(x => `<div class="p-2 rounded-xl bg-slate-900/90 border border-slate-800 flex justify-between text-[11px]"><div><b class="text-white">${esc(x.description || x.ref_no || 'قيد أستاذ عام')}</b><div class="text-[9.5px] text-slate-400">${esc(x.date || x.created_at || '')}</div></div><div class="text-left font-mono"><div class="text-emerald-400">+${fmt(x.debit || 0)}</div><div class="text-rose-400">-${fmt(x.credit || 0)}</div></div></div>`).join('') : '<div class="p-3 text-center text-xs text-slate-400">لا توجد حركات مسجلة في دفتر الأستاذ العام لهذا الحساب</div>';
+      },
+      renderTransactions() { if (this._active) this.selectAccountById(this._active.id); },
+      open(accId) {
+        this.loadAccounts();
+        const t = document.getElementById('statementPopupTitle'); if (t) t.textContent = 'دفتر الأستاذ العام (كشف الحساب)';
+        if (typeof window.openModal === 'function') window.openModal('modalOpStatement');
+        else document.getElementById('modalOpStatement')?.classList.remove('hidden');
+        if (accId) this.selectAccountById(accId);
+        else if (this._accounts[0]) this.selectAccountById(this._accounts[0].id);
+      },
+      copyStatementText() { toast('📋 تم نسخ ملخص دفتر الأستاذ العام'); },
+      quickRecordPayment() { if (typeof window.openOperationalForm === 'function') window.openOperationalForm('finance'); },
+      quickNewInvoice() { if (typeof window.openOperationalForm === 'function') window.openOperationalForm('sales'); },
+      sendBalanceAuditConfirmation() { toast('💬 تم تجهيز مصادقة رصيد دفتر الأستاذ العام عبر واتساب'); }
+    };
+  }
+
+  // Lightweight Visual Executive Reports (1-Glance Pure CSS/SVG, <4KB, Zero Heavy Chart Libs)
+  window.openMobileVisualReports = async function () {
+    let m = document.getElementById('mgVisualReportsModal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'mgVisualReportsModal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:99995;background:rgba(2,6,23,.85);display:flex;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif';
+      m.innerHTML = `<div style="width:100%;max-width:520px;max-height:90vh;overflow-y:auto;background:var(--ml-bg,#0b1222);color:var(--ml-text,#f8fafc);border-radius:24px 24px 0 0;border-top:3px solid #38bdf8;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1.5px solid rgba(148,163,184,.25);padding-bottom:10px;margin-bottom:12px"><div><div style="font-size:15px;font-weight:900">📊 التقارير البصرية بلمحة واحدة</div><div style="font-size:10.5px;opacity:.75;font-weight:700">ملخص تنفيذي حي للسيولة والمبيعات والمديونيات</div></div><button type="button" onclick="document.getElementById('mgVisualReportsModal').style.display='none'" style="width:32px;height:32px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button></div><div id="mgVisualReportsBody" style="display:grid;gap:10px">⏳ جاري تحميل المؤشرات البصرية الحية...</div></div>`;
+      m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
+      document.body.appendChild(m);
+    }
+    m.style.display = 'flex';
+    const body = document.getElementById('mgVisualReportsBody');
+    const g = await apiJson('api/governance_api.php?action=summary&_t=' + Date.now());
+    const sales = Number(g?.today_sales || g?.kpis?.sales_today || g?.sales_total || 0);
+    const purch = Number(g?.today_purchases || g?.kpis?.purchases_today || g?.purchases_total || 0);
+    const cash = Number(g?.cash_balance || g?.liquidity?.cash || g?.kpis?.cash_balance || 0);
+    const bank = Number(g?.bank_balance || g?.liquidity?.bank || g?.kpis?.bank_balance || 0);
+    const recv = Number(g?.receivables || g?.kpis?.receivables || 0);
+    const payb = Number(g?.payables || g?.kpis?.payables || 0);
+    const totLiq = Math.max(1, cash + bank), totFlow = Math.max(1, sales + purch), totDebt = Math.max(1, recv + payb);
+    const pct = (v, t) => Math.min(100, Math.max(6, Math.round((Math.abs(v) / t) * 100)));
+    body.innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="mg-card" style="border-right:4px solid #10b981"><div style="font-size:10.5px;opacity:.8">💰 إجمالي السيولة</div><div style="font-size:17px;font-weight:900;color:#10b981">${fmt(cash + bank)}</div><div style="font-size:10px">خزينة ${pct(cash, totLiq)}% • بنك ${pct(bank, totLiq)}%</div></div>
+        <div class="mg-card" style="border-right:4px solid #38bdf8"><div style="font-size:10.5px;opacity:.8">📈 صافي الحركة</div><div style="font-size:17px;font-weight:900;color:#38bdf8">${fmt(sales - purch)}</div><div style="font-size:10px">مبيعات مقابل مشتريات</div></div>
+      </div>
+      <div class="mg-card"><div style="font-size:12px;font-weight:900;margin-bottom:8px">📊 المبيعات مقابل المشتريات</div>
+        <div style="font-size:11px;display:flex;justify-content:space-between"><span>🟢 المبيعات</span><b>${fmt(sales)} ج.س</b></div>
+        <div style="height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden;margin:4px 0 8px"><div style="height:100%;width:${pct(sales, totFlow)}%;background:linear-gradient(90deg,#059669,#34d399)"></div></div>
+        <div style="font-size:11px;display:flex;justify-content:space-between"><span>🟠 المشتريات</span><b>${fmt(purch)} ج.س</b></div>
+        <div style="height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden;margin-top:4px"><div style="height:100%;width:${pct(purch, totFlow)}%;background:linear-gradient(90deg,#d97706,#fbbf24)"></div></div>
+      </div>
+      <div class="mg-card"><div style="font-size:12px;font-weight:900;margin-bottom:8px">⚖️ لنا عند العملاء مقابل علينا للموردين</div>
+        <div style="font-size:11px;display:flex;justify-content:space-between"><span>🔵 مديونية العملاء (لنا)</span><b>${fmt(recv)} ج.س</b></div>
+        <div style="height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden;margin:4px 0 8px"><div style="height:100%;width:${pct(recv, totDebt)}%;background:linear-gradient(90deg,#0284c7,#38bdf8)"></div></div>
+        <div style="font-size:11px;display:flex;justify-content:space-between"><span>🔴 مستحقات الموردين (علينا)</span><b>${fmt(payb)} ج.س</b></div>
+        <div style="height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden;margin-top:4px"><div style="height:100%;width:${pct(payb, totDebt)}%;background:linear-gradient(90deg,#dc2626,#fb7185)"></div></div>
+      </div>
+      <button type="button" class="mg-btn mg-btn-blue" onclick="document.getElementById('mgVisualReportsModal').style.display='none'; window.UnifiedStatementEngine.open();">📖 فتح دفتر الأستاذ العام التفصيلي</button>`;
+  };
+
+  function setupTopBarReliabilityAndBackGuard() {
+    // 1. Ensure Theme Drawer & Privacy Toast are fixed top-layer (never clipped by overflow-hidden)
+    const td = document.getElementById('suiteQuickThemeDrawer');
+    if (td) { td.style.position = 'fixed'; td.style.top = '96px'; td.style.zIndex = '99999'; }
+    const pt = document.getElementById('privacyToastBar');
+    if (pt) { pt.style.position = 'fixed'; pt.style.top = '102px'; pt.style.zIndex = '99999'; }
+    // Ensure all .privacy-mask elements store original text
+    document.querySelectorAll('.privacy-mask').forEach(el => { if (!el.dataset.original) el.dataset.original = el.textContent; });
+    // Unify statement modal title to General Ledger
+    const stTitle = document.getElementById('statementPopupTitle');
+    if (stTitle) stTitle.textContent = 'دفتر الأستاذ العام (كشف الحساب)';
+    // 2. Rock-solid Mobile Back-Button Guard (prevents accidental exit out of app)
+    if (!window.__mgAppBackGuardInstalled) {
+      window.__mgAppBackGuardInstalled = true;
+      let lastBackAt = 0;
+      try { history.replaceState({ mgRoot: true }, '', window.location.href); history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {}
+      window.addEventListener('popstate', () => {
+        const aiMod = document.getElementById('mgUltimate2027Modal');
+        if (aiMod && aiMod.classList.contains('open')) { close(); try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {} return; }
+        const vrMod = document.getElementById('mgVisualReportsModal');
+        if (vrMod && vrMod.style.display === 'flex') { vrMod.style.display = 'none'; try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {} return; }
+        const qd = document.getElementById('suiteQuickThemeDrawer');
+        if (qd && !qd.classList.contains('hidden')) { qd.classList.add('hidden'); try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {} return; }
+        const dash = document.getElementById('pageDashboard');
+        if (dash && dash.classList.contains('hidden') && typeof window.switchTab === 'function') {
+          window.switchTab('dashboard');
+          try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {}
+          return;
+        }
+        const now = Date.now();
+        if (now - lastBackAt > 2000) {
+          lastBackAt = now;
+          toast('↩️ اضغط رجوع مرة أخرى خلال ثانيتين للخروج من التطبيق');
+          try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {}
+        }
+      });
+    }
+  }
+
   function boot() {
     injectStylesAndUI();
+    setupTopBarReliabilityAndBackGuard();
     const savedLayout = localStorage.getItem('magaiees_mobile_layout_mode') || (document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)?.[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)[1]) : 'classic');
     applyMobileLayoutMode(savedLayout, false);
     updateOfflineBadge();

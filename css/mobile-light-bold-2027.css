@@ -290,8 +290,7 @@ html[data-theme-mode="light"] #mgUltimate2027Modal .mg-inp {
    Ultra-Clean 2x3 Executive Cards, Zero Clutter, Single-Row Top Bar
    ========================================================================= */
 html[data-mobile-layout="zen_global"] #flagshipTopBar #headerPwaInstallBtn,
-html[data-mobile-layout="zen_global"] #flagshipTopBar #privacyToggleBtn,
-html[data-mobile-layout="zen_global"] #flagshipTopBar #suiteSyncAuditHeaderBtn {
+html[data-mobile-layout="zen_global"] #flagshipTopBar #privacyToggleBtn {
   display: none !important;
 }
 html[data-mobile-layout="zen_global"] #flagshipTopBar {
@@ -300,9 +299,9 @@ html[data-mobile-layout="zen_global"] #flagshipTopBar {
   padding: 4px 2px !important;
 }
 html[data-mobile-layout="zen_global"] #row2OperationalBar {
-  grid-template-columns: repeat(4, 1fr) !important;
-  gap: 8px !important;
-  padding: 4px 2px 6px !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 1.45fr !important;
+  gap: 6px !important;
+  padding: 2px 0 4px !important;
 }
 html[data-mobile-layout="zen_global"] #opCategoryTabs {
   display: grid !important;
@@ -340,4 +339,75 @@ html[data-mobile-layout="zen_global"] #btnToggleOpsExpand {
 html[data-mobile-layout="zen_global"] #headerBrandLogoBadge {
   box-shadow: 0 0 0 2.5px #38bdf8 !important;
 }
+
+/* 9. UNIFIED ROW 1 & ROW 2 HEADER COORDINATION (All Themes: Equal Grid, Zero Clipping, Balanced Geometry) */
+.app-main-header { padding: 7px 10px 8px !important; }
+html #flagshipTopBar { display: flex !important; align-items: center !important; gap: 6px !important; width: 100% !important; padding: 1px 0 !important; }
+html #flagshipTopBar .flagship-tile { height: 42px !important; min-height: 42px !important; border-radius: 13px !important; overflow: visible !important; padding: 0 6px !important; }
+html #flagshipTopBar #headerBrandLogoBadge { flex: 0 0 auto !important; padding: 0 10px !important; gap: 5px !important; white-space: nowrap !important; }
+html #flagshipTopBar .flagship-action-tile { flex: 1 1 0% !important; min-width: 0 !important; padding: 0 !important; }
+html #flagshipTopBar .flagship-action-tile svg,
+html #flagshipTopBar .flagship-action-tile i { width: 19px !important; height: 19px !important; font-size: 16px !important; line-height: 1 !important; }
+html #flagshipTopBar .flagship-tile > span.absolute { top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; font-size: 7.5px !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; }
+
+html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) 1.75fr !important; gap: 6px !important; margin-top: 7px !important; padding: 0 !important; width: 100% !important; }
+html #row2OperationalBar .row2-glass-tile { height: 40px !important; min-height: 40px !important; max-height: 40px !important; width: 100% !important; max-width: none !important; border-radius: 13px !important; padding: 0 4px !important; overflow: visible !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 6px !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn > span,
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 14.5px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; }
+html #row2OperationalBar .row2-glass-tile svg.row2-inner-icon,
+html #row2OperationalBar .row2-glass-tile svg { width: 19px !important; height: 19px !important; min-width: 19px !important; min-height: 19px !important; }
+html #row2OperationalBar .row2-corner-badge { position: absolute !important; top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; border-radius: 999px !important; font-size: 7.5px !important; font-weight: 900 !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; pointer-events: none !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-corner-badge { border-color: #ffffff !important; }
+html #suiteQuickThemeDrawer { top: 98px !important; }
+
+/* Fix "المختصر الأساسي" & "الكل" Tabs Contrast in Light Themes (Zero White-on-White) */
+html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn { background: var(--ml-surface-2) !important; color: #090D16 !important; border: 2px solid var(--ml-border-strong) !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn * { color: #090D16 !important; }
+html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn.active { background: #0f172a !important; color: #ffffff !important; border-color: #0f172a !important; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28) !important; }
+html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn.active * { color: #ffffff !important; }
+
+/* Unified Extra-Thick Bold High-Contrast Light Theme Styling (Deep Dark Colors + Thick 3px Borders & 3.1px Icons) */
+html[data-theme-mode="light"] #flagshipTopBar .flagship-tile,
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile { background: var(--ml-surface) !important; background-image: none !important; border: 3px solid var(--ml-border-strong) !important; box-shadow: 0 4px 10px rgba(2, 6, 23, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important; color: #020617 !important; }
+html[data-theme-mode="light"] #flagshipTopBar .flagship-tile svg,
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile svg,
+html[data-theme-mode="light"] .op-btn svg,
+html[data-theme-mode="light"] nav svg { stroke: currentColor !important; stroke-width: 3.1 !important; }
+html[data-theme-mode="light"] #flagshipTopBar #headerOmniSearchBtn { color: #0c4a6e !important; }
+html[data-theme-mode="light"] #flagshipTopBar #headerAiVoiceBtn { color: #1e3a8a !important; }
+html[data-theme-mode="light"] #flagshipTopBar #privacyToggleBtn { color: #090d16 !important; }
+html[data-theme-mode="light"] #flagshipTopBar #headerPwaInstallBtn { color: #4c1d95 !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-gold { background: #fef3c7 !important; border-color: #78350f !important; color: #451a03 !important; }
+html[data-theme-mode="light"] #row2OperationalBar #btnThemePalette i { color: #78350f !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-cyan { background: #cffafe !important; border-color: #164e63 !important; color: #064e3b !important; }
+html[data-theme-mode="light"] #row2OperationalBar #suiteSyncAuditHeaderBtn i { color: #064e3b !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-mint { background: #d1fae5 !important; border-color: #064e3b !important; color: #022c22 !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-indigo { background: #e0e7ff !important; border-color: #1e1b4b !important; color: #1e1b4b !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-rose { background: #ffedd5 !important; border-color: #7c2d12 !important; color: #431407 !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-emerald { background: #ccfbf1 !important; border-color: #134e4a !important; color: #042f2e !important; }
+html[data-theme-mode="light"] #row2OperationalBar #headerQuickFxRateVal { color: #020617 !important; font-weight: 900 !important; }
+html[data-theme-mode="light"] #flagshipTopBar .flagship-tile > span.absolute { border-color: #ffffff !important; }
+html[data-theme-mode="light"] .op-btn,
+html[data-theme-mode="light"] .glass-base,
+html[data-theme-mode="light"] input,
+html[data-theme-mode="light"] select,
+html[data-theme-mode="light"] textarea { border-width: 3px !important; border-color: var(--ml-border-strong) !important; }
+html[data-theme-mode="light"] .op-btn i { font-weight: 900 !important; filter: contrast(1.45) brightness(0.62); }
+html[data-theme-mode="light"] .op-btn > div,
+html[data-theme-mode="light"] #pageDashboard .op-btn > div { background: var(--ml-accent-bg, #dbeafe) !important; border: 2px solid var(--ml-border-strong) !important; color: #020617 !important; }
+html[data-theme-mode="light"] .op-btn > div i,
+html[data-theme-mode="light"] .op-btn > div svg { color: #020617 !important; stroke: #020617 !important; }
+html[data-theme-mode="light"] .bottom-dock-tab,
+html[data-theme-mode="light"] .bottom-dock-tab span,
+html[data-theme-mode="light"] .bottom-dock-tab svg { color: #020617 !important; stroke: #020617 !important; font-weight: 900 !important; }
+
+/* High-Contrast Luminous Icons on ALL Dark Themes (Never Navy-on-Navy) */
+html[data-theme-mode="dark"] #flagshipTopBar .flagship-tile,
+html[data-theme-mode="dark"] #row2OperationalBar .row2-glass-tile { background: #14223e !important; border: 1.8px solid rgba(125, 211, 252, 0.55) !important; color: #f8fafc !important; }
+html[data-theme-mode="dark"] .op-btn { background: #101d36 !important; border: 1.8px solid rgba(148, 163, 184, 0.38) !important; }
+html[data-theme-mode="dark"] .op-btn span { color: #ffffff !important; font-weight: 900 !important; }
+html[data-theme-mode="dark"] .op-btn > div { background: rgba(56, 189, 248, 0.22) !important; border: 1.5px solid rgba(125, 211, 252, 0.45) !important; }
+html[data-theme-mode="dark"] .op-btn > div i,
+html[data-theme-mode="dark"] .op-btn > div svg { color: #f8fafc !important; stroke: #f8fafc !important; }
 

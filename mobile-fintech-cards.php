@@ -1,0 +1,165 @@
+<?php
+if (file_exists(__DIR__ . '/db_bridge.php')) require_once __DIR__ . '/db_bridge.php';
+if (file_exists(__DIR__ . '/mobile_auth_guard.php')) require_once __DIR__ . '/mobile_auth_guard.php';
+$pdo = function_exists('getDBConnection') ? getDBConnection() : null;
+if (function_exists('requireMobileAuth')) requireMobileAuth($pdo, false);
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+header('Content-Type: text/html; charset=UTF-8');
+header('Cache-Control: private, max-age=0, must-revalidate');
+?><!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#030712">
+<title>السيطرة ERP — واجهة البطاقات البنكية (Fintech 2027)</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#030712;--surf:#0f172a;--surf2:#1e293b;--bdr:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#10b981;--bw:1.6px}
+html[data-mode="light"]{--bg:#EEF3F9;--surf:#FFFFFF;--surf2:#F1F5F9;--bdr:#0F172A;--txt:#020617;--mut:#1E293B;--acc:#047857;--bw:3px}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:Cairo,Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:800;padding-bottom:84px}
+.hdr{position:sticky;top:0;z-index:30;padding:12px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;cursor:pointer}
+.brand img{width:28px;height:28px}
+.ic-btn{width:38px;height:38px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);color:var(--txt);font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.wrap{padding:0 14px;display:grid;gap:14px;max-width:520px;margin:0 auto}
+/* Hero Fintech 3D Liquidity Card (Apple Wallet / Revolut School) */
+.hero-card{border-radius:26px;padding:18px;background:linear-gradient(135deg,#0f172a 0%,#064e3b 58%,#0284c7 100%);color:#fff;border:2.5px solid rgba(52,211,153,.55);box-shadow:0 14px 32px rgba(2,6,23,.45);display:grid;gap:12px;position:relative;overflow:hidden}
+html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#047857 100%);border:3px solid #020617}
+.hero-top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;opacity:.9}
+.hero-amt{font-size:30px;font-weight:900;font-family:monospace;letter-spacing:-.5px;line-height:1.1}
+.hero-sub{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(0,0,0,.25);border-radius:16px;padding:9px;font-size:11px;text-align:center}
+/* 4 Circular Fintech Action Orbs */
+.orbs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+.orb{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--txt);font-size:11.5px;font-weight:900;cursor:pointer;background:none;border:none}
+.orb-c{width:56px;height:56px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);display:flex;align-items:center;justify-content:center;font-size:23px;box-shadow:0 6px 14px rgba(0,0,0,.15)}
+/* Swipeable Visual BI Cards */
+.hscroll{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.v-card{min-width:265px;flex-shrink:0;background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:8px}
+.card{background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:10px}
+.tx-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:15px;background:var(--surf2);border:var(--bw) solid var(--bdr);font-size:12px}
+/* Floating Pill Bottom Dock */
+.dock{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:460px;height:60px;border-radius:999px;background:var(--surf);border:var(--bw) solid var(--bdr);box-shadow:0 12px 28px rgba(0,0,0,.38);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 8px;z-index:40}
+.dk-btn{border:none;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:900;cursor:pointer}
+.dk-btn.active{color:var(--acc)}
+.dk-btn .i{font-size:19px}
+.switcher{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.82);display:none;align-items:flex-end;justify-content:center;padding:14px}
+.switcher.open{display:flex}
+.sw-box{width:100%;max-width:440px;background:var(--surf);border:var(--bw) solid var(--acc);border-radius:24px;padding:16px;display:grid;gap:10px}
+.sw-opt{padding:12px;border-radius:15px;border:var(--bw) solid var(--bdr);background:var(--surf2);color:var(--txt);text-decoration:none;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:900}
+</style>
+<script>(function(){var m=localStorage.getItem('mg_v4_mode')||(localStorage.getItem('ui_theme')==='light'?'light':'dark');document.documentElement.setAttribute('data-mode',m);})();</script>
+</head>
+<body>
+<header class="hdr">
+  <div class="brand" onclick="document.getElementById('uiSw').classList.add('open')">
+    <img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة">
+    <span>السيطرة Fintech ⇄</span>
+  </div>
+  <div style="display:flex;gap:7px">
+    <button class="ic-btn" onclick="togglePriv()" id="pBtn">👁️</button>
+    <button class="ic-btn" onclick="toggleMode()" id="mBtn">☀️</button>
+    <button class="ic-btn" onclick="load()" title="تحديث">🔄</button>
+  </div>
+</header>
+
+<main class="wrap" id="view"><div class="card" style="text-align:center">⏳ جاري تجهيز المحفظة والتقارير البصرية...</div></main>
+
+<nav class="dock">
+  <button class="dk-btn active" data-t="wallet" onclick="tab('wallet')"><span class="i">💳</span><span>المحفظة</span></button>
+  <button class="dk-btn" data-t="charts" onclick="tab('charts')"><span class="i">📊</span><span>الرسوم</span></button>
+  <button class="dk-btn" data-t="gl" onclick="tab('gl')"><span class="i">📖</span><span>الأستاذ</span></button>
+  <button class="dk-btn" data-t="stock" onclick="tab('stock')"><span class="i">📦</span><span>الأصناف</span></button>
+</nav>
+
+<div class="switcher" id="uiSw" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="sw-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:900"><span>✨ تبديل مدرسة الواجهة (ملفات مستقلة)</span><button class="ic-btn" onclick="document.getElementById('uiSw').classList.remove('open')">✕</button></div>
+    <a class="sw-opt" style="border-color:var(--acc)" href="mobile-fintech-cards.php"><span>💳</span><div><div>واجهة البطاقات البنكية Fintech (الحالية)</div><small style="opacity:.7">بطاقة سيولة 3D + أزرار دائرية + حركات بنكية</small></div></a>
+    <a class="sw-opt" href="mobile-rail-pro.php"><span>🧭</span><div><div>واجهة الشريط الجانبي التنفيذي</div><small style="opacity:.7">شريط جانبي احترافي + لوحة تقارير بصرية</small></div></a>
+    <a class="sw-opt" href="mobile-dashboard.php"><span>🏛️</span><div><div>الواجهة الكلاسيكية / المبسّطة</div><small style="opacity:.7">الشاشة الكاملة بجميع النماذج</small></div></a>
+  </div>
+</div>
+
+<script>
+const F={d:null,t:'wallet',priv:false};
+const fmt=n=>{if(F.priv)return'••••••';const v=Number(n||0);if(Math.abs(v)>=1e6)return(v/1e6).toFixed(2)+'M';return Math.round(v).toLocaleString('en-US');};
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function hdrs(){const h={Accept:'application/json'},t=localStorage.getItem('saas_token')||localStorage.getItem('authToken')||'',tid=localStorage.getItem('currentTenantId')||'';if(t){h.Authorization='Bearer '+t;h['X-Auth-Token']=t;}if(tid)h['X-Tenant-Id']=tid;return h;}
+function togglePriv(){F.priv=!F.priv;document.getElementById('pBtn').textContent=F.priv?'🙈':'👁️';render();}
+function toggleMode(){const n=document.documentElement.getAttribute('data-mode')==='light'?'dark':'light';document.documentElement.setAttribute('data-mode',n);localStorage.setItem('mg_v4_mode',n);document.getElementById('mBtn').textContent=n==='light'?'🌙':'☀️';}
+function tab(x){F.t=x;document.querySelectorAll('.dk-btn').forEach(b=>b.classList.toggle('active',b.dataset.t===x));render();}
+
+function donut(segs,lbl,sz=110){const r=42,c=2*Math.PI*r,tot=Math.max(1,segs.reduce((a,s)=>a+Math.max(0,s.v),0));let o=0;const ps=segs.filter(s=>s.v>0).map(s=>{const l=(s.v/tot)*c;const e=`<circle cx="56" cy="56" r="${r}" fill="none" stroke="${s.c}" stroke-width="15" stroke-dasharray="${l.toFixed(1)} ${(c-l).toFixed(1)}" stroke-dashoffset="${(-o).toFixed(1)}" transform="rotate(-90 56 56)"/>`;o+=l;return e;}).join('');return `<svg viewBox="0 0 112 112" width="${sz}" height="${sz}" style="flex-shrink:0"><circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(148,163,184,.2)" stroke-width="15"/>${ps}<text x="56" y="60" text-anchor="middle" fill="currentColor" font-size="12" font-weight="900">${esc(lbl)}</text></svg>`;}
+function spark(pts,col){const a=pts.length>1?pts:[5,9,7,14,12,19];const mx=Math.max(...a,1),mn=Math.min(...a,0),sp=Math.max(1,mx-mn);const ps=a.map((v,i)=>`${(i/(a.length-1)*140+5).toFixed(1)},${(44-(v-mn)/sp*34).toFixed(1)}`).join(' ');return `<svg viewBox="0 0 150 50" style="width:100%;height:50px"><polyline points="${ps}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
+
+function stats(){
+  const d=F.d||{},rate=Number(d.currency_rate_usd||2850)||2850;
+  const cash=(d.safes||[]).reduce((a,x)=>a+Number(x.balance_sdg??x.balance??0),0);
+  const bank=(d.banks||[]).reduce((a,x)=>a+Number(x.balance_sdg??x.balance??0),0);
+  const sales=(d.sales_invoices||[]).reduce((a,x)=>a+Number(x.total_val??x.total??0),0);
+  const pur=(d.purchase_invoices||[]).reduce((a,x)=>a+Number(x.total_val??x.total??0),0);
+  const recv=(d.customers||[]).reduce((a,x)=>a+Math.max(0,Number(x.balance_sdg??x.balance??0)),0);
+  const ag=d.aging_debtors||[],tx=d.recent_transactions||[],items=d.items||[];
+  const b0=ag.filter(x=>x.bucket==='0_30').reduce((a,x)=>a+Number(x.amountSdg||0),0);
+  const b31=ag.filter(x=>x.bucket==='31_60').reduce((a,x)=>a+Number(x.amountSdg||0),0);
+  const b90=ag.filter(x=>x.bucket==='90_plus').reduce((a,x)=>a+Number(x.amountSdg||0),0);
+  return {rate,cash,bank,liq:cash+bank,sales,pur,recv,ag,tx,items,b0,b31,b90,customers:d.customers||[],suppliers:d.suppliers||[],pts:(d.sales_invoices||[]).slice(0,8).reverse().map(x=>Number(x.total_val||x.total||1))};
+}
+
+function render(){
+  const v=document.getElementById('view'),s=stats();
+  if(F.t==='wallet'){
+    v.innerHTML=`
+      <section class="hero-card">
+        <div class="hero-top"><span>💳 إجمالي السيولة المتاحة</span><span style="font-family:monospace;font-size:14px;font-weight:900;background:rgba(0,0,0,.35);padding:3px 9px;border-radius:999px">$ ${Math.round(s.rate).toLocaleString('en-US')}</span></div>
+        <div class="hero-amt">${fmt(s.liq)} <span style="font-size:14px;opacity:.85">ج.س</span></div>
+        <div class="hero-sub">
+          <div><small style="opacity:.8">الخزينة</small><div style="font-family:monospace;font-size:13px">${fmt(s.cash)}</div></div>
+          <div><small style="opacity:.8">البنوك</small><div style="font-family:monospace;font-size:13px">${fmt(s.bank)}</div></div>
+          <div><small style="opacity:.8">لنا بالعملاء</small><div style="font-family:monospace;font-size:13px">${fmt(s.recv)}</div></div>
+        </div>
+      </section>
+      <section class="orbs">
+        <a class="orb" href="mobile-dashboard.php"><span class="orb-c">🧾</span><span>بيع</span></a>
+        <a class="orb" href="mobile-dashboard.php"><span class="orb-c">🛒</span><span>شراء</span></a>
+        <a class="orb" href="mobile-voucher.php"><span class="orb-c">💸</span><span>سند</span></a>
+        <button class="orb" onclick="tab('gl')"><span class="orb-c">📖</span><span>أستاذ عام</span></button>
+      </section>
+      <section class="hscroll">
+        <div class="v-card"><div style="font-size:12.5px;font-weight:900">🍩 كعكة السيولة والمبيعات</div><div style="display:flex;align-items:center;gap:10px">${donut([{c:'#10b981',v:s.sales},{c:'#f59e0b',v:s.pur},{c:'#0284c7',v:s.liq}],fmt(s.sales))}<div style="font-size:11.5px;display:grid;gap:4px"><div>🟢 مبيعات: ${fmt(s.sales)}</div><div>🟠 مشتريات: ${fmt(s.pur)}</div><div>🔵 سيولة: ${fmt(s.liq)}</div></div></div></div>
+        <div class="v-card"><div style="font-size:12.5px;font-weight:900">📈 سهم نمو المبيعات</div>${spark(s.pts,'#10b981')}<div style="font-size:11px;color:var(--mut)">آخر ${s.pts.length} فواتير مبيعات حية</div></div>
+        <div class="v-card"><div style="font-size:12.5px;font-weight:900">🔻 أعمار الديون</div><div style="font-size:11.5px;display:grid;gap:4px"><div>🟢 0-30 يوم: <b>${fmt(s.b0)}</b></div><div>🟠 31-60 يوم: <b>${fmt(s.b31)}</b></div><div>🔴 +90 يوم: <b>${fmt(s.b90)}</b></div></div></div>
+      </section>
+      <section class="card"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900"><span>⚡ أحدث الحركات الحية</span><button style="border:none;background:none;color:var(--acc);font-weight:900;cursor:pointer" onclick="tab('charts')">التقارير ◀</button></div>
+        ${s.tx.slice(0,6).map(x=>`<div class="tx-row"><div><div>${esc(x.title||x.description||'حركة مالية')}</div><small style="color:var(--mut)">${esc(x.subtitle||x.date||'')}</small></div><b style="font-family:monospace">${esc(x.amountSdg||fmt(x.amount||0))}</b></div>`).join('')||'<div style="text-align:center;opacity:.7;font-size:12px">لا توجد حركات مسجلة اليوم</div>'}
+      </section>`;
+  }else if(F.t==='charts'){
+    const mx=Math.max(1,s.b0,s.b31,s.b90);
+    v.innerHTML=`
+      <div class="card"><div style="font-size:13.5px;font-weight:900">🔻 قرطاس ومكعبات أعمار الديون</div>
+        ${[['🟢 جاري (0-30 يوم)',s.b0,'#059669'],['🟠 متأخر (31-60 يوم)',s.b31,'#d97706'],['🔴 حرج (+90 يوم)',s.b90,'#dc2626']].map(([l,val,c])=>`<div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px"><span>${l}</span><b>${fmt(val)}</b></div><div style="height:13px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden"><div style="height:100%;width:${Math.max(8,Math.round(val/mx*100))}%;background:${c}"></div></div></div>`).join('')}
+      </div>
+      <div class="card"><div style="font-size:13.5px;font-weight:900">🍩 كعكة التوزيع المالي</div>
+        <div style="display:flex;align-items:center;gap:14px">${donut([{c:'#10b981',v:s.cash},{c:'#0284c7',v:s.bank},{c:'#f59e0b',v:s.recv}],fmt(s.liq),124)}
+          <div style="font-size:12px;display:grid;gap:6px"><div>🟢 الخزينة: <b>${fmt(s.cash)}</b></div><div>🔵 البنوك: <b>${fmt(s.bank)}</b></div><div>🟠 المديونيات: <b>${fmt(s.recv)}</b></div></div>
+        </div>
+      </div>`;
+  }else if(F.t==='gl'){
+    const list=[...s.customers.map(c=>({n:c.name,b:Number(c.balance_sdg??c.balance??0),t:'عميل'})),...s.suppliers.map(u=>({n:u.name,b:Number(u.balance_sdg??u.balance??0),t:'مورد'}))];
+    v.innerHTML=`<div class="card"><div style="font-size:13.5px;font-weight:900">📖 دفتر الأستاذ العام (كشوفات الحسابات)</div>${list.slice(0,25).map(a=>`<div class="tx-row"><div><div>${esc(a.n)}</div><small style="color:var(--mut)">${a.t} • دفتر الأستاذ العام</small></div><b style="font-family:monospace">${fmt(a.b)}</b></div>`).join('')||'<div style="text-align:center;opacity:.7">لا توجد حسابات</div>'}</div>`;
+  }else{
+    v.innerHTML=`<div class="card"><div style="font-size:13.5px;font-weight:900">📦 أرصدة الأصناف الحية</div>${s.items.slice(0,25).map(i=>`<div class="tx-row"><span>${esc(i.name)}</span><b style="font-family:monospace">مخزون: ${fmt(i.stock??i.quantity??0)}</b></div>`).join('')||'<div style="text-align:center;opacity:.7">لا توجد أصناف</div>'}</div>`;
+  }
+}
+
+async function load(){try{const r=await fetch('api/mobile_api.php?action=dashboard_summary&_t='+Date.now(),{credentials:'same-origin',cache:'no-store',headers:hdrs()}).then(x=>x.json());if(r)F.d=r;}catch(e){}render();}
+document.getElementById('mBtn').textContent=document.documentElement.getAttribute('data-mode')==='light'?'🌙':'☀️';
+try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(F.t!=='wallet'){tab('wallet');history.pushState({s:1},'');}});}catch(e){}
+load();
+</script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v1" defer></script>
+</body>
+</html>

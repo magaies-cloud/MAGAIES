@@ -160,12 +160,31 @@
                 { href: 'barcode-printer.php', title: 'تصميم وطباعة الباركود', icon: '🖨️' }
             ]
         },
-        { href: 'mobile-dashboard.php', title: 'نسخة الجوال 📱', icon: '📱', color: '#38bdf8', items: [] },
+        {
+            href: 'mobile-dashboard.php', title: 'حوكمة وصلاحيات نسخة الجوال 📱', icon: '📱', color: '#38bdf8',
+            items: [
+                { href: 'mobile:bourse_ticker', title: '🏛️ شريط بورصة السيطرة التجارية (للجوال)', icon: '🏛️' },
+                { href: 'mobile:visual_reports', title: '📊 التقارير البصرية للموبايل (كعكات/قرطاس/مكعبات)', icon: '📊' },
+                { href: 'mobile:risk_forecast', title: '🛡️ قاعدة التنبؤ بالمخاطر والتنبيهات الذكية (AI)', icon: '🛡️' },
+                { href: 'mobile:sales', title: '🛒 المبيعات (فاتورة مبيعات)', icon: '🛒' },
+                { href: 'mobile:purchases', title: '🛍️ المشتريات (فاتورة مشتريات)', icon: '🛍️' },
+                { href: 'mobile:vouchers', title: '💰 المعاملات المالية (سند قبض/صرف)', icon: '💰' },
+                { href: 'mobile:general_ledger', title: '📓 دفتر الأستاذ العام (كشف الحساب)', icon: '📓' },
+                { href: 'mobile:aging_debts', title: '⏳ أعمار الديون وسقوف الائتمان', icon: '⏳' },
+                { href: 'mobile:inventory', title: '📦 المخزن والأصناف', icon: '📦' },
+                { href: 'mobile:customers_suppliers', title: '👥 العملاء والموردين', icon: '👥' },
+                { href: 'mobile:approvals', title: '✅ الاعتمادات وصينية الواتساب', icon: '✅' },
+                { href: 'mobile:alerts', title: '🔔 التنبيهات والمخاطر', icon: '🔔' },
+                { href: 'mobile:ai_voice_ocr', title: '🎙️ المساعد الصوتي والكاميرا الذكية (OCR)', icon: '🎙️' },
+                { href: 'mobile:ui_switcher', title: '⇄ التبديل بين واجهات الجوال الأربع', icon: '⇄' }
+            ]
+        },
         { href: 'system-self-audit.php', title: 'درع السيادة (للمالك فقط)', icon: '🛡️', color: '#10b981', items: [] }
     ];
 
     const PROTOCOL_LOCKS = [
-        { id: 'hide_bourse_ticker', label: '🏛️ إخفاء شريط «بورصة السيطرة التجارية»', desc: 'يخفي شريط وزر بورصة السيطرة بالكامل من هذه الشركة (الافتراضي: ظاهر للكل)' },
+        { id: 'hide_bourse_ticker', label: '🏛️ إخفاء شريط «بورصة السيطرة التجارية» (الكل: لابتوب + جوال)', desc: 'يخفي شريط وزر بورصة السيطرة بالكامل من اللابتوب والجوال معاً (الافتراضي: ظاهر للكل)' },
+        { id: 'hide_mobile_bourse_ticker', label: '📱🏛️ إخفاء شريط البورصة عن الجوال فقط', desc: 'يخفي شريط البورصة العصري من جميع واجهات وتصاميم الجوال مع إبقائه متاحاً على اللابتوب' },
         { id: 'hide_visual_analytics_charts', label: '📊 إخفاء التحاليل البصرية ورادار المخاطر (AI)', desc: 'يخفي منظومة التقارير البصرية (نمط البورصات العالمية) ورادار المخاطر من اللوحة الرئيسية وجميع شاشات التقارير (الافتراضي: ظاهر للكل)' },
         { id: 'lock_purchase_delete', label: '🔒 قفل مسح/حذف فواتير المشتريات', desc: 'يمنع حذف فواتير المشتريات ويخفي زر الحذف' },
         { id: 'lock_sales_delete', label: '🔒 قفل مسح/حذف فواتير المبيعات', desc: 'يمنع حذف فواتير المبيعات نهائياً' },

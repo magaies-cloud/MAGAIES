@@ -250,6 +250,26 @@ function verifyOwnerPassword(PDO $pdo, int $tid, string $pass, ?array $vaultCfg)
     return false;
 }
 
+if ($action === 'get_mobile_governance_policy') {
+    $eff = ['enabled' => false, 'hidden_sidebar' => [], 'hidden_items' => [], 'locked_features' => [], 'target_roles' => 'all'];
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS saas_governance_policies (id INT AUTO_INCREMENT PRIMARY KEY, scope_type VARCHAR(24) NOT NULL, tenant_id INT NOT NULL DEFAULT 0, policy_json LONGTEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, UNIQUE KEY uq_scope_tenant (scope_type, tenant_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
+        $stGov->execute([$tid]);
+        $map = [];
+        foreach ($stGov->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $map[$r['scope_type']] = json_decode((string)$r['policy_json'], true) ?: [];
+        }
+        $pick = null;
+        if (!empty($map['tenant']['enabled'])) $pick = $map['tenant'];
+        elseif (!empty($map['global']['enabled'])) $pick = $map['global'];
+        elseif (!empty($map['new_tenants']['enabled'])) $pick = $map['new_tenants'];
+        if (is_array($pick)) $eff = array_merge($eff, $pick);
+    } catch (Throwable $e) {}
+    echo json_encode(['success' => true, 'tenant_id' => $tid, 'policy' => $eff], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'count') {
     $cStmt = $pdo->prepare("SELECT COUNT(*) FROM guardian_owner_proposals WHERE tenant_id = ? AND status = 'pending'");
     $cStmt->execute([$tid]);
