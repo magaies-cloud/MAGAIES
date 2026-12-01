@@ -78,12 +78,75 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
                 }
             }
         }
+        // Server-Side RBAC: block unauthorized non-admin deletions of invoices/vouchers/GRNs
+        $__gIsDeleting = !empty($__gPayload['deleted']) || !empty($__gPayload['isDeleted']) || strpos($action, 'delete_') === 0;
+        if ($__gIsDeleting) {
+            $__gAuth = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+            if (!empty($__gAuth['authenticated']) && empty($__gAuth['is_admin'])) {
+                $__gCanDel = false;
+                try {
+                    $stUp = $pdo->prepare("SELECT data FROM users WHERE tenant_id = ? AND LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1");
+                    $stUp->execute([(int)$tenantId, (string)$__gAuth['actor']]);
+                    $uPerms = (json_decode((string)$stUp->fetchColumn(), true) ?: [])['permissions'] ?? [];
+                    if (is_array($uPerms) && (!empty($uPerms['all']['delete']) || !empty($uPerms['sales']['delete']) || !empty($uPerms['finance']['delete']))) {
+                        $__gCanDel = true;
+                    }
+                } catch (Throwable $eP) {}
+                if (!$__gCanDel) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'rbac_denied' => true, 'error' => 'صلاحية الحذف محجوبة خادمياً لهذا المستخدم — يلزم اعتماد مدير النظام.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
+        }
+        // Peak Liquidity Guard: prevent physical cash safe overdraft (< 0) on outgoing payments unless explicitly overridden by Admin
+        if ($action === 'save_voucher' && !$__gIsDeleting && empty($__gPayload['allowOverdraft'])) {
+            $__vType = strtolower(trim((string)($__gPayload['type'] ?? $__gPayload['voucherType'] ?? 'payment')));
+            $__vAmt = (float)($__gPayload['amountLocal'] ?? $__gPayload['sdg'] ?? $__gPayload['amount'] ?? $__gPayload['totalAmount'] ?? 0);
+            $__fromSafe = trim((string)($__gPayload['fromAccountName'] ?? $__gPayload['from'] ?? $__gPayload['fromAccount'] ?? $__gPayload['mainAccount'] ?? ''));
+            if ($__vAmt > 0 && $__fromSafe !== '' && ($__vType === 'payment' || strpos($__vType, 'صرف') !== false)) {
+                $__stSafe = $pdo->prepare("SELECT id, data FROM safes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                $__stSafe->execute([(int)$tenantId, $__fromSafe, $__fromSafe, $__fromSafe]);
+                if ($__sRow = $__stSafe->fetch(PDO::FETCH_ASSOC)) {
+                    $__sObj = json_decode((string)$__sRow['data'], true) ?: [];
+                    $__avail = (float)($__sObj['currentBalance'] ?? $__sObj['balance'] ?? $__sObj['openingBalance'] ?? 0);
+                    // Account for old amount if editing existing voucher
+                    $__oldCreditBack = 0.0;
+                    if (!empty($__gPayload['isEdit'])) {
+                        $__vNoEdit = trim((string)($__gPayload['voucherNo'] ?? $__gPayload['id'] ?? ''));
+                        if ($__vNoEdit !== '') {
+                            $__stOldV = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                            $__stOldV->execute([(int)$tenantId, $__vNoEdit, $__vNoEdit]);
+                            $__oldVObj = json_decode((string)$__stOldV->fetchColumn(), true) ?: [];
+                            foreach (($__oldVObj['_ledgerPosted']['financeDeltas'] ?? []) as $__ofd) {
+                                if (($__ofd['table'] ?? '') === 'safes' && (int)($__ofd['rowId'] ?? 0) === (int)$__sRow['id'] && (float)($__ofd['delta'] ?? 0) < 0) {
+                                    $__oldCreditBack += abs((float)$__ofd['delta']);
+                                }
+                            }
+                        }
+                    }
+                    if (($__avail + $__oldCreditBack - $__vAmt) < -0.01) {
+                        http_response_code(422);
+                        echo json_encode([
+                            'success' => false,
+                            'safe_overdraft' => true,
+                            'available_balance' => round($__avail + $__oldCreditBack, 2),
+                            'requested_amount' => $__vAmt,
+                            'error' => "حارس السيولة الفوري: رصيد الخزينة (" . ($__sObj['name'] ?? $__fromSafe) . ") المتاح (" . number_format($__avail + $__oldCreditBack, 0) . " ج.س) لا يغطي مبلغ الصرف (" . number_format($__vAmt, 0) . " ج.س) — ممنوع كسر الخزينة للسالب."
+                        ], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+            }
+        }
         if ($action === 'save_currency_rate' && !empty($__gPayload['rate'])) {
             recordTwoCurrencyRate($pdo, (int)$tenantId, (float)$__gPayload['rate'], (string)($__gPayload['primary'] ?? 'SDG'), (string)($__gPayload['secondary'] ?? 'USD'), (string)($__gPayload['user'] ?? 'system'));
         }
         $__gActor = (string)($__gPayload['user'] ?? $__gPayload['createdBy'] ?? $_SESSION['user']['username'] ?? 'system');
         $__gRecId = (string)($__gPayload['id'] ?? $__gPayload['invoiceNo'] ?? $__gPayload['voucherNo'] ?? 'batch');
         logForensicAudit($pdo, (int)$tenantId, $__gActor, $action, 'mirror_sync', $__gRecId, null, ['date' => $__gDocDate, 'total' => $__gPayload['total'] ?? $__gPayload['amount'] ?? null]);
+    } catch (PDOException $__gPdoSoft) {
+        // Non-blocking if auxiliary governance table schema differs
     } catch (RuntimeException $__gEx) {
         http_response_code(423);
         echo json_encode(['success' => false, 'fiscal_locked' => true, 'error' => $__gEx->getMessage()], JSON_UNESCAPED_UNICODE);
@@ -204,21 +267,30 @@ function getFinanceSequence($pdo, $tenantId, $includeLast = false) {
         $totalCount = (int)$stmtCnt->fetchColumn();
     } catch (Exception $e) {}
 
-    $stmt = $pdo->prepare("SELECT id, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS v_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), '0') AS is_del FROM single_payments WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+    $stmt = $pdo->prepare("SELECT id, is_deleted, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS v_no, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.deleted')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.isDeleted')), '0') AS is_del FROM single_payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 1000");
     $stmt->execute([$tenantId]);
+    $takenFinNos = [];
     while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $id = (string)($r['v_no'] ?? '');
+        if ($id !== '' && $id !== 'null') {
+            $takenFinNos[strtoupper($id)] = true;
+            $s = extractUniversalDocSeq($id, 'E', $prefix);
+            if ($s > $maxSeq) $maxSeq = $s;
+        }
         $isDel = strtolower((string)($r['is_del'] ?? '0'));
-        if ($isDel === 'true' || $isDel === '1') continue;
+        if (!empty($r['is_deleted']) || $isDel === 'true' || $isDel === '1') continue;
         if ($lastRowId === 0) {
             $lastRowId = (int)$r['id'];
         }
-        $id = (string)($r['v_no'] ?? '');
         if ($lastVoucherNo === '' && $id !== '' && $id !== 'null') {
             $lastVoucherNo = $id;
         }
-        $s = extractUniversalDocSeq($id, 'E', $prefix);
-        if ($s > $maxSeq) $maxSeq = $s;
     }
+    $candFinSeq = $maxSeq + 1;
+    while (isset($takenFinNos['E-' . $candFinSeq]) || isset($takenFinNos[(string)$candFinSeq])) {
+        $candFinSeq++;
+    }
+    $maxSeq = $candFinSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
         $stLast = $pdo->prepare("SELECT data FROM single_payments WHERE id = ? LIMIT 1");
@@ -396,14 +468,13 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
         $stmtCnt->execute([$tenantId]);
         $totalCount = (int)$stmtCnt->fetchColumn();
 
-        $stmt = $pdo->prepare("SELECT id, frontend_id, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveryNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
+        $stmt = $pdo->prepare("SELECT id, is_deleted, frontend_id, COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveryNo')), JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')), '') AS j_no FROM delivery_notes WHERE tenant_id = ? ORDER BY id DESC LIMIT 1000");
         $stmt->execute([$tenantId]);
+        $takenDelNos = [];
         while ($r = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            if ($lastRowId === 0) {
-                $lastRowId = (int)$r['id'];
-            }
             $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
             $dNo = (string)($jNo ?: ($r['frontend_id'] ?? ''));
+            if ($dNo !== '') $takenDelNos[strtoupper($dNo)] = true;
             if (preg_match('/^(?:DLV|DEL)[-_]?\d{4}(\d{4})$/i', $dNo, $m4)) {
                 $s = (int)$m4[1];
                 if ($s > $maxSeq) $maxSeq = $s;
@@ -411,7 +482,13 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
                 $s = (int)$m[1];
                 if ($s > $maxSeq) $maxSeq = $s;
             }
+            if (empty($r['is_deleted']) && $lastRowId === 0) {
+                $lastRowId = (int)$r['id'];
+            }
         }
+        $candDelSeq = $maxSeq + 1;
+        while (isset($takenDelNos['DLV-' . $candDelSeq])) $candDelSeq++;
+        $maxSeq = $candDelSeq - 1;
         if ($includeLast && $lastRowId > 0) {
             $stLast = $pdo->prepare("SELECT data FROM delivery_notes WHERE id = ? LIMIT 1");
             $stLast->execute([$lastRowId]);
@@ -630,20 +707,28 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $deltaVal = (float)($sd['delta'] ?? 0);
                     $whName = trim((string)($sd['warehouse'] ?? 'المستودع الرئيسي'));
                     if ($itRowId > 0 && $deltaVal != 0) {
-                        $stRevIt = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1");
+                        $stRevIt = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1 FOR UPDATE");
                         $stRevIt->execute([$itRowId]);
                         $rRevIt = $stRevIt->fetch(PDO::FETCH_ASSOC);
                         if ($rRevIt) {
                             $itObj = json_decode($rRevIt['data'], true) ?: [];
                             if (isset($itObj['stock']) && is_array($itObj['stock'])) {
-                                $isAssoc = array_keys($itObj['stock']) !== range(0, count($itObj['stock']) - 1);
+                                $isAssoc = count($itObj['stock']) > 0 && (array_keys($itObj['stock']) !== range(0, count($itObj['stock']) - 1));
                                 if ($isAssoc) {
-                                    $itObj['stock'][$whName] = round((float)($itObj['stock'][$whName] ?? 0) - $deltaVal, 3);
+                                    $itObj['stock'][$whName] = round((float)($itObj['stock'][$whName] ?? 0) - $deltaVal, 4);
+                                    $realTot = 0.0;
+                                    foreach ($itObj['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
+                                    $itObj['currentStock'] = round($realTot, 4);
+                                    $itObj['quantity'] = $itObj['currentStock'];
                                 } elseif (isset($itObj['stock'][0]['qty'])) {
-                                    $itObj['stock'][0]['qty'] = round((float)$itObj['stock'][0]['qty'] - $deltaVal, 3);
+                                    $itObj['stock'][0]['qty'] = round((float)$itObj['stock'][0]['qty'] - $deltaVal, 4);
+                                    $itObj['currentStock'] = $itObj['stock'][0]['qty'];
+                                    $itObj['quantity'] = $itObj['currentStock'];
                                 }
                             } else {
-                                $itObj['stock'] = round((float)($itObj['stock'] ?? ($itObj['quantity'] ?? 0)) - $deltaVal, 3);
+                                $itObj['stock'] = round((float)($itObj['stock'] ?? ($itObj['quantity'] ?? 0)) - $deltaVal, 4);
+                                $itObj['currentStock'] = $itObj['stock'];
+                                $itObj['quantity'] = $itObj['stock'];
                             }
                             $upRevIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
                             $upRevIt->execute([json_encode($itObj, JSON_UNESCAPED_UNICODE), $rRevIt['id']]);
@@ -734,10 +819,10 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $isGenericCashPartner = in_array($partnerName, ['عميل نقدي', 'عميل نقدي عام', 'مورد نقدي', 'مورد نقدي عام'], true);
             if ($partnerDelta != 0 && (!$isGenericCashPartner || $partnerId !== '')) {
                 $partnerWhere = ($partnerTable === 'customers')
-                    ? "(frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
+                    ? "(frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
                     : "(frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)";
-                $stmtP = $pdo->prepare("SELECT id, data FROM `$partnerTable` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $partnerWhere LIMIT 1");
-                $stmtP->execute([$tenantId, $partnerId ?: $partnerName, $partnerName, $partnerName]);
+                $stmtP = $pdo->prepare("SELECT id, data FROM `$partnerTable` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $partnerWhere LIMIT 1 FOR UPDATE");
+                $stmtP->execute([$tenantId, $partnerId ?: $partnerName, $partnerId ?: $partnerName, $partnerName]);
                 $rowP = $stmtP->fetch(PDO::FETCH_ASSOC);
                 $effectiveTbl = $partnerTable;
                 $effectiveDelta = $partnerDelta;
@@ -745,10 +830,10 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     // Fallback for Dual Partner (`عميل مزدوج`) stored in opposite table (`customers` <-> `suppliers`)
                     $altTbl = ($partnerTable === 'customers') ? 'suppliers' : 'customers';
                     $altWhere = ($altTbl === 'customers')
-                        ? "(frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
+                        ? "(frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
                         : "(frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)";
-                    $stmtAlt = $pdo->prepare("SELECT id, data FROM `$altTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $altWhere LIMIT 1");
-                    $stmtAlt->execute([$tenantId, $partnerId ?: $partnerName, $partnerName, $partnerName]);
+                    $stmtAlt = $pdo->prepare("SELECT id, data FROM `$altTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $altWhere LIMIT 1 FOR UPDATE");
+                    $stmtAlt->execute([$tenantId, $partnerId ?: $partnerName, $partnerId ?: $partnerName, $partnerName]);
                     $candAlt = $stmtAlt->fetch(PDO::FETCH_ASSOC);
                     if ($candAlt) {
                         $candData = json_decode($candAlt['data'], true) ?: [];
@@ -769,6 +854,44 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $postedMeta['partnerTable'] = $effectiveTbl;
                     $postedMeta['partnerRowId'] = (int)$rowP['id'];
                     $postedMeta['partnerDelta'] = $effectiveDelta;
+                }
+            }
+
+            // 2B. تحديث رصيد الخزينة أو البنك عند وجود دفعة نقدية/بنكية مباشرة على الفاتورة (بدون سند مالي منفصل)
+            $hasLinkedVoucher = !empty($data['linkedFinancialVoucherNo']) || !empty($data['linkedVoucherNo']);
+            if (!$hasLinkedVoucher) {
+                $paidNowSdg = round(max(0.0, ($paidVal > 0 ? $paidVal : (in_array($payMethod, ['cash', 'نقدي', 'كاش', 'bank', 'transfer', 'بنك', 'تحويل'], true) ? $totalVal : 0.0))) * $fxMult, 2);
+                $cashSdg = isset($data['cashAmount']) ? round((float)$data['cashAmount'] * $fxMult, 2) : 0.0;
+                $bankSdg = isset($data['bankAmount']) ? round((float)$data['bankAmount'] * $fxMult, 2) : 0.0;
+                $treasSign = $isSales ? 1.0 : -1.0;
+                $postTreas = function(string $tbl, string $refKey, float $amtSdg) use ($pdo, $tenantId, $treasSign, &$postedMeta) {
+                    if ($amtSdg <= 0.009) return;
+                    try {
+                        if ($refKey !== '') {
+                            $stT = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                            $stT->execute([$tenantId, $refKey, $refKey, $refKey]);
+                        } else {
+                            $stT = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC LIMIT 1 FOR UPDATE");
+                            $stT->execute([$tenantId]);
+                        }
+                        if ($rT = $stT->fetch(PDO::FETCH_ASSOC)) {
+                            $tObj = json_decode((string)$rT['data'], true) ?: [];
+                            $curT = (float)($tObj['currentBalance'] ?? $tObj['balance'] ?? $tObj['openingBalance'] ?? 0);
+                            $tDelta = round($treasSign * $amtSdg, 2);
+                            $tObj['currentBalance'] = round($curT + $tDelta, 2);
+                            if (isset($tObj['balance'])) $tObj['balance'] = $tObj['currentBalance'];
+                            $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($tObj, JSON_UNESCAPED_UNICODE), $rT['id']]);
+                            if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
+                            $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$rT['id'], 'delta' => $tDelta];
+                        }
+                    } catch (Throwable $eT) {}
+                };
+                if ($cashSdg > 0 || $bankSdg > 0) {
+                    if ($cashSdg > 0) $postTreas('safes', trim((string)($data['safeId'] ?? $data['safeName'] ?? $data['safe'] ?? '')), $cashSdg);
+                    if ($bankSdg > 0) $postTreas('banks', trim((string)($data['bankId'] ?? $data['bankName'] ?? $data['bank'] ?? '')), $bankSdg);
+                } elseif ($paidNowSdg > 0) {
+                    $isBankPay = in_array($payMethod, ['bank', 'transfer', 'mobile', 'بنك', 'تحويل'], true) || !empty($data['bankId']) || !empty($data['bankName']);
+                    $postTreas($isBankPay ? 'banks' : 'safes', trim((string)($isBankPay ? ($data['bankId'] ?? $data['bankName'] ?? '') : ($data['safeId'] ?? $data['safeName'] ?? ''))), $paidNowSdg);
                 }
             }
 
@@ -807,8 +930,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
 
                 if ($qty <= 0 || ($itName === '' && $itId === '')) continue;
 
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
@@ -860,13 +983,13 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 $tables = ['safes', 'banks', 'customers', 'suppliers', 'accounts'];
                 foreach ($tables as $tbl) {
                     $where = ($tbl === 'customers')
-                        ? "(frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
+                        ? "(frontend_id = ? OR customer_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
                         : (($tbl === 'suppliers')
                             ? "(frontend_id = ? OR supplier_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)"
                             : "(frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?)");
                     try {
-                        $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $where LIMIT 1");
-                        $st->execute([$tenantId, $cleanId, $accIdentifier, $accIdentifier]);
+                        $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND $where LIMIT 1 FOR UPDATE");
+                        $st->execute([$tenantId, $cleanId, $cleanId, $accIdentifier]);
                         $row = $st->fetch(PDO::FETCH_ASSOC);
                         if ($row) {
                             $obj = json_decode($row['data'], true) ?: [];
@@ -917,9 +1040,72 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $adjustPartyOrTreasury($toAcc, -$vAmount, -$vAmount);
                 }
             }
+        } elseif ($docType === 'purchase_receipt') {
+            // نقل الكمية المستلمة فعلياً من PENDING_RECEIPT إلى المخزن المستلم وتحديث currentStock
+            $whMap = [];
+            try {
+                $stW = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stW->execute([$tenantId]);
+                foreach ($stW->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) {
+                        $whMap[trim((string)($wd['name'] ?? ''))] = (string)$wd['id'];
+                        $whMap[(string)$wd['id']] = (string)$wd['id'];
+                    }
+                }
+            } catch (Throwable $eW) {}
+            $defWhRaw = trim((string)($data['warehouseId'] ?? $data['warehouse'] ?? $data['warehouseName'] ?? ''));
+            $defWhId = $whMap[$defWhRaw] ?? $defWhRaw;
+            $grnLines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
+            foreach ($grnLines as $gl) {
+                if (!is_array($gl)) continue;
+                $itName = trim((string)($gl['name'] ?? $gl['itemName'] ?? ''));
+                $itId = trim((string)($gl['itemId'] ?? $gl['id'] ?? ''));
+                $qty = (float)($gl['receivedQty'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
+                $factor = (float)($gl['customFactor'] ?? $gl['factor'] ?? $gl['unitFactor'] ?? 1);
+                if ($factor <= 0) $factor = 1.0;
+                $baseQty = round($qty * $factor, 4);
+                $lnWhRaw = trim((string)($gl['warehouseId'] ?? $gl['warehouse'] ?? $defWhId));
+                $lnWhId = $whMap[$lnWhRaw] ?? $lnWhRaw;
+                if ($baseQty <= 0 || $lnWhId === '' || $lnWhId === 'PENDING_RECEIPT' || ($itName === '' && $itId === '')) continue;
+                $stIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
+                if ($rIt = $stIt->fetch(PDO::FETCH_ASSOC)) {
+                    $itD = json_decode((string)$rIt['data'], true) ?: [];
+                    if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
+                    $itD['stock'][$lnWhId] = round((float)($itD['stock'][$lnWhId] ?? 0) + $baseQty, 4);
+                    $pendingBefore = (float)($itD['stock']['PENDING_RECEIPT'] ?? 0);
+                    $pendingDeduct = ($pendingBefore > 0) ? min($pendingBefore, $baseQty) : 0.0;
+                    if ($pendingDeduct > 0) {
+                        $itD['stock']['PENDING_RECEIPT'] = round($pendingBefore - $pendingDeduct, 4);
+                    }
+                    $realTot = 0.0;
+                    foreach ($itD['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
+                    $itD['currentStock'] = round($realTot, 4);
+                    $itD['quantity'] = $itD['currentStock'];
+                    $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rIt['id']]);
+                    $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rIt['id'], 'warehouse' => $lnWhId, 'delta' => $baseQty];
+                    if ($pendingDeduct > 0) {
+                        $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rIt['id'], 'warehouse' => 'PENDING_RECEIPT', 'delta' => -$pendingDeduct];
+                    }
+                }
+            }
         } elseif ($docType === 'stock_adjustment') {
-            // تسوية الجرد المخزني وفروقات التالف
-            $whName = trim((string)($data['warehouse'] ?? ($data['warehouseName'] ?? 'المستودع الرئيسي'))) ?: 'المستودع الرئيسي';
+            // تسوية الجرد المخزني وفروقات التالف (بمعرّف المخزن الموحد وتحديث currentStock)
+            $whMapAdj = [];
+            try {
+                $stWa = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stWa->execute([$tenantId]);
+                foreach ($stWa->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) {
+                        $whMapAdj[trim((string)($wd['name'] ?? ''))] = (string)$wd['id'];
+                        $whMapAdj[(string)$wd['id']] = (string)$wd['id'];
+                    }
+                }
+            } catch (Throwable $eWa) {}
+            $whRaw = trim((string)($data['warehouseId'] ?? ($data['warehouse'] ?? ($data['warehouseName'] ?? 'المستودع الرئيسي')))) ?: 'المستودع الرئيسي';
+            $whKey = $whMapAdj[$whRaw] ?? $whRaw;
             $itName = trim((string)($data['itemName'] ?? ($data['name'] ?? '')));
             $itId = trim((string)($data['itemId'] ?? ($data['id_item'] ?? '')));
             $actualQty = isset($data['actualQty']) ? (float)$data['actualQty'] : null;
@@ -927,65 +1113,71 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $varianceQty = isset($data['varianceDelta']) ? (float)$data['varianceDelta'] : (($actualQty !== null && $bookQty !== null) ? ($actualQty - $bookQty) : 0.0);
 
             if ($itName !== '' || $itId !== '') {
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
-                    if (isset($itData['stock']) && is_array($itData['stock'])) {
-                        $isAssoc = count($itData['stock']) > 0 && (array_keys($itData['stock']) !== range(0, count($itData['stock']) - 1));
-                        if ($isAssoc) {
-                            $curW = (float)($itData['stock'][$whName] ?? 0);
-                            $itData['stock'][$whName] = ($actualQty !== null) ? round($actualQty, 3) : round($curW + $varianceQty, 3);
-                        } else {
-                            if (isset($itData['stock'][0]['qty'])) {
-                                $curW = (float)$itData['stock'][0]['qty'];
-                                $itData['stock'][0]['qty'] = ($actualQty !== null) ? round($actualQty, 3) : round($curW + $varianceQty, 3);
-                            }
-                        }
-                    } else {
-                        $curStock = (float)($itData['stock'] ?? ($itData['quantity'] ?? 0));
-                        $itData['stock'] = ($actualQty !== null) ? round($actualQty, 3) : round($curStock + $varianceQty, 3);
+                    if (!isset($itData['stock']) || !is_array($itData['stock'])) {
+                        $prevNum = is_numeric($itData['stock'] ?? null) ? (float)$itData['stock'] : (float)($itData['quantity'] ?? 0);
+                        $itData['stock'] = [$whKey => $prevNum];
                     }
+                    $curW = (float)($itData['stock'][$whKey] ?? 0);
+                    $itData['stock'][$whKey] = ($actualQty !== null) ? round($actualQty, 4) : round($curW + $varianceQty, 4);
+                    $realTot = 0.0;
+                    foreach ($itData['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
+                    $itData['currentStock'] = round($realTot, 4);
+                    $itData['quantity'] = $itData['currentStock'];
                     $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
                     $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
                     $postedMeta['stockDeltas'][] = [
                         'itemRowId' => (int)$rowIt['id'],
-                        'warehouse' => $whName,
+                        'warehouse' => $whKey,
                         'delta' => $varianceQty
                     ];
                 }
             }
         } elseif ($docType === 'warehouse_transfer') {
-            // تحويل ومناقلة بين المستودعات
-            $fromWh = trim((string)($data['fromWarehouse'] ?? 'المستودع الرئيسي'));
-            $toWh = trim((string)($data['toWarehouse'] ?? 'مخزن صالة المعرض'));
+            // تحويل ومناقلة بين المستودعات (بمعرّف المخزن الموحد وتحديث currentStock + FOR UPDATE)
+            $whMapTr = [];
+            try {
+                $stWt = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stWt->execute([$tenantId]);
+                foreach ($stWt->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) {
+                        $whMapTr[trim((string)($wd['name'] ?? ''))] = (string)$wd['id'];
+                        $whMapTr[(string)$wd['id']] = (string)$wd['id'];
+                    }
+                }
+            } catch (Throwable $eWt) {}
+            $fromRaw = trim((string)($data['fromWarehouseId'] ?? $data['fromWarehouse'] ?? 'المستودع الرئيسي'));
+            $toRaw = trim((string)($data['toWarehouseId'] ?? $data['toWarehouse'] ?? 'مخزن صالة المعرض'));
+            $fromWh = $whMapTr[$fromRaw] ?? $fromRaw;
+            $toWh = $whMapTr[$toRaw] ?? $toRaw;
             $itName = trim((string)($data['itemName'] ?? ($data['name'] ?? '')));
             $itId = trim((string)($data['itemId'] ?? ''));
             $qty = (float)($data['qty'] ?? ($data['quantity'] ?? 0));
 
             if ($qty > 0 && ($itName !== '' || $itId !== '') && $fromWh !== $toWh) {
-                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR search_name = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                $stmtIt->execute([$tenantId, $itId ?: $itName, $itName, $itName]);
+                $stmtIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR item_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                $stmtIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itId ?: $itName, $itName]);
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
-                    if (!isset($itData['warehouseStocks']) || !is_array($itData['warehouseStocks'])) {
-                        $itData['warehouseStocks'] = [];
+                    if (!isset($itData['stock']) || !is_array($itData['stock'])) {
+                        $itData['stock'] = [$fromWh => (float)($itData['stock'] ?? $itData['currentStock'] ?? 0)];
                     }
-                    $curFrom = (float)($itData['warehouseStocks'][$fromWh] ?? ($itData['stock'] ?? 0));
-                    $curTo = (float)($itData['warehouseStocks'][$toWh] ?? 0);
-                    $itData['warehouseStocks'][$fromWh] = round(max(0, $curFrom - $qty), 3);
-                    $itData['warehouseStocks'][$toWh] = round($curTo + $qty, 3);
-                    if (isset($itData['stock']) && is_array($itData['stock'])) {
-                        $isAssoc = count($itData['stock']) > 0 && (array_keys($itData['stock']) !== range(0, count($itData['stock']) - 1));
-                        if ($isAssoc) {
-                            $itData['stock'][$fromWh] = round((float)($itData['stock'][$fromWh] ?? 0) - $qty, 3);
-                            $itData['stock'][$toWh] = round((float)($itData['stock'][$toWh] ?? 0) + $qty, 3);
-                        }
-                    }
+                    $itData['stock'][$fromWh] = round((float)($itData['stock'][$fromWh] ?? 0) - $qty, 4);
+                    $itData['stock'][$toWh] = round((float)($itData['stock'][$toWh] ?? 0) + $qty, 4);
+                    $realTot = 0.0;
+                    foreach ($itData['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
+                    $itData['currentStock'] = round($realTot, 4);
+                    $itData['quantity'] = $itData['currentStock'];
                     $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
                     $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
+                    $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rowIt['id'], 'warehouse' => $fromWh, 'delta' => -$qty];
+                    $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rowIt['id'], 'warehouse' => $toWh, 'delta' => $qty];
                 }
             }
         } elseif ($docType === 'journal_entry') {
@@ -997,9 +1189,9 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 if ($accName === '' || $amount <= 0) return;
                 // تنظيف الاسم في حال كان يحتوي على الرصيد بين قوسين
                 $cleanName = trim(preg_replace('/\s*\(.*$/u', '', $accName));
-                foreach (['customers', 'suppliers', 'safes', 'banks'] as $tbl) {
+                foreach (['customers', 'suppliers', 'safes', 'banks', 'accounts'] as $tbl) {
                     try {
-                        $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                        $st = $pdo->prepare("SELECT id, data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
                         $st->execute([$tenantId, $cleanName, $cleanName]);
                         $r = $st->fetch(PDO::FETCH_ASSOC);
                         if ($r) {
@@ -1243,6 +1435,23 @@ function normalizeInvoiceRecord(array $d, string $docKind = 'sales', string $fal
 // ─────────────────────────────────────────────────────────────
 
 try {
+    $__isAtomicWriteAction = in_array($action, [
+        'save_sales_invoice', 'save_sales_split', 'save_purchase_invoice', 'save_purchase_split',
+        'save_delivery_note', 'save_purchase_receipt', 'delete_purchase_receipt',
+        'save_voucher', 'sync_offline_batch', 'save_journal_entry',
+        'save_stock_adjustment', 'save_warehouse_transfer'
+    ], true);
+    if ($__isAtomicWriteAction && $pdo instanceof PDO && !$pdo->inTransaction()) {
+        $pdo->beginTransaction();
+        register_shutdown_function(function () use (&$pdo) {
+            try {
+                if ($pdo instanceof PDO && $pdo->inTransaction()) {
+                    $code = http_response_code();
+                    if ($code >= 200 && $code < 300) { $pdo->commit(); } else { $pdo->rollBack(); }
+                }
+            } catch (Throwable $eTx) {}
+        });
+    }
     switch ($action) {
         case 'check_git_version':
             $gitHead = trim(@shell_exec('git rev-parse HEAD') ?: 'unknown');
@@ -1361,7 +1570,7 @@ try {
 
             $salesSeq = getSalesSequence($pdo, $tenantId);
             $invNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
-            $isEdit = !empty($data['isEdit']);
+            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
             if (strpos($invNo, 'أوفلاين') !== false || strpos($invNo, 'OFF-') !== false || strpos($invNo, 'offline') !== false) {
                 $originalOfflineId = $invNo;
@@ -1449,6 +1658,16 @@ try {
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات تقسيم المبيعات فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
+            }
+            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? '')));
+            if ($idemKey !== '') {
+                $stIdem = $pdo->prepare("SELECT invoice_no, data FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                $stIdem->execute([$tenantId, $idemKey]);
+                if ($rId = $stIdem->fetch(PDO::FETCH_ASSOC)) {
+                    echo json_encode(['success' => true, 'idempotent' => true, 'invoiceNo' => $rId['invoice_no'], 'record' => json_decode((string)$rId['data'], true)], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $data['idempotencyKey'] = $idemKey;
             }
 
             $salesSeq = getSalesSequence($pdo, $tenantId);
@@ -1542,7 +1761,7 @@ try {
 
             $purSeq = getPurchaseSequence($pdo, $tenantId);
             $purNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
-            $isEdit = !empty($data['isEdit']);
+            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
             if (strpos($purNo, 'أوفلاين') !== false || strpos($purNo, 'OFF-') !== false || strpos($purNo, 'offline') !== false) {
                 $originalOfflineId = $purNo;
@@ -1628,6 +1847,16 @@ try {
                 echo json_encode(['success' => false, 'error' => 'بيانات تقسيم المشتريات فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? '')));
+            if ($idemKey !== '') {
+                $stIdem = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                $stIdem->execute([$tenantId, $idemKey]);
+                if ($rId = $stIdem->fetch(PDO::FETCH_ASSOC)) {
+                    echo json_encode(['success' => true, 'idempotent' => true, 'invoiceNo' => $rId['invoice_no'], 'record' => json_decode((string)$rId['data'], true)], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $data['idempotencyKey'] = $idemKey;
+            }
 
             $purSeq = getPurchaseSequence($pdo, $tenantId);
             $purNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
@@ -1692,6 +1921,19 @@ try {
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات إذن التسليم فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
+            }
+            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? '')));
+            if ($idemKey !== '') {
+                try {
+                    $stIdD = $pdo->prepare("SELECT data FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                    $stIdD->execute([$tenantId, $idemKey]);
+                    if ($rD = $stIdD->fetch(PDO::FETCH_ASSOC)) {
+                        $dRec = json_decode((string)$rD['data'], true) ?: [];
+                        echo json_encode(['success' => true, 'idempotent' => true, 'deliveryNo' => $dRec['deliveryNo'] ?? $dRec['id'] ?? '', 'record' => $dRec], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } catch (Throwable $eD) {}
+                $data['idempotencyKey'] = $idemKey;
             }
 
             $delSeq = getDeliverySequence($pdo, $tenantId);
@@ -1775,6 +2017,18 @@ try {
                 echo json_encode(['success' => false, 'error' => 'بيانات استلام المشتريات فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
+            if ($idemKey !== '') {
+                try {
+                    $stIdemG = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                    $stIdemG->execute([$tenantId, $idemKey]);
+                    if ($rIg = $stIdemG->fetch(PDO::FETCH_ASSOC)) {
+                        $exRec = json_decode((string)$rIg['data'], true) ?: [];
+                        echo json_encode(['success' => true, 'idempotent' => true, 'receiptNo' => $rIg['invoice_no'], 'record' => $exRec], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } catch (Throwable $eIg) {}
+            }
 
             $recSeq = getReceiptSequence($pdo, $tenantId);
             $recNo = trim($data['receiptNo'] ?? ($data['grnNo'] ?? ($data['id'] ?? '')));
@@ -1783,21 +2037,27 @@ try {
             }
             $data['receiptNo'] = $recNo;
             $data['id'] = $recNo;
+            if ($idemKey !== '') $data['idempotencyKey'] = $idemKey;
             $data['isGRN'] = true;
             $data['type'] = 'purchase_receipt';
             $data['date'] = $data['date'] ?? date('Y-m-d');
             $data['status'] = 'received';
             $data['supplierId'] = $data['supplierId'] ?? ($data['supplierName'] ?? 'مورد');
             $data['netTotal'] = 0;
-            $data['deleted'] = 0;
-            $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+            $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted'])) ? 1 : 0;
 
             $relatedPurNo = trim($data['originalInvoiceId'] ?? ($data['invoiceNo'] ?? ''));
 
             try {
-                $stmtChkGrn = $pdo->prepare("SELECT id FROM purchase_invoices WHERE (tenant_id = ? OR tenant_id IS NULL) AND invoice_no = ? LIMIT 1");
+                $stmtChkGrn = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no = ? LIMIT 1");
                 $stmtChkGrn->execute([$tenantId, $recNo]);
-                $existGrnRowId = $stmtChkGrn->fetchColumn();
+                $existGrnRow = $stmtChkGrn->fetch(PDO::FETCH_ASSOC);
+                $existGrnRowId = $existGrnRow ? $existGrnRow['id'] : false;
+                $oldGrnData = ($existGrnRow && !empty($existGrnRow['data'])) ? (json_decode((string)$existGrnRow['data'], true) ?: null) : null;
+
+                applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $data, $oldGrnData);
+                $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+
                 if ($existGrnRowId) {
                     $stmtUpGrn = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUpGrn->execute([$jsonRecord, $existGrnRowId]);
@@ -1846,13 +2106,20 @@ try {
             $origInvNo  = trim((string)($data['originalInvoiceId'] ?? ($data['invoiceNo'] ?? '')));
             if ($grnIdToDel !== '') {
                 try {
-                    $stmtDelG = $pdo->prepare("DELETE FROM purchase_invoices WHERE (tenant_id = ? OR tenant_id IS NULL) AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
-                    $stmtDelG->execute([$tenantId, $grnIdToDel, $grnIdToDel]);
+                    // Reverse GRN warehouse stock effect before deleting the GRN row
+                    $stOldG = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stOldG->execute([$tenantId, $grnIdToDel, $grnIdToDel]);
+                    if ($oldGRow = $stOldG->fetch(PDO::FETCH_ASSOC)) {
+                        $oldGObj = json_decode((string)$oldGRow['data'], true) ?: null;
+                        $revData = ['deleted' => 1, 'isDeleted' => true];
+                        applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $revData, $oldGObj);
+                        $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$oldGRow['id'], $tenantId]);
+                    }
                 } catch (Throwable $e) {}
             }
             if ($origInvNo !== '') {
                 try {
-                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE (tenant_id = ? OR tenant_id IS NULL) AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)");
+                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)");
                     $stmtPur->execute([$tenantId, $origInvNo, $origInvNo]);
                     $row = $stmtPur->fetch(PDO::FETCH_ASSOC);
                     if ($row) {
@@ -1907,7 +2174,7 @@ try {
 
             $finSeq = getFinanceSequence($pdo, $tenantId);
             $vNo = trim($data['voucherNo'] ?? ($data['id'] ?? ''));
-            $isEdit = !empty($data['isEdit']);
+            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
             $isOffline = (strpos($vNo, 'أوفلاين') !== false || strpos($vNo, 'OFF-') !== false || strpos($vNo, 'offline') !== false);
             if ($isOffline) {
@@ -2352,6 +2619,19 @@ try {
                 echo json_encode(['success' => false, 'error' => 'بيانات قيد التسوية فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? '')));
+            if ($idemKey !== '') {
+                try {
+                    $stIdJ = $pdo->prepare("SELECT data FROM journal_vouchers WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                    $stIdJ->execute([$tenantId, $idemKey]);
+                    if ($rJ = $stIdJ->fetch(PDO::FETCH_ASSOC)) {
+                        $jRec = json_decode((string)$rJ['data'], true) ?: [];
+                        echo json_encode(['success' => true, 'idempotent' => true, 'voucherNo' => $jRec['voucherNo'] ?? $jRec['id'] ?? '', 'record' => $jRec], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                } catch (Throwable $eJ) {}
+                $data['idempotencyKey'] = $idemKey;
+            }
 
             $jSeq = getJournalSequence($pdo, $tenantId);
             $jvNo = trim($data['voucherNo'] ?? ($data['id'] ?? ''));
@@ -2697,14 +2977,10 @@ try {
             }
             $isLocalEnvRate = in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'], true) || strpos($_SERVER['HTTP_HOST'] ?? '', 'localhost:') === 0;
             if (!$isLocalEnvRate) {
-                $rAuthHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-                $rTok = '';
-                if (preg_match('/Bearer\s(\S+)/', $rAuthHdr, $rm)) $rTok = $rm[1];
-                elseif (!empty($_COOKIE['saas_token'])) $rTok = $_COOKIE['saas_token'];
-                if ($rTok === '') throw new Exception('غير مصرح بتعديل سعر الصرف بدون تسجيل دخول');
-                $stRt = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
-                $stRt->execute([$rTok]);
-                if (!$stRt->fetchColumn()) throw new Exception('رمز الجلسة غير صالح');
+                $rateActor = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+                if (empty($rateActor['authenticated'])) {
+                    throw new Exception('غير مصرح بتعديل سعر الصرف بدون تسجيل دخول');
+                }
             }
             $newRate = 0;
             if (isset($_POST['rate'])) {
@@ -2918,7 +3194,13 @@ try {
             echo json_encode(['success' => true, 'synced' => $syncedSummary], JSON_UNESCAPED_UNICODE);
             break;
     }
+    if ($pdo instanceof PDO && $pdo->inTransaction()) {
+        $pdo->commit();
+    }
 } catch (Throwable $e) {
+    if ($pdo instanceof PDO && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     http_response_code(500);
-    echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'error' => $e->getMessage(), 'rolled_back' => true], JSON_UNESCAPED_UNICODE);
 }

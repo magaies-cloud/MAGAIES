@@ -434,10 +434,23 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         document.getElementById('date-from').valueAsDate = firstDay;
         document.getElementById('date-to').valueAsDate = today;
 
+        // Tenant-isolated localStorage reader
+        function readTenantArr(baseKey) {
+            try {
+                const tk = (typeof window.getTenantKey === 'function')
+                    ? window.getTenantKey(baseKey)
+                    : (localStorage.getItem('currentTenantId') ? ('tenant_' + localStorage.getItem('currentTenantId') + '_' + baseKey) : baseKey);
+                const tRaw = localStorage.getItem(tk);
+                const raw = (tRaw !== null) ? tRaw : (localStorage.getItem(baseKey) || '[]');
+                const arr = JSON.parse(raw);
+                return Array.isArray(arr) ? arr.filter(x => x && !x.deleted && !x.isDeleted) : [];
+            } catch (e) { return []; }
+        }
+
         // Load Accounts (Banks/Safes) dynamically
         document.addEventListener('DOMContentLoaded', () => {
-            const banks = (JSON.parse(localStorage.getItem('erp_banks_v1') || '[]')).filter(x => x && !x.deleted);
-            const safes = (JSON.parse(localStorage.getItem('erp_safes_v1') || '[]')).filter(x => x && !x.deleted);
+            const banks = readTenantArr('erp_banks_v1');
+            const safes = [...readTenantArr('erp_safes_v1'), ...readTenantArr('erp_vaults_v1')];
             const allAccs = [
                 ...safes.map(s => ({ ...s, _kind: 'safe', _label: (s.name || s.safeName || 'خزينة') + ' (خزينة)' })),
                 ...banks.map(b => ({ ...b, _kind: 'bank', _label: (b.name || b.bankName || 'بنك') + (b.type === 'safe' ? ' (خزينة)' : ' (بنك)') }))
@@ -477,7 +490,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const accountId = String(document.getElementById('account-select').value || '').trim();
             if (!accountId) return alert('الرجاء اختيار حساب!');
             const cleanAccId = accountId.replace(/^(safe|bank)-/i, '');
-            const allDefs = [...(JSON.parse(localStorage.getItem('erp_safes_v1') || '[]')), ...(JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'))].filter(x => x && !x.deleted);
+            const allDefs = [...readTenantArr('erp_safes_v1'), ...readTenantArr('erp_vaults_v1'), ...readTenantArr('erp_banks_v1')];
             const accDef = allDefs.find(x => String(x.id) === accountId || String(x.id) === cleanAccId);
             const accDefName = accDef ? String(accDef.name || accDef.safeName || accDef.bankName || '').trim() : '';
             const isAccMatch = (v) => {
@@ -514,7 +527,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 let txns = [];
                 
                 // Single Receipts (Cash In)
-                const receipts = (JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || []).filter(x => x && !x.deleted);
+                const receipts = readTenantArr('erp_single_receipts_v1');
                 receipts.forEach(r => {
                     if (isAccMatch(r.toAccount || r.safeId || r.bankId)) {
                         txns.push({ date: r.date, ref: 'س.ق-' + (r.voucherNo || r.id), note: r.statement || 'مقبوضات', in: parseNum(r.amountLocal || r.amount), out: 0 });
@@ -522,7 +535,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 });
 
                 // Single Payments (Cash Out)
-                const payments = (JSON.parse(localStorage.getItem('erp_single_payments_v1')) || []).filter(x => x && !x.deleted);
+                const payments = readTenantArr('erp_single_payments_v1');
                 payments.forEach(p => {
                     const fromAcc = p.fromAccount || p.safeId || p.bankId || '';
                     if (p.paymentMethod === 'mobile' && p.bankTransfers && p.bankTransfers.length > 0) {
@@ -539,7 +552,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 });
 
                 // Multiple Receipts (Cash In)
-                const multiReceipts = JSON.parse(localStorage.getItem('erp_receipts_v1')) || [];
+                const multiReceipts = readTenantArr('erp_receipts_v1');
                 multiReceipts.forEach(mr => {
                     const mainAcc = mr.mainAccount || mr.toAccount || '';
                     const matchCashBank = (rawAcct) => {
@@ -616,7 +629,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 });
 
                 // Multiple Payments (Cash Out)
-                const multiPayments = JSON.parse(localStorage.getItem('erp_payments_v1')) || [];
+                const multiPayments = readTenantArr('erp_payments_v1');
                 multiPayments.forEach(mp => {
                     const mainAcc = mp.mainAccount || mp.fromAccount || '';
                     const matchCashBankP = (rawAcct) => {
@@ -681,19 +694,19 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                                 });
                             }
                         });
-                    } else if (parseInt(mainAcc) === accountId) {
+                    } else if (matchCashBankP(mainAcc)) {
                         txns.push({
                             date: mp.date,
                             ref: 'س.ص.م-' + mp.id,
                             note: mp.description || 'مدفوعات مجمعة',
                             in: 0,
-                            out: parseNum(mp.totalAmount)
+                            out: parseNum(mp.totalAmount) * mpFx
                         });
                     }
                 });
 
-                // Journal Vouchers + Sales & Purchase Invoices
-                const jvs = (JSON.parse(localStorage.getItem('erp_journal_vouchers_v1')) || []).filter(x => x && !x.deleted);
+                // Journal Vouchers + Sales & Purchase Invoices (with proper cash return signs!)
+                const jvs = readTenantArr('erp_journal_vouchers_v1');
                 jvs.forEach(v => {
                     const rows = v.lines || v.rows || [];
                     rows.forEach(line => {
@@ -702,15 +715,58 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         }
                     });
                 });
-                (JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]')).filter(i => i && !i.deleted && i.status !== 'preliminary' && !i.linkedFinancialVoucherNo).forEach(inv => {
-                    const cashAmt = parseNum(inv.cashAmount);
-                    if (cashAmt > 0 && isAccMatch(inv.cashSafe || inv.safeId || inv.paymentAccountId)) txns.push({ date: inv.date, ref: 'مبيعات-' + (inv.invoiceNo || inv.id), note: 'تحصيل نقدي فاتورة مبيعات #' + (inv.invoiceNo || inv.id), in: cashAmt, out: 0 });
-                    (inv.bankTransfers || []).forEach(bt => { if (parseNum(bt.amount) > 0 && isAccMatch(bt.bankAccountId || bt.bankId || bt.bankName || inv.paymentAccountId)) txns.push({ date: inv.date, ref: 'مبيعات-' + (inv.invoiceNo || inv.id), note: 'تحويل بنكي فاتورة مبيعات #' + (inv.invoiceNo || inv.id), in: parseNum(bt.amount), out: 0 }); });
+                const isActiveInv = i => i && !i.deleted && !i.isDeleted && !i.isGRN && !i.isAdjustment && !i.wasSplit && !i.linkedFinancialVoucherNo && !['preliminary','draft','cancelled','void'].includes(String(i.status || '').toLowerCase()) && String(i.saleType || '').toLowerCase() !== 'preliminary';
+                readTenantArr('erp_sales_invoices_v1').filter(isActiveInv).forEach(inv => {
+                    const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return' || String(inv.status || '').toLowerCase() === 'returned';
+                    const fx = (inv.currency && String(inv.currency).toUpperCase() !== 'SDG' && parseNum(inv.exchangeRate || inv.rate) > 1) ? parseNum(inv.exchangeRate || inv.rate) : 1;
+                    const cashAmt = parseNum(inv.cashAmount || (!inv.bankTransfers?.length ? inv.paidAmount : 0)) * fx;
+                    if (cashAmt > 0 && isAccMatch(inv.cashSafe || inv.safeId || inv.paymentAccountId)) {
+                        txns.push({
+                            date: inv.date,
+                            ref: (isRet ? 'مرتجع-مبيعات-' : 'مبيعات-') + (inv.invoiceNo || inv.id),
+                            note: (isRet ? 'رد نقدي لمرتجع مبيعات #' : 'تحصيل نقدي فاتورة مبيعات #') + (inv.invoiceNo || inv.id),
+                            in: isRet ? 0 : cashAmt,
+                            out: isRet ? cashAmt : 0
+                        });
+                    }
+                    (inv.bankTransfers || []).forEach(bt => {
+                        const ba = parseNum(bt.amount) * fx;
+                        if (ba > 0 && isAccMatch(bt.bankAccountId || bt.bankId || bt.bankName || inv.paymentAccountId)) {
+                            txns.push({
+                                date: inv.date,
+                                ref: (isRet ? 'مرتجع-مبيعات-' : 'مبيعات-') + (inv.invoiceNo || inv.id),
+                                note: (isRet ? 'رد تحويل بنكي لمرتجع مبيعات #' : 'تحويل بنكي فاتورة مبيعات #') + (inv.invoiceNo || inv.id),
+                                in: isRet ? 0 : ba,
+                                out: isRet ? ba : 0
+                            });
+                        }
+                    });
                 });
-                (JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]')).filter(i => i && !i.deleted && i.status !== 'preliminary' && !i.linkedFinancialVoucherNo).forEach(inv => {
-                    const cashAmt = parseNum(inv.cashAmount);
-                    if (cashAmt > 0 && isAccMatch(inv.cashSafe || inv.safeId || inv.paymentAccountId)) txns.push({ date: inv.date, ref: 'مشتريات-' + (inv.invoiceNo || inv.id), note: 'سداد نقدي فاتورة مشتريات #' + (inv.invoiceNo || inv.id), in: 0, out: cashAmt });
-                    (inv.bankTransfers || []).forEach(bt => { if (parseNum(bt.amount) > 0 && isAccMatch(bt.bankAccountId || bt.bankId || bt.bankName || inv.paymentAccountId)) txns.push({ date: inv.date, ref: 'مشتريات-' + (inv.invoiceNo || inv.id), note: 'تحويل بنكي فاتورة مشتريات #' + (inv.invoiceNo || inv.id), in: 0, out: parseNum(bt.amount) }); });
+                readTenantArr('erp_purchase_invoices_v1').filter(isActiveInv).forEach(inv => {
+                    const isRet = !!inv.isReturn || String(inv.type || '').toLowerCase() === 'return' || String(inv.status || '').toLowerCase() === 'returned';
+                    const fx = (inv.currency && String(inv.currency).toUpperCase() !== 'SDG' && parseNum(inv.exchangeRate || inv.rate) > 1) ? parseNum(inv.exchangeRate || inv.rate) : 1;
+                    const cashAmt = parseNum(inv.cashAmount || (!inv.bankTransfers?.length ? inv.paidAmount : 0)) * fx;
+                    if (cashAmt > 0 && isAccMatch(inv.cashSafe || inv.safeId || inv.paymentAccountId)) {
+                        txns.push({
+                            date: inv.date,
+                            ref: (isRet ? 'مرتجع-مشتريات-' : 'مشتريات-') + (inv.invoiceNo || inv.id),
+                            note: (isRet ? 'استرداد نقدي من مرتجع مشتريات #' : 'سداد نقدي فاتورة مشتريات #') + (inv.invoiceNo || inv.id),
+                            in: isRet ? cashAmt : 0,
+                            out: isRet ? 0 : cashAmt
+                        });
+                    }
+                    (inv.bankTransfers || []).forEach(bt => {
+                        const ba = parseNum(bt.amount) * fx;
+                        if (ba > 0 && isAccMatch(bt.bankAccountId || bt.bankId || bt.bankName || inv.paymentAccountId)) {
+                            txns.push({
+                                date: inv.date,
+                                ref: (isRet ? 'مرتجع-مشتريات-' : 'مشتريات-') + (inv.invoiceNo || inv.id),
+                                note: (isRet ? 'استرداد تحويل بنكي لمرتجع مشتريات #' : 'تحويل بنكي فاتورة مشتريات #') + (inv.invoiceNo || inv.id),
+                                in: isRet ? ba : 0,
+                                out: isRet ? 0 : ba
+                            });
+                        }
+                    });
                 });
 
                 // Calculate Opening Balance (Safe or Bank openingBalance + all txns BEFORE dateFrom)

@@ -111,24 +111,24 @@
                     if (sarInput) sarInput.value = (usdRate / 3.75).toFixed(2);
                     if (aedInput) aedInput.value = (usdRate / 3.67).toFixed(2);
 
-                    // Instant Persistence to dedicated and settings keys
+                    // Instant Persistence to tenant-isolated dedicated and settings keys
                     const origSet = window.originalSetItem || Storage.prototype.setItem;
-                    try { origSet.call(localStorage, 'erp_rate_usd', usdRate.toString()); } catch(e){}
-                    try { localStorage.setItem('erp_rate_usd', usdRate.toString()); } catch(e){}
-                    try { origSet.call(localStorage, 'erp_manual_rate_usd', usdRate.toString()); } catch(e){}
-                    try { localStorage.setItem('erp_manual_rate_usd', usdRate.toString()); } catch(e){}
+                    const rateKeyIso = window.getTenantKey ? window.getTenantKey('erp_rate_usd') : 'erp_rate_usd';
+                    const manualRateKeyIso = window.getTenantKey ? window.getTenantKey('erp_manual_rate_usd') : 'erp_manual_rate_usd';
+                    try { origSet.call(localStorage, rateKeyIso, usdRate.toString()); } catch(e){}
+                    try { localStorage.setItem(rateKeyIso, usdRate.toString()); } catch(e){}
+                    try { origSet.call(localStorage, manualRateKeyIso, usdRate.toString()); } catch(e){}
+                    try { localStorage.setItem(manualRateKeyIso, usdRate.toString()); } catch(e){}
 
                     const settingsKey = window.getTenantKey ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
                     try {
-                        let currentCfg = JSON.parse(localStorage.getItem(settingsKey) || localStorage.getItem('erp_settings_v1') || '{}');
+                        let currentCfg = JSON.parse(localStorage.getItem(settingsKey) || '{}');
                         currentCfg.rateUSD = usdRate;
                         currentCfg.exchangeMode = 'manual';
                         const str = JSON.stringify(currentCfg);
                         try { origSet.call(localStorage, settingsKey, str); } catch(e){}
-                        try { origSet.call(localStorage, 'erp_settings_v1', str); } catch(e){}
                         if (window.DB_STORE) {
                             window.DB_STORE[settingsKey] = str;
-                            window.DB_STORE['erp_settings_v1'] = str;
                         }
                     } catch(e) {}
                 }
@@ -234,35 +234,33 @@
     // ═══════════════════════════════════════════════════════════════════
     // SETTINGS USERS & PERMISSIONS STUDIO CONTROLLER
     // ═══════════════════════════════════════════════════════════════════
-    window.initSettingsUsersStudio = function() {
-        let users = [];
+    function _getUsersTenantKey() {
+        return typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_users_v1') : 'erp_users_v1';
+    }
+    function _loadTenantUsersList() {
         try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
+            const tk = _getUsersTenantKey();
+            const raw = localStorage.getItem(tk);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
         } catch(e) {}
+        return [];
+    }
+    function _saveTenantUsersList(users) {
+        const tk = _getUsersTenantKey();
+        localStorage.setItem(tk, JSON.stringify(users));
+    }
+
+    window.initSettingsUsersStudio = function() {
+        let users = _loadTenantUsersList();
 
         if (!users || users.length === 0) {
             users = [
-                { id: 'u_admin_default', username: 'admin', fullName: 'مدير النظام', userType: 'admin', role: 'admin', securityLevel: 10, isSystem: true },
-                { id: 'u_c_default', username: 'c', fullName: 'المستخدم الرئيسي (c)', userType: 'admin', role: 'admin', securityLevel: 10, isSystem: true },
-                { id: 'u_joumana', username: 'joumana', password: '123456', fullName: 'جمانة مهدي', userType: 'user', role: 'cashier', securityLevel: 4, isSystem: false }
+                { id: 'u_admin_default', username: 'admin', fullName: 'مدير النظام', userType: 'admin', role: 'admin', securityLevel: 10, isSystem: true }
             ];
-            localStorage.setItem('erp_users_v1', JSON.stringify(users));
-            try {
-                if (typeof window.getTenantKey === 'function') {
-                    const tk = window.getTenantKey('erp_users_v1');
-                    if (tk !== 'erp_users_v1') localStorage.setItem(tk, JSON.stringify(users));
-                }
-            } catch(e) {}
-        } else if (!users.some(u => u.username === 'joumana')) {
-            // Seed sample employee Joumana Mahdi (Level 4) for immediate testing
-            users.push({ id: 'u_joumana', username: 'joumana', password: '123456', fullName: 'جمانة مهدي', userType: 'user', role: 'cashier', securityLevel: 4, isSystem: false });
-            localStorage.setItem('erp_users_v1', JSON.stringify(users));
-            try {
-                if (typeof window.getTenantKey === 'function') {
-                    const tk = window.getTenantKey('erp_users_v1');
-                    if (tk !== 'erp_users_v1') localStorage.setItem(tk, JSON.stringify(users));
-                }
-            } catch(e) {}
+            _saveTenantUsersList(users);
         }
 
         const select = document.getElementById('settings-user-select');
@@ -290,10 +288,7 @@
     window.updateCopySourceDropdown = function(targetUserId) {
         const copySelect = document.getElementById('settings-copy-source-select');
         if (!copySelect) return;
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
         const prevVal = copySelect.value;
         copySelect.innerHTML = '<option value="">-- اختر المستخدم المصدر لنسخ صلاحياته --</option>';
         users.forEach(u => {
@@ -327,10 +322,7 @@
             return;
         }
 
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
 
         const targetUser = users.find(u => u.id === targetUserId);
         const sourceUser = users.find(u => u.id === sourceUserId);
@@ -367,14 +359,8 @@
         targetUser.geoRadius = sourceUser.geoRadius !== undefined ? sourceUser.geoRadius : 500;
         if (sourceUser.managerPin) targetUser.managerPin = sourceUser.managerPin;
 
-        // Save to localStorage
-        localStorage.setItem('erp_users_v1', JSON.stringify(users));
-        try {
-            if (typeof window.getTenantKey === 'function') {
-                const tk = window.getTenantKey('erp_users_v1');
-                if (tk !== 'erp_users_v1') localStorage.setItem(tk, JSON.stringify(users));
-            }
-        } catch(e) {}
+        // Save to tenant-isolated localStorage
+        _saveTenantUsersList(users);
 
         // If currently active logged-in user is targetUser, update active user object
         try {
@@ -449,10 +435,7 @@
     };
 
     window.loadUserSettingsStudio = function(userId) {
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
         const targetUser = users.find(u => u.id === userId) || users[0];
         if (!targetUser) return;
 
@@ -473,10 +456,7 @@
         if (!select || !select.value) return;
         const userId = select.value;
 
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
         const userIndex = users.findIndex(u => u.id === userId);
         if (userIndex === -1) return;
 
@@ -511,7 +491,7 @@
         if (permsData.aiSmartLevel) users[userIndex].aiSmartLevel = permsData.aiSmartLevel;
         if (permsData.managerPin) users[userIndex].managerPin = permsData.managerPin;
 
-        localStorage.setItem('erp_users_v1', JSON.stringify(users));
+        _saveTenantUsersList(users);
 
         // If currently logged-in user is this user, update active user object in localStorage!
         try {
@@ -605,10 +585,7 @@
             return;
         }
 
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
 
         if (users.some(u => u.username === username)) {
             alert('اسم المستخدم هذا مستخدم مسبقاً، يرجى اختيار اسم آخر.');
@@ -630,13 +607,7 @@
         };
 
         users.push(newUser);
-        localStorage.setItem('erp_users_v1', JSON.stringify(users));
-        try {
-            if (typeof window.getTenantKey === 'function') {
-                const tk = window.getTenantKey('erp_users_v1');
-                if (tk !== 'erp_users_v1') localStorage.setItem(tk, JSON.stringify(users));
-            }
-        } catch(e) {}
+        _saveTenantUsersList(users);
 
         if (typeof window.pushToCloud === 'function') {
             window.pushToCloud(true).catch(console.error);
@@ -657,10 +628,7 @@
         if (!select || !select.value) return;
         const userId = select.value;
 
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        const users = _loadTenantUsersList();
 
         const targetUser = users.find(u => u.id === userId);
         if (!targetUser) return;
@@ -670,7 +638,7 @@
 
         const userIndex = users.findIndex(u => u.id === userId);
         users[userIndex].password = newPass;
-        localStorage.setItem('erp_users_v1', JSON.stringify(users));
+        _saveTenantUsersList(users);
 
         if (typeof window.pushToCloud === 'function') {
             window.pushToCloud(true).catch(console.error);
@@ -688,10 +656,7 @@
         if (!select || !select.value) return;
         const userId = select.value;
 
-        let users = [];
-        try {
-            users = JSON.parse(localStorage.getItem('erp_users_v1') || '[]');
-        } catch(e) {}
+        let users = _loadTenantUsersList();
 
         const targetUser = users.find(u => u.id === userId);
         if (!targetUser) return;
@@ -732,7 +697,7 @@
             const deact = confirm(`⚠️ تنبيه رقابي: لا يمكن حذف المستخدم "${targetUser.fullName || targetUser.username}"!\n\nهذا المستخدم مرتبط بعمليات مسجلة بالنظام (${usageDetails.join('، ')}).\nحفاظاً على سلامة الحسابات المالية والتدقيق، يُمنع حذفه نهائياً.\n\nهل ترغب في تعطيل حسابه بدلاً من ذلك لمنعه من العمل والدخول؟`);
             if (deact) {
                 targetUser.status = 'inactive';
-                localStorage.setItem('erp_users_v1', JSON.stringify(users));
+                _saveTenantUsersList(users);
                 localStorage.setItem('force_logout_' + targetUser.username, 'true');
                 if (typeof window.pushToCloud === 'function') window.pushToCloud(true).catch(console.error);
                 try {
@@ -753,7 +718,7 @@
         }
 
         users = users.filter(u => u.id !== userId);
-        localStorage.setItem('erp_users_v1', JSON.stringify(users));
+        _saveTenantUsersList(users);
 
         try {
             fetch('api/save_master_data.php', {
@@ -790,20 +755,20 @@
         const settingsKey = window.getTenantKey ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
         let currentCfg = {};
         try {
-            currentCfg = JSON.parse(localStorage.getItem(settingsKey) || localStorage.getItem('erp_settings_v1') || '{}');
+            currentCfg = JSON.parse(localStorage.getItem(settingsKey) || '{}');
             currentCfg.exchangeMode = select.value;
             currentCfg._userExplicitManual = (select.value === 'manual');
             const str = JSON.stringify(currentCfg);
             localStorage.setItem(settingsKey, str);
-            localStorage.setItem('erp_settings_v1', str);
             if (window.DB_STORE) {
                 window.DB_STORE[settingsKey] = str;
-                window.DB_STORE['erp_settings_v1'] = str;
             }
         } catch(e) {}
 
-        const fallbackRate = currentCfg.rateUSD || parseFloat(localStorage.getItem('erp_rate_usd')) || 600;
-        const lastManualRate = parseFloat(localStorage.getItem('erp_manual_rate_usd')) || fallbackRate;
+        const rateKeyIso = window.getTenantKey ? window.getTenantKey('erp_rate_usd') : 'erp_rate_usd';
+        const manualRateKeyIso = window.getTenantKey ? window.getTenantKey('erp_manual_rate_usd') : 'erp_manual_rate_usd';
+        const fallbackRate = currentCfg.rateUSD || parseFloat(localStorage.getItem(rateKeyIso)) || 600;
+        const lastManualRate = parseFloat(localStorage.getItem(manualRateKeyIso)) || fallbackRate;
         const lastSaasRate = parseFloat(localStorage.getItem('erp_saas_rate_usd')) || (window.getExchangeRateForCurrency ? window.getExchangeRateForCurrency('USD') : 5600) || fallbackRate;
         
         if (select.value === 'global' || select.value === 'saas') {
@@ -1002,10 +967,12 @@
         
         console.log('loadSettings: cfg.rateUSD =', cfg.rateUSD, ', cfg.companyName =', cfg.companyName, ', cfg.savedAt =', cfg.savedAt);
         
-        // Also check dedicated rate key
+        // Also check tenant-isolated dedicated rate key
         let dedicatedRate = null;
-        try { dedicatedRate = localStorage.getItem('erp_rate_usd'); } catch(e) {}
-        console.log('loadSettings: dedicated erp_rate_usd =', dedicatedRate);
+        try {
+            const rKey = window.getTenantKey ? window.getTenantKey('erp_rate_usd') : 'erp_rate_usd';
+            dedicatedRate = localStorage.getItem(rKey);
+        } catch(e) {}
         
         if (cfg.logoBase64) {
             const img = document.getElementById('logo-preview');
@@ -1550,8 +1517,13 @@
                 window.logSystemAction('Settings Update', 'settings', 'تم تحديث إعدادات النظام');
             }
 
-            // Sync posting mode with the posting system
-            localStorage.setItem('erp_posting_mode', cfg.autoPostGl ? 'auto' : 'manual');
+            // Sync posting mode with the posting system (strictly tenant-isolated)
+            const postingModeKey = window.getTenantKey ? window.getTenantKey('erp_posting_mode') : 'erp_posting_mode';
+            localStorage.setItem(postingModeKey, cfg.autoPostGl ? 'auto' : 'manual');
+            if (typeof window.getTenantKey === 'function') {
+                const langVal = localStorage.getItem(window.getTenantKey('erp_lang')) || localStorage.getItem('erp_lang');
+                if (langVal) localStorage.setItem(window.getTenantKey('erp_lang'), langVal);
+            }
 
             // Broadcast tenant exchange rate to server for multi-user sync
             if (cfg.exchangeMode) {
@@ -1940,28 +1912,39 @@
         }
     }
 
-    // ─── Backup Data ───────────────────────────────────────────
+    // ─── Backup Data (Strictly Tenant-Isolated, Zero Auth Tokens) ───────────
     async function backupData() {
         try {
             const completeStore = {};
             const prefix = typeof getTenantPrefix === 'function' ? getTenantPrefix() : '';
+            const excludedAuthKeys = new Set(['authToken', 'saas_token', 'mg_device_auth', 'token', 'user', 'currentTenantId']);
+            const isSensitiveKey = (k) => {
+                if (!k) return true;
+                if (excludedAuthKeys.has(k)) return true;
+                if (/(?:^|_)(?:authToken|saas_token|mg_device_auth|password|secret)$/i.test(k)) return true;
+                return false;
+            };
+            const belongsToTenant = (k) => {
+                if (!k || isSensitiveKey(k)) return false;
+                if (prefix !== '') return k.startsWith(prefix);
+                return !/^tenant_\d+_/.test(k);
+            };
 
-            // 1. Gather all keys from localStorage
-            const globalKeys = ['saas_token', 'user', 'erp_lang', 'magaiees_global_theme', 'authToken'];
+            // 1. Gather ONLY tenant-isolated keys from localStorage (excluding auth tokens)
             for (let i = 0; i < localStorage.length; i++) {
                 const k = localStorage.key(i);
-                if (k && (prefix === '' || k.startsWith(prefix) || globalKeys.includes(k))) {
+                if (belongsToTenant(k)) {
                     const val = localStorage.getItem(k);
                     if (val !== null) completeStore[k] = val;
                 }
             }
 
-            // 2. Gather all keys from localforage (async)
+            // 2. Gather ONLY tenant-isolated keys from localforage (async)
             if (typeof localforage !== 'undefined') {
                 try {
                     const lfKeys = await localforage.keys();
                     for (let k of lfKeys) {
-                        if (prefix === '' || k.startsWith(prefix)) {
+                        if (belongsToTenant(k)) {
                             const val = await localforage.getItem(k);
                             if (val !== null) {
                                 try { completeStore[k] = JSON.parse(val); } catch(e) { completeStore[k] = val; }
@@ -1971,13 +1954,11 @@
                 } catch(e) { console.error("Error reading localforage:", e); }
             }
 
-            // 3. Overlay DB_STORE memory proxy
+            // 3. Overlay DB_STORE memory proxy (tenant-isolated, excluding auth tokens)
             if (window.DB_STORE) {
                 for (let [k, v] of Object.entries(window.DB_STORE)) {
-                    if (prefix === '' || k.startsWith(prefix)) {
-                        if (v !== null && v !== undefined) {
-                            completeStore[k] = v;
-                        }
+                    if (belongsToTenant(k) && v !== null && v !== undefined) {
+                        completeStore[k] = v;
                     }
                 }
             }

@@ -80,24 +80,33 @@ function getDBConnection() {
             }
         }
         
-        // Multi-tier session fallbacks
+        // Multi-tier session fallbacks (strict priority: verified token -> authenticated session; NEVER trust GET/Header tenant_id in production)
+        $reqHostEarly = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+        $isLocalOrCli = (PHP_SAPI === 'cli' || $reqHostEarly === '' || $reqHostEarly === 'localhost' || $reqHostEarly === '127.0.0.1');
+
         if (!$tenantId && !empty($_SESSION['mg_tenant_id']) && (int)$_SESSION['mg_tenant_id'] > 0) {
             $tenantId = (int)$_SESSION['mg_tenant_id'];
         }
         if (!$tenantId && !empty($_SESSION['user']['tenant_id'])) {
             $tenantId = (int)$_SESSION['user']['tenant_id'];
         }
-        if (!$tenantId && !empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_ID']) && (int)$_SERVER['HTTP_X_TENANT_ID'] > 0) {
-            $tenantId = (int)$_SERVER['HTTP_X_TENANT_ID'];
-        }
-        if (!$tenantId && !empty($_GET['tenant_id']) && is_numeric($_GET['tenant_id']) && (int)$_GET['tenant_id'] > 0) {
-            $tenantId = (int)$_GET['tenant_id'];
+        if ($isLocalOrCli) {
+            if (!$tenantId && !empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_ID']) && (int)$_SERVER['HTTP_X_TENANT_ID'] > 0) {
+                $tenantId = (int)$_SERVER['HTTP_X_TENANT_ID'];
+            }
+            if (!$tenantId && !empty($_GET['tenant_id']) && is_numeric($_GET['tenant_id']) && (int)$_GET['tenant_id'] > 0) {
+                $tenantId = (int)$_GET['tenant_id'];
+            }
         }
         if (!$tenantId && !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) && (int)$_COOKIE['currentTenantId'] > 0) {
-            $tenantId = (int)$_COOKIE['currentTenantId'];
+            if ($isLocalOrCli || !empty($_SESSION['user']) || !empty($_SESSION['mg_tenant_id'])) {
+                $tenantId = (int)$_COOKIE['currentTenantId'];
+            }
         }
         if (!$tenantId && !empty($_COOKIE['mg_tenant_id']) && is_numeric($_COOKIE['mg_tenant_id']) && (int)$_COOKIE['mg_tenant_id'] > 0) {
-            $tenantId = (int)$_COOKIE['mg_tenant_id'];
+            if ($isLocalOrCli || !empty($_SESSION['user']) || !empty($_SESSION['mg_tenant_id'])) {
+                $tenantId = (int)$_COOKIE['mg_tenant_id'];
+            }
         }
         
         if (!$tenantId) {
@@ -190,18 +199,20 @@ function getSystemUsdExchangeRate($pdo = null, $tenantId = null) {
     }
     if (!$pdo) return 5999.0;
     if ($tenantId === null) {
-        $tenantId = $GLOBAL_TENANT_ID ?: 12;
+        $tenantId = $GLOBAL_TENANT_ID ?: 0;
     }
     $rate = 0.0;
     try {
-        $tKey = 'tenant_rate_' . intval($tenantId);
-        $tCurrKey = 'tenant_' . intval($tenantId) . '_erp_currency_rates_v1';
-        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
-        $stmt->execute([$tKey, $tCurrKey]);
+        $tidInt = intval($tenantId);
+        $tKey = 'tenant_rate_' . $tidInt;
+        $tCurrKey = 'tenant_' . $tidInt . '_erp_currency_rates_v1';
+        $tUsdKey = 'tenant_' . $tidInt . '_erp_rate_usd';
+        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, ?, 'exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
+        $stmt->execute([$tKey, $tCurrKey, $tUsdKey]);
         $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
 
-        // 1. فحص سعر الصرف المخصص للشركة أولاً (tenant_rate_X) لعزل أسعار الصرف بين الشركات
-        if (!empty($rows[$tKey])) {
+        // 1. فحص سعر الصرف المخصص للشركة أولاً (tenant_rate_X ثم tenant_X_erp_currency_rates_v1 ثم tenant_X_erp_rate_usd) لعزل أسعار الصرف بين الشركات
+        if ($tidInt > 0 && !empty($rows[$tKey])) {
             $val = $rows[$tKey];
             if (is_numeric($val) && (float)$val > 1) {
                 $rate = (float)$val;
@@ -214,11 +225,14 @@ function getSystemUsdExchangeRate($pdo = null, $tenantId = null) {
                 }
             }
         }
-        if ($rate <= 1 && !empty($rows[$tCurrKey])) {
+        if ($tidInt > 0 && $rate <= 1 && !empty($rows[$tCurrKey])) {
             $ratesObj = json_decode($rows[$tCurrKey], true);
             if (is_array($ratesObj) && !empty($ratesObj['USD']) && (float)$ratesObj['USD'] > 1) {
                 $rate = (float)$ratesObj['USD'];
             }
+        }
+        if ($tidInt > 0 && $rate <= 1 && !empty($rows[$tUsdKey]) && is_numeric($rows[$tUsdKey]) && (float)$rows[$tUsdKey] > 1) {
+            $rate = (float)$rows[$tUsdKey];
         }
         // 2. فحص exchange_rate العام كاحتياطي في حال عدم تعيين سعر خاص للشركة
         if ($rate <= 1 && !empty($rows['exchange_rate'])) {
@@ -508,10 +522,10 @@ function getSeasonalTrendsData($pdo) {
         
         $itemNames = [];
         try {
-            $stmtItems = $pdo->query("SELECT frontend_id, search_name FROM items WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $stmtItems = $pdo->query("SELECT frontend_id, JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) AS item_name FROM items WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)");
             while ($rowItem = $stmtItems->fetch()) {
                 if (!empty($rowItem['frontend_id'])) {
-                    $itemNames[$rowItem['frontend_id']] = $rowItem['search_name'];
+                    $itemNames[$rowItem['frontend_id']] = $rowItem['item_name'] ?? '';
                 }
             }
         } catch (Exception $e) { error_log('Items fetch error: ' . $e->getMessage()); }
@@ -1278,24 +1292,32 @@ function getUnifiedBrainData($pdo) {
         $data['inventory'] = ['error' => $e->getMessage()];
     }
     
-    // 2. Liquidity data (Cash + Banks)
+    // 2. Liquidity data (Immediate Cash + Banks, strictly separated from Pending Checks under collection)
     try {
         $liquidity = getRealTimeLiquidity($pdo);
         $total_cash = 0;
         $total_bank = 0;
+        $total_pending_checks_vault = 0;
         $vaults_summary = [];
         foreach ($liquidity as $v) {
-            $vaults_summary[] = ['name' => $v['vault_name'], 'amount' => $v['amount']];
-            if (strpos($v['vault_name'], 'بنك') !== false || $v['color'] === '#3b82f6') {
-                $total_bank += $v['amount'];
+            $vName = (string)($v['vault_name'] ?? '');
+            $vType = strtolower((string)($v['type'] ?? ''));
+            $vColor = (string)($v['color'] ?? '');
+            $isPendingCheck = ($vType === 'cheque' || $vType === 'check' || $vColor === '#8b5cf6' || strpos($vName, 'شيك') !== false || strpos($vName, 'الشيكات') !== false);
+            $vaults_summary[] = ['name' => $vName, 'amount' => $v['amount'], 'type' => $isPendingCheck ? 'cheque' : ((strpos($vName, 'بنك') !== false || $vColor === '#3b82f6') ? 'bank' : 'cash')];
+            if ($isPendingCheck) {
+                $total_pending_checks_vault += (float)$v['amount'];
+            } elseif (strpos($vName, 'بنك') !== false || $vColor === '#3b82f6') {
+                $total_bank += (float)$v['amount'];
             } else {
-                $total_cash += $v['amount'];
+                $total_cash += (float)$v['amount'];
             }
         }
         $data['treasury'] = [
             'total_cash' => $total_cash,
             'total_bank' => $total_bank,
             'total_liquidity' => $total_cash + $total_bank,
+            'total_pending_checks' => $total_pending_checks_vault,
             'vaults' => array_slice($vaults_summary, 0, 10)
         ];
     } catch (Exception $e) {
@@ -1389,9 +1411,9 @@ function getUnifiedBrainData($pdo) {
         $data['sales'] = ['error' => $e->getMessage()];
     }
     
-    // 8. Purchase data (from purchase_invoices)
+    // 8. Purchase data (from purchase_invoices — accept completed, received, confirmed)
     try {
-        $stmt = $pdo->query("SELECT * FROM purchase_invoices WHERE is_deleted = 0 AND status_val = 'confirmed' AND tenant_id = '{$GLOBAL_TENANT_ID}' ORDER BY date_val DESC LIMIT 50");
+        $stmt = $pdo->query("SELECT * FROM purchase_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(NULLIF(status_val, ''), JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')), 'confirmed')) IN ('completed', 'received', 'confirmed') AND tenant_id = '{$GLOBAL_TENANT_ID}' ORDER BY date_val DESC LIMIT 50");
         $purchase_rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         $month_purchases = 0;
         $purchase_count = 0;

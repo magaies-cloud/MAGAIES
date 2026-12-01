@@ -31,8 +31,25 @@ $partyKind = trim((string)($_GET['party_kind'] ?? ''));
 
 $usdRate = 6000.0;
 try {
-    $rFx = (float)$pdo->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('currency_rate_usd','erp_rate_usd','erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 1")->fetchColumn();
-    if ($rFx > 1) $usdRate = $rFx;
+    $fxSt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+    $tRateKey = 'tenant_rate_' . $tid;
+    $tJsonKey = 'tenant_' . $tid . '_erp_currency_rates_v1';
+    $fxSt->execute([$tRateKey, $tJsonKey]);
+    $fxRows = $fxSt->fetchAll(PDO::FETCH_ASSOC);
+    $foundRate = 0.0;
+    foreach ([$tRateKey, $tJsonKey, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1'] as $prefK) {
+        foreach ($fxRows as $fr) {
+            if (($fr['setting_key'] ?? '') !== $prefK) continue;
+            $val = $fr['setting_value'] ?? '';
+            if (is_numeric($val) && (float)$val > 1) { $foundRate = (float)$val; break 2; }
+            $dec = json_decode((string)$val, true);
+            if (is_array($dec)) {
+                $rCand = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate'] ?? 0);
+                if ($rCand > 1) { $foundRate = $rCand; break 2; }
+            }
+        }
+    }
+    if ($foundRate > 1) $usdRate = $foundRate;
 } catch (Throwable $e) {}
 
 $toSdg = static function(float $amt, string $cur, float $rate) use ($usdRate): float {
@@ -77,8 +94,10 @@ foreach (['customer' => 'customers', 'supplier' => 'suppliers'] as $kind => $tbl
             'coa_code' => ($kind === 'customer' ? '1103-' : '2101-') . $seq,
             'name' => $nm,
             'phone' => trim((string)($d['phone'] ?? ($d['whatsapp'] ?? ''))),
+            'is_dual_partner' => !empty($d['isDualPartner']) || !empty($d['is_dual_partner']),
             'opening' => $op,
             'balance' => $bal,
+            'credit_balance' => ($bal < 0 ? round(abs($bal), 2) : 0.0),
             'credit_limit' => $lim,
             'over_limit' => ($lim > 0 && $bal > $lim),
             'invoices_total' => 0.0,
@@ -154,9 +173,11 @@ try {
         if ($g <= 0) continue;
         $sdg = round($toSdg($g, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? 1)), 2);
         $isRet = !empty($d['isReturn']) || $stStr === 'returned';
+        $dtS = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
+        $refS = (string)($d['invoiceNo'] ?? ($d['id'] ?? '-'));
         $pushTx($pk, [
-            'date' => substr((string)($d['date'] ?? date('Y-m-d')), 0, 10),
-            'ref' => (string)($d['invoiceNo'] ?? ($d['id'] ?? '-')),
+            'date' => $dtS,
+            'ref' => $refS,
             'type' => $isRet ? 'مرتجع مبيعات' : 'فاتورة مبيعات',
             'coa_contra' => $isRet ? '4102' : '4101',
             'debit' => $isRet ? 0.0 : $sdg,
@@ -165,6 +186,28 @@ try {
             'is_inv' => true,
             'note' => (string)($d['notes'] ?? ($d['description'] ?? ''))
         ]);
+        // Embedded cash/bank payment inside sales invoice (if no separate linked financial voucher)
+        if (empty($d['linkedFinancialVoucherNo'])) {
+            $paidRaw = (float)($d['paidAmount'] ?? 0);
+            if ($paidRaw <= 0) {
+                $paidRaw = (float)($d['cashAmount'] ?? 0);
+                foreach (($d['bankTransfers'] ?? []) as $bt) { if (is_array($bt)) $paidRaw += (float)($bt['amount'] ?? 0); }
+            }
+            if ($paidRaw > 0) {
+                $paidSdg = round($toSdg($paidRaw, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? 1)), 2);
+                $pushTx($pk, [
+                    'date' => $dtS,
+                    'ref' => $refS,
+                    'type' => $isRet ? 'رد نقدي/بنكي لمرتجع مبيعات' : 'تحصيل نقدي/بنكي على فاتورة',
+                    'coa_contra' => '1101/1102',
+                    'debit' => $isRet ? $paidSdg : 0.0,
+                    'credit' => $isRet ? 0.0 : $paidSdg,
+                    'amount' => $paidSdg,
+                    'is_inv' => false,
+                    'note' => 'دفعة مدمجة بالفاتورة #' . $refS
+                ]);
+            }
+        }
     }
 } catch (Throwable $e) {}
 
@@ -174,7 +217,7 @@ try {
     $st->execute([$tid]);
     while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
         $d = json_decode($r['data'] ?? '{}', true);
-        if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN'])) continue;
+        if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN']) || !empty($d['isAdjustment']) || !empty($d['wasSplit'])) continue;
         $stStr = strtolower((string)($d['status'] ?? ''));
         if (in_array($stStr, ['preliminary','draft','split','archived','cancelled'], true) || ($d['type'] ?? '') === 'purchase_receipt') continue;
         $pk = $findParty($toStr($d['supplier'] ?? ($d['supplierId'] ?? ($d['customer'] ?? ($d['supplierName'] ?? '')))), 'supplier');
@@ -183,9 +226,11 @@ try {
         if ($g <= 0) continue;
         $sdg = round($toSdg($g, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? 1)), 2);
         $isRet = !empty($d['isReturn']) || $stStr === 'returned';
+        $dtP = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
+        $refP = (string)($d['invoiceNo'] ?? ($d['id'] ?? '-'));
         $pushTx($pk, [
-            'date' => substr((string)($d['date'] ?? date('Y-m-d')), 0, 10),
-            'ref' => (string)($d['invoiceNo'] ?? ($d['id'] ?? '-')),
+            'date' => $dtP,
+            'ref' => $refP,
             'type' => $isRet ? 'مرتجع مشتريات' : 'فاتورة مشتريات',
             'coa_contra' => '5102',
             'debit' => $isRet ? $sdg : 0.0,
@@ -194,12 +239,35 @@ try {
             'is_inv' => true,
             'note' => (string)($d['notes'] ?? ($d['description'] ?? ''))
         ]);
+        // Embedded cash/bank payment inside purchase invoice
+        if (empty($d['linkedFinancialVoucherNo'])) {
+            $paidRaw = (float)($d['paidAmount'] ?? 0);
+            if ($paidRaw <= 0) {
+                $paidRaw = (float)($d['cashAmount'] ?? 0);
+                foreach (($d['bankTransfers'] ?? []) as $bt) { if (is_array($bt)) $paidRaw += (float)($bt['amount'] ?? 0); }
+            }
+            if ($paidRaw > 0) {
+                $paidSdg = round($toSdg($paidRaw, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? 1)), 2);
+                $pushTx($pk, [
+                    'date' => $dtP,
+                    'ref' => $refP,
+                    'type' => $isRet ? 'استرداد نقدي لمرتجع مشتريات' : 'سداد نقدي/بنكي على فاتورة شراء',
+                    'coa_contra' => '1101/1102',
+                    'debit' => $isRet ? 0.0 : $paidSdg,
+                    'credit' => $isRet ? $paidSdg : 0.0,
+                    'amount' => $paidSdg,
+                    'is_inv' => false,
+                    'note' => 'دفعة مدمجة بفاتورة الشراء #' . $refP
+                ]);
+            }
+        }
     }
 } catch (Throwable $e) {}
 
-// 3. Financial Vouchers -> Payments & Receipts
+// 3. Financial Vouchers -> Payments & Receipts (including batch items[])
 $seenV = [];
 foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) {
+    $isRec = in_array($vt, ['single_receipts', 'receipts'], true);
     try {
         $st = $pdo->prepare("SELECT data FROM `$vt` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
         $st->execute([$tid]);
@@ -209,13 +277,43 @@ foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) 
             $vno = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
             if ($vno !== '' && isset($seenV[$vno])) continue;
             if ($vno !== '') $seenV[$vno] = true;
+            $dt = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
+            $cur = (string)($d['currency'] ?? 'SDG');
+            $rate = (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1));
+
+            // Handle batch vouchers with items[]
+            if (!empty($d['items']) && is_array($d['items'])) {
+                foreach ($d['items'] as $it) {
+                    if (!is_array($it)) continue;
+                    $itAmt = (float)($it['amount'] ?? 0);
+                    if ($itAmt <= 0) {
+                        $itAmt = (float)($it['cashAmount'] ?? 0) + (float)($it['bankAmount'] ?? 0) + (float)($it['chequeAmount'] ?? 0);
+                    }
+                    $sdgI = round($toSdg($itAmt, $cur, $rate), 2);
+                    if ($sdgI <= 0) continue;
+                    $partyRaw = $toStr($it['accountId'] ?? ($it['account'] ?? ($it['accountName'] ?? ($it['partyName'] ?? ''))));
+                    $pkI = $findParty($partyRaw, $isRec ? 'customer' : 'supplier');
+                    if ($pkI) {
+                        $pushTx($pkI, [
+                            'date' => $dt, 'ref' => $vno ?: '-',
+                            'type' => $isRec ? 'سند قبض مجمع' : 'سند صرف مجمع',
+                            'coa_contra' => '1101/1102',
+                            'debit' => $isRec ? 0.0 : $sdgI,
+                            'credit' => $isRec ? $sdgI : 0.0,
+                            'amount' => $sdgI, 'is_inv' => false,
+                            'note' => (string)($it['statement'] ?? ($d['description'] ?? ($d['notes'] ?? '')))
+                        ]);
+                    }
+                }
+                continue;
+            }
+
             $rawLoc = (float)($d['amountLocal'] ?? ($d['sdg'] ?? 0));
             $rawAmt = (float)($d['amount'] ?? ($d['totalAmount'] ?? 0));
-            $sdg = round($rawLoc > 0 ? $rawLoc : $toSdg($rawAmt, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1))), 2);
+            $sdg = round($rawLoc > 0 ? $rawLoc : $toSdg($rawAmt, $cur, $rate), 2);
             if ($sdg <= 0) continue;
             $fromA = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
             $toA   = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? ($d['beneficiaryName'] ?? ''))));
-            $dt    = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
             if ($pkF = $findParty($fromA, 'customer')) {
                 $pushTx($pkF, ['date'=>$dt,'ref'=>$vno?:'-','type'=>'سند قبض / سداد','coa_contra'=>'1101/1102','debit'=>0.0,'credit'=>$sdg,'amount'=>$sdg,'is_inv'=>false,'note'=>(string)($d['statement']??($d['notes']??''))]);
             }
@@ -225,6 +323,34 @@ foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) 
         }
     } catch (Throwable $e) {}
 }
+
+// 4. Journal Vouchers affecting Customers & Suppliers
+try {
+    $stJv = $pdo->prepare("SELECT data FROM `journal_vouchers` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+    $stJv->execute([$tid]);
+    while ($r = $stJv->fetch(PDO::FETCH_ASSOC)) {
+        $jv = json_decode($r['data'] ?? '{}', true);
+        if (!is_array($jv) || !empty($jv['deleted']) || !empty($jv['isDeleted'])) continue;
+        $dt = substr((string)($jv['date'] ?? date('Y-m-d')), 0, 10);
+        $ref = (string)($jv['voucherNo'] ?? ($jv['refNo'] ?? ($jv['id'] ?? 'JV')));
+        $cur = (string)($jv['currency'] ?? 'SDG');
+        $rate = (float)($jv['exchangeRate'] ?? ($jv['rate'] ?? 1));
+        foreach (($jv['lines'] ?? $jv['rows'] ?? $jv['entries'] ?? []) as $ln) {
+            if (!is_array($ln)) continue;
+            $accRaw = $toStr($ln['accountId'] ?? ($ln['account'] ?? ($ln['accountName'] ?? '')));
+            $pkJ = $findParty($accRaw, 'customer');
+            if (!$pkJ) continue;
+            $dr = round($toSdg((float)($ln['debit'] ?? 0), $cur, $rate), 2);
+            $cr = round($toSdg((float)($ln['credit'] ?? 0), $cur, $rate), 2);
+            if ($dr <= 0 && $cr <= 0) continue;
+            $pushTx($pkJ, [
+                'date' => $dt, 'ref' => $ref, 'type' => 'قيد يومية', 'coa_contra' => 'JV',
+                'debit' => $dr, 'credit' => $cr, 'amount' => max($dr, $cr), 'is_inv' => false,
+                'note' => (string)($ln['description'] ?? ($ln['note'] ?? ($jv['statement'] ?? 'قيد تسوية')))
+            ]);
+        }
+    }
+} catch (Throwable $e) {}
 
 if ($wantDrill) {
     $target = $parties[$partyKey] ?? null;
@@ -245,14 +371,14 @@ if ($wantDrill) {
     exit;
 }
 
-// Normalize aging buckets to cap at current positive balance (FIFO allocation)
+// Normalize aging buckets while preserving exact signed balances (never zeroing out credit balances!)
 $rows = [];
-$totAr = 0.0; $totAp = 0.0; $cntAr = 0; $cntAp = 0; $overCnt = 0; $aging90 = 0.0;
+$totAr = 0.0; $totArCredit = 0.0; $totAp = 0.0; $cntAr = 0; $cntAp = 0; $overCnt = 0; $aging90 = 0.0;
+$custByNorm = []; $suppByNorm = [];
 foreach ($parties as $p) {
     unset($p['txns']);
     $balPos = max(0.0, $p['balance']);
     $rem = $balPos;
-    // Allocate current balance newest-first across aging buckets
     foreach (['d0_30','d31_60','d61_90','d90p'] as $bk) {
         $take = min($rem, round($p['aging'][$bk], 2));
         $p['aging'][$bk] = round($take, 2);
@@ -261,10 +387,45 @@ foreach ($parties as $p) {
     if ($rem > 0.01) $p['aging']['d90p'] = round($p['aging']['d90p'] + $rem, 2);
     $aging90 += $p['aging']['d90p'];
 
-    if ($p['kind'] === 'customer') { $totAr += $p['balance']; $cntAr++; }
-    else { $totAp += $p['balance']; $cntAp++; }
+    $normNm = mb_strtolower(trim((string)$p['name']), 'UTF-8');
+    if ($p['kind'] === 'customer') {
+        $totAr += $p['balance'];
+        if ($p['balance'] < 0) $totArCredit += abs($p['balance']);
+        $cntAr++;
+        if ($normNm !== '') $custByNorm[$normNm] = $p;
+    } else {
+        $totAp += $p['balance'];
+        $cntAp++;
+        if ($normNm !== '') $suppByNorm[$normNm] = $p;
+    }
     if ($p['over_limit']) $overCnt++;
     $rows[] = $p;
+}
+
+// Dual-Partner Netting Summary (customers who are also suppliers via isDualPartner or matching identity)
+$dualPartnerNetting = [];
+foreach ($custByNorm as $normNm => $cp) {
+    $sp = $suppByNorm[$normNm] ?? null;
+    if (!$sp && !empty($cp['phone'])) {
+        foreach ($suppByNorm as $candS) {
+            if (!empty($candS['phone']) && $candS['phone'] === $cp['phone']) { $sp = $candS; break; }
+        }
+    }
+    if ($sp || !empty($cp['is_dual_partner'])) {
+        $arB = round((float)$cp['balance'], 2);
+        $apB = round((float)($sp['balance'] ?? 0), 2);
+        $netB = round($arB - $apB, 2);
+        $dualPartnerNetting[] = [
+            'name' => $cp['name'],
+            'phone' => $cp['phone'] ?: ($sp['phone'] ?? ''),
+            'customer_key' => $cp['key'],
+            'supplier_key' => $sp['key'] ?? null,
+            'ar_balance' => $arB,
+            'ap_balance' => $apB,
+            'net_balance' => $netB,
+            'direction' => $netB > 0 ? 'receivable' : ($netB < 0 ? 'payable' : 'settled')
+        ];
+    }
 }
 
 echo json_encode([
@@ -273,12 +434,15 @@ echo json_encode([
     'usd_rate' => $usdRate,
     'kpis' => [
         'total_ar' => round($totAr, 2),
+        'total_ar_credit_advances' => round($totArCredit, 2),
         'count_ar' => $cntAr,
         'total_ap' => round($totAp, 2),
         'count_ap' => $cntAp,
         'net_position' => round($totAr - $totAp, 2),
         'over_limit_count' => $overCnt,
-        'overdue_90p' => round($aging90, 2)
+        'overdue_90p' => round($aging90, 2),
+        'dual_partners_count' => count($dualPartnerNetting)
     ],
+    'dual_partner_netting' => $dualPartnerNetting,
     'rows' => $rows
 ], JSON_UNESCAPED_UNICODE);

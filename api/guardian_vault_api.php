@@ -7,6 +7,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 header('Content-Type: application/json; charset=UTF-8');
 
 require_once __DIR__ . '/db.php';
+if (file_exists(__DIR__ . '/erp_governance_lib.php')) {
+    require_once __DIR__ . '/erp_governance_lib.php';
+}
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();
 }
@@ -66,7 +69,8 @@ function normalizeOwnerWhatsAppList(string $raw): array {
         $d = preg_replace('/[^0-9]/', '', $p);
         if ($d === '') continue;
         if (strpos($d, '00') === 0) $d = substr($d, 2);
-        elseif (strlen($d) === 10 && ($d[0] === '0') && ($d[1] === '9' || $d[1] === '1')) $d = '249' . substr($d, 1);
+        elseif (strlen($d) === 10 && $d[0] === '0' && ($d[1] === '9' || $d[1] === '1')) $d = '249' . substr($d, 1);
+        elseif (strlen($d) === 9 && ($d[0] === '9' || $d[0] === '1')) $d = '249' . $d;
         if (strlen($d) >= 8) $out[$d] = $d;
         if (count($out) >= 6) break; // Max 6 owner/team WhatsApp numbers
     }
@@ -74,34 +78,73 @@ function normalizeOwnerWhatsAppList(string $raw): array {
 }
 
 function getSovereignOwnerWhatsAppList(PDO $pdo, int $tid, array $vaultCfg): array {
+    // 1. Read strictly from this tenant's own guardian_owner_vault row
     $waList = normalizeOwnerWhatsAppList((string)($vaultCfg['owner_whatsapp'] ?? ''));
-    if (empty($waList)) {
+    // 2. If empty, fall back ONLY to this exact tenant's owner_phone / owner_phone2 / phone2 in `tenants` table (NEVER leak to tenant #12!)
+    if (empty($waList) && $tid > 0) {
         try {
-            $mSt = $pdo->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp != '' ORDER BY (tenant_id = 0) DESC, (tenant_id = 12) DESC, updated_at DESC LIMIT 1");
-            $waList = normalizeOwnerWhatsAppList((string)($mSt ? $mSt->fetchColumn() : ''));
+            $tSt = $pdo->prepare("SELECT * FROM tenants WHERE id = ? LIMIT 1");
+            $tSt->execute([$tid]);
+            $tRow = $tSt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($tRow)) {
+                $candRaw = implode(', ', array_filter([
+                    (string)($tRow['owner_phone'] ?? ''),
+                    (string)($tRow['owner_phone2'] ?? ''),
+                    (string)($tRow['phone2'] ?? '')
+                ]));
+                $waList = normalizeOwnerWhatsAppList($candRaw);
+            }
         } catch (Throwable $e) {}
     }
     return $waList;
 }
 
-function dispatchSovereignWhatsAppAlert(array $waList, string $msg, int $tid = 12): array {
+function isSovereignLocalLaptopEnv(): bool {
+    if (PHP_OS_FAMILY === 'Windows') return true;
+    $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+    return ($host === '' || strpos($host, 'localhost') !== false || strpos($host, '127.0.0.1') !== false);
+}
+
+function dispatchSovereignWhatsAppAlert(array $waList, string $msg, int $tid = 0): array {
     $sentCount = 0; $total = count($waList);
     if ($total > 0 && function_exists('curl_init')) {
-        $candidateSessions = array_values(array_unique(['default-saas-admin', 'wa_tenant_' . $tid, 'wa_tenant_12']));
+        $candidateSessions = $tid > 0
+            ? ['wa_tenant_' . $tid, 'default-saas-admin']
+            : ['default-saas-admin'];
+        $isLocal = isSovereignLocalLaptopEnv();
         foreach ($waList as $ph) {
             $delivered = false;
             foreach ($candidateSessions as $sessUid) {
+                $payload = json_encode(['userId' => $sessUid, 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE);
+                // Try local Node WhatsApp service on /wa/send first
                 $ch = curl_init('http://127.0.0.1:3001/wa/send');
                 curl_setopt_array($ch, [
-                    CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5,
+                    CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 5,
                     CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                    CURLOPT_POSTFIELDS => json_encode(['userId' => $sessUid, 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE)
+                    CURLOPT_POSTFIELDS => $payload
                 ]);
                 $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
                 $dec = $resp ? json_decode((string)$resp, true) : null;
                 if ($code >= 200 && $code < 300 && is_array($dec) && !empty($dec['success'])) {
                     $delivered = true;
                     break;
+                }
+                // Cloud bridge fallback when running on local laptop
+                if ($isLocal) {
+                    $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($sessUid) . '&local_only=1';
+                    $chC = curl_init($cloudUrl);
+                    curl_setopt_array($chC, [
+                        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 6,
+                        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_POSTFIELDS => $payload
+                    ]);
+                    $cResp = @curl_exec($chC); $cCode = (int)curl_getinfo($chC, CURLINFO_HTTP_CODE); curl_close($chC);
+                    $cDec = $cResp ? json_decode((string)$cResp, true) : null;
+                    if ($cCode >= 200 && $cCode < 300 && is_array($cDec) && !empty($cDec['success'])) {
+                        $delivered = true;
+                        break;
+                    }
                 }
             }
             if ($delivered) $sentCount++;
@@ -266,6 +309,14 @@ if ($action === 'wa_inbound_cmd') {
 }
 
 if ($action === 'setup_first_pass') {
+    $actor = function_exists('resolveAuthenticatedErpActor')
+        ? resolveAuthenticatedErpActor($pdo, $tid)
+        : ['authenticated' => false, 'is_admin' => false];
+    if (empty($actor['authenticated']) || empty($actor['is_admin'])) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'مرفوض أمنياً: يتطلب تعيين كلمة مرور درع السيادة تسجيل دخول موثق بصلاحية المدير (admin) فقط.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($hasCustomPass) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'كلمة المرور معينة مسبقاً؛ يرجى إدخال كلمة المرور الحالية.'], JSON_UNESCAPED_UNICODE);

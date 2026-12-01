@@ -21,8 +21,25 @@ $dateTo    = trim((string)($_GET['to'] ?? ''));
 
 $usdRate = 6000.0;
 try {
-    $rFx = (float)$pdo->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('currency_rate_usd','erp_rate_usd','erp_exchange_rate_usd') ORDER BY updated_at DESC LIMIT 1")->fetchColumn();
-    if ($rFx > 1) $usdRate = $rFx;
+    $fxSt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+    $tRateKey = 'tenant_rate_' . $tid;
+    $tJsonKey = 'tenant_' . $tid . '_erp_currency_rates_v1';
+    $fxSt->execute([$tRateKey, $tJsonKey]);
+    $fxRows = $fxSt->fetchAll(PDO::FETCH_ASSOC);
+    $foundRate = 0.0;
+    foreach ([$tRateKey, $tJsonKey, 'currency_rate_usd', 'erp_rate_usd', 'erp_exchange_rate_usd', 'erp_currency_rates_v1'] as $prefK) {
+        foreach ($fxRows as $fr) {
+            if (($fr['setting_key'] ?? '') !== $prefK) continue;
+            $val = $fr['setting_value'] ?? '';
+            if (is_numeric($val) && (float)$val > 1) { $foundRate = (float)$val; break 2; }
+            $dec = json_decode((string)$val, true);
+            if (is_array($dec)) {
+                $rCand = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate'] ?? 0);
+                if ($rCand > 1) { $foundRate = $rCand; break 2; }
+            }
+        }
+    }
+    if ($foundRate > 1) $usdRate = $foundRate;
 } catch (Throwable $e) {}
 
 $toSdg = static function(float $amt, string $cur, float $rate) use ($usdRate): float {
@@ -84,12 +101,28 @@ $resolveAcc = static function(string $raw) use ($lookup): ?string {
     return null;
 };
 
-// 2. Collect Cashbook Movements (Vouchers + Direct Cash/Bank Invoices)
+// 2. Collect Cashbook Movements (Vouchers incl. Batch items[] + Direct Cash/Bank Invoices + Journal Vouchers)
 $movements = [];
 $seenV = [];
+$recordMove = static function(string $accKey, string $dt, string $ref, string $counter, float $inAmt, float $outAmt, string $note) use (&$accounts, &$movements, $filterAcc, $dateFrom, $dateTo): void {
+    if ($inAmt <= 0 && $outAmt <= 0) return;
+    if ($inAmt > 0) $accounts[$accKey]['total_in'] = round($accounts[$accKey]['total_in'] + $inAmt, 2);
+    if ($outAmt > 0) $accounts[$accKey]['total_out'] = round($accounts[$accKey]['total_out'] + $outAmt, 2);
+    $accounts[$accKey]['tx_count']++;
+    if ((!$filterAcc || $filterAcc === $accKey) && (!$dateFrom || $dt >= $dateFrom) && (!$dateTo || $dt <= $dateTo)) {
+        $movements[] = [
+            'date' => $dt, 'ref' => $ref ?: '-', 'acc_key' => $accKey,
+            'coa_code' => $accounts[$accKey]['coa_code'], 'acc_name' => $accounts[$accKey]['name'],
+            'kind' => $accounts[$accKey]['kind'], 'counter' => $counter ?: '-',
+            'in' => round($inAmt, 2), 'out' => round($outAmt, 2), 'note' => $note
+        ];
+    }
+};
+
 foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) {
+    $isReceiptTbl = in_array($vt, ['single_receipts', 'receipts'], true);
     try {
-        $st = $pdo->prepare("SELECT data FROM `$vt` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 600");
+        $st = $pdo->prepare("SELECT data FROM `$vt` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 1000");
         $st->execute([$tid]);
         while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($r['data'] ?? '{}', true);
@@ -97,32 +130,129 @@ foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) 
             $vno = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
             if ($vno !== '' && isset($seenV[$vno])) continue;
             if ($vno !== '') $seenV[$vno] = true;
-            $rawLoc = (float)($d['amountLocal'] ?? ($d['sdg'] ?? 0));
-            $rawAmt = (float)($d['amount'] ?? ($d['totalAmount'] ?? 0));
-            $sdg = round($rawLoc > 0 ? $rawLoc : $toSdg($rawAmt, (string)($d['currency'] ?? 'SDG'), (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1))), 2);
-            if ($sdg <= 0) continue;
             $dt = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
-            $fromA = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
-            $toA   = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? '')));
+            $cur = (string)($d['currency'] ?? 'SDG');
+            $rate = (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1));
             $stmtTxt = trim((string)($d['statement'] ?? ($d['description'] ?? ($d['notes'] ?? 'حركة مالية'))));
 
-            if ($akTo = $resolveAcc($toA)) {
-                $accounts[$akTo]['total_in'] = round($accounts[$akTo]['total_in'] + $sdg, 2);
-                $accounts[$akTo]['tx_count']++;
-                if ((!$filterAcc || $filterAcc === $akTo) && (!$dateFrom || $dt >= $dateFrom) && (!$dateTo || $dt <= $dateTo)) {
-                    $movements[] = ['date'=>$dt,'ref'=>$vno?:'-','acc_key'=>$akTo,'coa_code'=>$accounts[$akTo]['coa_code'],'acc_name'=>$accounts[$akTo]['name'],'kind'=>$accounts[$akTo]['kind'],'counter'=>$fromA?:'-','in'=>$sdg,'out'=>0.0,'note'=>$stmtTxt];
+            // Support batch vouchers with items[]
+            if (!empty($d['items']) && is_array($d['items'])) {
+                $mainAcc = $toStr($d['mainAccount'] ?? ($isReceiptTbl ? ($d['toAccount'] ?? '') : ($d['fromAccount'] ?? '')));
+                foreach ($d['items'] as $it) {
+                    if (!is_array($it)) continue;
+                    $party = $toStr($it['accountName'] ?? ($it['partyName'] ?? ($it['account'] ?? '-')));
+                    $itNote = trim((string)($it['statement'] ?? ($it['cashStatement'] ?? $stmtTxt)));
+                    $cashA = (float)($it['cashAmount'] ?? 0);
+                    if ($cashA > 0) {
+                        $ak = $resolveAcc($toStr($it['cashSafe'] ?? $mainAcc));
+                        $sdgI = round($toSdg($cashA, $cur, $rate), 2);
+                        if ($ak) $recordMove($ak, $dt, $vno, $party, $isReceiptTbl ? $sdgI : 0.0, $isReceiptTbl ? 0.0 : $sdgI, $itNote);
+                    }
+                    $bts = (!empty($it['bankTransfers']) && is_array($it['bankTransfers'])) ? $it['bankTransfers'] : ((float)($it['bankAmount'] ?? 0) > 0 ? [['amount' => $it['bankAmount'], 'bankAccountId' => $it['bankAccountId'] ?? $it['bankName'] ?? $mainAcc, 'statement' => $it['bankStatement'] ?? '']] : []);
+                    foreach ($bts as $bt) {
+                        $ba = (float)($bt['amount'] ?? 0);
+                        if ($ba <= 0) continue;
+                        $ak = $resolveAcc($toStr($bt['bankAccountId'] ?? ($bt['bankId'] ?? ($bt['bankName'] ?? $mainAcc))));
+                        $sdgI = round($toSdg($ba, $cur, $rate), 2);
+                        if ($ak) $recordMove($ak, $dt, $vno, $party, $isReceiptTbl ? $sdgI : 0.0, $isReceiptTbl ? 0.0 : $sdgI, trim((string)($bt['statement'] ?? $itNote)));
+                    }
+                    if ($cashA <= 0 && empty($bts) && (float)($it['amount'] ?? 0) > 0) {
+                        $ak = $resolveAcc($toStr($it['safeId'] ?? ($it['bankId'] ?? $mainAcc)));
+                        $sdgI = round($toSdg((float)$it['amount'], $cur, $rate), 2);
+                        if ($ak) $recordMove($ak, $dt, $vno, $party, $isReceiptTbl ? $sdgI : 0.0, $isReceiptTbl ? 0.0 : $sdgI, $itNote);
+                    }
+                }
+                continue;
+            }
+
+            $rawLoc = (float)($d['amountLocal'] ?? ($d['sdg'] ?? 0));
+            $rawAmt = (float)($d['amount'] ?? ($d['totalAmount'] ?? 0));
+            $sdg = round($rawLoc > 0 ? $rawLoc : $toSdg($rawAmt, $cur, $rate), 2);
+            if ($sdg <= 0) continue;
+            $fromA = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
+            $toA   = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? '')));
+
+            if ($akTo = $resolveAcc($toA)) $recordMove($akTo, $dt, $vno, $fromA, $sdg, 0.0, $stmtTxt);
+            if ($akFr = $resolveAcc($fromA)) $recordMove($akFr, $dt, $vno, $toA, 0.0, $sdg, $stmtTxt);
+        }
+    } catch (Throwable $e) {}
+}
+
+// 2b. Direct Cash & Bank Payments embedded inside Sales & Purchase Invoices
+foreach (['sales_invoices' => 'sale', 'purchase_invoices' => 'purchase'] as $invTbl => $invKind) {
+    try {
+        $st = $pdo->prepare("SELECT data FROM `$invTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $st->execute([$tid]);
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            $d = json_decode($r['data'] ?? '{}', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN']) || !empty($d['isAdjustment']) || !empty($d['wasSplit']) || !empty($d['linkedFinancialVoucherNo'])) continue;
+            $stStr = strtolower((string)($d['status'] ?? ''));
+            if (in_array($stStr, ['preliminary','draft','split','archived','cancelled','void'], true) || ($d['saleType'] ?? '') === 'preliminary') continue;
+            $dt = substr((string)($d['date'] ?? date('Y-m-d')), 0, 10);
+            $ref = (string)($d['invoiceNo'] ?? ($d['id'] ?? '-'));
+            $cur = (string)($d['currency'] ?? 'SDG');
+            $rate = (float)($d['exchangeRate'] ?? ($d['rate'] ?? 1));
+            $isRet = !empty($d['isReturn']) || $stStr === 'returned' || strtolower((string)($d['type'] ?? '')) === 'return';
+            $isIn = ($invKind === 'sale') ? !$isRet : $isRet;
+            $party = $toStr($d['customerName'] ?? ($d['supplierName'] ?? ($d['customer'] ?? ($d['supplier'] ?? '-'))));
+            $handled = false;
+
+            $cashAmt = (float)($d['cashAmount'] ?? 0);
+            if ($cashAmt > 0) {
+                $ak = $resolveAcc($toStr($d['cashSafe'] ?? ($d['safeId'] ?? ($d['paymentAccountId'] ?? ''))));
+                if ($ak) {
+                    $sdgI = round($toSdg($cashAmt, $cur, $rate), 2);
+                    $recordMove($ak, $dt, $ref, $party, $isIn ? $sdgI : 0.0, $isIn ? 0.0 : $sdgI, ($invKind === 'sale' ? 'تحصيل نقدي مبيعات #' : 'سداد نقدي مشتريات #') . $ref);
+                    $handled = true;
                 }
             }
-            if ($akFr = $resolveAcc($fromA)) {
-                $accounts[$akFr]['total_out'] = round($accounts[$akFr]['total_out'] + $sdg, 2);
-                $accounts[$akFr]['tx_count']++;
-                if ((!$filterAcc || $filterAcc === $akFr) && (!$dateFrom || $dt >= $dateFrom) && (!$dateTo || $dt <= $dateTo)) {
-                    $movements[] = ['date'=>$dt,'ref'=>$vno?:'-','acc_key'=>$akFr,'coa_code'=>$accounts[$akFr]['coa_code'],'acc_name'=>$accounts[$akFr]['name'],'kind'=>$accounts[$akFr]['kind'],'counter'=>$toA?:'-','in'=>0.0,'out'=>$sdg,'note'=>$stmtTxt];
+            foreach (($d['bankTransfers'] ?? []) as $bt) {
+                if (!is_array($bt)) continue;
+                $ba = (float)($bt['amount'] ?? 0);
+                if ($ba <= 0) continue;
+                $ak = $resolveAcc($toStr($bt['bankAccountId'] ?? ($bt['bankId'] ?? ($bt['bankName'] ?? ($d['paymentAccountId'] ?? '')))));
+                if ($ak) {
+                    $sdgI = round($toSdg($ba, $cur, $rate), 2);
+                    $recordMove($ak, $dt, $ref, $party, $isIn ? $sdgI : 0.0, $isIn ? 0.0 : $sdgI, ($invKind === 'sale' ? 'تحويل بنكي مبيعات #' : 'تحويل بنكي مشتريات #') . $ref);
+                    $handled = true;
+                }
+            }
+            if (!$handled) {
+                $paidAmt = (float)($d['paidAmount'] ?? 0);
+                if ($paidAmt > 0) {
+                    $ak = $resolveAcc($toStr($d['paymentAccountId'] ?? ($d['safeId'] ?? ($d['cashSafe'] ?? ($d['bankId'] ?? '')))));
+                    if ($ak) {
+                        $sdgI = round($toSdg($paidAmt, $cur, $rate), 2);
+                        $recordMove($ak, $dt, $ref, $party, $isIn ? $sdgI : 0.0, $isIn ? 0.0 : $sdgI, ($invKind === 'sale' ? 'دفعة فاتورة مبيعات #' : 'دفعة فاتورة مشتريات #') . $ref);
+                    }
                 }
             }
         }
     } catch (Throwable $e) {}
 }
+
+// 2c. Journal Vouchers affecting Safes/Banks
+try {
+    $stJv = $pdo->prepare("SELECT data FROM `journal_vouchers` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+    $stJv->execute([$tid]);
+    while ($r = $stJv->fetch(PDO::FETCH_ASSOC)) {
+        $jv = json_decode($r['data'] ?? '{}', true);
+        if (!is_array($jv) || !empty($jv['deleted']) || !empty($jv['isDeleted'])) continue;
+        $dt = substr((string)($jv['date'] ?? date('Y-m-d')), 0, 10);
+        $ref = (string)($jv['voucherNo'] ?? ($jv['refNo'] ?? ($jv['id'] ?? 'JV')));
+        $cur = (string)($jv['currency'] ?? 'SDG');
+        $rate = (float)($jv['exchangeRate'] ?? ($jv['rate'] ?? 1));
+        foreach (($jv['lines'] ?? $jv['rows'] ?? $jv['entries'] ?? []) as $ln) {
+            if (!is_array($ln)) continue;
+            $ak = $resolveAcc($toStr($ln['accountId'] ?? ($ln['account'] ?? ($ln['accountName'] ?? ''))));
+            if (!$ak) continue;
+            $dr = round($toSdg((float)($ln['debit'] ?? 0), $cur, $rate), 2);
+            $cr = round($toSdg((float)($ln['credit'] ?? 0), $cur, $rate), 2);
+            $note = trim((string)($ln['description'] ?? ($ln['note'] ?? ($jv['statement'] ?? 'قيد يومية'))));
+            $recordMove($ak, $dt, $ref, 'قيد يومية', $dr, $cr, $note);
+        }
+    }
+} catch (Throwable $e) {}
 
 usort($movements, static fn($a,$b) => strcmp($b['date'], $a['date']));
 $movements = array_slice($movements, 0, 300);

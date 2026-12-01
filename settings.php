@@ -111,34 +111,38 @@ if (isset($_GET['action'])) {
                 @$pdo->exec("ALTER TABLE global_settings MODIFY COLUMN setting_value LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL");
             } catch (Throwable $e) {}
             try {
+                $tidInt = (int)$GLOBAL_TENANT_ID;
                 $stmtG = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-                $stmtG->execute(['tenant_' . (int)$GLOBAL_TENANT_ID . '_erp_settings_v1', $jsonStr, $jsonStr]);
-                if (!empty($input['smtpServer']) || !empty($input['smtpUser'])) {
-                    $smtpJson = json_encode([
-                        'smtp_server'  => trim((string)($input['smtpServer'] ?? '')),
-                        'smtp_port'    => trim((string)($input['smtpPort'] ?? '587')) ?: '587',
-                        'smtp_user'    => trim((string)($input['smtpUser'] ?? '')),
-                        'smtp_pass'    => (!empty($input['smtpPass']) && $input['smtpPass'] !== '********') ? trim((string)$input['smtpPass']) : '',
-                        'backup_email' => trim((string)($input['backupEmail'] ?? ''))
-                    ], JSON_UNESCAPED_UNICODE);
-                    $stmtG->execute(['smtp_config_json', $smtpJson, $smtpJson]);
-                }
-                foreach ([
-                    'smtp_server'  => $input['smtpServer'] ?? null,
-                    'smtp_port'    => $input['smtpPort'] ?? null,
-                    'smtp_user'    => $input['smtpUser'] ?? null,
-                    'smtp_pass'    => (!empty($input['smtpPass']) && $input['smtpPass'] !== '********') ? $input['smtpPass'] : null,
-                    'backup_email' => $input['backupEmail'] ?? null
-                ] as $k => $v) {
-                    if ($v === null) continue;
-                    $sv = trim((string)$v);
+                $stmtG->execute(['tenant_' . $tidInt . '_erp_settings_v1', $jsonStr, $jsonStr]);
+                if ($tidInt > 0) {
+                    $tSmtpKey = 'tenant_' . $tidInt . '_smtp_config_json';
+                    $tBkpKey  = 'tenant_' . $tidInt . '_backup_email';
+                    $existingSmtp = [];
                     try {
-                        $stmtG->execute([$k, $sv, $sv]);
-                    } catch (Throwable $e) {
-                        try {
-                            $jv = json_encode($sv, JSON_UNESCAPED_UNICODE);
-                            $stmtG->execute([$k, $jv, $jv]);
-                        } catch (Throwable $e2) {}
+                        $stOldSmtp = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                        $stOldSmtp->execute([$tSmtpKey]);
+                        $oldSmtpRaw = $stOldSmtp->fetchColumn();
+                        if ($oldSmtpRaw) {
+                            $decOld = json_decode((string)$oldSmtpRaw, true);
+                            if (is_array($decOld)) $existingSmtp = $decOld;
+                        }
+                    } catch (Throwable $eOld) {}
+                    if (!empty($input['smtpServer']) || !empty($input['smtpUser']) || isset($input['backupEmail'])) {
+                        $smtpPassClean = (!empty($input['smtpPass']) && $input['smtpPass'] !== '********')
+                            ? trim((string)$input['smtpPass'])
+                            : (string)($existingSmtp['smtp_pass'] ?? '');
+                        $bkpEmailClean = trim((string)($input['backupEmail'] ?? ($existingSmtp['backup_email'] ?? '')));
+                        $smtpJson = json_encode([
+                            'smtp_server'  => trim((string)($input['smtpServer'] ?? ($existingSmtp['smtp_server'] ?? ''))),
+                            'smtp_port'    => trim((string)($input['smtpPort'] ?? ($existingSmtp['smtp_port'] ?? '587'))) ?: '587',
+                            'smtp_user'    => trim((string)($input['smtpUser'] ?? ($existingSmtp['smtp_user'] ?? ''))),
+                            'smtp_pass'    => $smtpPassClean,
+                            'backup_email' => $bkpEmailClean
+                        ], JSON_UNESCAPED_UNICODE);
+                        $stmtG->execute([$tSmtpKey, $smtpJson, $smtpJson]);
+                        if ($bkpEmailClean !== '') {
+                            $stmtG->execute([$tBkpKey, $bkpEmailClean, $bkpEmailClean]);
+                        }
                     }
                 }
             } catch (Exception $e) {}
@@ -214,7 +218,8 @@ try {
 <script src="js/lang.js"></script>
 <script>
 (function(){
-    var l = localStorage.getItem('erp_lang') || 'ar';
+    var tid = localStorage.getItem('currentTenantId') || (document.cookie.match(/currentTenantId=(\d+)/)||[])[1] || '';
+    var l = (tid ? localStorage.getItem('tenant_' + tid + '_erp_lang') : null) || localStorage.getItem('erp_lang') || 'ar';
     if(l==='en') {
         document.documentElement.setAttribute('dir','ltr');
         document.documentElement.setAttribute('lang','en');
@@ -1381,10 +1386,30 @@ try {
         <div class="tab-content" id="tab-system">
             <div class="glass-panel" id="panel-backup">
                 <div class="setting-title">💾 النظام والنسخ الاحتياطي</div>
-                <p style="color: #94a3b8; font-size: 0.9rem; margin: 0 0 20px; line-height: 1.6;">تنزيل نسخة احتياطية آمنة من جميع بيانات التخزين المحلي (JSON) لحمايتها من الفقدان.</p>
-                <button class="action-btn btn-backup" onclick="backupData()">⬇️ تنزيل نسخة احتياطية للبيانات</button>
-                <button class="action-btn btn-restore" onclick="document.getElementById('restore-file').click()">⬆️ استعادة من ملف احتياطي سابق</button>
-                <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreData(this)">
+                <p style="color: #94a3b8; font-size: 0.9rem; margin: 0 0 16px; line-height: 1.6;">نسخ احتياطي محلي معزول للشركة الحالية، أو نسخ احتياطي خادمي مشفّر (AES-256) كامل أو جزئي مع استعادة خادمية آمنة.</p>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                    <button class="action-btn btn-backup" onclick="backupData()">⬇️ نسخة محلية معزولة (JSON)</button>
+                    <button class="action-btn btn-restore" onclick="document.getElementById('restore-file').click()">⬆️ استعادة محلية (JSON)</button>
+                    <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreData(this)">
+                </div>
+
+                <div style="background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.28); border-radius: 14px; padding: 16px; margin-bottom: 16px;">
+                    <div style="font-weight: 800; color: #34d399; margin-bottom: 10px; font-size: 1rem;">🔐 النسخ الاحتياطي الخادمي المشفّر والاستعادة الآمنة (MySQL Vault)</div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                        <button type="button" class="action-btn" style="background:linear-gradient(135deg,#059669,#047857); color:#fff; border:none;" onclick="triggerServerEncryptedBackup()">🔐 النسخ الاحتياطي المشفر الكامل</button>
+                        <button type="button" class="action-btn" style="background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border:none;" onclick="triggerServerPartialBackup()">📦 النسخ الاحتياطي الجزئي</button>
+                        <button type="button" class="action-btn" style="background:linear-gradient(135deg,#7c3aed,#6d28d9); color:#fff; border:none;" onclick="document.getElementById('server-restore-file').click()">🛡️ الاستعادة الخادمية الآمنة</button>
+                        <input type="file" id="server-restore-file" accept=".menc,.json,.bak" style="display:none" onchange="triggerServerRestoreBackup(this)">
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:0.88rem; color:#e2e8f0; background:rgba(15,23,42,0.45); padding:10px 14px; border-radius:10px;">
+                        <span style="font-weight:700; color:#38bdf8;">أقسام النسخ الجزئي:</span>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="partial-bkp-sec" value="master" checked> البيانات الأساسية</label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="partial-bkp-sec" value="inventory" checked> المخزون</label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="partial-bkp-sec" value="sales" checked> المبيعات</label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="partial-bkp-sec" value="purchases" checked> المشتريات</label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" class="partial-bkp-sec" value="finance" checked> المالية</label>
+                    </div>
+                </div>
                 
                 <hr style="border-color: rgba(255,255,255,0.1); margin: 20px 0;">
                 <h4 style="color: #f87171; margin-bottom: 10px;">⚠️ منطقة الخطر</h4>

@@ -101,6 +101,8 @@ if (!function_exists('getStandardChartOfAccounts')) {
         };
 
         $invVal = 0.0;
+        $pendInvVal = 0.0;
+        $itemCostMap = [];
         try {
             $stI = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
             $stI->execute([$tenantId]);
@@ -108,9 +110,17 @@ if (!function_exists('getStandardChartOfAccounts')) {
                 $d = json_decode($r['data'] ?? '{}', true);
                 if (!is_array($d) || !empty($d['deleted'])) continue;
                 $cost = (float)($d['costPrice'] ?? ($d['averageCost'] ?? ($d['lastPurchaseCost'] ?? ($d['purchasePrice'] ?? 0))));
+                if ($cost <= 0 && !empty($d['openingQty']) && !empty($d['openingValue'])) {
+                    $cost = (float)$d['openingValue'] / max(0.0001, (float)$d['openingQty']);
+                }
+                if (!empty($d['id'])) $itemCostMap[(string)$d['id']] = $cost;
                 $qty = 0.0;
                 if (isset($d['stock']) && is_array($d['stock'])) {
-                    foreach ($d['stock'] as $wk => $qv) if ($wk !== 'PENDING_RECEIPT' && is_numeric($qv)) $qty += (float)$qv;
+                    foreach ($d['stock'] as $wk => $qv) {
+                        if (!is_numeric($qv)) continue;
+                        if (strtoupper((string)$wk) === 'PENDING_RECEIPT') $pendInvVal += ((float)$qv * $cost);
+                        else $qty += (float)$qv;
+                    }
                 } else {
                     $qty = (float)($d['currentStock'] ?? ($d['quantity'] ?? 0));
                 }
@@ -118,50 +128,120 @@ if (!function_exists('getStandardChartOfAccounts')) {
             }
         } catch (Throwable $e) {}
 
+        // Checks (1104 Notes Receivable & 2102 Notes Payable)
+        $chkIn = 0.0; $chkOut = 0.0;
+        try {
+            $stC = $pdo->prepare("SELECT data FROM checks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $stC->execute([$tenantId]);
+            while ($r = $stC->fetch(PDO::FETCH_ASSOC)) {
+                $d = json_decode($r['data'] ?? '{}', true);
+                if (!is_array($d) || !empty($d['deleted'])) continue;
+                $stStr = strtolower((string)($d['status'] ?? 'pending'));
+                if (in_array($stStr, ['collected','paid','cleared','bounced','returned','rejected','cancelled','محصل','مصروف','ملغي','مرتد','مرتجع'], true)) continue;
+                $amt = (float)($d['amount'] ?? 0);
+                $dir = strtolower((string)($d['type'] ?? $d['direction'] ?? 'in'));
+                if (in_array($dir, ['in','incoming','receivable','قبض','وارد'], true)) $chkIn += $amt;
+                else $chkOut += $amt;
+            }
+        } catch (Throwable $e) {}
+
         $autoMap = [
             '1101' => $sumBal($pdo, 'safes', $tenantId),
             '1102' => $sumBal($pdo, 'banks', $tenantId),
             '1103' => $sumBal($pdo, 'customers', $tenantId),
+            '1104' => round($chkIn, 2),
             '1105' => round($invVal, 2),
+            '1106' => round($pendInvVal, 2),
             '2101' => $sumBal($pdo, 'suppliers', $tenantId),
+            '2102' => round($chkOut, 2),
         ];
 
-        // Sales & Purchases live rollups (excluding preliminary/draft/GRN/deleted)
+        // Sales, Returns, Discounts, COGS & Output VAT live rollups
+        $outVat = 0.0; $inVat = 0.0;
         try {
             $stS = $pdo->prepare("SELECT data FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
             $stS->execute([$tenantId]);
-            $sTot = 0.0; $sRet = 0.0;
+            $sTot = 0.0; $sRet = 0.0; $sDisc = 0.0; $cogsTot = 0.0;
             while ($r = $stS->fetch(PDO::FETCH_ASSOC)) {
                 $d = json_decode($r['data'] ?? '{}', true);
-                if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+                if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['wasSplit']) || !empty($d['isGDN'])) continue;
                 $stStr = strtolower((string)($d['status'] ?? ''));
                 if (in_array($stStr, ['preliminary','draft','split','archived','cancelled'], true) || ($d['saleType'] ?? '') === 'preliminary') continue;
                 $cur = strtoupper((string)($d['currency'] ?? 'SDG'));
                 $rt = (float)($d['exchangeRate'] ?? 1);
+                $fx = ($cur !== 'SDG' && $rt > 1) ? $rt : 1.0;
                 $g = abs((float)($d['grandTotal'] ?? ($d['netTotal'] ?? ($d['total'] ?? 0))));
-                $sdg = ($cur !== 'SDG' && $rt > 1) ? ($g * $rt) : $g;
-                if (!empty($d['isReturn']) || $stStr === 'returned') $sRet += $sdg; else $sTot += $sdg;
+                $sdg = $g * $fx;
+                $isRet = !empty($d['isReturn']) || $stStr === 'returned' || strtolower((string)($d['type'] ?? '')) === 'return';
+                $sign = $isRet ? -1.0 : 1.0;
+                if ($isRet) $sRet += $sdg; else $sTot += $sdg;
+                $sDisc += ((float)($d['discount'] ?? $d['discountAmount'] ?? 0) * $fx) * $sign;
+                $outVat += ((float)($d['taxAmount'] ?? $d['vatAmount'] ?? $d['tax'] ?? 0) * $fx) * $sign;
+                foreach (($d['items'] ?? []) as $ln) {
+                    $q = (float)($ln['qty'] ?? $ln['quantity'] ?? 0) * ((float)($ln['factor'] ?? 1) ?: 1.0);
+                    $c = (float)($ln['costPrice'] ?? $ln['cost'] ?? 0);
+                    if ($c > 0) $c *= $fx;
+                    elseif (!empty($ln['itemId']) && isset($itemCostMap[(string)$ln['itemId']])) $c = $itemCostMap[(string)$ln['itemId']];
+                    $cogsTot += $sign * ($q * $c);
+                }
             }
             $autoMap['4101'] = round($sTot, 2);
             $autoMap['4102'] = round($sRet, 2);
+            $autoMap['4103'] = round(max(0.0, $sDisc), 2);
+            $autoMap['5101'] = round(max(0.0, $cogsTot), 2);
         } catch (Throwable $e) {}
 
+        // Purchases (excluding GRN, inventory adjustments, wasSplit, draft/cancelled)
         try {
             $stP = $pdo->prepare("SELECT data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
             $stP->execute([$tenantId]);
-            $pTot = 0.0;
+            $pTot = 0.0; $pRet = 0.0;
             while ($r = $stP->fetch(PDO::FETCH_ASSOC)) {
                 $d = json_decode($r['data'] ?? '{}', true);
-                if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN'])) continue;
+                if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN']) || !empty($d['isAdjustment']) || !empty($d['wasSplit'])) continue;
                 $stStr = strtolower((string)($d['status'] ?? ''));
                 if (in_array($stStr, ['preliminary','draft','split','archived','cancelled'], true)) continue;
+                $invNoU = strtoupper((string)($d['invoiceNo'] ?? $d['id'] ?? ''));
+                if (strpos($invNoU, 'GRN-') === 0 || strpos($invNoU, 'ADJ-') === 0) continue;
                 $cur = strtoupper((string)($d['currency'] ?? 'SDG'));
                 $rt = (float)($d['exchangeRate'] ?? 1);
+                $fx = ($cur !== 'SDG' && $rt > 1) ? $rt : 1.0;
                 $g = abs((float)($d['grandTotal'] ?? ($d['netTotal'] ?? ($d['total'] ?? 0))));
-                $sdg = ($cur !== 'SDG' && $rt > 1) ? ($g * $rt) : $g;
-                $pTot += (!empty($d['isReturn']) || $stStr === 'returned') ? -$sdg : $sdg;
+                $sdg = $g * $fx;
+                $isRet = !empty($d['isReturn']) || $stStr === 'returned' || strtolower((string)($d['type'] ?? '')) === 'return';
+                if ($isRet) { $pRet += $sdg; $inVat -= ((float)($d['taxAmount'] ?? $d['vatAmount'] ?? $d['tax'] ?? 0) * $fx); }
+                else { $pTot += $sdg; $inVat += ((float)($d['taxAmount'] ?? $d['vatAmount'] ?? $d['tax'] ?? 0) * $fx); }
             }
-            $autoMap['5102'] = round($pTot, 2);
+            $autoMap['5102'] = round($pTot - $pRet, 2);
+            $autoMap['2103'] = round(max(0.0, $outVat - $inVat), 2);
+        } catch (Throwable $e) {}
+
+        // GL rollups for Operating Expenses, Drawings & Equity (5103, 5104, 5201..5204, 3104)
+        try {
+            $stG = $pdo->prepare("SELECT data FROM gl_entries WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $stG->execute([$tenantId]);
+            $glAcc = ['5103'=>0.0,'5104'=>0.0,'5201'=>0.0,'5202'=>0.0,'5203'=>0.0,'5204'=>0.0,'3104'=>0.0];
+            while ($r = $stG->fetch(PDO::FETCH_ASSOC)) {
+                $d = json_decode($r['data'] ?? '{}', true);
+                if (!is_array($d) || !empty($d['deleted'])) continue;
+                $code = (string)($d['coaCode'] ?? '');
+                $dr = (float)($d['debit'] ?? 0); $cr = (float)($d['credit'] ?? 0);
+                if ($code !== '' && isset($glAcc[$code])) {
+                    $glAcc[$code] += ($dr - $cr);
+                } else {
+                    $txt = mb_strtolower((string)(($d['account'] ?? '') . ' ' . ($d['accountName'] ?? '')), 'UTF-8');
+                    if (mb_strpos($txt, 'مسحوبات') !== false || strpos($txt, 'drawings') !== false) $glAcc['3104'] += ($dr - $cr);
+                    elseif (mb_strpos($txt, 'ترحيل') !== false || mb_strpos($txt, 'شحن') !== false || mb_strpos($txt, 'عتالة') !== false) $glAcc['5103'] += ($dr - $cr);
+                    elseif (mb_strpos($txt, 'جرد') !== false || mb_strpos($txt, 'تلف') !== false) $glAcc['5104'] += ($dr - $cr);
+                    elseif (mb_strpos($txt, 'راتب') !== false || mb_strpos($txt, 'رواتب') !== false || mb_strpos($txt, 'أجور') !== false) $glAcc['5201'] += ($dr - $cr);
+                    elseif (mb_strpos($txt, 'إيجار') !== false || mb_strpos($txt, 'ايجار') !== false || mb_strpos($txt, 'كهرباء') !== false) $glAcc['5202'] += ($dr - $cr);
+                    elseif (mb_strpos($txt, 'عمولة') !== false || mb_strpos($txt, 'فروق عملة') !== false) $glAcc['5204'] += ($dr - $cr);
+                    elseif (strpos($txt, 'exp-') === 0 && strpos($txt, 'exp-purchases') === false && strpos($txt, 'exp-cogs') === false) $glAcc['5203'] += ($dr - $cr);
+                }
+            }
+            foreach ($glAcc as $gc => $gv) {
+                if (abs($gv) > 0.005) $autoMap[$gc] = round($gv, 2);
+            }
         } catch (Throwable $e) {}
 
         foreach ($accounts as &$a) {
@@ -172,14 +252,24 @@ if (!function_exists('getStandardChartOfAccounts')) {
             }
         }
         unset($a);
-        // Roll up parent groups automatically
+        // Roll up parent groups automatically — subtracting contra accounts (4102, 4103, 3104, 5102 contra returns, or opposite nature)
         foreach ($accounts as &$a) {
             if (!empty($a['isGroup'])) {
                 $p = (string)($a['code'] ?? '');
+                $parentNature = strtolower((string)($a['nature'] ?? ''));
                 $sum = 0.0;
                 foreach ($accounts as $child) {
                     if (empty($child['isGroup']) && strpos((string)($child['code'] ?? ''), $p) === 0) {
-                        $sum += (float)($child['currentBalance'] ?? 0);
+                        $cCode = (string)($child['code'] ?? '');
+                        $cNature = strtolower((string)($child['nature'] ?? ''));
+                        $cName = (string)($child['name'] ?? '');
+                        $val = (float)($child['currentBalance'] ?? 0);
+                        $isContra = ($parentNature !== '' && $cNature !== '' && $cNature !== $parentNature)
+                            || in_array($cCode, ['4102', '4103', '3104'], true)
+                            || ($cCode === '5102' && mb_strpos($cName, 'مردودات') !== false)
+                            || mb_strpos($cName, 'مردودات') !== false
+                            || mb_strpos($cName, 'مسحوبات') !== false;
+                        $sum += $isContra ? -$val : $val;
                     }
                 }
                 $a['currentBalance'] = round($sum, 2);

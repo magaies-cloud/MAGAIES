@@ -22,24 +22,20 @@ $monthly_outflows = [];
 $labels = [];
 
 $db_connected = false;
-$is_mock_data = false; // علامة البيانات التجريبية
+$is_mock_data = false;
+$tenant_usd_rate = 600.0;
 
-// دالة تحويل العملة للتدفقات النقدية الفعلية
-function convertCashflowAmount($amount, $txCurrency, $txRate, $selectedCurrency) {
-    if (empty($txCurrency)) $txCurrency = 'SDG';
-    if ($txCurrency === $selectedCurrency) {
-        return (float)$amount;
-    }
-    $usdToSdgRate = 600; // السعر القياسي الافتراضي للنظام
+// دالة تحويل العملة للتدفقات النقدية الفعلية (قسمة حقيقية على سعر الصرف عند التحويل لـ USD)
+function convertCashflowAmount($amount, $txCurrency, $txRate, $selectedCurrency, $defaultRate = 600.0) {
+    $txCur = strtoupper(trim((string)($txCurrency ?: 'SDG')));
+    $selCur = strtoupper(trim((string)($selectedCurrency ?: 'SDG')));
+    if ($txCur === 'ج.س') $txCur = 'SDG';
+    if ($selCur === 'ج.س') $selCur = 'SDG';
+    if ($txCur === $selCur) return (float)$amount;
     $rate = (float)$txRate;
-    if ($rate <= 0) {
-        $rate = $usdToSdgRate;
-    }
-    if ($txCurrency === 'USD' && $selectedCurrency === 'SDG') {
-        return (float)$amount * $rate;
-    } else if ($txCurrency === 'SDG' && $selectedCurrency === 'USD') {
-        return (float)$amount / $rate;
-    }
+    if ($rate <= 1.0) $rate = max(1.0, (float)$defaultRate);
+    if ($txCur === 'USD' && $selCur === 'SDG') return (float)$amount * $rate;
+    if ($txCur === 'SDG' && $selCur === 'USD') return (float)$amount / $rate;
     return (float)$amount;
 }
 
@@ -48,84 +44,125 @@ try {
     $pdo = getDBConnection();
     if (isset($pdo)) {
         $db_connected = true;
-        
+        $tid = (int)($GLOBAL_TENANT_ID ?? 0);
+        // Load real tenant USD exchange rate
+        try {
+            $fxSt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'currency_rate_usd', 'erp_rate_usd', 'erp_currency_rates_v1') ORDER BY updated_at DESC");
+            $fxSt->execute(['tenant_rate_' . $tid, 'tenant_' . $tid . '_erp_currency_rates_v1']);
+            foreach ($fxSt->fetchAll(PDO::FETCH_ASSOC) as $fr) {
+                $val = $fr['setting_value'] ?? '';
+                if (is_numeric($val) && (float)$val > 1) { $tenant_usd_rate = (float)$val; break; }
+                $dec = json_decode((string)$val, true);
+                if (is_array($dec) && (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate'] ?? 0) > 1) {
+                    $tenant_usd_rate = (float)($dec['USD'] ?? $dec['usd'] ?? $dec['rate']);
+                    break;
+                }
+            }
+        } catch (Throwable $eFx) {}
+
         // 1. حساب الرصيد النقدي الحالي (safes + banks)
-        $safes_stmt = $pdo->query("SELECT data FROM safes WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)");
-        while ($row = $safes_stmt->fetch()) {
-            $data = json_decode($row['data'], true);
-            if (!$data) continue;
-            $amt = (float)($data['currentBalance'] ?? ($data['balance'] ?? 0));
-            $curr = $data['currency'] ?? 'SDG';
-            $ex_rate = $data['exRate'] ?? ($data['rate'] ?? 1);
-            $current_cash += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
+        foreach (['safes', 'banks'] as $tb) {
+            $st = $pdo->prepare("SELECT data FROM `$tb` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $st->execute([$tid]);
+            while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
+                $data = json_decode($row['data'] ?? '', true);
+                if (!is_array($data) || !empty($data['deleted'])) continue;
+                $amt = (float)($data['currentBalance'] ?? ($data['balance'] ?? ($data['openingBalance'] ?? 0)));
+                $curr = $data['currency'] ?? 'SDG';
+                $ex_rate = (float)($data['exchangeRate'] ?? ($data['exRate'] ?? ($data['rate'] ?? 0)));
+                $current_cash += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency, $tenant_usd_rate);
+            }
         }
-        
-        $banks_stmt = $pdo->query("SELECT data FROM banks WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)");
-        while ($row = $banks_stmt->fetch()) {
-            $data = json_decode($row['data'], true);
-            if (!$data) continue;
-            $amt = (float)($data['currentBalance'] ?? ($data['balance'] ?? 0));
-            $curr = $data['currency'] ?? 'SDG';
-            $ex_rate = $data['exRate'] ?? ($data['rate'] ?? 1);
-            $current_cash += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
-        }
-        
-        // 2. تجميع التدفقات الداخلة (المبيعات + المقبوضات)
+
         $inflows = [];
-        // المبيعات
-        $sales_stmt = $pdo->query("SELECT date_val, data FROM sales_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        while ($row = $sales_stmt->fetch()) {
-            $date = date('Y-m', strtotime($row['date_val']));
-            if (!isset($inflows[$date])) $inflows[$date] = 0;
-            $d = json_decode($row['data'], true);
-            if (!$d) continue;
-            
-            $amt = (float)($d['totalAmount'] ?? ($d['grandTotal'] ?? ($d['total'] ?? 0)));
-            $curr = $d['currency'] ?? 'SDG';
-            $ex_rate = $d['exchangeRate'] ?? ($d['exRate'] ?? 1);
-            $inflows[$date] += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
-        }
-        // سندات القبض
-        $receipts_stmt = $pdo->query("SELECT date_val, data FROM single_receipts WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        while ($row = $receipts_stmt->fetch()) {
-            $date = date('Y-m', strtotime($row['date_val']));
-            if (!isset($inflows[$date])) $inflows[$date] = 0;
-            $d = json_decode($row['data'], true);
-            if (!$d) continue;
-            
-            $amt = (float)($d['amountLocal'] ?? ($d['amount'] ?? 0));
-            $curr = $d['currency'] ?? 'SDG';
-            $ex_rate = $d['rate'] ?? 1;
-            $inflows[$date] += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
-        }
-        
-        // 3. تجميع التدفقات الخارجة (المشتريات + المدفوعات)
         $outflows = [];
-        // المشتريات
-        $purchases_stmt = $pdo->query("SELECT date_val, data FROM purchase_invoices WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        while ($row = $purchases_stmt->fetch()) {
-            $date = date('Y-m', strtotime($row['date_val']));
-            if (!isset($outflows[$date])) $outflows[$date] = 0;
-            $d = json_decode($row['data'], true);
-            if (!$d) continue;
-            
-            $amt = (float)($d['totalAmount'] ?? ($d['grandTotal'] ?? ($d['total'] ?? 0)));
+        $addFlow = static function(array &$bucket, string $ym, float $amt): void {
+            if ($ym === '' || $amt == 0.0) return;
+            if (!isset($bucket[$ym])) $bucket[$ym] = 0.0;
+            $bucket[$ym] += $amt;
+        };
+
+        // 2. التحصيل الفعلي من المبيعات (فقط paidAmount / cashAmount + bankTransfers؛ استبعاد المبيعات الآجلة غير المحصلة والملغاة)
+        $sales_stmt = $pdo->prepare("SELECT date_val, data FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $sales_stmt->execute([$tid]);
+        while ($row = $sales_stmt->fetch(PDO::FETCH_ASSOC)) {
+            $d = json_decode($row['data'] ?? '', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['wasSplit']) || !empty($d['isGDN']) || !empty($d['linkedFinancialVoucherNo'])) continue;
+            $stStr = strtolower((string)($d['status'] ?? ''));
+            if (in_array($stStr, ['preliminary','draft','split','archived','cancelled','void'], true) || ($d['saleType'] ?? '') === 'preliminary') continue;
+            $rawDate = (string)($d['date'] ?? $row['date_val'] ?? '');
+            $ym = $rawDate ? date('Y-m', strtotime($rawDate)) : '';
+            $paid = (float)($d['paidAmount'] ?? 0);
+            if ($paid <= 0) {
+                $paid = (float)($d['cashAmount'] ?? 0);
+                foreach (($d['bankTransfers'] ?? []) as $bt) { if (is_array($bt)) $paid += (float)($bt['amount'] ?? 0); }
+            }
+            $pm = strtolower((string)($d['paymentMethod'] ?? $d['paymentType'] ?? ''));
+            if ($paid <= 0 && $pm !== 'credit' && $pm !== 'آجل' && $pm !== '') {
+                $paid = (float)($d['grandTotal'] ?? ($d['totalAmount'] ?? ($d['total'] ?? 0)));
+            }
+            if ($paid <= 0) continue;
             $curr = $d['currency'] ?? 'SDG';
-            $ex_rate = $d['exchangeRate'] ?? ($d['exRate'] ?? 1);
-            $outflows[$date] += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
+            $ex_rate = (float)($d['exchangeRate'] ?? ($d['exRate'] ?? 0));
+            $conv = convertCashflowAmount(abs($paid), $curr, $ex_rate, $selected_currency, $tenant_usd_rate);
+            $isRet = !empty($d['isReturn']) || $stStr === 'returned';
+            if ($isRet) $addFlow($outflows, $ym, $conv); else $addFlow($inflows, $ym, $conv);
         }
-        // سندات الصرف
-        $payments_stmt = $pdo->query("SELECT date_val, data FROM single_payments WHERE (is_deleted = 0 OR is_deleted IS NULL) AND tenant_id = '{$GLOBAL_TENANT_ID}'");
-        while ($row = $payments_stmt->fetch()) {
-            $date = date('Y-m', strtotime($row['date_val']));
-            if (!isset($outflows[$date])) $outflows[$date] = 0;
-            $d = json_decode($row['data'], true);
-            if (!$d) continue;
-            
-            $amt = (float)($d['amountLocal'] ?? ($d['amount'] ?? 0));
+
+        // 3. المدفوعات الفعلية من المشتريات (فقط paidAmount / cashAmount + bankTransfers؛ استبعاد المشتريات الآجلة والـ GRN والتسويات)
+        $purchases_stmt = $pdo->prepare("SELECT date_val, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $purchases_stmt->execute([$tid]);
+        while ($row = $purchases_stmt->fetch(PDO::FETCH_ASSOC)) {
+            $d = json_decode($row['data'] ?? '', true);
+            if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['isGRN']) || !empty($d['isAdjustment']) || !empty($d['wasSplit']) || !empty($d['linkedFinancialVoucherNo'])) continue;
+            $stStr = strtolower((string)($d['status'] ?? ''));
+            if (in_array($stStr, ['preliminary','draft','split','archived','cancelled','void'], true)) continue;
+            $rawDate = (string)($d['date'] ?? $row['date_val'] ?? '');
+            $ym = $rawDate ? date('Y-m', strtotime($rawDate)) : '';
+            $paid = (float)($d['paidAmount'] ?? 0);
+            if ($paid <= 0) {
+                $paid = (float)($d['cashAmount'] ?? 0);
+                foreach (($d['bankTransfers'] ?? []) as $bt) { if (is_array($bt)) $paid += (float)($bt['amount'] ?? 0); }
+            }
+            $pm = strtolower((string)($d['paymentMethod'] ?? $d['paymentType'] ?? ''));
+            if ($paid <= 0 && $pm !== 'credit' && $pm !== 'آجل' && $pm !== '') {
+                $paid = (float)($d['grandTotal'] ?? ($d['totalAmount'] ?? ($d['total'] ?? 0)));
+            }
+            if ($paid <= 0) continue;
             $curr = $d['currency'] ?? 'SDG';
-            $ex_rate = $d['rate'] ?? 1;
-            $outflows[$date] += convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
+            $ex_rate = (float)($d['exchangeRate'] ?? ($d['exRate'] ?? 0));
+            $conv = convertCashflowAmount(abs($paid), $curr, $ex_rate, $selected_currency, $tenant_usd_rate);
+            $isRet = !empty($d['isReturn']) || $stStr === 'returned';
+            if ($isRet) $addFlow($inflows, $ym, $conv); else $addFlow($outflows, $ym, $conv);
+        }
+
+        // 4. سندات القبض والصرف الفعلية (مفردة ومجمعة مع منع الازدواجية)
+        $seenV = [];
+        foreach (['single_receipts' => true, 'receipts' => true, 'single_payments' => false, 'payments' => false] as $vt => $isIn) {
+            try {
+                $stV = $pdo->prepare("SELECT date_val, data FROM `$vt` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stV->execute([$tid]);
+                while ($row = $stV->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode($row['data'] ?? '', true);
+                    if (!is_array($d) || !empty($d['deleted']) || !empty($d['isDeleted'])) continue;
+                    $vno = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
+                    if ($vno !== '' && isset($seenV[$vno])) continue;
+                    if ($vno !== '') $seenV[$vno] = true;
+                    $rawDate = (string)($d['date'] ?? $row['date_val'] ?? '');
+                    $ym = $rawDate ? date('Y-m', strtotime($rawDate)) : '';
+                    $curr = $d['currency'] ?? 'SDG';
+                    $ex_rate = (float)($d['exchangeRate'] ?? ($d['rate'] ?? 0));
+                    $rawLoc = (float)($d['amountLocal'] ?? 0);
+                    $amt = $rawLoc > 0 ? $rawLoc : (float)($d['amount'] ?? ($d['totalAmount'] ?? 0));
+                    if ($amt <= 0 && !empty($d['items']) && is_array($d['items'])) {
+                        foreach ($d['items'] as $it) $amt += (float)($it['amount'] ?? ((float)($it['cashAmount'] ?? 0) + (float)($it['bankAmount'] ?? 0)));
+                    }
+                    if ($amt <= 0) continue;
+                    $effCur = $rawLoc > 0 ? 'SDG' : $curr;
+                    $conv = convertCashflowAmount($amt, $effCur, $ex_rate, $selected_currency, $tenant_usd_rate);
+                    if ($isIn) $addFlow($inflows, $ym, $conv); else $addFlow($outflows, $ym, $conv);
+                }
+            } catch (Throwable $eV) {}
         }
         
         // تجهيز بيانات الرسم البياني
@@ -150,49 +187,42 @@ try {
         
         foreach ($all_months as $m) {
             $labels[] = date('M Y', strtotime($m . '-01'));
-            $monthly_inflows[] = $inflows[$m] ?? 0;
-            $monthly_outflows[] = $outflows[$m] ?? 0;
+            $monthly_inflows[] = round($inflows[$m] ?? 0, 2);
+            $monthly_outflows[] = round($outflows[$m] ?? 0, 2);
         }
         
         // --- حساب التحصيل والدفع القادم من الشيكات المعلقة الحقيقية (30 يوم) ---
         try {
-            $checks_stmt = $pdo->query("SELECT data FROM `checks` WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)");
-            while ($crow = $checks_stmt->fetch()) {
-                $cd = json_decode($crow['data'], true);
-                if (!$cd || ($cd['status'] ?? '') !== 'PENDING') continue;
-                $due = $cd['dueDate'] ?? ($cd['due_date'] ?? '');
+            $checks_stmt = $pdo->prepare("SELECT data FROM `checks` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $checks_stmt->execute([$tid]);
+            while ($crow = $checks_stmt->fetch(PDO::FETCH_ASSOC)) {
+                $cd = json_decode($crow['data'] ?? '', true);
+                if (!is_array($cd) || !empty($cd['deleted'])) continue;
+                $stC = strtolower(trim((string)($cd['status'] ?? 'pending')));
+                if (!in_array($stC, ['pending', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'], true)) continue;
+                $due = substr((string)($cd['dueDate'] ?? ($cd['due_date'] ?? '')), 0, 10);
                 if (!$due) continue;
-                // فقط الشيكات المعلقة خلال الـ 30 يوم القادمة
                 if ($due >= date('Y-m-d') && $due <= date('Y-m-d', strtotime('+30 days'))) {
                     $amt = (float)($cd['amount'] ?? 0);
                     $curr = $cd['currency'] ?? 'SDG';
-                    $ex_rate = $cd['rate'] ?? ($cd['exchangeRate'] ?? 1);
-                    $convertedAmt = convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency);
-                    if (($cd['type'] ?? '') === 'INBOUND') {
+                    $ex_rate = (float)($cd['rate'] ?? ($cd['exchangeRate'] ?? 0));
+                    $convertedAmt = convertCashflowAmount($amt, $curr, $ex_rate, $selected_currency, $tenant_usd_rate);
+                    $tpC = strtolower((string)($cd['type'] ?? $cd['direction'] ?? 'incoming'));
+                    if (in_array($tpC, ['inbound', 'incoming', 'in', 'receivable', 'وارد', 'قبض'], true)) {
                         $upcoming_collection += $convertedAmt;
                     } else {
                         $upcoming_payable += $convertedAmt;
                     }
                 }
             }
-        } catch (Exception $ex) {
-            // جدول الشيكات غير موجود
-        }
+        } catch (Exception $ex) {}
     }
-} catch (Exception $e) {
-    // خطأ أو الجداول غير مهيأة
-}
+} catch (Exception $e) {}
 
-// البديل في حال خلو قاعدة البيانات
-if ($current_cash == 0 && empty($labels)) {
-    $is_mock_data = false;
-    $current_cash = $rate * 45.5;
-    $upcoming_collection = $rate * 18.0;
-    $upcoming_payable = $rate * 12.5;
-    $labels = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو'];
-    $monthly_inflows = [$rate*30, $rate*35, $rate*28, $rate*40, $rate*48, $rate*42, $rate*45];
-    $monthly_outflows = [$rate*20, $rate*22, $rate*18, $rate*25, $rate*30, $rate*26, $rate*28];
-}
+// Zero-Demo Policy: Never inject mock data when tenant has no transactions — show real zeros!
+$current_cash = round($current_cash, 2);
+$upcoming_collection = round($upcoming_collection, 2);
+$upcoming_payable = round($upcoming_payable, 2);
 
 $projected_liquidity = $current_cash + $upcoming_collection - $upcoming_payable;
 $trend_inflow = count($monthly_inflows) > 1 ? (($monthly_inflows[count($monthly_inflows)-1] - $monthly_inflows[count($monthly_inflows)-2]) / ($monthly_inflows[count($monthly_inflows)-2] ?: 1)) * 100 : 0;

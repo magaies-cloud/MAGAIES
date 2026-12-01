@@ -27,18 +27,33 @@ function drFetchRows(PDO $pdo, string $tbl, $tid): array {
 
 $sales = drFetchRows($pdo, 'sales_invoices', $tid);
 $purchases = drFetchRows($pdo, 'purchase_invoices', $tid);
-$receipts = drFetchRows($pdo, 'receipts', $tid);
-$payments = drFetchRows($pdo, 'single_payments', $tid);
+$receipts = array_merge(drFetchRows($pdo, 'receipts', $tid), drFetchRows($pdo, 'single_receipts', $tid));
+$payments = array_merge(drFetchRows($pdo, 'payments', $tid), drFetchRows($pdo, 'single_payments', $tid));
+// Deduplicate receipts & payments by voucherNo/id
+$dedupByNo = static function(array $rows): array {
+    $seen = []; $out = [];
+    foreach ($rows as $r) {
+        $k = trim((string)($r['voucherNo'] ?? ($r['voucherNumber'] ?? ($r['id'] ?? ''))));
+        if ($k !== '' && isset($seen[$k])) continue;
+        if ($k !== '') $seen[$k] = true;
+        $out[] = $r;
+    }
+    return $out;
+};
+$receipts = $dedupByNo($receipts);
+$payments = $dedupByNo($payments);
 $glEntries = drFetchRows($pdo, 'gl_entries', $tid);
 $customers = drFetchRows($pdo, 'customers', $tid);
 $suppliers = drFetchRows($pdo, 'suppliers', $tid);
 $items = drFetchRows($pdo, 'items', $tid);
 
-// Build unified accounting movements stream from GL + Operational tables if GL is sparse
+// Build unified accounting movements stream from GL + Operational tables if GL is sparse (grouped by YYYY-MM!)
 $movements = [];
+$ymSet = [];
 foreach ($glEntries as $g) {
     $dt = substr((string)($g['date'] ?? $g['createdAt'] ?? date('Y-m-d')), 0, 10);
-    $m = max(1, min(12, (int)substr($dt, 5, 2) ?: (int)date('n')));
+    $ym = preg_match('/^\d{4}-\d{2}/', $dt) ? substr($dt, 0, 7) : date('Y-m');
+    $ymSet[$ym] = true;
     $dr = (float)($g['debit'] ?? 0);
     $cr = (float)($g['credit'] ?? 0);
     $acc = (string)($g['accountName'] ?? $g['account'] ?? 'حساب عام');
@@ -49,54 +64,69 @@ foreach ($glEntries as $g) {
     elseif (strpos($low, 'مشتريات') !== false || strpos($low, 'تكلفة') !== false || strpos($low, 'مصروف') !== false || strpos($low, 'exp-') !== false) $cat = 'expense';
     elseif (strpos($low, 'مورد') !== false || strpos($low, 'دائن') !== false) $cat = 'liability';
     elseif (strpos($low, 'رأس المال') !== false || strpos($low, 'ملكية') !== false) $cat = 'equity';
-    $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$g['ref']??$g['voucherNo']??'-','acc'=>$acc,'cat'=>$cat,'center'=>$cc,'dr'=>$dr,'cr'=>$cr,'source'=>'قيد أستاذ'];
+    $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$g['ref']??$g['voucherNo']??'-','acc'=>$acc,'cat'=>$cat,'center'=>$cc,'dr'=>$dr,'cr'=>$cr,'source'=>'قيد أستاذ'];
 }
 
 if (empty($movements)) {
     foreach ($sales as $s) {
+        if (!empty($s['isGDN']) || !empty($s['wasSplit']) || in_array(strtolower((string)($s['status'] ?? '')), ['draft','preliminary','cancelled'], true)) continue;
         $dt = substr((string)($s['date'] ?? date('Y-m-d')), 0, 10);
-        $m = max(1, min(12, (int)substr($dt, 5, 2) ?: (int)date('n')));
+        $ym = preg_match('/^\d{4}-\d{2}/', $dt) ? substr($dt, 0, 7) : date('Y-m');
+        $ymSet[$ym] = true;
         $amt = (float)($s['grandTotal'] ?? $s['totalAmount'] ?? $s['total'] ?? 0);
         $cc = (string)($s['warehouseName'] ?? $s['deliveredWarehouseName'] ?? 'المخزن الرئيسي');
-        $ref = (string)($s['invoiceNumber'] ?? $s['number'] ?? 'SALE');
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'مدينو العملاء - '.($s['customerName']??'عميل'),'cat'=>'asset','center'=>$cc,'dr'=>$amt,'cr'=>0,'source'=>'مبيعات'];
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'إيراد المبيعات','cat'=>'revenue','center'=>$cc,'dr'=>0,'cr'=>$amt,'source'=>'مبيعات'];
+        $ref = (string)($s['invoiceNumber'] ?? $s['invoiceNo'] ?? $s['number'] ?? 'SALE');
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'مدينو العملاء - '.($s['customerName']??'عميل'),'cat'=>'asset','center'=>$cc,'dr'=>$amt,'cr'=>0,'source'=>'مبيعات'];
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'إيراد المبيعات','cat'=>'revenue','center'=>$cc,'dr'=>0,'cr'=>$amt,'source'=>'مبيعات'];
     }
     foreach ($purchases as $p) {
+        if (!empty($p['isGRN']) || !empty($p['isAdjustment']) || !empty($p['wasSplit']) || in_array(strtolower((string)($p['status'] ?? '')), ['draft','preliminary','cancelled'], true)) continue;
         $dt = substr((string)($p['date'] ?? date('Y-m-d')), 0, 10);
-        $m = max(1, min(12, (int)substr($dt, 5, 2) ?: (int)date('n')));
+        $ym = preg_match('/^\d{4}-\d{2}/', $dt) ? substr($dt, 0, 7) : date('Y-m');
+        $ymSet[$ym] = true;
         $amt = (float)($p['grandTotal'] ?? $p['totalAmount'] ?? $p['total'] ?? 0);
         $cc = (string)($p['warehouseName'] ?? 'المخزن الرئيسي');
-        $ref = (string)($p['invoiceNumber'] ?? $p['number'] ?? 'PUR');
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'المشتريات وتكلفة المخزون','cat'=>'expense','center'=>$cc,'dr'=>$amt,'cr'=>0,'source'=>'مشتريات'];
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'دائنو الموردين - '.($p['supplierName']??'مورد'),'cat'=>'liability','center'=>$cc,'dr'=>0,'cr'=>$amt,'source'=>'مشتريات'];
+        $ref = (string)($p['invoiceNumber'] ?? $p['invoiceNo'] ?? $p['number'] ?? 'PUR');
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'المشتريات وتكلفة المخزون','cat'=>'expense','center'=>$cc,'dr'=>$amt,'cr'=>0,'source'=>'مشتريات'];
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'دائنو الموردين - '.($p['supplierName']??'مورد'),'cat'=>'liability','center'=>$cc,'dr'=>0,'cr'=>$amt,'source'=>'مشتريات'];
     }
     foreach ($receipts as $r) {
         $dt = substr((string)($r['date'] ?? date('Y-m-d')), 0, 10);
-        $m = max(1, min(12, (int)substr($dt, 5, 2) ?: (int)date('n')));
-        $amt = (float)($r['amount'] ?? $r['total'] ?? 0);
-        $ref = (string)($r['voucherNumber'] ?? $r['number'] ?? 'RV');
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'الخزينة والبنوك','cat'=>'asset','center'=>'المركز المالي','dr'=>$amt,'cr'=>0,'source'=>'سند قبض'];
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'مدينو العملاء','cat'=>'asset','center'=>'المركز المالي','dr'=>0,'cr'=>$amt,'source'=>'سند قبض'];
+        $ym = preg_match('/^\d{4}-\d{2}/', $dt) ? substr($dt, 0, 7) : date('Y-m');
+        $ymSet[$ym] = true;
+        $amt = (float)($r['amountLocal'] ?? $r['amount'] ?? $r['totalAmount'] ?? $r['total'] ?? 0);
+        $ref = (string)($r['voucherNo'] ?? $r['voucherNumber'] ?? $r['number'] ?? 'RV');
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'الخزينة والبنوك','cat'=>'asset','center'=>'المركز المالي','dr'=>$amt,'cr'=>0,'source'=>'سند قبض'];
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'مدينو العملاء','cat'=>'asset','center'=>'المركز المالي','dr'=>0,'cr'=>$amt,'source'=>'سند قبض'];
     }
     foreach ($payments as $py) {
         $dt = substr((string)($py['date'] ?? date('Y-m-d')), 0, 10);
-        $m = max(1, min(12, (int)substr($dt, 5, 2) ?: (int)date('n')));
-        $amt = (float)($py['amount'] ?? $py['total'] ?? 0);
-        $ref = (string)($py['voucherNumber'] ?? $py['number'] ?? 'PV');
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'دائنو الموردين / مصروفات','cat'=>'liability','center'=>'المركز المالي','dr'=>$amt,'cr'=>0,'source'=>'سند صرف'];
-        $movements[] = ['date'=>$dt,'month'=>$m,'ref'=>$ref,'acc'=>'الخزينة والبنوك','cat'=>'asset','center'=>'المركز المالي','dr'=>0,'cr'=>$amt,'source'=>'سند صرف'];
+        $ym = preg_match('/^\d{4}-\d{2}/', $dt) ? substr($dt, 0, 7) : date('Y-m');
+        $ymSet[$ym] = true;
+        $amt = (float)($py['amountLocal'] ?? $py['amount'] ?? $py['totalAmount'] ?? $py['total'] ?? 0);
+        $ref = (string)($py['voucherNo'] ?? $py['voucherNumber'] ?? $py['number'] ?? 'PV');
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'دائنو الموردين / مصروفات','cat'=>'liability','center'=>'المركز المالي','dr'=>$amt,'cr'=>0,'source'=>'سند صرف'];
+        $movements[] = ['date'=>$dt,'ym'=>$ym,'ref'=>$ref,'acc'=>'الخزينة والبنوك','cat'=>'asset','center'=>'المركز المالي','dr'=>0,'cr'=>$amt,'source'=>'سند صرف'];
     }
 }
 
-$monthNames = [1=>'يناير',2=>'فبراير',3=>'مارس',4=>'أبريل',5=>'مايو',6=>'يونيو',7=>'يوليو',8=>'أغسطس',9=>'سبتمبر',10=>'أكتوبر',11=>'نوفمبر',12=>'ديسمبر'];
+$arMonthNames = ['01'=>'يناير','02'=>'فبراير','03'=>'مارس','04'=>'أبريل','05'=>'مايو','06'=>'يونيو','07'=>'يوليو','08'=>'أغسطس','09'=>'سبتمبر','10'=>'أكتوبر','11'=>'نوفمبر','12'=>'ديسمبر'];
+if (empty($ymSet)) $ymSet[date('Y-m')] = true;
+$ymKeys = array_keys($ymSet);
+sort($ymKeys);
+$ymKeys = array_slice($ymKeys, -12);
+$monthNames = [];
+foreach ($ymKeys as $ymk) {
+    $parts = explode('-', $ymk);
+    $monthNames[$ymk] = ($arMonthNames[$parts[1] ?? '01'] ?? $parts[1]) . ' ' . ($parts[0] ?? '');
+}
 $centersSet = [];
 foreach ($movements as $mv) { $centersSet[$mv['center']] = true; }
 if (empty($centersSet)) $centersSet['المركز الرئيسي'] = true;
 $columns = ($axis === 'centers') ? array_keys($centersSet) : $monthNames;
 
-// Helper to get bucket key
-function drColKey(array $mv, string $axis) { return $axis === 'centers' ? $mv['center'] : (int)$mv['month']; }
+// Helper to get bucket key (YYYY-MM instead of month-number only!)
+function drColKey(array $mv, string $axis) { return $axis === 'centers' ? $mv['center'] : (string)($mv['ym'] ?? date('Y-m')); }
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -308,10 +338,16 @@ function drColKey(array $mv, string $axis) { return $axis === 'centers' ? $mv['c
                 </tr>
             </thead>
             <tbody>
-                <?php $colTotals = []; $grandDr = 0; $grandCr = 0; $grandNet = 0;
+                <?php
+                $colTotals = []; $catColTotals = ['asset'=>[], 'liability'=>[], 'equity'=>[], 'revenue'=>[], 'expense'=>[]];
+                $grandDr = 0; $grandCr = 0; $grandNet = 0;
+                $catGrand = ['asset'=>0.0, 'liability'=>0.0, 'equity'=>0.0, 'revenue'=>0.0, 'expense'=>0.0];
                 foreach ($matrix as $accName => $data):
                     $rowSum = array_sum($data['buckets']);
-                    $grandDr += $data['dr']; $grandCr += $data['cr']; $grandNet += $rowSum;
+                    $cKey = $data['cat'] ?? 'asset';
+                    $grandDr += $data['dr']; $grandCr += $data['cr'];
+                    $catGrand[$cKey] = ($catGrand[$cKey] ?? 0.0) + $rowSum;
+                    $grandNet += ($activeType === 'income') ? ($cKey === 'revenue' ? $rowSum : -$rowSum) : $rowSum;
                 ?>
                 <tr>
                     <td><?= htmlspecialchars($accName) ?></td>
@@ -319,18 +355,40 @@ function drColKey(array $mv, string $axis) { return $axis === 'centers' ? $mv['c
                         <td class="num"><?= number_format($data['dr'], 2) ?></td>
                         <td class="num"><?= number_format($data['cr'], 2) ?></td>
                     <?php endif; ?>
-                    <?php foreach ($cols as $ck => $cLabel): $v = $data['buckets'][$ck] ?? 0.0; $colTotals[$ck] = ($colTotals[$ck] ?? 0.0) + $v; ?>
+                    <?php foreach ($cols as $ck => $cLabel):
+                        $v = $data['buckets'][$ck] ?? 0.0;
+                        $catColTotals[$cKey][$ck] = ($catColTotals[$cKey][$ck] ?? 0.0) + $v;
+                        $colTotals[$ck] = ($colTotals[$ck] ?? 0.0) + (($activeType === 'income' && $cKey === 'expense') ? -$v : $v);
+                    ?>
                         <td class="num"><?= $v != 0 ? number_format($v, 2) : '0.00' ?></td>
                     <?php endforeach; ?>
                     <td class="num" style="font-weight:900; color:#38bdf8;"><?= number_format($rowSum, 2) ?></td>
                 </tr>
                 <?php endforeach; ?>
+                <?php if ($activeType === 'balance_sheet'): ?>
+                <tr class="dr-tot" style="background:rgba(56,189,248,0.16);">
+                    <td>إجمالي الأصول (Assets)</td>
+                    <?php foreach ($cols as $ck => $cLabel): ?><td class="num"><?= number_format($catColTotals['asset'][$ck] ?? 0, 2) ?></td><?php endforeach; ?>
+                    <td class="num"><?= number_format($catGrand['asset'], 2) ?></td>
+                </tr>
+                <tr class="dr-tot" style="background:rgba(244,63,94,0.16);">
+                    <td>إجمالي الالتزامات والخصوم (Liabilities)</td>
+                    <?php foreach ($cols as $ck => $cLabel): ?><td class="num"><?= number_format($catColTotals['liability'][$ck] ?? 0, 2) ?></td><?php endforeach; ?>
+                    <td class="num"><?= number_format($catGrand['liability'], 2) ?></td>
+                </tr>
+                <tr class="dr-tot" style="background:rgba(16,185,129,0.16);">
+                    <td>إجمالي حقوق الملكية (Equity)</td>
+                    <?php foreach ($cols as $ck => $cLabel): ?><td class="num"><?= number_format($catColTotals['equity'][$ck] ?? 0, 2) ?></td><?php endforeach; ?>
+                    <td class="num"><?= number_format($catGrand['equity'], 2) ?></td>
+                </tr>
+                <?php else: ?>
                 <tr class="dr-tot">
-                    <td>المجموع التوزيعي الموحد</td>
+                    <td><?= $activeType === 'income' ? 'صافي الربح / (الخسارة) التوزيعي' : 'المجموع التوزيعي الموحد' ?></td>
                     <?php if ($activeType === 'trial_balance'): ?><td class="num"><?= number_format($grandDr, 2) ?></td><td class="num"><?= number_format($grandCr, 2) ?></td><?php endif; ?>
                     <?php foreach ($cols as $ck => $cLabel): ?><td class="num"><?= number_format($colTotals[$ck] ?? 0, 2) ?></td><?php endforeach; ?>
                     <td class="num"><?= number_format($grandNet, 2) ?></td>
                 </tr>
+                <?php endif; ?>
             </tbody>
         </table>
     <?php endif; ?>

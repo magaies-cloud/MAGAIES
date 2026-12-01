@@ -22,10 +22,38 @@
             this.injectCSS();
         },
 
+        resolveTenantId: function() {
+            try {
+                if (window.CURRENT_TENANT_ID) return String(window.CURRENT_TENANT_ID).trim();
+                const u = JSON.parse(localStorage.getItem('user') || '{}');
+                if (u && (u.tenant_id || u.tenantId)) return String(u.tenant_id || u.tenantId).trim();
+                const s = localStorage.getItem('currentTenantId') || localStorage.getItem('tenant_id') || localStorage.getItem('erp_tenant_id') || sessionStorage.getItem('tenant_id') || '';
+                if (s) return String(s).trim();
+                const m = document.cookie.match(/(?:^|;\s*)tenant_id=([^;]+)/);
+                if (m && m[1]) return decodeURIComponent(m[1]).trim();
+            } catch (e) {}
+            return '';
+        },
+
+        tenantKey: function(baseKey) {
+            if (typeof window.getTenantKey === 'function') return window.getTenantKey(baseKey);
+            const tid = this.resolveTenantId();
+            return tid ? ('tenant_' + tid + '_' + baseKey) : baseKey;
+        },
+
+        getTenantLS: function(baseKey, fallbackStr) {
+            const v = localStorage.getItem(this.tenantKey(baseKey));
+            return v !== null ? v : (fallbackStr !== undefined ? fallbackStr : null);
+        },
+
+        setTenantLS: function(baseKey, valStr) {
+            localStorage.setItem(this.tenantKey(baseKey), valStr);
+        },
+
         loadRules: function() {
             const self = this;
             try {
-                const cached = localStorage.getItem('erp_alert_rules_cache_v8');
+                const cached = self.getTenantLS('erp_alert_rules_cache_v8');
                 if (cached) {
                     const parsed = JSON.parse(cached);
                     parsed.forEach(r => { self.rules[r.rule_key] = r; });
@@ -40,7 +68,7 @@
                     data.rules.forEach(r => {
                         self.rules[r.rule_key] = r;
                     });
-                    localStorage.setItem('erp_alert_rules_cache_v8', JSON.stringify(data.rules));
+                    self.setTenantLS('erp_alert_rules_cache_v8', JSON.stringify(data.rules));
                     self.isLoaded = true;
                 }
             })
@@ -297,14 +325,14 @@
         computeUniversalLiveRisks: function() {
             const risks = [];
             try {
-                const items = JSON.parse(localStorage.getItem('erp_items_v1') || '[]').filter(i => i && !i.deleted);
+                const items = JSON.parse(this.getTenantLS('erp_items_v1', '[]') || '[]').filter(i => i && !i.deleted);
                 let negStock = 0, zeroStock = 0, belowCost = 0;
                 items.forEach(it => {
                     let q = 0;
                     if (typeof it.stock === 'object' && it.stock !== null) {
-                        q = Object.values(it.stock).reduce((a, b) => a + (parseFloat(b) || 0), 0);
+                        q = Object.entries(it.stock).reduce((a, [k, b]) => k === 'PENDING_RECEIPT' ? a : a + (parseFloat(b) || 0), 0);
                     } else {
-                        q = parseFloat(it.stock ?? it.quantity ?? it.stockQuantity ?? it.openingQty ?? 0) || 0;
+                        q = parseFloat(it.currentStock ?? it.stock ?? it.quantity ?? it.stockQuantity ?? it.openingQty ?? 0) || 0;
                     }
                     const cost = parseFloat(it.costPrice ?? it.avgCost ?? it.purchasePrice ?? it.cost ?? 0) || 0;
                     const price = parseFloat(it.sellingPrice ?? it.price ?? 0) || 0;
@@ -316,12 +344,12 @@
                 if (belowCost > 0) risks.push({ sev: 'RED', msg: `🚨 يوجد (${belowCost}) صنف سعر بيعه أقل أو يساوي التكلفة`, href: 'master-data.php?tab=items' });
                 if (zeroStock > 0) risks.push({ sev: 'YELLOW', msg: `⚠️ يوجد (${zeroStock}) صنف نافد (رصيد 0) في المخازن`, href: 'inventory-report.php' });
 
-                const p1 = JSON.parse(localStorage.getItem('erp_purchases_v1') || '[]');
-                const p2 = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
+                const p1 = JSON.parse(this.getTenantLS('erp_purchases_v1', '[]') || '[]');
+                const p2 = JSON.parse(this.getTenantLS('erp_purchase_invoices_v1', '[]') || '[]');
                 const unrec = [...p1, ...p2].filter(p => p && !p.deleted && p.status === 'PENDING_RECEIPT');
                 if (unrec.length > 0) risks.push({ sev: 'YELLOW', msg: `🚛 يوجد (${unrec.length}) فاتورة مشتريات بانتظار الاستلام المخزني (GRN)`, href: 'smart-logistics.php?mode=purchases' });
 
-                const custs = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]').filter(c => c && !c.deleted);
+                const custs = JSON.parse(this.getTenantLS('erp_customers_v1', '[]') || '[]').filter(c => c && !c.deleted);
                 let overLim = 0;
                 custs.forEach(c => {
                     const b = parseFloat(c.currentBalance ?? c.balance ?? 0) || 0;
@@ -330,7 +358,7 @@
                 });
                 if (overLim > 0) risks.push({ sev: 'RED', msg: `🚨 يوجد (${overLim}) عميل تجاوزوا السقف الائتماني المسموح`, href: 'credit_limits_dashboard.php' });
 
-                const chks = JSON.parse(localStorage.getItem('erp_checks_v1') || '[]').filter(c => c && !c.deleted);
+                const chks = JSON.parse(this.getTenantLS('erp_checks_v1', '[]') || '[]').filter(c => c && !c.deleted);
                 const today = new Date().toISOString().slice(0, 10);
                 let bounced = 0, overdue = 0;
                 chks.forEach(c => {

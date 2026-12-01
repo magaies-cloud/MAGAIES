@@ -115,11 +115,22 @@ function runLiveForensicAnomalyScan(PDO $pdo, int $tid): array {
         $st->execute([$tid]);
         while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($row['data'] ?? '', true);
-            if (!is_array($d)) continue;
-            $qty = (float)($d['quantity'] ?? $d['stock'] ?? 0);
+            if (!is_array($d) || !empty($d['deleted'])) continue;
+            $hasNegativeWh = false;
+            if (isset($d['stock']) && is_array($d['stock'])) {
+                $qty = 0.0;
+                foreach ($d['stock'] as $whKey => $whVal) {
+                    if ((string)$whKey === 'PENDING_RECEIPT') continue;
+                    $v = (float)$whVal;
+                    if ($v < -0.001) $hasNegativeWh = true;
+                    $qty += $v;
+                }
+            } else {
+                $qty = (float)($d['currentStock'] ?? $d['quantity'] ?? $d['stock'] ?? 0);
+            }
             $cost = (float)($d['costPrice'] ?? $d['cost_price'] ?? $d['buyPrice'] ?? 0);
             $sell = (float)($d['sellPrice'] ?? $d['price'] ?? 0);
-            if ($qty < -0.001) $metrics['negative_stock_items']++;
+            if ($qty < -0.001 || $hasNegativeWh) $metrics['negative_stock_items']++;
             if ($cost > 0 && $sell > 0 && $sell < $cost) $metrics['below_cost_items']++;
         }
     } catch (Throwable $e) {}
@@ -146,8 +157,8 @@ function runLiveForensicAnomalyScan(PDO $pdo, int $tid): array {
         $st->execute([$tid]);
         while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($row['data'] ?? '', true);
-            if (!is_array($d)) continue;
-            $bal = (float)($d['balance'] ?? 0);
+            if (!is_array($d) || !empty($d['deleted'])) continue;
+            $bal = (float)($d['currentBalance'] ?? $d['balance'] ?? 0);
             $lim = (float)($d['creditLimit'] ?? $d['credit_limit'] ?? 0);
             if ($lim > 0 && $bal > $lim) $metrics['credit_breaches']++;
         }
@@ -374,12 +385,12 @@ function executeOwnerApprovedProposal(PDO $pdo, int $tid, array $proposal): stri
         } catch (Throwable $e) {}
     }
 
-    // Activate persistent sovereign policy flag in global_settings for this tenant
+    // Activate persistent sovereign policy flag in global_settings (setting_key, setting_value)
     try {
-        $policyKey = 'sovereign_policy_' . strtolower($code);
-        $st = $pdo->prepare("INSERT INTO global_settings (tenant_id, setting_key, setting_value) VALUES (?, ?, 'ACTIVE_BY_OWNER')
+        $policyKey = 'tenant_' . $tid . '_guardian_prop_' . $code;
+        $st = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, 'ACTIVE_BY_OWNER')
             ON DUPLICATE KEY UPDATE setting_value = 'ACTIVE_BY_OWNER'");
-        $st->execute([$tid, $policyKey]);
+        $st->execute([$policyKey]);
     } catch (Throwable $e) {}
 
     // Execute targeted safe automated healing actions

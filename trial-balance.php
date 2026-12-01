@@ -196,7 +196,7 @@ $page_title = 'ميزان المراجعة'; ?>
             <!-- Injected by JS -->
         </div>
 
-        <div class="data-panel" style="margin-top: 30px;">
+        <div class="data-panel" id="report-table-wrap" style="margin-top: 30px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                 <h3 style="margin:0; color:#fff; font-size: 1.4rem;">🧾 تفصيل الأرصدة حسب الحسابات</h3>
             </div>
@@ -315,6 +315,23 @@ $page_title = 'ميزان المراجعة'; ?>
                 const op = (dr > 0 || cr > 0) ? (cr - dr) : (Number(s.openingBalance ?? s.opening_balance ?? 0) || 0);
                 if (op !== 0) addOpening('supp-', s, op < 0 ? Math.abs(op) : 0, op > 0 ? op : 0);
             });
+            // Include Opening Inventory Value of items in opening trial balance reconciliation
+            const itemsList = readMaster('erp_items_v1');
+            let openingInventoryVal = 0;
+            itemsList.forEach(it => {
+                const opVal = Number(it.openingValue ?? it.opening_value ?? 0) || 0;
+                if (opVal > 0) {
+                    openingInventoryVal += opVal;
+                } else {
+                    const opQty = Number(it.openingQty ?? it.openingStock ?? it.openingBalance ?? 0) || 0;
+                    const cost = Number(it.costPrice ?? it.cost ?? it.purchasePrice ?? 0) || 0;
+                    if (opQty > 0 && cost > 0) openingInventoryVal += (opQty * cost);
+                }
+            });
+            if (openingInventoryVal > 0.005) {
+                addAcc('act-inventory', builtinNames['act-inventory'], openingInventoryVal, 0);
+                netOpeningDrMinusCr += openingInventoryVal;
+            }
             if (Math.abs(netOpeningDrMinusCr) > 0.005) {
                 addAcc('eq-opening-balance', builtinNames['eq-opening-balance'], netOpeningDrMinusCr < 0 ? Math.abs(netOpeningDrMinusCr) : 0, netOpeningDrMinusCr > 0 ? netOpeningDrMinusCr : 0);
             }

@@ -33,16 +33,24 @@
         { code: '5203', parent: '5',  cls: 'expense',   nature: 'debit',  name: 'مصروفات إدارية وعمومية ونثرية',    re: /^(exp-|مصروف|مصاريف|نثرية|إدارية)/i }
     ];
 
-    function getTree() {
+    function readTenantList(baseKey) {
         try {
-            const arr = JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]');
-            return Array.isArray(arr) ? arr.filter(a => a && !a.deleted) : [];
+            const tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey(baseKey) : null;
+            const raw = (tk && localStorage.getItem(tk) !== null) ? localStorage.getItem(tk) : (localStorage.getItem(baseKey) || '[]');
+            const arr = JSON.parse(raw);
+            return Array.isArray(arr) ? arr.filter(a => a && !a.deleted && !a.isDeleted) : [];
         } catch(e) { return []; }
+    }
+
+    function getTree() {
+        return readTenantList('erp_accounts_v1');
     }
 
     function resolveAccount(accId, accName, docType) {
         const sId = String(accId || '').trim();
         const sNm = String(accName || '').trim();
+        const sIdLow = sId.toLowerCase();
+        const sNmLow = sNm.toLowerCase();
         // 1. Direct match against saved Chart of Accounts (by id, code, or exact name)
         const tree = getTree();
         const direct = tree.find(a =>
@@ -57,6 +65,24 @@
             if ((sId && r.re.test(sId)) || (sNm && r.re.test(sNm))) {
                 return { code: r.code, parent: r.parent, cls: r.cls, nature: r.nature, name: r.name };
             }
+        }
+        // 2.5 Match against real Customers (1103), Suppliers (2101), Safes (1101), Banks (1102) before falling back to 5203
+        const matchList = (list) => list.some(e => {
+            const eid = String(e.id || '').trim().toLowerCase();
+            const enm = String(e.name || e.bankName || e.safeName || '').trim().toLowerCase();
+            return (sIdLow && (eid === sIdLow || enm === sIdLow)) || (sNmLow && (eid === sNmLow || enm === sNmLow));
+        });
+        if (matchList(readTenantList('erp_customers_v1'))) {
+            return { code: '1103', parent: '11', cls: 'asset', nature: 'debit', name: 'ذمم العملاء (المدينون)' };
+        }
+        if (matchList(readTenantList('erp_suppliers_v1'))) {
+            return { code: '2101', parent: '21', cls: 'liability', nature: 'credit', name: 'ذمم الموردين (الدائنون)' };
+        }
+        if (matchList([...readTenantList('erp_safes_v1'), ...readTenantList('erp_vaults_v1')])) {
+            return { code: '1101', parent: '11', cls: 'asset', nature: 'debit', name: 'النقدية بالخزائن' };
+        }
+        if (matchList(readTenantList('erp_banks_v1'))) {
+            return { code: '1102', parent: '11', cls: 'asset', nature: 'debit', name: 'النقدية بالبنوك' };
         }
         // 3. Fallback by document type
         const dt = String(docType || '').toLowerCase();

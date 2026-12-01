@@ -375,6 +375,89 @@ function proxyWhatsAppRequestToCloud($endpoint, $queryParams, $method, $rawInput
     ];
 }
 
+// Helper: Verify caller identity for semi-public gateway endpoints (SMTP, WA proxy/tenant)
+if (!function_exists('resolveAuthenticatedGatewayUser')) {
+    function resolveAuthenticatedGatewayUser(PDO $pdo): ?array {
+        $authHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if ($authHdr === '' && function_exists('apache_request_headers')) {
+            $hdrs = @apache_request_headers();
+            $authHdr = is_array($hdrs) ? ($hdrs['Authorization'] ?? ($hdrs['authorization'] ?? '')) : '';
+        }
+        $tok = '';
+        if (preg_match('/Bearer\s+(\S+)/i', $authHdr, $m)) $tok = trim($m[1]);
+        elseif (!empty($_SERVER['HTTP_X_AUTH_TOKEN'])) $tok = trim((string)$_SERVER['HTTP_X_AUTH_TOKEN']);
+        elseif (!empty($_COOKIE['saas_token'])) $tok = trim((string)$_COOKIE['saas_token']);
+        elseif (!empty($_COOKIE['authToken'])) $tok = trim((string)$_COOKIE['authToken']);
+        elseif (!empty($_COOKIE['mg_device_auth'])) $tok = trim((string)$_COOKIE['mg_device_auth']);
+        elseif (!empty($_GET['token'])) $tok = trim((string)$_GET['token']);
+
+        $saasSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
+        if ($tok !== '' && hash_equals((string)$saasSec, (string)$tok)) {
+            $reqTid = (int)($_GET['tenant_id'] ?? ($_POST['tenant_id'] ?? ($_SERVER['HTTP_X_TENANT_ID'] ?? 0)));
+            return ['tenant_id' => $reqTid, 'user_id' => 0, 'role' => 'superadmin', 'is_admin' => true, 'is_saas_admin' => true];
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && !empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET']) && hash_equals((string)$saasSec, (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET'])) {
+            $reqTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? 0));
+            return ['tenant_id' => $reqTid, 'user_id' => 0, 'role' => 'admin', 'is_admin' => true, 'is_saas_admin' => false];
+        }
+
+        $activeClause = "(status IS NULL OR LOWER(status) NOT IN ('suspended','inactive','disabled','blocked','deleted')) AND (is_deleted = 0 OR is_deleted IS NULL)";
+        if ($tok !== '' && strpos($tok, 'MGD1.') === 0) {
+            $parts = explode('.', $tok);
+            if (count($parts) === 3) {
+                $hmacKey = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+                $sigOk = hash_equals(hash_hmac('sha256', $parts[1], $hmacKey), $parts[2]);
+                if (!$sigOk && function_exists('magaiees_offline_token_hmac_secret')) {
+                    $sigOk = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);
+                }
+                if ($sigOk) {
+                    $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/'), true) ?: '', true);
+                    $tid = is_array($dec) ? (int)($dec['t'] ?? ($dec['tid'] ?? 0)) : 0;
+                    $uid = is_array($dec) ? (int)($dec['u'] ?? ($dec['uid'] ?? 0)) : 0;
+                    $role = is_array($dec) ? strtolower(trim((string)($dec['r'] ?? ($dec['role'] ?? 'user')))) : 'user';
+                    if ($tid > 0 && (empty($dec['exp']) || (int)$dec['exp'] >= time())) {
+                        if ($uid > 0) {
+                            try {
+                                $st = $pdo->prepare("SELECT id, role, status, is_deleted FROM users WHERE id = ? AND tenant_id = ? LIMIT 1");
+                                $st->execute([$uid, $tid]);
+                                $u = $st->fetch(PDO::FETCH_ASSOC);
+                                if ($u) {
+                                    $uSt = strtolower(trim((string)($u['status'] ?? 'active')));
+                                    if (!empty($u['is_deleted']) || in_array($uSt, ['suspended','inactive','disabled','blocked','deleted'], true)) return null;
+                                    if (!empty($u['role'])) $role = strtolower(trim((string)$u['role']));
+                                }
+                            } catch (Throwable $e) {}
+                        }
+                        return ['tenant_id' => $tid, 'user_id' => $uid, 'role' => $role, 'is_admin' => in_array($role, ['admin','manager','owner','superadmin','مدير','مدير النظام'], true)];
+                    }
+                }
+            }
+        }
+
+        if ($tok !== '' && strpos($tok, 'MGD1.') !== 0 && strpos($tok, 'offline_token_') !== 0) {
+            try {
+                $st = $pdo->prepare("SELECT id, tenant_id, role FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND {$activeClause} LIMIT 1");
+                $st->execute([$tok]);
+                $u = $st->fetch(PDO::FETCH_ASSOC);
+                if ($u && !empty($u['tenant_id'])) {
+                    $role = strtolower(trim((string)($u['role'] ?? 'user')));
+                    return ['tenant_id' => (int)$u['tenant_id'], 'user_id' => (int)$u['id'], 'role' => $role, 'is_admin' => in_array($role, ['admin','manager','owner','superadmin','مدير','مدير النظام'], true)];
+                }
+            } catch (Throwable $e) {}
+        }
+
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            @session_start(['read_and_close' => true]);
+        }
+        $sessTid = (int)($_SESSION['mg_tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? 0));
+        if ($sessTid > 0) {
+            $role = strtolower(trim((string)($_SESSION['user']['role'] ?? 'user')));
+            return ['tenant_id' => $sessTid, 'user_id' => (int)($_SESSION['mg_user_id'] ?? ($_SESSION['user']['id'] ?? 0)), 'role' => $role, 'is_admin' => in_array($role, ['admin','manager','owner','superadmin','مدير','مدير النظام'], true)];
+        }
+        return null;
+    }
+}
+
 // ---------------------------------------------------------
 // PUBLIC ROUTES (No token required)
 // ---------------------------------------------------------
@@ -384,29 +467,16 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
     if ($endpoint === 'wa-proxy' || $endpoint === 'wa-tenant' || $endpoint === 'wa') {
         $endpoint = 'status';
     }
-    // Security guard: require valid authenticated user or SaaS admin token for privileged WhatsApp operations
-    $waPrivileged = in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'send', 'send-media', 'send-file', 'ocr', 'qr', 'restart', 'reset', 'delete-session'], true);
+    $waAuthUser = resolveAuthenticatedGatewayUser($pdo);
+    // Require valid authentication for wa-proxy and privileged WhatsApp operations
+    $waPrivileged = ($action === 'wa-proxy') || in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'send', 'send-media', 'send-file', 'ocr', 'qr', 'restart', 'reset', 'delete-session'], true);
     if ($waPrivileged && !isLocalLaptopEnvironment()) {
-        $waAuthHdr = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-        $waTok = '';
-        if (preg_match('/Bearer\s(\S+)/', $waAuthHdr, $wm)) $waTok = $wm[1];
-        elseif (!empty($_COOKIE['saas_token'])) $waTok = $_COOKIE['saas_token'];
-        elseif (!empty($_GET['token'])) $waTok = $_GET['token'];
-        $waSaasSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
-        $waAuthorized = ($waTok !== '' && hash_equals((string)$waSaasSec, (string)$waTok));
-        if (!$waAuthorized && $waTok !== '') {
-            try {
-                $stWa = $pdo->prepare("SELECT id, role FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
-                $stWa->execute([$waTok]);
-                $waU = $stWa->fetch(PDO::FETCH_ASSOC);
-                if ($waU) {
-                    $isAdminOnly = in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'restart', 'reset', 'delete-session'], true);
-                    $waAuthorized = !$isAdminOnly || in_array(strtolower((string)$waU['role']), ['admin', 'super_admin', 'owner', 'manager'], true);
-                }
-            } catch (Throwable $e) {}
-        }
-        if (!$waAuthorized) {
+        if (!$waAuthUser) {
             jsonResponse(['success' => false, 'error' => 'Unauthorized WhatsApp endpoint access'], 401);
+        }
+        $isAdminOnly = in_array(strtolower($endpoint), ['system-repair', 'import-session', 'logout', 'restart', 'reset', 'delete-session'], true);
+        if ($isAdminOnly && empty($waAuthUser['is_admin'])) {
+            jsonResponse(['success' => false, 'error' => 'Admin privileges required for this WhatsApp action'], 403);
         }
     }
     
@@ -426,12 +496,12 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
             }
         }
         if ($resource === 'wa-tenant' && (empty($queryParams['userId']) || in_array($queryParams['userId'], ['default', 'default-saas-admin'], true))) {
-            $resolvedWaTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
-            if ($resolvedWaTid <= 0) {
-                $resolvedWaTid = (int)($_GET['tenant_id'] ?? ($_POST['tenant_id'] ?? ($input['tenant_id'] ?? 12)));
+            $resolvedWaTid = !empty($waAuthUser['tenant_id']) ? (int)$waAuthUser['tenant_id'] : (function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0);
+            if ($resolvedWaTid <= 0 && isLocalLaptopEnvironment()) {
+                $resolvedWaTid = (int)($_GET['tenant_id'] ?? ($_POST['tenant_id'] ?? ($input['tenant_id'] ?? 0)));
             }
             if ($resolvedWaTid <= 0) {
-                $resolvedWaTid = 12;
+                jsonResponse(['success' => false, 'error' => 'غير مصرح: لم يتم تحديد معرف الشركة لجلسة الواتساب'], 401);
             }
             $queryParams['userId'] = 'wa_tenant_' . $resolvedWaTid;
         }
@@ -554,26 +624,27 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
 // ---------------------------------------------------------
 // SMTP SETTINGS
 // ---------------------------------------------------------
-function saveSmtpConfigToDatabase($pdo, $payload) {
+function saveSmtpConfigToDatabase($pdo, $payload, $tenantId = 0) {
     if (!$pdo || !is_array($payload)) return;
     try {
         @$pdo->exec("ALTER TABLE global_settings MODIFY COLUMN setting_value LONGTEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL");
     } catch (Throwable $e) {}
 
+    $tid = (int)$tenantId;
+    $cfgKey = ($tid > 0) ? ("tenant_{$tid}_smtp_config_json") : 'smtp_config_json';
+    $bkpKey = ($tid > 0) ? ("tenant_{$tid}_backup_email") : 'backup_email';
+
     $existing = [];
     try {
-        $st = $pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('smtp_config_json', 'smtp_server', 'smtp_port', 'smtp_user', 'smtp_pass', 'backup_email', 'brevo_api_key')");
+        $st = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?)");
+        $st->execute([$cfgKey, $bkpKey]);
         $rows = $st ? $st->fetchAll(PDO::FETCH_KEY_PAIR) : [];
-        if (!empty($rows['smtp_config_json'])) {
-            $dec = json_decode((string)$rows['smtp_config_json'], true);
+        if (!empty($rows[$cfgKey])) {
+            $dec = json_decode((string)$rows[$cfgKey], true);
             if (is_array($dec)) $existing = $dec;
         }
-        foreach (['smtp_server', 'smtp_port', 'smtp_user', 'smtp_pass', 'backup_email', 'brevo_api_key'] as $k) {
-            if (empty($existing[$k]) && isset($rows[$k]) && $rows[$k] !== '') {
-                $v = trim((string)$rows[$k]);
-                $jd = json_decode($v, true);
-                $existing[$k] = is_string($jd) ? $jd : trim($v, "\"' ");
-            }
+        if (empty($existing['backup_email']) && !empty($rows[$bkpKey])) {
+            $existing['backup_email'] = trim((string)$rows[$bkpKey], "\"' ");
         }
     } catch (Throwable $e) {}
 
@@ -597,91 +668,65 @@ function saveSmtpConfigToDatabase($pdo, $payload) {
 
     $stmt = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = ?");
     try {
-        $stmt->execute(['smtp_config_json', $jsonObj, $jsonObj]);
+        $stmt->execute([$cfgKey, $jsonObj, $jsonObj]);
     } catch (Throwable $e) {}
-
-    $pairs = [
-        'smtp_server'   => $srv,
-        'smtp_port'     => $prt ?: '587',
-        'smtp_user'     => $usr,
-        'smtp_pass'     => $pas,
-        'backup_email'  => $bkp,
-        'brevo_api_key' => $brv
-    ];
-    foreach ($pairs as $k => $v) {
-        if ($k === 'smtp_pass' && $v === '') continue;
+    if ($bkp !== '') {
         try {
-            $stmt->execute([$k, $v, $v]);
-        } catch (Throwable $e) {
-            try {
-                $jv = json_encode($v, JSON_UNESCAPED_UNICODE);
-                $stmt->execute([$k, $jv, $jv]);
-            } catch (Throwable $e2) {}
-        }
-    }
-
-    // Mirror from local laptop to live cloud server (https://c.elsajana.com) automatically
-    if (function_exists('isLocalLaptopEnvironment') && isLocalLaptopEnvironment() && empty($_GET['from_local_mirror'])) {
-        try {
-            $ch = curl_init('https://c.elsajana.com/api_index.php?r=smtp_settings&from_local_mirror=1');
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(['payload' => [
-                'smtpServer'  => $srv,
-                'smtpPort'    => $prt ?: '587',
-                'smtpUser'    => $usr,
-                'smtpPass'    => $pas,
-                'backupEmail' => $bkp,
-                'brevoApiKey' => $brv
-            ]], JSON_UNESCAPED_UNICODE));
-            curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
-            @curl_exec($ch);
-            @curl_close($ch);
+            $stmt->execute([$bkpKey, $bkp, $bkp]);
         } catch (Throwable $e) {}
     }
 }
 
 if ($resource === 'smtp_settings') {
+    $smtpAuth = resolveAuthenticatedGatewayUser($pdo);
+    if (!$smtpAuth && isLocalLaptopEnvironment()) {
+        $locTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 12)));
+        if ($locTid > 0) $smtpAuth = ['tenant_id' => $locTid, 'role' => 'admin', 'is_admin' => true];
+    }
+    if (!$smtpAuth || (empty($smtpAuth['tenant_id']) && empty($smtpAuth['is_saas_admin']))) {
+        jsonResponse(['success' => false, 'error' => 'غير مصرح: المصادقة مطلوبة لإعدادات البريد الإلكتروني'], 401);
+    }
+    $smtpTid = (int)($smtpAuth['tenant_id'] ?? 0);
+    if ($smtpTid <= 0 && !empty($smtpAuth['is_saas_admin'])) {
+        $smtpTid = (int)($_GET['tenant_id'] ?? ($input['tenant_id'] ?? 0));
+    }
+    if ($smtpTid <= 0) {
+        jsonResponse(['success' => false, 'error' => 'غير مصرح: معرف الشركة غير محدد'], 401);
+    }
+    $tenantSmtpKey = "tenant_{$smtpTid}_smtp_config_json";
+    $tenantBkpKey = "tenant_{$smtpTid}_backup_email";
+
     if ($method === 'GET') {
-        $stmt = $pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('smtp_config_json', 'smtp_server', 'smtp_port', 'smtp_user', 'smtp_pass', 'backup_email', 'brevo_api_key')");
+        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?)");
+        $stmt->execute([$tenantSmtpKey, $tenantBkpKey]);
         $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_KEY_PAIR) : [];
-        $cfgJson = !empty($rows['smtp_config_json']) ? (json_decode((string)$rows['smtp_config_json'], true) ?: []) : [];
-        $unquote = function($val) {
-            if ($val === null || $val === '') return '';
-            $s = trim((string)$val);
-            $jd = json_decode($s, true);
-            return is_string($jd) ? $jd : trim($s, "\"' ");
-        };
-        $srv = $cfgJson['smtp_server'] ?? $unquote($rows['smtp_server'] ?? '');
-        $prt = $cfgJson['smtp_port'] ?? ($unquote($rows['smtp_port'] ?? '') ?: '587');
-        $usr = $cfgJson['smtp_user'] ?? $unquote($rows['smtp_user'] ?? '');
-        $pas = $cfgJson['smtp_pass'] ?? $unquote($rows['smtp_pass'] ?? '');
-        $bkp = $cfgJson['backup_email'] ?? $unquote($rows['backup_email'] ?? '');
-        $brv = $cfgJson['brevo_api_key'] ?? $unquote($rows['brevo_api_key'] ?? '');
-        $resp = [
+        $cfgJson = !empty($rows[$tenantSmtpKey]) ? (json_decode((string)$rows[$tenantSmtpKey], true) ?: []) : [];
+        $srv = (string)($cfgJson['smtp_server'] ?? '');
+        $prt = (string)($cfgJson['smtp_port'] ?? '587');
+        $usr = (string)($cfgJson['smtp_user'] ?? '');
+        $pas = (string)($cfgJson['smtp_pass'] ?? '');
+        $bkp = (string)($cfgJson['backup_email'] ?? trim((string)($rows[$tenantBkpKey] ?? ''), "\"' "));
+        $brv = (string)($cfgJson['brevo_api_key'] ?? '');
+        jsonResponse([
             'success'      => true,
+            'tenant_id'    => $smtpTid,
             'smtpServer'   => $srv,
             'smtpPort'     => $prt,
             'smtpUser'     => $usr,
             'hasPassword'  => !empty($pas),
             'backupEmail'  => $bkp,
             'brevoApiKey'  => $brv
-        ];
-        if (($_GET['include_secret'] ?? '') === 'SUPER_ADMIN_SECRET_2026') {
-            $resp['smtpPass'] = $pas;
-        }
-        jsonResponse($resp);
+        ]);
     }
     if ($method === 'POST') {
+        if (empty($smtpAuth['is_admin'])) {
+            jsonResponse(['success' => false, 'error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل إعدادات البريد'], 403);
+        }
         $payload = $input['payload'] ?? $input;
         if ($payload && is_array($payload)) {
-            saveSmtpConfigToDatabase($pdo, $payload);
+            saveSmtpConfigToDatabase($pdo, $payload, $smtpTid);
         }
-        jsonResponse(['success' => true]);
+        jsonResponse(['success' => true, 'tenant_id' => $smtpTid]);
     }
 }
 
@@ -1560,9 +1605,13 @@ if ($resource === 'report-layout') {
 }
 
 // ---------------------------------------------------------
-// PUBLIC WA PROXY ROUTE
+// AUTHENTICATED WA PROXY ROUTE
 // ---------------------------------------------------------
 if ($action === 'wa-proxy') {
+    $waProxyAuth = resolveAuthenticatedGatewayUser($pdo);
+    if (!$waProxyAuth && !isLocalLaptopEnvironment()) {
+        jsonResponse(['success' => false, 'error' => 'غير مصرح: المصادقة مطلوبة لاستخدام بوابة الواتساب'], 401);
+    }
     startWhatsAppServiceIfNeeded();
     $endpoint = ltrim($_GET['a2'] ?? 'status', '/');
     
@@ -1638,11 +1687,13 @@ if (empty($token) && (isLocalLaptopEnvironment() || $validLocalForward)) {
 
 $tenant_id = null;
 $userId = null;
+$userRole = '';
 
 // SAAS SUPER ADMIN BYPASS — رمز المشرف العام
 $saasSecret = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
 
 if ($token === $saasSecret) {
+    $userRole = 'superadmin';
     if ($resource === 'saas') {
         if ($action === 'wa-lock-status') {
             $file = __DIR__ . '/whatsapp-service.mjs';
@@ -1919,21 +1970,49 @@ if ($token === $saasSecret) {
         $session = $stmt->fetch();
     }
 
-    // Verify signed offline HMAC token (MGD1.<payload>.<sig>)
-    if (!$session && !empty($token) && strpos($token, 'MGD1.') === 0 && function_exists('magaiees_offline_token_hmac_secret')) {
+    // Verify signed persistent mobile HMAC token (MGD1.<payload>.<sig>)
+    if (!$session && !empty($token) && strpos($token, 'MGD1.') === 0) {
         $parts = explode('.', $token);
         if (count($parts) === 3) {
-            $expectedSig = hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret());
-            if (hash_equals($expectedSig, $parts[2])) {
+            $hmacPrimaryKey = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+            $sigValid = hash_equals(hash_hmac('sha256', $parts[1], $hmacPrimaryKey), $parts[2]);
+            if (!$sigValid && function_exists('magaiees_offline_token_hmac_secret')) {
+                $sigValid = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);
+            }
+            if ($sigValid) {
                 $payloadJson = base64_decode(strtr($parts[1], '-_', '+/'), true);
                 $payloadData = $payloadJson ? json_decode($payloadJson, true) : null;
-                $resolvedHmacTid = is_array($payloadData) ? (int)($payloadData['tid'] ?? $payloadData['t'] ?? 0) : 0;
-                if ($resolvedHmacTid > 0 && (empty($payloadData['exp']) || $payloadData['exp'] >= time())) {
-                    $session = [
-                        'tenant_id' => $resolvedHmacTid,
-                        'user_id' => !empty($payloadData['uid']) ? (int)$payloadData['uid'] : (!empty($payloadData['u']) ? (int)$payloadData['u'] : null),
-                        'token_expires_at' => null
-                    ];
+                $resolvedHmacTid = is_array($payloadData) ? (int)($payloadData['t'] ?? ($payloadData['tid'] ?? 0)) : 0;
+                $resolvedHmacUid = is_array($payloadData) ? (int)($payloadData['u'] ?? ($payloadData['uid'] ?? 0)) : 0;
+                $resolvedHmacRole = is_array($payloadData) ? trim((string)($payloadData['r'] ?? ($payloadData['role'] ?? 'user'))) : 'user';
+                if ($resolvedHmacTid > 0 && (empty($payloadData['exp']) || (int)$payloadData['exp'] >= time())) {
+                    $hmacUserDisabled = false;
+                    if ($resolvedHmacUid > 0) {
+                        try {
+                            $stHmacU = $pdo->prepare("SELECT id, role, status, is_deleted, data FROM users WHERE id = ? AND tenant_id = ? LIMIT 1");
+                            $stHmacU->execute([$resolvedHmacUid, $resolvedHmacTid]);
+                            $hRow = $stHmacU->fetch(PDO::FETCH_ASSOC);
+                            if ($hRow) {
+                                $hData = !empty($hRow['data']) ? (json_decode((string)$hRow['data'], true) ?: []) : [];
+                                $hStatus = strtolower(trim((string)($hRow['status'] ?? 'active')));
+                                $hJsonSt = strtolower(trim((string)($hData['status'] ?? 'active')));
+                                $blockedStates = ['suspended', 'inactive', 'disabled', 'blocked', 'deleted'];
+                                if (!empty($hRow['is_deleted']) || in_array($hStatus, $blockedStates, true) || in_array($hJsonSt, $blockedStates, true)) {
+                                    $hmacUserDisabled = true;
+                                } elseif (!empty($hRow['role'])) {
+                                    $resolvedHmacRole = trim((string)$hRow['role']);
+                                }
+                            }
+                        } catch (Throwable $e) {}
+                    }
+                    if (!$hmacUserDisabled) {
+                        $session = [
+                            'tenant_id' => $resolvedHmacTid,
+                            'user_id' => $resolvedHmacUid > 0 ? $resolvedHmacUid : null,
+                            'role' => $resolvedHmacRole,
+                            'token_expires_at' => null
+                        ];
+                    }
                 }
             }
         }
@@ -1948,6 +2027,7 @@ if ($token === $saasSecret) {
             $session = [
                 'tenant_id' => (int)$_SESSION['mg_tenant_id'],
                 'user_id' => !empty($_SESSION['mg_user_id']) ? (int)$_SESSION['mg_user_id'] : null,
+                'role' => (string)($_SESSION['user']['role'] ?? ''),
                 'token_expires_at' => null
             ];
         }
@@ -1963,6 +2043,14 @@ if ($token === $saasSecret) {
         }
         $tenant_id = $session['tenant_id'];
         $userId = $session['user_id'] ?? null;
+        $userRole = strtolower(trim((string)($session['role'] ?? '')));
+        if ($userRole === '' && !empty($userId)) {
+            try {
+                $stRole = $pdo->prepare("SELECT role FROM users WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $stRole->execute([$userId, $tenant_id]);
+                $userRole = strtolower(trim((string)($stRole->fetchColumn() ?: '')));
+            } catch (Throwable $e) {}
+        }
     } elseif ((strpos($token, 'offline_token_') === 0 || isLocalLaptopEnvironment()) && (isLocalLaptopEnvironment() || !empty($validLocalForward))) {
         // Strictly resolve the explicit tenant for an offline session or verified local-to-cloud mirror
         $explicitTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? ($_COOKIE['mg_tenant_id'] ?? 0))));
@@ -1978,6 +2066,7 @@ if ($token === $saasSecret) {
         }
         if ($explicitTid > 0) {
             $tenant_id = $explicitTid;
+            $userRole = 'admin';
             try {
                 $stUsr = $pdo->prepare("SELECT id FROM users WHERE tenant_id = ? ORDER BY (role = 'admin') DESC, id ASC LIMIT 1");
                 $stUsr->execute([$tenant_id]);
@@ -2155,7 +2244,10 @@ $allowed_tables = [
     // Extended tables (now synced to cloud)
     'checks', 'gl_entries', 'single_receipts', 'single_payments',
     'partners', 'employees', 'payroll', 'reserved_sales',
-    'delivery_notes', 'accounts', 'audit_logs', 'financial_periods'
+    'delivery_notes', 'accounts', 'audit_logs', 'financial_periods',
+    // Operations, returns, transfers & costing tables
+    'jobs', 'purchase_receipts', 'purchase_returns', 'sales_returns',
+    'inventory_adjustments', 'warehouse_transfers', 'stock_transfers', 'cost_centers'
 ];
 
 // ---------------------------------------------------------
@@ -2309,10 +2401,29 @@ if ($resource === 'sync') {
             }
         }
 
+        if (file_exists(__DIR__ . '/api/erp_governance_lib.php')) {
+            require_once __DIR__ . '/api/erp_governance_lib.php';
+            if (function_exists('ensureGovernanceTables')) {
+                try { ensureGovernanceTables($pdo); } catch (Throwable $eGov) {}
+            }
+        }
+        $isPrivilegedSyncUser = in_array(strtolower(trim((string)($userRole ?? ''))), ['admin', 'manager', 'owner', 'superadmin', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
+
         $pdo->beginTransaction();
         try {
             foreach ($input as $key => $records) {
+                if ($key === 'global_settings' || $key === 'erp_global_settings_v1') {
+                    if (!$isPrivilegedSyncUser) {
+                        if ($pdo->inTransaction()) $pdo->rollBack();
+                        jsonResponse(['error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل الإعدادات العامة (global_settings)'], 403);
+                    }
+                    continue;
+                }
                 if ($key === 'erp_whatsapp_statement_policy_v1' && is_array($records)) {
+                    if (!$isPrivilegedSyncUser) {
+                        if ($pdo->inTransaction()) $pdo->rollBack();
+                        jsonResponse(['error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل سياسة كشف الحساب في global_settings'], 403);
+                    }
                     $polKey = 'tenant_' . (int)$tenant_id . '_erp_whatsapp_statement_policy_v1';
                     $polJson = json_encode($records, JSON_UNESCAPED_UNICODE);
                     $stmtPol = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
@@ -2336,6 +2447,11 @@ if ($resource === 'sync') {
                         if (!empty($records)) {
                             try {
                                 if ($table === 'users') {
+                                    // Server-side RBAC: block non-privileged users from modifying users or escalating roles to admin
+                                    if (!$isPrivilegedSyncUser) {
+                                        if ($pdo->inTransaction()) $pdo->rollBack();
+                                        jsonResponse(['error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل جدول المستخدمين أو ترقية الأدوار'], 403);
+                                    }
                                     // ---------------------------------------------------------
                                     // USER LIMIT ENFORCEMENT
                                     // ---------------------------------------------------------
@@ -2483,17 +2599,23 @@ if ($resource === 'sync') {
                                         }
                                     }
                                 } else {
-                                    $isFin = in_array($table, ['sales_invoices', 'purchase_invoices', 'gl_entries', 'receipts', 'payments', 'journal_vouchers', 'single_receipts', 'single_payments']);
+                                    $isFin = in_array($table, ['sales_invoices', 'purchase_invoices', 'gl_entries', 'receipts', 'payments', 'journal_vouchers', 'single_receipts', 'single_payments', 'sales_returns', 'purchase_returns']);
                                     $isPartyTable = in_array($table, ['customers', 'suppliers'], true);
-                                    if ($isFin) {
-                                        $stmtAll = $pdo->prepare("SELECT id, status_val, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
-                                    } elseif ($isPartyTable) {
-                                        $stmtAll = $pdo->prepare("SELECT id, data, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
-                                    } else {
+                                    try {
+                                        if ($isFin) {
+                                            $stmtAll = $pdo->prepare("SELECT id, status_val, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                        } elseif ($isPartyTable) {
+                                            $stmtAll = $pdo->prepare("SELECT id, data, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                        } else {
+                                            $stmtAll = $pdo->prepare("SELECT id, updated_at, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                        }
+                                        $stmtAll->execute([$tenant_id]);
+                                        $allRows = $stmtAll->fetchAll(PDO::FETCH_ASSOC);
+                                    } catch (Throwable $selErr) {
                                         $stmtAll = $pdo->prepare("SELECT id, COALESCE(JSON_EXTRACT(data, '$.id'), JSON_EXTRACT(data, '$.voucherNo'), JSON_EXTRACT(data, '$.invoiceNo'), JSON_EXTRACT(data, '$.receiptNo'), JSON_EXTRACT(data, '$.paymentNo'), JSON_EXTRACT(data, '$.jvNo')) as doc_id FROM `$table` WHERE tenant_id = ?");
+                                        $stmtAll->execute([$tenant_id]);
+                                        $allRows = $stmtAll->fetchAll(PDO::FETCH_ASSOC);
                                     }
-                                    $stmtAll->execute([$tenant_id]);
-                                    $allRows = $stmtAll->fetchAll(PDO::FETCH_ASSOC);
                                     
                                     $existingMap = [];
                                     foreach ($allRows as $row) {
@@ -2505,9 +2627,16 @@ if ($resource === 'sync') {
 
                                     $closedPeriods = [];
                                     if ($isFin) {
-                                        $stmtP = $pdo->prepare("SELECT start_date, end_date FROM financial_periods WHERE tenant_id = ? AND is_closed = 1");
-                                        $stmtP->execute([$tenant_id]);
-                                        $closedPeriods = $stmtP->fetchAll(PDO::FETCH_ASSOC);
+                                        try {
+                                            $stmtP = $pdo->prepare("SELECT start_date, end_date FROM financial_periods WHERE tenant_id = ? AND is_closed = 1");
+                                            $stmtP->execute([$tenant_id]);
+                                            $closedPeriods = array_merge($closedPeriods, $stmtP->fetchAll(PDO::FETCH_ASSOC));
+                                        } catch (Throwable $eFp1) {}
+                                        try {
+                                            $stmtP2 = $pdo->prepare("SELECT start_date, end_date FROM fiscal_periods WHERE tenant_id = ? AND status = 'locked'");
+                                            $stmtP2->execute([$tenant_id]);
+                                            $closedPeriods = array_merge($closedPeriods, $stmtP2->fetchAll(PDO::FETCH_ASSOC));
+                                        } catch (Throwable $eFp2) {}
                                     }
 
                                     // Load active WhatsApp inbound voucher numbers and receipt IDs so stale browser tabs never re-insert deleted/reassigned WhatsApp receipts or GL entries
@@ -2600,22 +2729,51 @@ if ($resource === 'sync') {
                                         }
                                         
                                         // Financial rules checks
+                                        $isExplicitDelete = !empty($record['deleted']) || !empty($record['isDeleted']);
                                         if (isset($isFin) && $isFin) {
-                                            // 1. Fiscal Period Check
+                                            // 1. Fiscal & Financial Period Lock Check
                                             $recDateStr = $record['date'] ?? $record['invoiceDate'] ?? $record['receiptDate'] ?? $record['paymentDate'] ?? null;
                                             if ($recDateStr) {
-                                                $recDate = substr($recDateStr, 0, 10);
+                                                $recDate = substr((string)$recDateStr, 0, 10);
                                                 foreach ($closedPeriods as $cp) {
                                                     if ($recDate >= $cp['start_date'] && $recDate <= $cp['end_date']) {
                                                         continue 2; // SKIP processing this record entirely
                                                     }
                                                 }
                                             }
-                                            
-                                            // 2. Immutability & Optimistic Lock Check for existing
-                                            // Allow updating existing records when pushed from frontend
-                                            if (isset($existingMap[$strRecordId])) {
-                                                $dbRow = $existingMap[$strRecordId];
+
+                                            // 2. Smart Credit Hold check for NEW credit sales invoices
+                                            if ($table === 'sales_invoices' && !isset($existingMap[$strRecordId]) && !$isExplicitDelete && function_exists('checkSmartCreditHold')) {
+                                                $invTotal = (float)($record['grandTotal'] ?? ($record['total'] ?? ($record['netTotal'] ?? 0)));
+                                                $invPaid = (float)($record['paidAmount'] ?? ($record['paid'] ?? 0));
+                                                $invPm = mb_strtolower(trim((string)($record['paymentMethod'] ?? '')));
+                                                $invCredit = isset($record['remainingAmount']) ? (float)$record['remainingAmount'] : max(0.0, $invTotal - $invPaid);
+                                                $isCreditInv = in_array($invPm, ['credit', 'آجل', 'اجل', 'deferred', 'partial', 'جزئي'], true) || ($invCredit > 0.01);
+                                                if ($isCreditInv && $invCredit > 0.01) {
+                                                    $invCurr = strtoupper(trim((string)($record['currency'] ?? 'SDG')));
+                                                    $invRate = (float)($record['exchangeRate'] ?? ($record['rate'] ?? 1));
+                                                    $invCreditSdg = ($invCurr === 'USD' && $invRate > 1) ? ($invCredit * $invRate) : $invCredit;
+                                                    $holdCustId = $record['customerId'] ?? ($record['customer_id'] ?? null);
+                                                    $holdCustName = $record['customerName'] ?? ($record['customer_name'] ?? null);
+                                                    $creditCheck = checkSmartCreditHold($pdo, (int)$tenant_id, $holdCustId, $invCreditSdg, $record['approvalCode'] ?? null, $holdCustName);
+                                                    if (empty($creditCheck['allowed'])) {
+                                                        if ($pdo->inTransaction()) $pdo->rollBack();
+                                                        jsonResponse(['error' => $creditCheck['reason'] ?? 'تم إيقاف الفاتورة لتجاوز الحد الائتماني المسموح للعميل', 'credit_hold' => true], 403);
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // 3. Optimistic Lock: never overwrite a clearly newer server record with a stale incoming payload (except explicit deletion)
+                                        if (isset($existingMap[$strRecordId]) && !$isExplicitDelete) {
+                                            $srvUpdRaw = $existingMap[$strRecordId]['updated_at'] ?? null;
+                                            $incUpdRaw = $record['updatedAt'] ?? ($record['updated_at'] ?? ($record['lastModified'] ?? null));
+                                            if ($srvUpdRaw && $incUpdRaw) {
+                                                $srvTs = is_numeric($srvUpdRaw) ? (int)$srvUpdRaw : strtotime((string)$srvUpdRaw);
+                                                $incTs = is_numeric($incUpdRaw) ? ((int)$incUpdRaw > 9999999999 ? (int)floor((int)$incUpdRaw / 1000) : (int)$incUpdRaw) : strtotime((string)$incUpdRaw);
+                                                if ($srvTs > 0 && $incTs > 0 && $incTs < ($srvTs - 2)) {
+                                                    continue;
+                                                }
                                             }
                                         }
 
@@ -2761,14 +2919,22 @@ try {
         $isFin = in_array($resource, ['sales_invoices', 'purchase_invoices', 'gl_entries', 'receipts', 'payments', 'journal_vouchers', 'single_receipts', 'single_payments']);
         if (!$isFin) return;
 
-        // 1. Fiscal Period Check
+        // 1. Fiscal & Financial Period Check
         if ($input) {
             $recDateStr = $input['date'] ?? $input['invoiceDate'] ?? $input['receiptDate'] ?? $input['paymentDate'] ?? null;
             if ($recDateStr) {
-                $recDate = substr($recDateStr, 0, 10);
-                $stmtP = $pdo->prepare("SELECT start_date, end_date FROM financial_periods WHERE tenant_id = ? AND is_closed = 1");
-                $stmtP->execute([$tenant_id]);
-                $closedPeriods = $stmtP->fetchAll(PDO::FETCH_ASSOC);
+                $recDate = substr((string)$recDateStr, 0, 10);
+                $closedPeriods = [];
+                try {
+                    $stmtP = $pdo->prepare("SELECT start_date, end_date FROM financial_periods WHERE tenant_id = ? AND is_closed = 1");
+                    $stmtP->execute([$tenant_id]);
+                    $closedPeriods = array_merge($closedPeriods, $stmtP->fetchAll(PDO::FETCH_ASSOC));
+                } catch (Throwable $eP1) {}
+                try {
+                    $stmtP2 = $pdo->prepare("SELECT start_date, end_date FROM fiscal_periods WHERE tenant_id = ? AND status = 'locked'");
+                    $stmtP2->execute([$tenant_id]);
+                    $closedPeriods = array_merge($closedPeriods, $stmtP2->fetchAll(PDO::FETCH_ASSOC));
+                } catch (Throwable $eP2) {}
                 foreach ($closedPeriods as $cp) {
                     if ($recDate >= $cp['start_date'] && $recDate <= $cp['end_date']) {
                         jsonResponse(["error" => "لا يمكن التعديل: التاريخ يقع في فترة مالية مغلقة"], 403);
@@ -2795,6 +2961,14 @@ try {
             if (abs($totalDebit - $totalCredit) > 0.01) {
                 jsonResponse(["error" => "لا يمكن حفظ القيد: مجموع المدين (" . number_format($totalDebit, 2) . ") لا يساوي مجموع الدائن (" . number_format($totalCredit, 2) . "). يجب أن يكون القيد متوازناً."], 422);
             }
+        }
+    }
+
+    // Server-side RBAC guard for generic CRUD writes to sensitive tables
+    if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && in_array($resource, ['users', 'roles', 'settings'], true)) {
+        $isPrivCrud = in_array(strtolower(trim((string)($userRole ?? ''))), ['admin', 'manager', 'owner', 'superadmin', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
+        if (!$isPrivCrud) {
+            jsonResponse(['error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل المستخدمين أو الإعدادات'], 403);
         }
     }
 

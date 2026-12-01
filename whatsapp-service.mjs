@@ -3712,7 +3712,10 @@ app.post('/wa/restart', async (req, res) => {
 
 // ── POST /wa/import-session ────────────────────────────────────
 app.post('/wa/import-session', async (req, res) => {
-    const sessionUserId = String(req.body?.sessionUserId || req.query.userId || 'wa_tenant_12').replace(/[^a-zA-Z0-9_-]/g, '') || 'wa_tenant_12';
+    const sessionUserId = String(req.body?.sessionUserId || req.query.userId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!sessionUserId) {
+        return res.status(400).json({ success: false, error: 'Missing required sessionUserId/userId' });
+    }
     const mode = String(req.body?.mode || req.query.mode || 'single').toLowerCase(); // 'start' | 'append' | 'finish' | 'single'
     const filesMap = req.body?.files || {};
     if (mode !== 'finish' && (!filesMap || typeof filesMap !== 'object' || Object.keys(filesMap).length === 0)) {

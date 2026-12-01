@@ -177,7 +177,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
         <div class="premium-header">
             <h1 class="header-title"><span>📊</span> قائمة الأرباح والخسائر (P&L)</h1>
-            <div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <input type="date" id="pl-date-from" onchange="generatePLStatement()" style="padding:7px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(15,23,42,0.8); color:#fff; font-weight:700;" title="من تاريخ">
+                <input type="date" id="pl-date-to" onchange="generatePLStatement()" style="padding:7px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); background:rgba(15,23,42,0.8); color:#fff; font-weight:700;" title="إلى تاريخ">
+                <button class="btn-action" onclick="document.getElementById('pl-date-from').value='';document.getElementById('pl-date-to').value='';generatePLStatement()" style="background:#475569;">🔄 كل الفترات</button>
                 <button class="btn-action btn-print" onclick="previewReport()">👁️ معاينة</button>
             <button class="btn-action btn-print" onclick="window.print()">🖨️ طباعة</button>
             <button class="btn-action btn-print" onclick="window.openExportModal(null, {element: document.getElementById('report-table-wrap'), filename: 'pl-statement.pdf', orientation: 'landscape'})">📥 تصدير PDF</button>
@@ -198,15 +201,18 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             <div class="s-card" id="card-net" style="border-bottom: 4px solid #38bdf8;">
                 <h4 id="kpi-net-title">صافي الربح (Net Profit)</h4>
                 <div class="val val-profit" id="kpi-net">0.00</div>
+                <span id="net-profit-val" style="display:none;">0.00</span>
             </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px;">
-            <div class="data-panel">
+            <div class="data-panel" id="report-table-wrap">
                 <h3 class="section-title">التفاصيل المالية للفترة</h3>
                 
                 <table id="plTable">
+                    <tbody id="pl-tbody">
                     <!-- Injected via JS -->
+                    </tbody>
                 </table>
 
             </div>
@@ -239,7 +245,16 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 try { window.rebuildGLFromAllTables(false); } catch (e) {}
             }
             const glKey = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_gl_v1') : 'erp_gl_v1';
-            const glEntries = (JSON.parse(localStorage.getItem(glKey) || localStorage.getItem('erp_gl_v1') || '[]') || []).filter(x => x && !x.deleted);
+            const rawGl = localStorage.getItem(glKey) !== null ? localStorage.getItem(glKey) : (localStorage.getItem('erp_gl_v1') || '[]');
+            const dFrom = (document.getElementById('pl-date-from')?.value || '').trim();
+            const dTo = (document.getElementById('pl-date-to')?.value || '').trim();
+            const glEntries = (JSON.parse(rawGl) || []).filter(x => {
+                if (!x || x.deleted) return false;
+                const dt = String(x.date || x.createdAt || '').slice(0, 10);
+                if (dFrom && dt && dt < dFrom) return false;
+                if (dTo && dt && dt > dTo) return false;
+                return true;
+            });
             
             const revenueAccounts = {};
             const cogsAccounts = {}; // Cost of Goods Sold
@@ -287,7 +302,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const netProfit = grossProfit - sumExpenses;
 
             // Render Table
-            const table = document.getElementById('plTable');
+            const table = document.getElementById('pl-tbody') || document.getElementById('plTable');
             let html = '';
 
             // 1. Revenues
@@ -358,17 +373,21 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 netVal.className = 'val val-profit';
             }
             netVal.innerText = Math.abs(netProfit).toLocaleString(undefined, {minimumFractionDigits:2});
+            const netHidden = document.getElementById('net-profit-val');
+            if (netHidden) netHidden.innerText = (netProfit < 0 ? '-' : '') + Math.abs(netProfit).toLocaleString(undefined, {minimumFractionDigits:2});
 
             // Render Chart
             renderChart(sumRevenue, sumCOGS, sumExpenses, netProfit);
         }
 
+        let _plChartInst = null;
         function renderChart(rev, cogs, exp, net) {
             const ctx = document.getElementById('plChart').getContext('2d');
+            if (_plChartInst) { try { _plChartInst.destroy(); } catch (e) {} }
             Chart.defaults.color = '#cbd5e1';
             Chart.defaults.font.family = "'Tajawal', sans-serif";
 
-            new Chart(ctx, {
+            _plChartInst = new Chart(ctx, {
                 type: 'doughnut',
                 data: {
                     labels: ['تكلفة المبيعات', 'المصروفات', net >= 0 ? 'صافي الربح' : 'صافي الخسارة'],

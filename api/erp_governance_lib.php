@@ -187,12 +187,14 @@ function assertFiscalPeriodOpen(PDO $pdo, int $tenantId, ?string $docDate): void
     }
     // Also check legacy financial_periods table for full split-brain consistency
     try {
-        $st2 = $pdo->prepare("SELECT name FROM financial_periods WHERE tenant_id = ? AND is_closed = 1 AND ? BETWEEN start_date AND end_date LIMIT 1");
+        $st2 = $pdo->prepare("SELECT id FROM financial_periods WHERE tenant_id = ? AND is_closed = 1 AND ? BETWEEN start_date AND end_date LIMIT 1");
         $st2->execute([$tenantId, $d]);
-        $fpName = $st2->fetchColumn();
-        if ($fpName) {
-            throw new RuntimeException("الفترة المالية ({$fpName}) مقفلة نهائياً — لا يمكن الترحيل أو التعديل بتاريخ {$d}.");
+        $fpId = $st2->fetchColumn();
+        if ($fpId) {
+            throw new RuntimeException("الفترة المالية (#{$fpId}) مقفلة نهائياً — لا يمكن الترحيل أو التعديل بتاريخ {$d}.");
         }
+    } catch (PDOException $pe) {
+        // Ignore missing table/column in legacy financial_periods
     } catch (RuntimeException $re) {
         throw $re;
     } catch (Throwable $e) {}

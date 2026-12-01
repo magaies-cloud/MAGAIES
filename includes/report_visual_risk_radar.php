@@ -79,20 +79,19 @@
                 values.push(val);
             }
         });
-        if (!labels.length) { labels.push('رصيد مستقر'); values.push(100); }
-
-        const palette = ['#38bdf8','#10b981','#f59e0b','#c084fc','#f43f5e','#22d3ee','#a3e635','#fb923c'];
+        const hasRealData = labels.length > 0;
         const c1 = document.getElementById('svr-dedicated-chart');
         if (c1 && typeof Chart !== 'undefined') {
             if (mainChart) mainChart.destroy();
+            const palette = ['#38bdf8','#10b981','#f59e0b','#c084fc','#f43f5e','#22d3ee','#a3e635','#fb923c'];
             mainChart = new Chart(c1.getContext('2d'), {
                 type: currentChartType,
                 data: {
-                    labels: labels,
+                    labels: hasRealData ? labels : ['لا توجد بيانات مسجلة'],
                     datasets: [{
                         label: repName,
-                        data: values,
-                        backgroundColor: palette.slice(0, labels.length),
+                        data: hasRealData ? values : [0],
+                        backgroundColor: hasRealData ? palette.slice(0, labels.length) : ['rgba(148,163,184,0.2)'],
                         borderColor: '#38bdf8',
                         borderWidth: 2,
                         tension: 0.35,
@@ -111,15 +110,15 @@
             });
         }
 
-        // Compute dynamic 5-axis Risk Scores from report variance & concentration
-        const sumVal = values.reduce((a,b)=>a+b, 0) || 1;
-        const maxVal = Math.max(...values, 0);
-        const concentrationRisk = Math.min(95, Math.round((maxVal / sumVal) * 85));
-        const liquidityRisk = Math.min(90, Math.max(12, 100 - Math.round((values[0] / sumVal) * 140)));
-        const creditRisk = Math.min(88, Math.max(15, Math.round(concentrationRisk * 0.72)));
-        const operationalRisk = 14;
-        const forecastVolatility = Math.min(85, Math.round((concentrationRisk + liquidityRisk) / 2.2));
-        const avgRisk = Math.round((concentrationRisk + liquidityRisk + creditRisk + operationalRisk + forecastVolatility) / 5);
+        // Compute dynamic 5-axis Risk Scores from report variance & concentration (0 when no records)
+        const sumVal = values.reduce((a,b)=>a+b, 0);
+        const maxVal = hasRealData ? Math.max(...values, 0) : 0;
+        const concentrationRisk = hasRealData && sumVal > 0 ? Math.min(95, Math.round((maxVal / sumVal) * 85)) : 0;
+        const liquidityRisk = hasRealData && sumVal > 0 ? Math.min(90, Math.max(12, 100 - Math.round((values[0] / sumVal) * 140))) : 0;
+        const creditRisk = hasRealData && sumVal > 0 ? Math.min(88, Math.max(15, Math.round(concentrationRisk * 0.72))) : 0;
+        const operationalRisk = hasRealData ? 14 : 0;
+        const forecastVolatility = hasRealData ? Math.min(85, Math.round((concentrationRisk + liquidityRisk) / 2.2)) : 0;
+        const avgRisk = hasRealData ? Math.round((concentrationRisk + liquidityRisk + creditRisk + operationalRisk + forecastVolatility) / 5) : 0;
 
         const badge = document.getElementById('svr-risk-badge');
         if (badge) {

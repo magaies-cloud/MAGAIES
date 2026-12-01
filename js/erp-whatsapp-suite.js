@@ -786,11 +786,12 @@
                                     <strong id="erp-wa-recipient-name" style="font-size:0.95rem; color:#38bdf8;">—</strong>
                                 </div>
                             </div>
-                            <div style="display:flex; align-items:center; gap:8px; flex:1; max-width:280px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex:1; max-width:320px;">
                                 <span style="font-size:1.1rem;">📱</span>
                                 <div style="width:100%;">
-                                    <div style="font-size:0.75rem; color:#94a3b8;">رقم الواتساب:</div>
+                                    <div style="font-size:0.75rem; color:#94a3b8;">رقم الواتساب / المناديب المعتمدون:</div>
                                     <input type="text" id="erp-wa-phone-input" style="width:100%; height:32px; background:rgba(0,0,0,0.4); border:1px solid #334155; border-radius:6px; color:#fff; padding:0 8px; font-weight:bold; font-family:'JetBrains Mono', monospace; direction:ltr; text-align:right;" placeholder="249xxxxxxxxx">
+                                    <select id="erp-wa-delegate-select" onchange="window.onSuiteWADelegateChange(this)" style="display:none; width:100%; margin-top:5px; height:30px; background:rgba(15,23,42,0.92); border:1px solid #38bdf8; border-radius:6px; color:#e2e8f0; padding:0 8px; font-size:0.78rem; font-weight:700;"></select>
                                 </div>
                             </div>
                         </div>
@@ -941,22 +942,94 @@
         printWin.document.close();
     };
 
-    // ═══ Offline WhatsApp Outbox Queue (Auto-Dispatch When Internet Returns) ═══
-    const WA_OUTBOX_QUEUE_KEY = 'erp_wa_outbox_queue_v1';
+    // ═══ Offline WhatsApp Outbox Queue (Tenant-Isolated, Auto-Dispatch When Internet Returns) ═══
+    function resolveSuiteTenantId() {
+        try {
+            if (window.CURRENT_TENANT_ID) return String(window.CURRENT_TENANT_ID).trim();
+            const u = JSON.parse(localStorage.getItem('user') || '{}');
+            if (u && (u.tenant_id || u.tenantId)) return String(u.tenant_id || u.tenantId).trim();
+            const s = localStorage.getItem('currentTenantId') || localStorage.getItem('tenant_id') || localStorage.getItem('erp_tenant_id') || sessionStorage.getItem('tenant_id') || '';
+            if (s) return String(s).trim();
+            const m = document.cookie.match(/(?:^|;\s*)tenant_id=([^;]+)/);
+            if (m && m[1]) return decodeURIComponent(m[1]).trim();
+        } catch (_) {}
+        return '';
+    }
+
+    function getSuiteWAUserId() {
+        if (typeof window.getWAUserId === 'function') {
+            const uid = window.getWAUserId();
+            if (uid) return uid;
+        }
+        const tid = resolveSuiteTenantId();
+        return tid ? ('wa_tenant_' + tid) : '';
+    }
+
+    function getWAOutboxQueueKey() {
+        if (typeof window.getWATenantOutboxKey === 'function') return window.getWATenantOutboxKey();
+        if (typeof window.getTenantKey === 'function') return window.getTenantKey('erp_wa_outbox_queue_v1');
+        const tid = resolveSuiteTenantId();
+        return tid ? ('tenant_' + tid + '_erp_wa_outbox_queue_v1') : 'erp_wa_outbox_queue_v1';
+    }
+
+    function populateSuiteDelegateSelect(partyInfo, primaryPhone) {
+        const sel = document.getElementById('erp-wa-delegate-select');
+        if (!sel) return;
+        const subs = (partyInfo && Array.isArray(partyInfo.subPhones)) ? partyInfo.subPhones.filter(s => s && s.phone) : [];
+        if (subs.length === 0) {
+            sel.style.display = 'none';
+            sel.innerHTML = '';
+            sel.dataset.isDelegate = '0';
+            return;
+        }
+        const primaryClean = cleanPhoneNumber(primaryPhone || (partyInfo && partyInfo.phone) || '');
+        const opts = [];
+        if (primaryClean) {
+            opts.push(`<option value="${primaryClean}" data-delegate="0">👤 الرقم الأساسي — ${primaryClean}</option>`);
+        }
+        subs.forEach((sp, i) => {
+            if (sp.phone === primaryClean) return;
+            const lbl = String(sp.label || `مندوب ${i + 1}`).replace(/[<>&"]/g, '');
+            opts.push(`<option value="${sp.phone}" data-delegate="1">🚚 ${lbl} — ${sp.phone}</option>`);
+        });
+        if (opts.length <= 1) {
+            sel.style.display = 'none';
+            sel.innerHTML = '';
+            sel.dataset.isDelegate = '0';
+            return;
+        }
+        sel.innerHTML = opts.join('');
+        sel.style.display = 'block';
+        sel.dataset.isDelegate = '0';
+    }
+
+    window.onSuiteWADelegateChange = function(selEl) {
+        if (!selEl) return;
+        const phoneInput = document.getElementById('erp-wa-phone-input');
+        const opt = selEl.options[selEl.selectedIndex];
+        selEl.dataset.isDelegate = (opt && opt.dataset.delegate === '1') ? '1' : '0';
+        if (phoneInput && selEl.value) {
+            phoneInput.value = selEl.value;
+        }
+    };
+
     let _isFlushingWAOutbox = false;
 
     window.enqueueWhatsAppOutboxMessage = function(item) {
         try {
-            const raw = localStorage.getItem(WA_OUTBOX_QUEUE_KEY);
+            const qKey = getWAOutboxQueueKey();
+            const raw = localStorage.getItem(qKey);
             const queue = raw ? (JSON.parse(raw) || []) : [];
+            const uid = item.userId || getSuiteWAUserId();
+            if (!uid) return false;
             queue.push({
                 id: 'waq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                userId: item.userId || 'wa_tenant_12',
+                userId: uid,
                 phone: item.phone,
                 message: item.message || '',
                 createdAt: new Date().toISOString()
             });
-            localStorage.setItem(WA_OUTBOX_QUEUE_KEY, JSON.stringify(queue));
+            localStorage.setItem(qKey, JSON.stringify(queue));
             return true;
         } catch (e) {
             console.warn('Failed to enqueue WA message:', e);
@@ -966,9 +1039,10 @@
 
     window.flushWhatsAppOutboxQueue = async function() {
         if (_isFlushingWAOutbox || navigator.onLine === false) return;
+        const qKey = getWAOutboxQueueKey();
         let queue = [];
         try {
-            queue = JSON.parse(localStorage.getItem(WA_OUTBOX_QUEUE_KEY) || '[]');
+            queue = JSON.parse(localStorage.getItem(qKey) || '[]');
         } catch (e) { queue = []; }
         if (!Array.isArray(queue) || queue.length === 0) return;
 
@@ -979,13 +1053,18 @@
         for (let i = 0; i < queue.length; i++) {
             const item = queue[i];
             if (!item || !item.phone || !item.message) continue;
+            const targetUserId = item.userId || getSuiteWAUserId();
+            if (!targetUserId) {
+                remaining.push(item);
+                continue;
+            }
             try {
                 const formData = new FormData();
-                formData.append('userId', item.userId || 'wa_tenant_12');
+                formData.append('userId', targetUserId);
                 formData.append('phone', item.phone);
                 formData.append('message', item.message);
 
-                const res = await fetch(`api_index.php?r=wa-tenant&endpoint=send&userId=${encodeURIComponent(item.userId || 'wa_tenant_12')}`, {
+                const res = await fetch(`api_index.php?r=wa-tenant&endpoint=send&userId=${encodeURIComponent(targetUserId)}`, {
                     method: 'POST',
                     body: formData
                 });
@@ -1008,7 +1087,7 @@
         }
 
         try {
-            localStorage.setItem(WA_OUTBOX_QUEUE_KEY, JSON.stringify(remaining));
+            localStorage.setItem(qKey, JSON.stringify(remaining));
         } catch (e) {}
         _isFlushingWAOutbox = false;
 
@@ -1046,13 +1125,21 @@
         const textEl = document.getElementById('erp-wa-preview-text');
         const messageText = textEl ? (textEl.textContent || textEl.innerText) : '';
         const ctxData = activeModalContext.data || {};
+        const delegateSel = document.getElementById('erp-wa-delegate-select');
+        const isDelegateSelected = Boolean(delegateSel && delegateSel.style.display !== 'none' && delegateSel.dataset.isDelegate === '1' && cleanPhoneNumber(delegateSel.value) === phone);
 
-        // 1. Auto-save the entered/updated WhatsApp phone to Customer/Supplier in MySQL & LocalStorage
-        savePartyPhoneToMasterData(ctxData, phone);
+        // 1. Auto-save primary WhatsApp phone (skip overwriting primary when sending to a delegate number)
+        if (!isDelegateSelected) {
+            savePartyPhoneToMasterData(ctxData, phone);
+        }
 
-        // 2. Try Direct Background WhatsApp Service (wa_tenant_12 on 24/7 Cloud Hub) first unless explicitly forced to 'web_only'
+        // 2. Try Direct Background WhatsApp Service for active tenant first unless explicitly forced to 'web_only'
         if (method !== 'web_only') {
-            const userId = (typeof getWAUserId === 'function' ? getWAUserId() : (window.getWAUserId ? window.getWAUserId() : (localStorage.getItem('erp_wa_user_id') || 'wa_tenant_12')));
+            const userId = getSuiteWAUserId();
+            if (!userId) {
+                if (typeof showToast === 'function') showToast('⚠️ لم يتم تحديد جلسة المنشأة لإرسال الواتساب المباشر', 'warning');
+                return;
+            }
 
             if (navigator.onLine === false) {
                 window.enqueueWhatsAppOutboxMessage({ userId, phone, message: messageText });
@@ -1262,6 +1349,7 @@
         document.getElementById('erp-wa-subtitle').textContent = `فاتورة رقم #${inv.invoiceNo} | ${custName}`;
         document.getElementById('erp-wa-recipient-name').textContent = custName;
         document.getElementById('erp-wa-phone-input').value = custPhone;
+        populateSuiteDelegateSelect(resolvePartyInfo(inv.customer || custName), custPhone);
 
         // Render Tabs
         const tabsContainer = document.getElementById('erp-wa-tabs-container');
@@ -1414,6 +1502,7 @@
         document.getElementById('erp-wa-subtitle').textContent = `فاتورة شراء #${inv.invoiceNo} | المورد: ${suppName}`;
         document.getElementById('erp-wa-recipient-name').textContent = suppName;
         document.getElementById('erp-wa-phone-input').value = suppPhone;
+        populateSuiteDelegateSelect(resolvePartyInfo(inv.supplier || inv.customer || suppName), suppPhone);
 
         // Render Tabs
         const tabsContainer = document.getElementById('erp-wa-tabs-container');
@@ -1512,6 +1601,7 @@
         document.getElementById('erp-wa-subtitle').textContent = `كشف حساب: ${accountName} | الفترة: ${dateFrom} إلى ${dateTo}`;
         document.getElementById('erp-wa-recipient-name').textContent = accountName;
         document.getElementById('erp-wa-phone-input').value = partyPhone;
+        populateSuiteDelegateSelect(resolvePartyInfo(accountId || accountName), partyPhone);
 
         // Render Tabs
         const tabsContainer = document.getElementById('erp-wa-tabs-container');

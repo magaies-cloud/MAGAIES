@@ -933,10 +933,34 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
             return customerMap.get(key);
         };
 
+        const agingInvToSdg = (amt, inv) => {
+            const cur = String(inv?.currency || 'SDG').toUpperCase();
+            if (cur === '' || cur === 'SDG' || cur === 'ج.س') return amt;
+            const r = parseFloat(inv?.exchangeRate || inv?.rate || 0) || (typeof AGING_USD_RATE !== 'undefined' && AGING_USD_RATE > 1 ? AGING_USD_RATE : 600);
+            return amt * r;
+        };
+        const isInvalidAgingInv = inv => {
+            if (!inv || inv.deleted || inv.is_deleted || inv.isDeleted || inv.isGRN || inv.isAdjustment || inv.wasSplit) return true;
+            const st = String(inv.status || '').toLowerCase();
+            if (['draft', 'preliminary', 'cancelled', 'void', 'split', 'archived'].includes(st)) return true;
+            if (String(inv.saleType || inv.type || '').toLowerCase() === 'preliminary' || String(inv.type || '').toLowerCase() === 'purchase_receipt') return true;
+            if (String(inv.invoiceNo || inv.id || '').toUpperCase().startsWith('GRN-')) return true;
+            return false;
+        };
+
         customers.forEach(c => {
             const bal = parseFloat(c.currentBalance ?? c.balance ?? c.total_debt ?? c.openingBalance ?? c.opening_balance ?? 0) || 0;
             const lim = parseFloat(c.creditLimit ?? c.credit_limit ?? c.limit ?? 0) || 0;
-            getOrCreateCust(c.id || c._db_id, c.name, c.phone || c.mobile || c.whatsapp, lim, bal);
+            const entry = getOrCreateCust(c.id || c._db_id, c.name, c.phone || c.mobile || c.whatsapp, lim, bal);
+            // Always preserve openingBalance even when invoices exist
+            const opDr = parseFloat(c.openingDebit || 0) || 0;
+            const opCr = parseFloat(c.openingCredit || 0) || 0;
+            const openBal = (opDr > 0 || opCr > 0) ? (opDr - opCr) : (parseFloat(c.openingBalance ?? c.opening_balance ?? 0) || 0);
+            if (openBal > 0) {
+                entry.over90 += openBal;
+                entry.total += openBal;
+                if (entry.maxDaysOverdue < 91) entry.maxDaysOverdue = 91;
+            }
         });
 
         // Map Pending Checks
@@ -952,25 +976,28 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
             }
         });
 
-        // Process Sales Invoices into Aging Buckets
+        // Process Sales Invoices into Aging Buckets (excluding draft/wasSplit/GRN, subtracting returns, respecting exchangeRate)
         salesInvoices.forEach(inv => {
-            if (inv.deleted || inv.is_deleted) return;
+            if (isInvalidAgingInv(inv)) return;
             const custName = inv.customerName || inv.clientName || inv.customer || 'عميل نقدي';
             if (custName === 'عميل نقدي' && inv.paymentMethod !== 'credit' && inv.paymentType !== 'credit') return;
 
             const c = getOrCreateCust(inv.customerId || inv.customer, custName, inv.customerPhone);
-            const invTotal = parseFloat(inv.grandTotal ?? inv.netTotal ?? inv.total ?? inv.totalAmount ?? 0) || 0;
-            const isReturn = (inv.type === 'return' || inv.isReturn);
+            const rawTotal = parseFloat(inv.grandTotal ?? inv.netTotal ?? inv.total ?? inv.totalAmount ?? 0) || 0;
+            const invTotal = agingInvToSdg(Math.abs(rawTotal), inv);
+            const isReturn = (String(inv.type || inv.saleType || '').toLowerCase() === 'return' || !!inv.isReturn || String(inv.status || '').toLowerCase() === 'returned');
             if (!isReturn) {
                 c.invoiceCount++;
                 c.totalSalesVol += invTotal;
+            } else {
+                c.totalSalesVol -= invTotal;
             }
 
             const isCredit = (inv.paymentMethod === 'credit' || inv.paymentType === 'credit' || (inv.remainingAmount && Number(inv.remainingAmount) > 0));
             if (!isCredit && !isReturn) return;
 
-            const paid = parseFloat(inv.paidAmount ?? 0) || 0;
-            const rem = isReturn ? -Math.abs(invTotal - paid) : Math.max(0, invTotal - paid);
+            const paid = agingInvToSdg(Math.abs(parseFloat(inv.paidAmount ?? 0) || 0), inv);
+            const rem = isReturn ? -Math.max(0, invTotal - paid) : Math.max(0, invTotal - paid);
             if (rem === 0) return;
 
             const refDateStr = inv.dueDate || inv.date;
@@ -1088,7 +1115,16 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
         suppliers.forEach(s => {
             const bal = parseFloat(s.currentBalance ?? s.balance ?? s.openingBalance ?? s.opening_balance ?? 0) || 0;
             const lim = parseFloat(s.creditLimit ?? s.credit_limit ?? s.limit ?? 0) || 0;
-            getOrCreateSup(s.id || s._db_id, s.name, s.phone || s.mobile || s.whatsapp, bal > 0 ? bal : 0, lim);
+            const entry = getOrCreateSup(s.id || s._db_id, s.name, s.phone || s.mobile || s.whatsapp, bal > 0 ? bal : 0, lim);
+            // Always preserve supplier openingBalance even when invoices exist
+            const opDr = parseFloat(s.openingDebit || 0) || 0;
+            const opCr = parseFloat(s.openingCredit || 0) || 0;
+            const openBal = (opDr > 0 || opCr > 0) ? (opCr - opDr) : (parseFloat(s.openingBalance ?? s.opening_balance ?? 0) || 0);
+            if (openBal > 0) {
+                entry.over90 += openBal;
+                entry.total += openBal;
+                if (entry.maxDaysOverdue < 91) entry.maxDaysOverdue = 91;
+            }
         });
 
         checks.forEach(chk => {
@@ -1100,13 +1136,15 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
         });
 
         purchaseInvoices.forEach(inv => {
-            if (inv.deleted || inv.is_deleted) return;
+            if (isInvalidAgingInv(inv)) return;
             const supName = inv.supplierName || inv.vendorName || inv.supplier || 'مورد عام';
             const s = getOrCreateSup(inv.supplierId || inv.supplier, supName, inv.supplierPhone);
-            const invTotal = parseFloat(inv.grandTotal ?? inv.netTotal ?? inv.total ?? inv.totalAmount ?? 0) || 0;
-            const paid = parseFloat(inv.paidAmount ?? 0) || 0;
-            const rem = Math.max(0, invTotal - paid);
-            if (rem <= 0) return;
+            const rawTotal = parseFloat(inv.grandTotal ?? inv.netTotal ?? inv.total ?? inv.totalAmount ?? 0) || 0;
+            const invTotal = agingInvToSdg(Math.abs(rawTotal), inv);
+            const paid = agingInvToSdg(Math.abs(parseFloat(inv.paidAmount ?? 0) || 0), inv);
+            const isReturn = (String(inv.type || '').toLowerCase() === 'return' || !!inv.isReturn || String(inv.status || '').toLowerCase() === 'returned');
+            const rem = isReturn ? -Math.max(0, invTotal - paid) : Math.max(0, invTotal - paid);
+            if (rem === 0) return;
 
             const refDateStr = inv.dueDate || inv.date;
             let diffDays = 0;
@@ -1117,8 +1155,8 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
                     diffDays = Math.ceil((today - d) / (1000 * 60 * 60 * 24));
                 }
             }
-            if (diffDays > s.maxDaysOverdue) s.maxDaysOverdue = diffDays;
-            s.invoiceCount = (s.invoiceCount || 0) + 1;
+            if (rem > 0 && diffDays > s.maxDaysOverdue) s.maxDaysOverdue = diffDays;
+            if (!isReturn) s.invoiceCount = (s.invoiceCount || 0) + 1;
             s.total += rem;
             if (diffDays <= 0) s.notDue += rem;
             else if (diffDays <= 30) s.days30 += rem;
