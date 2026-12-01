@@ -66,6 +66,14 @@ try {
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
+        var swFlushKey = 'saytara_sw_flush_v95';
+        if (!localStorage.getItem(swFlushKey)) {
+            localStorage.setItem(swFlushKey, '1');
+            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-01-clean-v95') caches.delete(k); }); }).catch(function(){}); }
+            if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); }).catch(function(){}); }
+        }
+    } catch(_) {}
+    try {
         var phpTid = <?= json_encode((int)($govTid ?? 0)) ?>;
         var uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
         var activeTid = String((phpTid > 0 ? phpTid : (uObj.tenant_id || uObj.tenantId || localStorage.getItem('currentTenantId') || '')) || '').trim();

@@ -1,15 +1,9 @@
 /**
- * â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ
- * ًں›،ï¸ڈ ELSAJANA ERP 2026 - PRODUCTION PWA SERVICE WORKER (V3.0)
- * â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ
- * Features:
- * - Offline-First App Shell for 1-Tap Home Screen Standalone Experience
- * - Instant Stale-While-Revalidate for CSS, JS, Fonts & Vector Assets
- * - Network-First with Offline Fallback Cache for Dashboards
- * - Zero Cache Staleness for Critical Real-Time APIs
+ * AL-SAYTARA SOVEREIGN ERP 2027 - PRODUCTION PWA SERVICE WORKER (V95 CLEAN)
+ * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'magaiees-pwa-v2027.99-11-29-feather2g-v89';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v95';
 
 // STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
 // Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!

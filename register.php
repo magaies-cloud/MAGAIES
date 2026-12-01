@@ -468,6 +468,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
     <script defer src="js/api.js"></script>
     <script>
+        try {
+            if (!localStorage.getItem('saytara_sw_flush_v95')) {
+                localStorage.setItem('saytara_sw_flush_v95', '1');
+                if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-01-clean-v95') caches.delete(k); })).catch(()=>{});
+                if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())).catch(()=>{});
+            }
+        } catch(_) {}
         const urlParams = new URLSearchParams(window.location.search);
         let selectedPlanId = urlParams.get('plan');
 

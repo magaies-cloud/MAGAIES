@@ -1504,6 +1504,13 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         
         document.getElementById('device-id-display').innerText = `معرف الجهاز: ${currentDevice.deviceUuid} (${currentDevice.deviceName})`;
         (function() {
+            try {
+                if (!localStorage.getItem('saytara_sw_flush_v95')) {
+                    localStorage.setItem('saytara_sw_flush_v95', '1');
+                    if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-01-clean-v95') caches.delete(k); })).catch(()=>{});
+                    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())).catch(()=>{});
+                }
+            } catch(_) {}
             const wp = parseInt(new URLSearchParams(window.location.search).get('wait') || '0', 10);
             if (wp > 0) setTimeout(() => { if (typeof showActivationWaitModal === 'function') showActivationWaitModal(wp); }, 150);
         })();

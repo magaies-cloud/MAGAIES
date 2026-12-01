@@ -12,6 +12,13 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
 // === ZERO-LEAK MULTI-TENANT ISOLATION GUARD FOR SMART LOGISTICS ===
 (function() {
     try {
+        if (!localStorage.getItem('saytara_sw_flush_v95')) {
+            localStorage.setItem('saytara_sw_flush_v95', '1');
+            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-01-clean-v95') caches.delete(k); }); }).catch(function(){}); }
+            if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); }).catch(function(){}); }
+        }
+    } catch(_) {}
+    try {
         var phpTid = <?= json_encode((int)($GLOBAL_TENANT_ID ?? 0)) ?>;
         var uObj = JSON.parse(localStorage.getItem('user') || '{}');
         var activeTid = String((phpTid > 0 ? phpTid : (uObj.tenant_id || localStorage.getItem('currentTenantId') || '')) || '').trim();

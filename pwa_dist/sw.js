@@ -1,55 +1,17 @@
 /**
- * â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ
- * ًں›،ï¸ڈ ELSAJANA ERP 2026 - PRODUCTION PWA SERVICE WORKER (V3.0)
- * â•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گâ•گ
- * Features:
- * - Offline-First App Shell for 1-Tap Home Screen Standalone Experience
- * - Instant Stale-While-Revalidate for CSS, JS, Fonts & Vector Assets
- * - Network-First with Offline Fallback Cache for Dashboards
- * - Zero Cache Staleness for Critical Real-Time APIs
+ * AL-SAYTARA SOVEREIGN ERP 2027 - PRODUCTION PWA SERVICE WORKER (V95 CLEAN)
+ * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'magaiees-pwa-v2027.99-11-10-merged-v1';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-01-clean-v95';
 
+// STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
+// Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!
 const PRECACHE_ASSETS = [
-    './',
     './manifest.json',
-    './mobile-suite.html',
-    './mobile_erp_global_suite.html',
-    './mobile-voucher.php',
-    './mobile-voucher.html',
-    './mobile-dashboard.php',
-    './magaiees_unified_dashboard.php',
-    './single-cash-payment.php',
-    './multi-cash-payment.php',
-    './direct-sales.php',
-    './purchase.php',
-    './purchase-receipt.php',
-    './sales-delivery.php',
-    './delivery-note.php',
-    './assets/logo.png',
-    './assets/icon-192.png',
-    './assets/apple-touch-icon.png',
     './assets/favicon.ico',
-    './css/tailwind.min.css',
-    './css/all.min.css',
-    './css/design-system.css',
-    './css/theme.css',
-    './css/components.css',
-    './css/magaiees-royal-buttons.css?v2027.99_royal_v2027.99',
-    './css/mobile-suite.css?v2027.99_10_15_v2027.99',
-    './js/tailwind.min.js',
-    './js/localforage.min.js',
-    './js/magaiees-royal-buttons.js?v2027.99_royal_v2027.99',
-    './js/pwa-manager.js?v2027.99_10_15_v2027.99',
-    './js/magaies-offline-sync.js',
-    './js/mobile-suite.js?v2027.99_10_15_v2027.99',
-    './js/app.js',
-    './js/single-cash-payment.js',
-    './js/multi-cash-payment.js',
-    './js/direct-sales-v2027.99.js',
-    './js/purchase-pro-v2027.99.js',
-    './js/sales-delivery.js'
+    './css/featherweight-layers-2027.css',
+    './js/lazy-on-demand-2027.js'
 ];
 
 function isValidCacheableResponse(res, requireHtml = false) {
@@ -176,6 +138,11 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET') return;
 
     const url = new URL(request.url);
+    // On localhost / 127.0.0.1, NEVER serve stale SW cache — always fetch live local files directly
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+        event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => caches.match(request)));
+        return;
+    }
     const isNavigation = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
 
     // 1. Dynamic JSON APIs & background pings (non-navigation): bypass SW cache so offline queue catches network errors
@@ -204,7 +171,10 @@ self.addEventListener('fetch', (event) => {
                 const isExplicitlyOffline = (self.navigator && self.navigator.onLine === false);
 
                 if (!isExplicitlyOffline) {
-                    const freshResponse = await fetchWithTimeout(request, 8000)
+                    const conn = self.navigator && self.navigator.connection;
+                    const isSlow2G = !!(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
+                    const navTimeout = isSlow2G ? 2500 : 4500;
+                    const freshResponse = await fetchWithTimeout(request, navTimeout)
                         .then((networkResponse) => {
                             if (isValidCacheableResponse(networkResponse, true)) {
                                 const copy1 = networkResponse.clone();
@@ -249,6 +219,7 @@ self.addEventListener('fetch', (event) => {
         url.hostname.includes('unpkg.com')
     ) {
         const isLocalCodeAsset = (url.origin === self.location.origin) && /\.(css|js|json)(\?.*)?$/i.test(url.pathname);
+        const isVersionedAsset = url.search.includes('v=');
         event.respondWith(
             (async () => {
                 if (self.navigator && self.navigator.onLine === false) {
@@ -259,16 +230,27 @@ self.addEventListener('fetch', (event) => {
                     return new Response('', { status: 408 });
                 }
 
-                // For local CSS/JS/JSON when online: fetch latest first so code updates appear immediately
-                if (isLocalCodeAsset) {
-                    try {
-                        const networkResponse = await fetchWithTimeout(request, 1500);
-                        if (isValidCacheableResponse(networkResponse)) {
-                            const copy = networkResponse.clone();
-                            caches.open(CACHE_NAME).then((cache) => storeInCache(cache, request.url, copy));
-                            return networkResponse;
+                // Versioned (?v=...) CSS/JS/Media: Cache-First (0ms, 0 bytes on 2G!)
+                if (isVersionedAsset) {
+                    const cachedVer = await caches.match(request);
+                    if (cachedVer) return cachedVer;
+                }
+
+                // Unversioned local CSS/JS/JSON: Stale-While-Revalidate (instant cache hit, quiet refresh on fast networks)
+                if (isLocalCodeAsset && !isVersionedAsset) {
+                    const cachedUnver = await caches.match(request);
+                    if (cachedUnver) {
+                        const conn = self.navigator && self.navigator.connection;
+                        const skipBg = !!(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
+                        if (!skipBg) {
+                            fetchWithTimeout(request, 2500).then((netRes) => {
+                                if (isValidCacheableResponse(netRes)) {
+                                    caches.open(CACHE_NAME).then((cache) => storeInCache(cache, request.url, netRes));
+                                }
+                            }).catch(() => {});
                         }
-                    } catch (e) {}
+                        return cachedUnver;
+                    }
                 }
 
                 const exactCached = await caches.match(request);
@@ -277,7 +259,7 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 try {
-                    const networkResponse = await fetchWithTimeout(request, 2000);
+                    const networkResponse = await fetchWithTimeout(request, 3500);
                     if (isValidCacheableResponse(networkResponse)) {
                         const copy = networkResponse.clone();
                         caches.open(CACHE_NAME).then((cache) => storeInCache(cache, request.url, copy));
@@ -306,7 +288,7 @@ function openSwIDB() {
     return new Promise((resolve) => {
         if (typeof indexedDB === 'undefined') return resolve(null);
         try {
-            const req = indexedDB.open('MagaiesOfflineIDB_v2027.99', 2);
+            const req = indexedDB.open('MagaiesOfflineIDB_v1', 2);
             req.onupgradeneeded = (e) => {
                 const db = e.target.result;
                 if (!db.objectStoreNames.contains('outbox')) {
@@ -439,10 +421,11 @@ async function flushIndexedDBOutboxInSW() {
                     const tx = db.transaction(['outbox', 'synced_ack'], 'readwrite');
                     const outboxStore = tx.objectStore('outbox');
                     const ackStore = tx.objectStore('synced_ack');
-                    outboxStore.clear();
                     out.synced.forEach((sItem) => {
                         if (sItem && sItem.offline_id) {
                             const orig = outboxMap[String(sItem.offline_id)] || {};
+                            if (orig.id !== undefined) outboxStore.delete(orig.id);
+                            else outboxStore.delete(String(sItem.offline_id));
                             const p = orig.payload || sItem.record || {};
                             const party = p.customerName || p.customer || p.supplierName || p.supplier ||
                                 ((p.fromAccountName || p.fromAccount) && (p.toAccountName || p.toAccount)
