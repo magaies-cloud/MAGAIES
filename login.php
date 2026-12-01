@@ -674,16 +674,23 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             </div>
         </div>
 
-        <!-- STEP 6: ACTIVATION WAITING COUNTDOWN (Premium Animated) -->
-        <div id="reset-step-activation-wait" class="reset-modal-card" style="display:none; overflow:hidden; position:relative;">
+        <!-- STEP 6: ACTIVATION WAITING COUNTDOWN (Sovereign Wide Fit-In-Viewport) -->
+        <div id="reset-step-activation-wait" class="reset-modal-card" style="display:none; overflow-y:auto; overflow-x:hidden; position:relative; max-width:620px; width:92vw; max-height:92vh; padding:18px 24px; box-sizing:border-box; border:1.5px solid rgba(251,146,60,0.5);">
             
             <!-- Animated background glow -->
-            <div style="position:absolute; top:-50%; left:-50%; width:200%; height:200%; background: radial-gradient(circle at 50% 30%, rgba(239, 68, 68, 0.08) 0%, transparent 60%); animation: glowPulse 3s ease-in-out infinite; pointer-events:none;"></div>
+            <div style="position:absolute; top:-40%; left:-40%; width:180%; height:180%; background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.10) 0%, transparent 60%); animation: glowPulse 3s ease-in-out infinite; pointer-events:none;"></div>
             
-            <div style="position:relative; z-index:2;">
-                <!-- Custom SVG Animated Hourglass with Flowing Sand -->
-                <div style="margin-bottom: 14px; display:flex; justify-content:center;">
-                    <svg id="hourglass-svg" width="70" height="90" viewBox="0 0 70 90" style="filter: drop-shadow(0 6px 20px rgba(239, 68, 68, 0.35));">
+            <div style="position:relative; z-index:2; text-align:center;">
+                <!-- Official Al-Saytara Brand + Compact Hourglass / Shield Row -->
+                <div style="margin-bottom: 8px; display:flex; align-items:center; justify-content:center; gap:14px;">
+                    <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.35);">
+                        <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 4px 12px rgba(56,189,248,0.35));">
+                        <div style="text-align:right;line-height:1.25;">
+                            <div style="font-size:0.95rem;font-weight:900;color:#ffffff;">منظومة السيطرة</div>
+                            <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.6px;">AL-SAYTARA GLOBAL</div>
+                        </div>
+                    </div>
+                    <svg id="hourglass-svg" width="44" height="56" viewBox="0 0 70 90" style="filter: drop-shadow(0 4px 14px rgba(245, 158, 11, 0.42)); flex-shrink:0;">
                         <defs>
                             <linearGradient id="glass-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                                 <stop offset="0%" style="stop-color:#fbbf24; stop-opacity:0.9"/>
@@ -746,8 +753,8 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                         <path d="M20,74 Q22,62 28,54" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" stroke-linecap="round"/>
                     </svg>
                     <!-- Sovereign Verified Shield (hidden until 00:00) -->
-                    <div id="activation-shield-done" style="display:none;width:82px;height:82px;margin:0 auto;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.28) 0%,rgba(5,150,105,0.08) 70%);border:2px solid rgba(52,211,153,0.65);box-shadow:0 0 36px rgba(16,185,129,0.45);align-items:center;justify-content:center;">
-                        <svg viewBox="0 0 64 64" width="52" height="52" fill="none">
+                    <div id="activation-shield-done" style="display:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.28) 0%,rgba(5,150,105,0.08) 70%);border:2px solid rgba(52,211,153,0.7);box-shadow:0 0 28px rgba(16,185,129,0.45);align-items:center;justify-content:center;flex-shrink:0;">
+                        <svg viewBox="0 0 64 64" width="36" height="36" fill="none">
                             <path d="M32 6L10 15V31C10 45.2 19.6 56.8 32 60C44.4 56.8 54 45.2 54 31V15L32 6Z" fill="rgba(16,185,129,0.22)" stroke="#34d399" stroke-width="3" stroke-linejoin="round"/>
                             <path d="M22 33L29 40L43 25" stroke="#6ee7b7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
@@ -755,61 +762,67 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 </div>
 
                 <!-- Sovereign Security Title (Amber-Orange -> Emerald at 00:00) -->
-                <h3 id="activation-title" style="color: #fb923c; margin: 0 0 10px 0; font-size: 1.08rem; font-weight: 900; line-height: 1.45; text-shadow: 0 0 18px rgba(251,146,60,0.28);">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</h3>
+                <h3 id="activation-title" style="color: #fb923c; margin: 0 0 8px 0; font-size: 1.04rem; font-weight: 900; line-height: 1.38; text-shadow: 0 0 16px rgba(251,146,60,0.25);">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</h3>
 
                 <!-- Sovereign Trust Badges -->
-                <div id="activation-badges" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 12px 0;">
-                    <span style="padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.42);color:#34d399;font-size:0.72rem;font-weight:800;">🔒 AES-256</span>
-                    <span style="padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.42);color:#38bdf8;font-size:0.72rem;font-weight:800;">🛡️ TLS 1.3</span>
-                    <span style="padding:3px 9px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;font-size:0.72rem;font-weight:800;">🔐 Zero-Knowledge</span>
+                <div id="activation-badges" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 10px 0;">
+                    <span style="padding:2px 9px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.42);color:#34d399;font-size:0.72rem;font-weight:800;">🔒 AES-256</span>
+                    <span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.42);color:#38bdf8;font-size:0.72rem;font-weight:800;">🛡️ TLS 1.3</span>
+                    <span style="padding:2px 9px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;font-size:0.72rem;font-weight:800;">🔐 Zero-Knowledge</span>
                 </div>
 
                 <!-- Sovereign Description -->
-                <p id="activation-desc" style="color: rgba(241,245,249,0.92); font-size: 0.87rem; margin: 0 0 16px 0; line-height: 1.75; background: rgba(15,23,42,0.55); border: 1px solid rgba(56,189,248,0.22); border-radius: 14px; padding: 12px 14px; text-align: center;">
+                <p id="activation-desc" style="color: rgba(241,245,249,0.92); font-size: 0.84rem; margin: 0 0 10px 0; line-height: 1.6; background: rgba(15,23,42,0.55); border: 1px solid rgba(56,189,248,0.22); border-radius: 12px; padding: 9px 13px; text-align: center;">
                     حرصاً على سرية بيانات منشأتك، يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) ومعمارية الخصوصية القصوى (Zero-Knowledge) المعتمدة لدى هيئات الأمن السيبراني والأنظمة المصرفية، لضمان التشفير الكامل ومنع أي جهة خارجية من الوصول إلى سجلاتك.
                 </p>
 
-                <!-- Sovereign Timer Capsule -->
+                <!-- Sovereign Timer Capsule (100% Fit Inside Modal Borders, RTL Aligned) -->
                 <div id="activation-live-timer" style="
-                    font-size: 0.98rem;
-                    padding: 12px 20px;
-                    border-radius: 16px;
+                    font-size: 0.94rem;
+                    padding: 9px 14px;
+                    border-radius: 14px;
                     color: #fbbf24;
                     background: rgba(245, 158, 11, 0.12);
                     border: 1.5px solid rgba(251, 191, 36, 0.48);
                     font-weight: 900;
-                    margin: 0 auto 12px auto;
-                    display: inline-block;
-                    letter-spacing: 0.3px;
-                    white-space: nowrap;
+                    margin: 0 0 10px 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100%;
+                    max-width: 100%;
+                    box-sizing: border-box;
+                    white-space: normal;
+                    text-align: center;
+                    direction: rtl;
                     animation: timerPulse 2s ease-in-out infinite;
-                    box-shadow: 0 0 24px rgba(245, 158, 11, 0.18), inset 0 0 14px rgba(251, 191, 36, 0.08);
+                    box-shadow: 0 0 20px rgba(245, 158, 11, 0.16), inset 0 0 12px rgba(251, 191, 36, 0.08);
                 ">
                     ⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: 15:00 دقيقة
                 </div>
 
-                <!-- Live 4-Stage Encryption Progress & Global Institutional Governance Ticker -->
-                <div id="activation-progress-wrap" style="background:rgba(15,23,42,0.68);border:1px solid rgba(56,189,248,0.28);border-radius:14px;padding:10px 12px;margin:0 0 12px 0;text-align:right;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;font-weight:900;color:#7dd3fc;margin-bottom:6px;">
+                <!-- Live 4-Stage Encryption Progress & Al-Saytara Global Institutional Governance Ticker -->
+                <div id="activation-progress-wrap" style="background:rgba(15,23,42,0.68);border:1px solid rgba(56,189,248,0.28);border-radius:12px;padding:8px 12px;margin:0 0 10px 0;text-align:right;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;font-weight:900;color:#7dd3fc;margin-bottom:5px;gap:8px;">
                         <span id="activation-stage-lbl">⚙️ المرحلة الحالية: عزل قاعدة البيانات وتوليد مفاتيح AES-256...</span>
-                        <span id="activation-stage-pct" style="color:#34d399;">25%</span>
+                        <span id="activation-stage-pct" style="color:#34d399;flex-shrink:0;">25%</span>
                     </div>
-                    <div style="width:100%;height:7px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-bottom:8px;">
+                    <div style="width:100%;height:6px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;margin-bottom:6px;">
                         <div id="activation-stage-bar" style="width:25%;height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#10b981,#38bdf8);transition:width 0.8s ease;"></div>
                     </div>
-                    <div id="activation-gov-card" style="font-size:0.76rem;line-height:1.55;color:#cbd5e1;font-weight:700;padding:7px 9px;border-radius:10px;background:rgba(2,6,23,0.55);border-right:3px solid #10b981;">
-                        🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (MAGAIEES Global):</strong> منصة مؤسسية دولية مملوكة لكيان استثماري وتقني متعدد المساهمين، تخضع لمعايير الحوكمة السيبرانية الصارمة؛ ولا يملك أي فرد صلاحية الاطلاع على سجلات منشأتك.
+                    <div id="activation-gov-card" style="font-size:0.75rem;line-height:1.5;color:#cbd5e1;font-weight:700;padding:6px 9px;border-radius:9px;background:rgba(2,6,23,0.55);border-right:3px solid #10b981;">
+                        🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (AL-SAYTARA Global):</strong> كيان مؤسسي دولي مملوك لشركاء ومساهمين دوليين، يعمل بحوكمة أمنية صارمة تمنع أي فرد أو جهة من الاطلاع على سجلات منشأتك.
                     </div>
                 </div>
 
                 <!-- Bottom Reassurance Note -->
-                <p id="activation-subnote" style="color: #94a3b8; font-size: 0.82rem; line-height: 1.55; margin: 0 0 6px 0; font-weight: 700;">
+                <p id="activation-subnote" style="color: #94a3b8; font-size: 0.78rem; line-height: 1.45; margin: 0 0 10px 0; font-weight: 700;">
                     عملية التهيئة الأمنية تتم لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%، يرجى الانتظار حتى اكتمال التوثيق.
                 </p>
 
                 <!-- Sovereign Action Button -->
-                <div class="reset-modal-actions" style="margin-top: 16px;">
-                    <button type="button" id="activation-action-btn" class="btn-reset-submit" style="width:100%; background: linear-gradient(135deg, #059669, #0284c7); border: 1px solid rgba(52,211,153,0.45); box-shadow: 0 8px 25px rgba(5, 150, 105, 0.38); font-size: 1.02rem; font-weight: 900;" onclick="closeResetModal()">تحديث حالة التوثيق</button>
+                <div class="reset-modal-actions" style="margin-top: 4px;">
+                    <button type="button" id="activation-action-btn" class="btn-reset-submit" style="width:100%; padding:11px 16px; background: linear-gradient(135deg, #059669, #0284c7); border: 1px solid rgba(52,211,153,0.45); box-shadow: 0 8px 22px rgba(5, 150, 105, 0.38); font-size: 0.98rem; font-weight: 900;" onclick="closeResetModal()">تحديث حالة التوثيق</button>
                 </div>
             </div>
 
@@ -911,7 +924,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 }
                 if (govEl) {
                     const govSlides = [
-                        '🌐 <strong style="color:#6ee7b7;">كيان مؤسسي عالمي (MAGAIEES Global):</strong> منظومة سحابية دولية مملوكة لشركاء ومساهمين وتعمل بحوكمة مؤسسية مستقلة تمنع وصول أي فرد لبياناتك.',
+                        '🌐 <strong style="color:#6ee7b7;">منظومة السيطرة العالمية (AL-SAYTARA Global):</strong> كيان مؤسسي دولي مملوك لشركاء ومساهمين وتعمل بحوكمة مؤسسية مستقلة تمنع وصول أي فرد لبياناتك.',
                         '🔒 <strong style="color:#38bdf8;">عزل مالي ومحاسبي مطلق 100%:</strong> سجلاتك وفواتيرك وأرصدة عملائك ومورديك مشفّرة بالكامل ولا تتقاطع مع أي منشأة أخرى.',
                         '🛡️ <strong style="color:#fbbf24;">حماية مصرفية مستمرة (24/7):</strong> فحص أمني تلقائي للقيود والجلسات وشهادات SSL لضمان أقصى درجات الراحة والطمأنينة.'
                     ];
