@@ -130,7 +130,10 @@ input[type="date"]::-webkit-datetime-edit-text,input[type="date"]::-webkit-datet
 .panel-header-row{margin-bottom:10px}
 .quick-add-box{max-width:280px !important}
 .pos-grid thead th{padding:10px 8px !important;letter-spacing:0.5px}
-.pos-grid tbody td{padding:6px 4px !important;vertical-align:middle}
+.pos-grid tbody td{padding:6px 4px !important;vertical-align:top !important}
+#invoice-editor-view #pos-grid tbody tr td .g-input,#invoice-editor-view #pos-grid tbody tr td .g-select,#invoice-editor-view #pos-grid tbody tr td .g-readonly,#invoice-editor-view #pos-grid tbody tr td .avail-val,#invoice-editor-view #pos-grid tbody tr td .total-val{height:44px !important;min-height:44px !important;max-height:44px !important;margin:0 !important;box-sizing:border-box !important;display:flex !important;align-items:center !important;justify-content:center !important}
+#invoice-editor-view #pos-grid tbody tr td[data-col-id="col_item"] .g-input{display:block !important;text-align:right !important;padding:0 10px !important}
+#invoice-editor-view #pos-grid tbody tr td[data-col-id="col_num"] .row-num,#invoice-editor-view #pos-grid tbody tr td[data-col-id="col_del"] > div{height:44px !important;display:flex !important;align-items:center !important;justify-content:center !important}
 .g-input{padding:6px 8px;background:rgba(15, 23, 42, 0.6);border:1px solid rgba(255, 255, 255, 0.15);transition:transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease}
 .g-input:focus{border-color:#38bdf8 !important;background:rgba(15, 23, 42, 0.8) !important;box-shadow:0 0 8px rgba(56, 189, 248, 0.6)}
 .del-btn{width:26px;height:26px;font-size:0.85rem}

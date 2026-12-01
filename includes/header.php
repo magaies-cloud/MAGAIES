@@ -98,6 +98,18 @@ try {
                 localStorage.setItem(purgeStamp, '1');
             }
             localStorage.setItem('magaies_last_active_tenant_id', activeTid);
+            if (activeTid !== '12') {
+                ['erp_items_v1', 'tenant_' + activeTid + '_erp_items_v1'].forEach(function(ik) {
+                    try {
+                        var rawIt = localStorage.getItem(ik);
+                        if (rawIt && rawIt.indexOf('item-001') !== -1) {
+                            var arrIt = JSON.parse(rawIt) || [];
+                            var fltIt = arrIt.filter(function(x) { return x && ['item-001','item-002','item-003','item-004','item-005'].indexOf(String(x.id || '')) === -1; });
+                            if (fltIt.length !== arrIt.length) localStorage.setItem(ik, JSON.stringify(fltIt));
+                        }
+                    } catch(_) {}
+                });
+            }
         }
     } catch(e) {}
 })();

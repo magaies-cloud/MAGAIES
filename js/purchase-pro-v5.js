@@ -416,16 +416,15 @@ function initPurchaseApp() {
         }
         const invData = JSON.parse(localStorage.getItem('erp_inventory_v1')) || [];
         
-        if (rawItems.length === 0) {
-            console.log('💡 تهيئة أصناف افتراضية للنظام...');
-            rawItems = [
-                { id: 'item-001', name: 'أسمنت بورتلاندي 50 كجم', unit: 'كيس', baseUnit: 'كيس', sellingPrice: 4500, barcode: '1001', unitsArray: [{ name: 'كيس', factor: 1 }, { name: 'طن', factor: 20 }] },
-                { id: 'item-002', name: 'حديد تسليح 12 ملم', unit: 'سيخة / عود', baseUnit: 'سيخة / عود', sellingPrice: 12500, barcode: '1002', unitsArray: [{ name: 'سيخة / عود', factor: 1 }, { name: 'طن', factor: 120 }] },
-                { id: 'item-003', name: 'طوب مفرغ 20×20×40', unit: 'حبة', baseUnit: 'حبة', sellingPrice: 650, barcode: '1003', unitsArray: [{ name: 'حبة', factor: 1 }, { name: 'ألف حبة', factor: 1000 }] },
-                { id: 'item-004', name: 'رمل بناء ممتاز', unit: 'متر مكعب', baseUnit: 'متر مكعب', sellingPrice: 8500, barcode: '1004', unitsArray: [{ name: 'متر مكعب', factor: 1 }, { name: 'قلاب 12متر', factor: 12 }] },
-                { id: 'item-005', name: 'دهان بلاستيك مط داخلي', unit: 'جالون', baseUnit: 'جالون', sellingPrice: 14000, barcode: '1005', unitsArray: [{ name: 'جالون', factor: 1 }, { name: 'كرتونة (4 جالون)', factor: 4 }] }
-            ];
-            localStorage.setItem('erp_items_v1', JSON.stringify(rawItems));
+        // Zero-Demo Policy: Purge legacy hardcoded demo items (item-001..item-005) for all tenants except protected Tenant 12
+        const _curPurTid = String(localStorage.getItem('currentTenantId') || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || '');
+        if (_curPurTid !== '12' && rawItems.length > 0) {
+            const _demoIds = new Set(['item-001', 'item-002', 'item-003', 'item-004', 'item-005']);
+            const _cleanedItems = rawItems.filter(it => !_demoIds.has(String(it.id || '')));
+            if (_cleanedItems.length !== rawItems.length) {
+                rawItems = _cleanedItems;
+                localStorage.setItem('erp_items_v1', JSON.stringify(rawItems));
+            }
         }
 
         ITEMS = rawItems.map(item => {
@@ -2259,14 +2258,14 @@ function renderGridHead() {
     thead.innerHTML = `
         <tr>
             <th data-col-id="col_index" style="width: 45px; text-align: center; font-weight: 800;">${getColName('col_index', '#')}</th>
-            <th data-col-id="available" style="width: 110px; text-align: center; font-weight: 800;" title="الكمية المتوفرة بالمخزن تلقائياً">${getColName('available', 'المتاح')}</th>
-            <th data-col-id="item" style="width: auto; min-width: 250px; text-align: center; font-weight: 800;">${getColName('item', 'الصنف')}</th>
-            <th data-col-id="unit" style="width: 100px; text-align: center; font-weight: 800;">${getColName('unit', 'الوحدة')}</th>
-            <th data-col-id="quantity" style="width: 100px; text-align: center; font-weight: 800;">${getColName('quantity', 'الكمية')}</th>
-            <th data-col-id="price" style="width: 130px; text-align: center; font-weight: 800;">${priceHeader}</th>
+            <th data-col-id="available" style="width: 95px; text-align: center; font-weight: 800;" title="الكمية المتوفرة بالمخزن تلقائياً">${getColName('available', 'المتاح')}</th>
             <th data-col-id="warehouse" style="width: 130px; text-align: center; font-weight: 800;">${getColName('warehouse', 'المخزن')}</th>
-            <th data-col-id="total" style="width: 240px; min-width: 240px; text-align: center; font-weight: 800;">${totalHeader}</th>
-            <th data-col-id="action" style="width: 90px; text-align: center; font-weight: 800;">${getColName('action', 'إجراء')}</th>
+            <th data-col-id="item" style="width: auto; min-width: 250px; text-align: center; font-weight: 800;">${getColName('item', 'الصنف')}</th>
+            <th data-col-id="unit" style="width: 105px; text-align: center; font-weight: 800;">${getColName('unit', 'الوحدة')}</th>
+            <th data-col-id="quantity" style="width: 115px; text-align: center; font-weight: 800;">${getColName('quantity', 'الكمية')}</th>
+            <th data-col-id="price" style="width: 170px; text-align: center; font-weight: 800;">${priceHeader}</th>
+            <th data-col-id="total" style="width: 210px; min-width: 180px; text-align: center; font-weight: 800;">${totalHeader}</th>
+            <th data-col-id="action" style="width: 86px; text-align: center; font-weight: 800;">${getColName('action', 'إجراء')}</th>
         </tr>
     `;
     if (typeof applyGridSettings === 'function') {
@@ -2419,59 +2418,52 @@ function renderGrid() {
         const isBaseSDG = (getCurrency() === 'SDG');
         
         let trHtml = `
-            <td data-col-id="col_index" style="text-align: center;"><div class="row-num">${idx + 1}</div></td>
-            <td data-col-id="available" style="text-align: center;">
-                <span class="g-readonly avail-val" data-avail="${row.id}" style="display: inline-block; width: 100%; text-align: center; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 6px; padding: 5px 2px;" title="الكمية المتوفرة حالياً بالمخزن تلقائياً">
+            <td data-col-id="col_index" style="text-align: center; vertical-align: top;"><div class="row-num" style="height:44px;display:flex;align-items:center;justify-content:center;">${idx + 1}</div></td>
+            <td data-col-id="available" style="text-align: center; vertical-align: top;">
+                <span class="g-readonly avail-val" data-avail="${row.id}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; text-align: center; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 9px; padding: 0 4px;" title="الكمية المتوفرة حالياً بالمخزن تلقائياً">
                     ${fmtNum(calcs.availQty, 'available')}
                 </span>
             </td>
-            <td data-col-id="item" style="position:relative; text-align: right;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    ${item && item.image ? 
-                        `<img src="${item.image}" style="width: 28px; height: 28px; border-radius: 6px; object-fit: cover; border: 1px solid rgba(56,189,248,0.4); flex-shrink: 0;" title="${item.name}">` : 
-                        `<div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.25); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; flex-shrink: 0;" title="رمز الصنف">📦</div>`
-                    }
-                    <div style="position:relative; flex: 1;">
-                        <input type="text" class="g-input" id="item-search-${row.id}" placeholder="ابحث أو اختر الصنف..." 
-                            value="${item ? item.name : ''}" autocomplete="one-time-code"
-                            style="text-align: right; width: 100%;"
-                            onfocus="if(this.closest('tr')) { this.closest('tr').style.zIndex='999999'; this.closest('tr').style.position='relative'; } showItemDropdown(${row.id})" onkeydown="handleItemSearchKeydown(event, ${row.id})" 
-                            onblur="hideItemDropdownDelayed(${row.id})" 
-                            oninput="filterItemDropdown(${row.id})">
-                        <div class="custom-dropdown-list" id="item-dropdown-list-${row.id}" style="text-align:right; min-width: 260px; white-space: normal;">
-                        </div>
-                    </div>
-                </div>
-            </td>
-            <td data-col-id="unit" style="text-align: center;">
-                <select class="g-select" data-unit-select="${row.id}" style="width: 100%;" onchange="updateRow(${row.id},'selectedUnit',this.value); renderGrid();">
-                    ${itemUnitsHtml}
-                </select>
-            </td>
-            
-            <td data-col-id="quantity" style="text-align: center; vertical-align: middle;">
-                <input type="text" inputmode="decimal" class="g-input" data-qty-input="${row.id}" value="${row.quantity ? fmtNum(row.quantity, 'quantity') : ''}" placeholder="0"
-                    onfocus="this.select()" oninput="updateRow(${row.id},'quantity',this.value); if(window.autoFitSingleInput) window.autoFitSingleInput(this);"
-                    onblur="this.value=parseNum(this.value)?fmtNum(parseNum(this.value),'quantity'):''; if(window.autoFitSingleInput) window.autoFitSingleInput(this);" style="text-align: center; width: 100%; margin: 0 auto; display: block;">
-            </td>
-            <td data-col-id="price" style="text-align: center; position: relative; vertical-align: middle;">
-                <input type="text" inputmode="decimal" class="g-input" data-price-input="${row.id}" value="${fmtNum(row.price, 'price')}"
-                    onfocus="this.select()" oninput="updateRow(${row.id},'price',this.value); if(window.autoFitSingleInput) window.autoFitSingleInput(this);"
-                    onblur="this.value=fmtNum(parseNum(this.value), 'price'); if(window.autoFitSingleInput) window.autoFitSingleInput(this);" 
-                    style="text-align: center; width: 100%; margin: 0 auto; display: block;">
-                <span class="btn-icon pur-price-audit-pill" data-price-hint="${row.id}" onclick="if(this.getAttribute('data-audit-msg') && typeof showToast==='function') showToast(this.getAttribute('data-audit-msg'), this.getAttribute('data-lamp-state')?.startsWith('red') ? 'warning' : 'info', 4500); if(typeof showPriceHistory==='function') showPriceHistory(${row.id}, 'purchase')" style="display:none;"></span>
-            </td>
-            <td data-col-id="warehouse" style="text-align: center;">
-                <select class="g-select" onchange="updateRow(${row.id},'warehouseId',this.value); if(window.autoFitGridCells) window.autoFitGridCells();" tabindex="-1" style="text-align: center; width: 100%;">
+            <td data-col-id="warehouse" style="text-align: center; vertical-align: top;">
+                <select class="g-select" onchange="updateRow(${row.id},'warehouseId',this.value); if(window.autoFitGridCells) window.autoFitGridCells();" tabindex="-1" style="text-align: center; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box;">
                     <option value="">نفس الفاتورة ↩</option>
                     ${WAREHOUSES.map(w => `<option value="${w.id}" ${w.id === row.warehouseId ? 'selected' : ''}>${w.name}</option>`).join('')}
                 </select>
             </td>
-            <td data-col-id="total" style="text-align: center; min-width: 240px;">
-                <span class="g-readonly total-val" data-total="${row.id}" style="display: block; text-align: center;">${fmtNum(calcs.total, 'total')}</span>
+            <td data-col-id="item" style="position:relative; text-align: right; vertical-align: top;">
+                <div style="position:relative; width: 100%;">
+                    <input type="text" class="g-input" id="item-search-${row.id}" placeholder="ابحث أو اختر الصنف..." 
+                        value="${item ? item.name : ''}" autocomplete="one-time-code"
+                        style="text-align: right; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box;"
+                        onfocus="if(this.closest('tr')) { this.closest('tr').style.zIndex='999999'; this.closest('tr').style.position='relative'; } showItemDropdown(${row.id})" onkeydown="handleItemSearchKeydown(event, ${row.id})" 
+                        onblur="hideItemDropdownDelayed(${row.id})" 
+                        oninput="filterItemDropdown(${row.id})">
+                    <div class="custom-dropdown-list" id="item-dropdown-list-${row.id}" style="text-align:right; min-width: 260px; white-space: normal;">
+                    </div>
+                </div>
             </td>
-            <td data-col-id="action" style="text-align: center;">
-                <div style="display: inline-flex; gap: 6px; justify-content: center; align-items: center;">
+            <td data-col-id="unit" style="text-align: center; vertical-align: top;">
+                <select class="g-select" data-unit-select="${row.id}" style="width: 100%; height: 44px; min-height: 44px; box-sizing: border-box;" onchange="updateRow(${row.id},'selectedUnit',this.value); renderGrid();">
+                    ${itemUnitsHtml}
+                </select>
+            </td>
+            <td data-col-id="quantity" style="text-align: center; vertical-align: top;">
+                <input type="text" inputmode="decimal" class="g-input" data-qty-input="${row.id}" value="${row.quantity ? fmtNum(row.quantity, 'quantity') : ''}" placeholder="0"
+                    onfocus="this.select()" oninput="updateRow(${row.id},'quantity',this.value); if(window.autoFitSingleInput) window.autoFitSingleInput(this);"
+                    onblur="this.value=parseNum(this.value)?fmtNum(parseNum(this.value),'quantity'):''; if(window.autoFitSingleInput) window.autoFitSingleInput(this);" style="text-align: center; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; margin: 0 auto; display: block;">
+            </td>
+            <td data-col-id="price" style="text-align: center; position: relative; vertical-align: top;">
+                <input type="text" inputmode="decimal" class="g-input" data-price-input="${row.id}" value="${fmtNum(row.price, 'price')}"
+                    onfocus="this.select()" oninput="updateRow(${row.id},'price',this.value); if(window.autoFitSingleInput) window.autoFitSingleInput(this);"
+                    onblur="this.value=fmtNum(parseNum(this.value), 'price'); if(window.autoFitSingleInput) window.autoFitSingleInput(this);" 
+                    style="text-align: center; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; margin: 0 auto; display: block;">
+                <span class="btn-icon pur-price-audit-pill" data-price-hint="${row.id}" onclick="if(this.getAttribute('data-audit-msg') && typeof showToast==='function') showToast(this.getAttribute('data-audit-msg'), this.getAttribute('data-lamp-state')?.startsWith('red') ? 'warning' : 'info', 4500); if(typeof showPriceHistory==='function') showPriceHistory(${row.id}, 'purchase')" style="display:none;"></span>
+            </td>
+            <td data-col-id="total" style="text-align: center; min-width: 180px; vertical-align: top;">
+                <span class="g-readonly total-val" data-total="${row.id}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 44px; min-height: 44px; box-sizing: border-box; text-align: center;">${fmtNum(calcs.total, 'total')}</span>
+            </td>
+            <td data-col-id="action" style="text-align: center; vertical-align: top;">
+                <div style="display: inline-flex; gap: 6px; justify-content: center; align-items: center; height: 44px;">
                     <button type="button" class="add-row-btn" onclick="addRow()" title="إضافة سطر جديد" style="width: 32px; height: 32px; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(5,150,105,0.38)); border: 1px solid rgba(16,185,129,0.5); color: #34d399; border-radius: 8px; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(16,185,129,0.18);">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                     </button>

@@ -2307,29 +2307,43 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
         window.openGridSettingsModal = function() {
-        if (!window.CurrentGridConfig) return;
+        if (!window.CurrentGridConfig || !Array.isArray(window.CurrentGridConfig.columns) || !window.CurrentGridConfig.columns.length) {
+            window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
+        }
+        window.CurrentGridConfig.columns = window.CurrentGridConfig.columns.filter(c => c && !['fcprice', 'fctotal'].includes(String(c.id)));
         tempGridConfig = JSON.parse(JSON.stringify(window.CurrentGridConfig));
-        
-        // General settings
-        if(document.getElementById('grid-setting-font-family')) document.getElementById('grid-setting-font-family').value = tempGridConfig.fontFamily || "'Cairo', sans-serif";
-        if(document.getElementById('grid-setting-font-size')) document.getElementById('grid-setting-font-size').value = tempGridConfig.fontSize || 16;
-        if(document.getElementById('grid-setting-font-weight')) document.getElementById('grid-setting-font-weight').value = tempGridConfig.fontWeight || 'normal';
-        if(document.getElementById('grid-setting-font-color')) document.getElementById('grid-setting-font-color').value = tempGridConfig.fontColor || '#ffffff';
-        if(document.getElementById('grid-setting-align')) document.getElementById('grid-setting-align').value = tempGridConfig.align || 'center';
-        if(document.getElementById('grid-setting-decimals')) document.getElementById('grid-setting-decimals').value = tempGridConfig.decimalPlaces !== undefined ? tempGridConfig.decimalPlaces : 2;
-        if(document.getElementById('grid-setting-thousand-sep')) document.getElementById('grid-setting-thousand-sep').value = tempGridConfig.thousandSep || ',';
-        
-        selectedColIndex = 0;
-        if (typeof renderModalColumnsList === 'function') renderModalColumnsList();
-        if (typeof populateSelectedColPanel === 'function') populateSelectedColPanel();
-        
-        document.getElementById('grid-settings-modal').style.display = 'flex';
+        try {
+            if(document.getElementById('grid-setting-font-family')) document.getElementById('grid-setting-font-family').value = tempGridConfig.fontFamily || "'Cairo', sans-serif";
+            if(document.getElementById('grid-setting-font-size')) document.getElementById('grid-setting-font-size').value = tempGridConfig.fontSize || 16;
+            if(document.getElementById('grid-setting-font-weight')) document.getElementById('grid-setting-font-weight').value = tempGridConfig.fontWeight || 'normal';
+            if(document.getElementById('grid-setting-font-color')) document.getElementById('grid-setting-font-color').value = tempGridConfig.fontColor || '#ffffff';
+            if(document.getElementById('grid-setting-align')) document.getElementById('grid-setting-align').value = tempGridConfig.align || 'center';
+            if(document.getElementById('grid-setting-decimals')) document.getElementById('grid-setting-decimals').value = tempGridConfig.decimalPlaces !== undefined ? tempGridConfig.decimalPlaces : 2;
+            if(document.getElementById('grid-setting-thousand-sep')) document.getElementById('grid-setting-thousand-sep').value = tempGridConfig.thousandSep || ',';
+            selectedColIndex = 0;
+            if (typeof renderModalColumnsList === 'function') renderModalColumnsList();
+            if (typeof populateSelectedColPanel === 'function') populateSelectedColPanel();
+        } catch (_mErr) { console.warn('Grid modal populate warn:', _mErr); }
+        const mEl = document.getElementById('grid-settings-modal');
+        if (mEl) {
+            if (mEl.parentElement !== document.body) document.body.appendChild(mEl);
+            mEl.classList.add('active', 'visible');
+            mEl.style.setProperty('display', 'flex', 'important');
+            mEl.style.setProperty('opacity', '1', 'important');
+            mEl.style.setProperty('visibility', 'visible', 'important');
+            mEl.style.setProperty('pointer-events', 'auto', 'important');
+            mEl.style.setProperty('z-index', '2147483640', 'important');
+        }
     };
 
 
 
     window.closeGridSettingsModal = function() {
-        document.getElementById('grid-settings-modal').style.display = 'none';
+        const mEl = document.getElementById('grid-settings-modal');
+        if (mEl) {
+            mEl.classList.remove('active', 'visible');
+            mEl.style.setProperty('display', 'none', 'important');
+        }
     };
 
     window.quickAlignGrid = function(alignMode) {

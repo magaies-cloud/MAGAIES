@@ -5687,8 +5687,12 @@
                     btn.style.display = (allowed.indexOf(matchedTab.id) !== -1) ? '' : 'none';
                 }
             });
-            if (allowed.length > 0 && typeof window.switchMasterTab === 'function') {
-                window.switchMasterTab(allowed[0]);
+            var reqTab = (new URLSearchParams(window.location.search).get('tab') || '').replace(/^tab-/, '').trim();
+            var targetInitTab = (reqTab && allowed.indexOf(reqTab) !== -1) ? reqTab : (reqTab === 'accounts' ? 'accounts' : allowed[0]);
+            if (targetInitTab && typeof window.switchMasterTab === 'function') {
+                window.switchMasterTab(targetInitTab);
+            } else if (reqTab === 'accounts' && typeof window.openTab === 'function') {
+                window.openTab(null, 'tab-accounts');
             }
             var sBtn = document.getElementById('btn-md-fc1-shortcuts');
             if (sBtn) {

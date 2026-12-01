@@ -34,6 +34,11 @@ try {
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row && !empty($row['setting_value'])) {
             $db_purchase_grid_config = json_decode($row['setting_value'], true);
+            if (is_array($db_purchase_grid_config) && !empty($db_purchase_grid_config['columns']) && is_array($db_purchase_grid_config['columns'])) {
+                $db_purchase_grid_config['columns'] = array_values(array_filter($db_purchase_grid_config['columns'], function($c) {
+                    return !in_array($c['id'] ?? '', ['fcprice', 'fctotal'], true);
+                }));
+            }
         }
 
         if (function_exists('getDBConnection')) { $pdo = getDBConnection(); }

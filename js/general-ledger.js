@@ -146,16 +146,8 @@ function buildAccountsList() {
         }));
     } catch(e) { console.warn('Error loading suppliers:', e); }
 
-    // Fallback default accounts if local storage has no accounts
-    if (ALL_ACCOUNTS.length <= 1) {
-        ALL_ACCOUNTS.push(
-            { id: 'cust-demo-1', name: 'محمد عمار', icon: '👤', type: 'عميل' },
-            { id: 'cust-demo-2', name: 'محمد أحمد', icon: '👤', type: 'عميل' },
-            { id: 'safe-demo-1', name: 'الخزينة الرئيسية', icon: '💰', type: 'صندوق' },
-            { id: 'bank-demo-1', name: 'بنك الخرطوم', icon: '🏦', type: 'بنك' },
-            { id: 'supp-demo-1', name: 'شركة السجانة للتوريدات', icon: '🏭', type: 'مورد' }
-        );
-    }
+    // Zero-Demo Policy: New companies start with a 100% clean General Ledger (zero demo names/accounts)
+    ALL_ACCOUNTS = ALL_ACCOUNTS.filter(a => !/^(cust-demo-|safe-demo-|bank-demo-|supp-demo-)/.test(String(a.id || '')));
 
     // Build O(1) lookup cache
     ACCOUNT_NAME_CACHE = new Map();

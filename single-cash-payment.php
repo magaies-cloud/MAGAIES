@@ -566,7 +566,7 @@ try {
         }
     }
 } catch (Exception $e) {}
-$voucher_no = $prefix . str_pad($maxSeq + 1, 4, '0', STR_PAD_LEFT);
+$voucher_no = (string)($maxSeq + 1);
 ?>
 
 <!DOCTYPE html>
