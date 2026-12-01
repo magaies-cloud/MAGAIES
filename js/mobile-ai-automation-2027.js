@@ -170,14 +170,10 @@
   };
 
   function injectStylesAndUI() {
-    if (document.getElementById('mgUltimate2027Dock')) return;
+    if (document.getElementById('mgUltimate2027Modal')) return;
     const style = document.createElement('style');
     style.textContent = `
-      #mgUltimate2027Dock{position:fixed;bottom:74px;left:10px;z-index:99980;display:flex;flex-direction:column;gap:8px;direction:rtl}
-      .mg-dock-btn{position:relative;width:48px;height:48px;border-radius:16px;border:1.5px solid rgba(255,255,255,.22);color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px rgba(2,6,23,.55);transition:transform .15s}
-      .mg-dock-btn:active{transform:scale(.92)}
-      .mg-dock-badge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #0f172a;animation:mgPulse27 1.8s infinite}
-      @keyframes mgPulse27{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+      .mg-hdr-wa-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:9.5px;font-weight:900;display:none;align-items:center;justify-content:center;border:1.5px solid #0f172a}
       #mgUltimate2027Modal{position:fixed;inset:0;z-index:99990;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);display:none;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif}
       #mgUltimate2027Modal.open{display:flex}
       .mg-sheet{width:100%;max-width:560px;height:90vh;background:#0b1222;color:#f8fafc;border-radius:24px 24px 0 0;border-top:2px solid rgba(56,189,248,.4);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -12px 40px rgba(0,0,0,.65)}
@@ -191,23 +187,40 @@
       .mg-btn-green{background:#059669}.mg-btn-blue{background:#0284c7}.mg-btn-red{background:#dc2626}.mg-btn-amber{background:#d97706}.mg-btn-slate{background:#334155}.mg-btn-purple{background:#7c3aed}
       .mg-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:900}
       .mg-inp{width:100%;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,.3);border-radius:11px;padding:9px 11px;font-size:12.5px;font-weight:700;outline:none}
+      .mg-inline-bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px;border-radius:14px;background:rgba(15,23,42,.88);border:1.5px solid rgba(56,189,248,.35);margin-bottom:8px;direction:rtl}
     `;
     document.head.appendChild(style);
 
-    const dock = document.createElement('div');
-    dock.id = 'mgUltimate2027Dock';
-    dock.innerHTML = `
-      <button type="button" class="mg-dock-btn" style="background:linear-gradient(135deg,#059669,#10b981)" title="صينية إشعارات الواتساب الواردة" onclick="window.MgMobileAI2027.open('wa_tray')">
-        🔔<span id="mgDockWaBadge" class="mg-dock-badge"></span>
-      </button>
-      <button type="button" class="mg-dock-btn" style="background:linear-gradient(135deg,#2563eb,#7c3aed)" title="الذكاء الاصطناعي والأتمتة والأمن السيبراني" onclick="window.MgMobileAI2027.open('ai_hub')">
-        🧠<span id="mgDockAiBadge" class="mg-dock-badge" style="background:#f59e0b"></span>
-      </button>
-      <button type="button" class="mg-dock-btn" style="background:linear-gradient(135deg,#0ea5e9,#0284c7)" title="الإملاء الصوتي + الكاميرا + الباركود + الأوفلاين" onclick="window.MgMobileAI2027.open('voice_ocr')">
-        🎙️<span id="mgDockOfflineBadge" class="mg-dock-badge" style="background:#eab308;color:#0f172a"></span>
-      </button>
-    `;
-    document.body.appendChild(dock);
+    // Attach live pending badge directly onto the existing top header button (#quickWaTrayHeaderBtn) — zero floating dock clutter!
+    const hdrWaBtn = document.getElementById('quickWaTrayHeaderBtn');
+    if (hdrWaBtn && !document.getElementById('mgDockWaBadge')) {
+      const sp = document.createElement('span');
+      sp.id = 'mgDockWaBadge';
+      sp.className = 'mg-hdr-wa-badge';
+      hdrWaBtn.appendChild(sp);
+    }
+
+    // Place each smart feature neatly inside its natural page tab (zero duplication, zero floating icons!)
+    const injectInline = (pageId, barId, html) => {
+      const pg = document.getElementById(pageId);
+      if (!pg || document.getElementById(barId)) return;
+      const div = document.createElement('div');
+      div.id = barId;
+      div.className = 'mg-inline-bar';
+      div.innerHTML = html;
+      pg.insertBefore(div, pg.firstChild);
+    };
+    injectInline('pageInventory', 'mgInlineInvTools',
+      '<button type="button" class="mg-btn mg-btn-purple" style="flex:1" onclick="window.MgMobileAI2027.open(\'ai_hub\')">📉 تنبؤ نفاد المخزون وأوامر الشراء</button>' +
+      '<button type="button" class="mg-btn mg-btn-amber" style="flex:1" onclick="window.MgMobileAI2027.open(\'barcode\')">📦 جرد باركود بالكاميرا</button>');
+    injectInline('pageLedgers', 'mgInlineLedgersTools',
+      '<button type="button" class="mg-btn mg-btn-green" style="flex:1" onclick="window.MgMobileAI2027.open(\'quick_cust\')">➕ عميل ميداني جديد + كشف حساب فوري</button>');
+    injectInline('pageApprovals', 'mgInlineApprovalsTools',
+      '<button type="button" class="mg-btn mg-btn-green" style="flex:1" onclick="window.MgMobileAI2027.open(\'wa_tray\')">🏦 صينية إشعارات العملاء الواردة</button>' +
+      '<button type="button" class="mg-btn mg-btn-blue" style="flex:1" onclick="window.MgMobileAI2027.open(\'approvals\')">✅ اعتمادات سقف الائتمان</button>');
+    injectInline('pageAlerts', 'mgInlineAlertsTools',
+      '<button type="button" class="mg-btn mg-btn-purple" style="flex:1" onclick="window.MgMobileAI2027.open(\'ai_hub\')">🧠 رادار الاحتيال والسيولة AI</button>' +
+      '<button type="button" class="mg-btn mg-btn-blue" style="flex:1" onclick="window.MgMobileAI2027.open(\'cyber\')">🛡️ درع الأمن السيبراني والأجهزة</button>');
 
     const modal = document.createElement('div');
     modal.id = 'mgUltimate2027Modal';
@@ -928,8 +941,33 @@
     flushOfflineQueue, enqueueOfflineOp, postOrQueue, renderOfflineTab
   };
 
+  // ---- Dual Mobile Layout Mode Switcher (Classic ⇄ Zen Global 2027 via Al-Saytara Logo) ----
+  function applyMobileLayoutMode(mode, notify = false) {
+    const clean = (mode === 'zen_global') ? 'zen_global' : 'classic';
+    document.documentElement.setAttribute('data-mobile-layout', clean);
+    try {
+      localStorage.setItem('magaiees_mobile_layout_mode', clean);
+      document.cookie = 'magaiees_mobile_layout_mode=' + encodeURIComponent(clean) + '; path=/; max-age=315360000; SameSite=Lax';
+    } catch (e) {}
+    const lbl = document.getElementById('headerBrandText');
+    if (lbl) lbl.textContent = clean === 'zen_global' ? 'السيطرة ✨' : 'السيطرة ⇄';
+    if (notify) {
+      toast(clean === 'zen_global'
+        ? '✨ تم التبديل إلى: التصميم العالمي المبسّط (بطاقات كبيرة بصفر تشتت) — اضغط على السيطرة للرجوع'
+        : '🏛️ تم التبديل إلى: التصميم الكامل المعتاد — اضغط على السيطرة للتبديل للمبسّط');
+    }
+  }
+  window.applyMobileLayoutMode = applyMobileLayoutMode;
+  window.toggleMobileLayoutMode = function () {
+    const cur = document.documentElement.getAttribute('data-mobile-layout') || localStorage.getItem('magaiees_mobile_layout_mode') || 'classic';
+    applyMobileLayoutMode(cur === 'zen_global' ? 'classic' : 'zen_global', true);
+    if (typeof window.switchTab === 'function') { try { window.switchTab('dashboard'); } catch (e) {} }
+  };
+
   function boot() {
     injectStylesAndUI();
+    const savedLayout = localStorage.getItem('magaiees_mobile_layout_mode') || (document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)?.[1] ? decodeURIComponent(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)[1]) : 'classic');
+    applyMobileLayoutMode(savedLayout, false);
     updateOfflineBadge();
     setTimeout(() => { pollWhatsAppTray(true); flushOfflineQueue(true); }, 1800);
     setInterval(() => { if (!document.hidden && navigator.onLine) pollWhatsAppTray(false); }, 15000);

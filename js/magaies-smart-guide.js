@@ -4020,6 +4020,9 @@
             }
         } catch (_e) {}
         const curP = (window.location.pathname || '').toLowerCase();
+        if (curP.includes('mobile-dashboard') || curP.includes('mobile-suite') || curP.includes('mobile-voucher')) {
+            return; // Mobile screens manage their own locked theme via applyTheme / applyVoucherMasterTheme
+        }
         if (curP.endsWith('/login.php') || curP.endsWith('/register.php') || (document.body && document.body.classList.contains('magaiees-login-body'))) {
             document.documentElement.classList.remove('light-theme');
             document.documentElement.classList.add('dark-theme');

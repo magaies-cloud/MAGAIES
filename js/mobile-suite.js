@@ -1748,21 +1748,33 @@
             const n = parseFloat(cached);
             if (!isNaN(n) && n > 0) this.currentRate = n;
           }
-          const res = await fetch('api/mirror_sync.php?action=get_currency_rate&_t=' + Date.now(), { cache: 'no-store' });
+          const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+          const tid = localStorage.getItem('currentTenantId') || '';
+          const hdrs = { 'Accept': 'application/json' };
+          if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+          if (tid) hdrs['X-Tenant-Id'] = tid;
+          let dbRate = 0;
+          const res = await fetch('api/mirror_sync.php?action=get_currency_rate&_t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', headers: hdrs });
           if (res.ok) {
             const data = await res.json();
-            if (data && data.success && data.rate) {
-              const dbRate = parseFloat(data.rate);
-              if (!isNaN(dbRate) && dbRate > 0) {
-                this.currentRate = dbRate;
-                window.SYSTEM_USD_RATE = this.currentRate;
-                localStorage.setItem('magaies_usd_rate', this.currentRate.toString());
-                localStorage.setItem('magaiees_system_usd_rate', this.currentRate.toString());
-                localStorage.setItem('magaies_custom_usd_rate', this.currentRate.toString());
-                localStorage.setItem('erp_rate_usd', this.currentRate.toString());
-                localStorage.setItem('erp_cached_global_rate', this.currentRate.toString());
-              }
+            if (data && data.success && data.rate && parseFloat(data.rate) > 0) dbRate = parseFloat(data.rate);
+          }
+          if (!(dbRate > 0)) {
+            const rGov = await fetch('api/governance_api.php?action=summary&_t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', headers: hdrs });
+            if (rGov.ok) {
+              const gData = await rGov.json();
+              const gRate = parseFloat(gData?.two_currency?.exchange_rate || 0);
+              if (!isNaN(gRate) && gRate > 0) dbRate = gRate;
             }
+          }
+          if (dbRate > 0) {
+            this.currentRate = dbRate;
+            window.SYSTEM_USD_RATE = this.currentRate;
+            localStorage.setItem('magaies_usd_rate', this.currentRate.toString());
+            localStorage.setItem('magaiees_system_usd_rate', this.currentRate.toString());
+            localStorage.setItem('magaies_custom_usd_rate', this.currentRate.toString());
+            localStorage.setItem('erp_rate_usd', this.currentRate.toString());
+            localStorage.setItem('erp_cached_global_rate', this.currentRate.toString());
           }
         } catch(e) {
           console.warn('[FX] Offline fallback for currency rate:', e);
@@ -10680,9 +10692,16 @@ async function commitOpSales(andPay = false) {
       if (pages[tabId]) pages[tabId].classList.remove('hidden');
       if (navButtons[tabId]) {
         navButtons[tabId].classList.add('is-active');
-        if (typeof navButtons[tabId].scrollIntoView === 'function') {
-          navButtons[tabId].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        }
+        // Prevent whole-page horizontal drift (especially on Inventory & Alerts tabs)
+        try {
+          const navEl = navButtons[tabId].parentElement;
+          if (navEl && navEl.scrollWidth > navEl.clientWidth) {
+            const btnRect = navButtons[tabId].getBoundingClientRect();
+            const navRect = navEl.getBoundingClientRect();
+            navEl.scrollLeft += (btnRect.left - navRect.left) - (navRect.width / 2) + (btnRect.width / 2);
+          }
+          window.scrollTo(0, window.scrollY || 0);
+        } catch (e) {}
       }
 
       if (tabId === 'alerts') {
@@ -12971,8 +12990,13 @@ async function commitOpSales(andPay = false) {
       return 'midnight-executive';
     }
 
+    function readThemeCookie(name) {
+      try { const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; }
+    }
+
     let currentActiveTheme = resolveMasterThemeKey(
       localStorage.getItem('magaiees_mobile_theme') ||
+      readThemeCookie('magaiees_mobile_theme') ||
       localStorage.getItem('magaies_active_theme') ||
       localStorage.getItem('magaiees_global_theme') ||
       'midnight-executive'
@@ -12989,6 +13013,10 @@ async function commitOpSales(andPay = false) {
         localStorage.setItem('magaiees_global_theme', themeKey);
         localStorage.setItem('ui_theme', conf.mode === 'light' ? 'light' : 'dark');
         localStorage.setItem('erp_theme', conf.mode === 'light' ? 'light' : 'dark');
+        const toneMap = { 'warm-alabaster': 'ivory_default', 'pure-platinum': 'crystal_silver', 'pearl-platinum': 'platinum_gray', 'midnight-executive': 'dark_midnight', 'sepia-brown': 'warm_mocha_dark', 'obsidian-charcoal': 'dark_midnight', 'twilight-indigo': 'deep_slate_dark' };
+        if (toneMap[themeKey]) localStorage.setItem('magaies_light_tone', toneMap[themeKey]);
+        document.cookie = 'magaiees_mobile_theme=' + encodeURIComponent(themeKey) + '; path=/; max-age=315360000; SameSite=Lax';
+        if (toneMap[themeKey]) document.cookie = 'magaies_light_tone=' + encodeURIComponent(toneMap[themeKey]) + '; path=/; max-age=315360000; SameSite=Lax';
       } catch (e) {}
 
       document.documentElement.setAttribute('data-theme', themeKey);

@@ -155,6 +155,8 @@
   <link rel="stylesheet" href="css/mobile-constitutions.css?v=2026_11_04_fw0ms">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_01_v3">
+    <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var lm=localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic';document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-2 md:p-6 flex flex-col justify-start items-center">
 
@@ -186,10 +188,10 @@
     <header class="app-main-header px-2.5 pt-1.5 pb-1 bg-slate-900/95 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-30 shrink-0">
       <!-- 🌟 صف الأيقونات القيادي الملكي (Flagship Top Row - توزيع متساوٍ أنيق بدون زر الإغلاق الأحمر وبدون النقطة الخضراء) -->
       <div class="flagship-top-bar" id="flagshipTopBar">
-        <!-- 1. الشعار المعتمد السيطرة: بحجم مدمج أنيق وحافة خضراء سميكة (+30%) تدل على الأونلاين والأوفلاين بدون نقطة -->
-        <button id="headerBrandLogoBadge" onclick="switchTab('dashboard'); if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة ERP - متصل بالإنترنت وقاعدة البيانات (اضغط للرئيسية)">
-          <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة M" class="w-5 h-5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]">
-          <span id="headerBrandText" class="brand-text text-[11.5px] font-black tracking-tight shrink-0">السيطرة</span>
+        <!-- 1. شعار السيطرة (اضغط عليه لتبديل شكل التصميم فوراً بين التصميم الحالي والتصميم العالمي المبسّط) -->
+        <button id="headerBrandLogoBadge" onclick="if(window.toggleMobileLayoutMode){window.toggleMobileLayoutMode();}else{switchTab('dashboard');} if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — اضغط لتبديل شكل التصميم (التصميم الحالي ⇄ التصميم العالمي المبسّط)">
+          <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" class="w-5 h-5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]">
+          <span id="headerBrandText" class="brand-text text-[11.5px] font-black tracking-tight shrink-0">السيطرة ⇄</span>
         </button>
 
         <!-- 2. أيقونة السمات المحاسبية السبع المعتمدة + إعدادات الخط والسطوع الشمسي (A+ / B / ☀️) -->
@@ -205,8 +207,8 @@
           </svg>
         </button>
 
-        <!-- 4. المساعد الصوتي الذكي (المايك AI Copilot) -->
-        <button id="headerAiVoiceBtn" onclick="openAiVoiceConsole(); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-mic" title="المساعد الصوتي الذكي (AI Voice Copilot)">
+        <!-- 4. المساعد الصوتي الذكي (الإملاء الصوتي باللهجة العربية والسودانية + مساعد الأوامر) -->
+        <button id="headerAiVoiceBtn" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('voice_ocr');}else if(typeof openAiVoiceConsole==='function'){openAiVoiceConsole();} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-mic" title="الإملاء الصوتي الذكي (فواتير، سندات، استعلام سيولة)">
           <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
@@ -225,10 +227,10 @@
           </svg>
         </button>
 
-        <!-- 6. عداد طابور الأوفلاين ودرع عدم التصادم والرفع الخلفي المضغوط (≤2KB Batch Sync) -->
-        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="عداد طابور الأوفلاين ومزامنة الحزم المضغوطة (≤2KB) بمعرفات عدم التصادم CRDT">
+        <!-- 6. عداد طابور الأوفلاين وسجل تدقيق المزامنة التلقائية -->
+        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="سجل تدقيق المزامنة التلقائية وطابور الأوفلاين">
           <i id="headerOfflineShieldIcon" class="fa-solid fa-cloud-arrow-up text-emerald-400 text-sm"></i>
-          <span id="suiteSyncAuditPendingBadge" class=" absolute -top-1.5 -right-1.5 bg-emerald-500 text-slate-950 text-[8.5px] font-mono font-black px-1.5 py-0.2 rounded-full shadow border border-slate-950">0</span>
+          <span id="suiteSyncAuditPendingBadge" class="absolute -top-1.5 -right-1.5 bg-emerald-500 text-slate-950 text-[8.5px] font-mono font-black px-1.5 py-0.2 rounded-full shadow border border-slate-950">0</span>
         </button>
 
         <!-- 7. زر تنزيل وتثبيت التطبيق على الجوال PWA -->
@@ -343,27 +345,21 @@
         </div>
       </div>
 
-      <!-- Action Quick Bar (Secondary Operational Bar - الصف الثاني بأزرار كبسولية أصغر قليلاً وأيقونات داخلية مكبّرة وواضحة وألوان متمايزة عن الخلفية والصف الأول) -->
-      <div class="mt-[6px] grid grid-cols-6 gap-1.5 pt-0.5 pb-0.5 px-0.5 items-center justify-items-center" id="row2OperationalBar">
-        <!-- 1. زر المزامنة الشاملة والتحديث الفوري -->
-        <button id="mainRefreshBtn" onclick="PWAManager.syncRealData(true); if(typeof handleQuickCloudSync==='function')handleQuickCloudSync(); if(window.triggerRefreshAnimation)triggerRefreshAnimation(); if(window.triggerHapticPulse)triggerHapticPulse(15);" oncontextmenu="event.preventDefault(); if(window.MagaiesOffline) window.MagaiesOffline.showSyncAuditModal();" class="row2-glass-tile r2-cyan flex items-center justify-center text-cyan-300 relative active:scale-95 transition cursor-pointer" title="مزامنة شاملة وتحديث فوري (اضغط مطولاً لفتح سجل تدقيق المزامنة التلقائية والرفع الخلفي)">
-          <svg id="mainRefreshIcon" class="row2-inner-icon text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-          <span id="mainRefreshPendingBadge" class="hidden absolute -top-1 -right-0.5 bg-amber-500 text-slate-950 text-[7px] font-mono font-black px-1 rounded-full shadow">0</span>
-        </button>
-
-        <!-- 2. الكاميرا والقارئ الذكي الموحد (إشعارات بنكية OCR + باركود وQR + ضغط 40KB في نافذة واحدة بلا تكرار) -->
+      <!-- Action Quick Bar (الصف الثاني المبسّط بـ 4 أزرار أساسية واضحة بعد حذف التحديث اليدوي وتايمر الوردية) -->
+      <div class="mt-[6px] grid grid-cols-4 gap-2 pt-0.5 pb-0.5 px-0.5 items-center justify-items-center" id="row2OperationalBar">
+        <!-- 1. الكاميرا والقارئ الذكي الموحد (إشعارات بنكية OCR + باركود وQR) -->
         <button id="bankOcrQuickBtn" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية الموحدة: قارئ الإشعارات البنكية (OCR) + قارئ الباركود والـ QR + ضغط الصور 40KB">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           <span class="row2-mini-tag bg-emerald-500 text-slate-950">📷 ذكي</span>
         </button>
 
-        <!-- 3. أيقونة صينية إشعارات الواتساب الواردة (تفتح نافذة إشعارات العملاء والاعتماد الفوري) -->
-        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-emerald-300 relative cursor-pointer active:scale-95 transition" title="صينية إشعارات الواتساب الواردة واعتماد حسابات العملاء">
-          <span class="text-sm">🔔</span>
-          <span class="row2-mini-tag bg-emerald-500 text-slate-950">إشعارات</span>
+        <!-- 2. أيقونة صينية إشعارات العملاء الواردة بالواتساب -->
+        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-emerald-300 relative cursor-pointer active:scale-95 transition" title="صينية إشعارات التحويلات الواردة من العملاء عبر الواتساب">
+          <span class="text-sm">🏦</span>
+          <span class="row2-mini-tag bg-emerald-500 text-slate-950">عملاء</span>
         </button>
 
-        <!-- 4. زر الآلة الحاسبة الذكية (أيقونة آلة حاسبة مكبّرة وواضحة) -->
+        <!-- 3. زر الآلة الحاسبة الذكية -->
         <button id="quickCalcHeaderBtn" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-gold flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition group" title="الآلة الحاسبة الذكية">
           <svg class="row2-inner-icon text-amber-300 group-hover:scale-110 transition-transform shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <rect x="4" y="2" width="16" height="20" rx="3" stroke-width="2.3"/>
@@ -373,19 +369,11 @@
           </svg>
         </button>
 
-        <!-- 5. زر سعر الصرف المعتمد الفوري ($ USD/SDG) مربوط حياً بقاعدة البيانات -->
-        <button id="quickFxRateHeaderBtn" onclick="if(window.SuiteFXManager)SuiteFXManager.openModal(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الصرف المعتمد في قاعدة البيانات (اضغط للتعديل الفوري)">
+        <!-- 4. زر سعر الصرف المعتمد الفوري ($ USD/SDG) مربوط حياً بقاعدة البيانات -->
+        <button id="quickFxRateHeaderBtn" onclick="if(window.SuiteFXManager)SuiteFXManager.openModal(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الصرف المعتمد في قاعدة البيانات الحية للشركة (اضغط للتعديل)">
           <span class="flex items-center gap-0.5 font-mono text-[10.5px] font-black">
             <span class="text-amber-400">$</span>
-            <span id="headerQuickFxRateVal">5,999</span>
-          </span>
-        </button>
-
-        <!-- 6. تايمر الوردية والمطابقة والتركيز 30 دقيقة -->
-        <button id="btnTopHeaderTimer" onclick="openOperationalTimerModal(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-rose px-1 flex items-center justify-center text-rose-300 relative active:scale-95 transition group cursor-pointer" title="تايمر الوردية والمطابقة والتركيز (30 دقيقة)">
-          <span class="flex items-center gap-1 font-mono text-[10.5px] font-black">
-            <span id="timerPulseDot" class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
-            <span id="timerCompactText">30:00</span>
+            <span id="headerQuickFxRateVal">...</span>
           </span>
         </button>
       </div>
@@ -460,39 +448,15 @@
         <!-- منطقة العمليات المباشرة الشاملة (نظام العرض النفسي الذكي: 6 أساسية افتراضياً لراحة العين أو 18 شاملة) -->
         <!-- ======================================================== -->
         <section id="sectionOperations" class="pt-0 space-y-2">
-          <!-- تبويبات التصفية السريعة للعمليات + مفتاح الاختصار الفني النفسي (6 ⇄ 18) -->
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px] font-bold" id="opCategoryTabs">
-            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-3 py-1.5 rounded-xl shrink-0 transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center gap-1.5 font-black" title="الوضع النفسي المختصر المريح للعين: أهم 6 عمليات يومية فقط">
-              <span>⚡ المختصر</span>
-              <span class="luminous-number-badge badge-amber-glow !min-w-[19px] !h-[19px] !text-[11px]">6</span>
+          <!-- تبويبان مبسّطان فقط لراحة الذهن (المختصر 6 ⇄ الكل 13) بدون تشتيت -->
+          <div class="grid grid-cols-2 gap-2 py-0.5 text-xs font-black" id="opCategoryTabs">
+            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-3 py-2 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-2 font-black" title="أهم 6 عمليات يومية فقط بدون إجهاد ذهني">
+              <span>⚡ المختصر (الأساسي)</span>
+              <span class="luminous-number-badge badge-amber-glow !min-w-[20px] !h-[20px] !text-[11px]">6</span>
             </button>
-            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5" title="عرض كافة الـ 18 عملية محاسبية ومخزنية">
+            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-2 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-2 font-black" title="عرض كافة العمليات الـ 13">
               <span>⊞ الكل</span>
-              <span class="luminous-number-badge badge-cyan-glow !min-w-[19px] !h-[19px] !text-[11px]">18</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('sales', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>المبيعات</span>
-              <span class="luminous-number-badge badge-cyan-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('purchases', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>المشتريات</span>
-              <span class="luminous-number-badge badge-amber-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('master', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>الأصناف والمرتجعات</span>
-              <span class="luminous-number-badge badge-emerald-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('finance', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>المالية والقيود</span>
-              <span class="luminous-number-badge badge-emerald-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('inventory', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>المخازن والجرد</span>
-              <span class="luminous-number-badge badge-amber-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
-            </button>
-            <button type="button" onclick="filterOperationsCategory('reports', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700/60 shrink-0 transition cursor-pointer flex items-center gap-1.5">
-              <span>الكشوفات والأذونات</span>
-              <span class="luminous-number-badge badge-cyan-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
+              <span class="luminous-number-badge badge-cyan-glow !min-w-[20px] !h-[20px] !text-[11px]">13</span>
             </button>
           </div>
 
@@ -556,49 +520,25 @@
               <span class="text-xs font-black text-cyan-200">إضافة صنف</span>
             </button>
 
-            <!-- 8. إضافة شريك (عميل / مورد) -->
-            <button data-category="master" style="display:none" onclick="switchTab('addPartner'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="إضافة عميل أو مورد جديد">
+            <!-- 8. إضافة شريك / عميل ميداني (عملية أساسية Core 4 - مزامنة لحظية مع اللابتوب) -->
+            <button data-category="master" data-core="true" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('quick_cust');}else{switchTab('addPartner');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="إضافة عميل أو مورد جديد وكشف حسابه الفوري">
               <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-user-plus text-base"></i>
               </div>
-              <span class="text-xs font-black text-slate-200">إضافة شريك</span>
+              <span class="text-xs font-black text-slate-200">إضافة عميل</span>
             </button>
 
-            <!-- 9. مرتجع مبيعات / مشتريات (عملية أساسية Core 4) -->
-            <button data-category="master" data-core="true" onclick="openOperationalForm('returnsInvoice'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="مرتجع مبيعات ومردودات مشتريات (إشعار دائن ومدين)">
-              <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(244,63,94,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-rotate-left text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">مرتجع فواتير</span>
-            </button>
-
-            <!-- ═══ الصف الرابع: المالية والقيود وتقفيل الوردية (3 أزرار) ═══ -->
-            <!-- 10. حركة مالية (عملية أساسية Core 5) -->
-            <button data-category="finance" data-core="true" onclick="openOperationalForm('finance'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حركة مالية (سند قبض / صرف / تحويل فوري 0ms)">
+            <!-- ═══ المالية (حركة مالية موحدة للقبض والصرف والتحويل) ═══ -->
+            <!-- 9. حركة مالية (عملية أساسية Core 5) -->
+            <button data-category="finance" data-core="true" onclick="openOperationalForm('finance'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حركة مالية (سند قبض / صرف / تحويل من حساب لحساب)">
               <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(16,185,129,0.3)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-money-bill-transfer text-base"></i>
               </div>
               <span class="text-xs font-black text-slate-200">حركة مالية</span>
             </button>
 
-            <!-- 11. تسوية قيود -->
-            <button data-category="finance" style="display:none" onclick="openOperationalForm('journalSettlement'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تسوية قيود">
-              <div class="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(168,85,247,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-scale-balanced text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">تسوية قيود</span>
-            </button>
-
-            <!-- 12. تقفيل الوردية ومطابقة الصندوق (Z-Report) بدلاً من تكرار قارئ الإشعارات الموجود في الصف الثاني -->
-            <button data-category="finance" style="display:none" onclick="openOperationalForm('shiftZReport'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border border-amber-500/25" title="تقفيل الوردية ومطابقة النقدية الفعلية بالخزينة (Z-Report)">
-              <div class="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(245,158,11,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-vault text-base"></i>
-              </div>
-              <span class="text-xs font-black text-amber-200">تقفيل الوردية Z</span>
-            </button>
-
-            <!-- ═══ الصف الخامس: المخازن والجرد (3 أزرار) ═══ -->
-            <!-- 13. فحص المخزن -->
+            <!-- ═══ المخازن ═══ -->
+            <!-- 10. فحص المخزن -->
             <button data-category="inventory" style="display:none" onclick="openOperationalForm('stockLocationCheck'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="فحص المخزن">
               <div class="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(6,182,212,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-warehouse text-base"></i>
@@ -606,7 +546,7 @@
               <span class="text-xs font-black text-slate-200">فحص المخزن</span>
             </button>
 
-            <!-- 14. تحويل مخازن -->
+            <!-- 11. تحويل مخازن -->
             <button data-category="inventory" style="display:none" onclick="openOperationalForm('warehouseTransfer'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تحويل مخازن">
               <div class="w-9 h-9 rounded-xl bg-orange-500/20 text-orange-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(249,115,22,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-dolly text-base"></i>
@@ -614,43 +554,27 @@
               <span class="text-xs font-black text-slate-200">تحويل مخازن</span>
             </button>
 
-            <!-- 15. تسوية جرد تالف -->
-            <button data-category="inventory" style="display:none" onclick="openOperationalForm('stockAdjustment'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="تسوية جرد تالف">
-              <div class="w-9 h-9 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(244,63,94,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-triangle-exclamation text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">تسوية جرد تالف</span>
-            </button>
-
-            <!-- ═══ الصف السادس: الكشوفات والأرصدة والأذونات (3 أزرار) ═══ -->
-            <!-- 16. أذونات استلام، صرف -->
-            <button data-category="reports" style="display:none" onclick="openOperationalForm('inventoryVouchers'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="أذونات استلام، صرف">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(52,211,153,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-clipboard-check text-base"></i>
-              </div>
-              <span class="text-xs font-black text-slate-200">أذونات استلام، صرف</span>
-            </button>
-
-            <!-- 17. حساب كشف حساب (عملية أساسية Core 6) -->
-            <button data-category="reports" data-core="true" onclick="openOperationalForm('accountStatement'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="حساب كشف حساب">
+            <!-- ═══ الكشوفات والأرصدة ═══ -->
+            <!-- 12. كشف حساب (عملية أساسية Core 6) -->
+            <button data-category="reports" data-core="true" onclick="openOperationalForm('accountStatement'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="كشف حساب عميل أو مورد">
               <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(59,130,246,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-file-invoice-dollar text-base"></i>
               </div>
-              <span class="text-xs font-black text-slate-200">حساب كشف حساب</span>
+              <span class="text-xs font-black text-slate-200">كشف حساب</span>
             </button>
 
-            <!-- 18. استلام رصيد (ميزان الأرصدة) -->
-            <button data-category="reports" style="display:none" onclick="openOperationalForm('balanceInquiry'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استلام رصيد">
+            <!-- 13. استعلام رصيد -->
+            <button data-category="reports" style="display:none" onclick="openOperationalForm('balanceInquiry'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="استعلام رصيد فوري">
               <div class="w-9 h-9 rounded-xl bg-yellow-500/20 text-yellow-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(234,179,8,0.35)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-coins text-base"></i>
               </div>
-              <span class="text-xs font-black text-slate-200">استلام رصيد</span>
+              <span class="text-xs font-black text-slate-200">استعلام رصيد</span>
             </button>
           </div>
 
-          <!-- شريط الاختصار والتوسيع الفني النفسي (Smart Psychological Disclosure Bar) -->
+          <!-- شريط الاختصار والتوسيع -->
           <button type="button" id="btnToggleOpsExpand" onclick="toggleOperationsCompactMode()" class="w-full py-1.5 px-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/30 text-[11px] font-black text-cyan-300 flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer shadow-sm">
-            <span id="opsExpandBtnLabel">➕ عرض جميع العمليات المتقدمة (18 عملية شاملة)</span>
+            <span id="opsExpandBtnLabel">➕ عرض جميع العمليات (13 عملية)</span>
           </button>
 
           <!-- 🛡️ المرحلة 1: مركز اعتمادات المدير بضغطة واحدة (Executive 1-Tap Approval Inbox - Collapsible) -->
@@ -2062,6 +1986,20 @@
           </div>
         </div>
 
+        <!-- سجل تدقيق المزامنة التلقائية وطابور الأوفلاين (متاح أيضاً داخل مركز التنبيهات) -->
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-900/95 border border-emerald-500/40">
+          <div class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-cloud-arrow-up text-emerald-400 text-base shrink-0"></i>
+            <div class="min-w-0">
+              <div class="text-[11.5px] font-black text-white">☁️ سجل تدقيق المزامنة التلقائية والأوفلاين</div>
+              <div class="text-[10px] text-slate-300 font-bold">المزامنة تعمل تلقائياً في الخلفية مع إمكانية فتح السجل من هنا أو من الشريط العلوي</div>
+            </div>
+          </div>
+          <button id="alertsSyncAuditBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal());" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[10.5px] font-black shrink-0 cursor-pointer">
+            📋 فتح السجل
+          </button>
+        </div>
+
         <!-- ============================================== -->
         <!-- SUB-VIEW 1: LIVE ALERTS FEED (التنبيهات الحية)   -->
         <!-- ============================================== -->
@@ -2955,50 +2893,50 @@
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 2. حركات (بنفسجي أرجواني فاخر) -->
-      <button onclick="switchTab('transactions')" id="navTabTransactions" class="bottom-dock-tab tab-transactions" title="حركات">
+      <!-- 2. السندات والفواتير (مطابق للابتوب) -->
+      <button onclick="switchTab('transactions')" id="navTabTransactions" class="bottom-dock-tab tab-transactions" title="السندات والفواتير">
         <div class="dock-tab-emblem">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
         </div>
-        <span class="dock-tab-label">حركات</span>
+        <span class="dock-tab-label">السندات</span>
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 3. موافقات (أحمر مرجاني ملكي) -->
-      <button onclick="switchTab('approvals')" id="navTabApprovals" class="bottom-dock-tab tab-approvals" title="موافقات">
+      <!-- 3. الاعتمادات (مطابق للابتوب) -->
+      <button onclick="switchTab('approvals')" id="navTabApprovals" class="bottom-dock-tab tab-approvals" title="الاعتمادات وإشعارات العملاء">
         <div class="dock-tab-emblem relative">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           <span id="badgeApprovalsCount" class="luminous-number-badge badge-rose-glow absolute -top-1.5 -right-2 animate-pulse">3</span>
         </div>
-        <span class="dock-tab-label">موافقات</span>
+        <span class="dock-tab-label">الاعتمادات</span>
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 4. حسابات (أخضر زمردي ناصع) -->
-      <button onclick="switchTab('ledgers')" id="navTabLedgers" class="bottom-dock-tab tab-ledgers" title="حسابات">
+      <!-- 4. العملاء وكشوفات الحساب (مطابق للابتوب) -->
+      <button onclick="switchTab('ledgers')" id="navTabLedgers" class="bottom-dock-tab tab-ledgers" title="العملاء والموردين وكشوفات الحساب">
         <div class="dock-tab-emblem">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
         </div>
-        <span class="dock-tab-label">حسابات</span>
+        <span class="dock-tab-label">العملاء</span>
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 5. مخزون (برتقالي كهرماني متوهج) -->
-      <button onclick="switchTab('inventory')" id="navTabInventory" class="bottom-dock-tab tab-inventory" title="مخزون">
+      <!-- 5. المخازن (مطابق للابتوب) -->
+      <button onclick="switchTab('inventory')" id="navTabInventory" class="bottom-dock-tab tab-inventory" title="المخازن والأصناف">
         <div class="dock-tab-emblem">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
         </div>
-        <span class="dock-tab-label">مخزون</span>
+        <span class="dock-tab-label">المخازن</span>
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 6. تنبيهات (أصفر ذهبي ساطع) -->
-      <button onclick="switchTab('alerts')" id="navTabAlerts" class="bottom-dock-tab tab-alerts" title="تنبيهات">
+      <!-- 6. التنبيهات (مطابق للابتوب) -->
+      <button onclick="switchTab('alerts')" id="navTabAlerts" class="bottom-dock-tab tab-alerts" title="التنبيهات والمخاطر">
         <div class="dock-tab-emblem relative">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
           <span id="badgeAlertsCount" class="luminous-number-badge badge-amber-glow absolute -top-1.5 -right-2 animate-pulse">8</span>
         </div>
-        <span class="dock-tab-label">تنبيهات</span>
+        <span class="dock-tab-label">التنبيهات</span>
         <span class="dock-active-pill"></span>
       </button>
     </nav>
@@ -7643,7 +7581,7 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2026_11_04_fw0ms" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_01_v4" defer></script>
   
   <!-- ============================================================================ -->
   <!-- 🏛️ الدستور الأول لنسخة الجوال (1 من 10): البوابة المزدوجة، الواجهة العالمية  -->
@@ -9032,7 +8970,7 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v2" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v4" defer></script>
 <script src="js/magaies-smart-guide.js" defer></script>
 <script src="js/auto-charts-domains-2027.js?v=2027_d1" defer></script>
 <script src="js/auto-charts.js?v=2027_d1" defer></script>

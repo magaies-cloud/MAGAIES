@@ -1,0 +1,343 @@
+/**
+ * Magaiees ERP 2027 — Mobile High-Contrast Bold Light Themes Constitution
+ * Applies to: warm-alabaster (بيج كريمي), pure-platinum (أبيض ناصع), pearl-platinum (رمادي بلاتيني)
+ * Zero-Lag 0ms CSS — Thick 2.5px-3px Borders, Bold 900 Typography, Vivid Deep Icons & Text
+ */
+
+/* 0. Universal Zero Horizontal Drift Lock (All Themes — Fixes Inventory & Alerts Right-Slide) */
+html, body {
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  overscroll-behavior-x: none !important;
+}
+.app-main-content, #pageDashboard, #pageInventory, #pageAlerts, #pageTransactions, #pageLedgers, #pageApprovals {
+  max-width: 100% !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+}
+#pageInventory *, #pageAlerts * {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#pageAlerts .grid > div, #pageInventory .grid > div {
+  min-width: 0 !important;
+}
+
+/* 1. Per-Theme Sculpted Palettes */
+html[data-theme="warm-alabaster"] {
+  --ml-bg: #F3E6CC;
+  --ml-surface: #FFFDF7;
+  --ml-surface-2: #FAF0DC;
+  --ml-border: #7C4A1D;
+  --ml-border-strong: #5A3210;
+  --ml-text: #120700;
+  --ml-text-muted: #2B1707;
+  --ml-shadow: 0 4px 12px rgba(90, 50, 16, 0.18);
+  --ml-accent-bg: #EAD3AA;
+}
+html[data-theme="pure-platinum"] {
+  --ml-bg: #EEF3F9;
+  --ml-surface: #FFFFFF;
+  --ml-surface-2: #F1F5F9;
+  --ml-border: #1E3A5F;
+  --ml-border-strong: #0F172A;
+  --ml-text: #020617;
+  --ml-text-muted: #1E293B;
+  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  --ml-accent-bg: #DBEAFE;
+}
+html[data-theme="pearl-platinum"] {
+  --ml-bg: #DCE4EE;
+  --ml-surface: #F8FAFC;
+  --ml-surface-2: #E2E8F0;
+  --ml-border: #1E293B;
+  --ml-border-strong: #090D16;
+  --ml-text: #020617;
+  --ml-text-muted: #0F172A;
+  --ml-shadow: 0 4px 12px rgba(15, 23, 42, 0.19);
+  --ml-accent-bg: #CBD5E1;
+}
+
+/* 2. Global Canvas, Headers, Bottom Nav & Cards */
+html[data-theme-mode="light"] body,
+html[data-theme="warm-alabaster"] body,
+html[data-theme="pure-platinum"] body,
+html[data-theme="pearl-platinum"] body {
+  background: var(--ml-bg, #F3E6CC) !important;
+  color: var(--ml-text, #090400) !important;
+  font-weight: 800 !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme-mode="light"] header,
+html[data-theme-mode="light"] nav,
+html[data-theme-mode="light"] .bottom-bar-fixed,
+html[data-theme-mode="light"] #mobileContainer > div.sticky,
+html[data-theme="warm-alabaster"] header,
+html[data-theme="pure-platinum"] header,
+html[data-theme="pearl-platinum"] header {
+  background: var(--ml-surface) !important;
+  border-color: var(--ml-border-strong) !important;
+  border-width: 2.5px !important;
+  box-shadow: var(--ml-shadow) !important;
+}
+
+/* 3. Sculpted Thick Borders & Strong Depth on All Cards, Main Tiles & Quick Icons */
+html[data-theme-mode="light"] .glass-base,
+html[data-theme-mode="light"] .suite-card,
+html[data-theme-mode="light"] .kpi-card,
+html[data-theme-mode="light"] .action-card,
+html[data-theme-mode="light"] .module-tile,
+html[data-theme-mode="light"] .mobile-app-tile,
+html[data-theme-mode="light"] .row2-glass-tile,
+html[data-theme-mode="light"] #mobileContainer .rounded-2xl,
+html[data-theme-mode="light"] #mobileContainer .rounded-3xl,
+html[data-theme-mode="light"] #pageDashboard .rounded-2xl,
+html[data-theme-mode="light"] #pageDashboard .rounded-3xl,
+html[data-theme-mode="light"] #pageDashboard button.rounded-xl,
+html[data-theme-mode="light"] #pageDashboard button.rounded-2xl,
+html[data-theme-mode="light"] #pageDashboard button.rounded-3xl,
+html[data-theme-mode="light"] #pageDashboard a.rounded-2xl,
+html[data-theme-mode="light"] #pageMore button,
+html[data-theme-mode="light"] #pageMore a,
+html[data-theme-mode="light"] #amountContainerCard,
+html[data-theme-mode="light"] #fromAccountCard,
+html[data-theme-mode="light"] #toAccountCard {
+  background-color: var(--ml-surface) !important;
+  background-image: none !important;
+  border: 2.5px solid var(--ml-border) !important;
+  box-shadow: var(--ml-shadow) !important;
+  color: var(--ml-text) !important;
+}
+
+/* Extra-Thick Prominent Borders & Larger Bold Labels on Main Action Icons (Sales, Purchases, Vouchers, etc.) */
+html[data-theme-mode="light"] #pageDashboard .grid > button,
+html[data-theme-mode="light"] #pageDashboard .grid > a,
+html[data-theme-mode="light"] #pageDashboard .grid > div[onclick],
+html[data-theme-mode="light"] .row2-glass-tile {
+  border: 3px solid var(--ml-border-strong) !important;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+html[data-theme-mode="light"] #pageDashboard .grid > button span,
+html[data-theme-mode="light"] #pageDashboard .grid > a span,
+html[data-theme-mode="light"] #pageDashboard .grid > div[onclick] span,
+html[data-theme-mode="light"] #pageDashboard .grid > button div,
+html[data-theme-mode="light"] #pageDashboard .grid > div[onclick] div {
+  font-weight: 900 !important;
+  letter-spacing: 0 !important;
+}
+html[data-theme-mode="light"] #pageDashboard .grid > button .text-\[10px\],
+html[data-theme-mode="light"] #pageDashboard .grid > button .text-\[10\.5px\],
+html[data-theme-mode="light"] #pageDashboard .grid > button .text-\[11px\],
+html[data-theme-mode="light"] #pageDashboard .grid > button .text-xs,
+html[data-theme-mode="light"] #pageDashboard .grid > div[onclick] .text-xs,
+html[data-theme-mode="light"] #pageDashboard .grid > div[onclick] .text-\[11px\] {
+  font-size: 13.5px !important;
+  line-height: 1.3 !important;
+  font-weight: 900 !important;
+}
+
+/* 4. Vivid Deep Colors — Eliminate All Faint/Pastel Text on Light Themes */
+html[data-theme-mode="light"] h1,
+html[data-theme-mode="light"] h2,
+html[data-theme-mode="light"] h3,
+html[data-theme-mode="light"] h4,
+html[data-theme-mode="light"] p,
+html[data-theme-mode="light"] label,
+html[data-theme-mode="light"] td,
+html[data-theme-mode="light"] th,
+html[data-theme-mode="light"] .text-white,
+html[data-theme-mode="light"] .text-slate-100,
+html[data-theme-mode="light"] .text-slate-200,
+html[data-theme-mode="light"] .text-slate-300,
+html[data-theme-mode="light"] .text-slate-400,
+html[data-theme-mode="light"] .text-gray-300,
+html[data-theme-mode="light"] .text-gray-400 {
+  color: var(--ml-text) !important;
+  font-weight: 900 !important;
+}
+
+/* Strong Vivid Deep Accent Colors (High Sunlight Readability) */
+html[data-theme-mode="light"] .text-emerald-200,
+html[data-theme-mode="light"] .text-emerald-300,
+html[data-theme-mode="light"] .text-emerald-400,
+html[data-theme-mode="light"] .text-green-300,
+html[data-theme-mode="light"] .text-green-400 { color: #046C4E !important; font-weight: 900 !important; }
+
+html[data-theme-mode="light"] .text-cyan-200,
+html[data-theme-mode="light"] .text-cyan-300,
+html[data-theme-mode="light"] .text-cyan-400,
+html[data-theme-mode="light"] .text-sky-300,
+html[data-theme-mode="light"] .text-sky-400 { color: #035388 !important; font-weight: 900 !important; }
+
+html[data-theme-mode="light"] .text-blue-200,
+html[data-theme-mode="light"] .text-blue-300,
+html[data-theme-mode="light"] .text-blue-400,
+html[data-theme-mode="light"] .text-indigo-200,
+html[data-theme-mode="light"] .text-indigo-300,
+html[data-theme-mode="light"] .text-indigo-400 { color: #1E3A8A !important; font-weight: 900 !important; }
+
+html[data-theme-mode="light"] .text-amber-200,
+html[data-theme-mode="light"] .text-amber-300,
+html[data-theme-mode="light"] .text-amber-400,
+html[data-theme-mode="light"] .text-yellow-300,
+html[data-theme-mode="light"] .text-yellow-400 { color: #92400E !important; font-weight: 900 !important; }
+
+html[data-theme-mode="light"] .text-rose-200,
+html[data-theme-mode="light"] .text-rose-300,
+html[data-theme-mode="light"] .text-rose-400,
+html[data-theme-mode="light"] .text-red-300,
+html[data-theme-mode="light"] .text-red-400 { color: #9F1239 !important; font-weight: 900 !important; }
+
+html[data-theme-mode="light"] .text-purple-200,
+html[data-theme-mode="light"] .text-purple-300,
+html[data-theme-mode="light"] .text-purple-400,
+html[data-theme-mode="light"] .text-violet-300,
+html[data-theme-mode="light"] .text-violet-400 { color: #5B21B6 !important; font-weight: 900 !important; }
+
+/* Preserve Crisp White Text ONLY Inside Solid Dark/Saturated Action Buttons */
+html[data-theme-mode="light"] .bg-emerald-600, html[data-theme-mode="light"] .bg-emerald-600 *,
+html[data-theme-mode="light"] .bg-emerald-700, html[data-theme-mode="light"] .bg-emerald-700 *,
+html[data-theme-mode="light"] .bg-blue-600, html[data-theme-mode="light"] .bg-blue-600 *,
+html[data-theme-mode="light"] .bg-indigo-600, html[data-theme-mode="light"] .bg-indigo-600 *,
+html[data-theme-mode="light"] .bg-red-600, html[data-theme-mode="light"] .bg-red-600 *,
+html[data-theme-mode="light"] .bg-rose-600, html[data-theme-mode="light"] .bg-rose-600 *,
+html[data-theme-mode="light"] .bg-amber-600, html[data-theme-mode="light"] .bg-amber-600 *,
+html[data-theme-mode="light"] .bg-purple-600, html[data-theme-mode="light"] .bg-purple-600 *,
+html[data-theme-mode="light"] .bg-cyan-600, html[data-theme-mode="light"] .bg-cyan-600 *,
+html[data-theme-mode="light"] .mg-btn, html[data-theme-mode="light"] .mg-btn *,
+html[data-theme-mode="light"] .mg-dock-btn, html[data-theme-mode="light"] .mg-dock-btn * {
+  color: #FFFFFF !important;
+}
+
+/* 5. Thicker, Bolder Icons Everywhere */
+html[data-theme-mode="light"] svg {
+  stroke-width: 2.8 !important;
+}
+html[data-theme-mode="light"] svg path,
+html[data-theme-mode="light"] svg rect,
+html[data-theme-mode="light"] svg circle,
+html[data-theme-mode="light"] svg line,
+html[data-theme-mode="light"] svg polyline {
+  stroke-width: 2.7 !important;
+}
+html[data-theme-mode="light"] .row2-mini-tag {
+  font-weight: 900 !important;
+  font-size: 9.5px !important;
+  border: 1.5px solid var(--ml-border-strong) !important;
+  color: #000000 !important;
+}
+
+/* 6. Inputs, Selects & Modals in Light Themes */
+html[data-theme-mode="light"] input,
+html[data-theme-mode="light"] select,
+html[data-theme-mode="light"] textarea {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 2.5px solid var(--ml-border-strong) !important;
+  font-weight: 900 !important;
+}
+html[data-theme-mode="light"] input::placeholder,
+html[data-theme-mode="light"] textarea::placeholder {
+  color: #475569 !important;
+  font-weight: 700 !important;
+}
+
+/* 7. Mobile AI/WhatsApp/Cyber Sheet Adaptation to Bold Light Themes */
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-sheet {
+  background: var(--ml-bg) !important;
+  color: var(--ml-text) !important;
+  border-top: 3px solid var(--ml-border-strong) !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-sheet-hdr,
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-tabs {
+  background: var(--ml-surface) !important;
+  border-bottom: 2.5px solid var(--ml-border) !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-sheet-hdr div {
+  color: var(--ml-text) !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-tab {
+  background: var(--ml-surface-2) !important;
+  color: var(--ml-text) !important;
+  border: 2px solid var(--ml-border) !important;
+  font-weight: 900 !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-tab.active {
+  background: var(--ml-border-strong) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-card {
+  background: var(--ml-surface) !important;
+  color: var(--ml-text) !important;
+  border: 2.5px solid var(--ml-border) !important;
+  box-shadow: var(--ml-shadow) !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-card b,
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-card div,
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-card span {
+  color: var(--ml-text) !important;
+  font-weight: 900 !important;
+}
+html[data-theme-mode="light"] #mgUltimate2027Modal .mg-inp {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border: 2.5px solid var(--ml-border-strong) !important;
+}
+
+/* =========================================================================
+   8. DUAL MOBILE LAYOUT MODE — GLOBAL ZEN 2027 (Toggled via "السيطرة ⇄" Logo)
+   Ultra-Clean 2x3 Executive Cards, Zero Clutter, Single-Row Top Bar
+   ========================================================================= */
+html[data-mobile-layout="zen_global"] #flagshipTopBar #headerPwaInstallBtn,
+html[data-mobile-layout="zen_global"] #flagshipTopBar #privacyToggleBtn,
+html[data-mobile-layout="zen_global"] #flagshipTopBar #suiteSyncAuditHeaderBtn {
+  display: none !important;
+}
+html[data-mobile-layout="zen_global"] #flagshipTopBar {
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 4px 2px !important;
+}
+html[data-mobile-layout="zen_global"] #row2OperationalBar {
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 8px !important;
+  padding: 4px 2px 6px !important;
+}
+html[data-mobile-layout="zen_global"] #opCategoryTabs {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 8px !important;
+  margin-bottom: 10px !important;
+}
+html[data-mobile-layout="zen_global"] #operationsGrid {
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 12px !important;
+}
+html[data-mobile-layout="zen_global"] #operationsGrid .op-btn {
+  min-height: 108px !important;
+  padding: 14px 10px !important;
+  border-radius: 22px !important;
+  gap: 8px !important;
+}
+html[data-mobile-layout="zen_global"] #operationsGrid .op-btn > div {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 16px !important;
+  margin-bottom: 2px !important;
+}
+html[data-mobile-layout="zen_global"] #operationsGrid .op-btn i {
+  font-size: 1.35rem !important;
+}
+html[data-mobile-layout="zen_global"] #operationsGrid .op-btn span {
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+}
+html[data-mobile-layout="zen_global"] #execApprovalInboxCard,
+html[data-mobile-layout="zen_global"] #btnToggleOpsExpand {
+  display: none !important;
+}
+html[data-mobile-layout="zen_global"] #headerBrandLogoBadge {
+  box-shadow: 0 0 0 2.5px #38bdf8 !important;
+}
+
