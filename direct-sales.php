@@ -143,15 +143,11 @@ try {
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <link rel="stylesheet" href="css/sales-invoice.css">
     <link rel="stylesheet" href="css/print-invoice.css">
-">
 
 
-    ">
-">
     
 <link rel="stylesheet" href="css/choices.min.css?v=<?php echo file_exists('css/choices.min.css') ? filemtime('css/choices.min.css') : '11.2.3'; ?>" />
 <script defer src="js/choices.min.js?v=<?php echo file_exists('js/choices.min.js') ? filemtime('js/choices.min.js') : '11.2.3'; ?>"></script>
- ">
 
     <!-- Server-Side Pre-Rendered Grid Configuration from MySQL Database -->
     <script>
@@ -688,7 +684,6 @@ try {
                         </div>
 
         <!-- ROW 0 WRAPPER (Unified Slim Level: Title Badge, Invoice No, Date, Financial Strip with SDG/USD Toggle) -->
-    ">
 
     <!-- ROW 0: ONE SINGLE UNBROKEN LINE (الرقم مع السهمين + التاريخ + جنيه ⇄ + الرصيد + المديونية + الشيكات + الحد + المتاح) -->
     <div id="sales-row0-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; width: 100%; margin: 0;">
@@ -993,7 +988,6 @@ try {
             </div><!-- end items-panel -->
 
             <!-- ══ INLINE TOTALS & EXTRA COSTS ══ -->
-            ">
             <div id="inline-totals-container" style="display: none !important;">
                 <!-- Right Side is now handled inside tfoot -->
                 <div id="amounts-area" style="display: none;"></div>
@@ -1012,11 +1006,9 @@ try {
             <script src="js/screens/direct-sales-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-21.js') ?: '2027' ?>"></script>
 
             
-    ">
 
             <!-- ══ FULL-WIDTH: تفاصيل الدفع (نسخة مطابقة 100% للمشتريات) ══ -->
             <div class="panel" id="payment-panel" style="display: none; z-index: 40; margin-top: 15px; padding: 0 !important;">
-                ">
                 <div class="panel-header-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 18px; background: rgba(15,23,42,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); border-top-left-radius: 12px; border-top-right-radius: 12px; margin: 0;">
                     <div style="display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div class="panel-title" style="background: linear-gradient(135deg, #ff4d4d, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 1.12rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
@@ -1656,7 +1648,6 @@ try {
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
     <!-- LIGHTWEIGHT, ULTRA-SMOOTH SALES DELIVERY HUB (GDN) & UNIT EQUIVALENCE ENGINE   -->
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
-">
 
     <!-- QR Scanner, Continuous Zero-Click Stream & Mobile-to-Laptop Bridge Modal -->
     <div id="gdn-qr-scanner-modal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.88);  z-index:99999; align-items:center; justify-content:center; padding:16px;">
@@ -1748,13 +1739,8 @@ try {
         </div>
     </div>
 
-">
-    ">
 
-">
-">
 
-">
 <style id="split-constitution5-spotlight-style">
     /* الدستور الخامس (5 من 14): البؤرة الضوئية المركزة (Spotlight) على العنصر المشروح */
     #msg-live-target-ring {
@@ -1765,33 +1751,21 @@ try {
         pointer-events: none !important;
     }
 </style>
-">
 
-">
 
-">
 
-">
 
-">
 
-">
 
-">
 
-">
 
-">
 
-">
 
 <script defer src="js/bundles/direct-sales-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/direct-sales-screens.bundle.js') ?: '2027' ?>"></script>
 <script defer src="js/split-purchase-constitution-2027.js?v=2027_clean_v2"></script>
 <script>window.DB_NEXT_SALES_FIN_VOUCHER_NO = <?= json_encode($salNextFinNo) ?>;</script>
 <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
-">
 <link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>">
-">
 <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </body>
 </html>

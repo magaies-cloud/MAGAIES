@@ -106,13 +106,8 @@ try {
     <link rel="stylesheet" href="css/sales-invoice.css?v=20261101_crystal">
     <link rel="stylesheet" href="css/print-invoice.css">
     <link rel="stylesheet" href="css/purchase-module-v2.css?v=<?php echo file_exists('css/purchase-module-v2.css') ? filemtime('css/purchase-module-v2.css') : '20261104_v2'; ?>">
-">
 
-    ">
-    ">
-    ">
 
-">
 
     <!-- Server-Side Pre-Rendered Grid Configuration from MySQL Database -->
     <script>
@@ -159,7 +154,6 @@ try {
     </style>
 
     <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
-">
     <script id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
 </head>
 <body class="has-sidebar">
@@ -371,7 +365,6 @@ try {
     <!-- Form Fields (Now first in DOM, rendering on the Right in RTL) -->
         
 <!-- WRAPPER FOR TOP SECTION -->
-">
 <div id="purchase-top-container" class="form-expanded" style="display: flex; gap: 0; align-items: stretch; transition: all 0.5s ease; width: 100%; margin: 0; padding: 0;">
 <div class="neo-card expanded-form purchase-glass-card" id="form-fields-card" style="margin: 0; width: 100%; box-sizing: border-box;">
             <div style="display: flex; flex-direction: column; gap: 9px;">
@@ -493,7 +486,6 @@ try {
 
     </div> <!-- End purchase-top-row -->
 
-    ">
     
     <!-- BOTTOM PANEL (Items Table) -->
     <div class="purchase-bottom" style="flex: none; display: flex; flex-direction: column; padding: 0 0 15px 0; overflow: visible; margin-top: 8px; width: 100%; box-sizing: border-box;">
@@ -644,7 +636,6 @@ try {
         </div>
 
         <!-- ══ INLINE TOTALS & EXTRA COSTS ══ -->
-        ">
         <div id="inline-totals-container" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: flex-start; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 15px;">
             
             <!-- Left Side (Visual Right in RTL): Toggles -->
@@ -683,7 +674,6 @@ try {
 
             <!-- ══ FULL-WIDTH: تفاصيل الدفع ══ -->
             <div class="panel" id="payment-panel" style="display: none; z-index: 40; margin-top: 15px; padding: 0 !important;">
-                ">
                 <div class="panel-header-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 18px; background: rgba(15,23,42,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); border-top-left-radius: 12px; border-top-right-radius: 12px; margin: 0;">
                     <div style="display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <div class="panel-title" style="background: linear-gradient(135deg, #ff4d4d, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 1.12rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
@@ -966,7 +956,6 @@ try {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     direction: rtl;
     font-family: 'Outfit', sans-serif;
-">
     <div style="font-weight: bold; color: #38bdf8; margin-bottom: 12px; font-size: 0.9rem; border-bottom: 1px dashed rgba(255,255,255,0.15); padding-bottom: 5px; display:flex; align-items:center; gap:6px;">
         <span>⚙️</span> خصائص عرض الأرقام
     </div>
@@ -1357,13 +1346,11 @@ try {
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
-">
 <!-- ══════════════════════════════════════════════════════════════════════════
          PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW (#purchase-hub-view)
          9 Tones + 3px Sculpted Borders + Crisp White Inputs + Dual Currency Toggle
          ══════════════════════════════════════════════════════════════════════════ -->
     <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>">
-">
 
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
 <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">

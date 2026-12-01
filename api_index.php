@@ -1124,8 +1124,20 @@ function startWhatsAppServiceIfNeeded($forceSpawn = false, $allowLocalFallback =
     return isWhatsAppServiceProcessRunning();
 }
 
-function sendWhatsAppOTP($phone, $otp) {
-    $message = "رمز التحقق (OTP) الخاص بك للتسجيل في السجّانة ERP هو: *" . $otp . "*\n\nينتهي صلاحية الرمز خلال 10 دقائق. يرجى عدم مشاركته مع أي شخص. 🌸";
+function translateOtpErrorAr($rawErr, $channel = 'whatsapp') {
+    $e = trim((string)$rawErr);
+    if ($e === '') return ($channel === 'email') ? 'تعذر إرسال رمز التحقق إلى البريد الإلكتروني حالياً، يرجى المحاولة بعد قليل.' : 'تعذر إرسال رمز التحقق عبر الواتساب حالياً، يرجى التحقق من رقم الواتساب أو اختيار البريد الإلكتروني.';
+    if (preg_match('/[\x{0600}-\x{06FF}]/u', $e)) return $e;
+    $low = strtolower($e);
+    if (strpos($low, 'not registered') !== false || strpos($low, 'exists') !== false || strpos($low, 'jid') !== false) return 'رقم الهاتف المسجل غير مرتبط بحساب واتساب فعّال؛ يرجى اختيار الاستعادة عبر البريد الإلكتروني أو مراجعة الرقم.';
+    if (strpos($low, 'not connected') !== false || strpos($low, 'disconnected') !== false || strpos($low, 'qr') !== false || strpos($low, 'session') !== false) return 'بوابة إرسال واتساب قيد إعادة الاتصال التلقائي حالياً؛ يرجى المحاولة بعد ثوانٍ أو اختيار الاستعادة عبر البريد الإلكتروني.';
+    if (strpos($low, 'timed out') !== false || strpos($low, 'timeout') !== false || strpos($low, 'connect') !== false || strpos($low, 'refused') !== false) return 'تعذر الاتصال بخدمة الإرسال الفوري لحظياً؛ يرجى إعادة المحاولة أو استخدام البريد الإلكتروني.';
+    if (strpos($low, 'smtp') !== false || strpos($low, 'mail') !== false) return 'تعذر إرسال رسالة البريد الإلكتروني حالياً؛ يرجى تجربة الاستعادة عبر الواتساب أو المحاولة مجدداً.';
+    return ($channel === 'email') ? 'تعذر إرسال رمز التحقق عبر البريد الإلكتروني حالياً، يرجى المحاولة مجدداً.' : 'تعذر إرسال رمز التحقق عبر الواتساب حالياً، يرجى التحقق من الرقم أو المحاولة عبر البريد الإلكتروني.';
+}
+
+function sendWhatsAppOTP($phone, $otp, $purpose = 'التسجيل') {
+    $message = "🛡️ *منظومة السيطرة العالمية (AL-SAYTARA ERP)*\n\nرمز التحقق (OTP) الخاص بك لـ {$purpose} هو: *" . $otp . "*\n\n⏳ تنتهي صلاحية الرمز خلال 10 دقائق. يرجى عدم مشاركته مع أي شخص حفاظاً على أمن حسابك.";
     
     // Clean and normalize phone number
     $phone = normalizePhoneNumber($phone);
@@ -1163,14 +1175,14 @@ function sendWhatsAppOTP($phone, $otp) {
     curl_close($ch);
     
     if ($err) {
-        return ['success' => false, 'error' => $err];
+        return ['success' => false, 'error' => translateOtpErrorAr($err, 'whatsapp')];
     }
     
     $data = json_decode($response, true);
     if (!empty($data['success'])) {
         return ['success' => true];
     }
-    return ['success' => false, 'error' => $data['error'] ?? 'فشل إرسال رسالة الواتساب'];
+    return ['success' => false, 'error' => translateOtpErrorAr($data['error'] ?? '', 'whatsapp')];
 }
 
 function ensureOtpTableSchema($pdo) {
@@ -1320,7 +1332,7 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             if (empty($userPhone)) {
                 jsonResponse(['success' => false, 'error' => 'لا يوجد رقم واتساب مسجل لهذا الحساب'], 400);
             }
-            $waResult = sendWhatsAppOTP($userPhone, $otp);
+            $waResult = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
             if (!empty($waResult['success'])) {
                 jsonResponse([
                     'success' => true, 
@@ -1328,7 +1340,7 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
                     'target' => substr($userPhone, 0, 4) . '***' . substr($userPhone, -2)
                 ]);
             }
-            jsonResponse(['success' => false, 'error' => $waResult['error'] ?? 'تعذر الإرسال عبر الواتساب'], 500);
+            jsonResponse(['success' => false, 'error' => translateOtpErrorAr($waResult['error'] ?? '', 'whatsapp')], 500);
         } else {
             if (empty($userEmail)) {
                 jsonResponse(['success' => false, 'error' => 'لا يوجد بريد إلكتروني مسجل لهذا الحساب'], 400);
@@ -1341,7 +1353,7 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
                     'target' => substr($userEmail, 0, 3) . '***@' . (explode('@', $userEmail)[1] ?? '')
                 ]);
             }
-            jsonResponse(['success' => false, 'error' => $result['error'] ?? 'تعذر إرسال رمز التحقق إلى البريد الإلكتروني'], 500);
+            jsonResponse(['success' => false, 'error' => translateOtpErrorAr($result['error'] ?? '', 'email')], 500);
         }
     } catch (Exception $e) {
         error_log('Password Reset OTP Error: ' . $e->getMessage());
