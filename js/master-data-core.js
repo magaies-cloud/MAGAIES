@@ -734,6 +734,8 @@
             } else if (tabId === 'tab-employees') {
                 const ef = document.getElementById('employee-form');
                 if (ef) ef.style.display = 'block';
+            } else if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') {
+                renderAccounts();
             }
             requestAnimationFrame(() => {
                 if (!panel) return;
@@ -6143,11 +6145,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const params = new URLSearchParams(window.location.search);
         const tabParam = params.get('tab');
         if (tabParam) {
-            const tabId = 'tab-' + tabParam;
-            const targetBtn = document.querySelector(`button[onclick*="'${tabId}'"]`);
-            if (targetBtn) {
-                targetBtn.click();
-            }
+            const tabId = 'tab-' + tabParam.replace(/^tab-/, '');
+            openTab(null, tabId);
+            if (tabId === 'tab-accounts' && typeof renderAccounts === 'function') renderAccounts();
         }
     }, 100);
 });

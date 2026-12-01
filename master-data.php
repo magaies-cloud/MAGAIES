@@ -1,5 +1,8 @@
 <?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
-<?php $page_title = 'البيانات الأساسية'; ?>
+<?php
+$isCoaStandalone = (strtolower(trim((string)($_GET['tab'] ?? ''))) === 'accounts');
+$page_title = $isCoaStandalone ? 'شجرة الحسابات الموحدة' : 'البيانات الأساسية';
+?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
 <script src="js/lang.js"></script>
@@ -16,12 +19,19 @@
         <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>السيطرة (MAGAIEES) - البيانات الأساسية</title>
+    <title>منظومة السيطرة السيادية - <?= htmlspecialchars($page_title, ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 <link rel="stylesheet" href="css/screens/master-data-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/master-data-s1.css') ?: '2027' ?>">
-
+<?php if ($isCoaStandalone): ?>
+    <style id="coa-standalone-mode-css">
+        .md-tabs-sidebar { display: none !important; }
+        .md-content-area { width: 100% !important; max-width: 100% !important; flex: 1 1 100% !important; margin: 0 !important; }
+        .md-tab-content:not(#tab-accounts) { display: none !important; }
+        #tab-accounts { display: block !important; }
+    </style>
+<?php endif; ?>
 </head>
 <body class="has-sidebar">
     <!-- Ambient Animated Background -->
@@ -1379,11 +1389,14 @@
                 </div>
             </div>
 
-            <div id="tab-accounts" class="md-tab-content">
+            <div id="tab-accounts" class="md-tab-content<?= $isCoaStandalone ? ' active' : '' ?>">
                 <div class="md-card">
                     <div class="md-card-header" style="flex-wrap: wrap; gap: 10px;">
-                        <h3 class="md-card-title">🌳 شجرة الحسابات (Chart of Accounts)</h3>
+                        <h3 class="md-card-title">🌳 شجرة الحسابات الموحدة (Chart of Accounts)</h3>
                         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <?php if ($isCoaStandalone): ?>
+                            <button type="button" class="btn-text" onclick="if(document.referrer){history.back();}else{window.location.href='analytics.php';}" style="height:36px;padding:0 14px;border-radius:9px;font-weight:900;border:1.5px solid rgba(56,189,248,0.45);color:#38bdf8;">⬅️ رجوع للتقارير المالية</button>
+                            <?php endif; ?>
                             <select id="account-type-filter" onchange="renderAccounts()" style="height:36px; border-radius:9px; padding:0 10px; font-weight:800;">
                                 <option value="all">الكل (5 تصنيفات)</option>
                                 <option value="asset">1 — الأصول</option>
