@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 // -------------------------------------------------------
@@ -246,23 +246,7 @@ if (!function_exists('resolveCurrentTenantId')) {
             return (int)$_SESSION['tenant_id'];
         }
 
-        // 3. فحص المعاملات الصريحة أو الكوكيز أو النطاق الفرعي
-        $candidates = [
-            $_SERVER['HTTP_X_TENANT_ID'] ?? null,
-            is_array($inputData) ? ($inputData['tenant_id'] ?? null) : null,
-            $_GET['tenant_id'] ?? null,
-            $_POST['tenant_id'] ?? null,
-            $_COOKIE['currentTenantId'] ?? null,
-            $_COOKIE['mg_tenant_id'] ?? null,
-            $GLOBAL_TENANT_ID ?? null
-        ];
-        foreach ($candidates as $cand) {
-            if ($cand !== null && $cand !== '' && $cand !== 'default' && is_numeric($cand) && (int)$cand > 0) {
-                return (int)$cand;
-            }
-        }
-
-        // 4. فحص النطاق الفرعي (Subdomain) أو باراميتر ?tenant= / ?company=
+        // 3. فحص النطاق الفرعي (Subdomain) أو باراميتر ?tenant= أولاً قبل أي كوكيز قديمة لمنع تسرب شركة 12 إلى منشأة جديدة
         if ($pdoConn) {
             $subParam = strtolower(trim((string)($_GET['tenant'] ?? $_GET['company'] ?? $_GET['sub'] ?? '')));
             if ($subParam === '') {
@@ -285,6 +269,22 @@ if (!function_exists('resolveCurrentTenantId')) {
             }
         }
 
-        return 1;
+        // 4. فحص المعاملات الصريحة أو الكوكيز كاحتياط أخير
+        $candidates = [
+            $_SERVER['HTTP_X_TENANT_ID'] ?? null,
+            is_array($inputData) ? ($inputData['tenant_id'] ?? null) : null,
+            $_GET['tenant_id'] ?? null,
+            $_POST['tenant_id'] ?? null,
+            $_COOKIE['currentTenantId'] ?? null,
+            $_COOKIE['mg_tenant_id'] ?? null,
+            $GLOBAL_TENANT_ID ?? null
+        ];
+        foreach ($candidates as $cand) {
+            if ($cand !== null && $cand !== '' && $cand !== 'default' && is_numeric($cand) && (int)$cand > 0) {
+                return (int)$cand;
+            }
+        }
+
+        return 0;
     }
 }

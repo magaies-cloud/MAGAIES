@@ -1,7 +1,35 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="mg-mob-boot">
 <head>
   <meta charset="UTF-8">
+  <style id="mg-mob-antifouc">html.mg-mob-boot{background:#0f172a}html.mg-mob-boot body{opacity:0!important;pointer-events:none!important}body{transition:opacity .15s ease-out}</style>
+  <script>
+    (function(){
+      var reveal=function(){try{document.documentElement.classList.remove('mg-mob-boot');}catch(_){}};
+      window.addEventListener('DOMContentLoaded',function(){setTimeout(reveal,90);});
+      window.addEventListener('load',reveal);
+      setTimeout(reveal,320);
+      try{
+        if(!localStorage.getItem('saytara_sw_flush_v106')){
+          localStorage.setItem('saytara_sw_flush_v106','1');
+          if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k!=='saytara-sovereign-v2027-12-02-clean-v106')caches.delete(k);});}).catch(function(){});}
+          if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});}).catch(function(){});}
+        }
+        var u=JSON.parse(localStorage.getItem('user')||'{}');
+        var curT=String(u.tenant_id||localStorage.getItem('currentTenantId')||'').trim();
+        var prevT=localStorage.getItem('magaies_last_active_tenant_id')||'';
+        if(curT && ((prevT && prevT!==curT) || (curT!=='12' && !localStorage.getItem('magaies_mob_iso_v106_'+curT)))){
+          for(var i=localStorage.length-1;i>=0;i--){
+            var k=localStorage.key(i);
+            if(!k||k==='erp_theme'||k==='erp_lang'||k==='authToken'||k==='saas_token'||k==='user'||k==='currentTenantId')continue;
+            if(/^(erp_|magaies_local_|magaies_cached_|magaies_mobile_offline_queue|magaies_offline_queue|magaies_dirty_keys|magaiees_state_v1|magaies_state_v1|sl_|tenant_\d+_)/.test(k)&&k.indexOf('tenant_'+curT+'_')!==0){localStorage.removeItem(k);}
+          }
+          localStorage.setItem('magaies_mob_iso_v106_'+curT,'1');
+        }
+        if(curT) localStorage.setItem('magaies_last_active_tenant_id',curT);
+      }catch(_){}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <link rel="manifest" href="manifest.json?v=2026_m_v7">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -186,23 +214,25 @@
 
     <!-- APP HEADER -->
     <header class="app-main-header px-2.5 pt-1.5 pb-1 bg-slate-900/95 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-30 shrink-0">
-      <!-- 🌟 صف الأيقونات القيادي الملكي (الصف الأول المريح — 5 أيقونات متناسقة بلا اكتظاظ) -->
+      <!-- 🌟 الصف الأول: السيطرة + السمات + البحث + المايك AI + العين + سجل التدقيق والمزامنة -->
       <div class="flagship-top-bar" id="flagshipTopBar">
-        <!-- 1. شعار السيطرة (اضغط عليه لتبديل شكل التصميم فوراً بين التصميم الحالي والتصميم العالمي المبسّط) -->
-        <button id="headerBrandLogoBadge" onclick="if(window.toggleMobileLayoutMode){window.toggleMobileLayoutMode();}else{switchTab('dashboard');} if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — اضغط لتبديل شكل التصميم (التصميم الحالي ⇄ التصميم العالمي المبسّط)">
+        <button id="headerBrandLogoBadge" onclick="if(window.toggleMobileLayoutMode){window.toggleMobileLayoutMode();}else{switchTab('dashboard');} if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — اضغط لاختيار إحدى الواجهات الأربع">
           <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" class="w-5 h-5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]">
           <span id="headerBrandText" class="brand-text text-[11.5px] font-black tracking-tight shrink-0">السيطرة ⇄</span>
         </button>
 
-        <!-- 2. أيقونة البحث الذكي الشامل -->
+        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-theme relative" title="السمات المحاسبية السبع المعتمدة + تكبير الخط">
+          <i class="fa-solid fa-palette text-amber-400 text-base"></i>
+          <span id="activeThemeBadge" class="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">A+</span>
+        </button>
+
         <button id="headerOmniSearchBtn" onclick="focusOmniSearch(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-search" title="البحث الذكي الشامل">
           <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
           </svg>
         </button>
 
-        <!-- 3. المساعد الصوتي الذكي (الإملاء الصوتي باللهجة العربية والسودانية + مساعد الأوامر) -->
-        <button id="headerAiVoiceBtn" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('voice_ocr');}else if(typeof openAiVoiceConsole==='function'){openAiVoiceConsole();} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-mic" title="الإملاء الصوتي الذكي (فواتير، سندات، استعلام سيولة)">
+        <button id="headerAiVoiceBtn" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('voice_ocr');}else if(typeof openAiVoiceConsole==='function'){openAiVoiceConsole();} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-mic" title="الإملاء الصوتي الذكي AI">
           <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
@@ -210,8 +240,7 @@
           <span class="absolute -top-1 -right-1 bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">AI</span>
         </button>
 
-        <!-- 4. درع الخصوصية (العين: إخفاء الأرقام وتحويلها لنجوم) -->
-        <button id="privacyToggleBtn" onclick="togglePrivacyMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-eye" title="وضع الخصوصية: إخفاء الأرقام وتحويلها لنجوم (****)">
+        <button id="privacyToggleBtn" onclick="togglePrivacyMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-eye" title="وضع الخصوصية: إخفاء الأرقام">
           <svg id="privacyIconEyeOpen" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -221,11 +250,9 @@
           </svg>
         </button>
 
-        <!-- 5. زر تنزيل وتثبيت التطبيق على الجوال PWA -->
-        <button id="headerPwaInstallBtn" onclick="handlePwaInstallClick(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-install" title="تثبيت أيقونة التطبيق على شاشة الجوال">
-          <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-          </svg>
+        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="سجل التدقيق والمزامنة وطابور الأوفلاين">
+          <i id="headerOfflineShieldIcon" class="fa-solid fa-cloud-arrow-up text-emerald-400 text-sm"></i>
+          <span id="suiteSyncAuditPendingBadge" class="absolute -top-1.5 -right-1.5 bg-emerald-500 text-slate-950 text-[8.5px] font-mono font-black px-1.5 py-0.2 rounded-full shadow border border-slate-950">0</span>
         </button>
       </div>
 
@@ -337,33 +364,18 @@
         </div>
       </div>
 
-      <!-- Action Quick Bar (الصف الثاني المنسّق بـ 6 أزرار متوازنة: السمات + سجل التدقيق + الكاميرا + الإشعارات + الحاسبة + سعر الصرف) -->
+      <!-- Action Quick Bar (الصف الثاني: الكاميرا + العملاء + الحاسبة + الدولار + البورصة بالعدادين + التثبيت) -->
       <div class="mt-2 grid grid-cols-6 gap-1.5 items-center" id="row2OperationalBar">
-        <!-- 1. أيقونة السمات المحاسبية السبع المعتمدة + إعدادات الخط والسطوع الشمسي (A+ / B / ☀️) -->
-        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center text-amber-300 relative active:scale-95 transition cursor-pointer" title="السمات المحاسبية السبع المعتمدة + تكبير الخط (A+) والخط العريض (B) ووضع الشمس (☀️)">
-          <i class="fa-solid fa-palette text-amber-400 text-[16px]"></i>
-          <span id="activeThemeBadge" class="row2-corner-badge bg-amber-400 text-slate-950">A+</span>
-        </button>
-
-        <!-- 2. عداد طابور الأوفلاين وسجل تدقيق المزامنة التلقائية -->
-        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-cyan flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سجل تدقيق المزامنة التلقائية وطابور الأوفلاين">
-          <i id="headerOfflineShieldIcon" class="fa-solid fa-cloud-arrow-up text-emerald-400 text-[15px]"></i>
-          <span id="suiteSyncAuditPendingBadge" class="row2-corner-badge bg-emerald-500 text-slate-950 font-mono">0</span>
-        </button>
-
-        <!-- 3. الكاميرا والقارئ الذكي الموحد (إشعارات بنكية OCR + باركود وQR) -->
-        <button id="bankOcrQuickBtn" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية الموحدة: قارئ الإشعارات البنكية (OCR) + قارئ الباركود والـ QR">
+        <button id="bankOcrQuickBtn" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية الموحدة (OCR + QR)">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </button>
 
-        <!-- 4. جرس صينية إشعارات العملاء الواردة بالواتساب -->
-        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="صينية إشعارات التحويلات الواردة من العملاء عبر الواتساب">
+        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="إشعارات التحويلات الواردة من العملاء بالواتساب">
           <svg class="row2-inner-icon text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
         </button>
 
-        <!-- 5. زر الآلة الحاسبة الذكية -->
         <button id="quickCalcHeaderBtn" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-rose flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition group" title="الآلة الحاسبة الذكية">
-          <svg class="row2-inner-icon text-amber-300 group-hover:scale-110 transition-transform shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <svg class="row2-inner-icon text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <rect x="4" y="2" width="16" height="20" rx="3" stroke-width="2.3"/>
             <line x1="7.5" y1="6.5" x2="16.5" y2="6.5" stroke-width="2.3" stroke-linecap="round"/>
             <circle cx="8" cy="11.5" r="1.4" fill="currentColor"/><circle cx="12" cy="11.5" r="1.4" fill="currentColor"/><circle cx="16" cy="11.5" r="1.4" fill="currentColor"/>
@@ -371,12 +383,23 @@
           </svg>
         </button>
 
-        <!-- 6. زر سعر الصرف المعتمد الفوري ($ USD/SDG) مربوط حياً بقاعدة البيانات -->
-        <button id="quickFxRateHeaderBtn" onclick="if(window.SuiteFXManager)SuiteFXManager.openModal(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الصرف المعتمد في قاعدة البيانات الحية للشركة (اضغط للتعديل)">
-          <span class="flex items-center gap-0.5 font-mono text-[11px] font-black whitespace-nowrap">
+        <button id="quickFxRateHeaderBtn" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="مصدر وسعر الدولار (المنشأة / ساس / البورصة / يدوي للجوال)">
+          <span class="flex items-center gap-0.5 font-mono text-[13px] font-black whitespace-nowrap">
             <span class="text-amber-400">$</span>
             <span id="headerQuickFxRateVal">...</span>
           </span>
+        </button>
+
+        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: عروض (أخضر) وطلبات (أحمر) + إخفاء/إظهار الشريط + بلاغات وحظر">
+          <span style="font-size:17px;line-height:1">🏛️</span>
+          <span id="row2BourseReqCnt" style="display:none;position:absolute;top:-6px;right:-4px;background:#dc2626;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
+          <span id="row2BourseOffCnt" style="display:none;position:absolute;top:-6px;left:-4px;background:#059669;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
+        </button>
+
+        <button id="headerPwaInstallBtn" onclick="handlePwaInstallClick(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-cyan flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="تثبيت أيقونة التطبيق على شاشة الجوال">
+          <svg class="row2-inner-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
         </button>
       </div>
     </header>
@@ -8980,9 +9003,9 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v5" defer></script>
-  <script src="js/mobile-visual-bi-2027.js?v=2027_12_01_v1" defer></script>
-  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v1" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v6" defer></script>
+  <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
+  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v2" defer></script>
 <script src="js/magaies-smart-guide.js" defer></script>
 <script src="js/auto-charts-domains-2027.js?v=2027_d1" defer></script>
 <script src="js/auto-charts.js?v=2027_d1" defer></script>

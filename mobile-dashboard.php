@@ -61,18 +61,11 @@ if (file_exists($suiteFile)) {
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)');
-    header('ETag: ' . $etag);
-    header('Cache-Control: private, max-age=0, must-revalidate');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('Expires: 0');
 
-    if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim($_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
-        http_response_code(304);
-        exit;
-    }
-
-    if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
-        ob_start('ob_gzhandler');
-    }
-
+    // Never start a nested ob_gzhandler (api/db.php or Nginx already handles compression — double gzip causes garbled symbols!)
     readfile($suiteFile);
     exit;
 }

@@ -491,13 +491,27 @@ if ($action === 'setup_first_pass') {
             echo json_encode(['success' => false, 'error' => 'محمي سيادياً: لا يمكن تصفير الشركة الرئيسية #12 (شركة C) من هذا الزر.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        $wipeTables = ['sales_invoices','purchase_invoices','direct_purchases','items','customers','suppliers','warehouses','banks','safes','accounts','receipts','payments','single_receipts','single_payments','journal_vouchers','gl_entries','delivery_notes','reserved_sales','inventory','checks','audit_logs','inbound_bank_receipts','financial_periods','alert_logs','stock_ledger'];
+        $wipeTables = [
+            'sales_invoices','purchase_invoices','direct_purchases','direct_sales',
+            'purchase_receipts','purchase_returns','sales_returns','delivery_notes','reserved_sales',
+            'items','customers','suppliers','warehouses','banks','safes','accounts',
+            'employees','payroll','partners','categories','cost_centers','jobs',
+            'receipts','payments','single_receipts','single_payments','journal_vouchers','gl_entries',
+            'inventory','inventory_adjustments','warehouse_transfers','stock_transfers','stock_ledger','stock_movements',
+            'checks','audit_logs','inbound_bank_receipts','financial_periods','alert_logs',
+            'bank_reconciliations','doc_sequences','fx_rate_history','settings','roles'
+        ];
         $cleared = 0;
         foreach ($wipeTables as $wt) {
             try { $stW = $pdo->prepare("DELETE FROM `{$wt}` WHERE tenant_id = ?"); $stW->execute([$wipeTid]); $cleared += $stW->rowCount(); } catch (Throwable $e) {}
         }
-        try { $pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ?")->execute(['tenant_' . $wipeTid . '_erp_%']); } catch (Throwable $e) {}
-        echo json_encode(['success' => true, 'tenant_id' => $wipeTid, 'deleted_rows' => $cleared, 'message' => "تم ضبط المصنع وتصفير كافة بيانات المنشأة #{$wipeTid} بالكامل (حُذف {$cleared} سجل — جاهزة من الصفر 00)."], JSON_UNESCAPED_UNICODE);
+        try { $pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? AND setting_key NOT LIKE ?")->execute(['tenant_' . $wipeTid . '_%', '%provisioning_cert%']); } catch (Throwable $e) {}
+        try {
+            $resetStamp = (string)time();
+            $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+                ->execute(['tenant_' . $wipeTid . '_factory_reset_ts', $resetStamp]);
+        } catch (Throwable $e) {}
+        echo json_encode(['success' => true, 'tenant_id' => $wipeTid, 'deleted_rows' => $cleared, 'reset_ts' => $resetStamp ?? (string)time(), 'message' => "تم التصفير السيادي الكامل (00) لجميع البيانات الأساسية والفواتير والأرصدة والمخازن والموظفين للمنشأة #{$wipeTid} (حُذف {$cleared} سجل)."], JSON_UNESCAPED_UNICODE);
         exit;
     }
     $scopeType = in_array((string)($body['scope_type'] ?? 'global'), ['global', 'new_tenants', 'tenant'], true) ? (string)$body['scope_type'] : 'global';

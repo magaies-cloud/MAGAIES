@@ -77,9 +77,10 @@ html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,
 <div class="switcher" id="uiSw" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="sw-box">
     <div style="display:flex;justify-content:space-between;align-items:center;font-size:13.5px;font-weight:900"><span>✨ تبديل مدرسة الواجهة (ملفات مستقلة)</span><button class="ic-btn" onclick="document.getElementById('uiSw').classList.remove('open')">✕</button></div>
-    <a class="sw-opt" style="border-color:var(--acc)" href="mobile-fintech-cards.php"><span>💳</span><div><div>واجهة البطاقات البنكية Fintech (الحالية)</div><small style="opacity:.7">بطاقة سيولة 3D + أزرار دائرية + حركات بنكية</small></div></a>
-    <a class="sw-opt" href="mobile-rail-pro.php"><span>🧭</span><div><div>واجهة الشريط الجانبي التنفيذي</div><small style="opacity:.7">شريط جانبي احترافي + لوحة تقارير بصرية</small></div></a>
-    <a class="sw-opt" href="mobile-dashboard.php"><span>🏛️</span><div><div>الواجهة الكلاسيكية / المبسّطة</div><small style="opacity:.7">الشاشة الكاملة بجميع النماذج</small></div></a>
+    <a class="sw-opt" style="border-color:var(--acc)" href="mobile-fintech-cards.php"><span>💳</span><div><div>4. واجهة البطاقات البنكية Fintech (الحالية)</div><small style="opacity:.7">بطاقة سيولة 3D + أزرار دائرية + حركات بنكية</small></div></a>
+    <a class="sw-opt" href="mobile-rail-pro.php"><span>🧭</span><div><div>3. واجهة الشريط الجانبي التنفيذي</div><small style="opacity:.7">شريط جانبي احترافي + لوحة تقارير بصرية</small></div></a>
+    <a class="sw-opt" href="mobile-dashboard.php?layout=classic"><span>🏛️</span><div><div>1. الواجهة الكلاسيكية الشاملة</div><small style="opacity:.7">كافة النماذج والأدوات المحاسبية الكاملة</small></div></a>
+    <a class="sw-opt" href="mobile-dashboard.php?layout=zen_global"><span>✨</span><div><div>2. الواجهة العالمية المبسّطة</div><small style="opacity:.7">بطاقات كبيرة 2×3 بصفر تشتت</small></div></a>
   </div>
 </div>
 
@@ -123,10 +124,10 @@ function render(){
         </div>
       </section>
       <section class="orbs">
-        <a class="orb" href="mobile-dashboard.php"><span class="orb-c">🧾</span><span>بيع</span></a>
-        <a class="orb" href="mobile-dashboard.php"><span class="orb-c">🛒</span><span>شراء</span></a>
+        <a class="orb" href="mobile-dashboard.php?op=sales"><span class="orb-c">🧾</span><span>بيع</span></a>
+        <a class="orb" href="mobile-dashboard.php?op=purchase"><span class="orb-c">🛒</span><span>شراء</span></a>
         <a class="orb" href="mobile-voucher.php"><span class="orb-c">💸</span><span>سند</span></a>
-        <button class="orb" onclick="tab('gl')"><span class="orb-c">📖</span><span>أستاذ عام</span></button>
+        <button class="orb" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks');else tab('gl')"><span class="orb-c">🛡️</span><span>مخاطر AI</span></button>
       </section>
       <section class="hscroll">
         <div class="v-card"><div style="font-size:12.5px;font-weight:900">🍩 كعكة السيولة والمبيعات</div><div style="display:flex;align-items:center;gap:10px">${donut([{c:'#10b981',v:s.sales},{c:'#f59e0b',v:s.pur},{c:'#0284c7',v:s.liq}],fmt(s.sales))}<div style="font-size:11.5px;display:grid;gap:4px"><div>🟢 مبيعات: ${fmt(s.sales)}</div><div>🟠 مشتريات: ${fmt(s.pur)}</div><div>🔵 سيولة: ${fmt(s.liq)}</div></div></div></div>
@@ -160,6 +161,7 @@ document.getElementById('mBtn').textContent=document.documentElement.getAttribut
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(F.t!=='wallet'){tab('wallet');history.pushState({s:1},'');}});}catch(e){}
 load();
 </script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v1" defer></script>
+<script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v2" defer></script>
 </body>
 </html>

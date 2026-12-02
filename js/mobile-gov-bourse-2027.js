@@ -12,6 +12,9 @@
   const st = {
     policy: { enabled: false, hidden_sidebar: [], hidden_items: [], locked_features: [] },
     bourseItems: [],
+    ownerPending: [],
+    bourseFilter: 'all', // 'all' | 'offer' | 'order'
+    bourseSpeedSec: Number(localStorage.getItem('mg_mob_bourse_speed_v1') || 26) || 26,
     userHideBourse: localStorage.getItem(LS_BOURSE_USER_HIDE) === '1'
   };
 
@@ -92,11 +95,16 @@
     tag.textContent = rules.join('\n');
   }
 
-  // ── Flexible Mobile USD Exchange Rate Settings (DB Synced vs Mobile-Only Custom Rate) ──
+  // ── Flexible Mobile USD Exchange Rate Settings (4 Live Sources: DB, SaaS, Bourse, Mobile Custom) ──
   function getEffectiveRate(dbRate) {
     const mode = localStorage.getItem(LS_FX_MODE) || 'db';
     const custom = parseFloat(localStorage.getItem(LS_FX_CUSTOM) || '0');
+    const saasRate = parseFloat(localStorage.getItem('magaies_saas_usd_rate') || '0');
+    const bourseMatch = st.bourseItems.find(x => /دولار|usd|\$/i.test(String(x.text || x.item_name || x.title || '')));
+    const bourseNum = bourseMatch ? parseFloat(String(bourseMatch.price || (String(bourseMatch.text || '').match(/\d{3,6}/) || [0])[0]).replace(/,/g, '')) : 0;
     if (mode === 'mobile_custom' && custom > 0) return custom;
+    if (mode === 'bourse' && (bourseNum > 0 || custom > 0)) return bourseNum > 0 ? bourseNum : custom;
+    if (mode === 'saas' && saasRate > 0) return saasRate;
     return Number(dbRate || window.SYSTEM_USD_RATE || window.SuiteFXManager?.currentRate || 2850) || 2850;
   }
 
@@ -105,7 +113,10 @@
     const r = getEffectiveRate(window.SuiteFXManager?.currentRate || localStorage.getItem('magaies_usd_rate'));
     window.SYSTEM_USD_RATE = r;
     if (window.SuiteFXManager) window.SuiteFXManager.currentRate = r;
-    const tag = mode === 'mobile_custom' ? ' 📱' : '';
+    if (window.SuiteSalesPOS) window.SuiteSalesPOS.usdExchangeRate = r;
+    if (window.SuitePurchasePOS) window.SuitePurchasePOS.usdExchangeRate = r;
+    const tagMap = { mobile_custom: ' 📱', bourse: ' 🏛️', saas: ' 🌐', db: '' };
+    const tag = tagMap[mode] || '';
     const el1 = document.getElementById('headerQuickFxRateVal');
     if (el1) el1.textContent = Math.round(r).toLocaleString('en-US') + tag;
     const el2 = document.getElementById('fxBox');
@@ -162,7 +173,8 @@
       #mgMobileBourseWrap{width:100%;display:flex;align-items:center;gap:6px;padding:4px 8px;background:linear-gradient(90deg,#041326,#062c2b,#041326);border-bottom:1.8px solid rgba(16,185,129,.55);color:#ecfdf5;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
       #mgMobileBourseWrap .mb-badge{background:linear-gradient(135deg,#059669,#0284c7);color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:3px}
       #mgMobileBourseWrap .mb-track{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-      #mgMobileBourseWrap .mb-run{display:inline-flex;gap:18px;align-items:center;animation:mgBourseMarquee 26s linear infinite !important}
+      #mgMobileBourseWrap .mb-run{display:inline-flex;gap:18px;align-items:center;animation:mgBourseMarquee var(--mb-spd,26s) linear infinite !important}
+      #mgMobileBourseWrap:hover .mb-run,#mgMobileBourseWrap:active .mb-run{animation-play-state:paused !important}
       #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);padding:2px 8px;border-radius:999px;border:1px solid rgba(52,211,153,.35)}
       #mgMobileBourseWrap .mb-hide{border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fde047;border-radius:8px;padding:2px 6px;font-size:10px;font-weight:900;cursor:pointer;flex-shrink:0}
       #mgMobileBourseToggleMini{position:fixed;bottom:76px;left:10px;z-index:45;padding:6px 10px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
@@ -183,27 +195,37 @@
       document.getElementById('mgMobileBourseToggleMini')?.remove();
       return;
     }
-    const reqCount = st.bourseItems.filter(it => /طلب|buy|request|مطلوب|want/i.test(String(it.type || it.offer_type || it.kind || it.title || ''))).length;
-    const offCount = Math.max(0, st.bourseItems.length - reqCount);
+    const reqItems = st.bourseItems.filter(it => (it.type || '') === 'order' || /طلب|buy|request|مطلوب/i.test(String(it.type || it.title || '')));
+    const offItems = st.bourseItems.filter(it => !reqItems.includes(it));
+    const reqCount = reqItems.length;
+    const offCount = offItems.length;
+    // Sync Row-2 Bourse Header Button live dual badges (Red Requests + Green Offers) if present!
+    const r2Req = document.getElementById('row2BourseReqCnt');
+    const r2Off = document.getElementById('row2BourseOffCnt');
+    if (r2Req) { r2Req.textContent = String(reqCount); r2Req.style.display = reqCount > 0 ? 'inline-flex' : 'none'; }
+    if (r2Off) { r2Off.textContent = String(offCount); r2Off.style.display = offCount > 0 ? 'inline-flex' : 'none'; }
+    const hasRow2Btn = !!document.getElementById('row2BourseHeaderBtn');
     let mini = document.getElementById('mgMobileBourseToggleMini');
-    if (!mini) {
+    if (!mini && !hasRow2Btn) {
       mini = document.createElement('button');
       mini.id = 'mgMobileBourseToggleMini';
       mini.type = 'button';
-      mini.onclick = () => { st.userHideBourse = false; localStorage.setItem(LS_BOURSE_USER_HIDE, '0'); renderBourseBar(); };
+      mini.onclick = () => openBourseControlDrawer();
       document.body.appendChild(mini);
     }
-    mini.innerHTML = `<span>🏛️ البورصة</span>` +
-      (reqCount > 0 ? `<span class="mb-cnt-req" title="طلبات الشراء">${reqCount}</span>` : '') +
-      (offCount > 0 ? `<span class="mb-cnt-off" title="عروض البيع">${offCount}</span>` : '') +
-      (reqCount === 0 && offCount === 0 ? `<span class="mb-cnt-off">0</span>` : '');
+    if (mini) {
+      mini.innerHTML = `<span>🏛️ البورصة</span>` +
+        (reqCount > 0 ? `<span class="mb-cnt-req" title="طلبات شراء">${reqCount}</span>` : '') +
+        (offCount > 0 ? `<span class="mb-cnt-off" title="عروض بيع">${offCount}</span>` : '') +
+        (reqCount === 0 && offCount === 0 ? `<span class="mb-cnt-off">0</span>` : '');
+    }
     let bar = document.getElementById('mgMobileBourseWrap');
     if (st.userHideBourse) {
       if (bar) bar.style.display = 'none';
-      mini.style.display = 'inline-flex';
+      if (mini) mini.style.display = hasRow2Btn ? 'none' : 'inline-flex';
       return;
     }
-    mini.style.display = 'none';
+    if (mini) mini.style.display = 'none';
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'mgMobileBourseWrap';
@@ -211,22 +233,74 @@
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
       else document.body.insertBefore(bar, document.body.firstChild);
     }
+    bar.style.setProperty('--mb-spd', st.bourseSpeedSec + 's');
     bar.style.display = 'flex';
-    const items = st.bourseItems.length ? st.bourseItems : [
-      { title: 'بورصة السيطرة التجارية — عروض حية ومباشرة', price: '', city: 'مباشر 🟢' }
+    const filteredList = st.bourseFilter === 'offer' ? offItems : (st.bourseFilter === 'order' ? reqItems : st.bourseItems);
+    const items = filteredList.length ? filteredList : [
+      { id: 'info', type: 'offer', sender_name: 'بورصة السيطرة', text: 'أرسل عرضك أو طلبك عبر واتساب البورصة ليظهر لحظياً', phone: '201550886559', deal_code: '0' }
     ];
-    const htmlItems = items.slice(0, 12).map(it => {
-      const t = it.item_name || it.title || it.product_name || 'عرض تجاري';
-      const p = it.price ? ` • <b style="color:#fde047">${Number(it.price).toLocaleString('en-US')}</b>` : '';
-      const loc = it.city || it.location || '';
-      return `<span class="mb-item">🏛️ ${String(t).replace(/</g, '&lt;')}${p}${loc ? ' (' + String(loc).replace(/</g, '&lt;') + ')' : ''}</span>`;
+    const htmlItems = items.slice(0, 14).map((it, idx) => {
+      const isReq = (it.type || '') === 'order';
+      const bg = isReq ? 'rgba(220,38,38,.25)' : 'rgba(5,150,105,.25)';
+      const bc = isReq ? '#f87171' : '#34d399';
+      const tag = isReq ? '🔴 طلب' : '🟢 عرض';
+      const txt = String(it.text || it.item_name || it.title || 'عرض تجاري').replace(/</g, '&lt;');
+      const nm = String(it.sender_name || '').replace(/</g, '&lt;');
+      const waNum = (it.privacy === 'masked' || !it.phone) ? '201550886559' : String(it.phone).replace(/\D/g, '');
+      const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً ${it.sender_name || ''}، بخصوص إعلانك في بورصة السيطرة (#${it.deal_code || ''}): ${it.text || ''}`);
+      return `<a class="mb-item" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;background:${bg};border-color:${bc};cursor:pointer" title="اضغط لفتح محادثة واتساب مباشرة">${tag} <b>${nm}</b>: ${txt}</a>`;
     }).join('');
-    bar.innerHTML = `<span class="mb-badge">🏛️ البورصة</span><div class="mb-track"><div class="mb-run">${htmlItems}</div></div><button type="button" class="mb-hide" title="إخفاء شريط البورصة">إخفاء ✕</button>`;
+    bar.innerHTML = `<button type="button" class="mb-badge" id="mgBourseOpenDrawerBtn" style="border:none;cursor:pointer">🏛️ البورصة <span style="background:#dc2626;padding:0 4px;border-radius:99px">${reqCount}</span><span style="background:#059669;padding:0 4px;border-radius:99px">${offCount}</span></button><div class="mb-track"><div class="mb-run">${htmlItems}</div></div><button type="button" class="mb-hide" title="إخفاء الشريط">✕</button>`;
+    bar.querySelector('#mgBourseOpenDrawerBtn').onclick = () => openBourseControlDrawer();
     bar.querySelector('.mb-hide').onclick = () => {
       st.userHideBourse = true;
       localStorage.setItem(LS_BOURSE_USER_HIDE, '1');
       renderBourseBar();
     };
+  }
+
+  function openBourseControlDrawer() {
+    let m = document.getElementById('mgBourseCtrlModal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'mgBourseCtrlModal';
+      m.style.cssText = 'position:fixed;inset:0;z-index:99997;background:rgba(2,6,23,.85);display:flex;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif';
+      m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
+      document.body.appendChild(m);
+    }
+    const all = [...(st.ownerPending || []).map(x => Object.assign({ _vip: 1 }, x)), ...st.bourseItems].filter(it => {
+      if (st.bourseFilter === 'offer') return (it.type || 'offer') !== 'order';
+      if (st.bourseFilter === 'order') return (it.type || '') === 'order';
+      return true;
+    });
+    const rowHtml = (it) => {
+      const isReq = (it.type || '') === 'order';
+      const waNum = (it.privacy === 'masked' || !it.phone) ? '201550886559' : String(it.phone).replace(/\D/g, '');
+      const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً، بخصوص إعلانك بالبورصة (#${it.deal_code || ''}): ${it.text || ''}`);
+      return `<div style="padding:10px;border-radius:14px;border:2px solid ${it._vip ? '#f59e0b' : (isReq ? '#ef4444' : '#10b981')};background:var(--ml-surface-2,#15213a);display:grid;gap:6px;font-size:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${it._vip ? '👑 سبق المالك (' + Math.ceil((it.pending_owner_sec || 60) / 60) + 'د) ' : ''}${isReq ? '🔴 طلب' : '🟢 عرض'} #${it.deal_code || ''} — ${String(it.sender_name || '').replace(/</g, '&lt;')}</b><small>${it.time || ''}</small></div>
+        <div>${String(it.text || '').replace(/</g, '&lt;')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <a href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" style="padding:5px 9px;border-radius:9px;background:#059669;color:#fff;text-decoration:none;font-size:11px;font-weight:900">💬 واتساب</a>
+          <button type="button" onclick="window.MgMobileGovBourse2027.closeDeal('${it.id || ''}')" style="padding:5px 9px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-size:11px;font-weight:900;cursor:pointer">✅ تم</button>
+          <button type="button" onclick="window.MgMobileGovBourse2027.reportItem('${it.id || ''}','${String(it.phone || it.sender_name || '').replace(/'/g, '')}')" style="padding:5px 9px;border-radius:9px;border:none;background:#d97706;color:#fff;font-size:11px;font-weight:900;cursor:pointer">🚩 إبلاغ</button>
+          <button type="button" onclick="window.MgMobileGovBourse2027.blockSender('${String(it.phone || it.sender_name || '').replace(/'/g, '')}')" style="padding:5px 9px;border-radius:9px;border:none;background:#dc2626;color:#fff;font-size:11px;font-weight:900;cursor:pointer">🚫 حظر</button>
+        </div>
+      </div>`;
+    };
+    m.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:var(--ml-surface,#0b1222);color:var(--ml-text,#f8fafc);border-radius:24px 24px 0 0;border-top:3px solid #10b981;padding:14px;display:grid;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14.5px">🏛️ مركز التحكم ببورصة السيطرة (عروض • طلبات • بلاغات • حظر)</b><button type="button" onclick="document.getElementById('mgBourseCtrlModal').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('all')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='all'?'#0284c7':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">الكل (${st.bourseItems.length})</button>
+        <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('offer')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='offer'?'#059669':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🟢 عروض</button>
+        <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('order')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='order'?'#dc2626':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🔴 طلبات</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button type="button" onclick="window.MgMobileGovBourse2027.toggleBourseUser(); document.getElementById('mgBourseCtrlModal').style.display='none';" style="flex:1;padding:8px;border-radius:11px;border:none;background:#0284c7;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer">${st.userHideBourse ? '👁️ إظهار الشريط المتحرك' : '🙈 إخفاء الشريط (أيقونة بالأرقام فقط)'}</button>
+        <button type="button" onclick="window.MgMobileGovBourse2027.cycleSpeed()" style="padding:8px 10px;border-radius:11px;border:none;background:#475569;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer">⚡ سرعة (${st.bourseSpeedSec<=16?'سريع':(st.bourseSpeedSec>=36?'بطيء':'متوسط')})</button>
+      </div>
+      <div style="display:grid;gap:8px">${all.length ? all.slice(0, 30).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:16px">لا توجد عروض أو طلبات نشطة حالياً</div>'}</div>
+    </div>`;
+    m.style.display = 'flex';
   }
 
   async function init() {
@@ -256,21 +330,50 @@
       if (j && j.success && j.policy) st.policy = j.policy;
     } catch (e) {}
     applyGlobalGovernanceCSS();
-    // 2. Fetch Live Bourse Ticker if allowed by SaaS
-    if (!isHidden('mobile:bourse_ticker')) {
+    // 2. Fetch Live Bourse Ticker + Auto-Poll every 20s when visible so Red/Green counters stay 100% live!
+    const refreshBourse = async () => {
+      if (isHidden('mobile:bourse_ticker')) return;
       try {
-        const rb = await fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+        const rb = await fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: authHeaders() });
         const jb = await rb.json().catch(() => null);
         if (jb && Array.isArray(jb.items || jb.data || jb.offers)) st.bourseItems = jb.items || jb.data || jb.offers;
+        st.ownerPending = (jb && Array.isArray(jb.owner_pending)) ? jb.owner_pending : [];
       } catch (e) {}
       renderBourseBar();
+      applyEffectiveRateToUI();
+    };
+    if (!isHidden('mobile:bourse_ticker')) {
+      await refreshBourse();
+      if (!window.__mgBoursePollStarted) {
+        window.__mgBoursePollStarted = true;
+        setInterval(() => { if (!document.hidden && navigator.onLine) refreshBourse(); }, 20000);
+      }
     }
     setTimeout(applyEffectiveRateToUI, 2200);
   }
 
   window.MgMobileGovBourse2027 = {
-    isHidden, openFxSettings: openMobileFxSettingsModal,
-    getEffectiveRate, toggleBourseUser() { st.userHideBourse = !st.userHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); renderBourseBar(); }
+    isHidden, openFxSettings: openMobileFxSettingsModal, openBourseDrawer: openBourseControlDrawer,
+    getEffectiveRate,
+    setFilter(f) { st.bourseFilter = f || 'all'; renderBourseBar(); openBourseControlDrawer(); },
+    cycleSpeed() { st.bourseSpeedSec = st.bourseSpeedSec <= 16 ? 26 : (st.bourseSpeedSec >= 36 ? 16 : 38); localStorage.setItem('mg_mob_bourse_speed_v1', String(st.bourseSpeedSec)); renderBourseBar(); openBourseControlDrawer(); },
+    toggleBourseUser() { st.userHideBourse = !st.userHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); renderBourseBar(); },
+    async closeDeal(id) {
+      await fetch('api/market_broker_ticker.php?action=close_deal', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ id }) }).catch(() => {});
+      st.bourseItems = st.bourseItems.filter(x => x.id !== id); st.ownerPending = (st.ownerPending || []).filter(x => x.id !== id);
+      renderBourseBar(); openBourseControlDrawer();
+    },
+    async reportItem(id, phone) {
+      const r = await fetch('api/market_broker_ticker.php?action=report', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ id, phone }) }).then(x => x.json()).catch(() => null);
+      if (typeof window.showFloatingToast === 'function') window.showFloatingToast(r?.owner_alert || '🚩 تم رفع البلاغ للإدارة للمراجعة');
+    },
+    async blockSender(phone) {
+      if (!phone || !confirm('حظر هذا الرقم/المعلن نهائياً من البورصة؟')) return;
+      await fetch('api/market_broker_ticker.php?action=block_sender', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ phone }) }).catch(() => {});
+      st.bourseItems = st.bourseItems.filter(x => (x.phone || x.sender_name) !== phone);
+      renderBourseBar(); openBourseControlDrawer();
+      if (typeof window.showFloatingToast === 'function') window.showFloatingToast('🚫 تم حظر المعلن وإزالة إعلاناته فوراً');
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

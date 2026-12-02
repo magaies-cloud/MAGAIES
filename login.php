@@ -1,5 +1,6 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (!headers_sent()) { header('Content-Type: text/html; charset=UTF-8'); }
 
 $detectedSubdomain = strtolower(trim((string)($_GET['tenant'] ?? $_GET['subdomain'] ?? '')));
 if ($detectedSubdomain === '') {
@@ -31,7 +32,7 @@ if ($detectedSubdomain !== '') {
             $tRow = $stTenant->fetch(PDO::FETCH_ASSOC);
             if ($tRow) {
                 $detectedTenantId = (int)$tRow['id'];
-                if (!empty($tRow['company_name'])) {
+                if (!empty($tRow['company_name']) && strpos((string)$tRow['company_name'], '???') === false) {
                     $detectedCompanyName = trim((string)$tRow['company_name']);
                 }
             }
@@ -66,8 +67,24 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 try {
                     var parsedSsoUser = JSON.parse(rawSsoUser);
                     if (parsedSsoUser && parsedSsoUser.tenant_id) {
-                        localStorage.setItem('currentTenantId', String(parsedSsoUser.tenant_id));
-                        document.cookie = "currentTenantId=" + encodeURIComponent(parsedSsoUser.tenant_id) + "; path=/; max-age=2592000; SameSite=Lax";
+                        var ssoTid = String(parsedSsoUser.tenant_id);
+                        var prevSsoTid = localStorage.getItem('magaies_last_active_tenant_id') || localStorage.getItem('currentTenantId') || '';
+                        if (prevSsoTid !== ssoTid || ssoTid !== '12') {
+                            for (var _si = localStorage.length - 1; _si >= 0; _si--) {
+                                var _sk = localStorage.key(_si);
+                                if (!_sk || _sk === 'erp_theme' || _sk === 'erp_lang' || _sk === 'authToken' || _sk === 'saas_token' || _sk === 'user') continue;
+                                if (/^(erp_|magaies_local_|magaies_cached_|magaies_mobile_offline_queue|magaies_offline_queue|magaies_dirty_keys|magaiees_state_v1|magaies_state_v1|sl_|tenant_\d+_)/.test(_sk) && _sk.indexOf('tenant_' + ssoTid + '_') !== 0) {
+                                    localStorage.removeItem(_sk);
+                                }
+                            }
+                            if (window.indexedDB && typeof indexedDB.deleteDatabase === 'function') {
+                                ['localforage', 'MagaiesOfflineIDB_v1', 'ElsajanaGrnCrashVaultDB', 'ElsajanaCyberVaultDB_v1'].forEach(function(dbn) { try { indexedDB.deleteDatabase(dbn); } catch(_) {} });
+                            }
+                        }
+                        localStorage.setItem('currentTenantId', ssoTid);
+                        localStorage.setItem('magaies_last_active_tenant_id', ssoTid);
+                        document.cookie = "currentTenantId=" + encodeURIComponent(ssoTid) + "; path=/; max-age=2592000; SameSite=Lax";
+                        document.cookie = "mg_tenant_id=" + encodeURIComponent(ssoTid) + "; path=/; max-age=2592000; SameSite=Lax";
                     }
                     if (parsedSsoUser && parsedSsoUser.subdomain) {
                         document.cookie = "currentSubdomain=" + encodeURIComponent(parsedSsoUser.subdomain) + "; path=/; max-age=2592000; SameSite=Lax";
@@ -1712,7 +1729,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     for (let _kIdx = localStorage.length - 1; _kIdx >= 0; _kIdx--) {
                         const _kName = localStorage.key(_kIdx);
                         if (!_kName || _kName === 'erp_theme' || _kName === 'erp_lang') continue;
-                        if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|sl_)/.test(_kName) || (newTid && /^tenant_\d+_/.test(_kName) && !_kName.startsWith('tenant_' + newTid + '_'))) {
+                        if (/^(erp_|magaies_local_|magaies_cached_|magaies_mobile_offline_queue|magaies_offline_queue|magaies_dirty_keys|magaiees_state_v1|magaies_state_v1|sl_)/.test(_kName) || (newTid && /^tenant_\d+_/.test(_kName) && !_kName.startsWith('tenant_' + newTid + '_'))) {
                             localStorage.removeItem(_kName);
                         }
                     }

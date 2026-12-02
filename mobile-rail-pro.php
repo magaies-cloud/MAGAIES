@@ -65,6 +65,7 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:Cairo,Tajawal,
     <div class="rail-logo" onclick="openSwitcher()" title="تبديل مدرسة الواجهة"><img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة"></div>
     <button class="rail-btn active" data-sec="home" onclick="go('home')"><span class="ic">🍩</span><span>نظرة عامة</span></button>
     <button class="rail-btn" data-sec="aging" onclick="go('aging')"><span class="ic">🔻</span><span>الديون</span></button>
+    <button class="rail-btn" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks')"><span class="ic">🛡️</span><span>المخاطر</span></button>
     <button class="rail-btn" data-sec="items" onclick="go('items')"><span class="ic">📦</span><span>الأصناف</span></button>
     <button class="rail-btn" data-sec="ledger" onclick="go('ledger')"><span class="ic">📖</span><span>الأستاذ</span></button>
     <button class="rail-btn" data-sec="ops" onclick="go('ops')"><span class="ic">⚡</span><span>العمليات</span></button>
@@ -90,9 +91,10 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:Cairo,Tajawal,
 <div class="switcher" id="uiSwitcher" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="sw-box">
     <div class="card-h"><span>🎨 اختر مدرسة الواجهة (ملف مستقل بصفر ثقل)</span><button class="pill" onclick="document.getElementById('uiSwitcher').classList.remove('open')">✕</button></div>
-    <a class="sw-opt cur" href="mobile-rail-pro.php"><span>🧭</span><div><div>الشريط الجانبي التنفيذي (الحالية)</div><small style="opacity:.7">شريط أيقونات جانبي + تقارير بصرية فورية</small></div></a>
-    <a class="sw-opt" href="mobile-fintech-cards.php"><span>💳</span><div><div>واجهة البطاقات البنكية (Fintech)</div><small style="opacity:.7">بطاقة سيولة 3D + أزرار دائرية + حركات بنكية</small></div></a>
-    <a class="sw-opt" href="mobile-dashboard.php"><span>🏛️</span><div><div>الواجهة الكلاسيكية / المبسّطة</div><small style="opacity:.7">الشاشة الكاملة مع جميع النماذج المدمجة</small></div></a>
+    <a class="sw-opt cur" href="mobile-rail-pro.php"><span>🧭</span><div><div>3. الشريط الجانبي التنفيذي (الحالية)</div><small style="opacity:.7">شريط أيقونات جانبي + تقارير بصرية فورية</small></div></a>
+    <a class="sw-opt" href="mobile-fintech-cards.php"><span>💳</span><div><div>4. واجهة البطاقات البنكية (Fintech)</div><small style="opacity:.7">بطاقة سيولة 3D + أزرار دائرية + حركات بنكية</small></div></a>
+    <a class="sw-opt" href="mobile-dashboard.php?layout=classic"><span>🏛️</span><div><div>1. الواجهة الكلاسيكية الشاملة</div><small style="opacity:.7">كافة النماذج والأدوات المحاسبية الكاملة</small></div></a>
+    <a class="sw-opt" href="mobile-dashboard.php?layout=zen_global"><span>✨</span><div><div>2. الواجهة العالمية المبسّطة</div><small style="opacity:.7">بطاقات كبيرة 2×3 بصفر تشتت</small></div></a>
   </div>
 </div>
 
@@ -147,9 +149,9 @@ function render(){
       </div>
       <div class="card"><div class="card-h"><span>⚡ اختصارات تنفيذية</span></div>
         <div class="grid3">
-          <a class="act" href="mobile-dashboard.php"><span class="bi">🧾</span><span>مبيعات</span></a>
+          <a class="act" href="mobile-dashboard.php?op=sales"><span class="bi">🧾</span><span>مبيعات</span></a>
           <a class="act" href="mobile-voucher.php"><span class="bi">💸</span><span>سند مالي</span></a>
-          <button class="act" onclick="go('ledger')"><span class="bi">📖</span><span>أستاذ عام</span></button>
+          <button class="act" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks')"><span class="bi">🛡️</span><span>رادار المخاطر</span></button>
         </div></div>`;
   }else if(S.sec==='aging'){
     c.innerHTML=`
@@ -174,8 +176,8 @@ function render(){
   }else{
     c.innerHTML=`<div class="card"><div class="card-h"><span>⚡ كافة الشاشات التشغيلية</span></div>
       <div class="grid2">
-        <a class="act" href="mobile-dashboard.php"><span class="bi">🧾</span><span>فاتورة مبيعات</span></a>
-        <a class="act" href="mobile-dashboard.php"><span class="bi">🛒</span><span>فاتورة مشتريات</span></a>
+        <a class="act" href="mobile-dashboard.php?op=sales"><span class="bi">🧾</span><span>فاتورة مبيعات</span></a>
+        <a class="act" href="mobile-dashboard.php?op=purchase"><span class="bi">🛒</span><span>فاتورة مشتريات</span></a>
         <a class="act" href="mobile-voucher.php"><span class="bi">💵</span><span>سند قبض / صرف</span></a>
         <button class="act" onclick="go('ledger')"><span class="bi">📖</span><span>دفتر الأستاذ العام</span></button>
         <button class="act" onclick="go('aging')"><span class="bi">🔻</span><span>أعمار الديون</span></button>
@@ -203,6 +205,7 @@ document.getElementById('modeIc').textContent=document.documentElement.getAttrib
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(S.sec!=='home'){go('home');history.pushState({s:1},'');}});}catch(e){}
 loadData(false);
 </script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v1" defer></script>
+<script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v2" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 require_once __DIR__ . '/db.php';
@@ -69,7 +69,7 @@ try {
         $stmtUnits->execute([$tUnitsKey]);
     }
     $unitsVal = $stmtUnits->fetchColumn();
-    $response['units'] = $unitsVal ? json_decode($unitsVal, true) : ['قطعة', 'كرتونة', 'طن', 'متر'];
+    $response['units'] = $unitsVal ? json_decode($unitsVal, true) : ((int)$tenant_id === 12 ? ['قطعة', 'كرتونة', 'طن', 'متر'] : []);
 
     // 2. Categories (Strictly tenant-scoped; legacy key only for Tenant 12)
     $tCatsKey = 'tenant_' . $tenant_id . '_erp_categories_v1';
@@ -81,7 +81,7 @@ try {
         $stmtCats->execute([$tCatsKey]);
     }
     $catsVal = $stmtCats->fetchColumn();
-    $response['categories'] = $catsVal ? json_decode($catsVal, true) : ['عام'];
+    $response['categories'] = $catsVal ? json_decode($catsVal, true) : ((int)$tenant_id === 12 ? ['عام'] : []);
 
     // 3. Items (Strictly isolated by tenant_id)
     $stmtItems = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
@@ -332,36 +332,50 @@ try {
     $crVal = $stmtCr->fetchColumn();
     $response['currency_rates'] = $crVal ? json_decode($crVal, true) : [];
 
-    // 11. Employees / Users
-    $stmtUsers = $pdo->prepare("SELECT data, username, search_name, role, status, frontend_id, id FROM users WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-    $stmtUsers->execute([$tenant_id]);
-    $users = [];
-    while ($row = $stmtUsers->fetch(PDO::FETCH_ASSOC)) {
-        if (!empty($row['data'])) {
-            $d = json_decode($row['data'], true);
-            if ($d && empty($d['deleted'])) {
-                if (empty($d['name'])) $d['name'] = $row['search_name'] ?: $row['username'];
-                if (empty($d['id'])) $d['id'] = $row['frontend_id'] ?: ('EMP-' . $row['id']);
-                $users[] = $d;
+    // 11. Employees (Strictly from employees table; fallback to users ONLY for legacy Tenant 12 so new tenants start 00 clean)
+    $employeesList = [];
+    try {
+        $stmtEmp = $pdo->prepare("SELECT data FROM employees WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $stmtEmp->execute([$tenant_id]);
+        while ($row = $stmtEmp->fetch(PDO::FETCH_ASSOC)) {
+            if (!empty($row['data'])) {
+                $d = json_decode($row['data'], true);
+                if ($d && empty($d['deleted'])) $employeesList[] = $d;
             }
-        } else {
-            $users[] = [
-                'id' => $row['frontend_id'] ?: ('EMP-' . $row['id']),
-                'name' => $row['search_name'] ?: $row['username'],
-                'username' => $row['username'],
-                'role' => $row['role'] ?: 'cashier',
-                'status' => $row['status'] ?: 'active',
-                'securityLevel' => 1
-            ];
+        }
+    } catch (Exception $eEmp) {}
+    if (empty($employeesList) && (int)$tenant_id === 12) {
+        $stmtUsers = $pdo->prepare("SELECT data, username, search_name, role, status, frontend_id, id FROM users WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $stmtUsers->execute([$tenant_id]);
+        while ($row = $stmtUsers->fetch(PDO::FETCH_ASSOC)) {
+            if (!empty($row['data'])) {
+                $d = json_decode($row['data'], true);
+                if ($d && empty($d['deleted'])) {
+                    if (empty($d['name'])) $d['name'] = $row['search_name'] ?: $row['username'];
+                    if (empty($d['id'])) $d['id'] = $row['frontend_id'] ?: ('EMP-' . $row['id']);
+                    $employeesList[] = $d;
+                }
+            }
         }
     }
-    $response['employees'] = $users;
+    $response['employees'] = $employeesList;
 
-    // 12. Accounts (General Ledger / Chart of Accounts — auto-seeds standard tree & computes live automated balances)
+    // 12. Accounts (General Ledger / Chart of Accounts — Tenant 12 auto-seeds; new/reset tenants stay 00 clean until created)
     try {
         require_once __DIR__ . '/coa_seed_lib.php';
-        $baseAccs = ensureTenantChartOfAccounts($pdo, (int)$tenant_id);
-        $response['accounts'] = computeAutomatedCoaBalances($pdo, (int)$tenant_id, $baseAccs);
+        $stmtAcc = $pdo->prepare("SELECT data FROM accounts WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC");
+        $stmtAcc->execute([$tenant_id]);
+        $baseAccs = [];
+        while ($ar = $stmtAcc->fetch(PDO::FETCH_ASSOC)) {
+            if (!empty($ar['data'])) {
+                $ad = json_decode($ar['data'], true);
+                if ($ad && empty($ad['deleted'])) $baseAccs[] = $ad;
+            }
+        }
+        if (empty($baseAccs) && (int)$tenant_id === 12) {
+            $baseAccs = ensureTenantChartOfAccounts($pdo, (int)$tenant_id);
+        }
+        $response['accounts'] = empty($baseAccs) ? [] : computeAutomatedCoaBalances($pdo, (int)$tenant_id, $baseAccs);
     } catch(Exception $ex) {
         $response['accounts'] = [];
     }

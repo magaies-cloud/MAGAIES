@@ -97,11 +97,7 @@ function extractItemUnits(item) {
 // ════════════════════════════════════════
 
 let WAREHOUSES = [];
-const COST_CENTERS = [
-    { id:'cc-001', name:'الفرع الرئيسي' },
-    { id:'cc-002', name:'فرع بحري' },
-    { id:'cc-003', name:'فرع أمدرمان' },
-];
+const COST_CENTERS = [];
 
 let VENDORS = [];
 let UOMS = [];
@@ -333,10 +329,13 @@ function initPurchaseApp() {
             WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
         } catch(e) { WAREHOUSES = null; }
         
-        if (!WAREHOUSES || WAREHOUSES.length === 0) {
+        const isTenant12Demo = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+        if ((!WAREHOUSES || WAREHOUSES.length === 0) && isTenant12Demo) {
             WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
         }
-        WAREHOUSES.unshift({ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام (لم تحدد بعد)' });
+        if (isTenant12Demo || (WAREHOUSES && WAREHOUSES.length > 0)) {
+            WAREHOUSES.unshift({ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام (لم تحدد بعد)' });
+        }
 
         let supps = [];
         try {
@@ -347,7 +346,6 @@ function initPurchaseApp() {
             }
         } catch(e) { supps = []; }
 
-        const isTenant12Demo = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
         if ((!supps || supps.length === 0) && isTenant12Demo) {
             supps = [
                 { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', currentBalance: 0, creditLimit: 50000000 },
@@ -5241,7 +5239,8 @@ function getAvailableSafes() {
         }
         if (safes.length > 0) return safes;
     } catch(e) {}
-    let fallback = DEFAULT_ERP_SAFES;
+    const isT12Safe = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+    let fallback = isT12Safe ? DEFAULT_ERP_SAFES : [];
     if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
         fallback = window.MagaieesPermissions.filterEntitiesByClearance(fallback);
     }
@@ -5258,7 +5257,8 @@ function getAvailableBanks() {
         }
         if (banks.length > 0) return banks;
     } catch(e) {}
-    let fallback = DEFAULT_ERP_BANKS;
+    const isT12Bank = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+    let fallback = isT12Bank ? DEFAULT_ERP_BANKS : [];
     if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
         fallback = window.MagaieesPermissions.filterEntitiesByClearance(fallback);
     }

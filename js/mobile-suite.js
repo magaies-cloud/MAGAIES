@@ -2886,50 +2886,12 @@
 
 window.SuiteSalesPOS = {
       cart: [],
-      dbItems: [
-        {"id":"ITEM-1782559457670","name":"سيخ 3 لينيا أسعد 10 مللي","unit":"سيخه","price":18500,"sellingPrice":18500,"stock":{"PENDING_RECEIPT":500},"barcode":"1010","baseUnit":"سيخه","unitsArray":[{"name":"طن عددي","factor":135},{"name":"سيخه","factor":1},{"name":"طن وزني","factor":140}],"bundleFactor":15,"conversionFactor":1},
-        {"id":"ITEM-1782559457671","name":"سيخ 3 لينيا الاسعد","unit":"سيخه","price":0,"stock":{"PENDING_RECEIPT":675},"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":135},{"name":"طن وزني","factor":140}],"bundleFactor":15,"conversionFactor":1},
-        {"id":"ITEM-1782559559372","name":"سيخ 4 لينيا الاسعد","unit":"سيخه","price":0,"stock":[],"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":92},{"name":"طن وزني","factor":140}],"bundleFactor":10,"conversionFactor":1},
-        {"id":"ITEM-1786727449011","name":"سيخ 5 لينيا الاسعد","unit":"سيخه","price":0,"stock":{"PENDING_RECEIPT":230},"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":52},{"name":"طن وزني","factor":58}],"bundleFactor":5,"conversionFactor":1},
-        {"id":"ITEM-1782561316951","name":"سيخ 5 لينيا الامجد","unit":"سيخه","price":0,"stock":[],"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":52},{"name":"طن وزني","factor":66}],"bundleFactor":5,"conversionFactor":1},
-        {"id":"ITEM-1782562286396","name":"سيخ 5 لينيا التركي","unit":"سيخه","price":0,"stock":[],"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":52},{"name":"طن وزني","factor":55}],"bundleFactor":5,"conversionFactor":1},
-        {"id":"ITEM-1782567905125","name":"سيخ 5 لينيا صيني","unit":"سيخه","price":0,"stock":[],"barcode":"","baseUnit":"سيخه","unitsArray":[{"name":"سيخه","factor":1},{"name":"طن عددي","factor":52},{"name":"طن وزني","factor":66}],"bundleFactor":5,"conversionFactor":1},
-        {"id":"item-001","name":"أسمنت بورتلاندي 50 كجم","unit":"كيس","barcode":"1001","baseUnit":"كيس","unitsArray":[{"name":"كيس","factor":1},{"name":"طن","factor":20}],"sellingPrice":4500},
-        {"id":"item-002","name":"حديد تسليح 12 ملم","unit":"سيخة / عود","barcode":"1002","baseUnit":"سيخة / عود","unitsArray":[{"name":"سيخة / عود","factor":1},{"name":"طن","factor":120}],"sellingPrice":12500},
-        {"id":"item-003","name":"طوب مفرغ 20×20×40","unit":"حبة","barcode":"1003","baseUnit":"حبة","unitsArray":[{"name":"حبة","factor":1},{"name":"ألف حبة","factor":1000}],"sellingPrice":650},
-        {"id":"item-004","name":"رمل بناء ممتاز","unit":"متر مكعب","barcode":"1004","baseUnit":"متر مكعب","unitsArray":[{"name":"متر مكعب","factor":1},{"name":"قلاب 12متر","factor":12}],"sellingPrice":8500},
-        {"id":"item-005","name":"دهان بلاستيك مط داخلي","unit":"جالون","barcode":"1005","baseUnit":"جالون","unitsArray":[{"name":"جالون","factor":1},{"name":"كرتونة (4 جالون)","factor":4}],"sellingPrice":14000}
-      ],
-      dbCustomers: [
-        {"id":"CUST-CASH","name":"عميل نقدي عام","phone":"","status":"active","currency":"SDG","currentBalance":0},
-        {"id":"CUST-1782729918903","name":"محمد عثمان حمتو عبد الدايم","phone":"","status":"active","currency":"SDG","currentBalance":7100230},
-        {"id":"CUST-1783162615475","name":"شيريهان احمد عثمان تاج الدين","phone":"00249912106075","whatsapp":"00201550886559","status":"active","currency":"USD","creditLimit":2000000,"currentBalance":-500000},
-        {"id":"CUST-1781625556260","name":"محمد عمار","phone":"0912300105","whatsapp":"0912300112","status":"active","address":"الخرطوم","currentBalance":11089},
-        {"id":"CUST-1782914588501","name":"حسن علي","phone":"00249912300111","whatsapp":"00249912300111","status":"active","currency":"USD","currentBalance":-1000},
-        {"id":"C-112681","name":"محمد حسن علي مكي","phone":"","status":"active","currentBalance":89898989},
-        {"id":"CUST-1783451342581","name":"جمانه مكي","phone":"00249912106076","whatsapp":"00249912300622","status":"active","currency":"USD","currentBalance":367889},
-        {"id":"C-751626","name":"سيد عثمان تاج الدين","phone":"","status":"active","currentBalance":0},
-        {"id":"CUST-1784100578257","name":"عمر طارق محمد مكي","phone":"","whatsapp":"00249912300622","status":"active","currency":"USD","creditLimit":7000000,"currentBalance":450000},
-        {"id":"CUST-1784628659773","name":"محمود دمباوي","phone":"","status":"active","currency":"SDG","creditLimit":4000000,"currentBalance":2500000},
-        {"id":"CUST-1785237947153","name":"رضوان باشا","phone":"","status":"active","currency":"USD","currentBalance":6000065},
-        {"id":"CUST-1785253492699","name":"متوكل ازهري","phone":"","status":"active","currency":"USD","currentBalance":1000000},
-        {"id":"CUST-1785703452552","name":"معتذ محمد","phone":"0912300222","whatsapp":"0912300222","status":"active","currency":"SDG","currentBalance":0},
-        {"id":"CUST-1786320334761","name":"فيصل العجب","phone":"","status":"active","currency":"USD","currentBalance":6008656},
-        {"id":"CUST-1786384017176","name":"شيخ ميرغني","phone":"","status":"active","currency":"USD","currentBalance":-909090},
-        {"id":"CUST-1786394925761","name":"دكتور شول","phone":"","status":"active","currency":"USD","currentBalance":20148723},
-        {"id":"CUST-1789816868387","name":"محمد عماد","phone":"0123006242","whatsapp":"0123006242","status":"active","currency":"USD","currentBalance":5340944}
-      ],
-      dbWarehouses: [{"id":"WH-1781113448062","name":"المستودع الرئيسي","type":"مستودع رئيسي","createdBy":9,"securityLevel":1},{"id":"WH-1781116528837","name":"مخزن السجانة","type":"مستودع رئيسي","createdBy":9,"securityLevel":1},{"id":"WH-1782504163835","name":"دره اللاماب","type":"مستودع رئيسي","createdBy":9,"securityLevel":1},{"id":"WH-1782159769983","name":"مخزن الدره","type":"مستودع رئيسي","createdBy":9,"securityLevel":1},{"id":"WH-1783208966357","name":"اللاماب","type":"مستودع رئيسي","createdBy":9,"securityLevel":1},{"id":"WH-1782037611629","name":"دكان الخرطوم السجانه ","type":"معرض (نقطة بيع)","securityLevel":1}],
-      dbCostCenters: [
-        { id: 'cc-1', name: 'المركز الرئيسي' },
-        { id: 'cc-2', name: 'فرع السجانة المركزي' },
-        { id: 'cc-3', name: 'مخزن الدرة' },
-        { id: 'cc-4', name: 'مخزن بحري' },
-        { id: 'cc-5', name: 'معرض التوزيع' },
-        { id: 'cc-6', name: 'مشاريع ومقاولات' }
-      ],
-      selectedCostCenter: 'المركز الرئيسي',
-      selectedWarehouse: 'المستودع الرئيسي',
+      dbItems: [],
+      dbCustomers: [],
+      dbWarehouses: [],
+      dbCostCenters: [],
+      selectedCostCenter: '',
+      selectedWarehouse: '',
       selectedItemIndex: -1,
       selectedCustomer: null,
       usdExchangeRate: 6000,
@@ -6445,17 +6407,7 @@ window.SuiteSalesPOS = {
         exitToMainDashboard('modalOpPurchase');
       },
 
-      dbSuppliers: [
-        { id: 'SUP-001', name: 'مطاحن الخرطوم للغلال', phone: '0123445566', currentBalance: 0, currency: 'SDG' },
-        { id: 'SUP-002', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', currentBalance: 0, currency: 'USD' },
-        { id: 'SUP-003', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', currentBalance: 0, currency: 'USD' },
-        { id: 'SUP-004', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', currentBalance: 0, currency: 'SDG' },
-        { id: 'SUP-005', name: 'مجمع جياد الصناعي', phone: '0901234567', currentBalance: 0, currency: 'USD' },
-        { id: 'SUP-006', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', currentBalance: 0, currency: 'SDG' },
-        { id: 'SUP-007', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', currentBalance: 0, currency: 'SDG' },
-        { id: 'SUP-008', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', currentBalance: 0, currency: 'USD' },
-        { id: 'SUP-CASH', name: 'مورد نقدي عام', phone: '', currentBalance: 0, currency: 'SDG' }
-      ],
+      dbSuppliers: [],
 
       async init() {
         this.loadSuppliersFromStorage();
@@ -10721,16 +10673,7 @@ async function commitOpSales(andPay = false) {
             if (cached) list = JSON.parse(cached);
           }
         } catch(e) {}
-        if (!Array.isArray(list) || list.length === 0) {
-          list = [
-            { id: 'wh-1', name: 'المستودع الرئيسي' },
-            { id: 'wh-2', name: 'مخزن السجانة' },
-            { id: 'wh-3', name: 'دره اللاماب' },
-            { id: 'wh-4', name: 'مخزن الدره' },
-            { id: 'wh-5', name: 'اللاماب' },
-            { id: 'wh-6', name: 'دكان الخرطوم السجانه' }
-          ];
-        }
+        if (!Array.isArray(list)) list = [];
         return list;
       },
 

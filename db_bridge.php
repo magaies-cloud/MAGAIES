@@ -42,7 +42,9 @@ function getDBConnection() {
     }
     if (!$pdo) {
         if ($GLOBAL_TENANT_ID === null) {
-            $GLOBAL_TENANT_ID = !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) ? (int)$_COOKIE['currentTenantId'] : 12;
+            $reqHostOff = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+            $isLocOff = (PHP_SAPI === 'cli' || $reqHostOff === '' || $reqHostOff === 'localhost' || $reqHostOff === '127.0.0.1');
+            $GLOBAL_TENANT_ID = !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) ? (int)$_COOKIE['currentTenantId'] : ($isLocOff ? 12 : 0);
         }
         return null;
     }

@@ -1,4 +1,6 @@
 <?php
+@ini_set('display_errors', '0');
+error_reporting(E_ALL & ~E_WARNING & ~E_NOTICE);
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 if (session_status() === PHP_SESSION_NONE) @session_start();
@@ -25,10 +27,47 @@ if ($tid <= 0 && isset($_REQUEST['tenant_id']) && is_numeric($_REQUEST['tenant_i
 }
 
 $tenantSuffix = $tid > 0 ? ('_' . $tid) : '_public';
-$storageFile = __DIR__ . '/../uploads/market_broker_offers' . $tenantSuffix . '.json';
+// Unified Global Bourse Pool so worldwide WhatsApp messages & all tenants share 1 live market!
+$storageFile = __DIR__ . '/../uploads/market_broker_offers_global.json';
+$legacyTenantFile = __DIR__ . '/../uploads/market_broker_offers' . $tenantSuffix . '.json';
+$subscribersFile = __DIR__ . '/../uploads/market_broker_subscribers.json';
 if (!is_dir(dirname($storageFile))) {
     @mkdir(dirname($storageFile), 0777, true);
 }
+if (!file_exists($storageFile) && file_exists($legacyTenantFile)) {
+    @copy($legacyTenantFile, $storageFile);
+}
+$subscribers = file_exists($subscribersFile) ? (@json_decode(@file_get_contents($subscribersFile), true) ?: []) : [];
+$ownerWaPhones = [];
+try {
+    if (!empty($pdoTmp)) {
+        $stV = $pdoTmp->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp <> '' ORDER BY (tenant_id = 12) DESC, tenant_id ASC LIMIT 1");
+        $vList = $stV ? trim((string)$stV->fetchColumn()) : '';
+        if ($vList !== '') {
+            foreach (preg_split('/[\s,;|]+/', $vList) as $pOne) {
+                $dOne = preg_replace('/\D/', '', $pOne);
+                if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne;
+            }
+        }
+        $stOw = $pdoTmp->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('saas_bourse_owner_wa','saas_owner_whatsapp','owner_whatsapp') AND setting_value <> '' LIMIT 3");
+        if ($stOw) {
+            foreach ($stOw->fetchAll(PDO::FETCH_COLUMN) as $sv) {
+                foreach (preg_split('/[\s,;|]+/', (string)$sv) as $pOne) {
+                    $dOne = preg_replace('/\D/', '', $pOne);
+                    if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne;
+                }
+            }
+        }
+    }
+} catch (Throwable $eOw) {}
+$bourseCfgFile = __DIR__ . '/../uploads/market_broker_owner_cfg.json';
+$bourseOwnerCfg = file_exists($bourseCfgFile) ? (@json_decode(@file_get_contents($bourseCfgFile), true) ?: []) : [];
+if (!empty($bourseOwnerCfg['owner_phones']) && is_array($bourseOwnerCfg['owner_phones'])) {
+    foreach ($bourseOwnerCfg['owner_phones'] as $bp) { $dOne = preg_replace('/\D/', '', (string)$bp); if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne; }
+}
+$ownerWaPhones = array_values(array_unique($ownerWaPhones));
+if (empty($ownerWaPhones)) $ownerWaPhones = ['201550886559'];
+$ownerWaPhone = $ownerWaPhones[0];
 
 $today = date('Y-m-d');
 $nowTs = time();
@@ -62,7 +101,92 @@ $defaultPrefs = [
 $filePrefs = file_exists($prefsFile) ? (@json_decode(@file_get_contents($prefsFile), true) ?: []) : [];
 $savedPrefs = array_merge($defaultPrefs, $filePrefs);
 $blacklistFile = __DIR__ . '/../uploads/market_broker_blacklist' . $tenantSuffix . '.json';
-$blacklist = file_exists($blacklistFile) ? (@json_decode(@file_get_contents($blacklistFile), true) ?: ['senders' => [], 'items' => []]) : ['senders' => [], 'items' => []];
+$blacklist = file_exists($blacklistFile) ? (@json_decode(@file_get_contents($blacklistFile), true) ?: ['senders' => [], 'items' => [], 'reports' => []]) : ['senders' => [], 'items' => [], 'reports' => []];
+if (!isset($blacklist['reports']) || !is_array($blacklist['reports'])) $blacklist['reports'] = [];
+$ownerHoldSec = max(0, (int)($bourseOwnerCfg['hold_minutes'] ?? $savedPrefs['ownerHoldMinutes'] ?? 5)) * 60;
+
+if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg') {
+    if ($action === 'save_bourse_owner_cfg') {
+        $inCfg = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $rawP = (string)($inCfg['owner_phones'] ?? '');
+        $pArr = array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/\D/', '', $x), preg_split('/[\s,;|]+/', $rawP)), fn($x) => strlen($x) >= 9)));
+        $hMin = max(0, min(60, (int)($inCfg['hold_minutes'] ?? 5)));
+        $bourseOwnerCfg = ['owner_phones' => $pArr, 'hold_minutes' => $hMin, 'updated_at' => date('Y-m-d H:i:s')];
+        @file_put_contents($bourseCfgFile, json_encode($bourseOwnerCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    }
+    echo json_encode(['success' => true, 'owner_phones' => $bourseOwnerCfg['owner_phones'] ?? [], 'effective_phones' => $ownerWaPhones, 'hold_minutes' => (int)($bourseOwnerCfg['hold_minutes'] ?? 5)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// Admin instant block / unblock / close_deal ("تم") / reports queue
+if ($action === 'block_sender' || $action === 'unblock_sender') {
+    if (!$__isAuthed || $tid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $inB = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $sKey = trim((string)($inB['phone'] ?? $inB['sender_key'] ?? $inB['sender_name'] ?? ''));
+    if ($sKey === '') { echo json_encode(['success' => false, 'error' => 'missing_sender'], JSON_UNESCAPED_UNICODE); exit; }
+    if ($action === 'block_sender') {
+        $blacklist['senders'][$sKey] = 99;
+        $items = array_values(array_filter($items, fn($it) => (($it['phone'] ?? '') !== $sKey && ($it['sender_name'] ?? '') !== $sKey)));
+    } else {
+        unset($blacklist['senders'][$sKey]);
+    }
+    @file_put_contents($blacklistFile, json_encode($blacklist, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    echo json_encode(['success' => true, 'blocked' => ($action === 'block_sender'), 'sender' => $sKey], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'close_deal') {
+    if (!$__isAuthed || $tid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $inC = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $targetId = trim((string)($inC['id'] ?? $inC['deal_code'] ?? ''));
+    foreach ($items as &$itC) {
+        if (($itC['id'] ?? '') === $targetId || (string)($itC['deal_code'] ?? '') === $targetId) $itC['status'] = 'closed';
+    }
+    unset($itC);
+    @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    echo json_encode(['success' => true, 'closed' => $targetId], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'reports_list') {
+    echo json_encode(['success' => true, 'reports' => array_slice(array_reverse($blacklist['reports']), 0, 50), 'blocked_senders' => array_keys(array_filter($blacklist['senders'], fn($v) => (int)$v >= 3))], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'due_broadcasts') {
+    $isInternal = (($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' || ($_SERVER['REMOTE_ADDR'] ?? '') === '::1' || stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'MagaieesBrokerInternal') !== false);
+    if (!$isInternal && !$__isAuthed) { http_response_code(403); echo json_encode(['success' => false]); exit; }
+    $due = [];
+    $dirty = false;
+    foreach ($items as &$itB) {
+        if (!is_array($itB) || ($itB['status'] ?? 'active') === 'closed' || !empty($itB['broadcasted'])) continue;
+        $pubAt = (int)($itB['publish_at'] ?? 0);
+        if ($pubAt > 0 && $nowTs >= $pubAt) {
+            $itB['broadcasted'] = true;
+            $dirty = true;
+            $due[] = $itB;
+        }
+    }
+    unset($itB);
+    if ($dirty) @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    $deliveries = [];
+    foreach ($due as $dIt) {
+        $isOrd = ($dIt['type'] ?? '') === 'order';
+        $msgTxt = ($isOrd ? "🔴 *طلب جديد في بورصة السيطرة (#{$dIt['deal_code']}):*\n" : "🟢 *عرض جديد في بورصة السيطرة (#{$dIt['deal_code']}):*\n")
+            . "📋 {$dIt['text']}\n👤 {$dIt['sender_name']}"
+            . (($dIt['privacy'] ?? 'public') === 'masked' ? "\n🔒 للتواصل أرسل: *تواصل {$dIt['deal_code']}*" : (!empty($dIt['phone']) ? "\n📞 للتواصل المباشر: https://wa.me/{$dIt['phone']}" : ''))
+            . "\n\n_لإيقاف التنبيهات التلقائية أرسل: الغاء الاشتراك_";
+        foreach ($subscribers as $subPhone => $subCfg) {
+            if (empty($subCfg['active']) || $subPhone === ($dIt['phone'] ?? '')) continue;
+            $kw = trim((string)($subCfg['keyword'] ?? ''));
+            if ($kw !== '' && mb_stripos((string)$dIt['text'], $kw, 0, 'UTF-8') === false) continue;
+            $deliveries[] = ['phone' => $subPhone, 'text' => $msgTxt];
+        }
+    }
+    echo json_encode(['success' => true, 'matured_count' => count($due), 'deliveries' => $deliveries], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 if ($action === 'save_prefs') {
     if (!$__isAuthed || $tid <= 0) {
@@ -104,10 +228,15 @@ if ($action === 'report') {
         }
     }
     unset($itRef);
+    $blacklist['reports'][] = [
+        'id' => $itemId, 'sender' => $senderKey, 'reporter' => $reporter,
+        'reason' => trim((string)($inRep['reason'] ?? 'بلاغ من البورصة')), 'time' => date('Y-m-d H:i')
+    ];
+    $blacklist['reports'] = array_slice($blacklist['reports'], -100);
     @file_put_contents($blacklistFile, json_encode($blacklist, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     $curPts = (int)($blacklist['senders'][$senderKey] ?? ($blacklist['items'][$itemId] ?? 1));
-    echo json_encode(['success' => true, 'black_points' => $curPts, 'banned' => ($curPts >= 3)], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => true, 'black_points' => $curPts, 'banned' => ($curPts >= 3), 'owner_alert' => "🚩 بلاغ جديد على ({$senderKey}) — إجمالي البلاغات: {$curPts}/3"], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -119,6 +248,7 @@ $isCommercialMarketMsg = function ($txt) {
 };
 
 $items = array_values(array_filter($items, function ($it) use ($blacklist, $isCommercialMarketMsg) {
+    if (($it['status'] ?? 'active') === 'closed') return false;
     $id = $it['id'] ?? '';
     $sKey = $it['phone'] ?? ($it['sender_name'] ?? '');
     $pts = max((int)($it['black_points'] ?? 0), (int)($blacklist['items'][$id] ?? 0), (int)($blacklist['senders'][$sKey] ?? 0));
@@ -187,6 +317,97 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
 
     if ($rawText !== '') {
         $cleanCmd = mb_strtolower($rawText, 'UTF-8');
+
+        // 0.01 اشتراك وإلغاء اشتراك التنبيهات التلقائية لبورصة الواتساب (تصل الرسائل تلقائياً بدون استفسار!)
+        if (empty($imagesList) && preg_match('/^(?:اشتراك|إشتراك|اشترك)(?:\s+(.+))?$/u', $cleanCmd, $mSub)) {
+            $kwFilter = trim((string)($mSub[1] ?? ''));
+            if ($phone !== '') {
+                $subscribers[$phone] = ['active' => true, 'keyword' => $kwFilter, 'name' => $senderName ?: 'مشترك', 'ts' => time()];
+                @file_put_contents($subscribersFile, json_encode($subscribers, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            }
+            $subReply = "✅ *تم تفعيل اشتراكك التلقائي في بورصة السيطرة!*\n"
+                . ($kwFilter !== '' ? "🎯 الفلتر المختار: *{$kwFilter}* (ستصلك فقط إعلانات {$kwFilter} تلقائياً)\n" : "🌐 ستصلك جميع العروض والطلبات الجديدة تلقائياً فور طرحها للعام بدون الحاجة للاستفسار.\n")
+                . "💡 لتخصيص صنف محدد أرسل: *اشتراك سيخ* | لإيقاف التنبيهات أرسل: *الغاء الاشتراك*";
+            echo json_encode(['success' => true, 'mode' => 'subscribed', 'reply' => $subReply], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        if (empty($imagesList) && preg_match('/^(?:الغاء\s*الاشتراك|إلغاء\s*الاشتراك|ايقاف\s*الاشتراك|إيقاف\s*الاشتراك|ايقاف|توقف|unsubscribe)$/u', $cleanCmd)) {
+            if ($phone !== '' && isset($subscribers[$phone])) {
+                $subscribers[$phone]['active'] = false;
+                @file_put_contents($subscribersFile, json_encode($subscribers, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            }
+            echo json_encode(['success' => true, 'mode' => 'unsubscribed', 'reply' => "🔕 *تم إيقاف التنبيهات التلقائية لبورصة السيطرة.* لإعادة التفعيل أرسل كلمة *اشتراك* في أي وقت."], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        // 0.0 دليل وشرح استخدام البورصة لمستخدم الواتساب العادي (شرح / مساعدة / كيف / دليل)
+        if (empty($imagesList) && preg_match('/^(?:شرح|الشرح|مساعدة|مساعده|كيف|دليل|طريقة|طريقه|استخدام|help|\?|؟)$/u', $cleanCmd)) {
+            $helpGuide = "🏛️ *دليل «بورصة السيطرة التجارية» عبر الواتساب (بدون أي تطبيق):*\n\n"
+                . "1️⃣ *لنشر عرض بيع (أخضر 🟢):*\n"
+                . "أرسل الصنف والسعر مباشرة، مثال:\n"
+                . "• _15 طن سيخ 3 لينية بـ 570_\n"
+                . "(أو اكتب كلمة *عرض* مع التفاصيل)\n\n"
+                . "2️⃣ *لنشر طلب شراء (أحمر 🔴):*\n"
+                . "أرسل الصنف بدون سعر أو اكتب *مطلوب* / *طلب*، مثال:\n"
+                . "• _مطلوب 20 طن أسمنت عطبرة_\n\n"
+                . "3️⃣ *لإغلاق إعلانك وسحبه نهائياً بعد البيع/الشراء:*\n"
+                . "• أرسل كلمة: *تم* (أو *تم 105* لرقم إعلان محدد)\n\n"
+                . "4️⃣ *لعرض السوق الآن:*\n"
+                . "• أرسل *ع* لمشاهدة العروض | أرسل *ط* لمشاهدة الطلبات\n\n"
+                . "5️⃣ *للإبلاغ عن مخالفة:*\n"
+                . "• أرسل *بلاغ 105* (3 بلاغات = حظر تلقائي)\n\n"
+                . "6️⃣ *التحكم بالخصوصية (اختياري):*\n"
+                . "• الافتراضي: إظهار الاسم والتواصل المباشر.\n"
+                . "• لإخفاء رقمك أرسل: *اخفي رقمي* | لإخفاء اسمك: *اخفي اسمي*";
+            echo json_encode(['success' => true, 'mode' => 'help_guide', 'reply' => $helpGuide], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        // 0. أمر "تم" الفوري عبر الواتساب: إغلاق وسحب العرض/الطلب نهائياً من البورصة (سواء خلال مهلة الـ 5 دقائق للمالك أو بعدها)
+        if (empty($imagesList) && preg_match('/^(?:تم|خلاص\s*تم|تم\s*البيع|تم\s*التنفيذ|اتقفل|إغلاق|اغلاق)(?:\s*#?(\d{2,5}))?$/u', $cleanCmd, $mDone)) {
+            $tCode = $mDone[1] ?? '';
+            $closedCode = '';
+            foreach ($items as &$itD) {
+                if (($itD['status'] ?? 'active') === 'closed') continue;
+                $matchByCode = ($tCode !== '' && (string)($itD['deal_code'] ?? '') === $tCode);
+                $matchBySender = ($tCode === '' && $phone !== '' && ($itD['phone'] ?? '') === $phone);
+                $matchLatest = ($tCode === '' && $phone === '');
+                if ($matchByCode || $matchBySender || $matchLatest) {
+                    $itD['status'] = 'closed';
+                    $closedCode = (string)($itD['deal_code'] ?? $itD['id'] ?? '');
+                    break;
+                }
+            }
+            unset($itD);
+            @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            $doneReply = $closedCode !== ''
+                ? "✅ *تم تنفيذ الإغلاق بنجاح (#{$closedCode}):* تم سحب الإعلان نهائياً ولن يظهر في شريط البورصة."
+                : "ℹ️ لم يُعثر على إعلان نشط باسمك — لإغلاق إعلان محدد أرسل: *تم 105*";
+            echo json_encode(['success' => true, 'mode' => 'closed_by_done', 'deal_code' => $closedCode, 'reply' => $doneReply], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        // 0.5 أوامر الخصوصية السريعة لمستخدم الواتساب العادي (اخفي رقمي / اظهر رقمي / اخفي اسمي / اظهر اسمي / سري)
+        if (empty($imagesList) && preg_match('/^(?:اخفي|إخفاء|أخفي|اظهر|إظهار|أظهر)\s+(?:رقمي|الرقم|اسمي|الاسم|الكل)$/u', $cleanCmd)) {
+            $hidePhone = (bool)preg_match('/(?:اخفي|إخفاء|أخفي).*(?:رقمي|الرقم|الكل)/u', $cleanCmd);
+            $hideName = (bool)preg_match('/(?:اخفي|إخفاء|أخفي).*(?:اسمي|الاسم|الكل)/u', $cleanCmd);
+            $showAll = (bool)preg_match('/^(?:اظهر|إظهار|أظهر)/u', $cleanCmd);
+            $updatedCode = '';
+            foreach ($items as &$itP) {
+                if ($phone !== '' && ($itP['phone'] ?? '') === $phone) {
+                    if ($showAll) { $itP['privacy'] = 'public'; $itP['sender_name'] = $itP['real_name'] ?? $itP['sender_name']; }
+                    elseif ($hideName && $hidePhone) { $itP['privacy'] = 'masked'; $itP['sender_name'] = ($itP['type'] === 'order' ? 'مشتري معتمد' : 'مورد معتمد'); }
+                    elseif ($hidePhone) { $itP['privacy'] = 'click_to_chat'; }
+                    elseif ($hideName) { $itP['privacy'] = 'name_hidden'; $itP['sender_name'] = ($itP['type'] === 'order' ? 'مشتري معتمد' : 'مورد معتمد'); }
+                    $updatedCode = (string)($itP['deal_code'] ?? '');
+                    break;
+                }
+            }
+            unset($itP);
+            @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            echo json_encode(['success' => true, 'mode' => 'privacy_updated', 'reply' => $updatedCode ? "🔒 تم تحديث خصوصية إعلانك (#{$updatedCode}) فوراً في البورصة." : "ℹ️ أرسل إعلانك أولاً ثم تحكم بالخصوصية."], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
 
         // 1. استعلام عن عروض الأسعار (ع / أسعار / تسعيرة / 1) — للنصوص فقط بدون صور
         if (empty($imagesList) && in_array($cleanCmd, ['ع', 'اسعار', 'أسعار', 'عروض', 'الاسعار', 'الأسعار', 'تسعيرة', 'التسعيرة', 'تسعيره', 'التسعيره', '1'], true)) {
@@ -275,11 +496,11 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             exit;
         }
 
-        // 4. نشر عرض أو طلب جديد: حرف "ع" / "عرض" (في أي موضع بالرسالة) = عرض، وحرف "م" / "مطلوب" / "ط" / "طلب" (في أي موضع) = طلب، وبدونهما: وجود سعر = عرض وبدون سعر = طلب!
+        // 4. نشر عرض أو طلب جديد: حرف "ع" / "عرض" = عرض، وحرف "م" / "مطلوب" / "ط" / "طلب" = طلب، وبدونهما: وجود سعر = عرض وبدون سعر = طلب!
         if ($type === '') {
-            if (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]/]+)(?:مطلوب\s*شراء|طلب\s*شراء|مطلوب|المطلوب|طلبية|الطلبية|طلبيه|الطلبيه|طلب|الطلب|محتاج|نشتري)(?:$|[\s:：\-،,|.\r\n()\[\]/]+)/iu', $rawText) || preg_match('/(?:^|[\r\n]+)\s*(?:م|ط)(?:[\s:：\-،,]+)|(?:[\s:：\-،,]+)(?:م|ط)\s*(?:$|[\r\n]+)/iu', $rawText)) {
+            if (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:مطلوب\s*شراء|طلب\s*شراء|مطلوب|المطلوب|طلبية|الطلبية|طلبيه|الطلبيه|طلب|الطلب|محتاج|نشتري)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/(?:^|[\r\n]+)\s*(?:م|ط)(?:[\s:：\-،,]+)|(?:[\s:：\-،,]+)(?:م|ط)\s*(?:$|[\r\n]+)/iu', $rawText)) {
                 $type = 'order';
-            } elseif (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]/]+)(?:عرض\s*اسعار|عرض\s*أسعار|عروض\s*اسعار|عروض\s*أسعار|عروض|عرض|العرض|للبيع|متوفر)(?:$|[\s:：\-،,|.\r\n()\[\]/]+)/iu', $rawText) || preg_match('/^(?:ع)(?:[\s:：\-،,\r\n]+)|(?:[\s:：\-،,\r\n]+)(?:ع)$/iu', $rawText)) {
+            } elseif (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:عرض\s*اسعار|عرض\s*أسعار|عروض\s*اسعار|عروض\s*أسعار|عروض|عرض|العرض|للبيع|متوفر)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/^(?:ع)(?:[\s:：\-،,\r\n]+)|(?:[\s:：\-،,\r\n]+)(?:ع)$/iu', $rawText)) {
                 $type = 'offer';
             } else {
                 // إزالة الكميات والمقاسات (مثل: 5 طن، 3 لينية، 5 لينية، 50 جوال) لفحص ما إذا كان هنالك سعر حقيقي (مثل 725 أو 725.00 جنيه)
@@ -370,24 +591,28 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             'deal_code' => $dealCode,
             'type' => $type,
             'privacy' => $finalPrivacy,
+            'status' => 'active',
             'sender_name' => $displaySender,
             'real_name' => $effectiveRealName,
             'phone' => $phone ?: '',
             'text' => $rawText,
             'time' => date('H:i'),
             'ts' => time(),
+            'publish_at' => !empty($input['instant_publish']) ? time() : (time() + $ownerHoldSec),
             'date' => $today
         ];
         array_unshift($items, $newItem);
         $items = array_slice($items, 0, 60);
         @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
 
+        $holdMin = (int)round($ownerHoldSec / 60);
         $privacyNote = $finalPrivacy === 'masked'
-            ? "🔒 *حماية الخصوصية مفعلة:* تم إخفاء اسمك ورقمك ونشر الصفقة بالكود السري (*#{$dealCode}*). عندما يطلبها مشتري بـ (*تواصل {$dealCode}*) سنرسل لك رقمه فوراً!"
-            : "🌐 تم النشر بالاسم والرقم المباشر (*{$displaySender}*) ليظهر للجميع في الشريط والواتساب.";
+            ? "🔒 *خصوصية كاملة:* أُخفي اسمك ورقمك ونُشر بالكود (*#{$dealCode}*)."
+            : "🌐 *تواصل مباشر:* بالضغط على العرض تُفتح محادثة واتساب مباشرة معك (*{$displaySender}*).\n• لإخفاء رقمك أرسل: *اخفي رقمي* | لإخفاء اسمك: *اخفي اسمي* | لإغلاق الإعلان فوراً أرسل: *تم*";
 
-        $replyMsg = ($type === 'order' ? "🏛️ *بورصة السيطرة التجارية — تم اعتماد ونشر طلب الشراء بنجاح!*\n" : "🏛️ *بورصة السيطرة التجارية — تم اعتماد ونشر عرض الأسعار بنجاح!*\n")
-            . $privacyNote . "\n📊 للأسعار أرسل: *ع* | 🛒 للطلبات أرسل: *ط*";
+        $replyMsg = ($type === 'order' ? "🏛️ *بورصة السيطرة — تم تسجيل طلب الشراء (#{$dealCode})*\n" : "🏛️ *بورصة السيطرة — تم تسجيل عرض البيع (#{$dealCode})*\n")
+            . ($holdMin > 0 && empty($input['instant_publish']) ? "⏱️ يمر بالمراجعة الحصرية ({$holdMin} دقائق) ثم يُنشر تلقائياً ما لم يُغلق بـ *تم*.\n" : "")
+            . $privacyNote . "\n📊 للأسعار: *ع* | 🛒 للطلبات: *ط*";
 
         $sanitizeBrokerItems = static function(array $arr): array {
             return array_map(static function($it) {
@@ -402,17 +627,38 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
         };
         $safeItems = $sanitizeBrokerItems($items);
         $safeNew = $sanitizeBrokerItems([$newItem])[0];
-        echo json_encode(['success' => true, 'mode' => 'added', 'item' => $safeNew, 'reply' => $replyMsg, 'items' => $safeItems], JSON_UNESCAPED_UNICODE);
+        $ownerVipNotify = ($holdMin > 0 && empty($input['instant_publish']))
+            ? ("👑 *سبق المالك الحصري ({$holdMin} دقائق قبل النشر العام) — #" . $dealCode . "*\n"
+               . ($type === 'order' ? "🔴 *طلب شراء:* " : "🟢 *عرض بيع:* ") . $rawText . "\n"
+               . "👤 المعلن: {$effectiveRealName}" . ($phone ? " (https://wa.me/{$phone})" : "") . "\n"
+               . "⚡ إن أردت أخذ الصفقة لنفسك ومنع نشرها للعام أرسل الآن: *تم {$dealCode}*")
+            : '';
+        echo json_encode([
+            'success' => true, 'mode' => 'added', 'item' => $safeNew, 'reply' => $replyMsg,
+            'owner_vip_phone' => $ownerWaPhone, 'owner_vip_phones' => $ownerWaPhones, 'owner_vip_notify' => $ownerVipNotify,
+            'items' => $safeItems
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 }
 
-$publicItems = array_map(static function($it) {
-    if (!is_array($it)) return $it;
+$isInternalVip = (($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' || ($_SERVER['REMOTE_ADDR'] ?? '') === '::1') && !empty($_SERVER['HTTP_X_INTERNAL_VIP']);
+$isVipOwner = $isInternalVip || ($__isAuthed && !empty($_SESSION['role']) && in_array(strtolower((string)$_SESSION['role']), ['owner', 'super_admin', 'admin'], true));
+$publicItems = [];
+$ownerPendingItems = [];
+foreach ($items as $it) {
+    if (!is_array($it) || ($it['status'] ?? 'active') === 'closed') continue;
+    $pubAt = (int)($it['publish_at'] ?? 0);
+    $isPending = ($pubAt > $nowTs);
     if (($it['privacy'] ?? '') === 'masked') {
         $it['phone'] = '';
         $it['real_name'] = $it['sender_name'] ?? 'عضو معتمد';
     }
-    return $it;
-}, $items);
-echo json_encode(['success' => true, 'items' => $publicItems, 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);
+    $it['pending_owner_sec'] = $isPending ? max(0, $pubAt - $nowTs) : 0;
+    if ($isPending) {
+        if ($isVipOwner) $ownerPendingItems[] = $it;
+        continue;
+    }
+    $publicItems[] = $it;
+}
+echo json_encode(['success' => true, 'items' => $publicItems, 'owner_pending' => $ownerPendingItems, 'reports_count' => count($blacklist['reports']), 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);

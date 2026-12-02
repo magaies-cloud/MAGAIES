@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 if (!defined('ALLOW_OFFLINE_DB_FALLBACK')) {
@@ -31,10 +31,19 @@ if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
     } catch (Throwable $e) {}
 }
 $saasEffectivePolicy = null;
+$tenantFactoryResetTs = '';
 try {
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) { @session_start(); }
-    $govTid = (int)($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
+    $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
+    if ($govTid <= 0) {
+        $govTid = (int)($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
+    }
     if (isset($pdo) && $pdo && $govTid > 0) {
+        try {
+            $stRst = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
+            $tenantFactoryResetTs = (string)($stRst->fetchColumn() ?: '');
+        } catch (Throwable $eRst) {}
         $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
         $stGov->execute([$govTid]);
         $govRows = [];
@@ -66,15 +75,16 @@ try {
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
-        var swFlushKey = 'saytara_sw_flush_v96';
+        var swFlushKey = 'saytara_sw_flush_v106';
         if (!localStorage.getItem(swFlushKey)) {
             localStorage.setItem(swFlushKey, '1');
-            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-01-clean-v96') caches.delete(k); }); }).catch(function(){}); }
+            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-02-clean-v106') caches.delete(k); }); }).catch(function(){}); }
             if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); }).catch(function(){}); }
         }
     } catch(_) {}
     try {
         var phpTid = <?= json_encode((int)($govTid ?? 0)) ?>;
+        var srvResetTs = <?= json_encode((string)($tenantFactoryResetTs ?? '')) ?>;
         var uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
         var activeTid = String((phpTid > 0 ? phpTid : (uObj.tenant_id || uObj.tenantId || localStorage.getItem('currentTenantId') || '')) || '').trim();
         if (activeTid && /^\d+$/.test(activeTid)) {
@@ -82,15 +92,15 @@ try {
             document.cookie = 'mg_tenant_id=' + activeTid + '; path=/; max-age=31536000; SameSite=Lax';
             localStorage.setItem('currentTenantId', activeTid);
             var prevTid = localStorage.getItem('magaies_last_active_tenant_id') || '';
-            var purgeStamp = 'magaies_clean_iso_v2027_b_' + activeTid;
+            var purgeStamp = 'magaies_clean_iso_v2027_c_' + activeTid + '_' + (srvResetTs || '0');
             var needPurge = (prevTid && prevTid !== activeTid) || (activeTid !== '12' && !localStorage.getItem(purgeStamp));
             if (needPurge) {
                 var toDel = [];
                 for (var i = 0; i < localStorage.length; i++) {
                     var k = localStorage.key(i);
                     if (!k) continue;
-                    if (k.indexOf('tenant_' + activeTid + '_') === 0) continue;
-                    if (/^(erp_|magaies_local_|magaiees_state_v1|magaies_state_v1|magaies_dirty_keys|magaies_offline_queue|sl_|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_current_user' && k !== 'erp_rate_usd') {
+                    if (!srvResetTs && prevTid === activeTid && k.indexOf('tenant_' + activeTid + '_') === 0) continue;
+                    if (/^(erp_|magaies_local_|magaies_cached_|magaies_mobile_offline_queue|magaiees_state_v1|magaies_state_v1|magaies_dirty_keys|magaies_offline_queue|sl_|tenant_\d+_erp_|tenant_\d+_magaies_)/.test(k) && k !== 'erp_theme' && k !== 'erp_lang' && k !== 'erp_current_user' && k !== 'erp_rate_usd') {
                         toDel.push(k);
                     }
                 }

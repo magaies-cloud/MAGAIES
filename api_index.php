@@ -1,7 +1,7 @@
 <?php
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 header("Content-Type: application/json; charset=UTF-8");

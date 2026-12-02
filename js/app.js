@@ -1133,19 +1133,19 @@ JSON.parse = function(val) {
                     const _mdJson = await _mdRes.json();
                     const _md = (_mdJson && _mdJson.data) ? _mdJson.data : null;
                     if (_md) {
+                        const _srvTid = String(_mdJson.tenant_id || '');
+                        if (_srvTid && _mdTid && _srvTid !== String(_mdTid)) {
+                            console.warn('[MasterSync] Blocked cross-tenant payload:', _srvTid, 'vs', _mdTid);
+                            return;
+                        }
                         let _anyMdChanged = false;
                         const _syncEntityStore = (baseKey, srvArr) => {
-                            if (!Array.isArray(srvArr) || srvArr.length === 0) return;
+                            if (!Array.isArray(srvArr)) return;
                             const tKey = window.getTenantKey(baseKey);
                             const existingStr = window.DB_STORE[tKey] || localGetItem(tKey) || localGetItem(baseKey) || '[]';
-                            let locArr = [];
-                            try { locArr = JSON.parse(existingStr) || []; } catch (_) { locArr = []; }
-                            if (!Array.isArray(locArr)) locArr = [];
-                            const byId = new Map();
-                            locArr.forEach(x => { if (x && !x.deleted) byId.set(String(x.id || x.code || x.name || ''), x); });
-                            srvArr.forEach(x => { if (x && !x.deleted) byId.set(String(x.id || x.code || x.name || ''), x); });
-                            const mergedStr = JSON.stringify(Array.from(byId.values()));
-                            if (mergedStr === existingStr && window.DB_STORE[tKey]) return;
+                            const cleanSrv = srvArr.filter(x => x && !x.deleted);
+                            const mergedStr = JSON.stringify(cleanSrv);
+                            if (mergedStr === existingStr && window.DB_STORE[tKey] !== undefined) return;
                             _anyMdChanged = true;
                             window.DB_STORE[tKey] = mergedStr;
                             window.DB_STORE[baseKey] = mergedStr;
@@ -1153,20 +1153,18 @@ JSON.parse = function(val) {
                             localSetItem(baseKey, mergedStr);
                             if (typeof localforage !== 'undefined') localforage.setItem(tKey, mergedStr).catch(() => {});
                         };
-                        _syncEntityStore('erp_customers_v1', _md.customers);
-                        _syncEntityStore('erp_suppliers_v1', _md.suppliers);
-                        _syncEntityStore('erp_warehouses_v1', _md.warehouses);
-                        _syncEntityStore('erp_safes_v1', _md.safes);
-                        _syncEntityStore('erp_banks_v1', _md.banks);
-                        _syncEntityStore('erp_items_v1', _md.items);
-                        _syncEntityStore('erp_accounts_v1', _md.accounts);
-                        _syncEntityStore('erp_employees_v1', _md.employees);
-                        _syncEntityStore('erp_categories_v1', _md.categories);
-                        _syncEntityStore('erp_units_v1', _md.units);
-                        if (Array.isArray(_md.cost_centers) && _md.cost_centers.length > 0) {
-                            _syncEntityStore('erp_cost_centers_v1', _md.cost_centers);
-                            _syncEntityStore('erp_jobs_v1', _md.cost_centers);
-                        }
+                        _syncEntityStore('erp_customers_v1', _md.customers || []);
+                        _syncEntityStore('erp_suppliers_v1', _md.suppliers || []);
+                        _syncEntityStore('erp_warehouses_v1', _md.warehouses || []);
+                        _syncEntityStore('erp_safes_v1', _md.safes || []);
+                        _syncEntityStore('erp_banks_v1', _md.banks || []);
+                        _syncEntityStore('erp_items_v1', _md.items || []);
+                        _syncEntityStore('erp_accounts_v1', _md.accounts || []);
+                        _syncEntityStore('erp_employees_v1', _md.employees || []);
+                        _syncEntityStore('erp_categories_v1', _md.categories || []);
+                        _syncEntityStore('erp_units_v1', _md.units || []);
+                        _syncEntityStore('erp_cost_centers_v1', Array.isArray(_md.cost_centers) ? _md.cost_centers : []);
+                        _syncEntityStore('erp_jobs_v1', Array.isArray(_md.cost_centers) ? _md.cost_centers : []);
                         try { sessionStorage.setItem('magaies_md_sync_ts', String(Date.now())); } catch (_) {}
                         if (_anyMdChanged) {
                             try { window.dispatchEvent(new CustomEvent('magaiesDataUpdated', { detail: { source: 'master_sync' } })); } catch (_) {}

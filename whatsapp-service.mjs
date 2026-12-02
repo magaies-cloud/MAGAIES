@@ -541,8 +541,11 @@ class WhatsAppClient {
                                     this.pendingBrokerModeByJid.delete(jid);
                                 }
 
-                                // Only explicit Borsa commands (#بورصة / عرض بورصة / طلب بورصة) open a broker session or route to Borsa — never hijack normal customer orders/chats!
-                                const hasExplicitBorsaCommand = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt);
+                                // Direct Borsa commands + open global WhatsApp intake on SaaS/Bourse lines (natural offers/requests, "تم", privacy, reports — never hijacking statements/balances/PINs!)
+                                const isDirectBorsaCmd = /^(?:شرح|الشرح|مساعدة|مساعده|دليل|اشتراك|إشتراك|اشترك|الغاء\s*الاشتراك|إلغاء\s*الاشتراك|ايقاف\s*الاشتراك|إيقاف\s*الاشتراك|تم|خلاص\s*تم|تم\s*البيع|اتقفل|ع|ط|عرض|مطلوب|طلب|تواصل\s*#?\d+|بلاغ\s*#?\d+|حظر\s*#?\d+|اخفي\s+(?:رقمي|اسمي|الرقم|الاسم|الكل)|اظهر\s+(?:رقمي|اسمي|الرقم|الاسم|الكل))(?:\s|$)/iu.test(normBrokerTxt);
+                                const isNaturalMarketOffer = /(?:سيخ|حديد|أسمنت|اسمنت|طن|لينية|لينيه|مواسير|كمر|زنك|بلاط|سيراميك|خشب|بويات|سلك|صاج|بلك|طوب|رمل|مواد\s*بناء|سباكة|كهرباء|كيبل|للبيع|مطلوب|توريد|متوفر|شوال|جوال|كرتون|ربطة)/iu.test(normBrokerTxt);
+                                const isSaasBourseSession = /(?:saas|admin|otp|bourse|default)/i.test(String(this.userId || ''));
+                                const hasExplicitBorsaCommand = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer);
                                 if (!isBotReplyTxt && !isBrokerImg && /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
@@ -652,6 +655,27 @@ class WhatsAppClient {
                                                 if (d && d.owner_phone && d.owner_notify) {
                                                     const ownerJid = d.owner_phone.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
                                                     sock.sendMessage(ownerJid, { text: d.owner_notify }).catch(() => {});
+                                                }
+                                                if (d && d.owner_vip_notify) {
+                                                    const vipList = Array.isArray(d.owner_vip_phones) && d.owner_vip_phones.length ? d.owner_vip_phones : (d.owner_vip_phone ? [d.owner_vip_phone] : []);
+                                                    vipList.forEach((vp, vi) => {
+                                                        const vipJid = String(vp).replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+                                                        if (vipJid.length > 18 && vipJid !== jid) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
+                                                    });
+                                                }
+                                                // Start lightweight 30s matured-deal auto-broadcaster once per SaaS/Bourse session
+                                                if (isSaasBourseSession && !this._bourseBroadcastTimer) {
+                                                    const dueUrl = primaryBrokerUrl.replace('action=add', 'action=due_broadcasts');
+                                                    this._bourseBroadcastTimer = setInterval(() => {
+                                                        if (this.status !== 'CONNECTED' || !this.sock) return;
+                                                        fetch(dueUrl, { headers: brokerHeaders }).then(x => x.json()).then(res => {
+                                                            if (!res || !Array.isArray(res.deliveries)) return;
+                                                            res.deliveries.forEach((dlv, idx) => {
+                                                                const dj = String(dlv.phone || '').replace(/\D/g, '') + '@s.whatsapp.net';
+                                                                if (dj.length > 18 && dlv.text) setTimeout(() => this.sock?.sendMessage(dj, { text: dlv.text }).catch(() => {}), idx * 650);
+                                                            });
+                                                        }).catch(() => {});
+                                                    }, 30000);
                                                 }
                                             }).catch(() => {});
                                             continue;

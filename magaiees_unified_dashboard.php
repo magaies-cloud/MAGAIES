@@ -1,4 +1,4 @@
-<?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php
 // ═════════════════════════════════════════════════════════════════════
 // 🌐 SMART DEVICE ROUTER (Unified Link Architecture)
@@ -43,8 +43,19 @@ $page_title = 'لوحة التحكم';
                 try {
                     var _pU = JSON.parse(_rawU);
                     if (_pU && _pU.tenant_id) {
-                        localStorage.setItem('currentTenantId', String(_pU.tenant_id));
-                        document.cookie = "currentTenantId=" + encodeURIComponent(_pU.tenant_id) + "; path=/; max-age=2592000; SameSite=Lax";
+                        var _sTid = String(_pU.tenant_id);
+                        var _pTid = localStorage.getItem('magaies_last_active_tenant_id') || localStorage.getItem('currentTenantId') || '';
+                        if (_pTid !== _sTid || _sTid !== '12') {
+                            for (var _di = localStorage.length - 1; _di >= 0; _di--) {
+                                var _dk = localStorage.key(_di);
+                                if (!_dk || _dk === 'erp_theme' || _dk === 'erp_lang' || _dk === 'authToken' || _dk === 'saas_token' || _dk === 'user') continue;
+                                if (/^(erp_|magaies_local_|magaies_cached_|magaies_mobile_offline_queue|magaies_offline_queue|magaies_dirty_keys|magaiees_state_v1|magaies_state_v1|sl_|tenant_\d+_)/.test(_dk) && _dk.indexOf('tenant_' + _sTid + '_') !== 0) localStorage.removeItem(_dk);
+                            }
+                        }
+                        localStorage.setItem('currentTenantId', _sTid);
+                        localStorage.setItem('magaies_last_active_tenant_id', _sTid);
+                        document.cookie = "currentTenantId=" + encodeURIComponent(_sTid) + "; path=/; max-age=2592000; SameSite=Lax";
+                        document.cookie = "mg_tenant_id=" + encodeURIComponent(_sTid) + "; path=/; max-age=2592000; SameSite=Lax";
                     }
                     if (_pU && _pU.subdomain) {
                         document.cookie = "currentSubdomain=" + encodeURIComponent(_pU.subdomain) + "; path=/; max-age=2592000; SameSite=Lax";

@@ -350,7 +350,7 @@ html #flagshipTopBar .flagship-action-tile svg,
 html #flagshipTopBar .flagship-action-tile i { width: 19px !important; height: 19px !important; font-size: 16px !important; line-height: 1 !important; }
 html #flagshipTopBar .flagship-tile > span.absolute { top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; font-size: 7.5px !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; }
 
-html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) 1.75fr !important; gap: 6px !important; margin-top: 7px !important; padding: 0 !important; width: 100% !important; }
+html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.85fr repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; margin-top: 7px !important; padding: 0 !important; width: 100% !important; }
 html #row2OperationalBar .row2-glass-tile { height: 40px !important; min-height: 40px !important; max-height: 40px !important; width: 100% !important; max-width: none !important; border-radius: 13px !important; padding: 0 4px !important; overflow: visible !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 6px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
