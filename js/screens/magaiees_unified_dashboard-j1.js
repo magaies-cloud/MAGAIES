@@ -1134,9 +1134,14 @@
                 }
                 function switchLiveRadarFeed(mode, btn) {
                     if (btn) _activateMiniTab(btn, 'bg-sky-600');
-                    const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
                     const feed = document.getElementById('radar-feed');
                     if (!feed) return;
+                    const isT12 = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+                    if (!isT12) {
+                        feed.innerHTML = `<div class="inner-box p-4 text-center text-slate-400 text-xs font-bold">📭 لا توجد حركات مسجلة حالياً</div>`;
+                        return;
+                    }
+                    const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
                     const items = {
                         all: [
                             ['مؤسسة البنيان الحديثة', 'فاتورة بيع نقدي', 'emerald', 'الوزن: 1.0 طن | 135 سيخة تجاري | 9.0 شيلة', 420000, '1.0', '135', '9.0'],

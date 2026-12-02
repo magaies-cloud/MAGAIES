@@ -2171,7 +2171,7 @@
 
             var whOpts = warehouses.length > 0
                 ? warehouses.map(function(w) { return '<option value="' + escapeHtmlSafe(w.name || w.id) + '">' + escapeHtmlSafe(w.name || w.id) + '</option>'; }).join('')
-                : '<option value="المخزن الرئيسي">المخزن الرئيسي</option>';
+                : '<option value="">-- بدون مخزن --</option>';
 
             var supOpts = '<option value="مورد عام">-- اختر المورد --</option>' +
                 suppliers.map(function(s) { return '<option value="' + escapeHtmlSafe(s.name || s.id) + '">' + escapeHtmlSafe(s.name || s.id) + '</option>'; }).join('');
@@ -2740,7 +2740,7 @@
 
             var safeOpts = safes.length > 0
                 ? safes.map(function(s) { return '<option value="' + escapeHtmlSafe(s.id || s.name) + '">' + escapeHtmlSafe(s.name || s.id) + '</option>'; }).join('')
-                : '<option value="SAFE-MAIN">الخزينة الرئيسية</option>';
+                : '<option value="">-- بدون خزينة --</option>';
 
             var docOpts = docs.filter(function(d) { return !d.isFullyReturned; }).map(function(d) {
                 var remQty = Math.max(0, roundCleanC9((d.qty || 0) - (d.returnedQty || 0)));
@@ -3077,7 +3077,7 @@
                 var sel = (preselectedBankId && String(b.id) === String(preselectedBankId)) ? 'selected' : '';
                 var actualBal = Number(b.currentBalance ?? b.balance ?? b.openingBalance) || 0;
                 return '<option value="' + escapeHtmlSafe(b.id) + '" ' + sel + '>' + escapeHtmlSafe(b.name) + ' (الرصيد الفعلي المحصل: ' + actualBal.toLocaleString('en-US') + ')</option>';
-            }).join('') || '<option value="BNK-DEFAULT">بنك الخرطوم — الحساب الرئيسي</option>';
+            }).join('') || '<option value="">-- لا توجد بنوك مسجلة --</option>';
 
             var custOpts = customers.map(function(c) {
                 return '<option value="' + escapeHtmlSafe(c.id) + '">' + escapeHtmlSafe(c.name) + '</option>';
@@ -3354,7 +3354,7 @@
 
             var bankOpts = banks.map(function(b) {
                 return '<option value="' + escapeHtmlSafe(b.id) + '">' + escapeHtmlSafe(b.name) + ' (' + escapeHtmlSafe(b.accountNumber || 'بدون رقم') + ')</option>';
-            }).join('') || '<option value="BNK-1">بنك الخرطوم — تطبيق بنكك</option>';
+            }).join('') || '<option value="">-- لا توجد بنوك مسجلة --</option>';
 
             var refRows = refs.slice(0, 12).map(function(r) {
                 return '<tr>' +
@@ -3839,7 +3839,7 @@
             var safeOpts = safes.map(function(s) {
                 var sel = (preselectedSafeId && String(s.id) === String(preselectedSafeId)) ? 'selected' : '';
                 return '<option value="' + escapeHtmlSafe(s.id) + '" ' + sel + '>' + escapeHtmlSafe(s.name) + ' (' + escapeHtmlSafe(s.currency || 'SDG') + ') — [🙈 الرصيد المتوقع مخفي للجرد الأعمى]</option>';
-            }).join('') || '<option value="SAFE-MAIN">الخزينة الرئيسية — [🙈 الرصيد المتوقع مخفي للجرد الأعمى]</option>';
+            }).join('') || '<option value="">-- لا توجد خزائن مسجلة --</option>';
 
             var empOpts = employees.map(function(e) {
                 return '<option value="' + escapeHtmlSafe(e.id) + '">' + escapeHtmlSafe(e.name) + '</option>';

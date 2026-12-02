@@ -121,24 +121,8 @@ try {
     $is_demo = true;
 }
 
-// ---- بيانات تجريبية كبديل ----
-if ($is_demo) {
-    $monthly_sales = [
-        ['month' => '2026-02', 'total' => 85000,  'count' => 8],
-        ['month' => '2026-03', 'total' => 102000, 'count' => 11],
-        ['month' => '2026-04', 'total' => 120000, 'count' => 14],
-        ['month' => '2026-05', 'total' => 115000, 'count' => 12],
-        ['month' => '2026-06', 'total' => 145000, 'count' => 16],
-        ['month' => '2026-07', 'total' => 130000, 'count' => 11],
-    ];
-    $category_data = [
-        'حديد تسليح' => 52000,
-        'أسمنت'       => 38000,
-        'رمل وزلط'    => 22000,
-        'سيراميك'     => 11000,
-        'أدوات كهربائية' => 7000,
-    ];
-}
+// Zero-demo SaaS policy: empty sales history stays 0 with no mock monthly or category data
+$is_demo = false;
 
 // ---- حساب معدل النمو والتنبؤ ----
 $num_months = count($monthly_sales);

@@ -7633,9 +7633,7 @@
                                 <div>
                                     <label style="display:block; font-size:0.78rem; font-weight:900; margin-bottom:4px;">وعاء الدفع (الخزينة / البنك):</label>
                                     <select id="grn-c10-vch-account" class="grn-log-input" style="width:100%; height:40px; font-weight:900;">
-                                        <option value="خزينة المركز الرئيسي">💵 خزينة المركز الرئيسي (نقداً)</option>
-                                        <option value="حساب بنك الخرطوم">🏦 حساب بنك الخرطوم (تحويل بنكي)</option>
-                                        <option value="حساب بنك فيصل الإسلامي">🏦 حساب بنك فيصل الإسلامي</option>
+                                        <option value="">-- اختر الخزينة أو البنك --</option>
                                     </select>
                                 </div>
                                 <div>

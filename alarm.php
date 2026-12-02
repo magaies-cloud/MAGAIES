@@ -1780,8 +1780,8 @@ function runAlertEngine($pdo) {
             } catch (Exception $ex) {}
         }
 
-        // 7. الأمان والرقابة: فحص النسخ الاحتياطي + قيود اليومية غير المتوازنة
-        if (isset($settings['sec_missed_db_backup'])) {
+        // 7. الأمان والرقابة: فحص النسخ الاحتياطي (مخصص للمنشأة الرئيسية 12 فقط لمنع التنبيهات الوهمية للمنشآت الجديدة) + قيود اليومية غير المتوازنة
+        if (isset($settings['sec_missed_db_backup']) && (int)$GLOBAL_TENANT_ID === 12) {
             $backupDir = __DIR__ . '/backups';
             $hasRecentBackup = false;
             if (is_dir($backupDir)) {

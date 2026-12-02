@@ -1400,10 +1400,12 @@ async function renderCustomerDropdown(filter = '') {
             try { localStorage.setItem('erp_suppliers_v1', JSON.stringify(supps)); } catch(e){}
         }
 
-        if (!VENDORS || VENDORS.length === 0) {
+        if ((!VENDORS || VENDORS.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
             VENDORS = [
                 { id: 'walk-in', name: 'مورد نقدي عام (Walk-in)', phone: '', code: 'SUP-CASH', ledger: 0, checks: 0, creditLimit: 0 }
             ];
+        } else if (!VENDORS) {
+            VENDORS = [];
         }
 
         supps.forEach(s => {

@@ -186,7 +186,7 @@
                         </div>
                         <div>
                             <label style="font-size:0.72rem; font-weight:900; display:block;">📍 الفرع:</label>
-                            <input type="text" id="split-chq-branch" value="فرع السجانة" style="width:100%; padding:5px 7px; border-radius:7px; border:1.5px solid #38bdf8; background:#020617; color:#fff; font-weight:900;">
+                            <input type="text" id="split-chq-branch" value="" placeholder="الفرع" style="width:100%; padding:5px 7px; border-radius:7px; border:1.5px solid #38bdf8; background:#020617; color:#fff; font-weight:900;">
                         </div>
                         <div>
                             <label style="font-size:0.72rem; font-weight:900; display:block;">📅 تاريخ الاستحقاق:</label>

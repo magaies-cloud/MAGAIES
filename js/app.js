@@ -1041,7 +1041,7 @@ JSON.parse = function(val) {
                 if (!Array.isArray(parsedSupps)) parsedSupps = [];
                 parsedSupps = parsedSupps.filter(s => s && !s.deleted);
 
-                if (parsedSupps.length === 0) {
+                if (parsedSupps.length === 0 && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
                     const defaultSuppliers = [
                         { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', whatsapp: '0123456789', email: 'alasaad@steel.sd', address: 'المنطقة الصناعية - الخرطوم بحري', currency: 'SDG', currentBalance: 0, creditLimit: 50000000, securityLevel: 1, status: 'active', notes: 'المورد الرئيسي لقضبان التسليح' },
                         { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', whatsapp: '0912345678', email: 'omega@steel.sd', address: 'سوبا الصناعية', currency: 'SDG', currentBalance: 0, creditLimit: 30000000, securityLevel: 1, status: 'active', notes: 'توريد زوايا ومواسير وحديد مبوم' },

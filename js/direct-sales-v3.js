@@ -115,9 +115,9 @@ if (!WAREHOUSES || WAREHOUSES.length === 0) {
 
 const COST_CENTERS = [];
 
-let CUSTOMERS = [
-    { id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' },
-];
+let CUSTOMERS = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_')
+    ? [{ id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' }]
+    : [];
 
 // Load real customer data from master-data
 // (Moved to DBReady event)
@@ -5643,7 +5643,7 @@ function loadDeliveryTransactions() {
     let warehouses = [];
     try { warehouses = JSON.parse(localStorage.getItem('erp_warehouses_v1')) || []; } catch(e) {}
     let whOptions = warehouses.map(w => `<option value='${w.id}' ${w.isPrimary ? 'selected' : ''}>${w.name}</option>`).join('');
-    if (!whOptions) whOptions = `<option value='main'>المخزن الرئيسي</option>`;
+    if (!whOptions) whOptions = `<option value=''>-- بدون مخزن --</option>`;
 
     pendingInvoices.forEach(inv => {
         const tr = document.createElement('tr');

@@ -45,18 +45,7 @@ try {
     // خطأ أو الجداول غير مهيأة
 }
 
-// البديل للأرصدة
-if (empty($cash_balances)) {
-    $cash_balances = [
-        ['name' => 'خزينة المحل الرئيسية (السجّانة)', 'balance' => $rate * 12.5, 'type' => 'نقدية'],
-        ['name' => 'بنك الخرطوم (تطبيق بنكك)', 'balance' => $rate * 25.0, 'type' => 'بنك'],
-        ['name' => 'حساب بنك أم درمان الوطني', 'balance' => $rate * 8.0, 'type' => 'بنك']
-    ];
-    $totals = ['نقدية' => 0, 'بنك' => 0];
-    foreach ($cash_balances as $b) {
-        $totals[$b['type']] += $b['balance'];
-    }
-}
+// Zero-demo SaaS policy: new/empty tenants stay strictly 0 with no mock bank/safe balances
 
 // استعلام مقاصة الحسابات المشتركة (Cross-Account Netting)
 $netting_report = [];
@@ -204,7 +193,11 @@ if (!function_exists('convertReportAmount')) {
         <div class="ai-assistant">
             <strong style="color: #00ffff; font-size:15px; display:block; margin-bottom:5px;">💡 ذكاء جرد السيولة التلقائي:</strong>
             <span style="font-size:13.5px; color:#e2e8f0; line-height:1.6;">
-                إجمالي السيولة النقدية والبنكية المتوفرة لديك حالياً ممتازة لتغطية أي طلبات شراء فورية لحديد الأسعد أو الإسمنت. نلاحظ تركز <strong>61%</strong> من السيولة داخل حسابات <strong>بنك الخرطوم</strong>، ننصح بترك جزء منها لموازنة الخزينة النقدية وتأمين المشتريات المباشرة ذات الدفع اليدوي.
+                <?php if (empty($cash_balances)): ?>
+                لا توجد أرصدة خزائن أو بنوك مسجلة حالياً (0) — أضف خزائنك وبنوكك من البيانات الأساسية ليبدأ تحليل السيولة التلقائي.
+                <?php else: ?>
+                إجمالي السيولة النقدية: <strong><?php echo number_format($totals['نقدية'], 0); ?></strong> | إجمالي الأرصدة البنكية: <strong><?php echo number_format($totals['بنك'], 0); ?></strong> (<?php echo htmlspecialchars($selected_currency); ?>).
+                <?php endif; ?>
             </span>
         </div>
 

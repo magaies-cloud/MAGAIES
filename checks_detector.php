@@ -57,22 +57,7 @@ try {
     // Fallback if table/query fails
 }
 
-// Fallback to mock totals if no transactions exist in the checks table
-if ($incoming_checks_total == 0 && $outgoing_checks_total == 0) {
-    $incoming_checks_total = $rate * 18.0;
-    $outgoing_checks_total = $rate * 12.5;
-    $net_checks_balance = $incoming_checks_total - $outgoing_checks_total;
-}
-
-// Fallback to mock daily checks velocity if empty
-if (empty($checks_velocity)) {
-    $checks_velocity = [
-        ['due_date' => '2026-07-20', 'expected_inflow' => $rate * 5.0, 'expected_outflow' => 0, 'net_daily_velocity' => $rate * 5.0],
-        ['due_date' => '2026-07-22', 'expected_inflow' => 0, 'expected_outflow' => $rate * 4.5, 'net_daily_velocity' => -$rate * 4.5],
-        ['due_date' => '2026-07-25', 'expected_inflow' => $rate * 8.0, 'expected_outflow' => $rate * 3.0, 'net_daily_velocity' => $rate * 5.0],
-        ['due_date' => '2026-08-01', 'expected_inflow' => $rate * 5.0, 'expected_outflow' => $rate * 5.0, 'net_daily_velocity' => 0]
-    ];
-}
+// Zero-demo SaaS policy: new/empty tenants stay strictly 0 with no mock check totals or velocity
 
 // دالة تحويل العملة الموحدة للتقارير
 if (!function_exists('convertReportAmount')) {

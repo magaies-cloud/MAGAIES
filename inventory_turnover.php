@@ -210,21 +210,7 @@ foreach ($all_items as $item) {
     ];
 }
 
-// ====================================================================
-// 5. بيانات احتياطية (fallback) إذا لم توجد بيانات حقيقية
-// ====================================================================
-if (empty($items_metrics)) {
-    $items_metrics = [
-        ['name'=>'أسمنت عطبرة','category'=>'أسمنت','opening'=>100,'purchased'=>200,'sold'=>280,'current_stock'=>20,'revenue'=>1400000,'turnover_rate'=>18.7,'days_of_inventory'=>20,'days_since_sale'=>2,'lastSaleDate'=>'2026-07-15','classification'=>'fast','class_label'=>'سريع الحركة','class_color'=>'#00ff7f','sellingPrice'=>5000],
-        ['name'=>'سيخ 4 لينيا الأسعد','category'=>'سيخ','opening'=>50,'purchased'=>80,'sold'=>110,'current_stock'=>20,'revenue'=>990000,'turnover_rate'=>14.2,'days_of_inventory'=>26,'days_since_sale'=>5,'lastSaleDate'=>'2026-07-12','classification'=>'fast','class_label'=>'سريع الحركة','class_color'=>'#00ff7f','sellingPrice'=>9000],
-        ['name'=>'سلك لحام الأسعد','category'=>'حديد','opening'=>30,'purchased'=>40,'sold'=>35,'current_stock'=>35,'revenue'=>175000,'turnover_rate'=>6.8,'days_of_inventory'=>54,'days_since_sale'=>18,'lastSaleDate'=>'2026-06-29','classification'=>'medium','class_label'=>'متوسط الحركة','class_color'=>'#ffa500','sellingPrice'=>5000],
-        ['name'=>'صاج مجلفن','category'=>'صاج','opening'=>25,'purchased'=>20,'sold'=>22,'current_stock'=>23,'revenue'=>330000,'turnover_rate'=>5.1,'days_of_inventory'=>72,'days_since_sale'=>25,'lastSaleDate'=>'2026-06-22','classification'=>'medium','class_label'=>'متوسط الحركة','class_color'=>'#ffa500','sellingPrice'=>15000],
-        ['name'=>'صاج حديد أسود سميك','category'=>'صاج','opening'=>15,'purchased'=>5,'sold'=>2,'current_stock'=>18,'revenue'=>50000,'turnover_rate'=>0.8,'days_of_inventory'=>456,'days_since_sale'=>92,'lastSaleDate'=>'2026-04-16','classification'=>'slow','class_label'=>'راكد','class_color'=>'#ff0055','sellingPrice'=>25000],
-    ];
-    if (empty($categories)) {
-        $categories = ['أسمنت', 'سيخ', 'حديد', 'صاج'];
-    }
-}
+// Zero-demo SaaS policy: empty inventory stays 0 with no mock items or categories
 
 // ====================================================================
 // 6. تصنيف الأصناف حسب الفئات

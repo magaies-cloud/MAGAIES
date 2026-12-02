@@ -16,15 +16,7 @@ $pdo = getDBConnection();
 // جلب تفاصيل السيولة الحقيقية الموزعة في البنوك والخزن من حساباتك حالياً
 $cash_vaults = getRealTimeLiquidity($pdo);
 
-// إذا كانت النتيجة خالية، توفير بيانات افتراضية قياسية لمنع أي استثناءات
-if (empty($cash_vaults)) {
-    $cash_vaults = [
-        ['vault_name' => 'خزنة كاش الرئيسية', 'name' => 'خزنة كاش الرئيسية', 'amount' => 15000000, 'color' => '#10b981'],
-        ['vault_name' => 'بنك الخرطوم (بنكك)', 'name' => 'بنك الخرطوم (بنكك)', 'amount' => 28000000, 'color' => '#3b82f6'],
-        ['vault_name' => 'بنك أمدرمان الوطني', 'name' => 'بنك أمدرمان الوطني', 'amount' => 12000000, 'color' => '#8b5cf6'],
-        ['vault_name' => 'بنك فيصل الإسلامي', 'name' => 'بنك فيصل الإسلامي', 'amount' => 9500000, 'color' => '#f59e0b']
-    ];
-}
+// Zero-demo SaaS policy: empty vaults stay [] (0 liquidity) with no mock bank/safe balances
 
 // مطابقة وتأمين جميع مفاتيح المصفوفة ومنع أخطاء Undefined Array Key
 foreach ($cash_vaults as &$v) {

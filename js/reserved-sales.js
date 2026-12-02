@@ -17,9 +17,9 @@ if ((!WAREHOUSES || WAREHOUSES.length === 0) && typeof window.getTenantPrefix ==
 
 const COST_CENTERS = [];
 
-let CUSTOMERS = [
-    { id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' },
-];
+let CUSTOMERS = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_')
+    ? [{ id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' }]
+    : [];
 
 // Load real customer data from master-data
 // (Moved to DBReady event)
@@ -1205,8 +1205,7 @@ function renderGrid() {
             <td>
                 <select class="g-select" style="min-width: 90px;" onchange="updateRow(${row.id},'costCenterId',this.value)">
                     <option value="">لا يوجد</option>
-                    <option value="cc-001" ${row.costCenterId === 'cc-001' ? 'selected' : ''}>الفرع الرئيسي</option>
-                    <option value="cc-002" ${row.costCenterId === 'cc-002' ? 'selected' : ''}>فرع بحري</option>
+                    ${(Array.isArray(COST_CENTERS) ? COST_CENTERS : []).map(cc => `<option value="${cc.id}" ${row.costCenterId === cc.id ? 'selected' : ''}>${cc.name}</option>`).join('')}
                 </select>
             </td>
             <td>

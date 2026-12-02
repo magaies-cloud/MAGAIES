@@ -160,16 +160,23 @@ class AuthController {
 
     private function runAutomatedTenantProvisioningAudit(int $tenantId, string $subdomain, string $companyName, string $ownerName, string $ownerPhone): array {
         $checks = [];
-        // 1. Strict Tenant Isolation & Zero Cross-Tenant Bleed Check
+        // 1. Strict Tenant Isolation & 100% Zero-Leak Check across ALL Core Modules
         $isoOk = true;
-        foreach (['customers', 'suppliers', 'gl_entries'] as $tbl) {
+        $zeroTables = [
+            'customers', 'suppliers', 'items', 'warehouses', 'safes', 'banks',
+            'accounts', 'cost_centers', 'sales_invoices', 'purchase_invoices',
+            'sales_returns', 'purchase_returns', 'gl_entries', 'journal_vouchers',
+            'cash_receipts', 'cash_payments', 'multi_cash_payments', 'checks',
+            'inbound_bank_receipts', 'stock_movements', 'alert_logs', 'notifications'
+        ];
+        foreach ($zeroTables as $tbl) {
             try {
                 $st = $this->pdo->prepare("SELECT COUNT(*) FROM `{$tbl}` WHERE tenant_id = ?");
                 $st->execute([$tenantId]);
                 if ((int)$st->fetchColumn() !== 0) $isoOk = false;
             } catch (Throwable $e) {}
         }
-        $checks[] = ['code' => 'TENANT_ISOLATION', 'label' => 'عزل كامل لقواعد البيانات ومنع أي تداخل', 'passed' => $isoOk];
+        $checks[] = ['code' => 'TENANT_ISOLATION', 'label' => 'عزل كامل وتصفير مطلق لكافة السجلات والبيانات الأساسية (22 جدول)', 'passed' => $isoOk];
 
         // 2. Cryptographic Admin Identity & Role Integrity
         $stU = $this->pdo->prepare("SELECT id, role, status, password FROM users WHERE tenant_id = ? LIMIT 1");

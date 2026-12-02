@@ -789,8 +789,7 @@ try {
             <label class="h-label" style="margin:0; white-space:nowrap;">🏷️ مركز الكلفة</label>
             <div class="h-input-wrapper" style="display: flex; flex-direction: row !important; align-items: center !important; flex: 1; min-width: 0;">
                 <select class="v-input ctrl-input" id="hdr-cost-center" onchange="if(window.autoFitHeaderFields) window.autoFitHeaderFields();" style="width: 100%; font-weight: 800; padding: 0 10px;">
-                    <option value="cc-001">الفرع الرئيسي</option>
-                    <option value="cc-002">فرع بحري</option>
+                    <option value="">-- بدون مركز كلفة --</option>
                 </select>
             </div>
         </div>

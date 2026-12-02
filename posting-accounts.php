@@ -244,9 +244,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     <div id="no-data-msg" style="display: none; text-align: center; padding: 36px 20px; flex-direction: column; align-items: center; justify-content: center;">
                         <div style="font-size: 3rem; margin-bottom: 12px;">📭</div>
                         <h2 style="font-size: 1.2rem; margin: 0 0 14px 0;">لا توجد عمليات مطابقة</h2>
-                        <button onclick="injectDummyData()" style="background: rgba(59,130,246,0.18); color: #60a5fa; border: 2.2px solid #3b82f6; padding: 8px 18px; border-radius: 10px; cursor: pointer; font-family: 'Tajawal', sans-serif; font-weight: 900; font-size: 0.9rem;">
-                            ➕ بيانات تجريبية
-                        </button>
                     </div>
                 </div>
 

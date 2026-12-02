@@ -337,16 +337,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <div class="input-group">
                     <label>اختر الخزنة / البنك</label>
                     <select class="glass-input" id="account-select">
-                        <optgroup label="الخزن (الصناديق)">
-                            <option value="safe-1">الخزينة الرئيسية (المركز الرئيسي)</option>
-                            <option value="safe-2">صندوق المصروفات النثرية</option>
-                            <option value="safe-3">خزينة المعرض - الفرع الأول</option>
-                        </optgroup>
-                        <optgroup label="البنوك">
-                            <option value="bank-1">بنك الخرطوم - حساب جاري (SDG)</option>
-                            <option value="bank-2">بنك فيصل الإسلامي - حساب استثماري</option>
-                            <option value="bank-3">بنك أمدرمان الوطني</option>
-                        </optgroup>
+                        <option value="">-- اختر الخزينة أو البنك --</option>
                     </select>
                 </div>
                 <div class="input-group">
