@@ -849,23 +849,16 @@
       isOpen: false,
       _inited: false,
 
-      // 10 أصناف مطابقة لـ ListView.builder(itemCount: 10)
-      items: [
-        { id: 1, name: "صنف رقم 1", code: "SKU-1001", cat: "بضاعة عامة", stock: "150 وحدة", price: "$45.00" },
-        { id: 2, name: "صنف رقم 2", code: "SKU-1002", cat: "مواد غذائية", stock: "80 كرتونة", price: "$60.00" },
-        { id: 3, name: "صنف رقم 3", code: "SKU-1003", cat: "حبوب وسكر", stock: "220 جوال", price: "$32.50" },
-        { id: 4, name: "صنف رقم 4", code: "SKU-1004", cat: "زيوت ومشتقات", stock: "95 كرتونة", price: "$85.00" },
-        { id: 5, name: "صنف رقم 5", code: "SKU-1005", cat: "معلبات وتوزيع", stock: "310 طرد", price: "$28.00" },
-        { id: 6, name: "صنف رقم 6", code: "SKU-1006", cat: "بضاعة جاهزة", stock: "60 قطعة", price: "$110.00" },
-        { id: 7, name: "صنف رقم 7", code: "SKU-1007", cat: "مستلزمات تعبئة", stock: "400 ربطة", price: "$15.00" },
-        { id: 8, name: "صنف رقم 8", code: "SKU-1008", cat: "منتجات مجمدة", stock: "75 كرتونة", price: "$92.00" },
-        { id: 9, name: "صنف رقم 9", code: "SKU-1009", cat: "بهارات وتوابل", stock: "130 صندوق", price: "$40.00" },
-        { id: 10, name: "صنف رقم 10", code: "SKU-1010", cat: "أصناف متنوعة", stock: "190 وحدة", price: "$55.00" }
-      ],
+      // Live database items only (no hardcoded demo items)
+      items: [],
 
       renderList() {
         const list = document.getElementById('itemSheetListView');
         if (!list) return;
+        if (!this.items || this.items.length === 0) {
+          list.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 font-bold">لا توجد أصناف مسجلة بالمنشأة حالياً</div>';
+          return;
+        }
         list.innerHTML = this.items.map((item, index) => `
           <div onclick="ItemSelectorSheet.selectItem(${index})" 
                class="flex items-center justify-between p-3 rounded-2xl bg-slate-800/60 hover:bg-slate-800 active:bg-cyan-950/40 border border-slate-700/50 hover:border-cyan-500/40 cursor-pointer transition active:scale-[0.98] group select-none">
@@ -10778,17 +10771,17 @@ async function commitOpSales(andPay = false) {
         // 1. شاشة تسوية الجرد (modalOpStockAdjustment)
         const adjWh = document.getElementById('adjWarehouseSelect');
         if (adjWh) {
-          adjWh.innerHTML = whs.map(w => `<option value="${w.name}">📦 ${w.name}</option>`).join('');
+          adjWh.innerHTML = whs.length ? whs.map(w => `<option value="${w.name}">📦 ${w.name}</option>`).join('') : '<option value="">-- لا توجد مستودعات مسجلة --</option>';
         }
         const adjIt = document.getElementById('adjItemSelect');
         if (adjIt) {
-          adjIt.innerHTML = items.map((it, idx) => {
-            const stQty = typeof it.stock === 'number' ? it.stock : ((it.stock && it.stock[0] && it.stock[0].qty !== undefined) ? it.stock[0].qty : (100 - idx * 12));
-            return `<option value="${it.name}" data-item-name="${it.name}" data-qty="${stQty}" data-price="${it.price || 45}">🏷️ ${it.name} (${it.unit || 'حبة'}) - رصيد: ${stQty}</option>`;
-          }).join('');
+          adjIt.innerHTML = items.length ? items.map((it) => {
+            const stQty = typeof it.stock === 'number' ? it.stock : ((it.stock && it.stock[0] && it.stock[0].qty !== undefined) ? it.stock[0].qty : 0);
+            return `<option value="${it.name}" data-item-name="${it.name}" data-qty="${stQty}" data-price="${it.price || 0}">🏷️ ${it.name} (${it.unit || 'وحدة'}) - رصيد: ${stQty}</option>`;
+          }).join('') : '<option value="" data-qty="0">-- لا توجد أصناف مسجلة بالمنشأة --</option>';
           adjIt.onchange = () => {
             const opt = adjIt.options[adjIt.selectedIndex];
-            const q = opt ? opt.getAttribute('data-qty') : 100;
+            const q = opt ? opt.getAttribute('data-qty') : 0;
             const bEl = document.getElementById('adjBookQty');
             if (bEl) bEl.value = q;
             if (typeof calcStockAdjustmentVariance === 'function') calcStockAdjustmentVariance();
@@ -10800,17 +10793,17 @@ async function commitOpSales(andPay = false) {
         const tFrom = document.getElementById('transferFromWarehouse');
         const tTo = document.getElementById('transferToWarehouse');
         if (tFrom) {
-          tFrom.innerHTML = whs.map(w => `<option value="${w.name}">📤 ${w.name}</option>`).join('');
+          tFrom.innerHTML = whs.length ? whs.map(w => `<option value="${w.name}">📤 ${w.name}</option>`).join('') : '<option value="">-- لا توجد مستودعات --</option>';
         }
         if (tTo) {
-          tTo.innerHTML = whs.map((w, i) => `<option value="${w.name}" ${i === 1 ? 'selected' : ''}>📥 ${w.name}</option>`).join('');
+          tTo.innerHTML = whs.length ? whs.map((w, i) => `<option value="${w.name}" ${i === 1 ? 'selected' : ''}>📥 ${w.name}</option>`).join('') : '<option value="">-- لا توجد مستودعات --</option>';
         }
         const tItem = document.getElementById('transferItemSelect');
         if (tItem) {
-          tItem.innerHTML = items.map((it, idx) => {
-            const avail = typeof it.stock === 'number' ? it.stock : ((it.stock && it.stock[0] && it.stock[0].qty !== undefined) ? it.stock[0].qty : (80 - idx * 10));
-            return `<option value="${it.name}" data-item-name="${it.name}">🏷️ ${it.name} (المتاح: ${avail} ${it.unit || 'حبة'})</option>`;
-          }).join('');
+          tItem.innerHTML = items.length ? items.map((it) => {
+            const avail = typeof it.stock === 'number' ? it.stock : ((it.stock && it.stock[0] && it.stock[0].qty !== undefined) ? it.stock[0].qty : 0);
+            return `<option value="${it.name}" data-item-name="${it.name}">🏷️ ${it.name} (المتاح: ${avail} ${it.unit || 'وحدة'})</option>`;
+          }).join('') : '<option value="">-- لا توجد أصناف مسجلة بالمنشأة --</option>';
         }
 
         // 3. شاشة إذن استلام وصرف مخزني (modalOpVouchers)
@@ -10819,11 +10812,30 @@ async function commitOpSales(andPay = false) {
           vWh.innerHTML = whs.map(w => `<option value="${w.name}">🏬 ${w.name}</option>`).join('');
         }
 
-        // 4. مواقع المخزون (modalOpStockLocation)
+        // 4. مواقع المخزون + رادار المخزون الحرج (تصفير كامل أو عرض أصناف المنشأة الفعلية فقط)
         const locItemSel = document.getElementById('stockLocationItemSelect');
-        if (locItemSel && items.length > 0) {
-          locItemSel.innerHTML = items.map(it => `<option value="${it.name}">🏷️ ${it.name} (${it.unit || 'وحدة'})</option>`).join('');
-          window.updateStockLocationDetails(items[0].name);
+        if (locItemSel) {
+          if (items.length > 0) {
+            locItemSel.innerHTML = items.map(it => `<option value="${it.name}">🏷️ ${it.name} (${it.unit || 'وحدة'})</option>`).join('');
+            window.updateStockLocationDetails(items[0].name);
+          } else {
+            locItemSel.innerHTML = '<option value="">-- لا توجد أصناف مسجلة بالمنشأة --</option>';
+          }
+        }
+        const radarGrid = document.getElementById('criticalStockRadarGrid');
+        const radarBadge = document.getElementById('criticalStockRadarBadge');
+        if (radarGrid) {
+          const lowItems = items.filter(it => {
+            const qty = typeof it.stock === 'number' ? it.stock : (Array.isArray(it.stock) ? it.stock.reduce((a, b) => a + Number(b.qty || 0), 0) : 0);
+            const minQty = Number(it.minQty || it.min_qty || 0);
+            return qty <= 0 || (minQty > 0 && qty <= minQty);
+          }).slice(0, 6);
+          if (radarBadge) radarBadge.textContent = lowItems.length + ' أصناف';
+          radarGrid.innerHTML = lowItems.length ? lowItems.map(it => {
+            const qty = typeof it.stock === 'number' ? it.stock : (Array.isArray(it.stock) ? it.stock.reduce((a, b) => a + Number(b.qty || 0), 0) : 0);
+            const minQty = Number(it.minQty || it.min_qty || 0);
+            return `<div class="glass-card-interactive p-3 rounded-2xl border ${qty<=0?'border-rose-500/40 bg-rose-950/15':'border-amber-500/40 bg-amber-950/15'}"><div class="flex justify-between items-start mb-1"><span class="text-xs font-bold text-slate-100">${it.name}</span><span class="text-[10px] ${qty<=0?'bg-rose-500 text-white':'bg-amber-500 text-slate-900'} font-bold px-1.5 rounded">${qty<=0?'نفد!':'حرج'}</span></div><div class="text-sm font-black ${qty<=0?'text-rose-400':'text-amber-400'}">${qty} ${it.unit||'وحدة'}</div><div class="text-[10px] text-slate-400 mt-1 flex justify-between"><span>الحد الأدنى: ${minQty}</span><span onclick="openOperationalForm('purchaseInvoice')" class="text-cyan-400 font-bold underline cursor-pointer">طلب شراء</span></div></div>`;
+          }).join('') : '<div class="col-span-2 glass-card-interactive p-3 rounded-2xl border border-slate-800 text-center text-xs text-slate-400 font-bold">لا توجد أصناف حرجة أو منتهية المخزون في المنشأة حالياً</div>';
         }
 
         // 5. كشف الحساب الفوري (modalOpStatement)
@@ -12754,54 +12766,9 @@ async function commitOpSales(andPay = false) {
         showFloatingToast('⚠️ التنبيهات معطلة بالمفتاح السيادي العام');
         return;
       }
-
-      const list = document.getElementById('alertsFeedList');
-      if (!list) return;
-
-      const emptyNotice = list.querySelector('.text-3xl');
-      if (emptyNotice) {
-        list.innerHTML = '';
+      if (typeof showFloatingToast === 'function') {
+        showFloatingToast('🔔 التنبيهات الحية مربوطة بقاعدة بيانات المنشأة فقط');
       }
-
-      const randomId = Math.floor(1000 + Math.random() * 9000);
-      const newCard = document.createElement('div');
-      newCard.className = "alert-card alert-security glass-card-interactive p-3 rounded-2xl border-2 border-rose-500 bg-gradient-to-b from-rose-950/40 to-slate-900/95 space-y-2 shadow-xl shadow-rose-950/30 animate-pulse";
-      newCard.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-rose-500/25 text-rose-300 flex items-center justify-center font-bold text-sm shrink-0 border border-rose-500/50">
-              ⚡
-            </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <h4 class="text-xs font-black text-rose-300">تنبيه أمني عاجل: تعديل إذن صرف #${randomId}</h4>
-                <span class="text-[9px] bg-rose-950 text-rose-200 border border-rose-500/40 px-1.5 py-0.2 rounded-full font-bold">الآن</span>
-              </div>
-              <span class="text-[10px] text-slate-400">بواسطة: عثمان الريح • فرع الخرطوم</span>
-            </div>
-          </div>
-          <span class="text-[10px] text-rose-300 font-mono font-bold">$2,800 تعديل</span>
-        </div>
-        <p class="text-[11px] text-slate-300 bg-slate-950/70 p-2 rounded-xl border border-slate-800 leading-relaxed">
-          تم تعديل قيمة سند الصرف رقم #${randomId} من حساب بنك الخرطوم. يرجى مراجعة إذن المدير قبل التأكيد.
-        </p>
-        <div class="flex gap-1.5 pt-1">
-          <button onclick="requestIncidentJustification('عثمان الريح', 'سند #${randomId}')" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-rose-600 to-pink-600 text-white rounded-xl text-[10px] font-bold shadow flex items-center justify-center gap-1 active:scale-95 transition">
-            <span>⚠️ طلب تبرير فوري</span>
-          </button>
-          <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-            <span>✓ تم الإطلاع</span>
-          </button>
-        </div>
-      `;
-
-      list.prepend(newCard);
-      setTimeout(() => newCard.classList.remove('animate-pulse'), 2500);
-
-      AudioEngine.play('risk');
-      triggerHapticPulse([120, 60, 120]);
-      updateAlertBadgesCount();
-      showFloatingToast('🔔 وصل تنبيه ذكي جديد للتو إلى هاتفك المحمول');
     }
 
     function sendCustomerCareWhatsApp(clientName, phone) {
@@ -12978,10 +12945,6 @@ async function commitOpSales(andPay = false) {
       const quickDrawer = document.getElementById('suiteQuickThemeDrawer');
       if (quickDrawer) quickDrawer.classList.add('hidden');
       closeModal('modalThemePaletteDrawer');
-
-      if (showToast && conf) {
-        showFloatingToast(`🎨 تم تفعيل السمة في جميع الشاشات: ${conf.icon} ${conf.name}`);
-      }
     }
 
     function ensureSuiteQuickThemeDrawerDOM() {

@@ -3,17 +3,23 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-02-clean-v107';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-02-clean-v108';
 
 // STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
 // Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!
 const PRECACHE_ASSETS = [
     './manifest.json',
     './assets/favicon.ico',
+    './css/tailwind.min.css',
+    './css/all.min.css',
+    './css/mobile-suite.css',
+    './css/mobile-constitutions.css',
     './css/featherweight-layers-2027.css',
     './css/mobile-light-bold-2027.css',
     './js/lazy-on-demand-2027.js',
-    './js/mobile-ai-automation-2027.js'
+    './js/mobile-ai-automation-2027.js',
+    './js/mobile-gov-bourse-2027.js',
+    './js/mobile-suite.js'
 ];
 
 function isValidCacheableResponse(res, requireHtml = false) {
@@ -161,8 +167,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Never intercept login/logout requests with cached shells
+    // Never intercept online login/logout requests with cached shells, but show clean offline notice if network is down
     if (url.pathname.endsWith('/login.php') || url.searchParams.has('logout')) {
+        if (isNavigation) {
+            event.respondWith(
+                fetch(request).catch(() => new Response(
+                    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>السيطرة ERP - لا يوجد إنترنت</title></head><body style="background:#04091A;color:#fff;font-family:Cairo,Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div style="max-width:380px;background:#0f172a;border:2px solid #ef4444;border-radius:20px;padding:24px"><div style="font-size:44px;margin-bottom:10px">📵</div><h2 style="margin:0 0 8px;font-size:18px;color:#fca5a5;font-weight:900">الاتصال بالإنترنت مقطوع</h2><p style="font-size:13px;color:#e2e8f0;line-height:1.7;margin:0 0 16px">يرجى التأكد من تشغيل الإنترنت (البيانات أو الواي فاي) ثم الضغط على إعادة المحاولة.</p><button onclick="location.reload()" style="width:100%;padding:12px;border:none;border-radius:12px;background:#0284c7;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🔄 إعادة المحاولة</button></div></body></html>',
+                    { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } }
+                ))
+            );
+        }
         return;
     }
 
@@ -201,10 +215,10 @@ self.addEventListener('fetch', (event) => {
                 const cachedPage = await findBestCachedPage(request, url);
                 if (cachedPage) return cachedPage;
 
-                // Safe non-looping offline fallback screen (only shown if browser cache was completely cleared while offline)
+                // Safe non-looping offline fallback screen (clean Arabic UTF-8 message)
                 return new Response(
-                    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ظ…ظ‚ط§ظٹظٹط³ ERP - ظˆط¶ط¹ ط§ظ„ط£ظˆظپظ„ط§ظٹظ†</title></head><body style="background:#0f172a;color:#fff;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;padding:20px;"><div style="max-width:400px;background:#1e293b;border:1px solid rgba(56,189,248,0.3);border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.5);"><div style="font-size:42px;margin-bottom:10px;">âڑ،</div><h2 style="margin:0 0 10px;font-size:18px;color:#38bdf8;">ظ†ط¸ط§ظ… ظ…ظ‚ط§ظٹظٹط³ - ظˆط¶ط¹ ط§ظ„ط£ظˆظپظ„ط§ظٹظ† ط§ظ„ظپظˆط±ظٹ</h2><p style="font-size:13px;color:#cbd5e1;line-height:1.6;margin-bottom:18px;">ط§ط®طھط± ط§ظ„ط´ط§ط´ط© ط§ظ„طھظٹ طھط±ط؛ط¨ ط¨ظپطھط­ظ‡ط§ ظپظٹ ظˆط¶ط¹ ط§ظ„ط£ظˆظپظ„ط§ظٹظ†:</p><div style="display:flex;flex-direction:column;gap:10px;"><a href="mobile-voucher.php" style="background:linear-gradient(135deg,#10b981,#059669);color:#fff;text-decoration:none;padding:12px;border-radius:12px;font-weight:bold;font-size:14px;">ًں’¸ ط³ظ†ط¯ ط­ط±ظƒط© ظ…ط§ظ„ظٹط© (ط¬ظˆط§ظ„)</a><a href="mobile-suite.html" style="background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;text-decoration:none;padding:12px;border-radius:12px;font-weight:bold;font-size:14px;">ًں“± ظ…ظ†ط¸ظˆظ…ط© ط§ظ„ط¬ظˆط§ظ„ ط§ظ„ط´ط§ظ…ظ„ط©</a><a href="magaiees_unified_dashboard.php" style="background:rgba(255,255,255,0.1);color:#e2e8f0;text-decoration:none;padding:12px;border-radius:12px;font-weight:bold;font-size:14px;">ًں’» ظ…ظ†ط¸ظˆظ…ط© ط§ظ„ظ„ط§ط¨طھظˆط¨ ط§ظ„ط´ط§ظ…ظ„ط©</a></div></div></body></html>',
-                    { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>السيطرة ERP - النت مقطوع</title></head><body style="background:#04091A;color:#fff;font-family:Cairo,Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div style="max-width:400px;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.5)"><div style="font-size:42px;margin-bottom:10px">📵</div><h2 style="margin:0 0 8px;font-size:18px;color:#fcd34d;font-weight:900">الإنترنت مقطوع حالياً</h2><p style="font-size:13px;color:#e2e8f0;line-height:1.7;margin:0 0 16px">تأكد من اتصالك بالإنترنت ثم أعد المحاولة، أو افتح إحدى الشاشات المحفوظة للعمل أوفلاين:</p><div style="display:flex;flex-direction:column;gap:10px"><button onclick="location.reload()" style="background:#0284c7;color:#fff;border:none;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer">🔄 إعادة المحاولة الآن</button><a href="mobile-suite.html" style="background:#059669;color:#fff;text-decoration:none;padding:11px;border-radius:12px;font-weight:900;font-size:13px">📱 منظومة الجوال (أوفلاين)</a><a href="mobile-voucher.php" style="background:rgba(255,255,255,0.1);color:#e2e8f0;text-decoration:none;padding:11px;border-radius:12px;font-weight:900;font-size:13px">💸 سند حركة مالية</a></div></div></body></html>',
+                    { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } }
                 );
             })()
         );
@@ -261,14 +275,17 @@ self.addEventListener('fetch', (event) => {
                 }
 
                 try {
-                    const networkResponse = await fetchWithTimeout(request, 3500);
+                    const networkResponse = await fetchWithTimeout(request, 6500);
                     if (isValidCacheableResponse(networkResponse)) {
                         const copy = networkResponse.clone();
                         caches.open(CACHE_NAME).then((cache) => storeInCache(cache, request.url, copy));
+                        return networkResponse;
                     }
+                    const cachedOk = (await caches.match(request, { ignoreSearch: true })) || (await caches.match(url.origin + url.pathname, { ignoreSearch: true }));
+                    if (cachedOk) return cachedOk;
                     return networkResponse;
                 } catch (e) {
-                    const fallbackCached = await caches.match(request, { ignoreSearch: true });
+                    const fallbackCached = (await caches.match(request, { ignoreSearch: true })) || (await caches.match(url.origin + url.pathname, { ignoreSearch: true }));
                     if (fallbackCached) return fallbackCached;
                     return new Response('', { status: 408 });
                 }
@@ -462,14 +479,14 @@ async function flushIndexedDBOutboxInSW() {
                 });
             });
 
-            // ط¥ط¸ظ‡ط§ط± ط¥ط´ط¹ط§ط± ط¹ظ„ظ‰ ط´ط§ط´ط© ط§ظ„ظ‚ظپظ„ (ط¥ظ† ظƒط§ظ†طھ ط§ظ„طµظ„ط§ط­ظٹط© ظ…ظپط¹ظ„ط©) ظ„ط·ظ…ط£ظ†ط© ط§ظ„ظ…ط³طھط®ط¯ظ… ط£ظ† ط§ظ„ط­ط±ظƒط§طھ ط§ط±طھظپط¹طھ طھظ„ظ‚ط§ط¦ظٹط§ظ‹
+            // إظهار إشعار على شاشة القفل لطمأنة المستخدم أن الحركات ارتفعت تلقائياً
             try {
                 if (self.Notification && self.Notification.permission === 'granted' && out.synced.length > 0) {
                     const count = out.synced.length;
                     const first = out.synced[0];
                     const docInfo = first ? ` (#${first.real_id || first.offline_id})` : '';
-                    await self.registration.showNotification('ًںں¢ ظ…ظ‚ط§ظٹظٹط³ ERP: طھظ… ط±ظپط¹ ط§ظ„ط­ط±ظƒط§طھ طھظ„ظ‚ط§ط¦ظٹط§ظ‹', {
-                        body: `طھظ… ظپظٹ ط§ظ„ط®ظ„ظپظٹط© طھط±ط­ظٹظ„ ظˆط§ط¹طھظ…ط§ط¯ ${count} ط­ط±ظƒط© ط£ظˆظپظ„ط§ظٹظ† ط¥ظ„ظ‰ ظ‚ط§ط¹ط¯ط© ط§ظ„ط¨ظٹط§ظ†ط§طھ ط¨ظ†ط¬ط§ط­${docInfo} ط¯ظˆظ† ط§ظ„ط­ط§ط¬ط© ظ„ظپطھط­ ط§ظ„طھط·ط¨ظٹظ‚.`,
+                    await self.registration.showNotification('🟢 السيطرة ERP: تم رفع الحركات تلقائياً', {
+                        body: `تم في الخلفية ترحيل واعتماد ${count} حركة أوفلاين إلى قاعدة البيانات بنجاح${docInfo} دون الحاجة لفتح التطبيق.`,
                         icon: './assets/icon-192.png',
                         badge: './assets/icon-192.png',
                         tag: 'magaiees-bg-sync-success',
@@ -545,8 +562,8 @@ self.addEventListener('periodicsync', (event) => {
 self.addEventListener('push', (event) => {
     console.log('[SW Push] Background push event received:', event);
     let payload = {
-        title: 'ًں”” ط¥ط´ط¹ط§ط± ظپظˆط±ظٹ: ظ…ظ‚ط§ظٹظٹط³ ERP',
-        body: 'طھظ†ط¨ظٹظ‡ طھظ†ظپظٹط°ظٹ ط¬ط¯ظٹط¯ ظٹطھط·ظ„ط¨ ط§ظ†طھط¨ط§ظ‡ظƒ ط¹ظ„ظ‰ ط´ط§ط´ط© ط§ظ„ط¬ظˆط§ظ„',
+        title: '🔔 إشعار فوري: السيطرة ERP',
+        body: 'تنبيه تنفيذي جديد يتطلب انتباهك على شاشة الجوال',
         icon: './assets/icon-192.png',
         badge: './assets/icon-192.png',
         tag: 'magaiees-alert-' + Date.now(),
@@ -572,8 +589,8 @@ self.addEventListener('push', (event) => {
         vibrate: [300, 100, 300, 100, 400],
         data: payload.data || { url: './mobile-dashboard.php' },
         actions: [
-            { action: 'open', title: 'ط¹ط±ط¶ ظپظٹ ظ…ظ‚ط§ظٹظٹط³ ًںڑ€' },
-            { action: 'dismiss', title: 'طھط¬ط§ظ‡ظ„' }
+            { action: 'open', title: 'عرض في السيطرة 🚀' },
+            { action: 'dismiss', title: 'تجاهل' }
         ]
     };
 

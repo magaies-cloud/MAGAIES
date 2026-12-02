@@ -341,7 +341,7 @@ html[data-mobile-layout="zen_global"] #headerBrandLogoBadge {
 }
 
 /* 9. UNIFIED ROW 1 & ROW 2 HEADER COORDINATION (Ultra-Compact -10% Height for Max Operational Area) */
-.app-main-header { padding: 3px 8px 4px !important; }
+.app-main-header { padding: 3px 8px 3px !important; margin: 0 !important; }
 html #flagshipTopBar { display: flex !important; align-items: center !important; gap: 5px !important; width: 100% !important; padding: 0 !important; }
 html #flagshipTopBar .flagship-tile { height: 36px !important; min-height: 36px !important; border-radius: 11px !important; overflow: visible !important; padding: 0 5px !important; }
 html #flagshipTopBar #headerBrandLogoBadge { flex: 0 0 auto !important; padding: 0 9px !important; gap: 4px !important; white-space: nowrap !important; }
@@ -350,11 +350,11 @@ html #flagshipTopBar .flagship-action-tile svg,
 html #flagshipTopBar .flagship-action-tile i { width: 17px !important; height: 17px !important; font-size: 15px !important; line-height: 1 !important; }
 html #flagshipTopBar .flagship-tile > span.absolute { top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; font-size: 7.5px !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; }
 
-html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.85fr repeat(2, minmax(0, 1fr)) !important; gap: 5px !important; margin-top: 4px !important; padding: 0 !important; width: 100% !important; }
+html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) 2.25fr repeat(2, minmax(0, 1fr)) !important; gap: 5px !important; margin-top: 4px !important; padding: 0 !important; width: 100% !important; }
 html #row2OperationalBar .row2-glass-tile { height: 35px !important; min-height: 35px !important; max-height: 35px !important; width: 100% !important; max-width: none !important; border-radius: 11px !important; padding: 0 4px !important; overflow: visible !important; }
-html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 5px !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 6px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
-html #row2OperationalBar #headerQuickFxRateVal { font-size: 13.5px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; }
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 14px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; }
 html #row2OperationalBar .row2-glass-tile svg.row2-inner-icon,
 html #row2OperationalBar .row2-glass-tile svg { width: 17px !important; height: 17px !important; min-width: 17px !important; min-height: 17px !important; }
 html #row2OperationalBar .row2-corner-badge { position: absolute !important; top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; border-radius: 999px !important; font-size: 7.5px !important; font-weight: 900 !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; pointer-events: none !important; }
@@ -364,7 +364,12 @@ nav.app-bottom-nav { height: 54px !important; min-height: 54px !important; paddi
 nav.app-bottom-nav .bottom-dock-tab { gap: 1px !important; padding: 1px 0 !important; }
 nav.app-bottom-nav .dock-tab-emblem { width: 24px !important; height: 24px !important; }
 nav.app-bottom-nav .dock-tab-label { font-size: 9.5px !important; line-height: 1.1 !important; }
-main.app-main-content { padding-bottom: 62px !important; }
+main.app-main-content { padding-top: 2px !important; padding-bottom: 60px !important; }
+html[data-theme="midnight-executive"] body,html[data-theme="midnight-executive"] .mobile-app-wrapper{background:#04091A!important;color:#f8fafc!important}
+html[data-theme="midnight-executive"] .glass-base,html[data-theme="midnight-executive"] .glass-card-interactive,html[data-theme="midnight-executive"] .op-btn{background:#0b152c!important;border-color:#1e3a6d!important}
+html[data-theme="obsidian-charcoal"] body,html[data-theme="obsidian-charcoal"] .mobile-app-wrapper{background:#000000!important;color:#ffffff!important}
+html[data-theme="obsidian-charcoal"] header.app-main-header,html[data-theme="obsidian-charcoal"] nav.app-bottom-nav{background:#050505!important;border-color:#262626!important}
+html[data-theme="obsidian-charcoal"] .glass-base,html[data-theme="obsidian-charcoal"] .glass-card-interactive,html[data-theme="obsidian-charcoal"] .op-btn{background:#0d0d0d!important;border-color:#2e2e2e!important}
 
 /* Fix "المختصر الأساسي" & "الكل" Tabs Contrast in Light Themes (Zero White-on-White) */
 html[data-theme-mode="light"] #opCategoryTabs .op-cat-btn { background: var(--ml-surface-2) !important; color: #090D16 !important; border: 2px solid var(--ml-border-strong) !important; font-weight: 900 !important; }

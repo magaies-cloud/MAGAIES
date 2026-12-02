@@ -1522,9 +1522,9 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         document.getElementById('device-id-display').innerText = `معرف الجهاز: ${currentDevice.deviceUuid} (${currentDevice.deviceName})`;
         (function() {
             try {
-                if (!localStorage.getItem('saytara_sw_flush_v95')) {
-                    localStorage.setItem('saytara_sw_flush_v95', '1');
-                    if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-01-clean-v95') caches.delete(k); })).catch(()=>{});
+                if (!localStorage.getItem('saytara_sw_flush_v108')) {
+                    localStorage.setItem('saytara_sw_flush_v108', '1');
+                    if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-02-clean-v108') caches.delete(k); })).catch(()=>{});
                     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())).catch(()=>{});
                 }
             } catch(_) {}
@@ -2017,7 +2017,9 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
 
             const errMsg = (data && (data.error || data.message))
                 ? (data.error || data.message)
-                : 'اسم المستخدم أو كلمة المرور غير صحيحة. يرجى التأكد من البيانات والمحاولة مرة أخرى.';
+                : ((navigator.onLine === false || (typeof serverUnreachable !== 'undefined' && serverUnreachable))
+                    ? '📵 الاتصال بالإنترنت مقطوع — يرجى تشغيل الإنترنت ثم المحاولة مجدداً.'
+                    : 'اسم المستخدم أو كلمة المرور غير صحيحة. يرجى التأكد من البيانات والمحاولة مرة أخرى.');
             alert(errMsg);
         }
 

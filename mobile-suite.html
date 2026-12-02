@@ -10,9 +10,9 @@
       window.addEventListener('load',reveal);
       setTimeout(reveal,320);
       try{
-        if(!localStorage.getItem('saytara_sw_flush_v106')){
-          localStorage.setItem('saytara_sw_flush_v106','1');
-          if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k!=='saytara-sovereign-v2027-12-02-clean-v106')caches.delete(k);});}).catch(function(){});}
+        if(!localStorage.getItem('saytara_sw_flush_v108')){
+          localStorage.setItem('saytara_sw_flush_v108','1');
+          if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k!=='saytara-sovereign-v2027-12-02-clean-v108')caches.delete(k);});}).catch(function(){});}
           if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});}).catch(function(){});}
         }
         var u=JSON.parse(localStorage.getItem('user')||'{}');
@@ -183,7 +183,7 @@
   <link rel="stylesheet" href="css/mobile-constitutions.css?v=2026_11_04_fw0ms">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_02_v10">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_02_v11">
     <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
@@ -1065,63 +1065,19 @@
           </div>
         </section>
 
-        <!-- 6. رادار المخزون الحرج -->
+        <!-- 6. رادار المخزون الحرج (مربوط حياً بأصناف المنشأة فقط) -->
         <section class="space-y-2.5">
           <div class="flex items-center justify-between px-1">
             <h3 class="text-xs font-black text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-sm bg-amber-400 rotate-45"></span>
               رادار المخزون الحرج (أوشك على النفاذ)
             </h3>
-            <span class="text-[10px] bg-rose-950 text-rose-300 font-bold px-2 py-0.5 rounded-full border border-rose-500/40">6 أصناف خطرة</span>
+            <span id="criticalStockRadarBadge" class="text-[10px] bg-slate-900 text-slate-300 font-bold px-2 py-0.5 rounded-full border border-slate-700">0 أصناف</span>
           </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <div class="glass-card-interactive p-3 rounded-2xl border border-rose-500/40 bg-rose-950/15">
-              <div class="flex justify-between items-start mb-1">
-                <span class="text-xs font-bold text-slate-100">زيت طعام صباح 1 لتر</span>
-                <span class="text-[10px] bg-rose-500 text-white font-bold px-1.5 py-0.2 rounded">نفد!</span>
-              </div>
-              <div class="text-sm font-black text-rose-400">0 كرتونة متبقية</div>
-              <div class="text-[10px] text-slate-400 mt-1 flex justify-between">
-                <span>الحد الأدنى: 50</span>
-                <span onclick="openOperationalForm('purchaseInvoice')" class="text-cyan-400 font-bold underline cursor-pointer">طلب شراء</span>
-              </div>
-            </div>
-
-            <div class="glass-card-interactive p-3 rounded-2xl border border-amber-500/40 bg-amber-950/15">
-              <div class="flex justify-between items-start mb-1">
-                <span class="text-xs font-bold text-slate-100">سكر كنانة 50 كجم</span>
-                <span class="text-[10px] bg-amber-500 text-slate-900 font-bold px-1.5 py-0.2 rounded">حرج</span>
-              </div>
-              <div class="text-sm font-black text-amber-400">8 جوالات فقط</div>
-              <div class="text-[10px] text-slate-400 mt-1 flex justify-between">
-                <span>الحد الأدنى: 80</span>
-                <span onclick="openOperationalForm('purchaseInvoice')" class="text-cyan-400 font-bold underline cursor-pointer">طلب شراء</span>
-              </div>
-            </div>
-
-            <div class="glass-card-interactive p-3 rounded-2xl border border-amber-500/40 bg-amber-950/15">
-              <div class="flex justify-between items-start mb-1">
-                <span class="text-xs font-bold text-slate-100">دقيق سيقا فاخر 25 كجم</span>
-                <span class="text-[10px] bg-amber-500 text-slate-900 font-bold px-1.5 py-0.2 rounded">حرج</span>
-              </div>
-              <div class="text-sm font-black text-amber-400">14 جوالاً</div>
-              <div class="text-[10px] text-slate-400 mt-1 flex justify-between">
-                <span>الحد الأدنى: 100</span>
-                <span onclick="openOperationalForm('purchaseInvoice')" class="text-cyan-400 font-bold underline cursor-pointer">طلب شراء</span>
-              </div>
-            </div>
-
-            <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60">
-              <div class="flex justify-between items-start mb-1">
-                <span class="text-xs font-bold text-slate-100">حليب مجفف كابو 2.25 كجم</span>
-                <span class="text-[10px] bg-yellow-600/60 text-yellow-200 font-bold px-1.5 py-0.2 rounded">تنبيه</span>
-              </div>
-              <div class="text-sm font-black text-yellow-300">22 علبة</div>
-              <div class="text-[10px] text-slate-400 mt-1 flex justify-between">
-                <span>الحد الأدنى: 60</span>
-                <span onclick="openOperationalForm('purchaseInvoice')" class="text-cyan-400 font-bold underline cursor-pointer">طلب شراء</span>
-              </div>
+          <div id="criticalStockRadarGrid" class="grid grid-cols-2 gap-2">
+            <div class="col-span-2 glass-card-interactive p-3 rounded-2xl border border-slate-800 text-center text-xs text-slate-400 font-bold">
+              لا توجد أصناف حرجة أو منتهية المخزون في المنشأة حالياً
             </div>
           </div>
         </section>
@@ -1139,17 +1095,17 @@
             <p class="text-[11px] text-slate-400">تحكم كامل بكل معاملة: تعديل، حذف، طباعة، إرسال، وضبط</p>
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-500/30 px-2 py-1 rounded-full font-mono">148 حركة اليوم</span>
+            <span id="pageTxTodayCountBadge" class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-500/30 px-2 py-1 rounded-full font-mono">0 حركة اليوم</span>
             <button type="button" onclick="switchTab('dashboard')" class="royal-btn royal-btn-back px-2.5 py-1 rounded-xl text-[11px] font-black">↩️ رجوع</button>
           </div>
         </div>
 
         <div id="pageTxFilterChips" class="flex gap-1.5 overflow-x-auto py-1 no-scrollbar text-xs font-bold">
-          <button type="button" onclick="filterMobileTransactionsFeed('all', this)" class="bg-cyan-600 text-white px-3 py-1.5 rounded-xl shrink-0">الكل (148)</button>
-          <button type="button" onclick="filterMobileTransactionsFeed('sales', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">مبيعات (48)</button>
-          <button type="button" onclick="filterMobileTransactionsFeed('purchase', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">مشتريات (12)</button>
-          <button type="button" onclick="filterMobileTransactionsFeed('voucher', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">قبض وصرف (64)</button>
-          <button type="button" onclick="filterMobileTransactionsFeed('journal', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">تسويات وشيكات (24)</button>
+          <button type="button" onclick="filterMobileTransactionsFeed('all', this)" class="bg-cyan-600 text-white px-3 py-1.5 rounded-xl shrink-0">الكل</button>
+          <button type="button" onclick="filterMobileTransactionsFeed('sales', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">مبيعات</button>
+          <button type="button" onclick="filterMobileTransactionsFeed('purchase', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">مشتريات</button>
+          <button type="button" onclick="filterMobileTransactionsFeed('voucher', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">قبض وصرف</button>
+          <button type="button" onclick="filterMobileTransactionsFeed('journal', this)" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">تسويات وشيكات</button>
         </div>
 
         <!-- REAL TIME TRANSACTIONS FEED FROM DATABASE (حركات وفواتير حقيقية) -->
@@ -5480,11 +5436,7 @@
             <label class="block text-slate-300 font-bold mb-1">اختر الصنف المطلوب فحصه وموقعه:</label>
             <div class="flex gap-2">
               <select id="stockLocationItemSelect" onchange="updateStockLocationDetails(this.value)" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none focus:border-cyan-400">
-                <option value="1">سكر كنانة 50 كجم (SKU-1001)</option>
-                <option value="2">دقيق سيقا فاخر 50 كجم (SKU-1002)</option>
-                <option value="3">زيت طعام صباح 1 لتر (SKU-1003)</option>
-                <option value="4">حديد تسليح 12 ملم (SKU-1004)</option>
-                <option value="5">معجون طماطم لاما (SKU-1005)</option>
+                <option value="">-- لا توجد أصناف مسجلة بالمنشأة --</option>
               </select>
               <button type="button" onclick="openQrBarcodeModal('barcode')" class="royal-btn royal-btn-new p-2.5 text-white rounded-xl active:scale-90 transition cursor-pointer" title="مسح باركود بالهاتف">
                 <i class="fa-solid fa-barcode"></i>
@@ -5602,17 +5554,13 @@
             <div>
               <label class="block text-slate-300 font-bold mb-1">المستودع المصدر (من):</label>
               <select id="transferFromWarehouse" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white outline-none focus:border-orange-400">
-                <option>المستودع الرئيسي (الخرطوم)</option>
-                <option>مخزن صالة المعرض</option>
-                <option>مخزن فرع بحري</option>
+                <option value="">-- اختر المستودع --</option>
               </select>
             </div>
             <div>
               <label class="block text-slate-300 font-bold mb-1">المستودع الوجهة (إلى):</label>
               <select id="transferToWarehouse" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white outline-none focus:border-orange-400">
-                <option>مخزن صالة المعرض</option>
-                <option>مخزن فرع بحري</option>
-                <option>المستودع الرئيسي (الخرطوم)</option>
+                <option value="">-- اختر المستودع --</option>
               </select>
             </div>
           </div>
@@ -5620,9 +5568,7 @@
           <div>
             <label class="block text-slate-300 font-bold mb-1">الصنف المراد تحويله:</label>
             <select id="transferItemSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white font-bold outline-none focus:border-orange-400">
-              <option value="1">سكر كنانة 50 كجم (المتاح بالمصدر: 80 جوالاً)</option>
-              <option value="2">دقيق سيقا فاخر 50 كجم (المتاح بالمصدر: 50 جوالاً)</option>
-              <option value="3">زيت طعام صباح 1 لتر (المتاح بالمصدر: 60 كرتونة)</option>
+              <option value="">-- لا توجد أصناف مسجلة بالمنشأة --</option>
             </select>
           </div>
 
@@ -5958,24 +5904,19 @@
                 <button type="button" onclick="window.UnifiedSmartCameraEngine.executeBarcodeLookup()" class="px-3.5 py-2 bg-gradient-to-r from-indigo-600 to-cyan-600 text-white rounded-xl text-xs font-black shadow cursor-pointer">بحث / إدراج</button>
               </div>
 
-              <!-- Quick Demo Barcodes for 1-Tap Instant Testing -->
-              <div class="flex gap-1 overflow-x-auto no-scrollbar text-[9.5px] font-bold">
-                <button type="button" onclick="window.UnifiedSmartCameraEngine.simulateBarcodeScan('62810001001')" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-cyan-300 shrink-0 cursor-pointer">🏷️ سكر كنانة 50كجم</button>
-                <button type="button" onclick="window.UnifiedSmartCameraEngine.simulateBarcodeScan('62810001002')" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-emerald-300 shrink-0 cursor-pointer">🏷️ دقيق سيقا 50كجم</button>
-                <button type="button" onclick="window.UnifiedSmartCameraEngine.simulateBarcodeScan('62810001003')" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-amber-300 shrink-0 cursor-pointer">🏷️ زيت صباح 1 لتر</button>
-                <button type="button" onclick="window.UnifiedSmartCameraEngine.simulateBarcodeScan('QR-INV-1048')" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-purple-300 shrink-0 cursor-pointer">🔳 QR فاتورة #1048</button>
-              </div>
+              <!-- Quick Barcodes from Live Company Items -->
+              <div id="uscQuickScanPresets" class="flex gap-1 overflow-x-auto no-scrollbar text-[9.5px] font-bold"></div>
             </div>
 
             <!-- Detected Item / QR Intelligence Card + Live QR Generator -->
             <div id="barcodeDetectedCard" class="p-3 rounded-2xl bg-indigo-950/35 border border-indigo-500/40 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                  <span id="uscDetectedTypeBadge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded font-black">✓ صنف مخزني معتمد</span>
-                  <h4 id="barcodeDetectedValue" class="text-xs font-black text-white mt-0.5 truncate">سكر كنانة أبيض فاخر 50 كجم (#62810001001)</h4>
-                  <div id="uscDetectedMetaText" class="text-[10px] text-cyan-300 font-bold">السعر: $42.00 (117,600 ج.س) • المتاح بالمخزن: 240 جوال</div>
+                  <span id="uscDetectedTypeBadge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded font-black">جاهز للمسح</span>
+                  <h4 id="barcodeDetectedValue" class="text-xs font-black text-white mt-0.5 truncate">في انتظار مسح الباركود أو البحث باسم الصنف</h4>
+                  <div id="uscDetectedMetaText" class="text-[10px] text-cyan-300 font-bold">السعر: $0.00 • المتاح بالمخزن: 0</div>
                 </div>
-                <img id="uscLiveQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=90x90&data=62810001001" alt="QR" class="w-12 h-12 rounded-xl border border-slate-700 bg-white p-0.5 shrink-0" />
+                <img id="uscLiveQrImg" src="" alt="QR" class="hidden w-12 h-12 rounded-xl border border-slate-700 bg-white p-0.5 shrink-0" />
               </div>
               <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-800/80 text-[10px] font-black">
                 <button type="button" onclick="window.UnifiedSmartCameraEngine.routeItemTo('sales')" class="py-1.5 px-2 rounded-xl bg-emerald-600 text-slate-950 cursor-pointer">🛒 بيع فوري</button>
@@ -6171,14 +6112,14 @@
               <div>
                 <label class="text-[10px] font-bold text-slate-400 block mb-1">رقم الصنف القياسي (SKU / Code)</label>
                 <div class="flex gap-1">
-                  <input id="mobItemSku" type="text" placeholder="SKU-1001" class="w-full bg-slate-950 border border-indigo-500/40 rounded-xl px-2.5 py-2 text-xs font-mono font-black text-indigo-300 outline-none" />
+                  <input id="mobItemSku" type="text" placeholder="كود الصنف (تلقائي)" class="w-full bg-slate-950 border border-indigo-500/40 rounded-xl px-2.5 py-2 text-xs font-mono font-black text-indigo-300 outline-none" />
                   <button type="button" onclick="SuiteItemMaster.generateSku()" title="توليد كود جديد" class="px-2.5 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-black cursor-pointer">⚡</button>
                 </div>
               </div>
               <div>
                 <label class="text-[10px] font-bold text-slate-400 block mb-1">الباركود العالمي (Barcode)</label>
                 <div class="flex gap-1">
-                  <input id="mobItemBarcode" type="text" placeholder="6281000..." oninput="SuiteItemMaster.updateQrPreview()" class="w-full bg-slate-950 border border-cyan-500/40 rounded-xl px-2.5 py-2 text-xs font-mono font-black text-cyan-300 outline-none" />
+                  <input id="mobItemBarcode" type="text" placeholder="رقم الباركود..." oninput="SuiteItemMaster.updateQrPreview()" class="w-full bg-slate-950 border border-cyan-500/40 rounded-xl px-2.5 py-2 text-xs font-mono font-black text-cyan-300 outline-none" />
                   <button type="button" onclick="SuiteItemMaster.generateBarcode()" title="توليد باركود تلقائي" class="px-2 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-black cursor-pointer">🎲</button>
                   <button type="button" onclick="SuiteItemMaster.scanBarcodeIntoField('mobItemBarcode')" title="مسح بالكاميرا" class="px-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black cursor-pointer">📷</button>
                 </div>
@@ -6188,11 +6129,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="text-[10px] font-bold text-amber-300 block mb-1">اسم الصنف التجاري (بالعربي) *</label>
-                <input id="mobItemName" type="text" placeholder="مثال: أسمنت عطبرة بورتلاندي 50 كجم..." oninput="SuiteItemMaster.updateQrPreview()" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-xs font-black text-white outline-none focus:border-amber-400" />
+                <input id="mobItemName" type="text" placeholder="اكتب اسم الصنف هنا..." oninput="SuiteItemMaster.updateQrPreview()" class="w-full bg-slate-950 border border-amber-500/50 rounded-xl px-3 py-2 text-xs font-black text-white outline-none focus:border-amber-400" />
               </div>
               <div>
                 <label class="text-[10px] font-bold text-slate-400 block mb-1">الاسم اللاتيني / الإنجليزي (Latin Name)</label>
-                <input id="mobItemNameLatin" type="text" placeholder="e.g. Atbara Portland Cement 50kg" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 outline-none" />
+                <input id="mobItemNameLatin" type="text" placeholder="English / Latin name..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 outline-none" />
               </div>
             </div>
 
@@ -6784,18 +6725,14 @@
               <div>
                 <label class="block text-[10px] text-slate-400 font-bold mb-1">المستودع المعني بالجرد:</label>
                 <select id="adjWarehouseSelect" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-white outline-none">
-                  <option>المستودع الرئيسي (الخرطوم)</option>
-                  <option>مخزن صالة المعرض</option>
-                  <option>مخزن فرع بحري</option>
+                  <option value="">-- اختر المستودع --</option>
                 </select>
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 font-bold mb-1">الصنف المراد تسويته (مربوط بالمخزون والباركود):</label>
                 <div class="flex gap-1">
                   <select id="adjItemSelect" onchange="window.UnifiedReturnsAndInspectionEngine && UnifiedReturnsAndInspectionEngine.onDamagedItemChange(this.value)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl p-2 text-white font-bold outline-none">
-                    <option value="1" data-book="150" data-cost="45">سكر كنانة 50 كجم (الرصيد الدفتري: 150)</option>
-                    <option value="2" data-book="80" data-cost="32">دقيق سيقا فاخر 50 كجم (الرصيد الدفتري: 80)</option>
-                    <option value="3" data-book="95" data-cost="38">زيت طعام صباح 18 لتر (الرصيد الدفتري: 95)</option>
+                    <option value="">-- لا توجد أصناف مسجلة بالمنشأة --</option>
                   </select>
                   <button type="button" onclick="window.UnifiedReturnsAndInspectionEngine && UnifiedReturnsAndInspectionEngine.pickItemForDamageAdjustment()" class="px-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-black cursor-pointer">📦 اختر</button>
                 </div>
@@ -6805,15 +6742,15 @@
             <div class="grid grid-cols-3 gap-2 text-center">
               <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
                 <label class="block text-[9.5px] text-slate-400 font-bold mb-0.5">الرصيد الدفتري</label>
-                <input type="number" id="adjBookQty" value="150" readonly class="w-full bg-transparent font-bold font-mono text-sm text-slate-300 text-center outline-none" />
+                <input type="number" id="adjBookQty" value="0" readonly class="w-full bg-transparent font-bold font-mono text-sm text-slate-300 text-center outline-none" />
               </div>
               <div class="bg-slate-950 p-2 rounded-xl border border-cyan-500/40">
                 <label class="block text-[9.5px] text-cyan-300 font-bold mb-0.5">الجرد الفعلي السليم</label>
-                <input type="number" id="adjActualQty" value="144" oninput="window.UnifiedReturnsAndInspectionEngine ? UnifiedReturnsAndInspectionEngine.calcDamageVariance() : calcStockAdjustmentVariance()" class="w-full bg-transparent font-bold font-mono text-sm text-white text-center outline-none" />
+                <input type="number" id="adjActualQty" value="0" oninput="window.UnifiedReturnsAndInspectionEngine ? UnifiedReturnsAndInspectionEngine.calcDamageVariance() : calcStockAdjustmentVariance()" class="w-full bg-transparent font-bold font-mono text-sm text-white text-center outline-none" />
               </div>
               <div class="bg-rose-950/40 p-2 rounded-xl border border-rose-500/50">
                 <label class="block text-[9.5px] text-rose-300 font-bold mb-0.5">الفارق (عجز/تالف)</label>
-                <input type="text" id="adjVarianceQty" value="-6 (عجز وتالف)" readonly class="w-full bg-transparent font-bold font-mono text-xs text-rose-300 text-center outline-none" />
+                <input type="text" id="adjVarianceQty" value="0" readonly class="w-full bg-transparent font-bold font-mono text-xs text-rose-300 text-center outline-none" />
               </div>
             </div>
 
@@ -7119,7 +7056,7 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_02_v10" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_02_v11" defer></script>
   
   <!-- ============================================================================ -->
   <!-- 🏛️ الدستور الأول لنسخة الجوال (1 من 10): البوابة المزدوجة، الواجهة العالمية  -->
@@ -8508,9 +8445,9 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v10" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v11" defer></script>
   <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v10" defer></script>
+  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v11" defer></script>
 <script src="js/magaies-smart-guide.js" defer></script>
 <script src="js/auto-charts-domains-2027.js?v=2027_d1" defer></script>
 <script src="js/auto-charts.js?v=2027_d1" defer></script>

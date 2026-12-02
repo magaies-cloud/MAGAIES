@@ -33,7 +33,7 @@ if (function_exists('mg_cyber_emit_headers')) mg_cyber_emit_headers();
 $reqMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($reqMethod === 'OPTIONS') exit(0);
 
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 

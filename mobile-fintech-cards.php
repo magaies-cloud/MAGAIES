@@ -162,6 +162,6 @@ try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventLi
 load();
 </script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v2" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v11" defer></script>
 </body>
 </html>

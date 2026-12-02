@@ -45,14 +45,14 @@
     if (!el) {
       el = document.createElement('div');
       el.id = 'mgAi2027Toast';
-      el.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:999999;padding:10px 18px;border-radius:14px;font-weight:900;font-size:12px;color:#fff;box-shadow:0 10px 28px rgba(0,0,0,.45);transition:opacity .25s;max-width:92vw;text-align:center;direction:rtl';
+      el.style.cssText = 'position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:999999;padding:6px 14px;border-radius:999px;font-weight:900;font-size:11px;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .2s;max-width:88vw;text-align:center;direction:rtl;pointer-events:none;border:1.5px solid #38bdf8';
       document.body.appendChild(el);
     }
-    el.style.background = isErr ? '#dc2626' : '#059669';
+    el.style.background = isErr ? '#dc2626' : '#0f172a';
     el.textContent = msg;
     el.style.opacity = '1';
     clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.opacity = '0'; }, 3400);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
   }
   function fmt(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
@@ -962,7 +962,7 @@
     // 1-Tap Direct Sequential Switch: UI 1 (classic) -> UI 2 (zen_global) -> UI 3 (rail-pro) -> UI 4 (fintech) -> UI 1
     const cur = document.documentElement.getAttribute('data-mobile-layout') || 'classic';
     if (cur === 'classic') {
-      applyMobileLayoutMode('zen_global', true);
+      applyMobileLayoutMode('zen_global', false);
     } else {
       window.location.href = 'mobile-rail-pro.php';
     }
@@ -1112,7 +1112,6 @@
         const now = Date.now();
         if (now - lastBackAt > 2000) {
           lastBackAt = now;
-          toast('↩️ اضغط رجوع مرة أخرى خلال ثانيتين للخروج من التطبيق');
           try { history.pushState({ mgSentinel: true }, '', window.location.href); } catch (e) {}
         }
       });
