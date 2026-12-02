@@ -5,11 +5,7 @@
 // ════════════════════════════════════════
 //  MOCK DATA (Should be unified with master-data later)
 // ════════════════════════════════════════
-const COST_CENTERS = [
-    { id:'cc-001', name:'الفرع الرئيسي' },
-    { id:'cc-002', name:'فرع بحري' },
-    { id:'cc-003', name:'فرع أمدرمان' },
-];
+const COST_CENTERS = [];
 
 let ACCOUNTS = [];
 

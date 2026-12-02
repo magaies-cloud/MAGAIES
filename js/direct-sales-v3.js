@@ -113,11 +113,7 @@ if (!WAREHOUSES || WAREHOUSES.length === 0) {
     WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
 }
 
-const COST_CENTERS = [
-    { id:'cc-001', name:'الفرع الرئيسي' },
-    { id:'cc-002', name:'فرع بحري' },
-    { id:'cc-003', name:'فرع أمدرمان' },
-];
+const COST_CENTERS = [];
 
 let CUSTOMERS = [
     { id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' },

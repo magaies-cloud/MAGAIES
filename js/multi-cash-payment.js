@@ -2783,11 +2783,12 @@ function buildCostCentersArray() {
     if (!Array.isArray(localCC)) localCC = Object.values(localCC);
 
     const map = new Map();
-    const defaults = [
+    const isT12Cc = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+    const defaults = isT12Cc ? [
         { id: 'cc-main', name: 'الفرع الرئيسي / الإدارة العامة', tag: 'فرع' },
         { id: 'cc-bahri', name: 'فرع بحري', tag: 'فرع' },
         { id: 'cc-omdurman', name: 'فرع أمدرمان', tag: 'فرع' }
-    ];
+    ] : [];
 
     [...defaults, ...localCC, ...serverCC].forEach(item => {
         if (!item || item.deleted) return;

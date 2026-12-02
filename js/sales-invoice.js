@@ -20,15 +20,11 @@ window.getAllSalesInvoices = function() {
 // ════════════════════════════════════════
 
 let WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
-if (!WAREHOUSES || WAREHOUSES.length === 0) {
+if ((!WAREHOUSES || WAREHOUSES.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
     WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
 }
 
-const COST_CENTERS = [
-    { id:'cc-001', name:'الفرع الرئيسي' },
-    { id:'cc-002', name:'فرع بحري' },
-    { id:'cc-003', name:'فرع أمدرمان' },
-];
+const COST_CENTERS = [];
 
 let CUSTOMERS = [
     { id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' },
