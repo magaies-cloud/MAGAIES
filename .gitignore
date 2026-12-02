@@ -69,3 +69,7 @@ cloudflared.exe
 *.bak*
 *.vbs
 backups/pre_*
+# ── Strict Sovereign DB Isolation (Never push data dumps; keep schema.sql DDL only) ──
+*.sql
+!database/schema.sql
+!database/migrations/*.sql
