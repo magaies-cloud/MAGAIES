@@ -62,7 +62,7 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:Cairo,Tajawal,
 <div class="app">
   <!-- Right Executive Vertical Rail -->
   <aside class="rail" aria-label="الشريط الجانبي">
-    <div class="rail-logo" onclick="openSwitcher()" title="تبديل مدرسة الواجهة"><img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة"></div>
+    <div class="rail-logo" onclick="window.location.href='mobile-fintech-cards.php'" title="الانتقال للواجهة 4"><img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة"></div>
     <button class="rail-btn active" data-sec="home" onclick="go('home')"><span class="ic">🍩</span><span>نظرة عامة</span></button>
     <button class="rail-btn" data-sec="aging" onclick="go('aging')"><span class="ic">🔻</span><span>الديون</span></button>
     <button class="rail-btn" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks')"><span class="ic">🛡️</span><span>المخاطر</span></button>

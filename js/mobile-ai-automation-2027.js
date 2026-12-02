@@ -959,23 +959,13 @@
   }
   window.applyMobileLayoutMode = applyMobileLayoutMode;
   window.toggleMobileLayoutMode = function () {
-    let m = document.getElementById('mgFourUiPicker');
-    if (!m) {
-      m = document.createElement('div'); m.id = 'mgFourUiPicker';
-      m.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.82);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif';
-      m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
-      document.body.appendChild(m);
-    }
+    // 1-Tap Direct Sequential Switch: UI 1 (classic) -> UI 2 (zen_global) -> UI 3 (rail-pro) -> UI 4 (fintech) -> UI 1
     const cur = document.documentElement.getAttribute('data-mobile-layout') || 'classic';
-    const opt = (ic, t, sub, active, act) => `<button type="button" onclick="${act}" style="width:100%;text-align:right;padding:11px 12px;border-radius:14px;border:2.5px solid ${active ? '#10b981' : 'rgba(148,163,184,.35)'};background:var(--ml-surface-2,#15213a);color:var(--ml-text,#fff);display:flex;align-items:center;gap:10px;cursor:pointer"><span style="font-size:22px">${ic}</span><div style="flex:1"><div style="font-size:13px;font-weight:900">${t}${active ? ' ✅' : ''}</div><div style="font-size:10.5px;opacity:.78;font-weight:700">${sub}</div></div></button>`;
-    m.innerHTML = `<div style="width:100%;max-width:390px;background:var(--ml-surface,#0b1222);color:var(--ml-text,#fff);border:2.5px solid #38bdf8;border-radius:22px;padding:15px;display:grid;gap:9px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14.5px">✨ اختر واجهة الجوال (4 مدارس عالمية)</b><button type="button" onclick="document.getElementById('mgFourUiPicker').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button></div>
-      ${opt('🏛️', '1. الواجهة الكلاسيكية الشاملة', 'كافة النماذج والأدوات المحاسبية الكاملة', cur === 'classic', "window.applyMobileLayoutMode('classic',true);document.getElementById('mgFourUiPicker').style.display='none';")}
-      ${opt('✨', '2. الواجهة العالمية المبسّطة', 'بطاقات كبيرة 2×3 بصفر تشتت للعمليات اليومية', cur === 'zen_global', "window.applyMobileLayoutMode('zen_global',true);document.getElementById('mgFourUiPicker').style.display='none';")}
-      ${opt('🧭', '3. واجهة الشريط الجانبي التنفيذي', 'مدرسة مستقلة — شريط جانبي + رسوم بصرية + أستاذ عام', false, "window.location.href='mobile-rail-pro.php';")}
-      ${opt('💳', '4. واجهة البطاقات البنكية (Fintech)', 'مدرسة مستقلة — بطاقة سيولة 3D + أزرار دائرية + حركات بنكية', false, "window.location.href='mobile-fintech-cards.php';")}
-    </div>`;
-    m.style.display = 'flex';
+    if (cur === 'classic') {
+      applyMobileLayoutMode('zen_global', true);
+    } else {
+      window.location.href = 'mobile-rail-pro.php';
+    }
   };
 
   // ── Restore Missing Engines (Smart Camera, Offline Queue, Unified General Ledger) + Top Bar Reliability + Back Guard + Lightweight Visual Reports ──

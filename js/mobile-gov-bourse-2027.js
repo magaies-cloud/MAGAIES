@@ -170,20 +170,21 @@
     if (document.getElementById('mgMobBourseCss')) return;
     const s = document.createElement('style'); s.id = 'mgMobBourseCss';
     s.textContent = `
-      #mgMobileBourseWrap{width:100%;display:flex;align-items:center;gap:6px;padding:4px 8px;background:linear-gradient(90deg,#041326,#062c2b,#041326);border-bottom:1.8px solid rgba(16,185,129,.55);color:#ecfdf5;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
-      #mgMobileBourseWrap .mb-badge{background:linear-gradient(135deg,#059669,#0284c7);color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:3px}
-      #mgMobileBourseWrap .mb-track{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-      #mgMobileBourseWrap .mb-run{display:inline-flex;gap:18px;align-items:center;animation:mgBourseMarquee var(--mb-spd,26s) linear infinite !important}
-      #mgMobileBourseWrap:hover .mb-run,#mgMobileBourseWrap:active .mb-run{animation-play-state:paused !important}
-      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);padding:2px 8px;border-radius:999px;border:1px solid rgba(52,211,153,.35)}
-      #mgMobileBourseWrap .mb-hide{border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fde047;border-radius:8px;padding:2px 6px;font-size:10px;font-weight:900;cursor:pointer;flex-shrink:0}
-      #mgMobileBourseToggleMini{position:fixed;bottom:76px;left:10px;z-index:45;padding:6px 10px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
-      #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font-size:10.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
-      #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:20px;height:20px;padding:0 5px;border-radius:999px;font-size:10.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
-      @keyframes mgBourseMarquee{0%{transform:translateX(-15%)}100%{transform:translateX(85%)}}
-      html[data-theme-mode="light"] #mgMobileBourseWrap,html[data-mode="light"] #mgMobileBourseWrap{background:linear-gradient(90deg,#ecfdf5,#fffbeb,#eff6ff)!important;color:#020617!important;border-bottom:2.5px solid #047857!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-item,html[data-mode="light"] #mgMobileBourseWrap .mb-item{background:#ffffff!important;color:#020617!important;border:1.8px solid #047857!important}
-      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-hide,html[data-mode="light"] #mgMobileBourseWrap .mb-hide{background:#0f172a!important;color:#fff!important}
+      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:10.5px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
+      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:2px 0;min-height:22px;cursor:pointer}
+      #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.45)}
+      #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1.5px solid rgba(52,211,153,.55)}
+      #mgMobileBourseWrap .mb-run{display:inline-flex;gap:16px;align-items:center;padding-inline:8px;animation:mgBourseMarquee var(--mb-spd,26s) linear infinite !important}
+      #mgMobileBourseWrap .mb-strip-green .mb-run{animation-duration:calc(var(--mb-spd,26s) * 1.08) !important}
+      #mgMobileBourseWrap .mb-strip:hover .mb-run,#mgMobileBourseWrap .mb-strip:active .mb-run{animation-play-state:paused !important}
+      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.22);padding:1px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.28);text-decoration:none;color:inherit}
+      #mgMobileBourseToggleMini{position:fixed;bottom:62px;left:10px;z-index:45;padding:5px 9px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
+      #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+      #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+      @keyframes mgBourseMarquee{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-red,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#fef2f2,#fee2e2,#fef2f2)!important;color:#7f1d1d!important;border-bottom:1.5px solid #dc2626!important}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-strip-green,html[data-mode="light"] #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#ecfdf5,#d1fae5,#ecfdf5)!important;color:#064e3b!important;border-bottom:1.8px solid #059669!important}
+      html[data-theme-mode="light"] #mgMobileBourseWrap .mb-item,html[data-mode="light"] #mgMobileBourseWrap .mb-item{background:#ffffff!important;color:#020617!important;border:1.5px solid currentColor!important}
     `;
     document.head.appendChild(s);
   }
@@ -199,11 +200,11 @@
     const offItems = st.bourseItems.filter(it => !reqItems.includes(it));
     const reqCount = reqItems.length;
     const offCount = offItems.length;
-    // Sync Row-2 Bourse Header Button live dual badges (Red Requests + Green Offers) if present!
+    // Sync Row-2 Bourse Header Button live dual circles (Right Red + Left Green — ALWAYS visible!)
     const r2Req = document.getElementById('row2BourseReqCnt');
     const r2Off = document.getElementById('row2BourseOffCnt');
-    if (r2Req) { r2Req.textContent = String(reqCount); r2Req.style.display = reqCount > 0 ? 'inline-flex' : 'none'; }
-    if (r2Off) { r2Off.textContent = String(offCount); r2Off.style.display = offCount > 0 ? 'inline-flex' : 'none'; }
+    if (r2Req) { r2Req.textContent = String(reqCount); r2Req.style.display = 'inline-flex'; }
+    if (r2Off) { r2Off.textContent = String(offCount); r2Off.style.display = 'inline-flex'; }
     const hasRow2Btn = !!document.getElementById('row2BourseHeaderBtn');
     let mini = document.getElementById('mgMobileBourseToggleMini');
     if (!mini && !hasRow2Btn) {
@@ -235,28 +236,28 @@
     }
     bar.style.setProperty('--mb-spd', st.bourseSpeedSec + 's');
     bar.style.display = 'flex';
-    const filteredList = st.bourseFilter === 'offer' ? offItems : (st.bourseFilter === 'order' ? reqItems : st.bourseItems);
-    const items = filteredList.length ? filteredList : [
-      { id: 'info', type: 'offer', sender_name: 'بورصة السيطرة', text: 'أرسل عرضك أو طلبك عبر واتساب البورصة ليظهر لحظياً', phone: '201550886559', deal_code: '0' }
-    ];
-    const htmlItems = items.slice(0, 14).map((it, idx) => {
-      const isReq = (it.type || '') === 'order';
-      const bg = isReq ? 'rgba(220,38,38,.25)' : 'rgba(5,150,105,.25)';
-      const bc = isReq ? '#f87171' : '#34d399';
-      const tag = isReq ? '🔴 طلب' : '🟢 عرض';
-      const txt = String(it.text || it.item_name || it.title || 'عرض تجاري').replace(/</g, '&lt;');
-      const nm = String(it.sender_name || '').replace(/</g, '&lt;');
-      const waNum = (it.privacy === 'masked' || !it.phone) ? '201550886559' : String(it.phone).replace(/\D/g, '');
-      const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً ${it.sender_name || ''}، بخصوص إعلانك في بورصة السيطرة (#${it.deal_code || ''}): ${it.text || ''}`);
-      return `<a class="mb-item" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit;background:${bg};border-color:${bc};cursor:pointer" title="اضغط لفتح محادثة واتساب مباشرة">${tag} <b>${nm}</b>: ${txt}</a>`;
-    }).join('');
-    bar.innerHTML = `<button type="button" class="mb-badge" id="mgBourseOpenDrawerBtn" style="border:none;cursor:pointer">🏛️ البورصة <span style="background:#dc2626;padding:0 4px;border-radius:99px">${reqCount}</span><span style="background:#059669;padding:0 4px;border-radius:99px">${offCount}</span></button><div class="mb-track"><div class="mb-run">${htmlItems}</div></div><button type="button" class="mb-hide" title="إخفاء الشريط">✕</button>`;
-    bar.querySelector('#mgBourseOpenDrawerBtn').onclick = () => openBourseControlDrawer();
-    bar.querySelector('.mb-hide').onclick = () => {
-      st.userHideBourse = true;
-      localStorage.setItem(LS_BOURSE_USER_HIDE, '1');
-      renderBourseBar();
+    const buildStripHtml = (list, isReqStrip) => {
+      const src = list.length ? list : [{
+        id: isReqStrip ? 'info-req' : 'info-off',
+        type: isReqStrip ? 'order' : 'offer',
+        sender_name: isReqStrip ? 'شريط الطلب' : 'شريط العرض',
+        text: isReqStrip ? 'أرسل طلبك عبر واتساب البورصة ليظهر فوراً للجميع' : 'أرسل عرضك عبر واتساب البورصة ليظهر فوراً للجميع',
+        phone: '201550886559', deal_code: '0'
+      }];
+      return src.slice(0, 14).map((it) => {
+        const tag = isReqStrip ? '🔴 طلب' : '🟢 عرض';
+        const txt = String(it.text || it.item_name || it.title || '').replace(/</g, '&lt;');
+        const nm = String(it.sender_name || '').replace(/</g, '&lt;');
+        const waNum = (it.privacy === 'masked' || !it.phone) ? '201550886559' : String(it.phone).replace(/\D/g, '');
+        const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً ${it.sender_name || ''}، بخصوص إعلانك في بورصة السيطرة (#${it.deal_code || ''}): ${it.text || ''}`);
+        return `<a class="mb-item" href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${tag} <b>${nm}</b>: ${txt}</a>`;
+      }).join('');
     };
+    const redStripHtml = buildStripHtml(reqItems, true);
+    const greenStripHtml = buildStripHtml(offItems, false);
+    bar.innerHTML = `<div class="mb-strip mb-strip-red" id="mgBourseStripRed" title="شريط الطلبات — اضغط لفتح البورصة"><div class="mb-run">${redStripHtml}</div></div><div class="mb-strip mb-strip-green" id="mgBourseStripGreen" title="شريط العروض — اضغط لفتح البورصة"><div class="mb-run">${greenStripHtml}</div></div>`;
+    bar.querySelector('#mgBourseStripRed').onclick = () => openBourseControlDrawer();
+    bar.querySelector('#mgBourseStripGreen').onclick = () => openBourseControlDrawer();
   }
 
   function openBourseControlDrawer() {

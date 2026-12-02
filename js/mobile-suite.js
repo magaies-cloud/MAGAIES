@@ -6960,7 +6960,7 @@ window.SuiteSalesPOS = {
       },
 
       parkCurrentInvoice() {
-        const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || this.selectedSupplier?.name || 'مطاحن الخرطوم للغلال';
+        const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || this.selectedSupplier?.name || '';
         const wh = document.getElementById('purchaseWarehouseInput')?.value?.trim() || this.selectedWarehouse || 'المستودع الرئيسي';
         const cc = this.selectedCostCenter || 'المركز الرئيسي';
         const itemName = document.getElementById('purItemSearchInput')?.value?.trim() || '';
@@ -7211,7 +7211,7 @@ window.SuiteSalesPOS = {
       },
 
       shareInvoice() {
-        const supp = document.getElementById('purchaseSupplierInput')?.value || (this.selectedSupplier?.name) || 'مطاحن الخرطوم للغلال';
+        const supp = document.getElementById('purchaseSupplierInput')?.value || (this.selectedSupplier?.name) || '';
         const purNo = document.getElementById('opPurchaseNoPill')?.innerText || 'P-000';
         const date = document.getElementById('purInvoiceDate')?.value || new Date().toISOString().split('T')[0];
         const gt = document.getElementById('suitePurGrandTotalDisplay')?.innerText || '0.00 SDG';
@@ -7237,7 +7237,7 @@ window.SuiteSalesPOS = {
 
       printInvoice() {
         const purNo = document.getElementById('opPurchaseNoPill')?.innerText || 'PUR-PRINT';
-        const supp = this.selectedSupplier?.name || document.getElementById('purchaseSupplierInput')?.value || 'مطاحن الخرطوم للغلال';
+        const supp = this.selectedSupplier?.name || document.getElementById('purchaseSupplierInput')?.value || '';
         const date = document.getElementById('purInvoiceDate')?.value || new Date().toISOString().split('T')[0];
         const payMethod = document.getElementById('purchasePayMethodSelect')?.value || 'نقداً';
 
@@ -7344,7 +7344,7 @@ window.SuiteSalesPOS = {
       },
 
       printSupplierStatement() {
-        const supp = document.getElementById('purchaseSupplierInput')?.value || (this.selectedSupplier?.name) || 'مطاحن الخرطوم للغلال';
+        const supp = document.getElementById('purchaseSupplierInput')?.value || (this.selectedSupplier?.name) || '';
         if (typeof triggerStatementForAccount === 'function' && supp) {
           triggerStatementForAccount(supp, 'مورد', '$0.00', '0.00 SDG');
         } else if (typeof openModal === 'function') {
@@ -7356,7 +7356,7 @@ window.SuiteSalesPOS = {
 
       printGRN() {
         const purNo = document.getElementById('opPurchaseNoPill')?.innerText || 'GRN-PRINT';
-        const supp = this.selectedSupplier?.name || document.getElementById('purchaseSupplierInput')?.value || 'مطاحن الخرطوم للغلال';
+        const supp = this.selectedSupplier?.name || document.getElementById('purchaseSupplierInput')?.value || '';
         const date = document.getElementById('purInvoiceDate')?.value || new Date().toISOString().split('T')[0];
 
         const items = this.cart.length > 0 ? this.cart : [{
@@ -7855,7 +7855,7 @@ window.SuiteSalesPOS = {
           su.name === rawSuppIdOrName ||
           String(su.id) === String(inv.supplierId || inv.supplier || inv.customer || '')
         );
-        const suppName = matchedSupp ? matchedSupp.name : (inv.supplierName || inv.vendorName || inv.customerName || (typeof inv.supplier === 'string' && !inv.supplier.startsWith('vend-') ? inv.supplier : '') || 'مطاحن الخرطوم للغلال');
+        const suppName = matchedSupp ? matchedSupp.name : (inv.supplierName || inv.vendorName || inv.customerName || (typeof inv.supplier === 'string' && !inv.supplier.startsWith('vend-') ? inv.supplier : '') || '');
         const s = matchedSupp || {
           name: suppName,
           phone: inv.supplierPhone || '',
@@ -9418,7 +9418,7 @@ async function commitOpSales(andPay = false) {
       }
 
       const purNo = document.getElementById('opPurchaseNoPill')?.innerText?.trim() || (window.SuitePurchasePOS ? SuitePurchasePOS.generateNewInvoiceNo() : ('P26100001'));
-      const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || 'مطاحن الخرطوم للغلال';
+      const supp = document.getElementById('purchaseSupplierInput')?.value?.trim() || '';
       const payM = document.getElementById('purchasePayMethodSelect')?.value || 'cash';
       const wh = document.getElementById('purchaseWarehouseInput')?.value?.trim() || document.getElementById('purchaseWarehouseSelect')?.value || (window.SuitePurchasePOS ? SuitePurchasePOS.selectedWarehouse : 'المستودع الرئيسي');
       const costCenter = (window.SuitePurchasePOS && SuitePurchasePOS.selectedCostCenter) ? SuitePurchasePOS.selectedCostCenter : 'المركز الرئيسي';
@@ -10902,7 +10902,7 @@ async function commitOpSales(andPay = false) {
       if (modalId === 'modalTodayChecks') {
         modalId = 'modalChecks';
         if (typeof showFloatingToast === 'function') {
-          setTimeout(() => showFloatingToast('🧾 شيك مستحق اليوم: شيك #10892 بقيمة $3,500 (شركة النيلين)'), 120);
+          // Zero-demo policy: no hardcoded cheque toast
         }
       } else if (modalId === 'modalThemePaletteDrawer') {
         const drawer = document.getElementById('suiteQuickThemeDrawer');
@@ -14511,10 +14511,7 @@ async function commitOpSales(andPay = false) {
       getAvailableItems() {
         const items = window.SuiteItemMaster ? window.SuiteItemMaster.getStoredItems() : [];
         if (items.length > 0) return items;
-        return [
-          { id: 'SKU-1001', name: 'أسمنت عطبرة بورتلاندي 50 كجم', sellingPrice: 185000, baseUnit: 'طن' },
-          { id: 'SKU-1002', name: 'سيخ تسليح 16 مم الأسعد', sellingPrice: 920000, baseUnit: 'طن' }
-        ];
+        return [];
       },
 
       addLine() {

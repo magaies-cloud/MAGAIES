@@ -183,10 +183,10 @@
   <link rel="stylesheet" href="css/mobile-constitutions.css?v=2026_11_04_fw0ms">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_01_v5">
-    <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var lm=localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic';document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_02_v10">
+    <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-2 md:p-6 flex flex-col justify-start items-center">
+<body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
 
   <!-- Desktop Switcher Banner for Laptop / PC users -->
   <div class="desktop-preview-banner">
@@ -198,7 +198,7 @@
   </div>
 
   <!-- Mobile Frame Container -->
-  <div class="mobile-app-wrapper w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-[40px] shadow-2xl overflow-hidden relative flex flex-col min-h-screen max-h-screen">
+  <div class="mobile-app-wrapper w-full max-w-md mx-auto bg-slate-900 border-0 md:border md:border-slate-800 rounded-none md:rounded-[40px] shadow-2xl overflow-hidden relative flex flex-col min-h-screen max-h-screen">
     
     <!-- TOP PHONE HARDWARE NOTCH -->
     <div class="mock-status-bar hidden pt-2 px-5 pb-1.5 flex justify-between items-center text-xs text-slate-400 border-b border-slate-800/40 bg-slate-900 shrink-0">
@@ -392,8 +392,8 @@
 
         <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: عروض (أخضر) وطلبات (أحمر) + إخفاء/إظهار الشريط + بلاغات وحظر">
           <span style="font-size:17px;line-height:1">🏛️</span>
-          <span id="row2BourseReqCnt" style="display:none;position:absolute;top:-6px;right:-4px;background:#dc2626;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
-          <span id="row2BourseOffCnt" style="display:none;position:absolute;top:-6px;left:-4px;background:#059669;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
+          <span id="row2BourseReqCnt" style="display:inline-flex;position:absolute;top:-5px;right:-4px;background:#dc2626;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
+          <span id="row2BourseOffCnt" style="display:inline-flex;position:absolute;top:-5px;left:-4px;background:#059669;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
         </button>
 
         <button id="headerPwaInstallBtn" onclick="handlePwaInstallClick(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-cyan flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="تثبيت أيقونة التطبيق على شاشة الجوال">
@@ -438,12 +438,12 @@
           <div class="grid grid-cols-2 gap-2.5 text-center">
             <div onclick="openModal('modalSafes')" class="p-3.5 rounded-2xl bg-slate-900/95 border border-amber-500/40 cursor-pointer active:scale-95 transition">
               <span class="text-xs font-bold text-slate-300 block mb-1">💰 السيولة الجاهزة الآن</span>
-              <span class="text-2xl font-black text-amber-400 font-mono block privacy-mask" data-original="$86,150" data-star="••••••">$86,150</span>
+              <span class="text-2xl font-black text-amber-400 font-mono block privacy-mask" data-original="$0" data-star="••••••">$0</span>
               <span class="text-[10px] text-slate-400 block mt-0.5">خزن + بنوك جاهزة</span>
             </div>
             <div onclick="speakExecutiveSummaryNow()" class="p-3.5 rounded-2xl bg-slate-900/95 border border-emerald-500/40 cursor-pointer active:scale-95 transition">
               <span class="text-xs font-bold text-slate-300 block mb-1">📈 صافي ربح اليوم</span>
-              <span class="text-2xl font-black text-emerald-400 font-mono block privacy-mask" data-original="+$3,120" data-star="••••••">+$3,120</span>
+              <span class="text-2xl font-black text-emerald-400 font-mono block privacy-mask" data-original="$0" data-star="••••••">$0</span>
               <span class="text-[10px] text-emerald-300 font-bold block mt-0.5">🔊 المس للاستماع صوتياً</span>
             </div>
           </div>
@@ -620,7 +620,7 @@
                 <div class="text-right">
                   <div class="flex items-center gap-1.5">
                     <span class="text-xs font-black text-white">مركز اعتمادات المدير الفوري</span>
-                    <span id="execApprovalCountBadge" class="text-[10px] font-mono font-black bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded-full animate-pulse">3 معلق</span>
+                    <span id="execApprovalCountBadge" class="text-[10px] font-mono font-black bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded-full animate-pulse">0 معلق</span>
                   </div>
                   <span class="text-[10px] text-slate-400 block">تجاوز ائتمان • خصم خاص • تسوية مخزن (بضغطة واحدة)</span>
                 </div>
@@ -779,11 +779,11 @@
                 <span id="wfNetDeltaPill" class="text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40">صافي اليوم: +$7,770</span>
               </div>
               <p id="wfClosingBreakdownText" class="text-[9.5px] text-slate-300 font-bold truncate mt-0.5">
-                💵 الدرج: $12,450 • 🔐 الخزنة: $34,200 • 🏦 البنوك: $39,500
+                💵 الدرج: $0 • 🔐 الخزنة: $0 • 🏦 البنوك: $0
               </p>
             </div>
             <div class="text-left shrink-0">
-              <span id="wfClosingBalanceVal" class="text-sm font-black font-mono text-emerald-400 block privacy-mask" data-original="$86,150" data-star="••••••">$86,150</span>
+              <span id="wfClosingBalanceVal" class="text-sm font-black font-mono text-emerald-400 block privacy-mask" data-original="$0" data-star="••••••">$0</span>
               <button type="button" onclick="window.UnifiedExecutivePulseEngine && window.UnifiedExecutivePulseEngine.toggleDetailsDrawer(true)" class="text-[8.5px] font-black text-cyan-300 hover:underline cursor-pointer">مطابقة الجرد ‹</button>
             </div>
           </div>
@@ -799,7 +799,7 @@
                 <span class="text-[10px] font-black text-cyan-300">📥 المحصّل الفعلي اليوم</span>
                 <span class="text-[9px] bg-cyan-500/15 text-cyan-300 px-1.5 py-0.5 rounded-md font-bold">نقد + بنك</span>
               </div>
-              <p id="unifiedPulseCollectedVal" class="text-lg font-black text-white font-mono my-1 privacy-mask" data-original="$18,920" data-star="••••••">$18,920</p>
+              <p id="unifiedPulseCollectedVal" class="text-lg font-black text-white font-mono my-1 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
                 <span class="text-[9px] text-slate-400 font-bold">نقد: $9.4K | بنك: $9.5K</span>
                 <button type="button" onclick="openOperationalForm('receipt')" class="text-[9.5px] font-black text-emerald-400 hover:underline cursor-pointer">+ سند قبض ‹</button>
@@ -812,7 +812,7 @@
                 <span class="text-[10px] font-black text-amber-300">📤 المدفوع والمصروف</span>
                 <span class="text-[9px] bg-amber-500/15 text-amber-300 px-1.5 py-0.5 rounded-md font-bold">موردين + مصاريف</span>
               </div>
-              <p id="unifiedPulsePaidVal" class="text-lg font-black text-white font-mono my-1 privacy-mask" data-original="$11,150" data-star="••••••">$11,150</p>
+              <p id="unifiedPulsePaidVal" class="text-lg font-black text-white font-mono my-1 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
                 <span class="text-[9px] text-slate-400 font-bold">موردين: $9.8K | مصروف: $1.3K</span>
                 <button type="button" onclick="openOperationalForm('payment')" class="text-[9.5px] font-black text-amber-400 hover:underline cursor-pointer">+ سند صرف ‹</button>
@@ -825,7 +825,7 @@
                 <span class="text-[10px] font-black text-indigo-300">🔄 صافي التدفق النقدي</span>
                 <span class="text-[9px] bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded-md font-bold">فائض إيجابي ✓</span>
               </div>
-              <p id="unifiedPulseNetFlowVal" class="text-lg font-black text-emerald-400 font-mono my-1 privacy-mask" data-original="+$7,770" data-star="••••••">+$7,770</p>
+              <p id="unifiedPulseNetFlowVal" class="text-lg font-black text-emerald-400 font-mono my-1 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
                 <span class="text-[9px] text-slate-400 font-bold">الداخل ناقص الخارج</span>
                 <button type="button" onclick="openModal('modalTodayTransactions')" class="text-[9.5px] font-black text-indigo-300 hover:underline cursor-pointer">حركة اليوم ‹</button>
@@ -838,7 +838,7 @@
                 <span class="text-[10px] font-black text-rose-300">⚠️ الديون المستحقة لنا</span>
                 <span class="text-[9px] bg-rose-500/15 text-rose-300 px-1.5 py-0.5 rounded-md font-bold">5 متأخرين</span>
               </div>
-              <p id="unifiedPulseDebtVal" class="text-lg font-black text-rose-400 font-mono my-1 privacy-mask" data-original="$43,600" data-star="••••••">$43,600</p>
+              <p id="unifiedPulseDebtVal" class="text-lg font-black text-rose-400 font-mono my-1 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
                 <span class="text-[9px] text-slate-400 font-bold">أعمار الديون الذكية</span>
                 <button type="button" onclick="openModal('modalDebtors')" class="text-[9.5px] font-black text-rose-300 hover:underline cursor-pointer">تحصيل فوري ‹</button>
@@ -849,7 +849,7 @@
           <!-- ب) توزيع محافظ السيولة الأربعة (الدرج • الخزنة • البنوك • الشيكات) -->
           <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-[11px] font-black text-cyan-300">🏦 توزيع أوعية السيولة الجاهزة ($86,150) + الشيكات</span>
+              <span class="text-[11px] font-black text-cyan-300">🏦 توزيع أوعية السيولة الجاهزة ($0) + الشيكات</span>
               <button type="button" onclick="openOperationalForm('transfer')" class="text-[10px] font-black text-cyan-300 bg-cyan-500/15 px-2.5 py-1 rounded-lg border border-cyan-500/30 cursor-pointer">🔄 تحويل سيولة</button>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -858,28 +858,28 @@
                   <span class="text-[10px] font-bold text-slate-300">💵 الدرج النقدي</span>
                   <span class="text-[9px] text-emerald-400 font-bold">14.5%</span>
                 </div>
-                <p id="unifiedCashDrawerVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$12,450" data-star="••••••">$12,450</p>
+                <p id="unifiedCashDrawerVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('modalSafes')" class="card-glass rounded-xl p-2.5 border border-cyan-500/20 cursor-pointer hover:border-cyan-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">🔐 الخزنة الرئيسية</span>
                   <span class="text-[9px] text-cyan-400 font-bold">39.7%</span>
                 </div>
-                <p id="unifiedMainSafeVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$34,200" data-star="••••••">$34,200</p>
+                <p id="unifiedMainSafeVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('modalBanks')" class="card-glass rounded-xl p-2.5 border border-blue-500/20 cursor-pointer hover:border-blue-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">🏦 الحسابات البنكية (3)</span>
                   <span class="text-[9px] text-blue-400 font-bold">45.8%</span>
                 </div>
-                <p id="unifiedBanksTotalVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$39,500" data-star="••••••">$39,500</p>
+                <p id="unifiedBanksTotalVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('mgChequeAndBankGuardModal')" class="card-glass rounded-xl p-2.5 border border-amber-500/20 cursor-pointer hover:border-amber-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">📑 شيكات برسم التحصيل</span>
                   <span class="text-[9px] text-amber-400 font-bold">4 شيكات</span>
                 </div>
-                <p id="unifiedChequesTotalVal" class="text-sm font-black text-amber-400 font-mono mt-0.5 privacy-mask" data-original="$18,900" data-star="••••••">$18,900</p>
+                <p id="unifiedChequesTotalVal" class="text-sm font-black text-amber-400 font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
             </div>
           </div>
@@ -900,7 +900,7 @@
             <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60">
               <span class="text-xs font-bold text-slate-300 block mb-1">المبيعات الشهرية</span>
               <div class="text-base font-black text-cyan-300">
-                <span class="privacy-mask" data-original="$340,900" data-star="•••••••">$340,900</span>
+                <span class="privacy-mask" data-original="$0" data-star="•••••••">$0</span>
               </div>
               <div class="text-[11px] text-emerald-400 font-bold mt-1.5 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
@@ -911,7 +911,7 @@
             <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60">
               <span class="text-xs font-bold text-slate-300 block mb-1">المشتريات الشهرية</span>
               <div class="text-base font-black text-amber-300">
-                <span class="privacy-mask" data-original="$215,600" data-star="•••••••">$215,600</span>
+                <span class="privacy-mask" data-original="$0" data-star="•••••••">$0</span>
               </div>
               <div class="text-[11px] text-rose-400 font-bold mt-1.5 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
@@ -922,7 +922,7 @@
             <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60">
               <span class="text-xs font-bold text-slate-300 block mb-1">مديونية العملاء الحقيقية</span>
               <div id="dashReceivablesAmt" class="text-base font-black text-purple-300 font-mono">
-                <span class="privacy-mask" data-original="$45,800" data-star="••••••">$45,800</span>
+                <span class="privacy-mask" data-original="$0" data-star="••••••">$0</span>
               </div>
               <div class="text-[11px] text-rose-400 mt-1 flex items-center gap-1 font-semibold">
                 <span>أرصدة مدينة مسجلة بالقاعدة</span>
@@ -932,7 +932,7 @@
             <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60">
               <span class="text-xs font-bold text-slate-300 block mb-1">مستحقات الموردين الحقيقية</span>
               <div id="dashPayablesAmt" class="text-base font-black text-rose-300 font-mono">
-                <span class="privacy-mask" data-original="$32,150" data-star="••••••">$32,150</span>
+                <span class="privacy-mask" data-original="$0" data-star="••••••">$0</span>
               </div>
               <div class="text-[11px] text-amber-400 mt-1 font-semibold">
                 <span>التزامات دائنة مسجلة بالقاعدة</span>
@@ -946,7 +946,7 @@
               </div>
               <div class="text-left">
                 <div id="dashInventoryValuation" class="text-lg font-black text-emerald-400 font-mono">
-                  <span class="privacy-mask" data-original="$182,400" data-star="•••••••••">$182,400</span>
+                  <span class="privacy-mask" data-original="$0" data-star="•••••••••">$0</span>
                 </div>
                 <div class="text-[11px] text-slate-300 font-mono">
                   <span class="privacy-mask" data-usd-val="182400" data-original="1,094,217,600" data-star="••••••••••">1,094,217,600</span> <span class="text-[10px] text-slate-400">ج.س</span>
@@ -1002,11 +1002,7 @@
             <div id="omniSuggestions" class="hidden mt-2 bg-slate-900 border border-cyan-500/40 rounded-2xl p-1.5 space-y-1 shadow-2xl max-h-52 overflow-y-auto"></div>
 
             <div class="flex flex-wrap gap-1.5 mt-2.5">
-              <button onclick="selectSearchAccount('شركة النيل للاستيراد', 'عميل', '$4,250 مدين')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700/50">عميل: النيل</button>
-              <button onclick="selectSearchAccount('مطاحن الخرطوم للغلال', 'مورد', '$18,300 دائن')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700/50">مورد: مطاحن</button>
-              <button onclick="selectSearchAccount('بنك الخرطوم - الحساب الجاري', 'بنك', '$28,400 رصيد')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700/50">بنك الخرطوم</button>
-              <button onclick="selectSearchAccount('الخزينة الرئيسية للإدارة', 'خزينة', '$8,950 رصيد')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700/50">الخزينة الرئيسية</button>
-              <button onclick="selectSearchAccount('مصروفات الوقود والترحيل', 'مصروف', '$3,120 تراكمي')" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-lg border border-slate-700/50">مصروف: وقود</button>
+              <!-- dynamic tenant search chips only -->
             </div>
           </div>
         </section>
@@ -1032,8 +1028,8 @@
             <!-- شريط التوزيع الحراري لأعمار الديون -->
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[10px] font-black">
-                <span class="text-slate-300">إجمالي الذمم المصنفة: <strong id="agingTotalDebtBadge" class="text-white font-mono">$43,600</strong></span>
-                <span id="agingActiveFilterStatus" class="text-cyan-300">عرض جميع الشرائح (6 عملاء)</span>
+                <span class="text-slate-300">إجمالي الذمم المصنفة: <strong id="agingTotalDebtBadge" class="text-white font-mono">$0</strong></span>
+                <span id="agingActiveFilterStatus" class="text-cyan-300">عرض جميع الشرائح (0 عملاء)</span>
               </div>
               <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden flex border border-slate-800 p-0.5 gap-0.5">
                 <div onclick="window.UnifiedAgingDebtCollectorEngine.filterByBucket('0_30')" class="h-full bg-emerald-500 rounded-r-full cursor-pointer transition-all" style="width: 42%" title="0-30 يوم آمن/جاري: $18,350 (42%)"></div>
@@ -1046,19 +1042,19 @@
             <div class="grid grid-cols-4 gap-1 text-center" id="agingBucketFilterBtns">
               <button type="button" data-bucket="all" onclick="window.UnifiedAgingDebtCollectorEngine.filterByBucket('all')" class="py-1.5 px-1 rounded-xl bg-cyan-600 text-white text-[10px] font-black border border-cyan-400/50 cursor-pointer transition">
                 <span class="block">الكل (6)</span>
-                <span class="text-[9px] font-mono opacity-90">$43,600</span>
+                <span class="text-[9px] font-mono opacity-90">$0</span>
               </button>
               <button type="button" data-bucket="0_30" onclick="window.UnifiedAgingDebtCollectorEngine.filterByBucket('0_30')" class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 text-[10px] font-black border border-emerald-500/30 cursor-pointer transition">
                 <span class="block">🟢 0-30 يوم</span>
-                <span class="text-[9px] font-mono">$18,350</span>
+                <span class="text-[9px] font-mono">$0</span>
               </button>
               <button type="button" data-bucket="31_60" onclick="window.UnifiedAgingDebtCollectorEngine.filterByBucket('31_60')" class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-amber-300 text-[10px] font-black border border-amber-500/30 cursor-pointer transition">
                 <span class="block">🟡 31-60 يوم</span>
-                <span class="text-[9px] font-mono">$9,150</span>
+                <span class="text-[9px] font-mono">$0</span>
               </button>
               <button type="button" data-bucket="90_plus" onclick="window.UnifiedAgingDebtCollectorEngine.filterByBucket('90_plus')" class="py-1.5 px-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-rose-300 text-[10px] font-black border border-rose-500/40 cursor-pointer transition">
                 <span class="block">🔴 +90 خطر</span>
-                <span class="text-[9px] font-mono">$16,100</span>
+                <span class="text-[9px] font-mono">$0</span>
               </button>
             </div>
 
@@ -1167,107 +1163,6 @@
           </div>
         </div>
 
-        <!-- Transactions Cards with the 5 Buttons on Each Card -->
-        <div class="space-y-3">
-          
-          <!-- TX 1 -->
-          <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60 space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-100 block">فاتورة مبيعات نقدية #1048</span>
-                  <span class="text-[10px] text-slate-400">سوبرماركت الواحة • خزينة الصالة • قبل 8 دقائق</span>
-                </div>
-              </div>
-              <div class="text-left">
-                <span class="text-xs font-black text-emerald-400 block">+<span class="privacy-mask" data-original="$640" data-star="••••••">$640</span></span>
-                <span class="text-[9px] text-slate-500 font-mono" data-usd-millions="640">3.84M ج.س</span>
-              </div>
-            </div>
-
-            <!-- THE 5 MANDATORY ACTION BUTTONS FOR EACH TRANSACTION -->
-            <div class="pt-2 border-t border-slate-800/80 grid grid-cols-5 gap-1.5">
-              <button onclick="txAction('تعديل', '#1048')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-cyan-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                <span>تعديل</span>
-              </button>
-              <button onclick="txAction('حذف', '#1048')" class="py-1.5 px-1 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-rose-500/30">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                <span>حذف</span>
-              </button>
-              <button onclick="txAction('طباعة', '#1048')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                <span>طباعة</span>
-              </button>
-              <button onclick="txAction('إرسال', '#1048')" class="py-1.5 px-1 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-emerald-500/30">
-                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92z"/></svg>
-                <span>إرسال</span>
-              </button>
-              <button onclick="txAction('ضبط', '#1048')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-amber-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span>ضبط</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- TX 2 -->
-          <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60 space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-100 block">سند قبض بنكي (تطبيق بنكك) #8820</span>
-                  <span class="text-[10px] text-slate-400">العميل: شركة النيل • بنك الخرطوم</span>
-                </div>
-              </div>
-              <div class="text-left">
-                <span class="text-xs font-black text-cyan-300 block">+<span class="privacy-mask" data-original="$2,100" data-star="••••••">$2,100</span></span>
-                <span class="text-[9px] text-slate-500 font-mono" data-usd-millions="2100">12.60M ج.س</span>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t border-slate-800/80 grid grid-cols-5 gap-1.5">
-              <button onclick="txAction('تعديل', '#8820')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-cyan-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">تعديل</button>
-              <button onclick="txAction('حذف', '#8820')" class="py-1.5 px-1 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-rose-500/30">حذف</button>
-              <button onclick="txAction('طباعة', '#8820')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">طباعة</button>
-              <button onclick="txAction('إرسال', '#8820')" class="py-1.5 px-1 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-emerald-500/30">إرسال</button>
-              <button onclick="txAction('ضبط', '#8820')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-amber-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">ضبط</button>
-            </div>
-          </div>
-
-          <!-- TX 3 -->
-          <div class="glass-card-interactive p-3 rounded-2xl border border-slate-700/60 space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4"/></svg>
-                </div>
-                <div>
-                  <span class="text-xs font-bold text-slate-100 block">فاتورة مشتريات بضاعة #409</span>
-                  <span class="text-[10px] text-slate-400">المورد: مطاحن الخرطوم • إذن إضافة #88</span>
-                </div>
-              </div>
-              <div class="text-left">
-                <span class="text-xs font-black text-amber-400 block">-<span class="privacy-mask" data-original="$4,650" data-star="••••••">$4,650</span></span>
-                <span class="text-[9px] text-slate-500 font-mono">آجل 15 يوماً</span>
-              </div>
-            </div>
-
-            <div class="pt-2 border-t border-slate-800/80 grid grid-cols-5 gap-1.5">
-              <button onclick="txAction('تعديل', '#409')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-cyan-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">تعديل</button>
-              <button onclick="txAction('حذف', '#409')" class="py-1.5 px-1 bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-rose-500/30">حذف</button>
-              <button onclick="txAction('طباعة', '#409')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-slate-200 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">طباعة</button>
-              <button onclick="txAction('إرسال', '#409')" class="py-1.5 px-1 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-emerald-500/30">إرسال</button>
-              <button onclick="txAction('ضبط', '#409')" class="py-1.5 px-1 bg-slate-800/90 hover:bg-slate-700 text-amber-300 rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 border border-slate-700">ضبط</button>
-            </div>
-          </div>
-
-        </div>
       </div>
 
       <!-- ======================================================== -->
@@ -1293,15 +1188,15 @@
         <div class="glass-base p-3 rounded-2xl border border-cyan-500/30 grid grid-cols-4 gap-2 text-center">
           <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
             <span class="text-[10px] text-slate-400 block">مديونية العملاء</span>
-            <span class="text-xs font-black text-rose-400 font-mono">$45,800</span>
+            <span class="text-xs font-black text-rose-400 font-mono">$0</span>
           </div>
           <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
             <span class="text-[10px] text-slate-400 block">التزامات الموردين</span>
-            <span class="text-xs font-black text-amber-400 font-mono">$32,150</span>
+            <span class="text-xs font-black text-amber-400 font-mono">$0</span>
           </div>
           <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
             <span class="text-[10px] text-slate-400 block">فترة التحصيل DSO</span>
-            <span class="text-xs font-black text-emerald-400 font-mono">18 يوم</span>
+            <span class="text-xs font-black text-emerald-400 font-mono">0 يوم</span>
           </div>
           <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
             <span class="text-[10px] text-slate-400 block">الأمان الائتماني</span>
@@ -1366,24 +1261,24 @@
         <div id="subViewAging" class="hidden glass-base p-4 rounded-3xl border border-amber-500/40 space-y-3">
           <div class="flex justify-between items-center">
             <span class="text-xs font-bold text-amber-300">ميزانية تقادم الديون (Aging Schedule)</span>
-            <span class="text-[10px] text-rose-400 font-bold">إجمالي المتأخر: $12,400</span>
+            <span class="text-[10px] text-rose-400 font-bold">إجمالي المتأخر: $0</span>
           </div>
           <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
             <div class="bg-slate-900 p-2 rounded-xl border border-emerald-500/30">
               <span class="text-slate-400 block">1-30 يوم</span>
-              <span class="font-bold text-emerald-400 font-mono">$33,400</span>
+              <span class="font-bold text-emerald-400 font-mono">$0</span>
             </div>
             <div class="bg-slate-900 p-2 rounded-xl border border-amber-500/30">
               <span class="text-slate-400 block">31-60 يوم</span>
-              <span class="font-bold text-amber-400 font-mono">$7,200</span>
+              <span class="font-bold text-amber-400 font-mono">$0</span>
             </div>
             <div class="bg-slate-900 p-2 rounded-xl border border-rose-500/30">
               <span class="text-slate-400 block">61-90 يوم</span>
-              <span class="font-bold text-rose-400 font-mono">$3,800</span>
+              <span class="font-bold text-rose-400 font-mono">$0</span>
             </div>
             <div class="bg-slate-900 p-2 rounded-xl border border-rose-600/50 bg-rose-950/20">
               <span class="text-rose-300 block">+90 يوم (حرج)</span>
-              <span class="font-bold text-rose-400 font-mono">$1,400</span>
+              <span class="font-bold text-rose-400 font-mono">$0</span>
             </div>
           </div>
         </div>
@@ -1626,155 +1521,8 @@
 
         <!-- PENDING APPROVALS LIST -->
         <div id="approvalsList" class="space-y-3">
-          
-          <!-- APPROVAL CARD 1: تجاوز سقف الائتمان - مبيعات -->
-          <div id="reqCard1" class="approval-card glass-card-interactive p-3.5 rounded-3xl border border-rose-500/50 space-y-2.5 shadow-lg">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-xs">
-                  ⚠️
-                </span>
-                <div>
-                  <h4 class="text-xs font-bold text-white">طلب استثناء تجاوز سقف الائتمان (فاتورة مبيعات)</h4>
-                  <span class="text-[10px] text-slate-400">مقدم من: كابتن المبيعات / أحمد طارق • صالة المعرض</span>
-                </div>
-              </div>
-              <span class="text-[10px] bg-rose-950 text-rose-300 border border-rose-500/30 px-2 py-0.5 rounded-full font-bold">عاجل</span>
-            </div>
-
-            <div class="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800 text-xs space-y-1.5">
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">العميل المستفيد:</span>
-                <span class="font-bold text-cyan-300">سوبرماركت الواحة</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">قيمة الفاتورة المطلوبة:</span>
-                <span class="font-mono font-black text-white">$6,200 (<span data-usd-millions="6200">37.19M ج.س</span>)</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">سقف الائتمان المسموح:</span>
-                <span class="font-mono text-slate-300">$5,000</span>
-              </div>
-              <div class="flex justify-between items-center pt-1 border-t border-slate-800">
-                <span class="text-rose-400 font-bold">مبلغ التجاوز (+24%):</span>
-                <span class="font-mono font-black text-rose-400">+$1,200</span>
-              </div>
-              <p class="text-[10px] text-slate-400 bg-slate-800/60 p-1.5 rounded-lg mt-1">
-                💬 مبرر المبيعات: العميل منتظم ولديه شيك ضمان يستحق خلال 5 أيام، ونوصي بالاعتماد لعدم خسارة الصفقة.
-              </p>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button onclick="approveRequest('reqCard1', 'استثناء ائتمان سوبرماركت الواحة $6,200')" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition">
-                ✅ موافقة واستثناء
-              </button>
-              <button onclick="rejectRequest('reqCard1', 'استثناء ائتمان سوبرماركت الواحة')" class="py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 font-bold text-xs border border-rose-500/30 active:scale-95 transition">
-                ❌ رفض وتجميد
-              </button>
-            </div>
-          </div>
-
-          <!-- APPROVAL CARD 2: سند صرف نقدي عاجل (همس) -->
-          <div id="reqCard2" class="approval-card glass-card-interactive p-3.5 rounded-3xl border border-amber-500/50 space-y-2.5 shadow-lg">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-xs">
-                  💸
-                </span>
-                <div>
-                  <h4 class="text-xs font-bold text-white">طلب اعتماد سند صرف نقدي عاجل (#678)</h4>
-                  <span class="text-[10px] text-slate-400">مقدم من: قسم المشتريات واللوجستيات • الخزينة الرئيسية</span>
-                </div>
-              </div>
-              <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-bold">صرف نقد</span>
-            </div>
-
-            <div class="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800 text-xs space-y-1.5">
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">الطرف المستفيد:</span>
-                <span class="font-bold text-cyan-300">همس للخدمات والترحيل</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">المبلغ المطلوب صرفه:</span>
-                <span class="font-mono font-black text-amber-300"><span data-usd-val="250">1,499,750</span> جنيه سوداني (ما يعادل $250)</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">الحساب المالي:</span>
-                <span class="text-slate-200">الخزينة الرئيسية للإدارة</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">البيان والشرح:</span>
-                <span class="text-slate-300 text-[10px]">تفريغ ونقل شحنة سكر ماستر مستعجلة من المحطة</span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button onclick="approveRequest('reqCard2', 'سند صرف نقدية $250 للطرف همس #678')" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition">
-                ✅ موافقة وصرف فوري
-              </button>
-              <button onclick="rejectRequest('reqCard2', 'سند صرف همس #678')" class="py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 font-bold text-xs border border-rose-500/30 active:scale-95 transition">
-                ❌ رفض السند
-              </button>
-            </div>
-          </div>
-
-          <!-- APPROVAL CARD 3: تعميد أمر شراء مخزون حرج -->
-          <div id="reqCard3" class="approval-card glass-card-interactive p-3.5 rounded-3xl border border-cyan-500/50 space-y-2.5 shadow-lg">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs">
-                  📦
-                </span>
-                <div>
-                  <h4 class="text-xs font-bold text-white">طلب تعميد أمر شراء لأصناف حرجة (سكر ماستر)</h4>
-                  <span class="text-[10px] text-slate-400">الرادار الحرج: الرصيد 12 شوال فقط (دون حد الطلب)</span>
-                </div>
-              </div>
-              <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full font-bold">توريد</span>
-            </div>
-
-            <div class="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800 text-xs space-y-1.5">
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">المورد المقترح:</span>
-                <span class="font-bold text-white">مطاحن الخرطوم للغلال</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">الكمية والأصناف:</span>
-                <span class="font-bold text-cyan-300">20 طن سكر ماستر (400 شوال)</span>
-              </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">إجمالي التكلفة:</span>
-                <span class="font-mono font-black text-white">$13,000 (آجل 30 يوم)</span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <button onclick="approveRequest('reqCard3', 'تعميد شراء 20 طن سكر ماستر من مطاحن الخرطوم')" class="py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition">
-                ✅ تعميد الشراء
-              </button>
-              <button onclick="rejectRequest('reqCard3', 'أمر شراء سكر ماستر')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700 active:scale-95 transition">
-                ⏳ تأجيل للدراسة
-              </button>
-            </div>
-          </div>
-
+          <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 text-center text-xs text-slate-400 font-bold">📭 لا توجد طلبات اعتماد معلقة حالياً</div>
         </div>
-
-        <!-- RECENT APPROVALS LOG -->
-        <div class="glass-base p-3 rounded-2xl border border-slate-800 space-y-2">
-          <span class="text-xs font-bold text-slate-300 block">سجل القرارات المعتمدة اليوم:</span>
-          <div class="text-[11px] space-y-1.5 text-slate-400">
-            <div class="flex justify-between items-center bg-slate-900/60 p-2 rounded-xl">
-              <span>✓ تم اعتماد خصم 5% لشركة النيل ($210)</span>
-              <span class="text-[9px] text-emerald-400 font-mono">قبل 45 دقيقة</span>
-            </div>
-            <div class="flex justify-between items-center bg-slate-900/60 p-2 rounded-xl">
-              <span>✓ تم اعتماد تحويل $5,000 من الخزينة لبنك الخرطوم</span>
-              <span class="text-[9px] text-emerald-400 font-mono">قبل ساعتين</span>
-            </div>
-          </div>
-        </div>
-
       </div>
 
       <!-- ======================================================== -->
@@ -1986,7 +1734,7 @@
         <div class="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-2xl border border-slate-800 text-[10.5px] font-black">
           <button type="button" id="subTabAlertsFeed" onclick="window.UnifiedSecurityAndAlertsEngine ? UnifiedSecurityAndAlertsEngine.switchSubTab('feed') : switchAlertSubTab('feed')" class="py-2 px-1 rounded-xl bg-amber-500 text-slate-950 font-black shadow transition flex items-center justify-center gap-1 cursor-pointer">
             <span>🔔 الحية</span>
-            <span id="feedCountBadge" class="luminous-number-badge badge-amber-glow !text-[10px] !min-w-[18px] !h-[18px]">8</span>
+            <span id="feedCountBadge" class="luminous-number-badge badge-amber-glow !text-[10px] !min-w-[18px] !h-[18px]">0</span>
           </button>
           <button type="button" id="subTabAlertsAiPredict" onclick="window.UnifiedSecurityAndAlertsEngine && UnifiedSecurityAndAlertsEngine.switchSubTab('ai_predict')" class="py-2 px-1 rounded-xl text-slate-300 hover:text-white transition flex items-center justify-center gap-1 cursor-pointer">
             <span>🤖 تنبؤ المخاطر AI</span>
@@ -2063,250 +1811,7 @@
 
           <!-- Alert Cards Container -->
           <div id="alertsFeedList" class="space-y-2.5">
-
-            <!-- Incident 1: تعديل فاتورة بعد الطباعة (Security - Critical) -->
-            <div class="alert-card alert-security glass-card-interactive p-3 rounded-2xl border-2 border-rose-600 bg-gradient-to-b from-rose-950/40 via-slate-900 to-slate-950 space-y-2 shadow-xl shadow-rose-950/30">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-rose-500/25 text-rose-400 flex items-center justify-center font-bold text-sm shrink-0 border border-rose-500/50 animate-pulse">
-                    🚨
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-rose-300">تعديل فاتورة مبيعات بعد طباعتها للعميل</h4>
-                      <span class="text-[9px] bg-rose-950 text-rose-200 border border-rose-500/50 px-1.5 py-0.2 rounded-full font-bold">إنذار أحمر</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">الكاشير: أحمد عثمان • فرع الخرطوم • قبل 6 دقائق</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-rose-400 font-mono font-bold">-180,000 ج.س تلاعب</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/70 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                ⚠️ قام الكاشير بتعديل فاتورة مبيعات نقدية معتمدة (#1049) بعد طباعتها وتسليمها للزبون، وحذف صنف بقيمة 180,000 ج.س. يرجى مطابقة النسخة الورقية مع العميل فوراً.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="requestIncidentJustification('أحمد عثمان', 'فاتورة #1049')" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-rose-600 to-pink-600 text-white rounded-xl text-[10px] font-bold shadow flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>⚠️ طلب تبرير أمني رسمي</span>
-                </button>
-                <button onclick="openForensicAuditLog('#1049', 'أحمد عثمان')" class="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-rose-300 rounded-xl text-[10px] font-bold border border-rose-500/40 transition">
-                  <span>🔍 السجل الجنائي</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ حسم</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 2: نشاط ليلي خارج الدوام (Security) -->
-            <div class="alert-card alert-security glass-card-interactive p-3 rounded-2xl border border-rose-500/50 bg-gradient-to-b from-indigo-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-indigo-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-sm shrink-0 border border-indigo-500/40">
-                    🌙
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-indigo-300">تسجيل حركة مالية خارج أوقات العمل الرسمية</h4>
-                      <span class="text-[9px] bg-indigo-950 text-indigo-300 border border-indigo-500/40 px-1.5 py-0.2 rounded-full font-bold">نشاط ليلي</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">بواسطة: عثمان الريح • الساعة 02:22 صباحاً</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-indigo-300 font-mono font-bold">$1,500 صرف نقدي</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                تم قيد سند صرف نقدي بمبلغ 1,500 دولار في عطلة نهاية الأسبوع وفي وقت غير مصرح به بعد إغلاق الفروع.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="freezeAccountQuickAction('عثمان الريح')" class="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-rose-300 rounded-xl text-[10px] font-bold border border-rose-500/40 flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>🛑 تجميد صلاحيات المستخدم مؤقتاً</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ اعتماد استثنائي</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 3: عجز في الخزينة الرئيسية (Finance) -->
-            <div class="alert-card alert-finance glass-card-interactive p-3 rounded-2xl border border-amber-500/50 bg-gradient-to-b from-amber-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-amber-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-sm shrink-0 border border-amber-500/40">
-                    📉
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-amber-300">عجز نقدية فعلي بالخزينة (الجرد أقل من الدفاتر)</h4>
-                      <span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.2 rounded-full font-bold">عجز إغلاق</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">الخزينة الرئيسية • جرد نهاية اليومية</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-rose-400 font-mono font-bold">-65,000 ج.س عجز</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                أظهر الجرد الفعلي المسائي عجزاً بمبلغ 65,000 ج.س مقارنة بالرصيد الدفتري المقيد في النظام. مسؤول الصندوق: طارق الماحي.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="delegateTaskWhatsApp('طارق الماحي (أمين الخزينة)', 'عجز الخزينة المسائي بقيمة 65,000 ج.س')" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-amber-600 to-orange-600 text-slate-950 font-black rounded-xl text-[10px] shadow flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>📝 تكليف أمين الخزينة بالمطابقة والتعويض</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ تم الإشعار</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 4: شيك مصرفي مرتد وتجاوز المقاصة (Finance) -->
-            <div class="alert-card alert-finance glass-card-interactive p-3 rounded-2xl border border-rose-500/50 bg-gradient-to-b from-rose-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-rose-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center font-bold text-sm shrink-0 border border-rose-500/40">
-                    ⏳
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-rose-300">شيك مصرفي مرتد وتجاوز مهلة المقاصة (48 ساعة)</h4>
-                      <span class="text-[9px] bg-rose-950 text-rose-300 border border-rose-500/40 px-1.5 py-0.2 rounded-full font-bold">ارتداد بنكي</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">بنك الخرطوم • شيك رقم #BOK-8821</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-rose-400 font-mono font-bold">$4,200 مرتد</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                شيك صادر من العميل (شركة النيل العالمية) بقيمة 4,200 دولار ارتد لعدم كفاية الرصيد وتجاوز مهلة التسوية القانونية.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="delegateTaskWhatsApp('الشؤون القانونية والمبيعات', 'شيك مرتد #BOK-8821 بمبلغ $4,200 لشركة النيل')" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-rose-600 to-red-600 text-white rounded-xl text-[10px] font-bold shadow flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>📲 إرسال إنذار ومطالبة قانونية واتساب</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ تم التحصيل</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 5: محاولة بيع برصيد سالب (Inventory) -->
-            <div class="alert-card alert-inventory glass-card-interactive p-3 rounded-2xl border border-yellow-500/50 bg-gradient-to-b from-yellow-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-yellow-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-yellow-500/20 text-yellow-300 flex items-center justify-center font-bold text-sm shrink-0 border border-yellow-500/40">
-                    🚫
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-yellow-300">منع البيع برصيد سالب: عجز مخزني فوري</h4>
-                      <span class="text-[9px] bg-yellow-950 text-yellow-300 border border-yellow-500/40 px-1.5 py-0.2 rounded-full font-bold">رصيد سالب</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">فرع بحري • كاشير: سامي حسن</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-yellow-400 font-mono font-bold">عجز -88 شوال</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                حاول الكاشير إصدار فاتورة بـ 120 شوال إسمنت برتغالي بينما الرصيد الفعلي بالمستودع 32 شوال فقط. تم حظر الحركة تلقائياً لحماية النظام.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="openOperationalForm('purchaseInvoice')" class="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-yellow-300 rounded-xl text-[10px] font-bold border border-yellow-500/40 flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>🔄 طلب مناقلة فورية من مستودع سوبا</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ تم الإلغاء</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 6: اقتراب انتهاء صلاحية بضاعة (Inventory) -->
-            <div class="alert-card alert-inventory glass-card-interactive p-3 rounded-2xl border border-yellow-500/50 bg-gradient-to-b from-yellow-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-yellow-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-yellow-500/20 text-yellow-300 flex items-center justify-center font-bold text-sm shrink-0 border border-yellow-500/40">
-                    📦
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-yellow-300">اقتراب انتهاء صلاحية دفعة بضاعة (أقل من 30 يوماً)</h4>
-                      <span class="text-[9px] bg-yellow-950 text-yellow-300 border border-yellow-500/40 px-1.5 py-0.2 rounded-full font-bold">صلاحية حرجة</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">صنف دهانات إيبوكسي • مستودع سوبا</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-yellow-400 font-mono font-bold">متبقي 22 يوماً</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                دفعة بضاعة بقيمة 3,800 دولار مهددة بالتلف التام بعد 22 يوماً. توصي وحدة إدارة المخاطر بإطلاق خصم تصفية 25% فوراً.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="applyClearanceDiscountAction(this, 'دهانات إيبوكسي', 25)" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-yellow-600 to-amber-600 text-slate-950 font-black rounded-xl text-[10px] shadow flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>🏷️ اعتماد خصم تصفية 25% فوراً</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ تم الإشعار</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 7: ذكاء سلوك العملاء - غياب عميل منتظم (Customer AI) -->
-            <div class="alert-card alert-customer glass-card-interactive p-3 rounded-2xl border border-cyan-500/50 bg-gradient-to-b from-cyan-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-cyan-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-sm shrink-0 border border-cyan-500/40">
-                    👥
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-cyan-300">ذكاء العملاء: انقطاع عميل منتظم عن الشراء</h4>
-                      <span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.2 rounded-full font-bold">تنبيه ذكي AI</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">العميل: محلات الصادق للتوزيع • قبل 1 ساعة</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-cyan-300 font-mono font-bold">تأخر 4 أيام عن دورته</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                🤖 حسب سجل الذكاء الاصطناعي، يطلب العميل بضاعة دورياً كل 5 أيام. مضى الآن 9 أيام كاملة دون تسجيل أي طلبية! يرجى التواصل معه فوراً للحفاظ على ولائه.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="sendCustomerCareWhatsApp('محلات الصادق للتوزيع', '+249912345678')" class="flex-1 py-1.5 px-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-[10px] font-bold shadow flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>📲 مراسلة فورية واتساب بالأسعار الجديدة</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ تم التواصل</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Incident 8: انحراف سعر وتلاعب فجائي (Risk/Finance) -->
-            <div class="alert-card alert-finance glass-card-interactive p-3 rounded-2xl border border-amber-500/50 bg-gradient-to-b from-amber-950/30 to-slate-900/90 space-y-2 shadow-lg shadow-amber-950/20">
-              <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-sm shrink-0 border border-amber-500/40">
-                    📈
-                  </div>
-                  <div>
-                    <div class="flex items-center gap-1.5">
-                      <h4 class="text-xs font-black text-amber-300">انحراف غير طبيعي في سعر البيع المعتمد</h4>
-                      <span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.2 rounded-full font-bold">رقابة أسعار</span>
-                    </div>
-                    <span class="text-[10px] text-slate-400">بواسطة الكاشير: أحمد عثمان • قبل 24 دقيقة</span>
-                  </div>
-                </div>
-                <span class="text-[10px] text-amber-300 font-mono font-bold">-18.4% انحراف</span>
-              </div>
-              <p class="text-[11px] text-slate-300 bg-slate-950/60 p-2 rounded-xl border border-slate-800 leading-relaxed">
-                تم إصدار فاتورة لصنف (سيخ حديد 4 لينة) بسعر 46,000 ج.س بينما السعر المقيد بالنظام 56,500 ج.س. تجاوز الانحراف سقف الـ 15% المسموح.
-              </p>
-              <div class="flex gap-1.5 pt-1">
-                <button onclick="txAction('ضبط', '#1048')" class="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-xl text-[10px] font-bold border border-amber-500/40 flex items-center justify-center gap-1 active:scale-95 transition">
-                  <span>🔍 مراجعة الفاتورة</span>
-                </button>
-                <button onclick="dismissAlert(this)" class="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white rounded-xl text-[10px] font-bold border border-slate-700 transition">
-                  <span>✓ اعتماد استثنائي</span>
-                </button>
-              </div>
-            </div>
-
+            <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 text-center text-xs text-slate-400 font-bold">✅ لا توجد تنبيهات أو مخاطر مسجلة حالياً</div>
           </div>
 
           <!-- Bottom Tools in Alerts Feed -->
@@ -2939,7 +2444,7 @@
       <button onclick="switchTab('approvals')" id="navTabApprovals" class="bottom-dock-tab tab-approvals" title="الاعتمادات وإشعارات العملاء">
         <div class="dock-tab-emblem relative">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span id="badgeApprovalsCount" class="luminous-number-badge badge-rose-glow absolute -top-1.5 -right-2 animate-pulse">3</span>
+          <span id="badgeApprovalsCount" class="luminous-number-badge badge-rose-glow absolute -top-1.5 -right-2 hidden">0</span>
         </div>
         <span class="dock-tab-label">الاعتمادات</span>
         <span class="dock-active-pill"></span>
@@ -2967,7 +2472,7 @@
       <button onclick="switchTab('alerts')" id="navTabAlerts" class="bottom-dock-tab tab-alerts" title="التنبيهات والمخاطر">
         <div class="dock-tab-emblem relative">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-          <span id="badgeAlertsCount" class="luminous-number-badge badge-amber-glow absolute -top-1.5 -right-2 animate-pulse">8</span>
+          <span id="badgeAlertsCount" class="luminous-number-badge badge-amber-glow absolute -top-1.5 -right-2 hidden">0</span>
         </div>
         <span class="dock-tab-label">التنبيهات</span>
         <span class="dock-active-pill"></span>
@@ -3231,7 +2736,7 @@
           <div class="bg-slate-950/80 border border-emerald-500/30 rounded-xl p-2 text-xs space-y-1">
             <div class="flex justify-between items-center text-[11px]">
               <span class="text-slate-400 font-semibold">الرصيد الحالي:</span>
-              <span id="finToCurrentBalance" class="font-mono font-bold text-slate-200">$9,150</span>
+              <span id="finToCurrentBalance" class="font-mono font-bold text-slate-200">$0</span>
             </div>
             <div class="flex justify-between items-center text-[11px] pt-1 border-t border-slate-800">
               <span class="text-emerald-400 font-bold">المبلغ المطلوب إضافته (+):</span>
@@ -7614,7 +7119,7 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_01_v4" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_02_v10" defer></script>
   
   <!-- ============================================================================ -->
   <!-- 🏛️ الدستور الأول لنسخة الجوال (1 من 10): البوابة المزدوجة، الواجهة العالمية  -->
@@ -9003,9 +8508,9 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v6" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v10" defer></script>
   <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v2" defer></script>
+  <script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v10" defer></script>
 <script src="js/magaies-smart-guide.js" defer></script>
 <script src="js/auto-charts-domains-2027.js?v=2027_d1" defer></script>
 <script src="js/auto-charts.js?v=2027_d1" defer></script>

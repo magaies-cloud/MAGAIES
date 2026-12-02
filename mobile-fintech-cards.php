@@ -54,7 +54,7 @@ html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,
 </head>
 <body>
 <header class="hdr">
-  <div class="brand" onclick="document.getElementById('uiSw').classList.add('open')">
+  <div class="brand" onclick="window.location.href='mobile-dashboard.php?layout=classic'" title="العودة للواجهة 1">
     <img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة">
     <span>السيطرة Fintech ⇄</span>
   </div>
