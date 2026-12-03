@@ -862,7 +862,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     timerEl.style.borderColor = 'rgba(52, 211, 153, 0.6)';
                     timerEl.style.animation = 'none';
                     if (subEl) { subEl.innerText = '🔐 شهادة الأمان السحابية نشطة الآن — استمتع بإدارة منشأتك براحة بال وثقة تامة.'; subEl.style.color = '#6ee7b7'; }
-                    if (btnEl) { btnEl.innerText = '🚀 تسجيل الدخول الآمن الآن'; btnEl.style.background = 'linear-gradient(135deg, #10b981, #059669)'; btnEl.style.boxShadow = '0 10px 28px rgba(16,185,129,0.48)'; }
+                    if (btnEl) { btnEl.innerText = '🚀 تسجيل الدخول الآمن الآن'; btnEl.dataset.ready = '1'; btnEl.style.background = 'linear-gradient(135deg, #10b981, #059669)'; btnEl.style.boxShadow = '0 10px 28px rgba(16,185,129,0.48)'; }
                     if (topSand) { topSand.setAttribute('height', '0'); topSand.setAttribute('y', '48'); }
                     if (bottomSand) { bottomSand.setAttribute('height', '34'); bottomSand.setAttribute('y', '42'); }
                     if (sandStream) sandStream.style.display = 'none';
@@ -946,12 +946,17 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         }
 
         function refreshActivationStatus() {
-            const u = document.getElementById('username') ? document.getElementById('username').value.trim() : '';
-            const p = document.getElementById('password') ? document.getElementById('password').value : '';
-            if (u && p && typeof handleLogin === 'function') {
-                handleLogin();
-            } else {
-                closeResetModal();
+            closeResetModal();
+            try {
+                const uUrl = new URL(window.location.href);
+                if (uUrl.searchParams.has('wait')) {
+                    uUrl.searchParams.delete('wait');
+                    window.history.replaceState({}, document.title, uUrl.pathname + uUrl.search + uUrl.hash);
+                }
+            } catch (_) {}
+            const uEl = document.getElementById('username');
+            if (uEl) {
+                setTimeout(() => { uEl.focus(); uEl.select && uEl.select(); }, 80);
             }
         }
 

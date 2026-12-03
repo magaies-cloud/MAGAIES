@@ -390,10 +390,10 @@
           </span>
         </button>
 
-        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: عروض (أخضر) وطلبات (أحمر) + إخفاء/إظهار الشريط + بلاغات وحظر">
-          <span style="font-size:17px;line-height:1">🏛️</span>
-          <span id="row2BourseReqCnt" style="display:inline-flex;position:absolute;top:-5px;right:-4px;background:#dc2626;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
-          <span id="row2BourseOffCnt" style="display:inline-flex;position:absolute;top:-5px;left:-4px;background:#059669;color:#fff;min-width:17px;height:17px;padding:0 4px;border-radius:999px;font-size:9px;font-weight:900;align-items:center;justify-content:center;border:1.5px solid #fff">0</span>
+        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-1 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: عروض (أخضر) وطلبات (أحمر) + إخفاء/إظهار الشريط + بلاغات وحظر">
+          <span id="row2BourseReqCnt" class="mb-r2-cnt" style="background:#dc2626">0</span>
+          <span style="font-size:15px;line-height:1;flex-shrink:0">🏛️</span>
+          <span id="row2BourseOffCnt" class="mb-r2-cnt" style="background:#059669">0</span>
         </button>
 
         <button id="headerPwaInstallBtn" onclick="handlePwaInstallClick(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-cyan flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="تثبيت أيقونة التطبيق على شاشة الجوال">

@@ -654,6 +654,24 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                . "👤 المعلن: {$effectiveRealName}" . ($phone ? " (https://wa.me/{$phone})" : "") . "\n"
                . "⚡ إن أردت أخذ الصفقة لنفسك ومنع نشرها للعام أرسل الآن: *تم {$dealCode}*")
             : '';
+        // If submitted from Web/Mobile (not internal WA bot), push Owner VIP WhatsApp alert immediately
+        $isFromWaBot = stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'MagaieesBrokerInternal') !== false;
+        if ($ownerVipNotify !== '' && !$isFromWaBot && !empty($ownerWaPhones) && function_exists('curl_init')) {
+            $waSessions = ['default-saas-admin', 'saas_admin', 'wa_tenant_' . ($tid > 0 ? $tid : 12)];
+            foreach ($ownerWaPhones as $vipPh) {
+                foreach ($waSessions as $wUid) {
+                    $chV = curl_init('http://127.0.0.1:3001/wa/send');
+                    curl_setopt_array($chV, [
+                        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 3,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_POSTFIELDS => json_encode(['userId' => $wUid, 'phone' => $vipPh, 'message' => $ownerVipNotify], JSON_UNESCAPED_UNICODE)
+                    ]);
+                    $vRes = @curl_exec($chV); $vCode = (int)curl_getinfo($chV, CURLINFO_HTTP_CODE); curl_close($chV);
+                    $vDec = $vRes ? @json_decode((string)$vRes, true) : null;
+                    if ($vCode >= 200 && $vCode < 300 && is_array($vDec) && !empty($vDec['success'])) break;
+                }
+            }
+        }
         echo json_encode([
             'success' => true, 'mode' => 'added', 'item' => $safeNew, 'reply' => $replyMsg,
             'owner_vip_phone' => $ownerWaPhone, 'owner_vip_phones' => $ownerWaPhones, 'owner_vip_notify' => $ownerVipNotify,

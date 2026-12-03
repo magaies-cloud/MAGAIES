@@ -564,13 +564,10 @@ class WhatsAppClient {
                                 const senderNum = resolvedBrkPhone || String(this.phoneNumber || '').replace(/\D/g, '');
                                 const brokerTenantId = this.tenantId || null;
                                 const hasWinLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
-                                const hasLinuxLocalBroker = fs.existsSync('/var/www/magaees/api/market_broker_ticker.php');
                                 const primaryBrokerUrl = hasWinLocalBroker
                                     ? 'http://127.0.0.1/ELSAJANA2/magaies/api/market_broker_ticker.php?action=add'
-                                    : (hasLinuxLocalBroker ? 'http://127.0.0.1/api/market_broker_ticker.php?action=add' : 'https://c.elsajana.com/api/market_broker_ticker.php?action=add');
-                                const brokerHeaders = hasLinuxLocalBroker
-                                    ? { 'Content-Type': 'application/json', 'Host': 'c.elsajana.com', 'User-Agent': 'MagaieesBrokerInternal/1.0' }
-                                    : { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
+                                    : 'https://c.elsajana.com/api/market_broker_ticker.php?action=add';
+                                const brokerHeaders = { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
 
                                 const hasOfferKwAnywhere = /^(?:عرض\s*بورصة|#\s*بورصة\s+عرض)/iu.test(normBrokerTxt);
                                 const hasOrderKwAnywhere = /^(?:طلب\s*بورصة|#\s*بورصة\s+طلب)/iu.test(normBrokerTxt);
@@ -614,7 +611,16 @@ class WhatsAppClient {
                                                     }
                                                     fetch(primaryBrokerUrl, { method: 'POST', headers: brokerHeaders, body: payload })
                                                         .then(r => r.json())
-                                                        .then(d => { if (d && d.reply) sock.sendMessage(jid, { text: d.reply }, { quoted: alb.lastMsg }).catch(() => {}); })
+                                                        .then(d => {
+                                                            if (d && d.reply) sock.sendMessage(jid, { text: d.reply }, { quoted: alb.lastMsg }).catch(() => {});
+                                                            if (d && d.owner_vip_notify) {
+                                                                const vipList = Array.isArray(d.owner_vip_phones) && d.owner_vip_phones.length ? d.owner_vip_phones : (d.owner_vip_phone ? [d.owner_vip_phone] : []);
+                                                                vipList.forEach((vp, vi) => {
+                                                                    const vipJid = String(vp).replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+                                                                    if (vipJid.length > 18) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
+                                                                });
+                                                            }
+                                                        })
                                                         .catch(() => {});
                                                 }, 2200);
                                             } catch (_) {}
@@ -660,7 +666,7 @@ class WhatsAppClient {
                                                     const vipList = Array.isArray(d.owner_vip_phones) && d.owner_vip_phones.length ? d.owner_vip_phones : (d.owner_vip_phone ? [d.owner_vip_phone] : []);
                                                     vipList.forEach((vp, vi) => {
                                                         const vipJid = String(vp).replace(/[^0-9]/g, '') + '@s.whatsapp.net';
-                                                        if (vipJid.length > 18 && vipJid !== jid) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
+                                                        if (vipJid.length > 18) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
                                                     });
                                                 }
                                                 // Start lightweight 30s matured-deal auto-broadcaster once per SaaS/Bourse session
@@ -781,16 +787,17 @@ class WhatsAppClient {
                                         const primaryBrokerUrl = hasLocalBroker
                                             ? 'http://127.0.0.1/ELSAJANA2/magaies/api/market_broker_ticker.php?action=add'
                                             : 'https://c.elsajana.com/api/market_broker_ticker.php?action=add';
+                                        const fastBrokerHeaders = { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
                                         if (hasLocalBroker) {
                                             fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=add', {
                                                 method: 'POST',
-                                                headers: { 'Content-Type': 'application/json' },
+                                                headers: fastBrokerHeaders,
                                                 body: brokerPayload
                                             }).catch(() => {});
                                         }
                                         fetch(primaryBrokerUrl, {
                                             method: 'POST',
-                                            headers: { 'Content-Type': 'application/json' },
+                                            headers: fastBrokerHeaders,
                                             body: brokerPayload
                                         }).then(r => r.json()).then(d => {
                                             if (d && d.reply) sock.sendMessage(jid, { text: d.reply }, { quoted: msg }).catch(() => {});
@@ -802,7 +809,7 @@ class WhatsAppClient {
                                                 const vipList = (Array.isArray(d.owner_vip_phones) && d.owner_vip_phones.length ? d.owner_vip_phones : (d.owner_vip_phone ? [d.owner_vip_phone] : [])).slice(0, 6);
                                                 vipList.forEach((vp, vi) => {
                                                     const vipJid = String(vp).replace(/[^0-9]/g, '') + '@s.whatsapp.net';
-                                                    if (vipJid.length > 18 && vipJid !== jid) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
+                                                    if (vipJid.length > 18) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
                                                 });
                                             }
                                         }).catch(() => {});

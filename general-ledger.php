@@ -98,7 +98,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             cursor: pointer; font-size: 0.92rem; z-index: 12; transition: transform 0.15s ease;
             box-shadow: 0 2px 8px rgba(56, 189, 248,0.35);
         }
-        .gl-voice-mic-btn:hover { transform: translateY(-50%) scale(1.08); }
+        .gl-voice-mic-btn:hover { transform: translateY(-50%) !important; background: linear-gradient(135deg, #facc15, #eab308) !important; color: #1e293b !important; border-color: #fef08a !important; box-shadow: 0 0 12px rgba(250, 204, 21, 0.85) !important; }
         .gl-voice-mic-btn.is-listening { background: linear-gradient(135deg, #ef4444, #dc2626); }
         .search-transfer-btn {
             position: absolute;
@@ -1071,11 +1071,18 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             cursor: pointer !important;
             box-shadow: 0 3px 10px rgba(5, 150, 105, 0.45) !important;
             z-index: 14 !important;
-            transition: transform 0.16s ease, box-shadow 0.16s ease !important;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
         }
-        #gl-voice-mic-btn.gl-voice-mic-btn:hover {
-            transform: translateY(-50%) scale(1.08) !important;
-            box-shadow: 0 0 16px rgba(16, 185, 129, 0.85) !important;
+        #gl-voice-mic-btn.gl-voice-mic-btn:hover,
+        #gl-voice-mic-btn.gl-voice-mic-btn:focus,
+        #gl-voice-mic-btn.gl-voice-mic-btn:active {
+            transform: translateY(-50%) !important;
+            scale: 1 !important;
+            translate: none !important;
+            background: linear-gradient(135deg, #facc15 0%, #eab308 100%) !important;
+            color: #1e293b !important;
+            border-color: #fef08a !important;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.85) !important;
         }
         #search-transfer-btn.search-transfer-btn {
             position: absolute !important;

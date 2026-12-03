@@ -317,12 +317,13 @@
         st.id = 'mg-voice-field-css';
         st.textContent = `
 .mg-vf-wrap{position:relative!important;display:inline-flex!important;align-items:center!important;min-width:0!important;margin:0!important;padding:0!important;vertical-align:middle!important;box-sizing:border-box!important}
-button.mg-vf-mic-btn,button#gl-voice-mic-btn.gl-voice-mic-btn{position:absolute!important;top:50%!important;left:6px!important;right:auto!important;bottom:auto!important;transform:translateY(-50%)!important;z-index:14!important;width:27px!important;height:27px!important;min-width:27px!important;max-width:27px!important;min-height:27px!important;max-height:27px!important;flex:0 0 auto!important;float:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;border-radius:7px!important;border:1.5px solid rgba(16,185,129,.72)!important;background:linear-gradient(135deg,#059669,#047857)!important;color:#ffffff!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;box-shadow:0 2px 7px rgba(5,150,105,.38)!important;transition:background .15s,color .15s,border-color .15s,box-shadow .15s!important;line-height:1!important;animation:none!important}
-button#gl-voice-mic-btn.gl-voice-mic-btn{left:48px!important}
-@media (max-width:768px){button.mg-vf-mic-btn,button#gl-voice-mic-btn.gl-voice-mic-btn{width:24px!important;height:24px!important;min-width:24px!important;max-width:24px!important;min-height:24px!important;max-height:24px!important;border-radius:6px!important}button#gl-voice-mic-btn.gl-voice-mic-btn{left:50px!important}}
-button.mg-vf-mic-btn:hover,button.mg-vf-mic-btn:focus,button.mg-vf-mic-btn:active,button#gl-voice-mic-btn.gl-voice-mic-btn:hover,button#gl-voice-mic-btn.gl-voice-mic-btn:focus,button#gl-voice-mic-btn.gl-voice-mic-btn:active{transform:translateY(-50%)!important;margin:0!important;scale:1!important;translate:none!important}
-button.mg-vf-mic-btn:hover,button#gl-voice-mic-btn.gl-voice-mic-btn:hover{background:linear-gradient(135deg,#facc15,#eab308)!important;color:#1e293b!important;border-color:#fef08a!important;box-shadow:0 0 10px 2px rgba(250,204,21,.82)!important}
-button.mg-vf-mic-btn:active,button.mg-vf-mic-btn.is-listening,button#gl-voice-mic-btn.gl-voice-mic-btn:active,button#gl-voice-mic-btn.gl-voice-mic-btn.is-listening{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#ffffff!important;border-color:#fca5a5!important;transform:translateY(-50%)!important;box-shadow:0 0 11px 2px rgba(239,68,68,.88)!important;animation:mgVfPulse 1s infinite!important}
+html body button.mg-vf-mic-btn,html body #purchase-editor-view button.mg-vf-mic-btn,html body #invoice-editor-view button.mg-vf-mic-btn,html body button#gl-voice-mic-btn.gl-voice-mic-btn{position:absolute!important;top:50%!important;left:6px!important;right:auto!important;bottom:auto!important;transform:translateY(-50%)!important;scale:1!important;translate:none!important;z-index:14!important;width:27px!important;height:27px!important;min-width:27px!important;max-width:27px!important;min-height:27px!important;max-height:27px!important;flex:0 0 auto!important;float:none!important;margin:0!important;padding:0!important;box-sizing:border-box!important;border-radius:7px!important;border:1.5px solid rgba(16,185,129,.78)!important;background:linear-gradient(135deg,#059669,#047857)!important;color:#ffffff!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;box-shadow:0 2px 7px rgba(5,150,105,.38)!important;transition:background .15s,color .15s,border-color .15s,box-shadow .15s!important;line-height:1!important;animation:none!important}
+html body button.mg-vf-mic-btn.mg-vf-paired-ledger{width:31px!important;height:31px!important;min-width:31px!important;max-width:31px!important;min-height:31px!important;max-height:31px!important;border-radius:7px!important}
+html body button#gl-voice-mic-btn.gl-voice-mic-btn{left:48px!important}
+@media (max-width:768px){html body button.mg-vf-mic-btn,html body button#gl-voice-mic-btn.gl-voice-mic-btn{width:24px!important;height:24px!important;min-width:24px!important;max-width:24px!important;min-height:24px!important;max-height:24px!important;border-radius:6px!important}html body button#gl-voice-mic-btn.gl-voice-mic-btn{left:50px!important}}
+html body button.mg-vf-mic-btn:hover,html body button.mg-vf-mic-btn:focus,html body button.mg-vf-mic-btn:active,html body #purchase-editor-view button.mg-vf-mic-btn:hover,html body #purchase-editor-view button.mg-vf-mic-btn:focus,html body #purchase-editor-view button.mg-vf-mic-btn:active,html body #invoice-editor-view button.mg-vf-mic-btn:hover,html body #invoice-editor-view button.mg-vf-mic-btn:focus,html body #invoice-editor-view button.mg-vf-mic-btn:active,html body button#gl-voice-mic-btn.gl-voice-mic-btn:hover,html body button#gl-voice-mic-btn.gl-voice-mic-btn:focus,html body button#gl-voice-mic-btn.gl-voice-mic-btn:active{transform:translateY(-50%)!important;margin:0!important;scale:1!important;translate:none!important}
+html body button.mg-vf-mic-btn:hover,html body #purchase-editor-view button.mg-vf-mic-btn:hover,html body #invoice-editor-view button.mg-vf-mic-btn:hover,html body button#gl-voice-mic-btn.gl-voice-mic-btn:hover{background:linear-gradient(135deg,#facc15,#eab308)!important;color:#1e293b!important;border-color:#fef08a!important;box-shadow:0 0 10px 2px rgba(250,204,21,.82)!important;filter:none!important}
+html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listening,html body #purchase-editor-view button.mg-vf-mic-btn:active,html body #purchase-editor-view button.mg-vf-mic-btn.is-listening,html body #invoice-editor-view button.mg-vf-mic-btn:active,html body #invoice-editor-view button.mg-vf-mic-btn.is-listening,html body button#gl-voice-mic-btn.gl-voice-mic-btn:active,html body button#gl-voice-mic-btn.gl-voice-mic-btn.is-listening{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#ffffff!important;border-color:#fca5a5!important;transform:translateY(-50%)!important;box-shadow:0 0 11px 2px rgba(239,68,68,.88)!important;animation:mgVfPulse 1s infinite!important}
 @keyframes mgVfPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}
 .mg-vf-spoken-hit{color:#fb923c!important;background:rgba(249,115,22,.18)!important;border-radius:4px!important;padding:0 3px!important;font-weight:900!important;text-decoration:underline!important;text-decoration-color:rgba(251,146,60,.65)!important}
 :root.light-theme .mg-vf-spoken-hit,html.light-theme .mg-vf-spoken-hit{color:#c2410c!important;background:rgba(251,146,60,.25)!important}
@@ -476,6 +477,8 @@ button.mg-vf-mic-btn:active,button.mg-vf-mic-btn.is-listening,button#gl-voice-mi
         const btnW = isSmallScreen ? 24 : 27;
 
         let innerLeft = 6;
+        let hasLedgerSib = false;
+        let ledgerCenterTop = null;
         // Detect any visible left-side sibling button inside the same host (e.g. "أستاذ", search, clear)
         Array.from(host.children).forEach(ch => {
             if (ch === inputEl || ch === btn || ch.tagName === 'INPUT' || ch.matches('.custom-dropdown-list, .dropdown-list, [id*="dropdown"], .autocomplete-list')) return;
@@ -486,22 +489,35 @@ button.mg-vf-mic-btn:active,button.mg-vf-mic-btn.is-listening,button#gl-voice-mi
             if (isNearLeft && chRect.width > 0) {
                 const rightEdge = (chRect.right - inpRect.left) + 5;
                 if (rightEdge > innerLeft && rightEdge < 140) innerLeft = Math.round(rightEdge);
+                if (ch.matches('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn')) {
+                    hasLedgerSib = true;
+                    if (hostRect.height > 0 && chRect.height > 0) {
+                        ledgerCenterTop = (chRect.top - hostRect.top) + (chRect.height / 2);
+                    }
+                }
             }
         });
+        btn.classList.toggle('mg-vf-paired-ledger', hasLedgerSib);
+        const effBtnW = hasLedgerSib && !isSmallScreen ? 31 : btnW;
 
-        // Lock coordinates strictly to the exact rendered bounding box of inputEl relative to host!
+        // Lock coordinates strictly to the exact rendered bounding box of inputEl (or paired ledger button) relative to host!
         const relLeft = (inpRect.width > 0 && hostRect.width > 0) ? (inpRect.left - hostRect.left) : (inputEl.offsetLeft || 0);
-        const relTopCenter = (inpRect.height > 0 && hostRect.height > 0)
-            ? ((inpRect.top - hostRect.top) + (inpRect.height / 2))
-            : null;
+        const relTopCenter = ledgerCenterTop !== null
+            ? ledgerCenterTop
+            : ((inpRect.height > 0 && hostRect.height > 0) ? ((inpRect.top - hostRect.top) + (inpRect.height / 2)) : null);
 
+        btn.style.setProperty('position', 'absolute', 'important');
+        btn.style.setProperty('transform', 'translateY(-50%)', 'important');
+        btn.style.setProperty('scale', '1', 'important');
+        btn.style.setProperty('translate', 'none', 'important');
+        btn.style.setProperty('margin', '0', 'important');
         btn.style.setProperty('left', Math.round(relLeft + innerLeft) + 'px', 'important');
         if (relTopCenter !== null) btn.style.setProperty('top', Math.round(relTopCenter) + 'px', 'important');
         else btn.style.setProperty('top', '50%', 'important');
         btn.style.setProperty('right', 'auto', 'important');
 
         const curPadL = parseFloat(window.getComputedStyle(inputEl).paddingLeft) || 8;
-        const needPadL = innerLeft + btnW + 6;
+        const needPadL = innerLeft + effBtnW + 6;
         if (curPadL < needPadL) inputEl.style.setProperty('padding-left', needPadL + 'px', 'important');
     }
 
@@ -589,6 +605,15 @@ button.mg-vf-mic-btn:active,button.mg-vf-mic-btn.is-listening,button#gl-voice-mi
 
     function boot() {
         injectStyles();
+        const glMic = document.getElementById('gl-voice-mic-btn');
+        if (glMic) {
+            glMic.style.setProperty('position', 'absolute', 'important');
+            glMic.style.setProperty('top', '50%', 'important');
+            glMic.style.setProperty('transform', 'translateY(-50%)', 'important');
+            glMic.style.setProperty('scale', '1', 'important');
+            glMic.style.setProperty('translate', 'none', 'important');
+            glMic.style.setProperty('margin', '0', 'important');
+        }
         scanAllFields(document);
         if (document.body) new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
         document.addEventListener('focusin', ev => {

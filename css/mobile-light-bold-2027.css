@@ -299,8 +299,8 @@ html[data-mobile-layout="zen_global"] #flagshipTopBar {
   padding: 4px 2px !important;
 }
 html[data-mobile-layout="zen_global"] #row2OperationalBar {
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 1.45fr !important;
-  gap: 6px !important;
+  grid-template-columns: 36px 36px 36px minmax(0, 1.35fr) minmax(0, 1.25fr) 36px !important;
+  gap: 4px !important;
   padding: 2px 0 4px !important;
 }
 html[data-mobile-layout="zen_global"] #opCategoryTabs {
@@ -350,11 +350,14 @@ html #flagshipTopBar .flagship-action-tile svg,
 html #flagshipTopBar .flagship-action-tile i { width: 17px !important; height: 17px !important; font-size: 15px !important; line-height: 1 !important; }
 html #flagshipTopBar .flagship-tile > span.absolute { top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; font-size: 7.5px !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; }
 
-html #row2OperationalBar { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) 2.25fr repeat(2, minmax(0, 1fr)) !important; gap: 5px !important; margin-top: 4px !important; padding: 0 !important; width: 100% !important; }
-html #row2OperationalBar .row2-glass-tile { height: 35px !important; min-height: 35px !important; max-height: 35px !important; width: 100% !important; max-width: none !important; border-radius: 11px !important; padding: 0 4px !important; overflow: visible !important; }
-html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 6px !important; }
+html #row2OperationalBar { display: grid !important; grid-template-columns: 36px 36px 36px minmax(0, 1.35fr) minmax(0, 1.25fr) 36px !important; gap: 4px !important; margin-top: 4px !important; padding: 0 !important; width: 100% !important; }
+html #row2OperationalBar .row2-glass-tile { height: 35px !important; min-height: 35px !important; max-height: 35px !important; width: 100% !important; max-width: none !important; border-radius: 11px !important; padding: 0 3px !important; overflow: visible !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 7px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
-html #row2OperationalBar #headerQuickFxRateVal { font-size: 14px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; }
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 14px !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; white-space: nowrap !important; }
+html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 5px !important; gap: 4px !important; justify-content: center !important; }
+html #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 21px !important; height: 21px !important; padding: 0 5px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 900 !important; color: #ffffff !important; border: 1.5px solid rgba(255,255,255,.85) !important; line-height: 1 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; }
+html #row2OperationalBar #headerPwaInstallBtn { padding: 0 !important; }
 html #row2OperationalBar .row2-glass-tile svg.row2-inner-icon,
 html #row2OperationalBar .row2-glass-tile svg { width: 17px !important; height: 17px !important; min-width: 17px !important; min-height: 17px !important; }
 html #row2OperationalBar .row2-corner-badge { position: absolute !important; top: -5px !important; right: -4px !important; padding: 1px 4.5px !important; border-radius: 999px !important; font-size: 7.5px !important; font-weight: 900 !important; line-height: 1.2 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; pointer-events: none !important; }
