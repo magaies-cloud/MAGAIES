@@ -222,13 +222,33 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
         table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 0.84rem; }
         th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--glass-border); }
         th { color: var(--text-secondary); font-size: 0.8rem; font-weight: 800; background: rgba(0,0,0,0.28); }
-        /* Global Compact Scaling for ALL SaaS Screens (fits full tables & names without horizontal cutoff) */
+        /* Global Compact Scaling for ALL SaaS Screens — outer container unzoomed right beside sidebar, inner content zoomed cleanly */
         @media (min-width: 1024px) {
-            body.saas-zoom-75 #dashboard { zoom: 0.75; }
-            body.saas-zoom-85 #dashboard { zoom: 0.85; }
-            body.saas-zoom-92 #dashboard { zoom: 0.92; }
-            body.saas-zoom-100 #dashboard { zoom: 1; }
-            #dashboard .dash-main, #dashboard.dash-main { margin-right: 68px; width: calc(100% - 68px); max-width: none; padding: 10px 14px 20px 14px; }
+            body { --saas-z: 0.85; }
+            body.saas-zoom-75 { --saas-z: 0.75; }
+            body.saas-zoom-85 { --saas-z: 0.85; }
+            body.saas-zoom-92 { --saas-z: 0.92; }
+            body.saas-zoom-100 { --saas-z: 1; }
+            #sidebar.sidebar { width: 72px; right: 0 !important; left: auto !important; }
+            #sidebar.sidebar:hover, #sidebar.sidebar.pinned { width: 256px; }
+            #dashboard.dash-main {
+                zoom: 1 !important;
+                margin-right: 72px !important;
+                margin-left: 0 !important;
+                width: calc(100% - 72px) !important;
+                max-width: calc(100% - 72px) !important;
+                padding: 10px 14px 20px 14px !important;
+                box-sizing: border-box !important;
+                overflow-x: hidden !important;
+            }
+            #sidebar.sidebar.pinned ~ #dashboard.dash-main {
+                margin-right: 256px !important;
+                width: calc(100% - 256px) !important;
+                max-width: calc(100% - 256px) !important;
+            }
+            #dashboard.dash-main > * {
+                zoom: var(--saas-z);
+            }
         }
         .saas-zoom-bar { display:inline-flex; align-items:center; gap:3px; padding:3px 6px; border-radius:9px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); }
         .saas-zoom-btn { border:none; background:transparent; color:#cbd5e1; font-size:0.74rem; font-weight:800; padding:3px 7px; border-radius:6px; cursor:pointer; }
