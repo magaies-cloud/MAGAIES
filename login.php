@@ -1528,9 +1528,12 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         document.getElementById('device-id-display').innerText = `معرف الجهاز: ${currentDevice.deviceUuid} (${currentDevice.deviceName})`;
         (function() {
             try {
-                if (!localStorage.getItem('saytara_sw_flush_v108')) {
-                    localStorage.setItem('saytara_sw_flush_v108', '1');
-                    if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-02-clean-v108') caches.delete(k); })).catch(()=>{});
+                if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
+                }
+                if (!localStorage.getItem('saytara_sw_flush_v109')) {
+                    localStorage.setItem('saytara_sw_flush_v109', '1');
+                    if ('caches' in window) caches.keys().then(ks => ks.forEach(k => { if (k !== 'saytara-sovereign-v2027-12-03-offline-v109') caches.delete(k); })).catch(()=>{});
                     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())).catch(()=>{});
                 }
             } catch(_) {}

@@ -3,11 +3,12 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-02-clean-v108';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-03-offline-v109';
+const OFFLINE_PAGE_URL = './offline.html';
 
-// STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB).
-// Every screen's JS/CSS/Fonts caches automatically on-demand when the user visits it!
+// STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB) + clean offline screen.
 const PRECACHE_ASSETS = [
+    OFFLINE_PAGE_URL,
     './manifest.json',
     './assets/favicon.ico',
     './css/tailwind.min.css',
@@ -153,11 +154,32 @@ self.addEventListener('fetch', (event) => {
     }
     const isNavigation = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
 
+async function getCleanOfflineResponse() {
+    try {
+        const scopeBase = self.registration.scope.replace(/\/$/, '');
+        const cachedOffline =
+            (await caches.match(OFFLINE_PAGE_URL, { ignoreSearch: true })) ||
+            (await caches.match(scopeBase + '/offline.html', { ignoreSearch: true }));
+        if (cachedOffline) {
+            return new Response(cachedOffline.body, {
+                status: 200,
+                headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-store' }
+            });
+        }
+    } catch (e) {}
+    const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>\u0627\u0644\u0633\u064a\u0637\u0631\u0629 ERP - \u0644\u0627 \u064a\u0648\u062c\u062f \u0625\u0646\u062a\u0631\u0646\u062a</title></head><body style="background:#04091a;color:#f8fafc;font-family:system-ui,Tahoma,Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center"><div style="max-width:420px;width:100%;background:#0f172a;border:2px solid #38bdf8;border-radius:24px;padding:32px 24px;box-shadow:0 24px 60px rgba(0,0,0,.5)"><div style="font-size:20px;font-weight:900;color:#fca5a5;margin-bottom:10px">\u0644\u0627 \u064a\u0648\u062c\u062f \u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a</div><p style="font-size:14px;color:#cbd5e1;line-height:1.8;margin:0 0 22px">\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0627\u0644\u0634\u0628\u0643\u0629 \u062d\u0627\u0644\u064a\u0627\u064b. \u064a\u0631\u062c\u0649 \u0627\u0644\u062a\u0623\u0643\u062f \u0645\u0646 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a \u062b\u0645 \u0627\u0644\u0636\u063a\u0637 \u0639\u0644\u0649 \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629.</p><button onclick="location.reload()" style="width:100%;padding:14px;border:none;border-radius:14px;background:#0284c7;color:#fff;font-size:15px;font-weight:900;cursor:pointer">\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0627\u0644\u0622\u0646</button></div><script>window.addEventListener("online",function(){location.reload();});</script></body></html>';
+    return new Response(html, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cache-Control': 'no-store' }
+    });
+}
+
     // 1. Dynamic JSON APIs & background pings (non-navigation): bypass SW cache so offline queue catches network errors
     const isApiCall =
         url.pathname.includes('/api/') ||
         url.pathname.includes('api_index') ||
         url.pathname.includes('sync_queue') ||
+        url.searchParams.has('netcheck') ||
         url.searchParams.has('api_call') ||
         url.searchParams.has('api') ||
         url.searchParams.has('action') ||
@@ -167,20 +189,30 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Never intercept online login/logout requests with cached shells, but show clean offline notice if network is down
+    // Never intercept online login/logout requests with cached shells, but show clean offline screen if network is down or times out
     if (url.pathname.endsWith('/login.php') || url.searchParams.has('logout')) {
         if (isNavigation) {
             event.respondWith(
-                fetch(request).catch(() => new Response(
-                    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>السيطرة ERP - لا يوجد إنترنت</title></head><body style="background:#04091A;color:#fff;font-family:Cairo,Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div style="max-width:380px;background:#0f172a;border:2px solid #ef4444;border-radius:20px;padding:24px"><div style="font-size:44px;margin-bottom:10px">📵</div><h2 style="margin:0 0 8px;font-size:18px;color:#fca5a5;font-weight:900">الاتصال بالإنترنت مقطوع</h2><p style="font-size:13px;color:#e2e8f0;line-height:1.7;margin:0 0 16px">يرجى التأكد من تشغيل الإنترنت (البيانات أو الواي فاي) ثم الضغط على إعادة المحاولة.</p><button onclick="location.reload()" style="width:100%;padding:12px;border:none;border-radius:12px;background:#0284c7;color:#fff;font-weight:900;font-size:14px;cursor:pointer">🔄 إعادة المحاولة</button></div></body></html>',
-                    { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } }
-                ))
+                (async () => {
+                    if (self.navigator && self.navigator.onLine === false) {
+                        return getCleanOfflineResponse();
+                    }
+                    try {
+                        const res = await fetchWithTimeout(request, 6000);
+                        if (res && (res.status >= 500 || res.status === 408 || res.status === 0)) {
+                            return getCleanOfflineResponse();
+                        }
+                        return res;
+                    } catch (e) {
+                        return getCleanOfflineResponse();
+                    }
+                })()
             );
         }
         return;
     }
 
-    // 2. Navigation Requests: Network-first (8s timeout) with exact offline cache fallback
+    // 2. Navigation Requests: Network-first with clean offline cache/screen fallback (never show 5xx/garbled errors)
     if (isNavigation && !url.searchParams.has('api') && !url.pathname.includes('/api/')) {
         event.respondWith(
             (async () => {
@@ -189,9 +221,12 @@ self.addEventListener('fetch', (event) => {
                 if (!isExplicitlyOffline) {
                     const conn = self.navigator && self.navigator.connection;
                     const isSlow2G = !!(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
-                    const navTimeout = isSlow2G ? 2500 : 4500;
+                    const navTimeout = isSlow2G ? 3000 : 5500;
                     const freshResponse = await fetchWithTimeout(request, navTimeout)
                         .then((networkResponse) => {
+                            if (!networkResponse || networkResponse.status >= 500 || networkResponse.status === 408 || networkResponse.status === 0) {
+                                return null;
+                            }
                             if (isValidCacheableResponse(networkResponse, true)) {
                                 const copy1 = networkResponse.clone();
                                 const copy2 = networkResponse.clone();
@@ -201,25 +236,21 @@ self.addEventListener('fetch', (event) => {
                                 });
                                 return networkResponse;
                             }
-                            if (networkResponse && (networkResponse.redirected || (networkResponse.url && networkResponse.url.includes('login.php')))) {
+                            if (networkResponse.redirected || (networkResponse.url && networkResponse.url.includes('login.php'))) {
                                 return networkResponse;
                             }
-                            return networkResponse || null;
+                            return networkResponse;
                         })
                         .catch(() => null);
 
                     if (freshResponse) return freshResponse;
                 }
 
-                // Offline or network timeout: serve immediately from cache
+                // Offline or network timeout: serve clean cached page if available, otherwise our saved offline.html screen
                 const cachedPage = await findBestCachedPage(request, url);
                 if (cachedPage) return cachedPage;
 
-                // Safe non-looping offline fallback screen (clean Arabic UTF-8 message)
-                return new Response(
-                    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>السيطرة ERP - النت مقطوع</title></head><body style="background:#04091A;color:#fff;font-family:Cairo,Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:20px"><div style="max-width:400px;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,0.5)"><div style="font-size:42px;margin-bottom:10px">📵</div><h2 style="margin:0 0 8px;font-size:18px;color:#fcd34d;font-weight:900">الإنترنت مقطوع حالياً</h2><p style="font-size:13px;color:#e2e8f0;line-height:1.7;margin:0 0 16px">تأكد من اتصالك بالإنترنت ثم أعد المحاولة، أو افتح إحدى الشاشات المحفوظة للعمل أوفلاين:</p><div style="display:flex;flex-direction:column;gap:10px"><button onclick="location.reload()" style="background:#0284c7;color:#fff;border:none;padding:12px;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer">🔄 إعادة المحاولة الآن</button><a href="mobile-suite.html" style="background:#059669;color:#fff;text-decoration:none;padding:11px;border-radius:12px;font-weight:900;font-size:13px">📱 منظومة الجوال (أوفلاين)</a><a href="mobile-voucher.php" style="background:rgba(255,255,255,0.1);color:#e2e8f0;text-decoration:none;padding:11px;border-radius:12px;font-weight:900;font-size:13px">💸 سند حركة مالية</a></div></div></body></html>',
-                    { status: 200, headers: { 'Content-Type': 'text/html; charset=UTF-8' } }
-                );
+                return getCleanOfflineResponse();
             })()
         );
         return;
