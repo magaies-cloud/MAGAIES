@@ -290,7 +290,7 @@ if (!function_exists('convertReportAmount')) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>محلل ركود البضائع ومعدل دوران المخزون | Al-Sajana ERP</title>
     
-    <script defer src="js/vendor/chart.umd.min.js"></script>
+    <script src="js/vendor/chart.umd.min.js"></script>
     <style>
         body {
             margin: 0 !important;

@@ -10,8 +10,12 @@
 //  MOCK DATA (Replace with API calls)
 // ════════════════════════════════════════
 
-let WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
-if ((!WAREHOUSES || WAREHOUSES.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
+let WAREHOUSES = [];
+try {
+    const _rWh = JSON.parse(localStorage.getItem('erp_warehouses_v1') || '[]');
+    if (Array.isArray(_rWh)) WAREHOUSES = _rWh;
+} catch(e) { WAREHOUSES = []; }
+if (WAREHOUSES.length === 0 && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
     WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
 }
 

@@ -220,7 +220,9 @@ foreach ($purchases as $pinv) {
 $operatingExpenses = 0.0;
 $ownerDrawings = 0.0;
 foreach ($glRows as $g) {
-    $acc = strtolower((string)(($g['account'] ?? '') . ' ' . ($g['accountName'] ?? '')));
+    $accA = is_scalar($g['account'] ?? null) ? (string)$g['account'] : '';
+    $accB = is_scalar($g['accountName'] ?? null) ? (string)$g['accountName'] : '';
+    $acc = strtolower($accA . ' ' . $accB);
     $dr = (float)($g['debit'] ?? 0);
     $cr = (float)($g['credit'] ?? 0);
     if (strpos($acc, 'exp-purchases') !== false || mb_strpos($acc, 'مشتريات') !== false) continue;

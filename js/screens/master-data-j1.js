@@ -6346,10 +6346,7 @@
                 var arr = JSON.parse(localStorage.getItem(FC2_CHEQUES_KEY) || 'null');
                 if (Array.isArray(arr) && arr.length) return arr;
             } catch (e) {}
-            return [
-                { num: 'CHQ-90411', party: 'شركة النيلين للتجارة', amount: 1850000, stage: 'في الحافظة (حساب وسيط)', due: '2026-11-10' },
-                { num: 'CHQ-90418', party: 'مؤسسة الصفا للمقاولات', amount: 920000, stage: 'تحت التحصيل بالبنك', due: '2026-11-06' }
-            ];
+            return [];
         }
 
         window.openMdFc2ChequesAndBankakRadarModal = function() {

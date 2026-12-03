@@ -60,6 +60,8 @@ try {
 <?php $page_title = 'المبيعات'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js"></script>
 <script defer src="js/magaies-offline-sync.js?v=<?php echo file_exists('js/magaies-offline-sync.js') ? filemtime('js/magaies-offline-sync.js') : '20261104'; ?>"></script>
 <script>
@@ -95,7 +97,7 @@ try {
     }
 })();
 </script>
-<head>
+
 
 <script>
 (function initScreenMaster7ThemeEarly() {
@@ -136,8 +138,7 @@ try {
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>المبيعات | Al-Sajana Protocol</title>
     <link rel="stylesheet" href="css/design-system.css"><link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
@@ -224,6 +225,9 @@ try {
     </style>
 <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
     <script id="invoice-faint-zero-hint-engine" src="js/screens/direct-sales-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-20.js') ?: '2027' ?>"></script>
+
+    <link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
 </head>
 <body class="has-sidebar">
     <!-- Toast Container -->
@@ -1764,7 +1768,7 @@ try {
 <script defer src="js/split-purchase-constitution-2027.js?v=2027_clean_v2"></script>
 <script>window.DB_NEXT_SALES_FIN_VOUCHER_NO = <?= json_encode($salNextFinNo) ?>;</script>
 <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
-<link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>">
-<link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
+">
+">
 </body>
 </html>

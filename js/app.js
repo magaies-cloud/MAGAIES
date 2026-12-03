@@ -7696,3 +7696,10 @@ window.animateValue = function(element, end, duration = 600, decimals = null, fo
     };
     element._animId = window.requestAnimationFrame(step);
 };
+if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__) {
+    window.__MG_VOICE_FIELD_FILTER_LOADED__ = true;
+    const vfs = document.createElement('script');
+    vfs.src = 'js/voice-field-filter.js?v=2027_ai9';
+    vfs.defer = true;
+    (document.head || document.documentElement).appendChild(vfs);
+}

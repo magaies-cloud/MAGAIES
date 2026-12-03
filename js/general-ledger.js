@@ -3876,25 +3876,55 @@ window.startGLAccountVoiceSearch = function() {
     }
     const rec = new SR();
     window._glActiveRec = rec;
-    rec.lang = 'ar-SA';
+    rec.lang = 'ar-SD';
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 3;
     if (btn) btn.classList.add('is-listening');
+    let finalTxt = '';
     rec.onresult = function(ev) {
-        let txt = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
-        txt = txt.replace(/[.,،؟!]/g, '').trim();
-        if (txt) {
-            const chip = document.getElementById('selected-chip');
-            const wrap = document.getElementById('account-search-wrap');
-            if (chip && chip.style.display !== 'none' && typeof clearAccountSearch === 'function') clearAccountSearch();
-            if (wrap) wrap.style.display = 'flex';
-            input.value = txt;
-            input.focus();
-            if (typeof onAccountSearch === 'function') onAccountSearch();
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const tr = ev.results[i][0].transcript || '';
+            if (ev.results[i].isFinal) finalTxt += ' ' + tr;
+            else interim += tr;
+        }
+        const raw = (finalTxt || interim).replace(/[.,،؟!]/g, '').trim();
+        if (!raw) return;
+        const vff = window.MgVoiceFieldFilter;
+        const res = vff ? vff.refine(input, raw) : { query: raw, rejected: false, matchedTokens: raw.split(/\s+/) };
+        if (res.rejected) return;
+        const chip = document.getElementById('selected-chip');
+        const wrap = document.getElementById('account-search-wrap');
+        if (chip && chip.style.display !== 'none' && typeof clearAccountSearch === 'function') clearAccountSearch();
+        if (wrap) wrap.style.display = 'flex';
+        input.value = res.query;
+        input.focus();
+        if (typeof onAccountSearch === 'function') onAccountSearch();
+        if (vff && vff.highlight) vff.highlight(input, res.matchedTokens);
+    };
+    rec.onend = async function() {
+        window._glActiveRec = null;
+        if (btn) btn.classList.remove('is-listening');
+        const spoken = finalTxt.trim();
+        const vff = window.MgVoiceFieldFilter;
+        if (spoken && vff) {
+            let res = vff.refine(input, spoken);
+            if ((res.rejected || !res.exactHit) && res.candidates && res.candidates.length) {
+                const cloud = await vff.resolveCloud(input, spoken, res.candidates);
+                if (cloud && !cloud.rejected) res = cloud;
+            }
+            if (!res.rejected && res.query) {
+                input.value = res.query;
+                if (typeof onAccountSearch === 'function') onAccountSearch();
+                vff.highlight(input, res.matchedTokens);
+            }
         }
     };
-    rec.onend = rec.onerror = function() {
+    rec.onerror = function(ev) {
+        if (ev && ev.error === 'language-not-supported' && rec.lang === 'ar-SD') {
+            rec.lang = 'ar-SA';
+            try { rec.start(); return; } catch (_) {}
+        }
         window._glActiveRec = null;
         if (btn) btn.classList.remove('is-listening');
     };

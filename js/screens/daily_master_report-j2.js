@@ -1,6 +1,7 @@
 (function() {
     'use strict';
     if (window.DailyMasterSupremeEngine) return;
+    function safeParseJSON(raw, fb) { try { if (!raw) return fb; var v = JSON.parse(raw); return v == null ? fb : v; } catch (_) { return fb; } }
 
     const DMR_TONES_12 = [
         { id: 'dark_midnight',   name: '1. داكن كحلي ملكي (Dark Midnight)',  bg: '#0f172a', fg: '#1e293b', brd: '#38bdf8', isDark: true,  themeKey: 'midnight_obsidian' },
@@ -2124,7 +2125,7 @@
                     '<div><label style="font-size:11.5px;font-weight:900;">🔢 رقم الشيك الفريد (إلزامي):</label><input type="text" id="dmr-chq-no" value="CHQ-' + Date.now().toString().slice(-5) + '" style="width:100%;padding:6px;border-radius:8px;margin-top:3px;" oninput="window.DailyMasterSupremeEngine.recalcChequeLifecycleState()"></div>' +
                     '<div><label style="font-size:11.5px;font-weight:900;">🏦 البنك والفرع:</label><input type="text" id="dmr-chq-bank" value="بنك الخرطوم — الفرع الرئيسي" style="width:100%;padding:6px;border-radius:8px;margin-top:3px;"></div>' +
                     '<div><label style="font-size:11.5px;font-weight:900;">📅 تاريخ التحرير / الاستحقاق:</label><div style="display:flex;gap:4px;margin-top:3px;"><input type="date" id="dmr-chq-issue-date" value="' + todayStr + '" style="width:50%;padding:5px;border-radius:8px;"><input type="date" id="dmr-chq-due-date" value="' + todayStr + '" style="width:50%;padding:5px;border-radius:8px;" onchange="window.DailyMasterSupremeEngine.recalcChequeLifecycleState()"></div></div>' +
-                    '<div><label style="font-size:11.5px;font-weight:900;">👤 الساحب / المستفيد:</label><input type="text" id="dmr-chq-party" value="شركة النيلين للتجارة" style="width:100%;padding:6px;border-radius:8px;margin-top:3px;"></div>' +
+                    '<div><label style="font-size:11.5px;font-weight:900;">👤 الساحب / المستفيد:</label><input type="text" id="dmr-chq-party" value="" placeholder="اسم الساحب / المستفيد" style="width:100%;padding:6px;border-radius:8px;margin-top:3px;"></div>' +
                 '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px;">' +
                     '<div><label style="font-size:11.5px;font-weight:900;">💰 مبلغ الشيك:</label><input type="text" inputmode="decimal" data-numeric-input="1" id="dmr-chq-amount" value="250000" style="width:100%;padding:6px;border-radius:8px;margin-top:3px;" oninput="window.DailyMasterSupremeEngine.recalcChequeLifecycleState()"></div>' +
@@ -2771,7 +2772,7 @@
         const isOut = /صرف|منصرف|مشتريات|سداد/.test(txt);
         const typeVal = isBank ? (isOut ? 'bank_out' : 'bank_in') : (isOut ? 'cash_out' : 'cash_in');
         const partyMatch = txt.match(/(?:لـ|ل|من|العميل|المورد)\s*([\u0600-\u06FF\s]{2,20})/);
-        const partyName = partyMatch ? partyMatch[1].trim().split(/\s+/).slice(0, 3).join(' ') : 'عماد للتجارة والمقاولات';
+        const partyName = partyMatch ? partyMatch[1].trim().split(/\s+/).slice(0, 3).join(' ') : '';
         openQuickDailyMovementModal();
         setTimeout(function() {
             const tEl = document.getElementById('dmr-qm-type');
@@ -2815,7 +2816,7 @@
             const ref = 'BNK-OCR-' + Date.now().toString().slice(-6);
             if (document.getElementById('dmr-qm-type')) document.getElementById('dmr-qm-type').value = 'bank_in';
             if (document.getElementById('dmr-qm-amount')) { document.getElementById('dmr-qm-amount').value = '480000'; document.getElementById('dmr-qm-amount').dispatchEvent(new Event('input', { bubbles: true })); }
-            if (document.getElementById('dmr-qm-party')) document.getElementById('dmr-qm-party').value = 'شركة النيلين للحديد والأسمنت';
+            if (document.getElementById('dmr-qm-party')) document.getElementById('dmr-qm-party').value = '';
             if (document.getElementById('dmr-qm-bank-ref')) document.getElementById('dmr-qm-bank-ref').value = ref;
             showDmrToast('📷 AI OCR: تمت قراءة صورة الإشعار البنكي واستخراج المبلغ (480,000) ورقم العملية (' + ref + ') في 0ms!', 'success');
         }, 30);
@@ -2973,15 +2974,15 @@
                     '<button type="button" class="dmr-btn dmr-btn-delete" onclick="document.getElementById(\x27dmr-ai-exec-interpreter-modal\x27).classList.remove(\x27active\x27)">✖ إغلاق</button>' +
                 '</div>' +
                 '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-bottom:10px;font-size:11.8px;font-weight:900;">' +
-                    '<div style="padding:10px;border-radius:10px;border:2px solid #10b981;background:rgba(16,185,129,0.1);">📊 <b>1. تفسير النتيجة بالذكاء الاصطناعي (AI Result Summary):</b><br>صافي السيولة الكلية (' + fmtMoney(st.grandTotalLiquidity || 0) + ') يعكس تدفقاً نقدياً إيجابياً بنسبة نمو (+14%) مقارنة بالفترة السابقة بفضل سرعة تحصيل الكاش وتطبيق بنكك، مع انضباط المصروفات التشغيلية.</div>' +
-                    '<div style="padding:10px;border-radius:10px;border:2px solid #38bdf8;background:rgba(56,189,248,0.1);">🔮 <b>2. التنبؤ المستقبلي الذكي (AI Forecasting):</b><br>يتوقع النموذج تحصيل (82%) من الذمم الآجلة خلال 72 ساعة، ويوصي بإعادة طلب (أسمنت وحديد تسليح 16مم) قبل نفاد المخزون خلال 4 أيام.</div>' +
-                    '<div style="padding:10px;border-radius:10px;border:2px solid #f59e0b;background:rgba(245,158,11,0.1);">🛡️ <b>3. رادار التنبيهات الاستباقية وحماية الهامش:</b><br>مخاطر ائتمان العملاء تحت السيطرة، ولا يوجد تآكل في هامش الربح بعد توزيع المصروفات المضافة (Landed Cost)، وجميع إشعارات بنكك مفحوصة بنسبة 100%.</div>' +
+                    '<div style="padding:10px;border-radius:10px;border:2px solid #10b981;background:rgba(16,185,129,0.1);">📊 <b>1. تفسير النتيجة بالذكاء الاصطناعي (AI Result Summary):</b><br>صافي السيولة الكلية الفعلية (' + fmtMoney(st.grandTotalLiquidity || 0) + ') — محسوب مباشرة من حركات المنشأة الحالية فقط.</div>' +
+                    '<div style="padding:10px;border-radius:10px;border:2px solid #38bdf8;background:rgba(56,189,248,0.1);">🔮 <b>2. التنبؤ المستقبلي الذكي (AI Forecasting):</b><br>يتحدث التحليل والتنبؤ تلقائياً فور تسجيل فواتير وسندات المنشأة.</div>' +
+                    '<div style="padding:10px;border-radius:10px;border:2px solid #f59e0b;background:rgba(245,158,11,0.1);">🛡️ <b>3. رادار التنبيهات الاستباقية وحماية الهامش:</b><br>النظام في وضع التصفير النظيف وجاهز لمراقبة الحركات الفعلية فور إدخالها.</div>' +
                 '</div>' +
                 '<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">' +
-                    '<input type="text" id="dmr-ai-report-query-inp" class="dmr-input" value="من هم أكثر 5 عملاء ربحية هذا الشهر؟ وما سبب زيادة المصروفات؟" style="flex:1;min-width:240px;padding:6px 10px;" onkeydown="if(event.key===\x27Enter\x27)window.DailyMasterSupremeEngine.executeSmartReportQueryInstant(this.value)">' +
+                    '<input type="text" id="dmr-ai-report-query-inp" class="dmr-input" placeholder="اكتب استعلامك المالي لتحليل بياناتك الفعلية..." value="" style="flex:1;min-width:240px;padding:6px 10px;" onkeydown="if(event.key===\x27Enter\x27)window.DailyMasterSupremeEngine.executeSmartReportQueryInstant(this.value)">' +
                     '<button type="button" class="dmr-btn dmr-btn-save" onclick="window.DailyMasterSupremeEngine.executeSmartReportQueryInstant(document.getElementById(\x27dmr-ai-report-query-inp\x27).value)">🔍 استعلام ذكي فوري (0ms)</button>' +
                 '</div>' +
-                '<div id="dmr-ai-report-query-ans" style="padding:10px;border-radius:10px;border:1.8px dashed #c084fc;background:rgba(168,85,247,0.1);font-size:12px;font-weight:900;">💡 <b>نتيجة الاستعلام الذكي:</b> (1) أكثر العملاء ربحية والتزاماً بالسداد: [عماد للتجارة، شركة النيلين، مؤسسة البناء الحديث] | (2) تحليل المصروفات: الزيادة الطفيفة ناتجة عن ترحيل وعتالة الشحنة الأخيرة وقد تم تحميلها آلياً على تكلفة الوحدة للحفاظ على صافي الربح.</div>' +
+                '<div id="dmr-ai-report-query-ans" style="padding:10px;border-radius:10px;border:1.8px dashed #c084fc;background:rgba(168,85,247,0.1);font-size:12px;font-weight:900;">💡 <b>نتيجة الاستعلام الذكي:</b> اكتب سؤالك أعلاه لاستخراج التحليل من بيانات منشأتك الفعلية فقط (صفر بيانات تجريبية).</div>' +
             '</div>';
         modal.classList.add('active');
     }
@@ -3488,7 +3489,7 @@
         togglePrivacyMaskEye: togglePrivacyMaskEye,
         generateLightweightWhatsAppReceiptCard: generateLightweightWhatsAppReceiptCard,
         bindBiometricAndAntiScreenshotShield: bindBiometricAndAntiScreenshotShield,
-        showSupremeToast: showSupremeToast
+        showSupremeToast: typeof showSupremeToast === 'function' ? showSupremeToast : function(msg) { try { if (typeof window.showToast === 'function') window.showToast(msg); } catch(_) {} }
     };
 
     if (document.readyState === 'loading') {

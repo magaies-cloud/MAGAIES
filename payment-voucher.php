@@ -384,9 +384,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <span class="field-label">الخزينة/البنك</span>
                 <button class="browse-btn">🔎</button>
                 <select class="field-input" id="from-account">
-                    <option value="CASH_MAIN">الخزينة الرئيسية (نقدية)</option>
-                    <option value="BANK_1">بنك (حساب 1)</option>
-                    <option value="BANK_2">بنك الخرطوم</option>
+                    <option value="">-- اختر الخزنة أو البنك --</option>
                 </select>
             </div>
 

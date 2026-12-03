@@ -107,6 +107,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 <?php $page_title = 'ترحيل الحسابات'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js?v=<?= @filemtime(__DIR__ . '/js/lang.js') ?: '2027' ?>"></script>
 <script>
 (function(){
@@ -117,7 +119,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     }
 })();
 </script>
-<head>
+
 <script>
 (function initScreenMaster13ToneEarly() {
   var ckM = document.cookie.match(/(?:^|; )magaies_light_tone=([^;]*)/);
@@ -137,13 +139,14 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ترحيل الحسابات | السيطرة (MAGAIEES)</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=<?php echo file_exists('css/components.css') ? filemtime('css/components.css') : 1; ?>">
 <link rel="stylesheet" href="css/screens/posting-accounts-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-s1.css') ?: '2027' ?>">
+
+    <link rel="stylesheet" href="css/screens/posting-accounts-royal-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-royal-2027.css') ?: '2027' ?>
 </head>
 <body>
 
@@ -396,7 +399,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <?php include_once 'includes/inbound-bankak-drawer.php'; ?>
 <script src="js/screens/posting-accounts-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/posting-accounts-j1.js') ?: '2027' ?>"></script>
 <script defer src="js/pa-column-customizer-2027.js?v=<?= @filemtime(__DIR__ . '/js/pa-column-customizer-2027.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" href="css/screens/posting-accounts-royal-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-royal-2027.css') ?: '2027' ?>">
+">
 </body>
 </html>
 

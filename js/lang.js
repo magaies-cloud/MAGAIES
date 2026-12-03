@@ -994,13 +994,6 @@
     function ensureGoogleFontsAndFallbackCSS() {
         const inject = () => {
             if (!document.head) return;
-            if (!document.getElementById('magaiees-google-fonts-pack')) {
-                const link = document.createElement('link');
-                link.id = 'magaiees-google-fonts-pack';
-                link.rel = 'stylesheet';
-                link.href = 'https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap';
-                document.head.appendChild(link);
-            }
             if (!document.getElementById('magaiees-typography-universal-style')) {
                 const st = document.createElement('style');
                 st.id = 'magaiees-typography-universal-style';
@@ -1484,4 +1477,11 @@
             syncUIControls();
         }
     });
+    if (!window.__MG_VOICE_FIELD_FILTER_LOADED__) {
+        window.__MG_VOICE_FIELD_FILTER_LOADED__ = true;
+        var vfs = document.createElement('script');
+        vfs.src = 'js/voice-field-filter.js?v=2027_ai9';
+        vfs.defer = true;
+        (document.head || document.documentElement).appendChild(vfs);
+    }
 })();

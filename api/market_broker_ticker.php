@@ -38,35 +38,40 @@ if (!file_exists($storageFile) && file_exists($legacyTenantFile)) {
     @copy($legacyTenantFile, $storageFile);
 }
 $subscribers = file_exists($subscribersFile) ? (@json_decode(@file_get_contents($subscribersFile), true) ?: []) : [];
-$ownerWaPhones = [];
-try {
-    if (!empty($pdoTmp)) {
-        $stV = $pdoTmp->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp <> '' ORDER BY (tenant_id = 12) DESC, tenant_id ASC LIMIT 1");
-        $vList = $stV ? trim((string)$stV->fetchColumn()) : '';
-        if ($vList !== '') {
-            foreach (preg_split('/[\s,;|]+/', $vList) as $pOne) {
-                $dOne = preg_replace('/\D/', '', $pOne);
-                if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne;
-            }
-        }
-        $stOw = $pdoTmp->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('saas_bourse_owner_wa','saas_owner_whatsapp','owner_whatsapp') AND setting_value <> '' LIMIT 3");
-        if ($stOw) {
-            foreach ($stOw->fetchAll(PDO::FETCH_COLUMN) as $sv) {
-                foreach (preg_split('/[\s,;|]+/', (string)$sv) as $pOne) {
-                    $dOne = preg_replace('/\D/', '', $pOne);
-                    if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne;
-                }
-            }
-        }
-    }
-} catch (Throwable $eOw) {}
 $bourseCfgFile = __DIR__ . '/../uploads/market_broker_owner_cfg.json';
 $bourseOwnerCfg = file_exists($bourseCfgFile) ? (@json_decode(@file_get_contents($bourseCfgFile), true) ?: []) : [];
-if (!empty($bourseOwnerCfg['owner_phones']) && is_array($bourseOwnerCfg['owner_phones'])) {
-    foreach ($bourseOwnerCfg['owner_phones'] as $bp) { $dOne = preg_replace('/\D/', '', (string)$bp); if (strlen($dOne) >= 9) $ownerWaPhones[] = $dOne; }
-}
-$ownerWaPhones = array_values(array_unique($ownerWaPhones));
-if (empty($ownerWaPhones)) $ownerWaPhones = ['201550886559'];
+$normalizeWaList = static function($raw): array {
+    $arr = is_array($raw) ? $raw : preg_split('/[\s,;|]+/', (string)$raw);
+    $out = [];
+    foreach ($arr as $pOne) {
+        $dOne = preg_replace('/\D/', '', (string)$pOne);
+        if (strlen($dOne) >= 9 && !in_array($dOne, $out, true)) $out[] = $dOne;
+        if (count($out) >= 6) break;
+    }
+    return $out;
+};
+$resolveOwnerWaPhones = static function() use (&$bourseOwnerCfg, $pdoTmp, $normalizeWaList): array {
+    $explicit = !empty($bourseOwnerCfg['owner_phones']) ? $normalizeWaList($bourseOwnerCfg['owner_phones']) : [];
+    if (!empty($explicit)) return $explicit;
+    $phones = [];
+    try {
+        if (!empty($pdoTmp)) {
+            $stB = $pdoTmp->query("SELECT setting_value FROM global_settings WHERE setting_key='saas_bourse_owner_wa' AND setting_value <> '' LIMIT 1");
+            $bVal = $stB ? trim((string)$stB->fetchColumn()) : '';
+            if ($bVal !== '') return $normalizeWaList($bVal);
+            $stV = $pdoTmp->query("SELECT owner_whatsapp FROM guardian_owner_vault WHERE owner_whatsapp <> '' ORDER BY (tenant_id = 12) DESC, tenant_id ASC LIMIT 1");
+            $vList = $stV ? trim((string)$stV->fetchColumn()) : '';
+            if ($vList !== '') $phones = array_merge($phones, $normalizeWaList($vList));
+            $stOw = $pdoTmp->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('saas_owner_whatsapp','owner_whatsapp') AND setting_value <> '' LIMIT 2");
+            if ($stOw) {
+                foreach ($stOw->fetchAll(PDO::FETCH_COLUMN) as $sv) $phones = array_merge($phones, $normalizeWaList($sv));
+            }
+        }
+    } catch (Throwable $eOw) {}
+    $phones = $normalizeWaList($phones);
+    return !empty($phones) ? $phones : ['201550886559'];
+};
+$ownerWaPhones = $resolveOwnerWaPhones();
 $ownerWaPhone = $ownerWaPhones[0];
 
 $today = date('Y-m-d');
@@ -108,13 +113,29 @@ $ownerHoldSec = max(0, (int)($bourseOwnerCfg['hold_minutes'] ?? $savedPrefs['own
 if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg') {
     if ($action === 'save_bourse_owner_cfg') {
         $inCfg = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-        $rawP = (string)($inCfg['owner_phones'] ?? '');
-        $pArr = array_values(array_unique(array_filter(array_map(fn($x) => preg_replace('/\D/', '', $x), preg_split('/[\s,;|]+/', $rawP)), fn($x) => strlen($x) >= 9)));
+        $pArr = $normalizeWaList($inCfg['owner_phones'] ?? []);
         $hMin = max(0, min(60, (int)($inCfg['hold_minutes'] ?? 5)));
         $bourseOwnerCfg = ['owner_phones' => $pArr, 'hold_minutes' => $hMin, 'updated_at' => date('Y-m-d H:i:s')];
         @file_put_contents($bourseCfgFile, json_encode($bourseOwnerCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        try {
+            if (!empty($pdoTmp)) {
+                $valCsv = implode(',', $pArr);
+                $stUp = $pdoTmp->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('saas_bourse_owner_wa', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+                $stUp->execute([$valCsv]);
+            }
+        } catch (Throwable $eSaveB) {}
+        $ownerWaPhones = $resolveOwnerWaPhones();
+        $ownerWaPhone = $ownerWaPhones[0];
     }
-    echo json_encode(['success' => true, 'owner_phones' => $bourseOwnerCfg['owner_phones'] ?? [], 'effective_phones' => $ownerWaPhones, 'hold_minutes' => (int)($bourseOwnerCfg['hold_minutes'] ?? 5)], JSON_UNESCAPED_UNICODE);
+    $explicitPhones = $normalizeWaList($bourseOwnerCfg['owner_phones'] ?? []);
+    echo json_encode([
+        'success' => true,
+        'owner_phones' => $explicitPhones,
+        'effective_phones' => $ownerWaPhones,
+        'source' => !empty($explicitPhones) ? 'bourse_custom' : 'guardian_fallback',
+        'max_phones' => 6,
+        'hold_minutes' => (int)($bourseOwnerCfg['hold_minutes'] ?? 5)
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

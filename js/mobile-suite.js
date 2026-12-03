@@ -10358,14 +10358,7 @@ async function commitOpSales(andPay = false) {
           type: typeLabel
         };
       } else {
-        accounts = {
-          '1': { name: 'شركة النيل للاستيراد', open: '$3,650.00', dr: '+$2,100.00', cr: '-$1,500.00', net: '$4,250.00 (مدين)', type: 'مدين' },
-          '2': { name: 'محلات الصادق للتوزيع', open: '$8,000.00', dr: '+$3,200.00', cr: '-$2,050.00', net: '$9,150.00 (مدين)', type: 'مدين' },
-          '3': { name: 'شركة البركة للتجارة', open: '$7,500.00', dr: '+$1,700.00', cr: '-$1,000.00', net: '$8,200.00 (مدين)', type: 'مدين' },
-          '8': { name: 'بنك الخرطوم (بنكك)', open: '$38,000.00', dr: '+$12,500.00', cr: '-$7,700.00', net: '$42,800.00 (رصيد جاري)', type: 'رصيد' },
-          '7': { name: 'خزينة الإدارة الرئيسية', open: '$14,200.00', dr: '+$8,400.00', cr: '-$4,150.00', net: '$18,450.00 (سيولة نقدية)', type: 'رصيد' },
-          '10': { name: 'مطاحن الخرطوم للغلال', open: '$10,000.00', dr: '+$4,200.00', cr: '-$0.00', net: '$14,200.00 (دائن للمورد)', type: 'دائن' }
-        }[accId] || { name: 'الحساب المختار', open: '$0.00', dr: '+$0.00', cr: '-$0.00', net: '$0.00', type: 'متزن' };
+        accounts = { name: 'الحساب المختار', open: '$0.00', dr: '+$0.00', cr: '-$0.00', net: '$0.00', type: 'متزن' };
       }
 
       const summary = document.getElementById('quickStatementSummary');
@@ -10681,15 +10674,7 @@ async function commitOpSales(andPay = false) {
             if (cached) list = JSON.parse(cached);
           }
         } catch(e) {}
-        if (!Array.isArray(list) || list.length === 0) {
-          list = [
-            { id: 'item-1', name: 'سيخ حديد 4 لنية مشرشر الأسعد', unit: 'طن', price: 1250, stock: 45 },
-            { id: 'item-2', name: 'سيخ حديد 5 لنية مشرشر أوميغا', unit: 'طن', price: 1240, stock: 60 },
-            { id: 'item-3', name: 'أسمنت صخر السودان بورتلاندي 50 كجم', unit: 'طن', price: 180, stock: 250 },
-            { id: 'item-4', name: 'زنك أمريكي 0.35 مم أصلي', unit: 'لوح', price: 45, stock: 400 },
-            { id: 'item-5', name: 'ماسورة حديد مضلعة 1.5 بوصة', unit: 'حبة', price: 28, stock: 180 }
-          ];
-        }
+        if (!Array.isArray(list)) list = [];
         return list;
       },
 
@@ -11576,58 +11561,12 @@ async function commitOpSales(andPay = false) {
       const container = document.getElementById('statementTxContainer');
       if (!container) return;
 
-      // Realistic transaction dataset for "all time"
-      const allTransactions = [
-        {
-          id: 'tx_1042',
-          date: '2026-10-03',
-          type: 'فاتورة مبيعات معتمدة #1042',
-          debit: '+$2,100',
-          credit: '-',
-          balance: '$4,250',
-          period: ['all', 'week', 'month']
-        },
-        {
-          id: 'tx_1038',
-          date: '2026-10-01',
-          type: 'سند قبض بنكي (بنكك)',
-          debit: '-',
-          credit: '-$1,500',
-          balance: '$2,150',
-          period: ['all', 'week', 'month']
-        },
-        {
-          id: 'tx_1015',
-          date: '2026-09-15',
-          type: 'فاتورة مبيعات آجلة #998',
-          debit: '+$3,200',
-          credit: '-',
-          balance: '$3,650',
-          period: ['all', 'month']
-        },
-        {
-          id: 'tx_1002',
-          date: '2026-08-20',
-          type: 'سند توريد نقدي بالخزينة',
-          debit: '-',
-          credit: '-$2,000',
-          balance: '$450',
-          period: ['all']
-        },
-        {
-          id: 'tx_open',
-          date: '2026-01-01',
-          type: 'رصيد افتتاحي سابق معتمد',
-          debit: '+$2,450',
-          credit: '-',
-          balance: '$2,450',
-          period: ['all']
-        }
-      ];
+      // Zero-Demo Policy: strictly live tenant transactions (empty for new tenants)
+      const allTransactions = [];
 
       let list = allTransactions;
       if (currentStatementPeriod === 'today') {
-        list = [allTransactions[0]]; // latest transaction
+        list = allTransactions.length ? [allTransactions[0]] : [];
       } else if (currentStatementPeriod === 'week') {
         list = allTransactions.filter(t => t.period.includes('week'));
       } else if (currentStatementPeriod === 'month') {

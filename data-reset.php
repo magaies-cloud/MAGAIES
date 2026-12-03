@@ -16,7 +16,9 @@ if (!$drIsAdmin && !empty($_COOKIE['saas_token']) && isset($pdo)) {
 }
 if (!$drIsAdmin) {
     http_response_code(403);
-    die('<!DOCTYPE html><html dir="rtl" lang="ar"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div></body></html>');
+    die('<!DOCTYPE html><html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div></body></html>');
 }
  $page_title = 'تصفير بيانات التطبيق'; ?>
 <!DOCTYPE html>
@@ -31,10 +33,9 @@ if (!$drIsAdmin) {
     }
 })();
 </script>
-<head>
+
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>تصفير بيانات التطبيق | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css"><link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

@@ -1,3 +1,8 @@
+/* Universal Icon Font & Anti-FOUC Shield (prevents garbled FontAwesome tofu glyphs & unstyled modal flash) */
+.fa::before, .fas::before, .far::before, .fab::before, .fa-solid::before, .fa-regular::before, .fa-brands::before, [class^="fa-"]::before, [class*=" fa-"]::before { font-family: inherit !important; }
+.modal-overlay:not(.visible):not(.active):not(.show) { display: none; }
+html:not(.mg-fouc-wait) body { opacity: 1 !important; }
+
 /* arabic */
 @font-face {
   font-family: 'Almarai';

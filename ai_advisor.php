@@ -1070,14 +1070,14 @@ function runFullGuardianScan(showNotification = false) {
             name: name,
             phone: c.phone || '',
             debt: parseFloat(c.total_debt ?? c.balance ?? 0) || 0,
-            creditLimit: parseFloat(c.credit_limit ?? c.creditLimit ?? 5000000) || 5000000
+            creditLimit: parseFloat(c.credit_limit ?? c.creditLimit ?? 0) || 0
         });
     });
     lsCustomers.forEach(c => {
         const name = (c.name || c.customerName || '').trim();
         if (!name) return;
         const debtVal = parseFloat(c.balance ?? c.currentBalance ?? c.openingBalance ?? 0) || 0;
-        const limVal  = parseFloat(c.creditLimit ?? c.credit_limit ?? 5000000) || 5000000;
+        const limVal  = parseFloat(c.creditLimit ?? c.credit_limit ?? 0) || 0;
         if (custMap.has(name)) {
             const ex = custMap.get(name);
             ex.debt = Math.max(ex.debt, debtVal);

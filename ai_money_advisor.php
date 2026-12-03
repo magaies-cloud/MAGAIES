@@ -453,14 +453,14 @@ function initMoneyAdvisor() {
             name: c.name.trim(),
             phone: c.phone || '',
             debt: parseFloat(c.total_debt ?? c.currentBalance ?? c.balance ?? 0) || 0,
-            limit: parseFloat(c.credit_limit ?? c.creditLimit ?? 5000000) || 5000000
+            limit: parseFloat(c.credit_limit ?? c.creditLimit ?? 0) || 0
         });
     });
     lsCust.forEach(c => {
         const nm = (c.name || c.customerName || '').trim();
         if (!nm) return;
         const d = parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0;
-        const l = parseFloat(c.creditLimit ?? c.credit_limit ?? 5000000) || 5000000;
+        const l = parseFloat(c.creditLimit ?? c.credit_limit ?? 0) || 0;
         if (cMap.has(nm)) {
             const ex = cMap.get(nm);
             ex.debt = Math.max(ex.debt, d);

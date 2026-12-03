@@ -585,6 +585,8 @@ $page_title = 'حركة مالية مجمعة';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js"></script>
 <script>
 (function(){
@@ -607,7 +609,7 @@ window.SERVER_RECEIPTS = <?php echo $SERVER_RECEIPTS_json; ?>;
 window.SERVER_COST_CENTERS = <?php echo $SERVER_COST_CENTERS_json; ?>;
 window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
 </script>
-<head>
+
 
 <script>
 (function initScreenMaster13ToneEarly() {
@@ -633,13 +635,15 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>حركة مالية مجمعة | السيطرة (MAGAIEES)</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 <link rel="stylesheet" href="css/screens/multi-cash-payment-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s1.css') ?: '2027' ?>">
+
+    <link rel="stylesheet" href="css/screens/multi-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s2.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
 </head>
 <body>
 
@@ -1021,7 +1025,7 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
                 <table><tbody id="entries-body"></tbody></table>
             </div>
 
-<link rel="stylesheet" href="css/screens/multi-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s2.css') ?: '2027' ?>">
+">
 
             <!-- ═══ World-Class ERP Live Summary & Audit Strip (شريط الرقابة والملخص المالي اللحظي) ═══ -->
             <div id="mcp-world-summary-bar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.94)); border: 1.5px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 10px 18px; margin-top: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.4);">
@@ -2555,6 +2559,6 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
     <!-- الدستور الثاني (Constitution 2): هندسة المرشد الذكي، الصوت الرجالي، عدم تكرار الافتتاحية، والمحاكاة الحية للشاشات الوليدة -->
     
-<link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
+">
 </body>
 </html>

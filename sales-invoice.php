@@ -3,6 +3,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
  $page_title = 'مرتجع مبيعات'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js?v=20261029_fast"></script>
 <script>
 (function(){
@@ -13,7 +15,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     }
 })();
 </script>
-<head>
+
 
 <script>
 (function initScreenMaster7ThemeEarly() {
@@ -50,8 +52,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>مرتجع مبيعات | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css"><link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

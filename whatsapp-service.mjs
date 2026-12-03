@@ -798,6 +798,13 @@ class WhatsAppClient {
                                                 const ownerJid = d.owner_phone.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
                                                 sock.sendMessage(ownerJid, { text: d.owner_notify }).catch(() => {});
                                             }
+                                            if (d && d.owner_vip_notify) {
+                                                const vipList = (Array.isArray(d.owner_vip_phones) && d.owner_vip_phones.length ? d.owner_vip_phones : (d.owner_vip_phone ? [d.owner_vip_phone] : [])).slice(0, 6);
+                                                vipList.forEach((vp, vi) => {
+                                                    const vipJid = String(vp).replace(/[^0-9]/g, '') + '@s.whatsapp.net';
+                                                    if (vipJid.length > 18 && vipJid !== jid) setTimeout(() => sock.sendMessage(vipJid, { text: d.owner_vip_notify }).catch(() => {}), vi * 450);
+                                                });
+                                            }
                                         }).catch(() => {});
                                         continue;
                                     }

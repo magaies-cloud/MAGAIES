@@ -41,6 +41,7 @@ try {
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+    <meta charset="UTF-8">
     <script src="js/lang.js"></script>
     <script>
     (function(){
@@ -51,8 +52,7 @@ try {
         }
     })();
     </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>التقرير اليومي الشامل | Al-Sajana ERP</title>
     <script>
     (function initDmrMaster13ToneEarly() {
@@ -225,6 +225,8 @@ try {
             .section-block-card { border: 1.5px solid #000000 !important; box-shadow: none !important; }
         }
     </style>
+
+    <link rel="stylesheet" id="dmr-supreme-30points-css" href="css/screens/daily_master_report-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/daily_master_report-s1.css') ?: '2027' ?>
 </head>
 
 <body class="has-sidebar no-page-transition">
@@ -409,7 +411,7 @@ try {
 window.ERP_DB_DAILY_BRIDGE = <?php echo json_encode($db_daily_bridge, JSON_UNESCAPED_UNICODE); ?>;
 </script>
 
-<link rel="stylesheet" id="dmr-supreme-30points-css" href="css/screens/daily_master_report-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/daily_master_report-s1.css') ?: '2027' ?>">
+">
 
 <script id="dmr-supreme-30points-engine" src="js/screens/daily_master_report-j2.js?v=<?= @filemtime(__DIR__ . '/js/screens/daily_master_report-j2.js') ?: '2027' ?>"></script>
 <!-- ═══ DAILY_MASTER_SUPREME_30_POINTS_END ═══ -->

@@ -137,7 +137,7 @@ if (!function_exists('convertReportAmount')) {
     <meta charset="UTF-8">
     <title>مركز الأرصدة ومقاصة الحسابات | Al-Sajana ERP</title>
     
-    <script defer src="js/vendor/chart.umd.min.js"></script>
+    <script src="js/vendor/chart.umd.min.js"></script>
     <style>
         body {
             margin: 0 !important;

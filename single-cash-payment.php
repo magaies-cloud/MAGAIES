@@ -571,6 +571,8 @@ $voucher_no = (string)($maxSeq + 1);
 
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js?v=20261029_fast"></script>
 <script>
 (function(){
@@ -588,7 +590,7 @@ $voucher_no = (string)($maxSeq + 1);
     }
 })();
 </script>
-<head>
+
 
 <script>
 (function initScreenMaster13ToneEarly() {
@@ -614,8 +616,7 @@ $voucher_no = (string)($maxSeq + 1);
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>حركة مالية | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css"><link rel="stylesheet" href="css/theme.css?v=<?php echo file_exists('css/theme.css') ? filemtime('css/theme.css') : '12'; ?>">
     <link rel="stylesheet" href="css/components.css?v=1788466095949">
@@ -624,6 +625,8 @@ $voucher_no = (string)($maxSeq + 1);
 <link rel="stylesheet" href="css/screens/single-cash-payment-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/single-cash-payment-s1.css') ?: '2027' ?>">
 <!-- 👑 USER REQUESTED TYPOGRAPHY ENHANCEMENTS (+2 & +3 SIZES) 👑 -->
 <link rel="stylesheet" id="user-requested-typography-override" href="css/screens/single-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/single-cash-payment-s2.css') ?: '2027' ?>">
+
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
 </head>
 <body>
 
@@ -1721,6 +1724,6 @@ $voucher_no = (string)($maxSeq + 1);
     <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
 
     
-<link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
+">
 </body>
 </html>

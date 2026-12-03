@@ -19,8 +19,12 @@ window.getAllSalesInvoices = function() {
 //  MOCK DATA (Replace with API calls)
 // ════════════════════════════════════════
 
-let WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
-if ((!WAREHOUSES || WAREHOUSES.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
+let WAREHOUSES = [];
+try {
+    const _parsedWh = JSON.parse(localStorage.getItem('erp_warehouses_v1') || '[]');
+    if (Array.isArray(_parsedWh)) WAREHOUSES = _parsedWh;
+} catch (e) { WAREHOUSES = []; }
+if (WAREHOUSES.length === 0 && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
     WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
 }
 
@@ -226,12 +230,14 @@ function populateDropdowns() {
     
     // Warehouses (Header)
     const whSel = document.getElementById('hdr-warehouse');
-    whSel.innerHTML = '';
-    WAREHOUSES.forEach(w => {
-        const o = document.createElement('option');
-        o.value = w.id; o.textContent = w.name;
-        whSel.appendChild(o);
-    });
+    if (whSel) {
+        whSel.innerHTML = '';
+        (Array.isArray(WAREHOUSES) ? WAREHOUSES : []).forEach(w => {
+            const o = document.createElement('option');
+            o.value = w.id; o.textContent = w.name;
+            whSel.appendChild(o);
+        });
+    }
     
     // Init Payment Account
     togglePaymentAccount();

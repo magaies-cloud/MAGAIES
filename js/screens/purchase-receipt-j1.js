@@ -320,7 +320,7 @@
             return it ? it.name : String(id);
         }
 
-        window.normalizeGrnArabic = function(str) {
+        function normalizeGrnArabic(str) {
             if (!str) return '';
             const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
             return String(str)
@@ -333,14 +333,15 @@
                 .replace(/ئ/g, 'ي')
                 .toLowerCase()
                 .trim();
-        };
+        }
+        window.normalizeGrnArabic = normalizeGrnArabic;
 
         function renderPendingInvoices(resetCount = true) {
             if (resetCount) pendingDisplayCount = 50;
             
             const tbody = document.getElementById('invoices-tbody');
             const rawSearch = document.getElementById('search-inv') ? document.getElementById('search-inv').value : '';
-            const search = window.normalizeGrnArabic(rawSearch);
+            const search = normalizeGrnArabic(rawSearch);
             const fDateFrom = document.getElementById('grn-filter-date-from')?.value || '';
             const fDateTo   = document.getElementById('grn-filter-date-to')?.value || '';
             const fSup      = document.getElementById('grn-filter-supplier')?.value || '';
@@ -357,9 +358,9 @@
                     if (fDateTo && dIso && dIso > fDateTo) return false;
                 }
                 if (search) {
-                    const supName = window.normalizeGrnArabic(getSupplierName(invObj.supplierId));
-                    const normId = window.normalizeGrnArabic(id);
-                    const itemNamesStr = window.normalizeGrnArabic(
+                    const supName = normalizeGrnArabic(getSupplierName(invObj.supplierId));
+                    const normId = normalizeGrnArabic(id);
+                    const itemNamesStr = normalizeGrnArabic(
                         Object.values(invObj.lines || {}).map(l => getItemName(l.itemId)).join(' ')
                     );
                     return normId.includes(search) || supName.includes(search) || itemNamesStr.includes(search);

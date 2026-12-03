@@ -23,6 +23,8 @@ $page_title = 'لوحة التحكم';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js?v=<?= @filemtime(__DIR__ . '/js/lang.js') ?: '2027' ?>"></script>
 <script>
 (function(){
@@ -112,9 +114,8 @@ function switchToMobileEdition() {
     window.location.href = 'mobile-dashboard.php?force_mobile=1';
 }
 </script>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     
     <!-- PWA & Native Standalone Configuration -->
     <link rel="manifest" href="manifest.json?v=2026_m_v5">
@@ -422,6 +423,8 @@ function switchToMobileEdition() {
 </style>
     
     <link rel="stylesheet" href="css/all.min.css?v=2027">
+
+    <link rel="stylesheet" id="dashboard-purchase-constitution-2027-style" href="css/screens/magaiees_unified_dashboard-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s2.css') ?: '2027' ?>
 </head>
 <body>
 
@@ -1491,6 +1494,6 @@ function switchToMobileEdition() {
          PURCHASE DESIGN CONSTITUTION 2027 — UNIFIED DASHBOARD
          9 Tones + 3px Sculpted Borders + 3D KPI Capsules + Radar Lamps + FX Toggle
          ══════════════════════════════════════════════════════════════════════════ -->
-<link rel="stylesheet" id="dashboard-purchase-constitution-2027-style" href="css/screens/magaiees_unified_dashboard-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s2.css') ?: '2027' ?>">
+">
 </body>
 </html>

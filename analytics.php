@@ -1468,11 +1468,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             }
         }
 
-        // 3. بيانات الأصناف الأعلى مبيعاً
+        // 3. بيانات الأصناف الأعلى مبيعاً (صفرية للمنشأة الجديدة بدون بيانات وهمية)
         let sortedProducts = Object.values(productStats).sort((a, b) => b.rev - a.rev);
         let top5 = sortedProducts.slice(0, 5);
-        let topProductLabels = top5.length ? top5.map(p => p.name) : ['حديد تسليح', 'أسمنت بورتلاند', 'صاج مجلفن', 'مواسير حديد'];
-        let topProductData = top5.length ? top5.map(p => Math.round(p.rev || p.qty)) : [45, 30, 15, 10];
+        let topProductLabels = top5.length ? top5.map(p => p.name) : ['لا توجد بيانات'];
+        let topProductData = top5.length ? top5.map(p => Math.round(p.rev || p.qty)) : [0];
 
         // 4. تحديث الرسومات الـ 6 والمصفوفة التحليلية
         updateAll6WorldCharts(dates, salesData, purchasesData, topProductLabels, topProductData, {
@@ -1577,11 +1577,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         if (ctxInvBar) {
             if (_analyticsInventoryBarInstance) _analyticsInventoryBarInstance.destroy();
             const sampleItems = (metrics.items || []).slice(0, 5);
-            const barLabels = sampleItems.length ? sampleItems.map(i => (i.name || 'صنف').slice(0, 14)) : topProductLabels.slice(0, 4);
-            const stockBalances = sampleItems.length ? sampleItems.map(i => parseFloat(i.stock ?? i.qty ?? i.quantity ?? 25) || 25) : [120, 85, 64, 40];
-            const soldQtys = barLabels.map((lbl, idx) => {
+            const barLabels = sampleItems.length ? sampleItems.map(i => (i.name || 'صنف').slice(0, 14)) : ['لا توجد أصناف'];
+            const stockBalances = sampleItems.length ? sampleItems.map(i => parseFloat(i.stock ?? i.qty ?? i.quantity ?? 0) || 0) : [0];
+            const soldQtys = barLabels.map((lbl) => {
                 const found = (metrics.sortedProducts || []).find(p => p.name && p.name.includes(lbl));
-                return found ? found.qty : Math.round(stockBalances[idx] * 0.45);
+                return found ? found.qty : 0;
             });
             _analyticsInventoryBarInstance = new Chart(ctxInvBar, {
                 type: 'bar',

@@ -41,9 +41,13 @@ if ($detectedSubdomain !== '') {
 }
 $page_title = 'منظومة السيطرة السيادية - ' . $detectedCompanyName . ' - تسجيل الدخول';
 ?>
-<!-- c:\mynewapp\frontend-pwa\login.html -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<style id="mg-anti-fouc-curtain">html{background:#060b16;}html.mg-fouc-wait body{opacity:0!important;}</style>
+<script>(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(show);});window.addEventListener('load',show);setTimeout(show,220);})();</script>
+<link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <script src="js/lang.js"></script>
 <script>
 window.DETECTED_SUBDOMAIN = <?php echo json_encode($detectedSubdomain, JSON_UNESCAPED_UNICODE); ?>;
@@ -108,9 +112,6 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     } catch (e) {}
 })();
 </script>
-<head>
-    <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="preload" as="image" href="assets/user_bg_fast.jpg">
     <title>السيطرة 2026 - تسجيل الدخول</title>
@@ -133,7 +134,12 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <style>
         *, *::before, *::after {
             box-sizing: border-box;
+        }
+        html, body, input, select, textarea, button, label, span, a, p, h1, h2, h3, h4, div {
             font-family: 'Tajawal', 'Inter', sans-serif;
+        }
+        .fa::before, .fas::before, .far::before, .fab::before, .fa-solid::before, .fa-regular::before, .fa-brands::before {
+            font-family: inherit !important;
         }
         html {
             height: 100%;

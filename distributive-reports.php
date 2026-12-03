@@ -56,10 +56,13 @@ foreach ($glEntries as $g) {
     $ymSet[$ym] = true;
     $dr = (float)($g['debit'] ?? 0);
     $cr = (float)($g['credit'] ?? 0);
-    $acc = (string)($g['accountName'] ?? $g['account'] ?? 'حساب عام');
-    $cc = (string)($g['costCenter'] ?? $g['warehouseName'] ?? 'المركز الرئيسي');
+    $rawAccName = $g['accountName'] ?? $g['account'] ?? 'حساب عام';
+    $acc = is_scalar($rawAccName) ? (string)$rawAccName : 'حساب عام';
+    $rawCc = $g['costCenter'] ?? $g['warehouseName'] ?? 'المركز الرئيسي';
+    $cc = is_scalar($rawCc) ? (string)$rawCc : 'المركز الرئيسي';
     $cat = 'asset';
-    $low = mb_strtolower($acc . ' ' . ($g['account'] ?? ''));
+    $rawAccCode = is_scalar($g['account'] ?? null) ? (string)$g['account'] : '';
+    $low = mb_strtolower($acc . ' ' . $rawAccCode);
     if (strpos($low, 'مبيعات') !== false || strpos($low, 'إيراد') !== false || strpos($low, 'revenue') !== false) $cat = 'revenue';
     elseif (strpos($low, 'مشتريات') !== false || strpos($low, 'تكلفة') !== false || strpos($low, 'مصروف') !== false || strpos($low, 'exp-') !== false) $cat = 'expense';
     elseif (strpos($low, 'مورد') !== false || strpos($low, 'دائن') !== false) $cat = 'liability';

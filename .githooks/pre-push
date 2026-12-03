@@ -1,0 +1,35 @@
+#!/bin/sh
+# SOVEREIGN PILLAR #1 ENFORCEMENT (Pre-Push):
+# Last-line mandatory gate preventing ANY person or tool from pushing DB dumps, configs, secrets, or test data to GitHub.
+
+REMOTE_REF=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || echo "origin/main")
+CHANGED=$(git diff --name-only "$REMOTE_REF"..HEAD 2>/dev/null || git diff-tree --no-commit-id --name-only -r HEAD)
+[ -z "$CHANGED" ] && exit 0
+
+BLOCKED=""
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  lower=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')
+  base=$(basename "$lower")
+  case "$lower" in
+    database/schema.sql|database/migrations/*.sql|backups/.gitignore|backups/.htaccess) continue ;;
+    backups/*|scratch/*|uploads/*|baileys_auth_*/*)
+      BLOCKED="$BLOCKED\n  - $f (Forbidden directory)"
+      continue
+      ;;
+  esac
+  case "$base" in
+    *.sql|*.sqlite|*.sqlite3|*.db|*.dump|*.frm|*.ibd|*.mad|*.mai|.env|.env.*|*.env|config.local.*|config.prod*|*credentials*|*.pem|*.key|sim_*|*sandbox_data*|*.bak)
+      BLOCKED="$BLOCKED\n  - $f (Forbidden database/config/secret/simulation file)"
+      ;;
+  esac
+done <<EOF
+$CHANGED
+EOF
+
+if [ -n "$BLOCKED" ]; then
+  printf "\n[SOVEREIGN PILLAR #1 BLOCKED PUSH] Code-only deployment enforced — forbidden files detected:%b\n\n" "$BLOCKED" >&2
+  exit 1
+fi
+
+exit 0

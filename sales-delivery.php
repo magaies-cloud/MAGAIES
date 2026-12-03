@@ -3,6 +3,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
  $page_title = 'بوابة الاستلام والتسليم الذكية الموحدة — الأيقونة اللوجستية الشاملة (GRN ⇄ GDN)'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js"></script>
 <script>
 (function(){
@@ -21,10 +23,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     document.documentElement.classList.toggle('dark-theme', !isLight);
 })();
 </script>
-<head>
+
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>بوابة الاستلام والتسليم الذكية الموحدة (GRN ⇄ GDN) — ELSAJANA ERP</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -430,6 +431,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 </style>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v3">
+
+    <link rel="stylesheet" id="sl-purchase-harmony-theme" href="css/screens/sales-delivery-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-delivery-s1.css') ?: '2027' ?>
 </head>
 <body class="has-sidebar" data-logistics-mode="<?php echo (isset($_GET['mode']) && $_GET['mode'] === 'purchases') ? 'purchases' : 'sales'; ?>">
 
@@ -912,7 +915,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <!-- ═══════════════════════════════════════════════════════════════════
          💎 تناغم بصري موحد مع شاشة المشتريات (خلفية سوداء #030712 + مناطق كحلية داكنة متدرجة + إضاءة الحواف عند المرور)
          ═══════════════════════════════════════════════════════════════════ -->
-<link rel="stylesheet" id="sl-purchase-harmony-theme" href="css/screens/sales-delivery-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-delivery-s1.css') ?: '2027' ?>">
+">
 <script id="sl-purchase-constitution-9tones-engine" src="js/screens/sales-delivery-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/sales-delivery-j1.js') ?: '2027' ?>"></script>
 </body>
 </html>

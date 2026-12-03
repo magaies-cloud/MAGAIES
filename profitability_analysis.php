@@ -315,7 +315,7 @@ foreach ($chart_products as $cp) {
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
-    <script defer src="js/vendor/chart.umd.min.js"></script>
+    <script src="js/vendor/chart.umd.min.js"></script>
     <style>
         :root {
             --bg-dark: #040209;

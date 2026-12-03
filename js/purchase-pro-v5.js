@@ -326,14 +326,15 @@ function commitInvoiceNumber(type) {
 function initPurchaseApp() {
     window.refreshAllMasterData = function() {
         try {
-            WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
-        } catch(e) { WAREHOUSES = null; }
+            const _pw = JSON.parse(localStorage.getItem('erp_warehouses_v1') || '[]');
+            WAREHOUSES = Array.isArray(_pw) ? _pw : [];
+        } catch(e) { WAREHOUSES = []; }
         
         const isTenant12Demo = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
-        if ((!WAREHOUSES || WAREHOUSES.length === 0) && isTenant12Demo) {
+        if (WAREHOUSES.length === 0 && isTenant12Demo) {
             WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
         }
-        if (isTenant12Demo || (WAREHOUSES && WAREHOUSES.length > 0)) {
+        if (isTenant12Demo || WAREHOUSES.length > 0) {
             WAREHOUSES.unshift({ id: 'PENDING_RECEIPT', name: '⏳ بضاعة قيد الاستلام (لم تحدد بعد)' });
         }
 
@@ -724,12 +725,14 @@ function populateDropdowns() {
     
     // Warehouses (Header)
     const whSel = document.getElementById('hdr-warehouse');
-    whSel.innerHTML = '';
-    WAREHOUSES.forEach(w => {
-        const o = document.createElement('option');
-        o.value = w.id; o.textContent = w.name;
-        whSel.appendChild(o);
-    });
+    if (whSel) {
+        whSel.innerHTML = '';
+        (Array.isArray(WAREHOUSES) ? WAREHOUSES : []).forEach(w => {
+            const o = document.createElement('option');
+            o.value = w.id; o.textContent = w.name;
+            whSel.appendChild(o);
+        });
+    }
     
     // Cost Centers (Unified Master Data + Jobs, active only)
     const ccSel = document.getElementById('hdr-cost-center');

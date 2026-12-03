@@ -564,7 +564,7 @@ ${JSON.stringify(data.raw_data && data.raw_data[key] ? data.raw_data[key] : { me
                     labels: ['الأسبوع 1', 'الأسبوع 2', 'الأسبوع 3', 'الأسبوع 4', 'الأسبوع 5', 'الأسبوع 6', 'الحالي'],
                     datasets: [{
                         label: 'مؤشر الصحة العام',
-                        data: [65, 70, 68, 75, 80, 78, 85],
+                        data: [0, 0, 0, 0, 0, 0, 0],
                         borderColor: '#a855f7',
                         backgroundColor: gradient,
                         borderWidth: 3,

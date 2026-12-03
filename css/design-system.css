@@ -154,12 +154,14 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-/* عناصر النماذج — المتصفحات تتجاهل الوراثة افتراضياً */
-input, select, textarea, button, table, th, td, label, span, a, p, h1, h2, h3, h4, h5, h6, div {
+/* عناصر النماذج والنصوص — بدون تدمير خط أيقونات FontAwesome (::before) */
+html, body, input, select, textarea, button, table, th, td, label, span, a, p, h1, h2, h3, h4, h5, h6, div {
   font-family: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
+}
+.fa::before, .fas::before, .far::before, .fab::before, .fa-solid::before, .fa-regular::before, .fa-brands::before, [class^="fa-"]::before, [class*=" fa-"]::before {
+  font-family: inherit !important;
 }
 
 /* ── إخفاء مؤشر الإدخال البصري (Caret Cursor) عن العناصر غير القابلة للتحرير ── */

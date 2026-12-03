@@ -26,14 +26,7 @@ function getTenantStorageKey(baseKey) {
 }
 
 function getDefaultSeedChecks() {
-    return [
-        { id: 101, checkNo: 'CHK-908812', partner: 'مؤسسة النور للتجارة', bank: 'بنك الخرطوم (بنكك)', amount: 450000, dueDate: '2026-11-15', status: 'في الخزينة', type: 'incoming', notes: 'دفعة من حساب مبيعات آجلة' },
-        { id: 102, checkNo: 'CHK-443120', partner: 'شركة الأفق للمقاولات', bank: 'بنك فيصل الإسلامي', amount: 1285000, dueDate: '2026-11-10', status: 'تحت التحصيل', type: 'incoming', notes: 'شيك برسم التحصيل البنكي' },
-        { id: 103, checkNo: 'CHK-774110', partner: 'محلات البركة التجارية', bank: 'بنك أم درمان الوطني', amount: 320000, dueDate: '2026-10-25', status: 'محصل', type: 'incoming', notes: 'تم إيداعه وتحصيله في الحساب البنكي' },
-        { id: 104, checkNo: 'CHK-112098', partner: 'سوبرماركت الهدى', bank: 'بنك الخرطوم (بنكك)', amount: 150000, dueDate: '2026-10-18', status: 'مرتجع', type: 'incoming', notes: 'عدم كفاية الرصيد - تمت إعادة المديونية' },
-        { id: 201, checkNo: 'CHK-500192', partner: 'مصنع الصفا للبلاستيك', bank: 'بنك الخرطوم (بنكك)', amount: 620000, dueDate: '2026-11-20', status: 'تحت التحصيل', type: 'outgoing', notes: 'سداد فاتورة مشتريات' },
-        { id: 202, checkNo: 'CHK-500195', partner: 'الشركة العالمية للتوريدات', bank: 'بنك فيصل الإسلامي', amount: 940000, dueDate: '2026-10-28', status: 'محصل', type: 'outgoing', notes: 'تم صرفه من الحساب البنكي' }
-    ];
+    return [];
 }
 
 function loadAndHarvestChecks() {

@@ -2,6 +2,8 @@
 <?php $page_title = 'استلام البضاعة (GRN)'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js"></script>
 <script>
 (function(){
@@ -12,7 +14,7 @@
     }
 })();
 </script>
-<head>
+
 <script>
 (function initScreenMaster7ThemeEarly() {
   var raw = localStorage.getItem('magaies_active_theme') || 
@@ -54,8 +56,7 @@
 })();
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>استلام البضاعة (GRN) | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
@@ -415,6 +416,9 @@
             box-shadow: 0 0 18px rgba(16, 185, 129, 0.55) !important;
         }
     </style>
+
+    <link rel="stylesheet" href="css/screens/purchase-receipt-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s1.css') ?: '2027' ?>
+    <link rel="stylesheet" id="grn-purchase-constitution-2027-style" href="css/screens/purchase-receipt-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s2.css') ?: '2027' ?>
 </head>
 <body class="has-sidebar">
 
@@ -423,7 +427,7 @@
         <div class="orb orb-2"></div>
         <div class="orb orb-3"></div>
     </div>
-<link rel="stylesheet" href="css/screens/purchase-receipt-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s1.css') ?: '2027' ?>">
+">
 
     <div class="dash-main" id="grn-proportional-root">
         <?php $header_theme_class = 'header-theme-purchase'; ?>
@@ -1525,7 +1529,7 @@
          PURCHASE DESIGN CONSTITUTION 2027 — APPLIED TO PURCHASE-RECEIPT.PHP
          9 Tones + Sculpted Borders + Financial Strip + Price Radar + AI Audit
          ══════════════════════════════════════════════════════════════════════════ -->
-<link rel="stylesheet" id="grn-purchase-constitution-2027-style" href="css/screens/purchase-receipt-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s2.css') ?: '2027' ?>">
+">
 
     <!-- AI Price Audit Modal (Purchase Constitution 2027) -->
     <div id="grn-ai-audit-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.72);  z-index:100020; align-items:center; justify-content:center; padding:16px;">

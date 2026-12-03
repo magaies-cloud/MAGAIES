@@ -1,0 +1,58 @@
+#!/bin/sh
+# SOVEREIGN PILLAR #1 ENFORCEMENT (Pre-Commit):
+# Permanently blocks databases, SQL dumps, backups, config/secrets, test/simulation artifacts, and broken PHP syntax.
+
+STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$STAGED_FILES" ] && exit 0
+
+BLOCKED=""
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  lower=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')
+  base=$(basename "$lower")
+
+  case "$lower" in
+    database/schema.sql|database/migrations/*.sql|backups/.gitignore|backups/.htaccess)
+      if [ "${lower%.sql}" != "$lower" ]; then
+        if git show ":$f" 2>/dev/null | grep -qiE -e '^\s*INSERT\s+INTO\s+'; then
+          BLOCKED="$BLOCKED\n  - $f (SQL data dump INSERT INTO is strictly forbidden)"
+        fi
+      fi
+      continue
+      ;;
+  esac
+
+  case "$lower" in
+    backups/*|scratch/*|tmp/*|uploads/*|baileys_auth_*/*)
+      BLOCKED="$BLOCKED\n  - $f (Backup, runtime, or scratch/test directory forbidden)"
+      continue
+      ;;
+  esac
+
+  case "$base" in
+    *.sql|*.sql.*|*.sqlite|*.sqlite3|*.db|*.db3|*.s3db|*.mdb|*.accdb|*.frm|*.ibd|*.myd|*.myi|*.mad|*.mai|*.dump|*dump*.sql*|db_backup*)
+      BLOCKED="$BLOCKED\n  - $f (Database / dump / backup file forbidden)"
+      ;;
+    .env|.env.*|*.env|env.php|env.local.php|config.local.*|config.prod*|config.production.*|config.staging.*|db_config*|db_credentials*|database.local.*|settings.local.*|settings.prod*|secrets.json|auth.json|firebase-*.json|service-account*.json|*.secret*|*credentials*|*.ini|*.pem|*.key|*.p12|*.pfx|*.jks|*.keystore|*.kdbx|*.ovpn|*.crt|*.csr)
+      BLOCKED="$BLOCKED\n  - $f (Environment / config / secret file forbidden)"
+      ;;
+    sim_*|*sandbox_data*|*mock_dump*|*test_tenant*|*.bak)
+      BLOCKED="$BLOCKED\n  - $f (Simulation / test / backup artifact forbidden)"
+      ;;
+  esac
+done <<EOF
+$STAGED_FILES
+EOF
+
+# Block accidental private keys or hardcoded live API/DB secrets
+ADDED_SECRETS=$(git diff --cached -U0 --diff-filter=ACMR | grep -E -e '^\+[^+]' | grep -E -e '-----BEGIN ([A-Z ]+)?PRIVATE KEY-----|AIza[0-9A-Za-z_-]{35}|^\+\s*(DB_PASS|MYSQL_ROOT_PASSWORD|GEMINI_API_KEY)\s*=\s*[^[:space:]#]+' || true)
+if [ -n "$ADDED_SECRETS" ]; then
+  BLOCKED="$BLOCKED\n  - Staged diff contains private key or hardcoded secret/DB password"
+fi
+
+if [ -n "$BLOCKED" ]; then
+  printf "\n[SOVEREIGN PILLAR #1 BLOCKED COMMIT] Databases, configs, secrets, and simulation/test files are permanently banned:%b\n\n" "$BLOCKED" >&2
+  exit 1
+fi
+
+exit 0

@@ -11,6 +11,8 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js?v=20261029_fast"></script>
 <script>
 (function(){
@@ -36,11 +38,10 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
     document.documentElement.classList.toggle('dark-theme', !isLight);
 })();
 </script>
-<head>
+
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;800&family=Fira+Code:wght@400;600;700&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>دفتر الأستاذ | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260726">
     <link rel="stylesheet" href="css/theme.css?v=20260726">
@@ -1471,7 +1472,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
                 <label>اسم الحساب</label>
                 <div class="search-wrap" id="account-search-wrap">
                     <input type="text" class="filter-input" id="account-search-input" placeholder="ابحث باسم الحساب أو العميل أو المورد..." autocomplete="off" onfocus="if(typeof onAccountSearch==='function')onAccountSearch()" oninput="if(typeof onAccountSearch==='function')onAccountSearch()" onclick="if(typeof onAccountSearch==='function')onAccountSearch()">
-                    <button type="button" class="gl-voice-mic-btn" id="gl-voice-mic-btn" onclick="if(window.startGLAccountVoiceSearch) startGLAccountVoiceSearch()" title="بحث صوتي">🎤</button>
+                    <button type="button" class="gl-voice-mic-btn" id="gl-voice-mic-btn" onclick="if(window.startGLAccountVoiceSearch) startGLAccountVoiceSearch()" title="بحث وفلترة صوتية بالذكاء الاصطناعي"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button>
                     <button type="button" class="search-transfer-btn" id="search-transfer-btn" onclick="triggerTransferOrAccountSearch()" title="بحث">🔍</button>
                     <button class="search-clear-btn" id="search-clear-btn" onclick="clearAccountSearch()">✕</button>
                     <ul class="autocomplete-list" id="autocomplete-list"></ul>

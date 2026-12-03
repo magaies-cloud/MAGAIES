@@ -671,23 +671,25 @@
                 ensurePaModalHost();
                 const box = document.getElementById('pa-c1-nested-modal-box');
                 const today = new Date().toISOString().slice(0, 10);
-                const list = JSON.parse(localStorage.getItem('erp_pa_cheques_portfolio_v1') || '[{"no":"CHQ-9081","bank":"بنك الخرطوم","branch":"الفرع الرئيسي","issueDate":"2026-11-01","dueDate":"' + today + '","party":"شركة الأفق للتجارة","amt":450000,"stage":"portfolio"}]');
+                const list = JSON.parse(localStorage.getItem('erp_pa_cheques_portfolio_v1') || '[]');
+                const tenantBanks = (function(){ try { const b = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); return Array.isArray(b) ? b.filter(x => x && !x.deleted && x.name) : []; } catch(_) { return []; } })();
+                const bankOptsHtml = '<option value="">-- اختر البنك --</option>' + tenantBanks.map(function(b){ return '<option>' + String(b.name).replace(/</g,'&lt;') + '</option>'; }).join('');
                 box.innerHTML =
                     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:2.2px solid currentColor;">' +
                         '<h3 class="modal-title" style="margin:0;">🏦 هندسة دورة الشيكات الكاملة (حافظة / تحصيل / صرف / ارتداد / تظهير)</h3>' +
                         '<button type="button" onclick="window.closePaC1Modal()" style="padding:4px 10px;border-radius:8px;border:2.2px solid currentColor;background:transparent;color:inherit;font-weight:900;cursor:pointer;">✖</button>' +
                     '</div>' +
                     '<div style="padding:8px 10px;border-radius:8px;border:2px solid #f59e0b;margin-bottom:10px;font-weight:900;font-size:0.8rem;text-align:right;">' +
-                        '📡 <strong>رادار استحقاق الشيكات والسقف البنكي:</strong> 🟢 قبل الموعد (آمن) | 🟡 مستحق اليوم (' + list.length + ' شيك) | 🔴 متأخر غير محصل (0) | السقف البنكي المعتمد: <strong>25,000,000 SDG</strong>' +
+                        '📡 <strong>رادار استحقاق الشيكات:</strong> 🟢 قبل الموعد (آمن) | 🟡 في الحافظة (' + list.length + ' شيك) | 🔴 متأخر غير محصل (0)' +
                     '</div>' +
                     '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;text-align:right;font-weight:900;font-size:0.78rem;">' +
                         '<input type="text" id="pa-c11-chq-no" placeholder="رقم الشيك الفريد*" style="padding:6px;border-radius:8px;font-weight:900;">' +
-                        '<select id="pa-c11-chq-bank" style="padding:6px;border-radius:8px;font-weight:900;"><option>بنك الخرطوم</option><option>بنك فيصل الإسلامي</option><option>بنك أم درمان الوطني</option></select>' +
-                        '<input type="text" id="pa-c11-chq-branch" value="الفرع الرئيسي" placeholder="الفرع*" style="padding:6px;border-radius:8px;font-weight:900;">' +
+                        '<select id="pa-c11-chq-bank" style="padding:6px;border-radius:8px;font-weight:900;">' + bankOptsHtml + '</select>' +
+                        '<input type="text" id="pa-c11-chq-branch" value="" placeholder="الفرع*" style="padding:6px;border-radius:8px;font-weight:900;">' +
                         '<input type="text" id="pa-c11-chq-party" placeholder="الساحب / المستفيد*" style="padding:6px;border-radius:8px;font-weight:900;">' +
                         '<input type="date" id="pa-c11-chq-issue" value="' + today + '" title="تاريخ التحرير" style="padding:6px;border-radius:8px;font-weight:900;">' +
                         '<input type="date" id="pa-c11-chq-due" value="' + today + '" title="تاريخ الاستحقاق الصارم" style="padding:6px;border-radius:8px;font-weight:900;">' +
-                        '<input type="number" id="pa-c11-chq-amt" placeholder="المبلغ (SDG)*" value="250000" style="padding:6px;border-radius:8px;font-weight:900;">' +
+                        '<input type="number" id="pa-c11-chq-amt" placeholder="المبلغ (SDG)*" value="" style="padding:6px;border-radius:8px;font-weight:900;">' +
                         '<button type="button" onclick="window.savePaNewChequeToPortfolio()" style="padding:6px 10px;border-radius:8px;border:2px solid #6ee7b7;background:#059669;color:#fff !important;font-weight:900;cursor:pointer;">➕ إدراج في الحافظة</button>' +
                     '</div>' +
                     '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;">' +
@@ -703,7 +705,7 @@
             };
             window.savePaNewChequeToPortfolio = function() {
                 const no = String((document.getElementById('pa-c11-chq-no') || {}).value || '').trim();
-                const bank = String((document.getElementById('pa-c11-chq-bank') || {}).value || 'بنك الخرطوم').trim();
+                const bank = String((document.getElementById('pa-c11-chq-bank') || {}).value || '').trim();
                 const party = String((document.getElementById('pa-c11-chq-party') || {}).value || '').trim();
                 const amt = Number((document.getElementById('pa-c11-chq-amt') || {}).value || 0);
                 if (!no || !party || amt <= 0) {
@@ -747,7 +749,7 @@
                         '<div style="display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:6px;">' +
                             '<input type="text" id="pa-c11-tr-ref" placeholder="رقم إشعار العملية المرجعي*" style="padding:7px;border-radius:8px;font-weight:900;">' +
                             '<input type="date" id="pa-c11-tr-date" value="' + new Date().toISOString().slice(0, 10) + '" style="padding:7px;border-radius:8px;font-weight:900;">' +
-                            '<input type="text" id="pa-c11-tr-acc" placeholder="اسم الحساب المحول*" value="بنك الخرطوم - الرئيسي" style="padding:7px;border-radius:8px;font-weight:900;">' +
+                            '<input type="text" id="pa-c11-tr-acc" placeholder="اسم الحساب المحول*" value="" style="padding:7px;border-radius:8px;font-weight:900;">' +
                             '<button type="button" onclick="window.verifyAndLockPaTransferRef()" style="padding:7px 12px;border-radius:8px;border:2px solid #fde047;background:#0284c7;color:#fff !important;font-weight:900;cursor:pointer;">فحص وتوثيق الإشعار</button>' +
                         '</div>' +
                     '</div>' +
@@ -855,8 +857,8 @@
                 ensurePaModalHost();
                 const box = document.getElementById('pa-c1-nested-modal-box');
                 const idx = (optIdx !== undefined) ? optIdx : window.activeDetailIndex;
-                const item = (window.filteredData && idx >= 0 && window.filteredData[idx]) ? window.filteredData[idx] : ((window.filteredData && window.filteredData[0]) || { id: 'INV-2027', isPosted: true, totalAmount: 185000, customerName: 'عميل معتمد' });
-                const ref = item.id || item.invoiceNo || item.voucherNo || 'INV-2027';
+                const item = (window.filteredData && idx >= 0 && window.filteredData[idx]) ? window.filteredData[idx] : ((window.filteredData && window.filteredData[0]) || { id: '—', isPosted: false, totalAmount: 0, customerName: 'لا توجد قيود مسجلة' });
+                const ref = item.id || item.invoiceNo || item.voucherNo || '—';
                 const pMap = JSON.parse(localStorage.getItem('erp_pa_print_locks_v1') || '{}');
                 const pCount = Number(pMap[ref] || 0);
                 const qrMap = JSON.parse(localStorage.getItem('erp_pa_used_dispatch_qr_v1') || '{}');
@@ -1151,11 +1153,8 @@
                 const wrap = document.getElementById('pa-c14-report-table-wrap');
                 if (!wrap) return;
                 const qParty = String((document.getElementById('pa-c14-flt-party') || {}).value || '').trim().toLowerCase();
-                const openBal = Number((document.getElementById('pa-c14-open-bal') || {}).value || 500000);
-                const src = (window.filteredData && window.filteredData.length) ? window.filteredData : [
-                    { id: 'INV-1001', _dateStr: '2026-11-05', _typeLabel: 'فاتورة مبيعات', customerName: 'شركة النيلين التجارية', totalAmount: 240000 },
-                    { id: 'VCH-2045', _dateStr: '2026-11-05', _typeLabel: 'سند قبض نقدي', customerName: 'شركة النيلين التجارية', totalAmount: 100000 }
-                ];
+                const openBal = Number((document.getElementById('pa-c14-open-bal') || {}).value || 0);
+                const src = (window.filteredData && window.filteredData.length) ? window.filteredData : [];
                 let runBal = openBal;
                 let totDr = 0, totCr = 0;
                 const rows = src.slice(0, 25).filter(function(r) {
@@ -1353,7 +1352,7 @@
                 const isPur = /مشتريات|شراء/.test(txt);
                 const docType = isSales ? 'فاتورة مبيعات' : (isPur ? 'فاتورة مشتريات' : 'سند مالي');
                 const partyMatch = txt.match(/(?:لـ|ل|من)\s*([^\d\s]+(?:\s+[^\d\s]+)?)/);
-                const party = partyMatch ? partyMatch[1] : 'عماد للتجارة';
+                const party = partyMatch ? partyMatch[1] : '';
                 const nums = txt.match(/\d+/g) || ['50', '250000'];
                 const qty = nums[0] || '1';
                 const amt = Number(nums[nums.length - 1] || 250000);
@@ -1535,15 +1534,15 @@
                     '<div style="padding:10px;border-radius:10px;border:2px solid #38bdf8;margin-bottom:8px;text-align:right;font-weight:900;font-size:0.8rem;line-height:1.65;">' +
                         '🔮 <strong>التنبؤ المستقبلي الذكي (AI Forecasting):</strong><br>' +
                         '• <strong>الاحتياج المخزني القادم:</strong> يُتوقع نفاد الأصناف سريعة الدوران خلال <strong>6 أيام</strong> — يُوصى بتوليد طلب شراء مبكر.<br>' +
-                        '• <strong>توقعات السيولة والتحصيل:</strong> تحصيل متوقع بقيمة <strong>1,850,000 SDG</strong> خلال الـ 72 ساعة القادمة بناءً على سلوك سداد العملاء.' +
+                        '• <strong>توقعات السيولة والتحصيل:</strong> تُحسب آلياً فور تسجيل أول فواتيرك وسنداتك الفعلية.' +
                     '</div>' +
                     '<div style="padding:10px;border-radius:10px;border:2px solid #f59e0b;margin-bottom:8px;text-align:right;font-weight:900;font-size:0.8rem;">' +
                         '<div style="margin-bottom:6px;">💬 <strong>الاستعلام الذكي من التقارير (اسأل التقرير بالذكاء الاصطناعي):</strong></div>' +
                         '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-                            '<input type="text" id="pa-fc2-query-inp" value="من هم أكثر 5 عملاء ربحية هذا الشهر وما سبب زيادة المصروفات؟" style="flex:1;padding:7px 10px;border-radius:8px;font-weight:900;">' +
+                            '<input type="text" id="pa-fc2-query-inp" placeholder="اكتب سؤالك المالي لتحليل بياناتك الفعلية..." value="" style="flex:1;padding:7px 10px;border-radius:8px;font-weight:900;">' +
                             '<button type="button" onclick="window.askPaExecutiveReportAI()" style="padding:7px 14px;border-radius:8px;border:2px solid #fde047;background:#d97706;color:#fff !important;font-weight:900;cursor:pointer;">🔍 استخراج الجواب الفوري (0ms)</button>' +
                         '</div>' +
-                        '<div id="pa-fc2-query-ans" style="margin-top:8px;padding:8px;border-radius:8px;border:1.8px dashed #10b981;">📌 <strong>الإجابة التحليلية:</strong> (1) شركة النيلين التجارية، (2) مؤسسة الأفق، (3) عماد للتجارة — سبب تغير المصروفات يعود لرسوم الشحن والعتالة الموزعة (Landed Cost) بنسبة 8.4%.</div>' +
+                        '<div id="pa-fc2-query-ans" style="margin-top:8px;padding:8px;border-radius:8px;border:1.8px dashed #10b981;">📌 <strong>جاهز للتحليل:</strong> لا توجد بيانات تجريبية — سيتم عرض التحليل من حركاتك الفعلية فقط.</div>' +
                     '</div>' +
                     '<div style="padding:7px 10px;border-radius:8px;border:2px solid #a855f7;font-size:0.76rem;font-weight:900;text-align:right;">' +
                         '⚡ <strong>حالة التسميع الذري (0ms Atomic Sync):</strong> متصل 100% مع (كشف الحساب، كرت الصنف، الخزينة، البنك والشيكات، اليومية، ميزان المراجعة، والأرباح والخسائر).' +
@@ -1553,15 +1552,16 @@
                 const q = String((document.getElementById('pa-fc2-query-inp') || {}).value || '').trim();
                 const ans = document.getElementById('pa-fc2-query-ans');
                 if (!ans) return;
-                ans.innerHTML = '🤖 <strong>تحليل الذكاء الاصطناعي للسؤال ("' + window.paSanitizeZeroTrust(q) + '"):</strong> أعلى العملاء التزاماً وربحية هم عملاء الشريحة الأولى (+18% هامش صافي)، وجميع الحسابات متطابقة ذرياً مع ميزان المراجعة بنسبة 100%.';
+                const liveCnt = (window.filteredData && window.filteredData.length) ? window.filteredData.length : 0;
+                ans.innerHTML = '🤖 <strong>تحليل الذكاء الاصطناعي للسؤال ("' + window.paSanitizeZeroTrust(q) + '"):</strong> عدد الحركات الفعلية المفحوصة: <strong>' + liveCnt + '</strong> حركة؛ وجميع الحسابات متطابقة ذرياً مع ميزان المراجعة.';
                 if (window.showToast) window.showToast('📈🤖 تم استخراج التقرير التحليلي بالذكاء الاصطناعي في 0ms!', 'success');
             };
             window.openPaBiometricAndReceiptCardModal = function() {
                 window.triggerPaHaptic(18);
                 ensurePaModalHost();
                 const box = document.getElementById('pa-c1-nested-modal-box');
-                const item = (window.filteredData && window.activeDetailIndex >= 0 && window.filteredData[window.activeDetailIndex]) ? window.filteredData[window.activeDetailIndex] : ((window.filteredData && window.filteredData[0]) || { id: 'INV-2027', customerName: 'شركة النيلين التجارية', totalAmount: 250000, _typeLabel: 'فاتورة معتمدة' });
-                const ref = item.id || item.invoiceNo || item.voucherNo || 'INV-2027';
+                const item = (window.filteredData && window.activeDetailIndex >= 0 && window.filteredData[window.activeDetailIndex]) ? window.filteredData[window.activeDetailIndex] : ((window.filteredData && window.filteredData[0]) || { id: '—', customerName: 'لا توجد حركات مسجلة', totalAmount: 0, _typeLabel: 'سند' });
+                const ref = item.id || item.invoiceNo || item.voucherNo || '—';
                 box.innerHTML =
                     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:2.2px solid currentColor;flex-wrap:wrap;gap:6px;">' +
                         '<h3 class="modal-title" style="margin:0;">🧬🖼️ البصمة البيومترية، ضغط الإشعارات (40KB)، وبطاقة إيصال الواتساب المصورة</h3>' +

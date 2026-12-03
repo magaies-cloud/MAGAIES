@@ -64,6 +64,8 @@ try {
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
+<head>
+    <meta charset="UTF-8">
 <script src="js/lang.js"></script>
 <script>
 window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;
@@ -98,12 +100,11 @@ try {
     }
 })();
 </script>
-<head>
+
 
 <script src="js/screens/purchase-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-20.js') ?: '2027' ?>"></script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>مشتريات | Al-Sajana ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20261029_fast">
     <link rel="stylesheet" href="css/theme.css?v=20261101_crystal">
@@ -160,6 +161,9 @@ try {
 
     <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
     <script id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
+
+    <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
 </head>
 <body class="has-sidebar">
     <div class="toast-container" id="toast-container"></div>
@@ -1356,9 +1360,9 @@ try {
          PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW (#purchase-hub-view)
          9 Tones + 3px Sculpted Borders + Crisp White Inputs + Dual Currency Toggle
          ══════════════════════════════════════════════════════════════════════════ -->
-    <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>">
+">
 
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
-<link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
+">
 </body>
 </html>

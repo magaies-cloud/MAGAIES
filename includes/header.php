@@ -71,7 +71,9 @@ try {
     }
 } catch (Throwable $e) {}
 ?>
+<style id="mg-anti-fouc-curtain">html.mg-fouc-wait body{opacity:0!important;transition:none!important;}</style>
 <script>
+(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(show);});window.addEventListener('load',show);setTimeout(show,260);})();
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
@@ -1673,24 +1675,16 @@ function normalizeMaster7ThemeKey(k) {
     return MASTER_7_THEME_ALIASES[k] || (MASTER_7_THEMES_INFO[k] ? k : 'warm_cream');
 }
 
-// Ensure #master-7-themes-final-override stays at the very end of the document cascade
+// Ensure inline style overrides stay last WITHOUT detaching <link rel="stylesheet"> (avoids Chrome FOUC flicker)
 function ensureMaster7OverrideLast() {
-    var st = document.getElementById('master-7-themes-final-override');
-    if (st && document.body && st.parentElement !== document.body) {
-        document.body.appendChild(st);
-    }
-    var purSt = document.getElementById('pur-clean-theme-style');
-    var grnSt = document.getElementById('grn-purchase-constitution-2027-style');
-    if (purSt && document.body && document.body.lastElementChild !== purSt) {
-        document.body.appendChild(purSt);
-    }
-    if (grnSt && document.body && document.body.lastElementChild !== grnSt) {
-        document.body.appendChild(grnSt);
-    }
-    var zeroLagEl = document.getElementById('global-zero-lag-css');
-    if (zeroLagEl && document.body && document.body.lastElementChild !== zeroLagEl) {
-        document.body.appendChild(zeroLagEl);
-    }
+    var moveStyle = function(id) {
+        var el = document.getElementById(id);
+        if (el && el.tagName === 'STYLE' && document.body && document.body.lastElementChild !== el) {
+            document.body.appendChild(el);
+        }
+    };
+    moveStyle('pur-clean-theme-style');
+    moveStyle('global-zero-lag-css');
 }
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
