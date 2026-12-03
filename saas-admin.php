@@ -21,7 +21,7 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
     <link rel="stylesheet" href="css/flatpickr-dark.css">
     <script defer src="js/vendor/flatpickr.min.js"></script>
     <script defer src="js/vendor/flatpickr-ar.js"></script>
-    <script defer src="js/vendor/chart.umd.min.js" onload="if(typeof initAnalyticsCharts === 'function') initAnalyticsCharts()"></script>
+    <script src="js/vendor/chart.umd.min.js"></script>
     <script src="js/localforage.min.js"></script>
     <style>
         :root {
@@ -884,24 +884,38 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
 
         <!-- TAB: ANALYTICS -->
         <div id="tab-analytics" class="tab-content active">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 20px; margin-bottom: 20px;">
-                <div class="glass-panel" style="padding: 20px; min-height: 350px;">
-                    <h3 style="margin-top:0; margin-bottom: 20px; display:flex; align-items:center; gap:8px;">📈 وتيرة تسجيل المشتركين الجدد</h3>
-                    <div style="position: relative; height: 300px; width: 100%;">
-                        <canvas id="chart-registrations"></canvas>
-                    </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+                <div style="font-size:1.1rem;font-weight:900;color:#fde047;">📊 مركز التحليلات البصرية والرسوم البيانية المتقدمة للشركات والباقات</div>
+                <button type="button" onclick="openTenantsVisualAnalyticsModal()" style="padding:8px 16px;border-radius:10px;background:linear-gradient(135deg,#059669,#0284c7);border:1.5px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">🔭 فتح التحليل البصري الكامل (ملء الشاشة)</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 18px;">
+                <div class="glass-panel" style="padding: 16px; min-height: 310px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">👥 عدد المستخدمين لكل شركة (مقابل الحد الأقصى للباقة)</h3>
+                    <div style="position: relative; height: 255px; width: 100%;"><canvas id="chart-users-per-company"></canvas></div>
                 </div>
-                <div class="glass-panel" style="padding: 20px; min-height: 350px;">
-                    <h3 style="margin-top:0; margin-bottom: 20px; display:flex; align-items:center; gap:8px;">💾 أكبر 5 شركات استهلاكاً للمساحة التخزينية</h3>
-                    <div style="position: relative; height: 300px; width: 100%;">
-                        <canvas id="chart-storage"></canvas>
-                    </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 310px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">📊 عدد الحركات التشغيلية لكل شركة (الأكثر تفاعلاً)</h3>
+                    <div style="position: relative; height: 255px; width: 100%;"><canvas id="chart-ops-per-company"></canvas></div>
                 </div>
-                <div class="glass-panel" style="padding: 20px; min-height: 350px; grid-column: 1 / -1;">
-                    <h3 style="margin-top:0; margin-bottom: 20px; display:flex; align-items:center; gap:8px;">💰 نمو الإيرادات المالية (حسب المدفوعات المسجلة)</h3>
-                    <div style="position: relative; height: 350px; width: 100%;">
-                        <canvas id="chart-revenue"></canvas>
-                    </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 300px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">💎 توزيع الشركات حسب الباقات</h3>
+                    <div style="position: relative; height: 245px; width: 100%;"><canvas id="chart-plans-dist"></canvas></div>
+                </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 300px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">⚡ حالة النشاط والركود والاشتراكات</h3>
+                    <div style="position: relative; height: 245px; width: 100%;"><canvas id="chart-activity-status"></canvas></div>
+                </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 300px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">💾 أكثر الشركات استهلاكاً للمساحة التخزينية (MB)</h3>
+                    <div style="position: relative; height: 245px; width: 100%;"><canvas id="chart-storage"></canvas></div>
+                </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 300px;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">📈 وتيرة تأسيس وتسجيل الشركات شهرياً</h3>
+                    <div style="position: relative; height: 245px; width: 100%;"><canvas id="chart-registrations"></canvas></div>
+                </div>
+                <div class="glass-panel" style="padding: 16px; min-height: 310px; grid-column: 1 / -1;">
+                    <h3 style="margin:0 0 12px; font-size:0.98rem;">💰 نمو الإيرادات المالية (حسب المدفوعات المسجلة)</h3>
+                    <div style="position: relative; height: 260px; width: 100%;"><canvas id="chart-revenue"></canvas></div>
                 </div>
             </div>
         </div>
@@ -1013,6 +1027,7 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     <div class="flex-between" style="margin-bottom: 12px; flex-wrap:wrap; gap:10px;">
                         <h3 style="margin:0;">سجل المشتركين وتقرير النشاط والركود</h3>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" class="btn-outline" onclick="openTenantsVisualAnalyticsModal()" style="background:linear-gradient(135deg,rgba(16,185,129,0.22),rgba(14,165,233,0.22)); border-color:#34d399; color:#ecfdf5; padding: 8px 14px; font-weight:900;">📊 التحليل البصري والبياني</button>
                             <button type="button" class="btn-outline" onclick="openTenantsColModal()" style="border-color:#38bdf8; color:#38bdf8; padding: 8px 14px; font-weight:900;">⚙️ تخصيص الأعمدة</button>
                             <button class="btn-outline" onclick="exportTenantsToCSV()" style="border-color:var(--primary-accent); color:var(--primary-accent); padding: 8px 14px;">📥 تصدير الإكسل</button>
                             <input type="text" id="tenant-search" placeholder="بحث ذكي (الشركة، النطاق، المالك، المستخدم...)" style="padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,0.3); color:#fff; border: 1px solid var(--glass-border); width: 260px;" onkeyup="filterTenants()">
@@ -1048,13 +1063,15 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                                     <th data-col="created_at">📅 تاريخ التأسيس</th>
                                     <th data-col="last_activity">⚡ آخر دخول / حركة</th>
                                     <th data-col="ops_count">📊 عدد الحركات</th>
+                                    <th data-col="cashflow">💹 التدفق المالي</th>
+                                    <th data-col="health_score">🧠 صحة AI</th>
                                     <th data-col="status">الحالة</th>
                                     <th data-col="valid_until">تاريخ الانتهاء</th>
                                     <th data-col="actions">إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody id="tenants-body">
-                                <tr><td colspan="12" style="text-align:center;">جاري التحميل...</td></tr>
+                                <tr><td colspan="14" style="text-align:center;">جاري التحميل...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -3344,6 +3361,14 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                 });
             }
 
+            // Extended Executive Charts (Users/Company, Ops/Company, Plans Dist, Activity/Status)
+            renderSaasExtendedCharts(allTenants, {
+                usersId: 'chart-users-per-company',
+                opsId: 'chart-ops-per-company',
+                plansId: 'chart-plans-dist',
+                actId: 'chart-activity-status'
+            });
+
             // Revenue Chart
             const ctxRev = document.getElementById('chart-revenue');
             if (ctxRev) {
@@ -3845,6 +3870,8 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                             <td data-col="created_at" style="direction:ltr; text-align:center; font-weight:700; color:#cbd5e1;">${createdStr}</td>
                             <td data-col="last_activity" style="text-align:center;">${tierBadge}${lastActDate ? `<br><small dir="ltr" style="color:#94a3b8; font-size:0.74rem;">${lastActDate}</small>` : ''}</td>
                             <td data-col="ops_count" style="text-align:center;"><span class="badge" style="${opsStyle} font-size:0.84rem; padding:3px 10px; border-radius:10px; font-weight:900;">${opsNum.toLocaleString('en-US')}</span></td>
+                            <td data-col="cashflow" style="text-align:center; direction:ltr;"><span style="color:#6ee7b7;font-weight:900;">▲ ${Number(t.sales_volume||0).toLocaleString('en-US')}</span><br><small style="color:#fda4af;">▼ ${Number(t.purchase_volume||0).toLocaleString('en-US')}</small></td>
+                            <td data-col="health_score" style="text-align:center;"><span class="badge" style="background:${(t.health_score||0)>=70?'rgba(16,185,129,0.2)':((t.health_score||0)>=40?'rgba(245,158,11,0.2)':'rgba(239,68,68,0.2)')};color:${(t.health_score||0)>=70?'#6ee7b7':((t.health_score||0)>=40?'#fde68a':'#fca5a5')};border:1px solid currentColor;font-weight:900;">${Number(t.health_score||0)}%</span></td>
                             <td data-col="status" onclick="event.stopPropagation();">${statusBadge}</td>
                             <td data-col="valid_until">${validStr}</td>
                             <td data-col="actions" onclick="event.stopPropagation();">
@@ -3880,6 +3907,8 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
             { id: 'created_at', label: '📅 تاريخ التأسيس' },
             { id: 'last_activity', label: '⚡ آخر دخول / آخر حركة' },
             { id: 'ops_count', label: '📊 عدد الحركات التي تمت' },
+            { id: 'cashflow', label: '💹 التدفق المالي (بيع/شراء)' },
+            { id: 'health_score', label: '🧠 مؤشر صحة الشركة AI' },
             { id: 'status', label: '🟢 الحالة' },
             { id: 'valid_until', label: '⏳ تاريخ الانتهاء' },
             { id: 'actions', label: '⚙️ إجراءات', locked: true }
@@ -3929,6 +3958,236 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
             const sel = document.getElementById('tenant-filter-status');
             if (sel) sel.value = tier;
             if (typeof filterTenants === 'function') filterTenants(); else loadTenants(true);
+        };
+
+        // === SAAS EXECUTIVE VISUAL ANALYTICS ENGINE (USERS, PLANS, STORAGE, OPS, DATES, ACTIVITY) ===
+        window._saasExtCharts = window._saasExtCharts || {};
+        function renderSaasExtendedCharts(tenants, ids) {
+            if (typeof Chart === 'undefined' || !Array.isArray(tenants)) return;
+            const destroyChart = k => { if (window._saasExtCharts[k]) { try { window._saasExtCharts[k].destroy(); } catch(_){} delete window._saasExtCharts[k]; } };
+            const shortNm = s => { const t = String(s || '—').trim(); return t.length > 18 ? t.slice(0, 17) + '…' : t; };
+            const baseOpts = (horiz = false) => ({
+                responsive: true, maintainAspectRatio: false, indexAxis: horiz ? 'y' : 'x',
+                plugins: { legend: { labels: { color: '#e2e8f0', font: { family: 'Tajawal', weight: 'bold' } } } },
+                scales: {
+                    x: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#cbd5e1', font: { family: 'Tajawal', size: 11 } } },
+                    y: { grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#cbd5e1', font: { family: 'Tajawal', size: 11 } } }
+                }
+            });
+
+            // 1. Users per company vs Plan Limit
+            const cU = document.getElementById(ids.usersId);
+            if (cU) {
+                destroyChart(ids.usersId);
+                const topU = [...tenants].sort((a,b) => (Number(b.users_count||0) - Number(a.users_count||0))).slice(0, 10);
+                window._saasExtCharts[ids.usersId] = new Chart(cU.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: topU.map(t => shortNm(t.company_name)),
+                        datasets: [
+                            { label: 'المستخدمون الفعليون', data: topU.map(t => Number(t.users_count || 0)), backgroundColor: '#38bdf8', borderRadius: 6 },
+                            { label: 'الحد الأقصى للباقة', data: topU.map(t => { const pl = (allPlans||[]).find(p=>p.id==(t.plan_id||1)); return Number(t.max_users || (pl&&pl.maxUsers) || 0); }), backgroundColor: 'rgba(245,158,11,0.45)', borderColor: '#f59e0b', borderWidth: 1.5, borderRadius: 6 }
+                        ]
+                    },
+                    options: baseOpts(false)
+                });
+            }
+
+            // 2. Operational Movements (ops_count) per company
+            const cO = document.getElementById(ids.opsId);
+            if (cO) {
+                destroyChart(ids.opsId);
+                const topO = [...tenants].sort((a,b) => (Number(b.ops_count||0) - Number(a.ops_count||0))).slice(0, 10);
+                window._saasExtCharts[ids.opsId] = new Chart(cO.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: topO.map(t => shortNm(t.company_name)),
+                        datasets: [{
+                            label: 'إجمالي الحركات التشغيلية',
+                            data: topO.map(t => Number(t.ops_count || 0)),
+                            backgroundColor: topO.map(t => Number(t.ops_count||0) > 0 ? '#10b981' : '#ef4444'),
+                            borderRadius: 6
+                        }]
+                    },
+                    options: baseOpts(true)
+                });
+            }
+
+            // 3. Plans Distribution
+            const cP = document.getElementById(ids.plansId);
+            if (cP) {
+                destroyChart(ids.plansId);
+                const pMap = {};
+                tenants.forEach(t => {
+                    const pl = (allPlans||[]).find(p => p.id == (t.plan_id || 1));
+                    const nm = pl ? pl.name : ('باقة #' + (t.plan_id || 1));
+                    pMap[nm] = (pMap[nm] || 0) + 1;
+                });
+                const pKeys = Object.keys(pMap);
+                window._saasExtCharts[ids.plansId] = new Chart(cP.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: pKeys,
+                        datasets: [{ data: pKeys.map(k => pMap[k]), backgroundColor: ['#f59e0b','#10b981','#38bdf8','#a855f7','#ec4899','#14b8a6'], borderColor: '#0f172a', borderWidth: 2 }]
+                    },
+                    options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { position:'bottom', labels:{ color:'#e2e8f0', font:{ family:'Tajawal', weight:'bold' } } } } }
+                });
+            }
+
+            // 4. Activity & Status Breakdown (Active Live / Moderate / Stagnant / Suspended)
+            const cA = document.getElementById(ids.actId);
+            if (cA) {
+                destroyChart(ids.actId);
+                let live=0, mod=0, stag=0, susp=0;
+                tenants.forEach(t => {
+                    if (t.status === 'suspended') susp++;
+                    else if (t.activity_tier === 'active_live') live++;
+                    else if (t.activity_tier === 'moderate') mod++;
+                    else stag++;
+                });
+                window._saasExtCharts[ids.actId] = new Chart(cA.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['🟢 نشطة ومتحركة (≤7 أيام)', '🟡 نشاط متوسط (8-30ي)', '🔴 راكدة (+30ي/بلا دخول)', '⛔ موقوفة'],
+                        datasets: [{ data: [live, mod, stag, susp], backgroundColor: ['#10b981','#f59e0b','#ef4444','#64748b'], borderColor: '#0f172a', borderWidth: 2 }]
+                    },
+                    options: { responsive:true, maintainAspectRatio:false, plugins: { legend: { position:'bottom', labels:{ color:'#e2e8f0', font:{ family:'Tajawal', weight:'bold' } } } } }
+                });
+            }
+
+            // 5. Optional Storage Chart inside Modal
+            if (ids.storeId) {
+                const cS = document.getElementById(ids.storeId);
+                if (cS) {
+                    destroyChart(ids.storeId);
+                    const topS = [...tenants].sort((a,b) => (Number(b.storage_used||0) - Number(a.storage_used||0))).slice(0, 10);
+                    window._saasExtCharts[ids.storeId] = new Chart(cS.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: topS.map(t => shortNm(t.company_name)),
+                            datasets: [{ label: 'المساحة المستهلكة (MB)', data: topS.map(t => Number(((t.storage_used||0)/(1024*1024)).toFixed(2))), backgroundColor: '#a855f7', borderRadius: 6 }]
+                        },
+                        options: baseOpts(true)
+                    });
+                }
+            }
+            // 6. Cashflow Bourse Chart (Sales vs Purchases Volume per Company)
+            if (ids.flowId) {
+                const cF = document.getElementById(ids.flowId);
+                if (cF) {
+                    destroyChart(ids.flowId);
+                    const topF = [...tenants].sort((a,b) => ((Number(b.sales_volume||0)+Number(b.purchase_volume||0)) - (Number(a.sales_volume||0)+Number(a.purchase_volume||0)))).slice(0, 10);
+                    window._saasExtCharts[ids.flowId] = new Chart(cF.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: topF.map(t => shortNm(t.company_name)),
+                            datasets: [
+                                { label: '▲ حجم المبيعات', data: topF.map(t => Number(t.sales_volume||0)), backgroundColor: '#10b981', borderRadius: 5 },
+                                { label: '▼ حجم المشتريات', data: topF.map(t => Number(t.purchase_volume||0)), backgroundColor: '#f43f5e', borderRadius: 5 }
+                            ]
+                        },
+                        options: baseOpts(false)
+                    });
+                }
+            }
+
+            // 7. AI Health Score & Renewal Radar Leaderboard (0-100)
+            if (ids.healthId) {
+                const cH = document.getElementById(ids.healthId);
+                if (cH) {
+                    destroyChart(ids.healthId);
+                    const topH = [...tenants].sort((a,b) => (Number(b.health_score||0) - Number(a.health_score||0))).slice(0, 10);
+                    window._saasExtCharts[ids.healthId] = new Chart(cH.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: topH.map(t => shortNm(t.company_name)),
+                            datasets: [{
+                                label: 'مؤشر الصحة والتفاعل AI (0-100%)',
+                                data: topH.map(t => Number(t.health_score||0)),
+                                backgroundColor: topH.map(t => (t.health_score||0)>=70 ? '#10b981' : ((t.health_score||0)>=40 ? '#f59e0b' : '#ef4444')),
+                                borderRadius: 6
+                            }]
+                        },
+                        options: baseOpts(true)
+                    });
+                }
+            }
+        }
+
+        window.openTenantsVisualAnalyticsModal = function(filterMode = 'all') {
+            const old = document.getElementById('saas-visual-analytics-modal'); if (old) old.remove();
+            const fullList = Array.isArray(allTenants) ? allTenants : [];
+            const list = filterMode === 'all' ? fullList
+                : (filterMode === 'risk' ? fullList.filter(t => t.renewal_risk === 'high')
+                : fullList.filter(t => t.activity_tier === filterMode));
+            const totUsers = list.reduce((s,t) => s + Number(t.users_count||0), 0);
+            const totOps   = list.reduce((s,t) => s + Number(t.ops_count||0), 0);
+            const totSales = list.reduce((s,t) => s + Number(t.sales_volume||0), 0);
+            const totPur   = list.reduce((s,t) => s + Number(t.purchase_volume||0), 0);
+            const avgHealth = list.length ? Math.round(list.reduce((s,t) => s + Number(t.health_score||0), 0) / list.length) : 0;
+            const totMb    = (list.reduce((s,t) => s + Number(t.storage_used||0), 0) / (1024*1024)).toFixed(2);
+            const liveCnt  = fullList.filter(t => t.activity_tier === 'active_live').length;
+            const stagCnt  = fullList.filter(t => t.activity_tier === 'stagnant').length;
+            const riskCnt  = fullList.filter(t => t.renewal_risk === 'high').length;
+            const nowMs = Date.now();
+            const fBtn = (m, lbl, clr) => `<button type="button" onclick="openTenantsVisualAnalyticsModal('${m}')" style="padding:6px 12px;border-radius:9px;border:1.5px solid ${clr};background:${filterMode===m?clr:'rgba(255,255,255,0.06)'};color:${filterMode===m?'#020617':'#f8fafc'};font-weight:900;font-size:0.8rem;cursor:pointer;">${lbl}</button>`;
+            const tableRows = list.map(t => {
+                const pl = (allPlans||[]).find(p => p.id == (t.plan_id||1));
+                const maxU = Number(t.max_users || (pl && pl.maxUsers) || 1);
+                const uCnt = Number(t.users_count || 0);
+                const uPct = Math.min(100, Math.round((uCnt / Math.max(1, maxU)) * 100));
+                const mb = ((t.storage_used || 0) / (1024*1024)).toFixed(2);
+                const cr = t.created_at ? String(t.created_at).slice(0, 10) : '—';
+                const vd = t.valid_until ? String(t.valid_until).slice(0, 10) : '—';
+                const remDays = t.valid_until ? Math.ceil((new Date(t.valid_until).getTime() - nowMs)/86400000) : null;
+                const remBadge = remDays === null ? '' : (remDays <= 0 ? '<span style="color:#f87171;"> (منتهي)</span>' : (remDays <= 7 ? `<span style="color:#fbbf24;"> (${remDays}ي)</span>` : `<span style="color:#34d399;"> (${remDays}ي)</span>`));
+                const lastA = (t.last_activity_at || t.last_login_at || '').slice(0, 16).replace('T',' ') || 'بلا دخول';
+                const tierTxt = t.activity_tier === 'active_live' ? '🟢 نشطة' : (t.activity_tier === 'moderate' ? '🟡 متوسطة' : '🔴 راكدة');
+                const hs = Number(t.health_score || 0);
+                const hsClr = hs >= 70 ? '#34d399' : (hs >= 40 ? '#fbbf24' : '#f87171');
+                return `<tr onclick="document.getElementById('saas-visual-analytics-modal').remove();openTenantDetails(${t.id})" style="cursor:pointer;"><td style="font-weight:900;color:#fff;">${t.company_name||'—'}</td><td>${pl?pl.name:'—'}</td><td><div style="display:flex;align-items:center;gap:6px;"><span style="font-weight:900;color:#38bdf8;">${uCnt}/${maxU}</span><div style="flex:1;min-width:50px;height:6px;background:rgba(255,255,255,0.1);border-radius:99px;overflow:hidden;"><div style="width:${uPct}%;height:100%;background:${uPct>85?'#f43f5e':'#38bdf8'};"></div></div></div></td><td dir="ltr">${mb} MB</td><td style="font-weight:900;color:${Number(t.ops_count||0)>0?'#6ee7b7':'#fca5a5'};">${Number(t.ops_count||0).toLocaleString('en-US')}</td><td dir="ltr" style="font-weight:800;"><span style="color:#6ee7b7;">▲${Number(t.sales_volume||0).toLocaleString('en-US')}</span> / <span style="color:#fda4af;">▼${Number(t.purchase_volume||0).toLocaleString('en-US')}</span></td><td style="font-weight:900;color:${hsClr};">${hs}%</td><td>${tierTxt}</td><td dir="ltr">${cr}</td><td dir="ltr">${vd}${remBadge}</td><td dir="ltr" style="color:#cbd5e1;">${lastA}</td></tr>`;
+            }).join('');
+
+            const ov = document.createElement('div');
+            ov.id = 'saas-visual-analytics-modal';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999998;background:rgba(2,6,23,0.9);overflow-y:auto;padding:14px;';
+            ov.innerHTML = `<div dir="rtl" style="max-width:1420px;margin:0 auto;border-radius:20px;background:linear-gradient(160deg,#060b16,#0f1c38);border:2px solid #f59e0b;box-shadow:0 30px 90px rgba(0,0,0,0.85);color:#fff;font-family:Tajawal,Cairo,sans-serif;overflow:hidden;">
+                <div style="padding:14px 20px;background:linear-gradient(135deg,#0f172a,#1e293b);border-bottom:1.5px solid rgba(245,158,11,0.45);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <div><div style="font-size:1.28rem;font-weight:900;color:#fde047;">🌐 منصة البورصة والتحليل الديناميكي الذكي للمنشآت (Global Terminal)</div><div style="font-size:0.82rem;color:#cbd5e1;">مؤشرات حية: التدفق المالي، الحركات، صحة الذكاء الاصطناعي، الباقات، المستخدمين، المساحة، والنشاط والركود</div></div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                        ${fBtn('all', '🏢 الكل ('+fullList.length+')', '#38bdf8')}
+                        ${fBtn('active_live', '🟢 نشطة ('+liveCnt+')', '#10b981')}
+                        ${fBtn('stagnant', '🔴 راكدة ('+stagCnt+')', '#ef4444')}
+                        ${fBtn('risk', '⚠️ خطر تجديد ('+riskCnt+')', '#f59e0b')}
+                        <button type="button" onclick="document.getElementById('saas-visual-analytics-modal').remove()" style="padding:6px 14px;border-radius:9px;background:#e11d48;border:1.5px solid #fda4af;color:#fff;font-weight:900;cursor:pointer;">✖ إغلاق</button>
+                    </div>
+                </div>
+                <div style="padding:14px 16px;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;margin-bottom:14px;">
+                        <div style="padding:10px;border-radius:12px;background:rgba(56,189,248,0.14);border:1.5px solid #38bdf8;"><div style="font-size:0.74rem;color:#bae6fd;font-weight:800;">🏢 الشركات المعروضة</div><div style="font-size:1.35rem;font-weight:900;">${list.length}</div></div>
+                        <div style="padding:10px;border-radius:12px;background:rgba(16,185,129,0.14);border:1.5px solid #10b981;"><div style="font-size:0.74rem;color:#a7f3d0;font-weight:800;">▲ إجمالي المبيعات</div><div style="font-size:1.15rem;font-weight:900;color:#6ee7b7;" dir="ltr">${totSales.toLocaleString('en-US')}</div></div>
+                        <div style="padding:10px;border-radius:12px;background:rgba(244,63,94,0.14);border:1.5px solid #f43f5e;"><div style="font-size:0.74rem;color:#fecdd3;font-weight:800;">▼ إجمالي المشتريات</div><div style="font-size:1.15rem;font-weight:900;color:#fda4af;" dir="ltr">${totPur.toLocaleString('en-US')}</div></div>
+                        <div style="padding:10px;border-radius:12px;background:rgba(20,184,166,0.14);border:1.5px solid #14b8a6;"><div style="font-size:0.74rem;color:#99f6e4;font-weight:800;">📊 إجمالي الحركات</div><div style="font-size:1.35rem;font-weight:900;color:#5eead4;">${totOps.toLocaleString('en-US')}</div></div>
+                        <div style="padding:10px;border-radius:12px;background:rgba(245,158,11,0.14);border:1.5px solid #f59e0b;"><div style="font-size:0.74rem;color:#fde68a;font-weight:800;">🧠 متوسط صحة AI</div><div style="font-size:1.35rem;font-weight:900;color:#fde047;">${avgHealth}%</div></div>
+                        <div style="padding:10px;border-radius:12px;background:rgba(139,92,246,0.14);border:1.5px solid #a855f7;"><div style="font-size:0.74rem;color:#e9d5ff;font-weight:800;">👥 المستخدمون / 💾</div><div style="font-size:1.12rem;font-weight:900;color:#d8b4fe;">${totUsers} | <span dir="ltr">${totMb}MB</span></div></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;margin-bottom:14px;">
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(16,185,129,0.3);"><div style="font-weight:900;margin-bottom:6px;color:#6ee7b7;">💹 التدفق المالي للشركات (حجم المبيعات ▲ مقابل المشتريات ▼)</div><div style="height:225px;"><canvas id="mchart-flow"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(250,204,21,0.3);"><div style="font-weight:900;margin-bottom:6px;color:#fde047;">🧠 رادار صحة المنشآت والتفاعل بالذكاء الاصطناعي (0-100%)</div><div style="height:225px;"><canvas id="mchart-health"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.25);"><div style="font-weight:900;margin-bottom:6px;color:#38bdf8;">👥 المستخدمون لكل شركة مقابل حد الباقة</div><div style="height:215px;"><canvas id="mchart-users"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(52,211,153,0.25);"><div style="font-weight:900;margin-bottom:6px;color:#34d399;">📊 عدد الحركات التشغيلية لكل شركة</div><div style="height:215px;"><canvas id="mchart-ops"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(245,158,11,0.25);"><div style="font-weight:900;margin-bottom:6px;color:#fbbf24;">💎 توزيع الشركات حسب الباقات</div><div style="height:210px;"><canvas id="mchart-plans"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(244,114,182,0.25);"><div style="font-weight:900;margin-bottom:6px;color:#f472b6;">⚡ توزيع النشاط والركود والحالة</div><div style="height:210px;"><canvas id="mchart-act"></canvas></div></div>
+                        <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.75);border:1px solid rgba(168,85,247,0.25);grid-column:1 / -1;"><div style="font-weight:900;margin-bottom:6px;color:#c084fc;">💾 المساحة التخزينية المستهلكة لكل شركة (MB)</div><div style="height:200px;"><canvas id="mchart-store"></canvas></div></div>
+                    </div>
+                    <div style="padding:12px;border-radius:14px;background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.12);">
+                        <div style="font-weight:900;margin-bottom:8px;color:#fde047;">📋 شاشة التحليل التنفيذي الشامل لكل شركة (اضغط على أي سطر لفتح الملف التفصيلي)</div>
+                        <div class="table-responsive"><table style="font-size:0.8rem;"><thead><tr><th>الشركة</th><th>الباقة</th><th>المستخدمون/الحد</th><th>المساحة</th><th>الحركات</th><th>التدفق (بيع/شراء)</th><th>صحة AI</th><th>النشاط</th><th>التأسيس</th><th>الانتهاء</th><th>آخر حركة</th></tr></thead><tbody>${tableRows || '<tr><td colspan="11" style="text-align:center;">لا توجد شركات مطابقة</td></tr>'}</tbody></table></div>
+                    </div>
+                </div>
+            </div>`;
+            document.body.appendChild(ov);
+            setTimeout(() => renderSaasExtendedCharts(list, { flowId:'mchart-flow', healthId:'mchart-health', usersId:'mchart-users', opsId:'mchart-ops', plansId:'mchart-plans', actId:'mchart-act', storeId:'mchart-store' }), 30);
         };
         window.setSaasZoom = function(pct) {
             const v = ['75','85','92','100'].includes(String(pct)) ? String(pct) : '85';

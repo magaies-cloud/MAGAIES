@@ -160,16 +160,20 @@ class TenantController {
                 $sizes = [];
             }
             
-            // Compute latest activity timestamp & operational movements count per tenant (Active vs Stagnant report)
+            // Compute latest activity timestamp, operational volume & financial flow per tenant (Bourse-grade Analytics)
             $actTables = ['sales_invoices', 'purchase_invoices', 'gl_entries', 'single_receipts', 'single_payments', 'journal_vouchers'];
             $actMap = [];
             foreach ($actTables as $at) {
                 try {
-                    $stA = $this->pdo->query("SELECT tenant_id, COUNT(*) AS cnt, MAX(GREATEST(IFNULL(created_at,'1970-01-01'), IFNULL(updated_at,'1970-01-01'))) AS last_ts FROM `$at` WHERE IFNULL(is_deleted,0)=0 GROUP BY tenant_id");
+                    $hasTotalVal = in_array($at, ['sales_invoices', 'purchase_invoices'], true);
+                    $volSql = $hasTotalVal ? ", IFNULL(SUM(IFNULL(total_val,0)),0) AS vol" : ", 0 AS vol";
+                    $stA = $this->pdo->query("SELECT tenant_id, COUNT(*) AS cnt{$volSql}, MAX(GREATEST(IFNULL(created_at,'1970-01-01'), IFNULL(updated_at,'1970-01-01'))) AS last_ts FROM `$at` WHERE IFNULL(is_deleted,0)=0 GROUP BY tenant_id");
                     foreach ($stA->fetchAll(PDO::FETCH_ASSOC) as $ar) {
                         $atid = (int)$ar['tenant_id'];
-                        if (!isset($actMap[$atid])) $actMap[$atid] = ['ops' => 0, 'last_ts' => null];
+                        if (!isset($actMap[$atid])) $actMap[$atid] = ['ops' => 0, 'last_ts' => null, 'sales_vol' => 0.0, 'pur_vol' => 0.0];
                         $actMap[$atid]['ops'] += (int)$ar['cnt'];
+                        if ($at === 'sales_invoices') $actMap[$atid]['sales_vol'] += (float)$ar['vol'];
+                        if ($at === 'purchase_invoices') $actMap[$atid]['pur_vol'] += (float)$ar['vol'];
                         if (!empty($ar['last_ts']) && $ar['last_ts'] !== '1970-01-01' && (!$actMap[$atid]['last_ts'] || $ar['last_ts'] > $actMap[$atid]['last_ts'])) {
                             $actMap[$atid]['last_ts'] = $ar['last_ts'];
                         }
@@ -180,7 +184,7 @@ class TenantController {
                 $stU = $this->pdo->query("SELECT tenant_id, MAX(last_active) AS last_u FROM users WHERE last_active IS NOT NULL GROUP BY tenant_id");
                 foreach ($stU->fetchAll(PDO::FETCH_ASSOC) as $ur) {
                     $utid = (int)$ur['tenant_id'];
-                    if (!isset($actMap[$utid])) $actMap[$utid] = ['ops' => 0, 'last_ts' => null];
+                    if (!isset($actMap[$utid])) $actMap[$utid] = ['ops' => 0, 'last_ts' => null, 'sales_vol' => 0.0, 'pur_vol' => 0.0];
                     if (!empty($ur['last_u']) && (!$actMap[$utid]['last_ts'] || $ur['last_u'] > $actMap[$utid]['last_ts'])) {
                         $actMap[$utid]['last_ts'] = $ur['last_u'];
                     }
@@ -193,11 +197,16 @@ class TenantController {
                 $tidInt = (int)$tenant['id'];
                 $tenant['storage_used'] = isset($sizes[$tidInt]) ? (int)$sizes[$tidInt] : 0;
                 $ops = $actMap[$tidInt]['ops'] ?? 0;
+                $salesVol = round($actMap[$tidInt]['sales_vol'] ?? 0.0, 2);
+                $purVol   = round($actMap[$tidInt]['pur_vol'] ?? 0.0, 2);
                 $lastOp = $actMap[$tidInt]['last_ts'] ?? null;
                 $lastLogin = !empty($tenant['last_login_at']) ? $tenant['last_login_at'] : null;
                 $lastAny = $lastLogin;
                 if ($lastOp && (!$lastAny || $lastOp > $lastAny)) $lastAny = $lastOp;
                 $tenant['ops_count'] = $ops;
+                $tenant['sales_volume'] = $salesVol;
+                $tenant['purchase_volume'] = $purVol;
+                $tenant['net_flow'] = round($salesVol - $purVol, 2);
                 $tenant['last_activity_at'] = $lastAny;
                 $daysIdle = $lastAny ? (int)floor(max(0, $nowTs - strtotime($lastAny)) / 86400) : 9999;
                 $tenant['days_idle'] = $daysIdle;
@@ -209,6 +218,14 @@ class TenantController {
                     $tier = 'stagnant';
                 }
                 $tenant['activity_tier'] = $tier;
+                // AI Composite Health Score (0-100): Recency(40) + Ops(25) + Users(15) + Subscription Health(20)
+                $scoreRec = $daysIdle <= 1 ? 40 : ($daysIdle <= 7 ? 32 : ($daysIdle <= 30 ? 18 : 0));
+                $scoreOps = $ops >= 100 ? 25 : ($ops >= 20 ? 18 : ($ops > 0 ? 10 : 0));
+                $scoreUsr = ((int)($tenant['users_count'] ?? 0)) >= 3 ? 15 : (((int)($tenant['users_count'] ?? 0)) >= 1 ? 8 : 0);
+                $remDays  = !empty($tenant['valid_until']) ? (int)ceil((strtotime($tenant['valid_until']) - $nowTs) / 86400) : 0;
+                $scoreSub = ($tenant['status'] === 'active' && $remDays > 7) ? 20 : (($tenant['status'] === 'active' && $remDays > 0) ? 10 : 0);
+                $tenant['health_score'] = min(100, $scoreRec + $scoreOps + $scoreUsr + $scoreSub);
+                $tenant['renewal_risk'] = ($remDays <= 7 || $tier === 'stagnant') ? 'high' : ($tier === 'moderate' ? 'medium' : 'low');
                 $actSummary[$tier]++;
             }
             unset($tenant);
