@@ -683,12 +683,18 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
     };
 }
 
-function loadData() {
-    // Always rebuild GL identically to general-ledger.js and consume live in-memory array directly
+function loadData(forceRebuild = false) {
+    // Reuse short-TTL cached rebuilt GL (15s) unless data updated, avoiding heavy sync rebuild on every filter/preset click
     let liveRebuiltTxns = null;
     if (typeof window.rebuildGLFromAllTables === 'function') {
         try {
-            liveRebuiltTxns = window.rebuildGLFromAllTables(false);
+            const now = Date.now();
+            if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
+                liveRebuiltTxns = window._LAST_REBUILT_GL_TXNS;
+            } else {
+                liveRebuiltTxns = window.rebuildGLFromAllTables(false);
+                window._LAST_REBUILT_GL_AT = now;
+            }
         } catch(e) {
             console.warn('[balances-report.js] Error in rebuildGLFromAllTables:', e);
         }
@@ -916,23 +922,31 @@ async function syncFreshMasterForBalances() {
         const uObj = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch(_) { return {}; } })();
         const tId = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
         if (!tId) { _syncingMasterBalances = false; return; }
-        if (typeof window.pullFromCloud === 'function') { try { await window.pullFromCloud(true); } catch (_) {} }
-        else if (typeof window.pullFromServer === 'function') { try { await window.pullFromServer(true); } catch (_) {} }
-        else if (typeof window.syncFromServer === 'function') { try { await window.syncFromServer(true); } catch (_) {} }
-        /* Never call mirror_sync?action=pull_all here — it overwrote erp_gl_v1 with stale mirror snapshots and diverged from general-ledger.js! */
+        const _lastMbPull = Number(sessionStorage.getItem('magaies_mb_last_pull_ts') || 0);
+        const _needPull = (Date.now() - _lastMbPull > 60000);
+        if (_needPull) {
+            sessionStorage.setItem('magaies_mb_last_pull_ts', String(Date.now()));
+            if (typeof window.pullFromCloud === 'function') { window.pullFromCloud(true).then(() => { window.__mgCachedMBGL = null; loadData(); runReport(true); }).catch(() => {}); }
+            else if (typeof window.pullFromServer === 'function') { window.pullFromServer(true).then(() => { window.__mgCachedMBGL = null; loadData(); runReport(true); }).catch(() => {}); }
+            else if (typeof window.syncFromServer === 'function') { window.syncFromServer(true).then(() => { window.__mgCachedMBGL = null; loadData(); runReport(true); }).catch(() => {}); }
+        }
         const tok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || localStorage.getItem('saas_token') || '';
         const hdrs = { 'X-Tenant-Id': tId };
         if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
-        const res = await fetch('api/get_master_data.php?_t=' + Date.now(), { cache: 'no-store', headers: hdrs });
+        const [res, recRes] = await Promise.all([
+            fetch('api/get_master_data.php?_t=' + Date.now(), { cache: 'no-store', headers: hdrs }),
+            fetch('api/inbound_receipts.php?action=list&_t=' + Date.now(), { cache: 'no-store', headers: hdrs }).catch(() => null)
+        ]);
         const d = await res.json();
         if (d && d.tenant_id && String(d.tenant_id) !== tId) { _syncingMasterBalances = false; return; }
         if (d && (d.status === 'success' || d.success !== false)) {
             const getTK = window.getTenantKey || ((k) => ('tenant_' + tId + '_' + k));
+            let _anyMdUpd = false;
             const replaceTenantStore = (key, srvArr) => {
                 if (!Array.isArray(srvArr)) return;
                 const tk = getTK(key);
                 const nextStr = JSON.stringify(srvArr);
-                if (localStorage.getItem(tk) !== nextStr) localStorage.setItem(tk, nextStr);
+                if (localStorage.getItem(tk) !== nextStr) { localStorage.setItem(tk, nextStr); _anyMdUpd = true; }
             };
             replaceTenantStore('erp_customers_v1', d.customers);
             replaceTenantStore('erp_suppliers_v1', d.suppliers);
@@ -940,8 +954,7 @@ async function syncFreshMasterForBalances() {
             replaceTenantStore('erp_safes_v1', d.safes);
             replaceTenantStore('erp_accounts_v1', d.accounts);
             try {
-                const recRes = await fetch('api/inbound_receipts.php?action=list&_t=' + Date.now(), { cache: 'no-store', headers: hdrs });
-                const recData = await recRes.json();
+                const recData = recRes ? await recRes.json() : null;
                 if (recData && recData.success && Array.isArray(recData.data)) {
                     const rKey = getTK('erp_receipts_v1');
                     let storedR = []; try { storedR = JSON.parse(localStorage.getItem(rKey) || '[]'); if (!Array.isArray(storedR)) storedR = Object.values(storedR || {}); } catch(_){}

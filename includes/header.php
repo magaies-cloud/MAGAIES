@@ -1316,11 +1316,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<!-- 🌟 زر عائم ذكي لإظهار الترويسة العلوية في أي وقت لجميع الشاشات -->
-<div id="auto-scroll-header-pill" class="auto-scroll-return-pill" onclick="if(window.AutoHeaderScroll) window.AutoHeaderScroll.scrollToHeader()" title="الرجوع إلى أعلى الصفحة وإظهار الترويسة">
-    <span class="pill-arrow">▲</span>
-    <span>إظهار الترويسة والمعلومات</span>
-</div>
+<!-- تم إخفاء الزر العائم لإظهار الترويسة بناءً على طلبك لمنع حجب الرؤية في أرصدة الحسابات ودفتر الأستاذ -->
+<style>#auto-scroll-header-pill,.auto-scroll-return-pill{display:none!important;visibility:hidden!important;pointer-events:none!important;}</style>
+<div id="auto-scroll-header-pill" class="auto-scroll-return-pill" style="display:none!important;" aria-hidden="true"></div>
 
 <!-- 📻 12 AUDIO RADIO CHANNELS POPOVER (كل القنوات الإذاعية الصوتية الـ 12 السابقة بدون تلفاز مرئي) -->
 <div id="header-media-backdrop" onclick="closeHeaderMediaPopover(event)" style="display: none;"></div>

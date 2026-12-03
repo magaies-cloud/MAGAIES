@@ -296,31 +296,45 @@
         const totalAbs = Math.max(1, items.reduce((acc, x) => acc + x.abs, 0));
         const maxAbs = Math.max(1, ...items.map(x => x.abs));
 
+        const isLightEx = !!(document.documentElement.classList.contains('light-theme') || document.documentElement.getAttribute('data-theme') === 'light');
+        const cGreenHdr = isLightEx ? '#065f46' : '#34d399';
+        const cAmberHdr = isLightEx ? '#92400e' : '#fbbf24';
+        const cCyanHdr  = isLightEx ? '#0e7490' : '#22d3ee';
+        const cPurpHdr  = isLightEx ? '#5b21b6' : '#c4b5fd';
+        const cRoseHdr  = isLightEx ? '#be123c' : '#fb7185';
+        const solidStyleGuard = `<style>
+            html [data-ex-panel] .ex-solid-tile,html [data-ex-panel] .ex-solid-tile *,
+            html.light-theme [data-ex-panel] .ex-solid-tile,html.light-theme [data-ex-panel] .ex-solid-tile *,
+            :root.light-theme [data-ex-panel] .ex-solid-tile,:root.light-theme [data-ex-panel] .ex-solid-tile *{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;font-weight:900!important;text-shadow:0 1px 3px rgba(0,0,0,0.75)!important;opacity:1!important}
+            html.light-theme [data-ex-panel] .ex-solid-tile .ex-solid-gold,:root.light-theme [data-ex-panel] .ex-solid-tile .ex-solid-gold{color:#fef08a!important;-webkit-text-fill-color:#fef08a!important}
+            html.light-theme [data-ex-panel] .ex-solid-dark-badge,:root.light-theme [data-ex-panel] .ex-solid-dark-badge{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important}
+        </style>`;
+
         if (modelId === 'ex_treemap') {
             const sorted = items.slice().sort((a, b) => b.abs - a.abs);
             const cells = sorted.map((it, idx) => {
                 const share = ((it.abs / totalAbs) * 100);
                 const isPos = it.val >= 0 && it.delta >= -2;
                 const bg = isPos
-                    ? (share > 22 ? 'linear-gradient(145deg,#065f46,#059669)' : 'linear-gradient(145deg,#064e3b,#047857)')
-                    : 'linear-gradient(145deg,#881337,#e11d48)';
+                    ? (share > 22 ? 'linear-gradient(145deg,#065f46,#047857)' : 'linear-gradient(145deg,#064e3b,#065f46)')
+                    : 'linear-gradient(145deg,#881337,#be123c)';
                 const bdr = isPos ? '#10B981' : '#F43F5E';
                 const spanCol = idx === 0 ? 'grid-column: span 2; grid-row: span 2; min-height: 148px;' : (idx === 1 ? 'grid-column: span 2; min-height: 82px;' : 'min-height: 76px;');
-                return `<div style="${spanCol}background:${bg};border:2px solid ${bdr};border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22);font-variant-numeric:tabular-nums;">
+                return `<div class="ex-solid-tile m7-solid-badge-guard" style="${spanCol}background:${bg};border:2px solid ${bdr};border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22);font-variant-numeric:tabular-nums;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                        <span style="font-size:12.5px;font-weight:900;color:#ffffff;">${it.lbl.slice(0, 22)}</span>
-                        <span style="padding:2px 7px;border-radius:6px;background:rgba(0,0,0,0.38);color:${isPos ? '#6ee7b7' : '#fda4af'};font-size:11px;font-weight:900;">${it.delta >= 0 ? '▲ +' : '▼ '}${it.delta.toFixed(1)}%</span>
+                        <span style="font-size:12.5px;font-weight:900;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">${it.lbl.slice(0, 22)}</span>
+                        <span style="padding:2px 7px;border-radius:6px;background:rgba(0,0,0,0.48);color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;font-size:11px;font-weight:900;">${it.delta >= 0 ? '▲ +' : '▼ '}${it.delta.toFixed(1)}%</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
-                        <span style="font-size:${idx === 0 ? '20px' : '15px'};font-weight:900;color:#ffffff;">${fmtN(it.val)}</span>
-                        <span style="font-size:11px;font-weight:900;color:#fde047;">وزن ${share.toFixed(1)}%</span>
+                        <span style="font-size:${idx === 0 ? '20px' : '15px'};font-weight:900;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">${fmtN(it.val)}</span>
+                        <span class="ex-solid-gold" style="font-size:11px;font-weight:900;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;">وزن ${share.toFixed(1)}%</span>
                     </div>
                 </div>`;
             }).join('');
-            return `<div data-ex-panel="ex_treemap" style="background:${surf};border:2px solid #10B981;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1.5px solid rgba(16,185,129,0.28);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
-                    <span style="font-size:14.5px;font-weight:900;color:#10B981;">🟩 1. الخريطة الحرارية الشجرية للسوق والمخزون (TradingView Treemap)</span>
-                    <div style="display:flex;gap:8px;font-size:11px;font-weight:900;"><span style="color:#10B981;">● دوران/ربح مرتفع</span><span style="color:#F43F5E;">● ركود/ضغط سيولة</span></div>
+            return `<div data-ex-panel="ex_treemap" style="background:${surf};border:2.5px solid #047857;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">${solidStyleGuard}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:2px solid rgba(4,120,87,0.35);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
+                    <span style="font-size:15px;font-weight:900;color:${cGreenHdr}!important;-webkit-text-fill-color:${cGreenHdr}!important;">🟩 1. الخريطة الحرارية الشجرية للسوق والمخزون (TradingView Treemap)</span>
+                    <div style="display:flex;gap:8px;font-size:11.5px;font-weight:900;"><span style="color:${cGreenHdr}!important;-webkit-text-fill-color:${cGreenHdr}!important;">● دوران/ربح مرتفع</span><span style="color:${cRoseHdr}!important;-webkit-text-fill-color:${cRoseHdr}!important;">● ركود/ضغط سيولة</span></div>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;">${cells}</div>
             </div>`;
@@ -330,20 +344,20 @@
             const rowsHtml = items.map((it, idx) => {
                 const pct = Math.max(8, Math.round((it.abs / maxAbs) * 100));
                 const isAlert = it.delta < -5 || pct > 90;
-                const col = it.delta >= 0 ? '#10B981' : '#F43F5E';
+                const col = it.delta >= 0 ? (isLightEx ? '#047857' : '#10B981') : (isLightEx ? '#be123c' : '#F43F5E');
                 const pts = [0.62, 0.74, 0.68, 0.85, 0.79, 0.92, it.delta >= 0 ? 1.0 : 0.52].map((m, k) => `${k * 16},${Math.round(24 - (m * 18))}`).join(' ');
-                return `<div style="display:grid;grid-template-columns:1.8fr 1.1fr 1.2fr 98px 78px;align-items:center;gap:10px;padding:8px 11px;border-radius:10px;background:${subSurf};border:${isAlert ? '2px solid #F59E0B' : '1.5px solid rgba(148,163,184,0.2)'};font-variant-numeric:tabular-nums;">
-                    <span style="font-size:12.5px;font-weight:900;color:${ink};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx + 1}. ${it.lbl}</span>
-                    <span style="font-size:13.5px;font-weight:900;color:${ink};text-align:left;">${fmtN(it.val)}</span>
-                    <div style="height:10px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;"><div style="width:${pct}%;height:100%;background:${col};border-radius:999px;"></div></div>
-                    <svg width="96" height="26" viewBox="0 0 96 26"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/><circle cx="96" cy="${it.delta >= 0 ? 6 : 15}" r="3" fill="#F59E0B"/></svg>
-                    <span style="padding:3px 7px;border-radius:6px;background:${it.delta >= 0 ? 'rgba(16,185,129,0.18)' : 'rgba(244,63,94,0.2)'};color:${col};font-size:11px;font-weight:900;text-align:center;">${it.delta >= 0 ? '+' : ''}${it.delta.toFixed(1)}%</span>
+                return `<div style="display:grid;grid-template-columns:1.8fr 1.1fr 1.2fr 98px 78px;align-items:center;gap:10px;padding:8px 11px;border-radius:10px;background:${subSurf};border:${isAlert ? '2px solid #d97706' : '1.5px solid rgba(148,163,184,0.35)'};font-variant-numeric:tabular-nums;">
+                    <span style="font-size:12.5px;font-weight:900;color:${ink}!important;-webkit-text-fill-color:${ink}!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${idx + 1}. ${it.lbl}</span>
+                    <span style="font-size:13.5px;font-weight:900;color:${ink}!important;-webkit-text-fill-color:${ink}!important;text-align:left;">${fmtN(it.val)}</span>
+                    <div style="height:10px;border-radius:999px;background:rgba(148,163,184,0.24);overflow:hidden;"><div style="width:${pct}%;height:100%;background:${col};border-radius:999px;"></div></div>
+                    <svg width="96" height="26" viewBox="0 0 96 26"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/><circle cx="96" cy="${it.delta >= 0 ? 6 : 15}" r="3" fill="#d97706"/></svg>
+                    <span style="padding:3px 7px;border-radius:6px;background:${it.delta >= 0 ? 'rgba(4,120,87,0.16)' : 'rgba(190,18,60,0.16)'};color:${col}!important;-webkit-text-fill-color:${col}!important;font-size:11px;font-weight:900;text-align:center;">${it.delta >= 0 ? '+' : ''}${it.delta.toFixed(1)}%</span>
                 </div>`;
             }).join('');
-            return `<div data-ex-panel="ex_bloomberg" style="background:${surf};border:2px solid #F59E0B;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid rgba(245,158,11,0.3);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
-                    <span style="font-size:14.5px;font-weight:900;color:#F59E0B;">💹 2. شاشة بلومبيرج المؤسسية عالية الكثافة (Bloomberg Bento Matrix)</span>
-                    <span style="font-size:11px;font-weight:900;color:${subInk};">مسار 7 أيام • الوزن النسبي • التغير اللحظي</span>
+            return `<div data-ex-panel="ex_bloomberg" style="background:${surf};border:2.5px solid #d97706;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:2px solid rgba(217,119,6,0.35);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
+                    <span style="font-size:15px;font-weight:900;color:${cAmberHdr}!important;-webkit-text-fill-color:${cAmberHdr}!important;">💹 2. شاشة بلومبيرج المؤسسية عالية الكثافة (Bloomberg Bento Matrix)</span>
+                    <span style="font-size:11.5px;font-weight:900;color:${ink}!important;-webkit-text-fill-color:${ink}!important;">مسار 7 أيام • الوزن النسبي • التغير اللحظي</span>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:6px;">${rowsHtml}</div>
             </div>`;
@@ -354,18 +368,18 @@
             const bands = items.slice(0, 6).map((it, i) => {
                 const y = 18 + i * 28;
                 const ratio = it.abs / maxAbs;
-                const heatCol = ratio > 0.78 ? '#F59E0B' : (ratio > 0.48 ? '#06B6D4' : '#1E3A8A');
+                const heatCol = ratio > 0.78 ? '#d97706' : (ratio > 0.48 ? '#0284c7' : '#1e3a8a');
                 const bx = Math.round(95 + ratio * 430);
                 const br = Math.round(7 + ratio * 11);
                 return `<rect x="85" y="${y}" width="${Math.round(485 * Math.max(0.18, ratio))}" height="22" rx="6" fill="${heatCol}" opacity="${(0.32 + ratio * 0.55).toFixed(2)}"/>
-                    <text x="78" y="${y + 15}" fill="${ink}" font-size="10.5" font-weight="900" text-anchor="end">${it.lbl.slice(0, 12)}</text>
-                    <circle cx="${bx}" cy="${y + 11}" r="${br}" fill="${ratio > 0.7 ? '#FDE047' : '#38BDF8'}" fill-opacity="0.88" stroke="#ffffff" stroke-width="1.8"/>
-                    <text x="${bx + br + 8}" y="${y + 15}" fill="${ink}" font-size="11" font-weight="900">${fmtN(it.val)}</text>`;
+                    <text x="78" y="${y + 15}" fill="${ink}" font-size="11" font-weight="900" text-anchor="end">${it.lbl.slice(0, 12)}</text>
+                    <circle cx="${bx}" cy="${y + 11}" r="${br}" fill="${ratio > 0.7 ? '#f59e0b' : '#0284c7'}" fill-opacity="0.95" stroke="#ffffff" stroke-width="1.8"/>
+                    <text x="${bx + br + 8}" y="${y + 15}" fill="${ink}" font-size="11.5" font-weight="900">${fmtN(it.val)}</text>`;
             }).join('');
-            return `<div data-ex-panel="ex_bookmap" style="background:${surf};border:2px solid #06B6D4;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid rgba(6,182,212,0.3);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
-                    <span style="font-size:14.5px;font-weight:900;color:#06B6D4;">🔥 3. الخريطة الحرارية للسيولة وتدفق الأوامر (Bookmap Liquidity Heatmap)</span>
-                    <div style="display:flex;gap:6px;font-size:10.5px;font-weight:900;"><span style="padding:2px 7px;border-radius:5px;background:#1E3A8A;color:#fff;">عمق هادئ</span><span style="padding:2px 7px;border-radius:5px;background:#06B6D4;color:#000;">سيولة نشطة</span><span style="padding:2px 7px;border-radius:5px;background:#F59E0B;color:#000;">تمركز ذروة</span></div>
+            return `<div data-ex-panel="ex_bookmap" style="background:${surf};border:2.5px solid #0284c7;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">${solidStyleGuard}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:2px solid rgba(2,132,199,0.35);padding-bottom:8px;flex-wrap:wrap;gap:8px;">
+                    <span style="font-size:15px;font-weight:900;color:${cCyanHdr}!important;-webkit-text-fill-color:${cCyanHdr}!important;">🔥 3. الخريطة الحرارية للسيولة وتدفق الأوامر (Bookmap Liquidity Heatmap)</span>
+                    <div style="display:flex;gap:6px;font-size:11px;font-weight:900;"><span class="ex-solid-dark-badge m7-solid-badge-guard" style="padding:2px 8px;border-radius:6px;background:#1e3a8a;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">عمق هادئ</span><span class="ex-solid-dark-badge m7-solid-badge-guard" style="padding:2px 8px;border-radius:6px;background:#0369a1;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">سيولة نشطة</span><span class="ex-solid-dark-badge m7-solid-badge-guard" style="padding:2px 8px;border-radius:6px;background:#b45309;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">تمركز ذروة</span></div>
                 </div>
                 <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;overflow:visible;">${bands}</svg>
             </div>`;
@@ -384,16 +398,16 @@
             const crdScore = Math.min(96, Math.max(38, 100 - Math.round((items[items.length - 1].abs / totalAbs) * 140)));
             const mkGauge = (pct, label, col) => `<div style="background:${subSurf};border:1.8px solid ${col};border-radius:14px;padding:10px;text-align:center;">
                 <svg viewBox="0 0 150 88" style="width:138px;height:82px;margin:auto;overflow:visible;">
-                    <path d="M 18 74 A 56 56 0 0 1 132 74" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="13" stroke-linecap="round"/>
+                    <path d="M 18 74 A 56 56 0 0 1 132 74" fill="none" stroke="rgba(148,163,184,0.24)" stroke-width="13" stroke-linecap="round"/>
                     <path d="M 18 74 A 56 56 0 0 1 132 74" fill="none" stroke="${col}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${(pct * 1.76).toFixed(1)} 200"/>
                     <text x="75" y="64" fill="${ink}" font-size="19" font-weight="900" text-anchor="middle">${pct}%</text>
                 </svg>
-                <div style="font-size:11.5px;font-weight:900;color:${ink};">${label}</div>
+                <div style="font-size:12px;font-weight:900;color:${ink}!important;-webkit-text-fill-color:${ink}!important;">${label}</div>
             </div>`;
-            return `<div data-ex-panel="ex_fintech" style="background:${surf};border:2px solid #8B5CF6;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid rgba(139,92,246,0.3);padding-bottom:8px;">
-                    <span style="font-size:14.5px;font-weight:900;color:#A78BFA;">💎 4. داشبورد التحليلات المالية الزجاجي الحديث (Glassmorphic Fintech UI)</span>
-                    <span style="font-size:11px;font-weight:900;color:#10B981;">منحنى التدفق + عدادات الأمان</span>
+            return `<div data-ex-panel="ex_fintech" style="background:${surf};border:2.5px solid #7c3aed;border-radius:18px;padding:16px;direction:rtl;font-variant-numeric:tabular-nums;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:2px solid rgba(124,58,237,0.35);padding-bottom:8px;">
+                    <span style="font-size:15px;font-weight:900;color:${cPurpHdr}!important;-webkit-text-fill-color:${cPurpHdr}!important;">💎 4. داشبورد التحليلات المالية الزجاجي الحديث (Glassmorphic Fintech UI)</span>
+                    <span style="font-size:11.5px;font-weight:900;color:${cGreenHdr}!important;-webkit-text-fill-color:${cGreenHdr}!important;">منحنى التدفق + عدادات الأمان</span>
                 </div>
                 <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:12px;align-items:center;">
                     <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;overflow:visible;">

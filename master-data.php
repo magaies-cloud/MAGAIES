@@ -1181,9 +1181,7 @@ $page_title = $isCoaStandalone ? 'شجرة الحسابات الموحدة' : '�
                                                 </select>
                                                 <button class="btn-text" style="color:#38bdf8; background:rgba(56,189,248,0.1); border-radius:8px; padding:0 8px; font-size:0.9rem;" onclick="quickAddUnit()">➕</button>
                                             </div>
-                                            <div style="width: 1px; height: 22px; background: rgba(168,85,247,0.3);"></div>
-                                            <label style="color:#a855f7; font-weight:bold; margin:0; font-size: 0.95rem;">الشيلة</label>
-                                            <input type="number" id="item-bundle-factor" placeholder="15" value="1" min="1" style="border:none; border-bottom: 2px solid #a855f7; background:transparent; color:#fff; font-weight:bold; font-size: 1.05rem; padding: 4px; outline:none; width: 70px; text-align: center;">
+                                            <input type="hidden" id="item-bundle-factor" value="1">
                                         </div>
                                     </div>
                                     

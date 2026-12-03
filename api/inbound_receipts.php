@@ -395,9 +395,9 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
             ]);
         }
 
-        // Scan newest unscanned receipts first (up to 3 per sync cycle so requests remain instantaneous)
+        // Scan newest unscanned receipts first (up to 25 per sync cycle for ultra-fast burst delivery)
         if (!empty($pendingOcrIds)) {
-            $newestOcrIds = array_slice(array_reverse(array_unique($pendingOcrIds)), 0, 3);
+            $newestOcrIds = array_slice(array_reverse(array_unique($pendingOcrIds)), 0, 25);
             foreach ($newestOcrIds as $ocrId) {
                 $ocrOut = performBackendReceiptOCR($pdo, (int)$ocrId, false);
                 if (!empty($ocrOut['success']) && !empty($ocrOut['data']) && ($ocrOut['data']['status'] ?? '') === 'verified' && (float)($ocrOut['data']['amount'] ?? 0) > 0 && !empty($cloudIdByLocalId[(int)$ocrId])) {
@@ -3552,25 +3552,17 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     $rawB64 = base64_encode($imgBytes);
     $base64 = 'data:' . $mime . ';base64,' . $rawB64;
 
-    // 1. ULTRA-FAST IN-PROCESS OCR: Execute local spatial OCR directly in PHP memory (0 HTTP hops, <0.4s!)
-    $d = null;
-    if (!function_exists('runLocalReceiptOcrFallback')) {
+    // 1. MAXIMUM-ACCURACY GEMINI VISION FIRST when an AIza... key is configured (prevents local OCR from returning 0 or wrong amounts)
+    if (!function_exists('getGeminiApiKey')) {
         if (!defined('MAGAIEES_OCR_LIBRARY_ONLY')) {
             define('MAGAIEES_OCR_LIBRARY_ONLY', true);
         }
+        @require_once __DIR__ . '/ai-config.php';
         @require_once __DIR__ . '/ocr-financial.php';
     }
-    if (function_exists('runLocalReceiptOcrFallback')) {
-        $precomputedLines = $postOptions['ocr_raw_lines'] ?? null;
-        $inProcessOcr = runLocalReceiptOcrFallback($rawB64, $mime, (bool)$fraudCheck, $precomputedLines);
-        if (is_array($inProcessOcr)) {
-            $d = $inProcessOcr;
-        }
-    }
-
-    // 2. Fallback to internal HTTP endpoint only if in-process OCR returned null AND a valid Gemini API key is configured
-    $hasValidGeminiKey = (function_exists('getGeminiApiKey') && function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat(getGeminiApiKey()));
-    if ($d === null && $hasValidGeminiKey) {
+    $d = null;
+    $hasValidGeminiKey = (function_exists('getGeminiApiKey') && function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat(getGeminiApiKey()) && strpos(trim((string)getGeminiApiKey()), 'AIza') === 0);
+    if ($hasValidGeminiKey) {
         $ocrPayload = json_encode([
             'image' => $base64,
             'doc_hint' => 'transfer',
@@ -3597,8 +3589,8 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $ocrPayload);
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 18);
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
             $resp = curl_exec($ch);
@@ -3608,17 +3600,27 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
 
             if ($httpCode === 200 && !empty($resp)) {
                 $parsedTry = json_decode($resp, true);
-                if (is_array($parsedTry) && isset($parsedTry['success'])) {
+                if (is_array($parsedTry) && !empty($parsedTry['success']) && !empty($parsedTry['data'])) {
                     $ocrRaw = $resp;
+                    $d = $parsedTry['data'];
                     break;
                 }
             }
         }
+    }
 
-        if (!empty($ocrRaw)) {
-            $ocrData = json_decode($ocrRaw, true);
-            if ($ocrData && !empty($ocrData['success']) && !empty($ocrData['data'])) {
-                $d = $ocrData['data'];
+    // 2. Fallback to in-process spatial local OCR only if Gemini failed or returned missing amount/ref
+    if (($d === null || (float)($d['amount'] ?? 0) <= 0) && function_exists('runLocalReceiptOcrFallback')) {
+        $precomputedLines = $postOptions['ocr_raw_lines'] ?? null;
+        $inProcessOcr = runLocalReceiptOcrFallback($rawB64, $mime, (bool)$fraudCheck, $precomputedLines);
+        if (is_array($inProcessOcr)) {
+            if ($d === null) {
+                $d = $inProcessOcr;
+            } elseif ((float)($inProcessOcr['amount'] ?? 0) > 0) {
+                $d['amount'] = $inProcessOcr['amount'];
+                if (empty($d['transaction_ref']) && !empty($inProcessOcr['transaction_ref'])) {
+                    $d['transaction_ref'] = $inProcessOcr['transaction_ref'];
+                }
             }
         }
     }

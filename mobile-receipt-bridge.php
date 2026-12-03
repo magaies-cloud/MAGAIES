@@ -70,28 +70,33 @@ function pingConnect(){
 pingConnect();
 pingTimer = setInterval(pingConnect, 6000);
 
-function compressImg(file){
-    return new Promise((resolve,reject)=>{
-        const reader = new FileReader();
-        reader.onload = (e)=>{
+function compressToBlob(file){
+    return new Promise((resolve)=>{
+        const fallback = () => resolve({ blob: file, preview: URL.createObjectURL(file), name: file.name || 'receipt.jpg' });
+        try {
+            const url = URL.createObjectURL(file);
             const img = new Image();
             img.onload = ()=>{
-                const maxSide = 1600;
-                let w = img.width, h = img.height;
-                if (w > maxSide || h > maxSide) {
-                    if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
-                    else { w = Math.round(w * maxSide / h); h = maxSide; }
-                }
-                const c = document.createElement('canvas');
-                c.width = w; c.height = h;
-                c.getContext('2d').drawImage(img, 0, 0, w, h);
-                resolve(c.toDataURL('image/jpeg', 0.88));
+                try {
+                    const maxSide = 1080;
+                    let w = img.width, h = img.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+                        else { w = Math.round(w * maxSide / h); h = maxSide; }
+                    }
+                    const c = document.createElement('canvas');
+                    c.width = w; c.height = h;
+                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    URL.revokeObjectURL(url);
+                    c.toBlob((blob)=>{
+                        if (blob && blob.size > 0) resolve({ blob, preview: URL.createObjectURL(blob), name: 'receipt.jpg' });
+                        else fallback();
+                    }, 'image/jpeg', 0.72);
+                } catch (_) { URL.revokeObjectURL(url); fallback(); }
             };
-            img.onerror = reject;
-            img.src = e.target.result;
-        };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+            img.onerror = ()=>{ URL.revokeObjectURL(url); fallback(); };
+            img.src = url;
+        } catch (_) { fallback(); }
     });
 }
 
@@ -99,33 +104,55 @@ async function sendFiles(fileList){
     if(!fileList || !fileList.length) return;
     const st = document.getElementById('status');
     const pv = document.getElementById('previews');
+    const filesArr = Array.from(fileList);
     st.className = 'wait';
-    st.textContent = '⏳ جاري إرسال ' + fileList.length + ' إشعار إلى شاشة الكمبيوتر...';
+    st.textContent = '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...';
     pv.innerHTML = '';
     try {
-        const images = [];
-        for (const f of Array.from(fileList)) {
-            const b64 = await compressImg(f);
-            images.push(b64);
-            const im = document.createElement('img');
-            im.src = b64;
-            pv.appendChild(im);
-        }
-        const res = await fetch('api/qr_live_bridge.php?action=push_receipt&channel='+encodeURIComponent(CHANNEL), {
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({images})
-        });
-        const data = await res.json();
-        if (data && data.ok) {
+        let done = 0, totalSent = 0, nextIdx = 0;
+        const failed = [];
+        const concurrency = Math.min(4, filesArr.length);
+        const worker = async () => {
+            while (nextIdx < filesArr.length) {
+                const idx = nextIdx++;
+                try {
+                    const item = await compressToBlob(filesArr[idx]);
+                    if (pv.children.length < 18) {
+                        const im = document.createElement('img');
+                        im.src = item.preview;
+                        pv.appendChild(im);
+                    }
+                    const fd = new FormData();
+                    fd.append('images[]', item.blob, item.name);
+                    const res = await fetch('api/qr_live_bridge.php?action=push_receipt&channel='+encodeURIComponent(CHANNEL), {
+                        method: 'POST',
+                        body: fd
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    if (!data || !data.ok) throw new Error(data && data.error ? data.error : 'فشل الحفظ');
+                    totalSent += (data.count || 1);
+                } catch (e) {
+                    failed.push(idx + 1);
+                } finally {
+                    done++;
+                    st.textContent = '⚡ جاري الرفع السريع (' + done + ' / ' + filesArr.length + ')...';
+                }
+            }
+        };
+        await Promise.all(Array.from({ length: concurrency }, worker));
+        if (totalSent > 0 && !failed.length) {
             st.className = 'ok';
-            st.textContent = '✅ تم إرسال ' + data.count + ' إشعار بنجاح! انظر الآن لشاشة الكمبيوتر.';
+            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار بسرعة فائقة! انظر الآن لشاشة الكمبيوتر.';
+        } else if (totalSent > 0) {
+            st.className = 'ok';
+            st.textContent = '✅ تم رفع ' + totalSent + ' من ' + filesArr.length + ' إشعار (تعذر: #' + failed.join(',') + ').';
         } else {
-            throw new Error('فشل الإرسال');
+            throw new Error('تعذر رفع الصور');
         }
     } catch (err) {
         st.className = 'err';
-        st.textContent = '❌ تعذر الإرسال، تأكد من اتصال الجوال بنفس الشبكة أو الإنترنت وحاول مجدداً.';
+        st.textContent = '❌ تعذر الإرسال (' + (err && err.message ? err.message : 'خطأ اتصال') + ') — حاول مجدداً أو أعد مسح الباركود.';
     }
 }
 document.getElementById('inp-gallery').addEventListener('change', e=>{ sendFiles(e.target.files); e.target.value=''; });

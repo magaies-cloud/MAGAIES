@@ -87,7 +87,7 @@
         },
         _collectUniversalAccountGroups() {
             const getTK = window.getTenantKey || ((k) => k);
-            const readArr = (k) => { try { return JSON.parse(localStorage.getItem(getTK(k)) || localStorage.getItem(k) || '[]').filter(x => x && !x.deleted && (x.name || x.bankName || x.title)); } catch (_) { return []; } };
+            const readArr = (k) => { try { return JSON.parse(localStorage.getItem(getTK(k)) || '[]').filter(x => x && !x.deleted && (x.name || x.bankName || x.title)); } catch (_) { return []; } };
             const normId = (raw, pfx) => { const s = String(raw || '').trim(); return (!s || s.startsWith(pfx + '-')) ? s : (pfx + '-' + s); };
             const groups = [
                 { label: '👥 العملاء', items: readArr('erp_customers_v1').map(x => ({ id: normId(x.id, 'cust'), name: x.name })) },
@@ -135,7 +135,8 @@
                 if (!ev.target.closest('.fin-sess-smart-wrap')) document.querySelectorAll('.fin-sess-smart-dd').forEach(d => d.style.display = 'none');
                 modal._bgDown = false;
             };
-            const portalUrl = ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'https://c.elsajana.com' : location.origin) + '/send-receipt.php?t=' + encodeURIComponent((window.SERVER_TENANT && window.SERVER_TENANT.id) || '12');
+            const activeTid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || (document.cookie.match(/(?:^|;\s*)(?:currentTenantId|mg_tenant_id)=([^;]+)/)?.[1] || '');
+            const portalUrl = ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'https://c.elsajana.com' : location.origin) + '/send-receipt.php' + (activeTid ? ('?t=' + encodeURIComponent(activeTid)) : '');
             const portalQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(portalUrl);
             const meta = this.getScreenSessionMeta();
             const isLight = document.documentElement.classList.contains('light-theme');
@@ -150,7 +151,7 @@
             const curFromName = '';
             const curToName = '';
             const mkSmartBox = (side, idVal, nameVal, bdr, ph) => `<div class="fin-sess-smart-wrap" style="position:relative;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><input type="hidden" id="fin-sess-${side}" value="${String(idVal).replace(/"/g,'&quot;')}"><div style="position:relative;display:flex;align-items:center;"><input type="text" id="fin-sess-${side}-txt" value="${String(nameVal).replace(/"/g,'&quot;')}" autocomplete="off" placeholder="${ph}" onfocus="FinancialOCR.renderSessSmartDD('${side}',this.value)" oninput="FinancialOCR.onSessSmartInput('${side}',this.value)" onkeydown="event.stopPropagation();FinancialOCR.navSessSmartDD(event,'${side}')" onkeyup="event.stopPropagation()" style="width:100%;box-sizing:border-box;padding:9px 12px 9px 30px;border-radius:10px;background:${isLight?'#fff':'#0b1120'};color:${txtMain};border:2px solid ${bdr};font-weight:900;font-size:0.88rem;font-family:Tajawal,sans-serif;outline:none;"><button type="button" onclick="event.stopPropagation();FinancialOCR.clearSessSmart('${side}')" title="مسح" style="position:absolute;left:6px;background:transparent;border:none;color:#94a3b8;font-weight:900;font-size:0.9rem;cursor:pointer;padding:2px 5px;">✕</button></div><div id="fin-sess-${side}-dd" class="fin-sess-smart-dd" style="display:none;position:absolute;top:calc(100% + 4px);right:0;left:0;max-height:200px;overflow-y:auto;background:${isLight?'#ffffff':'#0f172a'};border:2px solid ${bdr};border-radius:12px;box-shadow:0 16px 36px rgba(0,0,0,0.5);z-index:99999999;text-align:right;"></div></div>`;
-            this._qrUrls = { studioQr: qrSrc, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
+            this._qrUrls = { studioQr: qrSrc, studioUrl: mobileUrl, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
             modal.innerHTML = `<style>@media(max-width:700px){#fin-qr-stage-grid{grid-template-columns:1fr!important;}#fin-qr-sess-row{grid-template-columns:1fr!important;}}</style><div style="width:min(96vw,980px);max-height:calc(100vh - 20px);overflow:visible;background:${bgCard};border:3px solid ${bdrMain};border-radius:20px;padding:14px 20px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:2px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(148,163,184,0.22)'};flex-wrap:wrap;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:right;">
@@ -160,18 +161,22 @@
                     </div>
                     <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none'" style="background:${isLight?'#b91c1c':'rgba(239,68,68,0.14)'};border:2px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#ef4444'};-webkit-text-fill-color:${isLight?'#ffffff':'#ef4444'};padding:5px 14px;border-radius:10px;font-weight:900;font-size:0.86rem;cursor:pointer;">✕ إغلاق</button>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px;">
-                    <button type="button" id="fin-qr-tab-studio" onclick="FinancialOCR.showRequestedQR('studio')" style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#b45309,#92400e)':'rgba(245,158,11,0.16)'};border:2.2px solid ${isLight?'#451a03':'#f59e0b'};color:${isLight?'#ffffff':'#fde68a'};-webkit-text-fill-color:${isLight?'#ffffff':'#fde68a'};font-weight:900;font-size:0.88rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">📷 QR استوديو الهاتف<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#fef3c7':'inherit'};-webkit-text-fill-color:${isLight?'#fef3c7':'inherit'};">بالكاميرا العادية وليس الواتساب</div></button>
-                    <button type="button" id="fin-qr-tab-session" onclick="FinancialOCR.showRequestedQR('session')" style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#6d28d9,#4c1d95)':'rgba(168,85,247,0.18)'};border:2.2px solid ${isLight?'#2e1065':'#a855f7'};color:${isLight?'#ffffff':'#f3e8ff'};-webkit-text-fill-color:${isLight?'#ffffff':'#f3e8ff'};font-weight:900;font-size:0.88rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">🔗 QR ربط الجلسة<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#ede9fe':'inherit'};-webkit-text-fill-color:${isLight?'#ede9fe':'inherit'};">تحويل من حساب ⬅ إلى حساب</div></button>
-                    <button type="button" id="fin-qr-tab-icon" onclick="FinancialOCR.showRequestedQR('icon')" style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#047857,#065f46)':'rgba(16,185,129,0.16)'};border:2.2px solid ${isLight?'#022c22':'#10b981'};color:${isLight?'#ffffff':'#a7f3d0'};-webkit-text-fill-color:${isLight?'#ffffff':'#a7f3d0'};font-weight:900;font-size:0.88rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">🛡️ QR أيقونة السيطرة<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#d1fae5':'inherit'};-webkit-text-fill-color:${isLight?'#d1fae5':'inherit'};">رابط وباركود للعملاء</div></button>
+                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;">
+                    <button type="button" id="fin-qr-tab-studio" onclick="FinancialOCR.showRequestedQR('studio')" data-tooltip="📷 QR ربط استوديو الهاتف (بالكاميرا العادية وليست الواتساب): خاص بربط المحاسب لاستوديو هاتفه. افتح الكاميرا العادية لهاتفك وامسح الكود، فتظهر صفحة رفع سريعة فيها اختيار من الاستوديو أو تصوير بالكاميرا، وترسل الإشعارات فوراً للسند المفتوح ليقرأها الذكاء الاصطناعي دون واتساب." title="📷 QR ربط استوديو الهاتف — بالكاميرا العادية وليس الواتساب." style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#b45309,#92400e)':'rgba(245,158,11,0.16)'};border:2.2px solid ${isLight?'#451a03':'#f59e0b'};color:${isLight?'#ffffff':'#fde68a'};-webkit-text-fill-color:${isLight?'#ffffff':'#fde68a'};font-weight:900;font-size:0.86rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">📷 QR ربط استوديو الهاتف<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#fef3c7':'inherit'};-webkit-text-fill-color:${isLight?'#fef3c7':'inherit'};">بالكاميرا العادية وليست الواتساب</div></button>
+                    <button type="button" id="fin-qr-tab-session" onclick="FinancialOCR.showRequestedQR('session')" data-tooltip="💬 QR ربط واتساب الهاتف (بالكاميرا العادية وليست الواتساب): افتح الكاميرا العادية لهاتفك وامسح الكود، فيفتح واتسابك الخاص مباشرة على محادثة واتساب المؤسسة المربوط ومعه رمز الجلسة جاهز للإرسال. اضغط إرسال مرة واحدة، ثم أي إشعار تحوّله من واتسابك إلى واتساب المؤسسة يدخل فوراً لهذا السند المفتوح." title="💬 QR ربط واتساب الهاتف — بالكاميرا العادية وليس كاميرا الواتساب." style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#6d28d9,#4c1d95)':'rgba(168,85,247,0.18)'};border:2.2px solid ${isLight?'#2e1065':'#a855f7'};color:${isLight?'#ffffff':'#f3e8ff'};-webkit-text-fill-color:${isLight?'#ffffff':'#f3e8ff'};font-weight:900;font-size:0.86rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">💬 QR ربط واتساب الهاتف<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#ede9fe':'inherit'};-webkit-text-fill-color:${isLight?'#ede9fe':'inherit'};">بالكاميرا العادية وليس الواتساب</div></button>
                 </div>
                 <div id="fin-qr-dynamic-stage" style="display:none;margin-bottom:10px;padding:12px 16px;border-radius:16px;background:${subBg};border:2.5px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(56,189,248,0.65)'};">
                     <div id="fin-qr-stage-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 184px;gap:16px;align-items:center;">
                         <div style="text-align:right;min-width:0;">
                             <div id="fin-qr-mode-ribbon" style="display:inline-block;margin-bottom:7px;padding:4px 14px;border-radius:999px;font-weight:900;font-size:0.84rem;color:#fff;background:#0369a1;"></div>
                             <div id="fin-qr-live-status" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:${isLight?'#fffbeb':'rgba(245,158,11,0.16)'};border:2px solid ${isLight?'#b45309':'#f59e0b'};color:${isLight?'#451a03':'#fde68a'};font-weight:900;font-size:0.86rem;line-height:1.45;"></div>
-                            <div id="fin-qr-session-controls" style="display:none;"></div>
-                            <div id="fin-qr-icon-copy-row" style="display:none;margin-top:8px;gap:8px;flex-wrap:wrap;"><span id="fin-portal-icon-url" style="display:none;">${portalUrl}</span><button type="button" onclick="FinancialOCR.copyCustomerPortalIconLink()" style="background:linear-gradient(135deg,#047857,#065f46);border:2px solid #022c22;color:#fff;padding:8px 16px;border-radius:10px;font-weight:900;font-size:0.84rem;cursor:pointer;">📋 نسخ رابط الأيقونة</button> <a href="https://wa.me/?text=${encodeURIComponent('📲 بوابة إرسال إشعارات السداد المباشرة لـ (السيطرة):\n' + portalUrl)}" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none;background:linear-gradient(135deg,#15803d,#166534);border:2px solid #14532d;color:#fff;padding:8px 16px;border-radius:10px;font-weight:900;font-size:0.84rem;">🟢 إرسال الرابط عبر واتساب</a></div>
+                            <div id="fin-qr-session-controls" style="display:none;margin-bottom:8px;">
+                                <div id="fin-qr-sess-row" style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;">
+                                    ${mkSmartBox('from', curFrom, curFromName, isLight ? '#6d28d9' : '#a855f7', 'من حساب (اختياري)...')}
+                                    <button type="button" onclick="FinancialOCR.swapSessionAccounts()" title="تبديل" style="padding:7px 10px;border-radius:10px;background:${isLight?'#ede9fe':'rgba(168,85,247,0.22)'};border:1.8px solid ${isLight?'#6d28d9':'#a855f7'};color:${isLight?'#4c1d95':'#e9d5ff'};font-weight:900;cursor:pointer;">⇄</button>
+                                    ${mkSmartBox('to', curTo, curToName, isLight ? '#047857' : '#10b981', 'إلى حساب (اختياري)...')}
+                                </div>
+                            </div>
                         </div>
                         <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;"><div style="background:#fff;padding:8px;border-radius:14px;border:2.5px solid ${isLight?'var(--lt-border, #0f172a)':'#cbd5e1'};box-shadow:0 8px 20px rgba(0,0,0,0.22);"><img id="fin-qr-main-img" src="" alt="QR" style="width:156px;height:156px;display:block;"></div><button type="button" onclick="FinancialOCR.refreshActiveQRCode()" style="margin-top:6px;padding:5px 14px;border-radius:8px;background:${isLight?'#0369a1':'rgba(56,189,248,0.18)'};border:1.8px solid ${isLight?'#0c4a6e':'#38bdf8'};color:${isLight?'#ffffff':'#7dd3fc'};-webkit-text-fill-color:${isLight?'#ffffff':'#7dd3fc'};font-weight:900;font-size:0.78rem;cursor:pointer;">🔄 تحديث الباركود</button></div>
                     </div>
@@ -191,6 +196,7 @@
             this.disconnectMobileQRBridge();
         },
         async showRequestedQR(mode) {
+            if (mode === 'icon') mode = 'studio';
             const prevMode = this._lastQrMode;
             this._lastQrMode = mode;
             const stage = document.getElementById('fin-qr-dynamic-stage');
@@ -198,7 +204,6 @@
             const img = document.getElementById('fin-qr-main-img');
             const st = document.getElementById('fin-qr-live-status');
             const sessBox = document.getElementById('fin-qr-session-controls');
-            const copyRow = document.getElementById('fin-qr-icon-copy-row');
             if (!stage || !img || !st || !this._qrUrls) return;
             if (mode === 'session' && prevMode !== 'session') {
                 ['from', 'to'].forEach(s => {
@@ -209,8 +214,8 @@
                 });
                 this.activeSessionBinding = null;
             }
-            const tabTheme = { studio: { color: '#f59e0b', title: '📷 وضع استوديو الهاتف (امسح بالكاميرا للاتصال)' }, session: { color: '#9333ea', title: '🔗 وضع ربط الجلسة (اختر من ⬅ إلى ثم امسح الباركود)' }, icon: { color: '#059669', title: '🛡️ وضع أيقونة السيطرة للعملاء' } };
-            ['studio', 'session', 'icon'].forEach(m => {
+            const tabTheme = { studio: { color: '#f59e0b', title: '📷 QR ربط استوديو الهاتف (بالكاميرا العادية وليست الواتساب)' }, session: { color: '#9333ea', title: '💬 QR ربط واتساب الهاتف (بالكاميرا العادية وليست الواتساب)' } };
+            ['studio', 'session'].forEach(m => {
                 const b = document.getElementById('fin-qr-tab-' + m);
                 if (!b) return;
                 if (m === mode) { b.style.transform = 'scale(1.03)'; b.style.opacity = '1'; b.style.boxShadow = `0 0 0 3px ${tabTheme[m].color}, 0 8px 20px rgba(0,0,0,0.35)`; }
@@ -219,14 +224,10 @@
             stage.style.display = 'block';
             stage.style.borderColor = tabTheme[mode].color;
             if (ribbon) { ribbon.style.background = tabTheme[mode].color; ribbon.textContent = tabTheme[mode].title; }
-            sessBox.style.display = (mode === 'session') ? 'block' : 'none';
-            copyRow.style.display = (mode === 'icon') ? 'block' : 'none';
+            if (sessBox) sessBox.style.display = (mode === 'session') ? 'block' : 'none';
             if (mode === 'studio') {
-                st.innerHTML = '📷 افتح <b>الكاميرا العادية للهاتف وليس الواتساب</b> وامسح الكود للوصول إلى <b>استوديو الهاتف للفحص والمراجعة</b>';
+                st.innerHTML = '📷 افتح <b>الكاميرا العادية للهاتف وليس الواتساب</b> وامسح الكود لفتح <b>استوديو الهاتف</b> ورفع أو تصوير الإشعارات مباشرة إلى هذا السند للفحص بالذكاء الاصطناعي.';
                 img.src = this._qrUrls.studioQr;
-            } else if (mode === 'icon') {
-                st.innerHTML = '🛡️ امسح الكود بهاتف العميل لتثبيت <b>أيقونة السيطرة</b> أو انسخ الرابط بالأسفل';
-                img.src = this._qrUrls.portalQr;
             } else if (mode === 'session') {
                 await this.updateWaSessionQR();
             }
@@ -287,10 +288,10 @@
             const img = document.getElementById('fin-qr-main-img');
             const st = document.getElementById('fin-qr-live-status');
             const ch = (this._qrUrls && this._qrUrls.ch) || this.getMobileQRChannel();
-            const fromId = document.getElementById('from-account')?.value || '';
-            const fromName = (document.getElementById('from-account-search')?.value || '').trim();
-            const toId = document.getElementById('to-account')?.value || document.getElementById('main-account')?.value || '';
-            const toName = (document.getElementById('to-account-search')?.value || document.getElementById('main-account-search')?.value || '').trim();
+            const fromId = document.getElementById('fin-sess-from')?.value || document.getElementById('from-account')?.value || '';
+            const fromName = (document.getElementById('fin-sess-from-txt')?.value || document.getElementById('from-account-search')?.value || '').trim();
+            const toId = document.getElementById('fin-sess-to')?.value || document.getElementById('to-account')?.value || document.getElementById('main-account')?.value || '';
+            const toName = (document.getElementById('fin-sess-to-txt')?.value || document.getElementById('to-account-search')?.value || document.getElementById('main-account-search')?.value || '').trim();
             this.activeSessionBinding = { fromId, fromName, toId, toName, customerId: fromId, customerName: fromName, bankId: toId, bankName: toName, channel: ch };
             let waPhone = '';
             try {
@@ -298,11 +299,11 @@
                 const d = await r.json();
                 if (d && d.wa_phone) waPhone = d.wa_phone;
             } catch (_) {}
-            const sessUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent('#SESSION_' + ch)}` : this._qrUrls.studioQr;
-            if (img) img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(sessUrl);
+            const sessUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent('#SESSION_' + ch)}` : (this._qrUrls.studioUrl || '');
+            if (img) img.src = sessUrl ? ('https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(sessUrl)) : '';
             if (st) st.innerHTML = waPhone
-                ? `🔗 <b>جلسة واتساب مرتبطة بالشاشة الحالية:</b> امسح الكود بالكاميرا وأرسل رسالة الربط، ثم حوّل الإشعارات من أي محادثة لواتساب المؤسسة لتفتح هنا فوراً!`
-                : `⚠️ اربط واتساب المؤسسة من زر <b>🟢 واتساب</b> لتفعيل جلسة الواتساب، أو امسح هذا الكود لرفع دفعة الجلسة مباشرة من الجوال.`;
+                ? `🔗 <b>جلسة واتساب مرتبطة بالشاشة الحالية:</b> امسح الكود بالكاميرا العادية فيفتح واتسابك الخاص على محادثة واتساب المؤسسة (${waPhone})، اضغط إرسال مرة واحدة، ثم حوّل أي إشعارات لتفتح هنا فوراً!`
+                : `⚠️ <b>واتساب المؤسسة غير مربوط بعد!</b> اربطه أولاً من زر <b>🟢 واتساب</b> لتفعيل جلسة التحويل عبر واتساب — أو امسح هذا الكود الآن لفتح <b>استوديو الهاتف</b> مباشرة.`;
         },
         togglePortalIconQR() {
             const box = document.getElementById('fin-portal-qr-expand');
@@ -310,7 +311,8 @@
         },
         copyCustomerPortalIconLink() {
             const el = document.getElementById('fin-portal-icon-url');
-            const url = el ? el.textContent.trim() : ('https://c.elsajana.com/send-receipt.php?t=12');
+            const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
+            const url = el ? el.textContent.trim() : ('https://c.elsajana.com/send-receipt.php' + (tid ? ('?t=' + encodeURIComponent(tid)) : ''));
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
             if (typeof this.showToast === 'function') this.showToast('✅ تم نسخ رابط أيقونة السيطرة! أرسله لأي شخص لتنزل له الأيقونة فوراً.', 'success');
         },
@@ -359,7 +361,8 @@
                     }
                     const st = document.getElementById('fin-qr-live-status');
                     if (st && d.mobileConnected) {
-                        st.style.background = 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = '#6ee7b7';
+                        const isLightSt = !!(this._qrUrls && this._qrUrls.isLight);
+                        st.style.background = isLightSt ? '#065f46' : 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = isLightSt ? '#ffffff' : '#6ee7b7';
                         st.textContent = d.waBound ? `🟢 جلسة الواتساب مرتبطة ونشطة (${d.waBoundPhone || ''})! أرسل أو حوّل الإشعارات لواتساب المؤسسة لتفتح هنا فوراً.` : '🟢 الجوال متصل الآن! اختر الإشعار من الهاتف ليفتح هنا فوراً...';
                     }
                     const dot = document.getElementById('btn-fin-qr-dot');
@@ -396,7 +399,7 @@
                 this._bridgeCoalesceTimer = null;
                 const batch = (this._bridgeQueue || []).splice(0);
                 if (batch.length) this._drainBridgeBatch(batch);
-            }, isOpen ? 120 : 550);
+            }, isOpen ? 80 : 180);
         },
 
         async _drainBridgeBatch(files) {
@@ -410,7 +413,7 @@
                     this.isStreamingInBackground = true;
                     this.showStreamingIndicator(true, this.batchItems.length, this.totalFilesCount);
                     const q = files.slice();
-                    const workers = Array.from({ length: Math.min(4, q.length) }, async () => {
+                    const workers = Array.from({ length: Math.min(6, q.length) }, async () => {
                         while (q.length) {
                             const f = q.shift();
                             if (!f) break;
@@ -1189,7 +1192,7 @@
             if (text) text.textContent = `جاري استكمال مسح بقية المستندات في الخلفية (${currentCount} من ${totalCount})... ⚡`;
         },
 
-        // 3. Handle File Selected (Turbo Parallel Batch Engine - Max Speed)
+        // 3. Handle File Selected (Turbo Parallel Batch Engine - High-Speed 6-Worker Pool)
         async handleFileSelected(input) {
             const files = input.files ? Array.from(input.files) : [];
             try { input.value = ''; } catch (e) {} // Reset so selecting the same file again triggers onchange
@@ -1197,7 +1200,7 @@
 
             const total = files.length;
             this.totalFilesCount = total;
-            const initialBatchSize = Math.min(4, total);
+            const initialBatchSize = Math.min(6, total);
 
             this.showLoading(true, `جاري مسح أول ${initialBatchSize} ${initialBatchSize === 1 ? 'مستند' : 'مستندات'} بالذكاء الاصطناعي فائق السرعة... ⚡`, 0, initialBatchSize, false);
 
@@ -1265,7 +1268,7 @@
                     let processedCount = firstResults.length;
                     const queue = remainingFiles.map((file, idx) => ({ file, globalIndex: initialBatchSize + idx }));
 
-                    const CONCURRENT_WORKERS = Math.min(4, remainingFiles.length);
+                    const CONCURRENT_WORKERS = Math.min(8, remainingFiles.length);
                     const runWorker = async () => {
                         while (queue.length > 0) {
                             const task = queue.shift();

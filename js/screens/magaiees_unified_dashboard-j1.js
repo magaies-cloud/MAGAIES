@@ -653,28 +653,42 @@
                         document.body.appendChild(em);
                     }
                     const isMasked = privacy === 'masked' || window._brokerHideNames;
-                    em.innerHTML = `<div style="width:100%;max-width:620px;background:linear-gradient(160deg,#0f172a,#020617);border:2.5px solid #10b981;border-radius:20px;padding:16px 18px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.92);display:flex;flex-direction:column;gap:10px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1.5px solid rgba(16,185,129,0.35);">
-                            <strong style="font-size:16px;color:#34d399!important;-webkit-text-fill-color:#34d399!important;">🛡️ وساطة وضمان منصة السيطرة المعتمد (صفقة #${dealCode})</strong>
-                            <button type="button" onclick="document.getElementById('broker-escrow-modal').style.display='none'" style="background:#e11d48;color:#fff;border:none;border-radius:8px;padding:4px 12px;font-weight:900;cursor:pointer;">✕ إغلاق</button>
+                    const isLight = document.documentElement.classList.contains('light-theme') || document.documentElement.getAttribute('data-theme') === 'light';
+                    const cardBg = isLight ? 'linear-gradient(160deg,#fffdf8,#f5ebd8)' : 'linear-gradient(160deg,#0f172a,#020617)';
+                    const cardTxt = isLight ? '#0f172a' : '#ffffff';
+                    const infoBg = isLight ? '#ffffff' : 'rgba(15,23,42,0.9)';
+                    const inpBg = isLight ? '#ffffff' : '#1e293b';
+                    const inpTxt = isLight ? '#000000' : '#ffffff';
+                    const inpBrd = isLight ? '#5c2808' : '#475569';
+                    em.innerHTML = `<style>
+                        html #broker-escrow-modal .escrow-step-pill,
+                        html.light-theme #broker-escrow-modal .escrow-step-pill,
+                        html.light-theme #broker-escrow-modal .escrow-step-pill *,
+                        :root.light-theme #broker-escrow-modal .escrow-step-pill,
+                        :root.light-theme #broker-escrow-modal .escrow-step-pill *{color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;font-weight:900!important;text-shadow:0 1px 3px rgba(0,0,0,0.75)!important;opacity:1!important}
+                    </style>
+                    <div style="width:100%;max-width:620px;background:${cardBg};border:2.5px solid #10b981;border-radius:20px;padding:16px 18px;color:${cardTxt};box-shadow:0 24px 60px rgba(0,0,0,0.72);display:flex;flex-direction:column;gap:10px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1.5px solid rgba(16,185,129,0.45);">
+                            <strong style="font-size:16px;color:${isLight ? '#047857' : '#34d399'}!important;-webkit-text-fill-color:${isLight ? '#047857' : '#34d399'}!important;">🛡️ وساطة وضمان منصة السيطرة المعتمد (صفقة #${dealCode})</strong>
+                            <button type="button" class="m7-solid-badge-guard" onclick="document.getElementById('broker-escrow-modal').style.display='none'" style="background:#e11d48;color:#fff!important;-webkit-text-fill-color:#fff!important;border:none;border-radius:8px;padding:4px 12px;font-weight:900;cursor:pointer;">✕ إغلاق</button>
                         </div>
-                        <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.9);border:1.5px solid #38bdf8;font-size:13.5px;font-weight:900;">
-                            <div style="color:#fde047!important;-webkit-text-fill-color:#fde047!important;margin-bottom:4px;">${isMasked ? '🔒 الهوية محجوبة ومحمية بالكامل بواسطة السيطرة (كود #' + dealCode + ')' : '👤 الطرف العارض: ' + sender}</div>
-                            <div style="color:#fff!important;-webkit-text-fill-color:#fff!important;">📦 التفاصيل: ${text}</div>
+                        <div style="padding:10px 12px;border-radius:12px;background:${infoBg};border:2px solid #0284c7;font-size:13.5px;font-weight:900;">
+                            <div style="color:${isLight ? '#b45309' : '#fde047'}!important;-webkit-text-fill-color:${isLight ? '#b45309' : '#fde047'}!important;margin-bottom:4px;">${isMasked ? '🔒 الهوية محجوبة ومحمية بالكامل بواسطة السيطرة (كود #' + dealCode + ')' : '👤 الطرف العارض: ' + sender}</div>
+                            <div style="color:${cardTxt}!important;-webkit-text-fill-color:${cardTxt}!important;">📦 التفاصيل: ${text}</div>
                         </div>
-                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:11.5px;font-weight:900;text-align:center;">
-                            <div style="padding:8px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid #10b981;color:#6ee7b7!important;-webkit-text-fill-color:#6ee7b7!important;">1️⃣ ربط سري وتثبيت الكمية والسعر فوراً</div>
-                            <div style="padding:8px;border-radius:10px;background:rgba(2,132,199,0.14);border:1px solid #38bdf8;color:#bae6fd!important;-webkit-text-fill-color:#bae6fd!important;">2️⃣ ضمان مالي عبر حساب السيطرة الضامن</div>
-                            <div style="padding:8px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid #f59e0b;color:#fde68a!important;-webkit-text-fill-color:#fde68a!important;">3️⃣ فحص واستلام البضاعة وتحرير السداد</div>
+                        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px;font-weight:900;text-align:center;">
+                            <div class="escrow-step-pill m7-solid-badge-guard" style="padding:9px 8px;border-radius:10px;background:linear-gradient(135deg,#047857,#065f46);border:1.5px solid #34d399;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">1️⃣ ربط سري وتثبيت الكمية والسعر فوراً</div>
+                            <div class="escrow-step-pill m7-solid-badge-guard" style="padding:9px 8px;border-radius:10px;background:linear-gradient(135deg,#0369a1,#1e40af);border:1.5px solid #38bdf8;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">2️⃣ ضمان مالي عبر حساب السيطرة الضامن</div>
+                            <div class="escrow-step-pill m7-solid-badge-guard" style="padding:9px 8px;border-radius:10px;background:linear-gradient(135deg,#b45309,#92400e);border:1.5px solid #fbbf24;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;">3️⃣ فحص واستلام البضاعة وتحرير السداد</div>
                         </div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                            <input id="escrow-buyer-name" type="text" placeholder="اسمك / شركتك (محفوظ سرياً لدى السيطرة)" style="height:36px;border-radius:9px;background:#1e293b;color:#fff;border:1px solid #475569;padding:0 10px;font-size:12.5px;font-weight:800;">
-                            <input id="escrow-buyer-phone" type="text" placeholder="رقم واتسابك للتأكيد السري" value="249123005622" style="height:36px;border-radius:9px;background:#1e293b;color:#fff;border:1px solid #475569;padding:0 10px;font-size:12.5px;font-weight:800;direction:ltr;">
+                            <input id="escrow-buyer-name" type="text" placeholder="اسمك / شركتك (محفوظ سرياً لدى السيطرة)" style="height:36px;border-radius:9px;background:${inpBg};color:${inpTxt}!important;-webkit-text-fill-color:${inpTxt}!important;border:1.5px solid ${inpBrd};padding:0 10px;font-size:12.5px;font-weight:800;">
+                            <input id="escrow-buyer-phone" type="text" placeholder="رقم واتسابك للتأكيد السري" value="249123005622" style="height:36px;border-radius:9px;background:${inpBg};color:${inpTxt}!important;-webkit-text-fill-color:${inpTxt}!important;border:1.5px solid ${inpBrd};padding:0 10px;font-size:12.5px;font-weight:800;direction:ltr;">
                         </div>
-                        <input id="escrow-buyer-note" type="text" placeholder="الكمية المطلوبة أو ملاحظة التسليم (مثلاً: أرغب بشراء الكمية كاملة تسليم فوري بضمان السيطرة)..." style="height:36px;border-radius:9px;background:#1e293b;color:#fff;border:1.5px solid #38bdf8;padding:0 10px;font-size:12.5px;font-weight:800;">
+                        <input id="escrow-buyer-note" type="text" placeholder="الكمية المطلوبة أو ملاحظة التسليم (مثلاً: أرغب بشراء الكمية كاملة تسليم فوري بضمان السيطرة)..." style="height:36px;border-radius:9px;background:${inpBg};color:${inpTxt}!important;-webkit-text-fill-color:${inpTxt}!important;border:1.5px solid #0284c7;padding:0 10px;font-size:12.5px;font-weight:800;">
                         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                            <button type="button" onclick="executeProtectedBrokerDeal('${dealCode}', '${text.replace(/'/g, '')}')" style="flex:2;height:40px;border-radius:10px;background:linear-gradient(135deg,#059669,#0284c7);color:#fff!important;-webkit-text-fill-color:#fff!important;border:1.5px solid #fde047;font-size:13.5px;font-weight:900;cursor:pointer;">🛡️ اعتماد وربط الصفقة سرياً بضمان منصة السيطرة</button>
-                            ${!isMasked ? `<button type="button" onclick="document.getElementById('broker-escrow-modal').style.display='none';openAiPartnerWhatsAppModal('${sender}', '${text.replace(/'/g, '')}');" style="flex:1;height:40px;border-radius:10px;background:#1e293b;color:#fde047!important;-webkit-text-fill-color:#fde047!important;border:1px solid #f59e0b;font-size:12.5px;font-weight:900;cursor:pointer;">📞 تواصل مباشر</button>` : ''}
+                            <button type="button" class="m7-solid-badge-guard" onclick="executeProtectedBrokerDeal('${dealCode}', '${text.replace(/'/g, '')}')" style="flex:2;height:40px;border-radius:10px;background:linear-gradient(135deg,#059669,#0284c7);color:#fff!important;-webkit-text-fill-color:#fff!important;border:1.5px solid #fde047;font-size:13.5px;font-weight:900;cursor:pointer;">🛡️ اعتماد وربط الصفقة سرياً بضمان منصة السيطرة</button>
+                            ${!isMasked ? `<button type="button" class="m7-solid-badge-guard" onclick="document.getElementById('broker-escrow-modal').style.display='none';openAiPartnerWhatsAppModal('${sender}', '${text.replace(/'/g, '')}');" style="flex:1;height:40px;border-radius:10px;background:#1e293b;color:#fde047!important;-webkit-text-fill-color:#fde047!important;border:1.5px solid #f59e0b;font-size:12.5px;font-weight:900;cursor:pointer;">📞 تواصل مباشر</button>` : ''}
                         </div>
                     </div>`;
                     em.style.display = 'flex';

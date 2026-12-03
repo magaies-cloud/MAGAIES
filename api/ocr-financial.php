@@ -582,7 +582,7 @@ if ($fraudCheck) {
     $maxOutputTokens = 700;
 }
 
-$systemPrompt .= $customGuidelineText;
+$systemPrompt .= "\n\nقواعد دقة المبلغ القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100%؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000. احذف فقط القروش (.00) بعد النقطة العشرية." . $customGuidelineText;
 
 if (!empty($inputData['retry_amount'])) {
     $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ): في المحاولة السابقة ظهر المبلغ صفر (0)؛ دقق في الصورة كاملة واستخرج المبلغ الحقيقي بدقة تامة ولا تتركه صفراً إذا كان موجوداً.";
@@ -608,7 +608,7 @@ $payload = [
     ],
     "generationConfig" => [
         "responseMimeType" => "application/json",
-        "temperature" => 0.1,
+        "temperature" => 0.0,
         "maxOutputTokens" => $maxOutputTokens
     ]
 ];
@@ -1029,11 +1029,19 @@ if (!function_exists('runLocalReceiptOcrFallback')) {
 
         $extractMoneyCandidates = function($str) {
             $s = strtr((string)$str, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9','۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٬'=>',','٫'=>'.','O'=>'0','o'=>'0','I'=>'1','l'=>'1']);
+            // Collapse spaces around separators and between thousand groups (e.g. "5 000 000.00" or "5,000 000")
             $s = preg_replace('/(?<=\d)\s*([,.])\s*(?=\d)/', '$1', $s);
+            $s = preg_replace('/(?<=\d)\s+(?=\d{3}(?:\b|[,.]))/', ',', $s);
             $out = [];
             if (preg_match_all('/(?<![0-9,.])([0-9]{1,4}(?:[,.][0-9]{3})+(?:[,.][0-9]{1,2})?|[0-9]{3,10}(?:[,.][0-9]{1,2})?)(?![0-9,.])/', $s, $mm)) {
                 foreach ($mm[1] as $tok) {
-                    $intStr = preg_replace('/[,.][0-9]{1,2}$/', '', $tok);
+                    $intStr = $tok;
+                    // Only strip trailing decimal cents if preceded by a dot OR if comma is NOT followed by 3 digits
+                    if (preg_match('/\.[0-9]{1,2}$/', $tok)) {
+                        $intStr = preg_replace('/\.[0-9]{1,2}$/', '', $tok);
+                    } elseif (preg_match('/^[0-9]+,[0-9]{1,2}$/', $tok)) {
+                        $intStr = preg_replace('/,[0-9]{1,2}$/', '', $tok);
+                    }
                     $dOnly = preg_replace('/\D/', '', $intStr);
                     if ($dOnly !== '' && strlen($dOnly) <= 10) {
                         $v = floatval($dOnly);
@@ -1552,18 +1560,9 @@ if (defined('MAGAIEES_OCR_LIBRARY_ONLY') && MAGAIEES_OCR_LIBRARY_ONLY) {
     return;
 }
 
-// 1. ULTRA-FAST OFFLINE PRIORITY: Run local spatial OCR first (<0.4s)
-$localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
-if (empty($inputData['is_refresh']) && $localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0 && (strlen(preg_replace('/\D/', '', (string)($localOcrData['transaction_ref'] ?? ''))) >= 6 || !empty($localOcrData['is_cropped'])) && !empty($localOcrData['found_explicit_date'])) {
-    echo json_encode([
-        'success' => true,
-        'data' => $localOcrData,
-        'model_used' => 'local-vision-ocr-turbo'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-// 2. GEMINI AI FALLBACK (Only if a valid AIza... Gemini key is configured)
+// 1. MAXIMUM-ACCURACY AI PRIORITY: Call Gemini Vision AI FIRST when a valid AIza... key is configured
+// (Prevents weak local Tesseract OCR from misreading 5,000,000 as 500 or returning 0 on blurry receipts!)
+$localOcrData = null;
 $response = false;
 $httpCode = 0;
 $curlError = '';
@@ -1571,9 +1570,15 @@ $lastErrorMsg = '';
 $hadQuotaIssue = false;
 $usedModel = $model;
 
-if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($apiKey)) {
-    $modelsToTry = array_values(array_unique([$model, 'gemini-2.5-flash']));
-    $apiKeys = array_values(array_filter(array_unique([$apiKey])));
+$hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
+
+if ($hasStudioGeminiKey) {
+    $fallbackModels = function_exists('getGeminiFallbackModels') ? getGeminiFallbackModels() : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+    $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
+    $modelsToTry = $needMaxReasoning
+        ? array_values(array_unique(array_merge(['gemini-2.5-pro', $model], $fallbackModels)))
+        : array_values(array_unique(array_merge([$model], $fallbackModels, ['gemini-2.5-pro'])));
+    $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
         foreach ($apiKeys as $tryKey) {
@@ -1586,8 +1591,8 @@ if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($a
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($payload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => 8,
-                CURLOPT_CONNECTTIMEOUT => 3
+                CURLOPT_TIMEOUT => 18,
+                CURLOPT_CONNECTTIMEOUT => 5
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1623,15 +1628,22 @@ if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($a
     }
 }
 
+// 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini wasn't configured or failed
 if ($response === false || $httpCode >= 400) {
-    if ($localOcrData === null) {
-        $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck);
-    }
-    if ($localOcrData !== null) {
+    $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
+    if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
             'success' => true,
             'data' => $localOcrData,
-            'model_used' => 'local-vision-ocr-turbo'
+            'model_used' => 'local-vision-ocr-fallback',
+            'ai_key_warning' => !$hasStudioGeminiKey ? 'مفتاح Gemini AI غير مضبوط أو منتهي — تم استخدام القراءة المحلية الأقل دقة. أضف مفتاح AIza ساري من زر [المفتاح] للحصول على أعلى دقة.' : ''
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!$hasStudioGeminiKey) {
+        echo json_encode([
+            'success' => false,
+            'error' => 'مفتاح الذكاء الاصطناعي (Gemini API Key) غير صالح أو منتهي الصلاحية في الإعدادات — يرجى إدخال مفتاح Google AI Studio (يبدأ بـ AIza) من زر 🔑 المفتاح لتفعيل أقصى دقة قراءة للإشعارات.'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }

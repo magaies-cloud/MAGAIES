@@ -1069,12 +1069,19 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-function collectAllTransactions() {
-    // Always rebuild GL from source tables and use live in-memory result directly (immune to localStorage quota/staleness)
+function collectAllTransactions(forceRebuild = false) {
+    // Cache live rebuilt GL for 15s (invalidated on data updates) to make opening/filtering instant
+    const now = Date.now();
+    if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
+        return window._LAST_REBUILT_GL_TXNS;
+    }
     if (typeof window.rebuildGLFromAllTables === 'function') {
         try {
             const liveTxns = window.rebuildGLFromAllTables(false);
-            if (Array.isArray(liveTxns)) return liveTxns;
+            if (Array.isArray(liveTxns)) {
+                window._LAST_REBUILT_GL_AT = now;
+                return liveTxns;
+            }
         } catch(e) {
             console.warn('GL rebuild error:', e);
         }

@@ -71,8 +71,8 @@ function writeBridgeState($file, $data) {
         $data['receipts'] = array_values(array_filter($data['receipts'], function ($r) use ($cutoff) {
             return isset($r['timestamp']) && $r['timestamp'] >= $cutoff;
         }));
-        if (count($data['receipts']) > 30) {
-            $data['receipts'] = array_slice($data['receipts'], -30);
+        if (count($data['receipts']) > 500) {
+            $data['receipts'] = array_slice($data['receipts'], -500);
         }
     }
     @file_put_contents($file, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
@@ -82,12 +82,21 @@ function detectLocalLanIp() {
     $ips = [];
     if (stripos(PHP_OS, 'WIN') !== false) {
         $out = @shell_exec('ipconfig');
-        if ($out && preg_match_all('/IPv4[^:]*:\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/i', $out, $matches)) {
-            foreach ($matches[1] as $ip) {
-                if ($ip !== '127.0.0.1' && !preg_match('/^169\.254\./', $ip)) {
-                    $ips[] = $ip;
-                }
+        if ($out) {
+            $blocks = preg_split('/\r?\n(?=\S)/', $out);
+            $preferred = [];
+            $fallback = [];
+            foreach ($blocks as $blk) {
+                if (!preg_match('/IPv4[^:]*:\s*([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/i', $blk, $m)) continue;
+                $ip = $m[1];
+                if ($ip === '127.0.0.1' || preg_match('/^169\.254\./', $ip)) continue;
+                $isVirtual = (bool)preg_match('/vEthernet|WSL|Hyper-V|VirtualBox|VMware|Docker|Bluetooth|Loopback|Tailscale|ZeroTier|VPN/i', $blk);
+                $hasGateway = (bool)preg_match('/Default Gateway[^:]*:\s*[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/i', $blk);
+                if (!$isVirtual && $hasGateway) $preferred[] = $ip;
+                elseif (!$isVirtual) $fallback[] = $ip;
+                else $ips[] = $ip;
             }
+            $ips = array_merge($preferred, $fallback, $ips);
         }
     }
     if (empty($ips)) {
@@ -96,7 +105,6 @@ function detectLocalLanIp() {
             $ips[] = $hostIp;
         }
     }
-    // Prefer 192.168.x.x or 10.x.x.x
     foreach ($ips as $ip) {
         if (preg_match('/^(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/', $ip)) {
             return $ip;
@@ -220,9 +228,10 @@ if ($action === 'poll') {
         if (empty($r['processedByLaptop'])) $unprocessedReceipts[] = $r;
     }
 
-    if (PHP_OS_FAMILY === 'Windows') {
+    // Skip blocking remote cloud poll when local LAN Studio already delivered receipts or is actively connected
+    if (PHP_OS_FAMILY === 'Windows' && empty($unprocessedReceipts) && !$studioLive) {
         $chR = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=poll&channel=' . urlencode($channel));
-        curl_setopt_array($chR, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 3]);
+        curl_setopt_array($chR, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
         $rawR = @curl_exec($chR);
         curl_close($chR);
         $rem = $rawR ? @json_decode($rawR, true) : null;
@@ -266,7 +275,39 @@ if ($action === 'push_receipt') {
     $state = readBridgeState($stateFile);
     $nowMs = round(microtime(true) * 1000);
     $state['mobileConnectedAt'] = $nowMs;
+    $state['disconnected'] = false;
     $saved = [];
+    // Support fast multipart/form-data file uploads (avoids large JSON/base64 limits & ModSecurity blocks)
+    if (!empty($_FILES)) {
+        $fileItems = [];
+        foreach ($_FILES as $f) {
+            if (is_array($f['tmp_name'])) {
+                foreach ($f['tmp_name'] as $i => $tmp) {
+                    if ($tmp && is_uploaded_file($tmp) && ($f['error'][$i] ?? 0) === UPLOAD_ERR_OK) {
+                        $fileItems[] = ['tmp' => $tmp, 'name' => $f['name'][$i] ?? 'receipt.jpg', 'type' => $f['type'][$i] ?? 'image/jpeg'];
+                    }
+                }
+            } elseif (!empty($f['tmp_name']) && is_uploaded_file($f['tmp_name']) && ($f['error'] ?? 0) === UPLOAD_ERR_OK) {
+                $fileItems[] = ['tmp' => $f['tmp_name'], 'name' => $f['name'] ?? 'receipt.jpg', 'type' => $f['type'] ?? 'image/jpeg'];
+            }
+        }
+        foreach ($fileItems as $idx => $fi) {
+            $ext = strtolower(pathinfo($fi['name'], PATHINFO_EXTENSION));
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'pdf'], true)) {
+                $ext = (stripos($fi['type'], 'png') !== false) ? 'png' : ((stripos($fi['type'], 'webp') !== false) ? 'webp' : 'jpg');
+            }
+            if ($ext === 'jpeg') $ext = 'jpg';
+            $rid = 'rec_' . $nowMs . '_' . mt_rand(100, 999) . '_' . $idx;
+            $fname = $rid . '.' . $ext;
+            if (@move_uploaded_file($fi['tmp'], $recDir . '/' . $fname)) {
+                $mime = $fi['type'] ?: ('image/' . ($ext === 'jpg' ? 'jpeg' : $ext));
+                $entry = ['receiptId' => $rid, 'fileUrl' => 'uploads/qr_bridge/receipts/' . $fname, 'fileName' => 'mobile_receipt_' . ($idx + 1) . '.' . $ext, 'mimeType' => $mime, 'timestamp' => $nowMs, 'processedByLaptop' => false];
+                $state['receipts'][] = $entry;
+                $saved[] = $entry;
+            }
+        }
+    }
+    // Fallback: JSON base64 images
     $images = $input['images'] ?? (!empty($input['image']) ? [$input['image']] : []);
     foreach ($images as $idx => $b64) {
         if (!is_string($b64) || strpos($b64, 'base64,') === false) continue;
@@ -276,27 +317,29 @@ if ($action === 'push_receipt') {
         if (!$bin) continue;
         $rid = 'rec_' . $nowMs . '_' . mt_rand(100, 999) . '_' . $idx;
         $fname = $rid . '.' . $ext;
-        file_put_contents($recDir . '/' . $fname, $bin);
-        $entry = ['receiptId' => $rid, 'fileUrl' => 'uploads/qr_bridge/receipts/' . $fname, 'fileName' => 'mobile_receipt_' . ($idx + 1) . '.' . $ext, 'mimeType' => 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext), 'timestamp' => $nowMs, 'processedByLaptop' => false];
-        $state['receipts'][] = $entry;
-        $saved[] = $entry;
+        if (@file_put_contents($recDir . '/' . $fname, $bin) !== false) {
+            $entry = ['receiptId' => $rid, 'fileUrl' => 'uploads/qr_bridge/receipts/' . $fname, 'fileName' => 'mobile_receipt_' . ($idx + 1) . '.' . $ext, 'mimeType' => 'image/' . ($ext === 'jpg' ? 'jpeg' : $ext), 'timestamp' => $nowMs, 'processedByLaptop' => false];
+            $state['receipts'][] = $entry;
+            $saved[] = $entry;
+        }
     }
     writeBridgeState($stateFile, $state);
-    echo json_encode(['ok' => count($saved) > 0, 'count' => count($saved), 'saved' => $saved], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => count($saved) > 0, 'count' => count($saved), 'saved' => $saved, 'error' => count($saved) ? '' : 'no_image_saved'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if ($action === 'ack_receipt') {
     $rid = (string)($input['receiptId'] ?? $_REQUEST['receiptId'] ?? '');
     $state = readBridgeState($stateFile);
+    $foundLocal = false;
     foreach ($state['receipts'] as &$r) {
-        if (($r['receiptId'] ?? '') === $rid) { $r['processedByLaptop'] = true; break; }
+        if (($r['receiptId'] ?? '') === $rid) { $r['processedByLaptop'] = true; $foundLocal = true; break; }
     }
     unset($r);
     writeBridgeState($stateFile, $state);
-    if (PHP_OS_FAMILY === 'Windows' && $rid !== '') {
+    if (PHP_OS_FAMILY === 'Windows' && $rid !== '' && !$foundLocal) {
         $chA = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=ack_receipt&channel=' . urlencode($channel) . '&receiptId=' . urlencode($rid));
-        curl_setopt_array($chA, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 3]);
+        curl_setopt_array($chA, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 2]);
         @curl_exec($chA); curl_close($chA);
     }
     echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);

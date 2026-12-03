@@ -5527,12 +5527,15 @@
                 return true;
             });
 
-            // 2. Ensure standard defaults are present
-            DEFAULT_STANDARD_UNITS.forEach(def => {
-                if (!cleaned.includes(def)) {
-                    cleaned.push(def);
-                }
-            });
+            // 2. Ensure standard steel/construction defaults are present ONLY for legacy Tenant 12; new companies start 100% empty []
+            const _isT12Units = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+            if (_isT12Units) {
+                DEFAULT_STANDARD_UNITS.forEach(def => {
+                    if (!cleaned.includes(def)) {
+                        cleaned.push(def);
+                    }
+                });
+            }
 
             // 3. Clean any corrupted units in erp_items_v1
             try {
