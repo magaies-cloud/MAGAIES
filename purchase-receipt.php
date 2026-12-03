@@ -417,8 +417,8 @@
         }
     </style>
 
-    <link rel="stylesheet" href="css/screens/purchase-receipt-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s1.css') ?: '2027' ?>
-    <link rel="stylesheet" id="grn-purchase-constitution-2027-style" href="css/screens/purchase-receipt-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s2.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/screens/purchase-receipt-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s1.css') ?: '2027' ?>">
+    <link rel="stylesheet" id="grn-purchase-constitution-2027-style" href="css/screens/purchase-receipt-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/purchase-receipt-s2.css') ?: '2027' ?>">
 </head>
 <body class="has-sidebar">
 

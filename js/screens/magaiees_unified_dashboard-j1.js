@@ -611,15 +611,21 @@
                             const pillBg = isOrd ? 'rgba(6,78,59,0.52)' : 'rgba(30,58,138,0.52)';
                             return `<span onclick="openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:3px 12px;background:${pillBg};border:1px solid ${pillBrd};border-radius:999px;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(225,29,72,0.22);color:#fda4af;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;">${hdrTxt}</span><span class="${txtCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;">${it.text}</span>${tailTxt}</span><span style="color:#fbbf24;font-size:13px;padding:0 6px;user-select:none;">❖</span>`;
                         };
-                        const buildSeamlessHalves = (arr) => {
-                            if (!arr.length) return '';
-                            let base = [...arr];
-                            while (base.length < 4) base = base.concat(arr);
+                        const buildSeamlessHalves = (arr, isOrdFallback) => {
+                            const src = arr.length ? arr : [{
+                                id: isOrdFallback ? 'info-ord' : 'info-off',
+                                type: isOrdFallback ? 'order' : 'offer',
+                                sender_name: 'بورصة السيطرة',
+                                text: isOrdFallback ? 'أرسل طلب الشراء عبر واتساب البورصة ليصل للمالك أولاً ثم يُنشر هنا تلقائياً' : 'أرسل عرض الأسعار عبر واتساب البورصة ليصل للمالك أولاً ثم يُنشر هنا تلقائياً',
+                                phone: '201550886559', deal_code: '0', privacy: 'public', ts: Math.floor(Date.now() / 1000)
+                            }];
+                            let base = [...src];
+                            while (base.length < 4) base = base.concat(src);
                             const seg = base.map(renderPill).join('');
                             return `<div style="display:inline-flex;align-items:center;gap:10px;padding-left:18px;">${seg}</div><div aria-hidden="true" style="display:inline-flex;align-items:center;gap:10px;padding-left:18px;">${seg}</div>`;
                         };
-                        track.innerHTML = buildSeamlessHalves(offers);
-                        if (ordTrack) ordTrack.innerHTML = buildSeamlessHalves(orders);
+                        track.innerHTML = buildSeamlessHalves(offers, false);
+                        if (ordTrack) ordTrack.innerHTML = buildSeamlessHalves(orders, true);
                         requestAnimationFrame(() => applyMarketBrokerSpeed());
                         if (document.getElementById('broker-post-modal')?.style.display === 'flex') renderBrokerModalTable();
                     } catch (e) {} finally {

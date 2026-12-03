@@ -432,7 +432,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v3">
 
-    <link rel="stylesheet" id="sl-purchase-harmony-theme" href="css/screens/sales-delivery-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-delivery-s1.css') ?: '2027' ?>
+    <link rel="stylesheet" id="sl-purchase-harmony-theme" href="css/screens/sales-delivery-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/sales-delivery-s1.css') ?: '2027' ?>">
 </head>
 <body class="has-sidebar" data-logistics-mode="<?php echo (isset($_GET['mode']) && $_GET['mode'] === 'purchases') ? 'purchases' : 'sales'; ?>">
 

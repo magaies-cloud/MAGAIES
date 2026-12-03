@@ -642,8 +642,8 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 <link rel="stylesheet" href="css/screens/multi-cash-payment-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s1.css') ?: '2027' ?>">
 
-    <link rel="stylesheet" href="css/screens/multi-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s2.css') ?: '2027' ?>
-    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/screens/multi-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/multi-cash-payment-s2.css') ?: '2027' ?>">
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </head>
 <body>
 

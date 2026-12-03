@@ -424,7 +424,7 @@ function switchToMobileEdition() {
     
     <link rel="stylesheet" href="css/all.min.css?v=2027">
 
-    <link rel="stylesheet" id="dashboard-purchase-constitution-2027-style" href="css/screens/magaiees_unified_dashboard-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s2.css') ?: '2027' ?>
+    <link rel="stylesheet" id="dashboard-purchase-constitution-2027-style" href="css/screens/magaiees_unified_dashboard-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/magaiees_unified_dashboard-s2.css') ?: '2027' ?>">
 </head>
 <body>
 

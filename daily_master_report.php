@@ -226,7 +226,7 @@ try {
         }
     </style>
 
-    <link rel="stylesheet" id="dmr-supreme-30points-css" href="css/screens/daily_master_report-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/daily_master_report-s1.css') ?: '2027' ?>
+    <link rel="stylesheet" id="dmr-supreme-30points-css" href="css/screens/daily_master_report-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/daily_master_report-s1.css') ?: '2027' ?>">
 </head>
 
 <body class="has-sidebar no-page-transition">

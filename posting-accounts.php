@@ -146,7 +146,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <link rel="stylesheet" href="css/components.css?v=<?php echo file_exists('css/components.css') ? filemtime('css/components.css') : 1; ?>">
 <link rel="stylesheet" href="css/screens/posting-accounts-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-s1.css') ?: '2027' ?>">
 
-    <link rel="stylesheet" href="css/screens/posting-accounts-royal-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-royal-2027.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/screens/posting-accounts-royal-2027.css?v=<?= @filemtime(__DIR__ . '/css/screens/posting-accounts-royal-2027.css') ?: '2027' ?>">
 </head>
 <body>
 

@@ -626,7 +626,7 @@ $voucher_no = (string)($maxSeq + 1);
 <!-- 👑 USER REQUESTED TYPOGRAPHY ENHANCEMENTS (+2 & +3 SIZES) 👑 -->
 <link rel="stylesheet" id="user-requested-typography-override" href="css/screens/single-cash-payment-s2.css?v=<?= @filemtime(__DIR__ . '/css/screens/single-cash-payment-s2.css') ?: '2027' ?>">
 
-    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </head>
 <body>
 

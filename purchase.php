@@ -168,8 +168,8 @@ try {
     <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
     <script id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
 
-    <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>
-    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>">
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </head>
 <body class="has-sidebar">
     <div class="toast-container" id="toast-container"></div>

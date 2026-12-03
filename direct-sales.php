@@ -226,8 +226,8 @@ try {
 <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
     <script id="invoice-faint-zero-hint-engine" src="js/screens/direct-sales-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/direct-sales-inline-20.js') ?: '2027' ?>"></script>
 
-    <link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>
-    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>
+    <link rel="stylesheet" href="css/bundles/direct-sales-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/direct-sales-screens.bundle.css') ?: '2027' ?>">
+    <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
 </head>
 <body class="has-sidebar">
     <!-- Toast Container -->
