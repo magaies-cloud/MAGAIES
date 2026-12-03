@@ -390,33 +390,72 @@
       b.onclick = () => { td.classList.add('hidden'); openMobileFxSettingsModal(); };
       td.appendChild(b);
     }
-    // 1. Fetch SaaS Governance Policy
+    // 0ms Instant Startup: load cached Bourse items from localStorage immediately so strip never delays!
     try {
-      const res = await fetch('api/guardian_vault_api.php?action=get_mobile_governance_policy&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: authHeaders() });
-      const j = await res.json().catch(() => null);
-      if (j && j.success && j.policy) st.policy = j.policy;
-    } catch (e) {}
-    applyGlobalGovernanceCSS();
-    // 2. Fetch Live Bourse Ticker + Auto-Poll every 20s when visible so Red/Green counters stay 100% live!
+      const cachedB = JSON.parse(localStorage.getItem('mg_mob_bourse_cache_v1') || 'null');
+      if (cachedB && Array.isArray(cachedB.items)) {
+        st.bourseItems = cachedB.items;
+        st.ownerPending = Array.isArray(cachedB.owner_pending) ? cachedB.owner_pending : [];
+      }
+    } catch (_) {}
+    if (!isHidden('mobile:bourse_ticker')) renderBourseBar();
+
+    // 1 + 2. Run SaaS Governance Policy + Live Bourse Fetch IN PARALLEL (zero waterfall delay!)
     const refreshBourse = async () => {
       if (isHidden('mobile:bourse_ticker')) return;
       try {
         const rb = await fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: authHeaders() });
         const jb = await rb.json().catch(() => null);
-        if (jb && Array.isArray(jb.items || jb.data || jb.offers)) st.bourseItems = jb.items || jb.data || jb.offers;
-        st.ownerPending = (jb && Array.isArray(jb.owner_pending)) ? jb.owner_pending : [];
+        if (jb && Array.isArray(jb.items || jb.data || jb.offers)) {
+          st.bourseItems = jb.items || jb.data || jb.offers;
+          st.ownerPending = Array.isArray(jb.owner_pending) ? jb.owner_pending : [];
+          if (!st._prefsHydrated && jb.prefs) { st._prefsHydrated = true; hydrateBoursePrefsFromServer(jb.prefs); }
+          try { localStorage.setItem('mg_mob_bourse_cache_v1', JSON.stringify({ items: st.bourseItems, owner_pending: st.ownerPending, ts: Date.now() })); } catch (_) {}
+        }
       } catch (e) {}
       renderBourseBar();
       applyEffectiveRateToUI();
     };
-    if (!isHidden('mobile:bourse_ticker')) {
-      await refreshBourse();
-      if (!window.__mgBoursePollStarted) {
-        window.__mgBoursePollStarted = true;
-        setInterval(() => { if (!document.hidden && navigator.onLine) refreshBourse(); }, 20000);
-      }
+    const fetchPolicy = async () => {
+      try {
+        const res = await fetch('api/guardian_vault_api.php?action=get_mobile_governance_policy&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: authHeaders() });
+        const j = await res.json().catch(() => null);
+        if (j && j.success && j.policy) st.policy = j.policy;
+      } catch (e) {}
+      applyGlobalGovernanceCSS();
+    };
+    await Promise.all([fetchPolicy(), !isHidden('mobile:bourse_ticker') ? refreshBourse() : Promise.resolve()]);
+    if (!isHidden('mobile:bourse_ticker') && !window.__mgBoursePollStarted) {
+      window.__mgBoursePollStarted = true;
+      setInterval(() => { if (!document.hidden && navigator.onLine) refreshBourse(); }, 20000);
     }
     setTimeout(applyEffectiveRateToUI, 2200);
+  }
+
+  function persistBoursePrefsToServer() {
+    try {
+      const payload = {
+        mobShowReq: st.showReq,
+        mobShowOffer: st.showOffer,
+        mobReqSpeedLvl: st.reqSpeedLvl,
+        mobOfferSpeedLvl: st.offerSpeedLvl,
+        mobUserHideBourse: st.userHideBourse
+      };
+      fetch('api/market_broker_ticker.php?action=save_prefs', {
+        method: 'POST', credentials: 'same-origin',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function hydrateBoursePrefsFromServer(prefs) {
+    if (!prefs || typeof prefs !== 'object') return;
+    if (typeof prefs.mobShowReq === 'boolean') { st.showReq = prefs.mobShowReq; localStorage.setItem('mg_mob_bourse_show_req_v1', st.showReq ? '1' : '0'); }
+    if (typeof prefs.mobShowOffer === 'boolean') { st.showOffer = prefs.mobShowOffer; localStorage.setItem('mg_mob_bourse_show_offer_v1', st.showOffer ? '1' : '0'); }
+    if (prefs.mobReqSpeedLvl) { st.reqSpeedLvl = clampSpd(prefs.mobReqSpeedLvl); localStorage.setItem('mg_mob_bourse_req_spd_v1', String(st.reqSpeedLvl)); }
+    if (prefs.mobOfferSpeedLvl) { st.offerSpeedLvl = clampSpd(prefs.mobOfferSpeedLvl); localStorage.setItem('mg_mob_bourse_offer_spd_v1', String(st.offerSpeedLvl)); }
+    if (typeof prefs.mobUserHideBourse === 'boolean') { st.userHideBourse = prefs.mobUserHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); }
   }
 
   window.MgMobileGovBourse2027 = {
@@ -428,19 +467,21 @@
       else { st.showOffer = !st.showOffer; localStorage.setItem('mg_mob_bourse_show_offer_v1', st.showOffer ? '1' : '0'); }
       st.userHideBourse = !st.showReq && !st.showOffer;
       localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0');
+      persistBoursePrefsToServer();
       renderBourseBar(); openBourseControlDrawer();
     },
     setStripSpeed(kind, lvl) {
       const n = clampSpd(lvl);
       if (kind === 'req') { st.reqSpeedLvl = n; localStorage.setItem('mg_mob_bourse_req_spd_v1', String(n)); }
       else { st.offerSpeedLvl = n; localStorage.setItem('mg_mob_bourse_offer_spd_v1', String(n)); }
+      persistBoursePrefsToServer();
       renderBourseBar(); openBourseControlDrawer();
     },
     stepStripSpeed(kind, delta) {
       const cur = kind === 'req' ? st.reqSpeedLvl : st.offerSpeedLvl;
       this.setStripSpeed(kind, clampSpd(cur + delta));
     },
-    toggleBourseUser() { st.userHideBourse = !st.userHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); renderBourseBar(); },
+    toggleBourseUser() { st.userHideBourse = !st.userHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); persistBoursePrefsToServer(); renderBourseBar(); },
     async closeDeal(id) {
       await fetch('api/market_broker_ticker.php?action=close_deal', { method: 'POST', credentials: 'same-origin', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ id }) }).catch(() => {});
       st.bourseItems = st.bourseItems.filter(x => x.id !== id); st.ownerPending = (st.ownerPending || []).filter(x => x.id !== id);

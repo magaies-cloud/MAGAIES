@@ -512,7 +512,7 @@ html:not(.light-theme):not([data-theme="warm_cream"]):not([data-theme="ultra_whi
 .purchase-bottom{width:100% !important;box-sizing:border-box !important}
 .purchase-bottom .table-container{width:100% !important;box-sizing:border-box !important}
 .purchase-bottom .grid-scroll-wrap{width:100% !important;min-width:100% !important;overflow-x:auto !important;box-sizing:border-box !important}
-#pos-grid{width:100% !important;min-width:0 !important;max-width:100% !important;table-layout:fixed !important;border-collapse:collapse !important}
+#pos-grid{width:100% !important;min-width:0 !important;max-width:100% !important;table-layout:auto !important;border-collapse:collapse !important}
 #pos-grid thead th{white-space:nowrap !important;position:relative !important}
 #pos-grid td{position:relative !important}
 /* css/screens/purchase-inline-15.css */
@@ -885,8 +885,12 @@ html body #purchase-editor-view #inv-number{font-size:12.5px !important;font-wei
 html body #purchase-editor-view #payment-panel,html body #purchase-editor-view #payment-panel .panel-header-row{background-image:none !important}
 html body #purchase-editor-view #payment-panel::before,html body #purchase-editor-view #payment-panel::after,html body #purchase-editor-view #payment-panel *::before,html body #purchase-editor-view #payment-panel *::after,html body #purchase-editor-view #payment-panel .glow-orb,html body #purchase-editor-view #payment-panel .orb{display:none !important;content:none !important;background:none !important;box-shadow:none !important}
 html body #purchase-editor-view #hdr-date,html body #purchase-editor-view #pos-grid tbody tr td .avail-val,html body #purchase-editor-view #pos-grid tbody tr td .avail-val.is-zero-val,html body #purchase-editor-view #pay-credit-due-date,html body #customer-financial-card .fin-metric-pill #fin-remaining{font-size:1.58rem !important;font-weight:900 !important;font-family:'Outfit', 'Tajawal', sans-serif !important;line-height:1.1 !important;text-align:center !important}
-html body #purchase-editor-view #pos-grid thead tr th[data-col-id="quantity"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="quantity"]{min-width:142px !important;width:142px !important}
-html body #purchase-editor-view #pos-grid thead tr th[data-col-id="price"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="price"],html body #purchase-editor-view #pos-grid thead tr th[data-col-id="total"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="total"]{min-width:172px !important;width:172px !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="item"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="item"]{min-width:240px !important;width:auto !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="unit"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="unit"]{min-width:108px !important;width:112px !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="warehouse"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="warehouse"]{min-width:118px !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="available"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="available"]{min-width:82px !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="quantity"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="quantity"]{min-width:136px !important;width:136px !important}
+html body #purchase-editor-view #pos-grid thead tr th[data-col-id="price"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="price"],html body #purchase-editor-view #pos-grid thead tr th[data-col-id="total"],html body #purchase-editor-view #pos-grid tbody tr td[data-col-id="total"]{min-width:162px !important;width:162px !important}
 html body #purchase-editor-view #pay-credit-amount{flex:1.45 1 245px !important;min-width:230px !important;max-width:360px !important;width:auto !important;height:48px !important;font-weight:900 !important;font-family:'Outfit', 'Tajawal', sans-serif !important;text-align:center !important;padding:0 10px !important}
 html body #purchase-editor-view #hdr-date{min-width:118px !important;width:122px !important;padding:0 4px !important;text-align:center !important;font-size:14px !important}
 html body #purchase-editor-view #hdr-date::-webkit-datetime-edit,html body #purchase-editor-view #pay-credit-due-date::-webkit-datetime-edit{font-size:14px !important;font-weight:800 !important;font-family:'Outfit', 'Cairo', 'Tajawal', sans-serif !important}

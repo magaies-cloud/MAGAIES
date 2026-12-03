@@ -146,7 +146,13 @@ try {
             if (!$colVisible) {
                 echo "#pos-grid [data-col-id='" . $colId . "'] { display: none !important; }\n";
             } else {
-                $wStyle = ($colWidth !== 'auto') ? ("width: " . $colWidth . "; min-width: 0 !important; max-width: 100% !important;") : "width: auto; min-width: 140px;";
+                if ($colId === 'item' || $colId === 'col_item') {
+                    $wStyle = "width: " . (($colWidth !== 'auto') ? $colWidth : 'auto') . "; min-width: 240px !important;";
+                } elseif ($colId === 'unit' || $colId === 'col_unit') {
+                    $wStyle = "width: " . (($colWidth !== 'auto') ? $colWidth : '110px') . "; min-width: 104px !important;";
+                } else {
+                    $wStyle = ($colWidth !== 'auto') ? ("width: " . $colWidth . "; min-width: 0 !important; max-width: 100% !important;") : "width: auto; min-width: 100px;";
+                }
                 $flexJustify = ($colAlign === 'center') ? 'center' : (($colAlign === 'right') ? 'flex-start' : 'flex-end');
                 echo "#pos-grid [data-col-id='" . $colId . "'] { display: table-cell !important; " . $wStyle . " text-align: " . $colAlign . " !important; color: " . $colColor . " !important; font-size: " . $colSize . " !important; font-weight: " . $colWeight . " !important; }\n";
                 echo "#pos-grid th[data-col-id='" . $colId . "'] { color: #38bdf8 !important; font-weight: bold !important; text-align: center !important; font-size: " . $colSize . " !important; " . $wStyle . " }\n";

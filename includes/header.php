@@ -2222,14 +2222,14 @@ try {
             if (document.getElementById('market-broker-ticker-wrap')) return;
             if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') return;
             var renderItems = function(res) {
-                if (!res || !Array.isArray(res.items) || !res.items.length) return;
+                var listArr = (res && Array.isArray(res.items) && res.items.length) ? res.items : [{ type: 'offer', text: 'أرسل عرضك أو طلبك عبر واتساب البورصة ليصل للمالك ثم ينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
                 var dock = localStorage.getItem('magaiees_broker_dock_mode') === 'bottom' ? 'bottom' : 'top';
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
                     ? 'position:fixed;bottom:2px;left:6px;right:calc(var(--sb-collapsed, 62px) + 6px);z-index:9990;background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);'
                     : 'margin:4px auto;width:calc(100% - 28px);background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);';
-                var txt = res.items.slice(0, 8).map(function(it, idx){
+                var txt = listArr.slice(0, 8).map(function(it, idx){
                     var clr = (idx % 2 === 0) ? '#fb923c' : '#fde047';
                     var ageM = (it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90

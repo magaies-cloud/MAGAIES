@@ -104,7 +104,20 @@ $defaultPrefs = [
     'hiddenIds' => []
 ];
 $filePrefs = file_exists($prefsFile) ? (@json_decode(@file_get_contents($prefsFile), true) ?: []) : [];
-$savedPrefs = array_merge($defaultPrefs, $filePrefs);
+$dbPrefs = [];
+$dbPrefsKey = 'bourse_prefs' . $tenantSuffix;
+try {
+    if (!empty($pdoTmp)) {
+        $stP = $pdoTmp->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+        $stP->execute([$dbPrefsKey]);
+        $rawDbP = $stP->fetchColumn();
+        if (is_string($rawDbP) && $rawDbP !== '') {
+            $decDbP = @json_decode($rawDbP, true);
+            if (is_array($decDbP)) $dbPrefs = $decDbP;
+        }
+    }
+} catch (Throwable $eP) {}
+$savedPrefs = array_merge($defaultPrefs, $filePrefs, $dbPrefs);
 $blacklistFile = __DIR__ . '/../uploads/market_broker_blacklist' . $tenantSuffix . '.json';
 $blacklist = file_exists($blacklistFile) ? (@json_decode(@file_get_contents($blacklistFile), true) ?: ['senders' => [], 'items' => [], 'reports' => []]) : ['senders' => [], 'items' => [], 'reports' => []];
 if (!isset($blacklist['reports']) || !is_array($blacklist['reports'])) $blacklist['reports'] = [];
@@ -218,7 +231,21 @@ if ($action === 'save_prefs') {
     $inPrefs = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     if (is_array($inPrefs)) {
         $savedPrefs = array_merge($savedPrefs, $inPrefs);
-        @file_put_contents($prefsFile, json_encode($savedPrefs, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $jsonPrefs = json_encode($savedPrefs, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        @file_put_contents($prefsFile, $jsonPrefs);
+        try {
+            if (!empty($pdoTmp)) {
+                $stUp = $pdoTmp->prepare("INSERT INTO global_settings (tenant_id, setting_key, setting_value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+                $stUp->execute([$tid > 0 ? $tid : 1, $dbPrefsKey, $jsonPrefs]);
+            }
+        } catch (Throwable $eUp) {
+            try {
+                if (!empty($pdoTmp)) {
+                    $stUp2 = $pdoTmp->prepare("REPLACE INTO global_settings (setting_key, setting_value) VALUES (?, ?)");
+                    $stUp2->execute([$dbPrefsKey, $jsonPrefs]);
+                }
+            } catch (Throwable $eUp2) {}
+        }
     }
     echo json_encode(['success' => true, 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);
     exit;

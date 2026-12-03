@@ -64,7 +64,70 @@
         return (2 * hit) / (a.length + b.length - 2);
     }
 
+    function isPaymentAmountField(el) {
+        const meta = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '') + ' ' + (el.placeholder || '')).toLowerCase();
+        if (/qty|quantity|price|rate|t-transport|t-labor|tax-amt|discount|addition-amt|pay-credit-amount|subtotal|grand-total/.test(meta)) return false;
+        return /(pay-cash-amount|bt-amount-input|ch-amount-input|amount-local|amount-foreign|cash-amount|transfer-amount|cheque-amount|check-amount|voucher-amount|opening[-_]?bal|init[-_]?bal|credit[-_]?limit|max[-_]?credit|مبلغ\s*الكاش|مبلغ\s*التحويل|مبلغ\s*الشيك|الرصيد\s*الافتتاحي|حد\s*الائتمان)/.test(meta);
+    }
+
+    function isPaymentRefOrPhoneField(el) {
+        const meta = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '') + ' ' + (el.placeholder || '')).toLowerCase();
+        if (/sgov-bourse-wa|saas-mgv-wa|inv-number|serial|password|otp|pin|email/.test(meta)) return false;
+        return /(pay-cash-ref|bt-ref-input|ch-no-input|mobile-transfer-no|transfer[-_]?ref|transfer[-_]?no|cheque[-_]?no|check[-_]?no|ref[-_]?no|رقم\s*المرجع|رقم\s*التحويل|رقم\s*الشيك|واتساب|whatsapp|cust[-_]?phone|supp[-_]?phone|supplier[-_]?phone|customer[-_]?phone|phone|mobile|رقم\s*الهاتف|رقم\s*الجوال)/.test(meta);
+    }
+
+    function parseSpokenArabicAmount(raw) {
+        let s = String(raw || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/[,،]/g, '').trim();
+        if (!s) return '';
+        if (/^\d+(?:\.\d+)?$/.test(s)) return s;
+        const unitMap = { 'صفر':0,'واحد':1,'واحده':1,'اثنين':2,'اتنين':2,'اثنان':2,'ثلاثه':3,'تلاته':3,'اربعه':4,'خمسه':5,'سته':6,'سبعه':7,'ثمانيه':8,'تمانيه':8,'تسعه':9,'عشره':10,'احد عشر':11,'احداشر':11,'اثنا عشر':12,'اتناشر':12,'ثلاثه عشر':13,'تلاتاشر':13,'اربعه عشر':14,'اربعتاشر':14,'خمسه عشر':15,'خمستاشر':15,'سته عشر':16,'ستاشر':16,'سبعه عشر':17,'سبعتاشر':17,'ثمانيه عشر':18,'تمنتاشر':18,'تسعه عشر':19,'تسعتاشر':19,'عشرين':20,'عشرون':20,'ثلاثين':30,'تلاتين':30,'ثلاثون':30,'اربعين':40,'اربعون':40,'خمسين':50,'خمسون':50,'ستين':60,'ستون':60,'سبعين':70,'سبعون':70,'ثمانين':80,'تمانين':80,'ثمانون':80,'تسعين':90,'تسعون':90,'ميه':100,'مايه':100,'مئه':100,'مائه':100,'ميتين':200,'مائتين':200,'مئتين':200,'ثلاثمئه':300,'تلاتميه':300,'ثلاثمائه':300,'اربعمئه':400,'اربعميه':400,'اربعمائه':400,'خمسمئه':500,'خمسميه':500,'خمسمائه':500,'ستمئه':600,'ستميه':600,'ستمائه':600,'سبعمئه':700,'سبعميه':700,'سبعمائه':700,'ثمانمئه':800,'تمنميه':800,'ثمانمائه':800,'تسعمئه':900,'تسعميه':900,'تسعمائه':900 };
+        const norm = normAr(s).replace(/\bو(?=[\u0600-\u06FF\d])/g, ' ');
+        const words = norm.split(/\s+/).filter(Boolean);
+        let total = 0, current = 0, hasNum = false;
+        for (let i = 0; i < words.length; i++) {
+            const w = words[i];
+            if (/^\d+(?:\.\d+)?$/.test(w)) { current += parseFloat(w); hasNum = true; continue; }
+            if (w === 'مليون' || w === 'ملايين') { total += (current || 1) * 1000000; current = 0; hasNum = true; continue; }
+            if (w === 'مليونين') { total += 2000000; current = 0; hasNum = true; continue; }
+            if (w === 'الف' || w === 'الاف') { total += (current || 1) * 1000; current = 0; hasNum = true; continue; }
+            if (w === 'الفين' || w === 'الفان') { total += 2000; current = 0; hasNum = true; continue; }
+            if (w === 'مليار') { total += (current || 1) * 1000000000; current = 0; hasNum = true; continue; }
+            if (w === 'نص' || w === 'نصف') {
+                const next = words[i + 1] || '';
+                if (next === 'مليون') { total += 500000; i++; hasNum = true; continue; }
+                if (next === 'الف') { total += 500; i++; hasNum = true; continue; }
+                if (total >= 1000000 && current === 0) { total += 500000; hasNum = true; continue; }
+                if (total >= 1000 && current === 0) { total += 500; hasNum = true; continue; }
+                current += 0.5; hasNum = true; continue;
+            }
+            if (w === 'ربع') {
+                const next = words[i + 1] || '';
+                if (next === 'مليون') { total += 250000; i++; hasNum = true; continue; }
+                if (next === 'الف') { total += 250; i++; hasNum = true; continue; }
+                if (total >= 1000000 && current === 0) { total += 250000; hasNum = true; continue; }
+                if (total >= 1000 && current === 0) { total += 250; hasNum = true; continue; }
+                current += 0.25; hasNum = true; continue;
+            }
+            if (Object.prototype.hasOwnProperty.call(unitMap, w)) { current += unitMap[w]; hasNum = true; continue; }
+            if (i + 1 < words.length && Object.prototype.hasOwnProperty.call(unitMap, w + ' ' + words[i + 1])) { current += unitMap[w + ' ' + words[i + 1]]; i++; hasNum = true; continue; }
+        }
+        total += current;
+        if (hasNum && total >= 0) return String(Math.round(total * 100) / 100);
+        const fallback = s.replace(/[^0-9.]/g, '');
+        return fallback || '';
+    }
+
+    function parseSpokenRefDigits(raw) {
+        let s = String(raw || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+        const dMap = { 'صفر':'0','واحد':'1','اثنين':'2','اتنين':'2','اثنان':'2','ثلاثه':'3','تلاته':'3','اربعه':'4','خمسه':'5','سته':'6','سبعه':'7','ثمانيه':'8','تمانيه':'8','تسعه':'9' };
+        const norm = normAr(s).split(/\s+/).map(w => Object.prototype.hasOwnProperty.call(dMap, w) ? dMap[w] : w).join('');
+        const digits = norm.replace(/[^0-9a-zA-Z\-+]/g, '');
+        return digits || s.replace(/\s+/g, '').trim();
+    }
+
     function getFieldKind(el) {
+        if (isPaymentAmountField(el)) return 'pay_amount';
+        if (isPaymentRefOrPhoneField(el)) return 'pay_ref';
         const meta = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '') + ' ' + (el.placeholder || '')).toLowerCase();
         if (/description|note|memo|remark|بيان|ملاحظ|ملحوظ|تفاصيل|وصف|شرح/.test(meta)) return 'notes';
         if (/item|product|sku|صنف|أصناف|اصناف|بضاعة|منتج|مادة|باركود/.test(meta)) return 'item';
@@ -149,11 +212,28 @@
     //   e.g. DB has "مهدي محمد مكي عبد الكريم", user says "مهدي مكي عبد الكريم" -> returns "مهدي مكي عبد الكريم" (all match non-contiguously).
     //   e.g. DB has "محمد", NO "حسن", user says "محمد حسن" -> returns "محمد" ONLY.
     //   e.g. user talks aside "اليوم يوم عرفة" -> returns "" (rejected, nothing written!).
+    function isMasterDataEntryInput(el) {
+        if (/master-data\.php/i.test(location.pathname)) {
+            const hay = ((el.id || '') + ' ' + (el.className || '') + ' ' + (el.placeholder || '')).toLowerCase();
+            if (!/search|filter|بحث|فلتر/.test(hay)) return true;
+        }
+        return Boolean(el.closest('#add-customer-modal, #add-supplier-modal, #add-item-modal, #item-modal, #customer-modal, #supplier-modal, .master-entry-form'));
+    }
+
     function aiRefineLocal(el, spoken) {
         const kind = getFieldKind(el);
-        const clean = kind === 'notes' ? String(spoken || '').replace(/[.,،؛:?؟!]+$/g, '').trim() : cleanSpokenQuery(spoken);
-        if (!clean) return { query: '', matchedTokens: [], exactHit: false, rejected: false, freeText: kind === 'notes', candidates: [] };
-        if (kind === 'notes') return { query: clean, matchedTokens: [], exactHit: true, rejected: false, freeText: true, candidates: [] };
+        if (kind === 'pay_amount') {
+            const num = parseSpokenArabicAmount(spoken);
+            return { query: num, matchedTokens: [], exactHit: Boolean(num), rejected: !num, freeText: true, candidates: [] };
+        }
+        if (kind === 'pay_ref') {
+            const ref = parseSpokenRefDigits(spoken);
+            return { query: ref, matchedTokens: [], exactHit: Boolean(ref), rejected: !ref, freeText: true, candidates: [] };
+        }
+        const isFree = kind === 'notes' || isMasterDataEntryInput(el);
+        const clean = isFree ? String(spoken || '').replace(/[.,،؛:?؟!]+$/g, '').trim() : cleanSpokenQuery(spoken);
+        if (!clean) return { query: '', matchedTokens: [], exactHit: false, rejected: false, freeText: isFree, candidates: [] };
+        if (isFree) return { query: clean, matchedTokens: [], exactHit: true, rejected: false, freeText: true, candidates: [] };
 
         const candidates = collectCandidateNames(el);
         if (!candidates.length) {
@@ -298,17 +378,19 @@
 
     function isTargetField(el) {
         if (!el || el.tagName !== 'INPUT') return false;
-        const t = (el.type || 'text').toLowerCase();
-        if (!['text', 'search', ''].includes(t)) return false;
         if (el.readOnly || el.disabled || el.dataset.noVoiceMic === '1' || el.dataset.mgVoiceAttached === '1') return false;
         if (el.closest('form[action*="login"], .login-card, #loginForm')) return false;
+        const t = (el.type || 'text').toLowerCase();
+        if (isPaymentAmountField(el)) return ['text', 'number', 'tel', 'search', ''].includes(t);
+        if (isPaymentRefOrPhoneField(el)) return ['text', 'number', 'tel', 'search', ''].includes(t);
+        if (!['text', 'search', ''].includes(t)) return false;
         const id = (el.id || '').toLowerCase();
         const cls = (el.className || '').toLowerCase();
         const ph = (el.placeholder || '').toLowerCase();
         const name = (el.name || '').toLowerCase();
         const hay = id + ' ' + cls + ' ' + ph + ' ' + name;
-        if (/password|pass|pin|otp|email|date|time|rate|price|qty|quantity|amount|total|phone|mobile|whatsapp|color|hex|sgov-bourse-wa|saas-mgv-wa|inv-number|serial|code|ref/.test(id + ' ' + name)) return false;
-        return /(hdr-customer-search|hdr-description|quick-item-search|item-search-|customer|supplier|vendor|client|party|account|ledger|product|warehouse|safe|bank|treasury|cheque|check|drawer|beneficiary|journal|description|note|remark|search|filter|lookup|عميل|مورد|صنف|أصناف|اصناف|حساب|أستاذ|استاذ|مخزن|خزينة|خزنة|بنك|شيك|ساحب|مستفيد|ملاحظ|ملحوظ|بيان|ابحث عن|بحث عن|فلتر|تصفية)/.test(hay);
+        if (/password|pass|pin|otp|email|date|time|rate|price|qty|quantity|amount|total|color|hex|sgov-bourse-wa|saas-mgv-wa|inv-number|serial|code/.test(id + ' ' + name)) return false;
+        return /(hdr-customer-search|hdr-description|quick-item-search|item-search-|customer|supplier|vendor|client|party|account|ledger|product|category|unit|warehouse|safe|bank|treasury|cheque|check|drawer|beneficiary|journal|description|note|remark|search|filter|lookup|name|title|عميل|مورد|صنف|أصناف|اصناف|فئة|فئه|تصنيف|وحدة|وحده|وحدات|حساب|أستاذ|استاذ|مخزن|خزينة|خزنة|بنك|شيك|ساحب|مستفيد|ملاحظ|ملحوظ|بيان|ابحث عن|بحث عن|فلتر|تصفية|الاسم|اسم)/.test(hay);
     }
 
     function injectStyles() {
@@ -392,11 +474,12 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
             rec.lang = 'ar-SD';
             rec.interimResults = true;
             rec.continuous = false;
-            rec.maxAlternatives = 3;
+            rec.maxAlternatives = 5;
             activeRec = rec;
             activeBtn = btnEl;
             btnEl.classList.add('is-listening');
-            showPill(inputEl, '🎙️ تحدّث للفلترة في هذا الحقل...');
+            const fKind = getFieldKind(inputEl);
+            showPill(inputEl, fKind === 'pay_amount' ? '🎙️ اذكر المبلغ الآن...' : (fKind === 'pay_ref' ? '🎙️ اذكر الرقم الآن...' : '🎙️ تحدّث للإدخال/الفلترة في هذا الحقل...'));
 
             let finalTxt = '';
             rec.onresult = ev => {
@@ -625,13 +708,25 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();
 
+    window.MgVoiceAIGovernance = {
+        version: '2027.5',
+        autoUpgrade: true,
+        engine: (window.SpeechRecognition ? 'NativeSpeechAI' : (window.webkitSpeechRecognition ? 'WebKitSpeechAI' : 'Unsupported')),
+        cloudResolver: 'api/ai_voice_field_resolve.php',
+        capabilities: ['ar-SD', 'ar-SA', 'maxAlternatives:5', 'pay_amount_parser', 'pay_ref_digits', 'master_data_free_text', 'zero_jitter_lock'],
+        rescan: () => scanAllFields(document)
+    };
     window.MgVoiceFieldFilter = {
+        version: '2027.5',
         scan: scanAllFields,
         stop: stopActive,
         refine: aiRefineLocal,
         resolveCloud: aiRefineCloudGemini,
+        parseAmount: parseSpokenArabicAmount,
+        parseRef: parseSpokenRefDigits,
         highlight: highlightDropdownMatches,
         collectCandidates: collectCandidateNames,
+        governance: window.MgVoiceAIGovernance,
         MIC_SVG
     };
 })();
