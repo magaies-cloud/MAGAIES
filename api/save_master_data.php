@@ -14,7 +14,7 @@ if (!empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_I
 }
 $__masterHost = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '');
 $__isLocalMasterEnv = (strpos($__masterHost, 'elsajana.com') === false) && (strpos($__masterHost, 'localhost') !== false || strpos($__masterHost, '127.0.0.1') !== false || strpos($__masterHost, '192.168.') === 0 || (bool)stristr(PHP_OS, 'WIN'));
-if ($__isLocalMasterEnv && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && $__earlyType && !in_array($__earlyType, ['check_entity_usage', 'check_item_usage'], true)) {
+if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && $__isLocalMasterEnv && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && $__earlyType && !in_array($__earlyType, ['check_entity_usage', 'check_item_usage'], true)) {
     register_shutdown_function(function() use ($rawBodyMaster, &$tenant_id, $__earlyTid, &$pdo) {
         try {
             $fwdTid = (!empty($tenant_id) && (int)$tenant_id >= 1) ? (int)$tenant_id : (int)$__earlyTid;

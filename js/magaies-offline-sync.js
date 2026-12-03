@@ -93,7 +93,7 @@
                             (mDev ? decodeURIComponent(mDev[1]) : '') || '';
                 tenantId = (mTen ? decodeURIComponent(mTen[1]) : '') ||
                            localStorage.getItem('currentTenantId') ||
-                           localStorage.getItem('erp_tenant_id') || '12';
+                           localStorage.getItem('erp_tenant_id') || '';
             } catch (e) {}
             return {
                 device_code: this.getDeviceCode(),

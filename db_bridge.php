@@ -111,7 +111,9 @@ function getDBConnection() {
             }
         }
         
-        if (!$tenantId) {
+        $scriptNameBr = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        $isApiReqBr = (strpos($scriptNameBr, '/api/') !== false || basename($scriptNameBr) === 'api_index.php');
+        if (!$tenantId && (!$isApiReqBr || $isLocalOrCli)) {
             $sub = strtolower(trim((string)($_GET['tenant'] ?? $_GET['company'] ?? $_GET['sub'] ?? '')));
             if ($sub === '') {
                 $host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);

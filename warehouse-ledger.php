@@ -639,7 +639,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     if (!warehousesDb || warehousesDb.length === 0) {
                         try {
                             const tk = window.getTenantKey ? window.getTenantKey("erp_warehouses_v1") : "erp_warehouses_v1";
-                            const raw = localStorage.getItem(tk) || localStorage.getItem("erp_warehouses_v1");
+                            const raw = localStorage.getItem(tk);
                             if (raw) {
                                 const p = JSON.parse(raw);
                                 warehousesDb = Array.isArray(p) ? p : Object.values(p);

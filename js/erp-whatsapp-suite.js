@@ -602,14 +602,17 @@
             if (!list[idx].phone) list[idx].phone = cleanPh;
             try {
                 localStorage.setItem(tenantStorageKey, JSON.stringify(list));
-                localStorage.setItem(storageKey, JSON.stringify(list));
             } catch (e) {}
 
             try {
-                const tId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || '12';
+                const tId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || localStorage.getItem('currentTenantId') || '';
+                if (!tId) return;
+                const waTok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+                const waHdr = { 'Content-Type': 'application/json', 'X-Tenant-Id': String(tId) };
+                if (waTok) waHdr['Authorization'] = 'Bearer ' + waTok;
                 await fetch('api/save_master_data.php', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: waHdr,
                     body: JSON.stringify({
                         action: targetType === 'supplier' ? 'save_supplier' : 'save_customer',
                         tenant_id: tId,

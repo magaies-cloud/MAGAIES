@@ -528,10 +528,10 @@ onDBReady(() => {
             
             // Fallback to localStorage
             if (!Array.isArray(localReceipts) || localReceipts.length === 0) {
-                localReceipts = JSON.parse(localStorage.getItem(tkSR) || localStorage.getItem('erp_single_receipts_v1') || '[]');
+                localReceipts = JSON.parse(localStorage.getItem(tkSR) || '[]');
             }
             if (!Array.isArray(localPayments) || localPayments.length === 0) {
-                localPayments = window.getAllSinglePayments ? window.getAllSinglePayments() : JSON.parse(localStorage.getItem(tkSP) || localStorage.getItem('erp_single_payments_v1') || '[]');
+                localPayments = window.getAllSinglePayments ? window.getAllSinglePayments() : JSON.parse(localStorage.getItem(tkSP) || '[]');
             }
 
             if (!Array.isArray(localReceipts)) localReceipts = Object.values(localReceipts);

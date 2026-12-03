@@ -740,12 +740,12 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 cp = (await localforage.getItem(tkCP)) || [];
             }
 
-            if (!Array.isArray(sr) || sr.length === 0) sr = JSON.parse(localStorage.getItem(tkSR) || localStorage.getItem('erp_single_receipts_v1') || '[]');
-            if (!Array.isArray(br) || br.length === 0) br = JSON.parse(localStorage.getItem(tkBR) || localStorage.getItem('erp_receipts_v1') || '[]');
-            if (!Array.isArray(sp) || sp.length === 0) sp = JSON.parse(localStorage.getItem(tkSP) || localStorage.getItem('erp_single_payments_v1') || '[]');
-            if (!Array.isArray(bp) || bp.length === 0) bp = JSON.parse(localStorage.getItem(tkBP) || localStorage.getItem('erp_payments_v1') || '[]');
-            if (!Array.isArray(cr) || cr.length === 0) cr = JSON.parse(localStorage.getItem(tkCR) || localStorage.getItem('erp_comprehensive_receipts_v1') || '[]');
-            if (!Array.isArray(cp) || cp.length === 0) cp = JSON.parse(localStorage.getItem(tkCP) || localStorage.getItem('erp_comprehensive_payments_v1') || '[]');
+            if (!Array.isArray(sr) || sr.length === 0) sr = JSON.parse(localStorage.getItem(tkSR) || '[]');
+            if (!Array.isArray(br) || br.length === 0) br = JSON.parse(localStorage.getItem(tkBR) || '[]');
+            if (!Array.isArray(sp) || sp.length === 0) sp = JSON.parse(localStorage.getItem(tkSP) || '[]');
+            if (!Array.isArray(bp) || bp.length === 0) bp = JSON.parse(localStorage.getItem(tkBP) || '[]');
+            if (!Array.isArray(cr) || cr.length === 0) cr = JSON.parse(localStorage.getItem(tkCR) || '[]');
+            if (!Array.isArray(cp) || cp.length === 0) cp = JSON.parse(localStorage.getItem(tkCP) || '[]');
 
             sr = Array.isArray(sr) ? sr : Object.values(sr);
             br = Array.isArray(br) ? br : Object.values(br);
@@ -803,7 +803,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             let jvList = [];
             try {
                 if (typeof localforage !== 'undefined') jvList = (await localforage.getItem(tkJV)) || [];
-                if (!Array.isArray(jvList) || jvList.length === 0) jvList = JSON.parse(localStorage.getItem(tkJV) || localStorage.getItem('erp_journal_vouchers_v1') || '[]');
+                if (!Array.isArray(jvList) || jvList.length === 0) jvList = JSON.parse(localStorage.getItem(tkJV) || '[]');
                 if (!Array.isArray(jvList)) jvList = Object.values(jvList || {});
             } catch(e) { jvList = []; }
             jvList.forEach(x => {

@@ -408,21 +408,14 @@ function getCurrencyRates() {
 
 function readERPStore(key) {
     try {
-        let val = localStorage.getItem(key);
-        if (!val && window.getTenantKey) {
-            val = localStorage.getItem(window.getTenantKey(key));
+        const tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey(key) : key;
+        let val = localStorage.getItem(tk);
+        if (val === null && window.DB_STORE && window.DB_STORE[tk]) {
+            val = window.DB_STORE[tk];
         }
-        if (!val && window.DB_STORE) {
-            val = window.DB_STORE[key] || (window.getTenantKey ? window.DB_STORE[window.getTenantKey(key)] : null);
-        }
-        if (!val) {
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && (k === key || k.endsWith('_' + key))) {
-                    val = localStorage.getItem(k);
-                    if (val) break;
-                }
-            }
+        // Strictly NEVER scan other tenants' localStorage keys or leak unscoped legacy keys into a scoped tenant!
+        if (val === null && tk === key) {
+            val = localStorage.getItem(key) || (window.DB_STORE ? window.DB_STORE[key] : null);
         }
         if (typeof val === 'string') return JSON.parse(val);
         if (Array.isArray(val)) return val;
@@ -703,25 +696,19 @@ function loadData() {
 
     const getTK = window.getTenantKey || ((k) => k);
 
-    // Merge helper to read both tenant-prefixed and raw stores without data loss
+    // Strict Sovereign Tenant Isolation: read ONLY the active tenant's scoped store (zero cross-tenant bleed!)
     function loadMergedStore(baseKey) {
         const tk = getTK(baseKey);
         let list1 = [];
-        let list2 = [];
         try { list1 = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
-        try { list2 = JSON.parse(localStorage.getItem(baseKey) || '[]'); } catch(e){}
         if (!Array.isArray(list1)) list1 = Object.values(list1 || {});
-        if (!Array.isArray(list2)) list2 = Object.values(list2 || {});
-        
         const map = new Map();
-        const scoreRec = (r) => Math.abs(parseNum(r.openingBalance || r.opening_balance || r.openingDebit || r.openingCredit || r.balance || 0));
-        [...list2, ...list1].forEach(v => {
-            if (!v) return;
+        list1.forEach(v => {
+            if (!v || v.deleted || v.is_deleted) return;
             const key = String(v.id || v.accountNo || v.code || v.name || Math.random()).trim();
-            const prev = map.get(key);
-            if (!prev || scoreRec(v) >= scoreRec(prev)) map.set(key, Object.assign({}, prev || {}, v, (prev && scoreRec(v) === 0 && scoreRec(prev) > 0) ? { openingBalance: prev.openingBalance, openingDebit: prev.openingDebit, openingCredit: prev.openingCredit, balance: prev.balance } : {}));
+            map.set(key, v);
         });
-        return Array.from(map.values()).filter(v => v && !v.deleted && !v.is_deleted);
+        return Array.from(map.values());
     }
 
     ALL_PARTNERS = [];
@@ -830,7 +817,7 @@ function loadData() {
     let glTxns = Array.isArray(liveRebuiltTxns) ? liveRebuiltTxns : (Array.isArray(window._LAST_REBUILT_GL_TXNS) ? window._LAST_REBUILT_GL_TXNS : null);
     if (!glTxns) {
         try {
-            glTxns = JSON.parse(localStorage.getItem(getTK('erp_gl_v1')) || localStorage.getItem('erp_gl_v1') || '[]');
+            glTxns = JSON.parse(localStorage.getItem(getTK('erp_gl_v1')) || '[]');
         } catch(e) { glTxns = []; }
     }
     if (!Array.isArray(glTxns)) glTxns = Object.values(glTxns || {});
@@ -926,40 +913,42 @@ async function syncFreshMasterForBalances() {
     if (_syncingMasterBalances) return;
     _syncingMasterBalances = true;
     try {
-        const tId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || '12';
+        const uObj = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch(_) { return {}; } })();
+        const tId = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+        if (!tId) { _syncingMasterBalances = false; return; }
         if (typeof window.pullFromCloud === 'function') { try { await window.pullFromCloud(true); } catch (_) {} }
         else if (typeof window.pullFromServer === 'function') { try { await window.pullFromServer(true); } catch (_) {} }
         else if (typeof window.syncFromServer === 'function') { try { await window.syncFromServer(true); } catch (_) {} }
         /* Never call mirror_sync?action=pull_all here — it overwrote erp_gl_v1 with stale mirror snapshots and diverged from general-ledger.js! */
-        const res = await fetch('api/get_master_data.php?tenant_id=' + encodeURIComponent(tId) + '&_t=' + Date.now(), { cache: 'no-store' });
+        const tok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || localStorage.getItem('saas_token') || '';
+        const hdrs = { 'X-Tenant-Id': tId };
+        if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+        const res = await fetch('api/get_master_data.php?_t=' + Date.now(), { cache: 'no-store', headers: hdrs });
         const d = await res.json();
+        if (d && d.tenant_id && String(d.tenant_id) !== tId) { _syncingMasterBalances = false; return; }
         if (d && (d.status === 'success' || d.success !== false)) {
-            const getTK = window.getTenantKey || ((k) => k);
-            const mergeSave = (key, srvArr) => {
-                if (!Array.isArray(srvArr) || !srvArr.length) return;
+            const getTK = window.getTenantKey || ((k) => ('tenant_' + tId + '_' + k));
+            const replaceTenantStore = (key, srvArr) => {
+                if (!Array.isArray(srvArr)) return;
                 const tk = getTK(key);
-                let loc = []; try { loc = JSON.parse(localStorage.getItem(tk) || localStorage.getItem(key) || '[]'); } catch(e){}
-                const m = new Map();
-                (Array.isArray(loc) ? loc : []).forEach(x => { if (x && x.id) m.set(String(x.id), x); });
-                srvArr.forEach(x => { if (x && x.id) m.set(String(x.id), Object.assign({}, m.get(String(x.id)) || {}, x)); });
-                const merged = Array.from(m.values());
-                localStorage.setItem(key, JSON.stringify(merged));
-                if (tk !== key) localStorage.setItem(tk, JSON.stringify(merged));
+                const nextStr = JSON.stringify(srvArr);
+                if (localStorage.getItem(tk) !== nextStr) localStorage.setItem(tk, nextStr);
             };
-            mergeSave('erp_customers_v1', d.customers);
-            mergeSave('erp_suppliers_v1', d.suppliers);
-            mergeSave('erp_banks_v1', d.banks);
-            mergeSave('erp_safes_v1', d.safes);
+            replaceTenantStore('erp_customers_v1', d.customers);
+            replaceTenantStore('erp_suppliers_v1', d.suppliers);
+            replaceTenantStore('erp_banks_v1', d.banks);
+            replaceTenantStore('erp_safes_v1', d.safes);
+            replaceTenantStore('erp_accounts_v1', d.accounts);
             try {
-                const recRes = await fetch('api/inbound_receipts.php?action=list&tenant_id=' + encodeURIComponent(tId) + '&_t=' + Date.now(), { cache: 'no-store' });
+                const recRes = await fetch('api/inbound_receipts.php?action=list&_t=' + Date.now(), { cache: 'no-store', headers: hdrs });
                 const recData = await recRes.json();
                 if (recData && recData.success && Array.isArray(recData.data)) {
                     const rKey = getTK('erp_receipts_v1');
-                    let storedR = []; try { storedR = JSON.parse(localStorage.getItem(rKey) || localStorage.getItem('erp_receipts_v1') || '[]'); if (!Array.isArray(storedR)) storedR = Object.values(storedR || {}); } catch(_){}
+                    let storedR = []; try { storedR = JSON.parse(localStorage.getItem(rKey) || '[]'); if (!Array.isArray(storedR)) storedR = Object.values(storedR || {}); } catch(_){}
                     const activeSet = Array.isArray(recData.active_voucher_nos) ? new Set(recData.active_voucher_nos.map(v => String(v).trim())) : null;
                     if (activeSet) storedR = storedR.filter(v => v && !((v.source === 'whatsapp_inbound' || v.inboundReceiptId) && !activeSet.has(String(v.id || v.voucherNo || '').trim())));
                     const sysR = getSystemUsdRate() || 6000;
-                    const cList = JSON.parse(localStorage.getItem(getTK('erp_customers_v1')) || localStorage.getItem('erp_customers_v1') || '[]');
+                    const cList = JSON.parse(localStorage.getItem(getTK('erp_customers_v1')) || '[]');
                     recData.data.slice().reverse().forEach(r => {
                         if (!r || !r.voucher_no || (r.status !== 'verified' && r.status !== 'reconciled')) return;
                         const vNo = String(r.voucher_no).trim(), amt = parseFloat(r.amount || 0) || 0;
@@ -971,7 +960,7 @@ async function syncFreshMasterForBalances() {
                         if (exIdx > -1) { const ex = storedR[exIdx], exIt = ex.items && ex.items[0]; if ((exIt ? String(exIt.accountId || exIt.account || '').replace(/^cust-/, '') : '') === rawCid && Math.abs((parseFloat(ex.totalAmount || 0) || 0) - amt) < 0.01 && ex.isPosted !== false) return; storedR.splice(exIdx, 1); }
                         storedR.push({ id: vNo, voucherNo: vNo, type: 'receipt', source: 'whatsapp_inbound', isGrouped: true, mainAccount: 'bank-' + bId, toAccount: 'bank-' + bId, fromAccount: 'حسابات فرعية متعددة', date: String(r.created_at || new Date().toISOString()).substring(0, 10), time: String(r.created_at || '').substring(11, 16) || '00:00', totalAmount: amt, amountLocal: amt, foreignAmount: +(amt / sysR).toFixed(2), amountForeign: +(amt / sysR).toFixed(2), currency: r.currency || 'SDG', exchangeRate: 1, systemExchangeRate: sysR, paymentMethod: 'hybrid', inboundReceiptId: Number(r.id), isPosted: true, items: [{ account: rawCid ? ('cust-' + rawCid) : cNm, accountId: rawCid ? ('cust-' + rawCid) : cNm, accountName: cNm, amount: amt, paymentMethods: ['bank'], paymentMethod: 'bank', bankAmount: amt, bankId: bId, bankName: bNm, transferNo: r.transfer_no || '' }] });
                     });
-                    const rs = JSON.stringify(storedR); localStorage.setItem('erp_receipts_v1', rs); if (rKey !== 'erp_receipts_v1') localStorage.setItem(rKey, rs);
+                    localStorage.setItem(rKey, JSON.stringify(storedR));
                 }
             } catch (_) {}
             loadData();
@@ -1046,7 +1035,7 @@ function runReport(isAutoInit = false) {
             ALL_PARTNERS.forEach(p => { if (p && p.id && balByType[p.type]) balByType[p.type].set(String(p.id), p); });
             [['CUST','erp_customers_v1'],['SUPP','erp_suppliers_v1'],['BANK','erp_banks_v1'],['SAFE','erp_safes_v1'],['EXP','erp_accounts_v1']].forEach(([tp, key]) => {
                 const tk = getTK(key);
-                let arr = []; try { arr = JSON.parse(localStorage.getItem(tk) || localStorage.getItem(key) || '[]'); } catch(_){}
+                let arr = []; try { arr = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(_){}
                 if (!Array.isArray(arr) || !arr.length) return;
                 let changed = false;
                 arr.forEach(row => {
@@ -1060,7 +1049,7 @@ function runReport(isAutoInit = false) {
                         changed = true;
                     }
                 });
-                if (changed) { const s = JSON.stringify(arr); localStorage.setItem(key, s); if (tk !== key) localStorage.setItem(tk, s); }
+                if (changed) { localStorage.setItem(tk, JSON.stringify(arr)); }
             });
         } catch (_) {}
     }

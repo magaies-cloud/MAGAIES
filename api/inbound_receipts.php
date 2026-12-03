@@ -34,15 +34,19 @@ if ($method === 'POST') {
 
 global $GLOBAL_TENANT_ID;
 $__resolvedAuthTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $jsonData) : 0;
-$__explicitReqTid = !empty($_GET['tenant_id']) ? (int)$_GET['tenant_id']
-    : (!empty($_POST['tenant_id']) ? (int)$_POST['tenant_id']
-    : (!empty($jsonData['tenant_id']) ? (int)$jsonData['tenant_id'] : 0));
+$__reqHostInb = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+$__isLocInb = (PHP_SAPI === 'cli' || $__reqHostInb === '' || $__reqHostInb === 'localhost' || $__reqHostInb === '127.0.0.1');
+$__explicitReqTid = $__isLocInb
+    ? (!empty($_GET['tenant_id']) ? (int)$_GET['tenant_id']
+        : (!empty($_POST['tenant_id']) ? (int)$_POST['tenant_id']
+        : (!empty($jsonData['tenant_id']) ? (int)$jsonData['tenant_id'] : 0)))
+    : 0;
 if ($__resolvedAuthTid > 0) {
     $activeTenantId = (string)$__resolvedAuthTid;
-} elseif ($__explicitReqTid > 0) {
-    $activeTenantId = (string)$__explicitReqTid;
 } elseif (!empty($GLOBAL_TENANT_ID) && is_numeric($GLOBAL_TENANT_ID) && (int)$GLOBAL_TENANT_ID > 0) {
     $activeTenantId = (string)(int)$GLOBAL_TENANT_ID;
+} elseif ($__explicitReqTid > 0) {
+    $activeTenantId = (string)$__explicitReqTid;
 } else {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Unauthorized: Tenant context required'], JSON_UNESCAPED_UNICODE);
@@ -107,8 +111,8 @@ function isLocalInboundLaptopEnv() {
     return true;
 }
 
-// Mirror mutating inbound receipt actions (approvals, bank changes, policy settings) from Local Laptop to 24/7 Cloud Server (ONLY for Tenant 12)
-if ((int)$activeTenantId === 12 && isLocalInboundLaptopEnv() && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL'])) {
+// 🛡️ SOVEREIGN SANDBOX ISOLATION: Local XAMPP never mirrors to live cloud unless explicitly enabled via env
+if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && (int)$activeTenantId === 12 && isLocalInboundLaptopEnv() && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL'])) {
     $__cloudSyncActions = [
         'upload', 'save_inbound', 'assign_customer_by_code', 'assign_batch_by_code',
         'post_to_accounts', 'reconcile_receipt', 'approve_batch', 'change_target_bank', 'bulk_change_target_bank', 'unpost_to_pending',
@@ -159,7 +163,7 @@ if ((int)$activeTenantId === 12 && isLocalInboundLaptopEnv() && ($_SERVER['REQUE
  * into the Local Laptop's MySQL database and posts any verified receipts to local accounts.
  */
 function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
-    if ((int)$activeTenantId !== 12 || !isLocalInboundLaptopEnv() || !empty($_GET['no_cloud_pull'])) {
+    if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') !== '1' || (int)$activeTenantId !== 12 || !isLocalInboundLaptopEnv() || !empty($_GET['no_cloud_pull'])) {
         return;
     }
     // Throttle cloud polling to once every 8 seconds so local UI stays ultra-fast

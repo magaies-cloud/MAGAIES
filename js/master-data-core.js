@@ -2731,7 +2731,7 @@
             if (existingIdx === -1 && whatsapp && String(whatsapp).replace(/\D/g, '').length >= 8) {
                 (async () => {
                     try {
-                        const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || localStorage.getItem('erp_tenant_id') || 12;
+                        const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || localStorage.getItem('currentTenantId') || localStorage.getItem('erp_tenant_id') || '';
                         let compName = (window.SERVER_TENANT && window.SERVER_TENANT.name) || '';
                         try {
                             const st = JSON.parse(localStorage.getItem(typeof getTenantKey === 'function' ? getTenantKey('erp_settings_v1') : 'erp_settings_v1') || '{}');

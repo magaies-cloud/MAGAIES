@@ -166,7 +166,7 @@ if ($__isLocalMirrorEnv && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && e
             break;
         }
     }
-    if ($__shouldForward && (int)$tenantId === 12) {
+    if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && $__shouldForward && (int)$tenantId === 12) {
         register_shutdown_function(function() use ($action, $tenantId, $rawBodyString) {
             try {
                 if (function_exists('finishClientResponseEarly')) {

@@ -510,7 +510,7 @@ function resolveSlWarehouseKeeper(whIdOrName) {
     let allWh = getSlWarehouses();
     try {
         const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_warehouses_v1') : 'erp_warehouses_v1';
-        const tWh = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_warehouses_v1') || '[]');
+        const tWh = JSON.parse(localStorage.getItem(tk) || '[]');
         if (Array.isArray(tWh) && tWh.length) allWh = tWh;
     } catch (_) {}
     const found = allWh.find(w => w && (String(w.id) === q || String(w.name) === q));

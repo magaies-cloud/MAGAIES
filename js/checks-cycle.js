@@ -252,7 +252,7 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
 
         // 1. Update Bank Balance safely (use currentBalance + prevent double posting + reverse on bounce)
         const bKey = getTenantStorageKey('erp_banks_v1');
-        let banks = JSON.parse(localStorage.getItem(bKey) || localStorage.getItem('erp_banks_v1') || '[]');
+        let banks = JSON.parse(localStorage.getItem(bKey) || '[]');
         let targetBank = Array.isArray(banks) ? (banks.find(b => b && String(b.name || '').includes(check.bank)) || banks[0]) : null;
         if (targetBank && !check._voucherAlreadyPostedBank) {
             const baseDelta = check.type === 'incoming' ? amt : -amt;
@@ -277,7 +277,7 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
 
         // 2. Post Auto Journal Voucher into erp_journal_vouchers_v1
         const jvKey = getTenantStorageKey('erp_journal_vouchers_v1');
-        let jvs = JSON.parse(localStorage.getItem(jvKey) || localStorage.getItem('erp_journal_vouchers_v1') || '[]');
+        let jvs = JSON.parse(localStorage.getItem(jvKey) || '[]');
         if (!Array.isArray(jvs)) jvs = Object.values(jvs || {});
 
         let debitAcc = 'حساب البنك - ' + (check.bank || 'بنكك');

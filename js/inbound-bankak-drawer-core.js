@@ -13,10 +13,12 @@ window.InboundBankakManager = {
     currentReceiptForAlert: null,
 
     getActiveTenantId: function() {
-        return (window.SERVER_TENANT && window.SERVER_TENANT.id) 
-            || (JSON.parse(localStorage.getItem('user')||'{}').tenant_id) 
-            || (window.INBOUND_ACTIVE_TENANT || '12') 
-            || '12';
+        return String(
+            (window.SERVER_TENANT && window.SERVER_TENANT.id)
+            || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id)
+            || localStorage.getItem('currentTenantId')
+            || (window.INBOUND_ACTIVE_TENANT || '')
+        ).trim();
     },
 
     init: function() {
@@ -256,7 +258,7 @@ window.InboundBankakManager = {
         const rKey = getTenantKey('erp_receipts_v1');
         let storedReceipts = [];
         try {
-            storedReceipts = JSON.parse(localStorage.getItem(rKey) || localStorage.getItem('erp_receipts_v1') || '[]');
+            storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
             if (!Array.isArray(storedReceipts)) storedReceipts = [];
         } catch (e) { storedReceipts = []; }
 
@@ -283,7 +285,7 @@ window.InboundBankakManager = {
         const cKey = getTenantKey('erp_customers_v1');
         let custs = [];
         try {
-            custs = JSON.parse(localStorage.getItem(cKey) || localStorage.getItem('erp_customers_v1') || '[]');
+            custs = JSON.parse(localStorage.getItem(cKey) || '[]');
             if (!Array.isArray(custs)) custs = [];
         } catch (e) { custs = []; }
 
@@ -320,7 +322,7 @@ window.InboundBankakManager = {
         const bKey = getTenantKey('erp_banks_v1');
         let banks = [];
         try {
-            banks = JSON.parse(localStorage.getItem(bKey) || localStorage.getItem('erp_banks_v1') || '[]');
+            banks = JSON.parse(localStorage.getItem(bKey) || '[]');
             if (!Array.isArray(banks)) banks = [];
         } catch (e) { banks = []; }
 
@@ -472,7 +474,7 @@ window.InboundBankakManager = {
             const gKey = getTenantKey('erp_gl_v1');
             const activeSet = Array.isArray(activeVoucherNos) ? new Set(activeVoucherNos.map(v => String(v).trim())) : null;
 
-            let storedReceipts = JSON.parse(localStorage.getItem(rKey) || localStorage.getItem('erp_receipts_v1') || '[]');
+            let storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
             if (Array.isArray(storedReceipts)) {
                 const beforeLen = storedReceipts.length;
                 storedReceipts = storedReceipts.filter(v => {
@@ -491,7 +493,7 @@ window.InboundBankakManager = {
                 }
             }
 
-            let storedGl = JSON.parse(localStorage.getItem(gKey) || localStorage.getItem('erp_gl_v1') || '[]');
+            let storedGl = JSON.parse(localStorage.getItem(gKey) || '[]');
             if (Array.isArray(storedGl)) {
                 const beforeGlLen = storedGl.length;
                 storedGl = storedGl.filter(g => {
@@ -1521,7 +1523,7 @@ window.InboundBankakManager = {
         const cKey = getTenantKey('erp_customers_v1');
         let custs = [];
         try {
-            custs = JSON.parse(localStorage.getItem(cKey) || localStorage.getItem('erp_customers_v1') || '[]');
+            custs = JSON.parse(localStorage.getItem(cKey) || '[]');
             if (!Array.isArray(custs)) custs = [];
         } catch(e) { custs = []; }
 
@@ -1807,7 +1809,7 @@ window.InboundBankakManager = {
                 if (data.customer && data.customer.id) {
                     try {
                         const cKey = getTenantKey('erp_customers_v1');
-                        let custs = JSON.parse(localStorage.getItem(cKey) || localStorage.getItem('erp_customers_v1') || '[]');
+                        let custs = JSON.parse(localStorage.getItem(cKey) || '[]');
                         if (!Array.isArray(custs)) custs = [];
                         const idx = custs.findIndex(c => c && String(c.id) === String(data.customer.id));
                         if (idx > -1) custs[idx] = data.customer;

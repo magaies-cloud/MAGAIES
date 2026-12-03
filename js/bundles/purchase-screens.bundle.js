@@ -4114,7 +4114,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const getTK = window.getTenantKey || ((k) => k);
                 const tkSP = getTK('erp_single_payments_v1');
                 let localArr = [];
-                try { localArr = JSON.parse(localStorage.getItem(tkSP) || localStorage.getItem('erp_single_payments_v1') || '[]') || []; } catch (_) {}
+                try { localArr = JSON.parse(localStorage.getItem(tkSP) || '[]') || []; } catch (_) {}
                 const byId = new Map();
                 localArr.forEach(r => { if (r && (r.voucherNo || r.id)) byId.set(String(r.voucherNo || r.id), r); });
                 d.records.forEach(r => {

@@ -2778,7 +2778,8 @@ function buildCostCentersArray() {
     let localCC = [];
     try {
         const tKey = getTenantKey('erp_cost_centers_v1');
-        localCC = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem('erp_cost_centers_v1') || localStorage.getItem('erp_jobs_v1') || '[]');
+        const jKey = getTenantKey('erp_jobs_v1');
+        localCC = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(jKey) || '[]');
     } catch(e) { localCC = []; }
     if (!Array.isArray(localCC)) localCC = Object.values(localCC);
 
@@ -2884,7 +2885,7 @@ window.saveNewCostCenterQuick = async function(blockId, newName) {
     const getTenantKey = window.getTenantKey || ((k) => k);
     const tKey = getTenantKey('erp_cost_centers_v1');
     try {
-        let existing = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem('erp_cost_centers_v1') || '[]');
+        let existing = JSON.parse(localStorage.getItem(tKey) || '[]');
         if (!Array.isArray(existing)) existing = Object.values(existing);
         existing.push(newItem);
         localStorage.setItem(tKey, JSON.stringify(existing));
@@ -4063,7 +4064,7 @@ window.populateSafesDropdown = function(selectElement) {
     try {
         const getTenantKey = window.getTenantKey || ((k) => k);
         const tKey = getTenantKey('erp_safes_v1');
-        let safes = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem('erp_safes_v1') || '[]');
+        let safes = JSON.parse(localStorage.getItem(tKey) || '[]');
         if (!Array.isArray(safes)) safes = Object.values(safes);
         
         safes.forEach(safe => {
@@ -8663,7 +8664,7 @@ window.printVoucher = function() {
     } catch(e) {}
 
     let cfg = {};
-    try { cfg = JSON.parse(localStorage.getItem('tenant_' + tenantId + '_erp_settings_v1') || localStorage.getItem('erp_settings_v1') || '{}'); } catch(e) {}
+    try { cfg = JSON.parse(localStorage.getItem('tenant_' + tenantId + '_erp_settings_v1') || '{}'); } catch(e) {}
     const companyLogo = cfg.logoBase64 || '';
     const companyName = cfg.companyName || 'السيطرة (MAGAIEES)';
     const printDateTime = new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});

@@ -1565,7 +1565,7 @@
         try {
             const activeTenantId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user')||'{}').tenant_id) || '1';
             const tk = window.getTenantKey ? window.getTenantKey('erp_settings_v1') : ('tenant_' + activeTenantId + '_erp_settings_v1');
-            const sysCfg = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1') || '{}');
+            const sysCfg = JSON.parse(localStorage.getItem(tk) || '{}');
             fallbackCompany = (sysCfg.companyName || sysCfg.company_name || (window.SERVER_SETTINGS && window.SERVER_SETTINGS.companyName) || (window.SERVER_TENANT && window.SERVER_TENANT.company_name) || '').trim();
         } catch (e) {}
         const defaults = {

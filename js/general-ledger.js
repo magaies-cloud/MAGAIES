@@ -89,37 +89,33 @@ window.setDateMode = function(mode) {
 
 function buildAccountsList() {
     ALL_ACCOUNTS = [{ id: 'ALL', name: 'جميع الحسابات', icon: '📊', type: 'عام' }];
+    const getTK = window.getTenantKey || ((k) => k);
+    const _readScoped = (baseKey) => {
+        const tk = getTK(baseKey);
+        let a = [];
+        try { a = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
+        if (!Array.isArray(a)) a = Object.values(a || {});
+        return a.filter(x => x && !x.deleted && !x.is_deleted);
+    };
+    window.__glReadMergedMaster = _readScoped;
     
     try {
-        const accounts = (JSON.parse(localStorage.getItem('erp_accounts_v1')) || []).filter(x => !x.deleted);
+        const accounts = _readScoped('erp_accounts_v1');
         accounts.forEach(a => ALL_ACCOUNTS.push({ id: `exp-${a.id}`, name: a.name, icon: '📝', type: 'عام' }));
     } catch(e) { console.warn('Error loading accounts:', e); }
     
     try {
-        const safes = (JSON.parse(localStorage.getItem('erp_safes_v1')) || []).filter(x => !x.deleted);
+        const safes = _readScoped('erp_safes_v1');
         safes.forEach(s => ALL_ACCOUNTS.push({ id: `safe-${s.id}`, name: s.safeName || s.name, icon: '💰', type: 'صندوق' }));
     } catch(e) { console.warn('Error loading safes:', e); }
     
     try {
-        const banks = (JSON.parse(localStorage.getItem('erp_banks_v1')) || []).filter(x => !x.deleted);
+        const banks = _readScoped('erp_banks_v1');
         banks.forEach(b => ALL_ACCOUNTS.push({ id: `bank-${b.id}`, name: b.bankName || b.name, icon: '🏦', type: 'بنك' }));
     } catch(e) { console.warn('Error loading banks:', e); }
-    
-    const _readMergedMaster = (baseKey) => {
-        const getTK = window.getTenantKey || ((k) => k);
-        let a = [], b = [];
-        try { a = JSON.parse(localStorage.getItem(getTK(baseKey)) || '[]'); } catch(e){}
-        try { b = JSON.parse(localStorage.getItem(baseKey) || '[]'); } catch(e){}
-        if (!Array.isArray(a)) a = Object.values(a || {});
-        if (!Array.isArray(b)) b = Object.values(b || {});
-        const m = new Map();
-        [...a, ...b].forEach(x => { if (x && (x.id || x.name)) m.set(String(x.id || x.name).trim(), x); });
-        return Array.from(m.values()).filter(x => x && !x.deleted && !x.is_deleted);
-    };
-    window.__glReadMergedMaster = _readMergedMaster;
 
     try {
-        const custs = _readMergedMaster('erp_customers_v1');
+        const custs = _readScoped('erp_customers_v1');
         custs.forEach(c => ALL_ACCOUNTS.push({
             id: String(c.id).toLowerCase().startsWith('cust-') ? String(c.id) : `cust-${c.id}`,
             name: c.name,
@@ -133,7 +129,7 @@ function buildAccountsList() {
     } catch(e) { console.warn('Error loading customers:', e); }
 
     try {
-        const sups = _readMergedMaster('erp_suppliers_v1');
+        const sups = _readScoped('erp_suppliers_v1');
         sups.forEach(s => ALL_ACCOUNTS.push({
             id: String(s.id).toLowerCase().startsWith('supp-') ? String(s.id) : `supp-${s.id}`,
             name: s.name,
@@ -1087,7 +1083,7 @@ function collectAllTransactions() {
     const getTenantKey = window.getTenantKey || ((k) => k);
     let txns = [];
     try {
-        txns = JSON.parse(localStorage.getItem(getTenantKey('erp_gl_v1')) || localStorage.getItem('erp_gl_v1') || '[]');
+        txns = JSON.parse(localStorage.getItem(getTenantKey('erp_gl_v1')) || '[]');
     } catch(e) {
         txns = [];
     }
@@ -1131,7 +1127,9 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
     _isSyncingGLBackend = true;
     try {
         const getTenantKey = window.getTenantKey || ((k) => k);
-        const tId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user') || '{}').tenant_id) || '12';
+        const uObj = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch(_) { return {}; } })();
+        const tId = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+        if (!tId) { _isSyncingGLBackend = false; return; }
         let changed = false;
 
         // 0. Skip redundant cloud pull if synced within the last 45s so previous transactions open instantly
@@ -1141,18 +1139,21 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
             try { await window.pullFromCloud(true); } catch (e) {}
         }
 
-        // 1 & 2. Fetch fresh master data & verified receipts IN PARALLEL for instant speed
+        // 1 & 2. Fetch fresh master data & verified receipts IN PARALLEL with strict Bearer + X-Tenant-Id headers
+        const glTok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || localStorage.getItem('saas_token') || '';
+        const glHdrs = { 'X-Tenant-Id': tId };
+        if (glTok) glHdrs['Authorization'] = 'Bearer ' + glTok;
         const [masterRes, recRes] = await Promise.all([
-            fetch('api/get_master_data.php?tenant_id=' + encodeURIComponent(tId) + '&_t=' + Date.now()),
-            fetch('api/inbound_receipts.php?action=list&tenant_id=' + encodeURIComponent(tId) + '&_t=' + Date.now())
+            fetch('api/get_master_data.php?_t=' + Date.now(), { cache: 'no-store', headers: glHdrs }),
+            fetch('api/inbound_receipts.php?action=list&_t=' + Date.now(), { cache: 'no-store', headers: glHdrs })
         ]);
         const [masterData, recData] = await Promise.all([masterRes.json(), recRes.json()]);
+        if (masterData && masterData.tenant_id && String(masterData.tenant_id) !== tId) { _isSyncingGLBackend = false; return; }
         if (masterData && masterData.status === 'success') {
             if (Array.isArray(masterData.customers)) {
                 const newCustStr = JSON.stringify(masterData.customers);
                 if (localStorage.getItem(getTenantKey('erp_customers_v1')) !== newCustStr) {
                     localStorage.setItem(getTenantKey('erp_customers_v1'), newCustStr);
-                    localStorage.setItem('erp_customers_v1', newCustStr);
                     changed = true;
                 }
             }
@@ -1160,7 +1161,20 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
                 const newSuppStr = JSON.stringify(masterData.suppliers);
                 if (localStorage.getItem(getTenantKey('erp_suppliers_v1')) !== newSuppStr) {
                     localStorage.setItem(getTenantKey('erp_suppliers_v1'), newSuppStr);
-                    localStorage.setItem('erp_suppliers_v1', newSuppStr);
+                    changed = true;
+                }
+            }
+            if (Array.isArray(masterData.banks)) {
+                const newBankStr = JSON.stringify(masterData.banks);
+                if (localStorage.getItem(getTenantKey('erp_banks_v1')) !== newBankStr) {
+                    localStorage.setItem(getTenantKey('erp_banks_v1'), newBankStr);
+                    changed = true;
+                }
+            }
+            if (Array.isArray(masterData.safes)) {
+                const newSafeStr = JSON.stringify(masterData.safes);
+                if (localStorage.getItem(getTenantKey('erp_safes_v1')) !== newSafeStr) {
+                    localStorage.setItem(getTenantKey('erp_safes_v1'), newSafeStr);
                     changed = true;
                 }
             }
@@ -1170,7 +1184,7 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
             const rKey = getTenantKey('erp_receipts_v1');
             let storedReceipts = [];
             try {
-                storedReceipts = JSON.parse(localStorage.getItem(rKey) || localStorage.getItem('erp_receipts_v1') || '[]');
+                storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
                 if (!Array.isArray(storedReceipts)) storedReceipts = Object.values(storedReceipts || {});
             } catch (e) { storedReceipts = []; }
 
@@ -1526,9 +1540,10 @@ function getSelectedAccountDetails() {
     const acctId = document.getElementById('filter-account').value;
     if (!acctId || acctId === 'ALL') return null;
 
+    const getTK = window.getTenantKey || ((k) => k);
     if (acctId.startsWith('cust-')) {
         const realId = acctId.replace('cust-', '');
-        const custs = (JSON.parse(localStorage.getItem('erp_customers_v1')) || []).filter(x => !x.deleted);
+        const custs = (JSON.parse(localStorage.getItem(getTK('erp_customers_v1')) || '[]')).filter(x => !x.deleted);
         const customer = custs.find(c => String(c.id) === String(realId));
         if (customer) {
             return {
@@ -1541,7 +1556,7 @@ function getSelectedAccountDetails() {
         }
     } else if (acctId.startsWith('supp-')) {
         const realId = acctId.replace('supp-', '');
-        const sups = (JSON.parse(localStorage.getItem('erp_suppliers_v1')) || []).filter(x => !x.deleted);
+        const sups = (JSON.parse(localStorage.getItem(getTK('erp_suppliers_v1')) || '[]')).filter(x => !x.deleted);
         const supplier = sups.find(s => String(s.id) === String(realId));
         if (supplier) {
             return {

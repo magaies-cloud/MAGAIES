@@ -311,27 +311,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
     <script>
         function injectDummyData() {
-            const dummySales = [{
-                id: 'INV-1001', invoiceNo: 'INV-1001', date: new Date().toISOString().split('T')[0],
-                customerId: 'CUST-001', customerName: 'شركة الآفاق الحديثة',
-                totalAmount: 12500, paymentMethod: 'credit', paymentAccountId: '',
-                dueDate: '2026-07-15', description: 'مبيعات آجلة - توريد أجهزة مكتبية', isPosted: false,
-                items: [
-                    { itemName: 'حاسب آلي مكتبي', qty: 2, price: 4000, total: 8000 },
-                    { itemName: 'طابعة ليزر', qty: 3, price: 1500, total: 4500 }
-                ]
-            }];
-            const dummyPayment = [{
-                id: 'PAY-205', voucherNo: 'PAY-205', date: new Date().toISOString().split('T')[0],
-                toAccount: 'exp-rent', fromAccount: 'bank-002',
-                amountLocal: 4000, toStatement: 'دفع إيجار المقر بشيك', isPosted: false,
-                paymentMethod: 'cheque', dueDate: '2026-06-30',
-                description: 'سداد الإيجار الشهري عبر شيك بنكي'
-            }];
-            localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(dummySales));
-            localStorage.setItem('erp_single_payments_v1', JSON.stringify(dummyPayment));
-            if (window.showToast) window.showToast('تم حقن الفاتورة والسند التجريبي بنجاح!', 'success');
-            setTimeout(() => location.reload(), 600);
+            if (window.showToast) window.showToast('محظور بموجب دستور العزل السيادي: لا يُسمح بحقن بيانات تجريبية.', 'warning');
+            return;
         }
 
         /* محرك الدستور الأول (1 من 14) لشاشة ترحيل الحسابات */

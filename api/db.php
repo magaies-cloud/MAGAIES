@@ -246,14 +246,18 @@ if (!function_exists('resolveCurrentTenantId')) {
             return (int)$_SESSION['tenant_id'];
         }
 
-        // 3. فحص النطاق الفرعي (Subdomain) أو باراميتر ?tenant= أولاً قبل أي كوكيز قديمة لمنع تسرب شركة 12 إلى منشأة جديدة
-        if ($pdoConn) {
+        // 3. فحص النطاق الفرعي (Subdomain) أو باراميتر ?tenant= (يُمنع حل c.elsajana.com تلقائياً في مسارات الـ API دون توكن موثق)
+        $reqHostDb = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
+        $isLocalEnvDb = (PHP_SAPI === 'cli' || $reqHostDb === '' || $reqHostDb === 'localhost' || $reqHostDb === '127.0.0.1');
+        $scriptNameDb = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        $isApiEndpointDb = (strpos($scriptNameDb, '/api/') !== false || basename($scriptNameDb) === 'api_index.php');
+
+        if ($pdoConn && (!$isApiEndpointDb || $isLocalEnvDb)) {
             $subParam = strtolower(trim((string)($_GET['tenant'] ?? $_GET['company'] ?? $_GET['sub'] ?? '')));
             if ($subParam === '') {
-                $host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-                if (preg_match('/^([a-z0-9_-]+)\.elsajana\.com$/i', $host, $m)) {
+                if (preg_match('/^([a-z0-9_-]+)\.elsajana\.com$/i', $reqHostDb, $m)) {
                     $subParam = strtolower($m[1]);
-                } elseif (preg_match('/^([a-z0-9_-]+)\.localhost$/i', $host, $m)) {
+                } elseif (preg_match('/^([a-z0-9_-]+)\.localhost$/i', $reqHostDb, $m)) {
                     $subParam = strtolower($m[1]);
                 }
             }
@@ -269,19 +273,21 @@ if (!function_exists('resolveCurrentTenantId')) {
             }
         }
 
-        // 4. فحص المعاملات الصريحة أو الكوكيز كاحتياط أخير
-        $candidates = [
-            $_SERVER['HTTP_X_TENANT_ID'] ?? null,
-            is_array($inputData) ? ($inputData['tenant_id'] ?? null) : null,
-            $_GET['tenant_id'] ?? null,
-            $_POST['tenant_id'] ?? null,
-            $_COOKIE['currentTenantId'] ?? null,
-            $_COOKIE['mg_tenant_id'] ?? null,
-            $GLOBAL_TENANT_ID ?? null
-        ];
-        foreach ($candidates as $cand) {
-            if ($cand !== null && $cand !== '' && $cand !== 'default' && is_numeric($cand) && (int)$cand > 0) {
-                return (int)$cand;
+        // 4. فحص المعاملات الصريحة أو الكوكيز للبيئة المحلية فقط (حظر مطلق في الإنتاج لمنع تسرب أي شركة عبر ?tenant_id=)
+        if ($isLocalEnvDb) {
+            $candidates = [
+                $_SERVER['HTTP_X_TENANT_ID'] ?? null,
+                is_array($inputData) ? ($inputData['tenant_id'] ?? null) : null,
+                $_GET['tenant_id'] ?? null,
+                $_POST['tenant_id'] ?? null,
+                $_COOKIE['currentTenantId'] ?? null,
+                $_COOKIE['mg_tenant_id'] ?? null,
+                $GLOBAL_TENANT_ID ?? null
+            ];
+            foreach ($candidates as $cand) {
+                if ($cand !== null && $cand !== '' && $cand !== 'default' && is_numeric($cand) && (int)$cand > 0) {
+                    return (int)$cand;
+                }
             }
         }
 

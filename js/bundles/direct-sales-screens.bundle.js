@@ -2378,7 +2378,8 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
                 for (let i = 0; i < localStorage.length; i++) {
                     const sk = localStorage.key(i);
                     if (!sk) continue;
-                    if (keysList.some(k => sk === k || sk.endsWith('_' + k))) {
+                    const _curPref = (typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_x').replace(/erp_x$/, '') : '');
+                    if (keysList.some(k => (_curPref ? sk === (_curPref + k) : sk === k))) {
                         const raw = localStorage.getItem(sk);
                         if (raw) {
                             const parsed = JSON.parse(raw);

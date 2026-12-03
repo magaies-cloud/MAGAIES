@@ -274,9 +274,7 @@ JSON.parse = function(val) {
         try {
             const legacyLeakKeys = [
                 'company_logo_base64', 'erp_settings_backup', 'erp_rate_usd_backup', 'companyName',
-                'erp_suppliers_v1', 'erp_safes_v1', 'erp_banks_v1', 'erp_customers_v1',
-                'erp_users_v1', 'erp_items_v1', 'erp_receipts_v1', 'erp_payments_v1',
-                'erp_sales_invoices_v1', 'erp_purchase_invoices_v1', 'erp_settings_v1'
+                ...syncKeys
             ];
             legacyLeakKeys.forEach(k => {
                 if (originalGetItem.call(localStorage, k) !== null) {
@@ -1142,15 +1140,16 @@ JSON.parse = function(val) {
                         const _syncEntityStore = (baseKey, srvArr) => {
                             if (!Array.isArray(srvArr)) return;
                             const tKey = window.getTenantKey(baseKey);
-                            const existingStr = window.DB_STORE[tKey] || localGetItem(tKey) || localGetItem(baseKey) || '[]';
+                            const existingStr = window.DB_STORE[tKey] || localGetItem(tKey) || '[]';
                             const cleanSrv = srvArr.filter(x => x && !x.deleted);
                             const mergedStr = JSON.stringify(cleanSrv);
                             if (mergedStr === existingStr && window.DB_STORE[tKey] !== undefined) return;
                             _anyMdChanged = true;
                             window.DB_STORE[tKey] = mergedStr;
-                            window.DB_STORE[baseKey] = mergedStr;
                             localSetItem(tKey, mergedStr);
-                            localSetItem(baseKey, mergedStr);
+                            if (tKey !== baseKey) {
+                                try { delete window.DB_STORE[baseKey]; localRemoveItem(baseKey); } catch(_) {}
+                            }
                             if (typeof localforage !== 'undefined') localforage.setItem(tKey, mergedStr).catch(() => {});
                         };
                         _syncEntityStore('erp_customers_v1', _md.customers || []);
@@ -1195,10 +1194,13 @@ JSON.parse = function(val) {
     let isPushing = false;
     let pushQueue = false;
     let pushTimeout = null;
-    const DIRTY_KEYS_STORAGE_KEY = 'magaies_dirty_keys_v1';
+    const getDirtyStorageKey = () => getTenantPrefix() + 'magaies_dirty_keys_v1';
+    const DIRTY_KEYS_STORAGE_KEY = getDirtyStorageKey();
     let dirtyKeys = new Set();
     try {
-        const savedDirty = originalGetItem.call(localStorage, DIRTY_KEYS_STORAGE_KEY);
+        // Purge any legacy global unscoped dirty-keys marker so Tenant A outbox never leaks to Tenant B
+        originalRemoveItem.call(localStorage, 'magaies_dirty_keys_v1');
+        const savedDirty = originalGetItem.call(localStorage, getDirtyStorageKey());
         if (savedDirty) {
             const parsedDirty = JSON.parse(savedDirty);
             if (Array.isArray(parsedDirty)) {
@@ -1792,6 +1794,10 @@ JSON.parse = function(val) {
             }
 
             const prefix = getTenantPrefix();
+            if (!prefix || prefix === 'tenant_default_') {
+                resolve();
+                return;
+            }
             let payload = {};
             let hasData = false;
             
@@ -2081,31 +2087,12 @@ JSON.parse = function(val) {
                     console.warn("Cloud Sync Pull: using local offline cache.");
                 }
 
-                // Throttle remote cloud pull on localhost to once every 5 minutes with 6s timeout for weak internet
-                const lastCloudPullTs = parseInt(sessionStorage.getItem('last_remote_cloud_pull_ts') || '0', 10);
-                if (isLocal && navigator.onLine && (!currentTid || currentTid === '12') && (Date.now() - lastCloudPullTs > 300000)) {
-                    sessionStorage.setItem('last_remote_cloud_pull_ts', String(Date.now()));
-                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    const tId = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
-                    const cloudHeaders = Object.assign({}, getAuthHeaders(), {
-                        "Authorization": "Bearer offline_token_fallback",
-                        "X-Tenant-Id": "12",
-                        "X-Forwarded-From-Local": "1"
-                    });
-                    fetch('https://c.elsajana.com/api_index.php/sync/pull', { headers: cloudHeaders, signal: ctrl ? ctrl.signal : undefined })
-                        .then(rCloud => { if (tId) clearTimeout(tId); return rCloud.ok ? rCloud.json() : null; })
-                        .then(cloudData => {
-                            if (cloudData && cloudData.success && cloudData.data) {
-                                if (cloudData.tenant_id && String(cloudData.tenant_id) !== '12') return;
-                                const mergedNew = applySmartMergePayload(cloudData.data, true);
-                                if (mergedNew || dirtyKeys.size > 0) {
-                                    persistDirtyKeys();
-                                    pushToCloud();
-                                    window.dispatchEvent(new Event('cloudDataRestored'));
-                                }
-                            }
-                        })
-                        .catch(() => { if (tId) clearTimeout(tId); });
+                // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local dev never auto-pulls production data from c.elsajana.com
+                if (false && isLocal && navigator.onLine && (!currentTid || currentTid === '12')) {
+                    const ctrl = null, tId = null;
+                    const cloudHeaders = {};
+                    fetch('https://c.elsajana.com/api_index.php/sync/pull', { headers: cloudHeaders })
+                        .then(r => r.ok ? r.json() : null).catch(() => {});
                 }
             }).catch(err => {
                 console.warn("Cloud Sync Pull Deferred (Working Offline):", err);
@@ -3645,7 +3632,7 @@ document.addEventListener("DOMContentLoaded", function() {
         }).then(r => r.json()).then(data => {
             if (data && data.success && data.payload) {
                 const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
-                let str = localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1');
+                let str = localStorage.getItem(tk);
                 let s = {};
                 try { s = JSON.parse(str || '{}'); } catch(e){}
                 
@@ -3882,7 +3869,7 @@ window.openGlobalExchangeRateModal = function(callback) {
             window.SYSTEM_USD_RATE = newRate;
             window._cachedGlobalRate = newRate;
             const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
-            let str = localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1');
+            let str = localStorage.getItem(tk);
             let s = {};
             try { s = JSON.parse(str || '{}') || {}; } catch(e){}
             
@@ -3964,7 +3951,7 @@ window.openGlobalExchangeRateModal = function(callback) {
 
     // Load current settings
     const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
-    let str = localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1');
+    let str = localStorage.getItem(tk);
     let s = {};
     try { s = JSON.parse(str || '{}') || {}; } catch(e){}
     
@@ -4434,7 +4421,7 @@ window.getCurrencyOptionsHtml = function(selectedValue) {
     let settings = {};
     try {
         const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
-        const str = localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1');
+        const str = localStorage.getItem(tk);
         settings = JSON.parse(str || '{}');
     } catch(e) {}
     
@@ -5878,7 +5865,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             });
         };
         ingest(list1);
-        if (!hasTenantScope || rawTenant === null) ingest(list2);
+        if (!hasTenantScope) ingest(list2);
         return Array.from(map.values()).filter(v => v && !v.deleted);
     }
 
@@ -7586,7 +7573,8 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 });
                 netOpenDrMinusCr += (dr - cr);
             };
-            const rdM = (k) => { try { return (JSON.parse(localStorage.getItem(k) || '[]') || []).filter(x => x && !x.deleted); } catch(e) { return []; } };
+            const getOpTK = (typeof window.getTenantKey === 'function') ? window.getTenantKey : ((k) => k);
+            const rdM = (k) => { try { return (JSON.parse(localStorage.getItem(getOpTK(k)) || '[]') || []).filter(x => x && !x.deleted); } catch(e) { return []; } };
             rdM('erp_safes_v1').forEach(s => { const op = parseFloat(s.openingBalance ?? s.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('safe-' + s.id, s.safeName || s.name || 'خزينة', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
             rdM('erp_banks_v1').forEach(b => { const op = parseFloat(b.openingBalance ?? b.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('bank-' + b.id, b.bankName || b.name || 'بنك', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });
             rdM('erp_customers_v1').forEach(c => { const op = parseFloat(c.openingBalance ?? c.opening_balance ?? 0) || 0; if (Math.abs(op) > 0.005) addOpLine('cust-' + c.id, c.name || 'عميل', op > 0 ? op : 0, op < 0 ? Math.abs(op) : 0); });

@@ -238,7 +238,7 @@ $page_title = 'ميزان المراجعة'; ?>
                 try { window.rebuildGLFromAllTables(false); } catch (e) {}
             }
             const glKey = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_gl_v1') : 'erp_gl_v1';
-            const glEntries = (JSON.parse(localStorage.getItem(glKey) || localStorage.getItem('erp_gl_v1') || '[]') || []).filter(x => x && !x.deleted);
+            const glEntries = (JSON.parse(localStorage.getItem(glKey) || '[]') || []).filter(x => x && !x.deleted);
 
             const accounts = {};
             const readMaster = (k) => {

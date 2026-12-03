@@ -765,14 +765,11 @@ if ($resource === 'exchange-rate' && $method === 'GET') {
 // ---------------------------------------------------------
 if ($resource === 'tenant-exchange-rate') {
     $tenant_id = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo, $input) : 0;
-    if ($tenant_id <= 0) {
+    if ($tenant_id <= 0 && isLocalLaptopEnvironment()) {
         $tenant_id = (int)($_GET['tenant_id'] ?? 12);
     }
-    if ($tenant_id <= 0) {
-        $tenant_id = 12;
-    }
-    $tenantKey = 'tenant_rate_' . $tenant_id;
-    $tenantCrKey = 'tenant_' . $tenant_id . '_erp_currency_rates_v1';
+    $tenantKey = $tenant_id > 0 ? ('tenant_rate_' . $tenant_id) : '__none_rate__';
+    $tenantCrKey = $tenant_id > 0 ? ('tenant_' . $tenant_id . '_erp_currency_rates_v1') : '__none_cr__';
     if ($method === 'GET') {
         $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, ?, 'exchange_rate', 'erp_rate_usd')");
         $stmt->execute([$tenantKey, $tenantCrKey]);
@@ -2362,6 +2359,11 @@ if ($resource === 'sync') {
         if (!$input) {
             jsonResponse(['error' => 'بيانات JSON غير صالحة'], 400);
         }
+        // 🛡️ SOVEREIGN CROSS-TENANT PUSH FIREWALL: Reject push if browser X-Tenant-Id header disagrees with authenticated token tenant_id
+        $hdrPushTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? 0);
+        if ($hdrPushTid > 0 && (int)$tenant_id > 0 && $hdrPushTid !== (int)$tenant_id) {
+            jsonResponse(['success' => false, 'error' => 'تم حظر المزامنة: تعارض معرف المنشأة بين التوكن والمتصفح (عزل سيادي)'], 403);
+        }
 
         // ---------------------------------------------------------
         // STORAGE LIMIT ENFORCEMENT
@@ -2863,10 +2865,9 @@ if ($resource === 'sync') {
             }
             $pdo->commit();
 
-            // Mirror local laptop sync/push asynchronously in background to 24/7 Cloud Server (https://c.elsajana.com)
-            // ONLY for Tenant 12 (Company C) so local testing of other tenants never leaks to Company C's live server
+            // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local XAMPP data NEVER mirrors to live cloud unless explicitly opted in via env
             $cloudMirrored = false;
-            if ((int)$tenant_id === 12 && isLocalLaptopEnvironment() && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && !empty($rawInput)) {
+            if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && (int)$tenant_id === 12 && isLocalLaptopEnvironment() && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && !empty($rawInput)) {
                 $cloudMirrored = true;
                 register_shutdown_function(function() use ($rawInput, $token, $tenant_id) {
                     try {
