@@ -1070,9 +1070,10 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function collectAllTransactions(forceRebuild = false) {
-    // Cache live rebuilt GL for 15s (invalidated on data updates) to make opening/filtering instant
+    // Cache live rebuilt GL for 15s (strictly scoped per tenant & invalidated on data updates) to make opening/filtering instant
     const now = Date.now();
-    if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
+    const curTid = String((typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || (window.SERVER_TENANT && window.SERVER_TENANT.id) || '').trim();
+    if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && window._LAST_REBUILT_GL_TENANT === curTid && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
         return window._LAST_REBUILT_GL_TXNS;
     }
     if (typeof window.rebuildGLFromAllTables === 'function') {
@@ -1080,6 +1081,7 @@ function collectAllTransactions(forceRebuild = false) {
             const liveTxns = window.rebuildGLFromAllTables(false);
             if (Array.isArray(liveTxns)) {
                 window._LAST_REBUILT_GL_AT = now;
+                window._LAST_REBUILT_GL_TENANT = curTid;
                 return liveTxns;
             }
         } catch(e) {
@@ -1471,11 +1473,12 @@ if (window.APP_READY) {
 // Late IndexedDB hydration / cloud pull finished: rebuild with the COMPLETE transaction set (never stay on opening balance only)
 let _glDataUpdTimer = null;
 window.addEventListener('magaiesDataUpdated', () => {
+    window._LAST_REBUILT_GL_AT = 0;
     if (_glDataUpdTimer) clearTimeout(_glDataUpdTimer);
     _glDataUpdTimer = setTimeout(() => {
         try {
             if (typeof buildAccountsList === 'function') buildAccountsList();
-            ALL_TXNS = collectAllTransactions();
+            ALL_TXNS = collectAllTransactions(true);
             if (typeof runReport === 'function') runReport();
             if (typeof window.refreshPreviewLedgerLive === 'function') window.refreshPreviewLedgerLive();
         } catch (_) {}

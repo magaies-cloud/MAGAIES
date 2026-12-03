@@ -684,16 +684,18 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
 }
 
 function loadData(forceRebuild = false) {
-    // Reuse short-TTL cached rebuilt GL (15s) unless data updated, avoiding heavy sync rebuild on every filter/preset click
+    // Reuse short-TTL cached rebuilt GL (15s, strictly scoped to active tenant & invalidated on data update)
     let liveRebuiltTxns = null;
     if (typeof window.rebuildGLFromAllTables === 'function') {
         try {
             const now = Date.now();
-            if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
+            const curTid = String((typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || (window.SERVER_TENANT && window.SERVER_TENANT.id) || '').trim();
+            if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && window._LAST_REBUILT_GL_TENANT === curTid && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
                 liveRebuiltTxns = window._LAST_REBUILT_GL_TXNS;
             } else {
                 liveRebuiltTxns = window.rebuildGLFromAllTables(false);
                 window._LAST_REBUILT_GL_AT = now;
+                window._LAST_REBUILT_GL_TENANT = curTid;
             }
         } catch(e) {
             console.warn('[balances-report.js] Error in rebuildGLFromAllTables:', e);
@@ -999,13 +1001,14 @@ function autoInitBalancesReport(ev) {
         }
     }, 80);
 }
-window.addEventListener('storage', (e) => { if (e && e.key && /erp_(customers|suppliers|banks|safes|accounts|gl)_v1/.test(e.key)) { loadData(); runReport(true); } });
+window.addEventListener('storage', (e) => { if (e && e.key && /erp_(customers|suppliers|banks|safes|accounts|gl)_v1/.test(e.key)) { window._LAST_REBUILT_GL_AT = 0; loadData(true); runReport(true); } });
 window.addEventListener('focus', () => { loadData(); runReport(true); });
 // Late IndexedDB hydration / cloud pull finished: re-run with the COMPLETE transaction set (never stay on opening balance only)
 let _mbDataUpdTimer = null;
 window.addEventListener('magaiesDataUpdated', () => {
+    window._LAST_REBUILT_GL_AT = 0;
     if (_mbDataUpdTimer) clearTimeout(_mbDataUpdTimer);
-    _mbDataUpdTimer = setTimeout(() => { try { loadData(); runReport(true); } catch (_) {} }, 250);
+    _mbDataUpdTimer = setTimeout(() => { try { loadData(true); runReport(true); } catch (_) {} }, 250);
 });
 
 // Attach event listeners — the _reportHasRun guard ensures only the first successful one runs

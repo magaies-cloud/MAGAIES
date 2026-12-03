@@ -3565,6 +3565,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     if ($hasValidGeminiKey) {
         $ocrPayload = json_encode([
             'image' => $base64,
+            'tenant_id' => (int)($receipt['tenant_id'] ?? $activeTenantId ?? 0),
             'doc_hint' => 'transfer',
             'fraud_check' => (bool)$fraudCheck,
             'ocr_raw_lines' => $postOptions['ocr_raw_lines'] ?? null

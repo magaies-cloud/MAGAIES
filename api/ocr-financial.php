@@ -221,7 +221,13 @@ if (!function_exists('checkBankReferenceDuplicateInDB')) {
                 ['table' => 'payments',        'label' => 'سند صرف نقدي متعدد']
             ];
 
-            $curTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 1;
+            global $inputData, $GLOBAL_TENANT_ID;
+            $explicitTid = (int)($inputData['tenant_id'] ?? ($_REQUEST['tenant_id'] ?? ($_SERVER['HTTP_X_TENANT_ID'] ?? 0)));
+            $curTid = ($explicitTid > 0)
+                ? $explicitTid
+                : ((int)($GLOBAL_TENANT_ID ?? 0) > 0
+                    ? (int)$GLOBAL_TENANT_ID
+                    : (function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 1));
             $activeVouchers = [];
             foreach ($tables as $tInfo) {
                 $tbl = $tInfo['table'];
@@ -272,7 +278,7 @@ if (!function_exists('checkBankReferenceDuplicateInDB')) {
             // Also check verified/reconciled inbound_bank_receipts whose voucher is still active (strictly tenant-scoped)
             try {
                 global $GLOBAL_TENANT_ID;
-                $__ocrTid = (int)($GLOBAL_TENANT_ID ?? 0);
+                $__ocrTid = ($curTid > 0) ? (int)$curTid : (int)($GLOBAL_TENANT_ID ?? 0);
                 if ($__ocrTid > 0) {
                     $stmtIn = $pdo->prepare("SELECT id, transfer_no, customer_name, customer_phone, amount, voucher_no, status, created_at FROM inbound_bank_receipts WHERE tenant_id = ? AND status IN ('verified', 'reconciled', 'approved')");
                     $stmtIn->execute([(string)$__ocrTid]);

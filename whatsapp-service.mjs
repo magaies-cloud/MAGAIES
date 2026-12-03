@@ -1412,7 +1412,7 @@ class WhatsAppClient {
                                     const ores = await fetch(oep, {
                                         method: 'POST',
                                         headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ image: b64, doc_hint: 'transfer', fraud_check: false }),
+                                        body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
                                         signal: AbortSignal.timeout(18000)
                                     });
                                     if (ores.ok) {

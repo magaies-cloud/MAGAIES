@@ -1339,6 +1339,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         image: base64Data,
+                        tenant_id: (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '',
                         api_key: clientApiKey,
                         custom_guidelines: customGuidelines,
                         doc_hint: this.activeContext.docHint || 'auto',
