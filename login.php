@@ -2080,13 +2080,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 document.cookie = "magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax";
             }
 
-            // Only redirect to elsajana.com subdomain if currently hosted strictly on elsajana.com and SSL cert is active
+            // Only redirect to elsajana.com subdomain if NOT inside an installed PWA standalone app (cross-origin redirect forces Chrome Custom Tab X/URL/⋮ bar!)
+            const isStandalonePwa = (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: minimal-ui)').matches)) || window.navigator.standalone === true;
             const isElsajanaCloud = window.location.hostname.endsWith('elsajana.com');
             const fallbackSameOriginUrl = userSubdomain
                 ? (targetUrl + (targetUrl.includes('?') ? '&' : '?') + 'tenant=' + encodeURIComponent(userSubdomain))
                 : targetUrl;
             let subdomainTargetUrl = null;
-            if (isElsajanaCloud && userSubdomain && window.location.hostname !== userSubdomain + '.elsajana.com') {
+            if (!isStandalonePwa && isElsajanaCloud && userSubdomain && window.location.hostname !== userSubdomain + '.elsajana.com') {
                 const subdomainUrl = `https://${userSubdomain}.elsajana.com`;
                 if (token) {
                     subdomainTargetUrl = `${subdomainUrl}/login.php?sso_token=${encodeURIComponent(token)}&sso_user=${encodeURIComponent(userStr || '')}&redirect=${encodeURIComponent(targetUrl)}`;
