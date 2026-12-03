@@ -4645,9 +4645,8 @@
                 matrix.push([r.date, r.ref, r.desc, r.debit, r.credit, runningBal, r.currency || 'SDG']);
             });
         } else {
-            // Fallback: Rich, realistic chronological ledger statement
-            const synthesized = generateRealisticLedger(accName, category);
-            synthesized.forEach(row => matrix.push(row));
+            // 100% Zero-Leak Clean State: never synthesize fake demo ledger movements on empty accounts
+            matrix.push([new Date().toISOString().slice(0, 10), '-', 'لا توجد حركات مسجلة لهذا الحساب بعد', 0, 0, 0, 'SDG']);
         }
 
         processLoadedSheetData(matrix, side, `${accName} (دفتر الأستاذ).xlsx`);

@@ -434,10 +434,11 @@ function initSalesApp() {
         try {
             localWH = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
         } catch(e) { console.error(e); }
-        WAREHOUSES = (Array.isArray(localWH) && localWH.length > 0) ? localWH : [{ id:'w-main', name:'المخزن الرئيسي' }];
+        const _isT12 = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
+        WAREHOUSES = (Array.isArray(localWH) && localWH.length > 0) ? localWH : (_isT12 ? [{ id:'w-main', name:'المخزن الرئيسي' }] : []);
 
-        // Load real customer data from master-data
-        CUSTOMERS = [{ id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' }];
+        // Load real customer data from master-data (100% zero-leak empty on new tenants)
+        CUSTOMERS = _isT12 ? [{ id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' }] : [];
         let localCusts = [];
         try {
             localCusts = JSON.parse(localStorage.getItem('erp_customers_v1'));
