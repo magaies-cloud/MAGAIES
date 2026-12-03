@@ -225,8 +225,8 @@
     const s = document.createElement('style');
     s.id = 'mgShield2027Css';
     s.textContent = `
-      #mgDefenseShieldFab{position:fixed;bottom:70px;right:12px;z-index:9990;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:2px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;font-family:Cairo,Tajawal,sans-serif;font-size:11.5px;font-weight:900;box-shadow:0 8px 24px rgba(2,132,199,.45);cursor:pointer}
-      #mgDefenseShieldFab .sh-badge{min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
+      #mgDefenseShieldHdrBtn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:3px;height:32px;padding:0 7px;border-radius:10px;border:1.5px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;font-family:Cairo,Tajawal,sans-serif;font-size:11px;font-weight:900;cursor:pointer;flex-shrink:0}
+      #mgDefenseShieldHdrBtn .sh-badge{min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:9.5px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1px solid #fff}
       #mgDefenseShieldModal{position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.9);backdrop-filter:blur(8px);display:none;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif}
       #mgDefenseShieldModal.open{display:flex}
       .sh-sheet{width:100%;max-width:560px;height:95vh;background:#050b18;color:#f8fafc;border-radius:26px 26px 0 0;border-top:3px solid #38bdf8;display:flex;flex-direction:column;overflow:hidden}
@@ -275,16 +275,21 @@
     const p3 = all.filter(a => a.sev === 'P3').length;
     const health = Math.max(15, Math.min(100, 100 - (p0 * 14) - (p1 * 5) - (p2 * 2)));
 
-    // Update Floating Shield Button
-    let fab = document.getElementById('mgDefenseShieldFab');
-    if (!fab) {
-      fab = document.createElement('button');
-      fab.id = 'mgDefenseShieldFab';
-      fab.type = 'button';
-      fab.onclick = () => window.MgSovereignDefenseShield.open();
-      document.body.appendChild(fab);
+    // Remove any legacy floating FAB so it NEVER covers screen content; runs silently in background + sleek docked header badge only
+    document.getElementById('mgDefenseShieldFab')?.remove();
+    const hdrTarget = document.querySelector('#flagshipTopBar .flex.items-center.gap-1, #flagshipTopBar > div:last-child, header.app-main-header .flex:last-child');
+    if (hdrTarget) {
+      let btn = document.getElementById('mgDefenseShieldHdrBtn');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'mgDefenseShieldHdrBtn';
+        btn.type = 'button';
+        btn.title = 'الدرع السيادي (يعمل تلقائياً بالخلفية — اضغط للتفاصيل)';
+        btn.onclick = () => window.MgSovereignDefenseShield.open();
+        hdrTarget.appendChild(btn);
+      }
+      btn.innerHTML = `<span>🛡️</span>${(p0 + p1) > 0 ? `<span class="sh-badge" style="background:${p0 ? '#dc2626' : '#d97706'}">${p0 + p1}</span>` : ''}`;
     }
-    fab.innerHTML = `<span>🛡️ الدرع السيادي</span><span class="sh-badge" style="background:${p0 ? '#dc2626' : (p1 ? '#d97706' : '#059669')}">${p0 + p1}</span>`;
 
     let m = document.getElementById('mgDefenseShieldModal');
     if (!m) {

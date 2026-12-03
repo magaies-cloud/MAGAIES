@@ -18,37 +18,37 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 :root{--bg:#030712;--surf:#0f172a;--surf2:#1e293b;--bdr:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#10b981;--bw:1.6px}
 html[data-mode="light"]{--bg:#EEF3F9;--surf:#FFFFFF;--surf2:#F1F5F9;--bdr:#0F172A;--txt:#020617;--mut:#1E293B;--acc:#047857;--bw:3px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:Cairo,Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:800;padding-bottom:84px}
+html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:Cairo,Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:900;font-size:15px;padding-bottom:86px}
 .hdr{position:sticky;top:0;z-index:30;padding:12px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
-.brand{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:900;cursor:pointer}
-.brand img{width:28px;height:28px}
-.ic-btn{width:38px;height:38px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);color:var(--txt);font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:900;cursor:pointer}
+.brand img{width:30px;height:30px}
+.ic-btn{width:40px;height:40px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);color:var(--txt);font-size:17px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .wrap{padding:0 14px;display:grid;gap:14px;max-width:520px;margin:0 auto}
 /* Hero Fintech 3D Liquidity Card (Apple Wallet / Revolut School) */
 .hero-card{border-radius:26px;padding:18px;background:linear-gradient(135deg,#0f172a 0%,#064e3b 58%,#0284c7 100%);color:#fff;border:2.5px solid rgba(52,211,153,.55);box-shadow:0 14px 32px rgba(2,6,23,.45);display:grid;gap:12px;position:relative;overflow:hidden}
 html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#047857 100%);border:3px solid #020617}
-.hero-top{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;opacity:.9}
-.hero-amt{font-size:30px;font-weight:900;font-family:monospace;letter-spacing:-.5px;line-height:1.1}
-.hero-sub{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(0,0,0,.25);border-radius:16px;padding:9px;font-size:11px;text-align:center}
+.hero-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:900;opacity:.95}
+.hero-amt{font-size:32px;font-weight:900;font-family:monospace;letter-spacing:-.5px;line-height:1.1}
+.hero-sub{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(0,0,0,.25);border-radius:16px;padding:10px;font-size:12.5px;font-weight:900;text-align:center}
 /* 4 Circular Fintech Action Orbs */
 .orbs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
-.orb{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--txt);font-size:11.5px;font-weight:900;cursor:pointer;background:none;border:none}
-.orb-c{width:56px;height:56px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);display:flex;align-items:center;justify-content:center;font-size:23px;box-shadow:0 6px 14px rgba(0,0,0,.15)}
+.orb{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--txt);font-size:13px;font-weight:900;cursor:pointer;background:none;border:none}
+.orb-c{width:58px;height:58px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 6px 14px rgba(0,0,0,.15)}
 /* Swipeable Visual BI Cards */
 .hscroll{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .hscroll::-webkit-scrollbar{display:none}
-.v-card{min-width:265px;flex-shrink:0;background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:8px}
-.card{background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:10px}
-.tx-row{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:15px;background:var(--surf2);border:var(--bw) solid var(--bdr);font-size:12px}
+.v-card{min-width:265px;flex-shrink:0;background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:8px;font-size:13.5px;font-weight:900}
+.card{background:var(--surf);border:var(--bw) solid var(--bdr);border-radius:22px;padding:14px;display:grid;gap:10px;font-size:13.5px;font-weight:900}
+.tx-row{display:flex;justify-content:space-between;align-items:center;padding:11px;border-radius:15px;background:var(--surf2);border:var(--bw) solid var(--bdr);font-size:13.5px;font-weight:900}
 /* Floating Pill Bottom Dock */
-.dock{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:460px;height:60px;border-radius:999px;background:var(--surf);border:var(--bw) solid var(--bdr);box-shadow:0 12px 28px rgba(0,0,0,.38);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 8px;z-index:40}
-.dk-btn{border:none;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:900;cursor:pointer}
+.dock{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:460px;height:62px;border-radius:999px;background:var(--surf);border:var(--bw) solid var(--bdr);box-shadow:0 12px 28px rgba(0,0,0,.38);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 8px;z-index:40}
+.dk-btn{border:none;background:none;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:900;cursor:pointer}
 .dk-btn.active{color:var(--acc)}
-.dk-btn .i{font-size:19px}
+.dk-btn .i{font-size:20px}
 .switcher{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.82);display:none;align-items:flex-end;justify-content:center;padding:14px}
 .switcher.open{display:flex}
 .sw-box{width:100%;max-width:440px;background:var(--surf);border:var(--bw) solid var(--acc);border-radius:24px;padding:16px;display:grid;gap:10px}
-.sw-opt{padding:12px;border-radius:15px;border:var(--bw) solid var(--bdr);background:var(--surf2);color:var(--txt);text-decoration:none;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:900}
+.sw-opt{padding:12px;border-radius:15px;border:var(--bw) solid var(--bdr);background:var(--surf2);color:var(--txt);text-decoration:none;display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:900}
 </style>
 <script>(function(){var m=localStorage.getItem('mg_v4_mode')||(localStorage.getItem('ui_theme')==='light'?'light':'dark');document.documentElement.setAttribute('data-mode',m);})();</script>
 </head>

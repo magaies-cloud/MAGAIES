@@ -428,3 +428,16 @@ html[data-theme-mode="dark"] .op-btn > div { background: rgba(56, 189, 248, 0.22
 html[data-theme-mode="dark"] .op-btn > div i,
 html[data-theme-mode="dark"] .op-btn > div svg { color: #f8fafc !important; stroke: #f8fafc !important; }
 
+/* Unified Bold +1 Typography Across ALL Mobile Layouts (Classic, Zen Global, Sidebar Drawer, Bottom Dock) */
+html body { font-weight: 800 !important; }
+html body .op-btn span,
+html body .zen-card span,
+html body .zen-op-btn span,
+html body [id*="sidebar"] a,
+html body [id*="sidebar"] button,
+html body .sidebar-nav-item,
+html body .mobile-drawer-item { font-size: 13.5px !important; font-weight: 900 !important; line-height: 1.25 !important; }
+html body nav.app-bottom-nav .dock-tab-label { font-size: 11.5px !important; font-weight: 900 !important; }
+html body .text-\[9px\], html body .text-\[9\.5px\], html body .text-\[10px\] { font-size: 11.5px !important; font-weight: 800 !important; }
+html body .text-\[11px\], html body .text-xs { font-size: 13px !important; font-weight: 900 !important; }
+

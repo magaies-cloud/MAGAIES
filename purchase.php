@@ -1333,6 +1333,29 @@ try {
 
     <style>
         @keyframes ocrSpin { to { transform: rotate(360deg); } }
+        /* Pure Crisp White Text on Row-0 Financial Strip Capsules (الرصيد / المديونية / الشيكات / الحد / المتاح) in ALL Light & Dark Tones */
+        html #customer-financial-card .fin-metric-pill,
+        html #customer-financial-card .fin-metric-pill *,
+        html #customer-financial-card .fin-metric-pill .fin-lbl,
+        html #customer-financial-card .fin-metric-pill .fin-val,
+        html.light-theme #customer-financial-card .fin-metric-pill,
+        html.light-theme #customer-financial-card .fin-metric-pill *,
+        html.light-theme body #customer-financial-card #fin-wrap-ledger *,
+        html.light-theme body #customer-financial-card #fin-wrap-debt *,
+        html.light-theme body #customer-financial-card #fin-wrap-checks *,
+        html.light-theme body #customer-financial-card #fin-wrap-limit *,
+        html.light-theme body #customer-financial-card #fin-wrap-remaining *,
+        :root.light-theme body #customer-financial-card #fin-ledger,
+        :root.light-theme body #customer-financial-card #fin-total-debt,
+        :root.light-theme body #customer-financial-card #fin-checks,
+        :root.light-theme body #customer-financial-card #fin-credit-limit,
+        :root.light-theme body #customer-financial-card #fin-remaining {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            font-weight: 900 !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85) !important;
+            opacity: 1 !important;
+        }
     </style>
     
     <!-- Financial OCR Modal & Script -->
@@ -1362,13 +1385,7 @@ try {
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
-<!-- ══════════════════════════════════════════════════════════════════════════
-         PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW (#purchase-hub-view)
-         9 Tones + 3px Sculpted Borders + Crisp White Inputs + Dual Currency Toggle
-         ══════════════════════════════════════════════════════════════════════════ -->
-">
-
+<!-- PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW -->
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
-">
 </body>
 </html>
