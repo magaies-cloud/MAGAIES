@@ -10,9 +10,9 @@
       window.addEventListener('load',reveal);
       setTimeout(reveal,320);
       try{
-        if(!localStorage.getItem('saytara_sw_flush_v111')){
-          localStorage.setItem('saytara_sw_flush_v111','1');
-          if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k!=='saytara-sovereign-v2027-12-03-offline-v111')caches.delete(k);});}).catch(function(){});}
+        if(!localStorage.getItem('saytara_sw_flush_v112')){
+          localStorage.setItem('saytara_sw_flush_v112','1');
+          if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){if(k!=='saytara-sovereign-v2027-12-03-offline-v112')caches.delete(k);});}).catch(function(){});}
           if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});}).catch(function(){});}
         }
         var u=JSON.parse(localStorage.getItem('user')||'{}');

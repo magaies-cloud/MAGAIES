@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-03-offline-v111';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-03-offline-v112';
 const OFFLINE_PAGE_URL = './offline.html';
 
 // STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB) + clean offline screen.
@@ -198,8 +198,9 @@ async function getCleanOfflineResponse() {
                         return getCleanOfflineResponse();
                     }
                     try {
-                        const res = await fetchWithTimeout(request, 6000);
-                        if (res && (res.status >= 500 || res.status === 408 || res.status === 0)) {
+                        const res = await fetchWithTimeout(request, 15000);
+                        if (res && res.type === 'opaqueredirect') return res;
+                        if (res && res.type !== 'opaque' && (res.status >= 500 || res.status === 408)) {
                             return getCleanOfflineResponse();
                         }
                         return res;
@@ -212,19 +213,21 @@ async function getCleanOfflineResponse() {
         return;
     }
 
-    // 2. Navigation Requests: Network-first with clean offline cache/screen fallback (never show 5xx/garbled errors)
+    // 2. Navigation Requests: Network-first with clean offline cache/screen fallback (never trap 302 opaqueredirect as offline!)
     if (isNavigation && !url.searchParams.has('api') && !url.pathname.includes('/api/')) {
         event.respondWith(
             (async () => {
                 const isExplicitlyOffline = (self.navigator && self.navigator.onLine === false);
 
                 if (!isExplicitlyOffline) {
-                    const conn = self.navigator && self.navigator.connection;
-                    const isSlow2G = !!(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
-                    const navTimeout = isSlow2G ? 3000 : 5500;
+                    const navTimeout = 15000;
                     const freshResponse = await fetchWithTimeout(request, navTimeout)
                         .then((networkResponse) => {
-                            if (!networkResponse || networkResponse.status >= 500 || networkResponse.status === 408 || networkResponse.status === 0) {
+                            if (!networkResponse) return null;
+                            if (networkResponse.type === 'opaqueredirect' || networkResponse.type === 'opaque') {
+                                return networkResponse;
+                            }
+                            if (networkResponse.status >= 500 || networkResponse.status === 408) {
                                 return null;
                             }
                             if (isValidCacheableResponse(networkResponse, true)) {

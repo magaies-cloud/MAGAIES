@@ -67,7 +67,8 @@ p.desc{font-size:14.5px;line-height:1.85;color:var(--sub);margin-bottom:24px;fon
           btxt.textContent='عاد الاتصال بالإنترنت';
           msg.style.color='#34d399';
           msg.textContent='تم استعادة الاتصال — جاري فتح النظام الآن...';
-          setTimeout(function(){location.reload();},350);
+          try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});}).catch(function(){});}catch(e){}
+          setTimeout(function(){location.reload();},450);
         }else{throw new Error('offline');}
       })
       .catch(function(){
