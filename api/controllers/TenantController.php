@@ -109,8 +109,11 @@ class TenantController {
                 $params[':search'] = '%' . $search . '%';
             }
             
+            $activityFilter = null;
             if ($status !== 'all') {
-                if ($status === 'expiring') {
+                if (in_array($status, ['active_live', 'moderate', 'stagnant'], true)) {
+                    $activityFilter = $status;
+                } elseif ($status === 'expiring') {
                     // Expires within 7 days and not already expired
                     $whereConditions[] = "t.valid_until IS NOT NULL AND t.valid_until > NOW() AND t.valid_until <= DATE_ADD(NOW(), INTERVAL 7 DAY)";
                 } elseif ($status === 'expired') {
@@ -157,11 +160,65 @@ class TenantController {
                 $sizes = [];
             }
             
-            foreach ($tenants as &$tenant) {
-                $tenant['storage_used'] = isset($sizes[$tenant['id']]) ? (int)$sizes[$tenant['id']] : 0;
+            // Compute latest activity timestamp & operational movements count per tenant (Active vs Stagnant report)
+            $actTables = ['sales_invoices', 'purchase_invoices', 'gl_entries', 'single_receipts', 'single_payments', 'journal_vouchers'];
+            $actMap = [];
+            foreach ($actTables as $at) {
+                try {
+                    $stA = $this->pdo->query("SELECT tenant_id, COUNT(*) AS cnt, MAX(GREATEST(IFNULL(created_at,'1970-01-01'), IFNULL(updated_at,'1970-01-01'))) AS last_ts FROM `$at` WHERE IFNULL(is_deleted,0)=0 GROUP BY tenant_id");
+                    foreach ($stA->fetchAll(PDO::FETCH_ASSOC) as $ar) {
+                        $atid = (int)$ar['tenant_id'];
+                        if (!isset($actMap[$atid])) $actMap[$atid] = ['ops' => 0, 'last_ts' => null];
+                        $actMap[$atid]['ops'] += (int)$ar['cnt'];
+                        if (!empty($ar['last_ts']) && $ar['last_ts'] !== '1970-01-01' && (!$actMap[$atid]['last_ts'] || $ar['last_ts'] > $actMap[$atid]['last_ts'])) {
+                            $actMap[$atid]['last_ts'] = $ar['last_ts'];
+                        }
+                    }
+                } catch (Throwable $eAct) {}
             }
-            
-            jsonResponse(['success' => true, 'total' => (int)$totalCount, 'data' => $tenants]);
+            try {
+                $stU = $this->pdo->query("SELECT tenant_id, MAX(last_active) AS last_u FROM users WHERE last_active IS NOT NULL GROUP BY tenant_id");
+                foreach ($stU->fetchAll(PDO::FETCH_ASSOC) as $ur) {
+                    $utid = (int)$ur['tenant_id'];
+                    if (!isset($actMap[$utid])) $actMap[$utid] = ['ops' => 0, 'last_ts' => null];
+                    if (!empty($ur['last_u']) && (!$actMap[$utid]['last_ts'] || $ur['last_u'] > $actMap[$utid]['last_ts'])) {
+                        $actMap[$utid]['last_ts'] = $ur['last_u'];
+                    }
+                }
+            } catch (Throwable $eU) {}
+
+            $nowTs = time();
+            $actSummary = ['active_live' => 0, 'moderate' => 0, 'stagnant' => 0];
+            foreach ($tenants as &$tenant) {
+                $tidInt = (int)$tenant['id'];
+                $tenant['storage_used'] = isset($sizes[$tidInt]) ? (int)$sizes[$tidInt] : 0;
+                $ops = $actMap[$tidInt]['ops'] ?? 0;
+                $lastOp = $actMap[$tidInt]['last_ts'] ?? null;
+                $lastLogin = !empty($tenant['last_login_at']) ? $tenant['last_login_at'] : null;
+                $lastAny = $lastLogin;
+                if ($lastOp && (!$lastAny || $lastOp > $lastAny)) $lastAny = $lastOp;
+                $tenant['ops_count'] = $ops;
+                $tenant['last_activity_at'] = $lastAny;
+                $daysIdle = $lastAny ? (int)floor(max(0, $nowTs - strtotime($lastAny)) / 86400) : 9999;
+                $tenant['days_idle'] = $daysIdle;
+                if ($lastAny && $daysIdle <= 7) {
+                    $tier = 'active_live';
+                } elseif ($lastAny && $daysIdle <= 30) {
+                    $tier = 'moderate';
+                } else {
+                    $tier = 'stagnant';
+                }
+                $tenant['activity_tier'] = $tier;
+                $actSummary[$tier]++;
+            }
+            unset($tenant);
+
+            if ($activityFilter !== null) {
+                $tenants = array_values(array_filter($tenants, fn($x) => ($x['activity_tier'] ?? 'stagnant') === $activityFilter));
+                $totalCount = count($tenants);
+            }
+
+            jsonResponse(['success' => true, 'total' => (int)$totalCount, 'activity_summary' => $actSummary, 'data' => $tenants]);
         }
         
         if ($method === 'POST' && $action === 'tenants' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'update') {

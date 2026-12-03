@@ -219,9 +219,24 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
         @keyframes scrollTicker { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
         @keyframes gradientMove { 0% { background-position: 0% center; } 100% { background-position: 200% center; } }
 
-        table { width: 100%; border-collapse: collapse; white-space: nowrap; }
-        th, td { padding: 14px 16px; text-align: right; border-bottom: 1px solid var(--glass-border); }
-        th { color: var(--text-secondary); font-size: 0.9rem; background: rgba(0,0,0,0.2); }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 0.84rem; }
+        th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--glass-border); }
+        th { color: var(--text-secondary); font-size: 0.8rem; font-weight: 800; background: rgba(0,0,0,0.28); }
+        /* Global Compact Scaling for ALL SaaS Screens (fits full tables & names without horizontal cutoff) */
+        @media (min-width: 1024px) {
+            body.saas-zoom-75 #dashboard { zoom: 0.75; }
+            body.saas-zoom-85 #dashboard { zoom: 0.85; }
+            body.saas-zoom-92 #dashboard { zoom: 0.92; }
+            body.saas-zoom-100 #dashboard { zoom: 1; }
+            #dashboard .dash-main, #dashboard.dash-main { margin-right: 68px; width: calc(100% - 68px); max-width: none; padding: 10px 14px 20px 14px; }
+        }
+        .saas-zoom-bar { display:inline-flex; align-items:center; gap:3px; padding:3px 6px; border-radius:9px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); }
+        .saas-zoom-btn { border:none; background:transparent; color:#cbd5e1; font-size:0.74rem; font-weight:800; padding:3px 7px; border-radius:6px; cursor:pointer; }
+        .saas-zoom-btn.active { background:#f59e0b; color:#050505 !important; }
+        .saas-act-strip { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; align-items:center; }
+        .saas-act-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:10px; font-size:0.8rem; font-weight:900; cursor:pointer; border:1.5px solid transparent; transition:opacity .12s; }
+        .saas-act-pill:hover { opacity:0.9; }
+        .saas-col-hidden { display:none !important; }
         .table-responsive { width: 100%; overflow-x: auto; border-radius: 12px; border: 1px solid var(--glass-border); }
         .badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; display: inline-block; }
         .badge-active { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
@@ -733,6 +748,13 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     <span id="wa-status-indicator" style="width:10px; height:10px; border-radius:50%; background:#ef4444; display:inline-block; box-shadow:0 0 8px #ef4444;"></span>
                     <span id="wa-status-text" style="font-weight:bold;">خادم الواتساب: فحص...</span>
                 </div>
+                <div class="saas-zoom-bar" title="تكبير/تصغير كافة شاشات SaaS">
+                    <span style="font-size:0.74rem;color:#fbbf24;font-weight:900;padding:0 3px;">🔍</span>
+                    <button type="button" class="saas-zoom-btn" data-zoom="75" onclick="setSaasZoom('75')">75%</button>
+                    <button type="button" class="saas-zoom-btn active" data-zoom="85" onclick="setSaasZoom('85')">85%</button>
+                    <button type="button" class="saas-zoom-btn" data-zoom="92" onclick="setSaasZoom('92')">92%</button>
+                    <button type="button" class="saas-zoom-btn" data-zoom="100" onclick="setSaasZoom('100')">100%</button>
+                </div>
                 <div class="islamic-ticker-container">
                     <div class="islamic-ticker">
                         سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ 🌸 أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ 🌸 اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ
@@ -988,38 +1010,51 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
             <!-- LIST VIEW -->
             <div id="tenants-list-view">
                 <div class="glass-panel">
-                    <div class="flex-between" style="margin-bottom: 20px;">
-                        <h3>سجل المشتركين</h3>
-                        <div style="display:flex; gap:10px;">
-                            <button class="btn-outline" onclick="exportTenantsToCSV()" style="border-color:var(--primary-accent); color:var(--primary-accent); padding: 10px 20px;">📥 تصدير الإكسل</button>
-                            <input type="text" id="tenant-search" placeholder="بحث ذكي (الشركة، النطاق، المالك، المستخدم، الباقة...)" style="padding: 10px; border-radius: 8px; background: rgba(0,0,0,0.3); color:#fff; border: 1px solid var(--glass-border); width: 350px;" onkeyup="filterTenants()">
-                            <select id="tenant-filter-status" style="padding: 10px; border-radius: 8px; background: rgba(0,0,0,0.3); color:#fff; border: 1px solid var(--glass-border);" onchange="filterTenants()">
+                    <div class="flex-between" style="margin-bottom: 12px; flex-wrap:wrap; gap:10px;">
+                        <h3 style="margin:0;">سجل المشتركين وتقرير النشاط والركود</h3>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" class="btn-outline" onclick="openTenantsColModal()" style="border-color:#38bdf8; color:#38bdf8; padding: 8px 14px; font-weight:900;">⚙️ تخصيص الأعمدة</button>
+                            <button class="btn-outline" onclick="exportTenantsToCSV()" style="border-color:var(--primary-accent); color:var(--primary-accent); padding: 8px 14px;">📥 تصدير الإكسل</button>
+                            <input type="text" id="tenant-search" placeholder="بحث ذكي (الشركة، النطاق، المالك، المستخدم...)" style="padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,0.3); color:#fff; border: 1px solid var(--glass-border); width: 260px;" onkeyup="filterTenants()">
+                            <select id="tenant-filter-status" style="padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,0.3); color:#fff; border: 1px solid var(--glass-border);" onchange="filterTenants()">
                                 <option value="all">الكل</option>
-                                <option value="active">نشط</option>
-                                <option value="pending">قيد المراجعة</option>
-                                <option value="suspended">موقوف</option>
+                                <option value="active_live">🟢 الشركات النشطة والمتحركة (آخر 7 أيام)</option>
+                                <option value="moderate">🟡 نشاط متوسط (8-30 يوماً)</option>
+                                <option value="stagnant">🔴 الشركات الراكدة (+30 يوماً / بلا دخول)</option>
+                                <option value="active">حالة: نشط</option>
+                                <option value="pending">حالة: قيد المراجعة</option>
+                                <option value="suspended">حالة: موقوف</option>
                                 <option value="expiring">ينتهي قريباً (أقل من 7 أيام)</option>
                                 <option value="expired">منتهي الصلاحية</option>
                             </select>
                         </div>
                     </div>
+                    <div id="saas-activity-strip" class="saas-act-strip">
+                        <button type="button" class="saas-act-pill" onclick="quickFilterActivity('all')" style="background:rgba(148,163,184,0.14);border-color:#94a3b8;color:#f1f5f9;">🏢 الكل: <span id="act-cnt-all">0</span></button>
+                        <button type="button" class="saas-act-pill" onclick="quickFilterActivity('active_live')" style="background:rgba(16,185,129,0.16);border-color:#10b981;color:#6ee7b7;">🟢 نشطة ومتحركة: <span id="act-cnt-live">0</span></button>
+                        <button type="button" class="saas-act-pill" onclick="quickFilterActivity('moderate')" style="background:rgba(245,158,11,0.16);border-color:#f59e0b;color:#fde68a;">🟡 نشاط متوسط: <span id="act-cnt-mod">0</span></button>
+                        <button type="button" class="saas-act-pill" onclick="quickFilterActivity('stagnant')" style="background:rgba(239,68,68,0.16);border-color:#ef4444;color:#fca5a5;">🔴 شركات راكدة: <span id="act-cnt-stag">0</span></button>
+                    </div>
                     <div class="table-responsive">
-                        <table>
+                        <table id="saas-tenants-table">
                             <thead>
                                 <tr>
-                                    <th>الشركة / النطاق</th>
-                                    <th>اسم المستخدم</th>
-                                    <th>المالك</th>
-                                    <th>الباقة</th>
-                                    <th>المساحة المستهلكة</th>
-                                    <th>عدد المستخدمين</th>
-                                    <th>الحالة</th>
-                                    <th>تاريخ الانتهاء</th>
-                                    <th>إجراءات</th>
+                                    <th data-col="company">الشركة / النطاق</th>
+                                    <th data-col="username">اسم المستخدم</th>
+                                    <th data-col="owner">المالك</th>
+                                    <th data-col="plan">الباقة</th>
+                                    <th data-col="storage">المساحة</th>
+                                    <th data-col="users">المستخدمون</th>
+                                    <th data-col="created_at">📅 تاريخ التأسيس</th>
+                                    <th data-col="last_activity">⚡ آخر دخول / حركة</th>
+                                    <th data-col="ops_count">📊 عدد الحركات</th>
+                                    <th data-col="status">الحالة</th>
+                                    <th data-col="valid_until">تاريخ الانتهاء</th>
+                                    <th data-col="actions">إجراءات</th>
                                 </tr>
                             </thead>
                             <tbody id="tenants-body">
-                                <tr><td colspan="9" style="text-align:center;">جاري التحميل...</td></tr>
+                                <tr><td colspan="12" style="text-align:center;">جاري التحميل...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -3525,6 +3560,14 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                 if (data.success && Array.isArray(data.data)) {
                     allTenants = data.data;
                     totalTenantsCount = data.total || 0;
+                    if (data.activity_summary) {
+                        const s = data.activity_summary;
+                        const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+                        setT('act-cnt-live', s.active_live || 0);
+                        setT('act-cnt-mod', s.moderate || 0);
+                        setT('act-cnt-stag', s.stagnant || 0);
+                        setT('act-cnt-all', (s.active_live || 0) + (s.moderate || 0) + (s.stagnant || 0));
+                    }
                     renderTenantsTable();
                     renderTenantsPagination();
                     
@@ -3723,7 +3766,7 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
             tbody.innerHTML = '';
 
             if (allTenants.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">لا يوجد بيانات تطابق البحث</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">لا يوجد بيانات تطابق البحث</td></tr>';
                 return;
             }
 
@@ -3776,22 +3819,37 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     }
 
                     const companyPortalUrl = getCompanyPortalUrl(t.subdomain);
+                    const createdStr = t.created_at ? String(t.created_at).slice(0, 10) : '—';
+                    const lastActRaw = t.last_activity_at || t.last_login_at || '';
+                    const lastActDate = lastActRaw ? String(lastActRaw).slice(0, 16).replace('T', ' ') : '';
+                    const tier = t.activity_tier || 'stagnant';
+                    const daysIdle = typeof t.days_idle === 'number' ? t.days_idle : 9999;
+                    const tierBadge = tier === 'active_live'
+                        ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid #10b981;font-size:0.72rem;font-weight:900;">🟢 نشطة${daysIdle === 0 ? ' (اليوم)' : ' (منذ ' + daysIdle + 'ي)'}</span>`
+                        : (tier === 'moderate'
+                            ? `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(245,158,11,0.2);color:#fde68a;border:1px solid #f59e0b;font-size:0.72rem;font-weight:900;">🟡 متوسطة (منذ ${daysIdle}ي)</span>`
+                            : `<span style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid #ef4444;font-size:0.72rem;font-weight:900;">🔴 راكدة${daysIdle < 9000 ? ' (' + daysIdle + 'ي)' : ' (بلا دخول)'}</span>`);
+                    const opsNum = Number(t.ops_count || 0);
+                    const opsStyle = opsNum > 0 ? 'background:rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(16,185,129,0.4);' : 'background:rgba(239,68,68,0.16);color:#fca5a5;border:1px solid rgba(239,68,68,0.35);';
                     tbody.innerHTML += `
                         <tr onclick="openTenantDetails(${t.id})" style="cursor: pointer; transition: background 0.2s; background: ${rowBg};" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='${rowBg}'">
-                            <td>
+                            <td data-col="company">
                                 <strong>${t.company_name || '—'}</strong><br>
-                                <a href="${companyPortalUrl}" target="_blank" onclick="event.stopPropagation();" title="فتح صفحة إقلاع وعنوان الشركة" style="color:var(--primary-accent); font-size:0.85rem; text-decoration:none; display:inline-flex; align-items:center; gap:4px; margin-top:2px;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">🌐 ${t.subdomain || '—'}.elsajana.com ↗</a>
+                                <a href="${companyPortalUrl}" target="_blank" onclick="event.stopPropagation();" title="فتح صفحة إقلاع وعنوان الشركة" style="color:var(--primary-accent); font-size:0.8rem; text-decoration:none; display:inline-flex; align-items:center; gap:4px; margin-top:2px;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">🌐 ${t.subdomain || '—'}.elsajana.com ↗</a>
                             </td>
-                            <td><span style="color:var(--primary-accent); font-weight: bold;">${t.admin_username || 'غير متوفر'}</span></td>
-                            <td>${t.owner_name || '-'}<br><small>${t.owner_phone || ''}</small>${t.phone2 ? '<br><small>'+t.phone2+'</small>' : ''}</td>
-                            <td><span class="badge badge-plan">${plan.name}</span><br><small style="color:var(--text-secondary)">الحد: ${maxUsers} مستخدم</small></td>
-                            <td style="direction: ltr;">${storageStr} <br><small style="color:var(--text-secondary)">الحد: ${maxStorage} GB</small></td>
-                            <td style="text-align: center;"><span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.95rem; padding: 4px 12px; border-radius: 12px; font-weight: bold;">${t.users_count || 0}</span></td>
-                            <td onclick="event.stopPropagation();">${statusBadge}</td>
-                            <td>${validStr}</td>
-                            <td onclick="event.stopPropagation();">
+                            <td data-col="username"><span style="color:var(--primary-accent); font-weight: bold;">${t.admin_username || 'غير متوفر'}</span></td>
+                            <td data-col="owner">${t.owner_name || '-'}<br><small>${t.owner_phone || ''}</small>${t.phone2 ? '<br><small>'+t.phone2+'</small>' : ''}</td>
+                            <td data-col="plan"><span class="badge badge-plan">${plan.name}</span><br><small style="color:var(--text-secondary)">الحد: ${maxUsers} مستخدم</small></td>
+                            <td data-col="storage" style="direction: ltr;">${storageStr} <br><small style="color:var(--text-secondary)">الحد: ${maxStorage} GB</small></td>
+                            <td data-col="users" style="text-align: center;"><span class="badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-size: 0.85rem; padding: 3px 10px; border-radius: 10px; font-weight: bold;">${t.users_count || 0}</span></td>
+                            <td data-col="created_at" style="direction:ltr; text-align:center; font-weight:700; color:#cbd5e1;">${createdStr}</td>
+                            <td data-col="last_activity" style="text-align:center;">${tierBadge}${lastActDate ? `<br><small dir="ltr" style="color:#94a3b8; font-size:0.74rem;">${lastActDate}</small>` : ''}</td>
+                            <td data-col="ops_count" style="text-align:center;"><span class="badge" style="${opsStyle} font-size:0.84rem; padding:3px 10px; border-radius:10px; font-weight:900;">${opsNum.toLocaleString('en-US')}</span></td>
+                            <td data-col="status" onclick="event.stopPropagation();">${statusBadge}</td>
+                            <td data-col="valid_until">${validStr}</td>
+                            <td data-col="actions" onclick="event.stopPropagation();">
                                 <div class="dropdown" id="drop-${t.id}">
-                                    <button class="btn-outline" onclick="toggleDropdown(${t.id}); event.stopPropagation();">إجراءات ▼</button>
+                                    <button class="btn-outline" onclick="toggleDropdown(${t.id}); event.stopPropagation();" style="padding:5px 10px; font-size:0.8rem;">إجراءات ▼</button>
                                     <div class="dropdown-content">
                                         ${t.status === 'pending' ? `<button onclick="activateTenant(${t.id})" style="color:var(--success-color)">✅ تفعيل الحساب</button>` : ''}
                                         ${t.receipt_path ? `<a href="${t.receipt_path}" target="_blank" style="display:block; padding:8px 12px; color:var(--primary-accent); text-decoration:none;">📄 عرض الإشعار</a>` : ''}
@@ -3808,7 +3866,89 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
                     console.error('Error rendering tenant row:', t, rowErr);
                 }
             });
+            if (typeof applySaasTenantsCols === 'function') applySaasTenantsCols();
         }
+
+        // === SAAS GLOBAL ZOOM + PERMANENT COLUMN CUSTOMIZATION + ACTIVITY QUICK FILTER ===
+        const SAAS_TENANT_COLS_DEF = [
+            { id: 'company', label: '🏢 الشركة / النطاق', locked: true },
+            { id: 'username', label: '👤 اسم المستخدم' },
+            { id: 'owner', label: '📞 المالك والهاتف' },
+            { id: 'plan', label: '💎 الباقة' },
+            { id: 'storage', label: '💾 المساحة المستهلكة' },
+            { id: 'users', label: '👥 عدد المستخدمين' },
+            { id: 'created_at', label: '📅 تاريخ التأسيس' },
+            { id: 'last_activity', label: '⚡ آخر دخول / آخر حركة' },
+            { id: 'ops_count', label: '📊 عدد الحركات التي تمت' },
+            { id: 'status', label: '🟢 الحالة' },
+            { id: 'valid_until', label: '⏳ تاريخ الانتهاء' },
+            { id: 'actions', label: '⚙️ إجراءات', locked: true }
+        ];
+        const SAAS_COLS_KEY = 'saas_tenants_cols_v1';
+        window._saasColsHidden = (() => {
+            try { const s = JSON.parse(localStorage.getItem(SAAS_COLS_KEY) || 'null'); if (s && Array.isArray(s.hidden)) return new Set(s.hidden); } catch(_) {}
+            return new Set([]);
+        })();
+        function applySaasTenantsCols() {
+            const tbl = document.getElementById('saas-tenants-table');
+            if (!tbl) return;
+            tbl.querySelectorAll('[data-col]').forEach(el => {
+                const cid = el.getAttribute('data-col');
+                el.classList.toggle('saas-col-hidden', window._saasColsHidden.has(cid));
+            });
+        }
+        function saveSaasColsConfig() {
+            const payload = { hidden: Array.from(window._saasColsHidden) };
+            try { localStorage.setItem(SAAS_COLS_KEY, JSON.stringify(payload)); } catch(_) {}
+            fetch('api/save_grid_config.php', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ grid_id: SAAS_COLS_KEY, config: payload }) }).catch(()=>{});
+        }
+        function openTenantsColModal() {
+            const old = document.getElementById('saas-cols-modal'); if (old) old.remove();
+            const ov = document.createElement('div'); ov.id = 'saas-cols-modal';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;padding:16px;';
+            ov.onclick = e => { if (e.target === ov) ov.remove(); };
+            const rowsHtml = SAAS_TENANT_COLS_DEF.map(c => {
+                const checked = !window._saasColsHidden.has(c.id);
+                return `<label style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.22);cursor:${c.locked?'not-allowed':'pointer'};opacity:${c.locked?'0.75':'1'};"><span style="font-weight:800;font-size:0.9rem;">${c.label}</span><input type="checkbox" data-cid="${c.id}" ${checked?'checked':''} ${c.locked?'disabled':''} onchange="toggleSaasCol('${c.id}', this.checked)" style="width:18px;height:18px;accent-color:#10b981;cursor:pointer;"></label>`;
+            }).join('');
+            ov.innerHTML = `<div dir="rtl" style="width:100%;max-width:440px;border-radius:18px;background:linear-gradient(155deg,#0f172a,#152342);border:2px solid #38bdf8;color:#fff;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.7);font-family:Tajawal,Cairo,sans-serif;"><div style="padding:14px 18px;background:linear-gradient(135deg,#0284c7,#0369a1);display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:1.08rem;">⚙️ تخصيص أعمدة سجل المشتركين</strong><button type="button" onclick="document.getElementById('saas-cols-modal').remove()" style="background:transparent;border:none;color:#fff;font-size:1.2rem;cursor:pointer;">✖</button></div><div style="padding:14px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">${rowsHtml}</div><div style="padding:12px 16px;border-top:1px solid rgba(255,255,255,0.12);display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;"><button type="button" onclick="resetSaasCols('all')" style="padding:7px 12px;border-radius:9px;background:rgba(16,185,129,0.2);border:1.4px solid #34d399;color:#a7f3d0;font-weight:900;cursor:pointer;">👁️ إظهار الكل</button><button type="button" onclick="resetSaasCols('compact')" style="padding:7px 12px;border-radius:9px;background:rgba(245,158,11,0.2);border:1.4px solid #fbbf24;color:#fde68a;font-weight:900;cursor:pointer;">📌 وضع مضغوط</button><button type="button" onclick="document.getElementById('saas-cols-modal').remove()" style="padding:7px 20px;border-radius:9px;background:#059669;border:1.5px solid #6ee7b7;color:#fff;font-weight:900;cursor:pointer;">حفظ وإغلاق ✓</button></div></div>`;
+            document.body.appendChild(ov);
+        }
+        window.toggleSaasCol = function(cid, show) {
+            if (show) window._saasColsHidden.delete(cid); else window._saasColsHidden.add(cid);
+            applySaasTenantsCols();
+            saveSaasColsConfig();
+        };
+        window.resetSaasCols = function(mode) {
+            window._saasColsHidden = mode === 'compact' ? new Set(['plan', 'storage', 'users']) : new Set([]);
+            applySaasTenantsCols();
+            saveSaasColsConfig();
+            openTenantsColModal();
+        };
+        window.quickFilterActivity = function(tier) {
+            const sel = document.getElementById('tenant-filter-status');
+            if (sel) sel.value = tier;
+            if (typeof filterTenants === 'function') filterTenants(); else loadTenants(true);
+        };
+        window.setSaasZoom = function(pct) {
+            const v = ['75','85','92','100'].includes(String(pct)) ? String(pct) : '85';
+            document.body.classList.remove('saas-zoom-75','saas-zoom-85','saas-zoom-92','saas-zoom-100');
+            document.body.classList.add('saas-zoom-' + v);
+            document.querySelectorAll('.saas-zoom-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-zoom') === v));
+            try { localStorage.setItem('saas_admin_zoom', v); } catch(_) {}
+        };
+        (function initSaasZoomAndCols() {
+            const savedZ = localStorage.getItem('saas_admin_zoom') || '85';
+            setSaasZoom(savedZ);
+            applySaasTenantsCols();
+            fetch('api/get_grid_config.php?grid_id=' + encodeURIComponent(SAAS_COLS_KEY)).then(r => r.json()).then(d => {
+                if (d && d.success && d.config && Array.isArray(d.config.hidden)) {
+                    window._saasColsHidden = new Set(d.config.hidden);
+                    try { localStorage.setItem(SAAS_COLS_KEY, JSON.stringify({ hidden: d.config.hidden })); } catch(_) {}
+                    applySaasTenantsCols();
+                }
+            }).catch(()=>{});
+        })();
 
         // Add User & Reset Pass Logic (Simulated for SaaS)
         async function impersonateTenant(tenantId) {
