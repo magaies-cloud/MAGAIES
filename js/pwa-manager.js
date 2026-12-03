@@ -557,12 +557,27 @@ window.PWAManager = {
     // ────────────────────────────────────────────────────────────────────
     // 3. REAL DATABASE DATA SYNCHRONIZATION WITH COMPUTER
     // ────────────────────────────────────────────────────────────────────
+    _getActiveTenantId() {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || '{}');
+            return String((window.SERVER_TENANT && window.SERVER_TENANT.id) || u.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+        } catch (e) { return String(localStorage.getItem('currentTenantId') || '').trim(); }
+    },
+
+    _getLiveCacheKey() {
+        const tid = this._getActiveTenantId();
+        return tid ? ('tenant_' + tid + '_magaiees_mobile_live_cache') : 'magaiees_mobile_live_cache';
+    },
+
     loadCachedDataFirst() {
         try {
-            const cached = localStorage.getItem('magaiees_mobile_live_cache');
+            const activeTid = this._getActiveTenantId();
+            // Purge legacy global unscoped mobile cache so Tenant A never bleeds into Tenant B
+            if (activeTid) { try { localStorage.removeItem('magaiees_mobile_live_cache'); } catch(_) {} }
+            const cached = localStorage.getItem(this._getLiveCacheKey());
             if (cached) {
                 const data = JSON.parse(cached);
-                if (data && data.success && Number(data.tenant_id) === 12) {
+                if (data && data.success && (!activeTid || String(data.tenant_id) === String(activeTid))) {
                     this.liveData = data;
                     window.MAGAIEES_REAL_DB = data;
                     this.hydrateViewsWithRealData(data, true);
@@ -590,25 +605,29 @@ window.PWAManager = {
         }
 
         try {
-            const token = localStorage.getItem('authToken') || '';
-            const savedTid = localStorage.getItem('currentTenantId');
-            const tenantId = (savedTid && savedTid !== '2') ? savedTid : '12';
+            const token = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+            const tenantId = this._getActiveTenantId();
 
-            const headers = { 'X-Tenant-Id': String(tenantId) };
+            const headers = {};
+            if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
             if (token) headers['Authorization'] = 'Bearer ' + token;
 
-            const res = await fetch(`api/mobile_api.php?action=get_full_mobile_data&tenant_id=${tenantId}`, {
+            const res = await fetch(`api/mobile_api.php?action=get_full_mobile_data&_t=${Date.now()}`, {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: headers,
-                cache: 'no-cache'
+                cache: 'no-store'
             });
 
             if (!res.ok) throw new Error('فشل استجابة الخادم: ' + res.status);
             const data = await res.json();
 
             if (data && data.success) {
+                if (tenantId && data.tenant_id && String(data.tenant_id) !== String(tenantId)) {
+                    throw new Error('تعارض معرف المنشأة');
+                }
                 this.liveData = data;
-                localStorage.setItem('magaiees_mobile_live_cache', JSON.stringify(data));
+                localStorage.setItem(this._getLiveCacheKey(), JSON.stringify(data));
                 this.lastSyncTimestamp = new Date();
 
                 this.hydrateViewsWithRealData(data, false);

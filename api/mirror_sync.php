@@ -2793,11 +2793,12 @@ try {
         // 7. GET RECENT TRANSACTIONS FOR MIRROR SYNC ON DEVICES
         // ═════════════════════════════════════════════════════════
         case 'get_recent_sales':
+            $salesLim = min(2000, max(60, (int)($_GET['limit'] ?? 500)));
             try {
-                $stmt = $pdo->prepare("SELECT id, invoice_no, data, created_at FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 60");
+                $stmt = $pdo->prepare("SELECT id, invoice_no, data, created_at FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT $salesLim");
                 $stmt->execute([$tenantId]);
             } catch (Throwable $e) {
-                $stmt = $pdo->prepare("SELECT id, data, created_at FROM sales_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 60");
+                $stmt = $pdo->prepare("SELECT id, data, created_at FROM sales_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT $salesLim");
                 $stmt->execute([$tenantId]);
             }
             $list = [];
@@ -2816,11 +2817,12 @@ try {
             break;
 
         case 'get_recent_purchases':
+            $purLim = min(2000, max(60, (int)($_GET['limit'] ?? 500)));
             try {
-                $stmt = $pdo->prepare("SELECT id, invoice_no, data, created_at FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 60");
+                $stmt = $pdo->prepare("SELECT id, invoice_no, data, created_at FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT $purLim");
                 $stmt->execute([$tenantId]);
             } catch (Throwable $e) {
-                $stmt = $pdo->prepare("SELECT id, data, created_at FROM purchase_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT 60");
+                $stmt = $pdo->prepare("SELECT id, data, created_at FROM purchase_invoices WHERE tenant_id = ? ORDER BY id DESC LIMIT $purLim");
                 $stmt->execute([$tenantId]);
             }
             $list = [];

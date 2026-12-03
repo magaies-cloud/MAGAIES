@@ -1012,6 +1012,135 @@ try {
                 ];
             }
 
+            // 10B. 1-TO-1 CANONICAL DESKTOP GENERAL LEDGER OVERLAY (Guarantees 100% Parity with Laptop general-ledger.php)
+            try {
+                require_once __DIR__ . '/canonical_gl_engine.php';
+                $canonRes = mgBuildCanonicalTenantGL($pdo, (int)$tenant_id, (float)$currencyRateUSD);
+                $canonAccounts = $canonRes['accounts'] ?? [];
+                $canonMap = $canonRes['accountMap'] ?? [];
+                $lookupCanon = static function ($id, $name, $prefix) use (&$canonAccounts, &$canonMap) {
+                    $cands = [
+                        $prefix . trim((string)$id),
+                        trim((string)$id),
+                        preg_replace('/^(cust|supp|bank|safe|exp)-/i', '', trim((string)$id)),
+                        trim((string)$name)
+                    ];
+                    foreach ($cands as $cand) {
+                        $lo = mb_strtolower(trim((string)$cand));
+                        if ($lo === '') continue;
+                        if (isset($canonMap[$lo]) && isset($canonAccounts[$canonMap[$lo]])) {
+                            return $canonAccounts[$canonMap[$lo]];
+                        }
+                        if (isset($canonAccounts[$cand])) return $canonAccounts[$cand];
+                    }
+                    return null;
+                };
+
+                $totalReceivablesSdg = 0.0;
+                $agingDebtors = [];
+                foreach ($customers as &$cRow) {
+                    $hit = $lookupCanon($cRow['id'] ?? '', $cRow['name'] ?? '', 'cust-');
+                    if ($hit) {
+                        $balSdg = (float)$hit['endingSdg'];
+                        $balUsd = (float)$hit['endingUsd'];
+                        $cRow['balanceSdg'] = $balSdg;
+                        $cRow['balance_sdg'] = $balSdg;
+                        $cRow['balance'] = $balSdg;
+                        $cRow['balanceNum'] = $balUsd;
+                        $cRow['balanceFormatted'] = '$' . number_format(abs($balUsd), 2);
+                        $cRow['sdgFormatted'] = number_format(abs($balSdg)) . ' ج.س';
+                        $cRow['nature'] = ($balSdg > 0.005) ? 'مدين (عليه دين لنا)' : (($balSdg < -0.005) ? 'دائن (له رصيد مقدم)' : 'مسدد (رصيد صفر)');
+                        $cRow['typeLabel'] = ($balSdg >= 0) ? 'عميل (مدين)' : 'عميل (دائن)';
+                        $cRow['movements'] = $hit['movements'];
+                    } else {
+                        $cRow['balance_sdg'] = (float)($cRow['balanceSdg'] ?? 0);
+                    }
+                    if (($cRow['balanceSdg'] ?? 0) > 0.005) {
+                        $totalReceivablesSdg += (float)$cRow['balanceSdg'];
+                        $lastDt = !empty($cRow['movements']) ? ($cRow['movements'][count($cRow['movements']) - 1]['date'] ?? date('Y-m-d')) : date('Y-m-d');
+                        $daysOver = max(1, (int)floor((time() - strtotime($lastDt ?: 'now')) / 86400));
+                        $bucket = ($daysOver >= 90) ? '90_plus' : (($daysOver >= 31) ? '31_60' : '0_30');
+                        $agingDebtors[] = [
+                            'id' => $cRow['id'],
+                            'name' => $cRow['name'],
+                            'phone' => $cRow['phone'] ?: '',
+                            'amountUsd' => max(1, round((float)$cRow['balanceNum'], 0)),
+                            'amountSdg' => round((float)$cRow['balanceSdg'], 0),
+                            'daysOverdue' => $daysOver,
+                            'bucket' => $bucket
+                        ];
+                    }
+                }
+                unset($cRow);
+                usort($agingDebtors, static function ($a, $b) { return ($b['amountSdg'] <=> $a['amountSdg']); });
+
+                $totalPayablesSdg = 0.0;
+                foreach ($suppliers as &$sRow) {
+                    $hit = $lookupCanon($sRow['id'] ?? '', $sRow['name'] ?? '', 'supp-');
+                    if ($hit) {
+                        // Suppliers are credit-normal: negative endingSdg = owed to supplier
+                        $balSdg = -(float)$hit['endingSdg'];
+                        $balUsd = -(float)$hit['endingUsd'];
+                        $sRow['balanceSdg'] = abs($balSdg);
+                        $sRow['balance_sdg'] = $balSdg;
+                        $sRow['balance'] = $balSdg;
+                        $sRow['balanceNum'] = abs($balUsd);
+                        $sRow['balanceFormatted'] = '$' . number_format(abs($balUsd), 2);
+                        $sRow['sdgFormatted'] = number_format(abs($balSdg)) . ' ج.س';
+                        $sRow['nature'] = ($balSdg > 0.005) ? 'دائن (له مستحقات علينا)' : (($balSdg < -0.005) ? 'مدين (لنا رصيد لديه)' : 'مسدد (رصيد صفر)');
+                        $sRow['movements'] = $hit['movements'];
+                    } else {
+                        $sRow['balance_sdg'] = (float)($sRow['balanceSdg'] ?? 0);
+                    }
+                    if (($sRow['balance_sdg'] ?? 0) > 0.005) $totalPayablesSdg += (float)$sRow['balance_sdg'];
+                }
+                unset($sRow);
+
+                $totalBankBalanceSdg = 0.0;
+                foreach ($banks as &$bRow) {
+                    $hit = $lookupCanon($bRow['id'] ?? '', $bRow['name'] ?? '', 'bank-');
+                    if ($hit) {
+                        $balSdg = (float)$hit['endingSdg'];
+                        $balUsd = (float)$hit['endingUsd'];
+                        $bRow['balanceSdg'] = $balSdg;
+                        $bRow['balance_sdg'] = $balSdg;
+                        $bRow['balance'] = $balSdg;
+                        $bRow['balanceNum'] = $balUsd;
+                        $bRow['balanceFormatted'] = '$' . number_format($balUsd, 2);
+                        $bRow['sdgFormatted'] = number_format($balSdg) . ' ج.س';
+                        $bRow['movements'] = $hit['movements'];
+                    } else {
+                        $bRow['balance_sdg'] = (float)($bRow['balanceSdg'] ?? 0);
+                    }
+                    if (($bRow['balanceSdg'] ?? 0) > 0) $totalBankBalanceSdg += (float)$bRow['balanceSdg'];
+                }
+                unset($bRow);
+
+                $totalSafeBalanceSdg = 0.0; $cashDrawerSdg = 0.0; $mainSafeSdg = 0.0;
+                foreach ($safes as &$sfRow) {
+                    $hit = $lookupCanon($sfRow['id'] ?? '', $sfRow['name'] ?? '', 'safe-');
+                    if ($hit) {
+                        $balSdg = (float)$hit['endingSdg'];
+                        $balUsd = (float)$hit['endingUsd'];
+                        $sfRow['balanceSdg'] = $balSdg;
+                        $sfRow['balance_sdg'] = $balSdg;
+                        $sfRow['balance'] = $balSdg;
+                        $sfRow['balanceNum'] = $balUsd;
+                        $sfRow['balanceFormatted'] = '$' . number_format($balUsd, 2);
+                        $sfRow['sdgFormatted'] = number_format($balSdg) . ' ج.س';
+                        $sfRow['movements'] = $hit['movements'];
+                    } else {
+                        $sfRow['balance_sdg'] = (float)($sfRow['balanceSdg'] ?? 0);
+                    }
+                    if (($sfRow['balanceSdg'] ?? 0) > 0) {
+                        $totalSafeBalanceSdg += (float)$sfRow['balanceSdg'];
+                        if (strpos((string)$sfRow['name'], 'درج') !== false || strpos((string)$sfRow['name'], 'كاشير') !== false) $cashDrawerSdg += (float)$sfRow['balanceSdg'];
+                        else $mainSafeSdg += (float)$sfRow['balanceSdg'];
+                    }
+                }
+                unset($sfRow);
+            } catch (Throwable $glSyncErr) {}
+
             // 11. Real Inbound Bank Receipts (إشعارات بنكك وفوري الحقيقية من جدول inbound_bank_receipts)
             $inboundBankReceipts = [];
             $inboundBankVerifiedTotalSdg = 0.0;
@@ -1238,6 +1367,14 @@ try {
             foreach ($customers as $c) { $masterAccountsList[] = $c; }
             foreach ($suppliers as $sp) { $masterAccountsList[] = $sp; }
 
+            // 13B. Today's Attendance Logs (Strictly Tenant-Scoped)
+            $attendanceToday = [];
+            try {
+                $stAtt = $pdo->prepare("SELECT user_id, username, work_date, check_in_at, check_out_at, method FROM user_attendance_logs WHERE tenant_id = ? AND work_date = CURDATE() ORDER BY check_in_at ASC");
+                $stAtt->execute([$tenant_id]);
+                $attendanceToday = $stAtt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            } catch (Throwable $eAtt) {}
+
             echo json_encode([
                 'success' => true,
                 'tenant_id' => $tenant_id,
@@ -1352,6 +1489,12 @@ try {
                         'profitChangePct' => $pctChange($curYearProfitUsd, $prevYearProfitUsd)
                     ]
                 ],
+                'currency_rate_usd' => $currencyRateUSD,
+                'comparators' => [
+                    'wow' => ['salesChangePct' => $pctChange($curWeekSalesUsd, $prevWeekSalesUsd), 'profitChangePct' => $pctChange($curWeekProfitUsd, $prevWeekProfitUsd)],
+                    'mom' => ['salesChangePct' => $pctChange($curMonthSalesUsd, $prevMonthSalesUsd), 'profitChangePct' => $pctChange($curMonthProfitUsd, $prevMonthProfitUsd)],
+                    'yoy' => ['salesChangePct' => $pctChange($curYearSalesUsd, $prevYearSalesUsd), 'profitChangePct' => $pctChange($curYearProfitUsd, $prevYearProfitUsd)]
+                ],
                 'aging_debtors' => $agingDebtors,
                 'cheques_portfolio' => $chequesPortfolio,
                 'inbound_bank_receipts' => $inboundBankReceipts,
@@ -1368,6 +1511,7 @@ try {
                 'purchase_invoices' => $purchaseInvoicesList,
                 'master_accounts' => $masterAccountsList,
                 'recent_transactions' => $recentTransactions,
+                'attendance_today' => $attendanceToday,
                 'server_time' => date('Y-m-d H:i:s')
             ], JSON_UNESCAPED_UNICODE);
             break;
@@ -1598,6 +1742,52 @@ try {
                 'reference' => $refNumber,
                 'sender' => $senderRes,
                 'receiver' => $receiverRes
+            ], JSON_UNESCAPED_UNICODE);
+            break;
+
+        // ═════════════════════════════════════════════════════════════════════
+        // ACTION 4: BIOMETRIC / PASSWORD ATTENDANCE CHECK-IN & CHECK-OUT
+        // ═════════════════════════════════════════════════════════════════════
+        case 'record_attendance':
+            $input = is_array($parsedBodyCache) ? $parsedBodyCache : json_decode(file_get_contents('php://input'), true);
+            if (!is_array($input)) $input = $_POST;
+            $attMode = (($input['mode'] ?? '') === 'check_out') ? 'check_out' : 'check_in';
+            $attMethod = substr(preg_replace('/[^a-z0-9_\-]/i', '', (string)($input['method'] ?? 'mobile_tap')), 0, 36) ?: 'mobile_tap';
+            $uId = (int)($authUser['id'] ?? 0);
+            $uName = trim((string)($authUser['username'] ?? ($input['username'] ?? 'مستخدم')));
+            $attIp = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 60);
+            $pdo->exec("CREATE TABLE IF NOT EXISTS user_attendance_logs (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tenant_id INT NOT NULL,
+                user_id INT NOT NULL,
+                username VARCHAR(120) NOT NULL,
+                work_date DATE NOT NULL,
+                check_in_at DATETIME NULL,
+                check_out_at DATETIME NULL,
+                method VARCHAR(40) DEFAULT 'password_login',
+                ip_addr VARCHAR(64) NULL,
+                UNIQUE KEY uq_tenant_user_date (tenant_id, user_id, work_date),
+                INDEX idx_att_tenant_date (tenant_id, work_date)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+            if ($attMode === 'check_out') {
+                $pdo->prepare("INSERT INTO user_attendance_logs (tenant_id, user_id, username, work_date, check_in_at, check_out_at, method, ip_addr)
+                    VALUES (?, ?, ?, CURDATE(), NOW(), NOW(), ?, ?)
+                    ON DUPLICATE KEY UPDATE check_out_at = NOW(), method = VALUES(method), ip_addr = VALUES(ip_addr)")
+                    ->execute([$tenant_id, $uId, $uName, $attMethod, $attIp]);
+            } else {
+                $pdo->prepare("INSERT INTO user_attendance_logs (tenant_id, user_id, username, work_date, check_in_at, method, ip_addr)
+                    VALUES (?, ?, ?, CURDATE(), NOW(), ?, ?)
+                    ON DUPLICATE KEY UPDATE check_in_at = COALESCE(check_in_at, NOW()), method = VALUES(method), ip_addr = VALUES(ip_addr)")
+                    ->execute([$tenant_id, $uId, $uName, $attMethod, $attIp]);
+            }
+            $stList = $pdo->prepare("SELECT user_id, username, work_date, check_in_at, check_out_at, method FROM user_attendance_logs WHERE tenant_id = ? AND work_date = CURDATE() ORDER BY check_in_at ASC");
+            $stList->execute([$tenant_id]);
+            echo json_encode([
+                'success' => true,
+                'mode' => $attMode,
+                'method' => $attMethod,
+                'time' => date('H:i:s'),
+                'attendance_today' => $stList->fetchAll(PDO::FETCH_ASSOC) ?: []
             ], JSON_UNESCAPED_UNICODE);
             break;
     }

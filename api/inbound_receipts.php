@@ -3333,7 +3333,9 @@ if (!function_exists('normalizePhoneNumber')) {
 function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $tid = intval($activeTenantId);
     if ($tid <= 0) return false;
-    $cfgFile = dirname(__DIR__) . '/uploads/receipts_inbox/manager_alerts_' . $tid . '.json';
+    $cfgFileTenant = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid . '/manager_alerts_' . $tid . '.json';
+    $cfgFileLegacy = dirname(__DIR__) . '/uploads/receipts_inbox/manager_alerts_' . $tid . '.json';
+    $cfgFile = is_file($cfgFileTenant) ? $cfgFileTenant : $cfgFileLegacy;
     if (!is_file($cfgFile)) return false;
 
     $mgrCfg = json_decode(@file_get_contents($cfgFile), true);

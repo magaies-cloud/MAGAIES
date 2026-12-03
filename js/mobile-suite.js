@@ -1,3 +1,40 @@
+    // 🛡️ SOVEREIGN MOBILE AUTH & 2-WAY REAL-TIME SYNC INTERCEPTOR (100% Parity with Laptop DB)
+    (function initMobileAuthAndLiveSyncInterceptor() {
+      if (window.__mgMobFetchGuardInstalled || typeof window.fetch !== 'function') return;
+      window.__mgMobFetchGuardInstalled = true;
+      const _origFetch = window.fetch.bind(window);
+      let _syncTimer = null;
+      window.fetch = function(input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        const isLocalApi = /^(?:\/?api\/|api_index\.php)/i.test(url) || url.indexOf('/api/') !== -1 || url.indexOf('api_index.php') !== -1;
+        if (!isLocalApi) return _origFetch(input, init);
+        const opts = Object.assign({}, init || {});
+        if (!opts.credentials) opts.credentials = 'same-origin';
+        const hdrs = new Headers(opts.headers || (input instanceof Request ? input.headers : undefined));
+        try {
+          const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+          const uObj = JSON.parse(localStorage.getItem('user') || '{}');
+          const tid = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+          if (tok && !hdrs.has('Authorization')) hdrs.set('Authorization', 'Bearer ' + tok);
+          if (tid && !hdrs.has('X-Tenant-Id')) hdrs.set('X-Tenant-Id', tid);
+        } catch (_) {}
+        opts.headers = hdrs;
+        const p = _origFetch(input, opts);
+        const isMutation = /action=(?:save_|add_|record_|delete_|update_)|save_master_data\.php/i.test(url) || String(opts.method || '').toUpperCase() === 'POST';
+        if (isMutation && !/market_broker_ticker|guardian_vault|save_prefs/i.test(url)) {
+          p.then((res) => {
+            if (res && res.ok) {
+              if (_syncTimer) clearTimeout(_syncTimer);
+              _syncTimer = setTimeout(() => {
+                try { if (window.MagaieesPWA && typeof window.MagaieesPWA.syncRealData === 'function') window.MagaieesPWA.syncRealData(false); } catch (_) {}
+              }, 450);
+            }
+          }).catch(() => {});
+        }
+        return p;
+      };
+    })();
+
     // ================================================================
     // 📳 FLUTTER SENSORY SYSTEM: AppHaptics
     // مأخوذ بالكامل ومطابق لكود Flutter AppHaptics:

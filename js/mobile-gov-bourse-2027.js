@@ -320,18 +320,22 @@
       m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
       document.body.appendChild(m);
     }
+    const qNorm = String(st.searchQuery || '').trim().toLowerCase();
     const all = [...(st.ownerPending || []).map(x => Object.assign({ _vip: 1 }, x)), ...st.bourseItems].filter(it => {
-      if (st.bourseFilter === 'offer') return (it.type || 'offer') !== 'order';
-      if (st.bourseFilter === 'order') return (it.type || '') === 'order';
+      if (st.bourseFilter === 'offer' && (it.type || 'offer') === 'order') return false;
+      if (st.bourseFilter === 'order' && (it.type || '') !== 'order') return false;
+      if (qNorm && !`${it.text || ''} ${it.sender_name || ''} ${it.deal_code || ''} ${it.phone || ''}`.toLowerCase().includes(qNorm)) return false;
       return true;
     });
     const rowHtml = (it) => {
       const isReq = (it.type || '') === 'order';
       const waNum = (it.privacy === 'masked' || !it.phone) ? '201550886559' : String(it.phone).replace(/\D/g, '');
       const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً، بخصوص إعلانك بالبورصة (#${it.deal_code || ''}): ${it.text || ''}`);
+      const imgHtml = it.image_url ? `<img src="${String(it.image_url).replace(/"/g, '&quot;')}" alt="صورة الإعلان" onclick="window.open(this.src,'_blank')" style="width:100%;max-height:170px;object-fit:cover;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);cursor:pointer">` : '';
       return `<div style="padding:10px;border-radius:14px;border:2px solid ${it._vip ? '#f59e0b' : (isReq ? '#ef4444' : '#10b981')};background:var(--ml-surface-2,#15213a);display:grid;gap:6px;font-size:12px">
         <div style="display:flex;justify-content:space-between;align-items:center"><b>${it._vip ? '👑 سبق المالك (' + Math.ceil((it.pending_owner_sec || 60) / 60) + 'د) ' : ''}${isReq ? '🔴 طلب' : '🟢 عرض'} #${it.deal_code || ''} — ${String(it.sender_name || '').replace(/</g, '&lt;')}</b><small>${it.time || ''}</small></div>
         <div>${String(it.text || '').replace(/</g, '&lt;')}</div>
+        ${imgHtml}
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <a href="https://wa.me/${waNum}?text=${waMsg}" target="_blank" rel="noopener" style="padding:5px 9px;border-radius:9px;background:#059669;color:#fff;text-decoration:none;font-size:11px;font-weight:900">💬 واتساب</a>
           <button type="button" onclick="window.MgMobileGovBourse2027.closeDeal('${it.id || ''}')" style="padding:5px 9px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-size:11px;font-weight:900;cursor:pointer">✅ تم</button>
@@ -356,8 +360,30 @@
           </div>
         </div>
       </div>`;
+    const addFormHtml = st.showAddForm ? `
+      <div style="padding:10px;border-radius:14px;border:2px solid #38bdf8;background:var(--ml-surface-2,#0f1c36);display:grid;gap:7px">
+        <div style="display:flex;gap:6px">
+          <button type="button" onclick="window.MgMobileGovBourse2027.setPostType('offer')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${(st.postType||'offer')==='offer'?'#059669':'#334155'};color:#fff;font-weight:900;font-size:12px;cursor:pointer">🟢 عرض بيع</button>
+          <button type="button" onclick="window.MgMobileGovBourse2027.setPostType('order')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.postType==='order'?'#dc2626':'#334155'};color:#fff;font-weight:900;font-size:12px;cursor:pointer">🔴 طلب شراء</button>
+        </div>
+        <textarea id="mgMobBourseText" rows="2" placeholder="اكتب تفاصيل العرض أو الطلب (الصنف، الكمية، السعر، الموقع)..." style="width:100%;padding:8px;border-radius:10px;border:1.5px solid #475569;background:var(--ml-surface,#0b1222);color:inherit;font-family:inherit;font-size:12px;font-weight:800"></textarea>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="mgMobBourseImg" type="file" accept="image/*" style="flex:1;font-size:11px;color:inherit">
+          <label style="display:flex;align-items:center;gap:4px;font-size:11px;font-weight:900;white-space:nowrap"><input id="mgMobBourseMask" type="checkbox"> إخفاء الرقم</label>
+        </div>
+        <button type="button" onclick="window.MgMobileGovBourse2027.submitPost()" style="padding:9px;border-radius:12px;border:none;background:linear-gradient(135deg,#059669,#0284c7);color:#fff;font-weight:900;font-size:13px;cursor:pointer">🚀 نشر فوري بالبورصة (اللابتوب + الجوال)</button>
+      </div>` : '';
     m.innerHTML = `<div style="width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:var(--ml-surface,#0b1222);color:var(--ml-text,#f8fafc);border-radius:24px 24px 0 0;border-top:3px solid #10b981;padding:14px;display:grid;gap:9px">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">🏛️ مركز التحكم ببورصة السيطرة (عروض • طلبات • سرعة • بلاغات)</b><button type="button" onclick="document.getElementById('mgBourseCtrlModal').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <b style="font-size:13.5px">🏛️ بورصة السيطرة الموحدة (اللابتوب ⇄ الجوال)</b>
+        <div style="display:flex;gap:5px">
+          <button type="button" onclick="window.MgMobileGovBourse2027.toggleAddForm()" style="padding:5px 10px;border-radius:10px;border:none;background:#059669;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer">${st.showAddForm ? 'إلغاء' : '➕ نشر إعلان'}</button>
+          <button type="button" onclick="window.MgMobileGovBourse2027.refreshNow()" style="width:30px;height:30px;border-radius:10px;border:none;background:#0284c7;color:#fff;font-weight:900;cursor:pointer" title="تحديث فوري">🔄</button>
+          <button type="button" onclick="document.getElementById('mgBourseCtrlModal').style.display='none'" style="width:30px;height:30px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer">✕</button>
+        </div>
+      </div>
+      ${addFormHtml}
+      <input type="search" value="${String(st.searchQuery || '').replace(/"/g, '&quot;')}" oninput="window.MgMobileGovBourse2027.setSearch(this.value)" placeholder="🔍 ابحث في عروض وطلبات البورصة..." style="width:100%;padding:8px 11px;border-radius:12px;border:1.5px solid #475569;background:var(--ml-surface-2,#15213a);color:inherit;font-family:inherit;font-size:12px;font-weight:800">
       ${mkCtrl('offer', '🟢 شريط العرض', '#059669', st.showOffer, st.offerSpeedLvl)}
       ${mkCtrl('req', '🔴 شريط الطلب', '#dc2626', st.showReq, st.reqSpeedLvl)}
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -365,7 +391,7 @@
         <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('offer')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='offer'?'#059669':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🟢 عروض</button>
         <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('order')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='order'?'#dc2626':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🔴 طلبات</button>
       </div>
-      <div style="display:grid;gap:8px">${all.length ? all.slice(0, 30).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:14px">لا توجد عروض أو طلبات نشطة حالياً</div>'}</div>
+      <div style="display:grid;gap:8px">${all.length ? all.slice(0, 40).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:14px">لا توجد عروض أو طلبات نشطة مطابقة</div>'}</div>
     </div>`;
     m.style.display = 'flex';
   }
@@ -462,6 +488,55 @@
     isHidden, openFxSettings: openMobileFxSettingsModal, openBourseDrawer: openBourseControlDrawer,
     getEffectiveRate,
     setFilter(f) { st.bourseFilter = f || 'all'; renderBourseBar(); openBourseControlDrawer(); },
+    setSearch(q) { st.searchQuery = String(q || ''); openBourseControlDrawer(); const inp = document.querySelector('#mgBourseCtrlModal input[type="search"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } },
+    toggleAddForm() { st.showAddForm = !st.showAddForm; openBourseControlDrawer(); },
+    setPostType(t) { st.postType = t === 'order' ? 'order' : 'offer'; openBourseControlDrawer(); },
+    async refreshNow() {
+      try {
+        const rb = await fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store', headers: authHeaders() });
+        const jb = await rb.json().catch(() => null);
+        if (jb && Array.isArray(jb.items || jb.data || jb.offers)) {
+          st.bourseItems = jb.items || jb.data || jb.offers;
+          st.ownerPending = Array.isArray(jb.owner_pending) ? jb.owner_pending : [];
+          try { localStorage.setItem('mg_mob_bourse_cache_v1', JSON.stringify({ items: st.bourseItems, owner_pending: st.ownerPending, ts: Date.now() })); } catch (_) {}
+        }
+      } catch (_) {}
+      renderBourseBar(); openBourseControlDrawer();
+      if (typeof window.showFloatingToast === 'function') window.showFloatingToast('🔄 تم تحديث البورصة لحظياً مع اللابتوب');
+    },
+    async submitPost() {
+      const txtEl = document.getElementById('mgMobBourseText');
+      const txt = txtEl ? txtEl.value.trim() : '';
+      if (!txt) { if (typeof window.showFloatingToast === 'function') window.showFloatingToast('⚠️ اكتب تفاصيل العرض أو الطلب أولاً'); return; }
+      const mask = !!(document.getElementById('mgMobBourseMask') && document.getElementById('mgMobBourseMask').checked);
+      const u = (() => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+      let imgData = '';
+      const fInp = document.getElementById('mgMobBourseImg');
+      if (fInp && fInp.files && fInp.files[0]) {
+        imgData = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.onerror = () => res(''); fr.readAsDataURL(fInp.files[0]); });
+      }
+      const payload = {
+        type: st.postType || 'offer',
+        text: txt,
+        sender_name: u.fullName || u.name || u.username || 'تاجر معتمد',
+        phone: u.phone || u.whatsapp || '',
+        privacy: mask ? 'masked' : 'public',
+        image_base64: imgData || undefined,
+        source: 'mobile_web'
+      };
+      const res = await fetch('api/market_broker_ticker.php?action=add', {
+        method: 'POST', credentials: 'same-origin',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+        body: JSON.stringify(payload)
+      }).then(r => r.json()).catch(() => null);
+      if (res && res.success) {
+        st.showAddForm = false;
+        if (typeof window.showFloatingToast === 'function') window.showFloatingToast('✅ تم النشر بنجاح في بورصة اللابتوب والجوال!');
+        await this.refreshNow();
+      } else {
+        if (typeof window.showFloatingToast === 'function') window.showFloatingToast('❌ تعذر النشر: ' + (res?.error || 'خطأ بالاتصال'));
+      }
+    },
     toggleStrip(kind) {
       if (kind === 'req') { st.showReq = !st.showReq; localStorage.setItem('mg_mob_bourse_show_req_v1', st.showReq ? '1' : '0'); }
       else { st.showOffer = !st.showOffer; localStorage.setItem('mg_mob_bourse_show_offer_v1', st.showOffer ? '1' : '0'); }

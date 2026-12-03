@@ -635,6 +635,27 @@ class AuthController {
                 $this->pdo->prepare("UPDATE users SET token = ?, token_expires_at = ? WHERE id = ?")->execute([$token, $tokenExpiry, $user['id']]);
             }
             $this->pdo->prepare("UPDATE tenants SET last_login_at = NOW() WHERE id = ?")->execute([$user['tenant_id']]);
+            // ⏱️ SOVEREIGN AUTO-ATTENDANCE CHECK-IN ON PASSWORD LOGIN (Strictly Tenant-Scoped)
+            try {
+                $this->pdo->exec("CREATE TABLE IF NOT EXISTS user_attendance_logs (
+                    id INT AUTO_INCREMENT PRIMARY KEY,
+                    tenant_id INT NOT NULL,
+                    user_id INT NOT NULL,
+                    username VARCHAR(120) NOT NULL,
+                    work_date DATE NOT NULL,
+                    check_in_at DATETIME NULL,
+                    check_out_at DATETIME NULL,
+                    method VARCHAR(40) DEFAULT 'password_login',
+                    ip_addr VARCHAR(64) NULL,
+                    UNIQUE KEY uq_tenant_user_date (tenant_id, user_id, work_date),
+                    INDEX idx_att_tenant_date (tenant_id, work_date)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+                $attIp = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 60);
+                $this->pdo->prepare("INSERT INTO user_attendance_logs (tenant_id, user_id, username, work_date, check_in_at, method, ip_addr)
+                    VALUES (?, ?, ?, CURDATE(), NOW(), 'password_login', ?)
+                    ON DUPLICATE KEY UPDATE check_in_at = COALESCE(check_in_at, NOW()), ip_addr = VALUES(ip_addr)")
+                    ->execute([(int)$user['tenant_id'], (int)$user['id'], (string)$user['username'], $attIp]);
+            } catch (Throwable $attErr) {}
             
             // Set session and cookies for server-side reports, mobile suites, and voucher screens
             if (session_status() === PHP_SESSION_NONE) {
