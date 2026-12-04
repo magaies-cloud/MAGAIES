@@ -69,18 +69,20 @@ jobs:
           # STANDALONE MAGAIEES MARKETPLACE APP: https://magaiees.elsajana.com
           # Completely separated from the ERP root (/var/www/magaees)
           # ================================================
-          mkdir -p /var/www/magaiees_app
-          cd /var/www/magaiees_app
-          if [ ! -d "/var/www/magaiees_app/.git" ]; then
-            git init
-            git remote add origin https://github.com/magaies-cloud/MAGAIES.git
+          # Fresh shallow clone + swap (the old in-place fetch/checkout was failing
+          # silently behind "|| true", leaving the site stuck on an old bundle)
+          cd /var/www
+          rm -rf /var/www/magaiees_app_new /var/www/magaiees_app_old
+          if git clone --depth=1 --single-branch --branch magaiees-web-dist https://github.com/magaies-cloud/MAGAIES.git /var/www/magaiees_app_new; then
+            if [ -d /var/www/magaiees_app ]; then mv /var/www/magaiees_app /var/www/magaiees_app_old; fi
+            mv /var/www/magaiees_app_new /var/www/magaiees_app
+            rm -rf /var/www/magaiees_app_old
+            echo "MAGAIEES APP DEPLOYED: $(cat /var/www/magaiees_app/version.json 2>/dev/null)"
+          else
+            echo "WARNING: could not clone magaiees-web-dist; keeping the current app"
+            rm -rf /var/www/magaiees_app_new
+            mkdir -p /var/www/magaiees_app
           fi
-          git remote set-url origin https://github.com/magaies-cloud/MAGAIES.git
-          git config core.autocrlf false || true
-          git config core.fileMode false || true
-          git fetch origin magaiees-web-dist --depth=1 || true
-          git checkout -f origin/magaiees-web-dist || true
-          git reset --hard origin/magaiees-web-dist || true
           chown -R www-data:www-data /var/www/magaiees_app
           chmod -R 755 /var/www/magaiees_app
           cd /var/www/magaees
@@ -94,12 +96,12 @@ jobs:
           # Install certbot cloudflare plugin if not present
           dpkg -l python3-certbot-dns-cloudflare > /dev/null 2>&1 || apt-get install -y python3-certbot-dns-cloudflare > /dev/null 2>&1 || true
 
-          # Create Cloudflare credentials file
-          mkdir -p /etc/letsencrypt/cloudflare
-          cat > /etc/letsencrypt/cloudflare/credentials.ini << 'CRED'
-          dns_cloudflare_api_token = cfut_z3Uk7prLhfKyYLDFeFZWBAlYQVpjmfu0Ft4ZcPlX6c16c17a
-          CRED
-          chmod 600 /etc/letsencrypt/cloudflare/credentials.ini
+          # Create Cloudflare credentials file from GitHub Secret
+          if [ -n "${{ secrets.CLOUDFLARE_API_TOKEN }}" ]; then
+            mkdir -p /etc/letsencrypt/cloudflare
+            printf 'dns_cloudflare_api_token = %s\n' '${{ secrets.CLOUDFLARE_API_TOKEN }}' > /etc/letsencrypt/cloudflare/credentials.ini
+            chmod 600 /etc/letsencrypt/cloudflare/credentials.ini
+          fi
 
           # Ensure SSL certificate exists for magaiees.elsajana.com
           if [ ! -d "/etc/letsencrypt/live/magaiees.elsajana.com" ]; then
