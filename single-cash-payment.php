@@ -789,7 +789,7 @@ $voucher_no = (string)($maxSeq + 1);
                                         <span style="display:inline-flex; align-items:center; justify-content:center; width: 20px; height: 20px; background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(248, 113, 113, 0.6); border-radius: 50%; color: #fff;">
                                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
                                         </span>
-                                        من حساب <span style="color:#ffffff;">(صرف)</span>
+                                        من حساب <span class="scp-dir-tag">(صرف)</span>
                                     </label>
                                     <div class="custom-dropdown-input-wrap" style="width: 100%; min-width: 0; position: relative;">
                                         <input type="hidden" id="from-account">
@@ -807,7 +807,7 @@ $voucher_no = (string)($maxSeq + 1);
                                         <span style="display:inline-flex; align-items:center; justify-content:center; width: 20px; height: 20px; background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(52, 211, 153, 0.6); border-radius: 50%; color: #fff;">
                                               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
                                         </span>
-                                        إلى حساب <span style="color:#ffffff;">(استلام)</span>
+                                        إلى حساب <span class="scp-dir-tag">(استلام)</span>
                                     </label>
                                     <div class="custom-dropdown-input-wrap" style="width: 100%; min-width: 0; position: relative;">
                                         <input type="hidden" id="to-account">

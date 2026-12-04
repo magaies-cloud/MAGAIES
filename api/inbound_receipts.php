@@ -1823,16 +1823,29 @@ switch ($action) {
             @file_put_contents($bridgeDirSess . 'active_tenant_session_' . intval($activeTenantId) . '.json', json_encode($sessMeta, JSON_UNESCAPED_UNICODE));
         }
         $waPhone = '';
-        $stWa = @file_get_contents('http://127.0.0.1:3001/wa/status?userId=wa_tenant_' . intval($activeTenantId));
-        if ($stWa) { $waJson = json_decode($stWa, true); $waPhone = preg_replace('/\D+/', '', (string)($waJson['phoneNumber'] ?? '')); }
-        if ($waPhone === '') {
-            $credF = dirname(__DIR__) . '/baileys_auth_wa_tenant_' . intval($activeTenantId) . '/creds.json';
-            if (is_file($credF)) {
+        $waUserIds = ['wa_tenant_' . intval($activeTenantId)];
+        if (intval($activeTenantId) === 1 || intval($activeTenantId) === 12) $waUserIds[] = 'default-saas-admin';
+        foreach ($waUserIds as $wuid) {
+            $chSt = @curl_init('http://127.0.0.1:3001/wa/status?userId=' . urlencode($wuid));
+            if ($chSt) {
+                curl_setopt_array($chSt, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
+                $stWa = @curl_exec($chSt); curl_close($chSt);
+                if ($stWa) {
+                    $waJson = json_decode($stWa, true);
+                    $candP = preg_replace('/\D+/', '', (string)($waJson['phoneNumber'] ?? ''));
+                    if (strlen($candP) >= 7) { $waPhone = $candP; break; }
+                }
+            }
+            $credF = dirname(__DIR__) . '/baileys_auth_' . $wuid . '/creds.json';
+            if ($waPhone === '' && is_file($credF)) {
                 $credJ = json_decode((string)@file_get_contents($credF), true);
-                if (!empty($credJ['me']['id'])) $waPhone = preg_replace('/\D+/', '', explode(':', explode('@', (string)$credJ['me']['id'])[0])[0]);
+                if (!empty($credJ['me']['id'])) {
+                    $candC = preg_replace('/\D+/', '', explode(':', explode('@', (string)$credJ['me']['id'])[0])[0]);
+                    if (strlen($candC) >= 7) { $waPhone = $candC; break; }
+                }
             }
         }
-        if (PHP_OS_FAMILY === 'Windows') {
+        if ($waPhone === '' && PHP_OS_FAMILY === 'Windows') {
             $chSync = curl_init('https://c.elsajana.com/api/inbound_receipts.php?action=bind_wa_session&tenant_id=' . intval($activeTenantId));
             curl_setopt_array($chSync, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(array_merge($jsonData ?: [], ['channel' => $chSess])), CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 3]);
             $remBind = @curl_exec($chSync); curl_close($chSync);

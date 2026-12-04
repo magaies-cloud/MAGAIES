@@ -307,7 +307,7 @@ if (!function_exists('checkBankReferenceDuplicateInDB')) {
                     }
                 }
             } catch (Exception $eIn) {}
-        } catch (Exception $e) {}
+        } catch (Throwable $e) {}
         return null;
     }
 }
@@ -626,6 +626,14 @@ $payload = [
 // =============================================================
 if (!function_exists('runLocalReceiptOcrFallback')) {
     function runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck = false, $precomputedOcr = null) {
+        try {
+            return _runLocalReceiptOcrFallbackCore($imageBase64, $mimeType, $fraudCheck, $precomputedOcr);
+        } catch (\Throwable $e) {
+            error_log('Local OCR Fallback notice: ' . $e->getMessage());
+            return null;
+        }
+    }
+    function _runLocalReceiptOcrFallbackCore($imageBase64, $mimeType, $fraudCheck = false, $precomputedOcr = null) {
         $rawBytes = base64_decode($imageBase64);
         if (empty($rawBytes)) {
             return null;
@@ -1579,11 +1587,14 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    $fallbackModels = function_exists('getGeminiFallbackModels') ? getGeminiFallbackModels() : ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+    $fallbackModels = function_exists('getGeminiFallbackModels')
+        ? getGeminiFallbackModels()
+        : ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-4-hydrogen'];
+    // Escalate to latest flagship Flash/Reasoning tiers on blurry retries/fraud checks while keeping 3.5-flash-lite + flash-latest fast for batches
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
     $modelsToTry = $needMaxReasoning
-        ? array_values(array_unique(array_merge(['gemini-2.5-pro', $model], $fallbackModels)))
-        : array_values(array_unique(array_merge([$model], $fallbackModels, ['gemini-2.5-pro'])));
+        ? array_values(array_unique(array_merge(['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'], $fallbackModels)))
+        : array_values(array_unique(array_merge([$model], $fallbackModels)));
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1649,7 +1660,8 @@ if ($response === false || $httpCode >= 400) {
     if (!$hasStudioGeminiKey) {
         echo json_encode([
             'success' => false,
-            'error' => 'مفتاح الذكاء الاصطناعي (Gemini API Key) غير صالح أو منتهي الصلاحية في الإعدادات — يرجى إدخال مفتاح Google AI Studio (يبدأ بـ AIza) من زر 🔑 المفتاح لتفعيل أقصى دقة قراءة للإشعارات.'
+            'is_auth_error' => true,
+            'error' => 'مفتاح الذكاء الاصطناعي (Gemini API Key) غير مضبوط على هذا السيرفر — يرجى إدخال مفتاح Google AI Studio (يبدأ بـ AIza) من زر 🔑 المفتاح لتفعيل أقصى دقة قراءة للإشعارات.'
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }

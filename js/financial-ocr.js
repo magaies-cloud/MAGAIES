@@ -227,6 +227,7 @@
             if (sessBox) sessBox.style.display = (mode === 'session') ? 'block' : 'none';
             if (mode === 'studio') {
                 st.innerHTML = '📷 افتح <b>الكاميرا العادية للهاتف وليس الواتساب</b> وامسح الكود لفتح <b>استوديو الهاتف</b> ورفع أو تصوير الإشعارات مباشرة إلى هذا السند للفحص بالذكاء الاصطناعي.';
+                img.style.display = 'block';
                 img.src = this._qrUrls.studioQr;
             } else if (mode === 'session') {
                 await this.updateWaSessionQR();
@@ -297,13 +298,32 @@
             try {
                 const r = await fetch('api/inbound_receipts.php?action=bind_wa_session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel: ch, customer_id: fromId, customer_name: (fromName && toName) ? `${fromName} ⬅ ${toName}` : (fromName || toName), bank_id: toId, bank_name: this._qrUrls?.screenLabel || toName }) });
                 const d = await r.json();
-                if (d && d.wa_phone) waPhone = d.wa_phone;
+                if (d && d.wa_phone) waPhone = String(d.wa_phone).replace(/\D+/g, '');
             } catch (_) {}
-            const sessUrl = waPhone ? `https://wa.me/${waPhone}?text=${encodeURIComponent('#SESSION_' + ch)}` : (this._qrUrls.studioUrl || '');
-            if (img) img.src = sessUrl ? ('https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(sessUrl)) : '';
-            if (st) st.innerHTML = waPhone
-                ? `🔗 <b>جلسة واتساب مرتبطة بالشاشة الحالية:</b> امسح الكود بالكاميرا العادية فيفتح واتسابك الخاص على محادثة واتساب المؤسسة (${waPhone})، اضغط إرسال مرة واحدة، ثم حوّل أي إشعارات لتفتح هنا فوراً!`
-                : `⚠️ <b>واتساب المؤسسة غير مربوط بعد!</b> اربطه أولاً من زر <b>🟢 واتساب</b> لتفعيل جلسة التحويل عبر واتساب — أو امسح هذا الكود الآن لفتح <b>استوديو الهاتف</b> مباشرة.`;
+            if (!waPhone) {
+                try {
+                    const activeTid = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '').trim();
+                    const candidates = activeTid ? ['wa_tenant_' + activeTid, ...(activeTid === '1' || activeTid === '12' ? ['default-saas-admin'] : [])] : ['default-saas-admin'];
+                    for (const uid of candidates) {
+                        const sr = await fetch('api_index.php?r=wa-tenant&endpoint=status&userId=' + encodeURIComponent(uid));
+                        const sd = await sr.json();
+                        const p = String(sd?.phoneNumber || '').replace(/\D+/g, '');
+                        if (p.length >= 7) { waPhone = p; break; }
+                    }
+                } catch (_) {}
+            }
+            if (waPhone) {
+                const sessUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent('#SESSION_' + ch)}`;
+                if (img) {
+                    img.style.display = 'block';
+                    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(sessUrl);
+                }
+                if (st) st.innerHTML = `💬 <b>ربط واتساب الهاتف بهذه الشاشة فقط:</b> افتح الكاميرا العادية للهاتف وامسح الكود؛ سيفتح <b>تطبيق واتساب</b> على محادثة واتساب المؤسسة (<span dir="ltr">${waPhone}</span>) برسالة الجلسة — اضغط إرسال مرة واحدة، ثم حوّل أي إشعارات من واتسابك ليتم سحبها هنا فوراً!`;
+            } else {
+                // NEVER fall back to Studio QR here — Option 2 is strictly WhatsApp only!
+                if (img) { img.removeAttribute('src'); img.style.display = 'none'; }
+                if (st) st.innerHTML = `⚠️ <b>واتساب المؤسسة غير مربوط على هذا الخادم حالياً!</b> هذا الخيار خاص بـ <b>الواتساب فقط</b> ولا يفتح الاستوديو.<br><button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';if(typeof openWAModal==='function'){openWAModal();}" style="margin-top:8px;padding:7px 16px;border-radius:10px;background:#15803d;border:2px solid #14532d;color:#ffffff;-webkit-text-fill-color:#ffffff;font-weight:900;font-size:0.86rem;cursor:pointer;">🟢 اضغط هنا لربط واتساب المؤسسة الآن</button>`;
+            }
         },
         togglePortalIconQR() {
             const box = document.getElementById('fin-portal-qr-expand');
@@ -1121,7 +1141,7 @@
                         const canvas = document.createElement('canvas');
                         let width = img.width;
                         let height = img.height;
-                        const maxDim = 1600; // Optimal 1600px: ultra-sharp for small Bankak fonts, account numbers & MICR checks
+                        const maxDim = 1280; // Crisp 1280px for Arabic/Bankak OCR at 2x faster upload speed
 
                         if (width > maxDim || height > maxDim) {
                             if (width > height) {
@@ -1142,7 +1162,7 @@
                             ctx.drawImage(img, 0, 0, width, height);
                         }
 
-                        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.85);
+                        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.80);
                         resolve({
                             file: file,
                             fileName: file.name || 'مستند مالي',
@@ -1200,7 +1220,7 @@
 
             const total = files.length;
             this.totalFilesCount = total;
-            const initialBatchSize = Math.min(6, total);
+            const initialBatchSize = 1; // Open modal immediately on 1st receipt while streaming remaining batch in parallel!
 
             this.showLoading(true, `جاري مسح أول ${initialBatchSize} ${initialBatchSize === 1 ? 'مستند' : 'مستندات'} بالذكاء الاصطناعي فائق السرعة... ⚡`, 0, initialBatchSize, false);
 
@@ -1268,7 +1288,7 @@
                     let processedCount = firstResults.length;
                     const queue = remainingFiles.map((file, idx) => ({ file, globalIndex: initialBatchSize + idx }));
 
-                    const CONCURRENT_WORKERS = Math.min(8, remainingFiles.length);
+                    const CONCURRENT_WORKERS = Math.min(3, remainingFiles.length);
                     const runWorker = async () => {
                         while (queue.length > 0) {
                             const task = queue.shift();
@@ -1351,16 +1371,22 @@
 
                 const result = await response.json();
 
-                // 1. If Gemini hit rate limit (429 or quota exceeded) or transient server error, automatically backoff and retry up to 3 times
-                const isQuotaIssue = !!(result.is_quota_exceeded || response.status === 429 || (result.error && (result.error.includes('quota') || result.error.includes('exhausted'))));
-                if (!result.success && retryCount < 3) {
-                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 2800) : 1500;
-                    console.warn(`[OCR API Issue] Retrying in ${delayMs}ms (attempt ${retryCount + 1}/3)...`, result.error);
+                // 1. Fail fast if API key is missing/invalid (avoid 3x blind retries on 30 images)
+                const isAuthIssue = !!(result.is_auth_error || response.status === 401 || response.status === 403);
+                const isQuotaIssue = !isAuthIssue && !!(result.is_quota_exceeded || response.status === 429 || (result.error && (result.error.includes('quota') || result.error.includes('exhausted'))));
+                if (!result.success && !isAuthIssue && retryCount < 2) {
+                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 2000) : 900;
+                    console.warn(`[OCR API Issue] Retrying in ${delayMs}ms (attempt ${retryCount + 1}/2)...`, result.error);
                     if (isQuotaIssue && retryCount === 0) {
                         this.showToast(`⏳ ضغط على واجهة الذكاء الاصطناعي... جاري إعادة المحاولة تلقائياً...`, 'warning');
                     }
                     await new Promise(r => setTimeout(r, delayMs));
                     return await this.requestOCRData(base64Data, retryCount + 1, amountRetryCount, isManualRefresh, fraudCheck);
+                }
+                if (isAuthIssue && !this._authToastShown) {
+                    this._authToastShown = true;
+                    setTimeout(() => { this._authToastShown = false; }, 10000);
+                    this.showToast('🔑 مفتاح Gemini AI غير مضبوط على هذا السيرفر — اضغط زر [🔑 المفتاح] وأدخل مفتاح AIza ليعمل بأقصى دقة', 'error');
                 }
 
                 if (result.success && result.data) {

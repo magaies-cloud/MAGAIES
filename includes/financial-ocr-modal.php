@@ -51,6 +51,19 @@ if (!window.SYSTEM_APPROVED_ADS || window.SYSTEM_APPROVED_ADS.length === 0) {
 <input type="file" id="financial-ocr-file-input" accept="image/*" multiple="multiple" style="display:none;" onchange="FinancialOCR.handleFileSelected(this)">
 
 <!-- High-Speed OCR Scanning Loading Overlay & Modern Animated Ads Waiting Lounge -->
+<style>
+html body #financial-ocr-loading,html.light-theme body #financial-ocr-loading{color:#f8fafc !important;-webkit-text-fill-color:#f8fafc !important}
+html body #financial-ocr-loading *,html.light-theme body #financial-ocr-loading *{text-shadow:none !important;opacity:1 !important}
+html body #financial-ocr-loading span,html.light-theme body #financial-ocr-loading span{color:#e0f2fe !important;-webkit-text-fill-color:#e0f2fe !important}
+html body #financial-ocr-loading h2,html.light-theme body #financial-ocr-loading h2{color:#7dd3fc !important;-webkit-text-fill-color:#7dd3fc !important;background:none !important;-webkit-background-clip:border-box !important}
+html body #financial-ocr-loading h4,html.light-theme body #financial-ocr-loading h4,html.light-theme #ocr-ad-company-0,html.light-theme #ocr-ad-company-1{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important}
+html body #financial-ocr-loading #ocr-ad-subtitle-0,html.light-theme #financial-ocr-loading #ocr-ad-subtitle-0,html body #financial-ocr-loading #ocr-ad-subtitle-1,html.light-theme #financial-ocr-loading #ocr-ad-subtitle-1,html.light-theme #financial-ocr-loading-msg{color:#cbd5e1 !important;-webkit-text-fill-color:#cbd5e1 !important}
+html.light-theme #financial-ocr-loading-timer,html.light-theme #ocr-ad-orbit-name-2{color:#6ee7b7 !important;-webkit-text-fill-color:#6ee7b7 !important}
+html.light-theme #financial-ocr-loading-count{color:#fde047 !important;-webkit-text-fill-color:#fde047 !important}
+html.light-theme #ocr-ad-badge-0,html.light-theme #ocr-ad-orbit-name-1{color:#7dd3fc !important;-webkit-text-fill-color:#7dd3fc !important}
+html.light-theme #ocr-ad-badge-1{color:#e9d5ff !important;-webkit-text-fill-color:#e9d5ff !important}
+html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-webkit-text-fill-color:#fca5a5 !important}
+</style>
 <div id="financial-ocr-loading" style="display:none; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 30%, rgba(15,23,42,0.98) 0%, rgba(2,6,23,0.99) 100%); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); z-index:9999999; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:'Tajawal',sans-serif; direction:rtl; padding:15px; overflow-y:auto; overflow-x:hidden; user-select:none; box-sizing:border-box;">
 
     <!-- Background Ambient Glows & Mesh (إيماءات ضوئية خلفية) -->

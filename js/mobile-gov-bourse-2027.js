@@ -11,7 +11,7 @@
 
   const SPEED_MAP = [58, 48, 39, 31, 25, 19, 14, 10, 7.5, 5];
   const PX_PER_SEC = [22, 30, 38, 48, 60, 74, 92, 115, 145, 185];
-  const clampSpd = (v) => Math.min(10, Math.max(1, Number(v) || 4));
+  const clampSpd = (v, def = 4) => Math.min(10, Math.max(1, Number(v) || def));
   const st = {
     policy: { enabled: false, hidden_sidebar: [], hidden_items: [], locked_features: [] },
     bourseItems: [],
@@ -20,8 +20,8 @@
     bourseFilter: 'all', // 'all' | 'offer' | 'order'
     showReq: localStorage.getItem('mg_mob_bourse_show_req_v1') !== '0',
     showOffer: localStorage.getItem('mg_mob_bourse_show_offer_v1') !== '0',
-    reqSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_req_spd_v1') || 4),
-    offerSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_offer_spd_v1') || 4),
+    reqSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_req_spd_v2') || 4, 4),
+    offerSpeedLvl: clampSpd(localStorage.getItem('mg_mob_bourse_offer_spd_v2') || 2, 2),
     userHideBourse: localStorage.getItem(LS_BOURSE_USER_HIDE) === '1'
   };
 
@@ -465,6 +465,7 @@
         mobShowOffer: st.showOffer,
         mobReqSpeedLvl: st.reqSpeedLvl,
         mobOfferSpeedLvl: st.offerSpeedLvl,
+        mobSpeedsV2: true,
         mobUserHideBourse: st.userHideBourse
       };
       fetch('api/market_broker_ticker.php?action=save_prefs', {
@@ -479,8 +480,10 @@
     if (!prefs || typeof prefs !== 'object') return;
     if (typeof prefs.mobShowReq === 'boolean') { st.showReq = prefs.mobShowReq; localStorage.setItem('mg_mob_bourse_show_req_v1', st.showReq ? '1' : '0'); }
     if (typeof prefs.mobShowOffer === 'boolean') { st.showOffer = prefs.mobShowOffer; localStorage.setItem('mg_mob_bourse_show_offer_v1', st.showOffer ? '1' : '0'); }
-    if (prefs.mobReqSpeedLvl) { st.reqSpeedLvl = clampSpd(prefs.mobReqSpeedLvl); localStorage.setItem('mg_mob_bourse_req_spd_v1', String(st.reqSpeedLvl)); }
-    if (prefs.mobOfferSpeedLvl) { st.offerSpeedLvl = clampSpd(prefs.mobOfferSpeedLvl); localStorage.setItem('mg_mob_bourse_offer_spd_v1', String(st.offerSpeedLvl)); }
+    if (prefs.mobSpeedsV2) {
+      if (prefs.mobReqSpeedLvl) { st.reqSpeedLvl = clampSpd(prefs.mobReqSpeedLvl, 4); localStorage.setItem('mg_mob_bourse_req_spd_v2', String(st.reqSpeedLvl)); }
+      if (prefs.mobOfferSpeedLvl) { st.offerSpeedLvl = clampSpd(prefs.mobOfferSpeedLvl, 2); localStorage.setItem('mg_mob_bourse_offer_spd_v2', String(st.offerSpeedLvl)); }
+    }
     if (typeof prefs.mobUserHideBourse === 'boolean') { st.userHideBourse = prefs.mobUserHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); }
   }
 
@@ -546,15 +549,17 @@
       renderBourseBar(); openBourseControlDrawer();
     },
     setStripSpeed(kind, lvl) {
-      const n = clampSpd(lvl);
-      if (kind === 'req') { st.reqSpeedLvl = n; localStorage.setItem('mg_mob_bourse_req_spd_v1', String(n)); }
-      else { st.offerSpeedLvl = n; localStorage.setItem('mg_mob_bourse_offer_spd_v1', String(n)); }
+      const def = kind === 'req' ? 4 : 2;
+      const n = clampSpd(lvl, def);
+      if (kind === 'req') { st.reqSpeedLvl = n; localStorage.setItem('mg_mob_bourse_req_spd_v2', String(n)); }
+      else { st.offerSpeedLvl = n; localStorage.setItem('mg_mob_bourse_offer_spd_v2', String(n)); }
       persistBoursePrefsToServer();
       renderBourseBar(); openBourseControlDrawer();
     },
     stepStripSpeed(kind, delta) {
+      const def = kind === 'req' ? 4 : 2;
       const cur = kind === 'req' ? st.reqSpeedLvl : st.offerSpeedLvl;
-      this.setStripSpeed(kind, clampSpd(cur + delta));
+      this.setStripSpeed(kind, clampSpd(cur + delta, def));
     },
     toggleBourseUser() { st.userHideBourse = !st.userHideBourse; localStorage.setItem(LS_BOURSE_USER_HIDE, st.userHideBourse ? '1' : '0'); persistBoursePrefsToServer(); renderBourseBar(); },
     async closeDeal(id) {
