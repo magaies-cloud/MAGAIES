@@ -52,9 +52,9 @@ if (!window.SYSTEM_APPROVED_ADS || window.SYSTEM_APPROVED_ADS.length === 0) {
 
 <!-- High-Speed OCR Scanning Loading Overlay & Modern Animated Ads Waiting Lounge -->
 <style>
-html body #financial-ocr-loading,html.light-theme body #financial-ocr-loading{color:#f8fafc !important;-webkit-text-fill-color:#f8fafc !important}
-html body #financial-ocr-loading *,html.light-theme body #financial-ocr-loading *{text-shadow:none !important;opacity:1 !important}
-html body #financial-ocr-loading span,html.light-theme body #financial-ocr-loading span{color:#e0f2fe !important;-webkit-text-fill-color:#e0f2fe !important}
+html body #financial-ocr-loading,html.light-theme body #financial-ocr-loading,html.light-theme #financial-ocr-loading{color:#f8fafc !important;-webkit-text-fill-color:#f8fafc !important}
+html body #financial-ocr-loading *,html.light-theme body #financial-ocr-loading *,html.light-theme #financial-ocr-loading *{color:#f8fafc !important;-webkit-text-fill-color:#f8fafc !important;text-shadow:none !important;opacity:1 !important}
+html body #financial-ocr-loading span,html.light-theme body #financial-ocr-loading span,html.light-theme #financial-ocr-loading span{color:#e0f2fe !important;-webkit-text-fill-color:#e0f2fe !important}
 html body #financial-ocr-loading h2,html.light-theme body #financial-ocr-loading h2{color:#7dd3fc !important;-webkit-text-fill-color:#7dd3fc !important;background:none !important;-webkit-background-clip:border-box !important}
 html body #financial-ocr-loading h4,html.light-theme body #financial-ocr-loading h4,html.light-theme #ocr-ad-company-0,html.light-theme #ocr-ad-company-1{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important}
 html body #financial-ocr-loading #ocr-ad-subtitle-0,html.light-theme #financial-ocr-loading #ocr-ad-subtitle-0,html body #financial-ocr-loading #ocr-ad-subtitle-1,html.light-theme #financial-ocr-loading #ocr-ad-subtitle-1,html.light-theme #financial-ocr-loading-msg{color:#cbd5e1 !important;-webkit-text-fill-color:#cbd5e1 !important}
@@ -328,6 +328,45 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
         #ocr-col-form #ocr-amount-tafqeet-box { padding: 2px 6px !important; border-width: 1px !important; box-shadow: none !important; margin-top: 0 !important; }
         #ocr-date-fiscal-warning { display: none !important; }
         #ocr-ad-stage-0, #ocr-ad-stage-1 { height: 175px !important; }
+        html.light-theme #financial-ocr-review-modal { background: linear-gradient(155deg, var(--lt-canvas-1, #dfd0b4) 0%, var(--lt-canvas-2, #cbb58e) 100%) !important; color: var(--lt-ink, #000000) !important; }
+        html.light-theme #financial-ocr-review-modal .ocr-dashboard-col,
+        html.light-theme #financial-ocr-review-modal .ocr-responsive-grid > div { background: linear-gradient(160deg, var(--lt-card-1, #fffcf5) 0%, var(--lt-card-2, #f2e4cc) 100%) !important; border: 2px solid var(--lt-border, #3a1402) !important; color: var(--lt-ink, #000000) !important; box-shadow: 0 6px 20px rgba(0,0,0,0.08) !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-batch-container,
+        html.light-theme #financial-ocr-review-modal #ocr-color-legend-bar,
+        html.light-theme #financial-ocr-review-modal #ocr-reconciliation-bar,
+        html.light-theme #financial-ocr-review-modal #ocr-preview-container { background: var(--lt-sub-1, #ffffff) !important; border: 1.5px solid var(--lt-border, #3a1402) !important; color: #000000 !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form .ocr-field-box { background: var(--lt-sub-2, #f1e5cf) !important; border: 2px solid var(--lt-border, #3a1402) !important; box-shadow: none !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form .ocr-field-box label { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form .ocr-field-box input,
+        html.light-theme #financial-ocr-review-modal #ocr-reconcile-target-input { background: #ffffff !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; border: 1.5px solid var(--lt-border, #3a1402) !important; border-radius: 6px !important; font-weight: 900 !important; box-shadow: none !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form #ocr-field-amount { background: #ffffff !important; color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; border: 2.5px solid #047857 !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-amount-tafqeet-box { background: var(--lt-th-1, #e8d3b0) !important; border: 1.5px solid var(--lt-border, #3a1402) !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-field-amount-tafqeet,
+        html.light-theme #financial-ocr-review-modal #ocr-field-days-ago,
+        html.light-theme #financial-ocr-review-modal #ocr-field-time { color: #000000 !important; -webkit-text-fill-color: #000000 !important; background: #ffffff !important; border-color: var(--lt-border, #3a1402) !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-batch-counter-badge,
+        html.light-theme #financial-ocr-review-modal #ocr-batch-sum-badge { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-color-legend-bar span { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; }
+        html.light-theme #financial-ocr-review-modal #btn-ocr-filter-all,
+        html.light-theme #financial-ocr-review-modal #btn-ocr-focus-mode,
+        html.light-theme #financial-ocr-review-modal #btn-batch-refresh-all,
+        html.light-theme #financial-ocr-review-modal #btn-restore-original-ocr,
+        html.light-theme #financial-ocr-review-modal #btn-ocr-filter-all *,
+        html.light-theme #financial-ocr-review-modal #btn-ocr-focus-mode * { background: var(--lt-sub-1, #ffffff) !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; border-color: var(--lt-border, #3a1402) !important; }
+        html.light-theme #financial-ocr-review-modal #btn-batch-fraud-current,
+        html.light-theme #financial-ocr-review-modal #btn-batch-fraud-current *,
+        html.light-theme #financial-ocr-review-modal #btn-batch-fraud-all { background: #6d28d9 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border-color: #4c1d95 !important; }
+        html.light-theme #financial-ocr-review-modal #btn-apply-financial-ocr,
+        html.light-theme #financial-ocr-review-modal #btn-apply-financial-ocr *,
+        html.light-theme #financial-ocr-review-modal #btn-apply-single-financial-ocr,
+        html.light-theme #financial-ocr-review-modal #btn-apply-single-financial-ocr *,
+        html.light-theme #financial-ocr-review-modal #ocr-preview-status-banner,
+        html.light-theme #financial-ocr-review-modal #ocr-preview-status-banner *,
+        html.light-theme #financial-ocr-review-modal #ocr-ai-reason-box,
+        html.light-theme #financial-ocr-review-modal #ocr-ai-reason-box * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child button,
+        html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child div { background: var(--lt-sub-1, #ffffff) !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; border: 1.5px solid var(--lt-border, #3a1402) !important; }
+        html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child span { color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
     </style>
     <!-- Three-Column Master Grid: زيادة اليمين 5% (1.78fr) وإنقاصها من اليسار (0.965fr) -->
     <div class="ocr-responsive-grid" style="width:100%; height:100%; min-height:0; display:grid; grid-template-columns: minmax(0, 1.78fr) minmax(0, 1.255fr) minmax(0, 0.965fr); gap:8px; overflow:hidden; overflow-x:auto; direction:rtl; box-sizing:border-box;">

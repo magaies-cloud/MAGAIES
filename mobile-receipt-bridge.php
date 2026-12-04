@@ -78,7 +78,7 @@ function compressToBlob(file){
             const img = new Image();
             img.onload = ()=>{
                 try {
-                    const maxSide = 1080;
+                    const maxSide = 1800;
                     let w = img.width, h = img.height;
                     if (w > maxSide || h > maxSide) {
                         if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
@@ -86,12 +86,19 @@ function compressToBlob(file){
                     }
                     const c = document.createElement('canvas');
                     c.width = w; c.height = h;
-                    c.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const ctx = c.getContext('2d');
+                    if (ctx) {
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, w, h);
+                    }
                     URL.revokeObjectURL(url);
                     c.toBlob((blob)=>{
-                        if (blob && blob.size > 0) resolve({ blob, preview: URL.createObjectURL(blob), name: 'receipt.jpg' });
-                        else fallback();
-                    }, 'image/jpeg', 0.72);
+                        if (blob && blob.size > 0 && blob.size <= 3.5 * 1024 * 1024) resolve({ blob, preview: URL.createObjectURL(blob), name: 'receipt.jpg' });
+                        else if (blob && blob.size > 3.5 * 1024 * 1024) {
+                            c.toBlob((b2)=>resolve(b2 ? { blob: b2, preview: URL.createObjectURL(b2), name: 'receipt.jpg' } : fallback()), 'image/jpeg', 0.82);
+                        } else fallback();
+                    }, 'image/jpeg', 0.90);
                 } catch (_) { URL.revokeObjectURL(url); fallback(); }
             };
             img.onerror = ()=>{ URL.revokeObjectURL(url); fallback(); };

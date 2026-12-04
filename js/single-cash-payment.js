@@ -1254,67 +1254,58 @@ function showProfessionalSuccess(voucherId, fromName, toName, amountLocal, curre
     overlay.style.opacity = '0';
     overlay.style.transition = 'opacity 0.4s ease';
 
+    const isLight = document.documentElement.classList.contains('light-theme');
     const box = document.createElement('div');
-    box.style.background = 'linear-gradient(145deg, #1e1b4b, #312e81)';
-    box.style.padding = '40px 50px';
+    box.id = 'single-pro-success-box';
+    box.style.background = isLight ? 'linear-gradient(155deg, var(--lt-card-1, #fffcf5), var(--lt-card-2, #f2e4cc))' : 'linear-gradient(145deg, #1e1b4b, #312e81)';
+    box.style.padding = '34px 42px';
     box.style.borderRadius = '24px';
-    box.style.boxShadow = '0 30px 60px rgba(0,0,0,0.8), 0 0 40px rgba(99, 102, 241, 0.5) inset';
-    box.style.border = '1px solid rgba(167, 139, 250, 0.3)';
+    box.style.boxShadow = isLight ? '0 24px 60px rgba(0,0,0,0.35)' : '0 30px 60px rgba(0,0,0,0.8), 0 0 40px rgba(99, 102, 241, 0.5) inset';
+    box.style.border = isLight ? '3px solid var(--lt-border, #3a1402)' : '1.5px solid rgba(167, 139, 250, 0.4)';
     box.style.textAlign = 'center';
     box.style.transform = 'scale(0.8) translateY(30px)';
     box.style.transition = 'all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)';
-    box.style.color = '#fff';
+    box.style.color = isLight ? '#000000' : '#ffffff';
     box.style.minWidth = '400px';
+    box.style.maxWidth = '92vw';
+
+    const tCol = isLight ? '#047857' : '#34d399';
+    const subCol = isLight ? '#000000' : '#e2e8f0';
+    const badgeBg = isLight ? '#047857' : 'rgba(255,255,255,0.14)';
+    const innerBg = isLight ? '#ffffff' : 'rgba(0,0,0,0.4)';
+    const innerBdr = isLight ? '2px solid var(--lt-border, #3a1402)' : '1px solid rgba(255,255,255,0.12)';
+    const lblCol = isLight ? '#334155' : '#cbd5e1';
+    const fromCol = isLight ? '#0c4a6e' : '#38bdf8';
+    const toCol = isLight ? '#9d174d' : '#f472b6';
 
     box.innerHTML = `
         <style>
-            @keyframes drawCheck {
-                0% { stroke-dasharray: 0, 100; stroke-dashoffset: 0; opacity: 0; }
-                50% { opacity: 1; }
-                100% { stroke-dasharray: 100, 0; stroke-dashoffset: 0; opacity: 1; }
-            }
-            @keyframes pulseGlow {
-                0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
-                70% { box-shadow: 0 0 0 25px rgba(16, 185, 129, 0); }
-                100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-            }
-            @keyframes slideRight {
-                0% { transform: translateX(-30px); opacity: 0; }
-                100% { transform: translateX(0); opacity: 1; }
-            }
-            @keyframes slideLeft {
-                0% { transform: translateX(30px); opacity: 0; }
-                100% { transform: translateX(0); opacity: 1; }
-            }
-            @keyframes arrowMove {
-                0% { transform: translateX(0); }
-                50% { transform: translateX(-15px); text-shadow: 0 0 15px rgba(99,102,241,1); }
-                100% { transform: translateX(0); }
-            }
+            @keyframes drawCheck { 0% { stroke-dasharray: 0, 100; stroke-dashoffset: 0; opacity: 0; } 50% { opacity: 1; } 100% { stroke-dasharray: 100, 0; stroke-dashoffset: 0; opacity: 1; } }
+            @keyframes pulseGlow { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); } 70% { box-shadow: 0 0 0 25px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+            @keyframes slideRight { 0% { transform: translateX(-30px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+            @keyframes slideLeft { 0% { transform: translateX(30px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+            @keyframes arrowMove { 0% { transform: translateX(0); } 50% { transform: translateX(-15px); } 100% { transform: translateX(0); } }
         </style>
-        <div style="width: 90px; height: 90px; background: linear-gradient(135deg, #10b981, #059669); border-radius: 50%; margin: 0 auto 25px auto; display: flex; align-items: center; justify-content: center; animation: pulseGlow 2s infinite; border: 4px solid #34d399;">
-            <svg width="45" height="45" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray: 100; animation: drawCheck 0.8s ease-out forwards;">
+        <div style="width: 82px; height: 82px; background: linear-gradient(135deg, #10b981, #059669); border-radius: 50%; margin: 0 auto 20px auto; display: flex; align-items: center; justify-content: center; animation: pulseGlow 2s infinite; border: 4px solid #34d399;">
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="stroke-dasharray: 100; animation: drawCheck 0.8s ease-out forwards;">
                 <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
         </div>
-        <h2 style="margin: 0 0 10px 0; font-size: 2rem; font-weight: 800; color: #34d399; text-shadow: 0 2px 8px rgba(0,0,0,0.5);">${title}</h2>
-        <p style="margin: 0 0 30px 0; font-size: 1.2rem; color: #e2e8f0;">تم اعتماد السند المالي رقم <strong style="color: #fff; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 6px;">${voucherId}</strong></p>
-        
-        <div style="background: rgba(0,0,0,0.4); padding: 20px; border-radius: 20px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 25px rgba(0,0,0,0.5) inset;">
+        <h2 style="margin: 0 0 10px 0; font-size: 1.95rem; font-weight: 900; color: ${tCol} !important; -webkit-text-fill-color: ${tCol} !important;">${title}</h2>
+        <p style="margin: 0 0 24px 0; font-size: 1.15rem; font-weight: 800; color: ${subCol} !important; -webkit-text-fill-color: ${subCol} !important;">تم اعتماد السند المالي رقم <strong style="color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; background: ${badgeBg}; padding: 3px 10px; border-radius: 7px;">${voucherId}</strong></p>
+        <div style="background: ${innerBg}; padding: 18px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border: ${innerBdr};">
             <div style="flex: 1; text-align: right; animation: slideRight 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; animation-delay: 0.2s; opacity: 0;">
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px;">من حساب (الدافع)</div>
-                <div style="font-weight: 900; color: #38bdf8; font-size: 1.1rem; line-height: 1.4;">${fromName}</div>
+                <div style="font-size: 0.85rem; font-weight: 800; color: ${lblCol} !important; -webkit-text-fill-color: ${lblCol} !important; margin-bottom: 6px;">من حساب (الدافع)</div>
+                <div style="font-weight: 900; color: ${fromCol} !important; -webkit-text-fill-color: ${fromCol} !important; font-size: 1.1rem; line-height: 1.4;">${fromName}</div>
             </div>
-            
             <div style="display: flex; flex-direction: column; align-items: center; animation: arrowMove 1.5s ease-in-out infinite;">
-                <div style="color: #34d399; font-weight: 900; font-size: 1.4rem; margin-bottom: 5px; text-shadow: 0 0 10px rgba(52,211,153,0.5);">${Number(amountLocal).toLocaleString()}</div>
-                <div style="font-size: 0.8rem; font-weight: bold; color: #059669; background: #d1fae5; padding: 2px 10px; border-radius: 6px;">${currency}</div>
-                <div style="font-size: 2rem; color: #818cf8; margin-top: 8px;">⬅️</div>
+                <div style="color: ${tCol} !important; -webkit-text-fill-color: ${tCol} !important; font-weight: 900; font-size: 1.45rem; margin-bottom: 5px;">${Number(amountLocal).toLocaleString()}</div>
+                <div style="font-size: 0.82rem; font-weight: 900; color: #052e16 !important; -webkit-text-fill-color: #052e16 !important; background: #bbf7d0; border: 1.5px solid #15803d; padding: 2px 10px; border-radius: 6px;">${currency}</div>
+                <div style="font-size: 1.8rem; margin-top: 6px;">⬅️</div>
             </div>
-            
             <div style="flex: 1; text-align: left; animation: slideLeft 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; animation-delay: 0.4s; opacity: 0;">
-                <div style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px;">إلى حساب (المستفيد)</div>
-                <div style="font-weight: 900; color: #f472b6; font-size: 1.1rem; line-height: 1.4;">${toName}</div>
+                <div style="font-size: 0.85rem; font-weight: 800; color: ${lblCol} !important; -webkit-text-fill-color: ${lblCol} !important; margin-bottom: 6px;">إلى حساب (المستفيد)</div>
+                <div style="font-weight: 900; color: ${toCol} !important; -webkit-text-fill-color: ${toCol} !important; font-size: 1.1rem; line-height: 1.4;">${toName}</div>
             </div>
         </div>
     `;

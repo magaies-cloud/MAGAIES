@@ -292,6 +292,19 @@
             }
             
             window.dispatchEvent(new Event('resize'));
+            // Guaranteed post-paint lifecycle sync once #purchase-editor-view transitions from display:none -> display:flex
+            const _syncEditorAfterShow = () => {
+                if (typeof window.normalizePurchaseTfootLayout === 'function') window.normalizePurchaseTfootLayout();
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.autoFitHeaderFields === 'function') window.autoFitHeaderFields();
+                if (typeof window.autoFitGridCells === 'function') window.autoFitGridCells();
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.formatGrandTotalsDualSdgUsd === 'function') window.formatGrandTotalsDualSdgUsd();
+                if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
+            };
+            requestAnimationFrame(() => requestAnimationFrame(_syncEditorAfterShow));
+            setTimeout(_syncEditorAfterShow, 120);
+            setTimeout(_syncEditorAfterShow, 360);
         }
 
         // ═══════════════════════════════════════
@@ -1689,6 +1702,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
         col[prop] = val;
         if (prop === 'color') col.customColor = true;
+        if (prop === 'fontSize') {
+            const rEl = document.getElementById('sel-col-fontsize-range');
+            const nEl = document.getElementById('sel-col-fontsize');
+            if (rEl && String(rEl.value) !== String(val)) rEl.value = val;
+            if (nEl && String(nEl.value) !== String(val)) nEl.value = val;
+        }
         renderModalColumnsList();
         window.CurrentGridConfig = JSON.parse(JSON.stringify(tempGridConfig));
         if (typeof applyGridSettings === 'function') applyGridSettings();
@@ -2006,8 +2025,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const th = table.querySelector(`thead th[data-col-id="${col.id}"]`);
                 if (th && col.id !== 'action') {
                     const thText = (th.textContent || col.name || '').trim();
-                    const thAvailW = Math.max(36, (th.clientWidth || parseInt(col.width) || 100) - 18);
-                    let thPx = Math.min(rawBase, 26);
+                    const thAvailW = Math.max(40, (th.clientWidth || parseInt(col.width) || 100) - 10);
+                    let thPx = Math.min(rawBase, 36);
                     if (thText && thAvailW > 25) {
                         while (thPx > 12 && measureTextWidthPx(thText, `800 ${thPx}px ${fontFam}`) > thAvailW) {
                             thPx -= 0.5;
@@ -2016,8 +2035,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     th.style.setProperty('font-size', thPx + 'px', 'important');
                 }
 
-                // 2. Fit Cells (td inputs, selects, spans) to basePx & auto-fit long names to column width
+                // 2. Fit Cells (td inputs, selects, spans) TOGETHER with header to basePx (only shrink if text truly overflows cell width)
                 const tds = table.querySelectorAll(`tbody td[data-col-id="${col.id}"]`);
+                const cellMinH = Math.max(44, Math.ceil(basePx * 1.65));
                 tds.forEach(td => {
                     const ctrl = td.querySelector('input.g-input, select.g-select, .avail-val, .total-val, .row-num');
                     if (!ctrl) return;
@@ -2031,16 +2051,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
 
                     const tdW = ctrl.clientWidth || td.clientWidth || parseInt(col.width) || 140;
-                    const paddingOffset = (col.id === 'item') ? 54 : (ctrl.tagName === 'SELECT' ? 28 : (col.id === 'price' ? 38 : (isNumCol ? 16 : 18)));
-                    const availW = Math.max(32, tdW - paddingOffset);
+                    const paddingOffset = (col.id === 'item') ? 22 : (ctrl.tagName === 'SELECT' ? 16 : (col.id === 'price' ? 24 : 8));
+                    const availW = Math.max(36, tdW - paddingOffset);
 
                     let targetPx = basePx;
                     if (textVal && availW > 20) {
-                        while (targetPx > 7.5 && (measureTextWidthPx(textVal, `${weight} ${targetPx}px 'Outfit', ${fontFam}`) * 1.12) > availW) {
+                        while (targetPx > 9 && (measureTextWidthPx(textVal, `${weight} ${targetPx}px 'Outfit', ${fontFam}`) * 1.02) > availW) {
                             targetPx -= 0.5;
                         }
                     }
                     ctrl.style.setProperty('font-size', targetPx + 'px', 'important');
+                    ctrl.style.setProperty('height', cellMinH + 'px', 'important');
+                    ctrl.style.setProperty('min-height', cellMinH + 'px', 'important');
                 });
             });
             ['pay-credit-amount'].forEach(id => {
@@ -2264,7 +2286,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (typeof makeTableResizable === 'function') makeTableResizable();
         if (typeof window.autoFitGridCells === 'function') {
-            requestAnimationFrame(() => window.autoFitGridCells());
+            requestAnimationFrame(() => {
+                window.autoFitGridCells();
+                if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
+            });
         }
     };
 
@@ -2329,10 +2354,25 @@ document.addEventListener('DOMContentLoaded', () => {
             if (mEl.parentElement !== document.body) document.body.appendChild(mEl);
             mEl.classList.add('active', 'visible');
             mEl.style.setProperty('display', 'flex', 'important');
+            mEl.style.setProperty('justify-content', 'flex-end', 'important');
+            mEl.style.setProperty('align-items', 'flex-start', 'important');
+            mEl.style.setProperty('padding', '12px', 'important');
+            mEl.style.setProperty('background', 'transparent', 'important');
             mEl.style.setProperty('opacity', '1', 'important');
             mEl.style.setProperty('visibility', 'visible', 'important');
-            mEl.style.setProperty('pointer-events', 'auto', 'important');
+            mEl.style.setProperty('pointer-events', 'none', 'important');
             mEl.style.setProperty('z-index', '2147483640', 'important');
+            const panel = mEl.querySelector('.glass-panel');
+            if (panel) {
+                panel.style.setProperty('pointer-events', 'auto', 'important');
+                panel.style.setProperty('width', 'min(470px, 95vw)', 'important');
+                panel.style.setProperty('max-width', '470px', 'important');
+                panel.style.setProperty('max-height', 'calc(100vh - 24px)', 'important');
+                panel.style.setProperty('padding', '14px', 'important');
+                panel.style.setProperty('box-shadow', '0 18px 50px rgba(0,0,0,0.45)', 'important');
+            }
+            const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
+            if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
         }
     };
 
@@ -3657,8 +3697,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!dynLoc || !dynFc) return;
 
                 const parseRaw = (txt) => parseFloat(String(txt || '0').replace(/[^0-9.-]/g, '')) || 0;
-                const rawLocal = parseRaw(tLocal ? tLocal.textContent : '0');
+                let rawLocal = parseRaw(tLocal ? tLocal.textContent : '0');
                 const rawFc = parseRaw(tFc ? tFc.textContent : '0');
+                if (rawLocal === 0 && typeof rows !== 'undefined' && Array.isArray(rows) && rows.length) {
+                    const rowsSum = rows.reduce((s, r) => s + ((parseFloat(r.price) || 0) * (parseFloat(r.quantity) || 0)), 0);
+                    if (rowsSum > 0) rawLocal = rowsSum;
+                }
 
                 const sdgVal = isSDG ? rawLocal : (rawFc > 0 ? rawFc : (rawLocal * exRate));
                 const usdVal = isSDG ? (rawFc > 0 ? rawFc : (exRate > 0 ? rawLocal / exRate : 0)) : rawLocal;
@@ -3711,32 +3755,42 @@ document.addEventListener('DOMContentLoaded', () => {
                 tfoot.querySelectorAll('tr > td.hide-if-sdg').forEach(td => td.remove());
                 tfoot.querySelectorAll('tr > td[colspan="13"]').forEach(td => td.setAttribute('colspan', '9'));
                 const grandRow = document.getElementById('row-grand-total');
-                if (grandRow && !grandRow.dataset.compactNormalized) {
-                    const lbl = document.getElementById('lbl-grand-dynamic');
-                    const loc = document.getElementById('t-grand-dynamic-loc');
-                    const fc = document.getElementById('t-grand-dynamic-fc');
+                if (grandRow) {
+                    const existingCard = grandRow.querySelector('.pur-compact-tot-card');
                     const toggles = document.getElementById('toggles-area');
-                    if (lbl && loc && fc) {
-                        loc.classList.remove('hide-if-sdg');
-                        fc.classList.remove('hide-if-sdg');
-                        loc.setAttribute('data-cur-unit', 'ج.س');
-                        fc.setAttribute('data-cur-unit', '$');
-                        grandRow.innerHTML = '';
-                        const tdFull = document.createElement('td');
-                        tdFull.colSpan = 9;
-                        tdFull.style.cssText = 'border: none !important; padding: 10px 0 4px 0 !important; text-align: left !important; vertical-align: middle !important;';
-                        const card = document.createElement('div');
-                        card.className = 'pur-compact-tot-card';
-                        if (toggles) card.appendChild(toggles);
-                        card.appendChild(lbl);
-                        const valsWrap = document.createElement('div');
-                        valsWrap.style.cssText = 'display: inline-flex; direction: rtl; flex-wrap: nowrap; gap: 14px; align-items: center; justify-content: flex-end;';
-                        valsWrap.appendChild(fc);
-                        valsWrap.appendChild(loc);
-                        card.appendChild(valsWrap);
-                        tdFull.appendChild(card);
-                        grandRow.appendChild(tdFull);
-                        grandRow.dataset.compactNormalized = '1';
+                    if (toggles) {
+                        toggles.style.setProperty('display', 'flex', 'important');
+                        toggles.style.setProperty('visibility', 'visible', 'important');
+                        toggles.style.setProperty('opacity', '1', 'important');
+                    }
+                    if (!grandRow.dataset.compactNormalized || !existingCard) {
+                        const lbl = document.getElementById('lbl-grand-dynamic');
+                        const loc = document.getElementById('t-grand-dynamic-loc');
+                        const fc = document.getElementById('t-grand-dynamic-fc');
+                        if (lbl && loc && fc) {
+                            loc.classList.remove('hide-if-sdg');
+                            fc.classList.remove('hide-if-sdg');
+                            loc.setAttribute('data-cur-unit', 'ج.س');
+                            fc.setAttribute('data-cur-unit', '$');
+                            grandRow.innerHTML = '';
+                            const tdFull = document.createElement('td');
+                            tdFull.colSpan = 9;
+                            tdFull.style.cssText = 'border: none !important; padding: 10px 0 4px 0 !important; text-align: left !important; vertical-align: middle !important;';
+                            const card = document.createElement('div');
+                            card.className = 'pur-compact-tot-card';
+                            if (toggles) card.appendChild(toggles);
+                            card.appendChild(lbl);
+                            const valsWrap = document.createElement('div');
+                            valsWrap.style.cssText = 'display: inline-flex; direction: rtl; flex-wrap: nowrap; gap: 14px; align-items: center; justify-content: flex-end;';
+                            valsWrap.appendChild(fc);
+                            valsWrap.appendChild(loc);
+                            card.appendChild(valsWrap);
+                            tdFull.appendChild(card);
+                            grandRow.appendChild(tdFull);
+                            grandRow.dataset.compactNormalized = '1';
+                        }
+                    } else if (toggles && !existingCard.contains(toggles)) {
+                        existingCard.insertBefore(toggles, existingCard.firstChild);
                     }
                 }
                 tfoot.querySelectorAll('tr.tot-row').forEach(tr => {
@@ -3807,6 +3861,17 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             window.syncFinStripCurrencyBtnUI();
             window.normalizePurchaseTfootLayout();
+            // Guarantee zero race condition on very first entry (re-apply grid settings, recalc totals, and align grand total under "الجملة")
+            const _purLiveInit = () => {
+                if (typeof window.normalizePurchaseTfootLayout === 'function') window.normalizePurchaseTfootLayout();
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.formatGrandTotalsDualSdgUsd === 'function') window.formatGrandTotalsDualSdgUsd();
+                if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
+            };
+            window.addEventListener('load', () => setTimeout(_purLiveInit, 60));
+            window.addEventListener('pageshow', () => setTimeout(_purLiveInit, 40));
+            setTimeout(_purLiveInit, 250);
         })();
         (function() {
             const TONES = [

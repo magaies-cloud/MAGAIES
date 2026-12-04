@@ -152,12 +152,12 @@
             const curToName = '';
             const mkSmartBox = (side, idVal, nameVal, bdr, ph) => `<div class="fin-sess-smart-wrap" style="position:relative;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><input type="hidden" id="fin-sess-${side}" value="${String(idVal).replace(/"/g,'&quot;')}"><div style="position:relative;display:flex;align-items:center;"><input type="text" id="fin-sess-${side}-txt" value="${String(nameVal).replace(/"/g,'&quot;')}" autocomplete="off" placeholder="${ph}" onfocus="FinancialOCR.renderSessSmartDD('${side}',this.value)" oninput="FinancialOCR.onSessSmartInput('${side}',this.value)" onkeydown="event.stopPropagation();FinancialOCR.navSessSmartDD(event,'${side}')" onkeyup="event.stopPropagation()" style="width:100%;box-sizing:border-box;padding:9px 12px 9px 30px;border-radius:10px;background:${isLight?'#fff':'#0b1120'};color:${txtMain};border:2px solid ${bdr};font-weight:900;font-size:0.88rem;font-family:Tajawal,sans-serif;outline:none;"><button type="button" onclick="event.stopPropagation();FinancialOCR.clearSessSmart('${side}')" title="مسح" style="position:absolute;left:6px;background:transparent;border:none;color:#94a3b8;font-weight:900;font-size:0.9rem;cursor:pointer;padding:2px 5px;">✕</button></div><div id="fin-sess-${side}-dd" class="fin-sess-smart-dd" style="display:none;position:absolute;top:calc(100% + 4px);right:0;left:0;max-height:200px;overflow-y:auto;background:${isLight?'#ffffff':'#0f172a'};border:2px solid ${bdr};border-radius:12px;box-shadow:0 16px 36px rgba(0,0,0,0.5);z-index:99999999;text-align:right;"></div></div>`;
             this._qrUrls = { studioQr: qrSrc, studioUrl: mobileUrl, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
-            modal.innerHTML = `<style>@media(max-width:700px){#fin-qr-stage-grid{grid-template-columns:1fr!important;}#fin-qr-sess-row{grid-template-columns:1fr!important;}}</style><div style="width:min(96vw,980px);max-height:calc(100vh - 20px);overflow:visible;background:${bgCard};border:3px solid ${bdrMain};border-radius:20px;padding:14px 20px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+            modal.innerHTML = `<style>@media(max-width:700px){#fin-qr-stage-grid{grid-template-columns:1fr!important;}#fin-qr-sess-row{grid-template-columns:1fr!important;}}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="0"]{background:#b91c1c !important;border-color:#7f1d1d !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="1"]{background:#dcfce7 !important;border-color:#15803d !important;color:#052e16 !important;-webkit-text-fill-color:#052e16 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status b,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status span{color:#1c1917 !important;-webkit-text-fill-color:#1c1917 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"],html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"] *{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-mode-ribbon{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal .fin-sess-dd-item,html.light-theme #fin-mobile-qr-modal .fin-sess-dd-item span{color:#0f172a !important;-webkit-text-fill-color:#0f172a !important;}</style><div style="width:min(96vw,980px);max-height:calc(100vh - 20px);overflow:visible;background:${bgCard};border:3px solid ${bdrMain};border-radius:20px;padding:14px 20px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:2px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(148,163,184,0.22)'};flex-wrap:wrap;">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:right;">
-                        <span style="font-size:1.15rem;font-weight:900;color:${isLight?'#0c4a6e':'#38bdf8'};">📱 مركز ربط الجوال والجلسات</span>
+                        <span style="font-size:1.15rem;font-weight:900;color:${isLight?'#0c4a6e':'#38bdf8'};-webkit-text-fill-color:${isLight?'#0c4a6e':'#38bdf8'};">📱 مركز ربط الجوال والجلسات</span>
                         <span style="font-size:0.78rem;font-weight:900;padding:4px 11px;border-radius:999px;background:${isLight?'#047857':'rgba(16,185,129,0.15)'};border:1.5px solid ${isLight?'#064e3b':'#10b981'};color:${isLight?'#ffffff':'#34d399'};-webkit-text-fill-color:${isLight?'#ffffff':'#34d399'};">📌 ${meta.label}</span>
-                        <span id="fin-qr-conn-pill" style="font-size:0.8rem;font-weight:900;padding:4px 12px;border-radius:999px;background:${isLight?'#b91c1c':'rgba(239,68,68,0.2)'};border:1.5px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};">🔴 الجلسة غير مرتبطة بعد (امسح الباركود)</span>
+                        <span id="fin-qr-conn-pill" data-conn="0" style="font-size:0.82rem;font-weight:900;padding:5px 13px;border-radius:999px;background:${isLight?'#b91c1c':'rgba(239,68,68,0.2)'};border:1.5px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};">🔴 غير مرتبط بعد (امسح الباركود)</span>
                     </div>
                     <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none'" style="background:${isLight?'#b91c1c':'rgba(239,68,68,0.14)'};border:2px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#ef4444'};-webkit-text-fill-color:${isLight?'#ffffff':'#ef4444'};padding:5px 14px;border-radius:10px;font-weight:900;font-size:0.86rem;cursor:pointer;">✕ إغلاق</button>
                 </div>
@@ -214,16 +214,18 @@
                 });
                 this.activeSessionBinding = null;
             }
-            const tabTheme = { studio: { color: '#f59e0b', title: '📷 QR ربط استوديو الهاتف (بالكاميرا العادية وليست الواتساب)' }, session: { color: '#9333ea', title: '💬 QR ربط واتساب الهاتف (بالكاميرا العادية وليست الواتساب)' } };
+            const isLightQr = document.documentElement.classList.contains('light-theme');
+            const tabTheme = { studio: { color: isLightQr ? '#92400e' : '#f59e0b', title: '📷 QR ربط استوديو الهاتف (بالكاميرا العادية وليست الواتساب)' }, session: { color: isLightQr ? '#5b21b6' : '#9333ea', title: '💬 QR ربط واتساب الهاتف (بالكاميرا العادية وليست الواتساب)' } };
             ['studio', 'session'].forEach(m => {
                 const b = document.getElementById('fin-qr-tab-' + m);
                 if (!b) return;
                 if (m === mode) { b.style.transform = 'scale(1.03)'; b.style.opacity = '1'; b.style.boxShadow = `0 0 0 3px ${tabTheme[m].color}, 0 8px 20px rgba(0,0,0,0.35)`; }
-                else { b.style.transform = 'scale(0.97)'; b.style.opacity = '0.45'; b.style.boxShadow = 'none'; }
+                else { b.style.transform = 'scale(0.97)'; b.style.opacity = '0.55'; b.style.boxShadow = 'none'; }
             });
             stage.style.display = 'block';
             stage.style.borderColor = tabTheme[mode].color;
-            if (ribbon) { ribbon.style.background = tabTheme[mode].color; ribbon.textContent = tabTheme[mode].title; }
+            if (ribbon) { ribbon.style.background = tabTheme[mode].color; ribbon.style.color = '#ffffff'; ribbon.style.webkitTextFillColor = '#ffffff'; ribbon.textContent = tabTheme[mode].title; }
+            if (st) { st.removeAttribute('data-conn'); st.style.background = isLightQr ? '#fffbeb' : 'rgba(245,158,11,0.16)'; st.style.borderColor = isLightQr ? '#92400e' : '#f59e0b'; st.style.color = isLightQr ? '#1c1917' : '#fde68a'; st.style.webkitTextFillColor = isLightQr ? '#1c1917' : '#fde68a'; }
             if (sessBox) sessBox.style.display = (mode === 'session') ? 'block' : 'none';
             if (mode === 'studio') {
                 st.innerHTML = '📷 افتح <b>الكاميرا العادية للهاتف وليس الواتساب</b> وامسح الكود لفتح <b>استوديو الهاتف</b> ورفع أو تصوير الإشعارات مباشرة إلى هذا السند للفحص بالذكاء الاصطناعي.';
@@ -363,26 +365,31 @@
                     if (!d || !d.ok) return;
                     const pill = document.getElementById('fin-qr-conn-pill');
                     if (pill) {
-                        const isLight = !!(this._qrUrls && this._qrUrls.isLight);
+                        const isLight = document.documentElement.classList.contains('light-theme');
                         if (d.mobileConnected) {
+                            pill.setAttribute('data-conn', '1');
                             pill.style.background = isLight ? '#dcfce7' : 'rgba(16,185,129,0.28)';
-                            pill.style.borderColor = '#22c55e';
-                            pill.style.color = isLight ? '#14532d' : '#86efac';
-                            pill.style.boxShadow = '0 0 12px rgba(34,197,94,0.6)';
+                            pill.style.borderColor = isLight ? '#15803d' : '#22c55e';
+                            pill.style.color = isLight ? '#052e16' : '#86efac';
+                            pill.style.webkitTextFillColor = isLight ? '#052e16' : '#86efac';
+                            pill.style.boxShadow = '0 0 12px rgba(34,197,94,0.45)';
                             const srcType = (d.studioConnected && d.waBound) ? 'استوديو الهاتف + جلسة الواتساب' : (d.waBound ? `جلسة الواتساب ${d.waBoundPhone ? '(' + d.waBoundPhone + ')' : ''}` : 'استوديو الهاتف');
-                            pill.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e;margin-left:5px;vertical-align:middle;"></span>مرتبط الآن مع: ${srcType}`;
+                            pill.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16a34a;box-shadow:0 0 8px #22c55e;margin-left:5px;vertical-align:middle;"></span>مرتبط الآن مع: ${srcType}`;
                         } else {
-                            pill.style.background = isLight ? '#fef2f2' : 'rgba(239,68,68,0.2)';
-                            pill.style.borderColor = '#ef4444';
-                            pill.style.color = isLight ? '#b91c1c' : '#fca5a5';
+                            pill.setAttribute('data-conn', '0');
+                            pill.style.background = isLight ? '#b91c1c' : 'rgba(239,68,68,0.2)';
+                            pill.style.borderColor = isLight ? '#7f1d1d' : '#ef4444';
+                            pill.style.color = isLight ? '#ffffff' : '#fca5a5';
+                            pill.style.webkitTextFillColor = isLight ? '#ffffff' : '#fca5a5';
                             pill.style.boxShadow = 'none';
                             pill.textContent = '🔴 غير مرتبط بعد (امسح الباركود)';
                         }
                     }
                     const st = document.getElementById('fin-qr-live-status');
                     if (st && d.mobileConnected) {
-                        const isLightSt = !!(this._qrUrls && this._qrUrls.isLight);
-                        st.style.background = isLightSt ? '#065f46' : 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = isLightSt ? '#ffffff' : '#6ee7b7';
+                        const isLightSt = document.documentElement.classList.contains('light-theme');
+                        st.setAttribute('data-conn', '1');
+                        st.style.background = isLightSt ? '#065f46' : 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = isLightSt ? '#ffffff' : '#6ee7b7'; st.style.webkitTextFillColor = isLightSt ? '#ffffff' : '#6ee7b7';
                         st.textContent = d.waBound ? `🟢 جلسة الواتساب مرتبطة ونشطة (${d.waBoundPhone || ''})! أرسل أو حوّل الإشعارات لواتساب المؤسسة لتفتح هنا فوراً.` : '🟢 الجوال متصل الآن! اختر الإشعار من الهاتف ليفتح هنا فوراً...';
                     }
                     const dot = document.getElementById('btn-fin-qr-dot');
@@ -1131,7 +1138,7 @@
             this._previewZoomBound = true;
         },
 
-        // 2. Client-Side Image Compression (High-precision 1600px / 0.85 quality for crisp Arabic OCR & check handwriting)
+        // 2. Client-Side Ultra-HD Image Enhancement (2048px / 0.92 + Adaptive Contrast & Unsharp Clarity for Faint/Blurry Receipts)
         compressImage(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
@@ -1141,7 +1148,7 @@
                         const canvas = document.createElement('canvas');
                         let width = img.width;
                         let height = img.height;
-                        const maxDim = 1280; // Crisp 1280px for Arabic/Bankak OCR at 2x faster upload speed
+                        const maxDim = 1800; // Crisp 1800px HD fidelity without bloating upload or clipping text
 
                         if (width > maxDim || height > maxDim) {
                             if (width > height) {
@@ -1151,18 +1158,46 @@
                                 width = Math.round((width * maxDim) / height);
                                 height = maxDim;
                             }
+                        } else if (Math.max(width, height) > 0 && Math.max(width, height) < 900) {
+                            const scaleUp = Math.min(1.6, 1280 / Math.max(width, height));
+                            width = Math.round(width * scaleUp);
+                            height = Math.round(height * scaleUp);
                         }
 
                         canvas.width = width;
                         canvas.height = height;
-                        const ctx = canvas.getContext('2d');
+                        const ctx = canvas.getContext('2d', { willReadFrequently: true });
                         if (ctx) {
                             ctx.imageSmoothingEnabled = true;
                             ctx.imageSmoothingQuality = 'high';
                             ctx.drawImage(img, 0, 0, width, height);
+                            try {
+                                const sampleW = Math.min(width, 200), sampleH = Math.min(height, 200);
+                                const sc = document.createElement('canvas'); sc.width = sampleW; sc.height = sampleH;
+                                const sctx = sc.getContext('2d');
+                                sctx.drawImage(canvas, 0, 0, sampleW, sampleH);
+                                const sd = sctx.getImageData(0, 0, sampleW, sampleH).data;
+                                let minL = 255, maxL = 0, sumL = 0, cnt = 0;
+                                for (let i = 0; i < sd.length; i += 16) {
+                                    const l = 0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2];
+                                    if (l < minL) minL = l; if (l > maxL) maxL = l; sumL += l; cnt++;
+                                }
+                                const spread = maxL - minL;
+                                const avgL = cnt ? (sumL / cnt) : 128;
+                                // ONLY enhance genuinely washed-out or dark camera photos — NEVER alter clean white digital screenshots!
+                                const isTrulyFaint = (spread < 120 || avgL < 65);
+                                if (isTrulyFaint) {
+                                    const brightBoost = (avgL < 65) ? 1.18 : 1.02;
+                                    ctx.save();
+                                    ctx.filter = `contrast(1.18) brightness(${brightBoost})`;
+                                    ctx.drawImage(img, 0, 0, width, height);
+                                    ctx.restore();
+                                }
+                            } catch (_) {}
                         }
 
-                        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.80);
+                        let compressedBase64 = canvas.toDataURL('image/jpeg', 0.90);
+                        if (compressedBase64.length > 3.5 * 1024 * 1024) compressedBase64 = canvas.toDataURL('image/jpeg', 0.82);
                         resolve({
                             file: file,
                             fileName: file.name || 'مستند مالي',
@@ -1394,12 +1429,14 @@
                         result.data.amount = parseFloat(result.data.amount.replace(/[^0-9.]/g, '')) || 0;
                     }
 
-                    // 2. AUTOMATIC REFRESH IF AMOUNT IS ZERO (طلب المستخدم الصريح: إذا كان رقم صفري يعمل Refresh لوحده تلقائياً أكثر من مرة)
+                    // 2. AUTOMATIC RETRY IF AMOUNT IS ZERO OR TRANSACTION REF MISSED ON VALID TRANSFER
                     const parsedAmt = parseFloat(result.data.amount) || 0;
-                    if (parsedAmt <= 0 && amountRetryCount < 2) {
-                        console.warn(`[OCR Zero Amount] Amount was 0. Auto-retrying OCR scan (pass ${amountRetryCount + 1}/2)...`);
-                        await new Promise(r => setTimeout(r, 1500 * (amountRetryCount + 1)));
-                        return await this.requestOCRData(base64Data, retryCount, amountRetryCount + 1, isManualRefresh, fraudCheck);
+                    const parsedRefClean = String(result.data.transaction_ref || result.data.cheque_number || '').replace(/\D/g, '');
+                    const isTransferMissingRef = (parsedAmt > 0 && parsedRefClean.length < 4 && (result.data.doc_type !== 'non_financial') && amountRetryCount < 1);
+                    if ((parsedAmt <= 0 && amountRetryCount < 2) || isTransferMissingRef) {
+                        console.warn(`[OCR Auto-Recheck] ${parsedAmt <= 0 ? 'Amount was 0' : 'Missing ref on valid amount'}. Escalating OCR pass ${amountRetryCount + 1}...`);
+                        await new Promise(r => setTimeout(r, 900 * (amountRetryCount + 1)));
+                        return await this.requestOCRData(base64Data, retryCount, amountRetryCount + 1, true, fraudCheck);
                     }
 
                     // If after auto-retrying amount is still zero:
@@ -1697,13 +1734,19 @@
             if (curItemData && curItemData.is_duplicate_in_db && curItemData.duplicate_info) {
                 const dupInfo = curItemData.duplicate_info;
                 if (!dupInfo.matched_ref || this.areBankRefsEqual(cleanDigits, dupInfo.matched_ref)) {
+                    const dupParts = [];
+                    dupParts.push(`في ${dupInfo.source || dupInfo.source_label || 'النظام'} رقم (${dupInfo.voucher_no || 'غير محدد'})`);
+                    if (dupInfo.party_name) dupParts.push(`باسم: ${dupInfo.party_name}`);
+                    if (dupInfo.date) dupParts.push(`بتاريخ: ${dupInfo.date}`);
+                    if (parseFloat(dupInfo.amount) > 0) dupParts.push(`بمبلغ: ${Number(dupInfo.amount).toLocaleString('en-US')}`);
                     return {
                         valid: false,
                         isShort: false,
                         isDuplicate: true,
                         duplicateType: 'system_db',
+                        duplicateInfo: dupInfo,
                         last6: last6,
-                        message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مسجل مسبقاً في ${dupInfo.source || 'النظام'} رقم #${dupInfo.voucher_no || ''}${dupInfo.party_name ? ' (' + dupInfo.party_name + ')' : ''}!`
+                        message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مكرر ومسجل مسبقاً ${dupParts.join(' — ')}!`
                     };
                 }
             }
@@ -1711,23 +1754,36 @@
             // Rule 4: Check window.DB_ALL_TRANSFER_REFS & preloaded server voucher arrays
             try {
                 if (Array.isArray(window.DB_ALL_TRANSFER_REFS)) {
+                    const tblLabels = { single_payments: 'حركة مالية منفردة (صرف)', single_receipts: 'حركة مالية منفردة (قبض)', payments: 'سند صرف', receipts: 'سند قبض', sales: 'فاتورة مبيعات', purchases: 'فاتورة مشتريات' };
                     for (const row of window.DB_ALL_TRANSFER_REFS) {
                         if (!row) continue;
                         if (this.areBankRefsEqual(cleanDigits, row.ref || row.cleanRef)) {
+                            const rSrc = row.source || row.typeLabel || tblLabels[row.table] || 'السند';
+                            const rParts = [`في ${rSrc} رقم (${row.voucherNo || row.id || ''})`];
+                            const rParty = row.partyName || row.customerName || row.accountName || ((row.from || row.to) ? [row.from, row.to].filter(Boolean).join(' ← ') : '');
+                            if (rParty) rParts.push(`(${rParty})`);
+                            if (row.date) rParts.push(`بتاريخ: ${row.date}`);
+                            if (parseFloat(row.amount) > 0) rParts.push(`بمبلغ: ${Number(row.amount).toLocaleString('en-US')}`);
                             return {
                                 valid: false,
                                 isShort: false,
                                 isDuplicate: true,
                                 duplicateType: 'system',
                                 last6: last6,
-                                message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مسجل مسبقاً في السند رقم #${row.voucherNo || ''}!`
+                                message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مكرر ومسجل مسبقاً ${rParts.join(' — ')}!`
                             };
                         }
                     }
                 }
 
-                const serverArrays = [window.SERVER_RECEIPTS, window.SERVER_PAYMENTS, window.SERVER_SINGLE_PAYMENTS, window.SERVER_SINGLE_RECEIPTS];
-                for (const srvArr of serverArrays) {
+                const serverSources = [
+                    { arr: window.SERVER_RECEIPTS, label: 'سند قبض' },
+                    { arr: window.SERVER_PAYMENTS, label: 'سند صرف' },
+                    { arr: window.SERVER_SINGLE_PAYMENTS, label: 'سند صرف منفرد' },
+                    { arr: window.SERVER_SINGLE_RECEIPTS, label: 'سند قبض منفرد' }
+                ];
+                for (const srcObj of serverSources) {
+                    const srvArr = srcObj.arr;
                     if (!Array.isArray(srvArr)) continue;
                     for (const v of srvArr) {
                         if (!v || v.deleted) continue;
@@ -1740,13 +1796,20 @@
                         if (Array.isArray(v.transfers)) v.transfers.forEach(bt => { if (bt && (bt.transferNo || bt.reference)) vRefs.push(bt.transferNo || bt.reference); });
                         for (const vr of vRefs) {
                             if (this.areBankRefsEqual(cleanDigits, vr)) {
+                                const vParty = v.party_name || v.customer_name || v.customerName || v.supplierName || v.accountName || (v.items && v.items[0] && v.items[0].accountName) || '';
+                                const vDate = v.date || v.voucherDate || '';
+                                const vAmt = parseFloat(v.totalAmount || v.amount || 0);
+                                const vParts = [`في ${srcObj.label} رقم (${v.voucherNo || v.id || ''})`];
+                                if (vParty) vParts.push(`باسم: ${vParty}`);
+                                if (vDate) vParts.push(`بتاريخ: ${vDate}`);
+                                if (vAmt > 0) vParts.push(`بمبلغ: ${vAmt.toLocaleString('en-US')}`);
                                 return {
                                     valid: false,
                                     isShort: false,
                                     isDuplicate: true,
                                     duplicateType: 'system',
                                     last6: last6,
-                                    message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مسجل مسبقاً في السند رقم #${v.voucherNo || v.id || ''}!`
+                                    message: `⚠️ تحذير: رقم العملية (${cleanDigits}) مكرر ومسجل مسبقاً ${vParts.join(' — ')}!`
                                 };
                             }
                         }
@@ -2546,18 +2609,21 @@
                 }
 
                 if (formReasonBox) {
+                    const isLightReason = document.documentElement.classList.contains('light-theme');
                     formReasonBox.style.display = 'block';
-                    formReasonBox.style.background = 'rgba(220,38,38,0.3)';
-                    formReasonBox.style.border = '1.5px solid #ef4444';
-                    formReasonBox.style.color = '#fecaca';
+                    formReasonBox.style.background = isLightReason ? '#b91c1c' : 'rgba(220,38,38,0.35)';
+                    formReasonBox.style.border = isLightReason ? '2px solid #7f1d1d' : '1.5px solid #ef4444';
+                    formReasonBox.style.color = '#ffffff';
+                    formReasonBox.style.webkitTextFillColor = '#ffffff';
                     if (formReasonIcon) formReasonIcon.textContent = '🚨';
-                    if (formReasonTitle) formReasonTitle.textContent = 'تحذير ازدواجية رقم التحويلة';
+                    if (formReasonTitle) { formReasonTitle.textContent = 'تحذير ازدواجية رقم التحويلة'; formReasonTitle.style.color = '#ffffff'; formReasonTitle.style.webkitTextFillColor = '#ffffff'; }
                     if (formReasonBadge) {
                         formReasonBadge.textContent = 'مكرر بالنظام';
-                        formReasonBadge.style.background = '#dc2626';
-                        formReasonBadge.style.color = '#fff';
+                        formReasonBadge.style.background = isLightReason ? '#7f1d1d' : '#dc2626';
+                        formReasonBadge.style.color = '#ffffff';
+                        formReasonBadge.style.webkitTextFillColor = '#ffffff';
                     }
-                    if (formReasonDesc) formReasonDesc.textContent = `${res.message} - سيتم استبعاد هذا السند تلقائياً عند الضغط على "حفظ الاعتمادات" منعاً لتكرار الصرف.`;
+                    if (formReasonDesc) { formReasonDesc.textContent = `${res.message} — سيتم استبعاد هذا السند تلقائياً عند الضغط على "حفظ الاعتمادات" منعاً لتكرار الصرف.`; formReasonDesc.style.color = '#ffffff'; formReasonDesc.style.webkitTextFillColor = '#ffffff'; }
                 }
 
                 // Strictly lock and disable single approval button

@@ -2700,6 +2700,18 @@ function recalcAll() {
     const tGrandFc = document.getElementById('t-grand-fc');
     if (tGrandFc) tGrandFc.textContent = fmtNum(grandFc);
 
+    // Sync visible dual SDG/USD grand totals in #grid-foot immediately on every recalc
+    if (typeof window.formatGrandTotalsDualSdgUsd === 'function') {
+        window.formatGrandTotalsDualSdgUsd();
+    } else {
+        const dynLoc = document.getElementById('t-grand-dynamic-loc');
+        const dynFc = document.getElementById('t-grand-dynamic-fc');
+        const exR = parseFloat(document.getElementById('hdr-exchange-rate')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 1;
+        const isSdgNow = (getCurrency() === 'SDG');
+        if (dynLoc) dynLoc.textContent = Math.round(isSdgNow ? grandLoc : (grandFc > 0 ? grandFc : grandLoc * exR)).toLocaleString('en-US');
+        if (dynFc) dynFc.textContent = (isSdgNow ? (grandFc > 0 ? grandFc : (exR > 0 ? grandLoc / exR : 0)) : grandLoc).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     // Footer grand
     const footerGrand = document.getElementById('footer-grand');
     if (footerGrand) footerGrand.textContent = fmtNum(grandLoc);

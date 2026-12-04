@@ -312,16 +312,17 @@
         }
       });
 
+      const isLightSuccess = document.documentElement.classList.contains('light-theme');
       const box = document.createElement('div');
-      box.style.background = 'linear-gradient(155deg, #0f172a 0%, #1e1b4b 55%, #172554 100%)';
+      box.style.background = isLightSuccess ? 'linear-gradient(155deg, var(--lt-card-1, #fffcf5), var(--lt-card-2, #f2e4cc))' : 'linear-gradient(155deg, #0f172a 0%, #1e1b4b 55%, #172554 100%)';
       box.style.padding = '26px 20px';
       box.style.borderRadius = '26px';
-      box.style.boxShadow = '0 30px 70px rgba(0,0,0,0.9), 0 0 45px rgba(99, 102, 241, 0.45) inset';
-      box.style.border = '1.5px solid rgba(167, 139, 250, 0.5)';
+      box.style.boxShadow = isLightSuccess ? '0 24px 60px rgba(0,0,0,0.35)' : '0 30px 70px rgba(0,0,0,0.9), 0 0 45px rgba(99, 102, 241, 0.45) inset';
+      box.style.border = isLightSuccess ? '3px solid var(--lt-border, #3a1402)' : '1.5px solid rgba(167, 139, 250, 0.5)';
       box.style.textAlign = 'center';
       box.style.transform = 'scale(0.85) translateY(25px)';
       box.style.transition = 'all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)';
-      box.style.color = '#fff';
+      box.style.color = isLightSuccess ? '#000000' : '#fff';
       box.style.width = 'min(430px, 94vw)';
       box.style.boxSizing = 'border-box';
       box.style.position = 'relative';
@@ -361,6 +362,13 @@
             50% { transform: translateX(-8px); text-shadow: 0 0 15px rgba(99,102,241,1); }
             100% { transform: translateX(0); }
           }
+          html.light-theme #professional-success-modal h2 { color: #047857 !important; -webkit-text-fill-color: #047857 !important; }
+          html.light-theme #professional-success-modal p { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 800 !important; }
+          html.light-theme #professional-success-modal p strong { background: #047857 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+          html.light-theme #professional-success-modal > div > div:nth-of-type(2) { background: #ffffff !important; border: 2px solid var(--lt-border, #3a1402) !important; box-shadow: none !important; color: #000000 !important; }
+          html.light-theme #professional-success-modal > div > div:nth-of-type(2) div { color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
+          html.light-theme #professional-success-modal button { font-weight: 900 !important; }
+          html.light-theme #professional-success-modal button[style*="ef4444"] { background: #b91c1c !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
         </style>
 
         <button type="button" onclick="document.getElementById('professional-success-modal').remove()" style="position:absolute; top:14px; left:14px; width:30px; height:30px; border-radius:10px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); color:#94a3b8; font-size:0.9rem; cursor:pointer; display:flex; align-items:center; justify-content:center;" title="إغلاق">✕</button>

@@ -183,10 +183,17 @@
                 if (document.getElementById('hdr-inv-no')) document.getElementById('hdr-inv-no').value = nextNo;
             }
             
-            requestAnimationFrame(() => {
+            const _syncSalesAfterShow = () => {
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
                 if (typeof window.autoFitHeaderFields === 'function') window.autoFitHeaderFields();
                 if (typeof window.autoFitGridCells === 'function') window.autoFitGridCells();
-            });
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.syncTotalsVisibility === 'function') window.syncTotalsVisibility();
+                if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
+            };
+            requestAnimationFrame(() => requestAnimationFrame(_syncSalesAfterShow));
+            setTimeout(_syncSalesAfterShow, 120);
+            setTimeout(_syncSalesAfterShow, 360);
         }
 
         window.unifiedHubFilterMode = window.unifiedHubFilterMode || 'all';
@@ -1862,10 +1869,25 @@
             if (mEl.parentElement !== document.body) document.body.appendChild(mEl);
             mEl.classList.add('active', 'visible');
             mEl.style.setProperty('display', 'flex', 'important');
+            mEl.style.setProperty('justify-content', 'flex-end', 'important');
+            mEl.style.setProperty('align-items', 'flex-start', 'important');
+            mEl.style.setProperty('padding', '12px', 'important');
+            mEl.style.setProperty('background', 'transparent', 'important');
             mEl.style.setProperty('opacity', '1', 'important');
             mEl.style.setProperty('visibility', 'visible', 'important');
-            mEl.style.setProperty('pointer-events', 'auto', 'important');
+            mEl.style.setProperty('pointer-events', 'none', 'important');
             mEl.style.setProperty('z-index', '2147483640', 'important');
+            const panel = mEl.querySelector('.glass-panel');
+            if (panel) {
+                panel.style.setProperty('pointer-events', 'auto', 'important');
+                panel.style.setProperty('width', 'min(470px, 95vw)', 'important');
+                panel.style.setProperty('max-width', '470px', 'important');
+                panel.style.setProperty('max-height', 'calc(100vh - 24px)', 'important');
+                panel.style.setProperty('padding', '14px', 'important');
+                panel.style.setProperty('box-shadow', '0 18px 50px rgba(0,0,0,0.45)', 'important');
+            }
+            const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
+            if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
         }
     };
 

@@ -1108,11 +1108,11 @@ try {
 
                             <!-- Column Font Size -->
                             <div>
-                                <label style="color:#cbd5e1; font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">حجم خط هذا العمود:</label>
+                                <label style="color:#cbd5e1; font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">حجم خط هذا العمود (العنوان + الأرقام):</label>
                                 <div style="display:flex; gap:8px; align-items:center;">
-                                    <input type="number" id="sel-col-fontsize" min="11" max="36" oninput="onSelectedColPropChange('fontSize', parseInt(this.value)||16)" style="width:60px; background:#0f172a; border:1px solid rgba(255,255,255,0.2); border-radius:8px; color:#fff; padding:6px; text-align:center; font-weight:bold;">
+                                    <input type="number" id="sel-col-fontsize" min="11" max="36" oninput="document.getElementById('sel-col-fontsize-range').value=this.value; onSelectedColPropChange('fontSize', parseInt(this.value)||16)" style="width:64px; background:#0f172a; border:1.5px solid #38bdf8; border-radius:8px; color:#fff; padding:6px; text-align:center; font-weight:900; font-size:1rem;">
                                     <input type="range" id="sel-col-fontsize-range" min="11" max="36" oninput="document.getElementById('sel-col-fontsize').value=this.value; onSelectedColPropChange('fontSize', parseInt(this.value));" style="flex:1; cursor:pointer; accent-color:#38bdf8;">
-                                    <span style="font-size:0.8rem; color:#38bdf8; font-family:monospace;">px</span>
+                                    <span style="font-size:0.82rem; color:#38bdf8; font-family:monospace; font-weight:900;">px</span>
                                 </div>
                             </div>
 

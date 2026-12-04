@@ -569,7 +569,7 @@ if ($fraudCheck) {
   \"tampering_reasons\": \"شرح سبب الاشتباه الجنائي في التزوير بالتفصيل إن وجد أو فارغ تماماً إن كان أصلياً وسليماً\",
   \"summary\": \"ملخص سطر واحد بالعربية\"
 }";
-    $maxOutputTokens = 2048;
+    $maxOutputTokens = 2500;
 } else {
     $systemPrompt = "أنت محرك فحص إشعارات التحويلات البنكية والشيكات فائق الدقة والسرعة (Turbo Fast OCR).
 استخرج البيانات من الصورة بدقة فائقة:
@@ -607,13 +607,13 @@ if ($fraudCheck) {
   \"tampering_reasons\": \"\",
   \"summary\": \"ملخص سطر واحد\"
 }";
-    $maxOutputTokens = 700;
+    $maxOutputTokens = 1500;
 }
 
-$systemPrompt .= "\n\nقواعد دقة المبلغ القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100%؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000. احذف فقط القروش (.00) بعد النقطة العشرية." . $customGuidelineText;
+$systemPrompt .= "\n\nقواعد دقة المبلغ والصور الباهتة القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100% حتى في الصور الباهتة أو المائلة أو ضعيفة الإضاءة؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000، ولا تُرجع صفراً ما دام المبلغ قابلاً للقراءة بأي درجة. احذف فقط القروش (.00) بعد النقطة العشرية." . $customGuidelineText;
 
 if (!empty($inputData['retry_amount'])) {
-    $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ): في المحاولة السابقة ظهر المبلغ صفر (0)؛ دقق في الصورة كاملة واستخرج المبلغ الحقيقي بدقة تامة ولا تتركه صفراً إذا كان موجوداً.";
+    $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%.";
 }
 
 if (!empty($inputData['is_refresh'])) {
@@ -637,7 +637,8 @@ $payload = [
     "generationConfig" => [
         "responseMimeType" => "application/json",
         "temperature" => 0.0,
-        "maxOutputTokens" => $maxOutputTokens
+        "maxOutputTokens" => $maxOutputTokens,
+        "mediaResolution" => "MEDIA_RESOLUTION_HIGH"
     ]
 ];
 } // end !MAGAIEES_OCR_LIBRARY_ONLY
@@ -1611,27 +1612,32 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-4-hydrogen'];
-    // Escalate to latest flagship Flash/Reasoning tiers on blurry retries/fraud checks while keeping 3.5-flash-lite + flash-latest fast for batches
+        : ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+    // Verified fastest high-accuracy Vision models with MEDIA_RESOLUTION_HIGH from the very first scan
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
     $modelsToTry = $needMaxReasoning
-        ? array_values(array_unique(array_merge(['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite'], $fallbackModels)))
-        : array_values(array_unique(array_merge([$model], $fallbackModels)));
+        ? array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)))
+        : array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash', $model], $fallbackModels)));
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
         foreach ($apiKeys as $tryKey) {
             $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$tryModel}:generateContent?key={$tryKey}";
+            $tryPayload = $payload;
+            $isLiteModel = (strpos($tryModel, '-lite') !== false);
+            if (!$isLiteModel) {
+                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 512 : 0];
+            }
 
             $ch = curl_init($apiUrl);
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_POST => true,
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                CURLOPT_POSTFIELDS => json_encode($payload),
+                CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => 18,
-                CURLOPT_CONNECTTIMEOUT => 5
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 24 : 16,
+                CURLOPT_CONNECTTIMEOUT => 6
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1641,7 +1647,7 @@ if ($hasStudioGeminiKey) {
 
             if ($tryResponse === false) {
                 $curlError = $tryCurlError;
-                break 2;
+                continue;
             }
 
             if ($tryHttpCode >= 200 && $tryHttpCode < 300) {
@@ -1660,7 +1666,7 @@ if ($hasStudioGeminiKey) {
             if ($tryHttpCode === 429 || strpos($lastErrorMsg, 'quota') !== false || strpos($lastErrorMsg, 'Resource has been exhausted') !== false) {
                 $hadQuotaIssue = true;
             }
-            if ($tryHttpCode === 400 || $tryHttpCode === 401 || $tryHttpCode === 403) {
+            if ($tryHttpCode === 401 || $tryHttpCode === 403) {
                 break 2;
             }
         }

@@ -110,52 +110,53 @@ function initWhatsAppModal() {
                     border-bottom: 1px solid rgba(37, 211, 102, 0.15) !important;
                 }
                 :root.light-theme #wa-modal-overlay .modal-header h3 {
-                    color: #075e54 !important;
+                    color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; font-weight: 900 !important;
                 }
                 :root.light-theme #wa-modal-overlay .modal-header .modal-close {
-                    color: #475569 !important;
+                    color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
                 }
-                :root.light-theme #wa-modal-overlay .modal-body {
-                    color: #1e293b !important;
+                :root.light-theme #wa-modal-overlay .modal-body,
+                :root.light-theme #wa-modal-overlay .modal-body div,
+                :root.light-theme #wa-modal-overlay .modal-body span {
+                    color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-status-text {
-                    color: #0f172a !important;
+                    color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-instruction-text {
-                    color: #475569 !important;
+                    color: #1e293b !important; -webkit-text-fill-color: #1e293b !important; font-weight: 700 !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-qr-container {
-                    border: 1px solid #e2e8f0 !important;
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05) !important;
+                    border: 2px solid #94a3b8 !important; background: #ffffff !important;
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
                 }
                 :root.light-theme #wa-modal-overlay .wa-help-section {
-                    border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+                    border-top: 1px solid rgba(0, 0, 0, 0.12) !important;
                 }
                 :root.light-theme #wa-modal-overlay .wa-help-section button {
-                    color: #075e54 !important;
+                    color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; font-weight: 900 !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-instructions-panel {
-                    background: #f8fafc !important;
-                    border: 1px solid #e2e8f0 !important;
-                    color: #334155 !important;
+                    background: #f1f5f9 !important; border: 1.5px solid #94a3b8 !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-instructions-panel div,
                 :root.light-theme #wa-modal-overlay #wa-instructions-panel strong {
-                    color: #334155 !important;
+                    color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
                 }
                 :root.light-theme #wa-modal-overlay .modal-footer {
-                    border-top: 1px solid rgba(37, 211, 102, 0.15) !important;
+                    border-top: 1px solid rgba(37, 211, 102, 0.25) !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-refresh-btn {
-                    background: #f8fafc !important;
-                    border: 1px solid #cbd5e1 !important;
-                    color: #0f172a !important;
-                    padding: 8px 16px !important;
-                    border-radius: 8px !important;
-                    font-weight: bold !important;
-                    cursor: pointer !important;
-                    transition: all 0.2s !important;
-                    display: inline-block !important;
+                    background: #e2e8f0 !important; border: 1.5px solid #334155 !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important;
+                    padding: 8px 16px !important; border-radius: 8px !important; font-weight: 900 !important; cursor: pointer !important; transition: all 0.2s !important; display: inline-block !important;
+                }
+                :root.light-theme #wa-modal-overlay #wa-logout-btn,
+                :root.light-theme #wa-modal-overlay button[style*="ef4444"],
+                :root.light-theme #wa-modal-overlay button[style*="dc2626"],
+                :root.light-theme #wa-modal-overlay button[style*="b91c1c"],
+                :root.light-theme #wa-modal-overlay button[style*="16a34a"],
+                :root.light-theme #wa-modal-overlay button[style*="15803d"] {
+                    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important;
                 }
                 :root.light-theme #wa-modal-overlay #wa-refresh-btn:hover {
                     background: #f1f5f9 !important;

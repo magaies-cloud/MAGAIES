@@ -2283,6 +2283,26 @@ try {
 })();
 
         try { if (!localStorage.getItem('magaies_purge_sw_20261119_gold_v9')) { localStorage.setItem('magaies_purge_sw_20261119_gold_v9', '1'); if ('caches' in window) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())); } } } catch(e) {}
+        (function(){
+            const resyncAllMainScreens = () => {
+                try {
+                    if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                    if (typeof window.autoFitGridCells === 'function') window.autoFitGridCells();
+                    if (typeof window.recalcAll === 'function') window.recalcAll();
+                    if (typeof window.formatGrandTotalsDualSdgUsd === 'function') window.formatGrandTotalsDualSdgUsd();
+                    if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
+                    if (typeof window.syncTotalsVisibility === 'function') window.syncTotalsVisibility();
+                } catch(_) {}
+            };
+            window.addEventListener('pageshow', (e) => {
+                if (e && e.persisted) {
+                    if (typeof window.loadData === 'function') { try { window.loadData(); } catch(_) {} }
+                    if (typeof window.refreshBalances === 'function') { try { window.refreshBalances(); } catch(_) {} }
+                }
+                setTimeout(resyncAllMainScreens, 50);
+            });
+            window.addEventListener('load', () => setTimeout(resyncAllMainScreens, 100));
+        })();
 </script>
 <script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>" defer></script>
 <!-- STRICT 2G LAZY RULE: universal-export, entity-smart-ai-context & global-professor-ai-chat load strictly on demand -->

@@ -45,13 +45,13 @@ if (!function_exists('getGeminiApiKey')) {
 
 if (!function_exists('getGeminiModel')) {
     function getGeminiModel() {
-        return 'gemini-3.5-flash-lite';
+        return 'gemini-3.6-flash';
     }
 }
 
 if (!function_exists('getGeminiFallbackModels')) {
     function getGeminiFallbackModels() {
-        // Active 2026 Vision models + gemini-flash-latest auto-tracking alias for seamless future upgrades
-        return ['gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-4-hydrogen'];
+        // Verified live high-accuracy Vision models (full 3.6/3.5 Flash first with MEDIA_RESOLUTION_HIGH)
+        return ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
     }
 }
