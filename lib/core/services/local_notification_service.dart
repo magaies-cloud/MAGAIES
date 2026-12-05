@@ -210,6 +210,8 @@ class LocalNotificationService {
         final roomId = payload.substring(5);
         final base = loc.startsWith('/merchant') ? RouteNames.merchantChat : RouteNames.buyerChat;
         router.go(roomId.isEmpty ? base : '$base/room/$roomId');
+      } else if (payload == 'merchant_usd_rate' || payload == 'notifications:usd_rate_changed') {
+        router.go(RouteNames.merchantStoreSettings);
       } else if (payload != null && payload.startsWith('notifications:')) {
         navState.push(
           MaterialPageRoute(builder: (_) => const NotificationsScreen()),

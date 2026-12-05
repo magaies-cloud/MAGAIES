@@ -98,7 +98,7 @@ class GlobalSettings {
   bool isSubCategoryVisible(String subCategoryId) => !hiddenSubCategoryIds.contains(subCategoryId);
 
   // Support & Contact getters (synced with Admin Settings -> Brand & Identity)
-  static const String currentAppVersion = '1.0.11';
+  static const String currentAppVersion = '1.0.12';
 
   String get latestAppVersion {
     final v = platformSettings['latestAppVersion']?.toString().trim() ?? '';
@@ -122,14 +122,14 @@ class GlobalSettings {
     final url = platformSettings['playStore']?.toString().trim() ?? '';
     return url.isNotEmpty
         ? url
-        : 'https://play.google.com/store/apps/details?id=com.magaiees.app';
+        : 'https://play.google.com/store/apps/details?id=co.magaiees.app';
   }
 
   String get appStoreUrl {
     final url = platformSettings['appStore']?.toString().trim() ?? '';
     return url.isNotEmpty
         ? url
-        : 'https://apps.apple.com/app/magaiees/id123456789';
+        : 'https://apps.apple.com/app/id6832248007';
   }
 
   bool get isUpdateAvailable => _isVersionNewer(currentAppVersion, latestAppVersion);

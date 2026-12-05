@@ -60,14 +60,14 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> with 
   bool _maintenanceMode = false;
   bool _darkModeEnabled = false;
   bool _optionalUpdatesOnly = true;
-  final _latestAppVersionCtrl = TextEditingController(text: '1.0.11');
+  final _latestAppVersionCtrl = TextEditingController(text: '1.0.12');
   final _updateMsgCtrl = TextEditingController(
     text: 'يتوفر إصدار جديد من تطبيق منصة مقاييس يتضمن تحسينات في الأداء وميزات جديدة.',
   );
 
   // Social & Store URLs
-  final _playStoreCtrl = TextEditingController(text: 'https://play.google.com/store/apps/details?id=com.magaiees.app');
-  final _appStoreCtrl = TextEditingController(text: 'https://apps.apple.com/app/magaiees/id123456789');
+  final _playStoreCtrl = TextEditingController(text: 'https://play.google.com/store/apps/details?id=co.magaiees.app');
+  final _appStoreCtrl = TextEditingController(text: 'https://apps.apple.com/app/id6832248007');
   final _facebookCtrl = TextEditingController(text: 'https://facebook.com/magaiees');
   final _twitterCtrl = TextEditingController(text: 'https://x.com/magaiees');
 
@@ -523,13 +523,20 @@ class _AdminSettingsScreenState extends ConsumerState<AdminSettingsScreen> with 
       existingPerms['is_wire_enabled'] = _exclusiveWire;
       existingPerms['enable_fawry'] = _exclusiveFawry;
       existingPerms['enable_b2b_credit'] = _exclusiveB2b;
+      final previousPlatformRate = double.tryParse(existingPerms['platform_usd_rate']?.toString() ?? '') ??
+          ref.read(globalSettingsProvider).platformUsdRate;
+      final newPlatformRate = double.tryParse(_platformUsdRateCtrl.text.trim()) ?? previousPlatformRate;
       existingPerms['enable_merchant_upgrade'] = _enableMerchantUpgrade;
-      existingPerms['platform_usd_rate'] = double.tryParse(_platformUsdRateCtrl.text.trim()) ?? ref.read(globalSettingsProvider).platformUsdRate;
+      existingPerms['platform_usd_rate'] = newPlatformRate;
       existingPerms['platform_settings'] = pSettings;
 
       await supabase.from('users').update({
         'permissions': existingPerms,
       }).eq('role', 'admin');
+
+      if ((newPlatformRate - previousPlatformRate).abs() >= 0.01) {
+        await ref.read(platformUsdRateSettingProvider.notifier).updateRate(newPlatformRate);
+      }
 
       // Invalidate global settings provider so changes take effect across app immediately
       ref.invalidate(globalSettingsProvider);

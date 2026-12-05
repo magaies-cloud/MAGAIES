@@ -1189,9 +1189,36 @@ class PlatformUsdRateNotifier extends StateNotifier<double> {
       state = newRate;
       _ref?.read(globalSettingsProvider.notifier).refresh();
 
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      final changeDirection = newRate >= oldRate ? 'up' : 'down';
+
       existingPerms['previous_platform_usd_rate'] = oldRate;
       existingPerms['platform_usd_rate'] = newRate;
-      existingPerms['platform_usd_rate_updated_at'] = DateTime.now().toUtc().toIso8601String();
+      existingPerms['platform_usd_rate_updated_at'] = nowIso;
+
+      if ((newRate - oldRate).abs() >= 0.01) {
+        final rawLog = existingPerms['usd_rate_history_log'];
+        final List<Map<String, dynamic>> historyLog = [];
+        if (rawLog is List) {
+          for (final item in rawLog) {
+            if (item is Map) {
+              historyLog.add(Map<String, dynamic>.from(item));
+            }
+          }
+        }
+        historyLog.insert(0, {
+          'id': 'rate_${DateTime.now().millisecondsSinceEpoch}',
+          'old_rate': oldRate,
+          'new_rate': newRate,
+          'change_direction': changeDirection,
+          'changed_at': nowIso,
+        });
+        if (historyLog.length > 200) {
+          historyLog.removeRange(200, historyLog.length);
+        }
+        existingPerms['usd_rate_history_log'] = historyLog;
+      }
+
       if (existingPerms['platform_settings'] is Map) {
         final ps = Map<String, dynamic>.from(existingPerms['platform_settings'] as Map);
         ps['platformUsdRate'] = newRate.toString();
@@ -1207,8 +1234,18 @@ class PlatformUsdRateNotifier extends StateNotifier<double> {
       _ref?.read(pricingProvider.notifier).updateUsdRate(newRate);
       _ref?.read(globalSettingsProvider.notifier).refresh();
 
-      // Notify ONLY Merchants who use the Platform USD Rate (strictly never Buyers)
+      // Also persist into usd_rate_history table if available
       if ((newRate - oldRate).abs() >= 0.01) {
+        try {
+          await _supabase.from('usd_rate_history').insert({
+            'old_rate': oldRate,
+            'new_rate': newRate,
+            'change_direction': changeDirection,
+            'changed_at': nowIso,
+          });
+        } catch (_) {}
+
+        // Notify ONLY Merchants who use the Platform USD Rate (strictly never Buyers)
         try {
           await _supabase.rpc(
             'notify_merchants_usd_rate_change',
@@ -1218,7 +1255,47 @@ class PlatformUsdRateNotifier extends StateNotifier<double> {
             },
           );
         } catch (rpcErr) {
-          debugPrint('Error notifying merchants of USD rate change: $rpcErr');
+          debugPrint('RPC notify_merchants_usd_rate_change fallback triggered: $rpcErr');
+          try {
+            final merchantsRes = await _supabase
+                .from('users')
+                .select('id, permissions')
+                .eq('role', 'merchant');
+            final isUp = newRate >= oldRate;
+            final arrow = isUp ? '▲' : '▼';
+            final titleAr = '💱 تحديث سعر صرف الدولار المعتمد ($arrow ${newRate.toStringAsFixed(0)} ج.س)';
+            final bodyAr =
+                'تم تعديل سعر الدولار في منصة مقاييس من ${oldRate.toStringAsFixed(0)} ج.س إلى ${newRate.toStringAsFixed(0)} ج.س وتم تحديث أسعار متجرك تلقائياً.';
+            final relatedId = 'usd_rate_${DateTime.now().millisecondsSinceEpoch}';
+
+            final notifRows = <Map<String, dynamic>>[];
+            for (final m in (merchantsRes as List)) {
+              if (m is Map && m['id'] != null) {
+                final mPerms = m['permissions'] is Map
+                    ? Map<String, dynamic>.from(m['permissions'] as Map)
+                    : <String, dynamic>{};
+                final source = mPerms['usd_rate_source']?.toString() ?? 'platform';
+                final alertsOn = mPerms['usd_rate_alerts_enabled']?.toString().toLowerCase() != 'false';
+                if (source == 'platform' && alertsOn) {
+                  notifRows.add({
+                    'user_id': m['id'].toString(),
+                    'type': 'usd_rate_changed',
+                    'title': titleAr,
+                    'title_ar': titleAr,
+                    'body': bodyAr,
+                    'body_ar': bodyAr,
+                    'related_id': relatedId,
+                    'is_read': false,
+                  });
+                }
+              }
+            }
+            if (notifRows.isNotEmpty) {
+              await _supabase.from('notifications').insert(notifRows);
+            }
+          } catch (fallbackErr) {
+            debugPrint('Fallback merchant USD notification error: $fallbackErr');
+          }
         }
       }
     } catch (e) {

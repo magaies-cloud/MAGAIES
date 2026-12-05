@@ -28,7 +28,8 @@ class UsdRateHistoryEntry {
 class _ChartPoint {
   final DateTime timestamp;
   final double rate;
-  const _ChartPoint(this.timestamp, this.rate);
+  final bool isChangeEvent;
+  const _ChartPoint(this.timestamp, this.rate, {this.isChangeEvent = false});
 }
 
 class UsdRateHistoryDialog extends ConsumerStatefulWidget {
@@ -67,6 +68,33 @@ class _UsdRateHistoryDialogState extends ConsumerState<UsdRateHistoryDialog> {
 
   Future<void> _loadHistory() async {
     setState(() => _isLoading = true);
+    final parsed = <UsdRateHistoryEntry>[];
+    final seenSignatures = <String>{};
+
+    void addUniqueEntry({
+      required String id,
+      required double oldR,
+      required double newR,
+      required String direction,
+      required DateTime dt,
+    }) {
+      if (newR <= 0) return;
+      final effectiveOld = oldR > 0 ? oldR : newR;
+      final minuteKey = '${dt.year}-${dt.month}-${dt.day}-${dt.hour}-${dt.minute}:${effectiveOld.round()}->${newR.round()}';
+      if (seenSignatures.add(minuteKey)) {
+        parsed.add(
+          UsdRateHistoryEntry(
+            id: id,
+            oldRate: effectiveOld,
+            newRate: newR,
+            direction: direction,
+            changedAt: dt,
+          ),
+        );
+      }
+    }
+
+    // 1. Try loading from dedicated usd_rate_history table
     try {
       final res = await Supabase.instance.client
           .from('usd_rate_history')
@@ -74,34 +102,76 @@ class _UsdRateHistoryDialogState extends ConsumerState<UsdRateHistoryDialog> {
           .order('changed_at', ascending: false)
           .limit(500);
 
-      final parsed = <UsdRateHistoryEntry>[];
       for (final row in (res as List)) {
         final oldR = double.tryParse(row['old_rate']?.toString() ?? '') ?? 0;
         final newR = double.tryParse(row['new_rate']?.toString() ?? '') ?? 0;
         final dt = DateTime.tryParse(row['changed_at']?.toString() ?? '')?.toLocal() ?? DateTime.now();
-        if (newR > 0) {
-          parsed.add(
-            UsdRateHistoryEntry(
-              id: row['id']?.toString() ?? '',
-              oldRate: oldR > 0 ? oldR : newR,
-              newRate: newR,
-              direction: row['change_direction']?.toString() ?? 'initial',
-              changedAt: dt,
-            ),
+        addUniqueEntry(
+          id: row['id']?.toString() ?? 'hist_${dt.millisecondsSinceEpoch}',
+          oldR: oldR,
+          newR: newR,
+          direction: row['change_direction']?.toString() ?? (newR >= oldR ? 'up' : 'down'),
+          dt: dt,
+        );
+      }
+    } catch (_) {}
+
+    // 2. Also merge from admin permissions usd_rate_history_log & previous_platform_usd_rate fallback
+    try {
+      final adminRow = await Supabase.instance.client
+          .from('users')
+          .select('permissions')
+          .eq('role', 'admin')
+          .limit(1)
+          .maybeSingle();
+
+      if (adminRow != null && adminRow['permissions'] is Map) {
+        final perms = Map<String, dynamic>.from(adminRow['permissions'] as Map);
+        final rawLog = perms['usd_rate_history_log'];
+        if (rawLog is List) {
+          for (final item in rawLog) {
+            if (item is Map) {
+              final oldR = double.tryParse(item['old_rate']?.toString() ?? '') ?? 0;
+              final newR = double.tryParse(item['new_rate']?.toString() ?? '') ?? 0;
+              final dt = DateTime.tryParse(item['changed_at']?.toString() ?? '')?.toLocal() ?? DateTime.now();
+              addUniqueEntry(
+                id: item['id']?.toString() ?? 'log_${dt.millisecondsSinceEpoch}',
+                oldR: oldR,
+                newR: newR,
+                direction: item['change_direction']?.toString() ?? (newR >= oldR ? 'up' : 'down'),
+                dt: dt,
+              );
+            }
+          }
+        }
+
+        // Synthesize latest change from previous_platform_usd_rate + platform_usd_rate if not already in log
+        final prevRate = double.tryParse(perms['previous_platform_usd_rate']?.toString() ?? '') ?? 0;
+        final currRate = double.tryParse(perms['platform_usd_rate']?.toString() ?? '') ??
+            (perms['platform_settings'] is Map
+                ? (double.tryParse((perms['platform_settings'] as Map)['platformUsdRate']?.toString() ?? '') ?? 0)
+                : 0);
+        final updatedAtStr = perms['platform_usd_rate_updated_at']?.toString();
+        if (prevRate > 0 && currRate > 0 && (currRate - prevRate).abs() >= 0.01) {
+          final dt = DateTime.tryParse(updatedAtStr ?? '')?.toLocal() ?? DateTime.now();
+          addUniqueEntry(
+            id: 'admin_latest_${dt.millisecondsSinceEpoch}',
+            oldR: prevRate,
+            newR: currRate,
+            direction: currRate >= prevRate ? 'up' : 'down',
+            dt: dt,
           );
         }
       }
+    } catch (_) {}
 
-      if (mounted) {
-        setState(() {
-          _entriesDesc = parsed;
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+    parsed.sort((a, b) => b.changedAt.compareTo(a.changedAt));
+
+    if (mounted) {
+      setState(() {
+        _entriesDesc = parsed;
+        _isLoading = false;
+      });
     }
   }
 
@@ -148,23 +218,29 @@ class _UsdRateHistoryDialogState extends ConsumerState<UsdRateHistoryDialog> {
         break;
     }
 
-    final asc = _entriesDesc.reversed.toList();
+    final totalMs = math.max(1, now.difference(cutoff).inMilliseconds);
+    const int sampleSteps = 48;
     final points = <_ChartPoint>[];
 
-    final startRate = _resolveRateAtExactMoment(cutoff, currentRate);
-    points.add(_ChartPoint(cutoff, startRate));
+    // 1. Add evenly spaced time samples across the range so finger-dragging inspects any hour/day smoothly
+    for (int i = 0; i <= sampleSteps; i++) {
+      final t = cutoff.add(Duration(milliseconds: ((totalMs * i) / sampleSteps).round()));
+      final r = (i == sampleSteps) ? currentRate : _resolveRateAtExactMoment(t, currentRate);
+      points.add(_ChartPoint(t, r));
+    }
 
+    // 2. Inject exact change-event step points so transitions are sharp and highlighted on the curve
+    final asc = _entriesDesc.reversed.toList();
     for (final e in asc) {
       if (e.changedAt.isAfter(cutoff) && !e.changedAt.isAfter(now)) {
-        if (e.direction != 'initial' && points.isNotEmpty) {
-          // Step-before anchor so jumps are crisp like financial terminals
+        if (e.direction != 'initial') {
           points.add(_ChartPoint(e.changedAt.subtract(const Duration(seconds: 1)), e.oldRate));
         }
-        points.add(_ChartPoint(e.changedAt, e.newRate));
+        points.add(_ChartPoint(e.changedAt, e.newRate, isChangeEvent: true));
       }
     }
 
-    points.add(_ChartPoint(now, currentRate));
+    points.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return points;
   }
 
@@ -895,8 +971,15 @@ class _BinanceAreaChartPainter extends CustomPainter {
       maxY += margin;
     }
 
+    final startMs = points.first.timestamp.millisecondsSinceEpoch;
+    final endMs = points.last.timestamp.millisecondsSinceEpoch;
+    final spanMs = math.max(1, endMs - startMs);
+
     Offset pointAt(int i) {
-      final x = points.length == 1 ? size.width / 2 : (i / (points.length - 1)) * size.width;
+      final double xRatio = points.length == 1
+          ? 0.5
+          : ((points[i].timestamp.millisecondsSinceEpoch - startMs) / spanMs).clamp(0.0, 1.0);
+      final x = xRatio * size.width;
       final normY = (points[i].rate - minY) / (maxY - minY);
       final y = padTop + usableH * (1.0 - normY.clamp(0.0, 1.0));
       return Offset(x, y);
@@ -939,6 +1022,15 @@ class _BinanceAreaChartPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(linePath, strokePaint);
+
+    // Highlight actual rate change events with gold markers on the curve
+    for (int i = 0; i < points.length; i++) {
+      if (points[i].isChangeEvent) {
+        final cPt = pointAt(i);
+        canvas.drawCircle(cPt, 5.0, Paint()..color = const Color(0xFFFCD535).withValues(alpha: 0.28));
+        canvas.drawCircle(cPt, 2.8, Paint()..color = const Color(0xFFFCD535));
+      }
+    }
 
     // Live pulsing dot at latest price
     canvas.drawCircle(lastPt, 6.5, Paint()..color = lineColor.withValues(alpha: 0.25));

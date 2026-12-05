@@ -64,6 +64,19 @@ Future<void> _renderPushMessage(RemoteMessage message, {required bool foreground
       );
       return;
 
+    case 'usd_rate_changed':
+      if (foreground) {
+        NotificationSoundService.play();
+      }
+      final rateNotifId = data['related_id'] ?? 'usd_rate_${DateTime.now().millisecondsSinceEpoch}';
+      await LocalNotificationService.instance.showOrderNotification(
+        orderId: rateNotifId,
+        title: resolvedTitle ?? '💱 تحديث سعر صرف الدولار المعتمد',
+        body: resolvedBody ?? 'تم تحديث سعر صرف الدولار المعتمد في منصة مقاييس.',
+        payload: 'merchant_usd_rate',
+      );
+      return;
+
     default:
       if (foreground) {
         NotificationSoundService.play();
@@ -153,6 +166,8 @@ class PushNotificationService {
             type == 'receipt_received') {
           final orderId = m.data['related_id']?.toString() ?? 'new_order';
           LocalNotificationService.handleExternalPayload('order:$orderId');
+        } else if (type == 'usd_rate_changed') {
+          LocalNotificationService.handleExternalPayload('merchant_usd_rate');
         } else {
           LocalNotificationService.handleExternalPayload('notifications:$type');
         }

@@ -644,6 +644,25 @@ class _SubscribersManagementScreenState extends ConsumerState<SubscribersManagem
                       ),
                       onPressed: () => _showBulkBroadcastDialog(context, isRtl),
                     ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0284C7),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 1,
+                      ),
+                      icon: const Icon(Icons.person_search_rounded, size: 19),
+                      label: Text(
+                        isRtl ? 'إرسال رسالة لمشتركين محددين' : 'Message Specific Subscribers',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
+                      onPressed: () => _showBulkBroadcastDialog(
+                        context,
+                        isRtl,
+                        startWithCustomPicker: true,
+                      ),
+                    ),
                   ],
                 );
 
@@ -4770,14 +4789,28 @@ class _SubscribersManagementScreenState extends ConsumerState<SubscribersManagem
     );
   }
 
-  void _showBulkBroadcastDialog(BuildContext context, bool isRtl) {
+  void _showBulkBroadcastDialog(
+    BuildContext context,
+    bool isRtl, {
+    List<String>? initialCustomUserIds,
+    bool startWithCustomPicker = false,
+  }) {
     final snapshot = ref.read(subscribersProvider.notifier).allUsersSnapshot;
     final currentFiltered = ref.read(subscribersProvider).valueOrNull ?? [];
     final pool = (snapshot.isNotEmpty ? snapshot : currentFiltered)
         .where((s) => s.role != UserRole.admin && s.role != UserRole.guest)
         .toList();
 
-    String selectedSegment = 'approved_merchants';
+    final Set<String> customSelectedIds = {
+      ...?initialCustomUserIds,
+    };
+    String customSearchQuery = '';
+    final customSearchCtrl = TextEditingController();
+
+    String selectedSegment =
+        (startWithCustomPicker || (initialCustomUserIds != null && initialCustomUserIds.isNotEmpty))
+            ? 'custom_users'
+            : 'approved_merchants';
     String selectedType = 'admin_broadcast_info';
     bool isSending = false;
 
@@ -4788,6 +4821,8 @@ class _SubscribersManagementScreenState extends ConsumerState<SubscribersManagem
 
     List<SubscriberModel> resolveTargets(String segment) {
       switch (segment) {
+        case 'custom_users':
+          return pool.where((s) => customSelectedIds.contains(s.id)).toList();
         case 'approved_merchants':
           return pool.where((s) => s.role == UserRole.merchant && s.status == SubscriberStatus.active).toList();
         case 'buyers_active':
@@ -4814,6 +4849,13 @@ class _SubscribersManagementScreenState extends ConsumerState<SubscribersManagem
         builder: (ctx, setDialogState) {
           final targets = resolveTargets(selectedSegment);
           final segments = <Map<String, dynamic>>[
+            {
+              'id': 'custom_users',
+              'label': isRtl ? 'تحديد مشتركين معينين (فردي / متعدد)' : 'Select Specific Subscribers',
+              'icon': Icons.person_search_rounded,
+              'color': const Color(0xFF0284C7),
+              'count': customSelectedIds.length,
+            },
             {
               'id': 'approved_merchants',
               'label': isRtl ? 'التجار المعتمدون' : 'Approved Merchants',
@@ -5029,6 +5071,194 @@ class _SubscribersManagementScreenState extends ConsumerState<SubscribersManagem
                                 );
                               }).toList(),
                             ),
+                            if (selectedSegment == 'custom_users') ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: const Color(0xFFBAE6FD), width: 1.4),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.checklist_rtl_rounded, size: 18, color: Color(0xFF0284C7)),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              isRtl
+                                                  ? 'اختر مشتركاً واحداً أو عدة مشتركين (${customSelectedIds.length} محدد):'
+                                                  : 'Pick 1 or more subscribers (${customSelectedIds.length} selected):',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 13,
+                                                color: Color(0xFF0369A1),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (customSelectedIds.isNotEmpty)
+                                          TextButton.icon(
+                                            onPressed: () => setDialogState(() => customSelectedIds.clear()),
+                                            icon: const Icon(Icons.clear_all_rounded, size: 16),
+                                            label: Text(
+                                              isRtl ? 'إلغاء تحديد الكل' : 'Clear All',
+                                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                            ),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: Colors.red.shade700,
+                                              visualDensity: VisualDensity.compact,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    TextField(
+                                      controller: customSearchCtrl,
+                                      onChanged: (v) => setDialogState(() => customSearchQuery = v.trim().toLowerCase()),
+                                      decoration: InputDecoration(
+                                        hintText: isRtl
+                                            ? 'ابحث بالاسم، اسم المتجر، رقم الهاتف، أو رقم العضوية...'
+                                            : 'Search by name, store, phone, or ID...',
+                                        prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                                        suffixIcon: customSearchQuery.isNotEmpty
+                                            ? IconButton(
+                                                icon: const Icon(Icons.close_rounded, size: 17),
+                                                onPressed: () {
+                                                  customSearchCtrl.clear();
+                                                  setDialogState(() => customSearchQuery = '');
+                                                },
+                                              )
+                                            : null,
+                                        isDense: true,
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                          borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Builder(
+                                      builder: (context) {
+                                        final filteredPool = pool.where((s) {
+                                          if (customSearchQuery.isEmpty) return true;
+                                          final q = customSearchQuery;
+                                          return s.name.toLowerCase().contains(q) ||
+                                              s.nameAr.toLowerCase().contains(q) ||
+                                              s.phone.toLowerCase().contains(q) ||
+                                              s.email.toLowerCase().contains(q) ||
+                                              s.membershipNumber.toLowerCase().contains(q) ||
+                                              (s.storeName?.toLowerCase().contains(q) ?? false) ||
+                                              (s.storeNameAr?.toLowerCase().contains(q) ?? false);
+                                        }).toList();
+
+                                        if (filteredPool.isEmpty) {
+                                          return Padding(
+                                            padding: const EdgeInsets.all(14),
+                                            child: Center(
+                                              child: Text(
+                                                isRtl ? 'لا يوجد مشترك مطابق للبحث' : 'No matching subscribers',
+                                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                              ),
+                                            ),
+                                          );
+                                        }
+
+                                        return ConstrainedBox(
+                                          constraints: const BoxConstraints(maxHeight: 195),
+                                          child: Scrollbar(
+                                            thumbVisibility: true,
+                                            child: ListView.separated(
+                                              shrinkWrap: true,
+                                              itemCount: filteredPool.length,
+                                              separatorBuilder: (_, _) => const Divider(height: 1),
+                                              itemBuilder: (context, idx) {
+                                                final sub = filteredPool[idx];
+                                                final isChecked = customSelectedIds.contains(sub.id);
+                                                final isMerch = sub.role == UserRole.merchant;
+                                                final displayTitle = (isRtl ? sub.nameAr : sub.name).trim().isNotEmpty
+                                                    ? (isRtl ? sub.nameAr : sub.name)
+                                                    : sub.phone;
+                                                final storeLabel = (isRtl ? sub.storeNameAr : sub.storeName) ?? '';
+
+                                                return CheckboxListTile(
+                                                  value: isChecked,
+                                                  dense: true,
+                                                  visualDensity: VisualDensity.compact,
+                                                  activeColor: const Color(0xFF0284C7),
+                                                  controlAffinity: ListTileControlAffinity.leading,
+                                                  contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+                                                  onChanged: (val) {
+                                                    setDialogState(() {
+                                                      if (val == true) {
+                                                        customSelectedIds.add(sub.id);
+                                                      } else {
+                                                        customSelectedIds.remove(sub.id);
+                                                      }
+                                                    });
+                                                  },
+                                                  title: Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          storeLabel.isNotEmpty
+                                                              ? '$displayTitle ($storeLabel)'
+                                                              : displayTitle,
+                                                          style: TextStyle(
+                                                            fontSize: 12.5,
+                                                            fontWeight: isChecked ? FontWeight.w800 : FontWeight.w600,
+                                                            color: const Color(0xFF0F172A),
+                                                          ),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                        decoration: BoxDecoration(
+                                                          color: isMerch
+                                                              ? const Color(0xFFECFDF5)
+                                                              : const Color(0xFFEFF6FF),
+                                                          borderRadius: BorderRadius.circular(6),
+                                                        ),
+                                                        child: Text(
+                                                          isMerch
+                                                              ? (isRtl ? 'تاجر' : 'Merchant')
+                                                              : (isRtl ? 'مشتري' : 'Buyer'),
+                                                          style: TextStyle(
+                                                            fontSize: 10,
+                                                            fontWeight: FontWeight.bold,
+                                                            color: isMerch
+                                                                ? const Color(0xFF059669)
+                                                                : const Color(0xFF1D4ED8),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  subtitle: Text(
+                                                    '${sub.phone} • ${sub.membershipNumber}',
+                                                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 18),
 
                             // 2. Notification Tone / Style
