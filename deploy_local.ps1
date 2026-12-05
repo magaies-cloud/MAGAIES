@@ -82,8 +82,8 @@ $dummySw = "self.addEventListener('install', (e) => { self.skipWaiting(); }); se
 $bootstrapPath = Join-Path $dest "flutter_bootstrap.js"
 if (Test-Path $bootstrapPath) {
     $bootstrapContent = Get-Content -Path $bootstrapPath -Encoding UTF8 -Raw
-    # Stop it from loading service worker by removing the configuration block
-    $bootstrapContent = $bootstrapContent -replace 'serviceWorkerVersion:\s*".*?",?', ''
+    # Stop it from loading service worker by nulling serviceWorkerSettings
+    $bootstrapContent = $bootstrapContent -replace 'serviceWorkerSettings:\s*\{[^}]*\}', 'serviceWorkerSettings: null'
     # Force version on main.dart.js
     $bootstrapContent = $bootstrapContent -replace 'main\.dart\.js', "main.dart.js?v=$timestamp"
     [System.IO.File]::WriteAllText($bootstrapPath, $bootstrapContent, $utf8NoBom)
