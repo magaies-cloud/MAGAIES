@@ -224,7 +224,10 @@ header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
     window.addEventListener('flutter-first-frame', function() {
       setTimeout(hideLoader, 150);
     });
-    setTimeout(hideLoader, 12000);
+    setTimeout(function() {
+      var sub = document.querySelector('#loading-container .app-subtitle');
+      if (sub) sub.textContent = 'جاري تنزيل ملفات المنصة، يرجى الانتظار قليلاً...';
+    }, 8000);
 
     // Unlock AudioContext on first user interaction for Chrome Autoplay policy
     function unlockAudioContext() {
