@@ -3,10 +3,10 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-03-offline-v112';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-06-mobile-pro-v113';
 const OFFLINE_PAGE_URL = './offline.html';
 
-// STRICT 2G RULE: Only precache the ultra-tiny App Shell (< 15 KB) + clean offline screen.
+// STRICT 2G RULE: Precache core App Shell + offline governance/delta engines.
 const PRECACHE_ASSETS = [
     OFFLINE_PAGE_URL,
     './manifest.json',
@@ -14,12 +14,16 @@ const PRECACHE_ASSETS = [
     './css/tailwind.min.css',
     './css/all.min.css',
     './css/mobile-suite.css',
-    './css/mobile-constitutions.css',
     './css/featherweight-layers-2027.css',
     './css/mobile-light-bold-2027.css',
     './js/lazy-on-demand-2027.js',
+    './js/lazy-assets-2027.js',
+    './js/delta-sync-client.js',
+    './js/inventory-rules-2027.js',
+    './js/ai-risk-radar-2027.js',
+    './js/print-governance.js',
+    './js/mobile-offline-pro-2027.js',
     './js/mobile-ai-automation-2027.js',
-    './js/mobile-gov-bourse-2027.js',
     './js/mobile-suite.js'
 ];
 

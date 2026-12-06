@@ -1952,7 +1952,7 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 
@@ -2131,7 +2131,7 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 

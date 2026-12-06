@@ -4955,6 +4955,11 @@ $currenciesData = [
     })();
   </script>
 <script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v1" defer></script>
+<script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
+<script src="js/delta-sync-client.js?v=2027_12_06" defer></script>
+<script src="js/ai-risk-radar-2027.js?v=2027_12_06" defer></script>
+<script src="js/print-governance.js?v=2027_12_06" defer></script>
+<script src="js/mobile-offline-pro-2027.js?v=2027_12_06" defer></script>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>
 </body>
 </html>

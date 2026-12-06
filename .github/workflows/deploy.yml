@@ -226,4 +226,21 @@ jobs:
           # Remove old single-tenant config if exists
           rm -f /etc/nginx/sites-available/www-c-elsajana-redirect /etc/nginx/sites-enabled/www-c-elsajana-redirect 2>/dev/null || true
 
+          # Protect internal PHP helper libraries on Nginx (mirrors api/.htaccess)
+          mkdir -p /etc/nginx/snippets
+          cat > /etc/nginx/snippets/magaees-api-deny.conf << 'NGINX_DENY'
+          location ~* ^/api/(canonical_gl_engine|coa_seed_lib|reconcile_balances_lib|stock_ledger_lib|erp_governance_lib|tenant_db_router|db|cyber_defense_guard|ai-config|sql_perf_indexes_2027)\.php$ {
+              deny all;
+              return 403;
+          }
+          NGINX_DENY
+          for vf in /etc/nginx/sites-enabled/*; do
+            if [ -f "$vf" ] && grep -q "c\.elsajana\.com" "$vf" && ! grep -q "magaees-api-deny.conf" "$vf"; then
+              cp "$vf" "${vf}.bak_deny"
+              sed -i '/location ~ \\\.php/i \    include /etc/nginx/snippets/magaees-api-deny.conf;' "$vf"
+              nginx -t 2>/dev/null || mv "${vf}.bak_deny" "$vf"
+              rm -f "${vf}.bak_deny"
+            fi
+          done
+
           nginx -t && systemctl reload nginx

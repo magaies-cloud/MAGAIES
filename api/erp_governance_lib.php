@@ -523,8 +523,38 @@ function erpGovUserHasGrant(PDO $pdo, int $tenantId, string $actor, string $tabl
  * Edit/delete of an existing financial document requires: authenticated actor AND (admin role OR explicit grant).
  * Every edit/delete (allowed or blocked) is written to the SHA-256 chained audit_trail_forensic with before/after.
  */
+/**
+ * Preventive Governance: Inter-party transfers & cheques (cust-/supp- -> cust-/supp-)
+ * MUST specify recipient bank (toBank / toBankAccountId / checkBranch) on server too.
+ */
+function erpGovValidateSinglePaymentInterParty(?array $new): ?string {
+    if (!$new || erpGovIsDeleted($new)) return null;
+    $fromAcc = (string)($new['fromAccount'] ?? $new['fromAccountId'] ?? '');
+    $toAcc   = (string)($new['toAccount'] ?? $new['toAccountId'] ?? '');
+    if (!preg_match('/^(cust-|supp-)/i', $fromAcc) || !preg_match('/^(cust-|supp-)/i', $toAcc)) return null;
+    foreach (($new['transfers'] ?? []) as $i => $tr) {
+        if (!is_array($tr) || (float)($tr['amount'] ?? 0) <= 0) continue;
+        $tb = trim((string)($tr['toBank'] ?? $tr['toBankAccountId'] ?? $tr['bankName'] ?? ''));
+        if ($tb === '') return 'مرفوض (حوكمة وقائية): التحويل بين الأطراف السطر ' . ($i + 1) . ' يتطلب تحديد (إلى بنك المستلم) إجبارياً.';
+    }
+    foreach (($new['cheques'] ?? []) as $i => $ch) {
+        if (!is_array($ch) || (float)($ch['amount'] ?? 0) <= 0) continue;
+        $tb = trim((string)($ch['toBank'] ?? $ch['toBankAccountId'] ?? $ch['checkBranch'] ?? ''));
+        if ($tb === '') return 'مرفوض (حوكمة وقائية): الشيك بين الأطراف السطر ' . ($i + 1) . ' يتطلب تحديد (إلى بنك المستفيد) إجبارياً.';
+    }
+    return null;
+}
+
 function erpGovernDocWrite(PDO $pdo, int $tenantId, string $table, ?array $old, ?array $new, string $entityId): array {
     if (!isset(ERP_GOV_DOC_TABLES[$table])) return ['ok' => true, 'kind' => 'none', 'reason' => ''];
+    if ($table === 'single_payments') {
+        $prevErr = erpGovValidateSinglePaymentInterParty($new);
+        if ($prevErr !== null) {
+            $whoP = resolveAuthenticatedErpActor($pdo, $tenantId);
+            logForensicAudit($pdo, $tenantId, (string)($whoP['actor'] ?? 'anonymous'), 'BLOCKED_PREVENTIVE_BANK', $table, $entityId, $old, $new);
+            return ['ok' => false, 'kind' => 'preventive_block', 'reason' => $prevErr];
+        }
+    }
     $kind = erpGovClassifyWrite($table, $old, $new);
     if ($kind === 'none' || $kind === 'create') return ['ok' => true, 'kind' => $kind, 'reason' => ''];
     if ($kind === 'split') {
