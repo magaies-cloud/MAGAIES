@@ -2,10 +2,16 @@
 <?php
 $isCoaStandalone = (strtolower(trim((string)($_GET['tab'] ?? ''))) === 'accounts');
 $page_title = $isCoaStandalone ? 'شجرة الحسابات الموحدة' : 'البيانات الأساسية';
+require_once __DIR__ . '/includes/sudan-banks-directory.php';
+$sudanBanksDirectory = getSudanBanksDirectoryFromDB();
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
 <script src="js/lang.js"></script>
+<script>
+window.SUDAN_BANKS_DIRECTORY = <?= json_encode($sudanBanksDirectory, JSON_UNESCAPED_UNICODE) ?>;
+try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window.SUDAN_BANKS_DIRECTORY)); } catch(_e) {}
+</script>
 <script>
 (function(){
     var l = localStorage.getItem('erp_lang') || 'ar';
@@ -942,25 +948,33 @@ $page_title = $isCoaStandalone ? 'شجرة الحسابات الموحدة' : '�
                 <div class="md-card">
                     <div class="md-card-header" style="flex-wrap: wrap; gap: 10px;">
                         <h3 class="md-card-title">🏦 البنوك</h3>
-                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <div class="input-group" style="width: 260px; position: relative; margin-bottom: 0;">
-                                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 1rem; pointer-events: none;">🔍</span>
-                                <input type="text" id="bank-search-input" oninput="renderBanks()" placeholder="بحث باسم البنك أو الحساب..." style="padding-right: 36px; height: 36px; border-radius: 9px;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div class="input-group" style="width: 190px; position: relative; margin-bottom: 0;">
+                                <span style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 0.9rem; pointer-events: none;">🔍</span>
+                                <input type="text" id="bank-search-input" oninput="renderBanks()" placeholder="بحث بنك أو حساب..." style="padding-right: 32px; height: 34px; border-radius: 8px; font-size: 0.85rem;">
                             </div>
+                            <select id="sudan-banks-directory-select" onchange="selectSudanDirectoryBank(this.value)" title="دليل البنوك السودانية المعتمدة (قابل للإضافة والتعديل والحذف)" style="height: 34px; width: 200px; max-width: 210px; padding: 0 10px; border-radius: 8px; font-size: 0.84rem; font-weight: 800; font-family: 'Cairo', sans-serif; border: 1.5px solid rgba(56, 189, 248, 0.55); cursor: pointer;">
+                                <option value="">🏛️ دليل البنوك السودانية (<?= count($sudanBanksDirectory) ?>)</option>
+                                <?php foreach ($sudanBanksDirectory as $idx => $sb): ?>
+                                    <option value="<?= htmlspecialchars($sb['name'], ENT_QUOTES, 'UTF-8') ?>" data-bban="<?= htmlspecialchars($sb['bban_pattern'] ?? '', ENT_QUOTES, 'UTF-8') ?>"><?= ($idx + 1) . '. ' . htmlspecialchars($sb['name'], ENT_QUOTES, 'UTF-8') ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="button" class="btn-text" onclick="openSudanBanksDirectoryManager()" title="إضافة أو تعديل أو حذف البنوك في دليل البنوك السودانية" style="height: 34px; padding: 0 9px; border-radius: 8px; font-size: 0.82rem; border: 1.5px solid rgba(245, 158, 11, 0.6); font-weight: 800; cursor: pointer;">⚙️ إدارة الدليل</button>
                             <button class="btn-add" onclick="openBankForm()">+ إضافة بنك <span class="kbd-hint">F2</span></button>
                         </div>
                     </div>
                     <div id="bank-form" class="md-card" style="display: block;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:15px; margin-bottom:20px;"><h4 class="neon-text-primary" style="margin:0;" id="bank-form-title">بيانات البنك</h4><button class="btn-text" style="color:var(--danger-color);" onclick="closeBankForm()">✖ إلغاء <span class="kbd-hint">Esc</span></button></div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:15px; margin-bottom:20px;"><h4 class="neon-text-primary" style="margin:0;" id="bank-form-title">بيانات البنوك الخاصة بي</h4><button class="btn-text" style="color:var(--danger-color);" onclick="closeBankForm()">✖ إلغاء <span class="kbd-hint">Esc</span></button></div>
                         
                         <div class="form-grid">
                             <div class="input-group"><label>الرقم</label><input type="text" id="bank-code" placeholder="رقم الحساب"></div>
-                            <div class="input-group"><label>اسم البنك *</label><input type="text" id="bank-name" placeholder="مثال: بنك الخرطوم" oninput="autoUpdateMasterBankIBAN()"></div>
-                            <div class="input-group" id="bank-branch-group"><label>الفرع</label><input type="text" id="bank-branch" placeholder="مثال: الفرع الرئيسي"></div>
+                            <div class="input-group"><label>اسم البنك *</label><input type="text" id="bank-name" list="sudan-banks-16-datalist" autocomplete="off" placeholder="اختر من البنوك أو اكتب اسم بنك جديد..." oninput="autoUpdateMasterBankIBAN()" onchange="autoUpdateMasterBankIBAN()" style="font-weight:800;"><datalist id="sudan-banks-16-datalist"><?php foreach ($sudanBanksDirectory as $sb): ?><option value="<?= htmlspecialchars($sb['name'], ENT_QUOTES, 'UTF-8') ?>"></option><?php endforeach; ?></datalist></div>
+                            <div class="input-group" id="bank-branch-group"><label>الفرع (الخاص بي) *</label><input type="text" id="bank-branch" placeholder="مثال: القاهرة مدينة نصر" oninput="autoUpdateMasterBankIBAN()"></div>
+                            <div class="input-group"><label>الاسم المختصر للحساب (يظهر في الحسابات)</label><input type="text" id="bank-short-name" maxlength="60" placeholder="مثال: الخرطوم مدينة نصر 20" style="font-weight:800;"></div>
                             <div class="input-group"><label>الرصيد الافتتاحي</label><input type="number" id="bank-opening-balance" placeholder="0.00"></div>
                             <div class="input-group"><label>تاريخ الرصيد</label><input type="date" id="bank-opening-date"></div>
-                            <div class="input-group"><label>رقم الحساب البنكي</label><input type="text" id="bank-gl-account" placeholder="رقم الحساب" oninput="autoUpdateMasterBankIBAN()"></div>
-                            <div class="input-group bank-only-field"><label>IBAN</label><input type="text" id="bank-iban" placeholder="IBAN"></div>
+                            <div class="input-group"><label>رقم الحساب البنكي *</label><input type="text" id="bank-gl-account" placeholder="رقم الحساب الخاص بي" oninput="autoUpdateMasterBankIBAN()"></div>
+                            <div class="input-group bank-only-field"><label>رقم البيبان BBAN / IBAN (تلقائي)</label><input type="text" id="bank-iban" placeholder="يتولد تلقائياً حسب البنك ورقم الحساب" style="font-family:monospace; font-weight:900; letter-spacing:1px;"></div>
                             <div class="input-group bank-only-field"><label>SWIFT</label><input type="text" id="bank-swift" placeholder="SWIFT"></div>
                             
                             <div class="input-group"><label>العملة</label><select id="bank-currency" class="system-currency-select" onchange="updateBankExchangeRate()"></select></div>

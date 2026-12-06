@@ -392,6 +392,7 @@ onDBReady(() => {
     }
 
     ACCOUNTS = [];
+    ACCOUNTS.push({ id: 'bank-group', code: 'بنوكي', name: 'بنوكي (مجموعة بنوك)', type: 'بنوكي', color: '#06b6d4', balances: { checks: 0, debt: 0, loan: 0 } });
     localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
     localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localBanks.forEach(b => ACCOUNTS.push({ id: `bank-${b.id}`, name: b.name || b.bankName, type: 'بنك', color: '#3b82f6', balances: { checks: 0, debt: parseFloat(b.currentBalance) || 0, loan: 0 } }));
@@ -652,8 +653,8 @@ window.updateLiveTafqeetAndBalances = function() {
     }
 };
 
-function updateBalances() {
-    if (typeof window.rebuildGLFromAllTables === 'function') {
+function updateBalances(forceGLRebuild = false) {
+    if (typeof window.rebuildGLFromAllTables === 'function' && (forceGLRebuild || !window._cachedLiveGLTs || (Date.now() - window._cachedLiveGLTs) > 30000)) {
         window._cachedLiveGLTxns = window.rebuildGLFromAllTables(false);
         window._cachedLiveGLTs = Date.now();
     }
@@ -770,6 +771,10 @@ function togglePaymentMethod() {
         if (secCheck) secCheck.classList.add('active');
         if (secBank) secBank.style.display = 'flex';
         if (secCheque) secCheque.style.display = 'flex';
+    } else if (method === 'multi') {
+        if (secCash) secCash.style.display = document.getElementById('toggle-cash')?.classList.contains('active') ? 'flex' : 'none';
+        if (secBank) secBank.style.display = document.getElementById('toggle-bank')?.classList.contains('active') ? 'flex' : 'none';
+        if (secCheque) secCheque.style.display = document.getElementById('toggle-cheque')?.classList.contains('active') ? 'flex' : 'none';
     }
 }
 
@@ -1001,6 +1006,9 @@ function resetVoucherSilent() {
     } catch (e) { }
 
     document.getElementById('amount-local').value = '';
+    if (document.getElementById('pay-cash-amount')) document.getElementById('pay-cash-amount').value = '';
+    if (document.getElementById('pay-cash-ref')) document.getElementById('pay-cash-ref').value = '';
+    if (document.getElementById('pay-cash-note')) document.getElementById('pay-cash-note').value = '';
     document.getElementById('currency').value = localCurr;
     document.getElementById('exchange-rate').value = String(window.SYSTEM_USD_RATE || (typeof window.getExchangeRateForCurrency === 'function' ? window.getExchangeRateForCurrency('USD') : 5999) || 5999);
     document.getElementById('exchange-rate').readOnly = true;
@@ -1601,42 +1609,79 @@ function submitVoucherInner() {
         return;
     }
 
-    // ⚠️ تنبيه انكشاف وتجاوز رصيد الخزينة المتاح (Overdraft Warning)
+    // ⛔ منع السحب على المكشوف (خزن + بنوك + كل بنك داخل «بنوكي»): رفض لغير المدير، وتأكيد مزدوج للمدير
     const fromNameCheck = document.getElementById('from-account-search')?.value || '';
-    if (fromAcc && /^(safe|cash)-/i.test(fromAcc) && typeof window.getPartyAccountBalance === 'function') {
-        const fromInfo = window.getPartyAccountBalance(fromAcc, fromNameCheck, 'creditor', 0, true, 'SDG');
-        if (fromInfo && fromInfo.rawBalance < amtLocal && !window._overrideOverdraftWarning) {
-            const diff = amtLocal - fromInfo.rawBalance;
-            const diffStr = Math.abs(diff).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-            const balStr = Math.abs(fromInfo.rawBalance).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-            showToast(`⚠️ تنبيه محاسبي: المبلغ المطلوب (${amtLocal.toLocaleString()} SDG) يتجاوز رصيد الخزينة المتاح (${balStr} SDG) بعجز قدره (${diffStr} SDG)! اضغط حفظ مجدداً للتأكيد والاعتماد.`, 'warning', 5500);
-            window._overrideOverdraftWarning = true;
-            setTimeout(() => { window._overrideOverdraftWarning = false; }, 8000);
-            return;
+    window._adminOverdraftApproved = false;
+    if (fromAcc && typeof window.getPartyAccountBalance === 'function') {
+        const _need = [];
+        if (/^(safe|cash)-/i.test(fromAcc) || (/^bank-/i.test(fromAcc) && fromAcc !== 'bank-group')) _need.push({ id: fromAcc, name: fromNameCheck, amt: amtLocal });
+        if (fromAcc === 'bank-group') {
+            const per = {};
+            document.querySelectorAll('#transfers-container .transfer-row, #cheques-container .cheque-row').forEach(r => {
+                const b = (r.querySelector('.transfer-from-bank, .cheque-branch')?.value || '').trim();
+                const a = parseNum(r.querySelector('.transfer-amount, .cheque-amount')?.value);
+                if (b && a > 0) per[b] = (per[b] || 0) + a;
+            });
+            Object.keys(per).forEach(b => _need.push({ id: b, name: (typeof getAccountName === 'function' ? getAccountName(b) : '') || b, amt: per[b] }));
+        }
+        const _isAdm = !!(window.MagaieesPermissions && typeof window.MagaieesPermissions.isCurrentUserAdmin === 'function' && window.MagaieesPermissions.isCurrentUserAdmin());
+        for (const n of _need) {
+            const inf = window.getPartyAccountBalance(n.id, n.name, 'creditor', 0, true, 'SDG');
+            if (!inf || inf.rawBalance >= n.amt - 0.01) continue;
+            const fmtN = (x) => Math.abs(Number(x || 0)).toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const msg = `⛔ رصيد (${n.name || n.id}) المتاح ${fmtN(inf.rawBalance)} SDG لا يغطي ${fmtN(n.amt)} SDG — عجز ${fmtN(n.amt - inf.rawBalance)} SDG`;
+            if (!_isAdm) { _shakeF('#from-account-search', msg + ' — السحب على المكشوف ممنوع إلا بموافقة المدير.'); return; }
+            if (window._overrideOverdraftKey !== n.id + '|' + n.amt) {
+                showToast(msg + ' — بصفتك مديراً: اضغط حفظ مرة أخرى خلال 8 ثوانٍ لاعتماد الانكشاف (سيُوثق).', 'warning', 6500);
+                window._overrideOverdraftKey = n.id + '|' + n.amt;
+                setTimeout(() => { window._overrideOverdraftKey = ''; }, 8000);
+                return;
+            }
+            window._adminOverdraftApproved = true;
         }
     }
-    window._overrideOverdraftWarning = false;
+    window._overrideOverdraftKey = '';
 
 
     const _docDateStr = document.getElementById('hdr-date') ? document.getElementById('hdr-date').value : new Date().toISOString().split('T')[0];
     if (!window.canCreateRecord(_docDateStr)) return;
 
+    // 🛡️ Preventive AI Risk Radar Guard (duplicate 5-min, spike, out-of-hours edit)
+    if (!window._riskRadarPaymentApproved && window.MagaiesRiskRadar && typeof window.MagaiesRiskRadar.guardBeforeSave === 'function') {
+        const _vId = (document.getElementById('voucher-number')?.textContent || '').trim();
+        window.MagaiesRiskRadar.guardBeforeSave('payment', {
+            docId: _vId,
+            isEdit: (typeof currentViewedIndex !== 'undefined' && currentViewedIndex !== -1),
+            partyId: toAcc,
+            partyName: document.getElementById('to-account-search')?.value || '',
+            amountSdg: amtLocal
+        }).then((rr) => {
+            if (rr && rr.allowed) {
+                window._riskRadarPaymentApproved = true;
+                try { submitVoucherInner(); } finally { setTimeout(() => { window._riskRadarPaymentApproved = false; }, 1500); }
+            }
+        });
+        return;
+    }
+    window._riskRadarPaymentApproved = false;
+
     if (window.isSubmitting) return;
     window.isSubmitting = true;
     setTimeout(() => { window.isSubmitting = false; }, 2000);
 
+    const _explicitSafeId = (fromAcc && /^safe-/i.test(fromAcc)) ? fromAcc : ((toAcc && /^safe-/i.test(toAcc)) ? toAcc : '');
+    const _noSafePartyToParty = !_explicitSafeId;
     const _btnCashAct = !!document.getElementById('toggle-cash')?.classList.contains('active');
-    const _btnBankAct = !!document.getElementById('toggle-bank')?.classList.contains('active');
-    const _btnChqAct = !!document.getElementById('toggle-cheque')?.classList.contains('active');
-    let method = document.querySelector('input[name="payment_method"]:checked')?.value || 'cash';
+    const _btnBankAct = !_explicitSafeId && !!document.getElementById('toggle-bank')?.classList.contains('active');
+    const _btnChqAct = !_explicitSafeId && !!document.getElementById('toggle-cheque')?.classList.contains('active');
+    let method = 'cash';
     if (_btnCashAct && (_btnBankAct || _btnChqAct)) method = 'multi';
     else if (_btnBankAct && _btnChqAct) method = 'hybrid';
     else if (_btnBankAct) method = 'mobile';
     else if (_btnChqAct) method = 'check';
-    else if (_btnCashAct) method = 'cash';
-    const _safeSelEl = document.getElementById('pay-cash-safe');
-    const _cashSafeId = (_safeSelEl?.value || (fromAcc && /^safe-/i.test(fromAcc) ? fromAcc : (toAcc && /^safe-/i.test(toAcc) ? toAcc : 'safe-001')));
-    const _cashSafeName = (_safeSelEl?.selectedOptions?.[0]?.textContent || '').replace(/^💰\s*/, '').trim() || getAccountName(_cashSafeId) || 'الخزينة الرئيسية';
+    else method = 'cash';
+    const _cashSafeId = _explicitSafeId || '';
+    const _cashSafeName = _explicitSafeId ? (getAccountName(_explicitSafeId) || 'الخزينة') : '';
     const _cashAmtInputVal = _btnCashAct ? parseNum(document.getElementById('pay-cash-amount')?.value) : 0;
 
     const curUser = (typeof window.getCurrentUserInfo === 'function') ? window.getCurrentUserInfo() : { id: 1, name: 'المسؤول', username: 'admin' };
@@ -1673,6 +1718,7 @@ function submitVoucherInner() {
     const toSearchVal = (document.getElementById('to-account-search')?.value || '').trim();
 
     const voucherData = {
+        allowOverdraft: window._adminOverdraftApproved === true ? true : undefined,
         createdBy: oldVoucher?.createdBy || curUser.id,
         createdByName: oldVoucher?.createdByName || curUser.fullName || curUser.name,
         createdByUsername: oldVoucher?.createdByUsername || curUser.username,
@@ -1715,10 +1761,12 @@ function submitVoucherInner() {
         costCenter: document.getElementById('cost-center') ? document.getElementById('cost-center').value : '',
         
         paymentMethod: method,
-        payType: method === 'mobile' ? 'transfer' : method,
-        cashAmount: method === 'cash' ? amtLocal : _cashAmtInputVal,
-        cashSafeId: (_btnCashAct || method === 'cash') ? _cashSafeId : '',
-        cashSafeName: (_btnCashAct || method === 'cash') ? _cashSafeName : '',
+        payType: method === 'mobile' ? 'transfer' : (_noSafePartyToParty && method === 'cash' ? 'direct_party_cash' : method),
+        cashAmount: _noSafePartyToParty ? (_btnCashAct ? _cashAmtInputVal : 0) : (method === 'cash' ? amtLocal : _cashAmtInputVal),
+        cashRef: _btnCashAct ? (document.getElementById('pay-cash-ref')?.value || '').trim() : '',
+        cashNote: _btnCashAct ? (document.getElementById('pay-cash-note')?.value || '').trim() : '',
+        cashSafeId: (!_noSafePartyToParty && (_btnCashAct || method === 'cash')) ? _cashSafeId : '',
+        cashSafeName: (!_noSafePartyToParty && (_btnCashAct || method === 'cash')) ? _cashSafeName : '',
         
         timestamp: new Date().toISOString(),
         systemExchangeRate: (typeof window.getExchangeRateForCurrency === 'function' ? window.getExchangeRateForCurrency('USD') : 1) || 1
@@ -1743,7 +1791,31 @@ function submitVoucherInner() {
 
         transferRows.forEach((row, idx) => {
             const trNo = row.querySelector('.transfer-no').value.trim();
-            const trNote = row.querySelector('.transfer-note').value.trim();
+            const fromBankEl = row.querySelector('.transfer-from-bank') || row.querySelector('.transfer-note');
+            const toBankEl = row.querySelector('.transfer-to-bank');
+            const fromBankVal = (fromBankEl?.value || '').trim();
+            const toBankVal = (toBankEl?.value || '').trim();
+            if (fromAcc === 'bank-group' && !fromBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك الصارف من حسابات بنوكي (إجباري)`, 'error');
+                if (fromBankEl) fromBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            if (toAcc === 'bank-group' && !toBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك المستلم من حسابات بنوكي (إجباري)`, 'error');
+                if (toBankEl) toBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            if (/^(cust-|supp-)/i.test(fromAcc) && /^(cust-|supp-)/i.test(toAcc) && !toBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار (إلى بنك المستلم) عند التحويل بين الأطراف (إجباري)`, 'error');
+                if (toBankEl) toBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            const fromBank = fromAcc === 'bank-group' ? (getAccountName(fromBankVal) || fromBankVal) : fromBankVal;
+            const toBank = toAcc === 'bank-group' ? (getAccountName(toBankVal) || toBankVal) : toBankVal;
+            const trNote = (fromBank && toBank && fromBank !== toBank) ? `${fromBank} ➔ ${toBank}` : (fromBank || toBank || '');
             const trAmt = parseNum(row.querySelector('.transfer-amount').value);
             const trStmt = row.querySelector('.transfer-statement')?.value.trim() || '';
 
@@ -1780,7 +1852,7 @@ function submitVoucherInner() {
                 return;
             }
 
-            transfers.push({ transferNo: trNo, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
+            transfers.push({ transferNo: trNo, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
             totalTransfersAmount += trAmt;
         });
 
@@ -1834,7 +1906,9 @@ function submitVoucherInner() {
             const chAmtInput = row.querySelector('.cheque-amount');
             
             const chNo = (chNoInput?.value || '').trim();
-            const chBranch = (chBranchInput?.value || '').trim();
+            const chFromBank = (chBranchInput?.value || '').trim();
+            const chToBank = (row.querySelector('.cheque-to-bank')?.value || '').trim();
+            const chBranch = (chFromBank && chToBank && chFromBank !== chToBank) ? `${chFromBank} ➔ ${chToBank}` : (chFromBank || chToBank || '');
             const chDate = row.querySelector('.cheque-date')?.value || '';
             const chAmt = parseNum(chAmtInput?.value);
             const chStmt = row.querySelector('.cheque-statement')?.value.trim() || '';
@@ -1850,13 +1924,23 @@ function submitVoucherInner() {
                 return;
             }
 
-            if (!chBranch) {
-                showToast(`السطر ${idx + 1}: اسم البنك إجباري، يرجى كتابة اسم البنك`, "error");
-                if (chBranchInput) {
-                    chBranchInput.focus();
-                    chBranchInput.style.borderColor = '#ef4444';
-                    setTimeout(() => { chBranchInput.style.borderColor = 'rgba(255,255,255,0.1)'; }, 3500);
-                }
+            if (fromAcc === 'bank-group' && !chFromBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك الساحب من حسابات بنوكي (إجباري)`, "error");
+                if (chBranchInput) chBranchInput.focus();
+                hasInvalidCheque = true;
+                return;
+            }
+            if (toAcc === 'bank-group' && !chToBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك المستفيد من حسابات بنوكي (إجباري)`, "error");
+                const toEl = row.querySelector('.cheque-to-bank');
+                if (toEl) toEl.focus();
+                hasInvalidCheque = true;
+                return;
+            }
+            if (/^(cust-|supp-)/i.test(fromAcc) && /^(cust-|supp-)/i.test(toAcc) && !chToBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار (إلى بنك المستفيد) للشيك بين الأطراف (إجباري)`, "error");
+                const toEl = row.querySelector('.cheque-to-bank');
+                if (toEl) toEl.focus();
                 hasInvalidCheque = true;
                 return;
             }
@@ -1868,7 +1952,7 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, checkBranch: chBranch, checkDate: chDate, amount: chAmt, statement: chStmt });
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 
@@ -1927,14 +2011,37 @@ function submitVoucherInner() {
             const trAmtInput = row.querySelector('.transfer-amount');
 
             const trNo = (trNoInput?.value || '').trim();
-            const trNote = (row.querySelector('.transfer-note')?.value || '').trim();
+            const fromBankEl = row.querySelector('.transfer-from-bank') || row.querySelector('.transfer-note');
+            const toBankEl = row.querySelector('.transfer-to-bank');
+            const fromBankVal = (fromBankEl?.value || '').trim();
+            const toBankVal = (toBankEl?.value || '').trim();
             const trAmt = parseNum(trAmtInput?.value);
             const trStmt = row.querySelector('.transfer-statement')?.value.trim() || '';
 
             if (trAmt <= 0) {
-                // If amount is 0 or empty, skip this row in hybrid mode
                 return;
             }
+            if (fromAcc === 'bank-group' && !fromBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك الصارف من حسابات بنوكي (إجباري)`, 'error');
+                if (fromBankEl) fromBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            if (toAcc === 'bank-group' && !toBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك المستلم من حسابات بنوكي (إجباري)`, 'error');
+                if (toBankEl) toBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            if (/^(cust-|supp-)/i.test(fromAcc) && /^(cust-|supp-)/i.test(toAcc) && !toBankVal) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار (إلى بنك المستلم) عند التحويل بين الأطراف (إجباري)`, 'error');
+                if (toBankEl) toBankEl.focus();
+                hasInvalidTransfer = true;
+                return;
+            }
+            const fromBank = fromAcc === 'bank-group' ? (getAccountName(fromBankVal) || fromBankVal) : fromBankVal;
+            const toBank = toAcc === 'bank-group' ? (getAccountName(toBankVal) || toBankVal) : toBankVal;
+            const trNote = (fromBank && toBank && fromBank !== toBank) ? `${fromBank} ➔ ${toBank}` : (fromBank || toBank || '');
 
             if (!trNo) {
                 showToast(`السطر ${idx + 1}: يرجى إدخال رقم حساب التحويل`, "error");
@@ -1966,7 +2073,7 @@ function submitVoucherInner() {
                 return;
             }
 
-            transfers.push({ transferNo: trNo, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
+            transfers.push({ transferNo: trNo, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
             totalTransfersAmount += trAmt;
         });
 
@@ -1984,7 +2091,9 @@ function submitVoucherInner() {
             const chAmtInput = row.querySelector('.cheque-amount');
             
             const chNo = (chNoInput?.value || '').trim();
-            const chBranch = (chBranchInput?.value || '').trim();
+            const chFromBank = (chBranchInput?.value || '').trim();
+            const chToBank = (row.querySelector('.cheque-to-bank')?.value || '').trim();
+            const chBranch = (chFromBank && chToBank && chFromBank !== chToBank) ? `${chFromBank} ➔ ${chToBank}` : (chFromBank || chToBank || '');
             const chDate = row.querySelector('.cheque-date')?.value || '';
             const chAmt = parseNum(chAmtInput?.value);
             const chStmt = row.querySelector('.cheque-statement')?.value.trim() || '';
@@ -1994,13 +2103,23 @@ function submitVoucherInner() {
                 return;
             }
 
-            if (!chBranch) {
-                showToast(`السطر ${idx + 1}: اسم البنك إجباري، يرجى كتابة اسم البنك`, "error");
-                if (chBranchInput) {
-                    chBranchInput.focus();
-                    chBranchInput.style.borderColor = '#ef4444';
-                    setTimeout(() => { chBranchInput.style.borderColor = 'rgba(255,255,255,0.1)'; }, 3500);
-                }
+            if (fromAcc === 'bank-group' && !chFromBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك الساحب من حسابات بنوكي (إجباري)`, "error");
+                if (chBranchInput) chBranchInput.focus();
+                hasInvalidCheque = true;
+                return;
+            }
+            if (toAcc === 'bank-group' && !chToBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار البنك المستفيد من حسابات بنوكي (إجباري)`, "error");
+                const toEl = row.querySelector('.cheque-to-bank');
+                if (toEl) toEl.focus();
+                hasInvalidCheque = true;
+                return;
+            }
+            if (/^(cust-|supp-)/i.test(fromAcc) && /^(cust-|supp-)/i.test(toAcc) && !chToBank) {
+                showToast(`السطر ${idx + 1}: يرجى اختيار (إلى بنك المستفيد) للشيك بين الأطراف (إجباري)`, "error");
+                const toEl = row.querySelector('.cheque-to-bank');
+                if (toEl) toEl.focus();
                 hasInvalidCheque = true;
                 return;
             }
@@ -2012,7 +2131,7 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, checkBranch: chBranch, checkDate: chDate, amount: chAmt, statement: chStmt });
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 
@@ -2051,7 +2170,7 @@ function submitVoucherInner() {
     singlePaymentsData = window.getAllSinglePayments();
     
     // Balance update logic
-    function applyPaymentEffect(fromAccId, toAccId, amount, isRevert = false) {
+    function applyPaymentEffect(fromAccId, toAccId, amount, isRevert = false, vObj = voucherData) {
         if (!fromAccId || !toAccId) return;
         let multiplier = isRevert ? -1 : 1;
         let amtFrom = -amount * multiplier; // source account decreases on payment
@@ -2069,7 +2188,25 @@ function submitVoucherInner() {
         const matchAcc = (row, fullId, shortId) => String(row.id) === String(fullId) || String(row.id) === String(shortId);
         const curBal = (row) => parseFloat(row.currentBalance ?? row.balance ?? row.openingBalance ?? 0) || 0;
 
-        // 1. Update fromAccount (Safe/Bank) — balance DECREASES (amtFrom is negative on apply, positive on reverse)
+        // 0. Compound Bank Group ('bank-group' = بنوكي) per-row bank balance update (Transfers + Cheques)
+        if (fromAccId === 'bank-group' && vObj) {
+            let banks = loadEntity('erp_banks_v1');
+            [...(vObj.bankTransfers || []), ...(vObj.cheques || [])].forEach(it => {
+                const bid = String(it.fromBankAccountId || '').replace(/^bank-/i, '');
+                const idx = banks.findIndex(b => matchAcc(b, it.fromBankAccountId, bid));
+                if (idx > -1) banks[idx].currentBalance = curBal(banks[idx]) - ((parseFloat(it.amount) || 0) * multiplier);
+            });
+            saveEntity('erp_banks_v1', banks);
+        }
+        if (toAccId === 'bank-group' && vObj) {
+            let banks = loadEntity('erp_banks_v1');
+            [...(vObj.bankTransfers || []), ...(vObj.cheques || [])].forEach(it => {
+                const bid = String(it.toBankAccountId || '').replace(/^bank-/i, '');
+                const idx = banks.findIndex(b => matchAcc(b, it.toBankAccountId, bid));
+                if (idx > -1) banks[idx].currentBalance = curBal(banks[idx]) + ((parseFloat(it.amount) || 0) * multiplier);
+            });
+            saveEntity('erp_banks_v1', banks);
+        }
         if (fromAccId.startsWith('safe-')) {
             let id = fromAccId.substring(5);
             let safes = loadEntity('erp_safes_v1');
@@ -2184,10 +2321,10 @@ function submitVoucherInner() {
             
             // Revert old payment effect
             const oldVoucher = singlePaymentsData[currentViewedIndex];
-            applyPaymentEffect(oldVoucher.fromAccount, oldVoucher.toAccount, oldVoucher.amountLocal, true);
+            applyPaymentEffect(oldVoucher.fromAccount, oldVoucher.toAccount, oldVoucher.amountLocal, true, oldVoucher);
             
             // Apply new payment effect
-            applyPaymentEffect(voucherData.fromAccount, voucherData.toAccount, voucherData.amountLocal, false);
+            applyPaymentEffect(voucherData.fromAccount, voucherData.toAccount, voucherData.amountLocal, false, voucherData);
             
             singlePaymentsData[currentViewedIndex] = voucherData;
             const tKey = getTenantKey('erp_single_payments_v1');
@@ -3119,6 +3256,7 @@ window.buildAccountsArray = function() {
     }
 
     ACCOUNTS = [];
+    ACCOUNTS.push({ id: 'bank-group', code: 'بنوكي', name: 'بنوكي (مجموعة بنوك)', type: 'بنوكي', color: '#06b6d4', balances: { checks: 0, debt: 0, loan: 0 } });
     localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
     localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localBanks.forEach(b => ACCOUNTS.push({ id: `bank-${b.id}`, name: b.name || b.bankName, type: 'بنك', color: '#3b82f6', balances: { checks: 0, debt: parseFloat(b.currentBalance) || 0, loan: 0 } }));
@@ -3255,9 +3393,13 @@ function selectAccount(type, id, name) {
     document.getElementById(type + '-account').value = id;
     document.getElementById(type + '-account-search').value = name;
     if (typeof window.adjustAccountNameFontSize === 'function') window.adjustAccountNameFontSize(document.getElementById(type + '-account-search'));
-    document.getElementById(type + '-account-dropdown-list').classList.remove('show');
+    const ddEl = document.getElementById(type + '-account-dropdown-list');
+    if (ddEl) { ddEl.classList.remove('show'); ddEl.style.display = 'none'; }
     updateLedgerButtons();
-    if (typeof updateBalances === 'function') updateBalances();
+    if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(true);
+    if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
+    if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();
+    requestAnimationFrame(() => { if (typeof updateBalances === 'function') updateBalances(false); });
     
     if (type === 'from') {
         setTimeout(() => {
@@ -3267,30 +3409,35 @@ function selectAccount(type, id, name) {
                 toSearch.select();
                 if(typeof showAccountDropdown === 'function') showAccountDropdown('to');
             }
-        }, 150);
+        }, 80);
     } else if (type === 'to') {
-        if(typeof updateBalances === 'function') updateBalances();
-        
-        // Auto-trigger Bank Transfer and focus amount
+        const noSafe = window.isPartyToPartyNoSafe ? window.isPartyToPartyNoSafe() : false;
+        const btnCash = document.getElementById('toggle-cash');
         const btnBank = document.getElementById('toggle-bank');
-        if (btnBank && !btnBank.classList.contains('active')) {
-            if (typeof togglePaymentSection === 'function') togglePaymentSection('bank');
-        }
-        const bankSec = document.getElementById('pay-bank-section');
-        if (bankSec) bankSec.style.display = 'flex';
-        const container = document.getElementById('transfers-container');
-        if (container && container.children.length === 0 && typeof addTransferRow === 'function') {
-            addTransferRow('', '', 0);
-        }
-        
-        setTimeout(() => {
-            const amts = document.querySelectorAll('.transfer-amount');
-            if (amts.length > 0) {
-                const amtInput = amts[0];
-                amtInput.focus();
-                amtInput.select();
+        const btnCheque = document.getElementById('toggle-cheque');
+        const isSafeInvolved = !noSafe && (/^safe-/i.test(document.getElementById('from-account')?.value || '') || /^safe-/i.test(id || ''));
+        if (isSafeInvolved) {
+            if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();
+            setTimeout(() => {
+                const aLoc = document.getElementById('amount-local');
+                const curAmt = parseNum(aLoc?.value);
+                const targetEl = (curAmt > 0 ? document.getElementById('to-statement') : aLoc) || aLoc;
+                if (targetEl) { targetEl.focus(); if (targetEl.select) targetEl.select(); }
+            }, 80);
+        } else if (btnBank?.classList.contains('active')) {
+            const bankSec = document.getElementById('pay-bank-section');
+            if (bankSec) bankSec.style.display = 'flex';
+            const container = document.getElementById('transfers-container');
+            if (container && container.children.length === 0 && typeof addTransferRow === 'function') {
+                addTransferRow('', '', 0);
             }
-        }, 150);
+            setTimeout(() => {
+                const amts = document.querySelectorAll('.transfer-amount');
+                if (amts.length > 0) { amts[0].focus(); amts[0].select(); }
+            }, 80);
+        } else if (!btnCheque?.classList.contains('active')) {
+            setTimeout(() => { const aLoc = document.getElementById('amount-local'); if (aLoc) { aLoc.focus(); aLoc.select(); } }, 80);
+        }
     }
 }
 
@@ -3327,6 +3474,8 @@ function swapAccounts() {
     fromSearchEl.value = toSearch;
     toIdEl.value = fromId;
     toSearchEl.value = fromSearch;
+    if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
+    if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(true);
     if (typeof window.adjustAccountNameFontSize === 'function') {
         window.adjustAccountNameFontSize(fromSearchEl);
         window.adjustAccountNameFontSize(toSearchEl);
@@ -3614,6 +3763,9 @@ async function sendVoucherWA(voucherId) {
     let pdfBlob = null;
     try {
         await new Promise(r => setTimeout(r, 150));
+        if (typeof html2pdf === 'undefined' && window.MagaiesLazy && typeof window.MagaiesLazy.ensureHtml2Pdf === 'function') {
+            try { await window.MagaiesLazy.ensureHtml2Pdf(); } catch (_) {}
+        }
         if (typeof html2pdf !== 'undefined') {
             const opt = {
                 margin: [5, 5, 5, 5],
@@ -3726,13 +3878,11 @@ window.refreshTransferRowButtons = function() {
     if (!container) return;
     const rows = container.querySelectorAll('.transfer-row');
     rows.forEach((row, idx) => {
-        const btnBox = row.querySelector('div:last-child');
+        const btnBox = row.querySelector('.transfer-row-btn-box');
         if (!btnBox) return;
-        if (idx === 0) {
-            btnBox.innerHTML = `<button type="button" onclick="addTransferRow()" class="pay-toggle-btn" style="background: rgba(16,185,129,0.2); border: 1px solid #34d399; color:#34d399; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">➕</button>`;
-        } else {
-            btnBox.innerHTML = `<button type="button" onclick="removeTransferRow(this)" class="btn-del-row" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; font-size: 0.9rem;">✖</button>`;
-        }
+        btnBox.innerHTML = idx === 0
+            ? `<button type="button" onclick="addTransferRow()" style="background: rgba(6,182,212,0.15); border: 1.5px solid #06b6d4; color: #06b6d4; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة تحويل بنكي">+</button>`
+            : `<button type="button" onclick="removeTransferRow(this)" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="حذف">×</button>`;
     });
 };
 
@@ -3741,13 +3891,11 @@ window.refreshChequeRowButtons = function() {
     if (!container) return;
     const rows = container.querySelectorAll('.cheque-row');
     rows.forEach((row, idx) => {
-        const btnBox = row.querySelector('div:last-child');
+        const btnBox = row.querySelector('.cheque-row-btn-box');
         if (!btnBox) return;
-        if (idx === 0) {
-            btnBox.innerHTML = `<button type="button" onclick="addChequeRow()" class="pay-toggle-btn" style="background: rgba(147,51,234,0.22); border: 1px solid #d8b4fe; color:#d8b4fe; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">➕</button>`;
-        } else {
-            btnBox.innerHTML = `<button type="button" onclick="removeChequeRow(this)" class="btn-del-row" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; font-size: 0.9rem;">✖</button>`;
-        }
+        btnBox.innerHTML = idx === 0
+            ? `<button type="button" onclick="addChequeRow()" style="background: rgba(168,85,247,0.15); border: 1.5px solid #a855f7; color: #a855f7; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة شيك">+</button>`
+            : `<button type="button" onclick="removeChequeRow(this)" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="حذف">×</button>`;
     });
 };
 
@@ -3795,42 +3943,150 @@ window.handleChequeAmountBlur = function(input) {
     if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();
 };
 
-window.addTransferRow = function(no = '', note = '', amt = 0, statement = '') {
+window.SCP_GENERAL_SUDAN_BANKS = [
+    'بنك الخرطوم', 'بنك فيصل الإسلامي', 'بنك أم درمان الوطني', 'بنك النيل', 'بنك النيلين',
+    'بنك البركة السوداني', 'مصرف السلام', 'مصرف المزارع التجاري', 'بنك التضامن الإسلامي', 'بنك العمال الوطني',
+    'البنك الزراعي السوداني', 'بنك تنمية الصادرات', 'البنك السوداني الفرنسي', 'البنك السوداني المصري', 'بنك النيل الأزرق المشرق',
+    'مصرف الادخار والتنمية الاجتماعية', 'البنك العقاري التجاري', 'بنك الجزيرة السوداني الأردني', 'البنك الأهلي السوداني', 'البنك السعودي السوداني',
+    'بنك المال المتحد', 'بنك الثروة الحيوانية', 'بنك التنمية الصناعية', 'مصرف الساحل والصحراء', 'بنك الخليج',
+    'مصرف البلد', 'بنك الأسرة', 'بنك الإبداع للتمويل الأصغر', 'بنك الشمال الإسلامي', 'بنك الغرب الإسلامي',
+    'مصرف التنمية التعاوني الإسلامي', 'بنك الاستثمار المالي', 'البنك العربي السوداني', 'بنك قطر الوطني (QNB)', 'بنك أبوظبي الأول', 'بنك بيبلوس أفريقيا', 'ماي كاشي (MyCashi)'
+];
+
+window.buildScpMyCompanyBanksOptions = function(placeholderText, selectedVal = '') {
+    const getTK = window.getTenantKey || ((k) => k);
+    let banks = [];
+    try { banks = JSON.parse(localStorage.getItem(getTK('erp_banks_v1')) || localStorage.getItem('erp_banks_v1') || '[]') || []; } catch (_) {}
+    banks = (Array.isArray(banks) ? banks : []).filter(b => b && !b.deleted && !b.isInactive);
+    const cleanSel = String(selectedVal || '').trim();
+    let html = `<option value="">${placeholderText}</option>`;
+    banks.forEach(b => {
+        const bid = String(b.id || '').startsWith('bank-') ? String(b.id) : ('bank-' + b.id);
+        const lbl = (b.name || b.bankName || 'بنك') + (b.branch ? ' - ' + b.branch : '');
+        const isSel = cleanSel && (cleanSel === bid || cleanSel === String(b.id) || cleanSel === lbl || cleanSel === (b.name || ''));
+        html += `<option value="${bid}" ${isSel ? 'selected' : ''}>🏦 ${lbl}</option>`;
+    });
+    return html;
+};
+
+window.syncScpTransferAndChequeBankColumns = function() {
+    const fAcc = String(document.getElementById('from-account')?.value || '').trim();
+    const tAcc = String(document.getElementById('to-account')?.value || '').trim();
+    const isFromGroup = (fAcc === 'bank-group');
+    const isToGroup = (tAcc === 'bank-group');
+    const isPartyToParty = /^(cust-|supp-)/i.test(fAcc) && /^(cust-|supp-)/i.test(tAcc);
+    const hideFrom = /^bank-/i.test(fAcc) && !isFromGroup;
+    const hideTo = /^bank-/i.test(tAcc) && !isToGroup;
+    const visibleCols = (hideFrom ? 0 : 1) + (hideTo ? 0 : 1);
+    const putToFirst = isPartyToParty || (isToGroup && !isFromGroup);
+
+    ['transfers-container', 'cheques-container'].forEach(cid => {
+        const box = document.getElementById(cid);
+        if (!box) return;
+        const isChq = (cid === 'cheques-container');
+        box.setAttribute('data-bank-cols', String(visibleCols));
+        const hdr = box.querySelector('.payment-row-headers');
+        if (hdr) {
+            const hFrom = hdr.querySelector('.scp-hdr-from-bank');
+            const hTo = hdr.querySelector('.scp-hdr-to-bank');
+            if (hFrom) { hFrom.style.display = hideFrom ? 'none' : ''; hFrom.textContent = isFromGroup ? 'من حسابي (بنوكي) *' : (isChq ? 'من بنك الساحب (اختياري)' : 'من بنك الصارف (اختياري)'); }
+            if (hTo) { hTo.style.display = hideTo ? 'none' : ''; hTo.textContent = isToGroup ? 'إلى حسابي (بنوكي) *' : (isPartyToParty ? (isChq ? 'إلى بنك المستفيد *' : 'إلى بنك المستلم *') : (isChq ? 'إلى بنك المستفيد (اختياري)' : 'إلى بنك المستلم (اختياري)')); }
+            if (hFrom && hTo) {
+                if (putToFirst && hFrom.compareDocumentPosition(hTo) & Node.DOCUMENT_POSITION_FOLLOWING) hdr.insertBefore(hTo, hFrom);
+                else if (!putToFirst && hTo.compareDocumentPosition(hFrom) & Node.DOCUMENT_POSITION_FOLLOWING) hdr.insertBefore(hFrom, hTo);
+            }
+        }
+        box.querySelectorAll('.payment-row-item').forEach(row => {
+            const rFrom = row.querySelector('.transfer-from-bank, .cheque-branch');
+            const rTo = row.querySelector('.transfer-to-bank, .cheque-to-bank');
+            if (rFrom && rTo && rFrom.parentNode === rTo.parentNode) {
+                if (putToFirst && rFrom.compareDocumentPosition(rTo) & Node.DOCUMENT_POSITION_FOLLOWING) rFrom.parentNode.insertBefore(rTo, rFrom);
+                else if (!putToFirst && rTo.compareDocumentPosition(rFrom) & Node.DOCUMENT_POSITION_FOLLOWING) rTo.parentNode.insertBefore(rFrom, rTo);
+            }
+            if (rFrom) {
+                const prev = rFrom.value || '';
+                const wantMode = isFromGroup ? 'my' : 'sudan';
+                if (rFrom.dataset.bankMode !== wantMode) {
+                    rFrom.innerHTML = isFromGroup ? window.buildScpMyCompanyBanksOptions('اختر من بنوكي *', prev) : window.buildScpSudanBankOptions(isChq ? 'من بنك الساحب (اختياري)' : 'من بنك الصارف (اختياري)', prev);
+                    rFrom.dataset.bankMode = wantMode;
+                }
+                rFrom.style.display = hideFrom ? 'none' : '';
+                if (hideFrom) rFrom.value = '';
+            }
+            if (rTo) {
+                const prev = rTo.value || '';
+                const wantMode = isToGroup ? 'my' : 'sudan';
+                if (rTo.dataset.bankMode !== wantMode) {
+                    rTo.innerHTML = isToGroup ? window.buildScpMyCompanyBanksOptions('اختر إلى بنوكي *', prev) : window.buildScpSudanBankOptions(isChq ? 'إلى بنك المستفيد (اختياري)' : 'إلى بنك المستلم (اختياري)', prev);
+                    rTo.dataset.bankMode = wantMode;
+                }
+                rTo.style.display = hideTo ? 'none' : '';
+                if (hideTo) rTo.value = '';
+            }
+        });
+    });
+};
+window.buildScpSudanBankOptions = function(placeholderText, selectedVal = '') {
+    const cleanSel = String(selectedVal || '').trim();
+    let html = `<option value="">${placeholderText}</option>`;
+    let matched = false;
+    window.SCP_GENERAL_SUDAN_BANKS.forEach(bName => {
+        const isSel = cleanSel && (cleanSel === bName || cleanSel.includes(bName) || bName.includes(cleanSel));
+        if (isSel && !matched) { matched = true; html += `<option value="${bName}" selected>🏛️ ${bName}</option>`; }
+        else html += `<option value="${bName}">🏛️ ${bName}</option>`;
+    });
+    if (cleanSel && !matched) html += `<option value="${cleanSel}" selected>🏛️ ${cleanSel}</option>`;
+    return html;
+};
+
+window.addTransferRow = function(no = '', note = '', amt = 0, statement = '', toBankArg = '') {
     const container = document.getElementById('transfers-container');
     if (!container) return;
 
-    const isFirst = (container.children.length === 0);
+    let initFromBank = note || '';
+    let initToBank = toBankArg || '';
+    if (!initToBank && initFromBank.includes('➔')) {
+        const sp = initFromBank.split('➔');
+        initFromBank = (sp[0] || '').trim();
+        initToBank = (sp[1] || '').trim();
+    }
+    const fAccVal = String(document.getElementById('from-account')?.value || '').trim();
+    const tAccVal = String(document.getElementById('to-account')?.value || '').trim();
+    if (!initFromBank && /^bank-/i.test(fAccVal)) initFromBank = (document.getElementById('from-account-search')?.value || '').trim();
+    if (!initToBank && /^bank-/i.test(tAccVal)) initToBank = (document.getElementById('to-account-search')?.value || '').trim();
+
+    const isFirst = !container.querySelector('.payment-row-item');
+    const gridCols = '1.1fr 1.1fr 1.25fr 1.2fr 30px';
+    const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#38bdf8;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    if (isFirst && !container.querySelector('.payment-row-headers')) {
+        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">تحويلة — المبلغ</div><div style="${lblSty}">رقم التحويلة</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الصارف (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستلم (اختياري)</div><div></div></div>`);
+    }
     const row = document.createElement('div');
-    row.className = 'transfer-row';
-    row.style.cssText = 'display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; margin-bottom: 8px; width: 100%;';
-    
-    const labelHTML = "";
+    row.className = 'transfer-row payment-row-item';
+    row.style.cssText = 'display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 6px;';
 
     const buttonHTML = isFirst
-        ? `<button type="button" onclick="addTransferRow()" class="pay-toggle-btn" style="background: rgba(16,185,129,0.2); border: 1px solid #34d399; color:#34d399; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">➕</button>`
-        : `<button type="button" onclick="removeTransferRow(this)" class="btn-del-row" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; font-size: 0.9rem;">✖</button>`;
+        ? `<button type="button" onclick="addTransferRow()" style="background: rgba(6,182,212,0.15); border: 1.5px solid #06b6d4; color: #06b6d4; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة تحويل بنكي">+</button>`
+        : `<button type="button" onclick="removeTransferRow(this)" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="حذف">×</button>`;
+
+    const inputStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(6, 182, 212, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;";
+    const amountStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(6, 182, 212, 0.5); border-radius: 7px; text-align: center; font-size: 1.35rem; font-weight: 900; color: #fff; height: 44px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box;";
+    const noteStyle = "background: rgba(15, 23, 42, 0.65); border: 1px dashed rgba(6, 182, 212, 0.4); border-radius: 6px; text-align: right; font-size: 0.84rem; font-weight: 800; color: #e2e8f0; height: 34px; outline: none; padding: 0 10px; width: 100%; box-sizing: border-box;";
+    const fromOpts = window.buildScpSudanBankOptions('من بنك الصارف (اختياري)', initFromBank);
+    const toOpts = window.buildScpSudanBankOptions('إلى بنك المستلم (اختياري)', initToBank);
 
     row.innerHTML = `
-        ${labelHTML}
-        <div class="dynamic-focus-container transfer-amt-container" style="flex: 1.15; min-width: 0; display: flex; align-items: center; gap: 5px; transition: all 0.2s ease;">
-            <input type="text" maxlength="14" class="v-input ctrl-input transfer-amount dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? Math.round(amt).toLocaleString('en-US') : ''}" placeholder="المبلغ" oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleTransferAmountBlur(this);" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.5rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#ffffff; font-family: 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 900; text-align: center;">
+        <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
+            <input type="text" maxlength="14" class="v-input ctrl-input transfer-amount bt-amount-input dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? Math.round(amt).toLocaleString('en-US') : ''}" placeholder="المبلغ" oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleTransferAmountBlur(this);" style="${amountStyle}">
+            <input type="text" maxlength="30" class="v-input ctrl-input transfer-no bt-ref-input dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم التحويلة" onblur="if (typeof handleTransferNoBlur === 'function') handleTransferNoBlur(this);" oninput="if(this.value.replace(/\\D/g,'').length>=6) this.style.borderColor='rgba(6,182,212,0.5)';" style="${amountStyle}">
+            <select class="v-input ctrl-input transfer-note transfer-from-bank" title="من بنك الصارف (اختياري)" style="${inputStyle}">${fromOpts}</select>
+            <select class="v-input ctrl-input transfer-to-bank" title="إلى بنك المستلم (اختياري)" style="${inputStyle}">${toOpts}</select>
+            <div class="transfer-row-btn-box" style="display: flex; justify-content: center; align-items: center; width: 100%;">${buttonHTML}</div>
         </div>
-        <div style="flex: 0.95; min-width: 0; display: flex; align-items: center; gap: 5px;">
-            <input type="text" autocomplete="off" list="master-banks-datalist" class="v-input ctrl-input transfer-note" value="${note}" placeholder="اسم البنك" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.3rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#fff; text-align: center;">
-        </div>
-        <div class="dynamic-focus-container transfer-no-container" style="flex: 1.25; min-width: 0; display: flex; align-items: center; gap: 5px; transition: all 0.2s ease;">
-            <input type="text" maxlength="30" class="v-input ctrl-input transfer-no dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم التحويلة" onblur="if (typeof handleTransferNoBlur === 'function') handleTransferNoBlur(this);" oninput="if(this.value.replace(/\D/g,'').length>=6) this.style.borderColor='rgba(255,255,255,0.1)';" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.5rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#2dd4bf; text-align: center; font-family: 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 900;">
-        </div>
-        <div style="flex: 1.1; min-width: 0; display: flex; align-items: center; gap: 5px;">
-            <input type="text" class="v-input ctrl-input transfer-statement" value="${statement}" placeholder="البيان" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.3rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#fff; text-align: center;">
-        </div>
-        <div style="display: flex; justify-content: flex-end; width: 38px; flex: none;">
-            ${buttonHTML}
-        </div>
+        <input type="text" class="v-input ctrl-input transfer-statement bt-note-input" value="${statement}" placeholder="ملحوظة / بيان التحويل (اختياري)..." style="${noteStyle}">
     `;
     container.appendChild(row);
-    
-    // Play sound if manual addition
+    if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
     if (no === '' && typeof playClickSound === 'function') playClickSound();
     syncFirstRowAmount();
 };
@@ -3848,40 +4104,56 @@ window.removeTransferRow = function(btn) {
     else syncFirstRowAmount();
 };
 
-window.addChequeRow = function(branch = '', no = '', date = '', amt = 0, statement = '') {
+window.addChequeRow = function(branch = '', no = '', date = '', amt = 0, statement = '', toBankArg = '') {
     const container = document.getElementById('cheques-container');
     if (!container) return;
 
+    let initFromBank = branch || '';
+    let initToBank = toBankArg || '';
+    if (!initToBank && initFromBank.includes('➔')) {
+        const sp = initFromBank.split('➔');
+        initFromBank = (sp[0] || '').trim();
+        initToBank = (sp[1] || '').trim();
+    }
     const defaultDueDate = date || document.getElementById('hdr-date')?.value || new Date().toISOString().split('T')[0];
-    const isFirst = (container.children.length === 0);
+    const isFirst = !container.querySelector('.payment-row-item');
+    const gridCols = '1.1fr 1.1fr 1.25fr 1.2fr 30px';
+    const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#c084fc;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    if (isFirst && !container.querySelector('.payment-row-headers')) {
+        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">شيك — المبلغ</div><div style="${lblSty}">رقم الشيك</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الساحب (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستفيد (اختياري)</div><div></div></div>`);
+    }
     const row = document.createElement('div');
-    row.className = 'cheque-row';
-    row.style.cssText = 'display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; margin-bottom: 8px; width: 100%;';
-    
-    const labelHTML = "";
+    row.className = 'cheque-row payment-row-item';
+    row.style.cssText = 'display: flex; flex-direction: column; gap: 5px; width: 100%; margin-bottom: 6px;';
 
     const buttonHTML = isFirst
-        ? `<button type="button" onclick="addChequeRow()" class="pay-toggle-btn" style="background: rgba(147,51,234,0.22); border: 1px solid #d8b4fe; color:#d8b4fe; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">➕</button>`
-        : `<button type="button" onclick="removeChequeRow(this)" class="btn-del-row" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: none; font-size: 0.9rem;">✖</button>`;
+        ? `<button type="button" onclick="addChequeRow()" style="background: rgba(168,85,247,0.15); border: 1.5px solid #a855f7; color: #a855f7; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة شيك">+</button>`
+        : `<button type="button" onclick="removeChequeRow(this)" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="حذف">×</button>`;
+
+    const inputStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;";
+    const amountStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(168, 85, 247, 0.5); border-radius: 7px; text-align: center; font-size: 1.35rem; font-weight: 900; color: #fff; height: 44px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box;";
+    const subStyle = "background: rgba(15, 23, 42, 0.65); border: 1px dashed rgba(168, 85, 247, 0.45); border-radius: 6px; font-size: 0.84rem; font-weight: 800; color: #e2e8f0; height: 34px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;";
+    const fromOpts = window.buildScpSudanBankOptions('من بنك الساحب (اختياري)', initFromBank);
+    const toOpts = window.buildScpSudanBankOptions('إلى بنك المستفيد (اختياري)', initToBank);
 
     row.innerHTML = `
-        ${labelHTML}
-        <div class="dynamic-focus-container" style="flex: 1.1; min-width: 0; display: flex; align-items: center; gap: 5px;">
-            <input type="text" maxlength="12" class="v-input ctrl-input cheque-amount dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? parseFloat(amt).toFixed(2) : ''}" placeholder="المبلغ *" required oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleChequeAmountBlur(this);" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.5rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#fbbf24; font-family: 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 900; text-align: center;">
+        <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
+            <input type="text" maxlength="14" class="v-input ctrl-input cheque-amount ch-amount-input dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? Math.round(amt).toLocaleString('en-US') : ''}" placeholder="المبلغ" oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleChequeAmountBlur(this);" style="${amountStyle}">
+            <input type="text" maxlength="20" class="v-input ctrl-input cheque-no ch-no-input dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم الشيك" style="${amountStyle}">
+            <select class="v-input ctrl-input cheque-branch" title="من بنك الساحب (اختياري)" style="${inputStyle}">${fromOpts}</select>
+            <select class="v-input ctrl-input cheque-to-bank" title="إلى بنك المستفيد (اختياري)" style="${inputStyle}">${toOpts}</select>
+            <div class="cheque-row-btn-box" style="display: flex; justify-content: center; align-items: center; width: 100%;">${buttonHTML}</div>
         </div>
-        <div style="flex: 0.95; min-width: 0; display: flex; align-items: center; gap: 5px;">
-            <input type="text" autocomplete="off" list="master-banks-datalist" class="v-input ctrl-input cheque-branch" value="${branch}" placeholder="اسم البنك * (إجباري)" required style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.3rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#fff; text-align:center;">
-        </div>
-        <div class="dynamic-focus-container cheque-no-container" style="flex: 1.15; min-width: 0; display: flex; align-items: center; gap: 5px; transition: all 0.2s ease;"><input type="text" maxlength="14" class="v-input ctrl-input cheque-no dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم الشيك * (إجباري)" required style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.5rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#2dd4bf; text-align: center; font-family: 'Inter', system-ui, sans-serif; font-variant-numeric: tabular-nums; font-weight: 900;"></div>
-        <div style="flex: 0.9; min-width: 0; display: flex; align-items: center; gap: 5px;" title="تاريخ استحقاق الشيك"><input type="date" class="v-input ctrl-input cheque-date" value="${defaultDueDate}" title="تاريخ استحقاق الشيك" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.25rem; padding: 0 4px; width: 100%; border-radius: 8px; color:#fff;"></div>
-        <div style="flex: 1.05; min-width: 0; display: flex; align-items: center; gap: 5px;"><input type="text" class="v-input ctrl-input cheque-statement" value="${statement}" placeholder="البيان" style="background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.1); height: 54px; font-size:1.3rem; padding: 0 8px; width: 100%; border-radius: 8px; color:#fff; text-align: center;"></div>
-        <div style="display: flex; justify-content: flex-end; width: 38px; flex: none;">
-            ${buttonHTML}
+        <div style="display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="pay-sub-lbl" style="font-size:0.74rem;font-weight:900;color:#c084fc;white-space:nowrap;">تاريخ الاستحقاق:</span>
+                <input type="date" class="v-input ctrl-input cheque-date ch-date-input" value="${defaultDueDate}" title="تاريخ استحقاق الشيك" style="${subStyle} text-align:center;">
+            </div>
+            <input type="text" class="v-input ctrl-input cheque-statement bt-note-input" value="${statement}" placeholder="ملحوظة / بيان الشيك (اختياري)..." style="${subStyle} text-align:right; width: 100%;">
         </div>
     `;
     container.appendChild(row);
-    
-    // Play sound if manual addition
+    if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
     if (no === '' && typeof playClickSound === 'function') playClickSound();
     syncFirstRowAmount();
 };
@@ -3980,12 +4252,14 @@ window.loadVoucherPaymentDetails = function(v) {
     if (hasTransfers) {
         if (Array.isArray(v.bankTransfers) && v.bankTransfers.length > 0) {
             v.bankTransfers.forEach(tr => {
-                const trBank = tr.note || tr.bankName || resolveBankLabel(tr.bankAccountId || tr.bankId) || bankName || '';
+                const trFrom = tr.fromBank || tr.note || tr.bankName || resolveBankLabel(tr.bankAccountId || tr.bankId) || bankName || '';
+                const trTo = tr.toBank || '';
                 addTransferRow(
                     tr.transferNo || tr.reference || refNo || '',
-                    trBank,
+                    trFrom,
                     parseFloat(tr.amount) || 0,
-                    tr.statement || tr.notes || stmt || ''
+                    tr.statement || tr.notes || stmt || '',
+                    trTo
                 );
             });
         } else {
@@ -4011,14 +4285,14 @@ window.loadVoucherPaymentDetails = function(v) {
     const btnCash = document.getElementById('toggle-cash');
     const btnBank = document.getElementById('toggle-bank');
     const btnCheque = document.getElementById('toggle-cheque');
-    if (btnCash) btnCash.classList.toggle('active', hasCash);
+    if (btnCash) { btnCash.style.display = 'flex'; btnCash.classList.toggle('active', !hasTransfers && !hasCheques); }
     if (btnBank) btnBank.classList.toggle('active', hasTransfers);
     if (btnCheque) btnCheque.classList.toggle('active', hasCheques);
 
     const secCash = document.getElementById('pay-cash-section');
     const secBank = document.getElementById('pay-bank-section');
     const secCheque = document.getElementById('pay-cheque-section');
-    if (secCash) secCash.style.display = hasCash ? 'flex' : 'none';
+    if (secCash) secCash.style.display = 'none';
     if (secBank) secBank.style.display = hasTransfers ? 'flex' : 'none';
     if (secCheque) secCheque.style.display = hasCheques ? 'flex' : 'none';
 
@@ -4609,7 +4883,7 @@ window.getPartyAccountBalance = function(partyId, partyName, targetRole = 'debto
 
     let glTxns = [];
     try {
-        if (typeof window.rebuildGLFromAllTables === 'function' && (!window._cachedLiveGLTs || (Date.now() - window._cachedLiveGLTs) > 1200)) {
+        if (typeof window.rebuildGLFromAllTables === 'function' && (!window._cachedLiveGLTs || (Date.now() - window._cachedLiveGLTs) > 30000)) {
             window._cachedLiveGLTxns = window.rebuildGLFromAllTables(false);
             window._cachedLiveGLTs = Date.now();
         }

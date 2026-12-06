@@ -610,6 +610,7 @@ $initialServerPayload = json_encode([
             }
         }
     </style>
+<script src="js/ai-cashflow-forecast.js?v=<?php echo @filemtime(__DIR__ . '/js/ai-cashflow-forecast.js') ?: 1; ?>"></script>
 </head>
 <body>
 <div class="page-container">
@@ -918,6 +919,11 @@ $initialServerPayload = json_encode([
                 <a href="sales_forecasting.php" class="mini-btn stmt">فتح شاشة التنبؤات التاريخية الكاملة ⬅</a>
             </div>
 
+            <div class="data-panel" style="margin-bottom:14px;">
+                <h3><span>💧 التنبؤ بالتدفق النقدي ورصد الاختناقات (90 يوماً — خزن + بنوكي فقط)</span></h3>
+                <div id="ai-cashflow-forecast-box"></div>
+            </div>
+
             <div class="panel-grid-2">
                 <div class="data-panel">
                     <h3>
@@ -1019,7 +1025,8 @@ let guardianChartInstance = null;
 
 function safeReadLS(key, fallback = []) {
     try {
-        const raw = localStorage.getItem(key);
+        const tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey(key) : key;
+        const raw = localStorage.getItem(tk) || localStorage.getItem(key);
         if (!raw) return fallback;
         const parsed = JSON.parse(raw);
         return Array.isArray(parsed) ? parsed : fallback;
@@ -1055,7 +1062,13 @@ function runFullGuardianScan(showNotification = false) {
     let safesSum = 0;
     lsSafes.forEach(s => { safesSum += parseFloat(s.balance ?? s.openingBalance ?? 0) || 0; });
     let banksSum = 0;
-    lsBanks.forEach(b => { banksSum += parseFloat(b.balance ?? b.openingBalance ?? 0) || 0; });
+    lsBanks.forEach(b => {
+        const bid = String(b.id || '');
+        if (!bid || bid === 'bank-group' || b.isInactive) return;
+        if (/^bank-00[1-6]$/i.test(bid) && ['1234567','2345678','3456789','4567890','5678901','6789012'].includes(String(b.accountNumber || ''))) return;
+        const v = parseFloat(b.currentBalance ?? b.balance ?? b.openingBalance ?? 0) || 0;
+        if (String(b.type || '').toLowerCase() === 'safe') safesSum += v; else banksSum += v;
+    });
     GUARDIAN_STATE.safesCash = safesSum;
     GUARDIAN_STATE.banksCash = banksSum;
     GUARDIAN_STATE.totalLiquidCash = safesSum + banksSum;
@@ -1648,6 +1661,9 @@ function renderForecastChartAndSimulator() {
     }
 
     updateWhatIfSimulation();
+    if (window.MagaiesCashForecast) {
+        try { window.MagaiesCashForecast.render('ai-cashflow-forecast-box', { currency: GUARDIAN_STATE.currency, monthlyGrowth: GUARDIAN_STATE.avgGrowthRate }); } catch (e) { console.warn('cashflow forecast', e); }
+    }
 }
 
 function updateWhatIfSimulation() {

@@ -733,7 +733,11 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
                 const file = new File([blob], "voucher.png", { type: "image/png" });
                 formData.append('file', file);
             }
-        } else if (elementToPrint && typeof html2pdf !== 'undefined') {
+        } else if (elementToPrint) {
+            if (typeof html2pdf === 'undefined' && window.MagaiesLazy && typeof window.MagaiesLazy.ensureHtml2Pdf === 'function') {
+                try { await window.MagaiesLazy.ensureHtml2Pdf(); } catch (_) {}
+            }
+            if (typeof html2pdf !== 'undefined') {
             // CRITICAL FIX: html2canvas respects opacity. If elementToPrint has opacity < 0.5 (e.g. 0.01), html2canvas renders it blank!
             if (elementToPrint.style && parseFloat(elementToPrint.style.opacity) < 0.5) {
                 elementToPrint.style.opacity = '1';
@@ -751,6 +755,7 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
             const pdfBlob = await html2pdf().set(opt).from(elementToPrint).output('blob');
             const file = new File([pdfBlob], defaultName, { type: "application/pdf" });
             formData.append('file', file);
+            }
         }
 
         const sendRes = await fetch(`${WA_SERVER_URL}send&userId=${getWAUserId()}`, {

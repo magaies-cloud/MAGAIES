@@ -4,6 +4,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 $db_sales_grid_config = null;
 $preloadedUnitsJson = '[]';
 $preloadedItemsJson = '[]';
+$preloadedBanksJson = '[]';
+$sudanBanksDirectoryJson = '[]';
+if (file_exists(__DIR__ . '/includes/sudan-banks-directory.php')) {
+    require_once __DIR__ . '/includes/sudan-banks-directory.php';
+}
 $salNextFinNo = 'R' . date('ym') . '0001';
 try {
     require_once __DIR__ . '/api/db.php';
@@ -54,6 +59,18 @@ try {
             }
         }
         $preloadedItemsJson = json_encode($pItems, JSON_UNESCAPED_UNICODE);
+        try {
+            $stB = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $stB->execute([$activeSalesTenantId ?? 1]);
+            $pBanks = [];
+            while ($rb = $stB->fetch(PDO::FETCH_ASSOC)) {
+                if (!empty($rb['data'])) { $db = json_decode($rb['data'], true); if ($db && empty($db['deleted'])) $pBanks[] = $db; }
+            }
+            $preloadedBanksJson = json_encode($pBanks, JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $_eb) {}
+        if (function_exists('getSudanBanksDirectoryFromDB')) {
+            $sudanBanksDirectoryJson = json_encode(getSudanBanksDirectoryFromDB($pdo), JSON_UNESCAPED_UNICODE);
+        }
     }
 } catch (\Throwable $e) {}
 ?>
@@ -67,6 +84,8 @@ try {
 <script>
 window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;
 window._PRELOADED_ITEMS = <?= $preloadedItemsJson ?: '[]' ?>;
+window._PRELOADED_BANKS = <?= $preloadedBanksJson ?: '[]' ?>;
+window.SUDAN_BANKS_DIRECTORY = <?= $sudanBanksDirectoryJson ?: '[]' ?>;
 try {
     let tId = '<?= isset($_SESSION['tenant_id']) ? $_SESSION['tenant_id'] : '' ?>';
     if (!tId) {
@@ -1060,15 +1079,19 @@ try {
                             <button type="button" class="btn-action pur-promissory-preview-btn" onclick="previewCurrentPromissoryNote()" style="flex: 0 0 auto; width: auto !important; min-width: 0 !important; max-width: none !important; height: 38px !important; padding: 0 12px !important; margin-right: auto; border-radius: 9px; font-size: 0.86rem !important; cursor: pointer; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;"><span>📄</span><span>معاينة الكمبيالة</span></button>
                         </div>
 
-                        <!-- Cash payment box -->
-                        <div id="pay-cash-section" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(16, 185, 129, 0.85); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 12px 15px; margin-bottom: 10px; display: none; flex-direction: column; width: 100%;">
-                            <div class="payment-row-item" style="display: grid; grid-template-columns: 85px 22% 18% 18% minmax(0, 1fr) 30px; gap: 10px; align-items: center; width: 100%; margin-bottom: 0px;">
-                                <div class="pay-method-row-lbl" style="display: flex; align-items: center; justify-content: flex-start; color: #6ee7b7; font-weight: 900; font-size: 1.05rem; gap: 6px; text-shadow: 0 0 8px rgba(16, 185, 129, 0.4);"><span>💵</span> كاش</div>
-                                <input type="number" class="v-input ctrl-input dynamic-focus-input dynamic-focus-amount" id="pay-cash-amount" value="0" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.5); border-radius: 8px; text-align: center; font-size: 2.35rem; font-weight: 900; color: #ffffff; height: 60px; outline: none; padding: 0 8px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box; box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);">
-                                <select class="v-input ctrl-input" id="hdr-payment-account" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 1.05rem; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;"></select>
-                                <input type="text" class="v-input ctrl-input dynamic-focus-input dynamic-focus-number" id="pay-cash-ref" placeholder="رقم المرجع" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 2.35rem; font-weight: 900; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;">
-                                <input type="text" class="v-input ctrl-input" id="pay-cash-note" placeholder="الملحوظة" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 1.05rem; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;">
-                                <div></div>
+                        <!-- Cash payment box (Full-width flush-right, compact treasury font) -->
+                        <div id="pay-cash-section" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(16, 185, 129, 0.85); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; display: none; flex-direction: column; width: 100%; gap: 4px;">
+                            <div class="payment-row-headers" style="display: grid; grid-template-columns: 24% 26% 22% minmax(0, 1fr); gap: 8px; width: 100%;">
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">💵 كاش — المبلغ</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">الخزنة</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">رقم المرجع</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">الملحوظة</div>
+                            </div>
+                            <div class="payment-row-item" style="display: grid; grid-template-columns: 24% 26% 22% minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; margin-bottom: 0px;">
+                                <input type="number" class="v-input ctrl-input dynamic-focus-input dynamic-focus-amount" id="pay-cash-amount" value="0" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.5); border-radius: 7px; text-align: center; font-size: 1.35rem; font-weight: 900; color: #ffffff; height: 44px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box;">
+                                <select class="v-input ctrl-input" id="hdr-payment-account" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 5px; width: 100%; min-width: 0; box-sizing: border-box;"></select>
+                                <input type="text" class="v-input ctrl-input dynamic-focus-input dynamic-focus-number" id="pay-cash-ref" placeholder="رقم المرجع" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 1.25rem; font-weight: 900; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;">
+                                <input type="text" class="v-input ctrl-input" id="pay-cash-note" placeholder="الملحوظة" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 0.84rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;">
                             </div>
                         </div>
 
@@ -1282,6 +1305,8 @@ try {
     <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : '20261104'; ?>"></script>
     <script defer src="js/accounting-engine.js?v=<?php echo file_exists('js/accounting-engine.js') ? filemtime('js/accounting-engine.js') : '1.0.0'; ?>"></script>
     <script defer src="js/print-engine.js?v=<?php echo file_exists('js/print-engine.js') ? filemtime('js/print-engine.js') : '1.0.0'; ?>"></script>
+    <script defer src="js/ai-risk-radar-2027.js?v=<?php echo file_exists('js/ai-risk-radar-2027.js') ? filemtime('js/ai-risk-radar-2027.js') : '2027'; ?>"></script>
+    <script defer src="js/inventory-rules-2027.js?v=<?php echo file_exists('js/inventory-rules-2027.js') ? filemtime('js/inventory-rules-2027.js') : '2027'; ?>"></script>
     <script defer src="js/direct-sales-v3.js?v=<?php echo file_exists('js/direct-sales-v3.js') ? filemtime('js/direct-sales-v3.js') : '20261104'; ?>"></script>
     <script>
     if ('serviceWorker' in navigator) {
@@ -1377,9 +1402,9 @@ try {
                             <div>
                                 <label style="color:#cbd5e1; font-weight:bold; font-size:0.85rem; display:block; margin-bottom:4px;">لون خط هذا العمود:</label>
                                 <div style="display:flex; gap:8px; align-items:center;">
-                                    <input type="color" id="sel-col-color" oninput="onSelectedColPropChange('color', this.value)" style="border:none; width:45px; height:34px; cursor:pointer; background:transparent; border-radius:6px;">
-                                    <input type="text" id="sel-col-color-text" oninput="onSelectedColPropChange('color', this.value); document.getElementById('sel-col-color').value=this.value;" style="width:85px; background:#0f172a; border:1px solid rgba(255,255,255,0.2); border-radius:6px; color:#fff; padding:5px; text-align:center; font-family:monospace; font-size:0.85rem;">
-                                    <button type="button" onclick="onSelectedColPropChange('color', '#ffffff'); document.getElementById('sel-col-color').value='#ffffff'; document.getElementById('sel-col-color-text').value='#ffffff';" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:5px 8px; font-size:0.75rem; color:#fff; cursor:pointer;">أبيض</button>
+                                    <input type="color" id="sel-col-color" oninput="document.getElementById('sel-col-color-text').value=this.value; onSelectedColPropChange('color', this.value)" onchange="document.getElementById('sel-col-color-text').value=this.value; onSelectedColPropChange('color', this.value)" style="border:none; width:45px; height:34px; cursor:pointer; background:transparent; border-radius:6px;">
+                                    <input type="text" id="sel-col-color-text" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value.trim())){document.getElementById('sel-col-color').value=this.value.trim(); onSelectedColPropChange('color', this.value.trim());}" style="width:85px; background:#0f172a; border:1px solid rgba(255,255,255,0.2); border-radius:6px; color:#fff; padding:5px; text-align:center; font-family:monospace; font-size:0.85rem;">
+                                    <button type="button" onclick="const defC = document.documentElement.classList.contains('light-theme') ? '#120500' : '#ffffff'; onSelectedColPropChange('color', defC); document.getElementById('sel-col-color').value=defC; document.getElementById('sel-col-color-text').value=defC;" style="background:rgba(255,255,255,0.1); border:none; border-radius:6px; padding:5px 8px; font-size:0.75rem; color:#fff; cursor:pointer;">افتراضي</button>
                                 </div>
                             </div>
 

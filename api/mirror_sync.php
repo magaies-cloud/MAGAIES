@@ -51,6 +51,17 @@ if (empty($action) && is_array($rawInput) && !empty($rawInput['action'])) {
 
 // ═══ GLOBAL GOVERNANCE GATE: Fiscal Lock (#4), Smart Credit Hold (#18), 2-Currency FX History (#6), Forensic Audit (#22) ═══
 require_once __DIR__ . '/erp_governance_lib.php';
+try { ensureGovernanceTables($pdo); } catch (Throwable $eGt) {} // DDL outside any transaction (avoids implicit commit inside atomic handlers)
+erpGovEnsureAuditImmutability($pdo);
+/** Per-document write gate (edit/delete of existing governed docs). Blocks with HTTP 403; persists the forensic BLOCKED entry before exit. */
+function __msGovGate(PDO $pdo, int $tenantId, string $table, ?array $old, ?array $new, string $id): void {
+    $g = erpGovernDocWrite($pdo, $tenantId, $table, $old, $new, $id);
+    if (!empty($g['ok'])) return;
+    try { if ($pdo->inTransaction()) $pdo->commit(); } catch (Throwable $e) {}
+    http_response_code(403);
+    echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $g['kind'], 'table' => $table, 'id' => $id, 'error' => $g['reason']], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/', $action)) {
     try {
         $__gPayload = is_array($rawInput) ? $rawInput : $_POST;
@@ -99,8 +110,10 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
                 }
             }
         }
-        // Peak Liquidity Guard: prevent physical cash safe overdraft (< 0) on outgoing payments unless explicitly overridden by Admin
-        if ($action === 'save_voucher' && !$__gIsDeleting && empty($__gPayload['allowOverdraft'])) {
+        // Peak Liquidity Guard: prevent physical cash safe overdraft (< 0) on outgoing payments unless explicitly overridden by an authenticated Admin
+        $__gWho = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+        $__gAdminOverdraft = !empty($__gPayload['allowOverdraft']) && !empty($__gWho['is_admin']);
+        if ($action === 'save_voucher' && !$__gIsDeleting && !$__gAdminOverdraft) {
             $__vType = strtolower(trim((string)($__gPayload['type'] ?? $__gPayload['voucherType'] ?? 'payment')));
             $__vAmt = (float)($__gPayload['amountLocal'] ?? $__gPayload['sdg'] ?? $__gPayload['amount'] ?? $__gPayload['totalAmount'] ?? 0);
             $__fromSafe = trim((string)($__gPayload['fromAccountName'] ?? $__gPayload['from'] ?? $__gPayload['fromAccount'] ?? $__gPayload['mainAccount'] ?? ''));
@@ -138,11 +151,37 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
                     }
                 }
             }
+            // حارس البنوك: نفس المنع للبنك المباشر أو لكل بنك داخل «بنوكي» (bank-group) حسب أسطر التحويلات والشيكات
+            $__fromAccId = trim((string)($__gPayload['fromAccount'] ?? ''));
+            if ($__vAmt > 0 && ($__vType === 'payment' || strpos($__vType, 'صرف') !== false) && stripos($__fromAccId, 'bank-') === 0 && empty($__gPayload['isEdit'])) {
+                $__bankNeeds = [];
+                if ($__fromAccId === 'bank-group') {
+                    foreach (array_merge((array)($__gPayload['bankTransfers'] ?? []), (array)($__gPayload['cheques'] ?? [])) as $__ln) {
+                        $__bid = trim((string)($__ln['fromBankAccountId'] ?? ''));
+                        $__amt = (float)str_replace(',', '', (string)($__ln['amount'] ?? 0));
+                        if ($__bid !== '' && $__amt > 0) $__bankNeeds[$__bid] = ($__bankNeeds[$__bid] ?? 0) + $__amt;
+                    }
+                } else $__bankNeeds[$__fromAccId] = $__vAmt;
+                $__stBank = $pdo->prepare("SELECT id, data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id IN (?, ?) OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) IN (?, ?)) LIMIT 1");
+                foreach ($__bankNeeds as $__bid => $__need) {
+                    $__bare = preg_replace('/^bank-/i', '', $__bid);
+                    $__stBank->execute([(int)$tenantId, $__bid, $__bare, $__bid, $__bare]);
+                    if (!($__bRow = $__stBank->fetch(PDO::FETCH_ASSOC))) continue;
+                    $__bObj = json_decode((string)$__bRow['data'], true) ?: [];
+                    $__bAvail = (float)($__bObj['currentBalance'] ?? $__bObj['balance'] ?? $__bObj['openingBalance'] ?? 0);
+                    if (($__bAvail - $__need) < -0.01) {
+                        http_response_code(422);
+                        echo json_encode(['success' => false, 'bank_overdraft' => true, 'available_balance' => round($__bAvail, 2), 'requested_amount' => $__need,
+                            'error' => "حارس السيولة: رصيد البنك (" . ($__bObj['name'] ?? $__bid) . ") المتاح (" . number_format($__bAvail, 0) . " ج.س) لا يغطي (" . number_format($__need, 0) . " ج.س) — السحب على المكشوف يتطلب اعتماد المدير."], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+            }
         }
         if ($action === 'save_currency_rate' && !empty($__gPayload['rate'])) {
             recordTwoCurrencyRate($pdo, (int)$tenantId, (float)$__gPayload['rate'], (string)($__gPayload['primary'] ?? 'SDG'), (string)($__gPayload['secondary'] ?? 'USD'), (string)($__gPayload['user'] ?? 'system'));
         }
-        $__gActor = (string)($__gPayload['user'] ?? $__gPayload['createdBy'] ?? $_SESSION['user']['username'] ?? 'system');
+        $__gActor = (string)(($__gWho['actor'] ?? '') ?: ($__gPayload['user'] ?? $__gPayload['createdBy'] ?? $_SESSION['user']['username'] ?? 'system'));
         $__gRecId = (string)($__gPayload['id'] ?? $__gPayload['invoiceNo'] ?? $__gPayload['voucherNo'] ?? 'batch');
         logForensicAudit($pdo, (int)$tenantId, $__gActor, $action, 'mirror_sync', $__gRecId, null, ['date' => $__gDocDate, 'total' => $__gPayload['total'] ?? $__gPayload['amount'] ?? null]);
     } catch (PDOException $__gPdoSoft) {
@@ -1620,6 +1659,7 @@ try {
             $data['createdBy'] = $userVal;
             $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted']) || !empty($data['wasSplit'])) ? 1 : 0;
 
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'sales_invoices', $oldData, $data, (string)$invNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -1702,6 +1742,7 @@ try {
             $existingId = $existingRow ? $existingRow['id'] : false;
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
 
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'sales_invoices', $oldData, $data, (string)$invNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'sales_split', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -1809,6 +1850,7 @@ try {
             $data['createdBy'] = $userVal;
             $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted']) || !empty($data['wasSplit'])) ? 1 : 0;
 
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldData, $data, (string)$purNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -1890,6 +1932,7 @@ try {
             $existingId = $existingRow ? $existingRow['id'] : false;
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
 
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldData, $data, (string)$purNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_split', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -1952,10 +1995,12 @@ try {
             try {
                 // Upsert by note number: never duplicate the same delivery note; voided notes are soft-deleted.
                 // NOTE: frontend_id / is_deleted are GENERATED columns (from data.id / data.deleted) — only `data` is written.
-                $stmtFind = $pdo->prepare("SELECT id FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+                $stmtFind = $pdo->prepare("SELECT id, data FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
                 $stmtFind->execute([$tenantId, $delNo]);
-                $existingDelId = $stmtFind->fetchColumn();
+                $existDelRow = $stmtFind->fetch(PDO::FETCH_ASSOC) ?: null;
+                $existingDelId = $existDelRow ? $existDelRow['id'] : false;
                 if ($existingDelId) {
+                    __msGovGate($pdo, (int)$tenantId, 'delivery_notes', json_decode((string)$existDelRow['data'], true) ?: null, $data, (string)$delNo);
                     if ($isVoided) {
                         $pdo->prepare("UPDATE delivery_notes SET data = JSON_SET(data, '$.deleted', 1, '$.status', 'voided'), updated_at = NOW() WHERE id = ?")->execute([$existingDelId]);
                     } else {
@@ -1977,7 +2022,10 @@ try {
                         $invD = json_decode($row['data'], true) ?: [];
                         $isPartialDel = !empty($data['isPartialDelivery']);
                         if (!empty($data['updatedInvoiceItems']) && is_array($data['updatedInvoiceItems'])) {
+                            $invOrig = $invD;
                             $invD['items'] = $data['updatedInvoiceItems'];
+                            $gInv = erpGovernDocWrite($pdo, (int)$tenantId, 'sales_invoices', $invOrig, $invD, (string)$relatedInvNo);
+                            if (empty($gInv['ok'])) { $invD['items'] = $invOrig['items'] ?? []; $governanceBlockedNote = $gInv['reason']; }
                         }
                         if ($isVoided) {
                             $stillDelivered = array_sum(array_map(fn($l) => (float)($l['deliveredQty'] ?? 0), $invD['items'] ?? [])) > 0.0001;
@@ -2002,6 +2050,7 @@ try {
                 'success' => true,
                 'message' => 'تم تسجيل وتوثيق تسليم المبيعات وخصم المخزون بنجاح',
                 'deliveryNo' => $delNo,
+                'governance_blocked' => isset($governanceBlockedNote) ? [['table' => 'sales_invoices', 'id' => $relatedInvNo, 'error' => $governanceBlockedNote]] : [],
                 'nextDeliveryNo' => $updatedDelSeq['nextDeliveryNo'],
                 'record' => $data
             ], JSON_UNESCAPED_UNICODE);
@@ -2055,6 +2104,7 @@ try {
                 $existGrnRowId = $existGrnRow ? $existGrnRow['id'] : false;
                 $oldGrnData = ($existGrnRow && !empty($existGrnRow['data'])) ? (json_decode((string)$existGrnRow['data'], true) ?: null) : null;
 
+                if ($existGrnRowId) __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldGrnData, $data, (string)$recNo);
                 applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $data, $oldGrnData);
                 $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -2111,6 +2161,7 @@ try {
                     $stOldG->execute([$tenantId, $grnIdToDel, $grnIdToDel]);
                     if ($oldGRow = $stOldG->fetch(PDO::FETCH_ASSOC)) {
                         $oldGObj = json_decode((string)$oldGRow['data'], true) ?: null;
+                        __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldGObj, null, (string)$grnIdToDel);
                         $revData = ['deleted' => 1, 'isDeleted' => true];
                         applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $revData, $oldGObj);
                         $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$oldGRow['id'], $tenantId]);
@@ -2205,6 +2256,7 @@ try {
             $data = normalizeVoucherRecord($data, $vNo);
             $data['isOffline'] = false;
             $data['synced'] = true;
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'single_payments', $oldData, $data, (string)$vNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'finance', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
@@ -2667,6 +2719,12 @@ try {
                 ];
             }
 
+            try {
+                $stJvOld = $pdo->prepare("SELECT data FROM journal_vouchers WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) ORDER BY id DESC LIMIT 1");
+                $stJvOld->execute([$tenantId, $jvNo, $jvNo]);
+                $jvOldRaw = $stJvOld->fetchColumn();
+            } catch (Throwable $eJv) { $jvOldRaw = false; }
+            if ($jvOldRaw) __msGovGate($pdo, (int)$tenantId, 'journal_vouchers', json_decode((string)$jvOldRaw, true) ?: null, $data, (string)$jvNo);
             applyInvoiceEffectsInDB($pdo, $tenantId, 'journal_entry', $data, null);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 

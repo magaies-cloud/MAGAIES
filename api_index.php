@@ -683,10 +683,6 @@ function saveSmtpConfigToDatabase($pdo, $payload, $tenantId = 0) {
 
 if ($resource === 'smtp_settings') {
     $smtpAuth = resolveAuthenticatedGatewayUser($pdo);
-    if (!$smtpAuth && isLocalLaptopEnvironment()) {
-        $locTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 12)));
-        if ($locTid > 0) $smtpAuth = ['tenant_id' => $locTid, 'role' => 'admin', 'is_admin' => true];
-    }
     if (!$smtpAuth || (empty($smtpAuth['tenant_id']) && empty($smtpAuth['is_saas_admin']))) {
         jsonResponse(['success' => false, 'error' => 'غير مصرح: المصادقة مطلوبة لإعدادات البريد الإلكتروني'], 401);
     }
@@ -764,10 +760,7 @@ if ($resource === 'exchange-rate' && $method === 'GET') {
 // TENANT EXCHANGE RATE
 // ---------------------------------------------------------
 if ($resource === 'tenant-exchange-rate') {
-    $tenant_id = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo, $input) : 0;
-    if ($tenant_id <= 0 && isLocalLaptopEnvironment()) {
-        $tenant_id = (int)($_GET['tenant_id'] ?? 12);
-    }
+    $tenant_id = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
     $tenantKey = $tenant_id > 0 ? ('tenant_rate_' . $tenant_id) : '__none_rate__';
     $tenantCrKey = $tenant_id > 0 ? ('tenant_' . $tenant_id . '_erp_currency_rates_v1') : '__none_cr__';
     if ($method === 'GET') {
@@ -828,16 +821,13 @@ if ($resource === 'tenant-exchange-rate') {
         jsonResponse(['success' => true, 'payload' => $payload]);
     }
     if ($method === 'POST') {
-        if (!isLocalLaptopEnvironment()) {
-            $rxAuth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-            $rxTok = '';
-            if (preg_match('/Bearer\s(\S+)/', $rxAuth, $rxm)) $rxTok = $rxm[1];
-            elseif (!empty($_COOKIE['saas_token'])) $rxTok = $_COOKIE['saas_token'];
-            if ($rxTok === '') jsonResponse(['success' => false, 'error' => 'Unauthorized exchange rate write'], 401);
-            $stRx = $pdo->prepare("SELECT id FROM users WHERE token = ? AND (status IS NULL OR status = 'active') LIMIT 1");
-            $stRx->execute([$rxTok]);
-            if (!$stRx->fetchColumn()) jsonResponse(['success' => false, 'error' => 'Invalid session token'], 401);
+        $rxAuthUser = resolveAuthenticatedGatewayUser($pdo);
+        if (!$rxAuthUser || (int)($rxAuthUser['tenant_id'] ?? 0) <= 0) {
+            jsonResponse(['success' => false, 'error' => 'Unauthorized exchange rate write'], 401);
         }
+        $tenant_id = (int)$rxAuthUser['tenant_id'];
+        $tenantKey = 'tenant_rate_' . $tenant_id;
+        $tenantCrKey = 'tenant_' . $tenant_id . '_erp_currency_rates_v1';
         $payload = $input['payload'] ?? $input ?? null;
         if (is_array($payload)) {
             $newRate = (float)($payload['rateUSD'] ?? ($payload['current'] ?? ($payload['rate'] ?? 0)));
@@ -1529,27 +1519,10 @@ if ($resource === 'report-layout') {
         $authHeader = $headers['Authorization'] ?? '';
     }
     
-    $reqToken = '';
-    if (preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
-        $reqToken = $matches[1];
-    } elseif (isset($_GET['token'])) {
-        $reqToken = $_GET['token'];
-    }
-    
-    $layoutTenantId = 'default';
-    if (!empty($reqToken)) {
-        $stmtT = $pdo->prepare("SELECT tenant_id FROM users WHERE token = ?");
-        $stmtT->execute([$reqToken]);
-        $foundTid = $stmtT->fetchColumn();
-        if ($foundTid) {
-            $layoutTenantId = $foundTid;
-        }
-    }
-    if ($layoutTenantId === 'default') {
-        $hdrTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
-        if ($hdrTid > 0) {
-            $layoutTenantId = (string)$hdrTid;
-        }
+    $layoutAuth = resolveAuthenticatedGatewayUser($pdo);
+    $layoutTenantId = ($layoutAuth && !empty($layoutAuth['tenant_id'])) ? (string)(int)$layoutAuth['tenant_id'] : '';
+    if ($layoutTenantId === '') {
+        jsonResponse(['success' => false, 'error' => 'Unauthorized: Tenant session required'], 401);
     }
 
     if ($method === 'GET') {
@@ -1610,7 +1583,7 @@ if ($resource === 'report-layout') {
 // ---------------------------------------------------------
 if ($action === 'wa-proxy') {
     $waProxyAuth = resolveAuthenticatedGatewayUser($pdo);
-    if (!$waProxyAuth && !isLocalLaptopEnvironment()) {
+    if (!$waProxyAuth) {
         jsonResponse(['success' => false, 'error' => 'غير مصرح: المصادقة مطلوبة لاستخدام بوابة الواتساب'], 401);
     }
     startWhatsAppServiceIfNeeded();
@@ -1678,13 +1651,9 @@ if (preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
     $token = $_COOKIE['saas_token'];
 }
 
-$validLocalForward = !empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL']) && (
-    isLocalLaptopEnvironment() ||
-    (!empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET']) && hash_equals((string)(defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026')), (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET']))
-);
-if (empty($token) && (isLocalLaptopEnvironment() || $validLocalForward)) {
-    $token = 'offline_token_fallback';
-}
+$validLocalForward = !empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL'])
+    && !empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET'])
+    && hash_equals((string)(defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026')), (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET']);
 
 $tenant_id = null;
 $userId = null;
@@ -2060,19 +2029,9 @@ if ($token === $saasSecret) {
                 $userRole = strtolower(trim((string)($stRole->fetchColumn() ?: '')));
             } catch (Throwable $e) {}
         }
-    } elseif ((strpos($token, 'offline_token_') === 0 || isLocalLaptopEnvironment()) && (isLocalLaptopEnvironment() || !empty($validLocalForward))) {
-        // Strictly resolve the explicit tenant for an offline session or verified local-to-cloud mirror
-        $explicitTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? ($_COOKIE['mg_tenant_id'] ?? 0))));
-        if ($explicitTid <= 0 && !empty($_SERVER['HTTP_X_TENANT_SUBDOMAIN'])) {
-            try {
-                $stSub = $pdo->prepare("SELECT id FROM tenants WHERE LOWER(subdomain) = LOWER(?) LIMIT 1");
-                $stSub->execute([trim($_SERVER['HTTP_X_TENANT_SUBDOMAIN'])]);
-                $explicitTid = (int)$stSub->fetchColumn();
-            } catch (Throwable $e) {}
-        }
-        if ($explicitTid <= 0 && (!empty($validLocalForward) || isLocalLaptopEnvironment())) {
-            $explicitTid = 12;
-        }
+    } elseif (!empty($validLocalForward)) {
+        // Strictly verified internal local-to-cloud mirror with matching X-Local-Sync-Secret only
+        $explicitTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? ($_GET['tenant_id'] ?? 0));
         if ($explicitTid > 0) {
             $tenant_id = $explicitTid;
             $userRole = 'admin';
@@ -2084,7 +2043,7 @@ if ($token === $saasSecret) {
                 $userId = null;
             }
         } else {
-            jsonResponse(['error' => 'غير مصرح: لم يتم تحديد معرف الشركة للجلسة المحلية'], 401);
+            jsonResponse(['error' => 'غير مصرح: لم يتم تحديد معرف الشركة للمزامنة الموثقة'], 401);
         }
     } else {
         jsonResponse(['error' => 'غير مصرح: الرمز غير صالح'], 401);
@@ -2420,7 +2379,9 @@ if ($resource === 'sync') {
             if (function_exists('ensureGovernanceTables')) {
                 try { ensureGovernanceTables($pdo); } catch (Throwable $eGov) {}
             }
+            if (function_exists('erpGovEnsureAuditImmutability')) erpGovEnsureAuditImmutability($pdo);
         }
+        $governanceBlocked = [];
         $isPrivilegedSyncUser = in_array(strtolower(trim((string)($userRole ?? ''))), ['admin', 'manager', 'owner', 'superadmin', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
 
         $pdo->beginTransaction();
@@ -2727,7 +2688,14 @@ if ($resource === 'sync') {
                                                 }
                                                 if (!isset($activeInboundVouchersMap[$strRecordId])) {
                                                     if (isset($existingMap[$strRecordId])) {
-                                                        $idsToDelete[] = (int)$existingMap[$strRecordId]['id'];
+                                                        $gDelOk = true;
+                                                        if (function_exists('erpGovernDocWrite')) {
+                                                            $stGd = $pdo->prepare("SELECT data FROM `$table` WHERE id = ? AND tenant_id = ? LIMIT 1");
+                                                            $stGd->execute([(int)$existingMap[$strRecordId]['id'], (int)$tenant_id]);
+                                                            $gDel = erpGovernDocWrite($pdo, (int)$tenant_id, $table, json_decode((string)$stGd->fetchColumn(), true) ?: null, null, $strRecordId);
+                                                            if (empty($gDel['ok'])) { $gDelOk = false; $governanceBlocked[] = ['table' => $table, 'id' => $strRecordId, 'kind' => $gDel['kind'], 'error' => $gDel['reason']]; }
+                                                        }
+                                                        if ($gDelOk) $idsToDelete[] = (int)$existingMap[$strRecordId]['id'];
                                                     }
                                                     continue;
                                                 }
@@ -2820,6 +2788,16 @@ if ($resource === 'sync') {
                                             }
                                         }
 
+                                        // Audit logs are insert-only: never overwrite an existing audit_logs row
+                                        if ($table === 'audit_logs' && isset($existingMap[$strRecordId])) continue;
+                                        // Server-side document governance: edit/delete of an existing governed document (skip only the offending record)
+                                        if (isset($existingMap[$strRecordId]) && function_exists('erpGovernDocWrite') && defined('ERP_GOV_DOC_TABLES') && isset(ERP_GOV_DOC_TABLES[$table])) {
+                                            $stGo = $pdo->prepare("SELECT data FROM `$table` WHERE id = ? AND tenant_id = ? LIMIT 1");
+                                            $stGo->execute([(int)$existingMap[$strRecordId]['id'], (int)$tenant_id]);
+                                            $gPush = erpGovernDocWrite($pdo, (int)$tenant_id, $table, json_decode((string)$stGo->fetchColumn(), true) ?: null, $record, $strRecordId);
+                                            if (empty($gPush['ok'])) { $governanceBlocked[] = ['table' => $table, 'id' => $strRecordId, 'kind' => $gPush['kind'], 'error' => $gPush['reason']]; continue; }
+                                        }
+
                                         $jsonData = json_encode($record, JSON_UNESCAPED_UNICODE);
 
                                         if (isset($existingMap[$strRecordId])) {
@@ -2840,7 +2818,9 @@ if ($resource === 'sync') {
                                         $pdo->exec($updateSql);
                                     }
                                     if (!empty($insertValues)) {
-                                        $insertSql = "INSERT INTO `$table` (tenant_id, data) VALUES " . implode(", ", $insertValues) . " ON DUPLICATE KEY UPDATE data = IF(tenant_id = VALUES(tenant_id), VALUES(data), data)";
+                                        $insertSql = ($table === 'audit_logs')
+                                            ? "INSERT IGNORE INTO `$table` (tenant_id, data) VALUES " . implode(", ", $insertValues)
+                                            : "INSERT INTO `$table` (tenant_id, data) VALUES " . implode(", ", $insertValues) . " ON DUPLICATE KEY UPDATE data = IF(tenant_id = VALUES(tenant_id), VALUES(data), data)";
                                         try {
                                             $pdo->exec($insertSql);
                                         } catch (PDOException $insertErr) {
@@ -2909,7 +2889,7 @@ if ($resource === 'sync') {
                 });
             }
 
-            jsonResponse(['success' => true, 'cloud_mirrored' => $cloudMirrored, 'message' => 'تمت المزامنة بنجاح']);
+            jsonResponse(['success' => true, 'cloud_mirrored' => $cloudMirrored, 'governance_blocked' => $governanceBlocked ?? [], 'message' => 'تمت المزامنة بنجاح']);
         } catch (Exception $e) {
             $pdo->rollBack();
             error_log('Sync push error: ' . $e->getMessage());
@@ -2984,6 +2964,14 @@ try {
             jsonResponse(['error' => 'غير مصرح: صلاحية المدير مطلوبة لتعديل المستخدمين أو الإعدادات'], 403);
         }
     }
+    // Audit logs are append-only via REST; governed documents go through the server-side write gate
+    if (in_array($method, ['PUT', 'PATCH', 'DELETE'], true) && $resource === 'audit_logs') {
+        jsonResponse(['error' => 'مرفوض: سجل التدقيق غير قابل للتعديل أو الحذف.', 'governance_blocked' => true], 403);
+    }
+    if (in_array($method, ['PUT', 'DELETE'], true) && file_exists(__DIR__ . '/api/erp_governance_lib.php')) {
+        require_once __DIR__ . '/api/erp_governance_lib.php';
+        erpGovEnsureAuditImmutability($pdo);
+    }
 
     switch ($method) {
         case 'GET':
@@ -3023,6 +3011,15 @@ try {
                 $existingRow = $stmtEx->fetch(PDO::FETCH_ASSOC) ?: null;
             }
             checkFinancialRules($pdo, $tenant_id, $resource, $input, $existingRow);
+            if (function_exists('erpGovernDocWrite') && isset(ERP_GOV_DOC_TABLES[$resource])) {
+                $stGovP = $pdo->prepare("SELECT data FROM `$resource` WHERE tenant_id = :tid AND (id = :id OR JSON_EXTRACT(data, '$.id') = :id_json) LIMIT 1");
+                $stGovP->execute(['tid' => $tenant_id, 'id' => $id, 'id_json' => $id]);
+                $govOldRaw = $stGovP->fetchColumn();
+                if ($govOldRaw !== false) {
+                    $gPut = erpGovernDocWrite($pdo, (int)$tenant_id, $resource, json_decode((string)$govOldRaw, true) ?: null, is_array($input) ? $input : [], (string)$id);
+                    if (empty($gPut['ok'])) jsonResponse(['error' => $gPut['reason'], 'governance_blocked' => true, 'kind' => $gPut['kind']], 403);
+                }
+            }
 
             if (!isset($input['createdBy']) && !empty($userId)) {
                 $input['createdBy'] = $userId;
@@ -3045,6 +3042,10 @@ try {
             if ($row) {
                 checkFinancialRules($pdo, $tenant_id, $resource, json_decode($row['data'], true), $row);
                 $dataArr = json_decode($row['data'], true);
+                if (function_exists('erpGovernDocWrite') && isset(ERP_GOV_DOC_TABLES[$resource])) {
+                    $gDelR = erpGovernDocWrite($pdo, (int)$tenant_id, $resource, is_array($dataArr) ? $dataArr : null, null, (string)$id);
+                    if (empty($gDelR['ok'])) jsonResponse(['error' => $gDelR['reason'], 'governance_blocked' => true, 'kind' => $gDelR['kind']], 403);
+                }
                 $dataArr['deleted'] = true;
                 $newData = json_encode($dataArr, JSON_UNESCAPED_UNICODE);
                 $updateStmt = $pdo->prepare("UPDATE `$resource` SET data = :data WHERE tenant_id = :tid AND (id = :id OR JSON_EXTRACT(data, '$.id') = :id_json)");

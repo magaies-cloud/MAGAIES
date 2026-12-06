@@ -174,10 +174,12 @@ $page_title = 'ميزان المراجعة'; ?>
 
         <div class="premium-header">
             <h1 class="header-title"><span>⚖️</span> ميزان المراجعة (Trial Balance)</h1>
-            <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span id="tb-reconcile-health-badge" onclick="refreshTrialBalanceFromServer(true)" title="اضغط لتحديث المطابقة الآلية من الخادم" style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;font-weight:900;font-size:0.9rem;cursor:pointer;background:rgba(100,116,139,0.22);border:1.5px solid #64748b;color:#cbd5e1;">⏳ فحص التطابق...</span>
+                <button class="btn-action" style="background:#059669;" onclick="refreshTrialBalanceFromServer(true)">🔄 ميزان الخادم</button>
                 <button class="btn-action btn-print" onclick="previewReport()">👁️ معاينة</button>
-            <button class="btn-action btn-print" onclick="window.print()">🖨️ طباعة</button>
-            <button class="btn-action btn-print" onclick="window.openExportModal(null, {element: document.getElementById('report-table-wrap'), filename: 'trial-balance.pdf', orientation: 'landscape'})">📥 تصدير PDF</button>
+                <button class="btn-action btn-print" onclick="window.print()">🖨️ طباعة</button>
+                <button class="btn-action btn-print" onclick="window.openExportModal(null, {element: document.getElementById('report-table-wrap'), filename: 'trial-balance.pdf', orientation: 'landscape'})">📥 تصدير PDF</button>
             </div>
         </div>
 
@@ -231,7 +233,61 @@ $page_title = 'ميزان المراجعة'; ?>
         document.addEventListener('DBReady', () => {
             if (!localStorage.getItem('authToken')) { window.location.href = 'login.php'; return; }
             generateTrialBalance();
+            refreshTrialBalanceFromServer(false);
         });
+
+        async function refreshTrialBalanceFromServer(replaceTable = false) {
+            const badge = document.getElementById('tb-reconcile-health-badge');
+            const tok = localStorage.getItem('authToken') || '';
+            const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+            const nc = replaceTable ? '&nocache=1' : '';
+            try {
+                const recRes = await fetch('api/unified_gl_api.php?action=reconcile' + nc, { headers: hdrs, credentials: 'same-origin' });
+                if (recRes.ok) {
+                    const rec = await recRes.json();
+                    if (rec && rec.success && badge) {
+                        const ok = !!rec.balanced;
+                        badge.style.background = ok ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.22)';
+                        badge.style.borderColor = ok ? '#10b981' : '#ef4444';
+                        badge.style.color = ok ? '#34d399' : '#fca5a5';
+                        badge.textContent = ok ? '✅ متطابق 100%' : ('🚨 ' + (rec.badge && rec.badge.label || 'تباين مالي') + ' — ' + (rec.badge && rec.badge.sublabel || ''));
+                        badge.title = ok ? 'GL ⇄ AR/AP ⇄ الخزائن ⇄ المخزون متطابق (فرق 0.00)' : (rec.variances || []).map(v => `${v.label}: فرق ${v.variance}`).join('\n');
+                    }
+                }
+                if (replaceTable) {
+                    const tbRes = await fetch('api/unified_gl_api.php?action=trial_balance' + nc, { headers: hdrs, credentials: 'same-origin' });
+                    if (tbRes.ok) {
+                        const tb = await tbRes.json();
+                        if (tb && tb.success && Array.isArray(tb.accounts)) renderServerTrialBalance(tb);
+                    }
+                }
+            } catch (_) {
+                if (badge && badge.textContent.includes('فحص')) { badge.textContent = '📡 وضع محلي (Offline)'; }
+            }
+        }
+
+        function renderServerTrialBalance(tb) {
+            const tbody = document.getElementById('tableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            const fmt = (n) => Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            tb.accounts.forEach(acc => {
+                const tr = document.createElement('tr');
+                const tag = acc.coaCode ? `<span style="display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:rgba(20,184,166,0.18);border:1px solid #14b8a6;color:#2dd4bf;font-family:Outfit,monospace;font-size:0.78rem;font-weight:900;">${acc.coaCode}</span>` : '';
+                tr.innerHTML = `<td style="text-align:right;color:#e2e8f0;">${tag}${acc.name}</td><td style="color:#7dd3fc;">${acc.debitMovement > 0 ? fmt(acc.debitMovement) : '-'}</td><td style="color:#f472b6;">${acc.creditMovement > 0 ? fmt(acc.creditMovement) : '-'}</td><td style="color:#38bdf8;font-weight:800;">${acc.debitBalance > 0 ? fmt(acc.debitBalance) : '-'}</td><td style="color:#ec4899;font-weight:800;">${acc.creditBalance > 0 ? fmt(acc.creditBalance) : '-'}</td>`;
+                tbody.appendChild(tr);
+            });
+            const t = tb.totals || {};
+            const trT = document.createElement('tr');
+            trT.className = 'row-total';
+            trT.innerHTML = `<td style="text-align:right;">الإجمالي الموحد (خادم MySQL)</td><td>${fmt(t.debit_movement)}</td><td>${fmt(t.credit_movement)}</td><td style="color:#38bdf8;">${fmt(t.debit_balance)}</td><td style="color:#ec4899;">${fmt(t.credit_balance)}</td>`;
+            tbody.appendChild(trT);
+            document.getElementById('kpi-debit').innerText = fmt(t.debit_balance);
+            document.getElementById('kpi-credit').innerText = fmt(t.credit_balance);
+            const ind = document.getElementById('balance-indicator');
+            ind.className = tb.balanced ? 'balance-status status-balanced' : 'balance-status status-unbalanced';
+            ind.innerHTML = tb.balanced ? '✅ الميزان الموحد (الخادم) متطابق بشكل مثالي 100%' : `❌ يوجد فرق في الميزان الموحد: ${fmt(tb.variance)}`;
+        }
 
         function generateTrialBalance() {
             if (typeof window.rebuildGLFromAllTables === 'function') {

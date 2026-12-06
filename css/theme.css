@@ -2413,3 +2413,12 @@ html[data-mg-lvl-tables="1"] body table tfoot td, html[data-mg-lvl-tables="1"] b
 }
 html[data-mobile-scale-pct][data-mg-lvl-mobile="1"] { font-size: calc(16px * var(--magaiees-font-scale, 1) * var(--mg-lvl-mobile-scale, 1)) !important; }
 html[data-mobile-scale-pct][data-mg-lvl-mobile="1"] body { font-weight: var(--mg-lvl-mobile-weight, inherit) !important; font-family: var(--mg-lvl-mobile-font, var(--magaiees-active-font, inherit)) !important; }
+
+/* High-Contrast Toast & Stock Alert Guarantee across ALL Light Themes (2027) */
+:root.light-theme #toast-container .toast, html.light-theme #toast-container .toast, :root.light-theme .toast, html.light-theme .toast { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; opacity: 1 !important; text-shadow: 0 1px 3px rgba(0,0,0,0.45) !important; box-shadow: 0 16px 40px rgba(15,23,42,0.28) !important; }
+:root.light-theme .toast *, html.light-theme .toast * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; opacity: 1 !important; }
+:root.light-theme .toast.error, html.light-theme .toast.error, :root.light-theme .toast.danger, html.light-theme .toast.danger { background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%) !important; border: 2px solid #7f1d1d !important; }
+:root.light-theme .toast.warning, html.light-theme .toast.warning { background: linear-gradient(135deg, #92400e 0%, #d97706 100%) !important; border: 2px solid #78350f !important; }
+:root.light-theme .toast.success, html.light-theme .toast.success { background: linear-gradient(135deg, #065f46 0%, #059669 100%) !important; border: 2px solid #064e3b !important; }
+:root.light-theme .toast.info, html.light-theme .toast.info { background: linear-gradient(135deg, #075985 0%, #0284c7 100%) !important; border: 2px solid #0c4a6e !important; }
+:root.light-theme .payment-row-headers div, html.light-theme .payment-row-headers div, :root.light-theme .pay-sub-lbl, html.light-theme .pay-sub-lbl { color: #140c06 !important; -webkit-text-fill-color: #140c06 !important; font-weight: 900 !important; }

@@ -121,6 +121,7 @@ $header_theme_class = "header-theme-inventory";
         :root.light-theme .nav-dropdown-item { color: #334155 !important; }
         :root.light-theme .nav-dropdown-item:hover { background: #f1f5f9 !important; color: #0284c7 !important; }
     </style>
+<script src="js/inventory-rules-2027.js"></script>
 </head>
 <body class="no-page-transition">
     <div class="ambient-bg"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
@@ -307,20 +308,47 @@ $header_theme_class = "header-theme-inventory";
             });
         }
 
+        let _invSumReqSeq = 0;
+        function mapSummaryLedgerRows(rows, warehousesMap, items) {
+            const whMap = warehousesMap || {};
+            const whNameOf = (wid) => {
+                if (wid === 'PENDING_RECEIPT') return '⏳ بضاعة قيد الاستلام';
+                if (wid === 'UNKNOWN') return 'مخزن غير محدد';
+                return whMap[wid] || wid || 'المخزن الرئيسي';
+            };
+            return (rows || []).map(r => {
+                const it = (items || []).find(i => String(i.id) === String(r.item_id)) || {};
+                const cost = parseFloat(r.avg_cost_base) || parseFloat(it.averageCost || it.costPrice || it.buyPrice || it.price) || 0;
+                return {
+                    itemId: String(r.item_id),
+                    itemName: r.item_name || it.name || '',
+                    warehouse: whNameOf(r.warehouse_id),
+                    opening: parseFloat(r.opening_qty !== undefined ? r.opening_qty : r.opening_base) || 0,
+                    inward: parseFloat(r.period_in !== undefined ? r.period_in : r.total_in) || 0,
+                    outward: parseFloat(r.period_out !== undefined ? r.period_out : r.total_out) || 0,
+                    closing: parseFloat(r.closing_qty !== undefined ? r.closing_qty : r.actual) || 0,
+                    cost: cost,
+                    unit: r.base_unit || it.baseUnit || it.unit || 'وحدة'
+                };
+            });
+        }
+
         function loadData() {
-            itemsDb = JSON.parse(localStorage.getItem('erp_items_v1')) || [];
-            
-            let dateFrom = document.getElementById('filter-date-from')?.value;
-            let dateTo = document.getElementById('filter-date-to')?.value;
-            
+            itemsDb = (window.InventoryRules2027 ? InventoryRules2027.readStorageList('erp_items_v1') : (JSON.parse(localStorage.getItem('erp_items_v1')) || []));
+            const dateFrom = document.getElementById('filter-date-from')?.value || '';
+            const dateTo = document.getElementById('filter-date-to')?.value || '';
             if (!dateFrom || !dateTo) return;
-
-            let startDate = new Date(dateFrom);
-            startDate.setHours(0,0,0,0);
-            
-            let endDate = new Date(dateTo);
-            endDate.setHours(23,59,59,999);
-
+            if (window.InventoryRules2027) {
+                const seq = ++_invSumReqSeq;
+                InventoryRules2027.fetchLedgerBalances({ from: dateFrom, to: dateTo }).then(res => {
+                    if (seq !== _invSumReqSeq) return;
+                    invDb = mapSummaryLedgerRows(res.rows, res.warehouses, itemsDb);
+                    applyFilters();
+                });
+                return;
+            }
+            let startDate = new Date(dateFrom); startDate.setHours(0,0,0,0);
+            let endDate = new Date(dateTo); endDate.setHours(23,59,59,999);
             invDb = buildSummaryReport(itemsDb, startDate, endDate);
         }
 

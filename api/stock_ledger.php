@@ -9,7 +9,8 @@ if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 try {
     $pdo = getDBConnection();
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $tenant = (int)$GLOBAL_TENANT_ID;
+    $tenant = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
+    if ($tenant <= 0 && PHP_SAPI === 'cli') $tenant = (int)$GLOBAL_TENANT_ID;
     if ($tenant <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized: tenant required'], JSON_UNESCAPED_UNICODE); exit; }
     $action = $_GET['action'] ?? 'summary';
     $item = isset($_GET['item']) && $_GET['item'] !== '' ? (string)$_GET['item'] : null;
@@ -27,6 +28,12 @@ try {
     switch ($action) {
         case 'balances':
             $res['rows'] = sl_balances($pdo, $tenant, $item, $wh, $cat, $from, $to);
+            break;
+        case 'check_availability':
+            if (!$item) throw new Exception('item required');
+            $reqQty = (float)($_GET['qty'] ?? $_POST['qty'] ?? 0);
+            $allowNeg = !empty($_GET['allow_negative']) && $_GET['allow_negative'] === '1';
+            $res['availability'] = sl_check_available_to_sell($pdo, $tenant, $item, $wh, $reqQty, $allowNeg);
             break;
         case 'drilldown':
             $mode = (string)($_GET['mode'] ?? 'all');

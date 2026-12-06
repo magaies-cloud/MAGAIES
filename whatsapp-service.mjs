@@ -1460,7 +1460,7 @@ class WhatsAppClient {
                     try {
                         const response = await fetch(ep, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
                             body: JSON.stringify(payload),
                             signal: AbortSignal.timeout(20000)
                         });
@@ -1746,7 +1746,7 @@ class WhatsAppClient {
             try {
                 const res = await fetch(ep, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
                     body: JSON.stringify({
                         action: 'assign_batch_by_code',
                         tenant_id: tenantId,
@@ -1819,7 +1819,7 @@ class WhatsAppClient {
                 try {
                     const response = await fetch(ep, {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
                         body: JSON.stringify(payload),
                         signal: AbortSignal.timeout(18000)
                     });

@@ -125,6 +125,10 @@ if (in_array($type, $__adminOnlyMasterTypes, true) || in_array($type, $__deleteM
             echo json_encode(['success' => false, 'rbac_denied' => true, 'error' => 'غير مصرح بحذف البيانات الأساسية — الصلاحية محجوبة خادمياً.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
+    } elseif (empty($__rbacActor['authenticated']) && in_array($type, $__deleteMasterTypes, true)) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'rbac_denied' => true, 'error' => 'مرفوض: الحذف يتطلب تسجيل دخول موثق.'], JSON_UNESCAPED_UNICODE);
+        exit;
     } elseif (empty($__rbacActor['authenticated']) && !$__isLocalMasterEnv && in_array($type, $__adminOnlyMasterTypes, true)) {
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Unauthorized: Admin authentication required'], JSON_UNESCAPED_UNICODE);
@@ -133,6 +137,38 @@ if (in_array($type, $__adminOnlyMasterTypes, true) || in_array($type, $__deleteM
 }
 
 $data = $input['data'] ?? $input['customer'] ?? null;
+
+// Bulk soft-delete RBAC (same grant as delete_* types; fail-closed for unauthenticated callers). Skips only offending records.
+$__bulkDelTables = ['items_bulk' => 'items', 'warehouses_bulk' => 'warehouses', 'customers_bulk' => 'customers', 'suppliers_bulk' => 'suppliers', 'banks_bulk' => 'banks', 'safes_bulk' => 'safes'];
+$__govBlockedMaster = [];
+if (isset($__bulkDelTables[$type]) && is_array($data)) {
+    $__bulkCanDel = null;
+    foreach ($data as $__bk => $__bItem) {
+        if (!is_array($__bItem) || empty($__bItem['deleted']) || $__bItem['deleted'] === 'false' || $__bItem['deleted'] === '0' || !isset($__bItem['id'])) continue;
+        $__bTbl = $__bulkDelTables[$type];
+        $__stB = $pdo->prepare("SELECT data FROM `$__bTbl` WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+        $__stB->execute([$tenant_id, (string)$__bItem['id'], (string)$__bItem['id']]);
+        $__bOldRaw = $__stB->fetchColumn();
+        if ($__bOldRaw === false || erpGovIsDeleted(json_decode((string)$__bOldRaw, true) ?: null)) continue; // new or already-deleted: no-op resync
+        if ($__bulkCanDel === null) {
+            $__bActor = resolveAuthenticatedErpActor($pdo, (int)$tenant_id);
+            $__bulkCanDel = !empty($__bActor['authenticated']) && !empty($__bActor['is_admin']);
+            if (!$__bulkCanDel && !empty($__bActor['authenticated'])) {
+                try {
+                    $stP = $pdo->prepare("SELECT data FROM users WHERE tenant_id = ? AND LOWER(TRIM(username)) = LOWER(TRIM(?)) LIMIT 1");
+                    $stP->execute([$tenant_id, (string)$__bActor['actor']]);
+                    $perms = (json_decode((string)$stP->fetchColumn(), true) ?: [])['permissions'] ?? [];
+                    $__bulkCanDel = is_array($perms) && (!empty($perms['master_data']['delete']) || !empty($perms['all']['delete']));
+                } catch (Throwable $eP) {}
+            }
+            $__bulkDelReason = empty($__bActor['authenticated']) ? 'مرفوض: الحذف يتطلب تسجيل دخول موثق.' : 'غير مصرح بحذف البيانات الأساسية — الصلاحية محجوبة خادمياً.';
+        }
+        if (!$__bulkCanDel) {
+            $__govBlockedMaster[] = ['table' => $__bTbl, 'id' => (string)$__bItem['id'], 'kind' => 'delete', 'error' => $__bulkDelReason];
+            unset($data[$__bk]);
+        }
+    }
+}
 
 function normalizeArabicNameStrict($str) {
     $s = trim((string)$str);
@@ -928,10 +964,28 @@ try {
         case 'save_bank':
             if ($data && isset($data['id'])) {
                 $bId = (string)$data['id'];
-                $bName = $data['name'] ?? '';
-                if (isDuplicateNameDB($pdo, $tenant_id, 'banks', $bName, $bId)) {
-                    echo json_encode(['success' => false, 'error' => 'الاسم موجود مسبقاً، يرجى اختيار اسم آخر لتجنب التكرار.']);
-                    exit;
+                $bOfficial = trim((string)($data['bankName'] ?? ($data['name'] ?? '')));
+                $bBranch = trim((string)($data['branch'] ?? ''));
+                $bAcc = trim((string)($data['glAccount'] ?? ($data['accountNumber'] ?? '')));
+                $bShort = trim((string)($data['shortName'] ?? ''));
+                $normBank = function($s) { return mb_strtolower(trim(preg_replace('/\s+/u', ' ', str_replace(['أ','إ','آ','ة'], ['ا','ا','ا','ه'], (string)$s))), 'UTF-8'); };
+                $stDup = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stDup->execute([$tenant_id]);
+                while ($rDup = $stDup->fetch(PDO::FETCH_ASSOC)) {
+                    $dDup = json_decode($rDup['data'] ?? '{}', true);
+                    if (!$dDup || !empty($dDup['deleted']) || (string)($dDup['id'] ?? '') === $bId) continue;
+                    $exOff = $normBank($dDup['bankName'] ?? ($dDup['name'] ?? ''));
+                    $exBr  = $normBank($dDup['branch'] ?? '');
+                    $exAcc = $normBank($dDup['glAccount'] ?? ($dDup['accountNumber'] ?? ''));
+                    $exSh  = $normBank($dDup['shortName'] ?? ($dDup['name'] ?? ''));
+                    if ($exOff === $normBank($bOfficial) && $exBr === $normBank($bBranch) && $exAcc === $normBank($bAcc)) {
+                        echo json_encode(['success' => false, 'error' => 'نفس البنك ونفس الفرع ونفس رقم الحساب مسجل مسبقاً.']);
+                        exit;
+                    }
+                    if ($bShort !== '' && $exSh === $normBank($bShort)) {
+                        echo json_encode(['success' => false, 'error' => 'هذا الاسم المختصر مستخدم في حساب بنكي آخر.']);
+                        exit;
+                    }
                 }
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -955,6 +1009,27 @@ try {
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO banks (tenant_id, data) VALUES (?, ?)");
                     $stmtIns->execute([$tenant_id, $jsonData]);
+                }
+            }
+            break;
+
+        case 'save_sudan_banks_directory':
+            if ($data && isset($data['banks']) && is_array($data['banks'])) {
+                $cleanDir = [];
+                foreach ($data['banks'] as $sb) {
+                    $nm = trim((string)($sb['name'] ?? ''));
+                    if ($nm === '') continue;
+                    $cleanDir[] = [
+                        'code' => trim((string)($sb['code'] ?? '')),
+                        'name' => $nm,
+                        'bban_pattern' => trim((string)($sb['bban_pattern'] ?? '')),
+                        'app' => trim((string)($sb['app'] ?? $nm))
+                    ];
+                }
+                if (count($cleanDir) > 0) {
+                    $jsonDir = json_encode($cleanDir, JSON_UNESCAPED_UNICODE);
+                    $stDir = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('erp_sudan_banks_directory_v1', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+                    $stDir->execute([$jsonDir]);
                 }
             }
             break;
@@ -1492,7 +1567,7 @@ try {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->commit();
     }
-    echo json_encode(['success' => true, 'type' => $type, 'data' => $data, 'tenant_id' => $tenant_id, 'atomic_committed' => true], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => true, 'type' => $type, 'data' => $data, 'tenant_id' => $tenant_id, 'atomic_committed' => true, 'governance_blocked' => $__govBlockedMaster], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();

@@ -22,25 +22,43 @@
     // 1. البنوك الافتراضية الشائعة (Fallback Baseline)
     // ═══════════════════════════════════════════════════════════════════
     const DEFAULT_MASTER_BANKS = [
-        { id: 'bank-bok', name: 'بنك الخرطوم (بنكك - Bankak)', branch: 'الفرع الرئيسي', code: '170', currency: 'SDG', securityLevel: 6, confidentiality: 6, keywords: ['بنكك', 'bankak', 'bok', 'الخرطوم', '170'] },
-        { id: 'bank-fib', name: 'بنك فيصل الإسلامي (فوري - Fawry)', branch: 'الفرع الرئيسي', code: '190', currency: 'SDG', securityLevel: 3, confidentiality: 3, keywords: ['فوري', 'fawry', 'fib', 'فيصل', '190'] },
-        { id: 'bank-onb', name: 'بنك أمدرمان الوطني (أوكاش - O-Cash)', branch: 'الفرع الرئيسي', code: '180', currency: 'SDG', securityLevel: 3, confidentiality: 3, keywords: ['اوكاش', 'أوكاش', 'ocash', 'onb', 'أمدرمان', 'امدرمان', '180'] },
-        { id: 'bank-nile', name: 'بنك النيل (سريع)', branch: 'الفرع الرئيسي', code: '320', currency: 'SDG', keywords: ['سريع', 'النيل', 'nile', '320'] },
-        { id: 'bank-workers', name: 'بنك العمال الوطني', branch: 'الفرع الرئيسي', code: '220', currency: 'SDG', keywords: ['العمال', 'workers', '220'] },
+        { id: 'bank-bok', name: 'بنك الخرطوم (بنكك - Bankak)', branch: 'الفرع الرئيسي', code: '040', currency: 'SDG', keywords: ['بنكك', 'bankak', 'bok', 'الخرطوم', '040', '170'] },
+        { id: 'bank-fib', name: 'بنك فيصل الإسلامي (فوري - Fawry)', branch: 'الفرع الرئيسي', code: '190', currency: 'SDG', keywords: ['فوري', 'fawry', 'fib', 'فيصل', '190'] },
+        { id: 'bank-onb', name: 'بنك أمدرمان الوطني (أوكاش - O-Cash)', branch: 'الفرع الرئيسي', code: '240', currency: 'SDG', keywords: ['اوكاش', 'أوكاش', 'ocash', 'onb', 'أمدرمان', 'امدرمان', '240', '180'] },
+        { id: 'bank-nile', name: 'بنك النيل (ساهل / سريع)', branch: 'الفرع الرئيسي', code: '320', currency: 'SDG', keywords: ['ساهل', 'سريع', 'النيل', 'nile', '320'] },
+        { id: 'bank-neelain', name: 'بنك النيلين', branch: 'الفرع الرئيسي', code: '250', currency: 'SDG', keywords: ['النيلين', 'neelain', '250'] },
         { id: 'bank-baraka', name: 'بنك البركة السوداني', branch: 'الفرع الرئيسي', code: '280', currency: 'SDG', keywords: ['البركة', 'baraka', '280'] },
+        { id: 'bank-salam', name: 'مصرف السلام', branch: 'الفرع الرئيسي', code: '310', currency: 'SDG', keywords: ['السلام', 'salam'] },
         { id: 'bank-farmers', name: 'مصرف المزارع التجاري', branch: 'الفرع الرئيسي', code: '260', currency: 'SDG', keywords: ['المزارع', 'farmers', '260'] },
         { id: 'bank-tadamon', name: 'بنك التضامن الإسلامي', branch: 'الفرع الرئيسي', code: '210', currency: 'SDG', keywords: ['التضامن', 'tadamon', '210'] },
-        { id: 'bank-salam', name: 'مصرف السلام', branch: 'الفرع الرئيسي', code: '310', currency: 'SDG', keywords: ['السلام', 'salam'] },
-        { id: 'bank-jazeera', name: 'بنك الجزيرة السوداني الأردني', branch: 'الفرع الرئيسي', code: '310', currency: 'SDG', keywords: ['الجزيرة', 'jazeera', 'الأردني'] },
+        { id: 'bank-workers', name: 'بنك العمال الوطني', branch: 'الفرع الرئيسي', code: '220', currency: 'SDG', keywords: ['العمال', 'workers', '220'] },
+        { id: 'bank-agri', name: 'البنك الزراعي السوداني', branch: 'الفرع الرئيسي', code: '110', currency: 'SDG', keywords: ['الزراعي', 'agricultural'] },
+        { id: 'bank-exports', name: 'بنك تنمية الصادرات', branch: 'الفرع الرئيسي', code: '120', currency: 'SDG', keywords: ['الصادرات', 'exports'] },
+        { id: 'bank-french', name: 'البنك السوداني الفرنسي', branch: 'الفرع الرئيسي', code: '130', currency: 'SDG', keywords: ['الفرنسي', 'french'] },
+        { id: 'bank-egypt', name: 'البنك السوداني المصري', branch: 'الفرع الرئيسي', code: '140', currency: 'SDG', keywords: ['المصري', 'egyptian'] },
+        { id: 'bank-bluenile', name: 'بنك النيل الأزرق المشرق', branch: 'الفرع الرئيسي', code: '150', currency: 'SDG', keywords: ['النيل الازرق', 'المشرق', 'mashreq'] },
+        { id: 'bank-savings', name: 'مصرف الادخار والتنمية الاجتماعية', branch: 'الفرع الرئيسي', code: '160', currency: 'SDG', keywords: ['الادخار', 'الإدخار', 'savings'] },
+        { id: 'bank-realestate', name: 'البنك العقاري التجاري', branch: 'الفرع الرئيسي', code: '175', currency: 'SDG', keywords: ['العقاري', 'real estate'] },
+        { id: 'bank-jazeera', name: 'بنك الجزيرة السوداني الأردني', branch: 'الفرع الرئيسي', code: '315', currency: 'SDG', keywords: ['الجزيرة', 'jazeera', 'الأردني'] },
         { id: 'bank-ahli', name: 'البنك الأهلي السوداني', branch: 'الفرع الرئيسي', code: '200', currency: 'SDG', keywords: ['الاهلي', 'الأهلي', 'ahli', '200'] },
         { id: 'bank-saudi', name: 'البنك السعودي السوداني', branch: 'الفرع الرئيسي', code: '290', currency: 'SDG', keywords: ['السعودي', 'saudi', '290'] },
         { id: 'bank-ucb', name: 'بنك المال المتحد', branch: 'الفرع الرئيسي', code: '300', currency: 'SDG', keywords: ['المال المتحد', 'ucb', '300'] },
         { id: 'bank-animal', name: 'بنك الثروة الحيوانية', branch: 'الفرع الرئيسي', code: '230', currency: 'SDG', keywords: ['الثروة', 'animal', '230'] },
-        { id: 'bank-ind', name: 'بنك التنمية الصناعية', branch: 'الفرع الرئيسي', code: '240', currency: 'SDG', keywords: ['التنمية', 'الصناعية', 'industrial', '240'] },
-        { id: 'bank-neelain', name: 'بنك النيلين', branch: 'الفرع الرئيسي', code: '250', currency: 'SDG', keywords: ['النيلين', 'neelain', '250'] },
+        { id: 'bank-ind', name: 'بنك التنمية الصناعية', branch: 'الفرع الرئيسي', code: '245', currency: 'SDG', keywords: ['التنمية', 'الصناعية', 'industrial'] },
         { id: 'bank-bsic', name: 'مصرف الساحل والصحراء (BSIC)', branch: 'الفرع الرئيسي', code: '270', currency: 'SDG', keywords: ['الساحل', 'الصحراء', 'bsic', '270'] },
         { id: 'bank-gulf', name: 'بنك الخليج', branch: 'الفرع الرئيسي', code: '330', currency: 'SDG', keywords: ['الخليج', 'gulf', '330'] },
-        { id: 'bank-balad', name: 'مصرف البلد', branch: 'الفرع الرئيسي', code: '340', currency: 'SDG', keywords: ['البلد', 'balad', '340'] }
+        { id: 'bank-balad', name: 'مصرف البلد', branch: 'الفرع الرئيسي', code: '340', currency: 'SDG', keywords: ['البلد', 'balad', '340'] },
+        { id: 'bank-family', name: 'بنك الأسرة', branch: 'الفرع الرئيسي', code: '350', currency: 'SDG', keywords: ['الأسرة', 'الاسرة', 'family'] },
+        { id: 'bank-ibdaa', name: 'بنك الإبداع للتمويل الأصغر', branch: 'الفرع الرئيسي', code: '355', currency: 'SDG', keywords: ['الإبداع', 'الابداع', 'ibdaa'] },
+        { id: 'bank-shamal', name: 'بنك الشمال الإسلامي', branch: 'الفرع الرئيسي', code: '360', currency: 'SDG', keywords: ['الشمال', 'shamal'] },
+        { id: 'bank-gharb', name: 'بنك الغرب الإسلامي', branch: 'الفرع الرئيسي', code: '365', currency: 'SDG', keywords: ['الغرب', 'gharb'] },
+        { id: 'bank-coop', name: 'مصرف التنمية التعاوني الإسلامي', branch: 'الفرع الرئيسي', code: '370', currency: 'SDG', keywords: ['التعاوني', 'cooperative'] },
+        { id: 'bank-fininv', name: 'بنك الاستثمار المالي', branch: 'الفرع الرئيسي', code: '375', currency: 'SDG', keywords: ['الاستثمار', 'investment'] },
+        { id: 'bank-arab', name: 'البنك العربي السوداني', branch: 'الفرع الرئيسي', code: '380', currency: 'SDG', keywords: ['العربي', 'arab'] },
+        { id: 'bank-qnb', name: 'بنك قطر الوطني (QNB)', branch: 'الفرع الرئيسي', code: '385', currency: 'SDG', keywords: ['قطر', 'qnb'] },
+        { id: 'bank-fab', name: 'بنك أبوظبي الأول (FAB)', branch: 'الفرع الرئيسي', code: '390', currency: 'SDG', keywords: ['أبوظبي', 'ابوظبي', 'fab'] },
+        { id: 'bank-byblos', name: 'بنك بيبلوس أفريقيا', branch: 'الفرع الرئيسي', code: '395', currency: 'SDG', keywords: ['بيبلوس', 'byblos'] },
+        { id: 'bank-mycashy', name: 'ماي كاشي / سايبر باي (MyCashi)', branch: 'محفظة إلكترونية', code: '400', currency: 'SDG', keywords: ['ماي كاشي', 'كاشي', 'سايبر', 'mycashi'] }
     ];
 
     // ═══════════════════════════════════════════════════════════════════
@@ -140,10 +158,6 @@
         });
 
         DEFAULT_MASTER_BANKS.forEach(db => {
-            // Security Clearance Enforcement for default master banks
-            if (window.MagaieesPermissions && typeof window.MagaieesPermissions.canUserAccessEntity === 'function') {
-                if (!window.MagaieesPermissions.canUserAccessEntity(db)) return;
-            }
             const norm = normalizeArabic(db.name);
             // مطابقة ذكية لتجنب التكرار حتى مع اختلاف التنسيق
             let exists = false;
@@ -727,6 +741,8 @@
         if (el.classList.contains('block-bank-name-input') ||
             el.classList.contains('block-cheque-bank-input') ||
             el.classList.contains('transfer-note') ||
+            el.classList.contains('transfer-from-bank') ||
+            el.classList.contains('transfer-to-bank') ||
             el.classList.contains('cheque-branch') ||
             (el.classList.contains('bank-name') && !el.closest('#bank-form'))) {
             return true;

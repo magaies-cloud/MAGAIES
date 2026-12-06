@@ -6,25 +6,37 @@
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() === PHP_SESSION_NONE) @session_start();
 require_once __DIR__ . '/../db_bridge.php';
+$pdo = getDBConnection();
+$resolvedTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
+if ($resolvedTid <= 0 && PHP_SAPI !== 'cli') {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: تسجيل الدخول مطلوب'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $isAdminAuth = false;
 $sessRole = strtolower((string)($_SESSION['user']['role'] ?? ($_SESSION['role'] ?? '')));
-if (!empty($_SESSION['admin_id']) || in_array($sessRole, ['admin', 'super_admin', 'owner', 'manager'], true)) {
+if (!empty($_SESSION['admin_id']) || in_array($sessRole, ['admin', 'super_admin', 'superadmin', 'owner', 'manager', 'مدير', 'مدير النظام'], true)) {
     $isAdminAuth = true;
 }
 if (!$isAdminAuth) {
     $tok = '';
     $hdr = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($hdr === '' && function_exists('apache_request_headers')) {
+        $ah = apache_request_headers();
+        $hdr = $ah['Authorization'] ?? $ah['authorization'] ?? '';
+    }
     if (preg_match('/Bearer\s+(\S+)/i', $hdr, $m)) $tok = trim($m[1]);
     if ($tok === '' && !empty($_COOKIE['saas_token'])) $tok = trim((string)$_COOKIE['saas_token']);
-    if ($tok !== '' && isset($pdo)) {
+    if ($tok === '' && !empty($_COOKIE['authToken'])) $tok = trim((string)$_COOKIE['authToken']);
+    if ($tok !== '' && $pdo) {
         try {
-            $st = $pdo->prepare("SELECT role, data FROM users WHERE token = ? AND (status IS NULL OR status != 'suspended') LIMIT 1");
-            $st->execute([$tok]);
+            $st = $pdo->prepare("SELECT role, data FROM users WHERE token = ? AND tenant_id = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(status,'active')) NOT IN ('suspended','inactive','disabled','blocked','deleted') LIMIT 1");
+            $st->execute([$tok, $resolvedTid]);
             if ($u = $st->fetch(PDO::FETCH_ASSOC)) {
                 $ud = json_decode($u['data'] ?? '{}', true) ?: [];
-                $r = strtolower((string)($u['role'] ?? ($ud['role'] ?? '')));
-                if (in_array($r, ['admin', 'super_admin', 'owner', 'manager'], true)) $isAdminAuth = true;
+                $r = strtolower(trim((string)($u['role'] ?? ($ud['role'] ?? ''))));
+                if (in_array($r, ['admin', 'super_admin', 'superadmin', 'owner', 'manager', 'مدير', 'مدير النظام'], true)) $isAdminAuth = true;
             }
         } catch (Throwable $e) {}
     }

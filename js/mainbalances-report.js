@@ -770,12 +770,20 @@ function loadData(forceRebuild = false) {
         });
     });
 
+    const _fakeSeedAccs = new Set(['1234567', '2345678', '3456789', '4567890', '5678901', '6789012']);
+    const _myRealBankIds = new Set();
     banks.forEach(b => {
+        if (!b || !b.id || b.id === 'bank-group' || b.deleted || b.isInactive) return;
+        if (/^bank-00[1-6]$/i.test(String(b.id)) && _fakeSeedAccs.has(String(b.accountNumber || ''))) return;
+        if (String(b.type || '').toLowerCase() === 'safe') return;
+        const bareB = String(b.id).replace(/^bank-/i, '').toLowerCase();
+        _myRealBankIds.add(bareB);
+        _myRealBankIds.add('bank-' + bareB);
         const cur = b.currency || 'SDG';
         const rate = parseNum(b.exchangeRate || b.exRate || b.rate || (cur === 'USD' ? systemUsdRate : (rates[cur] || 1)));
         ALL_PARTNERS.push({ 
-            id: b.id, code: b.glAccount || b.code || '-', name: b.name || b.bankName, type: 'BANK', 
-            phone: b.branch || '', taxNumber: b.accountNo || '', currency: cur, exRate: rate,
+            id: b.id, code: b.glAccount || b.code || '-', name: (b.name || b.bankName) + (b.branch ? ' - ' + b.branch : ''), type: 'BANK', 
+            phone: b.branch || '', taxNumber: b.accountNo || b.accountNumber || '', currency: cur, exRate: rate,
             openingDebit: parseNum(b.openingDebit || b.debit || 0),
             openingCredit: parseNum(b.openingCredit || b.credit || 0),
             openingBalance: extractOpeningBal(b),
@@ -837,7 +845,9 @@ function loadData(forceRebuild = false) {
     ALL_TXNS.forEach(t => {
         if (!t || !t.account) return;
         const rawAcc = String(t.account).trim();
+        if (rawAcc === 'bank-group') return;
         const bareAcc = rawAcc.replace(/^(cust|supp|bank|safe|exp|sub|sust)-/i, '').toLowerCase();
+        if (/^bank-/i.test(rawAcc) && !_myRealBankIds.has(bareAcc)) return;
         const normAcc = normalizeArabic(rawAcc);
         if (!existingPartnerIds.has(rawAcc.toLowerCase()) && !existingPartnerIds.has(bareAcc) && !existingPartnerNames.has(normAcc)) {
             let accType = 'EXP';

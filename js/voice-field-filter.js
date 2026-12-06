@@ -66,8 +66,8 @@
 
     function isPaymentAmountField(el) {
         const meta = ((el.id || '') + ' ' + (el.name || '') + ' ' + (el.className || '') + ' ' + (el.placeholder || '')).toLowerCase();
-        if (/qty|quantity|price|rate|t-transport|t-labor|tax-amt|discount|addition-amt|pay-credit-amount|subtotal|grand-total/.test(meta)) return false;
-        return /(pay-cash-amount|bt-amount-input|ch-amount-input|amount-local|amount-foreign|cash-amount|transfer-amount|cheque-amount|check-amount|voucher-amount|opening[-_]?bal|init[-_]?bal|credit[-_]?limit|max[-_]?credit|مبلغ\s*الكاش|مبلغ\s*التحويل|مبلغ\s*الشيك|الرصيد\s*الافتتاحي|حد\s*الائتمان)/.test(meta);
+        if (/qty|quantity|price|rate|t-transport|t-labor|tax-amt|discount|addition-amt|pay-credit-amount|subtotal|grand-total|amount-local|amount-foreign/.test(meta)) return false;
+        return /(pay-cash-amount|bt-amount-input|ch-amount-input|cash-amount|transfer-amount|cheque-amount|check-amount|voucher-amount|opening[-_]?bal|init[-_]?bal|credit[-_]?limit|max[-_]?credit|مبلغ\s*الكاش|مبلغ\s*التحويل|مبلغ\s*الشيك|الرصيد\s*الافتتاحي|حد\s*الائتمان)/.test(meta);
     }
 
     function isPaymentRefOrPhoneField(el) {
@@ -373,7 +373,7 @@
     function hasExistingMicNearby(el) {
         const p = el.parentElement;
         if (!p) return false;
-        return Boolean(p.querySelector('.mg-vf-mic-btn, .gl-voice-mic-btn, [id*="voice" i][id*="mic" i], [onclick*="Voice" i], [onclick*="Mic" i]'));
+        return Array.from(p.children).some(ch => ch !== el && ch.matches && ch.matches('.mg-vf-mic-btn, .gl-voice-mic-btn, [id*="voice" i][id*="mic" i], [onclick*="Voice" i], [onclick*="Mic" i]'));
     }
 
     function isTargetField(el) {
@@ -572,7 +572,7 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
             if (isNearLeft && chRect.width > 0) {
                 const rightEdge = (chRect.right - inpRect.left) + 5;
                 if (rightEdge > innerLeft && rightEdge < 140) innerLeft = Math.round(rightEdge);
-                if (ch.matches('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn')) {
+                if (ch.matches('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn, #from-account-ledger-btn, #to-account-ledger-btn, [id$="-ledger-btn"]')) {
                     hasLedgerSib = true;
                     if (hostRect.height > 0 && chRect.height > 0) {
                         ledgerCenterTop = (chRect.top - hostRect.top) + (chRect.height / 2);
@@ -617,7 +617,7 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
         if (!parent) return;
 
         const parentPos = window.getComputedStyle(parent).position;
-        const hasSiblingsOtherThanLedger = Array.from(parent.children).some(ch => ch !== inputEl && !ch.matches('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn, input[type="hidden"], .dropdown-list, .custom-dropdown, [id*="dropdown"], .autocomplete-list'));
+        const hasSiblingsOtherThanLedger = Array.from(parent.children).some(ch => ch !== inputEl && !ch.matches('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn, #from-account-ledger-btn, #to-account-ledger-btn, [id$="-ledger-btn"], input[type="hidden"], .dropdown-list, .custom-dropdown, [id*="dropdown"], .autocomplete-list'));
         const canShareParent = (parentPos === 'relative' || parentPos === 'absolute') && !hasSiblingsOtherThanLedger;
         let host = parent;
         if (!canShareParent) {
@@ -656,7 +656,7 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
         setTimeout(syncPos, 150);
 
         if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncPos).observe(inputEl);
-        const ledgerBtn = host.querySelector('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn');
+        const ledgerBtn = host.querySelector('#hdr-customer-ledger-btn, .ledger-btn-2027, #sl-supplier-ledger-btn, #from-account-ledger-btn, #to-account-ledger-btn, [id$="-ledger-btn"]');
         if (ledgerBtn && typeof MutationObserver !== 'undefined') {
             new MutationObserver(syncPos).observe(ledgerBtn, { attributes: true, attributeFilter: ['style', 'class'] });
         }

@@ -12,19 +12,12 @@
         const user = JSON.parse(localStorage.getItem('user') || '{}');
         const perms = window.resolveUserPermissions ? window.resolveUserPermissions(user) : {};
         
-        const role = String(user.role || '').toLowerCase();
-        const username = String(user.username || '').toLowerCase();
-        const roleId = String(user.roleId || '').toLowerCase();
+        const role = String(user.role || '').toLowerCase().trim();
+        const roleId = String(user.roleId || '').toLowerCase().trim();
 
-        const isAdmin = !user.role || 
-            username === 'admin' || 
-            username === 'c' ||
+        const isAdmin = ['admin', 'superadmin', 'super_admin', 'owner', 'manager', 'مدير', 'مدير النظام', 'مدير نظام عام'].includes(role) ||
             user.userType === 'admin' ||
-            role.includes('admin') || 
-            role.includes('مدير') || 
-            role.includes('أدمن') || 
-            role.includes('manager') || 
-            roleId === 'admin_fallback' || 
+            roleId === 'admin_fallback' ||
             roleId === 'role_admin_default' ||
             (user.securityLevel && Number(user.securityLevel) >= 8);
         

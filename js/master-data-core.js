@@ -3694,19 +3694,46 @@
     
         // ================= BANKS & SAFES LOGIC =================
         
+    function computeOfficialSudanBBAN(bankName, rawAcc) {
+        const toAsciiDigits = (s) => String(s || '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]);
+        const cleanAcc = toAsciiDigits(rawAcc).replace(/[^0-9]/g, '').replace(/^0+/, '');
+        if (!cleanAcc || !bankName) return '';
+        const dir = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? window.SUDAN_BANKS_DIRECTORY : [];
+        const norm = (s) => String(s || '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+        const bn = norm(bankName);
+        let match = dir.find(b => b && norm(b.name) === bn);
+        if (!match) {
+            const partials = dir.filter(b => b && norm(b.name) && (bn.includes(norm(b.name)) || norm(b.name).includes(bn)));
+            partials.sort((a, b) => norm(b.name).length - norm(a.name).length);
+            match = partials[0];
+        }
+        if (!match || !match.bban_pattern) return '';
+        if (match.bban_pattern === 'sahel') return cleanAcc;
+        const parts = String(match.bban_pattern).split('|');
+        if (parts.length < 3) return '';
+        const [prefix, mask, suffix] = parts;
+        const padded = cleanAcc.padStart(mask.length, '0').slice(-mask.length);
+        return prefix + padded + suffix;
+    }
+
     function autoUpdateMasterBankIBAN() {
-        const bankName = document.getElementById('bank-name')?.value || '';
-        const accNo = document.getElementById('bank-gl-account')?.value || document.getElementById('bank-code')?.value || '';
+        const bankName = (document.getElementById('bank-name')?.value || '').trim();
+        const accEl = document.getElementById('bank-gl-account');
+        const toAsciiDigits = (s) => String(s || '').replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)]).replace(/[۰-۹]/g, d => '0123456789'['۰۱۲۳۴۵۶۷۸۹'.indexOf(d)]);
+        let rawAcc = accEl ? toAsciiDigits(accEl.value).replace(/\D/g, '') : '';
+        const cleanAcc = rawAcc.replace(/^0+/, '');
+        if (accEl && rawAcc !== cleanAcc && toAsciiDigits(accEl.value).startsWith('0')) {
+            accEl.value = cleanAcc;
+        }
         const branch = document.getElementById('bank-branch')?.value || '00001';
         const ibanField = document.getElementById('bank-iban');
-        
-        if (ibanField && accNo) {
-            const bban = typeof calculateSudanBBAN === 'function' ? calculateSudanBBAN(bankName, accNo, branch) : '';
-            if (bban) {
-                ibanField.value = bban;
-            }
+        if (ibanField) {
+            if (!cleanAcc || !bankName) { ibanField.value = ''; return; }
+            const bban = computeOfficialSudanBBAN(bankName, cleanAcc) || (typeof calculateSudanBBAN === 'function' ? calculateSudanBBAN(bankName, cleanAcc, branch) : '');
+            ibanField.value = bban || '';
         }
     }
+    window.autoUpdateMasterBankIBAN = autoUpdateMasterBankIBAN;
 
         function openBankForm() {
             const form = document.getElementById('bank-form');
@@ -3715,6 +3742,7 @@
             document.getElementById('bank-code').value = 'B-' + Date.now();
             document.getElementById('bank-name').value = '';
             document.getElementById('bank-branch').value = '';
+            if (document.getElementById('bank-short-name')) document.getElementById('bank-short-name').value = '';
             document.getElementById('bank-opening-balance').value = '';
             document.getElementById('bank-opening-date').value = new Date().toISOString().split('T')[0];
             document.getElementById('bank-gl-account').value = '';
@@ -3728,11 +3756,108 @@
             document.getElementById('bank-inactive').checked = false;
             document.querySelectorAll('.bank-payment-method').forEach(cb => cb.checked = true);
             const title = document.getElementById('bank-form-title');
-            if (title) title.innerText = 'إضافة حساب بنكي';
+            if (title) title.innerText = 'بيانات البنوك الخاصة بي';
             if (typeof updateBankExchangeRate === 'function') updateBankExchangeRate();
             form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             setTimeout(() => document.getElementById('bank-name')?.focus(), 30);
         }
+
+        function selectSudanDirectoryBank(bankName) {
+            if (!bankName) return;
+            const form = document.getElementById('bank-form');
+            if (!form || form.style.display === 'none' || !document.getElementById('bank-code')?.value) {
+                openBankForm();
+            }
+            const nameInput = document.getElementById('bank-name');
+            if (nameInput) {
+                nameInput.value = bankName;
+                if (typeof autoUpdateMasterBankIBAN === 'function') autoUpdateMasterBankIBAN();
+            }
+            const branchInp = document.getElementById('bank-branch');
+            if (branchInp) setTimeout(() => branchInp.focus(), 40);
+        }
+        window.selectSudanDirectoryBank = selectSudanDirectoryBank;
+
+        function refreshSudanDirectoryUI() {
+            const list = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? window.SUDAN_BANKS_DIRECTORY : [];
+            try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(list)); } catch(_) {}
+            const sel = document.getElementById('sudan-banks-directory-select');
+            if (sel) {
+                sel.innerHTML = `<option value="">🏛️ دليل البنوك السودانية (${list.length})</option>` +
+                    list.map((b, i) => `<option value="${b.name}" data-bban="${b.bban_pattern || ''}">${i + 1}. ${b.name}</option>`).join('');
+            }
+            const dl = document.getElementById('sudan-banks-16-datalist');
+            if (dl) {
+                dl.innerHTML = list.map(b => `<option value="${b.name}"></option>`).join('');
+            }
+        }
+        function persistSudanDirectory(list) {
+            window.SUDAN_BANKS_DIRECTORY = list;
+            refreshSudanDirectoryUI();
+            if (typeof syncToBackend === 'function') syncToBackend('save_sudan_banks_directory', { banks: list });
+        }
+        window.openSudanBanksDirectoryManager = function() {
+            const old = document.getElementById('sudan-dir-mgr-overlay');
+            if (old) old.remove();
+            const isLight = document.documentElement.classList.contains('light-theme');
+            const bg = isLight ? '#fffdf8' : '#0f172a', fg = isLight ? '#140c06' : '#f8fafc', bdr = isLight ? '#9a5822' : '#38bdf8', inpBg = isLight ? '#ffffff' : '#1e293b';
+            const ov = document.createElement('div');
+            ov.id = 'sudan-dir-mgr-overlay';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;';
+            const renderBody = () => {
+                const list = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? window.SUDAN_BANKS_DIRECTORY : [];
+                const rowsHtml = list.map((b, i) => `
+                    <div style="display:grid;grid-template-columns:30px 1fr 150px 56px;gap:6px;align-items:center;margin-bottom:6px;">
+                        <span style="font-weight:900;text-align:center;">${i + 1}</span>
+                        <input type="text" data-idx="${i}" data-field="name" value="${(b.name || '').replace(/"/g, '&quot;')}" style="height:34px;padding:0 8px;border-radius:7px;border:1.5px solid ${bdr};background:${inpBg};color:${fg};font-weight:800;">
+                        <input type="text" data-idx="${i}" data-field="bban_pattern" value="${(b.bban_pattern || '').replace(/"/g, '&quot;')}" placeholder="صيغة BBAN" style="height:34px;padding:0 6px;border-radius:7px;border:1.5px solid ${bdr};background:${inpBg};color:${fg};font-family:monospace;font-size:0.8rem;direction:ltr;text-align:center;">
+                        <button type="button" onclick="window._delSudanDirBank(${i})" style="height:34px;border-radius:7px;border:none;background:#dc2626;color:#fff;font-weight:900;cursor:pointer;">حذف</button>
+                    </div>`).join('');
+                ov.innerHTML = `<div style="width:min(640px,95vw);max-height:86vh;display:flex;flex-direction:column;background:${bg};color:${fg};border:2px solid ${bdr};border-radius:16px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <h3 style="margin:0;font-weight:900;">🏛️ إدارة دليل البنوك (${list.length})</h3>
+                        <button type="button" onclick="document.getElementById('sudan-dir-mgr-overlay')?.remove()" style="background:transparent;border:none;color:${fg};font-size:1.3rem;cursor:pointer;font-weight:900;">✕</button>
+                    </div>
+                    <div style="display:flex;gap:6px;margin-bottom:10px;">
+                        <input type="text" id="new-sudan-bank-name" placeholder="اسم بنك جديد..." style="flex:1;height:36px;padding:0 10px;border-radius:8px;border:1.5px solid ${bdr};background:${inpBg};color:${fg};font-weight:800;">
+                        <input type="text" id="new-sudan-bank-bban" placeholder="صيغة BBAN (اختياري)" style="width:165px;height:36px;padding:0 8px;border-radius:8px;border:1.5px solid ${bdr};background:${inpBg};color:${fg};font-family:monospace;direction:ltr;text-align:center;">
+                        <button type="button" onclick="window._addSudanDirBank()" style="height:36px;padding:0 14px;border-radius:8px;border:none;background:#059669;color:#fff;font-weight:900;cursor:pointer;">+ إضافة</button>
+                    </div>
+                    <div id="sudan-dir-rows" style="overflow-y:auto;flex:1;padding-left:4px;">${rowsHtml}</div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+                        <button type="button" onclick="window._saveSudanDirEdits()" style="height:38px;padding:0 20px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">💾 حفظ التعديلات</button>
+                    </div>
+                </div>`;
+            };
+            window._addSudanDirBank = () => {
+                const nm = (document.getElementById('new-sudan-bank-name')?.value || '').trim();
+                const bp = (document.getElementById('new-sudan-bank-bban')?.value || '').trim();
+                if (!nm) return;
+                const list = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? [...window.SUDAN_BANKS_DIRECTORY] : [];
+                list.push({ code: String(Date.now()).slice(-3), name: nm, bban_pattern: bp, app: nm });
+                persistSudanDirectory(list);
+                renderBody();
+            };
+            window._delSudanDirBank = (idx) => {
+                const list = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? [...window.SUDAN_BANKS_DIRECTORY] : [];
+                list.splice(idx, 1);
+                persistSudanDirectory(list);
+                renderBody();
+            };
+            window._saveSudanDirEdits = () => {
+                const list = Array.isArray(window.SUDAN_BANKS_DIRECTORY) ? window.SUDAN_BANKS_DIRECTORY.map(x => ({ ...x })) : [];
+                ov.querySelectorAll('#sudan-dir-rows input[data-idx]').forEach(inp => {
+                    const i = parseInt(inp.dataset.idx, 10);
+                    if (list[i]) list[i][inp.dataset.field] = inp.value.trim();
+                });
+                const cleaned = list.filter(b => b.name);
+                persistSudanDirectory(cleaned);
+                if (typeof showToast === 'function') showToast('✅ تم حفظ دليل البنوك في قاعدة البيانات بنجاح', 'success');
+                ov.remove();
+            };
+            renderBody();
+            document.body.appendChild(ov);
+        };
 
         function closeBankForm() {
             const form = document.getElementById('bank-form');
@@ -3741,9 +3866,12 @@
 
         function saveBank() {
             const id = document.getElementById('bank-code').value || 'B-' + Date.now();
-            const name = document.getElementById('bank-name').value.trim();
-            if(!name) { return focusRequiredMasterField('bank-name', '⚠️ الرجاء إدخال اسم الحساب البنكي'); }
-            if(isDuplicateName('erp_banks_v1', name, id)) { return focusRequiredMasterField('bank-name', '⚠️ اسم البنك موجود مسبقاً'); }
+            const officialBankName = document.getElementById('bank-name').value.trim();
+            if(!officialBankName) { return focusRequiredMasterField('bank-name', '⚠️ الرجاء اختيار اسم البنك'); }
+            const branchVal = (document.getElementById('bank-branch')?.value || '').trim();
+            const glAccVal = (document.getElementById('bank-gl-account')?.value || '').trim();
+            const shortNameVal = (document.getElementById('bank-short-name')?.value || '').trim();
+            const displayName = shortNameVal || officialBankName;
 
             const type = 'bank';
             let banks = [];
@@ -3753,6 +3881,21 @@
             } catch(e) {
                 banks = [];
             }
+            const _nb = (s) => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+            const dupExact = banks.find(b => b && !b.deleted && String(b.id) !== String(id) &&
+                _nb(b.bankName || b.name) === _nb(officialBankName) &&
+                _nb(b.branch) === _nb(branchVal) &&
+                _nb(b.glAccount || b.accountNumber) === _nb(glAccVal));
+            if (dupExact) {
+                return focusRequiredMasterField('bank-gl-account', '⚠️ نفس البنك ونفس الفرع ونفس رقم الحساب مسجل مسبقاً');
+            }
+            if (shortNameVal) {
+                const dupShort = banks.find(b => b && !b.deleted && String(b.id) !== String(id) && _nb(b.shortName || b.name) === _nb(shortNameVal));
+                if (dupShort) {
+                    return focusRequiredMasterField('bank-short-name', '⚠️ هذا الاسم المختصر مستخدم في حساب بنكي آخر');
+                }
+            }
+            const name = displayName;
             
             const existingIdx = banks.findIndex(b => b.id === id);
 
@@ -3765,16 +3908,16 @@
 
             const opBalVal = parseFloat(document.getElementById('bank-opening-balance').value) || 0;
             const bankData = {
-                id, code: id, name, bankName: name, type,
-                branch: document.getElementById('bank-branch').value.trim(),
+                id, code: id, name, bankName: officialBankName, shortName: shortNameVal, type,
+                branch: branchVal,
                 openingBalance: opBalVal,
                 opening_balance: opBalVal,
                 currentBalance: opBalVal,
                 balance: opBalVal,
                 openingDate: document.getElementById('bank-opening-date').value,
-                glAccount: document.getElementById('bank-gl-account').value.trim(),
+                glAccount: glAccVal,
                 iban: document.getElementById('bank-iban').value.trim(),
-                accountNumber: document.getElementById('bank-iban').value.trim(),
+                accountNumber: glAccVal || document.getElementById('bank-iban').value.trim(),
                 swift: document.getElementById('bank-swift').value.trim(),
                 responsible: '',
                 currency: document.getElementById('bank-currency').value,
@@ -3851,7 +3994,7 @@
                     : '';
                 return `<tr>
                     <td style="color:#38bdf8; font-weight:bold;">${b.id}</td>
-                    <td style="font-weight:bold;">${b.name} <br><small style="color:#94a3b8;">${b.branch || ''}</small></td>
+                    <td style="font-weight:bold;">${b.name} <br><small style="color:#94a3b8;">${[b.bankName && b.bankName !== b.name ? b.bankName : '', b.branch || '', b.glAccount ? ('#' + b.glAccount) : ''].filter(Boolean).join(' • ')}</small></td>
                     <td>${typeLabel}${pendingBadge}</td>
                     <td><span class="badge" style="background:rgba(56,189,248,0.2); color:#38bdf8; padding:3px 8px; border-radius:4px;">${b.currency || 'SDG'}</span></td>
                     <td style="font-weight:bold; color:#34d399; cursor:pointer; text-decoration:underline dotted;" onclick="openEntityDrillDownStatementModal('bank', '${b.id}')" title="اضغط لفتح كشف حركات البنك التفصيلي">${balFormatted}</td>
@@ -3882,8 +4025,16 @@
             form.style.display = 'block';
 
             document.getElementById('bank-code').value = bank.id;
-            document.getElementById('bank-name').value = bank.name || '';
+            const bankNameEl = document.getElementById('bank-name');
+            const bankNameVal = bank.bankName || bank.name || '';
+            if (bankNameEl && bankNameEl.tagName === 'SELECT' && bankNameVal && !Array.from(bankNameEl.options).some(o => o.value === bankNameVal)) {
+                const opt = document.createElement('option');
+                opt.value = bankNameVal; opt.textContent = bankNameVal;
+                bankNameEl.appendChild(opt);
+            }
+            if (bankNameEl) bankNameEl.value = bankNameVal;
             document.getElementById('bank-branch').value = bank.branch || '';
+            if (document.getElementById('bank-short-name')) document.getElementById('bank-short-name').value = bank.shortName || (bank.bankName && bank.name !== bank.bankName ? bank.name : '');
             document.getElementById('bank-opening-balance').value = bank.openingBalance !== undefined ? bank.openingBalance : '';
             document.getElementById('bank-opening-date').value = bank.openingDate || '';
             document.getElementById('bank-gl-account').value = bank.glAccount || '';

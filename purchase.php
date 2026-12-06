@@ -4,6 +4,12 @@ $page_title = 'مشتريات';
 $db_purchase_grid_config = null;
 $preloadedUnitsJson = '[]';
 $preloadedItemsJson = '[]';
+$preloadedBanksJson = '[]';
+$preloadedSafesJson = '[]';
+$sudanBanksDirectoryJson = '[]';
+if (file_exists(__DIR__ . '/includes/sudan-banks-directory.php')) {
+    require_once __DIR__ . '/includes/sudan-banks-directory.php';
+}
 $purNextFinNo = 'E' . date('ym') . '0001';
 try {
     require_once __DIR__ . '/api/db.php';
@@ -15,8 +21,8 @@ try {
         try {
             $purFinPrefix = 'E' . date('ym');
             $purMaxFinSeq = 0;
-            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ?");
-            $stFinTop->execute([(int)$activePurchaseTenantId]);
+            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND data LIKE ?");
+            $stFinTop->execute([(int)$activePurchaseTenantId, '%' . $purFinPrefix . '%']);
             while ($rFinTop = $stFinTop->fetch(PDO::FETCH_ASSOC)) {
                 $dFinTop = json_decode($rFinTop['data'], true);
                 if (!empty($dFinTop['deleted'])) continue;
@@ -41,8 +47,6 @@ try {
             }
         }
 
-        if (function_exists('getDBConnection')) { $pdo = getDBConnection(); }
-        $activePurchaseTenantId = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo ?? null) : (!empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 1);
         $tUnitsKey = 'tenant_' . $activePurchaseTenantId . '_erp_global_units_v1';
         $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_global_units_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
         $stmtUnits->execute([$tUnitsKey, $tUnitsKey]);
@@ -59,6 +63,26 @@ try {
             }
         }
         $preloadedItemsJson = json_encode($pItems, JSON_UNESCAPED_UNICODE);
+
+        $loadMiniTable = function($tbl) use ($pdo, $activePurchaseTenantId) {
+            $out = [];
+            try {
+                $st = $pdo->prepare("SELECT data FROM `{$tbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $st->execute([$activePurchaseTenantId ?? 1]);
+                while ($rowT = $st->fetch(PDO::FETCH_ASSOC)) {
+                    if (!empty($rowT['data'])) {
+                        $dec = json_decode($rowT['data'], true);
+                        if ($dec && empty($dec['deleted'])) $out[] = $dec;
+                    }
+                }
+            } catch (\Throwable $_e) {}
+            return json_encode($out, JSON_UNESCAPED_UNICODE);
+        };
+        $preloadedBanksJson = $loadMiniTable('banks');
+        $preloadedSafesJson = $loadMiniTable('safes');
+        if (function_exists('getSudanBanksDirectoryFromDB')) {
+            $sudanBanksDirectoryJson = json_encode(getSudanBanksDirectoryFromDB($pdo), JSON_UNESCAPED_UNICODE);
+        }
     }
 } catch (\Throwable $e) {}
 ?>
@@ -67,30 +91,6 @@ try {
 <head>
     <meta charset="UTF-8">
 <script src="js/lang.js"></script>
-<script>
-window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;
-window._PRELOADED_ITEMS = <?= $preloadedItemsJson ?: '[]' ?>;
-try {
-    let tId = '<?= isset($_SESSION['tenant_id']) ? $_SESSION['tenant_id'] : '' ?>';
-    if (!tId) {
-        try {
-            const u = JSON.parse(localStorage.getItem('user') || '{}');
-            tId = u.tenant_id || localStorage.getItem('currentTenantId') || 'default';
-        } catch(e) { tId = 'default'; }
-    }
-    if (Array.isArray(window._PRELOADED_UNITS) && window._PRELOADED_UNITS.length > 0) {
-        const uStr = JSON.stringify(window._PRELOADED_UNITS);
-        localStorage.setItem('erp_global_units_v1', uStr);
-        if (tId) localStorage.setItem('tenant_' + tId + '_erp_global_units_v1', uStr);
-    }
-    if (Array.isArray(window._PRELOADED_ITEMS) && window._PRELOADED_ITEMS.length > 0) {
-        const iStr = JSON.stringify(window._PRELOADED_ITEMS);
-        try { localStorage.removeItem('erp_items_v1'); } catch(_e) {}
-        if (tId) localStorage.setItem('tenant_' + tId + '_erp_items_v1', iStr);
-        else localStorage.setItem('erp_items_v1', iStr);
-    }
-} catch(e) {}
-</script>
 <script>
 (function(){
     var l = localStorage.getItem('erp_lang') || 'ar';
@@ -166,7 +166,7 @@ try {
     </style>
 
     <!-- ═══ ULTRA-CONTRAST TYPOGRAPHY, FAINT HINTS/ZEROS & CLEAR REGIONS ENGINE (2027) ═══ -->
-    <script id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
+    <script defer id="invoice-faint-zero-hint-engine" src="js/screens/purchase-inline-21.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-21.js') ?: '2027' ?>"></script>
 
     <link rel="stylesheet" href="css/bundles/purchase-screens.bundle.css?v=<?= @filemtime(__DIR__ . '/css/bundles/purchase-screens.bundle.css') ?: '2027' ?>">
     <link rel="stylesheet" href="css/pay-amount-typing-2027.css?v=<?= @filemtime(__DIR__ . '/css/pay-amount-typing-2027.css') ?: '2027' ?>">
@@ -215,7 +215,7 @@ try {
 
     <?php $purDirectEditorOnLoad = (isset($_GET['action']) && in_array($_GET['action'], ['new', 'direct', 'edit', 'preliminary'], true)) || isset($_GET['id']) || isset($_GET['inv']); ?>
     <!-- ═══ PURCHASE HUB VIEW ═══ -->
-    <div id="purchase-hub-view" style="display: <?= $purDirectEditorOnLoad ? 'none' : 'flex' ?>; flex-direction: column; flex: 1; gap: 20px; animation: fadeIn 0.5s ease-out; padding: 10px 0; max-width: 100%; margin: 0; overflow-y: auto;">
+    <div id="purchase-hub-view" style="display: <?= $purDirectEditorOnLoad ? 'none' : 'flex' ?>; flex-direction: column; flex: 1; gap: 20px; animation: fadeIn 0.5s ease-out; padding: 10px 0; max-width: 100%; margin: 0; overflow-y: visible;">
         
         <!-- Action Cards -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
@@ -374,7 +374,7 @@ try {
     </div>
 
     <!-- ═══ PURCHASE EDITOR VIEW ═══ -->
-    <div id="purchase-editor-view" style="display: <?= $purDirectEditorOnLoad ? 'flex' : 'none' ?>; flex-direction: column; flex: 1; overflow-y: auto; padding-bottom: 30px;">
+    <div id="purchase-editor-view" style="display: <?= $purDirectEditorOnLoad ? 'flex' : 'none' ?>; flex-direction: column; flex: 1; overflow-y: visible; padding-bottom: 30px;">
     
 
     <!-- Form Fields (Now first in DOM, rendering on the Right in RTL) -->
@@ -535,104 +535,101 @@ try {
                     <tbody id="grid-body"></tbody>
                                         <tfoot id="grid-foot">
                         <!-- Transport -->
-                        <tr class="tot-row" id="row-tot-transport" style="display: none; background: rgba(249, 115, 22, 0.08); border-top: 1px dashed rgba(249, 115, 22, 0.3);">
-                            <td colspan="5" style="border: none;"></td>
+                        <tr class="tot-row" id="row-tot-transport" data-compact-normalized="1" style="display: none; background: rgba(249, 115, 22, 0.08); border-top: 1px dashed rgba(249, 115, 22, 0.3);">
+                            <td colspan="4" style="border: none;"></td>
                             <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
                                 <span style="color: #f97316; font-size: 1.3rem; font-weight: 900;">🚚 الترحيل</span>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 6px 4px; border: none; min-width: 240px;">
+                            <td colspan="2" style="padding: 6px 4px; border: none; min-width: 170px;">
                                 <div style="display: flex; gap: 8px;">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount" id="t-transport" value="0" onfocus="this.select()" oninput="if(typeof syncFc==='function')syncFc('transport')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(249, 115, 22, 0.15); border: 1.5px solid rgba(249, 115, 22, 0.5); border-radius: 8px; color: #fff; font-size: 1.7rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount hide-if-sdg" id="t-transport-fc" value="0" onfocus="this.select()" oninput="if(typeof syncLocal==='function')syncLocal('transport')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(56, 189, 248, 0.15); border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 8px; color: #38bdf8; font-size: 1.4rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif;">
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
+                            <td colspan="1" style="border: none;"></td>
                         </tr>
                         <!-- Labor -->
-                        <tr class="tot-row" id="row-tot-labor" style="display: none; background: rgba(59, 130, 246, 0.08); border-top: 1px dashed rgba(59, 130, 246, 0.3);">
-                            <td colspan="5" style="border: none;"></td>
+                        <tr class="tot-row" id="row-tot-labor" data-compact-normalized="1" style="display: none; background: rgba(59, 130, 246, 0.08); border-top: 1px dashed rgba(59, 130, 246, 0.3);">
+                            <td colspan="4" style="border: none;"></td>
                             <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
                                 <span style="color: #38bdf8; font-size: 1.3rem; font-weight: 900;">💪 العمالة</span>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 6px 4px; border: none; min-width: 240px;">
+                            <td colspan="2" style="padding: 6px 4px; border: none; min-width: 170px;">
                                 <div style="display: flex; gap: 8px;">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount" id="t-labor" value="0" onfocus="this.select()" oninput="if(typeof syncFc==='function')syncFc('labor')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(59, 130, 246, 0.15); border: 1.5px solid rgba(59, 130, 246, 0.5); border-radius: 8px; color: #fff; font-size: 1.7rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount hide-if-sdg" id="t-labor-fc" value="0" onfocus="this.select()" oninput="if(typeof syncLocal==='function')syncLocal('labor')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(56, 189, 248, 0.15); border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 8px; color: #38bdf8; font-size: 1.4rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif;">
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
+                            <td colspan="1" style="border: none;"></td>
                         </tr>
                         <!-- Additions -->
-                        <tr class="tot-row" id="row-tot-additions" style="display: none; background: rgba(234, 179, 8, 0.08); border-top: 1px dashed rgba(234, 179, 8, 0.3);">
-                            <td colspan="5" style="border: none;"></td>
+                        <tr class="tot-row" id="row-tot-additions" data-compact-normalized="1" style="display: none; background: rgba(234, 179, 8, 0.08); border-top: 1px dashed rgba(234, 179, 8, 0.3);">
+                            <td colspan="4" style="border: none;"></td>
                             <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
                                 <span style="color: #eab308; font-size: 1.3rem; font-weight: 900;">➕ إضافات</span>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 6px 4px; border: none; min-width: 240px;">
+                            <td colspan="2" style="padding: 6px 4px; border: none; min-width: 170px;">
                                 <div style="display: flex; gap: 8px;">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount" id="t-additions-loc" value="0" onfocus="this.select()" oninput="if(typeof syncFc==='function')syncFc('additions')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(234, 179, 8, 0.15); border: 1.5px solid rgba(234, 179, 8, 0.5); border-radius: 8px; color: #fff; font-size: 1.7rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount hide-if-sdg" id="t-additions-fc" value="0" onfocus="this.select()" oninput="if(typeof syncLocal==='function')syncLocal('additions')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(56, 189, 248, 0.15); border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 8px; color: #38bdf8; font-size: 1.4rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif;">
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
+                            <td colspan="1" style="border: none;"></td>
                         </tr>
                         <!-- Tax -->
-                        <tr class="tot-row" id="row-tot-tax" style="display: none; background: rgba(239, 68, 68, 0.08); border-top: 1px dashed rgba(239, 68, 68, 0.3);">
-                            <td colspan="5" style="border: none;"></td>
+                        <tr class="tot-row" id="row-tot-tax" data-compact-normalized="1" style="display: none; background: rgba(239, 68, 68, 0.08); border-top: 1px dashed rgba(239, 68, 68, 0.3);">
+                            <td colspan="4" style="border: none;"></td>
                             <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
                                 <span style="color: #ef4444; font-size: 1.3rem; font-weight: 900;">🏛️ ضريبة</span>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 6px 4px; border: none; min-width: 240px;">
+                            <td colspan="2" style="padding: 6px 4px; border: none; min-width: 170px;">
                                 <div style="display: flex; gap: 8px;">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount" id="t-tax-loc" value="0" onfocus="this.select()" oninput="if(typeof syncFc==='function')syncFc('tax')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(239, 68, 68, 0.15); border: 1.5px solid rgba(239, 68, 68, 0.5); border-radius: 8px; color: #fff; font-size: 1.7rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount hide-if-sdg" id="t-tax-fc" value="0" onfocus="this.select()" oninput="if(typeof syncLocal==='function')syncLocal('tax')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(56, 189, 248, 0.15); border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 8px; color: #38bdf8; font-size: 1.4rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif;">
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
+                            <td colspan="1" style="border: none;"></td>
                         </tr>
                         <!-- Discount -->
-                        <tr class="tot-row" id="row-tot-discount" style="display: none; background: rgba(34, 197, 94, 0.08); border-top: 1px dashed rgba(34, 197, 94, 0.3);">
-                            <td colspan="5" style="border: none;"></td>
+                        <tr class="tot-row" id="row-tot-discount" data-compact-normalized="1" style="display: none; background: rgba(34, 197, 94, 0.08); border-top: 1px dashed rgba(34, 197, 94, 0.3);">
+                            <td colspan="4" style="border: none;"></td>
                             <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
                                 <span style="color: #22c55e; font-size: 1.3rem; font-weight: 900;">➖ خصم</span>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 6px 4px; border: none; min-width: 240px;">
+                            <td colspan="2" style="padding: 6px 4px; border: none; min-width: 170px;">
                                 <div style="display: flex; gap: 8px;">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount" id="t-discount-loc" value="0" onfocus="this.select()" oninput="if(typeof syncFc==='function')syncFc('discount')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(34, 197, 94, 0.15); border: 1.5px solid rgba(34, 197, 94, 0.5); border-radius: 8px; color: #fff; font-size: 1.7rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);">
                                     <input type="text" inputmode="decimal" class="v-input tot-input amount hide-if-sdg" id="t-discount-fc" value="0" onfocus="this.select()" oninput="if(typeof syncLocal==='function')syncLocal('discount')" onblur="this.value=fmtNum(parseNum(this.value)); if(typeof recalcAll==='function')recalcAll();" style="flex: 1; height: 48px; text-align: center; background: rgba(56, 189, 248, 0.15); border: 1.5px solid rgba(56, 189, 248, 0.5); border-radius: 8px; color: #38bdf8; font-size: 1.4rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif;">
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
+                            <td colspan="1" style="border: none;"></td>
                         </tr>
                         <!-- Spacer -->
                         <tr>
-                            <td colspan="13" style="border: none; height: 10px;"></td>
+                            <td colspan="9" style="border: none; height: 10px;"></td>
                         </tr>
-                        <!-- Grand Total -->
-                        <tr id="row-grand-total" style="background: rgba(15, 23, 42, 0.95); border-top: 2px solid rgba(56, 189, 248, 0.4);">
-                            <td colspan="5" style="border: none;"></td>
-                            <td colspan="2" style="text-align: left; vertical-align: middle; padding-right: 15px; border: none;">
-                                <span id="lbl-grand-dynamic" style="color: #38bdf8; font-size: 1.5rem; font-weight: 900; text-shadow: 0 0 10px rgba(56,189,248,0.4);">الإجمالي الكلي:</span>
-                            </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="padding: 10px 4px; border: none; min-width: 240px;">
-                                <div style="display: flex; gap: 8px; align-items: center;">
-                                    <span class="val amount" id="t-grand-dynamic-loc" style="flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; font-size: 2.1rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; color: #ffffff; text-align: center; background: linear-gradient(135deg, rgba(16,185,129,0.25), rgba(5,150,105,0.35)); border: 1.5px solid rgba(16,185,129,0.6); border-radius: 8px; box-shadow: 0 4px 15px rgba(16,185,129,0.25), inset 0 1px 2px rgba(255,255,255,0.2); letter-spacing: 0.5px;">0</span>
-                                    <span class="val amount hide-if-sdg" id="t-grand-dynamic-fc" style="flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; font-size: 1.6rem; font-weight: 900; font-family: monospace, 'Cairo', sans-serif; color: #10b981 !important; text-align: center; background: rgba(16, 185, 129, 0.15); border: 1.5px solid rgba(16,185,129,0.4); border-radius: 8px;">0</span>
+                        <!-- Grand Total (Pre-Normalized for 0ms Instant First Paint) -->
+                        <tr id="row-grand-total" data-compact-normalized="1">
+                            <td colspan="9" style="border: none !important; padding: 10px 0 4px 0 !important; text-align: left !important; vertical-align: middle !important;">
+                                <div class="pur-compact-tot-card">
+                                    <div id="toggles-area" style="display: flex; flex-wrap: nowrap; gap: 5px; align-items: center;">
+                                        <button type="button" class="tot-toggle-btn tot-btn-transport" onclick="toggleTotRow('transport')" id="btn-toggle-transport">ترحيل</button>
+                                        <button type="button" class="tot-toggle-btn tot-btn-labor" onclick="toggleTotRow('labor')" id="btn-toggle-labor">عمالة</button>
+                                        <button type="button" class="tot-toggle-btn tot-btn-additions" onclick="toggleTotRow('additions')" id="btn-toggle-additions">إضافات</button>
+                                        <button type="button" class="tot-toggle-btn tot-btn-tax" onclick="toggleTotRow('tax')" id="btn-toggle-tax">ضريبة</button>
+                                        <button type="button" class="tot-toggle-btn tot-btn-discount" onclick="toggleTotRow('discount')" id="btn-toggle-discount">خصم</button>
+                                        <input type="hidden" id="hdr-landed-cost-mode" value="value">
+                                        <button type="button" id="btn-landed-cost-mode" onclick="window.toggleLandedCostAllocationMode && window.toggleLandedCostAllocationMode()" style="height: 26px; padding: 0 9px; border-radius: 7px; background: #0369a1; border: 2px solid #38bdf8; color: #ffffff; font-family: 'Cairo', sans-serif; font-size: 0.76rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
+                                            <span>التوزيع:</span><span id="lbl-landed-cost-mode" style="color:#fde047;">بالقيمة</span>
+                                        </button>
+                                    </div>
+                                    <span id="lbl-grand-dynamic" style="color: #38bdf8; font-size: 1.5rem; font-weight: 900; text-shadow: 0 0 10px rgba(56,189,248,0.4);">الإجمالي الكلي:</span>
+                                    <div style="display: inline-flex; direction: rtl; flex-wrap: nowrap; gap: 14px; align-items: center; justify-content: flex-end;">
+                                        <span class="val amount" id="t-grand-dynamic-fc" data-cur-unit="$">0.00</span>
+                                        <span class="val amount" id="t-grand-dynamic-loc" data-cur-unit="ج.س">0</span>
+                                    </div>
                                 </div>
                             </td>
-                            <td class="hide-if-sdg" style="border: none;"></td>
-                            <td style="border: none;"></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -650,22 +647,8 @@ try {
             <div class="mobile-cards" id="mobile-cards"></div>
         </div>
 
-        <!-- ══ INLINE TOTALS & EXTRA COSTS ══ -->
-        <div id="inline-totals-container" style="margin-top: 15px; display: flex; justify-content: space-between; align-items: flex-start; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 15px;">
-            
-            <!-- Left Side (Visual Right in RTL): Toggles -->
-            <div id="toggles-area" style="display: flex; flex-wrap: nowrap; gap: 5px; align-items: center;">
-                <button type="button" class="tot-toggle-btn tot-btn-transport" onclick="toggleTotRow('transport')" id="btn-toggle-transport">ترحيل</button>
-                <button type="button" class="tot-toggle-btn tot-btn-labor" onclick="toggleTotRow('labor')" id="btn-toggle-labor">عمالة</button>
-                <button type="button" class="tot-toggle-btn tot-btn-additions" onclick="toggleTotRow('additions')" id="btn-toggle-additions">إضافات</button>
-                <button type="button" class="tot-toggle-btn tot-btn-tax" onclick="toggleTotRow('tax')" id="btn-toggle-tax">ضريبة</button>
-                <button type="button" class="tot-toggle-btn tot-btn-discount" onclick="toggleTotRow('discount')" id="btn-toggle-discount">خصم</button>
-                <input type="hidden" id="hdr-landed-cost-mode" value="value">
-                <button type="button" id="btn-landed-cost-mode" onclick="window.toggleLandedCostAllocationMode && window.toggleLandedCostAllocationMode()" style="height: 26px; padding: 0 9px; border-radius: 7px; background: #0369a1; border: 2px solid #38bdf8; color: #ffffff; font-family: 'Cairo', sans-serif; font-size: 0.76rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">
-                    <span>التوزيع:</span><span id="lbl-landed-cost-mode" style="color:#fde047;">بالقيمة</span>
-                </button>
-            </div>
-
+        <!-- ══ INLINE TOTALS & EXTRA COSTS (toggles pre-mounted in #grid-foot for 0ms paint) ══ -->
+        <div id="inline-totals-container" style="display: none;">
             <!-- 3-Way Matching Live Status Pill -->
             <div id="purchase-3way-match-badge" onclick="window.inspectThreeWayMatchDetails && window.inspectThreeWayMatchDetails()" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 9px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; font-size: 0.76rem; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.25s ease;">
                 <span id="purchase-3way-match-icon">🛡️</span>
@@ -740,16 +723,19 @@ try {
                             <button type="button" class="btn-action pur-promissory-preview-btn" onclick="previewCurrentPromissoryNote()" style="flex: 0 0 auto; width: auto !important; min-width: 0 !important; max-width: none !important; height: 38px !important; padding: 0 12px !important; margin-right: auto; border-radius: 9px; font-size: 0.86rem !important; cursor: pointer; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;"><span>📄</span><span>معاينة الكمبيالة</span></button>
                         </div>
 
-                        <!-- Cash payment box (Visible by default) -->
-                        <div id="pay-cash-section" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(16, 185, 129, 0.85); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 12px 15px; margin-bottom: 10px; display: flex; flex-direction: column; width: 100%;">
-                            <div class="payment-row-item" style="display: grid; grid-template-columns: 85px 22% 18% 18% minmax(0, 1fr) 30px; gap: 10px; align-items: center; width: 100%; margin-bottom: 0px;">
-                                <div class="pay-method-row-lbl" style="display: flex; align-items: center; justify-content: flex-start; color: #6ee7b7; font-weight: 900; font-size: 1.05rem; gap: 6px; text-shadow: 0 0 8px rgba(16, 185, 129, 0.4);"><span>💵</span> كاش</div>
-                                <input type="number" class="v-input ctrl-input dynamic-focus-input dynamic-focus-amount" id="pay-cash-amount" value="0" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.5); border-radius: 8px; text-align: center; font-size: 2.35rem; font-weight: 900; color: #ffffff; height: 60px; outline: none; padding: 0 8px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box; box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);">
-                                <select class="v-input ctrl-input" id="hdr-payment-account" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 1.05rem; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;">
-                                </select>
-                                <input type="text" class="v-input ctrl-input dynamic-focus-input dynamic-focus-number" id="pay-cash-ref" placeholder="رقم المرجع" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 2.35rem; font-weight: 900; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;">
-                                <input type="text" class="v-input ctrl-input" id="pay-cash-note" placeholder="الملحوظة" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; text-align: center; font-size: 1.05rem; color: #e2e8f0; height: 60px; outline: none; padding: 0 8px; width: 100%; min-width: 0; box-sizing: border-box;">
-                                <div></div>
+                        <!-- Cash payment box (Full-width flush-right, compact treasury font) -->
+                        <div id="pay-cash-section" style="background: rgba(15, 23, 42, 0.96); border: 2px solid rgba(16, 185, 129, 0.85); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; display: flex; flex-direction: column; width: 100%; gap: 4px;">
+                            <div class="payment-row-headers" style="display: grid; grid-template-columns: 24% 26% 22% minmax(0, 1fr); gap: 8px; width: 100%;">
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">💵 كاش — المبلغ</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">الخزنة</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">رقم المرجع</div>
+                                <div style="font-size:0.74rem;font-weight:900;text-align:center;color:#34d399;">الملحوظة</div>
+                            </div>
+                            <div class="payment-row-item" style="display: grid; grid-template-columns: 24% 26% 22% minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; margin-bottom: 0px;">
+                                <input type="number" class="v-input ctrl-input dynamic-focus-input dynamic-focus-amount" id="pay-cash-amount" value="0" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.5); border-radius: 7px; text-align: center; font-size: 1.35rem; font-weight: 900; color: #ffffff; height: 44px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box;">
+                                <select class="v-input ctrl-input" id="hdr-payment-account" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 5px; width: 100%; min-width: 0; box-sizing: border-box;"></select>
+                                <input type="text" class="v-input ctrl-input dynamic-focus-input dynamic-focus-number" id="pay-cash-ref" placeholder="رقم المرجع" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 1.25rem; font-weight: 900; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;">
+                                <input type="text" class="v-input ctrl-input" id="pay-cash-note" placeholder="الملحوظة" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 7px; text-align: center; font-size: 0.84rem; font-weight: 800; color: #e2e8f0; height: 44px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box;">
                             </div>
                         </div>
 
@@ -937,6 +923,42 @@ try {
 
     </div>
 </div>
+    <script>
+    window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;
+    window._PRELOADED_ITEMS = <?= $preloadedItemsJson ?: '[]' ?>;
+    window._PRELOADED_BANKS = <?= $preloadedBanksJson ?: '[]' ?>;
+    window._PRELOADED_SAFES = <?= $preloadedSafesJson ?: '[]' ?>;
+    window.SUDAN_BANKS_DIRECTORY = <?= $sudanBanksDirectoryJson ?: '[]' ?>;
+    (window.requestIdleCallback || function(cb){ setTimeout(cb, 120); })(function() {
+        try {
+            let tId = '<?= isset($_SESSION['tenant_id']) ? $_SESSION['tenant_id'] : '' ?>';
+            if (!tId) {
+                try { const u = JSON.parse(localStorage.getItem('user') || '{}'); tId = u.tenant_id || localStorage.getItem('currentTenantId') || 'default'; } catch(e) { tId = 'default'; }
+            }
+            if (Array.isArray(window._PRELOADED_UNITS) && window._PRELOADED_UNITS.length > 0) {
+                const uStr = JSON.stringify(window._PRELOADED_UNITS);
+                localStorage.setItem('erp_global_units_v1', uStr);
+                if (tId) localStorage.setItem('tenant_' + tId + '_erp_global_units_v1', uStr);
+            }
+            if (Array.isArray(window._PRELOADED_ITEMS) && window._PRELOADED_ITEMS.length > 0) {
+                const iStr = JSON.stringify(window._PRELOADED_ITEMS);
+                try { localStorage.removeItem('erp_items_v1'); } catch(_e) {}
+                if (tId) localStorage.setItem('tenant_' + tId + '_erp_items_v1', iStr);
+                else localStorage.setItem('erp_items_v1', iStr);
+            }
+            if (Array.isArray(window._PRELOADED_BANKS) && window._PRELOADED_BANKS.length > 0) {
+                const bStr = JSON.stringify(window._PRELOADED_BANKS);
+                if (tId) localStorage.setItem('tenant_' + tId + '_erp_banks_v1', bStr);
+                localStorage.setItem('erp_banks_v1', bStr);
+            }
+            if (Array.isArray(window._PRELOADED_SAFES) && window._PRELOADED_SAFES.length > 0) {
+                const sStr = JSON.stringify(window._PRELOADED_SAFES);
+                if (tId) localStorage.setItem('tenant_' + tId + '_erp_safes_v1', sStr);
+                localStorage.setItem('erp_safes_v1', sStr);
+            }
+        } catch(e) {}
+    });
+    </script>
     <script defer src="js/localforage.min.js"></script>
     <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on explicit PDF export click -->
     <script defer src="js/whatsapp-integration.js?v=20261029_fast"></script>
@@ -1358,28 +1380,7 @@ try {
         }
     </style>
     
-    <!-- Financial OCR Modal & Script -->
-    <?php
-    $purFinPrefix = 'E' . date('ym');
-    $purMaxFinSeq = 0;
-    try {
-        if (isset($pdo) && $pdo) {
-            $effT = !empty($activePurchaseTenantId) ? (int)$activePurchaseTenantId : (!empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 12);
-            $stFin = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ?");
-            $stFin->execute([$effT]);
-            while ($rFin = $stFin->fetch(PDO::FETCH_ASSOC)) {
-                $dFin = json_decode($rFin['data'], true);
-                if (!empty($dFin['deleted'])) continue;
-                $idFin = isset($dFin['voucherNo']) && $dFin['voucherNo'] !== '' ? (string)$dFin['voucherNo'] : (isset($dFin['id']) ? (string)$dFin['id'] : '');
-                if (strpos($idFin, $purFinPrefix) === 0) {
-                    $sq = (int)substr($idFin, strlen($purFinPrefix));
-                    if ($sq > $purMaxFinSeq && $sq < 999999) $purMaxFinSeq = $sq;
-                }
-            }
-        }
-    } catch (Throwable $e) {}
-    $purNextFinNo = $purFinPrefix . str_pad($purMaxFinSeq + 1, 4, '0', STR_PAD_LEFT);
-    ?>
+    <!-- Financial OCR Modal & Script (reuses precomputed $purNextFinNo from top query) -->
     <script>window.DB_NEXT_FIN_VOUCHER_NO = <?= json_encode($purNextFinNo) ?>;</script>
     <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
     <?php include 'includes/financial-ocr-modal.php'; ?>

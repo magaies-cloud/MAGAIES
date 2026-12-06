@@ -1118,7 +1118,14 @@
             '</div>'
         ) : '';
 
-        const hasSidePanels = !!(smartEnt || rcAcc || rcItemHtml || rcInvHtml || numTarget || screenBtnTarget);
+        const rcGridCell = raw.closest('#pos-grid th[data-col-id], #pos-grid td[data-col-id]');
+        const rcGridColId = rcGridCell ? String(rcGridCell.getAttribute('data-col-id') || '').trim() : '';
+        if (rcGridColId) window._lastRightClickedColId = rcGridColId;
+        const rcGridColObj = (rcGridColId && window.CurrentGridConfig && Array.isArray(window.CurrentGridConfig.columns))
+            ? window.CurrentGridConfig.columns.find(c => String(c.id) === rcGridColId) : null;
+        const rcCurW = rcGridColObj ? (parseInt(String(rcGridColObj.width || '').replace(/[^\d]/g, ''), 10) || (rcGridCell ? rcGridCell.offsetWidth : 100)) : 0;
+        const rcCurFs = rcGridColObj ? (parseInt(String(rcGridColObj.fontSize || (window.CurrentGridConfig && window.CurrentGridConfig.fontSize) || 15).replace(/[^\d]/g, ''), 10) || 15) : 0;
+        const hasSidePanels = !!(smartEnt || rcAcc || rcItemHtml || rcInvHtml || numTarget || screenBtnTarget || rcGridColObj);
         m.style.minWidth = hasSidePanels ? '560px' : '340px';
         m.style.maxWidth = 'min(680px, 95vw)';
         m.style.maxHeight = '88vh';
@@ -1128,7 +1135,7 @@
         m.style.boxShadow = isLight ? '0 14px 34px rgba(0,0,0,0.26)' : '0 18px 42px rgba(0,0,0,0.82)';
         const rcLeftPane = (smartEnt && window.MagaiesEntitySmartRC ? window.MagaiesEntitySmartRC.renderHtml(smartEnt, isLight) : '<button type="button" id="rc-smart-ai-btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 10px;margin-bottom:6px;border-radius:8px;border:1.6px solid #a855f7;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>🤖</span><span>تحليل وتنبؤ الذكاء الاصطناعي للشاشة</span></button>') + rcItemHtml + rcInvHtml + rcAccHtml;
         m.innerHTML =
-            '<div style="padding:3px 10px 5px;font-size:11.5px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;"><span>🎓 شرح البروفيسور والوصول الذكي السريع 360°</span><span style="font-size:10px;color:' + accTxt + ';">عرضي كامل</span></div>' +
+            '<div id="rc-drag-hdr" title="اسحب لتحريك القائمة يميناً أو يساراً بعيداً عن الجدول" style="padding:4px 8px 6px;font-size:11.5px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:move;user-select:none;"><span>🎓 شرح البروفيسور والوصول الذكي السريع 360°' + (rcGridColObj ? (' — [' + escRc(rcGridColObj.label || rcGridColId) + ']') : '') + '</span><span style="display:inline-flex;align-items:center;gap:4px;"><button type="button" id="rc-dock-right" title="إزاحة لأقصى اليمين" style="padding:1px 6px;border-radius:5px;border:1px solid ' + divBdr + ';background:' + btnBg + ';color:' + fgTxt + ';font-size:10.5px;font-weight:900;cursor:pointer;">➡️ يمين</button><button type="button" id="rc-dock-left" title="إزاحة لأقصى اليسار" style="padding:1px 6px;border-radius:5px;border:1px solid ' + divBdr + ';background:' + btnBg + ';color:' + fgTxt + ';font-size:10.5px;font-weight:900;cursor:pointer;">⬅️ يسار</button><button type="button" id="rc-close-x" title="إغلاق" style="padding:1px 6px;border-radius:5px;border:1px solid #ef4444;background:rgba(239,68,68,0.18);color:#ef4444;font-size:10.5px;font-weight:900;cursor:pointer;">✖</button></span></div>' +
             '<div style="display:grid;grid-template-columns:' + (hasSidePanels ? '1fr 1fr' : '1fr') + ';gap:10px;align-items:start;">' +
             '<div>' + rcLeftPane + '</div>' +
             '<div>' +
@@ -1144,9 +1151,10 @@
                   '<div style="padding:6px 8px 3px;"><button type="button" id="rc-scr-save-ask" style="width:100%;padding:7px 10px;border-radius:8px;border:none;background:linear-gradient(135deg,#059669,#047857);color:#ffffff;font-weight:900;font-size:12.5px;cursor:pointer;">💾 حفظ أبعاد الشاشة...</button></div>' +
                   '<div id="rc-scr-save-choices" style="display:none;margin-top:5px;padding:7px;border-radius:9px;border:1.8px dashed ' + accTxt + ';background:' + btnBg + ';"><div style="font-size:11.5px;font-weight:900;color:' + fgTxt + ';text-align:center;margin-bottom:6px;">هل تريد حفظ هذه الشاشة فقط أم نعمم على كل الشاشات؟</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;"><button type="button" data-rc-scr-save="page" style="padding:6px 6px;border-radius:7px;border:1.8px solid #d97706;background:#f59e0b;color:#000000;font-weight:900;font-size:11.5px;cursor:pointer;">📌 هذه الشاشة فقط</button><button type="button" data-rc-scr-save="global" style="padding:6px 6px;border-radius:7px;border:1.8px solid #047857;background:#10b981;color:#000000;font-weight:900;font-size:11.5px;cursor:pointer;">🌐 كل الشاشات</button></div></div>'
                 : '') +
-            (numTarget
-                ? '<div style="padding:4px 10px 5px;font-size:11.5px;font-weight:900;color:' + accTxt + ';border-top:1px solid ' + divBdr + ';border-bottom:1px solid ' + divBdr + ';margin:4px 0 5px;">⚙️ خصائص الخط والأرقام الكاملة</div>' +
-                  '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>حجم الخط</span><div style="display:flex;gap:4px;"><button type="button" data-rc-num="fs-inc" style="padding:2px 9px;border-radius:5px;border:1.5px solid #0284c7;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➕</button><button type="button" data-rc-num="fs-dec" style="padding:2px 9px;border-radius:5px;border:1.5px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➖</button></div></div>' +
+            ((numTarget || rcGridColObj)
+                ? '<div style="padding:4px 10px 5px;font-size:11.5px;font-weight:900;color:' + accTxt + ';border-top:1px solid ' + divBdr + ';border-bottom:1px solid ' + divBdr + ';margin:4px 0 5px;">⚙️ خصائص العمود والخط الكاملة' + (rcGridColObj ? (' (' + escRc(rcGridColObj.label || rcGridColId) + ')') : '') + '</div>' +
+                  (rcGridColObj ? '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>↔️ عرض العمود (<b id="rc-grid-w-val">' + rcCurW + 'px</b>)</span><div style="display:flex;gap:4px;"><button type="button" data-rc-colw="inc" style="padding:2px 9px;border-radius:5px;border:1.5px solid #059669;background:' + (isLight ? '#d1fae5' : 'rgba(16,185,129,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➕</button><button type="button" data-rc-colw="dec" style="padding:2px 9px;border-radius:5px;border:1.5px solid #dc2626;background:' + (isLight ? '#fee2e2' : 'rgba(239,68,68,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➖</button></div></div>' : '') +
+                  '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>حجم الخط' + (rcGridColObj ? (' (<b id="rc-grid-fs-val">' + rcCurFs + 'px</b>)') : '') + '</span><div style="display:flex;gap:4px;"><button type="button" data-rc-num="fs-inc" style="padding:2px 9px;border-radius:5px;border:1.5px solid #0284c7;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➕</button><button type="button" data-rc-num="fs-dec" style="padding:2px 9px;border-radius:5px;border:1.5px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➖</button></div></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>سمك الخط</span><div style="display:flex;gap:4px;"><button type="button" data-rc-wt="900" style="padding:2px 8px;border-radius:5px;border:1.5px solid #059669;background:' + (isLight ? '#d1fae5' : 'rgba(16,185,129,0.2)') + ';color:' + (isLight ? '#000000' : '#6ee7b7') + ';font-weight:900;font-size:11px;cursor:pointer;">تخين</button><button type="button" data-rc-wt="500" style="padding:2px 8px;border-radius:5px;border:1.5px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-weight:700;font-size:11px;cursor:pointer;">عادي</button></div></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>لون الخط</span><div style="display:flex;align-items:center;gap:4px;"><input type="color" id="rc-color-picker" value="' + curHex + '" style="width:24px;height:22px;padding:0;border:1.5px solid #475569;border-radius:4px;cursor:pointer;background:#fff;"><button type="button" data-rc-col="#b91c1c" style="width:16px;height:16px;border-radius:50%;background:#ef4444;border:1.5px solid #0f172a;cursor:pointer;"></button><button type="button" data-rc-col="#047857" style="width:16px;height:16px;border-radius:50%;background:#10b981;border:1.5px solid #0f172a;cursor:pointer;"></button><button type="button" data-rc-col="#d97706" style="width:16px;height:16px;border-radius:50%;background:#fbbf24;border:1.5px solid #0f172a;cursor:pointer;"></button><button type="button" data-rc-col="#0284c7" style="width:16px;height:16px;border-radius:50%;background:#38bdf8;border:1.5px solid #0f172a;cursor:pointer;"></button><button type="button" data-rc-col="#000000" style="width:16px;height:16px;border-radius:50%;background:#000000;border:1.5px solid #94a3b8;cursor:pointer;"></button></div></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>الفاصلة الألفية (,)</span><button type="button" id="rc-comma-btn" style="padding:2px 9px;border-radius:5px;border:1.5px solid #059669;background:' + (isLight ? '#d1fae5' : 'rgba(16,185,129,0.16)') + ';color:' + (isLight ? '#000000' : '#34d399') + ';font-weight:900;font-size:11px;cursor:pointer;">' + curComma + '</button></div>' +
@@ -1199,11 +1207,60 @@
                 if (typeof window.__applyLockedFieldStyleSheet === 'function') window.__applyLockedFieldStyleSheet();
             } catch (_) {}
         };
+        const dragHdr = m.querySelector('#rc-drag-hdr');
+        const dockR = m.querySelector('#rc-dock-right');
+        const dockL = m.querySelector('#rc-dock-left');
+        const closeX = m.querySelector('#rc-close-x');
+        if (dockR) dockR.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); m.style.left = Math.max(8, window.innerWidth - m.offsetWidth - 10) + 'px'; };
+        if (dockL) dockL.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); m.style.left = '10px'; };
+        if (closeX) closeX.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); hideRcMenu(); };
+        if (dragHdr) {
+            dragHdr.onmousedown = (ev) => {
+                if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+                ev.preventDefault();
+                const r = m.getBoundingClientRect();
+                const offX = ev.clientX - r.left, offY = ev.clientY - r.top;
+                const onMv = (mv) => {
+                    m.style.left = Math.max(4, Math.min(window.innerWidth - 120, mv.clientX - offX)) + 'px';
+                    m.style.top = Math.max(4, Math.min(window.innerHeight - 60, mv.clientY - offY)) + 'px';
+                };
+                const onUp = () => { document.removeEventListener('mousemove', onMv); document.removeEventListener('mouseup', onUp); };
+                document.addEventListener('mousemove', onMv);
+                document.addEventListener('mouseup', onUp);
+            };
+        }
+        const applyGridColLive = (patch) => {
+            if (!rcGridColObj || !window.CurrentGridConfig) return false;
+            Object.assign(rcGridColObj, patch);
+            if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+            if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+            return true;
+        };
+        m.querySelectorAll('button[data-rc-colw]').forEach(wb => {
+            wb.onclick = (ev) => {
+                ev.preventDefault(); ev.stopPropagation();
+                if (!rcGridColObj) return;
+                const cur = parseInt(String(rcGridColObj.width || '').replace(/[^\d]/g, ''), 10) || (rcGridCell ? rcGridCell.offsetWidth : 100);
+                const next = Math.max(36, Math.min(460, cur + (wb.getAttribute('data-rc-colw') === 'inc' ? 14 : -14)));
+                applyGridColLive({ width: next + 'px' });
+                const lbl = m.querySelector('#rc-grid-w-val');
+                if (lbl) lbl.textContent = next + 'px';
+            };
+        });
         m.querySelectorAll('button[data-rc-num]').forEach(nb => {
             nb.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();
+                const isInc = nb.getAttribute('data-rc-num') === 'fs-inc';
+                if (rcGridColObj) {
+                    const cur = parseInt(String(rcGridColObj.fontSize || (window.CurrentGridConfig && window.CurrentGridConfig.fontSize) || 15).replace(/[^\d]/g, ''), 10) || 15;
+                    const next = Math.max(8, Math.min(42, cur + (isInc ? 1 : -1)));
+                    applyGridColLive({ fontSize: next });
+                    const fl = m.querySelector('#rc-grid-fs-val');
+                    if (fl) fl.textContent = next + 'px';
+                    return;
+                }
                 if (!numTarget) return;
-                const delta = nb.getAttribute('data-rc-num') === 'fs-inc' ? 1.5 : -1.5;
+                const delta = isInc ? 1.5 : -1.5;
                 if (rcColInfo) {
                     const map = JSON.parse(localStorage.getItem('erp_rc_col_styles_v1') || '{}');
                     const prevFs = map[rcColInfo.key] && map[rcColInfo.key].fs ? parseFloat(map[rcColInfo.key].fs) : 0;
@@ -1223,14 +1280,18 @@
         m.querySelectorAll('button[data-rc-wt]').forEach(wb => {
             wb.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();
+                const wtVal = wb.getAttribute('data-rc-wt');
+                if (rcGridColObj) { applyGridColLive({ fontWeight: wtVal }); return; }
                 if (!numTarget) return;
-                if (rcColInfo) { saveColStyle({ fw: wb.getAttribute('data-rc-wt') }); return; }
-                numTarget.style.setProperty('font-weight', wb.getAttribute('data-rc-wt'), 'important');
+                if (rcColInfo) { saveColStyle({ fw: wtVal }); return; }
+                numTarget.style.setProperty('font-weight', wtVal, 'important');
                 saveTargetStyle();
             };
         });
         const applyCol = (c) => {
-            if (!numTarget || !c) return;
+            if (!c) return;
+            if (rcGridColObj) { applyGridColLive({ color: c, customColor: true }); const pk = m.querySelector('#rc-color-picker'); if (pk && c.startsWith('#') && c.length === 7) pk.value = c; return; }
+            if (!numTarget) return;
             if (rcColInfo) { saveColStyle({ col: c }); const pk = m.querySelector('#rc-color-picker'); if (pk && c.startsWith('#') && c.length === 7) pk.value = c; return; }
             numTarget.dataset.lockedColor = c;
             numTarget.style.setProperty('color', c, 'important');

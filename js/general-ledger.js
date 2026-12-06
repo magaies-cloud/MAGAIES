@@ -106,12 +106,29 @@ function buildAccountsList() {
     
     try {
         const safes = _readScoped('erp_safes_v1');
-        safes.forEach(s => ALL_ACCOUNTS.push({ id: `safe-${s.id}`, name: s.safeName || s.name, icon: '💰', type: 'صندوق' }));
+        safes.forEach(s => {
+            const rawId = String(s.id || '').trim();
+            if (!rawId || rawId === 'bank-group') return;
+            const sid = rawId.toLowerCase().startsWith('safe-') ? rawId : `safe-${rawId}`;
+            ALL_ACCOUNTS.push({ id: sid, name: s.safeName || s.name, icon: '💰', type: 'صندوق' });
+        });
     } catch(e) { console.warn('Error loading safes:', e); }
     
     try {
+        const _fakeSeedAccs = new Set(['1234567', '2345678', '3456789', '4567890', '5678901', '6789012']);
         const banks = _readScoped('erp_banks_v1');
-        banks.forEach(b => ALL_ACCOUNTS.push({ id: `bank-${b.id}`, name: b.bankName || b.name, icon: '🏦', type: 'بنك' }));
+        banks.forEach(b => {
+            const rawId = String(b.id || '').trim();
+            if (!rawId || rawId === 'bank-group' || b.isInactive) return;
+            if (/^bank-00[1-6]$/i.test(rawId) && _fakeSeedAccs.has(String(b.accountNumber || ''))) return;
+            if (String(b.type || '').toLowerCase() === 'safe') {
+                const sid = rawId.toLowerCase().startsWith('safe-') ? rawId : `safe-${rawId}`;
+                if (!ALL_ACCOUNTS.some(x => x.id === sid)) ALL_ACCOUNTS.push({ id: sid, name: b.bankName || b.name, icon: '💰', type: 'صندوق' });
+                return;
+            }
+            const bid = rawId.toLowerCase().startsWith('bank-') ? rawId : `bank-${rawId}`;
+            ALL_ACCOUNTS.push({ id: bid, name: (b.bankName || b.name) + (b.branch ? ' - ' + b.branch : ''), icon: '🏦', type: 'بنك' });
+        });
     } catch(e) { console.warn('Error loading banks:', e); }
 
     try {
@@ -1073,13 +1090,14 @@ function collectAllTransactions(forceRebuild = false) {
     // Cache live rebuilt GL for 15s (strictly scoped per tenant & invalidated on data updates) to make opening/filtering instant
     const now = Date.now();
     const curTid = String((typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || (window.SERVER_TENANT && window.SERVER_TENANT.id) || '').trim();
-    if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && window._LAST_REBUILT_GL_TENANT === curTid && (now - (window._LAST_REBUILT_GL_AT || 0)) < 15000) {
+    if (!forceRebuild && Array.isArray(window._LAST_REBUILT_GL_TXNS) && window._LAST_REBUILT_GL_TENANT === curTid && (now - (window._LAST_REBUILT_GL_AT || 0)) < 30000) {
         return window._LAST_REBUILT_GL_TXNS;
     }
     if (typeof window.rebuildGLFromAllTables === 'function') {
         try {
             const liveTxns = window.rebuildGLFromAllTables(false);
             if (Array.isArray(liveTxns)) {
+                window._LAST_REBUILT_GL_TXNS = liveTxns;
                 window._LAST_REBUILT_GL_AT = now;
                 window._LAST_REBUILT_GL_TENANT = curTid;
                 return liveTxns;
@@ -1491,6 +1509,47 @@ window.openPresetModal = openPresetModal;
 window.prepareLedgerPreviewData = prepareLedgerPreviewData;
 window.runReport = runReport;
 window.applyLedgerFilters = runReport;
+
+// Live Unified GL & Automatic Reconciliation Health Badge (keeps offline mode intact)
+window.refreshUnifiedGLHealthBadge = async function(nocache = false) {
+    const badge = document.getElementById('gl-reconcile-health-badge');
+    if (!badge) return null;
+    try {
+        const tok = localStorage.getItem('authToken') || '';
+        const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+        const res = await fetch('api/unified_gl_api.php?action=reconcile' + (nocache ? '&nocache=1' : ''), { headers: hdrs, credentials: 'same-origin' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data || !data.success) throw new Error('invalid');
+        const ok = !!data.balanced;
+        badge.style.background = ok ? 'linear-gradient(135deg,#065f46,#059669)' : 'linear-gradient(135deg,#991b1b,#dc2626)';
+        badge.style.borderColor = ok ? '#34d399' : '#fca5a5';
+        badge.style.color = '#ffffff';
+        badge.textContent = ok ? '✅ متطابق 100%' : ('🚨 تباين (' + (data.variance_count || 1) + ')');
+        badge.title = ok
+            ? 'GL ⇄ AR/AP ⇄ الخزائن ⇄ المخزون متطابق 100% (فرق 0.00)'
+            : (data.variances || []).map(v => `${v.label}: فرق ${v.variance}`).join('\n');
+        window.__LAST_UNIFIED_RECONCILE = data;
+        return data;
+    } catch (_) {
+        badge.textContent = '📡 محلي';
+        badge.title = 'يعمل حالياً على البيانات المحلية (Offline)';
+        return null;
+    }
+};
+window.loadServerUnifiedGL = async function(accountId = '') {
+    try {
+        const tok = localStorage.getItem('authToken') || '';
+        const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+        const q = accountId && accountId !== 'ALL' ? ('&account=' + encodeURIComponent(accountId)) : '';
+        const res = await fetch('api/unified_gl_api.php?action=ledger' + q, { headers: hdrs, credentials: 'same-origin' });
+        if (!res.ok) return null;
+        const data = await res.json();
+        window.__LAST_SERVER_UNIFIED_GL = data;
+        return data;
+    } catch (_) { return null; }
+};
+setTimeout(() => { if (typeof window.refreshUnifiedGLHealthBadge === 'function') window.refreshUnifiedGLHealthBadge(false); }, 900);
 
 
 /* ─── Drill Down & Attachments ─── */

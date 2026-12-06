@@ -5,7 +5,7 @@
  */
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
-if (session_status() === PHP_SESSION_NONE) @session_start();
+if (session_status() === PHP_SESSION_NONE) @session_start(['read_and_close' => true]);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../db_bridge.php';
 
@@ -55,6 +55,27 @@ try {
     }
     if ($foundRate > 1) $usdRate = $foundRate;
 } catch (Throwable $e) {}
+
+// كاش ذكي: بصمة MySQL (العدد + آخر تعديل ON UPDATE + المحذوفات) لكل جداول المصدر — أي إضافة/تعديل/حذف تُبطل الكاش فوراً
+$__cacheFile = null;
+if (empty($_GET['nocache'])) {
+    $__fp = [$tid, $action, $partyKey, $partyKind, $usdRate, date('Y-m-d')];
+    $__recent = false;
+    foreach (['customers', 'suppliers', 'sales_invoices', 'purchase_invoices', 'single_payments', 'single_receipts', 'receipts', 'payments', 'journal_vouchers'] as $__t) {
+        try {
+            $__s = $pdo->prepare("SELECT COUNT(*) AS c, COALESCE(MAX(updated_at), '0') AS u, COALESCE(SUM(is_deleted), 0) AS d, COALESCE(MAX(id), 0) AS m, (MAX(updated_at) >= NOW() - INTERVAL 2 SECOND) AS r FROM `$__t` WHERE tenant_id = ?");
+            $__s->execute([$tid]); $__r = $__s->fetch(PDO::FETCH_ASSOC);
+            $__fp[] = $__r['c'] . ':' . $__r['u'] . ':' . $__r['d'] . ':' . $__r['m'];
+            if (!empty($__r['r'])) $__recent = true;
+        } catch (Throwable $e) { $__recent = true; }
+    }
+    $__dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'magaies_arap_cache';
+    if (!is_dir($__dir)) @mkdir($__dir, 0700, true);
+    $__cacheFile = $__dir . DIRECTORY_SEPARATOR . 't' . $tid . '_' . md5(json_encode($__fp)) . '.json';
+    if (is_file($__cacheFile)) { header('X-ARAP-Cache: HIT'); readfile($__cacheFile); exit; }
+    foreach ((glob($__dir . DIRECTORY_SEPARATOR . 't' . $tid . '_*.json') ?: []) as $__old) { if (filemtime($__old) < time() - 3600) @unlink($__old); }
+    ob_start(static function ($buf) use ($__cacheFile, $__recent) { if (!$__recent && strpos($buf, '{"success":true') === 0) @file_put_contents($__cacheFile, $buf, LOCK_EX); return $buf; });
+}
 
 $toSdg = static function(float $amt, string $cur, float $rate) use ($usdRate): float {
     $c = strtoupper(trim($cur ?: 'SDG'));

@@ -320,6 +320,7 @@
         :root.light-theme .online-users { background: rgba(16,185,129,0.1) !important; border-color: rgba(16,185,129,0.2) !important; }
     </style>
     
+<script src="js/inventory-rules-2027.js"></script>
 </head>
 <body class="no-page-transition">
 
@@ -617,13 +618,57 @@
             });
         }
 
+        let _invMovReqSeq = 0;
+        let _invMovServerCache = null;
+
+        function mapLedgerBalancesToInvDb(rows, warehousesMap, items) {
+            const whMap = warehousesMap || {};
+            const whNameOf = (wid) => {
+                if (wid === 'PENDING_RECEIPT') return '⏳ بضاعة قيد الاستلام';
+                if (wid === 'UNKNOWN') return 'مخزن غير محدد';
+                return whMap[wid] || wid || 'المخزن الرئيسي';
+            };
+            return (rows || []).map(r => {
+                const it = (items || []).find(i => String(i.id) === String(r.item_id));
+                const isPend = r.warehouse_id === 'PENDING_RECEIPT';
+                return {
+                    itemId: String(r.item_id),
+                    warehouse: whNameOf(r.warehouse_id),
+                    qty: isPend ? (parseFloat(r.pending_in) || 0) : (parseFloat(r.closing_qty !== undefined ? r.closing_qty : r.actual) || 0),
+                    reservedQuantity: isPend ? 0 : (parseFloat(r.reserved) || 0),
+                    minQty: it && it.reorderLevel ? parseFloat(it.reorderLevel) : (parseFloat(r.min_limit) || 10)
+                };
+            });
+        }
+
         function loadData() {
-            itemsDb = JSON.parse(localStorage.getItem(ITEMS_STORAGE_KEY)) || [];
+            itemsDb = window.InventoryRules2027 ? InventoryRules2027.readStorageList(ITEMS_STORAGE_KEY) : (JSON.parse(localStorage.getItem(ITEMS_STORAGE_KEY)) || []);
+            if (window.InventoryRules2027) {
+                const seq = ++_invMovReqSeq;
+                invDb = buildRealInventory(itemsDb);
+                InventoryRules2027.fetchLedgerBalances({}).then(res => {
+                    if (seq !== _invMovReqSeq) return;
+                    _invMovServerCache = mapLedgerBalancesToInvDb(res.rows, res.warehouses, itemsDb);
+                    invDb = _invMovServerCache;
+                    populateCategoryFilter();
+                    applyFilters();
+                });
+                return;
+            }
             invDb = buildRealInventory(itemsDb);
         }
 
-        // The core accounting & inventory calculation engine
+        // The core accounting & inventory calculation engine (uses authoritative stock_movements cache or offline parity rules)
         function buildRealInventory(items) {
+            if (Array.isArray(_invMovServerCache) && _invMovServerCache.length > 0) return _invMovServerCache;
+            if (window.InventoryRules2027) {
+                const off = InventoryRules2027.computeBalancesOffline({});
+                return mapLedgerBalancesToInvDb(off.rows, off.warehouses, items);
+            }
+            return buildLegacyRealInventory(items);
+        }
+
+        function buildLegacyRealInventory(items) {
             let actualStockMap = {}; 
             let reservedStockMap = {};
 
@@ -1191,7 +1236,80 @@
             }
         }
 
+        let _invLogReqSeq = 0;
         function renderChronologicalMovementLog() {
+            const tbody = document.getElementById('im-log-tbody');
+            if (!tbody) return;
+            const fWh = document.getElementById('filter-warehouse') ? document.getElementById('filter-warehouse').value : 'ALL';
+            const fSearch = (document.getElementById('filter-search') ? document.getElementById('filter-search').value : '').toLowerCase().trim();
+            const fType = document.getElementById('im-log-type-filter') ? document.getElementById('im-log-type-filter').value : 'ALL';
+
+            if (window.InventoryRules2027) {
+                const seq = ++_invLogReqSeq;
+                InventoryRules2027.fetchLedgerDrilldown({ mode: 'all' }).then(res => {
+                    if (seq !== _invLogReqSeq) return;
+                    const whMap = res.warehouses || {};
+                    const whNameOf = (wid, wName) => {
+                        if (wid === 'PENDING_RECEIPT') return '⏳ بضاعة قيد الاستلام';
+                        if (wid === 'UNKNOWN') return 'مخزن غير محدد';
+                        return wName || whMap[wid] || wid || 'المخزن الرئيسي';
+                    };
+                    const rows = ((res.drill && res.drill.movements) || []).map(m => {
+                        const meta = InventoryRules2027.mvTypeMeta(m);
+                        const qb = parseFloat(m.qty_base) || 0;
+                        const dtStr = (m.mv_date || '-').toString().slice(0, 10);
+                        return {
+                            date: new Date((m.mv_date || '2000-01-01') + 'T00:00:00'),
+                            dateStr: dtStr,
+                            typeCode: meta.code,
+                            typeName: meta.label,
+                            badgeColor: meta.color,
+                            ref: m.doc_no || '-',
+                            docUrl: meta.url || ('item-ledger.php?item=' + encodeURIComponent(m.item_id || '')),
+                            itemId: String(m.item_id || ''),
+                            itemName: m.item_name || 'صنف',
+                            warehouse: whNameOf(m.warehouse_id, m.warehouse_name),
+                            inQty: qb > 0 ? Math.abs(qb) : 0,
+                            outQty: qb < 0 ? Math.abs(qb) : 0,
+                            unit: m.base_unit || m.unit || 'وحدة',
+                            notes: m.notes || ''
+                        };
+                    });
+                    rows.sort((a, b) => b.date - a.date);
+                    const filtered = rows.filter(r => {
+                        if (fWh !== 'ALL' && r.warehouse !== fWh) return false;
+                        if (fType !== 'ALL' && r.typeCode !== fType) return false;
+                        if (fSearch && !r.itemName.toLowerCase().includes(fSearch) && !String(r.ref).toLowerCase().includes(fSearch) && !String(r.itemId).toLowerCase().includes(fSearch)) return false;
+                        return true;
+                    });
+                    window._lastMovementLogRows = filtered;
+                    const badgeEl = document.getElementById('im-log-count-badge');
+                    if (badgeEl) badgeEl.textContent = `${filtered.length} حركة مسجلة`;
+                    if (filtered.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:45px; color:var(--text-secondary); font-weight:800;">لا توجد حركات بضائع مطابقة للفلتر المختار</td></tr>`;
+                        return;
+                    }
+                    tbody.innerHTML = filtered.slice(0, 300).map((r, idx) => `
+                        <tr>
+                            <td style="text-align:center; color:#64748b; font-weight:700;">${idx + 1}</td>
+                            <td style="font-family:monospace; font-weight:700;">${r.dateStr}</td>
+                            <td><span style="background:${r.badgeColor}22; color:${r.badgeColor}; border:1px solid ${r.badgeColor}55; padding:4px 10px; border-radius:20px; font-size:0.76rem; font-weight:800;">${r.typeName}</span></td>
+                            <td><a href="${r.docUrl}" class="code-pill" style="text-decoration:none;">#${r.ref}</a></td>
+                            <td style="font-weight:800; color:#f8fafc;">${r.itemName}</td>
+                            <td style="font-weight:700; color:#cbd5e1;">🏢 ${r.warehouse}</td>
+                            <td style="text-align:center; font-weight:900; color:#10b981; font-size:1rem;">${r.inQty > 0 ? '+' + r.inQty.toLocaleString('en-US', {maximumFractionDigits:3}) : '-'}</td>
+                            <td style="text-align:center; font-weight:900; color:#f43f5e; font-size:1rem;">${r.outQty > 0 ? '-' + r.outQty.toLocaleString('en-US', {maximumFractionDigits:3}) : '-'}</td>
+                            <td style="text-align:center; font-weight:700; color:#94a3b8;">${r.unit}</td>
+                            <td style="text-align:center;"><a href="item-ledger.php?item=${r.itemId}" class="btn-link">📑 كارت الصنف</a></td>
+                        </tr>
+                    `).join('');
+                });
+                return;
+            }
+            renderLegacyChronologicalMovementLog();
+        }
+
+        function renderLegacyChronologicalMovementLog() {
             const tbody = document.getElementById('im-log-tbody');
             if (!tbody) return;
             const fWh = document.getElementById('filter-warehouse') ? document.getElementById('filter-warehouse').value : 'ALL';

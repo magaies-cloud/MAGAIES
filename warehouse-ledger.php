@@ -287,6 +287,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             .global-sidebar, button, .filters-bar { display: none !important; }
         }
 \n</style>
+<script src="js/inventory-rules-2027.js"></script>
 </head>
 <body class="no-page-transition">
 
@@ -1060,27 +1061,36 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         let currentHistory = [];
         let currentSumIn = 0;
         let currentSumOut = 0;
+        let _whLedgerReqSeq = 0;
 
-        function loadLedger() {
-try {
-            const wh = document.getElementById('warehouse-select')?.value || 'ALL';
+        function mapWarehouseLedgerMovements(movements, whNames) {
+            const names = whNames || {};
+            return (movements || []).map(m => {
+                const meta = window.InventoryRules2027 ? InventoryRules2027.mvTypeMeta(m) : { dir: (parseFloat(m.qty_base) || 0) >= 0 ? 'in' : 'out', label: m.mv_type || 'حركة', url: '' };
+                const qb = parseFloat(m.qty_base) || 0;
+                const wid = String(m.warehouse_id || '');
+                const wName = m.warehouse_name || (wid === 'PENDING_RECEIPT' ? '⏳ بضاعة قيد الاستلام' : (wid === 'UNKNOWN' ? 'مخزن غير محدد' : (names[wid] || wid)));
+                return {
+                    date: new Date((m.mv_date || '2000-01-01') + 'T00:00:00'),
+                    typeCode: qb >= 0 ? 'in' : 'out',
+                    typeName: meta.label,
+                    warehouseName: wName,
+                    ref: m.doc_no || '-',
+                    permitNo: m.parent_no || m.doc_no || '-',
+                    docId: m.doc_no || '',
+                    docTarget: meta.url || '',
+                    itemId: String(m.item_id || ''),
+                    itemName: m.item_name || 'صنف غير معروف',
+                    unit: m.base_unit || m.unit || 'وحدة',
+                    in: qb > 0 ? qb : 0,
+                    out: qb < 0 ? Math.abs(qb) : 0,
+                    notes: m.notes || ''
+                };
+            });
+        }
+
+        function renderWarehouseLedgerRows(history, searchVal) {
             const tbody = document.getElementById('ledger-tbody');
-            const searchVal = (document.getElementById('search-filter')?.value || '').toLowerCase().trim();
-            
-            let history = buildRealWarehouseHistory(wh);
-
-            const fromDateStr = document.getElementById('date-from')?.value;
-            const toDateStr = document.getElementById('date-to')?.value;
-            
-            if (fromDateStr) {
-                let d = new Date(fromDateStr); d.setHours(0,0,0,0);
-                history = history.filter(h => h.date >= d);
-            }
-            if (toDateStr) {
-                let d = new Date(toDateStr); d.setHours(23,59,59,999);
-                history = history.filter(h => h.date <= d);
-            }
-
             if (searchVal) {
                 history = history.filter(h => {
                     const searchSource = `${h.itemName} ${h.itemId} ${h.ref} ${h.permitNo} ${h.warehouseName} ${h.typeName} ${h.notes}`.toLowerCase();
@@ -1089,7 +1099,6 @@ try {
             }
 
             currentHistory = history;
-
             tbody.innerHTML = '';
             let sumIn = 0;
             let sumOut = 0;
@@ -1146,7 +1155,6 @@ try {
             currentSumIn = sumIn;
             currentSumOut = sumOut;
 
-            // Update KPIs
             document.getElementById('kpi-wh-count').innerText = fmtNum(history.length);
             document.getElementById('kpi-wh-in').innerText = fmtNum(sumIn);
             document.getElementById('kpi-wh-out').innerText = fmtNum(sumOut);
@@ -1154,6 +1162,28 @@ try {
             document.getElementById('kpi-wh-net').innerHTML = `<span style="color:${netFlow >= 0 ? '#10b981' : '#ec4899'}">${netFlow >= 0 ? '+' : ''}${fmtNum(netFlow)}</span>`;
 
             initWarehouseLedgerResizers();
+        }
+
+        function loadLedger() {
+try {
+            const wh = document.getElementById('warehouse-select')?.value || 'ALL';
+            const searchVal = (document.getElementById('search-filter')?.value || '').toLowerCase().trim();
+            const fromDateStr = document.getElementById('date-from')?.value || '';
+            const toDateStr = document.getElementById('date-to')?.value || '';
+
+            if (window.InventoryRules2027) {
+                const seq = ++_whLedgerReqSeq;
+                const mode = wh === 'PENDING_RECEIPT' ? 'pending_in' : 'actual';
+                InventoryRules2027.fetchLedgerDrilldown({ mode: mode, wh: wh === 'ALL' ? '' : wh, from: fromDateStr, to: toDateStr }).then(res => {
+                    if (seq !== _whLedgerReqSeq) return;
+                    renderWarehouseLedgerRows(mapWarehouseLedgerMovements((res.drill && res.drill.movements) || [], res.warehouses), searchVal);
+                });
+                return;
+            }
+            let history = buildRealWarehouseHistory(wh);
+            if (fromDateStr) { let d = new Date(fromDateStr); d.setHours(0,0,0,0); history = history.filter(h => h.date >= d); }
+            if (toDateStr) { let d = new Date(toDateStr); d.setHours(23,59,59,999); history = history.filter(h => h.date <= d); }
+            renderWarehouseLedgerRows(history, searchVal);
             } catch(err) {
                 console.error('Error in loadLedger:', err);
             }

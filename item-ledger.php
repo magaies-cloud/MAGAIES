@@ -334,6 +334,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             .global-sidebar, button, .filters-bar { display: none !important; }
         }
     </style>
+<script src="js/inventory-rules-2027.js"></script>
 </head>
 <body class="no-page-transition">
 
@@ -1281,7 +1282,57 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             }
         });
 
+        let _itemLedgerReqSeq = 0;
+        let _lastItemLedgerServer = { itemId: null, fullHistory: null };
+
+        function mapCardMovementsToLedgerRows(movements, itemObj) {
+            const itemBaseUnit = safeString(itemObj ? (itemObj.baseUnit || itemObj.unit || '') : '');
+            return (movements || []).map(m => {
+                const qb = parseFloat(m.qty_base) || 0;
+                const origQty = parseFloat(m.qty) || qb;
+                const origFactor = parseFloat(m.factor) || 1;
+                const origUnit = safeString(m.unit || m.base_unit || itemBaseUnit || '');
+                const meta = window.InventoryRules2027 ? InventoryRules2027.mvTypeMeta(m) : { dir: qb >= 0 ? 'in' : 'out', label: m.mv_type || 'حركة', isGRN: m.mv_type === 'grn' };
+                const isOpen = m.mv_type === 'opening';
+                const typeCode = isOpen ? 'open' : (qb >= 0 ? 'in' : 'out');
+                return {
+                    date: new Date((m.mv_date || '2000-01-01') + 'T00:00:00'),
+                    typeCode: typeCode,
+                    typeName: meta.label,
+                    permitNo: m.parent_no || m.doc_no || '-',
+                    permitDocId: m.parent_no || m.doc_no || '',
+                    receiptNo: m.doc_no || '-',
+                    receiptDocId: m.doc_no || '',
+                    isGRN: !!meta.isGRN,
+                    ref: m.doc_no || '-',
+                    docId: m.doc_no || '',
+                    warehouse: m.warehouse_id || '',
+                    notes: m.notes || '',
+                    in: qb > 0 ? qb : 0,
+                    out: qb < 0 ? Math.abs(qb) : 0,
+                    origQty: origQty,
+                    origUnit: origUnit,
+                    origFactor: origFactor,
+                    origIsSameAsBase: (!origUnit || origUnit === itemBaseUnit || origFactor === 1),
+                    runningBalance: parseFloat(m.running_base) || 0
+                };
+            });
+        }
+
         function buildRealHistory(itemId) {
+            const itemObj = itemsDb.find(i => String(i.id) === String(itemId) || String(i.code) === String(itemId) || i.name === itemId);
+            const targetId = String(itemObj ? itemObj.id : itemId);
+            if (_lastItemLedgerServer.itemId === targetId && Array.isArray(_lastItemLedgerServer.fullHistory)) {
+                return _lastItemLedgerServer.fullHistory.map(r => Object.assign({}, r, { date: new Date(r.date) }));
+            }
+            if (window.InventoryRules2027) {
+                const off = InventoryRules2027.computeItemCardOffline({ item: targetId });
+                return mapCardMovementsToLedgerRows(off.card.movements, itemObj);
+            }
+            return buildLegacyHistory(itemId);
+        }
+
+        function buildLegacyHistory(itemId) {
             let history = [];
             const itemObj = itemsDb.find(i => String(i.id) === String(itemId) || String(i.code) === String(itemId) || i.name === itemId);
             const itemBaseUnit = safeString(itemObj ? (itemObj.baseUnit || itemObj.unit || '') : '');
@@ -1711,8 +1762,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 document.getElementById('sum-in').innerText = '0';
                 document.getElementById('sum-out').innerText = '0';
                 document.getElementById('sum-balance').innerText = '0';
-                // if (btnPreview) btnPreview.style.display = 'none';
-                // if (btnPrint) btnPrint.style.display = 'none';
                 return;
             }
 
@@ -1722,50 +1771,62 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const item = itemsDb.find(i => String(i.id) === String(itemId) || String(i.code) === String(itemId) || i.name === itemId);
             const activeUnits = getActiveSelectedUnits(item);
             renderLedgerTableHeader(activeUnits);
-            
-            // 1. Build history
-            let history = buildRealHistory(itemId);
 
-            // 2. Filter by warehouse
             const filterWh = document.getElementById('warehouse-select').value;
+            const fromDateStr = document.getElementById('date-from').value;
+            const toDateStr = document.getElementById('date-to').value;
+            const resolvedItemId = String(item ? item.id : itemId);
+            const resolvedWh = (filterWh && filterWh !== 'ALL') ? getWarehouseId(filterWh) : '';
+
+            if (window.InventoryRules2027) {
+                const seq = ++_itemLedgerReqSeq;
+                InventoryRules2027.fetchLedgerItemCard({ item: resolvedItemId, wh: resolvedWh, from: fromDateStr, to: toDateStr }).then(res => {
+                    if (seq !== _itemLedgerReqSeq) return;
+                    const card = res.card || { opening_base: 0, closing_base: 0, movements: [] };
+                    const rows = mapCardMovementsToLedgerRows(card.movements, item);
+                    if (!fromDateStr && !toDateStr && !resolvedWh) {
+                        _lastItemLedgerServer = { itemId: resolvedItemId, fullHistory: rows };
+                    } else if (_lastItemLedgerServer.itemId !== resolvedItemId) {
+                        InventoryRules2027.fetchLedgerItemCard({ item: resolvedItemId }).then(fullRes => {
+                            _lastItemLedgerServer = { itemId: resolvedItemId, fullHistory: mapCardMovementsToLedgerRows((fullRes.card && fullRes.card.movements) || [], item) };
+                        });
+                    }
+                    let sumOpen = parseFloat(card.opening_base) || 0, sumIn = 0, sumOut = 0;
+                    rows.forEach(r => {
+                        if (r.typeCode === 'open') sumOpen += (r.in - r.out);
+                        else if (r.typeCode === 'in') sumIn += r.in;
+                        else if (r.typeCode === 'out') sumOut += r.out;
+                    });
+                    renderItemLedgerTable(rows, activeUnits, sumOpen, sumIn, sumOut, parseFloat(card.closing_base) || 0);
+                });
+                return;
+            }
+
+            let history = buildRealHistory(itemId);
             if (filterWh && filterWh !== 'ALL') {
                 history = history.filter(h => getWarehouseId(h.warehouse) === getWarehouseId(filterWh) || h.typeCode === 'open');
             }
-
-            // 3. Sort chronologically
             history.sort((a, b) => new Date(a.date) - new Date(b.date));
-
-            // 4. Calculate true running balances
             let running = 0;
-            history.forEach(row => {
-                running += (row.in - row.out);
-                row.runningBalance = running;
-            });
-            const actualCurrentStock = running;
-
-            // 5. Apply Date Filters
-            const fromDateStr = document.getElementById('date-from').value;
-            const toDateStr = document.getElementById('date-to').value;
-            
+            history.forEach(row => { running += (row.in - row.out); row.runningBalance = running; });
             const fromDate = fromDateStr ? new Date(fromDateStr + 'T00:00:00') : null;
             const toDate = toDateStr ? new Date(toDateStr + 'T23:59:59.999') : null;
-
-            let filteredHistory = [];
-            let sumOpen = 0;
-            let sumIn = 0;
-            let sumOut = 0;
-
+            let filteredHistory = [], sumOpen = 0, sumIn = 0, sumOut = 0;
             history.forEach(row => {
                 const rowDate = new Date(row.date);
-                if (fromDate && rowDate < fromDate) {
-                    sumOpen += (row.in - row.out);
-                } else if ((!fromDate || rowDate >= fromDate) && (!toDate || rowDate <= toDate)) {
+                if (fromDate && rowDate < fromDate) sumOpen += (row.in - row.out);
+                else if ((!fromDate || rowDate >= fromDate) && (!toDate || rowDate <= toDate)) {
                     filteredHistory.push(row);
                     if (row.typeCode === 'in') sumIn += row.in;
                     else if (row.typeCode === 'out') sumOut += row.out;
                     else if (row.typeCode === 'open') sumOpen += row.in;
                 }
             });
+            renderItemLedgerTable(filteredHistory, activeUnits, sumOpen, sumIn, sumOut, running);
+        }
+
+        function renderItemLedgerTable(filteredHistory, activeUnits, sumOpen, sumIn, sumOut, actualCurrentStock) {
+            const tbody = document.getElementById('ledger-tbody');
 
             tbody.innerHTML = '';
             const totalCols = 5 + (activeUnits.length * 3);

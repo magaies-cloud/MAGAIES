@@ -151,10 +151,26 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $dt = $strOr($v['date'] ?? null, date('Y-m-d'));
             $tm = $strOr($v['time'] ?? null, '00:00');
             $desc = $strOr($v['notes'] ?? null, $v['description'] ?? null, $v['statement'] ?? null, 'سند قبض مفرد #' . $ref);
-            $from = $resolve($strOr($v['fromAccount'] ?? null, $v['fromAccountId'] ?? null, $v['customerId'] ?? null, $v['customerName'] ?? null));
-            $to = $resolve($strOr($v['toAccount'] ?? null, $v['toAccountId'] ?? null, 'safe-001'), 'safe-001');
+            $fromRaw = $strOr($v['fromAccount'] ?? null, $v['fromAccountId'] ?? null, $v['customerId'] ?? null, $v['customerName'] ?? null);
+            $toRaw = $strOr($v['toAccount'] ?? null, $v['toAccountId'] ?? null, 'safe-001');
+            $from = $resolve($fromRaw);
+            $to = $resolve($toRaw, 'safe-001');
             if ($from !== '') $post($from, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, 0, $amtSdg, $r);
-            if ($to !== '') $post($to, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $amtSdg, 0, $r);
+            $bts = is_array($v['bankTransfers'] ?? null) ? $v['bankTransfers'] : [];
+            if (($toRaw === 'bank-group' || $to === 'bank-group') && count($bts) > 0) {
+                $cashPart = $num($v['cashAmount'] ?? 0);
+                if ($cur === 'USD' && $cashPart > 0 && $cashPart <= 50000) $cashPart *= $r;
+                if ($cashPart > 0) $post($resolve($strOr($v['cashSafe'] ?? null, 'safe-001'), 'safe-001'), $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $cashPart, 0, $r);
+                foreach ($bts as $bt) {
+                    $ba = $num($bt['amountLocal'] ?? $bt['amount'] ?? 0);
+                    if ($cur === 'USD' && !isset($bt['amountLocal']) && $ba > 0 && $ba <= 50000) $ba *= $r;
+                    if ($ba <= 0) continue;
+                    $bAcc = $resolve($strOr($bt['toBankAccountId'] ?? null, $bt['bankAccountId'] ?? null, $bt['bankId'] ?? null, $bt['bankName'] ?? null, 'bank-001'), 'bank-001');
+                    if ($bAcc !== '' && $bAcc !== 'bank-group') $post($bAcc, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $ba, 0, $r);
+                }
+            } elseif ($to !== '' && $to !== 'bank-group') {
+                $post($to, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $amtSdg, 0, $r);
+            }
         }
 
         // 3. Single Payments (`single_payments`)
@@ -167,10 +183,26 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $dt = $strOr($v['date'] ?? null, date('Y-m-d'));
             $tm = $strOr($v['time'] ?? null, '00:00');
             $desc = $strOr($v['notes'] ?? null, $v['description'] ?? null, $v['toStatement'] ?? null, 'سند صرف مفرد #' . $ref);
-            $to = $resolve($strOr($v['toAccount'] ?? null, $v['toAccountId'] ?? null, $v['supplierId'] ?? null, $v['beneficiaryName'] ?? null));
-            $from = $resolve($strOr($v['fromAccount'] ?? null, $v['fromAccountId'] ?? null, 'safe-001'), 'safe-001');
-            if ($to !== '') $post($to, $dt, $tm, $ref, 'payment', 'سند صرف', $desc, $amtSdg, 0, $r);
-            if ($from !== '') $post($from, $dt, $tm, $ref, 'payment', 'سند صرف', $desc, 0, $amtSdg, $r);
+            $toRaw = $strOr($v['toAccount'] ?? null, $v['toAccountId'] ?? null, $v['supplierId'] ?? null, $v['beneficiaryName'] ?? null);
+            $fromRaw = $strOr($v['fromAccount'] ?? null, $v['fromAccountId'] ?? null, 'safe-001');
+            $to = $resolve($toRaw);
+            $from = $resolve($fromRaw, 'safe-001');
+            if ($to !== '' && $to !== 'bank-group') $post($to, $dt, $tm, $ref, 'payment', 'سند صرف', $desc, $amtSdg, 0, $r);
+            $bts = is_array($v['bankTransfers'] ?? null) ? $v['bankTransfers'] : [];
+            if (($fromRaw === 'bank-group' || $from === 'bank-group') && count($bts) > 0) {
+                $cashPart = $num($v['cashAmount'] ?? 0);
+                if ($cur === 'USD' && $cashPart > 0 && $cashPart <= 50000) $cashPart *= $r;
+                if ($cashPart > 0) $post($resolve($strOr($v['cashSafe'] ?? null, 'safe-001'), 'safe-001'), $dt, $tm, $ref, 'payment', 'سند صرف', $desc, 0, $cashPart, $r);
+                foreach ($bts as $bt) {
+                    $ba = $num($bt['amountLocal'] ?? $bt['amount'] ?? 0);
+                    if ($cur === 'USD' && !isset($bt['amountLocal']) && $ba > 0 && $ba <= 50000) $ba *= $r;
+                    if ($ba <= 0) continue;
+                    $bAcc = $resolve($strOr($bt['fromBankAccountId'] ?? null, $bt['bankAccountId'] ?? null, $bt['bankId'] ?? null, $bt['bankName'] ?? null, 'bank-001'), 'bank-001');
+                    if ($bAcc !== '' && $bAcc !== 'bank-group') $post($bAcc, $dt, $tm, $ref, 'payment', 'سند صرف', $desc, 0, $ba, $r);
+                }
+            } elseif ($from !== '' && $from !== 'bank-group') {
+                $post($from, $dt, $tm, $ref, 'payment', 'سند صرف', $desc, 0, $amtSdg, $r);
+            }
         }
 
         // 4. Grouped Receipts (`receipts` — handles BOTH single-line AND multi-item `items[]`)
@@ -237,7 +269,9 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
 
         // 6. Sales Invoices (`sales_invoices` + cash/bank/cheque settlements)
         foreach ($loadTable('sales_invoices') as $inv) {
-            if (!empty($inv['wasSplit'])) continue;
+            if (!empty($inv['wasSplit']) || !empty($inv['isSplitParent'])) continue;
+            $stLow = strtolower(trim((string)($inv['status'] ?? '')));
+            if (in_array($stLow, ['preliminary', 'draft', 'split', 'archived', 'cancelled'], true) || strtolower(trim((string)($inv['saleType'] ?? ''))) === 'preliminary') continue;
             $r = $effRate($inv, $num($inv['exchangeRate'] ?? 0));
             $cur = strtoupper((string)($inv['currency'] ?? 'SDG'));
             $totRaw = $num($inv['grandTotal'] ?? $inv['totalAmount'] ?? $inv['total'] ?? $inv['netTotal'] ?? 0);
@@ -249,18 +283,19 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $desc = $strOr($inv['notes'] ?? null, 'فاتورة مبيعات #' . $ref);
             if ($cust !== '') $post($cust, $dt, $tm, $ref, 'sale', 'فاتورة مبيعات', $desc, $totSdg, 0, $r);
 
-            $cashPaid = $num($inv['cashPaid'] ?? $inv['paidCash'] ?? $inv['paidAmount'] ?? 0);
+            $hasLinked = !empty($inv['linkedFinancialVoucherNo']);
+            $cashPaid = $hasLinked ? 0.0 : $num($inv['cashAmount'] ?? $inv['cashPaid'] ?? $inv['paidCash'] ?? $inv['paidAmount'] ?? 0);
             if ($cur === 'USD' && $cashPaid > 0 && $cashPaid <= 50000) $cashPaid *= $r;
             $pm = strtolower((string)($inv['paymentMethod'] ?? ''));
-            if ($cashPaid <= 0 && ($pm === 'cash' || $pm === 'نقدي') && empty($inv['bankTransfers']) && empty($inv['cheques'])) {
+            if (!$hasLinked && $cashPaid <= 0 && ($pm === 'cash' || $pm === 'نقدي') && empty($inv['bankTransfers']) && empty($inv['cheques'])) {
                 $cashPaid = $totSdg;
             }
             if ($cashPaid > 0) {
-                $payAcc = $resolve($strOr($inv['paymentAccountId'] ?? null, $inv['safeId'] ?? null, 'safe-001'), 'safe-001');
+                $payAcc = $resolve($strOr($inv['cashSafe'] ?? null, $inv['paymentAccountId'] ?? null, $inv['safeId'] ?? null, 'safe-001'), 'safe-001');
                 if ($cust !== '') $post($cust, $dt, $tm, $ref, 'sale_pay', 'سداد نقدي مبيعات', 'تحصيل فاتورة #' . $ref, 0, $cashPaid, $r);
                 $post($payAcc, $dt, $tm, $ref, 'sale_pay', 'سداد نقدي مبيعات', 'تحصيل فاتورة #' . $ref, $cashPaid, 0, $r);
             }
-            if (!empty($inv['bankTransfers']) && is_array($inv['bankTransfers'])) {
+            if (!$hasLinked && !empty($inv['bankTransfers']) && is_array($inv['bankTransfers'])) {
                 foreach ($inv['bankTransfers'] as $bt) {
                     $ba = $num($bt['amount'] ?? $bt['amountLocal'] ?? 0);
                     if ($cur === 'USD' && $ba > 0 && $ba <= 50000) $ba *= $r;
@@ -275,6 +310,8 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
         // 7. Purchase Invoices (`purchase_invoices` + cash/bank settlements)
         foreach ($loadTable('purchase_invoices') as $inv) {
             if (!empty($inv['isGRN']) || ($inv['type'] ?? '') === 'purchase_receipt' || strpos((string)($inv['invoiceNo'] ?? ''), 'REC-') === 0) continue;
+            $stLowP = strtolower(trim((string)($inv['status'] ?? '')));
+            if (in_array($stLowP, ['preliminary', 'draft', 'split', 'archived', 'cancelled'], true)) continue;
             $r = $effRate($inv, $num($inv['exchangeRate'] ?? 0));
             $cur = strtoupper((string)($inv['currency'] ?? 'SDG'));
             $totRaw = $num($inv['grandTotal'] ?? $inv['totalAmount'] ?? $inv['total'] ?? $inv['netTotal'] ?? 0);
@@ -286,18 +323,19 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $desc = $strOr($inv['notes'] ?? null, 'فاتورة مشتريات #' . $ref);
             if ($supp !== '') $post($supp, $dt, $tm, $ref, 'purchase', 'فاتورة مشتريات', $desc, 0, $totSdg, $r);
 
-            $cashPaid = $num($inv['cashPaid'] ?? $inv['paidCash'] ?? $inv['paidAmount'] ?? 0);
+            $hasLinkedP = !empty($inv['linkedFinancialVoucherNo']);
+            $cashPaid = $hasLinkedP ? 0.0 : $num($inv['cashAmount'] ?? $inv['cashPaid'] ?? $inv['paidCash'] ?? $inv['paidAmount'] ?? 0);
             if ($cur === 'USD' && $cashPaid > 0 && $cashPaid <= 50000) $cashPaid *= $r;
             $pm = strtolower((string)($inv['paymentMethod'] ?? ''));
-            if ($cashPaid <= 0 && ($pm === 'cash' || $pm === 'نقدي') && empty($inv['bankTransfers']) && empty($inv['cheques'])) {
+            if (!$hasLinkedP && $cashPaid <= 0 && ($pm === 'cash' || $pm === 'نقدي') && empty($inv['bankTransfers']) && empty($inv['cheques'])) {
                 $cashPaid = $totSdg;
             }
             if ($cashPaid > 0) {
-                $payAcc = $resolve($strOr($inv['paymentAccountId'] ?? null, $inv['safeId'] ?? null, 'safe-001'), 'safe-001');
+                $payAcc = $resolve($strOr($inv['cashSafe'] ?? null, $inv['paymentAccountId'] ?? null, $inv['safeId'] ?? null, 'safe-001'), 'safe-001');
                 if ($supp !== '') $post($supp, $dt, $tm, $ref, 'pur_pay', 'سداد نقدي مشتريات', 'سداد فاتورة #' . $ref, $cashPaid, 0, $r);
                 $post($payAcc, $dt, $tm, $ref, 'pur_pay', 'سداد نقدي مشتريات', 'سداد فاتورة #' . $ref, 0, $cashPaid, $r);
             }
-            if (!empty($inv['bankTransfers']) && is_array($inv['bankTransfers'])) {
+            if (!$hasLinkedP && !empty($inv['bankTransfers']) && is_array($inv['bankTransfers'])) {
                 foreach ($inv['bankTransfers'] as $bt) {
                     $ba = $num($bt['amount'] ?? $bt['amountLocal'] ?? 0);
                     if ($cur === 'USD' && $ba > 0 && $ba <= 50000) $ba *= $r;

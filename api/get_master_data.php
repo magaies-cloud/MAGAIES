@@ -284,17 +284,28 @@ try {
         $response['whatsapp_statement_policy'] = $defaultPolicy;
     }
 
-    // 7. Banks
+    // 7. Banks (Strictly user-created company bank cards only — exclude legacy auto-seeded demo BNK-01..06 / 1234567..6789012)
     $stmtBanks = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
     $stmtBanks->execute([$tenant_id]);
     $banks = [];
+    $fakeSeedAccs = ['1234567', '2345678', '3456789', '4567890', '5678901', '6789012'];
     while ($row = $stmtBanks->fetch(PDO::FETCH_ASSOC)) {
         if (!empty($row['data'])) {
             $d = json_decode($row['data'], true);
-            if ($d && empty($d['deleted'])) $banks[] = $d;
+            if ($d && empty($d['deleted'])) {
+                $bid = (string)($d['id'] ?? '');
+                $bAccNo = (string)($d['accountNumber'] ?? '');
+                if (preg_match('/^bank-00[1-6]$/i', $bid) && in_array($bAccNo, $fakeSeedAccs, true)) continue;
+                $banks[] = $d;
+            }
         }
     }
     $response['banks'] = $banks;
+    $sudanDirFile = __DIR__ . '/../includes/sudan-banks-directory.php';
+    if (file_exists($sudanDirFile)) {
+        require_once $sudanDirFile;
+        $response['sudan_banks_directory'] = getSudanBanksDirectoryFromDB($pdo);
+    }
 
     // 8. Safes
     $stmtSafes = $pdo->prepare("SELECT data FROM safes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");

@@ -136,6 +136,9 @@ try {
         throw new Exception("Database connection unavailable");
     }
     ensureSyncInfrastructure($pdo);
+    require_once __DIR__ . '/erp_governance_lib.php';
+    try { ensureGovernanceTables($pdo); } catch (Throwable $eGt) {}
+    erpGovEnsureAuditImmutability($pdo);
 
     $method = $_SERVER['REQUEST_METHOD'];
     $action = $_GET['action'] ?? ($method === 'POST' ? 'push' : 'pull');
@@ -189,6 +192,7 @@ try {
 
         $pdo->beginTransaction();
         $results = [];
+        $governanceBlocked = [];
 
         // In-memory batch sequence counters ensuring strictly unique, incrementing numbers
         static $lastAssignedReceiptSeq = 0;
@@ -289,6 +293,23 @@ try {
                     (isset($payloadObj['type']) && strpos(strtolower($payloadObj['type']), 'audit') !== false) ||
                     (isset($payloadObj['auditNo']) && strpos($payloadObj['auditNo'], 'AUD-') === 0)
                 );
+
+                // Server-side document governance gate for edit/delete of existing governed documents (skip only the offending record)
+                $govTable = $isReceipt ? 'single_receipts' : ($isPayment ? 'single_payments' : ($isSale ? 'sales_invoices' : ($isPurchase ? 'purchase_invoices' : null)));
+                if ($govTable && ($operation === 'DELETE' || $operation === 'UPDATE')) {
+                    $govKey = ($isReceipt || $isPayment) ? 'voucherNo' : 'invoiceNo';
+                    $stGovOld = $pdo->prepare("SELECT data FROM `$govTable` WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.$govKey')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stGovOld->execute([$tenantId, $recordId, $recordId]);
+                    $govOldRaw = $stGovOld->fetchColumn();
+                    if ($govOldRaw !== false) {
+                        $gQ = erpGovernDocWrite($pdo, (int)$tenantId, $govTable, json_decode((string)$govOldRaw, true) ?: null, $operation === 'DELETE' ? null : $payloadObj, (string)$recordId);
+                        if (empty($gQ['ok'])) {
+                            $governanceBlocked[] = ['queue_id' => $id, 'table' => $govTable, 'record_id' => $recordId, 'kind' => $gQ['kind'], 'error' => $gQ['reason']];
+                            $results[] = ['queue_id' => $id, 'id' => $id, 'entity' => $entityName, 'record_id' => $recordId, 'status' => 'BLOCKED', 'error' => $gQ['reason'], 'synced_at' => date('c')];
+                            continue;
+                        }
+                    }
+                }
 
                 if ($operation === 'DELETE') {
                     try {
@@ -533,7 +554,8 @@ try {
             'branch_id' => $branchId,
             'batch_id' => 'BATCH-' . date('Ymd') . '-' . strtoupper(substr(uniqid(), -6)),
             'processed_count' => count($results),
-            'failed_count' => 0,
+            'failed_count' => count($governanceBlocked),
+            'governance_blocked' => $governanceBlocked,
             'results' => $results,
             'server_time' => date('c')
         ], JSON_UNESCAPED_UNICODE);

@@ -8,20 +8,27 @@ html:not(#z1):not(#z2):not(#z3) body #pay-cash-section,
 html:not(#z1):not(#z2):not(#z3) body #transfers-container .transfer-row,
 html:not(#z1):not(#z2):not(#z3) body #cheques-container .cheque-row { height: auto !important; min-height: fit-content !important; overflow: visible !important; }
 
-/* 1. الوضع الطبيعي خارج التركيز: خط أكبر بدرجة واضحة (1.56rem) وارتفاع متناسق (48px) في الكاش والبنك والشيك */
+/* 1. الوضع الطبيعي خارج التركيز: ارتفاع ثابت 50px + تباعد واضح بين العناوين والمدخلات لمنع أي تداخل */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):not(:focus) {
-  font-size: var(--dyn-fit-fs, 1.56rem) !important; font-weight: 900 !important; height: 48px !important; min-height: 48px !important; max-height: 50px !important; line-height: 1.2 !important; padding: 0 8px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; text-align: center !important; font-variant-numeric: tabular-nums !important; transition: font-size .14s ease, height .14s ease, width .14s ease, box-shadow .14s ease !important;
+  font-size: var(--dyn-fit-fs, 1.50rem) !important; font-weight: 900 !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.15 !important; padding: 0 8px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; text-align: center !important; font-variant-numeric: tabular-nums !important; transform: none !important; transition: font-size .14s ease, box-shadow .14s ease, border-color .14s ease !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,input.bt-note-input,select.ch-bank-select,input.ch-date-input) {
-  height: 48px !important; min-height: 48px !important; max-height: 50px !important;
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select) {
+  height: 50px !important; min-height: 50px !important; max-height: 50px !important; font-size: 0.84rem !important; font-weight: 800 !important; box-sizing: border-box !important; transform: none !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select):is(:focus,:hover) {
+  transform: none !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(input.bt-note-input,input.ch-date-input) {
+  height: 36px !important; min-height: 36px !important; max-height: 38px !important; font-size: 0.82rem !important; box-sizing: border-box !important; transform: none !important;
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-section #pay-credit-amount:not(:focus) { width: 180px !important; max-width: 215px !important; flex: 0 1 180px !important; }
 
-/* 2. أثناء الكتابة (التركيز): خط أكبر بدرجة (2.22rem) وارتفاع متزن (56px) موحد للكاش والبنك والشيك */
+/* 2. أثناء الكتابة (التركيز): ارتفاع ثابت 50px بدون قفز للأعلى وبدون transform مع خط واضح (2.05rem) */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):focus {
-  font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; min-height: 56px !important; max-height: 58px !important; line-height: 1.2 !important; letter-spacing: .3px !important; position: relative !important; z-index: 12 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 10px !important; box-sizing: border-box !important; caret-color: #fde047 !important;
+  font-size: var(--dyn-fit-focus-fs, 2.05rem) !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.1 !important; letter-spacing: .2px !important; position: relative !important; z-index: 6 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 10px !important; box-sizing: border-box !important; transform: none !important; box-shadow: 0 0 0 2px rgba(245,158,11,0.55) !important; caret-color: #fde047 !important;
 }
-html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input):focus { caret-color: #1d4ed8 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #payment-panel :is(input,select):is(:focus,:hover) { transform: none !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input):focus { caret-color: #1d4ed8 !important; box-shadow: 0 0 0 2px rgba(217,119,6,0.55), 0 0 0 1000px #ffffff inset !important; }
 
 /* 3. ألوان المبالغ والأرقام الموحدة */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount),
@@ -30,33 +37,169 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input),
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):focus { color: var(--pay-no-clr, #22d3ee) !important; -webkit-text-fill-color: var(--pay-no-clr, #22d3ee) !important; font-weight: 900 !important; }
 
-/* 4. التمدد الموحد 100% (بأعلى أولوية تتفوق على purchase-s4.css) لخانات المبلغ والرقم في الكاش والبنك والشيك */
+/* 4. التمدد الموحد والمرن 100% + تباعد واضح بين العناوين والمدخلات وبين الصفوف المتعددة للتحويلات والشيكات */
 html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-credit-section:has(#pay-credit-amount:focus) #pay-credit-amount { flex: 0 1 var(--dyn-box-w, 250px) !important; width: var(--dyn-box-w, 250px) !important; max-width: 36% !important; }
 
-html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section .payment-row-item,
-html:not(#z1):not(#z2):not(#z3):not(#z4) body #bank-transfers-list .payment-row-item,
-html:not(#z1):not(#z2):not(#z3):not(#z4) body #cheques-list .payment-row-item {
-  display: grid !important; grid-template-columns: 78px 21% 18% 19% minmax(0, 1fr) 28px !important; align-items: center !important; gap: 8px !important; width: 100% !important; transition: grid-template-columns .15s ease !important;
+/* مسافة مريحة بين العناوين والمربعات في الكاش والتحويل والشيك + تباين واضح في السمة الفاتحة */
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#pay-bank-section,#pay-cheque-section) {
+  padding: 12px 14px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#bank-transfers-list,#cheques-list) .payment-row-headers {
+  margin-bottom: 12px !important; padding: 0 4px 7px !important; line-height: 1.4 !important; border-bottom: 1px solid rgba(148,163,184,0.22) !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#bank-transfers-list,#cheques-list) .payment-row-headers {
+  border-bottom-color: rgba(15,23,42,0.14) !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#bank-transfers-list,#cheques-list) .payment-row-headers > div,
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#cheques-list) .pay-sub-lbl {
+  color: #0f172a !important; font-weight: 900 !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#cheques-list) {
+  display: flex !important; flex-direction: column !important; gap: 0 !important; max-height: none !important; overflow: visible !important;
 }
 
-/* توسع موحد متطابق لخانة المبلغ: كاش + تحويلة بنكية + شيك */
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-item:has(#pay-cash-amount:focus),
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-item:has(.bt-amount-input:focus),
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-item:has(.ch-amount-input:focus) {
-  grid-template-columns: 74px minmax(var(--dyn-box-w, 215px), 2.15fr) minmax(92px, 0.9fr) minmax(92px, 0.9fr) minmax(105px, 1.1fr) 28px !important;
+/* كاش: 4 أعمدة متوازنة ومقسمة تلقائياً (المبلغ | الخزنة | المرجع | الملحوظة) بدون قفز أو تداخل */
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section { gap: 0 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section:not(.scp-cash-3col) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section:not(.scp-cash-3col) .payment-row-item {
+  display: grid !important; grid-template-columns: 1.25fr 1.3fr 1.1fr 1.15fr !important; align-items: center !important; gap: 10px !important; width: 100% !important; transition: grid-template-columns .15s ease !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section.scp-cash-3col .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section.scp-cash-3col .payment-row-item {
+  display: grid !important; grid-template-columns: 1.15fr 1fr 1.85fr !important; align-items: center !important; gap: 10px !important; width: 100% !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col):has(#pay-cash-amount:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col) .payment-row-item:has(#pay-cash-amount:focus) {
+  grid-template-columns: minmax(var(--dyn-box-w, 210px), 1.65fr) 1.15fr 0.95fr 1.05fr !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col):has(#pay-cash-ref:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col) .payment-row-item:has(#pay-cash-ref:focus) {
+  grid-template-columns: 1.05fr 1.15fr minmax(var(--dyn-box-w, 210px), 1.65fr) 1.05fr !important;
 }
 
-/* توسع موحد متطابق لخانة الرقم (مرجع الكاش + رقم التحويلة البنكية + رقم الشيك) */
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-item:has(#pay-cash-ref:focus),
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-item:has(.bt-ref-input:focus),
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-item:has(.bt-no-input:focus),
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-item:has(.ch-no-input:focus) {
-  grid-template-columns: 74px minmax(92px, 0.9fr) minmax(92px, 0.9fr) minmax(var(--dyn-box-w, 220px), 2.2fr) minmax(105px, 1.1fr) 28px !important;
+/* التحويل البنكي والشيك: حاوية رأسية نظيفة مع خط فاصل خفيف بين كل تحويلة أو شيك والآخر بدون تداخل */
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#transfers-container) .payment-row-item,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#cheques-list,#cheques-container) .payment-row-item {
+  display: flex !important; flex-direction: column !important; gap: 9px !important; width: 100% !important; align-items: stretch !important; padding: 2px 0 8px !important; border: none !important; background: transparent !important; margin: 0 !important;
 }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#transfers-container) .payment-row-item + .payment-row-item,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#cheques-list,#cheques-container) .payment-row-item + .payment-row-item {
+  border-top: 1px solid rgba(148,163,184,0.32) !important; padding-top: 14px !important; margin-top: 6px !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#transfers-container) .payment-row-item + .payment-row-item,
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#cheques-list,#cheques-container) .payment-row-item + .payment-row-item {
+  border-top: 1px solid rgba(15,23,42,0.18) !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container) .pay-top-grid {
+  display: grid !important; grid-template-columns: 1.1fr 1.1fr 1.25fr 1.2fr 30px !important; align-items: center !important; gap: 10px !important; width: 100% !important; transition: grid-template-columns .15s ease !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#transfers-container,#cheques-container)[data-bank-cols="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#transfers-container,#cheques-container)[data-bank-cols="1"] .pay-top-grid {
+  grid-template-columns: 1.2fr 1.2fr 1.45fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#transfers-container,#cheques-container)[data-bank-cols="0"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#transfers-container,#cheques-container)[data-bank-cols="0"] .pay-top-grid {
+  grid-template-columns: 1.35fr 1.35fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list:has(.bt-amount-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .pay-top-grid:has(.bt-amount-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list:has(.ch-amount-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .pay-top-grid:has(.ch-amount-input:focus) {
+  grid-template-columns: minmax(var(--dyn-box-w, 200px), 1.55fr) 1fr 1.15fr 1.1fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list:has(.bt-ref-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list:has(.bt-no-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .pay-top-grid:has(.bt-ref-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .pay-top-grid:has(.bt-no-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list:has(.ch-no-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .pay-top-grid:has(.ch-no-input:focus) {
+  grid-template-columns: 1fr minmax(var(--dyn-box-w, 200px), 1.55fr) 1.15fr 1.1fr 30px !important;
+}
+
+/* 5. تمييز لوني كامل وموحد لكل وسيلة دفع (العناوين + الإطار + الخطوط الفاصلة + إنارة الحواف عند التركيز والتمرير) */
+/* 5A. الكاش (أخضر زمردي) */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section { border: 2px solid #10b981 !important; box-shadow: 0 4px 14px rgba(16,185,129,0.18) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-headers { border-bottom: 1.5px solid rgba(16,185,129,0.45) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-headers > div { color: #34d399 !important; -webkit-text-fill-color: #34d399 !important; font-weight: 900 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section { border: 2px solid #059669 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-headers { border-bottom-color: rgba(5,150,105,0.42) !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section .payment-row-headers > div { color: #047857 !important; -webkit-text-fill-color: #047857 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section :is(input,select) { border: 1.8px solid rgba(16,185,129,0.58) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #10b981 !important; border-color: #10b981 !important; box-shadow: 0 0 0 3px rgba(16,185,129,0.42), 0 0 14px rgba(16,185,129,0.34) !important; -webkit-box-shadow: 0 0 0 3px rgba(16,185,129,0.42), 0 0 14px rgba(16,185,129,0.34) !important; caret-color: #34d399 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #059669 !important; border-color: #059669 !important; box-shadow: 0 0 0 3px rgba(16,185,129,0.36), 0 0 12px rgba(5,150,105,0.28), 0 0 0 1000px #ffffff inset !important; -webkit-box-shadow: 0 0 0 3px rgba(16,185,129,0.36), 0 0 12px rgba(5,150,105,0.28), 0 0 0 1000px #ffffff inset !important; caret-color: #047857 !important; }
+
+/* 5B. التحويل البنكي (أزرق سماوي) */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-bank-section { border: 2px solid #06b6d4 !important; box-shadow: 0 4px 14px rgba(6,182,212,0.18) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-headers { border-bottom: 1.5px solid rgba(6,182,212,0.45) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-headers > div,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .pay-sub-lbl { color: #38bdf8 !important; -webkit-text-fill-color: #38bdf8 !important; font-weight: 900 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-item + .payment-row-item { border-top: 1px solid rgba(6,182,212,0.42) !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-bank-section { border: 2px solid #0284c7 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-headers { border-bottom-color: rgba(2,132,199,0.42) !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-headers > div,
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .pay-sub-lbl { color: #0369a1 !important; -webkit-text-fill-color: #0369a1 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #bank-transfers-list .payment-row-item + .payment-row-item { border-top: 1px solid rgba(2,132,199,0.32) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-bank-section :is(input,select) { border: 1.8px solid rgba(6,182,212,0.58) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-bank-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #06b6d4 !important; border-color: #06b6d4 !important; box-shadow: 0 0 0 3px rgba(6,182,212,0.42), 0 0 14px rgba(56,189,248,0.34) !important; -webkit-box-shadow: 0 0 0 3px rgba(6,182,212,0.42), 0 0 14px rgba(56,189,248,0.34) !important; caret-color: #38bdf8 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-bank-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #0284c7 !important; border-color: #0284c7 !important; box-shadow: 0 0 0 3px rgba(2,132,199,0.36), 0 0 12px rgba(2,132,199,0.28), 0 0 0 1000px #ffffff inset !important; -webkit-box-shadow: 0 0 0 3px rgba(2,132,199,0.36), 0 0 12px rgba(2,132,199,0.28), 0 0 0 1000px #ffffff inset !important; caret-color: #0369a1 !important; }
+
+/* 5C. الشيكات (بنفسجي ملكي) */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cheque-section { border: 2px solid #a855f7 !important; box-shadow: 0 4px 14px rgba(168,85,247,0.18) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-headers { border-bottom: 1.5px solid rgba(168,85,247,0.45) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-headers > div,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .pay-sub-lbl { color: #c084fc !important; -webkit-text-fill-color: #c084fc !important; font-weight: 900 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-item + .payment-row-item { border-top: 1px solid rgba(168,85,247,0.42) !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cheque-section { border: 2px solid #7c3aed !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-headers { border-bottom-color: rgba(124,58,237,0.42) !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-headers > div,
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .pay-sub-lbl { color: #6d28d9 !important; -webkit-text-fill-color: #6d28d9 !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #cheques-list .payment-row-item + .payment-row-item { border-top: 1px solid rgba(124,58,237,0.32) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cheque-section :is(input,select) { border: 1.8px solid rgba(168,85,247,0.58) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cheque-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #a855f7 !important; border-color: #a855f7 !important; box-shadow: 0 0 0 3px rgba(168,85,247,0.42), 0 0 14px rgba(192,132,252,0.34) !important; -webkit-box-shadow: 0 0 0 3px rgba(168,85,247,0.42), 0 0 14px rgba(192,132,252,0.34) !important; caret-color: #c084fc !important; }
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cheque-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #7c3aed !important; border-color: #7c3aed !important; box-shadow: 0 0 0 3px rgba(124,58,237,0.36), 0 0 12px rgba(124,58,237,0.28), 0 0 0 1000px #ffffff inset !important; -webkit-box-shadow: 0 0 0 3px rgba(124,58,237,0.36), 0 0 12px rgba(124,58,237,0.28), 0 0 0 1000px #ffffff inset !important; caret-color: #6d28d9 !important; }
+
+/* 5D. الآجل (عنبري ذهبي) + تصغير وتوضيح خط تاريخ الاستحقاق لكي يظهر التاريخ كاملاً بوضوح */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-section { border: 2px solid #d97706 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-section :is(input,select):is(:focus,:hover) { border: 2.2px solid #f59e0b !important; border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245,158,11,0.42), 0 0 14px rgba(245,158,11,0.32) !important; -webkit-box-shadow: 0 0 0 3px rgba(245,158,11,0.42), 0 0 14px rgba(245,158,11,0.32) !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-due-date,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-due-date:focus { font-size: 0.9rem !important; font-weight: 800 !important; height: 44px !important; min-height: 44px !important; max-height: 44px !important; width: 168px !important; min-width: 162px !important; max-width: 185px !important; padding: 0 8px !important; letter-spacing: 0 !important; text-align: center !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-due-date::-webkit-datetime-edit,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-due-date::-webkit-datetime-edit-fields-wrapper { font-size: 0.9rem !important; font-weight: 800 !important; padding: 0 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-due-group .pay-due-lbl-txt { font-size: 0.84rem !important; font-weight: 900 !important; }
 
 /* الحركات المالية المفردة والمجمعة بنفس التناسب الموحد */
-html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container .transfer-row,#cheques-container .cheque-row,.bank-row,.cheque-rows-container .cheque-row):has(:focus) > div:has(:focus) { flex: 2.2 1 var(--dyn-box-w, 220px) !important; max-width: 38% !important; }
-html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container .transfer-row,#cheques-container .cheque-row,.bank-row,.cheque-rows-container .cheque-row):has(:focus) > div:not(:has(:focus)):not(:last-child) { flex: 0.9 1 85px !important; min-width: 75px !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(.bank-row,.cheque-rows-container .cheque-row):has(:focus) > div:has(:focus) { flex: 2.2 1 var(--dyn-box-w, 220px) !important; max-width: 38% !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(.bank-row,.cheque-rows-container .cheque-row):has(:focus) > div:not(:has(:focus)):not(:last-child) { flex: 0.9 1 85px !important; min-width: 75px !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) { display: flex !important; flex-direction: column !important; gap: 0 !important; width: 100% !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) .pay-top-grid > *,
 html:not(#z1):not(#z2):not(#z3):not(#z4) body #pay-cash-section .payment-row-item > *,
-html:not(#z1):not(#z2):not(#z3):not(#z4) body #bank-transfers-list .payment-row-item > *,
-html:not(#z1):not(#z2):not(#z3):not(#z4) body #cheques-list .payment-row-item > * { min-width: 0 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #bank-transfers-list .pay-top-grid > *,
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #cheques-list .pay-top-grid > * { min-width: 0 !important; }
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel select {
+  appearance: auto !important; border-radius: 8px !important; font-family: 'Cairo','Tajawal',sans-serif !important; font-size: 0.84rem !important; font-weight: 900 !important; height: 48px !important; padding: 0 8px !important; cursor: pointer !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel select {
+  background: #ffffff !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) :is(#pay-credit-section,#pay-cash-section,#pay-bank-section,#pay-cheque-section) {
+  background-image: linear-gradient(115deg, transparent 28%, rgba(255,255,255,0.75) 48%, rgba(255,255,255,0.92) 50%, transparent 68%), linear-gradient(135deg, var(--lt-sub-1, #fffefb) 0%, var(--lt-sub-2, #f6ecda) 55%, var(--lt-th-1, #f5ead4) 100%) !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):not(:focus) {
+  font-size: var(--dyn-fit-fs, 1.56rem) !important; font-weight: 900 !important; height: 48px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):not(:focus) {
+  font-size: var(--dyn-fit-fs, 1.38rem) !important; font-weight: 900 !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
+  font-size: var(--dyn-fit-focus-fs, 1.88rem) !important; font-weight: 900 !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#amount-local,#amount-foreign) {
+  font-size: var(--dyn-fit-fs, 1.55rem) !important;
+}
+html:root:not(.light-theme):not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
+  font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; background: #091a33 !important; color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; border: 3px solid #facc15 !important;
+}
+html:root.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
+  font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; background: #fef9c3 !important; color: #1d4ed8 !important; -webkit-text-fill-color: #1d4ed8 !important; border: 3px solid #1d4ed8 !important; box-shadow: 0 0 0 4px rgba(29,78,216,0.3), 0 0 0 1000px #fef9c3 inset !important;
+}

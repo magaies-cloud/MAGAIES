@@ -1460,6 +1460,9 @@ document.addEventListener('DOMContentLoaded', function() {
 (function(){
     var guideLoaded = false, guideLoading = false, guideQueue = [], guideVer = "<?php echo file_exists(__DIR__ . '/../js/magaies-smart-guide.js') ? filemtime(__DIR__ . '/../js/magaies-smart-guide.js') : '2027'; ?>";
     window.loadMagaiesSmartGuide = function(cb) {
+        if (window.MagaiesLazy && typeof window.MagaiesLazy.ensureSmartGuide === 'function') {
+            return window.MagaiesLazy.ensureSmartGuide().then(function(){ if (cb) cb(); }).catch(function(){});
+        }
         if (guideLoaded && (window.openSmartGuide || window.showUnifiedDoubleRightClickCard)) { if (cb) cb(); return; }
         if (cb) guideQueue.push(cb);
         if (guideLoading) return;
@@ -1484,6 +1487,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <script src="js/featherweight-ram-cache-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/featherweight-ram-cache-2027.js') ? filemtime(__DIR__ . '/../js/featherweight-ram-cache-2027.js') : '2027'; ?>" defer></script>
 <script src="js/lazy-on-demand-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/lazy-on-demand-2027.js') ? filemtime(__DIR__ . '/../js/lazy-on-demand-2027.js') : '2027'; ?>" defer></script>
+<script src="js/lazy-assets-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/lazy-assets-2027.js') ? filemtime(__DIR__ . '/../js/lazy-assets-2027.js') : '2027'; ?>" defer></script>
 <script src="js/magaiees-royal-buttons.js?v=<?php echo file_exists(__DIR__ . '/../js/magaiees-royal-buttons.js') ? filemtime(__DIR__ . '/../js/magaiees-royal-buttons.js') : time(); ?>" defer></script>
 <script src="js/auto-header-scroll.js?v=<?php echo file_exists(__DIR__ . '/../js/auto-header-scroll.js') ? filemtime(__DIR__ . '/../js/auto-header-scroll.js') : time(); ?>" defer></script>
 <!-- STRICT 2G LAZY RULE: live-tasks-board & guardian-vault load ONLY when clicked via lazy-on-demand-2027.js -->
@@ -1999,8 +2003,8 @@ try {
                     sovStyle.textContent =
                         ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: var(--magaies-100w-px, 100%); --erp-ergo-max-w: var(--magaies-100w-px, 100%); --erp-ergo-wide-w: var(--magaies-100w-px, 100%); --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
                         '#dash-fc1-smart-ai-command-bar, #curtain-drawer, #desktop-sync-shield-btn, #header-mobile-quick-btn, #magaiees-top-mobile-btn, .msg-quartet-shield, .msg-quartet-mobile { display: none !important; }\n' +
-                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: auto !important; }\n' +
-                        'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: visible !important; }\n' +
+                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: clip !important; overflow-y: auto !important; height: auto !important; }\n' +
+                        'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: visible !important; overflow-y: visible !important; overscroll-behavior-y: auto !important; }\n' +
                         'html.has-sidebar body:not(.no-sidebar), body.has-sidebar:not(.no-sidebar), html.has-sidebar body.sidebar-open:not(.no-sidebar), body.has-sidebar.sidebar-open:not(.no-sidebar) { margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; margin-inline-start: var(--sb-collapsed, 62px) !important; margin-inline-end: 0 !important; padding-inline: 0 !important; width: auto !important; min-width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: none !important; transition: none !important; }\n' +
                         rootSel + ' { box-sizing: border-box !important; width: var(--magaies-100w-px, 100%) !important; min-width: var(--magaies-100w-px, 0) !important; max-width: var(--magaies-100w-px, 100%) !important; margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important; padding-left: 0 !important; padding-right: 0 !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
                         'html[data-ergo-resolved="desktop_comfort"] #purchase-editor-view, html[data-ergo-resolved="portrait_tall"] #purchase-editor-view { min-height: calc(100dvh - 38px) !important; height: auto !important; }\n' +
@@ -2165,8 +2169,14 @@ try {
                     }
                     var lastShownPct = calcZoomPct();
                     window.addEventListener('wheel', function(e) {
-                        if (!e.ctrlKey) return;
-                        setTimeout(function() { var p = calcZoomPct(); lastShownPct = p; showZoomHud(p); }, 45);
+                        if (e.ctrlKey) {
+                            setTimeout(function() { var p = calcZoomPct(); lastShownPct = p; showZoomHud(p); }, 45);
+                            return;
+                        }
+                        var ae = document.activeElement;
+                        if (ae && ae.tagName === 'INPUT' && ae.type === 'number') {
+                            try { ae.blur(); } catch (_) {}
+                        }
                     }, { passive: true });
                     window.addEventListener('keydown', function(e) {
                         if (e.ctrlKey && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_' || e.key === '0')) {

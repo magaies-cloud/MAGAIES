@@ -49,6 +49,7 @@ uploads/
 .wwebjs_auth/
 .wwebjs_cache/
 scripts/
+tools/
 temp*.js
 
 # ── Temporary / Debug Files ─────────────────────────

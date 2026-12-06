@@ -1847,7 +1847,9 @@
 
 
 
-        window.openGridSettingsModal = function() {
+        window.openGridSettingsModal = function(targetColId) {
+        const ctxMenu = document.getElementById('col-context-menu');
+        if (ctxMenu) ctxMenu.style.display = 'none';
         if (!window.CurrentGridConfig || !Array.isArray(window.CurrentGridConfig.columns) || !window.CurrentGridConfig.columns.length) {
             window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
         }
@@ -1860,7 +1862,9 @@
             if(document.getElementById('grid-setting-align')) document.getElementById('grid-setting-align').value = tempGridConfig.align || 'center';
             if(document.getElementById('grid-setting-decimals')) document.getElementById('grid-setting-decimals').value = tempGridConfig.decimalPlaces !== undefined ? tempGridConfig.decimalPlaces : 2;
             if(document.getElementById('grid-setting-thousand-sep')) document.getElementById('grid-setting-thousand-sep').value = tempGridConfig.thousandSep || ',';
-            selectedColIndex = 0;
+            const pickId = targetColId || window._lastRightClickedColId || '';
+            const foundIdx = pickId ? tempGridConfig.columns.findIndex(c => String(c.id) === String(pickId)) : -1;
+            selectedColIndex = foundIdx >= 0 ? foundIdx : 0;
             if (typeof renderModalColumnsList === 'function') renderModalColumnsList();
             if (typeof populateSelectedColPanel === 'function') populateSelectedColPanel();
         } catch (_mErr) { console.warn('Sales grid modal warn:', _mErr); }
@@ -1870,8 +1874,8 @@
             mEl.classList.add('active', 'visible');
             mEl.style.setProperty('display', 'flex', 'important');
             mEl.style.setProperty('justify-content', 'flex-end', 'important');
-            mEl.style.setProperty('align-items', 'flex-start', 'important');
-            mEl.style.setProperty('padding', '12px', 'important');
+            mEl.style.setProperty('align-items', 'flex-end', 'important');
+            mEl.style.setProperty('padding', '10px 14px', 'important');
             mEl.style.setProperty('background', 'transparent', 'important');
             mEl.style.setProperty('opacity', '1', 'important');
             mEl.style.setProperty('visibility', 'visible', 'important');
@@ -1880,11 +1884,37 @@
             const panel = mEl.querySelector('.glass-panel');
             if (panel) {
                 panel.style.setProperty('pointer-events', 'auto', 'important');
-                panel.style.setProperty('width', 'min(470px, 95vw)', 'important');
-                panel.style.setProperty('max-width', '470px', 'important');
-                panel.style.setProperty('max-height', 'calc(100vh - 24px)', 'important');
-                panel.style.setProperty('padding', '14px', 'important');
-                panel.style.setProperty('box-shadow', '0 18px 50px rgba(0,0,0,0.45)', 'important');
+                panel.style.setProperty('width', 'min(365px, 92vw)', 'important');
+                panel.style.setProperty('max-width', '92vw', 'important');
+                panel.style.setProperty('max-height', '72vh', 'important');
+                panel.style.setProperty('padding', '12px', 'important');
+                panel.style.setProperty('resize', 'both', 'important');
+                panel.style.setProperty('overflow', 'auto', 'important');
+                panel.style.setProperty('box-shadow', '0 16px 45px rgba(0,0,0,0.52)', 'important');
+                const hdr = panel.firstElementChild;
+                if (hdr && !hdr._dragBound) {
+                    hdr._dragBound = true;
+                    hdr.style.cursor = 'move';
+                    hdr.title = 'اسحب لتحريك النافذة بعيداً عن الجدول';
+                    hdr.addEventListener('mousedown', function(ev) {
+                        if (ev.target && ev.target.closest && ev.target.closest('button,input,select')) return;
+                        ev.preventDefault();
+                        const r = panel.getBoundingClientRect();
+                        panel.style.setProperty('position', 'fixed', 'important');
+                        panel.style.setProperty('left', r.left + 'px', 'important');
+                        panel.style.setProperty('top', r.top + 'px', 'important');
+                        panel.style.setProperty('right', 'auto', 'important');
+                        panel.style.setProperty('bottom', 'auto', 'important');
+                        const offX = ev.clientX - r.left, offY = ev.clientY - r.top;
+                        const onMove = (mv) => {
+                            panel.style.setProperty('left', Math.max(4, Math.min(window.innerWidth - 120, mv.clientX - offX)) + 'px', 'important');
+                            panel.style.setProperty('top', Math.max(4, Math.min(window.innerHeight - 60, mv.clientY - offY)) + 'px', 'important');
+                        };
+                        const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+                        document.addEventListener('mousemove', onMove);
+                        document.addEventListener('mouseup', onUp);
+                    });
+                }
             }
             const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
             if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
@@ -2001,6 +2031,7 @@
                     const colSetting = cfg.columns.find(c => String(c.id) === String(colId));
                     if (colSetting) {
                         colSetting.width = th.style.width;
+                        applyGridSettings();
                         saveGridConfigToDB(cfg);
                     }
                 }
@@ -2009,14 +2040,37 @@
                 document.addEventListener('mouseup', stopDrag);
             });
 
-            // Context Menu on Right Click
+            // Context Menu on Right Click (auto-select clicked column)
             th.addEventListener('contextmenu', function(e) {
                 e.preventDefault();
+                window._lastRightClickedColId = colId;
                 const menu = document.getElementById('col-context-menu');
                 if (menu) {
+                    const tEl = menu.querySelector('.grid-context-title');
+                    const colObj = (window.CurrentGridConfig && window.CurrentGridConfig.columns || []).find(c => String(c.id) === String(colId));
+                    if (tEl) tEl.textContent = '🛠️ تخصيص عمود: ' + ((colObj && colObj.label) || th.textContent.trim() || colId);
                     menu.style.display = 'block';
-                    menu.style.left = Math.min(window.innerWidth - 250, e.clientX) + 'px';
-                    menu.style.top = Math.min(window.innerHeight - 200, e.clientY) + 'px';
+                    menu.style.left = Math.min(window.innerWidth - 260, e.clientX) + 'px';
+                    menu.style.top = Math.min(window.innerHeight - 210, e.clientY) + 'px';
+                }
+            });
+        }
+        if (!table._tdCtxBound) {
+            table._tdCtxBound = true;
+            table.addEventListener('contextmenu', function(e) {
+                const cell = e.target && e.target.closest ? e.target.closest('td[data-col-id]') : null;
+                if (!cell) return;
+                e.preventDefault();
+                const cid = cell.getAttribute('data-col-id');
+                window._lastRightClickedColId = cid;
+                const menu = document.getElementById('col-context-menu');
+                if (menu) {
+                    const tEl = menu.querySelector('.grid-context-title');
+                    const colObj = (window.CurrentGridConfig && window.CurrentGridConfig.columns || []).find(c => String(c.id) === String(cid));
+                    if (tEl) tEl.textContent = '🛠️ تخصيص عمود: ' + ((colObj && colObj.label) || cid);
+                    menu.style.display = 'block';
+                    menu.style.left = Math.min(window.innerWidth - 260, e.clientX) + 'px';
+                    menu.style.top = Math.min(window.innerHeight - 210, e.clientY) + 'px';
                 }
             });
         }
@@ -9160,17 +9214,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
         }
     };
 
-    // ربط (Ctrl + رولة الماوس) واللمس بإصبعين (Pinch-to-Zoom) للتكبير والتصغير التلسكوبي حتى 10 أضعاف (10x / 1000%)
-    window.addEventListener('wheel', function(ev) {
-        return; // Native browser Ctrl+Wheel zoom unblocked across all screens (25%–500%)
-        if (ev.ctrlKey) {
-            ev.preventDefault();
-            ev.stopImmediatePropagation();
-            var baseStep = salesSovZoom >= 3 ? 0.5 : (salesSovZoom >= 1.5 ? 0.2 : 0.08);
-            var step = ev.deltaY < 0 ? baseStep : -baseStep;
-            window.setSalesFc1ProportionalZoom('step', step, false);
-        }
-    }, { passive: false, capture: true });
+    // Native browser wheel scrolling & Ctrl+Wheel zoom left completely unblocked (no non-passive capture listener)
 
     var _pinchStartDist = 0;
     var _pinchStartZoom = 1;
@@ -9184,14 +9228,13 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
     }, { passive: true });
     window.addEventListener('touchmove', function(ev) {
         if (ev.touches && ev.touches.length === 2 && _pinchStartDist > 10) {
-            ev.preventDefault();
             var dx = ev.touches[0].clientX - ev.touches[1].clientX;
             var dy = ev.touches[0].clientY - ev.touches[1].clientY;
             var dist = Math.hypot(dx, dy);
             var ratio = dist / _pinchStartDist;
             window.setSalesFc1ProportionalZoom(_pinchStartZoom * ratio, 0, false);
         }
-    }, { passive: false });
+    }, { passive: true });
 
     window.addEventListener('storage', function(ev) {
         if ([SOV_MASTER_KEY, SALES_ZOOM_KEY, MD_SCALE_KEY, C15_SCALE_KEY, PUR_ZOOM_KEY, GRN_ZOOM_KEY, SL_FC1_KEY].includes(ev.key)) {
@@ -11179,7 +11222,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
             wm.id = 'sales-fc3-forensic-watermark';
             var empName = (document.querySelector('.user-name, #current-user-name') || {}).textContent || 'مسؤول المبيعات — السجانة';
             var stamp = empName.trim() + ' • ' + new Date().toLocaleDateString('ar-EG') + ' • AES-256';
-            wm.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:999990;overflow:hidden;opacity:0.035;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;user-select:none;';
+            wm.style.cssText = 'display:none;pointer-events:none;';
             var items = '';
             for (var i = 0; i < 12; i++) {
                 items += '<span style="transform:rotate(-24deg);font-size:0.95rem;font-weight:900;padding:24px;white-space:nowrap;">🔒 ' + stamp + '</span>';

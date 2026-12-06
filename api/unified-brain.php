@@ -37,9 +37,22 @@ try {
 // If getDBConnection() called die(), the script would have stopped inside ob_start.
 // If we reach here, the connection succeeded.
 if (!isset($pdo) || !$pdo) {
-    echo json_encode(['success' => false, 'error' => 'لم يتم إنشاء اتصال بقاعدة البيانات.']);
+    http_response_code(500);
+    echo json_encode(['success' => false, 'error' => 'لم يتم إنشاء اتصال بقاعدة البيانات.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
+global $GLOBAL_TENANT_ID;
+$resolvedTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo) : 0;
+if ($resolvedTid <= 0 && PHP_SAPI === 'cli') {
+    $resolvedTid = (int)($GLOBAL_TENANT_ID ?? 0);
+}
+if ($resolvedTid <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: Tenant context required'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$GLOBAL_TENANT_ID = $resolvedTid;
 
 try {
     $brainData = getUnifiedBrainData($pdo);

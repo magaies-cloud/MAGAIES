@@ -95,9 +95,9 @@ input[type="date"]::-webkit-datetime-edit-text,input[type="date"]::-webkit-datet
 .fin-strip-card.warn .fin-strip-val{color:#fbbf24}
 .fin-strip-card.avail .fin-strip-val{color:#38bdf8;text-shadow:0 0 8px rgba(56,189,248,0.4);font-size:0.9rem}
 #fin-status-badge{display:inline-flex;align-items:center;gap:5px;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:12px;background:rgba(255,255,255,0.05);margin-right:6px;vertical-align:middle;transition:transform 0.3s, opacity 0.3s, background-color 0.3s, border-color 0.3s, color 0.3s}
-.pro-panel{background:linear-gradient(145deg, rgba(15, 23, 42, 0.7), rgba(10, 17, 40, 0.9));border:1px solid rgba(56, 189, 248, 0.15);border-radius:14px;box-shadow:0 8px 32px 0 rgba(0, 0, 0, 0.3);transition:transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1), color 0.4s cubic-bezier(0.16, 1, 0.3, 1);display:flex;flex-direction:column;height:100%;position:relative;overflow:hidden;padding:8px 12px}
-.pro-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg, transparent, rgba(56,189,248,0.5), rgba(16,185,129,0.3), transparent);opacity:0.5;transition:opacity 0.4s ease}
-.pro-panel:hover{border-color:rgba(56, 189, 248, 0.4);box-shadow:0 12px 40px 0 rgba(56, 189, 248, 0.15);transform:translateY(-2px)}
+.pro-panel{background:linear-gradient(145deg, rgba(15, 23, 42, 0.7), rgba(10, 17, 40, 0.9));border:1px solid rgba(56, 189, 248, 0.15);border-radius:14px;box-shadow:0 4px 16px rgba(0, 0, 0, 0.24);display:flex;flex-direction:column;height:100%;position:relative;overflow:hidden;padding:8px 12px}
+.pro-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg, transparent, rgba(56,189,248,0.5), rgba(16,185,129,0.3), transparent);opacity:0.5}
+.pro-panel:hover{border-color:rgba(56, 189, 248, 0.35)}
 .pro-panel:hover::before{opacity:1}
 .pro-panel.panel{margin-bottom:0;padding:14px}
 .ds-left{display:contents}
@@ -668,7 +668,8 @@ body.cur-sdg .hide-if-sdg{display:none !important}
 #pos-grid tbody td .g-input,#pos-grid tbody td .g-select,#pos-grid tbody td .g-readonly,#pos-grid tbody td .total-val,#pos-grid tbody td .avail-val{height:46px !important;min-height:46px !important;max-height:46px !important;width:100% !important;box-sizing:border-box !important;display:flex !important;align-items:center !important;justify-content:center !important;padding:0 8px !important;line-height:1.2 !important;margin:0 !important}
 #pos-grid tbody td input.g-input,#pos-grid tbody td select.g-select{display:block !important;line-height:42px !important}
 /* css/screens/direct-sales-s4.css */
-html,body{scroll-behavior:auto;overscroll-behavior-y:auto}
+html,body{scroll-behavior:auto !important;overscroll-behavior-y:auto !important;background-attachment:scroll !important}
+#invoice-editor-view{height:auto !important;contain:style}
 #delivery-hub-view{height:auto !important;min-height:calc(100vh - 90px);overflow:visible !important}
 #delivery-hub-view .neo-card{overflow:visible !important;box-shadow:0 4px 14px rgba(0, 0, 0, 0.2) !important}
 #delivery-hub-view .grid-scroll-wrap{max-height:none !important;overflow-y:visible !important;overflow-x:auto !important;-webkit-overflow-scrolling:touch}

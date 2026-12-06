@@ -1556,6 +1556,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
                 <input type="text" class="filter-input" id="filter-smart" placeholder="ابحث في البيان، رقم السند، الشيك أو التحويلة...">
             </div>
             <div class="gl-ribbon-actions-left no-print" style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <button type="button" id="gl-reconcile-health-badge" onclick="window.refreshUnifiedGLHealthBadge && window.refreshUnifiedGLHealthBadge(true)" title="حالة المطابقة المالية الموحدة — اضغط للتحديث" style="display:inline-flex;align-items:center;gap:5px;height:39px;padding:0 12px;border-radius:10px;border:2px solid #64748b;background:rgba(15,23,42,0.75);color:#cbd5e1;font-weight:900;font-size:0.84rem;cursor:pointer;font-family:inherit;white-space:nowrap;">⏳ فحص التطابق</button>
                 <button type="button" class="royal-crystal-btn royal-btn-print luxury-action-btn gl-compact-act-btn" onclick="window.print()" title="طباعة كشف الحساب الحالي"><span>🖨️</span><span>طباعة</span></button>
                 <button type="button" class="royal-crystal-btn royal-btn-new luxury-action-btn luxury-btn-primary gl-compact-act-btn" onclick="shareCurrentLedgerReport()" title="مشاركة كشف الحساب" style="--btn-color: #0ea5e9;"><span>🔗</span><span>مشاركة</span></button>
                 <button type="button" class="luxury-action-btn gl-compact-act-btn gl-wa-harmonized-btn" id="btn-whatsapp-master-ledger" onclick="openLedgerWhatsAppModal()" title="إرسال كشف الحساب عبر واتساب">

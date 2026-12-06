@@ -17,8 +17,10 @@ $totals = ['نقدية' => 0, 'بنك' => 0];
 try {
     require_once __DIR__ . '/db_bridge.php';
     $pdo = getDBConnection();
-    if (isset($pdo)) {
-        $safes_stmt = $pdo->query("SELECT data FROM safes WHERE tenant_id = '{$GLOBAL_TENANT_ID}'");
+    $safeTenantId = (int)($GLOBAL_TENANT_ID ?? 0);
+    if (isset($pdo) && $safeTenantId > 0) {
+        $safes_stmt = $pdo->prepare("SELECT data FROM safes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $safes_stmt->execute([$safeTenantId]);
         while ($row = $safes_stmt->fetch()) {
             $data = json_decode($row['data'], true);
             $bal = (float)($data['balance'] ?? 0);
@@ -29,7 +31,8 @@ try {
             ];
             $totals['نقدية'] += $bal;
         }
-        $banks_stmt = $pdo->query("SELECT data FROM banks WHERE tenant_id = '{$GLOBAL_TENANT_ID}'");
+        $banks_stmt = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $banks_stmt->execute([$safeTenantId]);
         while ($row = $banks_stmt->fetch()) {
             $data = json_decode($row['data'], true);
             $bal = (float)($data['balance'] ?? 0);
@@ -50,20 +53,20 @@ try {
 // استعلام مقاصة الحسابات المشتركة (Cross-Account Netting)
 $netting_report = [];
 try {
-    if (isset($pdo)) {
-                // Modern Netting Logic via JSON-in-SQL tables
-        $stmt = $pdo->query("
+    if (isset($pdo) && !empty($safeTenantId)) {
+                // Modern Netting Logic via JSON-in-SQL tables (strict tenant parameterization)
+        $stmt = $pdo->prepare("
             WITH CustomerBalances AS (
                 SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) AS name, 
                        CAST(JSON_UNQUOTE(JSON_EXTRACT(data, '$.currentBalance')) AS DECIMAL(15,2)) AS debit_balance
                 FROM customers 
-                WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)
+                WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
             ),
             SupplierBalances AS (
                 SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) AS name, 
                        CAST(JSON_UNQUOTE(JSON_EXTRACT(data, '$.currentBalance')) AS DECIMAL(15,2)) AS credit_balance
                 FROM suppliers 
-                WHERE tenant_id = '{$GLOBAL_TENANT_ID}' AND (is_deleted = 0 OR is_deleted IS NULL)
+                WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)
             )
             SELECT 
                 c.name AS entity_name,
@@ -74,6 +77,7 @@ try {
             INNER JOIN SupplierBalances s ON c.name = s.name
             WHERE c.name IS NOT NULL AND c.name != ''
         ");
+        $stmt->execute([$safeTenantId, $safeTenantId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as $row) {
             $net = (float)$row['net_position'];
@@ -307,11 +311,23 @@ if (!function_exists('convertReportAmount')) {
         }
     </style>
     <script>
+    const _hubServerTenantId = <?php echo (int)($safeTenantId ?? 0); ?>;
+    function _hubScopedKey(baseKey) {
+        if (typeof window.getTenantKey === 'function') return window.getTenantKey(baseKey);
+        let tid = '';
+        try { const u = JSON.parse(localStorage.getItem('user') || '{}'); tid = String(u.tenant_id || localStorage.getItem('currentTenantId') || (_hubServerTenantId > 0 ? _hubServerTenantId : '')).trim(); } catch(_) {}
+        return tid ? ('tenant_' + tid + '_' + baseKey) : '';
+    }
+    function _hubReadList(baseKey) {
+        const k = _hubScopedKey(baseKey);
+        if (!k) return [];
+        try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch(_) { return []; }
+    }
     document.addEventListener('DOMContentLoaded', () => {
         try {
-            const safes = (JSON.parse(localStorage.getItem('erp_safes_v1') || '[]')).filter(s => !s.deleted);
-            const banks = (JSON.parse(localStorage.getItem('erp_banks_v1') || '[]')).filter(b => !b.deleted);
-            const unified = (JSON.parse(localStorage.getItem('erp_banks_safes_v1') || '[]')).filter(x => !x.deleted);
+            const safes = _hubReadList('erp_safes_v1').filter(s => s && !s.deleted);
+            const banks = _hubReadList('erp_banks_v1').filter(b => b && !b.deleted);
+            const unified = _hubReadList('erp_banks_safes_v1').filter(x => x && !x.deleted);
             const tables = document.querySelectorAll('.glass-panel table tbody');
             if (tables.length >= 1 && (safes.length > 0 || banks.length > 0 || unified.length > 0)) {
                 const map = new Map();
@@ -340,8 +356,8 @@ if (!function_exists('convertReportAmount')) {
             }
 
             // Live Cross-Account Netting Engine (مقاصة الحسابات المشتركة)
-            const customers = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]')).filter(c => c && !c.deleted);
-            const suppliers = (JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]')).filter(s => s && !s.deleted);
+            const customers = _hubReadList('erp_customers_v1').filter(c => c && !c.deleted);
+            const suppliers = _hubReadList('erp_suppliers_v1').filter(s => s && !s.deleted);
             if (tables.length >= 2 && customers.length > 0 && suppliers.length > 0) {
                 const matchedNetting = [];
                 customers.forEach(c => {
@@ -378,7 +394,9 @@ if (!function_exists('convertReportAmount')) {
         const settleVal = parseFloat(amount) || 0;
         if (settleVal <= 0) return alert('لا يوجد مبلغ مشترك قابل للمقاصة.');
         if (!confirm(`هل تريد توليد واعتماد قيد مقاصة محاسبي للجهة (${partnerName}) بمبلغ ${settleVal.toLocaleString()} SDG بين حساب المورد وحساب العميل؟`)) return;
-        const jvs = JSON.parse(localStorage.getItem('erp_journal_vouchers_v1') || '[]');
+        const jvKey = _hubScopedKey('erp_journal_vouchers_v1');
+        if (!jvKey) return alert('تعذر تحديد معرف الشركة النشطة.');
+        const jvs = _hubReadList('erp_journal_vouchers_v1');
         const jvNo = 'JV-NET-' + Date.now().toString().slice(-6);
         jvs.unshift({
             id: jvNo,
@@ -395,7 +413,7 @@ if (!function_exists('convertReportAmount')) {
             ],
             createdAt: new Date().toISOString()
         });
-        localStorage.setItem('erp_journal_vouchers_v1', JSON.stringify(jvs));
+        localStorage.setItem(jvKey, JSON.stringify(jvs));
         alert(`✅ تم إصدار وترحيل قيد المقاصة رقم [${jvNo}] بنجاح في سجل القيود اليومية ودفتر الأستاذ!`);
     };
     </script>

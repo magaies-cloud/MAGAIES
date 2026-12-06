@@ -42,9 +42,9 @@ function getDBConnection() {
     }
     if (!$pdo) {
         if ($GLOBAL_TENANT_ID === null) {
-            $reqHostOff = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-            $isLocOff = (PHP_SAPI === 'cli' || $reqHostOff === '' || $reqHostOff === 'localhost' || $reqHostOff === '127.0.0.1');
-            $GLOBAL_TENANT_ID = !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) ? (int)$_COOKIE['currentTenantId'] : ($isLocOff ? 12 : 0);
+            $scriptOff = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+            $isApiOff = (strpos($scriptOff, '/api/') !== false || basename($scriptOff) === 'api_index.php');
+            $GLOBAL_TENANT_ID = ($isApiOff && PHP_SAPI !== 'cli') ? 0 : (PHP_SAPI === 'cli' ? 12 : 0);
         }
         return null;
     }
@@ -56,9 +56,17 @@ function getDBConnection() {
             @session_write_close();
         }
         
-        $token = $_COOKIE['saas_token'] ?? $_COOKIE['authToken'] ?? $_COOKIE['mg_device_auth'] ?? '';
-        if (empty($token) && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
-            $token = trim(str_replace('Bearer', '', $_SERVER['HTTP_AUTHORIZATION']));
+        $authHdrBr = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        if ($authHdrBr === '' && function_exists('apache_request_headers')) {
+            $reqHdrsBr = apache_request_headers();
+            $authHdrBr = $reqHdrsBr['Authorization'] ?? $reqHdrsBr['authorization'] ?? '';
+        }
+        $token = '';
+        if ($authHdrBr !== '' && stripos($authHdrBr, 'Bearer ') === 0) {
+            $token = trim(substr($authHdrBr, 7));
+        }
+        if ($token === '') {
+            $token = trim((string)($_COOKIE['saas_token'] ?? $_COOKIE['authToken'] ?? $_COOKIE['mg_device_auth'] ?? ''));
         }
         
         $tenantId = false;
@@ -76,44 +84,43 @@ function getDBConnection() {
                     }
                 }
             } else {
-                $stmt = $pdo->prepare("SELECT tenant_id FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (status = 'active' OR status IS NULL)");
+                $stmt = $pdo->prepare("SELECT tenant_id FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(status, 'active')) NOT IN ('suspended','inactive','disabled','blocked','deleted') LIMIT 1");
                 $stmt->execute([$token]);
                 $tenantId = $stmt->fetchColumn();
             }
         }
         
-        // Multi-tier session fallbacks (strict priority: verified token -> authenticated session; NEVER trust GET/Header tenant_id in production)
+        // Zero-Trust Tenant Resolution: strict priority verified token -> authenticated PHP session.
+        // API endpoints (/api/* & api_index.php) over HTTP NEVER trust GET/Header/Cookie tenant_id or silently fall back to Tenant 12!
         $reqHostEarly = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-        $isLocalOrCli = (PHP_SAPI === 'cli' || $reqHostEarly === '' || $reqHostEarly === 'localhost' || $reqHostEarly === '127.0.0.1');
+        $isCliBr = (PHP_SAPI === 'cli');
+        $isLocalOrCli = ($isCliBr || $reqHostEarly === '' || $reqHostEarly === 'localhost' || $reqHostEarly === '127.0.0.1');
+        $scriptNameBr = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+        $isApiReqBr = (strpos($scriptNameBr, '/api/') !== false || basename($scriptNameBr) === 'api_index.php');
 
         if (!$tenantId && !empty($_SESSION['mg_tenant_id']) && (int)$_SESSION['mg_tenant_id'] > 0) {
             $tenantId = (int)$_SESSION['mg_tenant_id'];
         }
-        if (!$tenantId && !empty($_SESSION['user']['tenant_id'])) {
+        if (!$tenantId && !empty($_SESSION['user']['tenant_id']) && (int)$_SESSION['user']['tenant_id'] > 0) {
             $tenantId = (int)$_SESSION['user']['tenant_id'];
         }
-        if ($isLocalOrCli) {
-            if (!$tenantId && !empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_ID']) && (int)$_SERVER['HTTP_X_TENANT_ID'] > 0) {
+        if (!$tenantId && !empty($_SESSION['tenant_id']) && (int)$_SESSION['tenant_id'] > 0) {
+            $tenantId = (int)$_SESSION['tenant_id'];
+        }
+
+        if (!$tenantId && ($isCliBr || ($isLocalOrCli && !$isApiReqBr))) {
+            if (!empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_ID']) && (int)$_SERVER['HTTP_X_TENANT_ID'] > 0) {
                 $tenantId = (int)$_SERVER['HTTP_X_TENANT_ID'];
-            }
-            if (!$tenantId && !empty($_GET['tenant_id']) && is_numeric($_GET['tenant_id']) && (int)$_GET['tenant_id'] > 0) {
+            } elseif (!empty($_GET['tenant_id']) && is_numeric($_GET['tenant_id']) && (int)$_GET['tenant_id'] > 0) {
                 $tenantId = (int)$_GET['tenant_id'];
-            }
-        }
-        if (!$tenantId && !empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) && (int)$_COOKIE['currentTenantId'] > 0) {
-            if ($isLocalOrCli || !empty($_SESSION['user']) || !empty($_SESSION['mg_tenant_id'])) {
+            } elseif (!empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) && (int)$_COOKIE['currentTenantId'] > 0) {
                 $tenantId = (int)$_COOKIE['currentTenantId'];
-            }
-        }
-        if (!$tenantId && !empty($_COOKIE['mg_tenant_id']) && is_numeric($_COOKIE['mg_tenant_id']) && (int)$_COOKIE['mg_tenant_id'] > 0) {
-            if ($isLocalOrCli || !empty($_SESSION['user']) || !empty($_SESSION['mg_tenant_id'])) {
+            } elseif (!empty($_COOKIE['mg_tenant_id']) && is_numeric($_COOKIE['mg_tenant_id']) && (int)$_COOKIE['mg_tenant_id'] > 0) {
                 $tenantId = (int)$_COOKIE['mg_tenant_id'];
             }
         }
         
-        $scriptNameBr = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
-        $isApiReqBr = (strpos($scriptNameBr, '/api/') !== false || basename($scriptNameBr) === 'api_index.php');
-        if (!$tenantId && (!$isApiReqBr || $isLocalOrCli)) {
+        if (!$tenantId && !$isApiReqBr) {
             $sub = strtolower(trim((string)($_GET['tenant'] ?? $_GET['company'] ?? $_GET['sub'] ?? '')));
             if ($sub === '') {
                 $host = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
@@ -132,21 +139,19 @@ function getDBConnection() {
         }
 
         if (!$tenantId) {
-            $reqHost = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-            $isLocalDev = ($reqHost === '' || $reqHost === 'localhost' || $reqHost === '127.0.0.1' || PHP_SAPI === 'cli');
-            if ($isLocalDev) {
+            if ($isCliBr) {
                 try {
                     $stmtBest = $pdo->query("SELECT tenant_id FROM sales_invoices WHERE tenant_id IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL) GROUP BY tenant_id ORDER BY COUNT(*) DESC LIMIT 1");
                     $bestTenant = $stmtBest ? $stmtBest->fetchColumn() : false;
                     $tenantId = $bestTenant ? (int)$bestTenant : 12;
                 } catch (Exception $e) { $tenantId = 12; }
             } else {
-                // Production Zero-Leak Isolation: NEVER silently leak Tenant 12 data to an unauthenticated/unknown tenant!
+                // Fail-closed Zero-Leak Isolation: NEVER silently leak Tenant 12/1000008 to unauthenticated HTTP requests!
                 $tenantId = 0;
             }
         }
         $GLOBAL_TENANT_ID = (int)$tenantId;
-        if ($tenantId > 0 && empty($_COOKIE['currentTenantId']) && !headers_sent()) {
+        if ($tenantId > 0 && !$isApiReqBr && empty($_COOKIE['currentTenantId']) && !headers_sent()) {
             @setcookie('currentTenantId', (string)$tenantId, time() + 31536000, '/');
         }
 

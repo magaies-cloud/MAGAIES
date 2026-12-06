@@ -35,6 +35,7 @@ RewriteRule ^(.*)$ https://c.elsajana.com/$1 [R=301,L]
 # Cache static assets (fast low-bandwidth cache with instant ?v= busting & background revalidation)
 <IfModule mod_expires.c>
     ExpiresActive On
+    ExpiresByType text/html "access plus 0 seconds"
     ExpiresByType text/css "access plus 1 year"
     ExpiresByType application/javascript "access plus 1 year"
     ExpiresByType text/javascript "access plus 1 year"
@@ -43,18 +44,20 @@ RewriteRule ^(.*)$ https://c.elsajana.com/$1 [R=301,L]
     ExpiresByType image/gif "access plus 1 year"
     ExpiresByType image/webp "access plus 1 year"
     ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType font/woff "access plus 1 year"
     ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType application/font-woff2 "access plus 1 year"
 </IfModule>
 
 <IfModule mod_headers.c>
-    <FilesMatch "^(sw\.js|manifest\.json|index\.php|index\.html|dashboard\.php|mobile-dashboard\.php|mobile-suite\.php|mobile-suite\.html)$">
-        Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
-    </FilesMatch>
     <FilesMatch "\.(css|js)$">
         Header set Cache-Control "public, max-age=31536000, stale-while-revalidate=86400"
     </FilesMatch>
-    <FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|woff2)$">
+    <FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|woff|woff2)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "(\.php$|^(sw\.js|manifest\.json|index\.html|mobile-suite\.html)$)">
+        Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
     </FilesMatch>
 </IfModule>
 

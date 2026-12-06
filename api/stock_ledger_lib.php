@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v4_opening_and_inv_adj');
+define('SL_SCHEMA_VER', 'v6_rules2027_parity');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -73,7 +73,7 @@ function sl_get_usd_rate(PDO $pdo, int $tenant = 0): float {
 
 function sl_source_signature(PDO $pdo, int $tenant): string {
     $parts = [SL_SCHEMA_VER];
-    foreach (['items', 'warehouses', 'purchase_invoices', 'sales_invoices', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'inventory'] as $t) {
+    foreach (['items', 'warehouses', 'purchase_invoices', 'sales_invoices', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'warehouse_transfers', 'inventory'] as $t) {
         try {
             $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(updated_at), '') m FROM `$t` WHERE tenant_id = ?");
             $st->execute([$tenant]); $r = $st->fetch(PDO::FETCH_ASSOC);
@@ -92,10 +92,43 @@ function sl_load(PDO $pdo, string $table, int $tenant): array {
         $st->execute([$tenant]); $out = [];
         while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($r['data'], true);
-            if (is_array($d) && empty($d['deleted']) && empty($d['isDeleted'])) $out[] = $d;
+            if (is_array($d) && empty($d['deleted']) && empty($d['isDeleted']) && empty($d['is_deleted'])) $out[] = $d;
         }
         return $out;
     } catch (Throwable $e) { return []; }
+}
+
+/** Shared exclusion predicate (Rules 2027) for purchases, sales, GRNs and GDNs. */
+function sl_doc_excluded(array $d): bool {
+    if (!empty($d['deleted']) || !empty($d['isDeleted']) || !empty($d['is_deleted']) || !empty($d['isCancelled']) || !empty($d['isVoided']) || !empty($d['wasSplit'])) return true;
+    $st = strtolower(trim((string)($d['status'] ?? '')));
+    if (in_array($st, ['draft', 'proforma', 'preliminary', 'cancelled', 'canceled', 'voided', 'void'], true)) return true;
+    $tp = strtolower(trim((string)($d['saleType'] ?? $d['type'] ?? '')));
+    return in_array($tp, ['preliminary', 'draft', 'proforma'], true);
+}
+
+/** First non-zero opening quantity from the item card. */
+function sl_opening_qty(array $it): float {
+    foreach (['openingQty', 'opening_qty', 'openingBalance', 'opening_balance', 'openBalance', 'initialBalance', 'openingStock'] as $k) {
+        if (isset($it[$k]) && is_numeric($it[$k]) && abs((float)$it[$k]) > 0.00001) return (float)$it[$k];
+    }
+    return 0.0;
+}
+
+/** Transfers from stock_transfers + warehouse_transfers (erp_warehouse_transfers_v1), deduped by id/transferNo. */
+function sl_load_transfers(PDO $pdo, int $tenant): array {
+    $out = []; $seen = [];
+    foreach (['stock_transfers', 'warehouse_transfers'] as $tb) {
+        foreach (sl_load($pdo, $tb, $tenant) as $tr) {
+            $keys = array_filter([trim((string)($tr['id'] ?? '')), trim((string)($tr['transferNo'] ?? ''))], fn($x) => $x !== '');
+            $dup = false;
+            foreach ($keys as $k) { if (isset($seen[$k])) { $dup = true; break; } }
+            if ($dup) continue;
+            foreach ($keys as $k) $seen[$k] = true;
+            $out[] = $tr;
+        }
+    }
+    return $out;
 }
 
 /** Category resolver: uses card category first, falls back to smart Arabic/English family classification. */
@@ -182,7 +215,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     foreach ($items as $it) {
         $iid = (string)($it['id'] ?? '');
         if ($iid === '') continue;
-        $opQty = (float)($it['openingQty'] ?? $it['openingBalance'] ?? $it['opening_balance'] ?? $it['openingStock'] ?? 0);
+        $opQty = sl_opening_qty($it);
         if (abs($opQty) <= 0.00001) continue;
         $opWh = (string)($it['openingBalanceWarehouseId'] ?? $it['warehouseId'] ?? $it['warehouse'] ?? $it['defaultWarehouse'] ?? $defaultWhId);
         if (strtoupper($opWh) === 'PENDING_RECEIPT') $opWh = $defaultWhId;
@@ -205,9 +238,16 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     $seenAdjDocs = [];
 
     // Purchases, receipt notes (GRN), purchase returns, and stocktake adjustments
-    $grnBy = []; foreach ($pur as $p) if (!empty($p['isGRN'])) $grnBy[(string)($p['originalInvoiceId'] ?? '')][] = $p;
+    $grnBy = [];
+    foreach ($pur as $gi => $p) {
+        if (empty($p['isGRN']) || sl_doc_excluded($p)) continue;
+        $refs = array_unique(array_filter(array_map(fn($v) => trim((string)$v), [
+            $p['originalInvoiceId'] ?? '', $p['originalInvoiceNo'] ?? '', $p['relatedInvoice'] ?? '', $p['invoiceId'] ?? '', $p['parentInvoiceId'] ?? ''
+        ]), fn($v) => $v !== ''));
+        foreach ($refs as $ref) $grnBy[$ref][$gi] = $p;
+    }
     foreach ($pur as $p) {
-        if (!empty($p['isGRN']) || in_array($p['status'] ?? '', ['draft', 'proforma', 'cancelled'], true)) continue;
+        if (!empty($p['isGRN']) || sl_doc_excluded($p)) continue;
         $no = (string)($p['invoiceNo'] ?? $p['id'] ?? ''); $party = (string)($p['supplierName'] ?? $p['vendorName'] ?? $p['supplier'] ?? '');
         [$cur, $rate] = $docCur($p);
         // Purchase return -> actual stock out (-1)
@@ -231,7 +271,9 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         }
         $parentPrices = [];
         foreach (($p['items'] ?? []) as $pl) { $pk = $key($pl); if (!isset($parentPrices[$pk]) && isset($pl['price']) && (float)$pl['price'] > 0) $parentPrices[$pk] = (float)$pl['price']; }
-        $grns = $grnBy[$no] ?? [];
+        // Match GRNs by BOTH invoiceNo and id (deduped by GRN index)
+        $pInvNo = trim((string)($p['invoiceNo'] ?? '')); $pId = trim((string)($p['id'] ?? ''));
+        $grns = array_values(($pInvNo !== '' ? ($grnBy[$pInvNo] ?? []) : []) + ($pId !== '' ? ($grnBy[$pId] ?? []) : []));
         if (!$grns) {
             foreach (($p['items'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
@@ -262,29 +304,42 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     }
 
     // Sales, delivery notes (GDN), and sales returns
-    $gdnBy = []; foreach ($gdns as $g) $gdnBy[(string)($g['invoiceNo'] ?? $g['relatedInvoice'] ?? '')][] = $g;
+    $gdnBy = [];
+    foreach ($gdns as $gi => $g) {
+        if (sl_doc_excluded($g)) continue;
+        $refs = array_unique(array_filter(array_map(fn($v) => trim((string)$v), [
+            $g['invoiceNo'] ?? '', $g['relatedInvoice'] ?? '', $g['invoiceId'] ?? '', $g['originalInvoiceId'] ?? ''
+        ]), fn($v) => $v !== ''));
+        foreach ($refs as $ref) $gdnBy[$ref][$gi] = $g;
+    }
+    // Sales warehouse priority (Rules 2027): line.deliveredWarehouseId > inv.deliveredWarehouse > line.warehouseId > inv.warehouseId
+    $salesWh = function ($s, $l) {
+        foreach ([$l['deliveredWarehouseId'] ?? '', $s['deliveredWarehouse'] ?? '', $l['warehouseId'] ?? '', $s['warehouseId'] ?? '', $s['warehouse'] ?? ''] as $w) if (trim((string)$w) !== '') return $w;
+        return '';
+    };
     foreach ($sales as $s) {
-        if (!empty($s['wasSplit']) || in_array($s['status'] ?? '', ['draft', 'proforma', 'cancelled', 'preliminary'], true)) continue;
+        if (sl_doc_excluded($s)) continue;
         $no = (string)($s['invoiceNo'] ?? $s['id'] ?? ''); $party = (string)($s['customerName'] ?? $s['customer'] ?? '');
-        $invWh = $s['deliveredWarehouse'] ?? $s['warehouseId'] ?? $s['warehouse'] ?? '';
+        $invWh = $salesWh($s, []);
         [$cur, $rate] = $docCur($s);
         // Sales return -> actual stock in (+1)
         if (!empty($s['isReturn']) || ($s['type'] ?? '') === 'sales_return') {
             foreach (($s['items'] ?? []) as $l) {
-                $push('actual', 'sale_return', $no, $s['originalInvoiceId'] ?? null, $date($s), $l, abs($q($l)), $l['warehouseId'] ?? $invWh, 1, $party, $cur, $rate, 'مرتجع مبيعات');
+                $push('actual', 'sale_return', $no, $s['originalInvoiceId'] ?? null, $date($s), $l, abs($q($l)), $salesWh($s, $l), 1, $party, $cur, $rate, 'مرتجع مبيعات');
             }
             continue;
         }
         // Reserved sales invoice -> reserved bucket
         if (($s['status'] ?? '') === 'reserved') {
             foreach (($s['items'] ?? []) as $l) {
-                $push('reserved', 'reserved', $no, null, $date($s), $l, abs($q($l)), $l['warehouseId'] ?? $invWh, -1, $party, $cur, $rate, 'فاتورة حجز مبيعات');
+                $push('reserved', 'reserved', $no, null, $date($s), $l, abs($q($l)), $salesWh($s, $l), -1, $party, $cur, $rate, 'فاتورة حجز مبيعات');
             }
             continue;
         }
         $parentPrices = [];
         foreach (($s['items'] ?? []) as $sl) { $sk = $key($sl); $pr = (float)($sl['price'] ?? $sl['unitPrice'] ?? 0); if (!isset($parentPrices[$sk]) && $pr > 0) $parentPrices[$sk] = $pr; }
-        $notes = $gdnBy[$no] ?? [];
+        $sInvNo = trim((string)($s['invoiceNo'] ?? '')); $sId = trim((string)($s['id'] ?? ''));
+        $notes = array_values(($sInvNo !== '' ? ($gdnBy[$sInvNo] ?? []) : []) + ($sId !== '' ? ($gdnBy[$sId] ?? []) : []));
         if ($notes) {
             $delB = [];
             foreach ($notes as $g) {
@@ -301,19 +356,22 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 if ($remB > 0.0001) {
                     $f = $factor($l) ?: 1;
                     $note = 'فاتورة ' . round($q($l), 2) . ' • مُسلَّم ' . round($use / $f, 2) . ' • متبقي محجوز ' . round($remB / $f, 2) . ' ' . $unitOf($l);
-                    $push('reserved', 'reserved', $no, null, $date($s), $l, $remB / $f, $l['warehouseId'] ?? $invWh, -1, $party, $cur, $rate, $note);
+                    $push('reserved', 'reserved', $no, null, $date($s), $l, $remB / $f, $salesWh($s, $l), -1, $party, $cur, $rate, $note);
                 }
             }
             continue;
         }
-        $st = (string)($s['deliveryStatus'] ?? $s['status'] ?? '');
+        $st = strtolower(trim((string)($s['deliveryStatus'] ?? $s['status'] ?? '')));
+        $isPendingSplit = in_array($st, ['pending_delivery', 'pending', 'split_pending', 'awaiting_delivery', 'undelivered'], true)
+            || (!empty($s['isSplit']) && empty($s['isDelivered']) && $st === '');
+        $isPartialDel = in_array($st, ['partial', 'partial_delivery', 'partially_delivered'], true);
         foreach (($s['items'] ?? []) as $l) {
-            $wh = $l['warehouseId'] ?? $invWh; $o = $q($l);
-            if ($st === 'pending_delivery' || $st === 'pending') {
-                $push('reserved', 'reserved', $no, null, $date($s), $l, $o, $wh, -1, $party, $cur, $rate, 'حجز كامل قيد التسليم: ' . round($o, 2) . ' ' . $unitOf($l));
+            $wh = $salesWh($s, $l); $o = $q($l);
+            if ($isPendingSplit) {
+                $push('reserved', 'reserved', $no, null, $date($s), $l, $o, $wh, -1, $party, $cur, $rate, 'حجز كامل قيد التسليم/التقسيم: ' . round($o, 2) . ' ' . $unitOf($l));
                 continue;
             }
-            if ($st === 'partial') {
+            if ($isPartialDel) {
                 $d = min($o, (float)($l['deliveredQty'] ?? 0));
                 $push('actual', 'sale', $no, null, $date($s), $l, $d, $wh, -1, $party, $cur, $rate, 'تسليم جزئي من فاتورة ' . $no);
                 if ($o - $d > 0.0001) $push('reserved', 'reserved', $no, null, $date($s), $l, $o - $d, $wh, -1, $party, $cur, $rate, 'فاتورة ' . round($o, 2) . ' • مُسلَّم ' . round($d, 2) . ' • متبقي محجوز ' . round($o - $d, 2) . ' ' . $unitOf($l));
@@ -324,6 +382,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     }
     // Dedicated reserved_sales table (active reservations not yet converted/cancelled)
     foreach ($resSales as $rs) {
+        if (sl_doc_excluded($rs)) continue;
         $st = strtolower((string)($rs['status'] ?? 'active'));
         if (in_array($st, ['cancelled', 'converted', 'completed', 'closed', 'delivered', 'admin_closed'], true)) continue;
         $no = (string)($rs['reservationNo'] ?? $rs['invoiceNo'] ?? $rs['id'] ?? 'RES');
@@ -336,14 +395,15 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         }
     }
 
-    // Warehouse transfers (stock_transfers table)
+    // Warehouse transfers (stock_transfers + warehouse_transfers)
     foreach ($transfers as $tr) {
-        if (in_array($tr['status'] ?? '', ['draft', 'cancelled'], true)) continue;
+        if (sl_doc_excluded($tr)) continue;
         $no = (string)($tr['transferNo'] ?? $tr['id'] ?? 'TRF');
         if ($no !== '') $seenAdjDocs[$no] = true;
-        $fromWh = $tr['fromWarehouseId'] ?? $tr['fromWarehouse'] ?? '';
-        $toWh = $tr['toWarehouseId'] ?? $tr['toWarehouse'] ?? '';
-        foreach (($tr['items'] ?? []) as $l) {
+        $fromWh = trim((string)($tr['fromWarehouseId'] ?? '')) ?: (trim((string)($tr['fromWarehouse'] ?? '')) ?: trim((string)($tr['fromName'] ?? '')));
+        $toWh = trim((string)($tr['toWarehouseId'] ?? '')) ?: (trim((string)($tr['toWarehouse'] ?? '')) ?: trim((string)($tr['toName'] ?? '')));
+        $trItems = (!empty($tr['items']) && is_array($tr['items'])) ? $tr['items'] : ((!empty($tr['itemId']) || !empty($tr['itemName']) || !empty($tr['name'])) ? [$tr] : []);
+        foreach ($trItems as $l) {
             $qv = abs($q($l)); if ($qv <= 0.0001) continue;
             if ($fromWh) $push('actual', 'transfer_out', $no, null, $date($tr), $l, $qv, $fromWh, -1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل صادر إلى ' . $toWh);
             if ($toWh) $push('actual', 'transfer_in', $no, null, $date($tr), $l, $qv, $toWh, 1, 'تحويل مخزني', 'SDG', 1.0, 'تحويل وارد من ' . $fromWh);
@@ -352,7 +412,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
 
     // Inventory table adjustments & transfers (so adjustments/transfers saved directly in `inventory` table are reflected with zero card_diff)
     foreach ($inventoryRows as $ir) {
-        if (!is_array($ir) || !empty($ir['deleted']) || !empty($ir['isDeleted'])) continue;
+        if (!is_array($ir) || sl_doc_excluded($ir)) continue;
         $irType = strtolower(trim((string)($ir['type'] ?? $ir['movementType'] ?? $ir['mv_type'] ?? '')));
         $isAdj = !empty($ir['isAdjustment']) || in_array($irType, ['adjustment', 'stocktake_adjustment', 'stock_adjustment', 'damage', 'shrinkage'], true);
         $isTrf = !empty($ir['isTransfer']) || in_array($irType, ['transfer', 'transfer_in', 'transfer_out', 'warehouse_transfer'], true);
@@ -404,7 +464,7 @@ function sl_rebuild(PDO $pdo, int $tenant): int {
         sl_load($pdo, 'delivery_notes', $tenant),
         $rate,
         sl_load($pdo, 'reserved_sales', $tenant),
-        sl_load($pdo, 'stock_transfers', $tenant),
+        sl_load_transfers($pdo, $tenant),
         sl_load($pdo, 'inventory', $tenant)
     );
     $pdo->beginTransaction();
@@ -434,14 +494,14 @@ function sl_ensure_fresh(PDO $pdo, int $tenant): array {
 /** Build per-item valuation metadata (cost/base, sell/base, category, units, card stock). */
 function sl_item_catalog(PDO $pdo, int $tenant): array {
     $items = sl_load($pdo, 'items', $tenant);
-    // Weighted average purchase cost & latest selling price from actual movements
+    // Weighted average purchase cost & latest selling price from RECEIVED actual movements only (excludes unreceived pending_in)
     $st = $pdo->prepare("SELECT item_id,
-        SUM(CASE WHEN mv_type IN ('purchase','grn','pending_in') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) * base_unit_cost ELSE 0 END) pur_val,
-        SUM(CASE WHEN mv_type IN ('purchase','grn','pending_in') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) ELSE 0 END) pur_qty,
+        SUM(CASE WHEN bucket = 'actual' AND mv_type IN ('purchase','grn') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) * base_unit_cost ELSE 0 END) pur_val,
+        SUM(CASE WHEN bucket = 'actual' AND mv_type IN ('purchase','grn') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) ELSE 0 END) pur_qty,
         SUM(CASE WHEN mv_type IN ('sale','gdn','reserved') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) * base_unit_cost ELSE 0 END) sal_val,
         SUM(CASE WHEN mv_type IN ('sale','gdn','reserved') AND base_unit_cost > 0 AND base_unit_cost < 100000000 THEN ABS(qty_base) ELSE 0 END) sal_qty,
-        MAX(CASE WHEN mv_type IN ('sale','gdn') THEN mv_date ELSE NULL END) last_sale,
-        MAX(CASE WHEN mv_type IN ('purchase','grn') THEN mv_date ELSE NULL END) last_pur
+        MAX(CASE WHEN bucket = 'actual' AND mv_type IN ('sale','gdn') THEN mv_date ELSE NULL END) last_sale,
+        MAX(CASE WHEN bucket = 'actual' AND mv_type IN ('purchase','grn') THEN mv_date ELSE NULL END) last_pur
         FROM stock_movements WHERE tenant_id = ? GROUP BY item_id");
     $st->execute([$tenant]);
     $mvAgg = [];
@@ -498,20 +558,22 @@ function sl_item_catalog(PDO $pdo, int $tenant): array {
 
 function sl_balances(PDO $pdo, int $tenant, ?string $item = null, ?string $wh = null, ?string $catFilter = null, ?string $from = null, ?string $to = null): array {
     $catalog = sl_item_catalog($pdo, $tenant);
+    // Closing/actual/reserved/pending are cumulative up to `to` (no from-filter); period in/out/moves use the from-filter
+    $pc = $from ? "(mv_date IS NULL OR mv_date >= " . $pdo->quote($from) . ")" : "(1=1)";
     $sql = "SELECT item_id, MAX(item_name) item_name, warehouse_id, MAX(base_unit) base_unit,
               ROUND(SUM(CASE WHEN bucket='actual' THEN qty_base ELSE 0 END),4) actual,
+              ROUND(SUM(CASE WHEN bucket='actual' AND NOT $pc THEN qty_base ELSE 0 END),4) opening_base,
               ROUND(SUM(CASE WHEN bucket='pending_in' THEN qty_base ELSE 0 END),4) pending_in,
               ROUND(-SUM(CASE WHEN bucket='reserved' THEN qty_base ELSE 0 END),4) reserved,
-              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base>0 THEN qty_base ELSE 0 END),4) total_in,
-              ROUND(-SUM(CASE WHEN bucket='actual' AND qty_base<0 THEN qty_base ELSE 0 END),4) total_out,
-              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base>0 THEN COALESCE(line_value,0) ELSE 0 END),2) total_in_val,
-              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base<0 THEN COALESCE(line_value,0) ELSE 0 END),2) total_out_val,
-              COUNT(*) moves_count, MAX(mv_date) last_move
+              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base>0 AND $pc THEN qty_base ELSE 0 END),4) total_in,
+              ROUND(-SUM(CASE WHEN bucket='actual' AND qty_base<0 AND $pc THEN qty_base ELSE 0 END),4) total_out,
+              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base>0 AND $pc THEN COALESCE(line_value,0) ELSE 0 END),2) total_in_val,
+              ROUND(SUM(CASE WHEN bucket='actual' AND qty_base<0 AND $pc THEN COALESCE(line_value,0) ELSE 0 END),2) total_out_val,
+              SUM(CASE WHEN $pc THEN 1 ELSE 0 END) moves_count, MAX(CASE WHEN $pc THEN mv_date ELSE NULL END) last_move
             FROM stock_movements WHERE tenant_id = ?";
     $args = [$tenant];
     if ($item) { $sql .= " AND item_id = ?"; $args[] = $item; }
     if ($wh) { $sql .= " AND warehouse_id = ?"; $args[] = $wh; }
-    if ($from) { $sql .= " AND (mv_date IS NULL OR mv_date >= ?)"; $args[] = $from; }
     if ($to) { $sql .= " AND (mv_date IS NULL OR mv_date <= ?)"; $args[] = $to; }
     $st = $pdo->prepare($sql . " GROUP BY item_id, warehouse_id ORDER BY item_name, warehouse_id"); $st->execute($args);
     $rows = []; $today = new DateTimeImmutable('today');
@@ -519,7 +581,9 @@ function sl_balances(PDO $pdo, int $tenant, ?string $item = null, ?string $wh = 
         $id = (string)$r['item_id']; $meta = $catalog[$id] ?? null;
         $category = $meta['category'] ?? 'أصناف عامة';
         if ($catFilter && $category !== $catFilter) continue;
-        $actual = (float)$r['actual']; $pending = (float)$r['pending_in']; $reserved = (float)$r['reserved'];
+        $actual = round((float)$r['actual'], 4);
+        $pending = round((float)$r['pending_in'], 4);
+        $reserved = round((float)$r['reserved'], 4);
         $avail = round($actual - $reserved, 4);
         $avgC = (float)($meta['avg_cost_base'] ?? 0);
         $sellP = (float)($meta['sell_price_base'] ?? 0);
@@ -530,7 +594,14 @@ function sl_balances(PDO $pdo, int $tenant, ?string $item = null, ?string $wh = 
         $cardQty = isset($meta['card_stock'][$r['warehouse_id']]) ? (float)$meta['card_stock'][$r['warehouse_id']] : 0.0;
         $daysSince = null;
         if (!empty($r['last_move'])) { try { $daysSince = (int)$today->diff(new DateTimeImmutable($r['last_move']))->format('%a'); } catch (Throwable $e) {} }
+        $r['opening_qty'] = round((float)$r['opening_base'], 4);
+        $r['period_in'] = round((float)$r['total_in'], 4);
+        $r['period_out'] = round((float)$r['total_out'], 4);
+        $r['closing_qty'] = $actual;
+        $r['actual_qty'] = $actual;
+        $r['reserved_qty'] = $reserved;
         $r['available'] = $avail;
+        $r['available_to_sell'] = $avail;
         $r['category'] = $category;
         $r['sub_category'] = $meta['sub_category'] ?? '';
         $r['avg_cost_base'] = round($avgC, 4);
@@ -548,7 +619,39 @@ function sl_balances(PDO $pdo, int $tenant, ?string $item = null, ?string $wh = 
         $r['days_since_move'] = $daysSince;
         $rows[] = $r;
     }
-    return $rows;
+        return $rows;
+}
+
+/** 2-Stage Split/Delivery Governance check: returns exact actual_qty, reserved_qty, available_to_sell & allow verdict. */
+function sl_check_available_to_sell(PDO $pdo, int $tenant, string $itemId, ?string $whId, float $requestedBaseQty, bool $allowNegative = false): array {
+    sl_ensure_fresh($pdo, $tenant);
+    $rows = sl_balances($pdo, $tenant, $itemId, $whId !== '' ? $whId : null);
+    $actual = 0.0; $reserved = 0.0; $pendingIn = 0.0;
+    foreach ($rows as $r) {
+        if (($r['warehouse_id'] ?? '') === 'PENDING_RECEIPT') {
+            $pendingIn += (float)($r['pending_in'] ?? 0);
+            continue;
+        }
+        $actual += (float)($r['actual_qty'] ?? $r['actual'] ?? 0);
+        $reserved += (float)($r['reserved_qty'] ?? $r['reserved'] ?? 0);
+    }
+    $actual = round($actual, 4);
+    $reserved = round($reserved, 4);
+    $availToSell = round($actual - $reserved, 4);
+    $req = round(max(0.0, $requestedBaseQty), 4);
+    $shortage = round(max(0.0, $req - $availToSell), 4);
+    $allowed = $allowNegative || ($req <= $availToSell + 0.0001);
+    return [
+        'allowed' => $allowed,
+        'item_id' => $itemId,
+        'warehouse_id' => $whId ?: '',
+        'actual_qty' => $actual,
+        'reserved_qty' => $reserved,
+        'available_to_sell' => $availToSell,
+        'pending_in_qty' => round($pendingIn, 4),
+        'requested_qty' => $req,
+        'shortage' => $shortage
+    ];
 }
 
 function sl_item_card(PDO $pdo, int $tenant, string $item, ?string $wh = null, ?string $from = null, ?string $to = null): array {
@@ -570,6 +673,16 @@ function sl_drilldown(PDO $pdo, int $tenant, string $mode, ?string $item, ?strin
     $conds = ["tenant_id = ?"]; $args = [$tenant];
     if ($item) { $conds[] = "item_id = ?"; $args[] = $item; }
     if ($wh && $mode !== 'pending_in') { $conds[] = "warehouse_id = ?"; $args[] = $wh; }
+    // Opening as of `from` so the running balance does not restart at 0 (same as sl_item_card)
+    $openAct = 0.0; $openRes = 0.0; $openPend = 0.0;
+    if ($from) {
+        $os = $pdo->prepare("SELECT bucket, item_id, SUM(qty_base) q FROM stock_movements WHERE " . implode(' AND ', $conds) . " AND mv_date IS NOT NULL AND mv_date < ? GROUP BY bucket, item_id");
+        $os->execute(array_merge($args, [$from]));
+        foreach ($os->fetchAll(PDO::FETCH_ASSOC) as $o) {
+            if ($cat && (($catalog[(string)$o['item_id']]['category'] ?? 'أصناف عامة') !== $cat)) continue;
+            if ($o['bucket'] === 'actual') $openAct += (float)$o['q']; elseif ($o['bucket'] === 'reserved') $openRes += (float)$o['q']; elseif ($o['bucket'] === 'pending_in') $openPend += (float)$o['q'];
+        }
+    }
     if ($from) { $conds[] = "(mv_date IS NULL OR mv_date >= ?)"; $args[] = $from; }
     if ($to) { $conds[] = "(mv_date IS NULL OR mv_date <= ?)"; $args[] = $to; }
 
@@ -594,7 +707,9 @@ function sl_drilldown(PDO $pdo, int $tenant, string $mode, ?string $item, ?strin
     $st->execute($args);
     $raw = $st->fetchAll(PDO::FETCH_ASSOC);
 
-    $rows = []; $run = 0.0; $sumIn = 0.0; $sumOut = 0.0; $sumRes = 0.0; $sumPend = 0.0; $sumVal = 0.0;
+    $rows = []; $sumIn = 0.0; $sumOut = 0.0; $sumRes = 0.0; $sumPend = 0.0; $sumVal = 0.0;
+    $run = in_array($mode, ['in', 'out'], true) ? 0.0 : ($mode === 'reserved' ? $openRes : ($mode === 'pending_in' ? $openPend : ($mode === 'available' ? $openAct + $openRes : $openAct)));
+    $openingRun = $run;
     foreach ($raw as $m) {
         $meta = $catalog[(string)$m['item_id']] ?? null;
         if ($cat && ($meta['category'] ?? 'أصناف عامة') !== $cat) continue;
@@ -623,8 +738,10 @@ function sl_drilldown(PDO $pdo, int $tenant, string $mode, ?string $item, ?strin
     $itLabel = $itMeta ? $itMeta['name'] : ($cat ? "فئة $cat" : 'جميع الأصناف');
     $bu = $itMeta ? $itMeta['baseUnit'] : 'وحدة أساسية';
     $whLabel = $wh ? ($wh === 'UNKNOWN' ? 'مخزن غير محدد' : ($whNames[$wh] ?? $wh)) : 'جميع المخازن';
-    $actualNet = round($sumIn - $sumOut, 2);
-    $availNet = round($actualNet - $sumRes, 2);
+    $actualNet = round($openAct + $sumIn - $sumOut, 4);
+    $cumRes = round(abs($openRes) + $sumRes, 4);
+    $cumPend = round($openPend + $sumPend, 4);
+    $availNet = round($actualNet - $cumRes, 4);
     $fmt = fn($n) => number_format((float)$n, 2);
 
     // Build rich Arabic Smart Guide («المرشد الذكي») explanation for written + voice readout
@@ -650,9 +767,12 @@ function sl_drilldown(PDO $pdo, int $tenant, string $mode, ?string $item, ?strin
         'item_id' => $item, 'item_name' => $itLabel, 'base_unit' => $bu, 'warehouse_name' => $whLabel,
         'guide_text' => $guide,
         'totals' => [
-            'count' => count($rows), 'in_base' => round($sumIn, 4), 'out_base' => round($sumOut, 4),
-            'actual_base' => round($actualNet, 4), 'reserved_base' => round($sumRes, 4),
-            'pending_in_base' => round($sumPend, 4), 'available_base' => round($availNet, 4),
+            'count' => count($rows), 'opening_base' => round($openingRun, 4), 'opening_qty' => round($openingRun, 4),
+            'in_base' => round($sumIn, 4), 'period_in' => round($sumIn, 4),
+            'out_base' => round($sumOut, 4), 'period_out' => round($sumOut, 4),
+            'closing_qty' => round($run, 4),
+            'actual_base' => $actualNet, 'reserved_base' => $cumRes,
+            'pending_in_base' => $cumPend, 'available_base' => $availNet,
             'total_value_sdg' => round($sumVal, 2)
         ],
         'movements' => $rows

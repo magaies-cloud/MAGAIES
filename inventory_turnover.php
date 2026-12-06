@@ -9,6 +9,7 @@ $header_theme_class = 'header-theme-reports';
 // ====================================================================
 // الاتصال بقاعدة البيانات
 require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/api/stock_ledger_lib.php';
 $pdo = getDBConnection();
 
 // العملة المختارة
@@ -41,7 +42,7 @@ try {
                     'id'           => isset($item['id']) ? $item['id'] : '',
                     'name'         => $item['name'],
                     'category'     => isset($item['category']) ? $item['category'] : 'بدون فئة',
-                    'openingQty'   => isset($item['openingQty']) ? floatval($item['openingQty']) : 0,
+                    'openingQty'   => sl_opening_qty($item),
                     'openingValue' => isset($item['openingValue']) ? floatval($item['openingValue']) : 0,
                     'sellingPrice' => isset($item['sellingPrice']) ? floatval($item['sellingPrice']) : 0,
                     'costMethod'   => isset($item['costMethod']) ? $item['costMethod'] : '',
@@ -64,18 +65,17 @@ $purchase_data = [];
 $purchase_by_name = [];
 try {
     if (isset($pdo)) {
-        require_once __DIR__ . '/api/stock_ledger_lib.php';
         $slTenant = (int)$GLOBAL_TENANT_ID;
         sl_ensure_fresh($pdo, $slTenant);
-        $conds = ["tenant_id = ?", "bucket = 'actual'"];
+        $conds = ["tenant_id = ?", "bucket = 'actual'", "mv_type NOT IN ('transfer_in', 'transfer_out')"];
         $params = [$slTenant];
         if ($date_from) { $conds[] = "mv_date >= ?"; $params[] = $date_from; }
         if ($date_to) { $conds[] = "mv_date <= ?"; $params[] = $date_to; }
         $st = $pdo->prepare("SELECT item_id, MAX(item_name) item_name,
-            SUM(CASE WHEN qty_base < 0 THEN ABS(qty_base) ELSE 0 END) sold_qty,
-            SUM(CASE WHEN qty_base < 0 THEN COALESCE(line_value, 0) ELSE 0 END) sold_rev,
-            MAX(CASE WHEN qty_base < 0 THEN mv_date ELSE NULL END) last_sale,
-            SUM(CASE WHEN qty_base > 0 THEN qty_base ELSE 0 END) pur_qty
+            SUM(CASE WHEN qty_base < 0 AND mv_type NOT IN ('transfer_in', 'transfer_out', 'opening') THEN ABS(qty_base) ELSE 0 END) sold_qty,
+            SUM(CASE WHEN qty_base < 0 AND mv_type NOT IN ('transfer_in', 'transfer_out', 'opening') THEN COALESCE(line_value, 0) ELSE 0 END) sold_rev,
+            MAX(CASE WHEN qty_base < 0 AND mv_type NOT IN ('transfer_in', 'transfer_out', 'opening') THEN mv_date ELSE NULL END) last_sale,
+            SUM(CASE WHEN qty_base > 0 AND mv_type NOT IN ('transfer_in', 'transfer_out', 'opening') THEN qty_base ELSE 0 END) pur_qty
             FROM stock_movements WHERE " . implode(" AND ", $conds) . " GROUP BY item_id");
         $st->execute($params);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {

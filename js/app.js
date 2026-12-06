@@ -162,8 +162,31 @@ JSON.parse = function(val) {
             return _cachedTenantPrefix || 'tenant_default_';
         }
     }
-    // Allow cache invalidation on login/logout
-    window._clearTenantCache = function() { _cachedTenantPrefix = null; };
+    // Allow cache invalidation on login/logout & tenant switch
+    window._clearTenantCache = function() {
+        _cachedTenantPrefix = null;
+        window.DB_STORE = {};
+    };
+    window.purgeCrossTenantLocalData = function(activeTid) {
+        const keepTid = activeTid ? String(activeTid).trim() : '';
+        _cachedTenantPrefix = null;
+        window.DB_STORE = {};
+        try {
+            const uiOnly = new Set(['erp_theme', 'erp_lang', 'erp_bg_media_playing']);
+            const keysToDrop = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (!k || uiOnly.has(k)) continue;
+                if (k.startsWith('erp_') || k === 'companyName' || k === 'company_logo_base64' || k === 'magaies_dirty_keys_v1' || k === 'magaies_offline_queue_v1') {
+                    keysToDrop.push(k);
+                } else if (keepTid && /^tenant_\d+_/.test(k) && !k.startsWith('tenant_' + keepTid + '_')) {
+                    keysToDrop.push(k);
+                }
+            }
+            keysToDrop.forEach(k => { try { originalRemoveItem.call(localStorage, k); } catch(_) {} });
+            if (keepTid) { try { originalSetItem.call(localStorage, 'magaies_last_active_tenant_id', keepTid); } catch(_) {} }
+        } catch(e) {}
+    };
 
     // Convert a base key like "erp_customers_v1" to a tenant-specific key
     window.getTenantKey = function(baseKey) {
@@ -205,12 +228,14 @@ JSON.parse = function(val) {
     const localGetItem = originalGetItem.bind(localStorage);
     const localRemoveItem = originalRemoveItem.bind(localStorage);
 
-    // Cross-Tab Synchronization
+    // Cross-Tab Synchronization (strictly tenant-scoped — blocks cross-tenant BroadcastChannel bleed)
     const syncChannel = new BroadcastChannel('erp_db_sync');
     syncChannel.onmessage = function(ev) {
         if (ev.data && ev.data.type === 'SYNC_KEY') {
+            const curPref = getTenantPrefix();
+            if (!ev.data.tenantKey || !String(ev.data.tenantKey).startsWith(curPref)) return;
             window.DB_STORE[ev.data.tenantKey] = ev.data.value;
-            if (ev.data.key) window.DB_STORE[ev.data.key] = ev.data.value;
+            if (ev.data.key) window.DB_STORE[curPref + ev.data.key] = ev.data.value;
             try { window.dispatchEvent(new CustomEvent('magaiesDataUpdated', { detail: { key: ev.data.key || ev.data.tenantKey } })); } catch(_) {}
         }
     };
@@ -272,15 +297,23 @@ JSON.parse = function(val) {
         // Wipe legacy un-prefixed leak keys (logo, company name, shared backup cookies).
         // ---------------------------------------------------------------------------------
         try {
-            const legacyLeakKeys = [
-                'company_logo_base64', 'erp_settings_backup', 'erp_rate_usd_backup', 'companyName',
-                ...syncKeys
-            ];
-            legacyLeakKeys.forEach(k => {
-                if (originalGetItem.call(localStorage, k) !== null) {
-                    originalRemoveItem.call(localStorage, k);
-                }
-            });
+            const uNow = JSON.parse(originalGetItem.call(localStorage, 'user') || '{}');
+            const curTidNow = String(uNow.tenant_id || originalGetItem.call(localStorage, 'currentTenantId') || '').trim();
+            const prevTidNow = String(originalGetItem.call(localStorage, 'magaies_last_active_tenant_id') || '').trim();
+            if (curTidNow && prevTidNow && curTidNow !== prevTidNow) {
+                window.purgeCrossTenantLocalData(curTidNow);
+            } else {
+                const legacyLeakKeys = [
+                    'company_logo_base64', 'erp_settings_backup', 'erp_rate_usd_backup', 'companyName', 'erp_banks_safes_v1',
+                    ...syncKeys
+                ];
+                legacyLeakKeys.forEach(k => {
+                    if (originalGetItem.call(localStorage, k) !== null) {
+                        originalRemoveItem.call(localStorage, k);
+                    }
+                });
+                if (curTidNow) originalSetItem.call(localStorage, 'magaies_last_active_tenant_id', curTidNow);
+            }
             // Clear un-isolated backup cookies
             document.cookie = "erp_settings_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
             document.cookie = "erp_rate_usd_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
@@ -1094,22 +1127,7 @@ JSON.parse = function(val) {
                 if (!Array.isArray(parsedBanks)) parsedBanks = [];
                 parsedBanks = parsedBanks.filter(b => b && !b.deleted);
 
-                if (parsedBanks.length === 0) {
-                    const defaultBanks = [
-                        { id: 'bank-001', code: 'BNK-01', name: 'بنك الخرطوم (بنكك - Bankak)', accountNumber: '1234567', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'bank-002', code: 'BNK-02', name: 'بنك فيصل الإسلامي (فوري - Fawry)', accountNumber: '2345678', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'bank-003', code: 'BNK-03', name: 'بنك أمدرمان الوطني (أوكاش - O-Cash)', accountNumber: '3456789', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'bank-004', code: 'BNK-04', name: 'بنك النيل (سريع)', accountNumber: '4567890', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'bank-005', code: 'BNK-05', name: 'بنك العمال الوطني', accountNumber: '5678901', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'bank-006', code: 'BNK-06', name: 'بنك البركة السوداني', accountNumber: '6789012', type: 'bank', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' }
-                    ];
-                    const banksStr = JSON.stringify(defaultBanks);
-                    window.DB_STORE[banksTenantKey] = banksStr;
-                    localSetItem(banksTenantKey, banksStr);
-                    if (typeof localforage !== 'undefined') {
-                        localforage.setItem(banksTenantKey, banksStr).catch(e => {});
-                    }
-                }
+                // Zero-Demo Policy: never auto-seed fake default banks (bank-001..bank-006); only real banks from banks.php/MySQL appear.
             } catch(banksErr) {
                 console.warn('Auto-seed banks failed:', banksErr);
             }
@@ -3686,14 +3704,16 @@ window.logout = async function(force = false) {
         }
     }
 
-    // 1. Invalidate in-memory store & tenant prefix cache
-    window.DB_STORE = {};
-    if (typeof window._clearTenantCache === 'function') window._clearTenantCache();
+    // 1. Invalidate in-memory store, tenant prefix cache, and all unscoped erp_* keys
+    if (typeof window.purgeCrossTenantLocalData === 'function') window.purgeCrossTenantLocalData('');
+    else { window.DB_STORE = {}; if (typeof window._clearTenantCache === 'function') window._clearTenantCache(); }
 
     // 2. Remove Core Session & Un-isolated Keys
     localStorage.removeItem('authToken');
+    localStorage.removeItem('saas_token');
     localStorage.removeItem('user');
     localStorage.removeItem('currentTenantId');
+    localStorage.removeItem('magaies_last_active_tenant_id');
     localStorage.removeItem('companyName');
     localStorage.removeItem('company_logo_base64');
     sessionStorage.removeItem('session_active');
@@ -3702,7 +3722,11 @@ window.logout = async function(force = false) {
     
     // 3. Clear All Session & Backup Cookies
     document.cookie = "saas_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    document.cookie = "authToken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    document.cookie = "mg_device_auth=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     document.cookie = "currentTenantId=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    document.cookie = "mg_tenant_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    document.cookie = "currentSubdomain=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     document.cookie = "erp_settings_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     document.cookie = "erp_rate_usd_backup=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     document.cookie = "session_active=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
@@ -4028,12 +4052,7 @@ window.openExportModal = function(csvExportCallback, pdfExportConfig) {
         document.body.insertAdjacentHTML('beforeend', modalHtml);
         modal = document.getElementById('global-export-modal');
 
-        // Dynamically load html2pdf if not present
-        if (typeof html2pdf === 'undefined') {
-            const script = document.createElement('script');
-            script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-            document.head.appendChild(script);
-        }
+        // Lazy-load html2pdf strictly on demand via MagaiesLazy (never eager / no external CDN)
     }
     
     const btnExcel = document.getElementById('btn-export-excel');
@@ -4050,11 +4069,17 @@ window.openExportModal = function(csvExportCallback, pdfExportConfig) {
         if (csvExportCallback) csvExportCallback();
     };
     
-    newBtnPdf.onclick = () => {
+    newBtnPdf.onclick = async () => {
         modal.style.display = 'none';
         if (typeof html2pdf === 'undefined') {
-            alert('جاري تحميل مكتبة PDF، يرجى المحاولة بعد ثوانٍ قليلة...');
-            return;
+            if (window.MagaiesLazy && typeof window.MagaiesLazy.ensureHtml2Pdf === 'function') {
+                if (window.showToast) window.showToast('⏳ جاري تجهيز محرك PDF...', 'info');
+                try { await window.MagaiesLazy.ensureHtml2Pdf(); } catch (_) {}
+            }
+            if (typeof html2pdf === 'undefined') {
+                alert('تعذر تحميل مكتبة PDF، يرجى المحاولة مرة أخرى.');
+                return;
+            }
         }
         
         if (typeof pdfExportConfig === 'function') {
@@ -6089,8 +6114,10 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const rawAmt = parseNum(v.amount !== undefined ? v.amount : (isBaseSDG ? rawLoc : rawFor));
         const valLoc = isBaseSDG ? (rawLoc > 0 ? rawLoc : rawAmt) : (rawLoc > 0 ? rawLoc : (rawFor > 0 ? rawFor * effRate : rawAmt * effRate));
         const valFc = isBaseSDG ? (valLoc / effRate) : (rawFor > 0 ? rawFor : (rawLoc > 0 && Math.abs(rawAmt - rawLoc) < 1 ? (rawLoc / effRate) : rawAmt));
-        const fromAcct = resolveAccount(v.fromAccount || 'safe-001');
-        const toAcct = resolveAccount(v.toAccount);
+        const rawFromAcc = (v.fromAccount === 'bank-group') ? (v.cashSafeId || 'safe-001') : (v.fromAccount || 'safe-001');
+        const rawToAcc = (v.toAccount === 'bank-group') ? (v.cashSafeId || 'safe-001') : v.toAccount;
+        const fromAcct = resolveAccount(rawFromAcc);
+        const toAcct = resolveAccount(rawToAcc);
         const refNo = v.voucherNo || v.id;
 
         const validTransfers = Array.isArray(v.bankTransfers) ? v.bankTransfers.filter(bt => parseNum(bt.amount) > 0) : [];
@@ -6110,11 +6137,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 const tNo = bt.transferNo || bt.reference || '';
                 const detailTag = `تحويلة بنكية${bName ? ' (' + bName + ')' : ''}${tNo ? ' رقم ' + tNo : ''}`;
                 const stmt = bt.statement ? `${detailTag} - ${bt.statement}` : (v.statement ? `${detailTag} - ${v.statement}` : `${detailTag} - سند #${refNo}`);
-                const btFromAcct = resolveAccount(bt.bankAccountId || bt.bankId || v.fromAccount || 'bank-001', fromAcct);
+                const btFromAcct = resolveAccount(bt.fromBankAccountId || (v.fromAccount === 'bank-group' ? bt.bankAccountId : '') || v.fromAccount || 'bank-001', fromAcct);
+                const btToAcct = resolveAccount(bt.toBankAccountId || (v.toAccount === 'bank-group' ? bt.bankAccountId : '') || v.toAccount, toAcct);
 
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'payment', typeLabel: 'سند صرف',
-                    account: toAcct, counterAccount: btFromAcct,
+                    account: btToAcct, counterAccount: btFromAcct,
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: amtLoc, credit: 0, debitForeign: amtFc, creditForeign: 0,
@@ -6122,7 +6150,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 });
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'payment', typeLabel: 'سند صرف',
-                    account: btFromAcct, counterAccount: toAcct,
+                    account: btFromAcct, counterAccount: btToAcct,
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: 0, credit: amtLoc, debitForeign: 0, creditForeign: amtFc,
@@ -6141,11 +6169,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 const cBank = ch.checkBranch || ch.checkBank || '';
                 const detailTag = `شيك${cBank ? ' (' + cBank + ')' : ''}${cNo ? ' رقم ' + cNo : ''}`;
                 const stmt = ch.statement ? `${detailTag} - ${ch.statement}` : (v.statement ? `${detailTag} - ${v.statement}` : `${detailTag} - سند #${refNo}`);
-                const chFromAcct = resolveAccount(ch.bankAccountId || v.fromAccount || 'cheques-payable', fromAcct);
+                const chFromAcct = resolveAccount(ch.fromBankAccountId || (v.fromAccount === 'bank-group' ? ch.bankAccountId : '') || ch.bankAccountId || v.fromAccount || 'cheques-payable', fromAcct);
+                const chToAcct = resolveAccount(ch.toBankAccountId || (v.toAccount === 'bank-group' ? ch.bankAccountId : '') || v.toAccount, toAcct);
 
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'payment', typeLabel: 'سند صرف',
-                    account: toAcct, counterAccount: chFromAcct,
+                    account: chToAcct, counterAccount: chFromAcct,
                     statement: stmt, additionalNote: ch.statement || detailTag,
                     checkNo: cNo, bankName: cBank,
                     debit: amtLoc, credit: 0, debitForeign: amtFc, creditForeign: 0,
@@ -6153,7 +6182,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                 });
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'payment', typeLabel: 'سند صرف',
-                    account: chFromAcct, counterAccount: toAcct,
+                    account: chFromAcct, counterAccount: chToAcct,
                     statement: stmt, additionalNote: ch.statement || detailTag,
                     checkNo: cNo, bankName: cBank,
                     debit: 0, credit: amtLoc, debitForeign: 0, creditForeign: amtFc,
@@ -7687,7 +7716,33 @@ window.animateValue = function(element, end, duration = 600, decimals = null, fo
 if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__) {
     window.__MG_VOICE_FIELD_FILTER_LOADED__ = true;
     const vfs = document.createElement('script');
-    vfs.src = 'js/voice-field-filter.js?v=2027_ai9';
+    vfs.src = 'js/voice-field-filter.js?v=2027_ai10';
     vfs.defer = true;
     (document.head || document.documentElement).appendChild(vfs);
+    const pgs = document.createElement('script');
+    pgs.src = 'js/print-governance.js?v=2027_pg1';
+    pgs.defer = true;
+    (document.head || document.documentElement).appendChild(pgs);
+    ['js/lazy-assets-2027.js?v=2027_lz1', 'js/delta-sync-client.js?v=2027_ds1'].forEach((u) => {
+        const sc = document.createElement('script');
+        sc.src = u;
+        sc.defer = true;
+        (document.head || document.documentElement).appendChild(sc);
+    });
+    const _fitAmtEl = (el) => {
+        if (!el || el.tagName !== 'INPUT') return;
+        const sel = '#pay-cash-amount,#pay-credit-amount,#pay-cash-ref,.bt-amount-input,.bt-ref-input,.ch-amount-input,.ch-no-input,#amount-local,#amount-foreign';
+        if (!el.matches || !el.matches(sel)) return;
+        const len = String(el.value || '').trim().length;
+        const nFs = len <= 7 ? '1.52rem' : len <= 10 ? '1.28rem' : len <= 13 ? '1.08rem' : '0.92rem';
+        const fFs = len <= 7 ? '2.12rem' : len <= 10 ? '1.72rem' : len <= 13 ? '1.38rem' : '1.14rem';
+        el.style.setProperty('--dyn-fit-fs', nFs);
+        el.style.setProperty('--dyn-fit-focus-fs', fFs);
+        el.style.setProperty('--dyn-box-w', len >= 9 ? '255px' : '210px');
+    };
+    window.fitAllPaymentAmountInputs = () => document.querySelectorAll('#pay-cash-amount,#pay-credit-amount,#pay-cash-ref,.bt-amount-input,.bt-ref-input,.ch-amount-input,.ch-no-input,#amount-local,#amount-foreign').forEach(_fitAmtEl);
+    document.addEventListener('input', (e) => _fitAmtEl(e.target), true);
+    document.addEventListener('focusin', (e) => _fitAmtEl(e.target), true);
+    document.addEventListener('blur', (e) => setTimeout(() => _fitAmtEl(e.target), 15), true);
+    setInterval(window.fitAllPaymentAmountInputs, 900);
 }

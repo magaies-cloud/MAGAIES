@@ -3,6 +3,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 $page_title = 'منظومة التقارير التجارية والمخزنية والتسديدات والأقساط والصلاحية';
 require_once __DIR__ . '/db_bridge.php';
+require_once __DIR__ . '/api/stock_ledger_lib.php';
 
 $pdo = getDBConnection();
 global $GLOBAL_TENANT_ID;
@@ -98,77 +99,78 @@ $catalog = [
 if (!isset($catalog[$rep])) $rep = 'items_catalog';
 [$repTitle, $repDesc] = $catalog[$rep];
 
-// Build item lookup & movements (supports $it['stock'] warehouse array, factor, exchangeRate, and returns)
+// Authoritative Unified Stock Ledger (stock_movements) for all inventory reports
+sl_ensure_fresh($pdo, $tid);
+$slCatalog = sl_item_catalog($pdo, $tid);
+$slBalances = sl_balances($pdo, $tid);
+$slWhNames = ['PENDING_RECEIPT' => 'بضاعة قيد الاستلام', 'UNKNOWN' => 'مخزن غير محدد'];
+foreach (sl_load($pdo, 'warehouses', $tid) as $wRow) {
+    $wid = (string)($wRow['id'] ?? '');
+    if ($wid !== '') $slWhNames[$wid] = (string)($wRow['name'] ?? $wid);
+}
+$stockByItemId = [];
+foreach ($slBalances as $bRow) {
+    if (($bRow['warehouse_id'] ?? '') === 'PENDING_RECEIPT') continue;
+    $iid = (string)$bRow['item_id'];
+    $stockByItemId[$iid] = ($stockByItemId[$iid] ?? 0.0) + (float)$bRow['closing_qty'];
+}
 $itemStats = [];
+$itemNameById = [];
 foreach ($items as $it) {
+    $iid = (string)($it['id'] ?? '');
     $nm = (string)($it['name'] ?? 'صنف');
-    $buy = (float)($it['costPrice'] ?? $it['averageCost'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? 0);
-    if ($buy <= 0 && !empty($it['openingQty']) && !empty($it['openingValue'])) {
-        $buy = (float)$it['openingValue'] / max(0.0001, (float)$it['openingQty']);
-    }
-    $sell = (float)($it['sellingPrice'] ?? $it['sellPrice'] ?? $it['price'] ?? 0);
-    $openQty = (float)($it['openingQty'] ?? $it['openingBalance'] ?? $it['opening_balance'] ?? 0);
-    $curStock = 0.0;
-    if (isset($it['stock']) && is_array($it['stock'])) {
-        foreach ($it['stock'] as $whK => $qV) {
-            if (strtoupper((string)$whK) === 'PENDING_RECEIPT') continue;
-            if (is_numeric($qV)) $curStock += (float)$qV;
-        }
-    } elseif (!empty($it['units']) && is_array($it['units'])) {
-        foreach ($it['units'] as $u) $curStock += ((float)($u['stock'] ?? 0)) * max(1.0, (float)($u['factor'] ?? 1));
-    } elseif (isset($it['currentStock']) && is_numeric($it['currentStock'])) {
-        $curStock = (float)$it['currentStock'];
-    } elseif (isset($it['stock']) && is_numeric($it['stock'])) {
-        $curStock = (float)$it['stock'];
-    } else {
-        $curStock = $openQty;
-    }
+    if ($iid !== '') $itemNameById[$iid] = $nm;
+    $meta = $slCatalog[$iid] ?? null;
+    $buy = (float)($meta['avg_cost_base'] ?? 0);
+    if ($buy <= 0) $buy = (float)($it['costPrice'] ?? $it['averageCost'] ?? $it['lastPurchaseCost'] ?? $it['buyPrice'] ?? $it['purchasePrice'] ?? 0);
+    $sell = (float)($meta['sell_price_base'] ?? 0);
+    if ($sell <= 0) $sell = (float)($it['sellingPrice'] ?? $it['sellPrice'] ?? $it['price'] ?? 0);
+    $openQty = sl_opening_qty($it);
+    $curStock = isset($stockByItemId[$iid]) ? round($stockByItemId[$iid], 4) : 0.0;
     $expDate = (string)($it['expiryDate'] ?? $it['expDate'] ?? '');
-    $itemStats[$nm] = ['name'=>$nm,'code'=>$it['code']??$it['barcode']??'-','unit'=>$it['baseUnit']??($it['units'][0]['name']??'وحدة'),'buy'=>$buy,'sell'=>$sell,'open'=>$openQty,'inQty'=>0.0,'inVal'=>0.0,'outQty'=>0.0,'outVal'=>0.0,'stock'=>$curStock,'exp'=>$expDate];
+    $itemStats[$nm] = ['name'=>$nm,'code'=>$it['code']??$it['barcode']??'-','unit'=>$meta['baseUnit']??($it['baseUnit']??($it['units'][0]['name']??'وحدة')),'buy'=>$buy,'sell'=>$sell,'open'=>$openQty,'inQty'=>0.0,'inVal'=>0.0,'outQty'=>0.0,'outVal'=>0.0,'stock'=>$curStock,'exp'=>$expDate];
 }
 
+$mvTypeLabels = [
+    'opening' => 'رصيد افتتاحي', 'purchase' => 'وارد مشتريات', 'grn' => 'استلام مشتريات (GRN)',
+    'pur_return' => 'مرتجع مشتريات', 'sale' => 'منصرف مبيعات', 'gdn' => 'تسليم مبيعات (GDN)',
+    'sale_return' => 'مرتجع مبيعات', 'adjustment' => 'تسوية جردية',
+    'transfer_in' => 'تحويل مخزني (وارد)', 'transfer_out' => 'تحويل مخزني (صادر)'
+];
 $detailedItemLines = [];
-foreach ($purchases as $p) {
-    $dt = substr((string)($p['date'] ?? date('Y-m-d')), 0, 10);
-    $no = (string)($p['invoiceNo'] ?? $p['invoiceNumber'] ?? $p['number'] ?? 'PUR');
-    $wh = (string)($p['warehouseName'] ?? $p['warehouse'] ?? 'المخزن الرئيسي');
-    $fx = $crsFx($p);
-    $isRet = $crsIsRet($p);
-    $sign = $isRet ? -1.0 : 1.0;
-    foreach (($p['items'] ?? []) as $ln) {
-        $nm = (string)($ln['name'] ?? $ln['itemName'] ?? 'صنف');
-        $rawQ = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
-        $fac = max(0.0001, (float)($ln['customFactor'] ?? $ln['factor'] ?? $ln['unitFactor'] ?? 1));
-        $baseQ = (isset($ln['customBaseQty']) && is_numeric($ln['customBaseQty']) && (float)$ln['customBaseQty'] > 0) ? (float)$ln['customBaseQty'] : ($rawQ * $fac);
-        $pr = (float)($ln['price'] ?? $ln['buyPrice'] ?? 0) * $fx;
-        $tot = ($rawQ * $pr) * $sign;
-        $baseUnitCost = $baseQ > 0 ? (($rawQ * $pr) / $baseQ) : $pr;
-        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>$baseUnitCost,'sell'=>0.0,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
-        $itemStats[$nm]['inQty'] += ($baseQ * $sign);
-        $itemStats[$nm]['inVal'] += $tot;
-        $detailedItemLines[] = [$dt, $isRet ? 'مرتجع مشتريات' : 'وارد مشتريات', $no, $nm, $wh, $isRet ? 0.0 : $baseQ, $isRet ? $baseQ : 0.0, $baseUnitCost, $tot];
+$stMv = $pdo->prepare("SELECT * FROM stock_movements WHERE tenant_id = ? AND bucket = 'actual' ORDER BY COALESCE(mv_date,'0000-00-00'), id");
+$stMv->execute([$tid]);
+foreach ($stMv->fetchAll(PDO::FETCH_ASSOC) as $mv) {
+    $iid = (string)$mv['item_id'];
+    $nm = $itemNameById[$iid] ?? trim((string)($mv['item_name'] ?? 'صنف'));
+    $t = (string)$mv['mv_type'];
+    $qb = (float)$mv['qty_base'];
+    $unitP = (float)($mv['base_unit_cost'] ?? 0);
+    $val = $mv['line_value'] !== null ? (float)$mv['line_value'] : round(abs($qb) * $unitP, 2);
+    if (!isset($itemStats[$nm])) {
+        $meta = $slCatalog[$iid] ?? null;
+        $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>$mv['base_unit']?:'وحدة','buy'=>(float)($meta['avg_cost_base']??$unitP),'sell'=>(float)($meta['sell_price_base']??0),'open'=>0.0,'inQty'=>0.0,'inVal'=>0.0,'outQty'=>0.0,'outVal'=>0.0,'stock'=>round($stockByItemId[$iid]??0,4),'exp'=>''];
     }
-}
-foreach ($sales as $s) {
-    $dt = substr((string)($s['date'] ?? date('Y-m-d')), 0, 10);
-    $no = (string)($s['invoiceNo'] ?? $s['invoiceNumber'] ?? $s['number'] ?? 'SALE');
-    $wh = (string)($s['warehouseName'] ?? $s['deliveredWarehouseName'] ?? 'المخزن الرئيسي');
-    $fx = $crsFx($s);
-    $isRet = $crsIsRet($s);
-    $sign = $isRet ? -1.0 : 1.0;
-    foreach (($s['items'] ?? []) as $ln) {
-        $nm = (string)($ln['name'] ?? $ln['itemName'] ?? 'صنف');
-        $rawQ = (float)($ln['qty'] ?? $ln['quantity'] ?? 0);
-        $fac = max(0.0001, (float)($ln['customFactor'] ?? $ln['factor'] ?? $ln['unitFactor'] ?? 1));
-        $baseQ = (isset($ln['customBaseQty']) && is_numeric($ln['customBaseQty']) && (float)$ln['customBaseQty'] > 0) ? (float)$ln['customBaseQty'] : ($rawQ * $fac);
-        $pr = (float)($ln['price'] ?? 0) * $fx;
-        $tot = ($rawQ * $pr) * $sign;
-        $baseUnitSell = $baseQ > 0 ? (($rawQ * $pr) / $baseQ) : $pr;
-        if (!isset($itemStats[$nm])) $itemStats[$nm] = ['name'=>$nm,'code'=>'-','unit'=>'وحدة','buy'=>0.0,'sell'=>$baseUnitSell,'open'=>0,'inQty'=>0,'inVal'=>0,'outQty'=>0,'outVal'=>0,'stock'=>0,'exp'=>''];
-        $itemStats[$nm]['outQty'] += ($baseQ * $sign);
-        $itemStats[$nm]['outVal'] += $tot;
-        $detailedItemLines[] = [$dt, $isRet ? 'مرتجع مبيعات' : 'منصرف مبيعات', $no, $nm, $wh, $isRet ? $baseQ : 0.0, $isRet ? 0.0 : $baseQ, $baseUnitSell, $tot];
+    if ($t === 'purchase' || $t === 'grn') {
+        $itemStats[$nm]['inQty'] += abs($qb); $itemStats[$nm]['inVal'] += $val;
+    } elseif ($t === 'pur_return') {
+        $itemStats[$nm]['inQty'] -= abs($qb); $itemStats[$nm]['inVal'] -= $val;
+    } elseif ($t === 'sale' || $t === 'gdn') {
+        $itemStats[$nm]['outQty'] += abs($qb); $itemStats[$nm]['outVal'] += $val;
+    } elseif ($t === 'sale_return') {
+        $itemStats[$nm]['outQty'] -= abs($qb); $itemStats[$nm]['outVal'] -= $val;
     }
+    $whLabel = $slWhNames[(string)$mv['warehouse_id']] ?? (string)$mv['warehouse_id'];
+    $detailedItemLines[] = [
+        (string)($mv['mv_date'] ?? '-'),
+        $mvTypeLabels[$t] ?? $t,
+        (string)($mv['doc_no'] ?? '-'),
+        $nm, $whLabel,
+        $qb > 0 ? round($qb, 4) : 0.0,
+        $qb < 0 ? round(abs($qb), 4) : 0.0,
+        round($unitP, 4),
+        round($qb < 0 ? -$val : $val, 2)
+    ];
 }
 
 $headers = [];
@@ -194,7 +196,7 @@ switch ($rep) {
     case 'items_summary_movement':
         $headers = ['اسم الصنف', 'الوحدة', 'رصيد أول المدة', 'إجمالي الوارد', 'إجمالي المنصرف', 'الرصيد الختامي الفعلي'];
         foreach ($itemStats as $st) {
-            $calcEnd = $st['stock'] > 0 ? $st['stock'] : ($st['open'] + $st['inQty'] - $st['outQty']);
+            $calcEnd = $st['stock'];
             $rows[] = [$st['name'], $st['unit'], $st['open'], $st['inQty'], $st['outQty'], $calcEnd];
         }
         break;

@@ -1,4 +1,10 @@
 <?php
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['success' => false, 'error' => 'Forbidden: internal library'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 /**
  * Magaies ERP 2027 — Global Governance, Fiscal Lock, Atomic Sequences,
  * 2-Currency FX History, Smart Credit Hold & Tamper-Evident Forensic Audit Library.
@@ -109,8 +115,8 @@ function ensureGovernanceTables(PDO $pdo): void {
  * (MGD1. HMAC / users.token) — rejecting suspended/inactive users.
  */
 function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
-    if (PHP_SAPI === 'cli') return ['authenticated' => true, 'actor' => 'cli-admin', 'role' => 'admin', 'is_admin' => true];
-    if (session_status() === PHP_SESSION_NONE) @session_start();
+    if (PHP_SAPI === 'cli' && empty($_SERVER['HTTP_AUTHORIZATION']) && empty($_SESSION['user'])) return ['authenticated' => true, 'actor' => 'cli-admin', 'role' => 'admin', 'is_admin' => true];
+    if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) @session_start(['read_and_close' => true]);
 
     $actor = $_SESSION['user']['fullName'] ?? $_SESSION['user']['username'] ?? $_SESSION['username'] ?? $_SESSION['saas_user']['username'] ?? null;
     $role = strtolower((string)($_SESSION['user']['role'] ?? $_SESSION['role'] ?? $_SESSION['saas_user']['role'] ?? ''));
@@ -133,14 +139,22 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
                     $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                     if (is_array($dec) && (!empty($dec['u']) || !empty($dec['uid']))) {
                         $actor = (string)($dec['u'] ?? ('user#' . $dec['uid']));
-                        $role = strtolower((string)($dec['r'] ?? 'admin'));
+                        $role = strtolower((string)($dec['r'] ?? 'user'));
+                        try {
+                            $stR = $pdo->prepare("SELECT role, status, is_deleted FROM users WHERE tenant_id = ? AND (id = ? OR username = ?) LIMIT 1");
+                            $stR->execute([$tenantId, (int)($dec['uid'] ?? 0), (string)($dec['u'] ?? '')]);
+                            if ($ur = $stR->fetch(PDO::FETCH_ASSOC)) {
+                                if (!empty($ur['is_deleted']) || in_array(strtolower((string)$ur['status']), ['suspended', 'inactive', 'disabled', 'deleted'], true)) $actor = null;
+                                elseif (!empty($ur['role'])) $role = strtolower((string)$ur['role']);
+                            }
+                        } catch (Throwable $e) {}
                     }
                 }
             }
         } else {
             try {
-                $st = $pdo->prepare("SELECT username, role, status, data FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) LIMIT 1");
-                $st->execute([$tok]);
+                $st = $pdo->prepare("SELECT username, role, status, data FROM users WHERE tenant_id = ? AND token = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (token_expires_at IS NULL OR token_expires_at > NOW()) LIMIT 1");
+                $st->execute([$tenantId, $tok]);
                 if ($u = $st->fetch(PDO::FETCH_ASSOC)) {
                     $ud = json_decode((string)($u['data'] ?? '{}'), true) ?: [];
                     $stVal = strtolower((string)($u['status'] ?? $ud['status'] ?? 'active'));
@@ -152,7 +166,7 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
             } catch (Throwable $e) {}
             if (!$actor) {
                 try {
-                    $st2 = $pdo->prepare("SELECT username, role, status, data FROM users WHERE tenant_id = ? LIMIT 100");
+                    $st2 = $pdo->prepare("SELECT username, role, status, data FROM users WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 100");
                     $st2->execute([$tenantId]);
                     foreach ($st2->fetchAll(PDO::FETCH_ASSOC) as $u) {
                         $ud = json_decode((string)($u['data'] ?? '{}'), true) ?: [];
@@ -171,7 +185,7 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
     }
 
     if (!$actor) return ['authenticated' => false, 'actor' => null, 'role' => '', 'is_admin' => false];
-    $isAdmin = in_array($role, ['admin', 'superadmin', 'manager', 'owner', 'مدير', 'مدير النظام', 'مدير نظام عام'], true);
+    $isAdmin = in_array($role, ['admin', 'superadmin', 'super_admin', 'manager', 'owner', 'مدير', 'مدير نظام', 'مدير النظام', 'مدير نظام عام'], true);
     return ['authenticated' => true, 'actor' => $actor, 'role' => $role, 'is_admin' => $isAdmin];
 }
 
@@ -313,11 +327,14 @@ function logForensicAudit(PDO $pdo, int $tenantId, string $actor, string $action
         $ip = substr(explode(',', (string)$ip)[0], 0, 64);
         $bStr = $before !== null ? json_encode($before, JSON_UNESCAPED_UNICODE) : null;
         $aStr = $after !== null ? json_encode($after, JSON_UNESCAPED_UNICODE) : null;
+        $lockName = 'mg_aud_' . (int)$tenantId;
+        $gotLock = (int)$pdo->query("SELECT GET_LOCK(" . $pdo->quote($lockName) . ", 3)")->fetchColumn() === 1;
         $prev = (string)($pdo->query("SELECT row_hash FROM audit_trail_forensic WHERE tenant_id = " . (int)$tenantId . " ORDER BY id DESC LIMIT 1")->fetchColumn() ?: '');
         $ts = date('Y-m-d H:i:s');
         $hash = hash('sha256', $prev . '|' . $tenantId . '|' . $actor . '|' . $action . '|' . $table . '|' . $entityId . '|' . ($bStr ?? '') . '|' . ($aStr ?? '') . '|' . $ts);
         $ins = $pdo->prepare("INSERT INTO audit_trail_forensic (tenant_id, actor_user, actor_ip, action_type, entity_table, entity_id, before_json, after_json, prev_hash, row_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
         $ins->execute([$tenantId, substr($actor ?: 'system', 0, 120), $ip, substr($action, 0, 48), substr($table, 0, 64), substr($entityId, 0, 64), $bStr, $aStr, $prev, $hash, $ts]);
+        if ($gotLock) $pdo->query("SELECT RELEASE_LOCK(" . $pdo->quote($lockName) . ")");
     } catch (Throwable $e) {}
 }
 
@@ -385,4 +402,158 @@ function checkSmartCreditHold(PDO $pdo, int $tenantId, $customerId, float $newCr
         ? "إيقاف ائتمان تلقائي: لدى العميل ({$c['name']}) عدد {$bouncedCount} شيك مرتد — يتطلب موافقة مدير معتمدة."
         : "إيقاف ائتمان تلقائي: الرصيد المتوقع (" . number_format($projected, 0) . ") يتجاوز السقف الائتماني (" . number_format($limit, 0) . ") للعميل ({$c['name']}) — يتطلب موافقة مدير.";
     return ['allowed' => false, 'reason' => $msg, 'projected' => $projected, 'limit' => $limit, 'bounced' => $bouncedCount, 'pending_checks' => $pendingChecksSdg];
+}
+
+
+/* ===== Server-side Document & Master-Data Write Governance: manager-only edit/delete + forensic audit ===== */
+const ERP_GOV_DOC_TABLES = [
+    // Financial & Logistics Documents
+    'sales_invoices'        => ['file' => 'direct-sales.php', 'module' => 'sales', 'modules' => ['sales'], 'fields' => ['items', 'grandTotal', 'total', 'netTotal', 'subTotal', 'discount', 'discountAmount', 'tax', 'taxAmount', 'customerId', 'customer', 'customerName', 'date', 'invoiceDate', 'currency', 'exchangeRate', 'warehouseId', 'paymentMethod', 'bankTransfers', 'cheques', 'cashAmount']],
+    'purchase_invoices'     => ['file' => 'purchase.php', 'module' => 'purchases', 'modules' => ['purchases'], 'fields' => ['items', 'grandTotal', 'total', 'netTotal', 'subTotal', 'discount', 'discountAmount', 'tax', 'supplierId', 'supplier', 'supplierName', 'date', 'invoiceDate', 'currency', 'exchangeRate', 'warehouseId', 'paymentMethod', 'bankTransfers', 'cheques', 'cashAmount', 'extraCosts']],
+    'direct_purchases'      => ['file' => 'purchase.php', 'module' => 'purchases', 'modules' => ['purchases'], 'fields' => ['items', 'grandTotal', 'total', 'netTotal', 'supplierId', 'supplierName', 'date', 'currency', 'exchangeRate', 'warehouseId']],
+    'delivery_notes'        => ['file' => 'direct-sales.php', 'module' => 'sales', 'modules' => ['sales', 'inventory'], 'fields' => ['items', 'date', 'warehouseId', 'customerId']],
+    'reserved_sales'        => ['file' => 'direct-sales.php', 'module' => 'sales', 'modules' => ['sales'], 'fields' => ['items', 'grandTotal', 'total', 'customerId', 'date', 'warehouseId', 'status']],
+    'sales_returns'         => ['file' => 'sales-return.php', 'module' => 'returns', 'modules' => ['returns', 'sales'], 'fields' => ['items', 'grandTotal', 'total', 'customerId', 'date', 'currency', 'exchangeRate', 'warehouseId']],
+    'purchase_returns'      => ['file' => 'purchase-return.php', 'module' => 'returns', 'modules' => ['returns', 'purchases'], 'fields' => ['items', 'grandTotal', 'total', 'supplierId', 'date', 'currency', 'exchangeRate', 'warehouseId']],
+    'single_payments'       => ['file' => 'single-cash-payment.php', 'module' => 'finance', 'modules' => ['finance', 'finance_single', 'vouchers'], 'fields' => ['amount', 'totalAmount', 'amountLocal', 'amountForeign', 'fromAccount', 'toAccount', 'mainAccount', 'items', 'bankTransfers', 'cheques', 'cashAmount', 'date', 'currency', 'exchangeRate']],
+    'single_receipts'       => ['file' => 'single-cash-payment.php', 'module' => 'finance', 'modules' => ['finance', 'finance_single', 'vouchers'], 'fields' => ['amount', 'totalAmount', 'amountLocal', 'amountForeign', 'fromAccount', 'toAccount', 'mainAccount', 'items', 'bankTransfers', 'cheques', 'cashAmount', 'date', 'currency', 'exchangeRate']],
+    'receipts'              => ['file' => 'multi-cash-payment.php', 'module' => 'finance', 'modules' => ['finance', 'finance_multi', 'vouchers'], 'fields' => ['amount', 'totalAmount', 'fromAccount', 'toAccount', 'mainAccount', 'items', 'bankTransfers', 'cheques', 'date', 'currency', 'exchangeRate']],
+    'payments'              => ['file' => 'multi-cash-payment.php', 'module' => 'finance', 'modules' => ['finance', 'finance_multi', 'vouchers'], 'fields' => ['amount', 'totalAmount', 'fromAccount', 'toAccount', 'mainAccount', 'items', 'bankTransfers', 'cheques', 'date', 'currency', 'exchangeRate']],
+    'journal_vouchers'      => ['file' => 'journal-voucher.php', 'module' => 'journal', 'modules' => ['journal', 'finance'], 'fields' => ['lines', 'entries', 'items', 'totalDebit', 'totalCredit', 'date', 'currency', 'exchangeRate']],
+    'checks'                => ['file' => 'checks.php', 'module' => 'finance', 'modules' => ['finance', 'vouchers', 'cheques'], 'fields' => ['amount', 'checkNo', 'chequeNo', 'dueDate', 'bankName', 'partyId', 'customerId', 'supplierId', 'status']],
+    'transactions'          => ['file' => 'journal-voucher.php', 'module' => 'finance', 'modules' => ['finance', 'journal'], 'fields' => ['amount', 'debit', 'credit', 'accountId', 'date', 'type', 'reference']],
+    'inbound_bank_receipts' => ['file' => 'inbound-receipts.php', 'module' => 'finance', 'modules' => ['finance', 'vouchers'], 'fields' => ['amount', 'reference', 'bankName', 'status', 'customerId', 'date']],
+    'bank_reconciliations'  => ['file' => 'bank-reconciliation.php', 'module' => 'finance', 'modules' => ['finance'], 'fields' => ['stmt_amount', 'stmt_ref', 'stmt_date', 'status', 'matched_id']],
+    'stock_transfers'       => ['file' => 'stock-transfer.php', 'module' => 'inventory', 'modules' => ['inventory'], 'fields' => ['items', 'fromWarehouse', 'toWarehouse', 'date', 'status']],
+    'stock_transfers_v2'    => ['file' => 'stock-transfer.php', 'module' => 'inventory', 'modules' => ['inventory'], 'fields' => ['items', 'fromWarehouse', 'toWarehouse', 'date', 'status']],
+    'frozen_stocktakes'     => ['file' => 'stocktake.php', 'module' => 'inventory', 'modules' => ['inventory'], 'fields' => ['items', 'warehouseId', 'date', 'status']],
+    'payroll'               => ['file' => 'payroll.php', 'module' => 'finance', 'modules' => ['finance', 'hr'], 'fields' => ['amount', 'salary', 'netSalary', 'employeeId', 'month', 'date', 'items']],
+    // Master Data & Governance Tables (definition fields only; runtime stock/balance recalculation unaffected)
+    'customers'             => ['file' => 'customers.php', 'module' => 'customers', 'modules' => ['customers', 'master_data'], 'fields' => ['name', 'code', 'phone', 'mobile', 'email', 'address', 'creditLimit', 'openingBalance', 'blockOnBounced', 'priceTier', 'taxNo', 'status']],
+    'suppliers'             => ['file' => 'suppliers.php', 'module' => 'suppliers', 'modules' => ['suppliers', 'master_data'], 'fields' => ['name', 'code', 'phone', 'mobile', 'email', 'address', 'openingBalance', 'creditLimit', 'taxNo', 'status']],
+    'items'                 => ['file' => 'items.php', 'module' => 'inventory', 'modules' => ['inventory', 'master_data'], 'fields' => ['name', 'code', 'barcode', 'category', 'unit', 'price', 'sellingPrice', 'wholesalePrice', 'purchasePrice', 'cost', 'minPrice', 'taxRate', 'status']],
+    'inventory_items'       => ['file' => 'items.php', 'module' => 'inventory', 'modules' => ['inventory', 'master_data'], 'fields' => ['name', 'code', 'barcode', 'category', 'unit', 'price', 'sellingPrice', 'purchasePrice', 'cost', 'status']],
+    'inventory'             => ['file' => 'items.php', 'module' => 'inventory', 'modules' => ['inventory', 'master_data'], 'fields' => ['name', 'code', 'barcode', 'category', 'unit', 'price', 'sellingPrice', 'purchasePrice', 'cost', 'status']],
+    'warehouses'            => ['file' => 'warehouses.php', 'module' => 'inventory', 'modules' => ['inventory', 'master_data'], 'fields' => ['name', 'code', 'location', 'branch', 'manager', 'status']],
+    'categories'            => ['file' => 'items.php', 'module' => 'inventory', 'modules' => ['inventory', 'master_data'], 'fields' => ['name', 'code', 'parentId', 'status']],
+    'accounts'              => ['file' => 'accounts.php', 'module' => 'accounts', 'modules' => ['accounts', 'master_data'], 'fields' => ['name', 'code', 'accountNo', 'type', 'parentId', 'openingBalance', 'currency', 'status']],
+    'banks'                 => ['file' => 'banks.php', 'module' => 'accounts', 'modules' => ['accounts', 'finance', 'master_data'], 'fields' => ['name', 'accountNo', 'accountNumber', 'iban', 'currency', 'openingBalance', 'status']],
+    'safes'                 => ['file' => 'safes.php', 'module' => 'accounts', 'modules' => ['accounts', 'finance', 'master_data'], 'fields' => ['name', 'code', 'currency', 'openingBalance', 'branch', 'status']],
+    'employees'             => ['file' => 'employees.php', 'module' => 'users_roles', 'modules' => ['users_roles', 'hr', 'master_data'], 'fields' => ['name', 'phone', 'salary', 'role', 'department', 'status']],
+    'partners'              => ['file' => 'partners.php', 'module' => 'accounts', 'modules' => ['accounts', 'master_data'], 'fields' => ['name', 'sharePercent', 'openingBalance', 'phone', 'status']],
+    'users'                 => ['file' => 'users.php', 'module' => 'users_roles', 'modules' => ['users_roles'], 'extraFlags' => ['manage_roles'], 'fields' => ['username', 'fullName', 'role', 'roleId', 'permissions', 'screenButtons', 'status', 'active', 'password']],
+    'roles'                 => ['file' => 'users.php', 'module' => 'users_roles', 'modules' => ['users_roles'], 'extraFlags' => ['manage_roles'], 'fields' => ['name', 'permissions', 'securityLevel', 'isSystem']],
+    'settings'              => ['file' => 'settings.php', 'module' => 'settings', 'modules' => ['settings'], 'extraFlags' => ['settings_edit'], 'fields' => ['value', 'setting_value', 'companyName', 'taxRate', 'currency', 'exchangeRate']],
+    'global_settings'       => ['file' => 'settings.php', 'module' => 'settings', 'modules' => ['settings'], 'extraFlags' => ['settings_edit'], 'fields' => ['setting_value', 'value', 'rate', 'primary', 'secondary']],
+];
+const ERP_GOV_LINE_KEYS = ['id', 'itemId', 'code', 'qty', 'quantity', 'price', 'unitPrice', 'cost', 'discount', 'total', 'unit', 'warehouseId', 'amount', 'transferNo', 'reference', 'chequeNo', 'checkNo', 'bankAccountId', 'fromBankAccountId', 'toBankAccountId', 'accountId', 'account', 'debit', 'credit', 'dueDate'];
+
+function erpGovCanon($v) {
+    if (is_array($v)) {
+        $isList = array_keys($v) === range(0, count($v) - 1);
+        if ($isList) return array_map(static function ($row) {
+            if (!is_array($row)) return erpGovCanon($row);
+            $o = []; foreach (ERP_GOV_LINE_KEYS as $k) if (array_key_exists($k, $row) && $row[$k] !== '' && $row[$k] !== null) $o[$k] = erpGovCanon($row[$k]);
+            ksort($o); return $o;
+        }, $v);
+        $o = []; foreach ($v as $k => $x) $o[$k] = erpGovCanon($x); ksort($o); return $o;
+    }
+    if (is_bool($v) || $v === null) return $v;
+    $s = trim((string)$v);
+    if ($s !== '' && is_numeric(str_replace(',', '', $s))) return number_format((float)str_replace(',', '', $s), 2, '.', '');
+    return $s;
+}
+
+function erpGovIsDeleted(?array $d): bool {
+    if (!$d) return false;
+    foreach (['deleted', 'isDeleted', 'is_deleted'] as $k) if (!empty($d[$k]) && $d[$k] !== '0' && $d[$k] !== 'false') return true;
+    return false;
+}
+
+/** Classifies a write: create | edit | delete | none (only protected financial fields count as edit). */
+function erpGovClassifyWrite(string $table, ?array $old, ?array $new): string {
+    if ($old === null || erpGovIsDeleted($old)) return ($new === null || erpGovIsDeleted($new)) ? 'none' : 'create';
+    if ($new !== null && !empty($new['wasSplit']) && empty($old['wasSplit'])) return 'split';
+    if ($new === null || erpGovIsDeleted($new)) return 'delete';
+    $fields = ERP_GOV_DOC_TABLES[$table]['fields'] ?? null;
+    if (!$fields) return 'none';
+    foreach ($fields as $f) {
+        $a = array_key_exists($f, $old) ? erpGovCanon($old[$f]) : null;
+        $b = array_key_exists($f, $new) ? erpGovCanon($new[$f]) : null;
+        if (($a === null || $a === '' || $a === []) && ($b === null || $b === '' || $b === [])) continue;
+        if (json_encode($a, JSON_UNESCAPED_UNICODE) !== json_encode($b, JSON_UNESCAPED_UNICODE)) return 'edit';
+    }
+    return 'none';
+}
+
+/** Explicit manager-delegated grant read from users.data (same semantics as permissions-manager.js). */
+function erpGovUserHasGrant(PDO $pdo, int $tenantId, string $actor, string $table, string $action, bool $fresh = false): bool {
+    static $cache = [];
+    $ck = $tenantId . '|' . $actor;
+    if ($fresh || PHP_SAPI === 'cli' || !isset($cache[$ck])) {
+        $cache[$ck] = [];
+        try {
+            $st = $pdo->prepare("SELECT data FROM users WHERE tenant_id = ? AND (username = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.fullName')) = ?) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(status, 'active')) NOT IN ('suspended','inactive','disabled','blocked','deleted') LIMIT 1");
+            $st->execute([$tenantId, $actor, $actor]);
+            $cache[$ck] = json_decode((string)$st->fetchColumn(), true) ?: [];
+        } catch (Throwable $e) {}
+    }
+    $u = $cache[$ck];
+    if (empty($u)) return false;
+    $meta = ERP_GOV_DOC_TABLES[$table] ?? ['file' => '', 'module' => '', 'modules' => []];
+    if ($meta['file'] !== '' && !empty($u['viewOnlyScreens'][$meta['file']])) return false;
+    if ($meta['file'] !== '' && isset($u['screenButtons'][$meta['file']][$action])) return $u['screenButtons'][$meta['file']][$action] === true;
+    $mods = array_unique(array_merge(['all'], !empty($meta['modules']) ? $meta['modules'] : [$meta['module']]));
+    $flags = [$action];
+    foreach (($meta['extraFlags'] ?? []) as $ef) {
+        if ($ef === 'settings_edit' && $action !== 'edit') continue;
+        $flags[] = $ef;
+    }
+    foreach ($mods as $m) {
+        if ($m === '') continue;
+        foreach (array_unique($flags) as $fl) {
+            if (!empty($u['permissions'][$m][$fl]) && $u['permissions'][$m][$fl] === true) return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Gate every server-side document write. Returns ['ok'=>bool,'kind'=>string,'reason'=>string].
+ * Edit/delete of an existing financial document requires: authenticated actor AND (admin role OR explicit grant).
+ * Every edit/delete (allowed or blocked) is written to the SHA-256 chained audit_trail_forensic with before/after.
+ */
+function erpGovernDocWrite(PDO $pdo, int $tenantId, string $table, ?array $old, ?array $new, string $entityId): array {
+    if (!isset(ERP_GOV_DOC_TABLES[$table])) return ['ok' => true, 'kind' => 'none', 'reason' => ''];
+    $kind = erpGovClassifyWrite($table, $old, $new);
+    if ($kind === 'none' || $kind === 'create') return ['ok' => true, 'kind' => $kind, 'reason' => ''];
+    if ($kind === 'split') {
+        $w = resolveAuthenticatedErpActor($pdo, $tenantId);
+        if (empty($w['authenticated'])) return ['ok' => false, 'kind' => 'split', 'reason' => 'مرفوض: التقسيم يتطلب تسجيل دخول موثق.'];
+        logForensicAudit($pdo, $tenantId, (string)$w['actor'], 'SPLIT', $table, $entityId, $old, ['wasSplit' => true]);
+        return ['ok' => true, 'kind' => 'split', 'reason' => ''];
+    }
+    $who = resolveAuthenticatedErpActor($pdo, $tenantId);
+    $actor = (string)($who['actor'] ?? 'anonymous');
+    $ok = !empty($who['authenticated']) && (!empty($who['is_admin']) || erpGovUserHasGrant($pdo, $tenantId, $actor, $table, $kind));
+    logForensicAudit($pdo, $tenantId, $actor ?: 'anonymous', ($ok ? '' : 'BLOCKED_') . strtoupper($kind), $table, $entityId, $old, $kind === 'delete' ? ['deleted' => true] : $new);
+    if ($ok) return ['ok' => true, 'kind' => $kind, 'reason' => ''];
+    $lbl = $kind === 'delete' ? 'الحذف' : 'التعديل';
+    return ['ok' => false, 'kind' => $kind, 'reason' => empty($who['authenticated'])
+        ? "مرفوض: {$lbl} يتطلب تسجيل دخول موثق."
+        : "مرفوض: {$lbl} على مستند مرحّل مسموح للمدير فقط أو بتفويض صريح منه (المستخدم: {$actor})."];
+}
+
+/** DB-level immutability for the forensic chain (UPDATE/DELETE rejected by MySQL itself). */
+function erpGovEnsureAuditImmutability(PDO $pdo): void {
+    static $done = false; if ($done) return; $done = true;
+    try {
+        $has = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME IN ('trg_aud_forensic_no_upd','trg_aud_forensic_no_del')")->fetchColumn();
+        if ($has >= 2) return;
+        ensureGovernanceTables($pdo);
+        $pdo->exec("DROP TRIGGER IF EXISTS trg_aud_forensic_no_upd");
+        $pdo->exec("DROP TRIGGER IF EXISTS trg_aud_forensic_no_del");
+        $pdo->exec("CREATE TRIGGER trg_aud_forensic_no_upd BEFORE UPDATE ON audit_trail_forensic FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_trail_forensic is immutable'");
+        $pdo->exec("CREATE TRIGGER trg_aud_forensic_no_del BEFORE DELETE ON audit_trail_forensic FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_trail_forensic is immutable'");
+    } catch (Throwable $e) {}
 }

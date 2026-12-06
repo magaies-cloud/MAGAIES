@@ -34,19 +34,21 @@ if ($method === 'POST') {
 
 global $GLOBAL_TENANT_ID;
 $__resolvedAuthTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $jsonData) : 0;
-$__reqHostInb = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-$__isLocInb = (PHP_SAPI === 'cli' || $__reqHostInb === '' || $__reqHostInb === 'localhost' || $__reqHostInb === '127.0.0.1');
-$__explicitReqTid = $__isLocInb
+$__remoteAddrInb = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+$__isLoopbackInb = in_array($__remoteAddrInb, ['127.0.0.1', '::1'], true);
+$__internalSecretInb = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
+$__hasValidInternalSecret = $__isLoopbackInb && !empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET']) && hash_equals((string)$__internalSecretInb, (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET']);
+$__explicitReqTid = (PHP_SAPI === 'cli' || $__hasValidInternalSecret)
     ? (!empty($_GET['tenant_id']) ? (int)$_GET['tenant_id']
         : (!empty($_POST['tenant_id']) ? (int)$_POST['tenant_id']
         : (!empty($jsonData['tenant_id']) ? (int)$jsonData['tenant_id'] : 0)))
     : 0;
 if ($__resolvedAuthTid > 0) {
     $activeTenantId = (string)$__resolvedAuthTid;
-} elseif (!empty($GLOBAL_TENANT_ID) && is_numeric($GLOBAL_TENANT_ID) && (int)$GLOBAL_TENANT_ID > 0) {
-    $activeTenantId = (string)(int)$GLOBAL_TENANT_ID;
 } elseif ($__explicitReqTid > 0) {
     $activeTenantId = (string)$__explicitReqTid;
+} elseif (PHP_SAPI === 'cli' && !empty($GLOBAL_TENANT_ID) && is_numeric($GLOBAL_TENANT_ID) && (int)$GLOBAL_TENANT_ID > 0) {
+    $activeTenantId = (string)(int)$GLOBAL_TENANT_ID;
 } else {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Unauthorized: Tenant context required'], JSON_UNESCAPED_UNICODE);

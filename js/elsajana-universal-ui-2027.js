@@ -693,7 +693,7 @@
             const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}') || {};
             if (typeof cfg.allowNegativeStock === 'boolean') return cfg.allowNegativeStock;
         } catch (_) {}
-        return localStorage.getItem('magaies_allow_negative_stock') !== '0';
+        return localStorage.getItem('magaies_allow_negative_stock') === '1';
     };
     window.handleNegSalesLockClick = () => {
         const btn = document.getElementById('btn-neg-sales-lock');

@@ -1403,12 +1403,9 @@ function applyStylingPrefs() {
         }
     }
 
-    // Try immediately
+    // Try immediately (no multi-second timer lag)
     wrapRecalcAll();
-    // Also try after a delay (in case JS loads async)
-    setTimeout(wrapRecalcAll, 300);
-    setTimeout(wrapRecalcAll, 1000);
-    setTimeout(wrapRecalcAll, 2000);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapRecalcAll, { once: true });
 
     // Fallback: MutationObserver on the hidden spans so we always catch changes
     const observeTarget = document.getElementById('t-grand-local');
@@ -1430,12 +1427,8 @@ function applyStylingPrefs() {
         observer2.observe(observeTargetFc, { childList: true, characterData: true, subtree: true });
     }
 
-    // Call once on load
-    setTimeout(() => {
-        if (typeof window.syncTotalsVisibility === 'function') {
-            window.syncTotalsVisibility();
-        }
-    }, 500);
+    // Sync immediately once DOM is ready (no 500ms artificial delay)
+    if (typeof window.syncTotalsVisibility === 'function') window.syncTotalsVisibility();
 ;
 
 /* === js/screens/purchase-inline-25.js === */
@@ -2133,10 +2126,15 @@ document.addEventListener('DOMContentLoaded', () => {
             body #pos-grid tbody td span {
                 font-family: ${globalFont} !important;
             }
-            body #pos-grid {
+            html body #purchase-editor-view #pos-grid#pos-grid {
+                table-layout: fixed !important;
+                width: 100% !important;
                 font-size: ${globalSize} !important;
                 font-weight: ${globalWeight} !important;
                 color: ${globalColor} !important;
+            }
+            html body #purchase-editor-view #pos-grid#pos-grid tbody tr td > * {
+                max-width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
             }
         `;
         
@@ -2199,6 +2197,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         text-align: ${align} !important; text-align-last: ${align} !important; justify-content: ${flexJustify} !important;
                         color: ${darkColor} !important; -webkit-text-fill-color: ${darkColor} !important;
                         font-size: ${fontSize} !important; font-weight: ${fontWeight} !important;
+                        width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important;
                     }
                     :root.light-theme body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
                         color: ${lightColor} !important; -webkit-text-fill-color: ${lightColor} !important;
@@ -2331,7 +2330,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-        window.openGridSettingsModal = function() {
+        window.openGridSettingsModal = function(targetColId) {
+        const ctxMenu = document.getElementById('col-context-menu');
+        if (ctxMenu) ctxMenu.style.display = 'none';
         if (!window.CurrentGridConfig || !Array.isArray(window.CurrentGridConfig.columns) || !window.CurrentGridConfig.columns.length) {
             window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
         }
@@ -2345,7 +2346,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if(document.getElementById('grid-setting-align')) document.getElementById('grid-setting-align').value = tempGridConfig.align || 'center';
             if(document.getElementById('grid-setting-decimals')) document.getElementById('grid-setting-decimals').value = tempGridConfig.decimalPlaces !== undefined ? tempGridConfig.decimalPlaces : 2;
             if(document.getElementById('grid-setting-thousand-sep')) document.getElementById('grid-setting-thousand-sep').value = tempGridConfig.thousandSep || ',';
-            selectedColIndex = 0;
+            const pickId = targetColId || window._lastRightClickedColId || '';
+            const foundIdx = pickId ? tempGridConfig.columns.findIndex(c => String(c.id) === String(pickId)) : -1;
+            selectedColIndex = foundIdx >= 0 ? foundIdx : 0;
             if (typeof renderModalColumnsList === 'function') renderModalColumnsList();
             if (typeof populateSelectedColPanel === 'function') populateSelectedColPanel();
         } catch (_mErr) { console.warn('Grid modal populate warn:', _mErr); }
@@ -2355,8 +2358,8 @@ document.addEventListener('DOMContentLoaded', () => {
             mEl.classList.add('active', 'visible');
             mEl.style.setProperty('display', 'flex', 'important');
             mEl.style.setProperty('justify-content', 'flex-end', 'important');
-            mEl.style.setProperty('align-items', 'flex-start', 'important');
-            mEl.style.setProperty('padding', '12px', 'important');
+            mEl.style.setProperty('align-items', 'flex-end', 'important');
+            mEl.style.setProperty('padding', '10px 14px', 'important');
             mEl.style.setProperty('background', 'transparent', 'important');
             mEl.style.setProperty('opacity', '1', 'important');
             mEl.style.setProperty('visibility', 'visible', 'important');
@@ -2365,11 +2368,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const panel = mEl.querySelector('.glass-panel');
             if (panel) {
                 panel.style.setProperty('pointer-events', 'auto', 'important');
-                panel.style.setProperty('width', 'min(470px, 95vw)', 'important');
-                panel.style.setProperty('max-width', '470px', 'important');
-                panel.style.setProperty('max-height', 'calc(100vh - 24px)', 'important');
-                panel.style.setProperty('padding', '14px', 'important');
-                panel.style.setProperty('box-shadow', '0 18px 50px rgba(0,0,0,0.45)', 'important');
+                panel.style.setProperty('width', 'min(365px, 92vw)', 'important');
+                panel.style.setProperty('max-width', '92vw', 'important');
+                panel.style.setProperty('max-height', '72vh', 'important');
+                panel.style.setProperty('padding', '12px', 'important');
+                panel.style.setProperty('resize', 'both', 'important');
+                panel.style.setProperty('overflow', 'auto', 'important');
+                panel.style.setProperty('box-shadow', '0 16px 45px rgba(0,0,0,0.52)', 'important');
+                const hdr = panel.firstElementChild;
+                if (hdr && !hdr._dragBound) {
+                    hdr._dragBound = true;
+                    hdr.style.cursor = 'move';
+                    hdr.title = 'اسحب لتحريك النافذة بعيداً عن الجدول';
+                    hdr.addEventListener('mousedown', function(ev) {
+                        if (ev.target && ev.target.closest && ev.target.closest('button,input,select')) return;
+                        ev.preventDefault();
+                        const r = panel.getBoundingClientRect();
+                        panel.style.setProperty('position', 'fixed', 'important');
+                        panel.style.setProperty('left', r.left + 'px', 'important');
+                        panel.style.setProperty('top', r.top + 'px', 'important');
+                        panel.style.setProperty('right', 'auto', 'important');
+                        panel.style.setProperty('bottom', 'auto', 'important');
+                        const offX = ev.clientX - r.left, offY = ev.clientY - r.top;
+                        const onMove = (mv) => {
+                            panel.style.setProperty('left', Math.max(4, Math.min(window.innerWidth - 120, mv.clientX - offX)) + 'px', 'important');
+                            panel.style.setProperty('top', Math.max(4, Math.min(window.innerHeight - 60, mv.clientY - offY)) + 'px', 'important');
+                        };
+                        const onUp = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+                        document.addEventListener('mousemove', onMove);
+                        document.addEventListener('mouseup', onUp);
+                    });
+                }
             }
             const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
             if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
@@ -2480,6 +2509,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const colSetting = cfg.columns.find(c => String(c.id) === String(colId));
                     if (colSetting) {
                         colSetting.width = th.style.width;
+                        applyGridSettings();
                         saveGridConfigToDB(cfg);
                     }
                 }
@@ -2488,14 +2518,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.addEventListener('mouseup', stopDrag);
             });
 
-            // Context Menu on Right Click
+            // Context Menu on Right Click (auto-select clicked column)
             th.addEventListener('contextmenu', function(e) {
                 e.preventDefault();
+                window._lastRightClickedColId = colId;
                 const menu = document.getElementById('col-context-menu');
                 if (menu) {
+                    const tEl = menu.querySelector('.grid-context-title');
+                    const colObj = (window.CurrentGridConfig && window.CurrentGridConfig.columns || []).find(c => String(c.id) === String(colId));
+                    if (tEl) tEl.textContent = '🛠️ تخصيص عمود: ' + ((colObj && colObj.label) || th.textContent.trim() || colId);
                     menu.style.display = 'block';
-                    menu.style.left = Math.min(window.innerWidth - 250, e.clientX) + 'px';
-                    menu.style.top = Math.min(window.innerHeight - 200, e.clientY) + 'px';
+                    menu.style.left = Math.min(window.innerWidth - 260, e.clientX) + 'px';
+                    menu.style.top = Math.min(window.innerHeight - 210, e.clientY) + 'px';
+                }
+            });
+        }
+        if (!table._tdCtxBound) {
+            table._tdCtxBound = true;
+            table.addEventListener('contextmenu', function(e) {
+                const cell = e.target && e.target.closest ? e.target.closest('td[data-col-id]') : null;
+                if (!cell) return;
+                e.preventDefault();
+                const cid = cell.getAttribute('data-col-id');
+                window._lastRightClickedColId = cid;
+                const menu = document.getElementById('col-context-menu');
+                if (menu) {
+                    const tEl = menu.querySelector('.grid-context-title');
+                    const colObj = (window.CurrentGridConfig && window.CurrentGridConfig.columns || []).find(c => String(c.id) === String(cid));
+                    if (tEl) tEl.textContent = '🛠️ تخصيص عمود: ' + ((colObj && colObj.label) || cid);
+                    menu.style.display = 'block';
+                    menu.style.left = Math.min(window.innerWidth - 260, e.clientX) + 'px';
+                    menu.style.top = Math.min(window.innerHeight - 210, e.clientY) + 'px';
                 }
             });
         }
@@ -3655,32 +3708,44 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             // 🎯 Align Primary Grand Total Directly Underneath the Invoice "الجملة / الإجمالي" (data-col-id="total") Column
-            window.alignGrandTotalUnderTotalColumn = function() {
-                try {
-                    const table = document.getElementById('pos-grid');
-                    const card = document.querySelector('#grid-foot .pur-compact-tot-card');
-                    const dynLoc = document.getElementById('t-grand-dynamic-loc');
-                    const dynFc = document.getElementById('t-grand-dynamic-fc');
-                    if (!table || !card || !dynLoc || !dynFc) return;
+            let _purAlignRaf = 0, _purLastPadLeft = -1, _purLastColW = -1;
+            window.alignGrandTotalUnderTotalColumn = function(immediate) {
+                const runAlign = () => {
+                    _purAlignRaf = 0;
+                    try {
+                        const table = document.getElementById('pos-grid');
+                        const card = document.querySelector('#grid-foot .pur-compact-tot-card');
+                        const dynLoc = document.getElementById('t-grand-dynamic-loc');
+                        const dynFc = document.getElementById('t-grand-dynamic-fc');
+                        if (!table || !card || !dynLoc || !dynFc) return;
 
-                    const curEl = document.getElementById('hdr-currency');
-                    const isSDG = (!curEl || curEl.value === 'SDG');
-                    const primaryBox = isSDG ? dynLoc : dynFc;
+                        const curEl = document.getElementById('hdr-currency');
+                        const isSDG = (!curEl || curEl.value === 'SDG');
+                        const primaryBox = isSDG ? dynLoc : dynFc;
 
-                    const totalCol = table.querySelector('tbody tr td[data-col-id="total"]') || table.querySelector('thead tr th[data-col-id="total"]');
-                    if (!totalCol) return;
+                        const totalCol = table.querySelector('tbody tr td[data-col-id="total"]') || table.querySelector('thead tr th[data-col-id="total"]');
+                        if (!totalCol) return;
 
-                    const cardRect = card.getBoundingClientRect();
-                    const totalRect = totalCol.getBoundingClientRect();
-                    if (!cardRect.width || !totalRect.width) return;
+                        const cardRect = card.getBoundingClientRect();
+                        const totalRect = totalCol.getBoundingClientRect();
+                        if (!cardRect.width || !totalRect.width) return;
 
-                    const colW = Math.max(130, Math.round(totalRect.width));
-                    primaryBox.style.setProperty('min-width', colW + 'px', 'important');
-                    const boxW = primaryBox.offsetWidth || colW;
-                    const targetBoxLeft = totalRect.left + ((totalRect.width - boxW) / 2);
-                    const padLeft = Math.max(6, Math.round(targetBoxLeft - cardRect.left));
-                    card.style.setProperty('padding-left', padLeft + 'px', 'important');
-                } catch (_e) {}
+                        const colW = Math.max(130, Math.round(totalRect.width));
+                        if (colW !== _purLastColW) {
+                            _purLastColW = colW;
+                            primaryBox.style.setProperty('min-width', colW + 'px', 'important');
+                        }
+                        const boxW = primaryBox.offsetWidth || colW;
+                        const targetBoxLeft = totalRect.left + ((totalRect.width - boxW) / 2);
+                        const padLeft = Math.max(6, Math.round(targetBoxLeft - cardRect.left));
+                        if (Math.abs(padLeft - _purLastPadLeft) >= 1) {
+                            _purLastPadLeft = padLeft;
+                            card.style.setProperty('padding-left', padLeft + 'px', 'important');
+                        }
+                    } catch (_e) {}
+                };
+                if (immediate === true) { if (_purAlignRaf) { cancelAnimationFrame(_purAlignRaf); _purAlignRaf = 0; } runAlign(); return; }
+                if (!_purAlignRaf) _purAlignRaf = requestAnimationFrame(runAlign);
             };
 
             window.formatGrandTotalsDualSdgUsd = function() {
@@ -3752,9 +3817,15 @@ document.addEventListener('DOMContentLoaded', () => {
             window.normalizePurchaseTfootLayout = function() {
                 const tfoot = document.getElementById('grid-foot');
                 if (!tfoot) return;
+                const grandRow = document.getElementById('row-grand-total');
+                const existingCardFast = grandRow ? grandRow.querySelector('.pur-compact-tot-card') : null;
+                const togglesFast = document.getElementById('toggles-area');
+                if (grandRow && grandRow.dataset.compactNormalized === '1' && existingCardFast && (!togglesFast || existingCardFast.contains(togglesFast))) {
+                    window.formatGrandTotalsDualSdgUsd();
+                    return;
+                }
                 tfoot.querySelectorAll('tr > td.hide-if-sdg').forEach(td => td.remove());
                 tfoot.querySelectorAll('tr > td[colspan="13"]').forEach(td => td.setAttribute('colspan', '9'));
-                const grandRow = document.getElementById('row-grand-total');
                 if (grandRow) {
                     const existingCard = grandRow.querySelector('.pur-compact-tot-card');
                     const toggles = document.getElementById('toggles-area');

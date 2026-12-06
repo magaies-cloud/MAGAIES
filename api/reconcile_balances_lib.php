@@ -244,7 +244,24 @@ if (!function_exists('reconcileTenantBalances')) {
                     } else {
                         $fromAcc = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
                         $toAcc = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? ($d['beneficiaryName'] ?? ''))));
-                        if ($fromAcc !== '' && $toAcc !== '') {
+                        $bts = is_array($d['bankTransfers'] ?? null) ? $d['bankTransfers'] : [];
+                        if ($fromAcc === 'bank-group' && count($bts) > 0) {
+                            $cashA = $toSdg((float)($d['cashAmount'] ?? 0), $cur, $rate);
+                            if ($cashA > 0) $addDelta($resolve((string)($d['cashSafe'] ?? 'safe-001'), ['safes','banks']), -$cashA);
+                            foreach ($bts as $bt) {
+                                $ba = isset($bt['amountLocal']) ? (float)$bt['amountLocal'] : $toSdg((float)($bt['amount'] ?? 0), $cur, $rate);
+                                if ($ba > 0) $addDelta($resolve((string)($bt['fromBankAccountId'] ?? $bt['bankAccountId'] ?? $bt['bankId'] ?? $bt['bankName'] ?? ''), ['banks','safes']), -$ba);
+                            }
+                            if ($toAcc !== '' && $toAcc !== 'bank-group') $addDelta($resolve($toAcc, ['suppliers','customers','safes','banks']), $amtSdg);
+                        } elseif ($toAcc === 'bank-group' && count($bts) > 0) {
+                            $cashA = $toSdg((float)($d['cashAmount'] ?? 0), $cur, $rate);
+                            if ($cashA > 0) $addDelta($resolve((string)($d['cashSafe'] ?? 'safe-001'), ['safes','banks']), $cashA);
+                            foreach ($bts as $bt) {
+                                $ba = isset($bt['amountLocal']) ? (float)$bt['amountLocal'] : $toSdg((float)($bt['amount'] ?? 0), $cur, $rate);
+                                if ($ba > 0) $addDelta($resolve((string)($bt['toBankAccountId'] ?? $bt['bankAccountId'] ?? $bt['bankId'] ?? $bt['bankName'] ?? ''), ['banks','safes']), $ba);
+                            }
+                            if ($fromAcc !== '' && $fromAcc !== 'bank-group') $addDelta($resolve($fromAcc, ['customers','suppliers','safes','banks']), -$amtSdg);
+                        } elseif ($fromAcc !== '' && $toAcc !== '') {
                             $addDelta($resolve($fromAcc, ['safes','banks','customers','suppliers']), -$amtSdg);
                             $addDelta($resolve($toAcc, ['customers','suppliers','safes','banks']), $amtSdg);
                         }

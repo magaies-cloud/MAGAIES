@@ -95,26 +95,26 @@
                 } else if (current.classList.contains('transfer-amount')) {
                     nextAction = () => {
                         const row = current.closest('.transfer-row');
-                        if (row) {
-                            const bank = row.querySelector('.transfer-note');
-                            if (bank) { bank.focus(); bank.select(); }
-                        }
-                    };
-                } else if (current.classList.contains('transfer-note')) {
-                    nextAction = () => {
-                        const row = current.closest('.transfer-row');
-                        if (row) {
-                            const no = row.querySelector('.transfer-no');
-                            if (no) { no.focus(); no.select(); }
-                        }
+                        const no = row?.querySelector('.transfer-no');
+                        if (no) { no.focus(); no.select(); }
                     };
                 } else if (current.classList.contains('transfer-no')) {
                     nextAction = () => {
                         const row = current.closest('.transfer-row');
-                        if (row) {
-                            const statement = row.querySelector('.transfer-statement');
-                            if (statement) { statement.focus(); statement.select(); }
-                        }
+                        const fromB = row?.querySelector('.transfer-from-bank');
+                        if (fromB) { fromB.focus(); fromB.select(); }
+                    };
+                } else if (current.classList.contains('transfer-from-bank') || current.classList.contains('transfer-note')) {
+                    nextAction = () => {
+                        const row = current.closest('.transfer-row');
+                        const toB = row?.querySelector('.transfer-to-bank');
+                        if (toB) { toB.focus(); toB.select(); }
+                    };
+                } else if (current.classList.contains('transfer-to-bank')) {
+                    nextAction = () => {
+                        const row = current.closest('.transfer-row');
+                        const statement = row?.querySelector('.transfer-statement');
+                        if (statement) { statement.focus(); statement.select(); }
                     };
                 } else if (current.classList.contains('transfer-statement')) {
                     nextAction = () => {
@@ -165,79 +165,81 @@
             }
         };
 
+        window.isPartyToPartyNoSafe = function() {
+            const f = String(document.getElementById('from-account')?.value || '').trim();
+            const t = String(document.getElementById('to-account')?.value || '').trim();
+            if (!f || !t) return false;
+            return !/^safe-/i.test(f) && !/^safe-/i.test(t);
+        };
+        window.syncCashSafeGovernance = function(fromAccountSelect = false) {
+            const btnCash = document.getElementById('toggle-cash');
+            const secCash = document.getElementById('pay-cash-section');
+            const secBank = document.getElementById('pay-bank-section');
+            const secCheque = document.getElementById('pay-cheque-section');
+            const btnBank = document.getElementById('toggle-bank');
+            const btnCheque = document.getElementById('toggle-cheque');
+            if (btnCash) btnCash.style.display = 'flex';
+            if (fromAccountSelect) {
+                const f = String(document.getElementById('from-account')?.value || '').trim();
+                const t = String(document.getElementById('to-account')?.value || '').trim();
+                const safeSide = /^safe-/i.test(f) ? f : (/^safe-/i.test(t) ? t : '');
+                if (safeSide) {
+                    if (btnBank) btnBank.classList.remove('active');
+                    if (btnCheque) btnCheque.classList.remove('active');
+                    if (btnCash) btnCash.classList.add('active');
+                    const rCash = document.getElementById('radio-cash');
+                    if (rCash) rCash.checked = true;
+                }
+            }
+            if (secCash) secCash.style.display = btnCash?.classList.contains('active') ? 'flex' : 'none';
+            if (secBank) secBank.style.display = btnBank?.classList.contains('active') ? 'flex' : 'none';
+            if (secCheque) secCheque.style.display = btnCheque?.classList.contains('active') ? 'flex' : 'none';
+        };
+
         function recalcPaymentSummary() {
+            if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(false);
             const amtStr = document.getElementById('amount-local')?.value || '0';
             let amount = parseFloat(amtStr.replace(/,/g, '')) || 0;
-            
             const panel = document.getElementById('payment-panel');
             if (!panel) return;
-            
             panel.style.display = 'block';
             
-            // Get active method
-            const cashActive = document.getElementById('toggle-cash')?.classList.contains('active');
-            const bankActive = document.getElementById('toggle-bank')?.classList.contains('active');
-            const chequeActive = document.getElementById('toggle-cheque')?.classList.contains('active');
+            const cashActive = !!document.getElementById('toggle-cash')?.classList.contains('active');
+            const bankActive = !!document.getElementById('toggle-bank')?.classList.contains('active');
+            const chequeActive = !!document.getElementById('toggle-cheque')?.classList.contains('active');
             let method = 'cash';
             if (cashActive && (bankActive || chequeActive)) method = 'multi';
             else if (bankActive && chequeActive) method = 'hybrid';
             else if (bankActive) method = 'bank';
             else if (chequeActive) method = 'cheque';
             else method = 'cash';
-            
+
             const cashInp = document.getElementById('pay-cash-amount');
             let cashSum = (cashActive && cashInp) ? (parseFloat(cashInp.value.replace(/,/g, '')) || 0) : 0;
             let tSum = 0;
-            if (bankActive) {
-                document.querySelectorAll('.transfer-row .transfer-amount').forEach(inp => tSum += parseFloat(inp.value.replace(/,/g, '')) || 0);
-            }
+            if (bankActive) document.querySelectorAll('.transfer-row .transfer-amount').forEach(inp => tSum += parseFloat(inp.value.replace(/,/g, '')) || 0);
             let cSum = 0;
-            if (chequeActive) {
-                document.querySelectorAll('.cheque-row .cheque-amount').forEach(inp => cSum += parseFloat(inp.value.replace(/,/g, '')) || 0);
-            }
+            if (chequeActive) document.querySelectorAll('.cheque-row .cheque-amount').forEach(inp => cSum += parseFloat(inp.value.replace(/,/g, '')) || 0);
             
             const amtElGlobal = document.getElementById('amount-local');
             const amtForGlobal = document.getElementById('amount-foreign');
-            
-            // Auto-calculate amount-local based on rows if not pure cash!
-            if (method !== 'cash') {
-                if (amtElGlobal) amtElGlobal.readOnly = true; // Lock local amount field
-                if (amtForGlobal) { amtForGlobal.readOnly = true; amtForGlobal.style.cursor = 'not-allowed'; }
-                const totalSum = cashSum + tSum + cSum;
-                if ((!window.isLoadingVoucher || totalSum > 0) && Math.abs(amount - totalSum) > 0.001) {
-                    amount = totalSum;
-                    if (amtElGlobal) {
-                        let parts = totalSum.toFixed(2).split('.');
-                        if (parts[1] === '00') parts = [parts[0]];
-                        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-                        amtElGlobal.value = parts.join('.');
-                        
-                        if (typeof calcEquiv === 'function') calcEquiv('local');
-                    }
-                }
-            } else {
-                if (amtElGlobal) amtElGlobal.readOnly = false; // Unlock local amount field in cash mode
-                if (amtForGlobal) { amtForGlobal.readOnly = false; amtForGlobal.style.cursor = 'text'; }
-                if (cashInp && document.activeElement === cashInp && Math.abs(amount - cashSum) > 0.001) {
-                    amount = cashSum;
-                    if (amtElGlobal) {
-                        let parts = cashSum.toFixed(2).split('.');
-                        if (parts[1] === '00') parts = [parts[0]];
-                        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-                        amtElGlobal.value = parts.join('.');
-                        if (typeof calcEquiv === 'function') calcEquiv('local');
-                    }
-                } else if (cashInp && document.activeElement !== cashInp && amount > 0 && Math.abs(cashSum - amount) > 0.001) {
-                    let parts = amount.toFixed(2).split('.');
+            if (amtElGlobal) { amtElGlobal.readOnly = true; amtElGlobal.style.cursor = 'default'; }
+            if (amtForGlobal) { amtForGlobal.readOnly = true; amtForGlobal.style.cursor = 'default'; }
+            const totalSum = cashSum + tSum + cSum;
+            if ((!window.isLoadingVoucher || totalSum > 0) && Math.abs(amount - totalSum) > 0.001) {
+                amount = totalSum;
+                if (amtElGlobal) {
+                    let parts = totalSum.toFixed(2).split('.');
                     if (parts[1] === '00') parts = [parts[0]];
                     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-                    cashInp.value = parts.join('.');
-                    cashSum = amount;
+                    amtElGlobal.value = parts.join('.');
+                    if (typeof calcEquiv === 'function') calcEquiv('local');
                 }
             }
             if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
             
-            // Update unified total box (always visible so Cash + Transfers + Cheques + Grand Total are immediately clear)
+            const layoutEl = document.getElementById('payment-layout');
+            if (layoutEl) layoutEl.style.display = 'flex';
             const unifiedBox = document.getElementById('unified-total-box');
             if (unifiedBox) {
                 unifiedBox.style.display = 'block';
@@ -251,13 +253,11 @@
                 const uBank = document.getElementById('unified-bank-total');
                 const uCheque = document.getElementById('unified-cheque-total');
                 const uGrand = document.getElementById('unified-grand-total');
-                const safeSel = document.getElementById('pay-cash-safe');
-                const safeLabel = (safeSel && safeSel.selectedOptions && safeSel.selectedOptions[0]) ? safeSel.selectedOptions[0].textContent.replace(/^💰\s*/, '').trim() : '';
                 if (uCash) uCash.textContent = fmtCard(cashSum);
-                if (uCashSafe) uCashSafe.textContent = (cashSum > 0 && safeLabel) ? ('الخزنة: ' + safeLabel) : '';
+                if (uCashSafe) uCashSafe.textContent = '';
                 if (uBank) uBank.textContent = fmtCard(tSum);
                 if (uCheque) uCheque.textContent = fmtCard(cSum);
-                if (uGrand) uGrand.textContent = fmtCard(cashSum + tSum + cSum || amount);
+                if (uGrand) uGrand.textContent = fmtCard(totalSum);
             }
             
             // Progress widths
@@ -325,7 +325,6 @@
             const btn = document.getElementById('toggle-' + clickedMethod);
             if (btn) btn.classList.toggle('active');
 
-            // Ensure at least one payment method remains active
             if (!btnCash?.classList.contains('active') && !btnBank?.classList.contains('active') && !btnCheque?.classList.contains('active')) {
                 if (btnCash) btnCash.classList.add('active');
             }
@@ -351,16 +350,19 @@
             if (secCheque) secCheque.style.display = chequeActive ? 'flex' : 'none';
             if (bankActive) {
                 const tc = document.getElementById('transfers-container');
-                if (tc && tc.children.length === 0 && typeof addTransferRow === 'function') addTransferRow('', '', 0);
+                if (tc && !tc.querySelector('.payment-row-item') && typeof addTransferRow === 'function') addTransferRow('', '', 0);
             }
             if (chequeActive) {
                 const cc = document.getElementById('cheques-container');
-                if (cc && cc.children.length === 0 && typeof addChequeRow === 'function') addChequeRow('', '', '', 0);
+                if (cc && !cc.querySelector('.payment-row-item') && typeof addChequeRow === 'function') addChequeRow('', '', '', 0);
             }
             if (document.getElementById('pay-credit-section')) {
                 document.getElementById('pay-credit-section').style.display = 'none';
             }
             recalcPaymentSummary();
+            if (clickedMethod === 'cash' && cashActive) {
+                setTimeout(() => { const a = document.getElementById('pay-cash-amount'); if (a) { a.focus(); a.select(); } }, 30);
+            }
         }
 
         // Focus delegation to clear zero values instantly on click/focus
@@ -436,14 +438,14 @@
                 recalcPaymentSummary();
             };
             
-            // Set initial state (skip clobbering if opening a saved/linked voucher by ?id=...)
+            // Set initial state cleanly on Bank Transfer (skip clobbering if opening a saved/linked voucher by ?id=...)
             setTimeout(() => {
                 if (window.isVoucherLoadedFromDrilldown || new URLSearchParams(window.location.search).get('id')) return;
                 if (typeof updateCurrency === 'function') updateCurrency();
-                const container = document.getElementById('transfers-container');
-                if (container && container.children.length === 0 && typeof addTransferRow === 'function') {
-                    addTransferRow('', '', 0);
-                }
+                const mMob = document.getElementById('method-mobile');
+                if (mMob) mMob.checked = true;
+                if (typeof window.initPaymentContainers === 'function') window.initPaymentContainers();
                 window.togglePaymentMethod();
-            }, 50);
+                if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
+            }, 60);
         });

@@ -172,8 +172,17 @@ foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vt) 
             $fromA = $toStr($d['fromAccount'] ?? ($d['fromAccountName'] ?? ($d['from'] ?? '')));
             $toA   = $toStr($d['toAccount'] ?? ($d['toAccountName'] ?? ($d['to'] ?? '')));
 
-            if ($akTo = $resolveAcc($toA)) $recordMove($akTo, $dt, $vno, $fromA, $sdg, 0.0, $stmtTxt);
-            if ($akFr = $resolveAcc($fromA)) $recordMove($akFr, $dt, $vno, $toA, 0.0, $sdg, $stmtTxt);
+            if (($fromA === 'bank-group' || $toA === 'bank-group') && !empty($d['bankTransfers']) && is_array($d['bankTransfers'])) {
+                foreach ($d['bankTransfers'] as $bt) {
+                    $ba = round($toSdg((float)($bt['amount'] ?? 0), $cur, $rate), 2);
+                    if ($ba <= 0) continue;
+                    $btNote = trim((string)($bt['statement'] ?? $stmtTxt));
+                    if ($toA === 'bank-group' && ($akB = $resolveAcc($toStr($bt['toBankAccountId'] ?? '')))) $recordMove($akB, $dt, $vno, $fromA, $ba, 0.0, $btNote);
+                    if ($fromA === 'bank-group' && ($akB = $resolveAcc($toStr($bt['fromBankAccountId'] ?? '')))) $recordMove($akB, $dt, $vno, $toA, 0.0, $ba, $btNote);
+                }
+            }
+            if ($toA !== 'bank-group' && ($akTo = $resolveAcc($toA))) $recordMove($akTo, $dt, $vno, $fromA, $sdg, 0.0, $stmtTxt);
+            if ($fromA !== 'bank-group' && ($akFr = $resolveAcc($fromA))) $recordMove($akFr, $dt, $vno, $toA, 0.0, $sdg, $stmtTxt);
         }
     } catch (Throwable $e) {}
 }

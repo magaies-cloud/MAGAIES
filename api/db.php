@@ -225,7 +225,7 @@ if (!function_exists('resolveCurrentTenantId')) {
                 }
             } elseif ($pdoConn) {
                 try {
-                    $stmt = $pdoConn->prepare("SELECT tenant_id FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (status = 'active' OR status IS NULL) LIMIT 1");
+                    $stmt = $pdoConn->prepare("SELECT tenant_id FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(status, 'active')) NOT IN ('suspended','inactive','disabled','blocked','deleted') LIMIT 1");
                     $stmt->execute([$token]);
                     $tokTenant = (int)$stmt->fetchColumn();
                     if ($tokTenant > 0) {
@@ -246,13 +246,19 @@ if (!function_exists('resolveCurrentTenantId')) {
             return (int)$_SESSION['tenant_id'];
         }
 
-        // 3. فحص النطاق الفرعي (Subdomain) أو باراميتر ?tenant= (يُمنع حل c.elsajana.com تلقائياً في مسارات الـ API دون توكن موثق)
+        // 3. مسارات الـ API عبر HTTP: عزل صفري صارم — ممنوع تماماً قبول tenant_id أو الكوكيز أو النطاق الفرعي بدون توكن/جلسة موثقة
         $reqHostDb = strtolower(explode(':', $_SERVER['HTTP_HOST'] ?? ($_SERVER['SERVER_NAME'] ?? ''))[0]);
-        $isLocalEnvDb = (PHP_SAPI === 'cli' || $reqHostDb === '' || $reqHostDb === 'localhost' || $reqHostDb === '127.0.0.1');
+        $isCliDb = (PHP_SAPI === 'cli');
+        $isLocalEnvDb = ($isCliDb || $reqHostDb === '' || $reqHostDb === 'localhost' || $reqHostDb === '127.0.0.1');
         $scriptNameDb = strtolower((string)($_SERVER['SCRIPT_NAME'] ?? ''));
         $isApiEndpointDb = (strpos($scriptNameDb, '/api/') !== false || basename($scriptNameDb) === 'api_index.php');
 
-        if ($pdoConn && (!$isApiEndpointDb || $isLocalEnvDb)) {
+        if ($isApiEndpointDb && !$isCliDb) {
+            return 0;
+        }
+
+        // 4. فحص النطاق الفرعي لصفحات الويب فقط (غير مسارات الـ API)
+        if ($pdoConn && !$isApiEndpointDb) {
             $subParam = strtolower(trim((string)($_GET['tenant'] ?? $_GET['company'] ?? $_GET['sub'] ?? '')));
             if ($subParam === '') {
                 if (preg_match('/^([a-z0-9_-]+)\.elsajana\.com$/i', $reqHostDb, $m)) {
@@ -273,8 +279,8 @@ if (!function_exists('resolveCurrentTenantId')) {
             }
         }
 
-        // 4. فحص المعاملات الصريحة أو الكوكيز للبيئة المحلية فقط (حظر مطلق في الإنتاج لمنع تسرب أي شركة عبر ?tenant_id=)
-        if ($isLocalEnvDb) {
+        // 5. المعاملات الصريحة مسموحة لـ CLI فقط (أو صفحات HTML المحلية غير الـ API)
+        if ($isCliDb || ($isLocalEnvDb && !$isApiEndpointDb)) {
             $candidates = [
                 $_SERVER['HTTP_X_TENANT_ID'] ?? null,
                 is_array($inputData) ? ($inputData['tenant_id'] ?? null) : null,
@@ -292,5 +298,16 @@ if (!function_exists('resolveCurrentTenantId')) {
         }
 
         return 0;
+    }
+}
+
+// -------------------------------------------------------
+// Tier 3 Database-per-Tenant Router helper (shared default vs dedicated DB-per-tenant)
+// -------------------------------------------------------
+if (!function_exists('getTenantDBConnection')) {
+    function getTenantDBConnection($tenantId = null, ?array $overrideSpec = null): PDO {
+        global $pdo;
+        require_once __DIR__ . '/tenant_db_router.php';
+        return magaiesGetTenantDBConnection($tenantId, $pdo, $overrideSpec);
     }
 }

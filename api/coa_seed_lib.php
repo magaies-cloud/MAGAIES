@@ -1,4 +1,10 @@
 <?php
+if (PHP_SAPI !== 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['success' => false, 'error' => 'Forbidden: internal library'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 /**
  * 🌳 Standard Hierarchical Chart of Accounts Seeder (شجرة الحسابات القياسية الموحدة)
  * Auto-seeds core accounting tree for any tenant with empty `accounts` table.

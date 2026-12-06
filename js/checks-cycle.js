@@ -333,7 +333,80 @@ function recordCheckAccountingEffect(check, oldStatus, newStatus) {
     } catch (e) { console.error('Check GL sync error:', e); }
 }
 
-function changeSelectedStatus(newStatus) {
+const CHEQUE_API_STATUS_MAP = {
+    'في الخزينة': 'pending',
+    'تحت التحصيل': 'deposited',
+    'محصل': 'cleared',
+    'مرتجع': 'bounced',
+    'مرتد': 'bounced',
+    'ملغي': 'cancelled',
+    'مجير': 'endorsed'
+};
+const CHEQUE_OFFLINE_QUEUE_KEY = 'erp_cheque_lifecycle_offline_queue_v1';
+
+function _getChequeAuthHeaders() {
+    const h = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+    try {
+        const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+        if (tok) h['Authorization'] = 'Bearer ' + tok;
+    } catch (e) {}
+    return h;
+}
+
+function _enqueueChequeOfflineTransition(payload) {
+    try {
+        const qk = getTenantStorageKey(CHEQUE_OFFLINE_QUEUE_KEY);
+        const q = JSON.parse(localStorage.getItem(qk) || '[]');
+        const list = Array.isArray(q) ? q : [];
+        list.push(Object.assign({}, payload, { queuedAt: new Date().toISOString() }));
+        localStorage.setItem(qk, JSON.stringify(list));
+    } catch (e) {}
+}
+
+async function flushChequeLifecycleOfflineQueue() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const qk = getTenantStorageKey(CHEQUE_OFFLINE_QUEUE_KEY);
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(qk) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list) || list.length === 0) return;
+    const remaining = [];
+    for (const item of list) {
+        try {
+            const resp = await fetch('api/cheque_lifecycle_api.php', {
+                method: 'POST', credentials: 'same-origin',
+                headers: _getChequeAuthHeaders(), body: JSON.stringify(item)
+            });
+            if (!resp.ok && resp.status >= 500) remaining.push(item);
+        } catch (e) { remaining.push(item); }
+    }
+    try { localStorage.setItem(qk, JSON.stringify(remaining)); } catch (e) {}
+}
+
+function _syncLocalPartyBounceFlag(partyUpdated) {
+    if (!partyUpdated || !partyUpdated.table) return;
+    const baseKey = partyUpdated.table === 'suppliers' ? 'erp_suppliers_v1' : 'erp_customers_v1';
+    const tk = getTenantStorageKey(baseKey);
+    try {
+        const list = JSON.parse(localStorage.getItem(tk) || localStorage.getItem(baseKey) || '[]');
+        if (!Array.isArray(list)) return;
+        let touched = false;
+        list.forEach(p => {
+            if (!p) return;
+            if (String(p.id) === String(partyUpdated.partyId) || (partyUpdated.partyName && String(p.name || '').trim() === String(partyUpdated.partyName).trim())) {
+                p.bouncedChequesCount = partyUpdated.bouncedChequesCount;
+                p.creditAlert = true;
+                touched = true;
+            }
+        });
+        if (touched) {
+            const s = JSON.stringify(list);
+            localStorage.setItem(tk, s);
+            if (tk !== baseKey) localStorage.setItem(baseKey, s);
+        }
+    } catch (e) {}
+}
+
+async function changeSelectedStatus(newStatus) {
     const selectedBoxes = document.querySelectorAll('.item-checkbox:checked');
     if (selectedBoxes.length === 0) {
         if (typeof showToast === 'function') showToast('الرجاء تحديد شيك واحد على الأقل لتنفيذ الإجراء', 'warning');
@@ -342,24 +415,76 @@ function changeSelectedStatus(newStatus) {
     }
 
     const canonStatus = normalizeCheckStatus(newStatus);
+    const apiStatus = CHEQUE_API_STATUS_MAP[canonStatus] || 'pending';
     let endorsedTarget = '';
+    let bounceReason = '';
     if (canonStatus === 'مجير') {
         endorsedTarget = prompt('أدخل اسم المورد أو الجهة التي سيتم تجيير (تظهير) الشيك لصالحها:', 'شركة التوريدات الهندسية');
         if (endorsedTarget === null) return;
+    } else if (apiStatus === 'bounced') {
+        bounceReason = prompt('أدخل سبب ارتداد الشيك (سيتم عكس القيد المحاسبي وتنبيه الائتمان تلقائياً):', 'عدم كفاية الرصيد');
+        if (bounceReason === null) return;
     }
 
-    selectedBoxes.forEach(box => {
-        const id = parseInt(box.value, 10);
-        const check = checksDB.find(c => Number(c.id) === id);
-        if (check) {
-            const oldSt = normalizeCheckStatus(check.status);
-            check.status = canonStatus;
-            if (canonStatus === 'مجير' && endorsedTarget) {
-                check.endorsedTo = endorsedTarget.trim();
+    let okCount = 0, idemCount = 0, offlineCount = 0, failCount = 0;
+    let lastJvNo = '';
+
+    for (const box of Array.from(selectedBoxes)) {
+        const rawVal = String(box.value);
+        const check = checksDB.find(c => String(c.id) === rawVal);
+        if (!check) continue;
+        const oldSt = normalizeCheckStatus(check.status);
+        const payload = {
+            action: 'transition',
+            checkId: String(check.id),
+            checkNo: String(check.checkNo || ''),
+            status: apiStatus,
+            reason: bounceReason,
+            endorsedTo: endorsedTarget ? endorsedTarget.trim() : '',
+            checkData: Object.assign({}, check, { status: oldSt })
+        };
+
+        let serverHandled = false;
+        try {
+            const resp = await fetch('api/cheque_lifecycle_api.php', {
+                method: 'POST', credentials: 'same-origin',
+                headers: _getChequeAuthHeaders(), body: JSON.stringify(payload)
+            });
+            const data = await resp.json().catch(() => null);
+            if (resp.ok && data && data.success) {
+                serverHandled = true;
+                if (data.cheque && typeof data.cheque === 'object') Object.assign(check, data.cheque);
+                check.status = canonStatus;
+                check.lifecycleStatus = apiStatus;
+                if (canonStatus === 'مجير' && endorsedTarget) check.endorsedTo = endorsedTarget.trim();
+                if (data.reversalJvNo) lastJvNo = data.reversalJvNo;
+                if (data.partyUpdated) _syncLocalPartyBounceFlag(data.partyUpdated);
+                if (data.idempotent || data.alreadyBounced) {
+                    idemCount++;
+                } else {
+                    okCount++;
+                    // Non-bounce transitions still sync local bank/JV view; bounce JV is authoritative on server
+                    if (apiStatus !== 'bounced') recordCheckAccountingEffect(check, oldSt, canonStatus);
+                }
+            } else {
+                failCount++;
+                if (typeof showToast === 'function') showToast((data && data.error) || `تعذر تحديث الشيك ${check.checkNo}`, 'error');
             }
-            recordCheckAccountingEffect(check, oldSt, canonStatus);
+        } catch (err) {
+            // Offline fallback: apply locally + enqueue for automatic sync when online
+            _enqueueChequeOfflineTransition(payload);
+            check.status = canonStatus;
+            check.lifecycleStatus = apiStatus;
+            if (canonStatus === 'مجير' && endorsedTarget) check.endorsedTo = endorsedTarget.trim();
+            if (!(apiStatus === 'bounced' && check.bounceReversed)) {
+                if (apiStatus === 'bounced') check.bounceReversed = true;
+                recordCheckAccountingEffect(check, oldSt, canonStatus);
+            }
+            offlineCount++;
+            serverHandled = true;
         }
-    });
+        if (!serverHandled) continue;
+    }
 
     saveChecksDB();
     const selAll = document.getElementById('selectAll');
@@ -367,9 +492,17 @@ function changeSelectedStatus(newStatus) {
     renderTable();
 
     if (typeof showToast === 'function') {
-        showToast(`تم تحديث حالة (${selectedBoxes.length}) شيك إلى [${canonStatus}] وترحيل القيد المحاسبي بنجاح`, 'success');
+        if (okCount > 0) {
+            const jvTxt = lastJvNo ? ` — قيد عكسي (${lastJvNo})` : '';
+            showToast(`✅ تم تحديث حالة (${okCount}) شيك إلى [${canonStatus}]${jvTxt}`, 'success');
+        }
+        if (idemCount > 0) showToast(`ℹ️ (${idemCount}) شيك مرتد مسبقاً — تم منع تكرار القيد العكسي`, 'info');
+        if (offlineCount > 0) showToast(`📶 تم حفظ (${offlineCount}) شيك محلياً وإضافتها لقائمة المزامنة عند عودة الاتصال`, 'warning');
+        if (failCount > 0 && okCount === 0 && offlineCount === 0) showToast(`⚠️ تعذر تحديث (${failCount}) شيك على الخادم`, 'error');
     }
 }
+
+window.addEventListener('online', () => { flushChequeLifecycleOfflineQueue(); });
 
 window.deleteCheckRecord = function(id) {
     if (!confirm('هل أنت متأكد من حذف هذا الشيك من السجل؟')) return;
@@ -588,4 +721,5 @@ window.openChecksAIRadarModal = function() {
 document.addEventListener('DOMContentLoaded', () => {
     loadAndHarvestChecks();
     renderTable();
+    flushChequeLifecycleOfflineQueue();
 });

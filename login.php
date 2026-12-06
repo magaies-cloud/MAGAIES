@@ -1638,8 +1638,8 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     return;
                 }
 
-                // Enforce Work Hours and Days (Supports overnight shift)
-                const isPrivilegedAdmin = loggedUser.role === 'admin' || loggedUser.userType === 'admin' || loggedUser.role === 'owner' || ['c', 'c1', 'c2', 'owner'].includes(String(loggedUser.username || loggedUser.user || '').toLowerCase().trim());
+                // Enforce Work Hours and Days (Supports overnight shift) — strictly role-based, no hardcoded usernames
+                const isPrivilegedAdmin = ['admin', 'owner', 'superadmin', 'super_admin'].includes(String(loggedUser.role || '').toLowerCase().trim()) || loggedUser.userType === 'admin';
                 if (loggedUser.timeRestricted && !isPrivilegedAdmin) {
                     const now = new Date();
                     const currentDay = now.getDay();
@@ -1830,8 +1830,8 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 return;
             }
 
-            // Enforce offline time & overnight shift
-            const isPrivilegedAdminOffline = matchedUser && (matchedUser.role === 'admin' || matchedUser.userType === 'admin' || matchedUser.role === 'owner' || ['c', 'c1', 'c2', 'owner'].includes(String(matchedUser.username || matchedUser.user || '').toLowerCase().trim()));
+            // Enforce offline time & overnight shift — strictly role-based, no hardcoded usernames
+            const isPrivilegedAdminOffline = matchedUser && (['admin', 'owner', 'superadmin', 'super_admin'].includes(String(matchedUser.role || '').toLowerCase().trim()) || matchedUser.userType === 'admin');
             if (matchedUser && matchedUser.timeRestricted && !isPrivilegedAdminOffline) {
                 const now = new Date();
                 const currentDay = now.getDay();

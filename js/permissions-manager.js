@@ -1715,14 +1715,12 @@
 
     function isCurrentUserAdmin(user) {
         const u = user || getCurrentUser();
-        if (!u) return true; // fail open for general navigation
-        const uName = String(u.username || '').trim().toLowerCase();
+        if (!u) return false; // حوكمة: لا صلاحيات مدير بدون مستخدم موثق
         const uRole = String(u.role || '').trim().toLowerCase();
         const uRoleId = String(u.roleId || '').trim().toLowerCase();
         if (u.userType === 'admin' || uRole === 'admin' || uRole === 'مدير النظام' || uRole === 'superadmin' || uRole === 'owner') return true;
-        if (uRoleId === 'role_admin' || uRoleId === 'role_admin_default' || uRoleId === 'admin_fallback' || uRoleId === 'admin') return true;
-        if (uName === 'admin' || uName === 'c' || uName === 'c1' || uName === 'c2' || uName === 'owner' || uName.indexOf('admin') !== -1) return true;
-        if (u.isSystem === true || u.isOwner === true || u.is_owner === true) return true;
+        if (uRoleId === 'role_admin' || uRoleId === 'role_admin_default' || uRoleId === 'admin') return true;
+        if (u.isOwner === true || u.is_owner === true) return true;
         return false;
     }
 
@@ -1842,8 +1840,10 @@
 
     function canUserDoAction(screenUrl, action, user) {
         const u = user || getCurrentUser();
-        if (!u) return true;
+        if (!u) return !['edit', 'delete', 'reprint', 'approve'].includes(action);
         if (isCurrentUserAdmin(u)) return true;
+        // حوكمة: التعديل والحذف وإعادة الطباعة للمدير فقط ما لم يُمنح المستخدم تفويضاً صريحاً (true)
+        const _sensitive = ['edit', 'delete', 'reprint'].includes(action);
 
         if (!isUserCurrentlyAllowedWorkTimeAndGeo(u)) {
             return false;
@@ -1863,7 +1863,7 @@
             if (sp && sp.actions && typeof sp.actions[action] === 'boolean') return sp.actions[action];
         }
 
-        return true;
+        return !_sensitive;
     }
 
     function canUserViewReport(reportId, user) {
