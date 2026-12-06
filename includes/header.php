@@ -2230,31 +2230,49 @@ try {
             if (document.getElementById('market-broker-ticker-wrap')) return;
             if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') return;
             var renderItems = function(res) {
-                var listArr = (res && Array.isArray(res.items) && res.items.length) ? res.items : [{ type: 'offer', text: 'أرسل عرضك أو طلبك عبر واتساب البورصة ليصل للمالك ثم ينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
+                var bMode = (res && res.bourse_mode) || localStorage.getItem('magaiees_bourse_display_mode') || 'both';
+                if (bMode === 'off') { localStorage.setItem('magaiees_hide_broker_ticker', '1'); return; }
+                var intClr = (res && res.internal_color) || localStorage.getItem('magaiees_bourse_internal_color') || '#38bdf8';
+                var extArr = (bMode === 'both' || bMode === 'external') && res && Array.isArray(res.items) ? res.items : [];
+                var intArr = (bMode === 'both' || bMode === 'internal') && res && Array.isArray(res.internal_items) ? res.internal_items : [];
+                var glbArr = (res && res.show_global_bourse !== false && Array.isArray(res.global_benchmarks)) ? res.global_benchmarks : [];
+                var combined = [];
+                var maxL = Math.max(extArr.length, intArr.length, glbArr.length);
+                for (var ci = 0; ci < maxL; ci++) {
+                    if (intArr[ci]) combined.push(Object.assign({ scope: 'internal' }, intArr[ci]));
+                    if (glbArr[ci]) combined.push(Object.assign({ scope: 'global', type: 'global' }, glbArr[ci]));
+                    if (extArr[ci]) combined.push(extArr[ci]);
+                }
+                var listArr = combined.length ? combined : [{ type: bMode === 'internal' ? 'internal' : 'offer', scope: bMode === 'internal' ? 'internal' : 'external', text: bMode === 'internal' ? 'البورصة الداخلية جاهزة — أرسل تعليمات المنشأة من واتساب البورصة الداخلية أو لوحة التحكم' : 'أرسل عرضك أو طلبك عبر واتساب البورصة لينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
                 var dock = localStorage.getItem('magaiees_broker_dock_mode') === 'bottom' ? 'bottom' : 'top';
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
                     ? 'position:fixed;bottom:2px;left:6px;right:calc(var(--sb-collapsed, 62px) + 6px);z-index:9990;background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);'
                     : 'margin:4px auto;width:calc(100% - 28px);background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);';
-                var txt = listArr.slice(0, 8).map(function(it, idx){
-                    var clr = (idx % 2 === 0) ? '#fb923c' : '#fde047';
-                    var ageM = (it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
+                var txt = listArr.slice(0, 14).map(function(it, idx){
+                    var isInt = (it.scope === 'internal' || it.type === 'internal');
+                    var isGlb = (it.scope === 'global' || it.type === 'global');
+                    var clr = isInt ? intClr : (isGlb ? '#34d399' : ((idx % 2 === 0) ? '#fb923c' : '#fde047'));
+                    var ageM = (!isGlb && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
                         ? 'background:#dc2626!important;border:1.5px solid #fca5a5!important;'
                         : (ageM <= 180 ? 'background:#f97316!important;border:1.5px solid #fdba74!important;' : 'background:#16a34a!important;border:1.5px solid #86efac!important;');
                     var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:900;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
-                    var lbl = it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> ';
+                    var lbl = isInt
+                        ? '<span style="background:#0284c7;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🏢 داخلي:</span> '
+                        : (isGlb ? '<span style="background:#059669;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🌍 عالمي:</span> ' : (it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> '));
                     var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                    return '<span style="color:' + clr + ';">' + nBadge + lbl + safeTxt + '</span>';
+                    return '<span style="color:' + clr + ';-webkit-text-fill-color:' + clr + ';">' + nBadge + lbl + safeTxt + '</span>';
                 }).join(' <span style="color:#fb923c;">❖</span> ');
                 if (!document.getElementById('mkt-global-marquee-kf')) {
                     var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
                     stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee 62s linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track{animation-play-state:paused!important;}';
                     document.head.appendChild(stKf);
                 }
-                bar.innerHTML = '<span style="color:#fde047;flex-shrink:0;">🏛️ بورصة السيطرة التجارية:</span><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
+                bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
                     + '<div style="display:flex;gap:4px;flex-shrink:0;">'
+                    + '<a href="bourse-control.php" style="padding:1px 6px;border-radius:5px;background:#0369a1;color:#fff;border:1px solid #38bdf8;font-size:10.5px;font-weight:900;text-decoration:none;" title="إعدادات البورصة العامة والداخلية والدستور">⚙️ تحكم</a>'
                     + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar();" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍 أعلى/أسفل</button>'
                     + '<button type="button" onclick="window.toggleMagaieesBourseGlobal();" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إخفاء البورصة">🙈 إخفاء</button>'
                     + '</div>';

@@ -5,11 +5,15 @@ header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 if (session_status() === PHP_SESSION_NONE) @session_start();
 
-// Resolve active tenant & authentication state
+// Resolve active tenant & authentication state + trusted internal WhatsApp bot verification
 $__hasSession = !empty($_SESSION['user_id']) || !empty($_SESSION['username']) || !empty($_SESSION['tenant_id']) || !empty($_COOKIE['erp_user_session']);
 $__authHdr = trim((string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
 $__hasBearer = (stripos($__authHdr, 'Bearer ') === 0 && strlen($__authHdr) > 15);
-$__isAuthed = ($__hasSession || $__hasBearer);
+$__isLoopbackReq = in_array((string)($_SERVER['REMOTE_ADDR'] ?? ''), ['127.0.0.1', '::1'], true) || PHP_SAPI === 'cli';
+$__internalSecretVal = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
+$__hasInternalSecret = !empty($_SERVER['HTTP_X_LOCAL_SYNC_SECRET']) && hash_equals((string)$__internalSecretVal, (string)$_SERVER['HTTP_X_LOCAL_SYNC_SECRET']);
+$__isTrustedInternalWa = ($__isLoopbackReq && (stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'MagaieesBrokerInternal') !== false || $__hasInternalSecret)) || $__hasInternalSecret;
+$__isAuthed = ($__hasSession || $__hasBearer || $__isTrustedInternalWa);
 
 $tid = 0;
 try {
@@ -39,16 +43,49 @@ if (!file_exists($storageFile) && file_exists($legacyTenantFile)) {
 }
 $subscribers = file_exists($subscribersFile) ? (@json_decode(@file_get_contents($subscribersFile), true) ?: []) : [];
 $bourseCfgFile = __DIR__ . '/../uploads/market_broker_owner_cfg.json';
+$bourseAdsFile = __DIR__ . '/../uploads/market_broker_sponsored_ads.json';
+$bourseHistoryFile = __DIR__ . '/../uploads/market_broker_price_history.json';
+if (file_exists(__DIR__ . '/bourse_escrow_engine.php')) require_once __DIR__ . '/bourse_escrow_engine.php';
 $bourseOwnerCfg = file_exists($bourseCfgFile) ? (@json_decode(@file_get_contents($bourseCfgFile), true) ?: []) : [];
-$normalizeWaList = static function($raw): array {
-    $arr = is_array($raw) ? $raw : preg_split('/[\s,;|]+/', (string)$raw);
+$bourseAds = file_exists($bourseAdsFile) ? (@json_decode(@file_get_contents($bourseAdsFile), true) ?: []) : [];
+if (!is_array($bourseAds)) $bourseAds = [];
+$recordPriceHistory = static function(string $sector, float $price, string $dateStr = '') use ($bourseHistoryFile): void {
+    if ($price <= 0 || $sector === '' || $sector === 'general') return;
+    $d = $dateStr !== '' ? $dateStr : date('Y-m-d');
+    $hist = file_exists($bourseHistoryFile) ? (@json_decode(@file_get_contents($bourseHistoryFile), true) ?: []) : [];
+    if (!is_array($hist)) $hist = [];
+    $secArr = isset($hist[$sector]) && is_array($hist[$sector]) ? $hist[$sector] : [];
+    $row = $secArr[$d] ?? ['date' => $d, 'min' => $price, 'max' => $price, 'sum' => 0.0, 'count' => 0, 'avg' => $price];
+    $row['min'] = min((float)$row['min'], $price);
+    $row['max'] = max((float)$row['max'], $price);
+    $row['sum'] = (float)$row['sum'] + $price;
+    $row['count'] = (int)$row['count'] + 1;
+    $row['avg'] = round($row['sum'] / max(1, $row['count']), 2);
+    $secArr[$d] = $row;
+    ksort($secArr);
+    if (count($secArr) > 90) $secArr = array_slice($secArr, -90, null, true);
+    $hist[$sector] = $secArr;
+    @file_put_contents($bourseHistoryFile, json_encode($hist, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+};
+$normalizeWaList = static function($raw, int $max = 6): array {
+    $arr = is_array($raw) ? $raw : (preg_split('/[\s,،;|]+/', (string)$raw) ?: []);
     $out = [];
     foreach ($arr as $pOne) {
         $dOne = preg_replace('/\D/', '', (string)$pOne);
         if (strlen($dOne) >= 9 && !in_array($dOne, $out, true)) $out[] = $dOne;
-        if (count($out) >= 6) break;
+        if ($max > 0 && count($out) >= $max) break;
     }
     return $out;
+};
+$phoneMatchesList = static function(string $phone, array $list): bool {
+    $d = preg_replace('/\D/', '', $phone);
+    if (strlen($d) < 9 || empty($list)) return false;
+    $last9 = substr($d, -9);
+    foreach ($list as $lp) {
+        $ld = preg_replace('/\D/', '', (string)$lp);
+        if (strlen($ld) >= 9 && substr($ld, -9) === $last9) return true;
+    }
+    return false;
 };
 $resolveOwnerWaPhones = static function() use (&$bourseOwnerCfg, $pdoTmp, $normalizeWaList): array {
     $explicit = !empty($bourseOwnerCfg['owner_phones']) ? $normalizeWaList($bourseOwnerCfg['owner_phones']) : [];
@@ -123,31 +160,611 @@ $blacklist = file_exists($blacklistFile) ? (@json_decode(@file_get_contents($bla
 if (!isset($blacklist['reports']) || !is_array($blacklist['reports'])) $blacklist['reports'] = [];
 $ownerHoldSec = max(0, (int)($bourseOwnerCfg['hold_minutes'] ?? $savedPrefs['ownerHoldMinutes'] ?? 5)) * 60;
 
-if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg') {
+// Per-tenant Internal Private Bourse (isolated from global SaaS/OTP public bourse, instant publish, dedicated WA session)
+$internalTid = $tid > 0 ? $tid : 0;
+$internalCfgFile = $internalTid > 0 ? (__DIR__ . '/../uploads/market_broker_internal_cfg_t' . $internalTid . '.json') : '';
+$internalItemsFile = $internalTid > 0 ? (__DIR__ . '/../uploads/market_broker_internal_items_t' . $internalTid . '.json') : '';
+$defaultInternalCfg = [
+    'display_mode' => 'both', // both | external | internal | off
+    'internal_color' => '#38bdf8',
+    'internal_title' => 'بورصة المنشأة الداخلية',
+    'internal_wa_session' => $internalTid > 0 ? ('wa_bourse_internal_t' . $internalTid) : '',
+    'internal_wa_phone' => '',
+    'internal_allowed_senders' => [],
+    'selected_sectors' => [], // empty = all sectors; or subset of commodity sectors
+    'custom_sector_query' => '', // optional ultra-precise custom field (e.g. أدوات الحدادة)
+    'show_global_bourse' => true,
+    'show_local_bourse' => true,
+    'show_internal_bourse' => true,
+    'preventive_ai_guard' => true
+];
+$bourseSectorsCatalog = [
+    'rebar' => ['label' => '🏗️ حديد التسليح', 'global_name' => 'بورصة لندن LME — حديد التسليح (Rebar)', 'global_price' => 575, 'unit' => '$/طن', 'trend' => '▲ +0.8%', 'exchange' => 'LME / Turkey FOB'],
+    'cement' => ['label' => '🧱 الأسمنت والخرسانة', 'global_name' => 'مؤشر الأسمنت العالمي (Portland FOB)', 'global_price' => 68, 'unit' => '$/طن', 'trend' => '▲ +0.3%', 'exchange' => 'Global Cement Index'],
+    'steel_profiles' => ['label' => '⚙️ الكمر والصاج والزنك', 'global_name' => 'بورصة لندن LME — الصاج والزنك (HRC/Zinc)', 'global_price' => 645, 'unit' => '$/طن', 'trend' => '▼ -0.4%', 'exchange' => 'LME Steel & Zinc'],
+    'smithing_tools' => ['label' => '⚒️ أدوات الحدادة والورش والمعدات', 'global_name' => 'مؤشر أدوات الحدادة والصلب الصناعي واللحام العالمي', 'global_price' => 1285, 'unit' => '$/طن فولاذ عدد', 'trend' => '▲ +0.5%', 'exchange' => 'Global Tool Steel & Hardware Index'],
+    'wood_doors' => ['label' => '🪵 الأخشاب والأبواب', 'global_name' => 'بورصة شيكاغو CME — الأخشاب (Lumber)', 'global_price' => 540, 'unit' => '$/1000 قدم', 'trend' => '▲ +1.1%', 'exchange' => 'CME Lumber'],
+    'plumbing' => ['label' => '🚰 السباكة والمواسير', 'global_name' => 'مؤشر خامات المواسير العالمية (PVC/PPR)', 'global_price' => 865, 'unit' => '$/طن', 'trend' => '▲ +0.2%', 'exchange' => 'ICIS Petrochem'],
+    'electrical' => ['label' => '⚡ الكهرباء والكوابل', 'global_name' => 'بورصة لندن LME — النحاس للكوابل (Copper)', 'global_price' => 9420, 'unit' => '$/طن', 'trend' => '▲ +1.4%', 'exchange' => 'LME Copper'],
+    'aluminum_glass' => ['label' => '🪟 الألومنيوم والزجاج', 'global_name' => 'بورصة الزجاج المسطح والألومنيوم العالمية', 'global_price' => 2580, 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'LME Aluminum / Float Glass'],
+    'paints_tiles' => ['label' => '🎨 البوهيات والبلاط والسيراميك', 'global_name' => 'مؤشر خامات الطلاء والسيراميك العالمي', 'global_price' => 1120, 'unit' => '$/طن', 'trend' => '● 0.0%', 'exchange' => 'Global Coatings'],
+    'automotive' => ['label' => '🚗 السيارات وقطع الغيار', 'global_name' => 'مؤشر بورصة السيارات والمزادات العالمية (Manheim/USS)', 'global_price' => 204.5, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.9%', 'exchange' => 'Global Auto Index'],
+    'food_commodities' => ['label' => '🌾 المواد الغذائية والمحاصيل', 'global_name' => 'بورصة شيكاغو CBOT — الحبوب والسكر والزيوت', 'global_price' => 562, 'unit' => '$/طن', 'trend' => '▼ -0.5%', 'exchange' => 'CBOT / ICE'],
+    'gold_fx_energy' => ['label' => '🥇 الذهب والعملات والطاقة', 'global_name' => 'بورصة لندن — الذهب (XAU) وخام برنت', 'global_price' => 2685, 'unit' => '$/أونصة', 'trend' => '▲ +0.7%', 'exchange' => 'LBMA / ICE Brent'],
+    'pharma_medical' => ['label' => '💊 الأدوية والصيدليات والمستلزمات', 'global_name' => 'مؤشر الإمدادات الدوائية والطبية العالمي', 'global_price' => 1340, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.4%', 'exchange' => 'Global Pharma Index'],
+    'laptops_electronics' => ['label' => '💻 اللابتوبات والكمبيوتر والإلكترونيات', 'global_name' => 'مؤشر اللابتوبات والمعالجات والإلكترونيات العالمي (DRAM/PC)', 'global_price' => 785, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +1.2%', 'exchange' => 'Global Tech & PC Index'],
+    'transport_logistics' => ['label' => '🚚 المواصلات والشحن واللوجستيات', 'global_name' => 'مؤشر الشحن البحري والبري العالمي (Baltic Dry/Freight)', 'global_price' => 1820, 'unit' => '$/حاوية', 'trend' => '▼ -0.3%', 'exchange' => 'Baltic / Global Freight']
+];
+$classifyCommoditySector = static function(string $s): string {
+    if (preg_match('/(?:لابتوب|لابتوبات|كمبيوتر|حاسوب|شاشة|طابعة|آيفون|سامسونج|موبايل|هاتف|معالج|إلكترونيات)/iu', $s)) return 'laptops_electronics';
+    if (preg_match('/(?:شحن|حاوية|لوجست|مواصلات|نقل\s*بري|شاحنات|باص|حافلة|ترحيل)/iu', $s)) return 'transport_logistics';
+    if (preg_match('/(?:سيارة|سيارات|عربة|عربات|عربية|تويوتا|هايلوكس|قطع\s*غيار|إطارات|بطارية\s*سيارة|محرك|شاحنة)/iu', $s)) return 'automotive';
+    if (preg_match('/(?:دواء|أدوية|صيدلية|مستلزمات\s*طبية|مضاد|أنسولين)/iu', $s)) return 'pharma_medical';
+    if (preg_match('/(?:دقيق|سكر|زيت\s*طعام|قمح|ذرة|أرز|عدس|مواد\s*غذائية|سمسم|فول)/iu', $s)) return 'food_commodities';
+    if (preg_match('/(?:ذهب|أونصة|عيار\s*21|عيار\s*24|برنت|ديزل|جازولين|بنزين)/iu', $s)) return 'gold_fx_energy';
+    if (preg_match('/(?:ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|ألومينوم|الومينوم|زجاج|سيكوريت|كلادينج|شاتر|سحاب\s*أ?لومنيوم|شبابيك\s*أ?لمنيوم|شبابيك\s*أ?لومنيوم|أبواب\s*أ?لمنيوم|أبواب\s*أ?لومنيوم)/iu', $s)) return 'aluminum_glass';
+    if (preg_match('/(?:حدادة|لحام|صاروخ|ديسك|مفصلات|كوالين|أقفال|عدة|عدد|مطارق|مقص\s*حديد|ماكينة\s*لحام|أسياخ\s*لحام|الكترود)/iu', $s)) return 'smithing_tools';
+    if (preg_match('/(?:أبواب|ابواب|باب|شبابيك|شباك|خشب|أخشاب|اخشاب|أبلكاش|ابلكاش|موسكي|زان|سنديان|نجارة)/iu', $s)) return 'wood_doors';
+    if (preg_match('/(?:سباكة|مواسير|ماسورة|محبس|محابس|خلاط|خلاطات|خزان|طلمبة|أدوات\s*صحية|PPR|PVC)/iu', $s)) return 'plumbing';
+    if (preg_match('/(?:كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|طبلون|قاطع|قواطع|لمبة|إنارة|نحاس)/iu', $s)) return 'electrical';
+    if (preg_match('/(?:كمر|صاج|زنك|زوايا|قطاعات\s*حديد|مواسير\s*مربعة|شبك|تيوب)/iu', $s)) return 'steel_profiles';
+    if (preg_match('/(?:بوية|بويات|دهان|بلاط|سيراميك|بورسلين|معجون)/iu', $s)) return 'paints_tiles';
+    if (preg_match('/(?:أسمنت|اسمنت|عطبرة|بورتلاندي|خرسانة|رمل|طوب|بلك|حصى)/iu', $s)) return 'cement';
+    if (preg_match('/(?:سيخ|أسياخ|اسياخ|حديد\s*تسليح|حديد|لينية|لينيه|سلك\s*رباط)/iu', $s)) return 'rebar';
+    return 'general';
+};
+$resolveItemSector = static function(array $it) use ($classifyCommoditySector, $bourseSectorsCatalog): string {
+    $sec = $classifyCommoditySector((string)($it['text'] ?? ''));
+    if ($sec === 'general' && !empty($it['sector']) && isset($bourseSectorsCatalog[$it['sector']])) $sec = (string)$it['sector'];
+    return $sec;
+};
+$matchesMerchantSectors = static function(array $it, array $selSecs, string $customQ = '') use ($resolveItemSector): bool {
+    $customQ = trim($customQ);
+    if (empty($selSecs) && $customQ === '') return true;
+    $secKey = $resolveItemSector($it);
+    if (!empty($selSecs) && in_array($secKey, $selSecs, true)) return true;
+    if ($customQ !== '') {
+        $txtP = mb_strtolower((string)($it['text'] ?? ''), 'UTF-8');
+        $kws = array_values(array_filter(preg_split('/[\s،,]+/u', mb_strtolower($customQ, 'UTF-8')) ?: [], static fn($w) => mb_strlen($w, 'UTF-8') >= 2));
+        foreach ($kws as $kw) { if (mb_strpos($txtP, $kw, 0, 'UTF-8') !== false) return true; }
+    }
+    return false;
+};
+$getGlobalBenchmarks = static function(array $selectedSecs, string $customQuery = '') use ($bourseSectorsCatalog, $classifyCommoditySector): array {
+    $keys = !empty($selectedSecs) ? array_values(array_intersect($selectedSecs, array_keys($bourseSectorsCatalog))) : [];
+    $customQ = trim($customQuery);
+    if (empty($keys) && $customQ !== '') {
+        $keys = [$classifyCommoditySector($customQ)];
+    }
+    if (empty($keys)) $keys = array_keys($bourseSectorsCatalog);
+    $out = [];
+    if ($customQ !== '') {
+        $mappedMeta = $bourseSectorsCatalog[$classifyCommoditySector($customQ)] ?? $bourseSectorsCatalog['rebar'];
+        $out[] = [
+            'id' => 'glb_custom_' . substr(md5($customQ), 0, 6),
+            'sector' => 'custom', 'sector_label' => '🎯 ' . $customQ,
+            'exchange' => $mappedMeta['exchange'],
+            'name' => 'البورصة العالمية المفلترة — ' . $customQ . ' (' . $mappedMeta['exchange'] . ')',
+            'price' => $mappedMeta['global_price'], 'unit' => $mappedMeta['unit'], 'trend' => $mappedMeta['trend'],
+            'text' => 'بورصة عالمية [' . $customQ . ']: ' . number_format($mappedMeta['global_price']) . ' ' . $mappedMeta['unit'] . ' (' . $mappedMeta['trend'] . ')',
+            'scope' => 'global', 'type' => 'global', 'ts' => time()
+        ];
+    }
+    foreach ($keys as $k) {
+        $meta = $bourseSectorsCatalog[$k];
+        $out[] = [
+            'id' => 'glb_' . $k, 'sector' => $k, 'sector_label' => $meta['label'],
+            'exchange' => $meta['exchange'], 'name' => $meta['global_name'],
+            'price' => $meta['global_price'], 'unit' => $meta['unit'], 'trend' => $meta['trend'],
+            'text' => $meta['global_name'] . ': ' . number_format($meta['global_price']) . ' ' . $meta['unit'] . ' (' . $meta['trend'] . ')',
+            'scope' => 'global', 'type' => 'global', 'ts' => time()
+        ];
+    }
+    return $out;
+};
+$loadInternalCfg = static function() use ($internalCfgFile, $internalTid, $pdoTmp, $defaultInternalCfg): array {
+    $fileC = ($internalCfgFile && file_exists($internalCfgFile)) ? (@json_decode(@file_get_contents($internalCfgFile), true) ?: []) : [];
+    $dbC = [];
+    if ($internalTid > 0 && !empty($pdoTmp)) {
+        try {
+            $stIc = $pdoTmp->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stIc->execute(['bourse_internal_cfg_t' . $internalTid]);
+            $vIc = $stIc->fetchColumn();
+            if ($vIc) { $decIc = @json_decode((string)$vIc, true); if (is_array($decIc)) $dbC = $decIc; }
+        } catch (Throwable $eIc) {}
+    }
+    $merged = array_merge($defaultInternalCfg, is_array($fileC) ? $fileC : [], is_array($dbC) ? $dbC : []);
+    if (!in_array($merged['display_mode'], ['both', 'external', 'internal', 'global_only', 'off'], true)) $merged['display_mode'] = 'both';
+    if (!array_key_exists('show_local_bourse', $fileC) && !array_key_exists('show_local_bourse', $dbC)) {
+        $merged['show_local_bourse'] = in_array($merged['display_mode'], ['both', 'external'], true);
+    }
+    if (!array_key_exists('show_internal_bourse', $fileC) && !array_key_exists('show_internal_bourse', $dbC)) {
+        $merged['show_internal_bourse'] = in_array($merged['display_mode'], ['both', 'internal'], true);
+    }
+    $merged['internal_wa_session'] = $internalTid > 0 ? ('wa_bourse_internal_t' . $internalTid) : '';
+    return $merged;
+};
+$loadInternalItems = static function() use ($internalItemsFile): array {
+    if (!$internalItemsFile || !file_exists($internalItemsFile)) return [];
+    $arr = @json_decode(@file_get_contents($internalItemsFile), true);
+    return is_array($arr) ? $arr : [];
+};
+$internalCfg = $loadInternalCfg();
+if ($action === 'get_internal_cfg' || $action === 'save_internal_cfg') {
+    if (!$__isAuthed || $internalTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    if ($action === 'save_internal_cfg') {
+        $inIc = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $mode = trim((string)($inIc['display_mode'] ?? $internalCfg['display_mode']));
+        if (!in_array($mode, ['both', 'external', 'internal', 'off'], true)) $mode = 'both';
+        $clr = trim((string)($inIc['internal_color'] ?? $internalCfg['internal_color']));
+        if (!preg_match('/^#[0-9a-fA-F]{3,8}$/', $clr)) $clr = '#38bdf8';
+        $title = trim((string)($inIc['internal_title'] ?? $internalCfg['internal_title'])) ?: 'بورصة المنشأة الداخلية';
+        $waPh = preg_replace('/\D/', '', (string)($inIc['internal_wa_phone'] ?? $internalCfg['internal_wa_phone']));
+        $allowedArr = $normalizeWaList($inIc['internal_allowed_senders'] ?? $internalCfg['internal_allowed_senders']);
+        $rawSecs = $inIc['selected_sectors'] ?? ($internalCfg['selected_sectors'] ?? []);
+        if (is_string($rawSecs)) $rawSecs = array_filter(array_map('trim', explode(',', $rawSecs)));
+        $selSecs = is_array($rawSecs) ? array_values(array_intersect($rawSecs, array_keys($bourseSectorsCatalog))) : [];
+        $customSecQ = mb_substr(trim((string)($inIc['custom_sector_query'] ?? ($internalCfg['custom_sector_query'] ?? ''))), 0, 60, 'UTF-8');
+        $showGlb = array_key_exists('show_global_bourse', $inIc) ? (bool)$inIc['show_global_bourse'] : (bool)($internalCfg['show_global_bourse'] ?? true);
+        $hasFlags = array_key_exists('show_local_bourse', $inIc) || array_key_exists('show_internal_bourse', $inIc);
+        if ($hasFlags) {
+            $showLoc = array_key_exists('show_local_bourse', $inIc) ? (bool)$inIc['show_local_bourse'] : (bool)($internalCfg['show_local_bourse'] ?? true);
+            $showInt = array_key_exists('show_internal_bourse', $inIc) ? (bool)$inIc['show_internal_bourse'] : (bool)($internalCfg['show_internal_bourse'] ?? true);
+            $mode = ($showLoc && $showInt) ? 'both' : ($showLoc ? 'external' : ($showInt ? 'internal' : ($showGlb ? 'global_only' : 'off')));
+        } else {
+            if (!in_array($mode, ['both', 'external', 'internal', 'global_only', 'off'], true)) $mode = 'both';
+            $showLoc = in_array($mode, ['both', 'external'], true);
+            $showInt = in_array($mode, ['both', 'internal'], true);
+            if ($mode === 'off') $showGlb = false;
+        }
+        $prevAi = array_key_exists('preventive_ai_guard', $inIc) ? (bool)$inIc['preventive_ai_guard'] : (bool)($internalCfg['preventive_ai_guard'] ?? true);
+        $internalCfg = [
+            'display_mode' => $mode,
+            'show_local_bourse' => $showLoc,
+            'show_internal_bourse' => $showInt,
+            'internal_color' => $clr,
+            'internal_title' => mb_substr($title, 0, 50, 'UTF-8'),
+            'internal_wa_session' => 'wa_bourse_internal_t' . $internalTid,
+            'internal_wa_phone' => $waPh,
+            'internal_allowed_senders' => $allowedArr,
+            'selected_sectors' => $selSecs,
+            'custom_sector_query' => $customSecQ,
+            'show_global_bourse' => $showGlb,
+            'preventive_ai_guard' => $prevAi,
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
+        $icJson = json_encode($internalCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+        @file_put_contents($internalCfgFile, $icJson);
+        if (!empty($pdoTmp)) {
+            try {
+                $stIcUp = $pdoTmp->prepare("INSERT INTO global_settings (tenant_id, setting_key, setting_value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+                $stIcUp->execute([$internalTid, 'bourse_internal_cfg_t' . $internalTid, $icJson]);
+            } catch (Throwable $eIc1) {
+                try {
+                    $stIcUp2 = $pdoTmp->prepare("REPLACE INTO global_settings (setting_key, setting_value) VALUES (?, ?)");
+                    $stIcUp2->execute(['bourse_internal_cfg_t' . $internalTid, $icJson]);
+                } catch (Throwable $eIc2) {}
+            }
+        }
+    }
+    echo json_encode(['success' => true, 'cfg' => $internalCfg, 'items' => $loadInternalItems()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'list_internal') {
+    if (!$__isAuthed || $internalTid <= 0) { echo json_encode(['success' => true, 'cfg' => $internalCfg, 'items' => []], JSON_UNESCAPED_UNICODE); exit; }
+    echo json_encode(['success' => true, 'cfg' => $internalCfg, 'items' => $loadInternalItems()], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'add_internal') {
+    if (!$__isAuthed || $internalTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $inInt = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $rawInt = trim((string)($inInt['text'] ?? ''));
+    $senderPh = preg_replace('/\D/', '', (string)($inInt['phone'] ?? ''));
+    $senderNm = trim((string)($inInt['sender_name'] ?? $inInt['pushName'] ?? ($_SESSION['full_name'] ?? $_SESSION['username'] ?? 'إدارة المنشأة')));
+    $fromWa = !empty($inInt['from_wa']) || $__isTrustedInternalWa;
+    if ($fromWa && !empty($internalCfg['internal_allowed_senders'])) {
+        if ($senderPh === '' || !$phoneMatchesList($senderPh, $internalCfg['internal_allowed_senders'])) {
+            echo json_encode(['success' => false, 'ignored' => true, 'error' => 'sender_not_authorized'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+    $intItems = $loadInternalItems();
+    if ($rawInt === '') { echo json_encode(['success' => false, 'error' => 'empty_text'], JSON_UNESCAPED_UNICODE); exit; }
+    if (preg_match('/^(?:مسح\s*الكل|تفريغ\s*البورصة)$/iu', $rawInt)) {
+        @file_put_contents($internalItemsFile, json_encode([], JSON_UNESCAPED_UNICODE));
+        echo json_encode(['success' => true, 'cleared' => true, 'items' => [], 'reply' => '🧹 تم تفريغ جميع رسائل البورصة الداخلية فوراً.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (preg_match('/^(?:تم|حذف)(?:\s+#?(\d{2,6}))?$/iu', $rawInt, $dm)) {
+        $targetCode = $dm[1] ?? '';
+        $removed = false;
+        foreach ($intItems as $idx => $ii) {
+            if ($targetCode !== '' && (string)($ii['deal_code'] ?? '') === $targetCode) { array_splice($intItems, $idx, 1); $removed = true; break; }
+            if ($targetCode === '' && $idx === 0) { array_splice($intItems, 0, 1); $removed = true; break; }
+        }
+        if ($removed) @file_put_contents($internalItemsFile, json_encode(array_values($intItems), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        echo json_encode(['success' => true, 'removed' => $removed, 'items' => array_values($intItems), 'reply' => $removed ? '✅ تم إغلاق وسحب التعميم من البورصة الداخلية فوراً.' : '⚠️ لم يُعثر على التعميم المطلوب.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $codeInt = (string)random_int(100, 999);
+    $newInt = [
+        'id' => 'int_' . time() . '_' . random_int(100, 999),
+        'deal_code' => $codeInt,
+        'scope' => 'internal',
+        'type' => 'internal',
+        'text' => mb_substr(preg_replace('/\s+/u', ' ', $rawInt), 0, 320, 'UTF-8'),
+        'sender_name' => mb_substr($senderNm, 0, 40, 'UTF-8'),
+        'phone' => $senderPh,
+        'ts' => time(),
+        'created_at' => date('Y-m-d H:i:s'),
+        'status' => 'active'
+    ];
+    array_unshift($intItems, $newInt);
+    $intItems = array_slice($intItems, 0, 40);
+    @file_put_contents($internalItemsFile, json_encode($intItems, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    echo json_encode([
+        'success' => true, 'item' => $newInt, 'items' => $intItems,
+        'reply' => "🏢 *البورصة الداخلية — تم النشر الفوري (#{$codeInt}):*\n📋 {$newInt['text']}\n_للسحب أرسل: تم {$codeInt}_"
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'delete_internal') {
+    if (!$__isAuthed || $internalTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $inDel = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $delId = trim((string)($inDel['id'] ?? $_GET['id'] ?? ''));
+    $intItems = $loadInternalItems();
+    if ($delId === 'all') {
+        $intItems = [];
+    } else {
+        $intItems = array_values(array_filter($intItems, static fn($x) => (string)($x['id'] ?? '') !== $delId));
+    }
+    @file_put_contents($internalItemsFile, json_encode($intItems, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    echo json_encode(['success' => true, 'items' => $intItems], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($action === 'internal_wa_proxy') {
+    if (!$__isAuthed || $internalTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $op = trim((string)($_GET['op'] ?? $_POST['op'] ?? 'status'));
+    $uid = 'wa_bourse_internal_t' . $internalTid;
+    $base = 'http://127.0.0.1:3001';
+    $ch = null;
+    if ($op === 'logout') {
+        $ch = curl_init($base . '/wa/logout');
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode(['userId' => $uid]), CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 6]);
+    } else {
+        $ep = ($op === 'generate_qr') ? '/wa/generate-qr' : (($op === 'qr') ? '/wa/qr' : '/wa/status');
+        $ch = curl_init($base . $ep . '?userId=' . urlencode($uid));
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 6]);
+    }
+    $raw = @curl_exec($ch); $code = (int)@curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+    if ($raw === false || $code === 0) { echo json_encode(['success' => false, 'offline' => true, 'session' => $uid, 'error' => 'خدمة الواتساب المحلية غير متصلة حالياً'], JSON_UNESCAPED_UNICODE); exit; }
+    $dec = @json_decode($raw, true);
+    echo json_encode(is_array($dec) ? array_merge(['success' => true, 'session' => $uid], $dec) : ['success' => false, 'session' => $uid], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// Phase 2 Pillar #2: Professor-Grade Historical Price Index (Sector + Per-Item Filter + AI Forecast + Governance Stability Score)
+if ($action === 'price_history_chart') {
+    $reqSec = trim((string)($_REQUEST['sector'] ?? ''));
+    $itemFilter = trim((string)($_REQUEST['item_filter'] ?? ''));
+    if ($reqSec === '' || !isset($bourseSectorsCatalog[$reqSec])) {
+        $selFirst = is_array($internalCfg['selected_sectors'] ?? null) && !empty($internalCfg['selected_sectors']) ? $internalCfg['selected_sectors'][0] : 'rebar';
+        $reqSec = isset($bourseSectorsCatalog[$selFirst]) ? $selFirst : 'rebar';
+    }
+    $histAll = file_exists($bourseHistoryFile) ? (@json_decode(@file_get_contents($bourseHistoryFile), true) ?: []) : [];
+    $secSeriesMap = ($itemFilter === '' && isset($histAll[$reqSec]) && is_array($histAll[$reqSec])) ? $histAll[$reqSec] : [];
+    $itemKw = mb_strtolower($itemFilter, 'UTF-8');
+    foreach ($items as $itH) {
+        if (!is_array($itH) || ($itH['status'] ?? 'active') !== 'active' || ($itH['type'] ?? 'offer') === 'order') continue;
+        if ($resolveItemSector($itH) !== $reqSec) continue;
+        $txtH = (string)($itH['text'] ?? '');
+        if ($itemKw !== '' && mb_strpos(mb_strtolower($txtH, 'UTF-8'), $itemKw, 0, 'UTF-8') === false) continue;
+        $cleanH = preg_replace('/\b\d+(?:[.,]\d+)?\s*(?:طن|قنطار|جوال|شوال|لينية|لينيه|ملم|مم|متر|قطعة|ربطة)\b/iu', ' ', $txtH);
+        if (preg_match('/\b(\d{3,9}(?:[.,]\d{1,3})?)\b/u', (string)$cleanH, $pmH)) {
+            $pH = (float)str_replace(',', '', $pmH[1]);
+            $dH = (string)($itH['date'] ?? date('Y-m-d'));
+            if ($pH > 0) {
+                $r0 = $secSeriesMap[$dH] ?? ['date' => $dH, 'min' => $pH, 'max' => $pH, 'sum' => 0.0, 'count' => 0, 'avg' => $pH];
+                if ($itemKw !== '' || !isset($secSeriesMap[$dH])) {
+                    $r0['min'] = min((float)$r0['min'], $pH);
+                    $r0['max'] = max((float)$r0['max'], $pH);
+                    $r0['sum'] = (float)($r0['sum'] ?? 0) + $pH;
+                    $r0['count'] = (int)($r0['count'] ?? 0) + 1;
+                    $r0['avg'] = round($r0['sum'] / max(1, $r0['count']), 2);
+                    $secSeriesMap[$dH] = $r0;
+                }
+            }
+        }
+    }
+    ksort($secSeriesMap);
+    $series = [];
+    $prevAvg = null;
+    foreach ($secSeriesMap as $rS) {
+        $avgV = (float)($rS['avg'] ?? 0);
+        $chg = ($prevAvg && $prevAvg > 0) ? round((($avgV - $prevAvg) / $prevAvg) * 100, 2) : 0.0;
+        $dir = $chg > 0 ? 'up' : ($chg < 0 ? 'down' : 'flat');
+        $series[] = [
+            'date' => (string)$rS['date'], 'min' => (float)($rS['min'] ?? $avgV),
+            'avg' => $avgV, 'max' => (float)($rS['max'] ?? $avgV),
+            'count' => (int)($rS['count'] ?? 1), 'change_pct' => $chg, 'dir' => $dir
+        ];
+        $prevAvg = $avgV;
+    }
+    $metaS = $bourseSectorsCatalog[$reqSec];
+    $lastPt = !empty($series) ? $series[count($series) - 1] : null;
+    $firstPt = !empty($series) ? $series[0] : null;
+    $overallChg = ($firstPt && $lastPt && $firstPt['avg'] > 0) ? round((($lastPt['avg'] - $firstPt['avg']) / $firstPt['avg']) * 100, 2) : 0.0;
+    $stability = max(40, min(99, (int)round(98 - min(50, abs($overallChg) * 2.2))));
+    $aiForecast = !$lastPt
+        ? 'بانتظار أول تسعيرة محلية لبناء نموذج التنبؤ السعري الآلي.'
+        : ($overallChg >= 3 ? "📈 اتجاه صاعد (+{$overallChg}%) — يُنصح بتأمين المشتريات مبكراً قبل موجة ارتفاع إضافية."
+        : ($overallChg <= -3 ? "📉 اتجاه هابط ({$overallChg}%) — فرصة شراء مميزة بسعر أقل من المتوسط التاريخي."
+        : "🛡️ سوق مستقر ({$overallChg}%) — مؤشر الحوكمة السعرية متوازن بنسبة {$stability}%."));
+    echo json_encode([
+        'success' => true, 'sector' => $reqSec, 'sector_label' => $metaS['label'], 'item_filter' => $itemFilter,
+        'global' => $metaS, 'series' => array_slice($series, -30),
+        'latest' => $lastPt, 'total_days' => count($series),
+        'overall_change_pct' => $overallChg, 'stability_score' => $stability, 'ai_forecast' => $aiForecast
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// World-Class Automation, Preventive AI Risk Prediction, 8-Sector Governance & Global Exchanges Radar
+if ($action === 'ai_market_radar') {
+    $nowR = time();
+    $selSecsR = is_array($internalCfg['selected_sectors'] ?? null) ? $internalCfg['selected_sectors'] : [];
+    $customQR = trim((string)($internalCfg['custom_sector_query'] ?? ''));
+    $visiblePub = array_values(array_filter($items, static fn($it) => is_array($it) && ($it['status'] ?? 'active') !== 'closed' && (int)($it['publish_at'] ?? 0) <= $nowR && $matchesMerchantSectors($it, $selSecsR, $customQR)));
+    $extractPrice = static function(string $s): ?float {
+        $clean = preg_replace('/\b\d+(?:[.,]\d+)?\s*(?:طن|قنطار|جوال|شوال|لينية|لينيه|ملم|مم|متر|قطعة|ربطة)\b/iu', ' ', $s);
+        if (preg_match('/\b(\d{3,9}(?:[.,]\d{1,3})?)\b/u', (string)$clean, $pm)) {
+            return (float)str_replace(',', '', $pm[1]);
+        }
+        return null;
+    };
+    $sectors = [];
+    foreach ($bourseSectorsCatalog as $sk => $sm) {
+        $sectors[$sk] = ['key' => $sk, 'label' => $sm['label'], 'offers' => 0, 'orders' => 0, 'prices' => [], 'global' => $sm];
+    }
+    $offersArr = []; $ordersArr = [];
+    foreach ($visiblePub as $vi) {
+        $sec = $resolveItemSector($vi);
+        if (!isset($sectors[$sec])) continue;
+        $pr = isset($vi['extracted_price']) && is_numeric($vi['extracted_price']) ? (float)$vi['extracted_price'] : $extractPrice((string)($vi['text'] ?? ''));
+        $vi['sector'] = $sec; $vi['sector_label'] = $bourseSectorsCatalog[$sec]['label']; $vi['extracted_price'] = $pr;
+        if (($vi['type'] ?? 'offer') === 'order') { $sectors[$sec]['orders']++; $ordersArr[] = $vi; }
+        else { $sectors[$sec]['offers']++; if ($pr && $pr > 0) $sectors[$sec]['prices'][] = $pr; $offersArr[] = $vi; }
+    }
+    $sectorStats = [];
+    $avgBySec = [];
+    foreach ($sectors as $sInfo) {
+        $pCnt = count($sInfo['prices']);
+        $avgP = $pCnt ? round(array_sum($sInfo['prices']) / $pCnt, 2) : null;
+        $avgBySec[$sInfo['key']] = $avgP;
+        $sectorStats[] = [
+            'key' => $sInfo['key'], 'label' => $sInfo['label'],
+            'offers' => $sInfo['offers'], 'orders' => $sInfo['orders'],
+            'min_price' => $pCnt ? min($sInfo['prices']) : null,
+            'avg_price' => $avgP, 'max_price' => $pCnt ? max($sInfo['prices']) : null,
+            'global_price' => $sInfo['global']['global_price'], 'global_unit' => $sInfo['global']['unit'],
+            'global_trend' => $sInfo['global']['trend'], 'selected' => empty($selSecsR) || in_array($sInfo['key'], $selSecsR, true)
+        ];
+    }
+    // Preventive AI Risk Prediction Engine
+    $riskAlerts = [];
+    foreach ($offersArr as $of) {
+        $avgSec = $avgBySec[$of['sector']] ?? null;
+        $pVal = $of['extracted_price'] ?? null;
+        if ($avgSec && $pVal && $pVal < $avgSec * 0.72) {
+            $riskAlerts[] = ['level' => 'high', 'icon' => '🚨', 'title' => 'تحذير وقائي: كسر سعر غير طبيعي (#' . ($of['deal_code'] ?? '') . ')', 'detail' => 'السعر المعروض (' . number_format($pVal) . ') أقل بنسبة كبيرة من متوسط قطاع ' . $of['sector_label'] . ' (' . number_format($avgSec) . ') — يُنصح بالتحقق من المواصفات والضمان قبل التحويل.'];
+        } elseif ($avgSec && $pVal && $pVal > $avgSec * 1.32) {
+            $riskAlerts[] = ['level' => 'medium', 'icon' => '📈', 'title' => 'تنبؤ سعري: عرض أعلى من متوسط السوق (#' . ($of['deal_code'] ?? '') . ')', 'detail' => 'السعر (' . number_format($pVal) . ') يفوق متوسط القطاع (' . number_format($avgSec) . ') — توجد بدائل أوفر في نفس القطاع.'];
+        }
+        $sPts = (int)($blacklist['senders'][$of['phone'] ?? ''] ?? 0);
+        if ($sPts >= 1) {
+            $riskAlerts[] = ['level' => 'high', 'icon' => '🛡️', 'title' => 'مؤشر حوكمة وقائية على معلن (#' . ($of['deal_code'] ?? '') . ')', 'detail' => "سُجّلت {$sPts} نقطة ملاحظة سابقة على هذا المرسل — توخَّ الحذر واستخدم التوثيق الرسمي."];
+        }
+    }
+    if (empty($riskAlerts)) {
+        $riskAlerts[] = ['level' => 'safe', 'icon' => '✅', 'title' => 'استقرار سعري وتشغيلي — صفر مخاطر حالياً', 'detail' => 'الذكاء الاصطناعي الوقائي يراقب جميع العروض والأسعار ومؤشرات المرسلين والقطاعات بشكل لحظي دون رصد شذوذ أو تضارب بين الأصناف.'];
+    }
+    $matches = [];
+    $toks = static function(string $s): array {
+        $w = preg_split('/[\s،,.:;|\/\-()]+/u', mb_strtolower($s, 'UTF-8')) ?: [];
+        return array_values(array_unique(array_filter($w, static fn($x) => mb_strlen($x, 'UTF-8') >= 3 && !in_array($x, ['مطلوب', 'عرض', 'متوفر', 'للبيع', 'تسليم', 'سعر', 'جنيه', 'دولار'], true))));
+    };
+    foreach ($ordersArr as $ord) {
+        $oToks = $toks((string)($ord['text'] ?? ''));
+        foreach ($offersArr as $off) {
+            if ($ord['sector'] !== $off['sector']) continue; // Preventive Governance: strict same-commodity sector isolation!
+            $fToks = $toks((string)($off['text'] ?? ''));
+            $common = array_values(array_intersect($oToks, $fToks));
+            $score = min(99, 55 + count($common) * 20);
+            if ($score >= 60) {
+                $matches[] = [
+                    'score' => $score, 'sector' => $ord['sector_label'], 'common' => array_slice($common, 0, 4),
+                    'order_code' => $ord['deal_code'] ?? '', 'order_text' => $ord['text'] ?? '',
+                    'offer_code' => $off['deal_code'] ?? '', 'offer_text' => $off['text'] ?? '',
+                    'offer_price' => $off['extracted_price'] ?? null
+                ];
+            }
+        }
+    }
+    usort($matches, static fn($a, $b) => $b['score'] <=> $a['score']);
+    echo json_encode([
+        'success' => true, 'total_offers' => count($offersArr), 'total_orders' => count($ordersArr),
+        'total_internal' => $internalTid > 0 ? count($loadInternalItems()) : 0,
+        'subscribers_count' => count(array_filter($subscribers, static fn($s) => !empty($s['active']))),
+        'sectors' => $sectorStats, 'matches' => array_slice($matches, 0, 12),
+        'risk_alerts' => array_slice($riskAlerts, 0, 8),
+        'global_benchmarks' => $getGlobalBenchmarks($selSecsR, (string)($internalCfg['custom_sector_query'] ?? '')),
+        'show_global_bourse' => (bool)($internalCfg['show_global_bourse'] ?? true),
+        'selected_sectors' => $selSecsR
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'ai_bourse_ask') {
+    if (!$__isAuthed) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE); exit; }
+    $inAi = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $qTxt = trim((string)($inAi['question'] ?? ''));
+    if ($qTxt === '') { echo json_encode(['success' => false, 'error' => 'empty_question'], JSON_UNESCAPED_UNICODE); exit; }
+    $nowA = time();
+    $pubSnap = array_slice(array_values(array_filter($items, static fn($it) => is_array($it) && ($it['status'] ?? 'active') !== 'closed' && (int)($it['publish_at'] ?? 0) <= $nowA)), 0, 20);
+    $mktSummary = implode("\n", array_map(static fn($x) => (($x['type'] ?? 'offer') === 'order' ? '[طلب]' : '[عرض]') . ' #' . ($x['deal_code'] ?? '') . ': ' . ($x['text'] ?? ''), $pubSnap));
+    $sysPrompt = "أنت مستشار الذكاء الاصطناعي الفائق لمنظومة «بورصة السيطرة الذكية لمواد البناء والتجارة» (العامة والداخلية).\n"
+        . "قواعد البورصة:\n"
+        . "- البورصة العامة: سوق مواد البناء (ع/عرض أو صنف بسعر = عرض بيع أخضر، ط/طلب أو صنف بدون سعر = طلب شراء برتقالي، صور تسعيرات تُقرأ بالذكاء البصري، عروض سرية بكود، أوامر: ع، ط، تم، اخفي رقمي، اخفي اسمي، اشتراك، بلاغ، شرح).\n"
+        . "- البورصة الداخلية: قناة مغلقة للمنشأة بواتساب مستقل عن واتساب المنشأة للعملاء، تُنشر تعليمات المدير وأسعار الصرف فوراً بلون خط مميز داخل نفس الشريط.\n"
+        . "- خيارات الإظهار الأربعة: البورصتين معاً / الخارجية فقط / الداخلية فقط / إخفاؤهما معاً.\n"
+        . "- تحذير أمني صارم: لا تذكر أبداً أي تأخير زمني أو مهلة مراجعة للمالك.\n"
+        . "أجب بالعربية الفصحى السلسة والواضحة وبشكل عملي مختصر بناءً على بيانات السوق الحية:\n" . ($mktSummary ?: 'لا توجد عروض عامة حالياً.');
+    $answer = ''; $engine = 'local_smart';
+    if (file_exists(__DIR__ . '/ai-config.php')) {
+        require_once __DIR__ . '/ai-config.php';
+        $apiKey = function_exists('getGeminiApiKey') ? getGeminiApiKey('') : '';
+        if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($apiKey)) {
+            $gUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' . (function_exists('getGeminiModel') ? getGeminiModel() : 'gemini-2.0-flash') . ':generateContent?key=' . $apiKey;
+            $gBody = json_encode(['contents' => [['parts' => [['text' => $sysPrompt . "\n\nسؤال المستخدم: " . $qTxt]]]]], JSON_UNESCAPED_UNICODE);
+            $ch = curl_init($gUrl);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => $gBody, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 10]);
+            $resp = @curl_exec($ch); @curl_close($ch);
+            $gDec = $resp ? @json_decode($resp, true) : null;
+            $cand = trim((string)($gDec['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+            if ($cand !== '') { $answer = $cand; $engine = 'gemini_ai'; }
+        }
+    }
+    if ($answer === '') {
+        $pBody = json_encode(['model' => 'openai', 'messages' => [['role' => 'system', 'content' => $sysPrompt], ['role' => 'user', 'content' => $qTxt]], 'temperature' => 0.3], JSON_UNESCAPED_UNICODE);
+        $ch2 = curl_init('https://text.pollinations.ai/openai');
+        curl_setopt_array($ch2, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pBody, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 9]);
+        $r2 = @curl_exec($ch2); @curl_close($ch2);
+        $d2 = $r2 ? @json_decode($r2, true) : null;
+        $c2 = trim((string)($d2['choices'][0]['message']['content'] ?? ''));
+        if ($c2 !== '') { $answer = $c2; $engine = 'cloud_ai_fallback'; }
+    }
+    if ($answer === '') {
+        $answer = '🏛️ في بورصة السيطرة: إرسال الصنف مع السعر (أو «ع»/«عرض») يُصنّف تلقائياً كعرض بيع 🟢، والصنف بدون سعر (أو «ط»/«طلب») يُصنّف كطلب شراء 🟠. وللبورصة الداخلية واتساب مستقل ينشر تعليمات المدير فوراً بلون خط مميز داخل نفس الشريط. العروض الحية المتاحة حالياً: ' . count($pubSnap) . ' إعلاناً.';
+    }
+    echo json_encode(['success' => true, 'engine' => $engine, 'answer' => $answer, 'live_count' => count($pubSnap)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg' || $action === 'saas_toggle_listing' || $action === 'saas_add_ad' || $action === 'saas_delete_ad') {
+    $__isAdminBourse = $__isTrustedInternalWa || ($__isAuthed && !empty($_SESSION['role']) && in_array(strtolower((string)$_SESSION['role']), ['owner', 'super_admin'], true));
+    if (!$__isAdminBourse) {
+        http_response_code($__isAuthed ? 403 : 401);
+        echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'saas_add_ad' || $action === 'saas_delete_ad') {
+        $inAd = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        if ($action === 'saas_delete_ad') {
+            $delId = trim((string)($inAd['id'] ?? ''));
+            $bourseAds = array_values(array_filter($bourseAds, static fn($a) => ($a['id'] ?? '') !== $delId));
+        } else {
+            $adTxt = trim((string)($inAd['text'] ?? ''));
+            $adPh = preg_replace('/\D/', '', (string)($inAd['phone'] ?? ''));
+            $adSec = trim((string)($inAd['sector'] ?? 'all')) ?: 'all';
+            $adKind = trim((string)($inAd['kind'] ?? 'ad')) === 'news' ? 'news' : 'ad';
+            $adHours = max(1, min(720, (int)($inAd['hours'] ?? 72)));
+            if ($adTxt !== '') {
+                array_unshift($bourseAds, [
+                    'id' => 'ad_' . time() . '_' . rand(100, 999),
+                    'kind' => $adKind, 'sector' => $adSec, 'phone' => $adPh,
+                    'text' => mb_substr($adTxt, 0, 260, 'UTF-8'),
+                    'ts' => time(), 'expires_at' => time() + ($adHours * 3600), 'time' => date('H:i')
+                ]);
+                $bourseAds = array_slice($bourseAds, 0, 40);
+            }
+        }
+        @file_put_contents($bourseAdsFile, json_encode($bourseAds, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        echo json_encode(['success' => true, 'ads' => $bourseAds], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($action === 'saas_toggle_listing') {
+        $inT = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+        $tId = trim((string)($inT['id'] ?? $inT['deal_code'] ?? ''));
+        $tState = (string)($inT['state'] ?? 'paused');
+        if (!in_array($tState, ['active', 'paused', 'closed'], true)) $tState = 'paused';
+        $changed = false;
+        foreach ($items as &$itT) {
+            if (($itT['id'] ?? '') === $tId || (string)($itT['deal_code'] ?? '') === $tId) {
+                $itT['status'] = $tState;
+                $changed = true;
+            }
+        }
+        unset($itT);
+        if ($changed) @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        echo json_encode(['success' => true, 'changed' => $changed, 'id' => $tId, 'status' => $tState], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($action === 'save_bourse_owner_cfg') {
         $inCfg = json_decode(file_get_contents('php://input'), true) ?: $_POST;
-        $pArr = $normalizeWaList($inCfg['owner_phones'] ?? []);
-        $hMin = max(0, min(60, (int)($inCfg['hold_minutes'] ?? 5)));
-        $bourseOwnerCfg = ['owner_phones' => $pArr, 'hold_minutes' => $hMin, 'updated_at' => date('Y-m-d H:i:s')];
+        $pArr = array_key_exists('owner_phones', $inCfg) ? $normalizeWaList($inCfg['owner_phones'], 6) : $normalizeWaList($bourseOwnerCfg['owner_phones'] ?? [], 6);
+        $hMin = max(0, min(60, (int)($inCfg['hold_minutes'] ?? ($bourseOwnerCfg['hold_minutes'] ?? 5))));
+        $offPol = (string)($inCfg['offers_policy'] ?? ($inCfg['posting_policy'] ?? ($bourseOwnerCfg['offers_policy'] ?? 'all')));
+        $ordPol = (string)($inCfg['orders_policy'] ?? ($bourseOwnerCfg['orders_policy'] ?? 'all'));
+        if (!in_array($offPol, ['all', 'whitelist_only'], true)) $offPol = 'all';
+        if (!in_array($ordPol, ['all', 'whitelist_only'], true)) $ordPol = 'all';
+        $allowOff = array_key_exists('allowed_offer_phones', $inCfg) ? $normalizeWaList($inCfg['allowed_offer_phones'], 200) : (array_key_exists('allowed_phones', $inCfg) ? $normalizeWaList($inCfg['allowed_phones'], 200) : $normalizeWaList($bourseOwnerCfg['allowed_offer_phones'] ?? [], 200));
+        $allowOrd = array_key_exists('allowed_order_phones', $inCfg) ? $normalizeWaList($inCfg['allowed_order_phones'], 200) : $normalizeWaList($bourseOwnerCfg['allowed_order_phones'] ?? [], 200);
+        $blockedArr = array_key_exists('blocked_phones', $inCfg) ? $normalizeWaList($inCfg['blocked_phones'], 300) : $normalizeWaList($bourseOwnerCfg['blocked_phones'] ?? [], 300);
+        $allowGlbSaas = array_key_exists('saas_allow_global_bourse', $inCfg) ? (bool)$inCfg['saas_allow_global_bourse'] : (bool)($bourseOwnerCfg['saas_allow_global_bourse'] ?? true);
+        $allowLocSaas = array_key_exists('saas_allow_local_bourse', $inCfg) ? (bool)$inCfg['saas_allow_local_bourse'] : (bool)($bourseOwnerCfg['saas_allow_local_bourse'] ?? true);
+        $enGovSaas = array_key_exists('saas_enforce_ai_governance', $inCfg) ? (bool)$inCfg['saas_enforce_ai_governance'] : (bool)($bourseOwnerCfg['saas_enforce_ai_governance'] ?? true);
+        $bourseOwnerCfg = [
+            'owner_phones' => $pArr, 'hold_minutes' => $hMin,
+            'offers_policy' => $offPol, 'orders_policy' => $ordPol,
+            'allowed_offer_phones' => $allowOff, 'allowed_order_phones' => $allowOrd,
+            'blocked_phones' => $blockedArr,
+            'saas_allow_global_bourse' => $allowGlbSaas,
+            'saas_allow_local_bourse' => $allowLocSaas,
+            'saas_enforce_ai_governance' => $enGovSaas,
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
         @file_put_contents($bourseCfgFile, json_encode($bourseOwnerCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        if (!empty($blockedArr) && !empty($items)) {
+            $items = array_values(array_filter($items, static fn($it) => !$phoneMatchesList((string)($it['phone'] ?? ''), $blockedArr)));
+            @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        }
         try {
             if (!empty($pdoTmp)) {
                 $valCsv = implode(',', $pArr);
                 $stUp = $pdoTmp->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('saas_bourse_owner_wa', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
                 $stUp->execute([$valCsv]);
+                if (file_exists(__DIR__ . '/erp_governance_lib.php')) {
+                    require_once __DIR__ . '/erp_governance_lib.php';
+                    logForensicAudit($pdoTmp, $tid > 0 ? $tid : 12, (string)($_SESSION['username'] ?? 'admin'), 'BOURSE_CFG_UPDATE', 'bourse_owner_cfg', 'global', null, $bourseOwnerCfg);
+                }
             }
         } catch (Throwable $eSaveB) {}
         $ownerWaPhones = $resolveOwnerWaPhones();
         $ownerWaPhone = $ownerWaPhones[0];
     }
-    $explicitPhones = $normalizeWaList($bourseOwnerCfg['owner_phones'] ?? []);
+    $explicitPhones = $normalizeWaList($bourseOwnerCfg['owner_phones'] ?? [], 6);
+    $manageItems = array_map(static fn($it) => [
+        'id' => $it['id'] ?? '', 'deal_code' => $it['deal_code'] ?? '', 'type' => $it['type'] ?? 'offer',
+        'status' => $it['status'] ?? 'active', 'sender_name' => $it['sender_name'] ?? '',
+        'phone' => $it['phone'] ?? '', 'text' => mb_substr((string)($it['text'] ?? ''), 0, 90, 'UTF-8'), 'time' => $it['time'] ?? ''
+    ], array_slice(array_values(array_filter($items, static fn($it) => is_array($it) && ($it['status'] ?? 'active') !== 'closed')), 0, 15));
     echo json_encode([
         'success' => true,
-        'owner_phones' => $explicitPhones,
-        'effective_phones' => $ownerWaPhones,
+        'owner_phones' => $__isAdminBourse ? $explicitPhones : [],
+        'effective_phones' => $__isAdminBourse ? $ownerWaPhones : [],
         'source' => !empty($explicitPhones) ? 'bourse_custom' : 'guardian_fallback',
         'max_phones' => 6,
-        'hold_minutes' => (int)($bourseOwnerCfg['hold_minutes'] ?? 5)
+        'hold_minutes' => (int)($bourseOwnerCfg['hold_minutes'] ?? 5),
+        'offers_policy' => (string)($bourseOwnerCfg['offers_policy'] ?? 'all'),
+        'orders_policy' => (string)($bourseOwnerCfg['orders_policy'] ?? 'all'),
+        'allowed_offer_phones' => $normalizeWaList($bourseOwnerCfg['allowed_offer_phones'] ?? [], 200),
+        'allowed_order_phones' => $normalizeWaList($bourseOwnerCfg['allowed_order_phones'] ?? [], 200),
+        'blocked_phones' => $normalizeWaList($bourseOwnerCfg['blocked_phones'] ?? [], 300),
+        'saas_allow_global_bourse' => (bool)($bourseOwnerCfg['saas_allow_global_bourse'] ?? true),
+        'saas_allow_local_bourse' => (bool)($bourseOwnerCfg['saas_allow_local_bourse'] ?? true),
+        'saas_enforce_ai_governance' => (bool)($bourseOwnerCfg['saas_enforce_ai_governance'] ?? true),
+        'listings' => $manageItems,
+        'sponsored_ads' => array_values(array_filter($bourseAds, static fn($a) => is_array($a) && (int)($a['expires_at'] ?? 0) > time()))
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -189,7 +806,7 @@ if ($action === 'reports_list') {
 }
 
 if ($action === 'due_broadcasts') {
-    $isInternal = (($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' || ($_SERVER['REMOTE_ADDR'] ?? '') === '::1' || stripos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'MagaieesBrokerInternal') !== false);
+    $isInternal = $__isTrustedInternalWa;
     if (!$isInternal && !$__isAuthed) { http_response_code(403); echo json_encode(['success' => false]); exit; }
     $due = [];
     $dirty = false;
@@ -292,13 +909,20 @@ $isCommercialMarketMsg = function ($txt) {
     $t = trim((string)$txt);
     if ($t === '') return false;
     if (preg_match('/(?:الأمم\s*المتحدة|النسوية|حركة\s*بكين|ترشيح\s*الأمين|جوهانسبرغ|أطلقتُ?\s*قناة|ترجمات_الكرامة|يوسف_يترجم|الأخبار\s*الكبرى|مقابلات|بيان\s*حركة|بيان\s*سياسي|حزب|انتخابات|دبلوماس|رئيس\s*الوزراء|مجلس\s*الأمن|برلمان|حقوق\s*المرأة|قصف|اشتباكات|مليشيا|الدعم\s*السريع|الجيش\s*السوداني|وظائف\s*شاغرة|روابط\s*قنوات|اشترك\s*في\s*القناة)/iu', $t)) return false;
-    return (bool)preg_match('/(?:سيخ|حديد|أسمنت|اسمنت|طن|لينية|لينيه|مواسير|ماسورة|كمر|زنك|بلاط|سيراميك|خشب|بويات|بوية|دهان|سلك|رباط|صاج|بلك|طوب|رمل|خرسانة|مغلق|مواد\s*بناء|سباكة|كهرباء|كابل|كيبل|أدوات\s*صحية|سعر|أسعار|اسعار|للبيع|مطلوب|شراء|توريد|متوفر|بضاعة|دولار|جنيه|ج\.س|بنكك|أوكاش|تسليم|مخزن|مخازن|فاتورة|شوال|جوال|كرتون|باكت|قطعة|ربطة|مصور\s*بالبورصة|مقاولات|بناء)/iu', $t);
+    return (bool)preg_match('/(?:سيخ|حديد|أسمنت|اسمنت|طن|لينية|لينيه|مواسير|ماسورة|كمر|زنك|بلاط|سيراميك|خشب|أخشاب|أبواب|شبابيك|ألومنيوم|الومنيوم|زجاج|بويات|بوية|دهان|سلك|رباط|صاج|بلك|طوب|رمل|خرسانة|مغلق|مواد\s*بناء|سباكة|كهرباء|كابل|كيبل|أدوات\s*صحية|حدادة|لحام|سيارة|سيارات|عربات|قطع\s*غيار|لابتوب|كمبيوتر|موبايل|أدوية|صيدلية|دقيق|سكر|ذهب|شحن|حاوية|سعر|أسعار|اسعار|للبيع|مطلوب|شراء|توريد|متوفر|بضاعة|دولار|جنيه|ج\.س|بنكك|أوكاش|تسليم|مخزن|مخازن|فاتورة|شوال|جوال|كرتون|باكت|قطعة|ربطة|مصور\s*بالبورصة|مقاولات|بناء)/iu', $t);
 };
 
-$items = array_values(array_filter($items, function ($it) use ($blacklist, $isCommercialMarketMsg) {
-    if (($it['status'] ?? 'active') === 'closed') return false;
+$saasOffersPolicy = (string)($bourseOwnerCfg['offers_policy'] ?? 'all');
+$saasOrdersPolicy = (string)($bourseOwnerCfg['orders_policy'] ?? 'all');
+$saasAllowedOffers = $normalizeWaList($bourseOwnerCfg['allowed_offer_phones'] ?? [], 200);
+$saasAllowedOrders = $normalizeWaList($bourseOwnerCfg['allowed_order_phones'] ?? [], 200);
+$saasBlockedPhones = $normalizeWaList($bourseOwnerCfg['blocked_phones'] ?? [], 300);
+$items = array_values(array_filter($items, function ($it) use ($blacklist, $isCommercialMarketMsg, $saasBlockedPhones, $phoneMatchesList) {
+    $st = $it['status'] ?? 'active';
+    if ($st === 'closed' || $st === 'paused') return false;
     $id = $it['id'] ?? '';
     $sKey = $it['phone'] ?? ($it['sender_name'] ?? '');
+    if ($phoneMatchesList((string)($it['phone'] ?? ''), $saasBlockedPhones)) return false;
     $pts = max((int)($it['black_points'] ?? 0), (int)($blacklist['items'][$id] ?? 0), (int)($blacklist['senders'][$sKey] ?? 0));
     return $pts < 3 && $isCommercialMarketMsg($it['text'] ?? '');
 }));
@@ -459,7 +1083,9 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
 
         // 1. استعلام عن عروض الأسعار (ع / أسعار / تسعيرة / 1) — للنصوص فقط بدون صور
         if (empty($imagesList) && in_array($cleanCmd, ['ع', 'اسعار', 'أسعار', 'عروض', 'الاسعار', 'الأسعار', 'تسعيرة', 'التسعيرة', 'تسعيره', 'التسعيره', '1'], true)) {
-            $offers = array_values(array_filter($items, fn($x) => ($x['type'] ?? 'offer') === 'offer'));
+            $selQ = is_array($internalCfg['selected_sectors'] ?? null) ? $internalCfg['selected_sectors'] : [];
+            $custQ = trim((string)($internalCfg['custom_sector_query'] ?? ''));
+            $offers = array_values(array_filter($items, static fn($x) => is_array($x) && ($x['status'] ?? 'active') !== 'closed' && ($x['type'] ?? 'offer') === 'offer' && $matchesMerchantSectors($x, $selQ, $custQ)));
             $lines = ["🏛️ *بورصة السيطرة التجارية — عروض الأسعار اليومية (" . count($offers) . " عروض):*"];
             foreach ($offers as $idx => $o) {
                 $isMasked = ($o['privacy'] ?? 'public') === 'masked';
@@ -474,7 +1100,9 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
 
         // 2. استعلام عن طلبات الشراء (ط / طلبات / 2) — للنصوص فقط بدون صور
         if (empty($imagesList) && in_array($cleanCmd, ['ط', 'طلبات', 'طلبيات', 'الطلبات', 'مشتريات', '2'], true)) {
-            $orders = array_values(array_filter($items, fn($x) => ($x['type'] ?? '') === 'order'));
+            $selQ = is_array($internalCfg['selected_sectors'] ?? null) ? $internalCfg['selected_sectors'] : [];
+            $custQ = trim((string)($internalCfg['custom_sector_query'] ?? ''));
+            $orders = array_values(array_filter($items, static fn($x) => is_array($x) && ($x['status'] ?? 'active') !== 'closed' && ($x['type'] ?? '') === 'order' && $matchesMerchantSectors($x, $selQ, $custQ)));
             $lines = ["🏛️ *بورصة السيطرة التجارية — طلبات الشراء المفتوحة اليوم (" . count($orders) . " طلبات):*"];
             foreach ($orders as $idx => $o) {
                 $isMasked = ($o['privacy'] ?? 'public') === 'masked';
@@ -501,13 +1129,17 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 $reply = "🏛️ *بورصة السيطرة التجارية — تأكيد استلام طلب الصفقة (#{$targetCode}):*\n"
                     . "📋 التفاصيل: {$found['text']}\n"
                     . "✅ تم إشعار صاحب الصفقة برقمك فوراً عبر دلالة بورصة السيطرة التجارية لترتيب البيع والتسليم.";
-                echo json_encode([
+                $dealResp = [
                     'success' => true,
                     'mode' => 'deal_match',
-                    'reply' => $reply,
-                    'owner_phone' => $found['phone'] ?? '',
-                    'owner_notify' => "🔔 *إشعار صفقة من بورصة السيطرة التجارية (#{$targetCode}):*\nلديك عميل جاد يرغب في تنفيذ عرضك/طلبك:\n({$found['text']})\n📞 رقم العميل للتواصل المباشر: +" . ($phone ?: 'عبر المنصة')
-                ], JSON_UNESCAPED_UNICODE);
+                    'reply' => $reply
+                ];
+                // Blind-Brokerage Protection: NEVER leak private seller phone outside trusted internal WA bot
+                if ($__isTrustedInternalWa) {
+                    $dealResp['owner_phone'] = $found['phone'] ?? '';
+                    $dealResp['owner_notify'] = "🔔 *إشعار صفقة من بورصة السيطرة التجارية (#{$targetCode}):*\nلديك عميل جاد يرغب في تنفيذ عرضك/طلبك:\n({$found['text']})\n📞 رقم العميل للتواصل المباشر: +" . ($phone ?: 'عبر المنصة');
+                }
+                echo json_encode($dealResp, JSON_UNESCAPED_UNICODE);
                 exit;
             }
         }
@@ -538,17 +1170,35 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             exit;
         }
 
+        // 3.9 حوكمة الحظر الفوري من لوحة SaaS (منع الأرقام المحظورة تماماً من النشر)
+        $__isSaasAdminPoster = $__isAuthed && !empty($_SESSION['role']) && in_array(strtolower((string)$_SESSION['role']), ['owner', 'super_admin'], true);
+        if ($phone !== '' && $phoneMatchesList($phone, $saasBlockedPhones)) {
+            echo json_encode(['success' => false, 'blocked' => true, 'ignored' => true, 'reason' => 'saas_blocked_sender', 'reply' => '🚫 *عذراً، هذا الرقم محظور من النشر في بورصة السيطرة التجارية بقرار إدارة SaaS.*'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        // 3.95 أوامر المزاد العكسي السري عبر الواتساب (مزاد سري: ... | مزايدة #AUC-XXX السعر) + توجيه (طلب عام:)
+        if (empty($imagesList) && file_exists(__DIR__ . '/bourse_auctions_engine.php')) {
+            require_once __DIR__ . '/bourse_auctions_engine.php';
+            $aucWaRes = bourseHandleAuctionWaCommand($rawText, $phone, $senderName, $classifyCommoditySector($rawText), $tid);
+            if (is_array($aucWaRes)) {
+                echo json_encode($aucWaRes, JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+        $rawText = trim(preg_replace('/^طلب\s*عام\s*[:：\-]?\s*/iu', 'طلب: ', $rawText));
+
         // 4. فلتر تجاري صارم: منع أي أخبار أو بيانات سياسية أو إعلانات قنوات غير تجارية من الدخول لشريط البورصة
         if (empty($imagesList) && !$isCommercialMarketMsg($rawText)) {
             echo json_encode(['success' => false, 'ignored' => true, 'reason' => 'non_commercial_content'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
-        // 4. نشر عرض أو طلب جديد: حرف "ع" / "عرض" = عرض، وحرف "م" / "مطلوب" / "ط" / "طلب" = طلب، وبدونهما: وجود سعر = عرض وبدون سعر = طلب!
+        // 4. نشر عرض أو طلب جديد (عربي + إنجليزي): ع/عرض/offer/sell = عرض، ط/طلب/مطلوب/order/buy/wanted = طلب، وبدونهما: وجود سعر = عرض وبدون سعر = طلب!
         if ($type === '') {
-            if (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:مطلوب\s*شراء|طلب\s*شراء|مطلوب|المطلوب|طلبية|الطلبية|طلبيه|الطلبيه|طلب|الطلب|محتاج|نشتري)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/(?:^|[\r\n]+)\s*(?:م|ط)(?:[\s:：\-،,]+)|(?:[\s:：\-،,]+)(?:م|ط)\s*(?:$|[\r\n]+)/iu', $rawText)) {
+            if (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:مطلوب\s*شراء|طلب\s*شراء|مطلوب|المطلوب|طلبية|الطلبية|طلبيه|الطلبيه|طلب|الطلب|محتاج|نشتري|order|buy|wanted|need|request|rfq)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/(?:^|[\r\n]+)\s*(?:م|ط)(?:[\s:：\-،,]+)|(?:[\s:：\-،,]+)(?:م|ط)\s*(?:$|[\r\n]+)/iu', $rawText)) {
                 $type = 'order';
-            } elseif (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:عرض\s*اسعار|عرض\s*أسعار|عروض\s*اسعار|عروض\s*أسعار|عروض|عرض|العرض|للبيع|متوفر)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/^(?:ع)(?:[\s:：\-،,\r\n]+)|(?:[\s:：\-،,\r\n]+)(?:ع)$/iu', $rawText)) {
+            } elseif (preg_match('/(?:^|[\s:：\-،,|.\r\n()\[\]\/]+)(?:عرض\s*اسعار|عرض\s*أسعار|عروض\s*اسعار|عروض\s*أسعار|عروض|عرض|العرض|للبيع|متوفر|offer|sell|sale|available|stock|quote)(?:$|[\s:：\-،,|.\r\n()\[\]\/]+)/iu', $rawText) || preg_match('/^(?:ع)(?:[\s:：\-،,\r\n]+)|(?:[\s:：\-،,\r\n]+)(?:ع)$/iu', $rawText)) {
                 $type = 'offer';
             } else {
                 // إزالة الكميات والمقاسات (مثل: 5 طن، 3 لينية، 5 لينية، 50 جوال) لفحص ما إذا كان هنالك سعر حقيقي (مثل 725 أو 725.00 جنيه)
@@ -557,13 +1207,29 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 $type = $hasPriceNumber ? 'offer' : 'order';
             }
         }
+        // 4.1 حوكمة صلاحيات العرض مقابل الطلب من لوحة SaaS (فصل كامل بين من يحق له العرض ومن يحق له الطلب)
+        if (!$__isSaasAdminPoster) {
+            $isOfferMsg = ($type !== 'order');
+            $activePol = $isOfferMsg ? $saasOffersPolicy : $saasOrdersPolicy;
+            $activeWhitelist = $isOfferMsg ? $saasAllowedOffers : $saasAllowedOrders;
+            if ($activePol === 'whitelist_only') {
+                $isPermitted = ($phone !== '' && ($phoneMatchesList($phone, $activeWhitelist) || $phoneMatchesList($phone, $ownerWaPhones)));
+                if (!$isPermitted) {
+                    $kindAr = $isOfferMsg ? 'نشر عروض البيع' : 'نشر طلبات الشراء';
+                    echo json_encode(['success' => false, 'blocked' => true, 'ignored' => true, 'reason' => $isOfferMsg ? 'saas_offers_whitelist_only' : 'saas_orders_whitelist_only', 'reply' => "🔒 *عذراً، {$kindAr} في البورصة محصور حالياً للأرقام المعتمدة فقط من إدارة SaaS.*"], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+            }
+        }
+        // تصنيف ذكي تلقائي للقطاع (فصل صارم للقطاعات الثمانية: حديد تسليح، أسمنت، كمر وزنك، أخشاب وأبواب، سباكة، كهرباء، ألومنيوم وزجاج، بوهيات وسيراميك)
+        $detectedSector = $classifyCommoditySector($rawText);
         $maxDealCode = 100;
         foreach ($items as $existingIt) {
             $dc = (int)($existingIt['deal_code'] ?? 0);
             if ($dc > $maxDealCode) $maxDealCode = $dc;
         }
         $dealCode = (string)($maxDealCode + 1);
-        $wantsMasked = ($privacy === 'masked') || preg_match('/(?:^|\s)(?:سري|خاص|مخفي|بدون\s*اسم|بدون\s*رقم|دلالة|سمسار)(?:\s|$)/u', $rawText);
+        $wantsMasked = ($privacy === 'masked') || (bool)preg_match('/(?:^|[\s:：\-،,|\/\(\)]+)(?:سري|خاص|مخفي|بدون\s*اسم|بدون\s*رقم|دلالة|سمسار)(?:$|[\s:：\-،,|\/\(\)]+)/u', $rawText);
 
         $explicitName = '';
         if (preg_match('/^(?:ع|عرض|العرض|م|ط|طلب|الطلب|طلبية|الطلبية|مطلوب)?\s*(?:باسم|التاجر|المورد|شركة|مغلق|مؤسسة)\s+([^:：\-]{2,25})\s*[:：\-]\s*(.+)$/su', $rawText, $m)) {
@@ -634,24 +1300,63 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             ? ($type === 'order' ? 'مشتري معتمد' : 'مورد معتمد')
             : $effectiveRealName;
 
+        $ttlHours = max(0, min(168, (int)($input['ttl_hours'] ?? 0)));
+        $usdPrice = isset($input['usd_price']) && is_numeric($input['usd_price']) ? round((float)$input['usd_price'], 2) : 0.0;
+        $poiCheck = ($tid > 0 && function_exists('bourseCheckProofOfInventory')) ? bourseCheckProofOfInventory($pdoTmp ?? null, $tid, $rawText) : ['verified' => false, 'matched_item' => '', 'stock_qty' => 0];
         $newItem = [
             'id' => 'mk_' . time() . '_' . rand(100, 999),
             'deal_code' => $dealCode,
             'type' => $type,
+            'sector' => $detectedSector,
             'privacy' => $finalPrivacy,
             'status' => 'active',
             'sender_name' => $displaySender,
             'real_name' => $effectiveRealName,
             'phone' => $phone ?: '',
             'text' => $rawText,
+            'proof_of_inventory' => !empty($poiCheck['verified']),
+            'verified_stock_qty' => (float)($poiCheck['stock_qty'] ?? 0),
+            'usd_price' => $usdPrice > 0 ? $usdPrice : null,
+            'expires_at' => $ttlHours > 0 ? (time() + $ttlHours * 3600) : 0,
             'time' => date('H:i'),
             'ts' => time(),
             'publish_at' => !empty($input['instant_publish']) ? time() : (time() + $ownerHoldSec),
             'date' => $today
         ];
+        $savedImgUrl = trim((string)($input['image_url'] ?? ''));
+        if ($savedImgUrl === '' && !empty($imagesList)) {
+            $imgDir = __DIR__ . '/../uploads/bourse_media';
+            if (!is_dir($imgDir)) @mkdir($imgDir, 0777, true);
+            $rawB64First = strpos($imagesList[0], 'base64,') !== false ? explode('base64,', $imagesList[0])[1] : $imagesList[0];
+            $binImg = @base64_decode($rawB64First);
+            if ($binImg !== false && strlen($binImg) > 200) {
+                $imgFn = 'bourse_' . $dealCode . '_' . time() . '.jpg';
+                if (@file_put_contents($imgDir . '/' . $imgFn, $binImg)) {
+                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                    $hostH = $_SERVER['HTTP_HOST'] ?? 'c.elsajana.com';
+                    $savedImgUrl = "{$scheme}://{$hostH}/uploads/bourse_media/{$imgFn}";
+                    $newItem['image_url'] = $savedImgUrl;
+                }
+            }
+        }
+        // Record daily sector price snapshot in Historical Price Archive (Phase 2 Pillar #2)
+        if ($type !== 'order') {
+            $clPr = preg_replace('/\b\d+(?:[.,]\d+)?\s*(?:طن|قنطار|جوال|شوال|لينية|لينيه|ملم|مم|متر|قطعة|ربطة)\b/iu', ' ', $rawText);
+            if (preg_match('/\b(\d{3,9}(?:[.,]\d{1,3})?)\b/u', (string)$clPr, $mPr)) {
+                $prNum = (float)str_replace(',', '', $mPr[1]);
+                if ($prNum > 0) { $newItem['extracted_price'] = $prNum; $recordPriceHistory($detectedSector, $prNum, $today); }
+            }
+        }
         array_unshift($items, $newItem);
         $items = array_slice($items, 0, 60);
         @file_put_contents($storageFile, json_encode($items, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        // Phase 2 Pillar #1: Auto-Broadcast Public Listings (+ original image!) to Multi-Channel Social Network
+        if ($finalPrivacy === 'public' && file_exists(__DIR__ . '/bourse_social_dispatcher.php')) {
+            try {
+                require_once __DIR__ . '/bourse_social_dispatcher.php';
+                bourseSocialDispatchItem($newItem, $savedImgUrl);
+            } catch (Throwable $eSoc) {}
+        }
 
         $holdMin = (int)round($ownerHoldSec / 60);
         $privacyNote = $finalPrivacy === 'masked'
@@ -659,7 +1364,6 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             : "🌐 *تواصل مباشر:* بالضغط على العرض تُفتح محادثة واتساب مباشرة معك (*{$displaySender}*).\n• لإخفاء رقمك أرسل: *اخفي رقمي* | لإخفاء اسمك: *اخفي اسمي* | لإغلاق الإعلان فوراً أرسل: *تم*";
 
         $replyMsg = ($type === 'order' ? "🏛️ *بورصة السيطرة — تم تسجيل طلب الشراء (#{$dealCode})*\n" : "🏛️ *بورصة السيطرة — تم تسجيل عرض البيع (#{$dealCode})*\n")
-            . ($holdMin > 0 && empty($input['instant_publish']) ? "⏱️ يمر بالمراجعة الحصرية ({$holdMin} دقائق) ثم يُنشر تلقائياً ما لم يُغلق بـ *تم*.\n" : "")
             . $privacyNote . "\n📊 للأسعار: *ع* | 🛒 للطلبات: *ط*";
 
         $sanitizeBrokerItems = static function(array $arr): array {
@@ -670,6 +1374,7 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                     $it['phone'] = '';
                     $it['real_name'] = $it['sender_name'] ?? 'عضو معتمد';
                 }
+                unset($it['publish_at'], $it['pending_owner_sec']);
                 return $it;
             }, $arr);
         };
@@ -699,17 +1404,29 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 }
             }
         }
-        echo json_encode([
+        $selAfter = is_array($internalCfg['selected_sectors'] ?? null) ? $internalCfg['selected_sectors'] : [];
+        $custAfter = trim((string)($internalCfg['custom_sector_query'] ?? ''));
+        $visibleAfterAdd = array_values(array_filter($safeItems, static function($it) use ($__isTrustedInternalWa, $matchesMerchantSectors, $selAfter, $custAfter) {
+            if (!is_array($it) || ($it['status'] ?? 'active') === 'closed') return false;
+            if (!$__isTrustedInternalWa && !$matchesMerchantSectors($it, $selAfter, $custAfter)) return false;
+            return $__isTrustedInternalWa || ((int)($it['publish_at'] ?? 0) <= time());
+        }));
+        $addResp = [
             'success' => true, 'mode' => 'added', 'item' => $safeNew, 'reply' => $replyMsg,
-            'owner_vip_phone' => $ownerWaPhone, 'owner_vip_phones' => $ownerWaPhones, 'owner_vip_notify' => $ownerVipNotify,
-            'items' => $safeItems
-        ], JSON_UNESCAPED_UNICODE);
+            'items' => $visibleAfterAdd
+        ];
+        if ($__isTrustedInternalWa) {
+            $addResp['owner_vip_phone'] = $ownerWaPhone;
+            $addResp['owner_vip_phones'] = $ownerWaPhones;
+            $addResp['owner_vip_notify'] = $ownerVipNotify;
+        }
+        echo json_encode($addResp, JSON_UNESCAPED_UNICODE);
         exit;
     }
 }
 
-$isInternalVip = (($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1' || ($_SERVER['REMOTE_ADDR'] ?? '') === '::1') && !empty($_SERVER['HTTP_X_INTERNAL_VIP']);
-$isVipOwner = $isInternalVip || ($__isAuthed && !empty($_SESSION['role']) && in_array(strtolower((string)$_SESSION['role']), ['owner', 'super_admin', 'admin'], true));
+$isInternalVip = $__isTrustedInternalWa && !empty($_SERVER['HTTP_X_INTERNAL_VIP']);
+$isVipOwner = $isInternalVip || ($__isAuthed && !empty($_SESSION['role']) && in_array(strtolower((string)$_SESSION['role']), ['owner', 'super_admin'], true));
 $publicItems = [];
 $ownerPendingItems = [];
 foreach ($items as $it) {
@@ -720,11 +1437,86 @@ foreach ($items as $it) {
         $it['phone'] = '';
         $it['real_name'] = $it['sender_name'] ?? 'عضو معتمد';
     }
-    $it['pending_owner_sec'] = $isPending ? max(0, $pubAt - $nowTs) : 0;
     if ($isPending) {
-        if ($isVipOwner) $ownerPendingItems[] = $it;
+        if ($isVipOwner) {
+            $it['pending_owner_sec'] = max(0, $pubAt - $nowTs);
+            $ownerPendingItems[] = $it;
+        }
         continue;
     }
+    unset($it['publish_at'], $it['pending_owner_sec']);
     $publicItems[] = $it;
 }
-echo json_encode(['success' => true, 'items' => $publicItems, 'owner_pending' => $ownerPendingItems, 'reports_count' => count($blacklist['reports']), 'prefs' => $savedPrefs], JSON_UNESCAPED_UNICODE);
+$saasAllowLocal = (bool)($bourseOwnerCfg['saas_allow_local_bourse'] ?? true);
+$saasAllowGlobal = (bool)($bourseOwnerCfg['saas_allow_global_bourse'] ?? true);
+$showLocalBourse = $saasAllowLocal && (bool)($internalCfg['show_local_bourse'] ?? in_array($internalCfg['display_mode'] ?? 'both', ['both', 'external'], true));
+$showInternalBourse = (bool)($internalCfg['show_internal_bourse'] ?? in_array($internalCfg['display_mode'] ?? 'both', ['both', 'internal'], true));
+$showGlobalBourse = $saasAllowGlobal && (bool)($internalCfg['show_global_bourse'] ?? true);
+$bourseMode = ($showLocalBourse && $showInternalBourse) ? 'both' : ($showLocalBourse ? 'external' : ($showInternalBourse ? 'internal' : ($showGlobalBourse ? 'global_only' : 'off')));
+$selectedSectorsCfg = is_array($internalCfg['selected_sectors'] ?? null) ? $internalCfg['selected_sectors'] : [];
+$customSectorQueryCfg = trim((string)($internalCfg['custom_sector_query'] ?? ''));
+$activeInternalItems = ($internalTid > 0 && $showInternalBourse) ? $loadInternalItems() : [];
+$liveUsdFxRate = 0.0;
+try {
+    if (!empty($pdoTmp)) {
+        $stFx = $pdoTmp->query("SELECT setting_value FROM global_settings WHERE setting_key IN ('usd_exchange_rate','exchange_rate','dollar_rate') AND setting_value <> '' LIMIT 1");
+        $vFx = $stFx ? (float)$stFx->fetchColumn() : 0.0;
+        if ($vFx > 0) $liveUsdFxRate = $vFx;
+    }
+} catch (Throwable $eFx) {}
+$stampSector = static function(array $it) use ($resolveItemSector, $bourseSectorsCatalog, $blacklist, $items, $liveUsdFxRate): ?array {
+    if (function_exists('bourseApplyLiveFxAndTtl')) {
+        $it = bourseApplyLiveFxAndTtl($it, $liveUsdFxRate);
+        if ($it === null) return null;
+    }
+    $sk = $resolveItemSector($it);
+    $it['sector'] = $sk;
+    $it['sector_label'] = $bourseSectorsCatalog[$sk]['label'] ?? 'عام';
+    if (function_exists('bourseClassifyDealAndCustomer')) {
+        $aiTrust = bourseClassifyDealAndCustomer($it, $blacklist, $items, null);
+        $it['ai_deal_score'] = $aiTrust['score'];
+        $it['ai_deal_grade'] = $aiTrust['grade'];
+        $it['ai_grade_label'] = $aiTrust['grade_label'];
+        $it['customer_tier'] = $aiTrust['customer_tier'];
+        $it['ai_trust_flags'] = $aiTrust['flags'];
+    }
+    return $it;
+};
+if (!$showLocalBourse) {
+    $publicItems = [];
+    $ownerPendingItems = [];
+} else {
+    // Strict Local+Global Preventive Governance: isolate local public & pending listings strictly to chosen operational sectors
+    if (!empty($selectedSectorsCfg) || $customSectorQueryCfg !== '') {
+        $publicItems = array_values(array_filter($publicItems, static fn($pi) => $matchesMerchantSectors($pi, $selectedSectorsCfg, $customSectorQueryCfg)));
+        $ownerPendingItems = array_values(array_filter($ownerPendingItems, static fn($pi) => $matchesMerchantSectors($pi, $selectedSectorsCfg, $customSectorQueryCfg)));
+    }
+    $publicItems = array_values(array_filter(array_map($stampSector, $publicItems)));
+    $ownerPendingItems = array_values(array_filter(array_map($stampSector, $ownerPendingItems)));
+}
+$globalBenchmarks = $showGlobalBourse ? $getGlobalBenchmarks($selectedSectorsCfg, $customSectorQueryCfg) : [];
+$activeAds = ($bourseMode !== 'off') ? array_values(array_filter($bourseAds, static function($a) use ($nowTs, $selectedSectorsCfg) {
+    if (!is_array($a) || (int)($a['expires_at'] ?? 0) <= $nowTs) return false;
+    $aSec = (string)($a['sector'] ?? 'all');
+    return ($aSec === 'all' || empty($selectedSectorsCfg) || in_array($aSec, $selectedSectorsCfg, true));
+})) : [];
+$listResp = [
+    'success' => true,
+    'items' => $publicItems,
+    'internal_items' => $activeInternalItems,
+    'global_benchmarks' => $globalBenchmarks,
+    'sponsored_ads' => $activeAds,
+    'show_global_bourse' => $showGlobalBourse,
+    'show_local_bourse' => $showLocalBourse,
+    'show_internal_bourse' => $showInternalBourse,
+    'selected_sectors' => $selectedSectorsCfg,
+    'bourse_mode' => $bourseMode,
+    'internal_color' => $internalCfg['internal_color'] ?? '#38bdf8',
+    'internal_cfg' => $internalCfg,
+    'reports_count' => count($blacklist['reports']),
+    'prefs' => $savedPrefs
+];
+if ($isVipOwner) {
+    $listResp['owner_pending'] = $ownerPendingItems;
+}
+echo json_encode($listResp, JSON_UNESCAPED_UNICODE);

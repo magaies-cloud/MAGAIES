@@ -541,6 +541,30 @@ class WhatsAppClient {
                                     this.pendingBrokerModeByJid.delete(jid);
                                 }
 
+                                // Dedicated Internal Company Bourse WhatsApp Session (wa_bourse_internal_t{tid}) — 100% isolated from public SaaS Bourse & company customer bots, instant publish!
+                                const intBourseMatch = /^wa_bourse_internal_t(\d+)$/i.exec(String(this.userId || ''));
+                                if (intBourseMatch) {
+                                    const intTid = parseInt(intBourseMatch[1], 10);
+                                    const intMsgId = msg.key?.id || '';
+                                    const isOwnIntBotReply = rawBrokerTxt.includes('البورصة الداخلية — تم النشر الفوري') || rawBrokerTxt.includes('تفريغ جميع رسائل البورصة الداخلية') || rawBrokerTxt.includes('تم إغلاق وسحب التعميم');
+                                    if (intTid > 0 && normBrokerTxt && !isOwnIntBotReply && (!intMsgId || !this.processedWaMsgIds.has(intMsgId))) {
+                                        if (intMsgId) this.processedWaMsgIds.add(intMsgId);
+                                        const intSenderPh = (msg.key?.fromMe && this.phoneNumber)
+                                            ? String(this.phoneNumber).replace(/\D/g, '')
+                                            : (this._resolveSenderPhone(msg, sock) || jid.split('@')[0].replace(/:.*$/, '')).replace(/\D/g, '');
+                                        const hasWinIntBrk = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
+                                        const intUrl = (hasWinIntBrk ? 'http://127.0.0.1/ELSAJANA2/magaies' : 'https://c.elsajana.com') + `/api/market_broker_ticker.php?action=add_internal&tenant_id=${intTid}`;
+                                        fetch(intUrl, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' },
+                                            body: JSON.stringify({ tenant_id: intTid, text: normBrokerTxt, pushName: msg.pushName || 'إدارة المنشأة', phone: intSenderPh, from_wa: 1 })
+                                        }).then(r => r.json()).then(d => {
+                                            if (d && d.reply) sock.sendMessage(jid, { text: d.reply }, { quoted: msg }).catch(() => {});
+                                        }).catch(() => {});
+                                    }
+                                    continue;
+                                }
+
                                 // Direct Borsa commands + open global WhatsApp intake on SaaS/Bourse lines (natural offers/requests, "تم", privacy, reports — never hijacking statements/balances/PINs!)
                                 const isDirectBorsaCmd = /^(?:شرح|الشرح|مساعدة|مساعده|دليل|اشتراك|إشتراك|اشترك|الغاء\s*الاشتراك|إلغاء\s*الاشتراك|ايقاف\s*الاشتراك|إيقاف\s*الاشتراك|تم|خلاص\s*تم|تم\s*البيع|اتقفل|ع|ط|عرض|مطلوب|طلب|تواصل\s*#?\d+|بلاغ\s*#?\d+|حظر\s*#?\d+|اخفي\s+(?:رقمي|اسمي|الرقم|الاسم|الكل)|اظهر\s+(?:رقمي|اسمي|الرقم|الاسم|الكل))(?:\s|$)/iu.test(normBrokerTxt);
                                 const isNaturalMarketOffer = /(?:سيخ|حديد|أسمنت|اسمنت|طن|لينية|لينيه|مواسير|كمر|زنك|بلاط|سيراميك|خشب|بويات|سلك|صاج|بلك|طوب|رمل|مواد\s*بناء|سباكة|كهرباء|كيبل|للبيع|مطلوب|توريد|متوفر|شوال|جوال|كرتون|ربطة)/iu.test(normBrokerTxt);

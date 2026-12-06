@@ -522,6 +522,13 @@
             accentRgb: '236, 72, 153',
             items: [
                 {
+                    title: 'بورصة السيطرة (العامة والداخلية)',
+                    icon: '🏛️',
+                    color: '#38bdf8',
+                    rgb: '56, 189, 248',
+                    href: 'bourse-control.php'
+                },
+                {
                     title: 'المساعد الذكي التفاعلي',
                     icon: '🤖',
                     color: '#34d399',

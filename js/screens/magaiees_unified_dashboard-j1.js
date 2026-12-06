@@ -514,16 +514,49 @@
                             applyMarketBrokerSpeed();
                             window._lastBrokerSig = '';
                         }
-                        settled.forEach(s => {
-                            if (s.status === 'fulfilled' && s.value) {
-                                if (Array.isArray(s.value.items)) {
+                        const primaryLocal = settled[0]?.status === 'fulfilled' ? settled[0].value : null;
+                        const bMode = (primaryLocal && primaryLocal.bourse_mode) || localStorage.getItem('magaiees_bourse_display_mode') || 'both';
+                        const intClr = (primaryLocal && primaryLocal.internal_color) || localStorage.getItem('magaiees_bourse_internal_color') || '#38bdf8';
+                        window._brokerBourseMode = bMode;
+                        window._brokerInternalColor = intClr;
+                        if (bMode === 'off') {
+                            if (wrap) { wrap.classList.add('is-broker-hidden'); wrap.style.setProperty('display', 'none', 'important'); }
+                            return;
+                        }
+                        const showInternalFlag = primaryLocal && typeof primaryLocal.show_internal_bourse === 'boolean' ? primaryLocal.show_internal_bourse : (bMode === 'both' || bMode === 'internal');
+                        const showLocalFlag = primaryLocal && typeof primaryLocal.show_local_bourse === 'boolean' ? primaryLocal.show_local_bourse : (bMode === 'both' || bMode === 'external');
+                        const internalList = showInternalFlag && Array.isArray(primaryLocal?.internal_items)
+                            ? primaryLocal.internal_items.map(ii => Object.assign({}, ii, { scope: 'internal', type: 'internal' }))
+                            : [];
+                        const globalList = (primaryLocal && primaryLocal.show_global_bourse !== false && Array.isArray(primaryLocal.global_benchmarks))
+                            ? primaryLocal.global_benchmarks.map(gb => Object.assign({}, gb, { scope: 'global', type: 'global' }))
+                            : [];
+                        const adsList = Array.isArray(primaryLocal?.sponsored_ads)
+                            ? primaryLocal.sponsored_ads.map(ad => Object.assign({}, ad, { scope: 'ad', type: 'ad', sender_name: ad.kind === 'news' ? '📺 خبر تجاري' : '📢 إعلان ودعاية' }))
+                            : [];
+                        const selSectors = Array.isArray(primaryLocal?.selected_sectors) ? primaryLocal.selected_sectors : [];
+                        const customSecQ = String(primaryLocal?.internal_cfg?.custom_sector_query || '').trim().toLowerCase();
+                        const hasStrictSectorFilter = selSectors.length > 0 || customSecQ.length > 0;
+                        const customSecKws = customSecQ ? customSecQ.split(/[\s،,]+/).filter(w => w.length >= 2) : [];
+                        const itemMatchesSelectedSector = (it) => {
+                            if (!hasStrictSectorFilter) return true;
+                            const sec = String(it?.sector || '');
+                            if (sec && selSectors.includes(sec)) return true;
+                            const tx = String(it?.text || '').toLowerCase();
+                            if (customSecKws.length && customSecKws.some(kw => tx.includes(kw))) return true;
+                            return false;
+                        };
+                        if (showLocalFlag) {
+                            settled.forEach((s, sIdx) => {
+                                if (s.status === 'fulfilled' && s.value && Array.isArray(s.value.items)) {
                                     s.value.items.forEach(it => {
+                                        if (sIdx > 0 && !itemMatchesSelectedSector(it)) return;
                                         const k = (it.text || '') + '|' + (it.type || '');
                                         if (!mergedMap.has(k)) mergedMap.set(k, it);
                                     });
                                 }
-                            }
-                        });
+                            });
+                        }
                         const maxAgeMs = (window._brokerMaxAgeHours || 24) * 3600 * 1000;
                         const nowMs = Date.now();
                         const isWithinMaxAge = (it) => {
@@ -535,9 +568,39 @@
                             rawItems = Array.from(mergedMap.values()).filter(x => !window._hiddenBrokerIds.includes(x.id));
                         }
                         if (window._brokerMyItemsFilter === undefined) window._brokerMyItemsFilter = localStorage.getItem('magaiees_broker_my_items_only') === '1';
-                        const isMyItemMatch = (txt) => {
-                            if (!window._brokerMyItemsFilter) return true;
+                        const selectedSecs = Array.isArray(primaryLocal?.selected_sectors) ? primaryLocal.selected_sectors : [];
+                        const customSecQ = String(primaryLocal?.internal_cfg?.custom_sector_query || '').trim().toLowerCase();
+                        const classifyClientSector = (txt) => {
                             const s = String(txt || '');
+                            if (/لابتوب|كمبيوتر|حاسوب|طابعة|آيفون|سامسونج|موبايل|إلكترونيات/i.test(s)) return 'laptops_electronics';
+                            if (/شحن|حاوية|لوجست|مواصلات|شاحنات|ترحيل/i.test(s)) return 'transport_logistics';
+                            if (/سيارة|سيارات|عربة|عربات|تويوتا|قطع\s*غيار|إطارات/i.test(s)) return 'automotive';
+                            if (/دواء|أدوية|صيدلية|مستلزمات\s*طبية/i.test(s)) return 'pharma_medical';
+                            if (/دقيق|سكر|زيت\s*طعام|قمح|ذرة|أرز|مواد\s*غذائية/i.test(s)) return 'food_commodities';
+                            if (/ذهب|أونصة|برنت|ديزل|بنزين/i.test(s)) return 'gold_fx_energy';
+                            if (/ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|زجاج|سيكوريت|كلادينج/i.test(s)) return 'aluminum_glass';
+                            if (/حدادة|لحام|صاروخ|ديسك|مفصلات|كوالين|أقفال|ماكينة\s*لحام/i.test(s)) return 'smithing_tools';
+                            if (/أبواب|باب|شبابيك|شباك|خشب|أخشاب|أبلكاش/i.test(s)) return 'wood_doors';
+                            if (/سباكة|مواسير|ماسورة|محبس|خلاط|خزان|طلمبة|PPR|PVC/i.test(s)) return 'plumbing';
+                            if (/كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|طبلون|قاطع|لمبة|إنارة/i.test(s)) return 'electrical';
+                            if (/كمر|صاج|زنك|زوايا|قطاعات\s*حديد|تيوب/i.test(s)) return 'steel_profiles';
+                            if (/بوية|بويات|دهان|بلاط|سيراميك|بورسلين/i.test(s)) return 'paints_tiles';
+                            if (/أسمنت|اسمنت|عطبرة|بورتلاندي|خرسانة|رمل|طوب|بلك/i.test(s)) return 'cement';
+                            if (/سيخ|أسياخ|حديد\s*تسليح|حديد|لينية|لينيه|سلك\s*رباط/i.test(s)) return 'rebar';
+                            return 'general';
+                        };
+                        const isMyItemMatch = (txt) => {
+                            const s = String(txt || '');
+                            if (selectedSecs.length || customSecQ) {
+                                const sec = classifyClientSector(s);
+                                if (selectedSecs.length && selectedSecs.includes(sec)) return true;
+                                if (customSecQ) {
+                                    const kws = customSecQ.split(/[\s،,]+/).filter(w => w.length >= 2);
+                                    if (kws.some(k => s.toLowerCase().includes(k))) return true;
+                                }
+                                return false;
+                            }
+                            if (!window._brokerMyItemsFilter) return true;
                             if (/ألومنيوم|الومنيوم|زجاج|سيكوريت|كلادينج|سباكة|خلاطات|بوهية|دهان|أخشاب|أبلكاش/i.test(s) && !/سيخ|حديد|كمر|أسمنت|اسمنت|مواسير|صاج|سلك|زوايا/i.test(s)) return false;
                             return true;
                         };
@@ -554,8 +617,25 @@
                         let orders = items.filter(x => x.type === 'order');
                         if (!offers.length && mergedMap.size > 0) offers = Array.from(mergedMap.values()).filter(x => !window._hiddenBrokerIds.includes(x.id) && x.type !== 'order' && isMyItemMatch(x.text));
                         if (!orders.length && mergedMap.size > 0) orders = Array.from(mergedMap.values()).filter(x => !window._hiddenBrokerIds.includes(x.id) && x.type === 'order' && isMyItemMatch(x.text));
+                        if (bMode === 'internal' || bMode === 'global_only') {
+                            offers = [...adsList, ...internalList, ...globalList];
+                            orders = [];
+                            const ordRowEl = document.getElementById('market-broker-orders-row');
+                            if (ordRowEl) ordRowEl.style.setProperty('display', 'none', 'important');
+                        } else if (internalList.length || globalList.length || adsList.length) {
+                            const mixedOffers = [...adsList];
+                            const mLen = Math.max(offers.length, internalList.length, globalList.length);
+                            for (let mi = 0; mi < mLen; mi++) {
+                                if (internalList[mi]) mixedOffers.push(internalList[mi]);
+                                if (globalList[mi]) mixedOffers.push(globalList[mi]);
+                                if (offers[mi]) mixedOffers.push(offers[mi]);
+                            }
+                            offers = mixedOffers;
+                        }
+                        const sigFull = sig + ':' + bMode + ':' + intClr + ':' + internalList.map(i => i.id).join(',') + ':' + globalList.map(g => g.id).join(',') + ':' + adsList.map(a => a.id).join(',');
+                        window._lastBrokerSig = sigFull;
                         document.getElementById('market-broker-offers-row')?.classList.remove('is-row-hidden');
-                        document.getElementById('market-broker-orders-row')?.classList.remove('is-row-hidden');
+                        if (bMode !== 'internal') document.getElementById('market-broker-orders-row')?.classList.remove('is-row-hidden');
                         const newestOfferId = offers[0]?.id;
                         const newestOrderId = orders[0]?.id;
                         const formatElapsed = (it) => {
@@ -581,22 +661,26 @@
                             return hrs > 0 ? `منذ ${fmtDay(days)} و${fmtHr(hrs)}` : `منذ ${fmtDay(days)}`;
                         };
                         const renderPill = (it, idx) => {
-                            const isOrd = it.type === 'order';
-                            const txtCls = (isOrd ? 'brk-ord-txt-' : 'brk-off-txt-') + (idx % 3);
-                            const hdrCls = isOrd ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off';
+                            const isAd = (it.scope === 'ad' || it.type === 'ad');
+                            const isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
+                            const isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
+                            const isOrd = !isAd && !isInt && !isGlb && it.type === 'order';
+                            const txtCls = (isAd || isInt || isGlb) ? '' : ((isOrd ? 'brk-ord-txt-' : 'brk-off-txt-') + (idx % 3));
+                            const hdrCls = (isAd || isInt || isGlb) ? '' : (isOrd ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off');
                             const timeCls = isOrd ? 'brk-ord-time' : 'brk-off-time';
+                            const intFontStyle = isAd ? 'color:#fde047!important;-webkit-text-fill-color:#fde047!important;' : (isInt ? `color:${intClr}!important;-webkit-text-fill-color:${intClr}!important;` : (isGlb ? 'color:#34d399!important;-webkit-text-fill-color:#34d399!important;' : ''));
                             const getAgeMin = (item) => {
-                                if (item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
+                                if (!isGlb && !isAd && item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
                                 return 999;
                             };
                             const ageMin = (it.id === window._justAddedBrokerId) ? 0 : getAgeMin(it);
                             const isMasked = it.privacy === 'masked';
-                            const badge = isOrd ? '🟠 مطلوب' : '🟢 عرض';
+                            const badge = isAd ? (it.kind === 'news' ? '📺 خبر تجاري' : '📢 إعلان ودعاية') : (isInt ? '🏢 داخلي' : (isGlb ? '🌍 بورصة عالمية' : (isOrd ? '🟠 مطلوب' : '🟢 عرض')));
                             const cleanSender = String(it.sender_name || '').replace(/\s*#?\d+\s*🔒?/g, '').trim();
                             const fPx = (13.2 + (window._brokerFontStep || 0) * 1.6).toFixed(1);
                             const fFam = window._brokerFontFamily || 'Cairo, Tajawal, sans-serif';
                             let newTag = '';
-                            if (ageMin <= 270) {
+                            if (!isGlb && ageMin <= 270) {
                                 const stageBg = ageMin <= 90
                                     ? 'background:#dc2626!important;box-shadow:0 0 10px rgba(220,38,38,0.85)!important;border:1.5px solid #fca5a5!important;'
                                     : (ageMin <= 180
@@ -604,19 +688,21 @@
                                         : 'background:#16a34a!important;box-shadow:0 0 10px rgba(22,163,74,0.85)!important;border:1.5px solid #86efac!important;');
                                 newTag = `<span style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:${(parseFloat(fPx)*0.78).toFixed(1)}px;font-weight:900;${stageBg}">جديد</span>`;
                             }
-                            const hdrTxt = (window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
-                            const elapsedTxt = formatElapsed(it);
-                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.88).toFixed(1)}px;font-weight:700;">⏱️ ${elapsedTxt}</small>`;
-                            const pillBrd = isOrd ? 'rgba(52,211,153,0.45)' : 'rgba(253,224,71,0.48)';
-                            const pillBg = isOrd ? 'rgba(6,78,59,0.52)' : 'rgba(30,58,138,0.52)';
-                            return `<span onclick="openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:3px 12px;background:${pillBg};border:1px solid ${pillBrd};border-radius:999px;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(225,29,72,0.22);color:#fda4af;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;">${hdrTxt}</span><span class="${txtCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;">${it.text}</span>${tailTxt}</span><span style="color:#fbbf24;font-size:13px;padding:0 6px;user-select:none;">❖</span>`;
+                            const hdrTxt = (isGlb || window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
+                            const elapsedTxt = isGlb ? 'مباشر' : formatElapsed(it);
+                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.88).toFixed(1)}px;font-weight:700;${intFontStyle}">⏱️ ${elapsedTxt}</small>`;
+                            const pillBrd = isInt ? intClr : (isGlb ? '#10b981' : (isOrd ? 'rgba(52,211,153,0.45)' : 'rgba(253,224,71,0.48)'));
+                            const pillBg = isInt ? 'rgba(2,132,199,0.28)' : (isGlb ? 'rgba(6,95,70,0.55)' : (isOrd ? 'rgba(6,78,59,0.52)' : 'rgba(30,58,138,0.52)'));
+                            const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:3px 12px;background:${pillBg};border:1.5px solid ${pillBrd};border-radius:999px;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;${intFontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(225,29,72,0.22);color:#fda4af;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${intFontStyle}">${hdrTxt}</span><span class="${txtCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${intFontStyle}">${it.text}</span>${tailTxt}</span><span style="color:#fbbf24;font-size:13px;padding:0 6px;user-select:none;">❖</span>`;
                         };
                         const buildSeamlessHalves = (arr, isOrdFallback) => {
                             const src = arr.length ? arr : [{
                                 id: isOrdFallback ? 'info-ord' : 'info-off',
-                                type: isOrdFallback ? 'order' : 'offer',
-                                sender_name: 'بورصة السيطرة',
-                                text: isOrdFallback ? 'أرسل طلب الشراء عبر واتساب البورصة ليصل للمالك أولاً ثم يُنشر هنا تلقائياً' : 'أرسل عرض الأسعار عبر واتساب البورصة ليصل للمالك أولاً ثم يُنشر هنا تلقائياً',
+                                type: bMode === 'internal' ? 'internal' : (isOrdFallback ? 'order' : 'offer'),
+                                scope: bMode === 'internal' ? 'internal' : 'external',
+                                sender_name: bMode === 'internal' ? 'إدارة المنشأة' : 'بورصة السيطرة',
+                                text: bMode === 'internal' ? 'البورصة الداخلية نشطة — أرسل تعاميم وتعليمات المنشأة عبر واتساب البورصة الداخلية أو لوحة التحكم' : (isOrdFallback ? 'أرسل طلب الشراء عبر واتساب البورصة ليظهر هنا تلقائياً' : 'أرسل عرض الأسعار عبر واتساب البورصة ليظهر هنا تلقائياً'),
                                 phone: '201550886559', deal_code: '0', privacy: 'public', ts: Math.floor(Date.now() / 1000)
                             }];
                             let base = [...src];

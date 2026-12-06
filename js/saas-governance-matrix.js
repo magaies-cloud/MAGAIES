@@ -139,6 +139,7 @@
         {
             href: 'engineering_tools.php', title: 'أدوات مساعدة', icon: '🧰', color: '#ec4899',
             items: [
+                { href: 'bourse-control.php', title: 'بورصة السيطرة (العامة والداخلية)', icon: '🏛️' },
                 { href: 'engineering_tools.php?action=chatbot', title: 'المساعد الذكي التفاعلي', icon: '🤖' },
                 { href: 'engineering_tools.php?tab=quran_mp3', title: 'استوديو القرآن الكريم MP3', icon: '🎧' },
                 { href: 'engineering_tools.php?tab=tv_makkah', title: 'البث الحي للقنوات والإذاعات', icon: '📺' },

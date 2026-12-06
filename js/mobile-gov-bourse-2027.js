@@ -333,7 +333,7 @@
       const waMsg = encodeURIComponent(it.privacy === 'masked' ? `تواصل ${it.deal_code || ''}` : `مرحباً، بخصوص إعلانك بالبورصة (#${it.deal_code || ''}): ${it.text || ''}`);
       const imgHtml = it.image_url ? `<img src="${String(it.image_url).replace(/"/g, '&quot;')}" alt="صورة الإعلان" onclick="window.open(this.src,'_blank')" style="width:100%;max-height:170px;object-fit:cover;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);cursor:pointer">` : '';
       return `<div style="padding:10px;border-radius:14px;border:2px solid ${it._vip ? '#f59e0b' : (isReq ? '#ef4444' : '#10b981')};background:var(--ml-surface-2,#15213a);display:grid;gap:6px;font-size:12px">
-        <div style="display:flex;justify-content:space-between;align-items:center"><b>${it._vip ? '👑 سبق المالك (' + Math.ceil((it.pending_owner_sec || 60) / 60) + 'د) ' : ''}${isReq ? '🔴 طلب' : '🟢 عرض'} #${it.deal_code || ''} — ${String(it.sender_name || '').replace(/</g, '&lt;')}</b><small>${it.time || ''}</small></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${isReq ? '🔴 طلب' : '🟢 عرض'} #${it.deal_code || ''} — ${String(it.sender_name || '').replace(/</g, '&lt;')}</b><small>${it.time || ''}</small></div>
         <div>${String(it.text || '').replace(/</g, '&lt;')}</div>
         ${imgHtml}
         <div style="display:flex;gap:6px;flex-wrap:wrap">

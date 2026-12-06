@@ -3345,32 +3345,55 @@ if (!function_exists('normalizePhoneNumber')) {
 // -------------------------------------------------------------
 // Helper: Notify Registered Managers (1..4+ slots) for Inbound Receipt — Strictly Tenant-Isolated
 // -------------------------------------------------------------
-function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
+/**
+ * Resolve all active registered Managers (slots 1..4) & Employees (slots 5..16)
+ * configured to receive instant WhatsApp receipt copies for a tenant.
+ */
+function resolveRegisteredManagerRecipients($pdo, $activeTenantId): array {
     $tid = intval($activeTenantId);
-    if ($tid <= 0) return false;
+    if ($tid <= 0) return [];
     $cfgFileTenant = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid . '/manager_alerts_' . $tid . '.json';
     $cfgFileLegacy = dirname(__DIR__) . '/uploads/receipts_inbox/manager_alerts_' . $tid . '.json';
     $cfgFile = is_file($cfgFileTenant) ? $cfgFileTenant : $cfgFileLegacy;
-    if (!is_file($cfgFile)) return false;
-
-    $mgrCfg = json_decode(@file_get_contents($cfgFile), true);
-    if (!is_array($mgrCfg) || empty($mgrCfg['recipients']) || !is_array($mgrCfg['recipients'])) return false;
+    $mgrCfg = is_file($cfgFile) ? json_decode((string)@file_get_contents($cfgFile), true) : null;
+    if (!is_array($mgrCfg) && $pdo instanceof PDO) {
+        try {
+            $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) LIMIT 1");
+            $st->execute(['manager_alerts_' . $tid, 'erp_manager_alerts_' . $tid]);
+            $rawDb = $st->fetchColumn();
+            if (is_string($rawDb) && $rawDb !== '') $mgrCfg = json_decode($rawDb, true);
+        } catch (Throwable $ignore) {}
+    }
+    if (!is_array($mgrCfg) || empty($mgrCfg['recipients']) || !is_array($mgrCfg['recipients'])) return [];
 
     $traySlots = (isset($mgrCfg['alertMap']) && is_array($mgrCfg['alertMap']) && !empty($mgrCfg['alertMap']['wa_receipts_tray']))
         ? array_map('intval', (array)$mgrCfg['alertMap']['wa_receipts_tray'])
         : [];
     $autoEnableAllFilled = empty($traySlots);
 
-    $targetPhones = [];
+    $out = [];
     foreach ($mgrCfg['recipients'] as $rcp) {
         $sl = intval($rcp['slot'] ?? 0);
+        if ($sl > 16) continue; // 4 managers (1..4) + 12 employees (5..16)
         $ph = normalizePhoneNumber((string)($rcp['phone'] ?? ''));
         if (strlen(preg_replace('/\D+/', '', $ph)) < 8) continue;
         if ($autoEnableAllFilled || $sl <= 0 || in_array($sl, $traySlots, true)) {
-            $targetPhones[$ph] = $ph;
+            $out[$ph] = [
+                'slot' => $sl,
+                'role' => (string)($rcp['role'] ?? ($sl <= 4 ? "مدير {$sl}" : "موظف {$sl}")),
+                'phone' => $ph,
+            ];
         }
     }
-    if (empty($targetPhones)) return false;
+    return $out;
+}
+
+function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
+    $tid = intval($activeTenantId);
+    if ($tid <= 0) return false;
+    $resolvedMap = resolveRegisteredManagerRecipients($pdo, $tid);
+    if (empty($resolvedMap)) return false;
+    $targetPhones = array_keys($resolvedMap);
 
     $mode = (string)($info['approval_mode'] ?? 'auto_post');
     $issue = (string)($info['issue_reason'] ?? '');
@@ -3418,7 +3441,11 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                         CURLOPT_RETURNTRANSFER => true,
                         CURLOPT_POST => true,
                         CURLOPT_POSTFIELDS => $payloadJson,
-                        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($payloadJson)],
+                        CURLOPT_HTTPHEADER => [
+                            'Content-Type: application/json',
+                            'Content-Length: ' . strlen($payloadJson),
+                            'X-Local-Sync-Secret: ' . (defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026'))
+                        ],
                         CURLOPT_CONNECTTIMEOUT => 2,
                         CURLOPT_TIMEOUT => 6,
                         CURLOPT_SSL_VERIFYPEER => false,
@@ -3999,7 +4026,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         $cObj['id'] = $fId;
 
         $mode = $cObj['statementAccessMode'] ?? '';
-        if (!in_array($mode, ['disabled', 'balance_only', 'detailed'], true)) {
+        if (!in_array($mode, ['disabled', 'balance_only', 'statement_only', 'detailed'], true)) {
             $mode = (isset($cObj['allowStatementRequest']) && $cObj['allowStatementRequest'] === false) ? 'disabled' : 'detailed';
         }
         $cleanPin = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($cObj['statementPin'] ?? '')));
@@ -4025,7 +4052,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         $sObj['id'] = $fId;
 
         $mode = $sObj['statementAccessMode'] ?? '';
-        if (!in_array($mode, ['disabled', 'balance_only', 'detailed'], true)) {
+        if (!in_array($mode, ['disabled', 'balance_only', 'statement_only', 'detailed'], true)) {
             $mode = (isset($sObj['allowStatementRequest']) && $sObj['allowStatementRequest'] === false) ? 'disabled' : 'detailed';
         }
         $cleanPin = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($sObj['statementPin'] ?? '')));
@@ -4555,8 +4582,40 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         ];
     }
 
+    // Enforce strict granular permissions: balance_only blocks explicit statement ('ك'), statement_only blocks explicit balance ('ر')
+    if ($effectiveMode === 'balance_only' && $explicitDetailedRequest) {
+        return [
+            'success' => true,
+            'matched' => true,
+            'allowed' => false,
+            'access_mode' => 'balance_only',
+            'blocked_reason' => 'statement_not_permitted',
+            'entity_type' => $matchedEntity['type'],
+            'entity_id' => $matchedEntity['id'],
+            'entity_name' => $matchedEntity['name'],
+            'code_num' => $matchedEntity['code_num'],
+            'code_word' => $matchedEntity['code_word'],
+            'reply_text' => "🔒 *صلاحية حسابكم مخصصة للرصيد فقط*\n━━━━━━━━━━━━━━\nمرحباً بك: *{$matchedEntity['name']}*\nكشف الحساب التفصيلي غير مفعّل لهذا الحساب؛ لمعرفة الرصيد الحالي أرسل: *ر* أو *رصيد*."
+        ];
+    }
+    if ($effectiveMode === 'statement_only' && $explicitBalanceOnlyRequest) {
+        return [
+            'success' => true,
+            'matched' => true,
+            'allowed' => false,
+            'access_mode' => 'statement_only',
+            'blocked_reason' => 'balance_not_permitted',
+            'entity_type' => $matchedEntity['type'],
+            'entity_id' => $matchedEntity['id'],
+            'entity_name' => $matchedEntity['name'],
+            'code_num' => $matchedEntity['code_num'],
+            'code_word' => $matchedEntity['code_word'],
+            'reply_text' => "🔒 *صلاحية حسابكم مخصصة لكشف الحساب فقط*\n━━━━━━━━━━━━━━\nمرحباً بك: *{$matchedEntity['name']}*\nلمشاهدة كشف حسابكم التفصيلي أرسل: *ك* أو *كشف*."
+        ];
+    }
+
     // Determine final output mode ('balance_only' vs 'detailed')
-    if ($effectiveMode === 'balance_only' || $explicitBalanceOnlyRequest) {
+    if ($effectiveMode === 'balance_only' || ($effectiveMode !== 'statement_only' && $explicitBalanceOnlyRequest)) {
         $renderMode = 'balance_only';
     } else {
         $renderMode = 'detailed';
