@@ -485,7 +485,7 @@ onDBReady(() => {
     setTimeout(async () => {
         if (window.isVoucherLoadedFromDrilldown) return;
         const urlParams = new URLSearchParams(window.location.search);
-        const voucherId = urlParams.get('id');
+        const voucherId = urlParams.get('id') || urlParams.get('voucher') || urlParams.get('edit');
         const voucherType = urlParams.get('type');
         if (!voucherId) return;
         
@@ -570,7 +570,11 @@ onDBReady(() => {
                 }
             }
             
+            window.isVoucherLoadedFromDrilldown = true;
             renderVoucher(foundVoucher);
+            setTimeout(() => {
+                if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
+            }, 150);
         }
     }, 25); // Fast fallback render after DBReady
 });

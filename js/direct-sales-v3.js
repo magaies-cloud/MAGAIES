@@ -8595,7 +8595,7 @@ async function unpostSalesInvoice(invNo) {
 // Deep Drill-down & ?action=new handler
 document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
-    const invoiceId = urlParams.get('id');
+    const invoiceId = urlParams.get('id') || urlParams.get('edit') || urlParams.get('inv');
     const actionParam = urlParams.get('action');
     if (invoiceId) {
         if (typeof openInvoiceEditor === 'function') {

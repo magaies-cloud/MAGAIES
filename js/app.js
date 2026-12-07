@@ -3200,12 +3200,13 @@ document.addEventListener('DOMContentLoaded', () => {
                    .toLowerCase();
     };
     
-    // --- 5b. Posting Mode Helper ---
+    // --- 5b. Posting Mode Helper (Strict Manual Posting Governance — All movements enter Posting Hub first) ---
     window.getPostingMode = function() {
         try {
-            if (localStorage.getItem('magaies_gather_posting_v2027') !== '1') {
-                localStorage.setItem('magaies_gather_posting_v2027', '1');
+            if (localStorage.getItem('magaies_strict_manual_posting_2027_v2') !== '1') {
+                localStorage.setItem('magaies_strict_manual_posting_2027_v2', '1');
                 localStorage.setItem('erp_posting_mode', 'manual');
+                if (typeof window.getTenantKey === 'function') localStorage.setItem(window.getTenantKey('erp_posting_mode'), 'manual');
             }
             return localStorage.getItem('erp_posting_mode') || 'manual';
         } catch (e) { return 'manual'; }

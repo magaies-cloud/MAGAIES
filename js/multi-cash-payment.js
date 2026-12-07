@@ -361,7 +361,7 @@ document.addEventListener('DBReady', async () => {
 document.addEventListener('DOMContentLoaded', () => {
     setTimeout(async () => {
         const urlParams = new URLSearchParams(window.location.search);
-        const voucherId = urlParams.get('id');
+        const voucherId = urlParams.get('id') || urlParams.get('voucher') || urlParams.get('edit');
         const voucherType = urlParams.get('type') || 'payment';
         if (!voucherId) return;
         

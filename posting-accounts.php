@@ -90,9 +90,7 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
                     if ($matched === null) continue;
                     $d['isPosted'] = $matched;
                     $d['postedViaHub'] = $matched;
-                    if ($tbl === 'sales_invoices' || $tbl === 'purchase_invoices') {
-                        $d['status'] = $matched ? 'posted' : 'pending';
-                    }
+                    $d['status'] = $matched ? 'posted' : 'pending';
                     $d['updatedAtMs'] = $nowMs;
                     $upd->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $r['id'], $activeTid]);
                     $updated++;
@@ -237,6 +235,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                                 <th style="width: 110px;">الاستحقاق</th>
                                 <th style="width: 110px;">طريقة الدفع</th>
                                 <th style="width: 140px; text-align: left;">المبلغ الإجمالي</th>
+                                <th style="width: 118px; text-align: center;">الإجراء</th>
                             </tr>
                         </thead>
                         <tbody id="table-body">

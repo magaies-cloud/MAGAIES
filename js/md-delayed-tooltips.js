@@ -1116,9 +1116,10 @@
         const srcAttrEl = raw.closest('[data-rc-source-url]');
         const rcSrcUrl = srcAttrEl ? String(srcAttrEl.getAttribute('data-rc-source-url') || '').trim() : '';
         const rcSrcLbl = srcAttrEl ? String(srcAttrEl.getAttribute('data-rc-source-label') || '').trim() : '';
+        const rcPaIdx = srcAttrEl ? String(srcAttrEl.getAttribute('data-pa-row-idx') || '').trim() : '';
         const rcInvHtml = rcSrcUrl ? (
             '<div style="border-top:1px solid ' + divBdr + ';margin:5px 0 6px;padding-top:6px;">' +
-                '<button type="button" id="rc-goto-orig-invoice" data-src-url="' + escRc(rcSrcUrl) + '" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:8px;border:1.8px solid ' + (isLight ? '#b45309' : '#fbbf24') + ';background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,0.35);"><span>📄</span><span>الذهاب إلى الأصل (' + escRc(rcSrcLbl || 'المستند') + ')</span></button>' +
+                '<button type="button" id="rc-goto-orig-invoice" data-src-url="' + escRc(rcSrcUrl) + '" data-pa-idx="' + escRc(rcPaIdx) + '" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:8px;border:1.8px solid ' + (isLight ? '#b45309' : '#fbbf24') + ';background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,0.35);"><span>📄</span><span>الذهاب إلى الأصل (' + escRc(rcSrcLbl || 'المستند') + ')</span></button>' +
             '</div>'
         ) : ((rcInvNo && rcInvNo !== '---') ? (
             '<div style="border-top:1px solid ' + divBdr + ';margin:5px 0 6px;padding-top:6px;">' +
@@ -1450,10 +1451,23 @@
             origInvBtn.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();
                 const directUrl = origInvBtn.getAttribute('data-src-url') || '';
+                const paIdxStr = origInvBtn.getAttribute('data-pa-idx') || '';
                 const invNo = origInvBtn.getAttribute('data-inv') || '';
                 const mode = origInvBtn.getAttribute('data-mode') || 'purchases';
                 hideRcMenu();
                 if (directUrl) {
+                    try {
+                        const rObj = (paIdxStr !== '' && typeof filteredData !== 'undefined' && Array.isArray(filteredData)) ? filteredData[parseInt(paIdxStr, 10)] : null;
+                        if (rObj) {
+                            const docRef = String(rObj.invoiceNo || rObj.voucherNo || rObj.id || '').trim();
+                            sessionStorage.setItem('_edit_voucher_data', JSON.stringify(rObj));
+                            if (rObj._metaKey === 'erp_purchase_invoices_v1' && docRef && !localStorage.getItem('erp_pur_' + docRef)) {
+                                localStorage.setItem('erp_pur_' + docRef, JSON.stringify(rObj));
+                            } else if (rObj._metaKey === 'erp_sales_invoices_v1' && docRef && !localStorage.getItem('erp_inv_' + docRef)) {
+                                localStorage.setItem('erp_inv_' + docRef, JSON.stringify(rObj));
+                            }
+                        }
+                    } catch (_) {}
                     window.location.href = directUrl;
                 } else if (invNo) {
                     const targetUrl = (mode === 'sales' ? 'direct-sales.php' : 'purchase.php') + '?id=' + encodeURIComponent(invNo);

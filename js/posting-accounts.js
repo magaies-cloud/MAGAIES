@@ -750,9 +750,10 @@ function renderMasterTable() {
         const dueDate = item.dueDate ? new Date(item.dueDate).toLocaleDateString('en-GB') : '-';
         const pMethod = paymentMethodMap[item.paymentMethod] || item.paymentMethod || 'نقدي';
 
-        const checkHtml = currentStatus === 'unposted' 
-            ? `<input type="checkbox" class="row-checkbox" value="${index}" onchange="onRowCheck(event)" onclick="event.stopPropagation()">` 
-            : `<button type="button" class="royal-calm-btn" onclick="event.stopPropagation(); unpostSingleRow(${index});" title="إلغاء الترحيل وإرجاع المعاملة للمعلق (للمدير)" style="padding:3px 8px;font-size:0.74rem;height:26px;white-space:nowrap;">إلغاء الترحيل</button>`;
+        const checkHtml = `<input type="checkbox" class="row-checkbox" value="${index}" onchange="onRowCheck(event)" onclick="event.stopPropagation()">`;
+        const actionBtnHtml = currentStatus === 'unposted'
+            ? `<button type="button" class="royal-calm-btn royal-calm-save" onclick="event.stopPropagation(); postSingleRow(${index});" title="ترحيل واعتماد هذه العملية" style="height:30px !important;min-height:30px !important;padding:0 14px !important;font-size:0.8rem !important;white-space:nowrap !important;">ترحيل</button>`
+            : `<button type="button" class="royal-calm-btn" onclick="event.stopPropagation(); unpostSingleRow(${index});" title="إلغاء الترحيل وإرجاع العملية إلى المعلق (للمدير)" style="height:30px !important;min-height:30px !important;padding:0 11px !important;font-size:0.78rem !important;white-space:nowrap !important;">إلغاء الترحيل</button>`;
 
         // Determine item data for expanded view
         let itemName = '-';
@@ -800,19 +801,20 @@ function renderMasterTable() {
         }
 
         const _refClean = String(ref || '').replace(/^#/, '').trim();
-        let _srcUrl = (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.resolveSourceDrillUrl === 'function') ? window.ElsajanaAccountingBrain.resolveSourceDrillUrl(item) : '';
-        if (!_srcUrl) {
-            if (item._metaKey === 'erp_purchase_invoices_v1') _srcUrl = 'purchase.php?edit=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_sales_invoices_v1') _srcUrl = 'direct-sales.php?edit=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_single_payments_v1' || item._metaKey === 'erp_single_receipts_v1') _srcUrl = 'single-cash-payment.php?voucher=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_payments_v1' || item._metaKey === 'erp_receipts_v1') _srcUrl = 'multi-cash-payment.php?voucher=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_journal_vouchers_v1') _srcUrl = 'journal-vouchers.php?edit=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_purchase_returns_v1') _srcUrl = 'purchase-return.php?edit=' + encodeURIComponent(_refClean);
-            else if (item._metaKey === 'erp_sales_returns_v1') _srcUrl = 'sales-return.php?edit=' + encodeURIComponent(_refClean);
-        }
+        let _srcUrl = '';
+        if (item._metaKey === 'erp_purchase_invoices_v1') _srcUrl = 'purchase.php?id=' + encodeURIComponent(_refClean);
+        else if (item._metaKey === 'erp_sales_invoices_v1') _srcUrl = 'direct-sales.php?id=' + encodeURIComponent(_refClean);
+        else if (item._metaKey === 'erp_single_payments_v1') _srcUrl = 'single-cash-payment.php?id=' + encodeURIComponent(_refClean) + '&type=payment';
+        else if (item._metaKey === 'erp_single_receipts_v1') _srcUrl = 'single-cash-payment.php?id=' + encodeURIComponent(_refClean) + '&type=receipt';
+        else if (item._metaKey === 'erp_payments_v1') _srcUrl = 'multi-cash-payment.php?id=' + encodeURIComponent(_refClean) + '&type=payment';
+        else if (item._metaKey === 'erp_receipts_v1') _srcUrl = 'multi-cash-payment.php?id=' + encodeURIComponent(_refClean) + '&type=receipt';
+        else if (item._metaKey === 'erp_journal_vouchers_v1') _srcUrl = 'journal-voucher.php?id=' + encodeURIComponent(_refClean);
+        else if (item._metaKey === 'erp_purchase_returns_v1') _srcUrl = 'purchase-return.php?id=' + encodeURIComponent(_refClean);
+        else if (item._metaKey === 'erp_sales_returns_v1') _srcUrl = 'sales-return.php?id=' + encodeURIComponent(_refClean);
+        else if (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.resolveSourceDrillUrl === 'function') _srcUrl = window.ElsajanaAccountingBrain.resolveSourceDrillUrl(item);
         const _escAttr = (s) => String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         html += `
-            <tr class="main-row" id="row-${index}" onclick="selectRow(${index})" data-rc-account-id="${_escAttr(customerId || customer)}" data-rc-account-name="${_escAttr(customer)}" data-rc-source-url="${_escAttr(_srcUrl)}" data-rc-source-label="${_escAttr((item._typeLabel || 'المستند') + ' #' + _refClean)}">
+            <tr class="main-row" id="row-${index}" onclick="selectRow(${index})" data-pa-row-idx="${index}" data-rc-account-id="${_escAttr(customerId || customer)}" data-rc-account-name="${_escAttr(customer)}" data-rc-source-url="${_escAttr(_srcUrl)}" data-rc-source-label="${_escAttr((item._typeLabel || 'المستند') + ' #' + _refClean)}">
                 <td style="text-align: center;">${checkHtml}</td>
                 <td><span class="type-badge ${item._typeClass}">${item._typeLabel}</span></td>
                 <td class="date-col">${dateStr}</td>
@@ -824,11 +826,12 @@ function renderMasterTable() {
                 <td class="date-col">${dueDate}</td>
                 <td style="font-size: 0.85rem; color:#cbd5e1;">${pMethod}</td>
                 <td class="amount-col" style="text-align:left;">${fmtCurrency(amt)}</td>
+                <td style="text-align:center; padding:4px 8px;">${actionBtnHtml}</td>
             </tr>
         `;
     });
     if (filteredData.length > paVirtualRenderLimit) {
-        html += `<tr><td colspan="11" style="text-align:center;padding:10px;"><button type="button" class="pa-dna-btn pa-dna-save" onclick="window.loadMorePaVirtualRows()">⚡ عرض المزيد (${paVirtualRenderLimit} من ${filteredData.length} سجل — محرك 100K الفوري)</button></td></tr>`;
+        html += `<tr><td colspan="12" style="text-align:center;padding:10px;"><button type="button" class="pa-dna-btn pa-dna-save" onclick="window.loadMorePaVirtualRows()">⚡ عرض المزيد (${paVirtualRenderLimit} من ${filteredData.length} سجل — محرك 100K الفوري)</button></td></tr>`;
     }
 
     tbody.innerHTML = html;

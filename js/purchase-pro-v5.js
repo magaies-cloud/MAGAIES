@@ -547,7 +547,7 @@ function initPurchaseApp() {
 
     // Deep Drill-down: Check if URL has ?id= or ?action=
     const urlParams = new URLSearchParams(window.location.search);
-    const invoiceId = urlParams.get('id');
+    const invoiceId = urlParams.get('id') || urlParams.get('edit') || urlParams.get('inv');
     const actionParam = urlParams.get('action');
     if (invoiceId) {
         if (typeof openPurchaseEditor === 'function') {
