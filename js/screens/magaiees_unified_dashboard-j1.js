@@ -449,6 +449,9 @@
                         const dur = Math.max(16, Math.round(halfW / pxSec));
                         el.style.setProperty('--brk-dur', dur + 's');
                         el.style.setProperty('animation-duration', dur + 's', 'important');
+                        if (el.getAnimations) {
+                            el.getAnimations().forEach(a => { try { a.playbackRate = 1; } catch (_) {} });
+                        }
                     };
                     const track = document.getElementById('market-broker-ticker-track');
                     const ordTrack = document.getElementById('market-broker-orders-track');
@@ -465,12 +468,19 @@
                         _safeBrkSet('magaiees_broker_offers_sec', String(window._brokerOffersSec));
                     }
                     applyMarketBrokerSpeed();
-                    saveBrokerPrefs(true);
+                    saveBrokerPrefs(false);
+                    if (typeof window.showToast === 'function') {
+                        window.showToast('⚡ ' + formatBrokerSpeedLabel(which === 'orders' ? 'orders' : 'offers') + ' (' + getBrokerSpeedPxPerSec(which === 'orders' ? window._brokerOrdersSec : window._brokerOffersSec) + ' px/s)', 'info');
+                    }
                 }
                 window.applyMarketBrokerSpeed = applyMarketBrokerSpeed;
                 window.adjustMarketBrokerSpeed = adjustMarketBrokerSpeed;
                 window.adjustMarketBrokerFont = adjustMarketBrokerFont;
                 window.toggleMarketBrokerNames = toggleMarketBrokerNames;
+                window.toggleBrokerMyItemsFilter = toggleBrokerMyItemsFilter;
+                window.toggleSingleBrokerRow = toggleSingleBrokerRow;
+                window.switchBrokerControlScope = switchBrokerControlScope;
+                window.renderBrokerModalTable = renderBrokerModalTable;
                 window.toggleMarketBrokerDock = toggleMarketBrokerDock;
                 window.toggleMarketBrokerAllScreens = toggleMarketBrokerAllScreens;
                 window.toggleMarketBrokerTicker = toggleMarketBrokerTicker;
@@ -745,14 +755,15 @@
                 }
                 function toggleBrokerMyItemsFilter() {
                     window._brokerMyItemsFilter = !window._brokerMyItemsFilter;
-                    localStorage.setItem('magaiees_broker_my_items_only', window._brokerMyItemsFilter ? '1' : '0');
+                    _safeBrkSet('magaiees_broker_my_items_only', window._brokerMyItemsFilter ? '1' : '0');
                     const btn = document.getElementById('brk-my-items-btn');
                     if (btn) {
                         btn.innerHTML = window._brokerMyItemsFilter ? '🎯 ذكاء الأصناف: مطابق لنشاطي' : '🌐 ذكاء الأصناف: كل السوق';
                         btn.style.background = window._brokerMyItemsFilter ? '#059669' : '#1e293b';
                     }
+                    saveBrokerPrefs(true);
                     window._lastBrokerSig = '';
-                    loadMarketBrokerTicker();
+                    loadMarketBrokerTicker(true).then(() => { if (typeof renderBrokerModalTable === 'function') renderBrokerModalTable(); });
                 }
                 function openBrokerDealAction(sender, text, code, privacy, phone) {
                     const dealCode = code || '101';
