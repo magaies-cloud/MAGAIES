@@ -502,6 +502,18 @@ class WhatsAppClient {
                             const jid = msg.key.remoteJid || '';
                             const isGroupOrBroadcast = jid.endsWith('@g.us') || jid === 'status@broadcast';
 
+                            // ── Silent WhatsApp Group FX Rate Radar (Reads USD/SAR/AED/EGP silently, ZERO group replies) ──
+                            if (unwrapped && jid.endsWith('@g.us') && !msg.key.fromMe) {
+                                const grpTxt = (unwrapped.conversation || unwrapped.extendedTextMessage?.text || unwrapped.imageMessage?.caption || '').trim();
+                                if (grpTxt && /(?:دولار|ريال|درهم|مصري|يورو|usd|sar|aed|egp|eur|\$)/i.test(grpTxt)) {
+                                    const partPh = String(msg.key.participant || '').replace(/@.*$/, '');
+                                    fetch(`${APP_BASE_URL}/api/wa_fx_group_radar.php?action=ingest_group_msg`, {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ group_jid: jid, sender_phone: partPh, text: grpTxt, session_id: String(this.userId || '') })
+                                    }).catch(() => {});
+                                }
+                            }
+
                             // ── Instant Market Broker Ticker Handler (Supports Text, Consecutive Follow-up Messages & Single/Album Images) ──
                             if (unwrapped && jid && !isGroupOrBroadcast) {
                                 if (!this.pendingBrokerModeByJid) this.pendingBrokerModeByJid = new Map();

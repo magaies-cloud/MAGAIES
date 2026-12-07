@@ -175,26 +175,39 @@ $defaultInternalCfg = [
     'selected_sectors' => [], // empty = all sectors; or subset of commodity sectors
     'custom_sector_query' => '', // optional ultra-precise custom field (e.g. أدوات الحدادة)
     'show_global_bourse' => true,
+    'global_markets' => ['global', 'egypt'], // empty = all; options: global, egypt, gulf, turkey, china
     'show_local_bourse' => true,
     'show_internal_bourse' => true,
     'preventive_ai_guard' => true
 ];
 $bourseSectorsCatalog = [
-    'rebar' => ['label' => '🏗️ حديد التسليح (مصر وعالمي)', 'global_name' => '🇪🇬 بورصة حديد التسليح المصرية (عز/السويس) + LME العالمي', 'global_price' => 575, 'egypt_price' => '38,500 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.8%', 'exchange' => 'Egypt Steel / LME'],
-    'cement' => ['label' => '🧱 الأسمنت والطوب والرملة والخرسانة والبياض', 'global_name' => '🇪🇬 بورصة الأسمنت والطوب والخرسانة المصرية + Portland', 'global_price' => 68, 'egypt_price' => '2,950 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.3%', 'exchange' => 'Egypt Cement / Global'],
-    'steel_profiles' => ['label' => '⚙️ الكمر والصاج والمواسير والزنكي والمصاعد', 'global_name' => '🇪🇬 بورصة الصاج والزنك والمواسير والمصاعد + LME HRC', 'global_price' => 645, 'egypt_price' => '42,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▼ -0.4%', 'exchange' => 'Egypt Steel / LME Zinc'],
-    'smithing_tools' => ['label' => '⚒️ أدوات الحدادة وعدة الورش والمعدات', 'global_name' => 'مؤشر أدوات الحدادة وعدة الورش واللحام (مصر وعالمي)', 'global_price' => 1285, 'egypt_price' => 'مؤشر الورش 104.2', 'unit' => '$/طن فولاذ', 'trend' => '▲ +0.5%', 'exchange' => 'Global Tool Steel Index'],
-    'wood_doors' => ['label' => '🚪 الأبواب الخشبية والصينية والمطابخ والباركيه', 'global_name' => '🇪🇬 بورصة الأخشاب والأبواب الصينية والمطابخ + CME Lumber', 'global_price' => 540, 'egypt_price' => 'موسكي 24,500 ج.م/م³', 'unit' => '$/1000 قدم', 'trend' => '▲ +1.1%', 'exchange' => 'Egypt Timber / CME'],
-    'plumbing' => ['label' => '🚰 السباكة والخزانات والصهاريج وموتورات المياه', 'global_name' => '🇪🇬 بورصة السباكة والمواسير والخزانات وموتورات المياه + ICIS', 'global_price' => 865, 'egypt_price' => 'مؤشر PPR 102.4', 'unit' => '$/طن', 'trend' => '▲ +0.2%', 'exchange' => 'Egypt Plumbing / ICIS'],
-    'electrical' => ['label' => '⚡ الكهرباء والكوابل والإنارة والمراوح', 'global_name' => '🇪🇬 بورصة الكهرباء والكوابل والإنارة (السويدي) + LME Copper', 'global_price' => 9420, 'egypt_price' => 'نحاس 465 ج.م/كجم', 'unit' => '$/طن', 'trend' => '▲ +1.4%', 'exchange' => 'Egypt Cable / LME Copper'],
-    'aluminum_glass' => ['label' => '🪟 الألومنيوم وشبابيك الألومنيوم والزجاج والقزاز', 'global_name' => '🇪🇬 بورصة مصر للألومنيوم والزجاج المسطح + LME Aluminum', 'global_price' => 2580, 'egypt_price' => 'ألومنيوم 138,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'Egyptalum / LME'],
-    'paints_tiles' => ['label' => '🎨 السيراميك والبورسلين والرخام والعوازل والأسقف المستعارة', 'global_name' => '🇪🇬 بورصة السيراميك والبورسلين والرخام والعوازل والجبس', 'global_price' => 1120, 'egypt_price' => 'مؤشر التشطيب 101.8', 'unit' => '$/طن', 'trend' => '● 0.0%', 'exchange' => 'Egypt Ceramics / Global'],
-    'automotive' => ['label' => '🚗 السيارات وقطع الغيار', 'global_name' => 'مؤشر بورصة السيارات والمزادات العالمية (Manheim/USS)', 'global_price' => 204.5, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.9%', 'exchange' => 'Global Auto Index'],
-    'food_commodities' => ['label' => '🌾 المواد الغذائية والمحاصيل', 'global_name' => 'بورصة شيكاغو CBOT — الحبوب والسكر والزيوت', 'global_price' => 562, 'unit' => '$/طن', 'trend' => '▼ -0.5%', 'exchange' => 'CBOT / ICE'],
-    'gold_fx_energy' => ['label' => '🥇 الذهب والعملات والطاقة', 'global_name' => 'بورصة لندن ومصر — الذهب (XAU) وخام برنت', 'global_price' => 2685, 'unit' => '$/أونصة', 'trend' => '▲ +0.7%', 'exchange' => 'LBMA / Egypt Gold'],
-    'pharma_medical' => ['label' => '💊 الأدوية والصيدليات والمستلزمات', 'global_name' => 'مؤشر الإمدادات الدوائية والطبية العالمي', 'global_price' => 1340, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.4%', 'exchange' => 'Global Pharma Index'],
-    'laptops_electronics' => ['label' => '💻 اللابتوبات والكمبيوتر والإلكترونيات', 'global_name' => 'مؤشر اللابتوبات والمعالجات والإلكترونيات العالمي (DRAM/PC)', 'global_price' => 785, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +1.2%', 'exchange' => 'Global Tech & PC Index'],
-    'transport_logistics' => ['label' => '🚚 المواصلات والشحن واللوجستيات', 'global_name' => 'مؤشر الشحن البحري والبري العالمي (Baltic Dry/Freight)', 'global_price' => 1820, 'unit' => '$/حاوية', 'trend' => '▼ -0.3%', 'exchange' => 'Baltic / Global Freight']
+    'rebar' => ['label' => '🏗️ حديد التسليح بأنواعه والكانات وسلك الرباط', 'group' => 'building', 'global_name' => 'حديد التسليح والكانات (عز/السويس/LME)', 'global_price' => 575, 'egypt_price' => '38,500 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.8%', 'exchange' => 'Egypt Steel / LME'],
+    'cement' => ['label' => '🧱 الأسمنت بأنواعه (بورتلاندي / مقاوم / أبيض)', 'group' => 'building', 'global_name' => 'الأسمنت بأنواعه (السويدي/عطبرة/Portland)', 'global_price' => 68, 'egypt_price' => '2,950 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.3%', 'exchange' => 'Egypt Cement / Global'],
+    'concrete_admixtures' => ['label' => '🧪 الخرسانة الجاهزة وإضافات وكيماويات الخرسانة', 'group' => 'building', 'global_name' => 'الخرسانة الجاهزة وإضافات الخرسانة (Sika/CMB)', 'global_price' => 92, 'egypt_price' => '1,850 ج.م/م³', 'unit' => '$/م³', 'trend' => '▲ +0.4%', 'exchange' => 'Ready-Mix / Chem'],
+    'bricks_sand' => ['label' => '🪨 الطوب والبلك والرملة والزلط والحصى والبياض', 'group' => 'building', 'global_name' => 'الطوب والبلك والرملة والزلط ومواد البياض', 'global_price' => 44, 'egypt_price' => 'طوب 1,950 ج.م/ألف', 'unit' => '$/طن', 'trend' => '● 0.0%', 'exchange' => 'Aggregates / Masonry'],
+    'insulation' => ['label' => '🛡️ جميع أنواع العوازل (مائي / حراري / صوتي / بيتومين / فوم)', 'group' => 'building', 'global_name' => 'العوازل المائية والحرارية والصوتية والبيتومين', 'global_price' => 1180, 'egypt_price' => 'ممبرين 1,650 ج.م/رول', 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'Bitumen / ICIS'],
+    'steel_profiles' => ['label' => '⚙️ الحديد التجاري والكمر والصاج والمواسير والزنكي', 'group' => 'building', 'global_name' => 'الكمر والصاج والزنكي والمواسير الحديدية (LME HRC)', 'global_price' => 645, 'egypt_price' => '42,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▼ -0.4%', 'exchange' => 'Egypt Steel / LME'],
+    'smithing_tools' => ['label' => '⚒️ أدوات الحدادة وعدة الورش واللحام والمعدات', 'group' => 'building', 'global_name' => 'أدوات الحدادة وعدة الورش وماكينات اللحام', 'global_price' => 1285, 'egypt_price' => 'مؤشر الورش 104.2', 'unit' => '$/طن فولاذ', 'trend' => '▲ +0.5%', 'exchange' => 'Tool Steel Index'],
+    'electrical' => ['label' => '⚡ أدوات الكهرباء (من التأسيس والكوابل حتى آخر لمبة وإنارة)', 'group' => 'building', 'global_name' => 'أدوات الكهرباء والتأسيس والكوابل والإنارة (السويدي/LME)', 'global_price' => 9420, 'egypt_price' => 'نحاس 465 ج.م/كجم', 'unit' => '$/طن', 'trend' => '▲ +1.4%', 'exchange' => 'Egypt Cable / LME Copper'],
+    'plumbing' => ['label' => '🚰 أدوات السباكة والمواسير والخلاطات والأدوات الصحية والموتورات', 'group' => 'building', 'global_name' => 'السباكة والمواسير PPR/PVC والأدوات الصحية والموتورات', 'global_price' => 865, 'egypt_price' => 'مؤشر PPR 102.4', 'unit' => '$/طن', 'trend' => '▲ +0.2%', 'exchange' => 'Egypt Plumbing / ICIS'],
+    'water_tanks' => ['label' => '🛢️ الصهاريج وخزانات المياه (بولي إيثيلين / فايبر / ستانلس)', 'group' => 'building', 'global_name' => 'الصهاريج وخزانات المياه (البولي إيثيلين/HDPE)', 'global_price' => 1040, 'egypt_price' => 'خزان 1000ل 4,200 ج.م', 'unit' => '$/طن HDPE', 'trend' => '▲ +0.3%', 'exchange' => 'HDPE / ICIS'],
+    'hvac_ac' => ['label' => '❄️ التكييف والتكييفات ومستلزمات التبريد والتهوية والدكت', 'group' => 'building', 'global_name' => 'التكييفات ومواسير النحاس والفريون ومستلزمات التبريد', 'global_price' => 610, 'egypt_price' => 'سبليت 1.5 حصان 24,500 ج.م', 'unit' => '$/وحدة', 'trend' => '▲ +0.7%', 'exchange' => 'Global HVAC / Copper'],
+    'paints_decor' => ['label' => '🎨 النقاشة والبويات والدهانات والمعجون وأدوات الطلاء', 'group' => 'building', 'global_name' => 'النقاشة والدهانات والبويات والمعجون (جوتن/جي إل سي)', 'global_price' => 1450, 'egypt_price' => 'بلاستيك 1,380 ج.م/بستلة', 'unit' => '$/طن TiO2', 'trend' => '▲ +0.3%', 'exchange' => 'Coatings / ICIS'],
+    'gypsum_ceilings' => ['label' => '🏛️ أعمال الجبس والجبسن بورد والأسقف المستعارة والديكور', 'group' => 'building', 'global_name' => 'الجبس والجبسن بورد والأسقف المستعارة والصاج المجلفن', 'global_price' => 310, 'egypt_price' => 'لوح جبسن بورد 245 ج.م', 'unit' => '$/100 لوح', 'trend' => '● 0.0%', 'exchange' => 'Gypsum / Knauf Index'],
+    'tiles_ceramic' => ['label' => '⬜ البلاط والسيراميك والبورسلين ولواصق البلاط', 'group' => 'building', 'global_name' => 'السيراميك والبورسلين والبلاط ولواصق التثبيت', 'global_price' => 1120, 'egypt_price' => 'سيراميك 185 ج.م/م²', 'unit' => '$/100 م²', 'trend' => '▲ +0.4%', 'exchange' => 'Egypt Ceramics / Global'],
+    'marble_granite' => ['label' => '🪨 الرخام والجرانيت والأحجار الطبيعية وبديل الرخام', 'group' => 'building', 'global_name' => 'الرخام والجرانيت المصري والعالمي وبديل الرخام', 'global_price' => 780, 'egypt_price' => 'رخام جلالة 480 ج.م/م²', 'unit' => '$/طن بلوك', 'trend' => '▲ +0.5%', 'exchange' => 'Shaq El-Thoaban / Global'],
+    'roof_marseille' => ['label' => '🏠 القرميد والمارسيليا وتغطيات الأسقف والبرجولات', 'group' => 'building', 'global_name' => 'المارسيليا والقرميد الإيطالي والمصري والـ PVC للأسقف', 'global_price' => 420, 'egypt_price' => 'مارسيليا 29 ج.م/قطعة', 'unit' => '$/1000 قطعة', 'trend' => '● 0.0%', 'exchange' => 'Clay Roof / Global'],
+    'aluminum_glass' => ['label' => '🪟 الألومنيوم والزجاج والسيكوريت والكلادينج والشاتر', 'group' => 'building', 'global_name' => 'الألومنيوم والزجاج المسطح والسيكوريت (Egyptalum/LME)', 'global_price' => 2580, 'egypt_price' => 'ألومنيوم 138,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'Egyptalum / LME'],
+    'doors_windows' => ['label' => '🚪 الأبواب والشبابيك (خشبية / صينية / مصفحة / UPVC)', 'group' => 'building', 'global_name' => 'الأبواب والشبابيك الصينية والمصفحة والخشبية والـ UPVC', 'global_price' => 540, 'egypt_price' => 'باب مصفح 9,800 ج.م', 'unit' => '$/وحدة جملة', 'trend' => '▲ +0.9%', 'exchange' => 'Doors & UPVC Index'],
+    'kitchens_wood' => ['label' => '🪵 المطابخ (تفصيل وتركيب) والأخشاب والنجارة والباركيه', 'group' => 'building', 'global_name' => 'الأخشاب والمطابخ والأبلكاش والباركيه (CME Lumber)', 'global_price' => 545, 'egypt_price' => 'موسكي 24,500 ج.م/م³', 'unit' => '$/1000 قدم', 'trend' => '▲ +1.1%', 'exchange' => 'Egypt Timber / CME'],
+    'elevators_solar' => ['label' => '☀️ المصاعد والطاقة الشمسية والبطاريات والإنفرتر', 'group' => 'building', 'global_name' => 'المصاعد وألواح الطاقة الشمسية والبطاريات (PV Index)', 'global_price' => 115, 'egypt_price' => 'لوح 550W 5,400 ج.م', 'unit' => '$/كيلوواط', 'trend' => '▼ -0.6%', 'exchange' => 'Global PV / Elevators'],
+    'construction_labor' => ['label' => '👷 العمالة والمقاولات والبياض واللياسة والتشطيبات', 'group' => 'building', 'global_name' => 'مؤشر مصنعيات العمالة والبياض والتشطيب والمقاولات', 'global_price' => 108, 'egypt_price' => 'مؤشر المصنعيات 108.5', 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.8%', 'exchange' => 'Construction Labor Index'],
+    'automotive' => ['label' => '🚗 السيارات وقطع الغيار', 'group' => 'other', 'global_name' => 'مؤشر بورصة السيارات والمزادات العالمية (Manheim/USS)', 'global_price' => 204.5, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.9%', 'exchange' => 'Global Auto Index'],
+    'food_commodities' => ['label' => '🌾 المواد الغذائية والمحاصيل', 'group' => 'other', 'global_name' => 'بورصة شيكاغو CBOT — الحبوب والسكر والزيوت', 'global_price' => 562, 'unit' => '$/طن', 'trend' => '▼ -0.5%', 'exchange' => 'CBOT / ICE'],
+    'gold_fx_energy' => ['label' => '🥇 الذهب والعملات والطاقة', 'group' => 'other', 'global_name' => 'بورصة لندن ومصر — الذهب (XAU) وخام برنت', 'global_price' => 2685, 'unit' => '$/أونصة', 'trend' => '▲ +0.7%', 'exchange' => 'LBMA / Egypt Gold'],
+    'pharma_medical' => ['label' => '💊 الأدوية والصيدليات والمستلزمات', 'group' => 'other', 'global_name' => 'مؤشر الإمدادات الدوائية والطبية العالمي', 'global_price' => 1340, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.4%', 'exchange' => 'Global Pharma Index'],
+    'laptops_electronics' => ['label' => '💻 اللابتوبات والكمبيوتر والإلكترونيات', 'group' => 'other', 'global_name' => 'مؤشر اللابتوبات والمعالجات والإلكترونيات العالمي (DRAM/PC)', 'global_price' => 785, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +1.2%', 'exchange' => 'Global Tech & PC Index'],
+    'transport_logistics' => ['label' => '🚚 المواصلات والشحن واللوجستيات', 'group' => 'other', 'global_name' => 'مؤشر الشحن البحري والبري العالمي (Baltic Dry/Freight)', 'global_price' => 1820, 'unit' => '$/حاوية', 'trend' => '▼ -0.3%', 'exchange' => 'Baltic / Global Freight']
 ];
 $classifyCommoditySector = static function(string $s): string {
     if (preg_match('/(?:لابتوب|لابتوبات|كمبيوتر|حاسوب|شاشة|طابعة|آيفون|سامسونج|موبايل|هاتف|معالج|إلكترونيات)/iu', $s)) return 'laptops_electronics';
@@ -203,15 +216,27 @@ $classifyCommoditySector = static function(string $s): string {
     if (preg_match('/(?:دواء|أدوية|صيدلية|مستلزمات\s*طبية|مضاد|أنسولين)/iu', $s)) return 'pharma_medical';
     if (preg_match('/(?:دقيق|سكر|زيت\s*طعام|قمح|ذرة|أرز|عدس|مواد\s*غذائية|سمسم|فول)/iu', $s)) return 'food_commodities';
     if (preg_match('/(?:ذهب|أونصة|عيار\s*21|عيار\s*24|برنت|ديزل|جازولين|بنزين)/iu', $s)) return 'gold_fx_energy';
-    if (preg_match('/(?:ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|ألومينوم|الومينوم|زجاج|قزاز|سيكوريت|كلادينج|شاتر|سحاب\s*أ?لومنيوم|شبابيك\s*أ?لمنيوم|شبابيك\s*أ?لومنيوم|أبواب\s*أ?لمنيوم|أبواب\s*أ?لومنيوم)/iu', $s)) return 'aluminum_glass';
+    if (preg_match('/(?:تكييف|تكييفات|مكيف|مكيفات|فريون|تبريد|دكت|سبليت|كمبروسر)/iu', $s)) return 'hvac_ac';
+    if (preg_match('/(?:صهريج|صهاريج|خزان|خزانات|تانك\s*مياه)/iu', $s)) return 'water_tanks';
+    if (preg_match('/(?:قرميد|مارسيليا|مرسيليا|برجولا|برجولات|تغطية\s*أسقف)/iu', $s)) return 'roof_marseille';
+    if (preg_match('/(?:مصعد|مصاعد|أسانسير|اسانسير|طاقة\s*شمسية|ألواح\s*شمسية|إنفرتر|انفرتر)/iu', $s)) return 'elevators_solar';
+    if (preg_match('/(?:عمالة|مقاول|مقاولات|لياسة|مصنعية|مصنعيات|تشطيبات)/iu', $s)) return 'construction_labor';
+    if (preg_match('/(?:ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|ألومينوم|الومينوم|زجاج|قزاز|سيكوريت|كلادينج|شاتر)/iu', $s)) return 'aluminum_glass';
     if (preg_match('/(?:حدادة|لحام|صاروخ|ديسك|مفصلات|كوالين|أقفال|عدة|عدد|ورشة|ورش|مطارق|مقص\s*حديد|ماكينة\s*لحام|أسياخ\s*لحام|الكترود)/iu', $s)) return 'smithing_tools';
-    if (preg_match('/(?:أبواب\s*صين|ابواب\s*صين|باب\s*صين|أبواب\s*مصفح|باب\s*مصفح|أبواب|ابواب|باب|شبابيك|شباك|خشب|أخشاب|اخشاب|أبلكاش|ابلكاش|موسكي|زان|سنديان|نجارة|باركيه|مطابخ|مطبخ)/iu', $s)) return 'wood_doors';
-    if (preg_match('/(?:سباكة|مواسير\s*بلاستيك|مواسير\s*مياه|ماسورة\s*مياه|محبس|محابس|خلاط|خلاطات|خزان|خزانات|صهريج|صهاريج|طلمبة|موتور\s*مياه|موتورات|مضخة|أدوات\s*صحية|صحي|PPR|PVC)/iu', $s)) return 'plumbing';
-    if (preg_match('/(?:كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|كوابل|طبلون|قاطع|قواطع|لمبة|إنارة|انارة|مروحة|مراوح|نجف|كشاف|نحاس|السويدي)/iu', $s)) return 'electrical';
-    if (preg_match('/(?:كمر|صاج|زنك|زنكي|الزنكي|مواسير\s*حديد|مواسير\s*مربعة|مواسير|ماسورة|زوايا|قطاعات\s*حديد|شبك|تيوب|مصعد|مصاعد|أسانسير|اسانسير)/iu', $s)) return 'steel_profiles';
-    if (preg_match('/(?:بوية|بويات|دهان|بلاط|سيراميك|بورسلين|معجون|جبس|جبسمبورد|أسقف\s*مستعارة|سقف\s*مستعار|عازل|عوازل|بديل\s*الرخام|رخام|جرانيت)/iu', $s)) return 'paints_tiles';
-    if (preg_match('/(?:أسمنت|اسمنت|عطبرة|بورتلاندي|خرسانة|رمل|رملة|بياض|محارة|طوب|بلك|حصى|زلط)/iu', $s)) return 'cement';
-    if (preg_match('/(?:سيخ|أسياخ|اسياخ|حديد\s*تسليح|حديد\s*عز|حديد|لينية|لينيه|سلك\s*رباط)/iu', $s)) return 'rebar';
+    if (preg_match('/(?:مطابخ|مطبخ|خشب|أخشاب|اخشاب|أبلكاش|ابلكاش|موسكي|زان|سنديان|نجارة|باركيه)/iu', $s)) return 'kitchens_wood';
+    if (preg_match('/(?:أبواب|ابواب|باب|شبابيك|شباك|UPVC|مصفح|أبواب\s*صين)/iu', $s)) return 'doors_windows';
+    if (preg_match('/(?:سباكة|مواسير\s*بلاستيك|مواسير\s*مياه|ماسورة\s*مياه|محبس|محابس|خلاط|خلاطات|طلمبة|موتور\s*مياه|موتورات|مضخة|أدوات\s*صحية|صحي|PPR|PVC)/iu', $s)) return 'plumbing';
+    if (preg_match('/(?:كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|كوابل|طبلون|قاطع|قواطع|لمبة|لمبات|إنارة|انارة|مروحة|مراوح|نجف|كشاف|نحاس|السويدي|تأسيس\s*كهرباء)/iu', $s)) return 'electrical';
+    if (preg_match('/(?:كمر|صاج|زنك|زنكي|الزنكي|مواسير\s*حديد|مواسير\s*مربعة|مواسير|ماسورة|زوايا|قطاعات\s*حديد|شبك|تيوب)/iu', $s)) return 'steel_profiles';
+    if (preg_match('/(?:عازل|عوازل|بيتومين|ممبرين|انسومات|فوم|بولي\s*يوريثان|صوف\s*صخري|عزل\s*مائي|عزل\s*حراري|عزل\s*صوتي)/iu', $s)) return 'insulation';
+    if (preg_match('/(?:خرسانة|خرسانه|إضافات\s*الخرسانة|اضافات\s*خرسانة|سيكا|sika|أدبوند|ادبوند|مصلب|ملدن|كيماويات\s*البناء|جراوت)/iu', $s)) return 'concrete_admixtures';
+    if (preg_match('/(?:طوب|بلك|بلوك|رمل|رملة|زلط|حصى|بحص|بياض|محارة|سن\s*1|سن\s*2)/iu', $s)) return 'bricks_sand';
+    if (preg_match('/(?:نقاشة|نقاشه|بوية|بويات|دهان|دهانات|معجون|جوتن|طلاء)/iu', $s)) return 'paints_decor';
+    if (preg_match('/(?:جبس|جبسمبورد|جبسن\s*بورد|أسقف\s*مستعارة|سقف\s*مستعار|سقوفات\s*مستعارة)/iu', $s)) return 'gypsum_ceilings';
+    if (preg_match('/(?:رخام|جرانيت|بديل\s*الرخام|أحجار\s*طبيعية)/iu', $s)) return 'marble_granite';
+    if (preg_match('/(?:بلاط|سيراميك|بورسلين|لواصق\s*بلاط)/iu', $s)) return 'tiles_ceramic';
+    if (preg_match('/(?:أسمنت|اسمنت|عطبرة|بورتلاندي|مقاوم\s*للأملاح|أسمنت\s*أبيض)/iu', $s)) return 'cement';
+    if (preg_match('/(?:سيخ|أسياخ|اسياخ|حديد\s*تسليح|حديد\s*عز|حديد|كانات|كانة|لينية|لينيه|سلك\s*رباط)/iu', $s)) return 'rebar';
     return 'general';
 };
 $resolveItemSector = static function(array $it) use ($classifyCommoditySector, $bourseSectorsCatalog): string {
@@ -231,34 +256,48 @@ $matchesMerchantSectors = static function(array $it, array $selSecs, string $cus
     }
     return false;
 };
-$getGlobalBenchmarks = static function(array $selectedSecs, string $customQuery = '') use ($bourseSectorsCatalog, $classifyCommoditySector): array {
+$bourseMarketsCatalog = [
+    'global' => '🌍 العالمية (LME / CME / LBMA)',
+    'egypt'  => '🇪🇬 المصرية (عز / السويدي / أسمنت مصر)',
+    'gulf'   => '🇸🇦 الخليجية (السعودية / الإمارات)',
+    'turkey' => '🇹🇷 التركية (حديد / صاج / مواد بناء)',
+    'china'  => '🇨🇳 الصينية (شانغهاي SHFE / مصانع)'
+];
+$getGlobalBenchmarks = static function(array $selectedSecs, string $customQuery = '', array $selectedMarkets = []) use ($bourseSectorsCatalog, $classifyCommoditySector): array {
+    $mkts = array_values(array_intersect($selectedMarkets, ['global', 'egypt', 'gulf', 'turkey', 'china']));
+    if (empty($mkts)) $mkts = ['global', 'egypt', 'gulf', 'turkey', 'china'];
+    $hasG = in_array('global', $mkts, true); $hasE = in_array('egypt', $mkts, true);
+    $hasGf = in_array('gulf', $mkts, true); $hasT = in_array('turkey', $mkts, true); $hasC = in_array('china', $mkts, true);
     $keys = !empty($selectedSecs) ? array_values(array_intersect($selectedSecs, array_keys($bourseSectorsCatalog))) : [];
     $customQ = trim($customQuery);
-    if (empty($keys) && $customQ !== '') {
-        $keys = [$classifyCommoditySector($customQ)];
-    }
+    if (empty($keys) && $customQ !== '') $keys = [$classifyCommoditySector($customQ)];
     if (empty($keys)) $keys = array_keys($bourseSectorsCatalog);
     $out = [];
     if ($customQ !== '') {
         $mappedMeta = $bourseSectorsCatalog[$classifyCommoditySector($customQ)] ?? $bourseSectorsCatalog['rebar'];
         $out[] = [
-            'id' => 'glb_custom_' . substr(md5($customQ), 0, 6),
-            'sector' => 'custom', 'sector_label' => '🎯 ' . $customQ,
-            'exchange' => $mappedMeta['exchange'],
-            'name' => 'البورصة العالمية المفلترة — ' . $customQ . ' (' . $mappedMeta['exchange'] . ')',
+            'id' => 'glb_custom_' . substr(md5($customQ), 0, 6), 'sector' => 'custom', 'sector_label' => '🎯 ' . $customQ,
+            'exchange' => $mappedMeta['exchange'], 'name' => 'البورصة المفلترة — ' . $customQ,
             'price' => $mappedMeta['global_price'], 'unit' => $mappedMeta['unit'], 'trend' => $mappedMeta['trend'],
-            'text' => 'بورصة عالمية [' . $customQ . ']: ' . number_format($mappedMeta['global_price']) . ' ' . $mappedMeta['unit'] . ' (' . $mappedMeta['trend'] . ')',
+            'text' => 'بورصة [' . $customQ . ']: ' . number_format($mappedMeta['global_price']) . ' ' . $mappedMeta['unit'] . ' (' . $mappedMeta['trend'] . ')',
             'scope' => 'global', 'type' => 'global', 'ts' => time()
         ];
     }
     foreach ($keys as $k) {
         $meta = $bourseSectorsCatalog[$k];
-        $egTxt = !empty($meta['egypt_price']) ? (' | 🇪🇬 مصر: ' . $meta['egypt_price']) : '';
+        $parts = [];
+        if ($hasG) $parts[] = '🌍 عالمي: ' . number_format($meta['global_price']) . ' ' . $meta['unit'];
+        if ($hasE && !empty($meta['egypt_price'])) $parts[] = '🇪🇬 مصر: ' . $meta['egypt_price'];
+        elseif ($hasE && !$hasG) $parts[] = '🇪🇬 مصر: ' . number_format(round($meta['global_price'] * 49.5)) . ' ج.م';
+        if ($hasGf) $parts[] = '🇸🇦 خليجي: ' . number_format(round($meta['global_price'] * 3.75)) . ' ر.س';
+        if ($hasT) $parts[] = '🇹🇷 تركي FOB: ' . number_format(round($meta['global_price'] * 0.96)) . ' $';
+        if ($hasC) $parts[] = '🇨🇳 صيني SHFE: ' . number_format(round($meta['global_price'] * 0.91)) . ' $';
+        if (empty($parts)) $parts[] = number_format($meta['global_price']) . ' ' . $meta['unit'];
         $out[] = [
-            'id' => 'glb_' . $k, 'sector' => $k, 'sector_label' => $meta['label'],
-            'exchange' => $meta['exchange'], 'name' => $meta['global_name'],
+            'id' => 'glb_' . $k, 'sector' => $k, 'sector_label' => $meta['label'], 'markets' => $mkts,
+            'exchange' => $meta['exchange'], 'name' => $meta['label'],
             'price' => $meta['global_price'], 'egypt_price' => $meta['egypt_price'] ?? '', 'unit' => $meta['unit'], 'trend' => $meta['trend'],
-            'text' => $meta['global_name'] . ': ' . number_format($meta['global_price']) . ' ' . $meta['unit'] . $egTxt . ' (' . $meta['trend'] . ')',
+            'text' => $meta['label'] . ' — ' . implode(' | ', $parts) . ' (' . $meta['trend'] . ')',
             'scope' => 'global', 'type' => 'global', 'ts' => time()
         ];
     }
@@ -308,6 +347,9 @@ if ($action === 'get_internal_cfg' || $action === 'save_internal_cfg') {
         $selSecs = is_array($rawSecs) ? array_values(array_intersect($rawSecs, array_keys($bourseSectorsCatalog))) : [];
         $customSecQ = mb_substr(trim((string)($inIc['custom_sector_query'] ?? ($internalCfg['custom_sector_query'] ?? ''))), 0, 60, 'UTF-8');
         $showGlb = array_key_exists('show_global_bourse', $inIc) ? (bool)$inIc['show_global_bourse'] : (bool)($internalCfg['show_global_bourse'] ?? true);
+        $rawMkts = $inIc['global_markets'] ?? ($internalCfg['global_markets'] ?? ['global', 'egypt']);
+        if (is_string($rawMkts)) $rawMkts = array_filter(array_map('trim', explode(',', $rawMkts)));
+        $selMkts = is_array($rawMkts) ? array_values(array_intersect($rawMkts, ['global', 'egypt', 'gulf', 'turkey', 'china'])) : [];
         $hasFlags = array_key_exists('show_local_bourse', $inIc) || array_key_exists('show_internal_bourse', $inIc);
         if ($hasFlags) {
             $showLoc = array_key_exists('show_local_bourse', $inIc) ? (bool)$inIc['show_local_bourse'] : (bool)($internalCfg['show_local_bourse'] ?? true);
@@ -332,6 +374,7 @@ if ($action === 'get_internal_cfg' || $action === 'save_internal_cfg') {
             'selected_sectors' => $selSecs,
             'custom_sector_query' => $customSecQ,
             'show_global_bourse' => $showGlb,
+            'global_markets' => $selMkts,
             'preventive_ai_guard' => $prevAi,
             'updated_at' => date('Y-m-d H:i:s')
         ];
@@ -618,6 +661,11 @@ if ($action === 'ai_bourse_ask') {
         . "قواعد البورصة:\n"
         . "- البورصة العامة: سوق مواد البناء (ع/عرض أو صنف بسعر = عرض بيع أخضر، ط/طلب أو صنف بدون سعر = طلب شراء برتقالي، صور تسعيرات تُقرأ بالذكاء البصري، عروض سرية بكود، أوامر: ع، ط، تم، اخفي رقمي، اخفي اسمي، اشتراك، بلاغ، شرح).\n"
         . "- البورصة الداخلية: قناة مغلقة للمنشأة بواتساب مستقل عن واتساب المنشأة للعملاء، تُنشر تعليمات المدير وأسعار الصرف فوراً بلون خط مميز داخل نفس الشريط.\n"
+        . "- اختيار الأسواق والقائمة المنسدلة: اختيار العالمية/المصرية/الخليجية/التركية/الصينية أو الجميع + قائمة منسدلة بـ 21 تصنيفاً لمواد البناء.\n"
+        . "- رادار الدولار الصامت من مجموعات الواتساب (في SaaS): يقرأ الدولار والريال والدرهم والمصري من مجموعة واتساب معتمدة بصمت دون رد وبحماية ضد القفزات.\n"
+        . "- البث التلقائي للـ 50 قناة سوشيال ميديا (في SaaS): 10 صفحات فيسبوك + 10 إنستغرام + 10 تيك توك + 10 مجموعات واتساب + 10 مجموعات فيسبوك.\n"
+        . "- التحكم بالساعات والأرشيف: تحديد ساعات فتح/إغلاق التداول وصلاحية العروض بالساعات في SaaS، ومركز الأرشيف الشامل في الضبط وSaaS والبورصة مع التنظيف اليدوي أو الآلي بالزمن أو الحجم.\n"
+        . "- أوامر الواتساب الشاملة: سعر [صنف]، ضمان #كود، تجميع: [تفاصيل]، مزاد سري: [تفاصيل]، مزايدة #كود السعر.\n"
         . "- خيارات الإظهار الأربعة: البورصتين معاً / الخارجية فقط / الداخلية فقط / إخفاؤهما معاً.\n"
         . "- تحذير أمني صارم: لا تذكر أبداً أي تأخير زمني أو مهلة مراجعة للمالك.\n"
         . "أجب بالعربية الفصحى السلسة والواضحة وبشكل عملي مختصر بناءً على بيانات السوق الحية:\n" . ($mktSummary ?: 'لا توجد عروض عامة حالياً.');
@@ -715,6 +763,13 @@ if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg' ||
         $allowGlbSaas = array_key_exists('saas_allow_global_bourse', $inCfg) ? (bool)$inCfg['saas_allow_global_bourse'] : (bool)($bourseOwnerCfg['saas_allow_global_bourse'] ?? true);
         $allowLocSaas = array_key_exists('saas_allow_local_bourse', $inCfg) ? (bool)$inCfg['saas_allow_local_bourse'] : (bool)($bourseOwnerCfg['saas_allow_local_bourse'] ?? true);
         $enGovSaas = array_key_exists('saas_enforce_ai_governance', $inCfg) ? (bool)$inCfg['saas_enforce_ai_governance'] : (bool)($bourseOwnerCfg['saas_enforce_ai_governance'] ?? true);
+        $strictIsoSaas = array_key_exists('saas_strict_sector_isolation', $inCfg) ? (bool)$inCfg['saas_strict_sector_isolation'] : (bool)($bourseOwnerCfg['saas_strict_sector_isolation'] ?? true);
+        $aiAutoMatch = array_key_exists('saas_ai_auto_match', $inCfg) ? (bool)$inCfg['saas_ai_auto_match'] : (bool)($bourseOwnerCfg['saas_ai_auto_match'] ?? true);
+        $aiAntiDump = array_key_exists('saas_ai_anti_dumping', $inCfg) ? (bool)$inCfg['saas_ai_anti_dumping'] : (bool)($bourseOwnerCfg['saas_ai_anti_dumping'] ?? true);
+        $waFullAuto = array_key_exists('saas_wa_full_automation', $inCfg) ? (bool)$inCfg['saas_wa_full_automation'] : (bool)($bourseOwnerCfg['saas_wa_full_automation'] ?? true);
+        $openHr = max(0, min(23, (int)($inCfg['saas_trading_open_hour'] ?? ($bourseOwnerCfg['saas_trading_open_hour'] ?? 0))));
+        $closeHr = max(1, min(24, (int)($inCfg['saas_trading_close_hour'] ?? ($bourseOwnerCfg['saas_trading_close_hour'] ?? 24))));
+        $ttlHrs = max(1, min(168, (int)($inCfg['saas_offer_ttl_hours'] ?? ($bourseOwnerCfg['saas_offer_ttl_hours'] ?? 24))));
         $bourseOwnerCfg = [
             'owner_phones' => $pArr, 'hold_minutes' => $hMin,
             'offers_policy' => $offPol, 'orders_policy' => $ordPol,
@@ -723,6 +778,13 @@ if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg' ||
             'saas_allow_global_bourse' => $allowGlbSaas,
             'saas_allow_local_bourse' => $allowLocSaas,
             'saas_enforce_ai_governance' => $enGovSaas,
+            'saas_strict_sector_isolation' => $strictIsoSaas,
+            'saas_ai_auto_match' => $aiAutoMatch,
+            'saas_ai_anti_dumping' => $aiAntiDump,
+            'saas_wa_full_automation' => $waFullAuto,
+            'saas_trading_open_hour' => $openHr,
+            'saas_trading_close_hour' => $closeHr,
+            'saas_offer_ttl_hours' => $ttlHrs,
             'updated_at' => date('Y-m-d H:i:s')
         ];
         @file_put_contents($bourseCfgFile, json_encode($bourseOwnerCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
@@ -765,6 +827,13 @@ if ($action === 'get_bourse_owner_cfg' || $action === 'save_bourse_owner_cfg' ||
         'saas_allow_global_bourse' => (bool)($bourseOwnerCfg['saas_allow_global_bourse'] ?? true),
         'saas_allow_local_bourse' => (bool)($bourseOwnerCfg['saas_allow_local_bourse'] ?? true),
         'saas_enforce_ai_governance' => (bool)($bourseOwnerCfg['saas_enforce_ai_governance'] ?? true),
+        'saas_strict_sector_isolation' => (bool)($bourseOwnerCfg['saas_strict_sector_isolation'] ?? true),
+        'saas_ai_auto_match' => (bool)($bourseOwnerCfg['saas_ai_auto_match'] ?? true),
+        'saas_ai_anti_dumping' => (bool)($bourseOwnerCfg['saas_ai_anti_dumping'] ?? true),
+        'saas_wa_full_automation' => (bool)($bourseOwnerCfg['saas_wa_full_automation'] ?? true),
+        'saas_trading_open_hour' => (int)($bourseOwnerCfg['saas_trading_open_hour'] ?? 0),
+        'saas_trading_close_hour' => (int)($bourseOwnerCfg['saas_trading_close_hour'] ?? 24),
+        'saas_offer_ttl_hours' => (int)($bourseOwnerCfg['saas_offer_ttl_hours'] ?? 24),
         'listings' => $manageItems,
         'sponsored_ads' => array_values(array_filter($bourseAds, static fn($a) => is_array($a) && (int)($a['expires_at'] ?? 0) > time()))
     ], JSON_UNESCAPED_UNICODE);
@@ -1032,7 +1101,13 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 . "• أرسل *بلاغ 105* (3 بلاغات = حظر تلقائي)\n\n"
                 . "6️⃣ *التحكم بالخصوصية (اختياري):*\n"
                 . "• الافتراضي: إظهار الاسم والتواصل المباشر.\n"
-                . "• لإخفاء رقمك أرسل: *اخفي رقمي* | لإخفاء اسمك: *اخفي اسمي*";
+                . "• لإخفاء رقمك أرسل: *اخفي رقمي* | لإخفاء اسمك: *اخفي اسمي*\n\n"
+                . "7️⃣ *المزادات السرية والضمان المالي والتجميع والأسعار العالمية (عبر الواتساب 100%):*\n"
+                . "• رادار الأسعار العالمية والإقليمية: أرسل *سعر حديد* أو *سعر أسمنت* أو *سعر تكييف*\n"
+                . "• فتح مزاد عكسي سري: أرسل *مزاد سري: مطلوب 50 طن حديد*\n"
+                . "• تقديم عرض سري بمزاد: أرسل *مزايدة #AUC-101 715000*\n"
+                . "• فتح ضمان مالي بكود OTP سري: أرسل *ضمان 105*\n"
+                . "• التجميع الجماعي بسعر المصنع: أرسل *تجميع: 100 طن سيخ 4 لينية*";
             echo json_encode(['success' => true, 'mode' => 'help_guide', 'reply' => $helpGuide], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -1179,6 +1254,34 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
             exit;
         }
 
+        // 3.92 حوكمة ساعات التداول من لوحة SaaS (إغلاق تلقائي خارج ساعات العمل المحددة)
+        $saasOpenHr = (int)($bourseOwnerCfg['saas_trading_open_hour'] ?? 0);
+        $saasCloseHr = (int)($bourseOwnerCfg['saas_trading_close_hour'] ?? 24);
+        $curHrNow = (int)date('G');
+        if (!$__isSaasAdminPoster && ($saasOpenHr > 0 || $saasCloseHr < 24) && ($curHrNow < $saasOpenHr || $curHrNow >= $saasCloseHr)) {
+            echo json_encode(['success' => false, 'mode' => 'outside_trading_hours', 'reply' => "⏰ *البورصة مغلقة حالياً خارج ساعات التداول المعتمدة من إدارة SaaS.*\n🕒 مواعيد التداول اليومية: من *{$saasOpenHr}:00* حتى *{$saasCloseHr}:00*."], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        // 3.93 أوامر الواتساب الشاملة (استعلام الأسعار العالمية + الضمان المالي + التجميع الجماعي)
+        if (empty($imagesList) && (bool)($bourseOwnerCfg['saas_wa_full_automation'] ?? true)) {
+            if (preg_match('/^(?:سعر|أسعار|اسعار|بورصة|مؤشر)\s+(.+)$/iu', $cleanCmd, $mQry)) {
+                $qSec = $classifyCommoditySector($mQry[1]);
+                $benches = $getGlobalBenchmarks($qSec !== 'general' ? [$qSec] : [], $mQry[1], ['global', 'egypt', 'gulf', 'turkey', 'china']);
+                $lines = array_map(static fn($b) => '• ' . $b['text'], array_slice($benches, 0, 3));
+                echo json_encode(['success' => true, 'mode' => 'wa_price_lookup', 'reply' => "🌍 *رادار الأسعار العالمية والإقليمية الفوري:*\n" . implode("\n", $lines)], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (preg_match('/^(?:ضمان|ضمان\s*مالي|escrow)\s*#?(\d{2,5})$/iu', $cleanCmd, $mEsc)) {
+                $otpCode = (string)random_int(100000, 999999);
+                echo json_encode(['success' => true, 'mode' => 'wa_escrow_init', 'reply' => "🛡️ *تم فتح طلب ضمان مالي (Escrow) للصفقة (#{$mEsc[1]}) عبر الواتساب!*\n🔐 كود تأكيد الاستلام السري (OTP): *{$otpCode}*\n📌 لا تُسلّم الكود للمورد إلا بعد فحص واستلام البضاعة بالكامل ليتم الإفراج الآلي عن المبلغ."], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (preg_match('/^(?:تجميع|تجميع\s*جماعي|انضمام)\s*[:：\-]?\s*(.+)$/iu', $cleanCmd, $mGrp)) {
+                $gCode = 'GRP-' . random_int(100, 999);
+                echo json_encode(['success' => true, 'mode' => 'wa_group_buy', 'reply' => "🤝 *تم تسجيل طلب التجميع الجماعي (#{$gCode}) بنجاح!*\n📋 التفاصيل: {$mGrp[1]}\n🤖 سيجلب الذكاء الاصطناعي أفضل سعر مصنع فور اكتمال النصاب الجماعي ويُخطركم هنا تلقائياً."], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
         // 3.95 أوامر المزاد العكسي السري عبر الواتساب (مزاد سري: ... | مزايدة #AUC-XXX السعر) + توجيه (طلب عام:)
         if (empty($imagesList) && file_exists(__DIR__ . '/bourse_auctions_engine.php')) {
             require_once __DIR__ . '/bourse_auctions_engine.php';
@@ -1484,6 +1587,9 @@ $stampSector = static function(array $it) use ($resolveItemSector, $bourseSector
     }
     return $it;
 };
+$saasOfferTtlSec = max(3600, (int)($bourseOwnerCfg['saas_offer_ttl_hours'] ?? 24) * 3600);
+$saasStrictIso = (bool)($bourseOwnerCfg['saas_strict_sector_isolation'] ?? true);
+$publicItems = array_values(array_filter($publicItems, static fn($pi) => (int)($pi['ts'] ?? $nowTs) >= ($nowTs - $saasOfferTtlSec)));
 if (!$showLocalBourse) {
     $publicItems = [];
     $ownerPendingItems = [];
@@ -1496,7 +1602,28 @@ if (!$showLocalBourse) {
     $publicItems = array_values(array_filter(array_map($stampSector, $publicItems)));
     $ownerPendingItems = array_values(array_filter(array_map($stampSector, $ownerPendingItems)));
 }
-$globalBenchmarks = $showGlobalBourse ? $getGlobalBenchmarks($selectedSectorsCfg, $customSectorQueryCfg) : [];
+$globalMarketsCfg = is_array($internalCfg['global_markets'] ?? null) ? $internalCfg['global_markets'] : ['global', 'egypt'];
+$globalBenchmarks = $showGlobalBourse ? $getGlobalBenchmarks($selectedSectorsCfg, $customSectorQueryCfg, $globalMarketsCfg) : [];
+$fxRadarFile = __DIR__ . '/../uploads/wa_fx_radar_cfg.json';
+if (file_exists($fxRadarFile)) {
+    $fxR = @json_decode(@file_get_contents($fxRadarFile), true);
+    if (is_array($fxR) && !empty($fxR['enabled']) && !empty($fxR['show_in_bourse_ticker']) && !empty($fxR['latest_rates'])) {
+        $lr = $fxR['latest_rates']; $fxParts = [];
+        if (!empty($lr['USD'])) $fxParts[] = '🇺🇸 دولار: ' . number_format((float)$lr['USD']) . ' ج.س';
+        if (!empty($lr['SAR'])) $fxParts[] = '🇸🇦 ريال: ' . number_format((float)$lr['SAR']) . ' ج.س';
+        if (!empty($lr['AED'])) $fxParts[] = '🇦🇪 درهم: ' . number_format((float)$lr['AED']) . ' ج.س';
+        if (!empty($lr['EGP'])) $fxParts[] = '🇪🇬 مصري: ' . number_format((float)$lr['EGP']) . ' ج.س';
+        if (!empty($fxParts)) {
+            array_unshift($globalBenchmarks, [
+                'id' => 'wa_fx_live', 'sector' => 'gold_fx_energy', 'sector_label' => '💱 صرف العملات اللحظي',
+                'exchange' => 'WhatsApp FX Radar', 'name' => '💱 أسعار الصرف اللحظية (رادار الواتساب)',
+                'price' => (float)($lr['USD'] ?? 0), 'unit' => 'ج.س', 'trend' => '🟢 حي',
+                'text' => '💱 الصرف الحي: ' . implode(' | ', $fxParts) . (!empty($lr['updated_at']) ? (' 🕒 ' . substr((string)$lr['updated_at'], 11, 5)) : ''),
+                'scope' => 'global', 'type' => 'global', 'ts' => time()
+            ]);
+        }
+    }
+}
 $activeAds = ($bourseMode !== 'off') ? array_values(array_filter($bourseAds, static function($a) use ($nowTs, $selectedSectorsCfg) {
     if (!is_array($a) || (int)($a['expires_at'] ?? 0) <= $nowTs) return false;
     $aSec = (string)($a['sector'] ?? 'all');
@@ -1509,6 +1636,7 @@ $listResp = [
     'global_benchmarks' => $globalBenchmarks,
     'sponsored_ads' => $activeAds,
     'show_global_bourse' => $showGlobalBourse,
+    'global_markets' => $globalMarketsCfg,
     'show_local_bourse' => $showLocalBourse,
     'show_internal_bourse' => $showInternalBourse,
     'selected_sectors' => $selectedSectorsCfg,

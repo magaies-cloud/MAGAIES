@@ -79,6 +79,7 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
     <button type="button" class="bc-tab" onclick="bcSwitchTab('escrow',this);bcLoadEscrows()">🛡️ الضمان المالي (Escrow) والثقة</button>
     <button type="button" class="bc-tab" onclick="bcSwitchTab('auctions',this);bcLoadAuctions()">⚡ المزادات السرية والتجميع الجماعي</button>
     <button type="button" class="bc-tab" onclick="bcSwitchTab('constitution',this)">📖 دستور وشرح البورصة (من الألف إلى الياء)</button>
+    <button type="button" class="bc-tab" onclick="bcSwitchTab('archive',this); if(window.loadArchiveCenter) window.loadArchiveCenter('bc-archive-mount','tenant');">🗄️ الأرشيف</button>
   </div>
 
   <!-- TAB 1: CONTROL & VISIBILITY -->
@@ -99,6 +100,10 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
           <input type="checkbox" id="bc-show-internal" checked onchange="bcSyncSwitchesAndSave()" style="width:21px;height:21px;accent-color:#d97706;">
           <span>🔔 إظهار التنويهات والتنبيهات الداخلية للمنشأة</span>
         </label>
+      </div>
+      <div style="margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(16,185,129,.08);border:1.5px solid rgba(16,185,129,.35);">
+        <div style="font-weight:900;font-size:.9rem;margin-bottom:7px;">🌐 اختيار البورصات والأسواق المعروضة (عالمية / مصرية / إقليمية / الجميع):</div>
+        <div id="bc-markets-grid" style="display:flex;flex-wrap:wrap;gap:7px;"></div>
       </div>
 
       <div class="bc-grid2" style="margin-top:14px;">
@@ -128,11 +133,26 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
             <div style="font-size:.86rem;opacity:.85;font-weight:700;">اختر مجال نشاطك بدقة (حديد تسليح، أسمنت، ألومنيوم، سيارات، إلخ) لحصر البورصة المحلية والعالمية معاً في مجالك فقط ومنع أي تداخل.</div>
           </div>
         </div>
-        <div id="bc-sectors-grid" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-          <input type="text" id="bc-custom-sector" class="bc-inp" style="flex:1;min-width:240px;" placeholder="🎯 فلترة عالمية فائقة الدقة لمجال مخصص (مثال: أدوات الحدادة، ماكينات لحام، زجاج سيكوريت، قطع غيار تويوتا)">
-          <button type="button" class="bc-btn bc-btn-pri" onclick="bcSaveCfg()">🎯 تطبيق الفلترة العالمية المخصصة</button>
+        <div style="position:relative;margin-bottom:10px;">
+          <button type="button" id="bc-sector-dd-btn" onclick="bcToggleSectorDd()" class="bc-inp" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;text-align:right;font-weight:900;padding:11px 14px;border:2px solid #0284c7;border-radius:12px;box-shadow:0 4px 12px rgba(2,132,199,.15);">
+            <span id="bc-sector-dd-summary">🏗️ اختر أصناف وقطاعات الحوكمة (مواد البناء وغيرها)...</span>
+            <span id="bc-sector-dd-arrow" style="font-size:1rem;color:#0284c7;">▼</span>
+          </button>
+          <div id="bc-sector-dd-panel" style="display:none;margin-top:8px;padding:14px;border-radius:14px;background:linear-gradient(160deg,#0f172a,#1e293b);border:2px solid #38bdf8;box-shadow:0 16px 36px rgba(2,6,23,.45);color:#fff;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;padding-bottom:10px;border-bottom:1px solid rgba(148,163,184,.25);">
+              <input type="text" id="bc-sector-search" class="bc-inp" style="flex:1;min-width:190px;padding:7px 11px;font-size:.86rem;background:#0b1120;color:#fff;border-color:#475569;" placeholder="🔍 ابحث داخل القائمة (حديد، كانات، عوازل، خرسانة، تكييف، صهاريج، مارسيليا...)" oninput="bcRenderSectorPills()">
+              <button type="button" class="bc-btn bc-btn-grn" style="padding:7px 13px;font-size:.83rem;" onclick="bcToggleSector('BUILDING_ALL')">🏗️ كل ما يخص مواد البناء (21)</button>
+              <button type="button" class="bc-btn bc-btn-pri" style="padding:7px 13px;font-size:.83rem;" onclick="bcToggleSector('ALL')">🌐 الجميع</button>
+              <button type="button" class="bc-btn" style="padding:7px 11px;font-size:.83rem;background:#475569;color:#fff;" onclick="bcToggleSectorDd()">✕ إغلاق</button>
+            </div>
+            <div id="bc-sectors-grid" style="max-height:360px;overflow-y:auto;padding-left:4px;"></div>
+          </div>
         </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+          <input type="text" id="bc-custom-sector" class="bc-inp" style="flex:1;min-width:240px;" placeholder="🔎 كلمة بحث/تخصيص إضافية (اختياري): مثال ماكينات لحام، زجاج سيكوريت، صهاريج فايبر">
+          <button type="button" class="bc-btn bc-btn-pri" onclick="bcSaveCfg()">🎯 تطبيق الكلمة المخصصة</button>
+        </div>
+        <div style="font-weight:900;font-size:.85rem;margin-bottom:6px;opacity:.9;">📊 معاينة نتائج المؤشرات الحية حسب البورصات والأصناف المختارة أعلاه:</div>
         <div id="bc-global-live-strip" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
       </div>
 
@@ -343,6 +363,12 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
   </div>
 
   <!-- TAB 5: FULL LIVING CONSTITUTION (A-Z, ZERO MENTION OF OWNER HOLD) -->
+  <!-- TAB 8: UNIFIED ARCHIVE -->
+  <div id="bc-pane-archive" class="bc-pane">
+    <div id="bc-archive-mount"></div>
+  </div>
+  <script src="js/archive-center-widget.js?v=20261207"></script>
+
   <div id="bc-pane-constitution" class="bc-pane">
     <div class="bc-card">
       <h2 style="margin:0 0 10px;font-weight:900;font-size:1.3rem;">📖 دستور وشرح منظومة «بورصة السيطرة الذكية» من الألف إلى الياء</h2>
@@ -458,7 +484,19 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
       </div>
 
       <div class="bc-doc-sec">
-        <h4>سادساً: 🤖 اسأل الذكاء الاصطناعي عن أي تفصيل في البورصة</h4>
+        <h4>سابعاً: 🌐 اختيار الأسواق + القائمة المنسدلة لمواد البناء + 💱 رادار الدولار من مجموعات الواتساب + 📣 الـ 50 قناة + 🗄️ الأرشيف الذكي</h4>
+        <ul>
+          <li><b>🌐 اختيار البورصات والأسواق + القائمة المنسدلة (21 تصنيفاً لمواد البناء):</b> يمكنك الاختيار بحرية بين <code>العالمية</code>، <code>المصرية</code>، <code>الخليجية</code>، <code>التركية</code>، <code>الصينية</code> أو <code>الجميع</code>، مع قائمة منسدلة أنيقة ببحث داخلي تبدأ بزر <b>🏗️ كل ما يخص مواد البناء</b> وتغطي: الحديد والكانات، الأسمنت، الخرسانة وإضافاتها، الطوب والرملة والزلط، جميع أنواع العوازل، الكهرباء من التأسيس حتى آخر لمبة، السباكة، الصهاريج والخزانات، التكييفات، النقاشة، الجبس والجبسن بورد والأسقف المستعارة، البلاط والسيراميك والبورسلين، الرخام، القرميد والمارسيليا، الألومنيوم والزجاج، الأبواب والشبابيك، المطابخ، المصاعد والطاقة الشمسية، والعمالة والبياض.</li>
+          <li><b>💱 رادار سحب سعر الدولار والعملات الصامت من مجموعات الواتساب (في SaaS):</b> عند إدخال رقم الواتساب المرتبط في مجموعة الصرافة/السوق، يقرأ الرادار أسعار <b>الدولار والريال والدرهم والجنيه المصري واليورو</b> بصمت تام <b>دون إرسال أي رد للمجموعة</b>، ويحصر القراءة على معرّف المجموعة وأرقام الصرافين الموثوقين فقط مع <b>حماية ذكية ضد القفزات غير المنطقية (%)</b> وخيار الاعتماد التلقائي أو انتظار موافقة المدير وبث السعر الحي في الشريط وتحديث ERP.</li>
+          <li><b>📣 البث التلقائي للـ 50 قناة سوشيال ميديا (في SaaS):</b> أي عرض عام معتمد يُبث آلياً لـ <b>10 صفحات فيسبوك</b> + <b>10 حسابات إنستغرام</b> + <b>10 حسابات تيك توك</b> + <b>10 مجموعات واتساب (آلي 100%)</b> + <b>10 مجموعات فيسبوك (مشاركة فورية آمنة)</b> مع عزل تام للعروض السرية.</li>
+          <li><b>🏛️ السيطرة المركزية والعزل الصارم والتحكم بالساعات (في SaaS):</b> تفعيل العزل الصارم للقطاعات، المطابقة الآلية ومنع كسر الأسعار الوهمي بالذكاء الاصطناعي، وتحديد <b>ساعات فتح وإغلاق التداول اليومي</b> (مع إغلاق آلي ورد احترافي خارج الساعات) و<b>صلاحية العروض بالساعات (TTL)</b>.</li>
+          <li><b>🗄️ مركز الأرشيف الشامل وتفريغ المساحة (أيقونة 🗄️ الأرشيف في الضبط وSaaS والبورصة):</b> يجمع أرشيف البورصة العامة والداخلية والإشعارات والسجلات والمزادات والضمان وسجل الأسعار مع عرض <b>المساحة المستهلكة (KB/MB)</b>، وإمكانية الحذف الفردي أو مسح القسم أو مسح الكل يدوياً، أو ضبط <b>تفعيل/إيقاف الأرشفة</b> و<b>التنظيف الآلي بالزمن</b> (أسبوع / 15 يوم / شهر / 3 شهور / 6 شهور) أو <b>بالحجم</b> (من 50 ميجا حتى 10 جيجا).</li>
+          <li><b>📲 أوامر الواتساب الشاملة (بدون برنامج 100%):</b> أرسل <code>سعر حديد</code> (أو أي صنف) لرادار الأسعار العالمية والإقليمية، <code>ضمان #الكود</code> لفتح ضمان مالي بكود OTP سري، <code>تجميع: 100 طن حديد</code> للتجميع الجماعي، و<code>مزاد سري: ...</code> لفتح مزاد بالمظاريف المغلقة.</li>
+        </ul>
+      </div>
+
+      <div class="bc-doc-sec">
+        <h4>ثامناً: 🤖 اسأل الذكاء الاصطناعي عن أي تفصيل في البورصة</h4>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <input type="text" id="bc-ai-q" class="bc-inp" style="flex:1;min-width:220px;" placeholder="اسأل مثلاً: كيف أعرض بدون سعر؟ كيف أشغّل البورصة الداخلية فقط؟ ما الفرق بين واتساب المنشأة وواتساب البورصة؟" onkeydown="if(event.key==='Enter')bcAskGuideAi()">
           <button type="button" class="bc-btn bc-btn-pri" onclick="bcAskGuideAi()">🤖 اسأل الآن</button>
@@ -500,29 +538,101 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
     return _origF(url, opts);
   };
 })();
-let bcCfg = { display_mode: 'both', show_global_bourse: true, show_local_bourse: true, show_internal_bourse: true, internal_color: '#38bdf8', internal_allowed_senders: [], selected_sectors: [] };
-const bcSectorCatalog = [
-  ['rebar','🏗️ حديد التسليح (مصر وعالمي)'],['cement','🧱 الأسمنت والطوب والرملة والخرسانة والبياض'],['steel_profiles','⚙️ الكمر والصاج والمواسير والزنكي والمصاعد'],
-  ['smithing_tools','⚒️ أدوات الحدادة وعدة الورش'],['wood_doors','🚪 الأبواب الخشبية والصينية والمطابخ والباركيه'],['plumbing','🚰 السباكة والخزانات والصهاريج وموتورات المياه'],
-  ['electrical','⚡ الكهرباء والكوابل والإنارة والمراوح'],['aluminum_glass','🪟 الألومنيوم وشبابيك الألومنيوم والزجاج والقزاز'],['paints_tiles','🎨 السيراميك والبورسلين والرخام والعوازل والأسقف المستعارة'],
-  ['automotive','🚗 العربات والسيارات وقطع الغيار'],['transport_logistics','🚚 المواصلات والشحن واللوجستيات'],
-  ['laptops_electronics','💻 اللابتوبات والإلكترونيات'],['pharma_medical','💊 الأدوية والصيدليات'],
-  ['food_commodities','🌾 المواد الغذائية والمحاصيل'],['gold_fx_energy','🥇 الذهب والعملات والطاقة']
+let bcCfg = { display_mode: 'both', show_global_bourse: true, global_markets: ['global','egypt'], show_local_bourse: true, show_internal_bourse: true, internal_color: '#38bdf8', internal_allowed_senders: [], selected_sectors: [] };
+const bcMarketCatalog = [
+  ['global','🌍 العالمية (LME / CME / LBMA)'],['egypt','🇪🇬 المصرية (مواد البناء والحديد)'],
+  ['gulf','🇸🇦 الخليجية (السعودية والإمارات)'],['turkey','🇹🇷 التركية (حديد ومواد بناء)'],['china','🇨🇳 الصينية (شانغهاي SHFE)']
 ];
+function bcRenderMarketPills() {
+  const box = document.getElementById('bc-markets-grid');
+  if (!box) return;
+  const sel = Array.isArray(bcCfg.global_markets) ? bcCfg.global_markets : ['global','egypt'];
+  const allOn = sel.length === 0 || sel.length === bcMarketCatalog.length;
+  box.innerHTML = `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;font-size:.84rem;font-weight:900;cursor:pointer;background:${allOn ? '#059669' : '#334155'};color:#fff;border:1.5px solid ${allOn ? '#34d399' : '#475569'};"><input type="checkbox" ${allOn ? 'checked' : ''} onchange="bcToggleMarket('ALL')" style="width:15px;height:15px;accent-color:#34d399;"> 🌐 الجميع</label>`
+    + bcMarketCatalog.map(([k, lbl]) => {
+      const on = !allOn && sel.includes(k);
+      return `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;font-size:.84rem;font-weight:900;cursor:pointer;background:${on ? '#0284c7' : 'rgba(51,65,85,.72)'};color:#fff;border:1.5px solid ${on ? '#38bdf8' : '#475569'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bcToggleMarket('${k}')" style="width:15px;height:15px;accent-color:#38bdf8;"> ${lbl}</label>`;
+    }).join('');
+}
+function bcToggleMarket(key) {
+  let sel = Array.isArray(bcCfg.global_markets) ? [...bcCfg.global_markets] : [];
+  if (key === 'ALL') sel = [];
+  else if (sel.length === 0 || sel.length === bcMarketCatalog.length) sel = [key];
+  else if (sel.includes(key)) sel = sel.filter(x => x !== key);
+  else sel.push(key);
+  bcCfg.global_markets = sel;
+  const gEl = document.getElementById('bc-show-global');
+  if (gEl && !gEl.checked) { gEl.checked = true; bcCfg.show_global_bourse = true; }
+  bcRenderMarketPills();
+  bcSaveCfg();
+}
+const bcSectorCatalog = [
+  ['rebar','🏗️ حديد التسليح بأنواعه والكانات وسلك الرباط','building'],
+  ['cement','🧱 الأسمنت بأنواعه (بورتلاندي / مقاوم / أبيض)','building'],
+  ['concrete_admixtures','🧪 الخرسانة الجاهزة وإضافات وكيماويات الخرسانة','building'],
+  ['bricks_sand','🪨 الطوب والبلك والرملة والزلط والحصى والبياض','building'],
+  ['insulation','🛡️ جميع أنواع العوازل (مائي / حراري / صوتي / بيتومين / فوم)','building'],
+  ['steel_profiles','⚙️ الحديد التجاري والكمر والصاج والمواسير والزنكي','building'],
+  ['smithing_tools','⚒️ أدوات الحدادة وعدة الورش واللحام والمعدات','building'],
+  ['electrical','⚡ أدوات الكهرباء (من التأسيس والكوابل حتى آخر لمبة وإنارة)','building'],
+  ['plumbing','🚰 أدوات السباكة والمواسير والخلاطات والأدوات الصحية والموتورات','building'],
+  ['water_tanks','🛢️ الصهاريج وخزانات المياه (بولي إيثيلين / فايبر / ستانلس)','building'],
+  ['hvac_ac','❄️ التكييف والتكييفات ومستلزمات التبريد والتهوية والدكت','building'],
+  ['paints_decor','🎨 النقاشة والبويات والدهانات والمعجون وأدوات الطلاء','building'],
+  ['gypsum_ceilings','🏛️ أعمال الجبس والجبسن بورد والأسقف المستعارة والديكور','building'],
+  ['tiles_ceramic','⬜ البلاط والسيراميك والبورسلين ولواصق البلاط','building'],
+  ['marble_granite','🪨 الرخام والجرانيت والأحجار الطبيعية وبديل الرخام','building'],
+  ['roof_marseille','🏠 القرميد والمارسيليا وتغطيات الأسقف والبرجولات','building'],
+  ['aluminum_glass','🪟 الألومنيوم والزجاج والسيكوريت والكلادينج والشاتر','building'],
+  ['doors_windows','🚪 الأبواب والشبابيك (خشبية / صينية / مصفحة / UPVC)','building'],
+  ['kitchens_wood','🪵 المطابخ (تفصيل وتركيب) والأخشاب والنجارة والباركيه','building'],
+  ['elevators_solar','☀️ المصاعد والطاقة الشمسية والبطاريات والإنفرتر','building'],
+  ['construction_labor','👷 العمالة والمقاولات والبياض واللياسة والتشطيبات','building'],
+  ['automotive','🚗 العربات والسيارات وقطع الغيار','other'],
+  ['transport_logistics','🚚 المواصلات والشحن واللوجستيات','other'],
+  ['laptops_electronics','💻 اللابتوبات والإلكترونيات','other'],
+  ['pharma_medical','💊 الأدوية والصيدليات','other'],
+  ['food_commodities','🌾 المواد الغذائية والمحاصيل','other'],
+  ['gold_fx_energy','🥇 الذهب والعملات والطاقة','other']
+];
+const bcBuildingKeys = bcSectorCatalog.filter(x => x[2] === 'building').map(x => x[0]);
+function bcToggleSectorDd() {
+  const p = document.getElementById('bc-sector-dd-panel');
+  const a = document.getElementById('bc-sector-dd-arrow');
+  if (!p) return;
+  const open = p.style.display === 'none';
+  p.style.display = open ? 'block' : 'none';
+  if (a) a.textContent = open ? '▲' : '▼';
+}
 function bcRenderSectorPills() {
   const box = document.getElementById('bc-sectors-grid');
-  if (!box) return;
+  const sum = document.getElementById('bc-sector-dd-summary');
+  const q = (document.getElementById('bc-sector-search')?.value || '').trim().toLowerCase();
   const sel = Array.isArray(bcCfg.selected_sectors) ? bcCfg.selected_sectors : [];
   const allOn = sel.length === 0;
-  box.innerHTML = `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;font-size:.84rem;font-weight:900;cursor:pointer;background:${allOn ? '#059669' : '#334155'};color:#fff;border:1.5px solid ${allOn ? '#34d399' : '#475569'};"><input type="checkbox" ${allOn ? 'checked' : ''} onchange="bcToggleSector('ALL')" style="width:15px;height:15px;accent-color:#34d399;"> 🌐 جميع القطاعات</label>`
-    + bcSectorCatalog.map(([k, lbl]) => {
-      const on = sel.includes(k);
-      return `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;font-size:.84rem;font-weight:900;cursor:pointer;background:${on ? '#0284c7' : 'rgba(51,65,85,.72)'};color:#fff;border:1.5px solid ${on ? '#38bdf8' : '#475569'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bcToggleSector('${k}')" style="width:15px;height:15px;accent-color:#38bdf8;"> ${lbl}</label>`;
-    }).join('');
+  const allBuildOn = !allOn && bcBuildingKeys.every(k => sel.includes(k)) && sel.length === bcBuildingKeys.length;
+  if (sum) {
+    if (allOn) sum.textContent = '🌐 جميع القطاعات مفعّلة (اضغط لفتح القائمة المنسدلة وتخصيص مواد البناء)';
+    else if (allBuildOn) sum.textContent = `🏗️ كل ما يخص مواد البناء (${bcBuildingKeys.length} صنفاً مفعّلاً)`;
+    else {
+      const names = sel.map(k => (bcSectorCatalog.find(x => x[0] === k)?.[1] || k));
+      sum.textContent = `🎯 المختار (${sel.length}): ` + names.slice(0, 2).join(' ، ') + (names.length > 2 ? ` +${names.length - 2} أخرى` : '');
+    }
+  }
+  if (!box) return;
+  const rowHtml = (list) => list.filter(([, lbl]) => !q || lbl.toLowerCase().includes(q)).map(([k, lbl]) => {
+    const on = sel.includes(k);
+    return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;font-size:.85rem;font-weight:900;cursor:pointer;background:${on ? '#0284c7' : 'rgba(51,65,85,.72)'};color:#fff;border:1.5px solid ${on ? '#38bdf8' : '#475569'};"><input type="checkbox" ${on ? 'checked' : ''} onchange="bcToggleSector('${k}')" style="width:16px;height:16px;accent-color:#38bdf8;"> <span>${lbl}</span></label>`;
+  }).join('');
+  const bRows = rowHtml(bcSectorCatalog.filter(x => x[2] === 'building'));
+  const oRows = rowHtml(bcSectorCatalog.filter(x => x[2] === 'other'));
+  box.innerHTML = (bRows ? `<div style="font-weight:900;color:#34d399;margin:4px 0 6px;font-size:.88rem;">🏗️ أولاً: كل ما يخص مواد البناء والتشييد</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;margin-bottom:12px;">${bRows}</div>` : '')
+    + (oRows ? `<div style="font-weight:900;color:#fbbf24;margin:4px 0 6px;font-size:.88rem;">🌐 ثانياً: قطاعات وأسواق تجارية أخرى</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;">${oRows}</div>` : '');
 }
 function bcToggleSector(key) {
   let sel = Array.isArray(bcCfg.selected_sectors) ? [...bcCfg.selected_sectors] : [];
   if (key === 'ALL') sel = [];
+  else if (key === 'BUILDING_ALL') sel = [...bcBuildingKeys];
   else if (sel.includes(key)) sel = sel.filter(x => x !== key);
   else sel.push(key);
   bcCfg.selected_sectors = sel;
@@ -608,6 +718,7 @@ async function bcSaveCfg(silent) {
     selected_sectors: Array.isArray(bcCfg.selected_sectors) ? bcCfg.selected_sectors : [],
     custom_sector_query: (document.getElementById('bc-custom-sector')?.value || '').trim(),
     show_global_bourse: !!document.getElementById('bc-show-global')?.checked,
+    global_markets: Array.isArray(bcCfg.global_markets) ? bcCfg.global_markets : ['global', 'egypt'],
     show_local_bourse: !!document.getElementById('bc-show-local')?.checked,
     show_internal_bourse: !!document.getElementById('bc-show-internal')?.checked
   };
@@ -621,6 +732,7 @@ async function bcSaveCfg(silent) {
       localStorage.setItem('magaiees_hide_broker_ticker', bcCfg.display_mode === 'off' ? '1' : '0');
       sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
       if (window.renderGlobalScreensBrokerBar) window.renderGlobalScreensBrokerBar(true);
+      bcRefreshLiveGlobalStrip();
       if (window.showToast) window.showToast('✅ تم حفظ وتطبيق إعدادات البورصة فوراً', 'success');
     }
   } catch (e) { if (!silent && window.showToast) window.showToast('تعذر حفظ الإعدادات', 'error'); }
@@ -838,6 +950,7 @@ async function bcRefreshAll() {
         if (ae) ae.value = authArr[i - 1] || '';
       }
       bcUpdatePreview();
+      bcRenderMarketPills();
       bcRenderSectorPills();
       const glbChk = document.getElementById('bc-show-global');
       const locChk = document.getElementById('bc-show-local');
@@ -862,8 +975,21 @@ async function bcRefreshAll() {
     }
   } catch (e) {}
   bcUpdateModeBadgeUi();
+  bcRenderMarketPills();
   bcRenderSectorPills();
   bcWaAction('status');
+}
+async function bcRefreshLiveGlobalStrip() {
+  try {
+    const r = await fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now()).then(x => x.json());
+    const gStrip = document.getElementById('bc-global-live-strip');
+    if (gStrip && r && r.success) {
+      const gArr = r.global_benchmarks || [];
+      gStrip.innerHTML = gArr.length
+        ? gArr.map(g => `<span style="padding:5px 10px;border-radius:9px;background:rgba(5,150,105,.18);border:1.5px solid #10b981;font-weight:900;font-size:.82rem;">🌍 ${bcEsc(g.text)}</span>`).join('')
+        : '<span style="opacity:.75;font-size:.84rem;font-weight:700;">مؤشرات البورصة العالمية والمصرية متوقفة حالياً — ضع علامة صح أعلاه لإظهارها.</span>';
+    }
+  } catch (e) {}
 }
 const bcSlides = [
   { t: '1. منظومة الطبقات الثلاث والتحكم المستقل لصاحب المنشأة', d: 'يملك صاحب المنشأة 3 مفاتيح إظهار وإخفاء مستقلة: البورصة العالمية لمؤشرات مجاله، والبورصة المحلية لعروض وطلبات السوق، والبورصة الداخلية لنشرات وتنويهات موظفيه — فيُظهر الكل معاً أو أي طبقة وحدها أو يُخفيها بضغطة زر.' },
@@ -874,7 +1000,11 @@ const bcSlides = [
   { t: '6. مؤشر وأرشيف الأسعار التاريخي بالرسم البياني', d: 'يحفظ النظام يومياً أدنى ومتوسط وأعلى سعر لكل قطاع ولكل صنف لوحده، ويعرض لك رسماً بيانياً بأسهم الطلوع والنزول وتوقع الذكاء الاصطناعي ودرجة استقرار الحوكمة.' },
   { t: '7. الضمان المالي المشفر (Escrow) وإثبات المخزون وفرز الثقة', d: 'يُحجز مبلغ الصفقة في عقد ضمان مشفر بسلسلة HMAC-SHA256 ولا يُحرّر للبائع إلا بكود OTP سري من 6 أرقام بعد الاستلام والوزن؛ كما يفحص الذكاء الاصطناعي مخزون ERP الحقيقي ليمنح شارة مخزون موثق ويكشف العروض الوهمية.' },
   { t: '8. المشاركة عبر الواتساب للتجار خارج النظام', d: 'أي تاجر خارج النظام يشارك مباشرة بالواتساب: أرسل «ع» للعروض، «ط» للطلبات، «طلب عام» للشريط، «مزاد سري» للمنافسة السرية، «عرض سري» للخصوصية، «تم» للإغلاق، «اشتراك» للتنبيهات، و«شرح» للدليل.' },
-  { t: '9. المزاد العكسي السري والتجميع الجماعي (للمستخدم الجديد)', d: 'عندما تحتاج أقل سعر في السوق خلال 15 دقيقة أرسل «مزاد سري» فيتنافس الموردون بمظاريف مشفرة دون أن يرى أحد سعر الآخر ويختار الذكاء الاصطناعي الفائز الجاد؛ ولصغار التجار يدمج التجميع الجماعي كمياتهم بسرية حتى 100% ليحصلوا على سعر المصنع!' }
+  { t: '9. المزاد العكسي السري والتجميع الجماعي (للمستخدم الجديد)', d: 'عندما تحتاج أقل سعر في السوق خلال 15 دقيقة أرسل «مزاد سري» فيتنافس الموردون بمظاريف مشفرة دون أن يرى أحد سعر الآخر ويختار الذكاء الاصطناعي الفائز الجاد؛ ولصغار التجار يدمج التجميع الجماعي كمياتهم بسرية حتى 100% ليحصلوا على سعر المصنع!' },
+  { t: '10. اختيار البورصات والأسواق + القائمة المنسدلة لمواد البناء (21 تصنيفاً)', d: 'اختر بضغطة زر البورصات التي تريد عرضها: العالمية أو المصرية أو الخليجية أو التركية أو الصينية أو الجميع، وحدّد تخصصك من قائمة منسدلة منظّمة تشمل 21 تصنيفاً لكل مواد البناء من الحديد والعوازل والخرسانة حتى التكييف والكهرباء والسباكة والمارسيليا.' },
+  { t: '11. رادار سحب سعر الدولار والعملات الصامت من مجموعات الواتساب', d: 'أدخل رقم البورصة في مجموعة الصرافة ليقرأ الدولار والريال والدرهم والمصري بصمت تام بدون إرسال أي رد للمجموعة، مع قائمة أرقام موثوقة وحماية ذكية تمنع أي قفزة خاطئة، وتحديث حي لشريط البورصة وسعر الصرف.' },
+  { t: '12. البث التلقائي للـ 50 قناة سوشيال ميديا + التحكم بالساعات في SaaS', d: 'من لوحة SaaS تُفعّل البث التلقائي لـ 10 صفحات فيسبوك و10 إنستغرام و10 تيك توك و10 مجموعات واتساب و10 مجموعات فيسبوك، مع ضبط ساعات فتح وإغلاق التداول اليومي وصلاحية العروض بالساعات والعزل الصارم للقطاعات.' },
+  { t: '13. مركز الأرشيف الشامل وتفريغ المساحة (بالزمن أو بالحجم)', d: 'أيقونة الأرشيف المستقلة في الضبط وSaaS والبورصة تجمع أرشيف البورصة والإشعارات والمزادات والسجلات وتعرض المساحة المستهلكة، مع حرية الحذف اليدوي أو التنظيف الآلي حسب الزمن (أسبوع إلى 6 شهور) أو الحجم (50 ميجا حتى 10 جيجا) أو إيقاف الأرشفة بالكامل.' }
 ];
 let bcSlideIdx = 0, bcWalkTimer = null;
 function bcSpeakText(txt) {

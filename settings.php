@@ -279,6 +279,7 @@ try {
         <button class="tab-btn" onclick="switchTab('manager-alerts', this); if(window.loadManagerAlerts12) window.loadManagerAlerts12();" style="border-color: rgba(16,185,129,0.5); color: #34d399; font-weight: 900;">👔 إشعارات الإدارة (12 رقم)</button>
         <button class="tab-btn" onclick="switchTab('ui', this)" data-i18n="settings.langUI">🎨 اللغة والواجهة</button>
         <button class="tab-btn" onclick="switchTab('system', this)" data-i18n="settings.system">💾 النظام والنسخ</button>
+        <button class="tab-btn" onclick="switchTab('archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('settings-archive-mount','tenant');" style="border-color: rgba(245,158,11,0.55); color: #fbbf24; font-weight: 900;">🗄️ الأرشيف</button>
     </div>
 
     <div class="settings-layout">
@@ -1383,6 +1384,13 @@ try {
         </div>
 
         <!-- Tab: System Backup -->
+        <div class="tab-content" id="tab-archive">
+            <div class="glass-panel" style="padding:14px;">
+                <div id="settings-archive-mount"></div>
+            </div>
+        </div>
+        <script src="js/archive-center-widget.js?v=20261207"></script>
+
         <div class="tab-content" id="tab-system">
             <div class="glass-panel" id="panel-backup">
                 <div class="setting-title">💾 النظام والنسخ الاحتياطي</div>
