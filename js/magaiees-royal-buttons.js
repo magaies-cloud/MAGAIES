@@ -19,7 +19,6 @@
         '.crystal-btn',
         '.items-toolbar .btn-action',
         '.unified-footer-bar .btn',
-        '#magaiees-master-back-btn',
         '#magaiees-master-themes-btn',
         '.luxury-action-btn',
         '.btn-add',
@@ -36,7 +35,7 @@
     const UNENHANCED_BTN_SEL = 'button:not([data-royal-enhanced]), a.btn:not([data-royal-enhanced]), .crystal-btn:not([data-royal-enhanced]), .btn-action:not([data-royal-enhanced]), .btn-add:not([data-royal-enhanced])';
 
     const CALM_LABEL_RX = /(?:خروج|رجوع|جديد|تعديل|حذف|مسح|إذن|اذن|كشف|معاينة|معاينه|طباعة|طباعه|مشاركة|مشاركه|واتساب|إرسال\s*تلقائي|ارسال\s*تلقائي|حفظ|اعتماد|ترحيل|متعدد|صافي|محلي|أجنبي|اجنبي|نمط\s*\d|مسودة|مسوده|تصدير|تحديث\s*التقرير)/i;
-    const CALM_SKIP_SEL = '.tab-btn,.bc-tab,.section-inner-tab,.qa-ribbon-btn,.qa-master-btn,.pro-serial-btn,.mg-vf-mic-btn,.del-btn,.add-row-btn,.royal-modal-close-x,#fin-strip-currency-btn,.tot-toggle-btn,.pay-toggle-btn,#hdr-customer-ledger-btn,[data-no-calm]';
+    const CALM_SKIP_SEL = '.hdr-6pod-btn,.tab-btn,.bc-tab,.section-inner-tab,.qa-ribbon-btn,.qa-master-btn,.pro-serial-btn,.mg-vf-mic-btn,.del-btn,.add-row-btn,.royal-modal-close-x,#fin-strip-currency-btn,.tot-toggle-btn,.pay-toggle-btn,#hdr-customer-ledger-btn,[data-no-calm]';
     const EMOJI_STRIP_RX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}✓✔✕✖⚡✨🚪👁🖨🗑💾✅↩📄📤📥🧾🔒🌐🎨📊📋👥🔄]/gu;
 
     function stripDecorativeEmojis(btn) {

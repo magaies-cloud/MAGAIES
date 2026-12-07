@@ -610,20 +610,18 @@ window.updateLiveTafqeetAndBalances = function() {
             const fmtB = (n) => Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
             fromBalEl.style.display = 'flex';
+            fromBalEl.style.flexWrap = 'nowrap';
+            fromBalEl.style.whiteSpace = 'nowrap';
+            fromBalEl.style.alignItems = 'center';
+            fromBalEl.style.gap = '6px';
             if (isOverdraft) {
                 fromBalEl.style.background = 'rgba(185, 28, 28, 0.55)';
                 fromBalEl.style.borderColor = '#fbbf24';
-                fromBalEl.innerHTML = `
-                    <span>📊 الرصيد المتاح: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG (${beforeInfo.shortTag})</span>
-                    <span style="color:#fde047; font-weight:900;">⚠️ تنبيه انكشاف: الرصيد بعد الصرف سيصبح مكشوفاً (${fmtB(afterInfo.rawBalance)} SDG)!</span>
-                `;
+                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag} — <span style="color:#fde047; font-weight:900;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG (مكشوف ⚠️)</span></span>`;
             } else {
                 fromBalEl.style.background = 'rgba(0,0,0,0.35)';
                 fromBalEl.style.borderColor = 'rgba(248, 113, 113, 0.45)';
-                fromBalEl.innerHTML = `
-                    <span>📊 الرصيد الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG (${beforeInfo.shortTag})</span>
-                    ${amtLocal > 0 ? `<span style="color:#fca5a5;">⬅ بعد الصرف: <b style="color:#fef08a;">${fmtB(afterInfo.rawBalance)}</b> SDG (${afterInfo.shortTag})</span>` : ''}
-                `;
+                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag}${amtLocal > 0 ? ` — <span style="color:#fef08a;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG ${afterInfo.shortTag}</span>` : ''}</span>`;
             }
         } else {
             fromBalEl.style.display = 'none';
@@ -642,10 +640,11 @@ window.updateLiveTafqeetAndBalances = function() {
             const fmtB = (n) => Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
             toBalEl.style.display = 'flex';
-            toBalEl.innerHTML = `
-                <span>📊 الرصيد الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG (${beforeInfo.shortTag})</span>
-                ${amtLocal > 0 ? `<span style="color:#6ee7b7;">⬅ بعد الاستلام: <b style="color:#fef08a;">${fmtB(afterInfo.rawBalance)}</b> SDG (${afterInfo.shortTag})</span>` : ''}
-            `;
+            toBalEl.style.flexWrap = 'nowrap';
+            toBalEl.style.whiteSpace = 'nowrap';
+            toBalEl.style.alignItems = 'center';
+            toBalEl.style.gap = '6px';
+            toBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag}${amtLocal > 0 ? ` — <span style="color:#fef08a;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG ${afterInfo.shortTag}</span>` : ''}</span>`;
         } else {
             toBalEl.style.display = 'none';
             toBalEl.innerHTML = '';
@@ -1698,15 +1697,15 @@ function submitVoucherInner() {
             return;
         }
         window._confirmSameDayDupVoucher = false;
-        const vSig = `${fromAcc}|${toAcc}|${amtLocal}|${document.getElementById('to-statement')?.value || ''}|${document.getElementById('hdr-date')?.value || ''}`;
-        if (window._lastSubmittedVoucherSig === vSig && (Date.now() - (window._lastSubmittedVoucherTime || 0)) < 15000) {
-            showToast(`✅ تم حفظ هذا السند مسبقاً برقم (${window._lastSubmittedVoucherId || ''}) — لن يتم تكرار الحفظ`, 'info', 3500);
+        const trNumsSig = Array.from(document.querySelectorAll('.transfer-no')).map(el => (el.value || '').trim()).filter(Boolean).join(',');
+        const vSig = `${fromAcc}|${toAcc}|${amtLocal}|${trNumsSig}|${document.getElementById('to-statement')?.value || ''}|${document.getElementById('hdr-date')?.value || ''}`;
+        const actuallySavedAlready = !!(window._lastSubmittedVoucherId && (singlePaymentsData || []).some(v => v && !v.deleted && String(v.id || v.voucherNo) === String(window._lastSubmittedVoucherId)));
+        if (actuallySavedAlready && window._lastSubmittedVoucherSig === vSig && (Date.now() - (window._lastSubmittedVoucherTime || 0)) < 5000) {
+            showToast(`✅ تم حفظ هذا السند مسبقاً برقم (${window._lastSubmittedVoucherId}) — لن يتم تكرار الحفظ`, 'info', 3500);
             window.isSubmitting = false;
             return;
         }
-        window._lastSubmittedVoucherSig = vSig;
-        window._lastSubmittedVoucherTime = Date.now();
-        window._lastSubmittedVoucherId = document.getElementById('voucher-number')?.innerText || '';
+        window._pendingVoucherSig = vSig;
     }
 
     const vIdVal = (document.getElementById('voucher-number')?.innerText || '').trim();
@@ -1727,7 +1726,7 @@ function submitVoucherInner() {
         updatedAt: oldVoucher ? new Date().toISOString() : (oldVoucher?.updatedAt || null),
         id: vIdVal,
         voucherNo: vIdVal,
-        idempotencyKey: window._lastSubmittedVoucherSig ? ('LAP-E-' + btoa(unescape(encodeURIComponent(window._lastSubmittedVoucherSig))).substring(0, 32)) : ('LAP-E-' + vIdVal),
+        idempotencyKey: window._pendingVoucherSig ? ('LAP-E-' + btoa(unescape(encodeURIComponent(window._pendingVoucherSig))).substring(0, 32)) : ('LAP-E-' + vIdVal),
         date: document.getElementById('hdr-date').value,
         time: new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit'}),
         type: 'single_payment',
@@ -1856,7 +1855,7 @@ function submitVoucherInner() {
             totalTransfersAmount += trAmt;
         });
 
-        if (hasInvalidTransfer) return;
+        if (hasInvalidTransfer) { window.isSubmitting = false; return; }
 
         if (Math.abs(totalTransfersAmount - amtLocal) > 0.01) {
             showToast("مجموع مبالغ التحويلات لا يساوي مبلغ السند الإجمالي.", "error");
@@ -1956,10 +1955,11 @@ function submitVoucherInner() {
             totalChequesAmount += chAmt;
         });
 
-        if (hasInvalidCheque) return;
+        if (hasInvalidCheque) { window.isSubmitting = false; return; }
 
         if (Math.abs(totalChequesAmount - amtLocal) > 0.01) {
             showToast("مجموع مبالغ الشيكات لا يساوي مبلغ السند الإجمالي.", "error");
+            window.isSubmitting = false;
             return;
         }
 
@@ -2006,7 +2006,7 @@ function submitVoucherInner() {
         let hasInvalidTransfer = false;
 
         transferRows.forEach((row, idx) => {
-            if (hasInvalidTransfer) return;
+            if (hasInvalidTransfer) { window.isSubmitting = false; return; }
             const trNoInput = row.querySelector('.transfer-no');
             const trAmtInput = row.querySelector('.transfer-amount');
 
@@ -2077,7 +2077,7 @@ function submitVoucherInner() {
             totalTransfersAmount += trAmt;
         });
 
-        if (hasInvalidTransfer) return;
+        if (hasInvalidTransfer) { window.isSubmitting = false; return; }
 
         const chequeRows = document.querySelectorAll('.cheque-row');
         let cheques = [];
@@ -2368,6 +2368,9 @@ function submitVoucherInner() {
         } else {
             applyPaymentEffect(voucherData.fromAccount, voucherData.toAccount, voucherData.amountLocal, false);
             singlePaymentsData.push(voucherData);
+            window._lastSubmittedVoucherSig = window._pendingVoucherSig || '';
+            window._lastSubmittedVoucherTime = Date.now();
+            window._lastSubmittedVoucherId = voucherData.id;
             currentViewedIndex = singlePaymentsData.length - 1; // Keep the saved voucher on screen
             const tKey = getTenantKey('erp_single_payments_v1');
             localStorage.setItem(tKey, JSON.stringify(singlePaymentsData));

@@ -1361,36 +1361,37 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             border: 3px solid #0f172a !important;
             background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%) !important;
         }
-        #presets-container.gl-presets-row-rtl > button {
-            position: relative !important;
-            overflow: hidden !important;
-            height: 39px !important;
-            border-radius: 10px !important;
-            font-size: 0.9rem !important;
-            font-weight: 900 !important;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            border-width: 2.6px !important;
-            border-style: solid !important;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
-            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease !important;
-        }
         #presets-container.gl-presets-row-rtl { display: grid !important; grid-template-columns: repeat(8, minmax(0, 1fr)) !important; gap: 8px !important; width: 100% !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(1) { background: linear-gradient(135deg, #1e40af 0%, #0284c7 100%) !important; border-color: #38bdf8 !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(2) { background: linear-gradient(135deg, #065f46 0%, #059669 100%) !important; border-color: #34d399 !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(3) { background: linear-gradient(135deg, #9a3412 0%, #d97706 100%) !important; border-color: #fbbf24 !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(4) { background: linear-gradient(135deg, #581c87 0%, #7e22ce 100%) !important; border-color: #c084fc !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(5) { background: linear-gradient(135deg, #0c4a6e 0%, #0369a1 100%) !important; border-color: #7dd3fc !important; border-style: double !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(6) { background: linear-gradient(135deg, #14532d 0%, #15803d 100%) !important; border-color: #86efac !important; border-style: double !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(7) { background: linear-gradient(135deg, #7c2d12 0%, #c2410c 100%) !important; border-color: #fdba74 !important; border-style: double !important; }
-        #presets-container.gl-presets-row-rtl > button:nth-child(8) { background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%) !important; border-color: #d8b4fe !important; border-style: double !important; }
+        #presets-container.gl-presets-row-rtl > button {
+            position: relative !important; overflow: hidden !important; height: 42px !important; border-radius: 10px !important;
+            font-size: 0.92rem !important; font-weight: 900 !important; text-shadow: none !important;
+            background: linear-gradient(180deg, #334155 0%, #1e293b 58%, #0f172a 100%) !important;
+            border: 1.8px solid rgba(148, 163, 184, 0.8) !important; border-top-color: rgba(226, 232, 240, 0.9) !important; border-bottom: 3.5px solid #020617 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            box-shadow: 0 4px 0 #020617, 0 6px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
+            transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease !important;
+        }
         #presets-container.gl-presets-row-rtl > button:hover,
         .gl-compact-act-btn:hover,
         #btn-gl-columns-cfg:hover {
-            transform: translateY(-3px) scale(1.055) !important;
-            border-color: #fde047 !important;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 18px rgba(250, 204, 21, 0.65), inset 0 1px 2px #ffffff !important;
-            filter: brightness(1.12);
+            transform: translateY(-1.5px) !important;
+            background: linear-gradient(180deg, #475569 0%, #27364f 60%, #172554 100%) !important;
+            border: 2px solid #7dd3fc !important; border-bottom: 3.5px solid #0284c7 !important;
+            box-shadow: 0 4px 0 #082f49, 0 0 16px rgba(125, 211, 252, 0.6) !important;
+        }
+        html.light-theme #presets-container.gl-presets-row-rtl > button,
+        :root.light-theme #presets-container.gl-presets-row-rtl > button {
+            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 68%, #cbd5e1 100%) !important;
+            border: 2px solid #0f172a !important; border-top-color: #334155 !important; border-bottom: 3.5px solid #020617 !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important; text-shadow: none !important;
+            box-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff !important;
+        }
+        html.light-theme #presets-container.gl-presets-row-rtl > button:hover,
+        :root.light-theme #presets-container.gl-presets-row-rtl > button:hover {
+            background: linear-gradient(180deg, #ffffff 0%, #dbeafe 70%, #bfdbfe 100%) !important;
+            border: 2px solid #0369a1 !important; border-bottom: 3.5px solid #0c4a6e !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important;
+            box-shadow: 0 4px 0 #0c4a6e, 0 0 14px rgba(56, 189, 248, 0.48) !important;
         }
         .gl-compact-act-btn {
             height: 39px !important;
