@@ -90,6 +90,7 @@
             const matchesCalmLabel = !isSkipped && CALM_LABEL_RX.test(txt);
             if (matchesCalmLabel || (!isSkipped && (btn.matches('.unified-footer-bar .btn, .footer-actions button, .sticky-footer button, .items-toolbar .btn-action')))) {
                 btn.classList.add('royal-calm-btn');
+                ['background', 'background-image', 'background-color', 'border', 'border-color', 'box-shadow', 'color', '-webkit-text-fill-color'].forEach(p => btn.style.removeProperty(p));
                 if ((id.includes('save') || id.includes('submit') || cls.includes('btn-save') || cls.includes('btn-submit') || /(?:حفظ|اعتماد|ترحيل)/.test(txt)) && !txt.includes('إرسال تلقائي') && !txt.includes('مسودة')) {
                     btn.classList.add('royal-calm-save');
                 }
@@ -370,4 +371,41 @@
     } else {
         init();
     }
+})();
+
+/* Dynamic Auto-Fit Font Sizing for Financial Strip Capsules (الرصيد / المديونية / الشيكات / الحد / المتاح) */
+(function () {
+    const IDS = ['fin-ledger', 'fin-total-debt', 'fin-checks', 'fin-credit-limit', 'fin-remaining'];
+    let cvs = null;
+    function fitVal(el) {
+        if (!el || !el.parentElement) return;
+        const txt = (el.textContent || '').trim();
+        const boxW = Math.max(46, (el.parentElement.clientWidth || 90) - 10);
+        if (!cvs) cvs = document.createElement('canvas');
+        const ctx = cvs.getContext('2d');
+        const isRem = el.id === 'fin-remaining';
+        let px = isRem ? 20 : 17;
+        while (px > 9.5) {
+            ctx.font = '900 ' + px + 'px Outfit, Tajawal, Cairo, sans-serif';
+            if (ctx.measureText(txt).width <= boxW) break;
+            px -= 0.75;
+        }
+        el.style.setProperty('font-size', px.toFixed(1) + 'px', 'important');
+        el.style.setProperty('letter-spacing', txt.length > 10 ? '-0.4px' : '0px', 'important');
+        el.style.setProperty('overflow', 'visible', 'important');
+        el.style.setProperty('text-overflow', 'clip', 'important');
+    }
+    function fitAll() { IDS.forEach(id => fitVal(document.getElementById(id))); }
+    window.autoFitFinancialStripNumbers = fitAll;
+    const initFit = () => {
+        const card = document.getElementById('customer-financial-card');
+        if (!card) return;
+        fitAll();
+        if (typeof MutationObserver !== 'undefined') {
+            new MutationObserver(() => requestAnimationFrame(fitAll)).observe(card, { subtree: true, characterData: true, childList: true });
+        }
+        window.addEventListener('resize', () => requestAnimationFrame(fitAll), { passive: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initFit);
+    else setTimeout(initFit, 120);
 })();

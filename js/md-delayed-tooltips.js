@@ -1127,9 +1127,10 @@
         const rcCurFs = rcGridColObj ? (parseInt(String(rcGridColObj.fontSize || (window.CurrentGridConfig && window.CurrentGridConfig.fontSize) || 15).replace(/[^\d]/g, ''), 10) || 15) : 0;
         const hasSidePanels = !!(smartEnt || rcAcc || rcItemHtml || rcInvHtml || numTarget || screenBtnTarget || rcGridColObj);
         m.style.minWidth = hasSidePanels ? '560px' : '340px';
-        m.style.maxWidth = 'min(680px, 95vw)';
-        m.style.maxHeight = '88vh';
+        m.style.maxWidth = 'min(620px, 94vw)';
+        m.style.maxHeight = '76vh';
         m.style.overflowY = 'auto';
+        m.style.padding = '8px 10px';
         m.style.background = isLight ? 'var(--lt-card-1, #ffffff)' : 'linear-gradient(165deg,#0f1d3a 0%,#060c1d 100%)';
         m.style.border = isLight ? '2.5px solid var(--lt-border, #3b1806)' : '1.8px solid rgba(56,189,248,0.65)';
         m.style.boxShadow = isLight ? '0 14px 34px rgba(0,0,0,0.26)' : '0 18px 42px rgba(0,0,0,0.82)';
@@ -1160,7 +1161,7 @@
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>الفاصلة الألفية (,)</span><button type="button" id="rc-comma-btn" style="padding:2px 9px;border-radius:5px;border:1.5px solid #059669;background:' + (isLight ? '#d1fae5' : 'rgba(16,185,129,0.16)') + ';color:' + (isLight ? '#000000' : '#34d399') + ';font-weight:900;font-size:11px;cursor:pointer;">' + curComma + '</button></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>الخانات العشرية</span><div style="display:flex;align-items:center;gap:5px;"><span id="rc-dec-lbl" style="color:' + (isLight ? '#b45309' : '#fbbf24') + ';font-weight:900;">' + curDec + '</span><button type="button" data-rc-dec="1" style="padding:1px 7px;border-radius:5px;border:1.5px solid #0284c7;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.2)') + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➕</button><button type="button" data-rc-dec="-1" style="padding:1px 7px;border-radius:5px;border:1.5px solid #64748b;background:' + btnBg + ';color:' + fgTxt + ';font-weight:900;cursor:pointer;">➖</button></div></div>' +
                   '<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 10px;font-size:12px;color:' + fgTxt + ';font-weight:900;"><span>نوع الخط</span><select id="rc-font-sel" style="background:' + (isLight ? '#ffffff' : '#0f172a') + ';color:' + (isLight ? '#000000' : '#fde047') + ';border:1.5px solid #475569;border-radius:5px;padding:2px 5px;font-size:11px;font-weight:900;"><option value="Cairo,Tajawal,sans-serif">Cairo / Tajawal</option><option value="Inter,sans-serif">Inter</option><option value="Consolas,monospace">Monospace</option></select></div>' +
-                  '<div style="padding:5px 10px 2px;"><button type="button" id="rc-save-num-props" style="width:100%;padding:5px 10px;border-radius:7px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">💾 حفظ الخصائص</button></div>'
+                  '<div style="position:sticky;bottom:0;z-index:5;padding:6px 8px 4px;margin-top:4px;background:' + (isLight ? 'var(--lt-card-1,#ffffff)' : '#09132a') + ';border-top:1px solid ' + divBdr + ';"><button type="button" id="rc-save-num-props" style="width:100%;padding:7px 10px;border-radius:8px;border:1.5px solid #34d399;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.4);">💾 حفظ الخصائص نهائياً</button></div>'
                 : '') +
             (canColCfg
                 ? '<div style="height:1px;background:' + divBdr + ';margin:5px 0;"></div>' +
@@ -1270,7 +1271,15 @@
                     saveColStyle({ fs: nextPx + 'px' });
                     return;
                 }
-                window.currentTargetInput = numTarget;
+                if (rcGridColObj && window.CurrentGridConfig) {
+                window.CurrentGridConfig.thousandSep = (window.CurrentGridConfig.thousandSep === '' ? ',' : '');
+                cmBtn.textContent = window.CurrentGridConfig.thousandSep ? 'مفعل' : 'معطل';
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+                return;
+            }
+            window.currentTargetInput = numTarget;
                 const curPx = parseFloat(window.getComputedStyle(numTarget).fontSize) || 18;
                 const nextPx = Math.max(9, Math.min(46, curPx + (delta > 0 ? 2 : -2)));
                 numTarget.style.setProperty('font-size', nextPx + 'px', 'important');
@@ -1305,6 +1314,14 @@
         const cmBtn = m.querySelector('#rc-comma-btn');
         if (cmBtn) cmBtn.onclick = (ev) => {
             ev.preventDefault(); ev.stopPropagation();
+            if (rcGridColObj && window.CurrentGridConfig) {
+                window.CurrentGridConfig.thousandSep = (window.CurrentGridConfig.thousandSep === '' ? ',' : '');
+                cmBtn.textContent = window.CurrentGridConfig.thousandSep ? 'مفعل' : 'معطل';
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+                return;
+            }
             window.currentTargetInput = numTarget;
             if (typeof window.applyNumProp === 'function') { window.applyNumProp('toggle-comma'); cmBtn.textContent = document.getElementById('prop-comma-status')?.textContent || 'مفعل'; }
             else if (numTarget) {
@@ -1317,8 +1334,26 @@
         m.querySelectorAll('button[data-rc-dec]').forEach(db => {
             db.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();
-                window.currentTargetInput = numTarget;
+                if (rcGridColObj && window.CurrentGridConfig) {
+                window.CurrentGridConfig.thousandSep = (window.CurrentGridConfig.thousandSep === '' ? ',' : '');
+                cmBtn.textContent = window.CurrentGridConfig.thousandSep ? 'مفعل' : 'معطل';
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.recalcAll === 'function') window.recalcAll();
+                if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+                return;
+            }
+            window.currentTargetInput = numTarget;
                 const dStep = parseInt(db.getAttribute('data-rc-dec'), 10);
+                if (rcGridColObj && window.CurrentGridConfig) {
+                    const curD = window.CurrentGridConfig.decimalPlaces !== undefined ? parseInt(window.CurrentGridConfig.decimalPlaces, 10) : 2;
+                    const nextD = Math.max(0, Math.min(4, (isNaN(curD) ? 2 : curD) + dStep));
+                    window.CurrentGridConfig.decimalPlaces = nextD;
+                    const dl = m.querySelector('#rc-dec-lbl'); if (dl) dl.textContent = String(nextD);
+                    if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                    if (typeof window.recalcAll === 'function') window.recalcAll();
+                    if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+                    return;
+                }
                 if (typeof window.applyNumProp === 'function') { window.applyNumProp(dStep > 0 ? 'dec-inc' : 'dec-dec'); const dl = m.querySelector('#rc-dec-lbl'); if (dl && document.getElementById('prop-dec-val')) dl.textContent = document.getElementById('prop-dec-val').textContent; }
                 else if (numTarget) {
                     const nextD = Math.max(0, Math.min(4, (parseInt(numTarget.dataset.decPlaces || '2', 10) || 0) + dStep));
@@ -1330,9 +1365,30 @@
             };
         });
         const fSel = m.querySelector('#rc-font-sel');
-        if (fSel) { fSel.onclick = (ev) => ev.stopPropagation(); fSel.onchange = (ev) => { if (rcColInfo) { saveColStyle({ ff: ev.target.value }); } else if (numTarget) { numTarget.style.setProperty('font-family', ev.target.value, 'important'); saveTargetStyle(); } }; }
+        if (fSel) { fSel.onclick = (ev) => ev.stopPropagation(); fSel.onchange = (ev) => { if (rcGridColObj) { applyGridColLive({ fontFamily: ev.target.value }); if (window.CurrentGridConfig) window.CurrentGridConfig.fontFamily = ev.target.value; } else if (rcColInfo) { saveColStyle({ ff: ev.target.value }); } else if (numTarget) { numTarget.style.setProperty('font-family', ev.target.value, 'important'); saveTargetStyle(); } }; }
         const svBtn = m.querySelector('#rc-save-num-props');
-        if (svBtn) svBtn.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); if (typeof window.saveNumberProperties === 'function') { window.currentTargetInput = numTarget; window.saveNumberProperties(); } saveTargetStyle(); hideRcMenu(); if (typeof window.showToast === 'function') window.showToast('💾 تم حفظ خصائص وتنسيق الخانة بنجاح', 'success', 1800); };
+        if (svBtn) svBtn.onclick = (ev) => {
+            ev.preventDefault(); ev.stopPropagation();
+            if (rcGridColObj && window.CurrentGridConfig) {
+                if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
+                if (typeof window.saveGridConfigToDB === 'function') window.saveGridConfigToDB(window.CurrentGridConfig);
+            }
+            if (typeof window.saveNumberProperties === 'function') { window.currentTargetInput = numTarget; window.saveNumberProperties(); }
+            saveTargetStyle(); hideRcMenu();
+            if (typeof window.showToast === 'function') window.showToast('💾 تم حفظ خصائص وتنسيق العمود نهائياً بنجاح', 'success', 2000);
+        };
+        // Keep entire right-click menu + Save button strictly visible inside viewport
+        requestAnimationFrame(() => {
+            try {
+                const rcRect = m.getBoundingClientRect();
+                if (rcRect.bottom > window.innerHeight - 10) {
+                    m.style.top = Math.max(8, window.innerHeight - rcRect.height - 12) + 'px';
+                }
+                if (rcRect.right > window.innerWidth - 10) {
+                    m.style.left = Math.max(8, window.innerWidth - rcRect.width - 12) + 'px';
+                }
+            } catch (_) {}
+        });
         m.querySelectorAll('button[data-rc-scr]').forEach(sb => {
             sb.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();

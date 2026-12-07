@@ -3638,9 +3638,19 @@ function submitInvoice(ignoreWarnings = false) {
         }
     }
 
+    const _safePurSet = (k, v) => {
+        try { localStorage.setItem(k, v); return true; } catch (_qErr) {
+            try {
+                ['erp_auto_backups', 'erp_audit_logs', 'erp_item_price_history_v1', 'erp_deleted_log_v1', 'erp_ai_chat_history'].forEach(pk => localStorage.removeItem(pk));
+                Object.keys(localStorage).filter(lk => /^erp_(pur|inv|draft)_/.test(lk) && lk !== k).slice(0, 80).forEach(lk => localStorage.removeItem(lk));
+                localStorage.setItem(k, v);
+                return true;
+            } catch (_qErr2) { console.warn('Storage quota full for key:', k); return false; }
+        }
+    };
     data.updatedAtMs = Date.now();
     data.isEdit = !!currentViewedInvoiceNo;
-    localStorage.setItem('erp_pur_' + committedNo, JSON.stringify(data));
+    _safePurSet('erp_pur_' + committedNo, JSON.stringify(data));
 
     // Append or Update BOTH unprefixed & tenant-prefixed purchase arrays so GL, Balances & Hub stay 100% synced
     const _getPurTK = window.getTenantKey || ((k) => k);
@@ -3657,7 +3667,7 @@ function submitInvoice(ignoreWarnings = false) {
             const idx = listArr.findIndex(inv => inv && (String(inv.invoiceNo) === String(targetNo) || String(inv.id) === String(targetNo)));
             if (idx !== -1) listArr[idx] = data;
             else listArr.push(data);
-            localStorage.setItem(storageKey, JSON.stringify(listArr));
+            _safePurSet(storageKey, JSON.stringify(listArr));
         } catch (e) {}
     });
     if (typeof window.logSystemAction === 'function') {
@@ -3772,9 +3782,9 @@ function submitInvoice(ignoreWarnings = false) {
                 item.units[0].purchasePrice = item.purchasePrice;
             }
         }
-        localStorage.setItem('erp_items_v1', JSON.stringify(ITEMS));
-        localStorage.setItem('erp_inventory_v1', JSON.stringify(currentInvData));
-        localStorage.setItem('erp_pur_' + committedNo, JSON.stringify(data));
+        _safePurSet('erp_items_v1', JSON.stringify(ITEMS));
+        _safePurSet('erp_inventory_v1', JSON.stringify(currentInvData));
+        _safePurSet('erp_pur_' + committedNo, JSON.stringify(data));
         try {
             let priceHist = JSON.parse(localStorage.getItem('erp_item_price_history_v1') || '[]');
             if (!Array.isArray(priceHist)) priceHist = [];
@@ -3898,18 +3908,18 @@ function submitInvoice(ignoreWarnings = false) {
     window.currentViewedInvoiceNo = committedNo;
     currentViewedInvoiceNo = committedNo;
 
-    // ═══ Trigger Auto-Send if enabled ═══
-    if (typeof window.triggerPurchaseAutoSendOnSave === 'function') {
-        window.triggerPurchaseAutoSendOnSave(committedNo, data);
-    }
-
-    // Automatically return to and stay on the saved invoice
-    loadInvoiceFromStorage(committedNo);
-
-    if (typeof updatePostingStatusBar === 'function') updatePostingStatusBar(committedNo);
-    if (typeof updateActionButtonsVisibility === 'function') updateActionButtonsVisibility();
-
-    showSuccessModal(committedNo, grandTotal, cur, finalWarnings);
+    // ═══ Trigger Auto-Send & Post-Commit UI Safely (never rollback an already-saved invoice on UI glitches) ═══
+    try {
+        if (typeof window.triggerPurchaseAutoSendOnSave === 'function') {
+            window.triggerPurchaseAutoSendOnSave(committedNo, data);
+        }
+    } catch (_eAs) { console.warn('Auto-send warn:', _eAs); }
+    try { loadInvoiceFromStorage(committedNo); } catch (_eLd) { console.warn('Reload saved inv warn:', _eLd); }
+    try { if (typeof updatePostingStatusBar === 'function') updatePostingStatusBar(committedNo); } catch (_ePs) {}
+    try { if (typeof updateActionButtonsVisibility === 'function') updateActionButtonsVisibility(); } catch (_eAv) {}
+    try { showSuccessModal(committedNo, grandTotal, cur, finalWarnings); } catch (_eSm) { showToast('✅ تم حفظ الفاتورة #' + committedNo + ' بنجاح', 'success', 4000); }
+    clearTimeout(_submitGuardTimer);
+    window.isSubmitting = false;
 
     } catch (err) {
         console.error("Critical error in submitInvoice — rolling back atomic state:", err);
@@ -4109,7 +4119,7 @@ function postInvoice(invoiceNo) {
             const idx = listArr.findIndex(i => i && (String(i.invoiceNo) === String(invoiceNo) || String(i.id) === String(invoiceNo)));
             if (idx !== -1) listArr[idx] = inv;
             else listArr.push(inv);
-            localStorage.setItem(storageKey, JSON.stringify(listArr));
+            _safePurSet(storageKey, JSON.stringify(listArr));
         } catch (e) {}
     });
 

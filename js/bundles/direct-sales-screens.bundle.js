@@ -1410,13 +1410,15 @@
                 let fontWeight = col.fontWeight ? col.fontWeight : baseFontWeight;
                 
                 css += `
-                    html body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
+                    html body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"],
+                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
                         display: table-cell !important;
                         ${widthCss}
                         text-align: ${align} !important;
                         font-size: ${fontSize} !important;
                         font-weight: ${fontWeight} !important;
-                        color: ${col.color && col.color.toLowerCase() !== '#ffffff' && col.color.toLowerCase() !== '#fafafa' ? color : '#38bdf8'} !important;
+                        color: ${col.customColor && col.color ? color : (col.color && col.color.toLowerCase() !== '#ffffff' && col.color.toLowerCase() !== '#fafafa' ? color : '#38bdf8')} !important;
+                        -webkit-text-fill-color: ${col.customColor && col.color ? color : (col.color && col.color.toLowerCase() !== '#ffffff' && col.color.toLowerCase() !== '#fafafa' ? color : '#38bdf8')} !important;
                     }
                     html body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"],
                     html body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] input,
@@ -1429,9 +1431,11 @@
                     :root.light-theme body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] input,
                     :root.light-theme body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] select,
                     :root.light-theme body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] .total-val,
+                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] .avail-val,
                     :root.light-theme body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] .g-readonly {
                         text-align: ${align} !important;
                         color: ${color} !important;
+                        -webkit-text-fill-color: ${color} !important;
                         font-size: ${fontSize} !important;
                         font-weight: ${fontWeight} !important;
                         font-family: ${baseFontFamily} !important;
@@ -1873,23 +1877,22 @@
             if (mEl.parentElement !== document.body) document.body.appendChild(mEl);
             mEl.classList.add('active', 'visible');
             mEl.style.setProperty('display', 'flex', 'important');
-            mEl.style.setProperty('justify-content', 'flex-end', 'important');
-            mEl.style.setProperty('align-items', 'flex-end', 'important');
+            mEl.style.setProperty('justify-content', 'center', 'important');
+            mEl.style.setProperty('align-items', 'center', 'important');
             mEl.style.setProperty('padding', '10px 14px', 'important');
-            mEl.style.setProperty('background', 'transparent', 'important');
+            mEl.style.setProperty('background', 'rgba(2,6,23,0.45)', 'important');
             mEl.style.setProperty('opacity', '1', 'important');
             mEl.style.setProperty('visibility', 'visible', 'important');
-            mEl.style.setProperty('pointer-events', 'none', 'important');
+            mEl.style.setProperty('pointer-events', 'auto', 'important');
             mEl.style.setProperty('z-index', '2147483640', 'important');
             const panel = mEl.querySelector('.glass-panel');
             if (panel) {
                 panel.style.setProperty('pointer-events', 'auto', 'important');
-                panel.style.setProperty('width', 'min(365px, 92vw)', 'important');
-                panel.style.setProperty('max-width', '92vw', 'important');
-                panel.style.setProperty('max-height', '72vh', 'important');
-                panel.style.setProperty('padding', '12px', 'important');
-                panel.style.setProperty('resize', 'both', 'important');
-                panel.style.setProperty('overflow', 'auto', 'important');
+                panel.style.setProperty('width', 'min(780px, 94vw)', 'important');
+                panel.style.setProperty('max-width', '94vw', 'important');
+                panel.style.setProperty('max-height', '82vh', 'important');
+                panel.style.setProperty('padding', '14px', 'important');
+                panel.style.setProperty('overflow', 'hidden', 'important');
                 panel.style.setProperty('box-shadow', '0 16px 45px rgba(0,0,0,0.52)', 'important');
                 const hdr = panel.firstElementChild;
                 if (hdr && !hdr._dragBound) {
