@@ -988,10 +988,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         if (regRemSecs <= 0) {
                             clearInterval(window._regProvInterval);
                             tmr.innerHTML = '✅ اكتمل التشفير السيادي 100% — المنشأة جاهزة للدخول الآن!';
-                            tmr.style.color = '#34d399';
-                            tmr.style.borderColor = 'rgba(52,211,153,0.6)';
-                            if (ttl) { ttl.innerText = '🛡️ اكتمل توثيق وعزل قاعدة بيانات منشأتك بنجاح'; ttl.style.color = '#34d399'; }
-                            if (crd) { crd.style.borderColor = 'rgba(52,211,153,0.55)'; crd.style.background = 'rgba(16,185,129,0.12)'; }
+                            tmr.style.color = '#ffffff';
+                            tmr.style.background = '#065f46';
+                            tmr.style.borderColor = '#34d399';
+                            if (ttl) { ttl.innerText = '🛡️ اكتمل توثيق وعزل قاعدة بيانات منشأتك بنجاح'; ttl.style.color = '#ffffff'; }
+                            if (crd) { crd.style.borderColor = '#34d399'; crd.style.background = 'rgba(6,78,59,0.88)'; crd.style.color = '#ffffff'; }
                             if (bar) bar.style.width = '100%';
                             return;
                         }

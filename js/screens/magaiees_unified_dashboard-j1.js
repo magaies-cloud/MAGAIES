@@ -430,10 +430,10 @@
                     if (_savedBrkPrefs.ordersLocked) { const r = document.getElementById('market-broker-orders-row'); if (r) r.style.display = 'none'; }
                 }, 20);
                 function getBrokerSpeedPxPerSec(secVal) {
-                    const s = Math.max(20, Math.min(200, secVal || 80));
+                    const s = Math.max(20, Math.min(200, Number(secVal) || 160));
                     const lvl = Math.max(1, Math.min(10, Math.round((220 - s) / 20) + 1));
-                    const table = [18, 30, 44, 60, 78, 98, 120, 145, 175, 210];
-                    return table[lvl - 1] || 78;
+                    const table = [16, 26, 38, 52, 68, 86, 108, 132, 160, 195];
+                    return table[lvl - 1] || 38;
                 }
                 function applyMarketBrokerSpeed() {
                     const spLbl = document.getElementById('brk-speed-step-lbl');
@@ -442,22 +442,48 @@
                     if (offLbl) offLbl.textContent = formatBrokerSpeedLabel('offers');
                     const ordLbl = document.getElementById('brk-speed-orders-lbl');
                     if (ordLbl) ordLbl.textContent = formatBrokerSpeedLabel('orders');
+                    const setTrackSpeed = (el, secVal) => {
+                        if (!el) return;
+                        const pxSec = getBrokerSpeedPxPerSec(secVal);
+                        const halfW = Math.max(900, Math.round((el.scrollWidth || 3200) / 2));
+                        const dur = Math.max(16, Math.round(halfW / pxSec));
+                        el.style.setProperty('--brk-dur', dur + 's');
+                        el.style.setProperty('animation-duration', dur + 's', 'important');
+                    };
                     const track = document.getElementById('market-broker-ticker-track');
                     const ordTrack = document.getElementById('market-broker-orders-track');
-                    if (track) track.style.setProperty('--brk-dur', Math.max(38, Math.round((window._brokerOffersSec || 120) * 0.65)) + 's');
-                    if (ordTrack) ordTrack.style.setProperty('--brk-dur', Math.max(42, Math.round((window._brokerOrdersSec || 140) * 0.65)) + 's');
+                    setTrackSpeed(track, window._brokerOffersSec || 160);
+                    setTrackSpeed(ordTrack, window._brokerOrdersSec || 200);
+                    try { localStorage.setItem('magaiees_broker_speed_px', String(getBrokerSpeedPxPerSec(window._brokerOffersSec || 160))); } catch (_) {}
                 }
                 function adjustMarketBrokerSpeed(dir, which) {
                     if (which === 'orders') {
                         window._brokerOrdersSec = Math.max(20, Math.min(200, (window._brokerOrdersSec || 200) + (dir > 0 ? -20 : 20)));
-                        localStorage.setItem('magaiees_broker_orders_sec', String(window._brokerOrdersSec));
+                        _safeBrkSet('magaiees_broker_orders_sec', String(window._brokerOrdersSec));
                     } else {
                         window._brokerOffersSec = Math.max(20, Math.min(200, (window._brokerOffersSec || 160) + (dir > 0 ? -20 : 20)));
-                        localStorage.setItem('magaiees_broker_offers_sec', String(window._brokerOffersSec));
+                        _safeBrkSet('magaiees_broker_offers_sec', String(window._brokerOffersSec));
                     }
                     applyMarketBrokerSpeed();
                     saveBrokerPrefs(true);
                 }
+                window.applyMarketBrokerSpeed = applyMarketBrokerSpeed;
+                window.adjustMarketBrokerSpeed = adjustMarketBrokerSpeed;
+                window.adjustMarketBrokerFont = adjustMarketBrokerFont;
+                window.toggleMarketBrokerNames = toggleMarketBrokerNames;
+                window.toggleMarketBrokerDock = toggleMarketBrokerDock;
+                window.toggleMarketBrokerAllScreens = toggleMarketBrokerAllScreens;
+                window.toggleMarketBrokerTicker = toggleMarketBrokerTicker;
+                window.saveBrokerPrefs = saveBrokerPrefs;
+                setTimeout(() => {
+                    ['market-broker-ticker-track', 'market-broker-orders-track'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el && typeof MutationObserver !== 'undefined') {
+                            new MutationObserver(() => requestAnimationFrame(applyMarketBrokerSpeed)).observe(el, { childList: true });
+                        }
+                    });
+                    applyMarketBrokerSpeed();
+                }, 80);
                 async function reportBrokerItem(id, senderName, phone, ev) {
                     if (ev) ev.stopPropagation();
                     try {

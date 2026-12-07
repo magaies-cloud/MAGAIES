@@ -1260,3 +1260,11 @@ html.light-theme body #customer-financial-card .fin-metric-pill .fin-val,
     -webkit-text-fill-color: #ffffff !important;
     opacity: 1 !important;
 }
+
+/* 2027 LOCK: Solid 3D Colored Financial Strip Capsules + Pure White Text in ALL Light & Dark Themes */
+html body #customer-financial-card#customer-financial-card #fin-wrap-ledger{background-color:#1e293b !important;background-image:linear-gradient(180deg,#334155 0%,#0f172a 100%) !important;border:1.5px solid #94a3b8 !important}
+html body #customer-financial-card#customer-financial-card #fin-wrap-debt{background-color:#be123c !important;background-image:linear-gradient(180deg,#e11d48 0%,#9f1239 100%) !important;border:1.5px solid #fda4af !important}
+html body #customer-financial-card#customer-financial-card #fin-wrap-checks{background-color:#b45309 !important;background-image:linear-gradient(180deg,#d97706 0%,#92400e 100%) !important;border:1.5px solid #fcd34d !important}
+html body #customer-financial-card#customer-financial-card #fin-wrap-limit{background-color:#0369a1 !important;background-image:linear-gradient(180deg,#0284c7 0%,#075985 100%) !important;border:1.5px solid #7dd3fc !important}
+html body #customer-financial-card#customer-financial-card #fin-wrap-remaining{background-color:#047857 !important;background-image:linear-gradient(180deg,#059669 0%,#065f46 100%) !important;border:1.5px solid #6ee7b7 !important}
+html body #customer-financial-card#customer-financial-card .fin-metric-pill,html body #customer-financial-card#customer-financial-card .fin-metric-pill *,html.light-theme body #customer-financial-card#customer-financial-card .fin-metric-pill,html.light-theme body #customer-financial-card#customer-financial-card .fin-metric-pill *,html.light-theme body #customer-financial-card#customer-financial-card #fin-ledger,html.light-theme body #customer-financial-card#customer-financial-card #fin-total-debt,html.light-theme body #customer-financial-card#customer-financial-card #fin-checks,html.light-theme body #customer-financial-card#customer-financial-card #fin-credit-limit,html.light-theme body #customer-financial-card#customer-financial-card #fin-remaining{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;font-weight:900 !important;text-shadow:0 1.5px 3px rgba(0,0,0,0.92) !important;opacity:1 !important}

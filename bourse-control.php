@@ -118,10 +118,18 @@ html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !impo
           </div>
         </div>
         <div>
-          <label style="display:block;font-weight:900;margin-bottom:6px;">📍 إعدادات عرض الشريط السريعة</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label style="display:block;font-weight:900;margin-bottom:6px;">📍 إعدادات عرض وسرعة الشريط الفورية</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <button type="button" class="bc-btn bc-btn-pri" onclick="bcToggleDock()">📍 تبديل الموقع (أعلى / أسفل)</button>
             <button type="button" class="bc-btn bc-btn-grn" onclick="bcSaveCfg()">💾 حفظ الإعدادات وتطبيقها الآن</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.12);border:1.4px solid rgba(56,189,248,.4);">
+            <span style="font-weight:900;font-size:.84rem;">🐢 سرعة الشريط:</span>
+            <input type="range" id="bc-ticker-speed" min="18" max="140" value="48" oninput="bcSetSpeed(this.value)" style="flex:1;min-width:110px;accent-color:#10b981;cursor:pointer;">
+            <span id="bc-ticker-speed-val" style="font-weight:900;font-size:.84rem;min-width:52px;">48 px/s</span>
+            <button type="button" class="bc-btn" style="padding:4px 9px;font-size:.78rem;background:#059669;color:#fff;" onclick="bcSetSpeed(30)">🐢 هادئ</button>
+            <button type="button" class="bc-btn" style="padding:4px 9px;font-size:.78rem;background:#0284c7;color:#fff;" onclick="bcSetSpeed(48)">⚖️ مريح</button>
+            <button type="button" class="bc-btn" style="padding:4px 9px;font-size:.78rem;background:#d97706;color:#fff;" onclick="bcSetSpeed(85)">🐇 سريع</button>
           </div>
         </div>
       </div>
@@ -699,6 +707,15 @@ function bcUpdatePreview() {
   const el = document.getElementById('bc-prev-int');
   if (el) el.style.color = hex;
 }
+function bcSetSpeed(val) {
+  const spd = Math.max(18, Math.min(160, Math.round(Number(val) || 48)));
+  localStorage.setItem('magaiees_broker_speed_px', String(spd));
+  const rng = document.getElementById('bc-ticker-speed');
+  const lbl = document.getElementById('bc-ticker-speed-val');
+  if (rng) rng.value = spd;
+  if (lbl) lbl.textContent = spd + ' px/s';
+  if (window.applyGlobalBrokerTickerSpeed) window.applyGlobalBrokerTickerSpeed(spd);
+}
 function bcToggleDock() {
   const cur = localStorage.getItem('magaiees_broker_dock_mode') === 'bottom' ? 'top' : 'bottom';
   localStorage.setItem('magaiees_broker_dock_mode', cur);
@@ -975,6 +992,7 @@ async function bcRefreshAll() {
     }
   } catch (e) {}
   bcUpdateModeBadgeUi();
+  bcSetSpeed(localStorage.getItem('magaiees_broker_speed_px') || 48);
   bcRenderMarketPills();
   bcRenderSectorPills();
   bcWaAction('status');

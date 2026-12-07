@@ -2290,18 +2290,38 @@ try {
                 }).join(' <span style="color:#fb923c;">❖</span> ');
                 if (!document.getElementById('mkt-global-marquee-kf')) {
                     var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
-                    stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee 62s linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track{animation-play-state:paused!important;}';
+                    stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee var(--mkt-dur, 120s) linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track,#global-screens-broker-ticker.is-paused #global-screens-broker-ticker-track{animation-play-state:paused!important;}';
                     document.head.appendChild(stKf);
                 }
+                window.applyGlobalBrokerTickerSpeed = function(pxPerSec) {
+                    var spd = Number(pxPerSec || localStorage.getItem('magaiees_broker_speed_px') || 48);
+                    if (!isFinite(spd) || spd < 15) spd = 15;
+                    if (spd > 180) spd = 180;
+                    localStorage.setItem('magaiees_broker_speed_px', String(Math.round(spd)));
+                    var tr = document.getElementById('global-screens-broker-ticker-track');
+                    if (tr) {
+                        var halfW = Math.max(800, Math.round((tr.scrollWidth || 3000) / 2));
+                        var dur = Math.max(20, Math.round(halfW / spd));
+                        tr.style.setProperty('--mkt-dur', dur + 's');
+                    }
+                    var lblSpd = document.getElementById('global-broker-spd-lbl');
+                    if (lblSpd) lblSpd.textContent = Math.round(spd);
+                };
+                var curSpd = Math.round(Number(localStorage.getItem('magaiees_broker_speed_px') || 48));
                 bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
-                    + '<div style="display:flex;gap:4px;flex-shrink:0;">'
+                    + '<div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">'
+                    + '<button type="button" onclick="window.applyGlobalBrokerTickerSpeed(Math.max(18,(Number(localStorage.getItem(\'magaiees_broker_speed_px\')||48)-12)))" style="padding:1px 6px;border-radius:5px;background:#0f172a;color:#34d399;border:1px solid #10b981;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبطيء سرعة الشريط">🐢−</button>'
+                    + '<span id="global-broker-spd-lbl" style="font-size:10px;color:#cbd5e1;min-width:20px;text-align:center;" title="السرعة (بكسل/ثانية)">' + curSpd + '</span>'
+                    + '<button type="button" onclick="window.applyGlobalBrokerTickerSpeed(Math.min(160,(Number(localStorage.getItem(\'magaiees_broker_speed_px\')||48)+12)))" style="padding:1px 6px;border-radius:5px;background:#0f172a;color:#38bdf8;border:1px solid #0284c7;font-size:10.5px;font-weight:900;cursor:pointer;" title="تسريع الشريط">🐇+</button>'
+                    + '<button type="button" onclick="var b=document.getElementById(\'global-screens-broker-ticker\');if(b){b.classList.toggle(\'is-paused\');this.textContent=b.classList.contains(\'is-paused\')?\'▶️\':\'⏸️\';}" style="padding:1px 5px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #64748b;font-size:10.5px;font-weight:900;cursor:pointer;" title="إيقاف مؤقت / تشغيل">⏸️</button>'
                     + '<a href="bourse-control.php" style="padding:1px 6px;border-radius:5px;background:#0369a1;color:#fff;border:1px solid #38bdf8;font-size:10.5px;font-weight:900;text-decoration:none;" title="إعدادات البورصة العامة والداخلية والدستور">⚙️ تحكم</a>'
-                    + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar(false);" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍 أعلى/أسفل</button>'
-                    + '<button type="button" onclick="window.toggleMagaieesBourseGlobal(false);" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إغلاق مؤقت لشريط البورصة">🙈 إخفاء</button>'
+                    + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar(false);" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍</button>'
+                    + '<button type="button" onclick="window.toggleMagaieesBourseGlobal(false);" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إغلاق مؤقت لشريط البورصة">🙈</button>'
                     + '</div>';
                 var hdr = document.querySelector('.unified-header');
                 if (dock === 'top' && hdr && hdr.parentNode) hdr.parentNode.insertBefore(bar, hdr.nextSibling);
                 else document.body.appendChild(bar);
+                requestAnimationFrame(function(){ window.applyGlobalBrokerTickerSpeed(curSpd); });
             };
             try {
                 var cRaw = !forceRefresh && sessionStorage.getItem('magaies_broker_ticker_cache_v1');

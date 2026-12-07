@@ -853,16 +853,17 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     if (hgSvg) hgSvg.style.display = 'none';
                     if (shieldDone) shieldDone.style.display = 'flex';
                     if (cardEl) { cardEl.style.borderColor = 'rgba(16,185,129,0.65)'; cardEl.style.boxShadow = '0 0 45px rgba(16,185,129,0.28)'; }
-                    if (titleEl) { titleEl.innerText = '🛡️ اكتمل التشفير والتحصين السيادي 100% — منشأتك محمية بالكامل'; titleEl.style.color = '#34d399'; titleEl.style.textShadow = '0 0 20px rgba(52,211,153,0.35)'; }
-                    if (badgesEl) badgesEl.innerHTML = '<span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ AES-256 نشط</span><span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ TLS 1.3 موثّق</span><span style="padding:3px 10px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:0.74rem;font-weight:900;">✅ عزل مطلق 100%</span>';
-                    if (descEl) { descEl.innerText = 'تم قفل وتشفير قاعدة بيانات منشأتك بمفاتيح فردية مستقلة؛ سجلاتك المالية محصّنة بالكامل ولا يمكن لأي شخص أو جهة خارجية الوصول إليها نهائياً. يمكنك الآن تسجيل الدخول والبدء بأمان مطلق.'; descEl.style.borderColor = 'rgba(16,185,129,0.45)'; descEl.style.background = 'rgba(6,78,59,0.28)'; }
+                    if (titleEl) { titleEl.innerText = '🛡️ اكتمل التشفير والتحصين السيادي 100% — منشأتك محمية بالكامل'; titleEl.style.color = '#ffffff'; titleEl.style.textShadow = '0 2px 10px rgba(0,0,0,0.45)'; }
+                    if (badgesEl) badgesEl.innerHTML = '<span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ AES-256 نشط</span><span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ TLS 1.3 موثّق</span><span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ عزل مطلق 100%</span>';
+                    if (descEl) { descEl.innerText = 'تم قفل وتشفير قاعدة بيانات منشأتك بمفاتيح فردية مستقلة؛ سجلاتك المالية محصّنة بالكامل ولا يمكن لأي شخص أو جهة خارجية الوصول إليها نهائياً. يمكنك الآن تسجيل الدخول والبدء بأمان مطلق.'; descEl.style.color = '#ffffff'; descEl.style.fontWeight = '800'; descEl.style.borderColor = '#34d399'; descEl.style.background = 'rgba(6,78,59,0.88)'; }
                     timerEl.innerText = '✅ الحساب موثّق ومحصّن 100% — يمكنك تسجيل الدخول الآن';
-                    timerEl.style.color = '#6ee7b7';
-                    timerEl.style.background = 'rgba(16, 185, 129, 0.18)';
-                    timerEl.style.borderColor = 'rgba(52, 211, 153, 0.6)';
+                    timerEl.style.color = '#ffffff';
+                    timerEl.style.background = '#065f46';
+                    timerEl.style.borderColor = '#34d399';
+                    timerEl.style.textShadow = '0 1px 4px rgba(0,0,0,0.4)';
                     timerEl.style.animation = 'none';
-                    if (subEl) { subEl.innerText = '🔐 شهادة الأمان السحابية نشطة الآن — استمتع بإدارة منشأتك براحة بال وثقة تامة.'; subEl.style.color = '#6ee7b7'; }
-                    if (btnEl) { btnEl.innerText = '🚀 تسجيل الدخول الآمن الآن'; btnEl.dataset.ready = '1'; btnEl.style.background = 'linear-gradient(135deg, #10b981, #059669)'; btnEl.style.boxShadow = '0 10px 28px rgba(16,185,129,0.48)'; }
+                    if (subEl) { subEl.innerText = '🔐 شهادة الأمان السحابية نشطة الآن — استمتع بإدارة منشأتك براحة بال وثقة تامة.'; subEl.style.color = '#ffffff'; }
+                    if (btnEl) { btnEl.innerText = '🚀 تسجيل الدخول الآمن الآن'; btnEl.dataset.ready = '1'; btnEl.style.color = '#ffffff'; btnEl.style.background = 'linear-gradient(135deg, #10b981, #059669)'; btnEl.style.boxShadow = '0 10px 28px rgba(16,185,129,0.48)'; }
                     if (topSand) { topSand.setAttribute('height', '0'); topSand.setAttribute('y', '48'); }
                     if (bottomSand) { bottomSand.setAttribute('height', '34'); bottomSand.setAttribute('y', '42'); }
                     if (sandStream) sandStream.style.display = 'none';
