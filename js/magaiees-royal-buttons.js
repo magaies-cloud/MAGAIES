@@ -35,6 +35,28 @@
 
     const UNENHANCED_BTN_SEL = 'button:not([data-royal-enhanced]), a.btn:not([data-royal-enhanced]), .crystal-btn:not([data-royal-enhanced]), .btn-action:not([data-royal-enhanced]), .btn-add:not([data-royal-enhanced])';
 
+    const CALM_LABEL_RX = /(?:خروج|رجوع|جديد|تعديل|حذف|مسح|إذن|اذن|كشف|معاينة|معاينه|طباعة|طباعه|مشاركة|مشاركه|واتساب|إرسال\s*تلقائي|ارسال\s*تلقائي|حفظ|اعتماد|ترحيل|متعدد|صافي|محلي|أجنبي|اجنبي|نمط\s*\d|مسودة|مسوده|تصدير|تحديث\s*التقرير)/i;
+    const CALM_SKIP_SEL = '.tab-btn,.bc-tab,.section-inner-tab,.qa-ribbon-btn,.qa-master-btn,.pro-serial-btn,.mg-vf-mic-btn,.del-btn,.add-row-btn,.royal-modal-close-x,#fin-strip-currency-btn,.tot-toggle-btn,.pay-toggle-btn,#hdr-customer-ledger-btn,[data-no-calm]';
+    const EMOJI_STRIP_RX = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}✓✔✕✖⚡✨🚪👁🖨🗑💾✅↩📄📤📥🧾🔒🌐🎨📊📋👥🔄]/gu;
+
+    function stripDecorativeEmojis(btn) {
+        if (btn.dataset.emojiStripped === '1') return;
+        const fullClean = (btn.textContent || '').replace(EMOJI_STRIP_RX, '').replace(/\s+/g, ' ').trim();
+        if (!fullClean || fullClean.length < 2) return; // never strip icon-only buttons
+        const walk = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walk.nextNode())) {
+            const orig = node.nodeValue || '';
+            const cleaned = orig.replace(EMOJI_STRIP_RX, '').replace(/^\s+/, '');
+            if (cleaned !== orig) node.nodeValue = cleaned;
+        }
+        // Hide empty emoji-only spans left behind
+        btn.querySelectorAll('span').forEach(sp => {
+            if (!sp.id && !sp.children.length && !(sp.textContent || '').trim()) sp.style.display = 'none';
+        });
+        btn.dataset.emojiStripped = '1';
+    }
+
     function classifyAndEnhanceButtons(root) {
         const scope = root || document;
         if (!scope.querySelectorAll) return;
@@ -61,6 +83,18 @@
                     btn.dataset.royalEnhanced = '1';
                     return;
                 }
+            }
+
+            // Apply unified 2027 Calm Luminous-Border Zero-Icon style to matching action & report buttons across ALL screens
+            const isSkipped = btn.matches(CALM_SKIP_SEL);
+            const matchesCalmLabel = !isSkipped && CALM_LABEL_RX.test(txt);
+            if (matchesCalmLabel || (!isSkipped && (btn.matches('.unified-footer-bar .btn, .footer-actions button, .sticky-footer button, .items-toolbar .btn-action')))) {
+                btn.classList.add('royal-calm-btn');
+                if ((id.includes('save') || id.includes('submit') || cls.includes('btn-save') || cls.includes('btn-submit') || /(?:حفظ|اعتماد|ترحيل)/.test(txt)) && !txt.includes('إرسال تلقائي') && !txt.includes('مسودة')) {
+                    btn.classList.add('royal-calm-save');
+                }
+                stripDecorativeEmojis(btn);
+                btn.dataset.royalEnhanced = '1';
             }
 
             // Determine if this button belongs to an action toolbar, modal footer, or primary operation

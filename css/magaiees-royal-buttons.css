@@ -475,3 +475,89 @@
     cursor: pointer;
     white-space: nowrap;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ✨ 2027 UNIFIED CALM LUMINOUS-BORDER BUTTON CONSTITUTION (كل الشاشات والتقارير)
+   Cloned identically from Purchase Payment Toggles & Financial Transactions
+   Pure crisp text (zero icon/emoji clutter) + calm fill + glowing border
+   ═══════════════════════════════════════════════════════════════════════════ */
+html:not(.light-theme) body .royal-calm-btn.royal-calm-btn,
+html:not(.light-theme) body button.royal-calm-btn.royal-calm-btn,
+html:not(.light-theme) body a.royal-calm-btn.royal-calm-btn {
+    background: linear-gradient(180deg, #162238 0%, #0d1526 100%) !important;
+    background-color: #0d1526 !important;
+    border: 1.5px solid rgba(125, 211, 252, 0.54) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    border-radius: 9px !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+}
+html:not(.light-theme) body .royal-calm-btn.royal-calm-btn:hover,
+html:not(.light-theme) body .royal-calm-btn.royal-calm-btn.active {
+    background: linear-gradient(180deg, #1e3a5f 0%, #172554 100%) !important;
+    border: 1.8px solid #7dd3fc !important;
+    box-shadow: 0 0 14px rgba(125, 211, 252, 0.45) !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    transform: translateY(-1.5px) !important;
+}
+html:not(.light-theme) body .royal-calm-btn.royal-calm-save.royal-calm-save {
+    border: 1.8px solid #34d399 !important;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.30) !important;
+}
+html:not(.light-theme) body .royal-calm-btn.royal-calm-save.royal-calm-save:hover {
+    border-color: #6ee7b7 !important;
+    box-shadow: 0 0 18px rgba(52, 211, 153, 0.55) !important;
+}
+html.light-theme body .royal-calm-btn.royal-calm-btn,
+:root.light-theme body .royal-calm-btn.royal-calm-btn,
+html.light-theme body button.royal-calm-btn.royal-calm-btn,
+:root.light-theme body button.royal-calm-btn.royal-calm-btn {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important;
+    background-color: #ffffff !important;
+    border: 1.8px solid rgba(56, 189, 248, 0.78) !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+    border-radius: 9px !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.22), 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease !important;
+}
+html.light-theme body .royal-calm-btn.royal-calm-btn:hover,
+:root.light-theme body .royal-calm-btn.royal-calm-btn:hover {
+    background: #ffffff !important;
+    border-color: #0284c7 !important;
+    box-shadow: 0 0 14px rgba(2, 132, 199, 0.38), 0 4px 10px rgba(15, 23, 42, 0.12) !important;
+    transform: translateY(-1.5px) !important;
+}
+html.light-theme body .royal-calm-btn.royal-calm-btn.active,
+:root.light-theme body .royal-calm-btn.royal-calm-btn.active {
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+    border: 2px solid #0284c7 !important;
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    box-shadow: 0 0 12px rgba(2, 132, 199, 0.42) !important;
+}
+html.light-theme body .royal-calm-btn.royal-calm-save.royal-calm-save,
+:root.light-theme body .royal-calm-btn.royal-calm-save.royal-calm-save {
+    border: 2px solid #059669 !important;
+    box-shadow: 0 0 10px rgba(16, 185, 129, 0.28) !important;
+}
+html body .royal-calm-btn.royal-calm-btn *,
+html.light-theme body .royal-calm-btn.royal-calm-btn * {
+    color: inherit !important;
+    -webkit-text-fill-color: inherit !important;
+}
+html body .royal-calm-btn.royal-calm-btn::before,
+html body .royal-calm-btn.royal-calm-btn::after {
+    display: none !important;
+    content: none !important;
+}
+html body .royal-calm-btn.royal-calm-btn svg,
+html body .royal-calm-btn.royal-calm-btn i {
+    display: none !important;
+}
