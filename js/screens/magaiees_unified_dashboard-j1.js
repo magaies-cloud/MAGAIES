@@ -568,8 +568,7 @@
                             rawItems = Array.from(mergedMap.values()).filter(x => !window._hiddenBrokerIds.includes(x.id));
                         }
                         if (window._brokerMyItemsFilter === undefined) window._brokerMyItemsFilter = localStorage.getItem('magaiees_broker_my_items_only') === '1';
-                        const selectedSecs = Array.isArray(primaryLocal?.selected_sectors) ? primaryLocal.selected_sectors : [];
-                        const customSecQ = String(primaryLocal?.internal_cfg?.custom_sector_query || '').trim().toLowerCase();
+                        const selectedSecs = selSectors;
                         const classifyClientSector = (txt) => {
                             const s = String(txt || '');
                             if (/لابتوب|كمبيوتر|حاسوب|طابعة|آيفون|سامسونج|موبايل|إلكترونيات/i.test(s)) return 'laptops_electronics';

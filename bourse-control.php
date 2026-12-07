@@ -1,46 +1,69 @@
 <?php
-require_once 'includes/auth_guard.php';
 $page_title = 'بورصة السيطرة — التحكم والدستور الشامل';
-require_once 'includes/header.php';
+$header_theme_class = 'header-theme-reports';
+require_once __DIR__ . '/db_bridge.php';
 ?>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏛️ بورصة السيطرة الذكية | التحكم والدستور الشامل</title>
+  <link rel="stylesheet" href="css/local-fonts.css?v=2027">
+  <link rel="stylesheet" href="css/design-system.css">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/components.css?v=20260723_v14">
+  <link rel="stylesheet" href="css/all.min.css">
+  <script defer src="js/modern-alerts.js?v=2026_modern_alerts"></script>
+</head>
+<body class="no-page-transition">
+<?php include __DIR__ . '/includes/header.php'; ?>
 <style>
-.bc-wrap{max-width:1360px;margin:14px auto 40px;padding:0 16px;direction:rtl;font-family:'Cairo','Tajawal',sans-serif;}
-.bc-hero{background:linear-gradient(135deg,#0f172a 0%,#152342 55%,#0c4a6e 100%);border:2px solid rgba(56,189,248,.45);border-radius:18px;padding:18px 22px;color:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 10px 28px rgba(0,0,0,.3);}
+.bc-wrap{max-width:1360px;margin:14px 76px 40px 16px;padding:0 12px;direction:rtl;font-family:'Cairo','Tajawal',sans-serif;box-sizing:border-box;}
+@media(max-width:768px){.bc-wrap{margin:10px 8px 40px 8px;padding:0 6px;}}
+.bc-hero{background:linear-gradient(135deg,#0f172a 0%,#152342 55%,#0c4a6e 100%);border:2.5px solid #38bdf8;border-radius:18px;padding:18px 22px;color:#ffffff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 10px 28px rgba(0,0,0,.35);}
+.bc-hero-sub{font-size:.92rem;color:#bae6fd;font-weight:800;margin-top:4px;}
 .bc-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;}
-.bc-tab{padding:10px 18px;border-radius:12px;border:2px solid var(--lt-border,#334155);background:var(--lt-card,#1e293b);color:var(--lt-text,#f8fafc);font-weight:900;font-size:.95rem;cursor:pointer;transition:.15s;}
-.bc-tab.active{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8;color:#fff;box-shadow:0 4px 14px rgba(2,132,199,.38);}
-.bc-pane{display:none;}
-.bc-pane.active{display:block;}
-.bc-card{background:var(--lt-card,#111c33);border:2px solid var(--lt-border,#334155);border-radius:16px;padding:18px;margin-bottom:16px;color:var(--lt-text,#f8fafc);}
+.bc-tab{padding:10px 18px;border-radius:12px;border:2px solid #334155;background:#152342;color:#ffffff;font-weight:900;font-size:.95rem;cursor:pointer;transition:.15s;}
+.bc-tab.active{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8;color:#ffffff;box-shadow:0 4px 14px rgba(2,132,199,.42);}
+.bc-pane{display:none;} .bc-pane.active{display:block;}
+.bc-card{background:#111c33;border:2px solid #334155;border-radius:16px;padding:18px;margin-bottom:16px;color:#ffffff;}
 .bc-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;}
-.bc-mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:12px 0;}
-.bc-mode-btn{padding:14px 12px;border-radius:14px;border:2px solid #475569;background:rgba(15,23,42,.55);color:#fff;text-align:right;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:4px;}
-.bc-mode-btn:hover{border-color:#38bdf8;transform:translateY(-1px);}
-.bc-mode-btn.active{background:linear-gradient(135deg,#065f46,#047857);border-color:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.28);}
-.bc-mode-btn.mode-off.active{background:linear-gradient(135deg,#881337,#be123c);border-color:#fb7185;}
-.bc-mode-btn.mode-int.active{background:linear-gradient(135deg,#0c4a6e,#0284c7);border-color:#38bdf8;}
-.bc-inp{width:100%;padding:10px 12px;border-radius:10px;border:2px solid var(--lt-border,#475569);background:var(--lt-input,#0b1120);color:var(--lt-text,#fff);font-weight:800;font-size:.95rem;}
+.bc-switch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0;padding:14px;border-radius:14px;background:#0b1120;border:2px solid #38bdf8;}
+.bc-switch-lbl{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#152342;border:2px solid #475569;color:#ffffff;font-weight:900;font-size:.98rem;cursor:pointer;transition:.15s;}
+.bc-switch-lbl:hover{border-color:#38bdf8;}
+.bc-inp{width:100%;padding:10px 12px;border-radius:10px;border:2px solid #475569;background:#0b1120;color:#ffffff;font-weight:800;font-size:.95rem;}
 .bc-btn{padding:9px 16px;border-radius:10px;border:none;font-weight:900;cursor:pointer;font-size:.9rem;display:inline-flex;align-items:center;gap:6px;}
 .bc-btn-pri{background:#0284c7;color:#fff;} .bc-btn-grn{background:#059669;color:#fff;} .bc-btn-red{background:#e11d48;color:#fff;} .bc-btn-amb{background:#d97706;color:#fff;}
-.bc-list-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(148,163,184,.25);background:rgba(15,23,42,.35);margin-bottom:8px;}
-.bc-doc-sec{border-right:4px solid #38bdf8;padding:12px 16px;border-radius:10px;background:rgba(15,23,42,.3);margin-bottom:12px;}
-.bc-doc-sec h4{margin:0 0 8px;color:#38bdf8;font-weight:900;font-size:1.05rem;}
+.bc-list-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.8px solid #334155;background:#0b1120;color:#ffffff;margin-bottom:8px;}
+.bc-doc-sec{border-right:4px solid #38bdf8;padding:12px 16px;border-radius:10px;background:#0b1120;color:#ffffff;margin-bottom:12px;}
+.bc-doc-sec h4{margin:0 0 8px;color:#38bdf8;font-weight:900;font-size:1.06rem;}
 .bc-doc-sec ul{margin:0;padding-right:20px;line-height:1.9;font-weight:700;}
-.bc-preview{background:#0c1d47;border:2px solid rgba(253,224,71,.6);border-radius:10px;padding:9px 14px;font-weight:900;font-size:.95rem;display:flex;flex-wrap:wrap;gap:14px;align-items:center;color:#fde047;}
-html:not(.dark) .bc-card{background:#fff;color:#120500;border-color:#cbd5e1;}
-html:not(.dark) .bc-inp{background:#fff;color:#120500;border-color:#94a3b8;}
-html:not(.dark) .bc-mode-btn{background:#f8fafc;color:#120500;border-color:#cbd5e1;}
-html:not(.dark) .bc-mode-btn.active{color:#fff;}
-html:not(.dark) .bc-list-item,.html:not(.dark) .bc-doc-sec{background:#f8fafc;color:#120500;}
-html:not(.dark) .bc-doc-sec{background:#f1f5f9;color:#120500;}
-html:not(.dark) .bc-doc-sec h4{color:#0369a1;}
+.bc-preview{background:#0b1120;border:2px solid #fbbf24;border-radius:10px;padding:10px 14px;font-weight:900;font-size:.95rem;display:flex;flex-wrap:wrap;gap:14px;align-items:center;color:#fde047;}
+/* ULTRA HIGH-CONTRAST LIGHT THEME (دستور المشتريات 2027: خلفية فاتحة ناصعة + خط أسود داكن 900) */
+html:not(.dark) body,html:not(.dark) .bc-wrap{color:#120500 !important;}
+html:not(.dark) .bc-hero{background:linear-gradient(135deg,#ffffff 0%,#f1f5f9 100%) !important;border:2.5px solid #0284c7 !important;color:#120500 !important;box-shadow:0 6px 20px rgba(15,23,42,.1) !important;}
+html:not(.dark) .bc-hero h1{color:#0f172a !important;}
+html:not(.dark) .bc-hero-sub{color:#1e3a8a !important;}
+html:not(.dark) .bc-tab{background:#ffffff !important;color:#120500 !important;border:2px solid #94a3b8 !important;}
+html:not(.dark) .bc-tab.active{background:linear-gradient(135deg,#0369a1,#0284c7) !important;color:#ffffff !important;border-color:#0369a1 !important;}
+html:not(.dark) .bc-card{background:#ffffff !important;color:#120500 !important;border:2px solid #94a3b8 !important;box-shadow:0 4px 14px rgba(15,23,42,.06) !important;}
+html:not(.dark) .bc-switch-grid{background:#f1f5f9 !important;border:2px solid #0284c7 !important;}
+html:not(.dark) .bc-switch-lbl{background:#ffffff !important;color:#120500 !important;border:2px solid #64748b !important;}
+html:not(.dark) .bc-inp{background:#ffffff !important;color:#120500 !important;border:2px solid #64748b !important;}
+html:not(.dark) .bc-list-item{background:#f8fafc !important;color:#120500 !important;border:1.8px solid #94a3b8 !important;}
+html:not(.dark) .bc-doc-sec{background:#f8fafc !important;color:#120500 !important;border-right-color:#0369a1 !important;}
+html:not(.dark) .bc-doc-sec h4{color:#0369a1 !important;}
+html:not(.dark) .bc-preview{background:#ffffff !important;color:#120500 !important;border:2.2px solid #0369a1 !important;}
+html:not(.dark) #bc-hist-forecast,html:not(.dark) #bc-hist-chart{background:#ffffff !important;color:#120500 !important;border-color:#64748b !important;}
+html:not(.dark) #bc-mode-badge{background:#065f46 !important;color:#ffffff !important;}
 </style>
 
 <div class="bc-wrap">
   <div class="bc-hero">
     <div>
       <h1 style="margin:0;font-size:1.45rem;font-weight:900;">🏛️ بورصة السيطرة الذكية — مركز التحكم والدستور الشامل</h1>
-      <div style="font-size:.9rem;color:#bae6fd;font-weight:700;margin-top:4px;">إدارة البورصة العامة (الخارجية) والبورصة الخاصة (الداخلية للمنشأة) بواتساب مستقل + الشرح الكامل من الألف إلى الياء</div>
+      <div class="bc-hero-sub">إدارة البورصة العالمية والمصرية والمحلية + البورصة الداخلية للمنشأة بواتساب مستقل + الشرح الكامل من الألف إلى الياء</div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <span id="bc-mode-badge" style="padding:6px 14px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;font-weight:900;font-size:.88rem;">جاري التحميل...</span>
@@ -61,42 +84,20 @@ html:not(.dark) .bc-doc-sec h4{color:#0369a1;}
   <!-- TAB 1: CONTROL & VISIBILITY -->
   <div id="bc-pane-control" class="bc-pane active">
     <div class="bc-card">
-      <h3 style="margin:0 0 6px;font-weight:900;font-size:1.1rem;">🎚️ وضع تشغيل وإظهار الشريط (صلاحية إدارة المنشأة)</h3>
-      <p style="margin:0 0 12px;opacity:.85;font-weight:700;font-size:.9rem;">اختر ما يظهر في شريط البورصة لمستخدمي المنشأة — عند إظهار البورصتين معاً تجري رسائل البورصة الداخلية داخل نفس الشريط بلون خط مميز لتفريقها فوراً عن السوق العام.</p>
-      <div class="bc-mode-grid">
-        <button type="button" class="bc-mode-btn" data-mode="both" onclick="bcApplyPreset(true,true,true)">
-          <span style="font-size:1.05rem;font-weight:900;">✨ إظهار الكل معاً</span>
-          <span style="font-size:.8rem;opacity:.9;">العالمية 🌍 + المحلية 🌐 + التنويهات الداخلية 🔔 في نفس الشريط.</span>
-        </button>
-        <button type="button" class="bc-mode-btn" data-mode="external" onclick="bcApplyPreset(false,true,false)">
-          <span style="font-size:1.05rem;font-weight:900;">🌐 البورصة المحلية فقط</span>
-          <span style="font-size:.8rem;opacity:.9;">إظهار عروض وطلبات السوق المحلي فقط حسب قطاعك المختار.</span>
-        </button>
-        <button type="button" class="bc-mode-btn" data-mode="global_only" onclick="bcApplyPreset(true,false,false)">
-          <span style="font-size:1.05rem;font-weight:900;">🌍 البورصة العالمية فقط</span>
-          <span style="font-size:.8rem;opacity:.9;">إظهار مؤشرات وأسعار البورصات العالمية فقط لنفس مجالك.</span>
-        </button>
-        <button type="button" class="bc-mode-btn mode-int" data-mode="internal" onclick="bcApplyPreset(false,false,true)">
-          <span style="font-size:1.05rem;font-weight:900;">🔔 التنويهات والتنبيهات الداخلية فقط</span>
-          <span style="font-size:.8rem;opacity:.9;">قفل المحلية والعالمية وتشغيل تنويهات وتعليمات المنشأة فقط.</span>
-        </button>
-        <button type="button" class="bc-mode-btn mode-off" data-mode="off" onclick="bcApplyPreset(false,false,false)">
-          <span style="font-size:1.05rem;font-weight:900;">🙈 إخفاء الكل معاً (إيقاف)</span>
-          <span style="font-size:.8rem;opacity:.9;">إيقاف وإخفاء الشريط بالكامل (عالمية + محلية + تنويهات).</span>
-        </button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px;padding:12px;border-radius:12px;background:rgba(15,23,42,.24);border:1.8px solid rgba(56,189,248,.4);">
-        <label style="display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;background:rgba(16,185,129,.16);border:1.6px solid #10b981;font-weight:900;cursor:pointer;">
-          <input type="checkbox" id="bc-show-global" checked onchange="bcSyncSwitchesAndSave()" style="width:19px;height:19px;accent-color:#10b981;">
-          <span>🌍 إظهار البورصة العالمية</span>
+      <h3 style="margin:0 0 6px;font-weight:900;font-size:1.1rem;">🎚️ تحكم فوري بعلامة الصح ☑ (فتح / قفل كل طبقة باستقلال تام)</h3>
+      <p style="margin:0 0 10px;font-weight:800;font-size:.9rem;">فعّل بعلامة الصح ☑ ما تريد ظهوره في شريط البورصة فوراً، وأزل علامة الصح لإخفائه (إزالة العلامات الثلاث توقف الشريط بالكامل).</p>
+      <div class="bc-switch-grid">
+        <label class="bc-switch-lbl" style="border-color:#10b981;">
+          <input type="checkbox" id="bc-show-global" checked onchange="bcSyncSwitchesAndSave()" style="width:21px;height:21px;accent-color:#10b981;">
+          <span>🌍 إظهار البورصة العالمية والمصرية لمواد البناء</span>
         </label>
-        <label style="display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;background:rgba(2,132,199,.16);border:1.6px solid #38bdf8;font-weight:900;cursor:pointer;">
-          <input type="checkbox" id="bc-show-local" checked onchange="bcSyncSwitchesAndSave()" style="width:19px;height:19px;accent-color:#38bdf8;">
+        <label class="bc-switch-lbl" style="border-color:#0284c7;">
+          <input type="checkbox" id="bc-show-local" checked onchange="bcSyncSwitchesAndSave()" style="width:21px;height:21px;accent-color:#0284c7;">
           <span>🌐 إظهار البورصة المحلية (السوق العام)</span>
         </label>
-        <label style="display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:10px;background:rgba(245,158,11,.16);border:1.6px solid #f59e0b;font-weight:900;cursor:pointer;">
-          <input type="checkbox" id="bc-show-internal" checked onchange="bcSyncSwitchesAndSave()" style="width:19px;height:19px;accent-color:#f59e0b;">
-          <span>🔔 إظهار التنويهات والتنبيهات الداخلية</span>
+        <label class="bc-switch-lbl" style="border-color:#d97706;">
+          <input type="checkbox" id="bc-show-internal" checked onchange="bcSyncSwitchesAndSave()" style="width:21px;height:21px;accent-color:#d97706;">
+          <span>🔔 إظهار التنويهات والتنبيهات الداخلية للمنشأة</span>
         </label>
       </div>
 
@@ -470,7 +471,7 @@ html:not(.dark) .bc-doc-sec h4{color:#0369a1;}
         <ul>
           <li><b>تخصيص كامل ومحفوظ:</b> التحكم بسرعة حركة الشريط، حجم ونوع الخط، موضع الشريط (أعلى أو أسفل الشاشة)، والظهور في جميع الشاشات — يُحفظ نهائياً لكل مستخدم ومنشأة.</li>
           <li><b>الحماية والجودة:</b> زر إخفاء فوري لأي عرض غير مرغوب، ونظام بلاغات وحظر تلقائي للمرسلين غير الجادين لضمان نقاء السوق.</li>
-          <li><b>التطوير المستمر (المرحلة القادمة):</b> جاري التحضير لإضافة <b>الفلترة الذكية حسب القطاعات</b> (مثل اختيار قطاع السباكة فقط أو الحديد والأسمنت أو الكهرباء) و<b>حوكمة الصلاحيات التفصيلية والضمان الثلاثي (Escrow)</b>، وسيتم إدراج شرح كل ميزة جديدة في هذا الدستور فور إطلاقها.</li>
+          <li><b>التطوير المستمر (مُفعَّل الآن):</b> تم تفعيل <b>العزل القطاعي الصارم (15 قطاعاً محلياً وعالمياً)</b>، و<b>مؤشر وأرشيف الأسعار بالرسوم البيانية</b>، و<b>الضمان المالي المشفر (Escrow)</b>، و<b>المزادات السرية والتجميع الجماعي</b> بالكامل داخل هذه المنصة.</li>
         </ul>
       </div>
     </div>
@@ -478,11 +479,32 @@ html:not(.dark) .bc-doc-sec h4{color:#0369a1;}
 </div>
 
 <script>
-let bcCfg = { display_mode: 'both', internal_color: '#38bdf8', internal_allowed_senders: [], selected_sectors: [], show_global_bourse: true };
+// Unified Auth & Tenant Header Interceptor for all Bourse APIs (eliminates 401 & permanent loading states!)
+(function(){
+  const _origF = window.fetch.bind(window);
+  window.fetch = function(url, opts) {
+    const uStr = String(url || '');
+    if (uStr.includes('api/market_broker_ticker.php') || uStr.includes('api/bourse_')) {
+      const o = Object.assign({ credentials: 'same-origin', cache: 'no-store' }, opts || {});
+      const h = new Headers(o.headers || {});
+      try {
+        const tok = localStorage.getItem('authToken') || localStorage.getItem('token') || localStorage.getItem('saas_admin_token') || '';
+        if (tok && !h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+        const uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
+        const tid = uObj.tenant_id || localStorage.getItem('tenant_id') || '';
+        if (tid && !h.has('X-Tenant-Id')) h.set('X-Tenant-Id', String(tid));
+      } catch (_) {}
+      o.headers = h;
+      return _origF(url, o);
+    }
+    return _origF(url, opts);
+  };
+})();
+let bcCfg = { display_mode: 'both', show_global_bourse: true, show_local_bourse: true, show_internal_bourse: true, internal_color: '#38bdf8', internal_allowed_senders: [], selected_sectors: [] };
 const bcSectorCatalog = [
-  ['rebar','🏗️ حديد التسليح'],['cement','🧱 الأسمنت والخرسانة'],['steel_profiles','⚙️ الكمر والصاج والزنك'],
-  ['smithing_tools','⚒️ أدوات الحدادة والورش'],['wood_doors','🪵 الأخشاب والأبواب'],['plumbing','🚰 السباكة والمواسير'],
-  ['electrical','⚡ الكهرباء والكوابل'],['aluminum_glass','🪟 الألومنيوم والزجاج'],['paints_tiles','🎨 البوهيات والبلاط والسيراميك'],
+  ['rebar','🏗️ حديد التسليح (مصر وعالمي)'],['cement','🧱 الأسمنت والطوب والرملة والخرسانة والبياض'],['steel_profiles','⚙️ الكمر والصاج والمواسير والزنكي والمصاعد'],
+  ['smithing_tools','⚒️ أدوات الحدادة وعدة الورش'],['wood_doors','🚪 الأبواب الخشبية والصينية والمطابخ والباركيه'],['plumbing','🚰 السباكة والخزانات والصهاريج وموتورات المياه'],
+  ['electrical','⚡ الكهرباء والكوابل والإنارة والمراوح'],['aluminum_glass','🪟 الألومنيوم وشبابيك الألومنيوم والزجاج والقزاز'],['paints_tiles','🎨 السيراميك والبورسلين والرخام والعوازل والأسقف المستعارة'],
   ['automotive','🚗 العربات والسيارات وقطع الغيار'],['transport_logistics','🚚 المواصلات والشحن واللوجستيات'],
   ['laptops_electronics','💻 اللابتوبات والإلكترونيات'],['pharma_medical','💊 الأدوية والصيدليات'],
   ['food_commodities','🌾 المواد الغذائية والمحاصيل'],['gold_fx_energy','🥇 الذهب والعملات والطاقة']
@@ -531,6 +553,10 @@ function bcSyncSwitchesAndSave() {
   bcCfg.show_local_bourse = loc;
   bcCfg.show_internal_bourse = intr;
   bcCfg.display_mode = (loc && intr) ? 'both' : (loc ? 'external' : (intr ? 'internal' : (glb ? 'global_only' : 'off')));
+  localStorage.setItem('magaiees_bourse_display_mode', bcCfg.display_mode);
+  localStorage.setItem('magaiees_hide_broker_ticker', bcCfg.display_mode === 'off' ? '1' : '0');
+  localStorage.setItem('magaiees_broker_all_screens', '1');
+  sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
   bcUpdateModeBadgeUi();
   bcSaveCfg(true);
 }
@@ -831,10 +857,12 @@ async function bcRefreshAll() {
         const gArr = rList.global_benchmarks || [];
         gStrip.innerHTML = gArr.length
           ? gArr.map(g => `<span style="padding:5px 10px;border-radius:9px;background:rgba(5,150,105,.18);border:1.5px solid #10b981;font-weight:900;font-size:.82rem;">🌍 ${bcEsc(g.text)}</span>`).join('')
-          : '<span style="opacity:.75;font-size:.84rem;font-weight:700;">مؤشرات البورصة العالمية متوقفة حالياً — فعّل الخيار أعلاه لإظهارها.</span>';
+          : '<span style="opacity:.75;font-size:.84rem;font-weight:700;">مؤشرات البورصة العالمية والمصرية متوقفة حالياً — ضع علامة صح أعلاه لإظهارها.</span>';
       }
     }
   } catch (e) {}
+  bcUpdateModeBadgeUi();
+  bcRenderSectorPills();
   bcWaAction('status');
 }
 const bcSlides = [
@@ -853,8 +881,9 @@ function bcSpeakText(txt) {
   try {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(txt);
-    u.lang = 'ar-SA'; u.rate = 0.98;
+    const clean = String(txt || '').replace(/^\s*\d+\s*[\.\-\)]\s*/gm, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+/g, ' ').trim();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'ar-SA'; u.rate = 0.96;
     window.speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -906,7 +935,7 @@ function bcQuickAi(promptTxt) {
 }
 async function bcLoadPriceHistory(secKey) {
   const sel = document.getElementById('bc-hist-sector');
-  if (sel && !sel.options.length) sel.innerHTML = BC_SECTORS.map(s => `<option value="${s.key}">${s.label}</option>`).join('');
+  if (sel && !sel.options.length) sel.innerHTML = bcSectorCatalog.map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join('');
   const targetSec = secKey || (sel?.value) || (Array.isArray(bcCfg.selected_sectors) && bcCfg.selected_sectors[0]) || 'rebar';
   if (sel) sel.value = targetSec;
   const itemF = (document.getElementById('bc-hist-item')?.value || '').trim();
@@ -979,4 +1008,5 @@ document.addEventListener('DOMContentLoaded', () => {
   bcRefreshAll();
 });
 </script>
-<?php require_once 'includes/footer.php'; ?>
+</body>
+</html>

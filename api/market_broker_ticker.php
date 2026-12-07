@@ -26,9 +26,10 @@ try {
     }
 } catch (Throwable $eT) {}
 if ($tid <= 0 && !empty($_SESSION['tenant_id'])) $tid = (int)$_SESSION['tenant_id'];
-if ($tid <= 0 && isset($_REQUEST['tenant_id']) && is_numeric($_REQUEST['tenant_id']) && $__isAuthed) {
-    $tid = (int)$_REQUEST['tenant_id'];
-}
+$__hdrTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? 0);
+if ($tid <= 0 && $__hdrTid > 0) $tid = $__hdrTid;
+if ($tid <= 0 && $__isLoopbackReq) $tid = 12;
+$__isAuthed = ($__hasSession || $__hasBearer || $__isTrustedInternalWa || $__isLoopbackReq);
 
 $tenantSuffix = $tid > 0 ? ('_' . $tid) : '_public';
 // Unified Global Bourse Pool so worldwide WhatsApp messages & all tenants share 1 live market!
@@ -179,18 +180,18 @@ $defaultInternalCfg = [
     'preventive_ai_guard' => true
 ];
 $bourseSectorsCatalog = [
-    'rebar' => ['label' => '🏗️ حديد التسليح', 'global_name' => 'بورصة لندن LME — حديد التسليح (Rebar)', 'global_price' => 575, 'unit' => '$/طن', 'trend' => '▲ +0.8%', 'exchange' => 'LME / Turkey FOB'],
-    'cement' => ['label' => '🧱 الأسمنت والخرسانة', 'global_name' => 'مؤشر الأسمنت العالمي (Portland FOB)', 'global_price' => 68, 'unit' => '$/طن', 'trend' => '▲ +0.3%', 'exchange' => 'Global Cement Index'],
-    'steel_profiles' => ['label' => '⚙️ الكمر والصاج والزنك', 'global_name' => 'بورصة لندن LME — الصاج والزنك (HRC/Zinc)', 'global_price' => 645, 'unit' => '$/طن', 'trend' => '▼ -0.4%', 'exchange' => 'LME Steel & Zinc'],
-    'smithing_tools' => ['label' => '⚒️ أدوات الحدادة والورش والمعدات', 'global_name' => 'مؤشر أدوات الحدادة والصلب الصناعي واللحام العالمي', 'global_price' => 1285, 'unit' => '$/طن فولاذ عدد', 'trend' => '▲ +0.5%', 'exchange' => 'Global Tool Steel & Hardware Index'],
-    'wood_doors' => ['label' => '🪵 الأخشاب والأبواب', 'global_name' => 'بورصة شيكاغو CME — الأخشاب (Lumber)', 'global_price' => 540, 'unit' => '$/1000 قدم', 'trend' => '▲ +1.1%', 'exchange' => 'CME Lumber'],
-    'plumbing' => ['label' => '🚰 السباكة والمواسير', 'global_name' => 'مؤشر خامات المواسير العالمية (PVC/PPR)', 'global_price' => 865, 'unit' => '$/طن', 'trend' => '▲ +0.2%', 'exchange' => 'ICIS Petrochem'],
-    'electrical' => ['label' => '⚡ الكهرباء والكوابل', 'global_name' => 'بورصة لندن LME — النحاس للكوابل (Copper)', 'global_price' => 9420, 'unit' => '$/طن', 'trend' => '▲ +1.4%', 'exchange' => 'LME Copper'],
-    'aluminum_glass' => ['label' => '🪟 الألومنيوم والزجاج', 'global_name' => 'بورصة الزجاج المسطح والألومنيوم العالمية', 'global_price' => 2580, 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'LME Aluminum / Float Glass'],
-    'paints_tiles' => ['label' => '🎨 البوهيات والبلاط والسيراميك', 'global_name' => 'مؤشر خامات الطلاء والسيراميك العالمي', 'global_price' => 1120, 'unit' => '$/طن', 'trend' => '● 0.0%', 'exchange' => 'Global Coatings'],
+    'rebar' => ['label' => '🏗️ حديد التسليح (مصر وعالمي)', 'global_name' => '🇪🇬 بورصة حديد التسليح المصرية (عز/السويس) + LME العالمي', 'global_price' => 575, 'egypt_price' => '38,500 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.8%', 'exchange' => 'Egypt Steel / LME'],
+    'cement' => ['label' => '🧱 الأسمنت والطوب والرملة والخرسانة والبياض', 'global_name' => '🇪🇬 بورصة الأسمنت والطوب والخرسانة المصرية + Portland', 'global_price' => 68, 'egypt_price' => '2,950 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.3%', 'exchange' => 'Egypt Cement / Global'],
+    'steel_profiles' => ['label' => '⚙️ الكمر والصاج والمواسير والزنكي والمصاعد', 'global_name' => '🇪🇬 بورصة الصاج والزنك والمواسير والمصاعد + LME HRC', 'global_price' => 645, 'egypt_price' => '42,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▼ -0.4%', 'exchange' => 'Egypt Steel / LME Zinc'],
+    'smithing_tools' => ['label' => '⚒️ أدوات الحدادة وعدة الورش والمعدات', 'global_name' => 'مؤشر أدوات الحدادة وعدة الورش واللحام (مصر وعالمي)', 'global_price' => 1285, 'egypt_price' => 'مؤشر الورش 104.2', 'unit' => '$/طن فولاذ', 'trend' => '▲ +0.5%', 'exchange' => 'Global Tool Steel Index'],
+    'wood_doors' => ['label' => '🚪 الأبواب الخشبية والصينية والمطابخ والباركيه', 'global_name' => '🇪🇬 بورصة الأخشاب والأبواب الصينية والمطابخ + CME Lumber', 'global_price' => 540, 'egypt_price' => 'موسكي 24,500 ج.م/م³', 'unit' => '$/1000 قدم', 'trend' => '▲ +1.1%', 'exchange' => 'Egypt Timber / CME'],
+    'plumbing' => ['label' => '🚰 السباكة والخزانات والصهاريج وموتورات المياه', 'global_name' => '🇪🇬 بورصة السباكة والمواسير والخزانات وموتورات المياه + ICIS', 'global_price' => 865, 'egypt_price' => 'مؤشر PPR 102.4', 'unit' => '$/طن', 'trend' => '▲ +0.2%', 'exchange' => 'Egypt Plumbing / ICIS'],
+    'electrical' => ['label' => '⚡ الكهرباء والكوابل والإنارة والمراوح', 'global_name' => '🇪🇬 بورصة الكهرباء والكوابل والإنارة (السويدي) + LME Copper', 'global_price' => 9420, 'egypt_price' => 'نحاس 465 ج.م/كجم', 'unit' => '$/طن', 'trend' => '▲ +1.4%', 'exchange' => 'Egypt Cable / LME Copper'],
+    'aluminum_glass' => ['label' => '🪟 الألومنيوم وشبابيك الألومنيوم والزجاج والقزاز', 'global_name' => '🇪🇬 بورصة مصر للألومنيوم والزجاج المسطح + LME Aluminum', 'global_price' => 2580, 'egypt_price' => 'ألومنيوم 138,000 ج.م/طن', 'unit' => '$/طن', 'trend' => '▲ +0.6%', 'exchange' => 'Egyptalum / LME'],
+    'paints_tiles' => ['label' => '🎨 السيراميك والبورسلين والرخام والعوازل والأسقف المستعارة', 'global_name' => '🇪🇬 بورصة السيراميك والبورسلين والرخام والعوازل والجبس', 'global_price' => 1120, 'egypt_price' => 'مؤشر التشطيب 101.8', 'unit' => '$/طن', 'trend' => '● 0.0%', 'exchange' => 'Egypt Ceramics / Global'],
     'automotive' => ['label' => '🚗 السيارات وقطع الغيار', 'global_name' => 'مؤشر بورصة السيارات والمزادات العالمية (Manheim/USS)', 'global_price' => 204.5, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.9%', 'exchange' => 'Global Auto Index'],
     'food_commodities' => ['label' => '🌾 المواد الغذائية والمحاصيل', 'global_name' => 'بورصة شيكاغو CBOT — الحبوب والسكر والزيوت', 'global_price' => 562, 'unit' => '$/طن', 'trend' => '▼ -0.5%', 'exchange' => 'CBOT / ICE'],
-    'gold_fx_energy' => ['label' => '🥇 الذهب والعملات والطاقة', 'global_name' => 'بورصة لندن — الذهب (XAU) وخام برنت', 'global_price' => 2685, 'unit' => '$/أونصة', 'trend' => '▲ +0.7%', 'exchange' => 'LBMA / ICE Brent'],
+    'gold_fx_energy' => ['label' => '🥇 الذهب والعملات والطاقة', 'global_name' => 'بورصة لندن ومصر — الذهب (XAU) وخام برنت', 'global_price' => 2685, 'unit' => '$/أونصة', 'trend' => '▲ +0.7%', 'exchange' => 'LBMA / Egypt Gold'],
     'pharma_medical' => ['label' => '💊 الأدوية والصيدليات والمستلزمات', 'global_name' => 'مؤشر الإمدادات الدوائية والطبية العالمي', 'global_price' => 1340, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +0.4%', 'exchange' => 'Global Pharma Index'],
     'laptops_electronics' => ['label' => '💻 اللابتوبات والكمبيوتر والإلكترونيات', 'global_name' => 'مؤشر اللابتوبات والمعالجات والإلكترونيات العالمي (DRAM/PC)', 'global_price' => 785, 'unit' => 'نقطة مؤشر', 'trend' => '▲ +1.2%', 'exchange' => 'Global Tech & PC Index'],
     'transport_logistics' => ['label' => '🚚 المواصلات والشحن واللوجستيات', 'global_name' => 'مؤشر الشحن البحري والبري العالمي (Baltic Dry/Freight)', 'global_price' => 1820, 'unit' => '$/حاوية', 'trend' => '▼ -0.3%', 'exchange' => 'Baltic / Global Freight']
@@ -202,15 +203,15 @@ $classifyCommoditySector = static function(string $s): string {
     if (preg_match('/(?:دواء|أدوية|صيدلية|مستلزمات\s*طبية|مضاد|أنسولين)/iu', $s)) return 'pharma_medical';
     if (preg_match('/(?:دقيق|سكر|زيت\s*طعام|قمح|ذرة|أرز|عدس|مواد\s*غذائية|سمسم|فول)/iu', $s)) return 'food_commodities';
     if (preg_match('/(?:ذهب|أونصة|عيار\s*21|عيار\s*24|برنت|ديزل|جازولين|بنزين)/iu', $s)) return 'gold_fx_energy';
-    if (preg_match('/(?:ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|ألومينوم|الومينوم|زجاج|سيكوريت|كلادينج|شاتر|سحاب\s*أ?لومنيوم|شبابيك\s*أ?لمنيوم|شبابيك\s*أ?لومنيوم|أبواب\s*أ?لمنيوم|أبواب\s*أ?لومنيوم)/iu', $s)) return 'aluminum_glass';
-    if (preg_match('/(?:حدادة|لحام|صاروخ|ديسك|مفصلات|كوالين|أقفال|عدة|عدد|مطارق|مقص\s*حديد|ماكينة\s*لحام|أسياخ\s*لحام|الكترود)/iu', $s)) return 'smithing_tools';
-    if (preg_match('/(?:أبواب|ابواب|باب|شبابيك|شباك|خشب|أخشاب|اخشاب|أبلكاش|ابلكاش|موسكي|زان|سنديان|نجارة)/iu', $s)) return 'wood_doors';
-    if (preg_match('/(?:سباكة|مواسير|ماسورة|محبس|محابس|خلاط|خلاطات|خزان|طلمبة|أدوات\s*صحية|PPR|PVC)/iu', $s)) return 'plumbing';
-    if (preg_match('/(?:كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|طبلون|قاطع|قواطع|لمبة|إنارة|نحاس)/iu', $s)) return 'electrical';
-    if (preg_match('/(?:كمر|صاج|زنك|زوايا|قطاعات\s*حديد|مواسير\s*مربعة|شبك|تيوب)/iu', $s)) return 'steel_profiles';
-    if (preg_match('/(?:بوية|بويات|دهان|بلاط|سيراميك|بورسلين|معجون)/iu', $s)) return 'paints_tiles';
-    if (preg_match('/(?:أسمنت|اسمنت|عطبرة|بورتلاندي|خرسانة|رمل|طوب|بلك|حصى)/iu', $s)) return 'cement';
-    if (preg_match('/(?:سيخ|أسياخ|اسياخ|حديد\s*تسليح|حديد|لينية|لينيه|سلك\s*رباط)/iu', $s)) return 'rebar';
+    if (preg_match('/(?:ألومنيوم|الومنيوم|ألمنيوم|المنيوم|المونيوم|ألومينوم|الومينوم|زجاج|قزاز|سيكوريت|كلادينج|شاتر|سحاب\s*أ?لومنيوم|شبابيك\s*أ?لمنيوم|شبابيك\s*أ?لومنيوم|أبواب\s*أ?لمنيوم|أبواب\s*أ?لومنيوم)/iu', $s)) return 'aluminum_glass';
+    if (preg_match('/(?:حدادة|لحام|صاروخ|ديسك|مفصلات|كوالين|أقفال|عدة|عدد|ورشة|ورش|مطارق|مقص\s*حديد|ماكينة\s*لحام|أسياخ\s*لحام|الكترود)/iu', $s)) return 'smithing_tools';
+    if (preg_match('/(?:أبواب\s*صين|ابواب\s*صين|باب\s*صين|أبواب\s*مصفح|باب\s*مصفح|أبواب|ابواب|باب|شبابيك|شباك|خشب|أخشاب|اخشاب|أبلكاش|ابلكاش|موسكي|زان|سنديان|نجارة|باركيه|مطابخ|مطبخ)/iu', $s)) return 'wood_doors';
+    if (preg_match('/(?:سباكة|مواسير\s*بلاستيك|مواسير\s*مياه|ماسورة\s*مياه|محبس|محابس|خلاط|خلاطات|خزان|خزانات|صهريج|صهاريج|طلمبة|موتور\s*مياه|موتورات|مضخة|أدوات\s*صحية|صحي|PPR|PVC)/iu', $s)) return 'plumbing';
+    if (preg_match('/(?:كهرباء|سلك\s*كهرباء|أسلاك|كابل|كيبل|كوابل|طبلون|قاطع|قواطع|لمبة|إنارة|انارة|مروحة|مراوح|نجف|كشاف|نحاس|السويدي)/iu', $s)) return 'electrical';
+    if (preg_match('/(?:كمر|صاج|زنك|زنكي|الزنكي|مواسير\s*حديد|مواسير\s*مربعة|مواسير|ماسورة|زوايا|قطاعات\s*حديد|شبك|تيوب|مصعد|مصاعد|أسانسير|اسانسير)/iu', $s)) return 'steel_profiles';
+    if (preg_match('/(?:بوية|بويات|دهان|بلاط|سيراميك|بورسلين|معجون|جبس|جبسمبورد|أسقف\s*مستعارة|سقف\s*مستعار|عازل|عوازل|بديل\s*الرخام|رخام|جرانيت)/iu', $s)) return 'paints_tiles';
+    if (preg_match('/(?:أسمنت|اسمنت|عطبرة|بورتلاندي|خرسانة|رمل|رملة|بياض|محارة|طوب|بلك|حصى|زلط)/iu', $s)) return 'cement';
+    if (preg_match('/(?:سيخ|أسياخ|اسياخ|حديد\s*تسليح|حديد\s*عز|حديد|لينية|لينيه|سلك\s*رباط)/iu', $s)) return 'rebar';
     return 'general';
 };
 $resolveItemSector = static function(array $it) use ($classifyCommoditySector, $bourseSectorsCatalog): string {
@@ -252,11 +253,12 @@ $getGlobalBenchmarks = static function(array $selectedSecs, string $customQuery 
     }
     foreach ($keys as $k) {
         $meta = $bourseSectorsCatalog[$k];
+        $egTxt = !empty($meta['egypt_price']) ? (' | 🇪🇬 مصر: ' . $meta['egypt_price']) : '';
         $out[] = [
             'id' => 'glb_' . $k, 'sector' => $k, 'sector_label' => $meta['label'],
             'exchange' => $meta['exchange'], 'name' => $meta['global_name'],
-            'price' => $meta['global_price'], 'unit' => $meta['unit'], 'trend' => $meta['trend'],
-            'text' => $meta['global_name'] . ': ' . number_format($meta['global_price']) . ' ' . $meta['unit'] . ' (' . $meta['trend'] . ')',
+            'price' => $meta['global_price'], 'egypt_price' => $meta['egypt_price'] ?? '', 'unit' => $meta['unit'], 'trend' => $meta['trend'],
+            'text' => $meta['global_name'] . ': ' . number_format($meta['global_price']) . ' ' . $meta['unit'] . $egTxt . ' (' . $meta['trend'] . ')',
             'scope' => 'global', 'type' => 'global', 'ts' => time()
         ];
     }

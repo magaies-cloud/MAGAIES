@@ -2223,45 +2223,68 @@ try {
                 }
             } catch (_ep) {}
         }
-        // Global Magaiees Bourse Ticker across all screens (when enabled) — 60s sessionStorage cache
+        // Global Magaiees Bourse Ticker across all screens — Instant Open/Close (فتح ⇄ قفل) + 3 Independent Layers + Ads
         window.renderGlobalScreensBrokerBar = function(forceRefresh) {
             var existing = document.getElementById('global-screens-broker-ticker');
             if (existing) existing.remove();
+            var oldReopen = document.getElementById('global-screens-broker-reopen');
+            if (oldReopen) oldReopen.remove();
             if (document.getElementById('market-broker-ticker-wrap')) return;
-            if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') return;
+            var mountReopenBtn = function() {
+                if (document.getElementById('global-screens-broker-reopen')) return;
+                var rb = document.createElement('button');
+                rb.id = 'global-screens-broker-reopen';
+                rb.type = 'button';
+                rb.title = 'إعادة فتح شريط بورصة السيطرة';
+                rb.style.cssText = 'position:fixed;bottom:10px;left:14px;z-index:9991;padding:6px 13px;border-radius:999px;background:linear-gradient(135deg,#0c4a6e,#0284c7);border:1.8px solid #fde047;color:#fde047;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);display:inline-flex;align-items:center;gap:6px;';
+                rb.innerHTML = '🏛️ فتح البورصة';
+                rb.onclick = function() { window.toggleMagaieesBourseGlobal(true); };
+                document.body.appendChild(rb);
+            };
+            if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') { mountReopenBtn(); return; }
             var renderItems = function(res) {
                 var bMode = (res && res.bourse_mode) || localStorage.getItem('magaiees_bourse_display_mode') || 'both';
-                if (bMode === 'off') { localStorage.setItem('magaiees_hide_broker_ticker', '1'); return; }
+                var showLoc = (res && typeof res.show_local_bourse === 'boolean') ? res.show_local_bourse : (bMode === 'both' || bMode === 'external');
+                var showInt = (res && typeof res.show_internal_bourse === 'boolean') ? res.show_internal_bourse : (bMode === 'both' || bMode === 'internal');
+                var showGlb = (res && typeof res.show_global_bourse === 'boolean') ? res.show_global_bourse : (bMode !== 'off');
+                if (bMode === 'off' || (!showLoc && !showInt && !showGlb)) {
+                    localStorage.setItem('magaiees_hide_broker_ticker', '1');
+                    mountReopenBtn();
+                    return;
+                }
                 var intClr = (res && res.internal_color) || localStorage.getItem('magaiees_bourse_internal_color') || '#38bdf8';
-                var extArr = (bMode === 'both' || bMode === 'external') && res && Array.isArray(res.items) ? res.items : [];
-                var intArr = (bMode === 'both' || bMode === 'internal') && res && Array.isArray(res.internal_items) ? res.internal_items : [];
-                var glbArr = (res && res.show_global_bourse !== false && Array.isArray(res.global_benchmarks)) ? res.global_benchmarks : [];
-                var combined = [];
+                var extArr = showLoc && res && Array.isArray(res.items) ? res.items : [];
+                var intArr = showInt && res && Array.isArray(res.internal_items) ? res.internal_items : [];
+                var glbArr = showGlb && res && Array.isArray(res.global_benchmarks) ? res.global_benchmarks : [];
+                var adsArr = res && Array.isArray(res.sponsored_ads) ? res.sponsored_ads.map(function(a){ return Object.assign({ scope: 'ad', type: 'ad' }, a); }) : [];
+                var combined = adsArr.slice();
                 var maxL = Math.max(extArr.length, intArr.length, glbArr.length);
                 for (var ci = 0; ci < maxL; ci++) {
                     if (intArr[ci]) combined.push(Object.assign({ scope: 'internal' }, intArr[ci]));
                     if (glbArr[ci]) combined.push(Object.assign({ scope: 'global', type: 'global' }, glbArr[ci]));
                     if (extArr[ci]) combined.push(extArr[ci]);
                 }
-                var listArr = combined.length ? combined : [{ type: bMode === 'internal' ? 'internal' : 'offer', scope: bMode === 'internal' ? 'internal' : 'external', text: bMode === 'internal' ? 'البورصة الداخلية جاهزة — أرسل تعليمات المنشأة من واتساب البورصة الداخلية أو لوحة التحكم' : 'أرسل عرضك أو طلبك عبر واتساب البورصة لينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
+                var listArr = combined.length ? combined : [{ type: showInt && !showLoc ? 'internal' : 'offer', scope: showInt && !showLoc ? 'internal' : 'external', text: showInt && !showLoc ? 'البورصة الداخلية جاهزة — أرسل تنويهات وتعليمات المنشأة من واتساب الداخلية أو لوحة التحكم' : 'أرسل عرضك أو طلبك عبر واتساب البورصة لينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
                 var dock = localStorage.getItem('magaiees_broker_dock_mode') === 'bottom' ? 'bottom' : 'top';
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
-                    ? 'position:fixed;bottom:2px;left:6px;right:calc(var(--sb-collapsed, 62px) + 6px);z-index:9990;background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);'
-                    : 'margin:4px auto;width:calc(100% - 28px);background:#0c1d47;border:1px solid rgba(253,224,71,0.55);border-radius:7px;padding:4px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);';
+                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:#0c1d47;border:1.5px solid rgba(253,224,71,0.65);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);overflow:hidden;'
+                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:#0c1d47;border:1.5px solid rgba(253,224,71,0.65);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;';
                 var txt = listArr.slice(0, 14).map(function(it, idx){
-                    var isInt = (it.scope === 'internal' || it.type === 'internal');
-                    var isGlb = (it.scope === 'global' || it.type === 'global');
-                    var clr = isInt ? intClr : (isGlb ? '#34d399' : ((idx % 2 === 0) ? '#fb923c' : '#fde047'));
-                    var ageM = (!isGlb && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
+                    var isAd = (it.scope === 'ad' || it.type === 'ad');
+                    var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
+                    var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
+                    var clr = isAd ? '#fde047' : (isInt ? intClr : (isGlb ? '#34d399' : ((idx % 2 === 0) ? '#fb923c' : '#fde047')));
+                    var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
                         ? 'background:#dc2626!important;border:1.5px solid #fca5a5!important;'
                         : (ageM <= 180 ? 'background:#f97316!important;border:1.5px solid #fdba74!important;' : 'background:#16a34a!important;border:1.5px solid #86efac!important;');
                     var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:900;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
-                    var lbl = isInt
-                        ? '<span style="background:#0284c7;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🏢 داخلي:</span> '
-                        : (isGlb ? '<span style="background:#059669;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🌍 عالمي:</span> ' : (it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> '));
+                    var lbl = isAd
+                        ? '<span style="background:#d97706;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">' + (it.kind === 'news' ? '📺 خبر:' : '📢 إعلان:') + '</span> '
+                        : (isInt ? '<span style="background:#0284c7;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🏢 داخلي:</span> '
+                        : (isGlb ? '<span style="background:#059669;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🌍 عالمي:</span> ' : (it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> ')));
                     var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                     return '<span style="color:' + clr + ';-webkit-text-fill-color:' + clr + ';">' + nBadge + lbl + safeTxt + '</span>';
                 }).join(' <span style="color:#fb923c;">❖</span> ');
@@ -2273,8 +2296,8 @@ try {
                 bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
                     + '<div style="display:flex;gap:4px;flex-shrink:0;">'
                     + '<a href="bourse-control.php" style="padding:1px 6px;border-radius:5px;background:#0369a1;color:#fff;border:1px solid #38bdf8;font-size:10.5px;font-weight:900;text-decoration:none;" title="إعدادات البورصة العامة والداخلية والدستور">⚙️ تحكم</a>'
-                    + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar();" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍 أعلى/أسفل</button>'
-                    + '<button type="button" onclick="window.toggleMagaieesBourseGlobal();" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إخفاء البورصة">🙈 إخفاء</button>'
+                    + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar(false);" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍 أعلى/أسفل</button>'
+                    + '<button type="button" onclick="window.toggleMagaieesBourseGlobal(false);" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إغلاق مؤقت لشريط البورصة">🙈 إخفاء</button>'
                     + '</div>';
                 var hdr = document.querySelector('.unified-header');
                 if (dock === 'top' && hdr && hdr.parentNode) hdr.parentNode.insertBefore(bar, hdr.nextSibling);
@@ -2287,24 +2310,34 @@ try {
                     if (cObj && cObj.ts && (Date.now() - cObj.ts) < 60000 && cObj.res) { renderItems(cObj.res); return; }
                 }
             } catch(_) {}
-            fetch('api/market_broker_ticker.php?action=list').then(function(r){ return r.json(); }).then(function(res){
+            fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(res){
                 try { sessionStorage.setItem('magaies_broker_ticker_cache_v1', JSON.stringify({ ts: Date.now(), res: res })); } catch(_) {}
                 renderItems(res);
             }).catch(function(){});
         };
-        if (!window.toggleMagaieesBourseGlobal) {
-            window.toggleMagaieesBourseGlobal = function() {
-                var gBar = document.getElementById('global-screens-broker-ticker');
-                if (gBar) {
-                    localStorage.setItem('magaiees_hide_broker_ticker', '1');
-                    gBar.remove();
+        window.toggleMagaieesBourseGlobal = function(forceOpen) {
+            var gBar = document.getElementById('global-screens-broker-ticker');
+            var shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : !gBar;
+            sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
+            if (!shouldOpen) {
+                localStorage.setItem('magaiees_hide_broker_ticker', '1');
+                if (gBar) gBar.remove();
+                window.renderGlobalScreensBrokerBar(false);
+            } else {
+                localStorage.setItem('magaiees_hide_broker_ticker', '0');
+                localStorage.setItem('magaiees_broker_all_screens', '1');
+                if (localStorage.getItem('magaiees_bourse_display_mode') === 'off') {
+                    localStorage.setItem('magaiees_bourse_display_mode', 'both');
+                    fetch('api/market_broker_ticker.php?action=save_internal_cfg', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ display_mode: 'both', show_global_bourse: true, show_local_bourse: true, show_internal_bourse: true })
+                    }).finally(function(){ window.renderGlobalScreensBrokerBar(true); });
                 } else {
-                    localStorage.setItem('magaiees_hide_broker_ticker', '0');
-                    window.renderGlobalScreensBrokerBar();
+                    window.renderGlobalScreensBrokerBar(true);
                 }
-            };
-        }
-        if (!document.getElementById('market-broker-ticker-wrap') && localStorage.getItem('magaiees_broker_all_screens') !== '0' && localStorage.getItem('magaiees_hide_broker_ticker') !== '1') {
+            }
+        };
+        if (!document.getElementById('market-broker-ticker-wrap') && localStorage.getItem('magaiees_broker_all_screens') !== '0') {
             window.renderGlobalScreensBrokerBar();
         }
     });
