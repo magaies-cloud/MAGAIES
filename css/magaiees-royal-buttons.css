@@ -589,7 +589,13 @@ html body .royal-calm-btn.royal-calm-btn::after {
     display: none !important;
     content: none !important;
 }
-html body .royal-calm-btn.royal-calm-btn svg,
+html body .royal-calm-btn.royal-calm-btn svg:not(.wa-mini-svg),
 html body .royal-calm-btn.royal-calm-btn i {
     display: none !important;
+}
+html body .royal-calm-btn.royal-wa-mini-icon svg.wa-mini-svg {
+    display: inline-block !important;
+    width: 15px !important;
+    height: 15px !important;
+    flex-shrink: 0 !important;
 }

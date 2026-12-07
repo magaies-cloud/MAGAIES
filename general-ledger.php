@@ -293,27 +293,31 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
         .preset-slot-btn .hold-bar { position: absolute; bottom: 0; left: 0; height: 3px; width: 0%; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
         
         /* 2027 Unified 3D Sculpted Royal-Gray Luminous-Border Presets (Old Rainbow Layers Removed) */
-        .preset-slot-btn, .preset-slot-btn[data-id], .preset-slot-btn.has-data {
+        .preset-slot-btn, .preset-slot-btn[data-id], .preset-slot-btn.has-data,
+        #presets-container .gl-preset-locked-btn, #presets-container .gl-pattern-custom-btn {
             background: linear-gradient(180deg, #334155 0%, #1e293b 58%, #0f172a 100%) !important;
             border: 1.8px solid rgba(148, 163, 184, 0.8) !important; border-top-color: rgba(226, 232, 240, 0.9) !important; border-bottom: 3.5px solid #020617 !important;
-            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; text-shadow: none !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; text-shadow: none !important; border-radius: 9px !important;
             box-shadow: 0 4px 0 #020617, 0 6px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
             animation: none !important;
         }
-        .preset-slot-btn:hover, .preset-slot-btn.active {
+        .preset-slot-btn:hover, .preset-slot-btn.active,
+        #presets-container .gl-preset-locked-btn:hover, #presets-container .gl-pattern-custom-btn:hover {
             background: linear-gradient(180deg, #475569 0%, #27364f 60%, #172554 100%) !important;
             border: 2px solid #7dd3fc !important; border-bottom: 3.5px solid #0284c7 !important;
             color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
             box-shadow: 0 4px 0 #082f49, 0 0 16px rgba(125, 211, 252, 0.6) !important;
         }
         .preset-slot-btn .hold-bar { background: #38bdf8 !important; }
-        :root.light-theme .preset-slot-btn, :root.light-theme .preset-slot-btn[data-id], :root.light-theme .preset-slot-btn.has-data {
+        :root.light-theme .preset-slot-btn, :root.light-theme .preset-slot-btn[data-id], :root.light-theme .preset-slot-btn.has-data,
+        :root.light-theme #presets-container .gl-preset-locked-btn, :root.light-theme #presets-container .gl-pattern-custom-btn {
             background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 68%, #cbd5e1 100%) !important;
             border: 2px solid #0f172a !important; border-top-color: #334155 !important; border-bottom: 3.5px solid #020617 !important;
             color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; text-shadow: none !important;
             box-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff !important;
         }
-        :root.light-theme .preset-slot-btn:hover {
+        :root.light-theme .preset-slot-btn:hover,
+        :root.light-theme #presets-container .gl-preset-locked-btn:hover, :root.light-theme #presets-container .gl-pattern-custom-btn:hover {
             background: linear-gradient(180deg, #ffffff 0%, #dbeafe 70%, #bfdbfe 100%) !important;
             border: 2px solid #0369a1 !important; border-bottom: 3.5px solid #0c4a6e !important;
             color: #000000 !important; -webkit-text-fill-color: #000000 !important;
@@ -322,6 +326,21 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
             border: 2px solid #0284c7 !important; border-bottom: 3.5px solid #020617 !important;
             color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+        }
+        /* ── Auditor Cell Toggle-Check Mark (Black BG + Vivid Yellow Text, no size change) ── */
+        html body .pos-grid tbody tr td.auditor-cell-checked,
+        html.light-theme body .pos-grid tbody tr td.auditor-cell-checked,
+        :root.light-theme body .pos-grid tbody tr td.auditor-cell-checked,
+        html body .pos-grid tbody tr td.auditor-cell-checked *,
+        html.light-theme body .pos-grid tbody tr td.auditor-cell-checked *,
+        :root.light-theme body .pos-grid tbody tr td.auditor-cell-checked * {
+            background: #000000 !important; background-color: #000000 !important;
+            color: #facc15 !important; -webkit-text-fill-color: #facc15 !important;
+            font-weight: 900 !important; text-shadow: none !important;
+        }
+        html body .pos-grid tbody tr td.auditor-cell-checked,
+        :root.light-theme body .pos-grid tbody tr td.auditor-cell-checked {
+            box-shadow: inset 0 0 0 1.5px #facc15 !important;
         }
         @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
 
@@ -1562,10 +1581,10 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             </div>
             <div class="gl-ribbon-actions-left no-print" style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                 <button type="button" id="gl-reconcile-health-badge" onclick="window.refreshUnifiedGLHealthBadge && window.refreshUnifiedGLHealthBadge(true)" title="حالة المطابقة المالية الموحدة — اضغط للتحديث" style="display:inline-flex;align-items:center;gap:5px;height:39px;padding:0 12px;border-radius:10px;border:2px solid #64748b;background:rgba(15,23,42,0.75);color:#cbd5e1;font-weight:900;font-size:0.84rem;cursor:pointer;font-family:inherit;white-space:nowrap;">⏳ فحص التطابق</button>
-                <button type="button" class="royal-crystal-btn royal-btn-print luxury-action-btn gl-compact-act-btn" onclick="window.print()" title="طباعة كشف الحساب الحالي"><span>🖨️</span><span>طباعة</span></button>
-                <button type="button" class="royal-crystal-btn royal-btn-new luxury-action-btn luxury-btn-primary gl-compact-act-btn" onclick="shareCurrentLedgerReport()" title="مشاركة كشف الحساب" style="--btn-color: #0ea5e9;"><span>🔗</span><span>مشاركة</span></button>
-                <button type="button" class="luxury-action-btn gl-compact-act-btn gl-wa-harmonized-btn" id="btn-whatsapp-master-ledger" onclick="openLedgerWhatsAppModal()" title="إرسال كشف الحساب عبر واتساب">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.373 0 0 5.373 0 12c0 2.115.552 4.103 1.516 5.832L.057 24l6.34-1.662A11.95 11.95 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z" fill="#25D366"/><path fill-rule="evenodd" clip-rule="evenodd" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" fill="#ffffff"/></svg>
+                <button type="button" class="royal-calm-btn gl-compact-act-btn" onclick="window.print()" title="طباعة كشف الحساب الحالي"><span>طباعة</span></button>
+                <button type="button" class="royal-calm-btn gl-compact-act-btn" onclick="shareCurrentLedgerReport()" title="مشاركة كشف الحساب"><span>مشاركة</span></button>
+                <button type="button" class="royal-calm-btn royal-wa-mini-icon gl-compact-act-btn" id="btn-whatsapp-master-ledger" onclick="openLedgerWhatsAppModal()" title="إرسال كشف الحساب عبر واتساب">
+                    <svg class="wa-mini-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.373 0 0 5.373 0 12c0 2.115.552 4.103 1.516 5.832L.057 24l6.34-1.662A11.95 11.95 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z" fill="#25D366"/><path fill-rule="evenodd" clip-rule="evenodd" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" fill="#ffffff"/></svg>
                     <span>واتساب</span>
                 </button>
             </div>

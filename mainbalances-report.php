@@ -768,6 +768,21 @@ $page_title = 'حساب الأرصدة الأساسية';
             box-shadow: 0 3px 0 #020617, 0 0 14px rgba(2, 132, 199, 0.5) !important;
         }
         .preset-ribbon-btn *, .preset-btn *, .btn-action-hero * { color: inherit !important; -webkit-text-fill-color: inherit !important; text-shadow: none !important; }
+        /* ── Auditor Cell Toggle-Check Mark (Black BG + Vivid Yellow Text, no size change) ── */
+        html body table tbody tr td.auditor-cell-checked,
+        html.light-theme body table tbody tr td.auditor-cell-checked,
+        :root.light-theme body table tbody tr td.auditor-cell-checked,
+        html body table tbody tr td.auditor-cell-checked *,
+        html.light-theme body table tbody tr td.auditor-cell-checked *,
+        :root.light-theme body table tbody tr td.auditor-cell-checked * {
+            background: #000000 !important; background-color: #000000 !important;
+            color: #facc15 !important; -webkit-text-fill-color: #facc15 !important;
+            font-weight: 900 !important; text-shadow: none !important;
+        }
+        html body table tbody tr td.auditor-cell-checked,
+        :root.light-theme body table tbody tr td.auditor-cell-checked {
+            box-shadow: inset 0 0 0 1.5px #facc15 !important;
+        }
         /* ── Ultra-Compact & Identical 8px Margins (Right & Left) ── */
         body {
             padding-right: 0 !important;

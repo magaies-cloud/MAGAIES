@@ -2395,21 +2395,6 @@ window.renderBalancesPresets = function() {
 
     const fixedDefaults = ['متعدد العملات 1', 'متعدد العملات 2', 'متعدد العملات 3', 'متعدد العملات 4', 'متعدد العملات 5', 'الأجنبي', 'أجنبي بلا ألوان', 'المحلي', 'محلي بلا ألوان', 'نمط 1', 'نمط 2', 'نمط 3'];
     const compactLabels = ['متعدد 1', 'متعدد 2', 'متعدد 3', 'متعدد 4', 'متعدد 5', 'أجنبي', 'أجنبي صافي', 'محلي', 'محلي صافي', 'نمط 1', 'نمط 2', 'نمط 3'];
-    const gradients = [
-        'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-        'linear-gradient(135deg, #059669 0%, #047857 100%)',
-        'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
-        'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
-        'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)',
-        'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
-        'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)',
-        'linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)',
-        'linear-gradient(135deg, #9333ea 0%, #7e22ce 100%)',
-        'linear-gradient(135deg, #db2777 0%, #be185d 100%)',
-        'linear-gradient(135deg, #e11d48 0%, #be123c 100%)',
-        'linear-gradient(135deg, #0891b2 0%, #0e7490 100%)'
-    ];
-    const borders = ['#38bdf8', '#34d399', '#2dd4bf', '#60a5fa', '#818cf8', '#fbbf24', '#fb923c', '#a78bfa', '#c084fc', '#f472b6', '#fb7185', '#22d3ee'];
     const stripIcons = (s) => String(s || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim();
 
     fixedDefaults.forEach((defName, idx) => {
@@ -2418,15 +2403,27 @@ window.renderBalancesPresets = function() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'preset-ribbon-btn royal-calm-btn preset-slot-' + idx;
+        btn.dataset.royalEnhanced = '1';
         const cleanName = idx < 9 ? defName : (stripIcons(p.name) || defName);
         const shortTxt = idx < 9 ? compactLabels[idx] : (stripIcons(p.name) || compactLabels[idx]);
-        btn.style.cssText = 'flex:1 1 0% !important; min-width:fit-content !important; padding:0 8px !important; height:34px !important; border-radius:9px !important; background:' + gradients[idx] + ' !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; border:1.8px solid ' + borders[idx] + ' !important; font-weight:900 !important; font-size:0.82rem !important; box-shadow:0 3px 10px rgba(0,0,0,0.25) !important; white-space:nowrap !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; cursor:pointer !important;';
+        btn.style.cssText = 'flex:1 1 0%; min-width:fit-content; padding:0 8px; height:34px; font-size:0.82rem; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;';
         btn.textContent = shortTxt;
         btn.title = idx < 9 ? (cleanName + ' — نموذج قياسي مثبت نهائياً') : ('تخصيص وحفظ ' + cleanName + ' (خاص بالمستخدم)');
         btn.onclick = (e) => { if (e) e.preventDefault(); window.openPresetModal(idx, cleanName); };
         container.appendChild(btn);
     });
 };
+// ── Auditor Cell Toggle-Check Highlighting (Black BG + Yellow Text, persists on click, toggles off on 2nd click) ──
+(function initMbAuditorCellMark() {
+    if (window.__mbAuditorCellMarkBound) return;
+    window.__mbAuditorCellMarkBound = true;
+    document.addEventListener('click', function(ev) {
+        const td = ev.target && ev.target.closest ? ev.target.closest('table tbody tr td') : null;
+        if (!td || td.closest('.modal, .modal-overlay, #columnContextMenu, #md-rightclick-menu')) return;
+        if (ev.target.closest('button, a, input, select, textarea, .resizer')) return;
+        td.classList.toggle('auditor-cell-checked');
+    }, false);
+})();
 window.addEventListener('storage', function(e) {
     if (e.key === 'balances_preview_presets_v7') {
         if (typeof window.renderBalancesPresets === 'function') {

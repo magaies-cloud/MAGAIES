@@ -3496,13 +3496,12 @@ function renderLedgerPresets() {
         });
     }
 
-    const palette = ['#0284c7', '#059669', '#d97706', '#7e22ce', '#0ea5e9', '#10b981', '#f59e0b', '#a855f7'];
     presets.slice(0, 8).forEach((p, idx) => {
         if (p.showInRibbon === false) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'luxury-action-btn ' + (idx < 4 ? 'gl-preset-locked-btn' : 'gl-pattern-custom-btn');
-        btn.style.cssText = `--btn-color: ${palette[idx] || '#38bdf8'};`;
+        btn.className = 'royal-calm-btn ' + (idx < 4 ? 'gl-preset-locked-btn' : 'gl-pattern-custom-btn');
+        btn.dataset.royalEnhanced = '1';
         const cleanName = stripIcons(p.name || defaultPresets[idx].name) || defaultPresets[idx].name;
         btn.textContent = cleanName;
         btn.title = idx < 4 ? (cleanName + ' — نموذج قياسي مثبت') : ('تخصيص وحفظ ' + cleanName);
@@ -3515,6 +3514,17 @@ function renderLedgerPresets() {
     });
 }
 window.renderLedgerPresets = renderLedgerPresets;
+// ── Auditor Cell Toggle-Check Highlighting (Black BG + Yellow Text, persists on click, toggles off on 2nd click) ──
+(function initGlAuditorCellMark() {
+    if (window.__glAuditorCellMarkBound) return;
+    window.__glAuditorCellMarkBound = true;
+    document.addEventListener('click', function(ev) {
+        const td = ev.target && ev.target.closest ? ev.target.closest('.pos-grid tbody tr td, #ledger-table tbody tr td') : null;
+        if (!td || td.closest('.gl-modal, .modal, .modal-overlay, #md-rightclick-menu')) return;
+        if (ev.target.closest('button, a, input, select, textarea, .resizer')) return;
+        td.classList.toggle('auditor-cell-checked');
+    }, false);
+})();
 
 async function openPresetModal(presetIndex, presetName, isLocked = false) {
     if (window.self !== window.top && typeof window.loadPreset === 'function') {
