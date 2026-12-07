@@ -10,6 +10,7 @@ import cors from 'cors';
 import multer from 'multer';
 import makeWASocket, {
     useMultiFileAuthState,
+    makeCacheableSignalKeyStore,
     DisconnectReason,
     Browsers,
     fetchLatestBaileysVersion,
@@ -17,6 +18,26 @@ import makeWASocket, {
     proto,
     downloadMediaMessage
 } from '@whiskeysockets/baileys';
+
+// Lightweight TTL CacheStore compatible with Baileys msgRetryCounterCache (zero external deps)
+function createTtlCache(defaultTtlMs = 300_000) {
+    const store = new Map();
+    return {
+        get(key) {
+            const e = store.get(key);
+            if (!e) return undefined;
+            if (e.exp && Date.now() > e.exp) { store.delete(key); return undefined; }
+            return e.val;
+        },
+        set(key, val, ttlSec) {
+            const ms = ttlSec ? ttlSec * 1000 : defaultTtlMs;
+            store.set(key, { val, exp: Date.now() + ms });
+            if (store.size > 1000) store.delete(store.keys().next().value);
+        },
+        del(key) { store.delete(key); },
+        flushAll() { store.clear(); }
+    };
+}
 import pino from 'pino';
 import QRCode from 'qrcode';
 import fs from 'fs';
@@ -411,13 +432,37 @@ class WhatsAppClient {
             const version = globalThis.__cachedBaileysVersion;
             log(this.userId, `Using WhatsApp Web protocol version: ${version.join('.')}`);
 
+            if (!this.msgRetryCounterCache) this.msgRetryCounterCache = createTtlCache(600_000);
+            if (!this.jidVerifyCache) this.jidVerifyCache = createTtlCache(600_000);
+            if (!this.assertedJids) this.assertedJids = new Set();
+            this.assertedJids.clear();
+            const sentCacheFile = path.join(this.authFolder, 'sent_msg_cache.json');
+            if (!this.messageCache) this.messageCache = new Map();
+            try {
+                if (fs.existsSync(sentCacheFile)) {
+                    const saved = JSON.parse(fs.readFileSync(sentCacheFile, 'utf8'));
+                    if (Array.isArray(saved)) {
+                        for (const [id, txt] of saved) {
+                            if (id && txt && !this.messageCache.has(id)) {
+                                this.messageCache.set(id, { conversation: txt });
+                            }
+                        }
+                    }
+                }
+            } catch (_) {}
+
+            const baileyLogger = pino({ level: 'error' });
             const createSocket = makeWASocket.default || makeWASocket;
             const sock = createSocket({
                 version,
-                auth: state,
+                auth: {
+                    creds: state.creds,
+                    keys: makeCacheableSignalKeyStore(state.keys, baileyLogger)
+                },
                 browser: Browsers.macOS('Desktop'),
                 printQRInTerminal: false,
-                logger: pino({ level: 'error' }),
+                logger: baileyLogger,
+                msgRetryCounterCache: this.msgRetryCounterCache,
                 syncFullHistory: false,
                 shouldSyncHistoryMessage: () => false,       // Flush event buffer immediately (0ms instead of 20s wait)
                 markOnlineOnConnect: true,
@@ -425,14 +470,15 @@ class WhatsAppClient {
                 connectTimeoutMs: 60_000,
                 defaultQueryTimeoutMs: 60_000,
                 keepAliveIntervalMs: 30_000,                 // 30s standard ping
-                retryRequestDelayMs: 250,                    // Fast retry processing (was 5000ms = too slow)
+                retryRequestDelayMs: 200,                    // Ultra-fast retry processing for OTP/messages
+                maxMsgRetryCount: 5,
                 getMessage: async (key) => {
-                    // Return the original cached message for proper re-encryption on retry
+                    // Return the exact cached message for proper Signal re-encryption on retry receipt
                     if (this.messageCache && key?.id && this.messageCache.has(key.id)) {
                         return this.messageCache.get(key.id);
                     }
-                    // Fallback: empty proto to allow retry processing without phantom text
-                    return proto.Message.fromObject({});
+                    // NEVER return empty proto.Message({}) — undefined lets Baileys handle cleanly
+                    return undefined;
                 }
             });
 
@@ -3169,11 +3215,46 @@ class WhatsAppClient {
     //  PUBLIC API
     // ═══════════════════════════════════════════════════════════
 
-    async sendMessage(phone, content) {
+    async sendMessage(phone, content, opts = {}) {
         if (!this.isConnected) throw new Error('WhatsApp not connected');
-        
-        // Wrap the message sending in a 15-second timeout to prevent blocking or hanging requests
-        const sendPromise = this.socket.sendMessage(phone, content);
+        let targetJid = String(phone || '').trim();
+        const plainTxt = String(content?.text || content?.caption || '');
+        const isOtp = Boolean(opts.isOtp) || /(?:otp|كود\s*التحقق|رمز\s*التحقق|رمز\s*التفعيل|كود\s*الدخول|التحقق\s*السري|verification\s*code)/i.test(plainTxt);
+
+        // 1. Canonical JID verification via cached onWhatsApp() to prevent multi-device / wrong-JID decryption hangs
+        if (targetJid.endsWith('@s.whatsapp.net') && typeof this.socket.onWhatsApp === 'function') {
+            const digits = targetJid.replace(/@.*$/, '');
+            const cachedJid = this.jidVerifyCache?.get(digits);
+            if (cachedJid) {
+                targetJid = cachedJid;
+            } else {
+                try {
+                    const resArr = await Promise.race([
+                        this.socket.onWhatsApp(digits),
+                        new Promise(r => setTimeout(() => r(null), 2000))
+                    ]);
+                    if (Array.isArray(resArr) && resArr[0]?.exists && resArr[0]?.jid) {
+                        targetJid = resArr[0].jid;
+                        this.jidVerifyCache?.set(digits, targetJid, 600);
+                    }
+                } catch (_) {}
+            }
+        }
+
+        // 2. Refresh Signal E2EE PreKey session (always forced for OTP, or once per JID per socket) to eliminate "Waiting for this message"
+        const needAssert = isOtp || !this.assertedJids?.has(targetJid);
+        if (needAssert && typeof this.socket.assertSessions === 'function') {
+            try {
+                await Promise.race([
+                    this.socket.assertSessions([targetJid], isOtp),
+                    new Promise(r => setTimeout(r, 2500))
+                ]);
+                this.assertedJids?.add(targetJid);
+            } catch (_) {}
+        }
+
+        // 3. Send with 15-second timeout protection
+        const sendPromise = this.socket.sendMessage(targetJid, content);
         const timeoutPromise = new Promise((_, reject) => 
             setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000)
         );
@@ -3182,9 +3263,19 @@ class WhatsAppClient {
         if (result?.key?.id && result?.message) {
             try {
                 this.messageCache.set(result.key.id, result.message);
-                if (this.messageCache.size > 200) {
+                if (this.messageCache.size > 500) {
                     const oldestKey = this.messageCache.keys().next().value;
                     this.messageCache.delete(oldestKey);
+                }
+                // Persist last 60 text messages (including OTPs) so retry receipts succeed even after instant restart
+                if (plainTxt && this.authFolder) {
+                    const sentCacheFile = path.join(this.authFolder, 'sent_msg_cache.json');
+                    const entries = [];
+                    for (const [k, m] of this.messageCache.entries()) {
+                        const t = m?.conversation || m?.extendedTextMessage?.text;
+                        if (t) entries.push([k, t]);
+                    }
+                    fs.writeFile(sentCacheFile, JSON.stringify(entries.slice(-60)), () => {});
                 }
             } catch (_) {}
         }
