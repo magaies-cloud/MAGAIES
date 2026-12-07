@@ -4478,12 +4478,14 @@ async function submitInvoice(ignoreWarnings = false) {
                 }
             }
             if (negBlockedItems.length > 0) {
-                const msg = `🚫 حظر بيع رصيد محجوز أو غير متاح!\nلا يمكن بيع كمية تتجاوز الرصيد المتاح بعد خصم المحجوز للتسليم/التقسيم:\n• ${negBlockedItems.join('\n• ')}`;
-                if (!isAdminUser) {
+                const msg = `⚠️ تنبيه مخزني: الكمية المطلوبة تتجاوز الرصيد المتاح حالياً في المخزن:\n• ${negBlockedItems.join('\n• ')}`;
+                if (window._salesNegStockManagerUnlocked === true || window.ALLOW_NEGATIVE_STOCK_ADMIN === true) {
+                    // Approved by manager padlock (one-time or permanent)
+                } else if (!isAdminUser) {
                     window.isSubmitting = false;
-                    alert(`${msg}\n\n🔒 البيع بالسالب أو البيع على حساب المحجوز مغلق لغير المدير. راجع أذونات التسليم أو صلاحية المخزن.`);
+                    alert(`${msg}\n\n🔒 البيع بالسالب مغلق حالياً — يمكنك فتح القفل (🔒) بكلمة مرور المدير لمرة واحدة، أو تفعيل صلاحية البيع بالسالب للمخزن من البيانات الأساسية.`);
                     return;
-                } else if (!ignoreWarnings && !confirm(`${msg}\n\n⚠️ أنت مسجل بصلاحية مدير — هل تريد الاستمرار وتجاوز الحظر على مسؤوليتك؟`)) {
+                } else if (!ignoreWarnings && !confirm(`${msg}\n\n🔐 هل تريد المتابعة وإتمام البيع بالسالب بصلاحية المدير؟`)) {
                     window.isSubmitting = false;
                     return;
                 }
@@ -4917,6 +4919,7 @@ async function submitInvoice(ignoreWarnings = false) {
     document.getElementById('inv-number').textContent = committedNo;
     window._lastSubmittedSalesInvoice = data;
     window._lastSubmittedSalesInvoiceNo = committedNo;
+    if (typeof window.relockNegSalesOneTimeIfNeeded === 'function') window.relockNegSalesOneTimeIfNeeded();
 
     // ═══ Trigger Auto-Send if enabled ═══
     if (typeof window.triggerSalesAutoSendOnSave === 'function') {

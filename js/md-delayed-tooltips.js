@@ -1070,6 +1070,16 @@
                     if (hit) return hit;
                 }
             }
+            const directAccEl = el.closest('[data-rc-account-id],[data-rc-account-name]');
+            if (directAccEl) {
+                const aId = (directAccEl.getAttribute('data-rc-account-id') || '').trim();
+                const aNm = (directAccEl.getAttribute('data-rc-account-name') || '').trim();
+                if (aId || aNm) {
+                    const hit = findEnt(aId, aNm);
+                    if (hit) return hit;
+                    return { id: aId || aNm, name: aNm || aId, phone: '', ico: '📒', type: 'account' };
+                }
+            }
             const cellEl = el.closest('td, li, .custom-dropdown-item, [onclick*="selectCustomer"], [onclick*="selectSupplier"], [onclick*="openLedger"]');
             if (cellEl) {
                 const txt = cleanStr((cellEl.innerText || cellEl.textContent || '').split('\n')[0]);
@@ -1103,11 +1113,18 @@
             if (mInv) rcInvNo = mInv[1];
         }
         const rcInvMode = (invAttrEl && invAttrEl.getAttribute('data-rc-invoice-mode')) || (/^S/i.test(rcInvNo) ? 'sales' : 'purchases');
-        const rcInvHtml = (rcInvNo && rcInvNo !== '---') ? (
+        const srcAttrEl = raw.closest('[data-rc-source-url]');
+        const rcSrcUrl = srcAttrEl ? String(srcAttrEl.getAttribute('data-rc-source-url') || '').trim() : '';
+        const rcSrcLbl = srcAttrEl ? String(srcAttrEl.getAttribute('data-rc-source-label') || '').trim() : '';
+        const rcInvHtml = rcSrcUrl ? (
+            '<div style="border-top:1px solid ' + divBdr + ';margin:5px 0 6px;padding-top:6px;">' +
+                '<button type="button" id="rc-goto-orig-invoice" data-src-url="' + escRc(rcSrcUrl) + '" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:8px;border:1.8px solid ' + (isLight ? '#b45309' : '#fbbf24') + ';background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,0.35);"><span>📄</span><span>الذهاب إلى الأصل (' + escRc(rcSrcLbl || 'المستند') + ')</span></button>' +
+            '</div>'
+        ) : ((rcInvNo && rcInvNo !== '---') ? (
             '<div style="border-top:1px solid ' + divBdr + ';margin:5px 0 6px;padding-top:6px;">' +
                 '<button type="button" id="rc-goto-orig-invoice" data-inv="' + escRc(rcInvNo) + '" data-mode="' + escRc(rcInvMode) + '" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:8px;border:1.8px solid ' + (isLight ? '#b45309' : '#fbbf24') + ';background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(217,119,6,0.35);"><span>📄</span><span>الذهاب إلى أصل الفاتورة (#' + escRc(rcInvNo) + ')</span></button>' +
             '</div>'
-        ) : '';
+        ) : '');
 
         const itemAttrEl = raw.closest('[data-rc-item-id],[data-rc-item-name]');
         const rcItemId = itemAttrEl ? String(itemAttrEl.getAttribute('data-rc-item-id') || '').trim() : '';
@@ -1432,10 +1449,13 @@
         if (origInvBtn) {
             origInvBtn.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation();
+                const directUrl = origInvBtn.getAttribute('data-src-url') || '';
                 const invNo = origInvBtn.getAttribute('data-inv') || '';
                 const mode = origInvBtn.getAttribute('data-mode') || 'purchases';
                 hideRcMenu();
-                if (invNo) {
+                if (directUrl) {
+                    window.location.href = directUrl;
+                } else if (invNo) {
                     const targetUrl = (mode === 'sales' ? 'direct-sales.php' : 'purchase.php') + '?id=' + encodeURIComponent(invNo);
                     window.location.href = targetUrl;
                 }

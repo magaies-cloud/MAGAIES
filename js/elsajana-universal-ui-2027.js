@@ -678,11 +678,9 @@
         } catch (_) {}
     }
 
-    // 9. Negative-Stock Option controlled strictly from Warehouses & Settings (not Sales header)
+    // 9. Negative-Stock Option: honors BOTH Warehouse Master-Data setting AND Manager Padlock (one-time or warehouse-permanent)
     const getAllowNegStock = (whKey) => {
-        if (document.getElementById('btn-neg-sales-lock')) {
-            return window._salesNegStockManagerUnlocked === true;
-        }
+        if (window._salesNegStockManagerUnlocked === true || window.ALLOW_NEGATIVE_STOCK_ADMIN === true) return true;
         try {
             const target = whKey || document.getElementById('hdr-warehouse')?.value || '';
             if (target) {
@@ -690,41 +688,69 @@
                 const found = Array.isArray(whs) ? whs.find(w => !w.deleted && (String(w.id) === String(target) || String(w.name).trim() === String(target).trim())) : null;
                 if (found && typeof found.allowNegativeStock === 'boolean') return found.allowNegativeStock;
             }
+            if (document.getElementById('btn-neg-sales-lock')) return false;
             const cfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}') || {};
             if (typeof cfg.allowNegativeStock === 'boolean') return cfg.allowNegativeStock;
         } catch (_) {}
         return localStorage.getItem('magaies_allow_negative_stock') === '1';
+    };
+    window.relockNegSalesOneTimeIfNeeded = () => {
+        if (!window._salesNegStockOneTimeOnly) return;
+        window._salesNegStockOneTimeOnly = false;
+        window._salesNegStockManagerUnlocked = false;
+        window.ALLOW_NEGATIVE_STOCK_ADMIN = false;
+        const btn = document.getElementById('btn-neg-sales-lock');
+        if (btn) {
+            btn.dataset.unlocked = '0';
+            btn.textContent = '🔒';
+            btn.style.background = 'linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)';
+            btn.style.borderColor = '#fca5a5';
+            btn.title = 'صلاحية البيع بالسالب (مقفول — اضغط لإدخال كلمة مرور المدير للفتح)';
+        }
     };
     window.handleNegSalesLockClick = () => {
         const btn = document.getElementById('btn-neg-sales-lock');
         if (!btn) return;
         if (window._salesNegStockManagerUnlocked) {
             window._salesNegStockManagerUnlocked = false;
+            window.ALLOW_NEGATIVE_STOCK_ADMIN = false;
+            window._salesNegStockOneTimeOnly = false;
             btn.dataset.unlocked = '0';
             btn.textContent = '🔒';
+            btn.style.background = 'linear-gradient(180deg, #ef4444 0%, #b91c1c 100%)';
+            btn.style.borderColor = '#fca5a5';
             btn.title = 'صلاحية البيع بالسالب (مقفول — اضغط لإدخال كلمة مرور المدير للفتح)';
             if (typeof window.showToast === 'function') window.showToast('🔒 تم قفل البيع بالسالب للمخزن مجدداً', 'warning', 2400);
             return;
         }
+        const curWhSel = document.getElementById('hdr-warehouse');
+        const curWhId = curWhSel ? curWhSel.value : '';
+        const curWhName = (curWhSel && curWhSel.selectedOptions && curWhSel.selectedOptions[0]) ? curWhSel.selectedOptions[0].textContent.trim() : 'المخزن الحالي';
         let m = document.getElementById('neg-sales-mgr-pwd-modal');
         if (m) m.remove();
         m = document.createElement('div');
         m.id = 'neg-sales-mgr-pwd-modal';
         m.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:2147483646;display:flex;align-items:center;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
-        m.innerHTML = `<div style="background:#0f172a;border:2px solid #ef4444;border-radius:16px;width:92%;max-width:390px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.8);color:#fff;">
-            <div style="font-size:1.08rem;font-weight:900;margin-bottom:6px;display:flex;align-items:center;gap:8px;"><span>🔐</span><span>فتح صلاحية البيع بالسالب</span></div>
-            <div style="font-size:0.84rem;color:#cbd5e1;margin-bottom:14px;">أدخل كلمة مرور المدير للسماح بالبيع بالسالب في المخزن الحالي:</div>
-            <input type="password" id="neg-sales-mgr-pwd-inp" placeholder="كلمة مرور المدير..." autocomplete="current-password" style="width:100%;height:42px;border-radius:9px;border:1.8px solid #38bdf8;background:#020617;color:#fff;text-align:center;font-size:1.05rem;font-weight:900;box-sizing:border-box;margin-bottom:8px;">
+        m.innerHTML = `<div style="background:#0f172a;border:2px solid #38bdf8;border-radius:16px;width:94%;max-width:440px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.8);color:#fff;">
+            <div style="font-size:1.08rem;font-weight:900;margin-bottom:6px;display:flex;align-items:center;gap:8px;color:#fde047;"><span>🔐</span><span>صلاحية البيع بالسالب (${curWhName})</span></div>
+            <div style="font-size:0.84rem;color:#cbd5e1;margin-bottom:10px;">أدخل كلمة مرور المدير واختر نطاق السماح بالبيع بالسالب:</div>
+            <input type="password" id="neg-sales-mgr-pwd-inp" placeholder="كلمة مرور المدير..." autocomplete="current-password" style="width:100%;height:42px;border-radius:9px;border:1.8px solid #38bdf8;background:#020617;color:#fff;text-align:center;font-size:1.05rem;font-weight:900;box-sizing:border-box;margin-bottom:10px;">
+            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+                <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1.5px solid #38bdf8;background:rgba(56,189,248,0.12);cursor:pointer;font-size:0.86rem;font-weight:900;"><input type="radio" name="neg-scope" value="once" checked><span>🔓 فتح لمرة واحدة (لهذه الفاتورة فقط ثم يُغلق تلقائياً)</span></label>
+                <label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;border:1.5px solid #10b981;background:rgba(16,185,129,0.12);cursor:pointer;font-size:0.86rem;font-weight:900;"><input type="radio" name="neg-scope" value="warehouse"><span>✅ منح صلاحية البيع بالسالب لهذا المخزن دائماً</span></label>
+            </div>
             <div id="neg-sales-mgr-pwd-err" style="display:none;color:#f87171;font-size:0.82rem;font-weight:800;text-align:center;margin-bottom:8px;"></div>
             <div style="display:flex;gap:8px;margin-top:6px;">
-                <button type="button" id="neg-sales-mgr-ok" style="flex:1;height:40px;border-radius:9px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:0.95rem;cursor:pointer;">🔓 فتح الصلاحية</button>
-                <button type="button" id="neg-sales-mgr-cancel" style="height:40px;padding:0 16px;border-radius:9px;border:1px solid #475569;background:transparent;color:#cbd5e1;font-weight:800;cursor:pointer;">إلغاء</button>
+                <button type="button" id="neg-sales-mgr-ok" style="flex:1;height:40px;border-radius:9px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:0.94rem;cursor:pointer;">🔓 اعتماد وفتح الصلاحية</button>
+                <button type="button" id="neg-sales-go-md" style="height:40px;padding:0 11px;border-radius:9px;border:1.5px solid #38bdf8;background:rgba(56,189,248,0.14);color:#7dd3fc;font-weight:900;font-size:0.8rem;cursor:pointer;">🏢 إعدادات المخزن</button>
+                <button type="button" id="neg-sales-mgr-cancel" style="height:40px;padding:0 12px;border-radius:9px;border:1px solid #475569;background:transparent;color:#cbd5e1;font-weight:800;cursor:pointer;">إلغاء</button>
             </div>
         </div>`;
         document.body.appendChild(m);
         const inp = m.querySelector('#neg-sales-mgr-pwd-inp'), err = m.querySelector('#neg-sales-mgr-pwd-err');
         setTimeout(() => inp && inp.focus(), 40);
         m.querySelector('#neg-sales-mgr-cancel').onclick = () => m.remove();
+        m.querySelector('#neg-sales-go-md').onclick = () => { m.remove(); window.open('master-data.php?tab=warehouses', '_blank'); };
         m.addEventListener('click', (ev) => { if (ev.target === m) m.remove(); });
         const verifyNow = async () => {
             const pwd = (inp.value || '').trim();
@@ -743,12 +769,28 @@
                 }
             } catch (_) {}
             if (ok) {
+                const scopeVal = (m.querySelector('input[name="neg-scope"]:checked') || {}).value || 'once';
                 window._salesNegStockManagerUnlocked = true;
+                window.ALLOW_NEGATIVE_STOCK_ADMIN = true;
+                window._salesNegStockOneTimeOnly = (scopeVal === 'once');
+                if (scopeVal === 'warehouse' && curWhId) {
+                    try {
+                        const whs = JSON.parse(localStorage.getItem('erp_warehouses_v1') || '[]') || [];
+                        const hit = Array.isArray(whs) ? whs.find(w => w && (String(w.id) === String(curWhId) || String(w.name).trim() === curWhName)) : null;
+                        if (hit) {
+                            hit.allowNegativeStock = true;
+                            localStorage.setItem('erp_warehouses_v1', JSON.stringify(whs));
+                            if (typeof window.pushToCloud === 'function') { try { const _p = window.pushToCloud(true); if (_p && _p.catch) _p.catch(() => {}); } catch (_) {} }
+                        }
+                    } catch (_) {}
+                }
                 btn.dataset.unlocked = '1';
                 btn.textContent = '🔓';
-                btn.title = 'صلاحية البيع بالسالب: مسموح حالياً باعتماد المدير (اضغط لإعادة القفل)';
+                btn.style.background = 'linear-gradient(180deg, #10b981 0%, #047857 100%)';
+                btn.style.borderColor = '#6ee7b7';
+                btn.title = scopeVal === 'warehouse' ? 'صلاحية البيع بالسالب مفعلة دائماً لهذا المخزن' : 'صلاحية البيع بالسالب مفتوحة لهذه الفاتورة فقط (اضغط لإعادة القفل)';
                 m.remove();
-                if (typeof window.showToast === 'function') window.showToast('✅ تم فتح صلاحية البيع بالسالب باعتماد المدير', 'success', 2600);
+                if (typeof window.showToast === 'function') window.showToast(scopeVal === 'warehouse' ? '✅ تم تفعيل البيع بالسالب لهذا المخزن دائماً باعتماد المدير' : '🔓 تم فتح البيع بالسالب لهذه الفاتورة فقط (لمرة واحدة)', 'success', 3000);
             } else {
                 err.textContent = '❌ كلمة مرور المدير غير صحيحة';
                 err.style.display = 'block';

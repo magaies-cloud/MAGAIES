@@ -752,7 +752,7 @@ function renderMasterTable() {
 
         const checkHtml = currentStatus === 'unposted' 
             ? `<input type="checkbox" class="row-checkbox" value="${index}" onchange="onRowCheck(event)" onclick="event.stopPropagation()">` 
-            : `<span style="color:var(--success); font-size:1.2rem;">✔️</span>`;
+            : `<button type="button" class="royal-calm-btn" onclick="event.stopPropagation(); unpostSingleRow(${index});" title="إلغاء الترحيل وإرجاع المعاملة للمعلق (للمدير)" style="padding:3px 8px;font-size:0.74rem;height:26px;white-space:nowrap;">إلغاء الترحيل</button>`;
 
         // Determine item data for expanded view
         let itemName = '-';
@@ -799,8 +799,20 @@ function renderMasterTable() {
             }
         }
 
+        const _refClean = String(ref || '').replace(/^#/, '').trim();
+        let _srcUrl = (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.resolveSourceDrillUrl === 'function') ? window.ElsajanaAccountingBrain.resolveSourceDrillUrl(item) : '';
+        if (!_srcUrl) {
+            if (item._metaKey === 'erp_purchase_invoices_v1') _srcUrl = 'purchase.php?edit=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_sales_invoices_v1') _srcUrl = 'direct-sales.php?edit=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_single_payments_v1' || item._metaKey === 'erp_single_receipts_v1') _srcUrl = 'single-cash-payment.php?voucher=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_payments_v1' || item._metaKey === 'erp_receipts_v1') _srcUrl = 'multi-cash-payment.php?voucher=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_journal_vouchers_v1') _srcUrl = 'journal-vouchers.php?edit=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_purchase_returns_v1') _srcUrl = 'purchase-return.php?edit=' + encodeURIComponent(_refClean);
+            else if (item._metaKey === 'erp_sales_returns_v1') _srcUrl = 'sales-return.php?edit=' + encodeURIComponent(_refClean);
+        }
+        const _escAttr = (s) => String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         html += `
-            <tr class="main-row" id="row-${index}" onclick="selectRow(${index})">
+            <tr class="main-row" id="row-${index}" onclick="selectRow(${index})" data-rc-account-id="${_escAttr(customerId || customer)}" data-rc-account-name="${_escAttr(customer)}" data-rc-source-url="${_escAttr(_srcUrl)}" data-rc-source-label="${_escAttr((item._typeLabel || 'المستند') + ' #' + _refClean)}">
                 <td style="text-align: center;">${checkHtml}</td>
                 <td><span class="type-badge ${item._typeClass}">${item._typeLabel}</span></td>
                 <td class="date-col">${dateStr}</td>
@@ -1763,10 +1775,11 @@ async function saveItemUnposted(item) {
         const uTs = Date.now();
         const applyUnpost = (rec) => {
             rec.isPosted = false;
-            if (metaKey === 'erp_sales_invoices_v1' || metaKey === 'erp_purchase_invoices_v1') rec.status = 'pending';
+            rec.status = 'pending';
             rec.updatedAtMs = uTs;
         };
-        for (const k of Array.from(new Set([tKey, metaKey]))) {
+        const keysToUnpost = Array.from(new Set([tKey, metaKey, ...(metaKey === 'erp_single_payments_v1' || metaKey === 'erp_payments_v1' ? ['magaies_vouchers_cache', 'magaiees_vouchers_history'] : [])]));
+        for (const k of keysToUnpost) {
             let lsData = null;
             try { lsData = JSON.parse(localStorage.getItem(k) || 'null'); } catch(_) {}
             if (lsData) {

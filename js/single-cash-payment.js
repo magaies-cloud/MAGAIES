@@ -1716,7 +1716,11 @@ function submitVoucherInner() {
     const fromSearchVal = (document.getElementById('from-account-search')?.value || '').trim();
     const toSearchVal = (document.getElementById('to-account-search')?.value || '').trim();
 
-    const voucherData = {
+        const _pModeScp = (typeof window.getPostingMode === 'function') ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual');
+        const _autoPostScp = (_pModeScp === 'auto');
+        const voucherData = {
+        isPosted: oldVoucher ? (oldVoucher.isPosted === true) : _autoPostScp,
+        status: oldVoucher ? (oldVoucher.isPosted === true ? 'posted' : 'pending') : (_autoPostScp ? 'posted' : 'pending'),
         allowOverdraft: window._adminOverdraftApproved === true ? true : undefined,
         createdBy: oldVoucher?.createdBy || curUser.id,
         createdByName: oldVoucher?.createdByName || curUser.fullName || curUser.name,

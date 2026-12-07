@@ -601,7 +601,7 @@
         const SL_FC2_SAME_DAY_DUP_KEY = 'magaies_sl_fc2_same_day_dup_v1';
 
         const BANKAK_DUP_FUNNY_MSG  = 'أمسك عندك! إشعار بنكك دا دخل الخزنة قبل كدا.. الموية ما بتمر من تحتنا مرتين!';
-        const EMPTY_STOCK_FUNNY_MSG = 'المخزن فاضي يا حبيبنا! السيخ دا اتباع خلاص ولّا لسه في الدفار بره؟';
+        const EMPTY_STOCK_FUNNY_MSG = 'تنبيه مخزني: الرصيد المتاح غير كافٍ في هذا المخزن؛ يرجى مراجعة الرصيد أو صلاحية البيع بالسالب من البيانات الأساسية.';
 
         // حقن أنماط اهتزاز الخانة الخاطئة (Shake) دون المساس بتصميم وألوان الشاشة
         function injectSlFc2ShakeStyles() {

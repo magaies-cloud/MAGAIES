@@ -2236,7 +2236,8 @@ async function _saveVoucherCore() {
         bankTransfers: [],
         cheques: [],
         items: items, // Contains {account, amount, statement, paymentMethod, bankName, ...}
-        isPosted: true, // Auto-post to reflect in general ledger immediately
+        isPosted: oldVoucher ? (oldVoucher.isPosted === true) : (((typeof window.getPostingMode === 'function') ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual')) === 'auto'),
+        status: oldVoucher ? (oldVoucher.isPosted === true ? 'posted' : 'pending') : ((((typeof window.getPostingMode === 'function') ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual')) === 'auto') ? 'posted' : 'pending'),
         createdAt: oldVoucher?.createdAt || new Date().toISOString(),
         idempotencyKey: (window.IdempotencyGuard ? window.IdempotencyGuard.getKey() : null),
         inboundReceiptId: window._activeInboundReceiptId || oldVoucher?.inboundReceiptId || null,

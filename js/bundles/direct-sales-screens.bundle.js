@@ -10079,7 +10079,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
     // النقطة الحاسمة (7): اللمسة الرقابية الطريفة لحراس الإدخال (حارس بنكك + حارس المخزن الفاضي)
     // ---------------------------------------------------------------------
     var BANKAK_DUP_FUNNY_MSG = 'أمسك عندك! إشعار بنكك دا دخل الخزنة قبل كدا.. الموية ما بتمر من تحتنا مرتين!';
-    var EMPTY_STOCK_FUNNY_MSG = 'المخزن فاضي يا حبيبنا! السيخ دا اتباع خلاص ولّا لسه في الدفار بره؟';
+    var EMPTY_STOCK_FUNNY_MSG = 'تنبيه مخزني: الرصيد المتاح غير كافٍ في هذا المخزن؛ يمكنك البيع بالسالب بفتح القفل (🔒) أو تفعيل صلاحية المخزن من البيانات الأساسية.';
 
     window.checkSalesFc2BankakRefDuplicate = function(refNo, inputEl, commitIfNew) {
         var cleanRef = String(refNo || '').replace(/\s+/g, '').trim();
@@ -10100,7 +10100,10 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
 
     window.checkSalesFc2RowStockGuard = function(tr, targetInput) {
         if (!tr) return true;
-        if (window.ALLOW_NEGATIVE_STOCK_ADMIN === true) return true;
+        if (window.ALLOW_NEGATIVE_STOCK_ADMIN === true || window._salesNegStockManagerUnlocked === true) return true;
+        var rowWhSel = tr.querySelector('select[id^="wh-"], td[data-col-id="warehouse"] select');
+        var rowWhId = (rowWhSel && rowWhSel.value) || (document.getElementById('hdr-warehouse') && document.getElementById('hdr-warehouse').value) || '';
+        if (window.MagaiesInventoryGuard2027 && typeof window.MagaiesInventoryGuard2027.isNegativeAllowed === 'function' && window.MagaiesInventoryGuard2027.isNegativeAllowed(rowWhId)) return true;
         var editorView = document.getElementById('invoice-editor-view');
         if (editorView && editorView.classList.contains('preliminary-active')) return true;
         var itemInp = tr.querySelector('input[id^="item-search-"], td[data-col-id="col_item"] input, td[data-col-id="item"] input');
@@ -10113,9 +10116,9 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
         if (isNaN(availNum)) return true;
         var qtyInp = tr.querySelector('input[id^="qty-"], td[data-col-id="col_qty"] input');
         var qtyNum = qtyInp ? (parseFloat(String(qtyInp.value || '0').replace(/,/g, '')) || 0) : 0;
-        if (availNum <= 0 || (qtyNum > 0 && availNum < 0)) {
+        if (availNum <= 0 || (qtyNum > 0 && qtyNum > availNum)) {
             window.logSalesFc2ForensicEvent('ORANGE', EMPTY_STOCK_FUNNY_MSG, 'الصنف: ' + itemName + ' | المتاح: ' + availNum);
-            window.notifySalesFc2UnifiedToast('🚨 ' + EMPTY_STOCK_FUNNY_MSG, 'error', targetInput || qtyInp || itemInp);
+            window.notifySalesFc2UnifiedToast('⚠️ ' + EMPTY_STOCK_FUNNY_MSG, 'warning', targetInput || qtyInp || itemInp);
             return false;
         }
         return true;
