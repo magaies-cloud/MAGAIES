@@ -5977,7 +5977,24 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const validCheques = Array.isArray(v.cheques) ? v.cheques.filter(ch => parseNum(ch.amount) > 0) : [];
         const hasTransfers = validTransfers.length > 0;
         const hasCheques = validCheques.length > 0;
-        const safeNameLbl = v.cashSafeName || (v.cashSafeId ? (getSafeNameById(v.cashSafeId) || v.cashSafeId) : (String(toAcct).startsWith('safe-') ? (getSafeNameById(toAcct) || 'الخزينة') : 'الخزينة الرئيسية'));
+        const _glResolvePartyName = (acctId, fallbackLbl) => {
+            if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
+            const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const lists = [
+                ...(Array.isArray(window.customersList) ? window.customersList : []),
+                ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
+                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
+                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+            ];
+            const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
+            return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
+        };
+        const isRecPartyToParty = !String(toAcct).startsWith('safe-') && !String(fromAcct).startsWith('safe-') && (/^(?:cust|supp)-/i.test(String(toAcct)) || /^(?:cust|supp)-/i.test(String(fromAcct)));
+        const recFromName = _glResolvePartyName(fromAcct, v.fromAccountName || v.fromName || '');
+        const recToName   = _glResolvePartyName(toAcct, v.toAccountName || v.toName || '');
+        const safeNameLbl = isRecPartyToParty
+            ? recFromName
+            : (v.cashSafeName || (v.cashSafeId ? (getSafeNameById(v.cashSafeId) || v.cashSafeId) : (String(toAcct).startsWith('safe-') ? (getSafeNameById(toAcct) || 'الخزينة') : 'الخزينة الرئيسية')));
         let splitAssignedLoc = 0;
 
         if (hasTransfers) {
@@ -6072,26 +6089,30 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         }
         
         if (!hasTransfers && !hasCheques) {
-            // Pure Cash Single Receipt
+            // Pure Cash Single Receipt OR Direct Party-to-Party Transfer (No Main Safe involved!)
             const singleTr = v.transferNo || v.mobileTransferNo || "";
-            const singleBank = v.bankName || v.mobileNote || safeNameLbl;
             const singleChk = v.checkNo || v.chequeNo || "";
-            const pureStmt = v.statement ? `نقدي (${safeNameLbl}) - ${v.statement}` : `نقدي (${safeNameLbl}) - سند قبض #${refNo}`;
+            const toTag   = isRecPartyToParty ? `تحويل مباشر (من: ${recFromName})` : `نقدي (${safeNameLbl})`;
+            const fromTag = isRecPartyToParty ? `تحويل مباشر (إلى: ${recToName})` : `نقدي (${safeNameLbl})`;
+            const singleBankTo   = isRecPartyToParty ? recFromName : (v.bankName || v.mobileNote || safeNameLbl);
+            const singleBankFrom = isRecPartyToParty ? recToName   : (v.bankName || v.mobileNote || safeNameLbl);
+            const pureStmtTo   = v.statement ? `${toTag} - ${v.statement}` : `${toTag} - سند #${refNo}`;
+            const pureStmtFrom = v.statement ? `${fromTag} - ${v.statement}` : `${fromTag} - سند #${refNo}`;
             txns.push({
-                date: v.date, time: time, ref: refNo, type: "receipt", typeLabel: "سند قبض",
+                date: v.date, time: time, ref: refNo, type: "receipt", typeLabel: isRecPartyToParty ? "تحويل حساب" : "سند قبض",
                 account: toAcct, counterAccount: fromAcct,
-                statement: pureStmt,
-                additionalNote: v.fromStatement || `نقدي (${safeNameLbl})`,
-                transferNo: singleTr, bankName: singleBank, checkNo: singleChk,
+                statement: pureStmtTo,
+                additionalNote: v.fromStatement || toTag,
+                transferNo: singleTr, bankName: singleBankTo, checkNo: singleChk,
                 debit: valLoc, credit: 0, debitForeign: valFc, creditForeign: 0,
                 costCenter, currency, exchangeRate: effRate, isPosted
             });
             txns.push({
-                date: v.date, time: time, ref: refNo, type: "receipt", typeLabel: "سند صرف",
+                date: v.date, time: time, ref: refNo, type: "receipt", typeLabel: isRecPartyToParty ? "تحويل حساب" : "سند صرف",
                 account: fromAcct, counterAccount: toAcct,
-                statement: pureStmt,
-                additionalNote: v.fromStatement || `نقدي (${safeNameLbl})`,
-                transferNo: singleTr, bankName: singleBank, checkNo: singleChk,
+                statement: pureStmtFrom,
+                additionalNote: v.fromStatement || fromTag,
+                transferNo: singleTr, bankName: singleBankFrom, checkNo: singleChk,
                 debit: 0, credit: valLoc, debitForeign: 0, creditForeign: valFc,
                 costCenter, currency, exchangeRate: effRate, isPosted
             });
@@ -6124,7 +6145,24 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const validCheques = Array.isArray(v.cheques) ? v.cheques.filter(ch => parseNum(ch.amount) > 0) : [];
         const hasTransfers = validTransfers.length > 0;
         const hasCheques = validCheques.length > 0;
-        const safeNameLbl = v.cashSafeName || (v.cashSafeId ? (getSafeNameById(v.cashSafeId) || v.cashSafeId) : (String(fromAcct).startsWith('safe-') ? (getSafeNameById(fromAcct) || 'الخزينة') : 'الخزينة الرئيسية'));
+        const _glResolvePayParty = (acctId, fallbackLbl) => {
+            if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
+            const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const lists = [
+                ...(Array.isArray(window.customersList) ? window.customersList : []),
+                ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
+                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
+                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+            ];
+            const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
+            return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
+        };
+        const isPayPartyToParty = !String(toAcct).startsWith('safe-') && !String(fromAcct).startsWith('safe-') && (/^(?:cust|supp)-/i.test(String(toAcct)) || /^(?:cust|supp)-/i.test(String(fromAcct)));
+        const payFromName = _glResolvePayParty(fromAcct, v.fromAccountName || v.fromName || '');
+        const payToName   = _glResolvePayParty(toAcct, v.toAccountName || v.toName || '');
+        const safeNameLbl = isPayPartyToParty
+            ? payFromName
+            : (v.cashSafeName || (v.cashSafeId ? (getSafeNameById(v.cashSafeId) || v.cashSafeId) : (String(fromAcct).startsWith('safe-') ? (getSafeNameById(fromAcct) || 'الخزينة') : 'الخزينة الرئيسية')));
         let splitAssignedLoc = 0;
 
         if (hasTransfers) {
@@ -6221,26 +6259,30 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         }
         
         if (!hasTransfers && !hasCheques) {
-            // Pure Cash Single Payment
+            // Pure Cash Single Payment OR Direct Party-to-Party Transfer (No Main Safe involved!)
             const singleTr = v.transferNo || v.mobileTransferNo || "";
-            const singleBank = v.bankName || v.mobileNote || safeNameLbl;
             const singleChk = v.checkNo || v.chequeNo || "";
-            const pureStmt = v.statement ? `نقدي (${safeNameLbl}) - ${v.statement}` : `نقدي (${safeNameLbl}) - سند صرف #${refNo}`;
+            const toTag   = isPayPartyToParty ? `تحويل مباشر (من: ${payFromName})` : `نقدي (${safeNameLbl})`;
+            const fromTag = isPayPartyToParty ? `تحويل مباشر (إلى: ${payToName})` : `نقدي (${safeNameLbl})`;
+            const singleBankTo   = isPayPartyToParty ? payFromName : (v.bankName || v.mobileNote || safeNameLbl);
+            const singleBankFrom = isPayPartyToParty ? payToName   : (v.bankName || v.mobileNote || safeNameLbl);
+            const pureStmtTo   = v.statement ? `${toTag} - ${v.statement}` : `${toTag} - سند #${refNo}`;
+            const pureStmtFrom = v.statement ? `${fromTag} - ${v.statement}` : `${fromTag} - سند #${refNo}`;
             txns.push({
-                date: v.date, time: time, ref: refNo, type: "payment", typeLabel: "سند صرف",
+                date: v.date, time: time, ref: refNo, type: "payment", typeLabel: isPayPartyToParty ? "تحويل حساب" : "سند صرف",
                 account: toAcct, counterAccount: fromAcct,
-                statement: pureStmt,
-                additionalNote: v.toStatement || `نقدي (${safeNameLbl})`,
-                transferNo: singleTr, bankName: singleBank, checkNo: singleChk,
+                statement: pureStmtTo,
+                additionalNote: v.toStatement || toTag,
+                transferNo: singleTr, bankName: singleBankTo, checkNo: singleChk,
                 debit: valLoc, credit: 0, debitForeign: valFc, creditForeign: 0,
                 costCenter, currency, exchangeRate: effRate, isPosted
             });
             txns.push({
-                date: v.date, time: time, ref: refNo, type: "payment", typeLabel: "سند صرف",
+                date: v.date, time: time, ref: refNo, type: "payment", typeLabel: isPayPartyToParty ? "تحويل حساب" : "سند صرف",
                 account: fromAcct, counterAccount: toAcct,
-                statement: pureStmt,
-                additionalNote: v.toStatement || `نقدي (${safeNameLbl})`,
-                transferNo: singleTr, bankName: singleBank, checkNo: singleChk,
+                statement: pureStmtFrom,
+                additionalNote: v.toStatement || fromTag,
+                transferNo: singleTr, bankName: singleBankFrom, checkNo: singleChk,
                 debit: 0, credit: valLoc, debitForeign: 0, creditForeign: valFc,
                 costCenter, currency, exchangeRate: effRate, isPosted
             });

@@ -1027,62 +1027,52 @@ $voucher_no = (string)($maxSeq + 1);
             </div>
         </div>
 
-        <!-- COMPACT BOTTOM ACTION BAR (Fits inside single viewport) -->
-        <div class="sticky-footer" style="background: rgba(15,23,42,0.94); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 14px; padding: 6px 14px; margin-top: 4px; box-shadow: 0 -6px 24px rgba(0,0,0,0.45);">
-            <div class="footer-actions unified-footer-bar" style="width: 100%; justify-content: center; gap: 10px; display: flex; flex-wrap: wrap; align-items: center;">
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-exit btn-exit" onclick="if(typeof magaieesGoBack === 'function') { magaieesGoBack(); } else if(document.referrer) { window.history.back(); } else { window.location.href='magaiees_unified_dashboard.php'; }" title="الخروج والرجوع للشاشة السابقة">🚪 خروج</button>
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-new btn-new" onclick="resetVoucher()" title="تصفير الحقول وبدء سند جديد">✨ جديد</button>
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-preview btn-print-preview" id="btn-preview-invoice" style="display: inline-flex;" onclick="previewVoucher()" title="معاينة السند المالي قبل الطباعة">👁️ معاينة</button>
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-print btn-print" id="btn-print-invoice" style="display: inline-flex;" onclick="printVoucher()" title="طباعة السند المالي">🖨️ طباعة</button>
-                
-                <!-- زر الواتساب - يظهر كشعار واتساب رسمي احترافي -->
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-whatsapp btn-whatsapp-icon-only" id="btn-whatsapp-master" onclick="openMasterWhatsAppDispatchModal()" title="إرسال كمبيالة وإشعار السند عبر واتساب" style="display: inline-flex; align-items: center; gap: 10px; padding: 0 24px !important; width: auto !important; min-width: 145px !important;">
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0;">
-                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.373 0 0 5.373 0 12c0 2.115.552 4.103 1.516 5.832L.057 24l6.34-1.662A11.95 11.95 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z" fill="#25D366"/>
-                        <path fill-rule="evenodd" clip-rule="evenodd" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" fill="#ffffff"/>
-                    </svg>
-                    <span style="font-size: 1.2rem; font-weight: 900; color: #ffffff; letter-spacing: 0.3px;">واتساب</span>
-                </button>
+        <!-- COMPACT BOTTOM ACTION BAR (Cloned Purchase Luminous-Border Calm Executive Style — Pure Text, Zero Icon Clutter) -->
+        <div id="scp-clean-footer" class="sticky-footer" style="background: rgba(15,23,42,0.94); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 14px; padding: 6px 14px; margin-top: 4px; box-shadow: 0 -6px 24px rgba(0,0,0,0.45);">
+            <div class="footer-actions unified-footer-bar" style="width: 100%; justify-content: center; gap: 8px; display: flex; flex-wrap: wrap; align-items: center;">
+                <button type="button" class="btn scp-calm-btn btn-exit" onclick="if(typeof magaieesGoBack === 'function') { magaieesGoBack(); } else if(document.referrer) { window.history.back(); } else { window.location.href='magaiees_unified_dashboard.php'; }" title="الخروج والرجوع للشاشة السابقة">خروج</button>
+                <button type="button" class="btn scp-calm-btn btn-new" onclick="resetVoucher()" title="تصفير الحقول وبدء سند جديد">جديد</button>
+                <button type="button" class="btn scp-calm-btn btn-print-preview" id="btn-preview-invoice" style="display: inline-flex;" onclick="previewVoucher()" title="معاينة السند المالي قبل الطباعة">معاينة</button>
+                <button type="button" class="btn scp-calm-btn btn-print" id="btn-print-invoice" style="display: inline-flex;" onclick="printVoucher()" title="طباعة السند المالي">طباعة</button>
+                <button type="button" class="btn scp-calm-btn btn-whatsapp-icon-only" id="btn-whatsapp-master" onclick="openMasterWhatsAppDispatchModal()" title="إرسال كمبيالة وإشعار السند عبر واتساب" style="display: inline-flex; align-items: center;">واتساب</button>
                 <button type="button" id="btn-whatsapp-invoice" style="display: none !important;"></button>
-
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-delete btn-delete" onclick="confirmDelete()" title="حذف السند الحالي">🗑️ حذف</button>
+                <button type="button" class="btn scp-calm-btn btn-delete" onclick="confirmDelete()" title="حذف السند الحالي">حذف</button>
 
                 <!-- ═══ زر التحكم في الإرسال التلقائي مع الحفظ ═══ -->
                 <div id="auto-send-control-wrapper">
-                    <button type="button" class="btn crystal-btn btn-auto-send-toggle inactive" id="btn-toggle-auto-send" onclick="window.toggleAutoSendMode()" title="التحكم في الإرسال التلقائي: انقر للتبديل بين الحفظ مع الإرسال، أو الحفظ فقط بدون إرسال">
-                        <span id="auto-send-icon" style="font-size: 1.1rem;">💾</span>
+                    <button type="button" class="btn scp-calm-btn btn-auto-send-toggle inactive" id="btn-toggle-auto-send" onclick="window.toggleAutoSendMode()" title="التحكم في الإرسال التلقائي: انقر للتبديل بين الحفظ مع الإرسال، أو الحفظ فقط بدون إرسال">
+                        <span id="auto-send-icon" style="display:none;"></span>
                         <span id="auto-send-label" style="font-weight: 800;">إرسال تلقائي:</span>
-                        <span id="auto-send-status-pill" style="padding: 2px 8px; border-radius: 7px; font-size: 0.76rem; font-weight: 900;">معطّل (حفظ فقط)</span>
+                        <span id="auto-send-status-pill" style="padding: 2px 7px; border-radius: 6px; font-size: 0.78rem; font-weight: 900;">معطّل</span>
                     </button>
-                    <button type="button" class="btn crystal-btn btn-auto-send-options inactive" id="btn-auto-send-options" onclick="window.toggleAutoSendDropdown(event)" title="خيارات وجهة الإرسال التلقائي (المستلم / الصارف / كلاهما)">
-                        ▼
-                    </button>
+                    <button type="button" class="btn scp-calm-btn btn-auto-send-options inactive" id="btn-auto-send-options" onclick="window.toggleAutoSendDropdown(event)" title="خيارات وجهة الإرسال التلقائي (المستلم / الصارف / كلاهما)">▼</button>
                     
                     <!-- القائمة المنسدلة للخيارات السريعة -->
-                    <div id="auto-send-dropdown-menu" style="display: none; position: absolute; bottom: 50px; left: 0; background: #0f172a; border: 1.5px solid #334155; border-radius: 12px; padding: 6px; min-width: 260px; box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 20px rgba(0,0,0,0.5); z-index: 9999; direction: rtl; text-align: right; backdrop-filter: none;">
-                        <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 800; padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
-                            <span>⚙️ وضع الحفظ والإرسال:</span>
-                        </div>
-                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(false)" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #cbd5e1; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; transition: background 0.2s;">
-                            <span>💾</span> <span>حفظ فقط (بدون إرسال)</span>
-                        </div>
-                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'both')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #34d399; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; transition: background 0.2s;">
-                            <span>⚡👥</span> <span>إرسال تلقائي للطرفين (المستلم + الصارف)</span>
-                        </div>
-                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'debtor')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #60a5fa; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; transition: background 0.2s;">
-                            <span>📥</span> <span>إرسال تلقائي للطرف المستلم فقط</span>
-                        </div>
-                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'creditor')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #f472b6; display: flex; align-items: center; gap: 8px; transition: background 0.2s;">
-                            <span>📤</span> <span>إرسال تلقائي للطرف الصارف فقط</span>
-                        </div>
+                    <div id="auto-send-dropdown-menu" style="display: none; position: absolute; bottom: 50px; left: 0; background: #0f172a; border: 1.5px solid #334155; border-radius: 12px; padding: 6px; min-width: 240px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); z-index: 9999; direction: rtl; text-align: right;">
+                        <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 800; padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,0.1); margin-bottom: 4px;">وضع الحفظ والإرسال:</div>
+                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(false)" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #cbd5e1; margin-bottom: 3px;">حفظ فقط (بدون إرسال)</div>
+                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'both')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; margin-bottom: 3px;">إرسال تلقائي للطرفين (المستلم + الصارف)</div>
+                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'debtor')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; margin-bottom: 3px;">إرسال تلقائي للطرف المستلم فقط</div>
+                        <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(true, 'creditor')" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #e2e8f0;">إرسال تلقائي للطرف الصارف فقط</div>
                     </div>
                 </div>
 
-                <button type="button" class="btn crystal-btn royal-crystal-btn royal-btn-save btn-save-master" id="btn-save" onclick="submitVoucher()" title="حفظ واعتماد وترحيل السند المالي">
-                    <span>✅</span> <span>حفظ واعتماد السند</span>
-                </button>
+                <button type="button" class="btn scp-calm-btn scp-calm-save btn-save-master" id="btn-save" onclick="submitVoucher()" title="حفظ واعتماد وترحيل السند المالي">حفظ واعتماد</button>
             </div>
         </div>
+        <style id="scp-purchase-clone-buttons">
+            html:not(.light-theme) #scp-clean-footer .scp-calm-btn { background: linear-gradient(180deg, #162238 0%, #0d1526 100%) !important; border: 1.5px solid rgba(125,211,252,0.52) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border-radius: 9px !important; height: 38px !important; min-height: 38px !important; padding: 0 16px !important; width: auto !important; min-width: 78px !important; font-size: 0.94rem !important; font-weight: 900 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important; box-shadow: 0 0 8px rgba(56,189,248,0.18), inset 0 1px 0 rgba(255,255,255,0.12) !important; text-shadow: none !important; transition: all 0.18s ease !important; }
+            html:not(.light-theme) #scp-clean-footer .scp-calm-btn:hover { background: linear-gradient(180deg, #1e3a5f 0%, #172554 100%) !important; border: 1.8px solid #7dd3fc !important; box-shadow: 0 0 14px rgba(125,211,252,0.42) !important; transform: translateY(-1.5px) !important; }
+            html:not(.light-theme) #scp-clean-footer .scp-calm-save { border: 1.8px solid #34d399 !important; box-shadow: 0 0 12px rgba(52,211,153,0.28) !important; min-width: 132px !important; }
+            html:not(.light-theme) #scp-clean-footer .scp-calm-save:hover { border-color: #6ee7b7 !important; box-shadow: 0 0 18px rgba(52,211,153,0.55) !important; }
+            html:not(.light-theme) #scp-clean-footer .btn-auto-send-options { min-width: 34px !important; padding: 0 9px !important; }
+            html.light-theme #scp-clean-footer, :root.light-theme #scp-clean-footer { background: linear-gradient(180deg, var(--lt-sub-1, #fffefb), var(--lt-sub-2, #f6ecda)) !important; border: 2px solid var(--lt-border, #5c2808) !important; box-shadow: 0 4px 14px rgba(15,23,42,0.10) !important; }
+            html.light-theme #scp-clean-footer .scp-calm-btn, :root.light-theme #scp-clean-footer .scp-calm-btn { background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%) !important; border: 1.8px solid rgba(56,189,248,0.75) !important; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; border-radius: 9px !important; height: 38px !important; min-height: 38px !important; padding: 0 16px !important; width: auto !important; min-width: 78px !important; font-size: 0.94rem !important; font-weight: 900 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; gap: 5px !important; box-shadow: 0 0 8px rgba(56,189,248,0.22), 0 2px 6px rgba(15,23,42,0.08) !important; text-shadow: none !important; transition: all 0.18s ease !important; }
+            html.light-theme #scp-clean-footer .scp-calm-btn:hover, :root.light-theme #scp-clean-footer .scp-calm-btn:hover { background: #ffffff !important; border-color: #0284c7 !important; box-shadow: 0 0 14px rgba(2,132,199,0.38), 0 4px 10px rgba(15,23,42,0.12) !important; transform: translateY(-1.5px) !important; }
+            html.light-theme #scp-clean-footer .scp-calm-save, :root.light-theme #scp-clean-footer .scp-calm-save { border: 2px solid #059669 !important; box-shadow: 0 0 10px rgba(16,185,129,0.28) !important; min-width: 132px !important; }
+            html.light-theme #scp-clean-footer .btn-auto-send-options, :root.light-theme #scp-clean-footer .btn-auto-send-options { min-width: 34px !important; padding: 0 9px !important; }
+            #scp-clean-footer #auto-send-icon, #scp-clean-footer .scp-calm-btn svg, #scp-clean-footer .scp-calm-btn i { display: none !important; }
+        </style>
     </div>
 
     <!-- Dedicated Premium Voucher Preview Modal -->

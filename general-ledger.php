@@ -2068,6 +2068,11 @@ document.addEventListener('DOMContentLoaded', function() {
 <style>
 /* توسيع الخانات والأزرار وتوحيد ألوان أعمدة الجدول بالخط الأسود الفاحم */
 .filter-input, #account-search-input, .selected-account-chip { height: 58px !important; min-height: 58px !important; font-size: 1.18rem !important; font-weight: 900 !important; }
+#recent-tbody tr { cursor: pointer; transition: background-color 0.16s ease; }
+#recent-tbody tr.gl-row-selected, #recent-tbody tr.gl-row-selected td { background: linear-gradient(90deg, rgba(14,165,233,0.32), rgba(30,58,138,0.52)) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; box-shadow: inset 0 1px 0 rgba(125,211,252,0.55), inset 0 -1px 0 rgba(125,211,252,0.55) !important; }
+#recent-tbody tr.gl-row-selected td:first-child { border-right: 4px solid #38bdf8 !important; }
+:root.light-theme #recent-tbody tr.gl-row-selected, :root.light-theme #recent-tbody tr.gl-row-selected td, html.light-theme #recent-tbody tr.gl-row-selected, html.light-theme #recent-tbody tr.gl-row-selected td { background: #fef3c7 !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; box-shadow: inset 0 1.5px 0 #d97706, inset 0 -1.5px 0 #d97706 !important; }
+:root.light-theme #recent-tbody tr.gl-row-selected td:first-child, html.light-theme #recent-tbody tr.gl-row-selected td:first-child { border-right: 4px solid #b45309 !important; }
 #presets-container.gl-presets-row-rtl > button { height: 50px !important; min-height: 50px !important; min-width: 0 !important; padding: 0 10px !important; font-size: 1.02rem !important; font-weight: 900 !important; }
 .gl-compact-act-btn { height: 58px !important; min-height: 58px !important; min-width: 112px !important; padding: 0 16px !important; font-size: 1.04rem !important; font-weight: 900 !important; }
 #btn-gl-columns-cfg, #btn-gl-custom-cols { height: 48px !important; min-height: 48px !important; min-width: 190px !important; padding: 0 24px !important; font-size: 1.05rem !important; font-weight: 900 !important; }

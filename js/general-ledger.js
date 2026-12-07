@@ -2568,9 +2568,9 @@ function renderRecentTable(txns, startIndex = 0) {
             else if (chkStr && (chkStr === qStr || chkStr.includes(qStr))) isMatchedTransfer = true;
             else if (qDig.length >= 4 && chkStr.replace(/\D/g, '').includes(qDig)) isMatchedTransfer = true;
         }
-        let trClass = isMatchedTransfer ? 'transfer-matched-row' : '';
+        let trClass = (isMatchedTransfer ? 'transfer-matched-row ' : '') + (String(window._glSelectedRowIdx) === String(i) ? 'gl-row-selected' : '');
 
-        html += `<tr class="${trClass}" style="${trStyle}" data-txn-type="${t.type || ''}" data-txn-ref="${t.ref || ''}" data-row-idx="${i}" title="انقر كليك يمين للذهاب إلى أصل السند أو تكبير الأرقام">`;
+        html += `<tr class="${trClass.trim()}" style="${trStyle}" onclick="window.glSelectLedgerRow(this)" data-txn-type="${t.type || ''}" data-txn-ref="${t.ref || ''}" data-row-idx="${i}" title="انقر لتحديد وتمييز الصف — أو كليك يمين لفتح أصل السند">`;
         
         visibleCols.forEach(col => {
             const dec = col.decimals !== undefined ? col.decimals : 2;
@@ -3264,6 +3264,13 @@ window.moveGLColumn = function(colId, dir) {
     }
 };
 
+window.glSelectLedgerRow = function(tr) {
+    if (!tr) return;
+    const tb = tr.closest('tbody');
+    if (tb) tb.querySelectorAll('tr.gl-row-selected').forEach(r => r.classList.remove('gl-row-selected'));
+    tr.classList.add('gl-row-selected');
+    window._glSelectedRowIdx = tr.getAttribute('data-row-idx') || '';
+};
 function getAccountName(accVal) {
     if (accVal === 'ALL') return 'جميع الحسابات';
     if (accVal === '-' || !accVal) return '-';
