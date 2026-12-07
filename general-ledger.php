@@ -292,32 +292,37 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
         }
         .preset-slot-btn .hold-bar { position: absolute; bottom: 0; left: 0; height: 3px; width: 0%; border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }
         
-        /* 1: Purple */
-        .preset-slot-btn[data-id="1"] { background: rgba(56, 189, 248,0.05); border: 1px dashed rgba(56, 189, 248,0.3); color: rgba(56, 189, 248,0.8); }
-        .preset-slot-btn[data-id="1"]:hover, .preset-slot-btn[data-id="1"].has-data { background: rgba(56, 189, 248,0.15); border: 1px solid rgba(56, 189, 248,0.5); color: #fb923c; }
-        .preset-slot-btn[data-id="1"] .hold-bar { background: #0284c7; }
-        
-        /* 2: Blue */
-        .preset-slot-btn[data-id="2"] { background: rgba(56,189,248,0.05); border: 1px dashed rgba(56,189,248,0.3); color: rgba(56,189,248,0.8); }
-        .preset-slot-btn[data-id="2"]:hover, .preset-slot-btn[data-id="2"].has-data { background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.5); color: #38bdf8; }
-        .preset-slot-btn[data-id="2"] .hold-bar { background: #38bdf8; }
-        
-        /* 3: Emerald */
-        .preset-slot-btn[data-id="3"] { background: rgba(16,185,129,0.05); border: 1px dashed rgba(16,185,129,0.3); color: rgba(16,185,129,0.8); }
-        .preset-slot-btn[data-id="3"]:hover, .preset-slot-btn[data-id="3"].has-data { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.5); color: #34d399; }
-        .preset-slot-btn[data-id="3"] .hold-bar { background: #10b981; }
-        
-        /* 4: Amber */
-        .preset-slot-btn[data-id="4"] { background: rgba(245,158,11,0.05); border: 1px dashed rgba(245,158,11,0.3); color: rgba(245,158,11,0.8); }
-        .preset-slot-btn[data-id="4"]:hover, .preset-slot-btn[data-id="4"].has-data { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.5); color: #fbbf24; }
-        .preset-slot-btn[data-id="4"] .hold-bar { background: #f59e0b; }
-        
-        /* 5: Rose */
-        .preset-slot-btn[data-id="5"] { background: rgba(244,63,94,0.05); border: 1px dashed rgba(244,63,94,0.3); color: rgba(244,63,94,0.8); }
-        .preset-slot-btn[data-id="5"]:hover, .preset-slot-btn[data-id="5"].has-data { background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.5); color: #fb7185; }
-        .preset-slot-btn[data-id="5"] .hold-bar { background: #f43f5e; }
-
-        .preset-slot-btn.has-data { box-shadow: 0 4px 15px rgba(255,255,255,0.05); animation: none; /* cpu-opt */ }
+        /* 2027 Unified 3D Sculpted Royal-Gray Luminous-Border Presets (Old Rainbow Layers Removed) */
+        .preset-slot-btn, .preset-slot-btn[data-id], .preset-slot-btn.has-data {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 58%, #0f172a 100%) !important;
+            border: 1.8px solid rgba(148, 163, 184, 0.8) !important; border-top-color: rgba(226, 232, 240, 0.9) !important; border-bottom: 3.5px solid #020617 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; text-shadow: none !important;
+            box-shadow: 0 4px 0 #020617, 0 6px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+            animation: none !important;
+        }
+        .preset-slot-btn:hover, .preset-slot-btn.active {
+            background: linear-gradient(180deg, #475569 0%, #27364f 60%, #172554 100%) !important;
+            border: 2px solid #7dd3fc !important; border-bottom: 3.5px solid #0284c7 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            box-shadow: 0 4px 0 #082f49, 0 0 16px rgba(125, 211, 252, 0.6) !important;
+        }
+        .preset-slot-btn .hold-bar { background: #38bdf8 !important; }
+        :root.light-theme .preset-slot-btn, :root.light-theme .preset-slot-btn[data-id], :root.light-theme .preset-slot-btn.has-data {
+            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 68%, #cbd5e1 100%) !important;
+            border: 2px solid #0f172a !important; border-top-color: #334155 !important; border-bottom: 3.5px solid #020617 !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; text-shadow: none !important;
+            box-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff !important;
+        }
+        :root.light-theme .preset-slot-btn:hover {
+            background: linear-gradient(180deg, #ffffff 0%, #dbeafe 70%, #bfdbfe 100%) !important;
+            border: 2px solid #0369a1 !important; border-bottom: 3.5px solid #0c4a6e !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important;
+        }
+        :root.light-theme .preset-slot-btn.active {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+            border: 2px solid #0284c7 !important; border-bottom: 3.5px solid #020617 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+        }
         @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
 
         .pos-grid { width: 100%; border-collapse: collapse; font-family: 'Tajawal', sans-serif; }

@@ -721,187 +721,53 @@ $page_title = 'حساب الأرصدة الأساسية';
             transition: stroke-dashoffset 0.05s linear;
         }
 
-        /* ─── Ultra Luminous Distinct Color Palette for Presets ─── */
-        /* افتراضي 1 - Neon Electric Cyan & Aurora Blue */
-        .preset-slot-0,
-        .preset-ribbon-btn.preset-slot-0 {
-            --glow-color: rgba(0, 243, 255, 0.85);
-            --border-color: #00f3ff;
-            background: linear-gradient(135deg, rgba(0, 243, 255, 0.45), rgba(2, 132, 199, 0.95)) !important;
-            border: 2px solid #00f3ff !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(0, 243, 255, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+        /* ─── 2027 Unified 3D Sculpted Royal-Gray Luminous-Border Presets & Hero Buttons (Old Rainbow Layers Removed) ─── */
+        .preset-slot-0, .preset-slot-1, .preset-slot-2, .preset-slot-3, .preset-slot-4, .preset-slot-5, .preset-slot-6,
+        .preset-ribbon-btn, .preset-btn, .btn-action-hero,
+        .btn-hero-print, .btn-hero-preview, .btn-hero-excel, .btn-hero-email, .btn-hero-whatsapp {
+            position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: linear-gradient(180deg, #334155 0%, #1e293b 58%, #0f172a 100%) !important;
+            border: 1.8px solid rgba(148, 163, 184, 0.8) !important; border-top-color: rgba(226, 232, 240, 0.9) !important; border-bottom: 3.5px solid #020617 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border-radius: 9px !important;
+            font-weight: 900 !important; text-shadow: none !important;
+            box-shadow: 0 4px 0 #020617, 0 6px 14px rgba(0, 0, 0, 0.45), 0 0 10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+            transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease !important;
         }
-
-        /* افتراضي 2 - Neon Vivid Emerald & Acid Green */
-        .preset-slot-1,
-        .preset-ribbon-btn.preset-slot-1 {
-            --glow-color: rgba(0, 255, 157, 0.85);
-            --border-color: #00ff9d;
-            background: linear-gradient(135deg, rgba(0, 255, 157, 0.45), rgba(5, 150, 105, 0.95)) !important;
-            border: 2px solid #00ff9d !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(0, 255, 157, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+        .preset-ribbon-btn:hover, .preset-btn:hover, .btn-action-hero:hover,
+        .preset-ribbon-btn.active, .preset-btn.active {
+            background: linear-gradient(180deg, #475569 0%, #27364f 60%, #172554 100%) !important;
+            border: 2px solid #7dd3fc !important; border-bottom: 3.5px solid #0284c7 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            box-shadow: 0 4px 0 #082f49, 0 0 16px rgba(125, 211, 252, 0.62) !important;
         }
-
-        /* افتراضي 3 - Neon Plasma Purple & Orchid Pink */
-        .preset-slot-2,
-        .preset-ribbon-btn.preset-slot-2 {
-            --glow-color: rgba(217, 70, 239, 0.85);
-            --border-color: #d946ef;
-            background: linear-gradient(135deg, rgba(217, 70, 239, 0.45), rgba(126, 34, 206, 0.95)) !important;
-            border: 2px solid #d946ef !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(217, 70, 239, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+        .actions-panel { padding: 8px 14px !important; background: rgba(15, 23, 42, 0.85) !important; border-radius: 14px !important; border: 1.5px solid rgba(148, 163, 184, 0.35) !important; }
+        .btn-action-hero { padding: 8px 18px !important; font-size: 0.9rem !important; font-family: inherit; cursor: pointer; user-select: none; }
+        .btn-action-hero .btn-ico { display: none !important; }
+        :root.light-theme .preset-slots-container { background: var(--lt-card-1, #ffffff) !important; border: 2px solid var(--lt-border, #1e293b) !important; box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08) !important; }
+        :root.light-theme .preset-slot-0, :root.light-theme .preset-slot-1, :root.light-theme .preset-slot-2,
+        :root.light-theme .preset-slot-3, :root.light-theme .preset-slot-4, :root.light-theme .preset-slot-5, :root.light-theme .preset-slot-6,
+        :root.light-theme .preset-ribbon-btn, :root.light-theme .preset-btn, :root.light-theme .btn-action-hero,
+        :root.light-theme .btn-hero-print, :root.light-theme .btn-hero-preview, :root.light-theme .btn-hero-excel,
+        :root.light-theme .btn-hero-email, :root.light-theme .btn-hero-whatsapp {
+            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 68%, #cbd5e1 100%) !important;
+            border: 2px solid #0f172a !important; border-top-color: #334155 !important; border-bottom: 3.5px solid #020617 !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important;
+            text-shadow: none !important; font-weight: 900 !important;
+            box-shadow: 0 3px 0 #1e293b, 0 5px 10px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff !important;
         }
-
-        /* افتراضي 4 - Neon Plasma Coral & Crimson Rose */
-        .preset-slot-3,
-        .preset-ribbon-btn.preset-slot-3 {
-            --glow-color: rgba(255, 51, 102, 0.85);
-            --border-color: #ff3366;
-            background: linear-gradient(135deg, rgba(255, 51, 102, 0.45), rgba(190, 18, 60, 0.95)) !important;
-            border: 2px solid #ff3366 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(255, 51, 102, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+        :root.light-theme .preset-ribbon-btn:hover, :root.light-theme .preset-btn:hover, :root.light-theme .btn-action-hero:hover {
+            background: linear-gradient(180deg, #ffffff 0%, #dbeafe 70%, #bfdbfe 100%) !important;
+            border: 2px solid #0369a1 !important; border-bottom: 3.5px solid #0c4a6e !important;
+            color: #000000 !important; -webkit-text-fill-color: #000000 !important;
+            box-shadow: 0 3px 0 #0c4a6e, 0 0 14px rgba(2, 132, 199, 0.45) !important;
         }
-
-        /* نموذج 1 - Neon Solar Gold & Amber Yellow */
-        .preset-slot-4,
-        .preset-ribbon-btn.preset-slot-4 {
-            --glow-color: rgba(255, 204, 0, 0.85);
-            --border-color: #ffcc00;
-            background: linear-gradient(135deg, rgba(255, 204, 0, 0.45), rgba(180, 83, 9, 0.95)) !important;
-            border: 2px solid #ffcc00 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(255, 204, 0, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+        :root.light-theme .preset-ribbon-btn.active, :root.light-theme .preset-btn.active {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+            border: 2px solid #0284c7 !important; border-bottom: 3.5px solid #020617 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; text-shadow: none !important;
+            box-shadow: 0 3px 0 #020617, 0 0 14px rgba(2, 132, 199, 0.5) !important;
         }
-
-        /* نموذج 2 - Neon Cyber Indigo & Sapphire */
-        .preset-slot-5,
-        .preset-ribbon-btn.preset-slot-5,
-        .preset-slot-6 {
-            --glow-color: rgba(99, 102, 241, 0.85);
-            --border-color: #818cf8;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.45), rgba(67, 56, 202, 0.95)) !important;
-            border: 2px solid #818cf8 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(99, 102, 241, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
-        }
-
-        /* ─── 3. Hero Action Panel & Button Icons Sizing (+50% Width, +10% Height) ─── */
-        .actions-panel {
-            padding: 8px 14px !important;
-            background: rgba(15, 23, 42, 0.85) !important;
-            /* gpu-opt */
-            border-radius: 20px !important;
-            border: 1px solid rgba(255, 255, 255, 0.15) !important;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-        }
-
-        .btn-action-hero {
-            position: relative;
-            overflow: hidden;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 24px !important;
-            border-radius: 24px !important;
-            font-size: 0.94rem !important;
-            font-weight: 900 !important;
-            font-family: inherit;
-            cursor: pointer;
-            user-select: none;
-            /* gpu-opt */
-            /* gpu-opt */
-            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important, opacity 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important, background-color 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important, border-color 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important, color 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.4);
-        }
-
-        .btn-action-hero:hover {
-            transform: translateY(-4px) scale(1.08) !important;
-            filter: brightness(1.25);
-        }
-
-        /* Clean crisp icon alignment without stretching button text */
-        .btn-action-hero .btn-ico {
-            display: inline-flex;
-            align-items: center;
-            margin-left: 4px;
-        }
-
-        .btn-hero-print {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.5), rgba(67, 56, 202, 0.95)) !important;
-            border: 2px solid #818cf8 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(99, 102, 241, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
-        }
-        .btn-hero-print:hover {
-            box-shadow: 0 0 35px rgba(99, 102, 241, 0.95), 0 0 50px rgba(129, 140, 248, 0.7) !important;
-        }
-
-        .btn-hero-preview {
-            background: linear-gradient(135deg, rgba(16, 185, 129, 0.5), rgba(5, 150, 105, 0.95)) !important;
-            border: 2px solid #34d399 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(16, 185, 129, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
-        }
-        .btn-hero-preview:hover {
-            box-shadow: 0 0 35px rgba(16, 185, 129, 0.95), 0 0 50px rgba(52, 211, 153, 0.7) !important;
-        }
-
-        .btn-hero-excel {
-            background: linear-gradient(135deg, rgba(245, 158, 11, 0.5), rgba(217, 119, 6, 0.95)) !important;
-            border: 2px solid #fbbf24 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(245, 158, 11, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
-        }
-        .btn-hero-excel:hover {
-            box-shadow: 0 0 35px rgba(245, 158, 11, 0.95), 0 0 50px rgba(251, 191, 36, 0.7) !important;
-        }
-
-        .btn-hero-email {
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.5), rgba(109, 40, 217, 0.95)) !important;
-            border: 2px solid #c084fc !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(139, 92, 246, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
-        }
-        .btn-hero-email:hover {
-            box-shadow: 0 0 35px rgba(139, 92, 246, 0.95), 0 0 50px rgba(192, 132, 252, 0.7) !important;
-        }
-
-        .btn-hero-whatsapp {
-            background: linear-gradient(135deg, rgba(34, 197, 94, 0.5), rgba(22, 163, 74, 0.95)) !important;
-            border: 2px solid #4ade80 !important;
-            color: #ffffff !important;
-            box-shadow: 0 0 20px rgba(34, 197, 94, 0.65), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
-        }
-        .btn-hero-whatsapp:hover {
-            box-shadow: 0 0 35px rgba(34, 197, 94, 0.95), 0 0 50px rgba(74, 222, 128, 0.7) !important;
-        }
-        :root.light-theme .preset-slots-container {
-            background: rgba(255, 255, 255, 0.85);
-            border: 1px solid rgba(15, 23, 42, 0.08);
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-        }
-        :root.light-theme .preset-btn {
-            background: rgba(255, 255, 255, 0.7);
-            border-color: rgba(15, 23, 42, 0.08);
-            color: #334155;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
-        }
-        :root.light-theme .preset-btn:hover {
-            background: rgba(255, 255, 255, 0.95);
-            border-color: rgba(var(--accent-color), 0.7);
-            color: #0f172a;
-            box-shadow: 0 10px 25px rgba(var(--accent-color), 0.18);
-        }
-        :root.light-theme .preset-btn.active {
-            background: rgba(var(--accent-color), 0.09);
-            border-color: rgba(var(--accent-color), 0.8);
-            color: #0f172a;
-            box-shadow: 0 0 20px rgba(var(--accent-color), 0.28);
-        }
+        .preset-ribbon-btn *, .preset-btn *, .btn-action-hero * { color: inherit !important; -webkit-text-fill-color: inherit !important; text-shadow: none !important; }
         /* ── Ultra-Compact & Identical 8px Margins (Right & Left) ── */
         body {
             padding-right: 0 !important;

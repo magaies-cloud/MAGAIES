@@ -3272,13 +3272,12 @@ function submitInvoice(ignoreWarnings = false) {
         } catch(e) {}
     } else {
         const purSig = `${custId}|${grandAmount}|${rows.map(r => `${r.itemId}:${r.quantity}:${r.price}`).join(',')}|${document.getElementById('hdr-date')?.value || ''}`;
-        if (window._lastSubmittedPurchaseSig === purSig && (Date.now() - (window._lastSubmittedPurchaseTime || 0)) < 15000) {
-            showToast(`✅ تم حفظ هذه الفاتورة مسبقاً برقم (${window._lastSubmittedPurchaseInvoiceNo || committedNo}) — لن يتم تكرار الحفظ`, 'info', 3500);
+        if (window._lastSubmittedPurchaseSig === purSig && (Date.now() - (window._lastSubmittedPurchaseTime || 0)) < 3500 && window._lastSubmittedPurchaseInvoiceNo) {
+            showToast(`✅ تم حفظ هذه الفاتورة للتو برقم (${window._lastSubmittedPurchaseInvoiceNo})`, 'info', 2500);
             window.isSubmitting = false;
             return;
         }
-        window._lastSubmittedPurchaseSig = purSig;
-        window._lastSubmittedPurchaseTime = Date.now();
+        window._pendingPurchaseSig = purSig;
     }
 
     const rawMainWh = document.getElementById('hdr-warehouse') ? document.getElementById('hdr-warehouse').value : '';
@@ -3326,9 +3325,9 @@ function submitInvoice(ignoreWarnings = false) {
         updatedByName: currentViewedInvoiceNo ? (curUser.fullName || curUser.username) : null,
         updatedAt: currentViewedInvoiceNo ? new Date().toISOString() : null,
         invoiceNo: committedNo,
-        idempotencyKey: window._lastSubmittedPurchaseSig ? ('LAP-P-' + btoa(unescape(encodeURIComponent(window._lastSubmittedPurchaseSig))).substring(0, 32)) : ('LAP-P-' + committedNo),
+        idempotencyKey: window._pendingPurchaseSig ? ('LAP-P-' + btoa(unescape(encodeURIComponent(window._pendingPurchaseSig))).substring(0, 32)) : ('LAP-P-' + committedNo),
         timestamp: new Date().toISOString(),
-        date: document.getElementById('hdr-date').value,
+        date: document.getElementById('hdr-date')?.value || new Date().toISOString().split('T')[0],
         time: new Date().toLocaleTimeString('en-GB', {hour: '2-digit', minute:'2-digit'}),
         customer: custId,
         supplierId: custId,
@@ -3338,8 +3337,8 @@ function submitInvoice(ignoreWarnings = false) {
         customerName: suppDisplayName,
         saleType: currentSaleType,
         currency: cur,
-        exchangeRate: document.getElementById('hdr-exchange-rate').value,
-        rate: parseFloat(document.getElementById('hdr-exchange-rate').value) || 1,
+        exchangeRate: document.getElementById('hdr-exchange-rate')?.value || '1',
+        rate: parseFloat(document.getElementById('hdr-exchange-rate')?.value) || 1,
         systemExchangeRate: (typeof window.getExchangeRateForCurrency === 'function' ? window.getExchangeRateForCurrency('USD') : 1) || 1,
         paymentMethod: paymentMethod,
         paymentAccountId: document.getElementById('hdr-payment-account') ? document.getElementById('hdr-payment-account').value : '',
@@ -3349,7 +3348,7 @@ function submitInvoice(ignoreWarnings = false) {
         creditAmount: creditAmt,
         bankTransfers: bankTransfers,
         cheques: cheques,
-        dueDate: creditAmt > 0 ? document.getElementById('pay-credit-due-date').value : '',
+        dueDate: creditAmt > 0 ? (document.getElementById('pay-credit-due-date')?.value || '') : '',
         warehouseId: rawMainWh,
         warehouse: resolvedMainWhName,
         warehouseName: resolvedMainWhName,
@@ -3404,6 +3403,17 @@ function submitInvoice(ignoreWarnings = false) {
         }
     }
 
+    const _safePurSet = (k, v) => {
+        try { localStorage.setItem(k, v); return true; } catch (_qErr) {
+            try {
+                ['erp_auto_backups', 'erp_audit_logs', 'erp_item_price_history_v1', 'erp_deleted_log_v1', 'erp_ai_chat_history'].forEach(pk => localStorage.removeItem(pk));
+                Object.keys(localStorage).filter(lk => /^erp_(pur|inv|draft)_/.test(lk) && lk !== k).slice(0, 80).forEach(lk => localStorage.removeItem(lk));
+                localStorage.setItem(k, v);
+                return true;
+            } catch (_qErr2) { console.warn('Storage quota full for key:', k); return false; }
+        }
+    };
+
     // ── Apply Accounting Effects (only in auto mode or re-posting) ──
     let usedAccountName = '';
     if (shouldApplyEffects) {
@@ -3423,12 +3433,12 @@ function submitInvoice(ignoreWarnings = false) {
                     banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - localCashAmt;
                     data.paymentAccountId = paymentAccountId;
                     usedAccountName = banks[bIdx].name;
-                    localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
+                    _safePurSet('erp_banks_v1', JSON.stringify(banks));
                 } else if (sIdx > -1) {
                     safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - localCashAmt;
                     data.paymentAccountId = paymentAccountId;
                     usedAccountName = safes[sIdx].name;
-                    localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
+                    _safePurSet('erp_safes_v1', JSON.stringify(safes));
                 }
             }
             // Subtract bank transfers (always in local base currency)
@@ -3443,7 +3453,7 @@ function submitInvoice(ignoreWarnings = false) {
             }
             // Cheques enter Stage 1 (in_portfolio intermediate account) — bank balance only deducted when cleared in Stage 3
             if (bankTransfers && bankTransfers.length > 0) {
-                localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
+                _safePurSet('erp_banks_v1', JSON.stringify(banks));
             }
         } else if (paymentMethod === 'check' || paymentMethod === 'cheque') {
             // Cheques enter portfolio — bank balance is only deducted upon clearance
@@ -3455,7 +3465,7 @@ function submitInvoice(ignoreWarnings = false) {
                     banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - localBtAmt;
                 }
             });
-            localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
+            _safePurSet('erp_banks_v1', JSON.stringify(banks));
         } else if (paymentMethod !== 'credit') {
             const paymentAccountId = document.getElementById('hdr-payment-account') ? document.getElementById('hdr-payment-account').value : '';
             let bIdx = banks.findIndex(b => String(b.id) === String(paymentAccountId));
@@ -3465,12 +3475,12 @@ function submitInvoice(ignoreWarnings = false) {
 
             if (bIdx > -1) {
                 banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) - actualPaidLocal;
-                localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
+                _safePurSet('erp_banks_v1', JSON.stringify(banks));
                 data.paymentAccountId = paymentAccountId;
                 usedAccountName = banks[bIdx].name;
             } else if (sIdx > -1 && paymentMethod !== 'bank') {
                 safes[sIdx].currentBalance = (parseFloat(safes[sIdx].currentBalance) || 0) - actualPaidLocal;
-                localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
+                _safePurSet('erp_safes_v1', JSON.stringify(safes));
                 data.paymentAccountId = paymentAccountId;
                 usedAccountName = safes[sIdx].name;
             }
@@ -3493,7 +3503,7 @@ function submitInvoice(ignoreWarnings = false) {
                     suppliers[sIdx].openingBalance = parseFloat(suppliers[sIdx].balance || 0) || 0;
                 }
                 suppliers[sIdx].currentBalance = (parseFloat(suppliers[sIdx].currentBalance) || 0) + deltaSup;
-                localStorage.setItem('erp_suppliers_v1', JSON.stringify(suppliers));
+                _safePurSet('erp_suppliers_v1', JSON.stringify(suppliers));
             } else {
                 let customers = (JSON.parse(localStorage.getItem('erp_customers_v1')) || []);
                 const cIdx = customers.findIndex(c => c && String(c.id) === String(custId));
@@ -3503,7 +3513,7 @@ function submitInvoice(ignoreWarnings = false) {
                     }
                     const curC = parseFloat(customers[cIdx].currentBalance ?? customers[cIdx].balance ?? customers[cIdx].openingBalance ?? 0) || 0;
                     customers[cIdx].currentBalance = curC - deltaSup;
-                    localStorage.setItem('erp_customers_v1', JSON.stringify(customers));
+                    _safePurSet('erp_customers_v1', JSON.stringify(customers));
                 }
             }
         }
@@ -3634,20 +3644,10 @@ function submitInvoice(ignoreWarnings = false) {
                     notes: 'شيك آلي من شاشة المشتريات فاتورة #' + committedNo
                 });
             });
-            localStorage.setItem('erp_checks_v1', JSON.stringify(checksLog));
+            _safePurSet('erp_checks_v1', JSON.stringify(checksLog));
         }
     }
 
-    const _safePurSet = (k, v) => {
-        try { localStorage.setItem(k, v); return true; } catch (_qErr) {
-            try {
-                ['erp_auto_backups', 'erp_audit_logs', 'erp_item_price_history_v1', 'erp_deleted_log_v1', 'erp_ai_chat_history'].forEach(pk => localStorage.removeItem(pk));
-                Object.keys(localStorage).filter(lk => /^erp_(pur|inv|draft)_/.test(lk) && lk !== k).slice(0, 80).forEach(lk => localStorage.removeItem(lk));
-                localStorage.setItem(k, v);
-                return true;
-            } catch (_qErr2) { console.warn('Storage quota full for key:', k); return false; }
-        }
-    };
     data.updatedAtMs = Date.now();
     data.isEdit = !!currentViewedInvoiceNo;
     _safePurSet('erp_pur_' + committedNo, JSON.stringify(data));
@@ -3670,22 +3670,18 @@ function submitInvoice(ignoreWarnings = false) {
             _safePurSet(storageKey, JSON.stringify(listArr));
         } catch (e) {}
     });
-    if (typeof window.logSystemAction === 'function') {
-        const actionLabel = currentViewedInvoiceNo ? 'تعديل فاتورة مشتريات' : 'حفظ فاتورة مشتريات';
-        window.logSystemAction(actionLabel, 'المشتريات', 
-            `${actionLabel} رقم #${committedNo} بقيمة ${grandAmount} ${cur} للمورد (${data.supplierName || 'عام'}) بواسطة ${curUser.fullName}`, 
-            { docId: committedNo, docType: 'purchase', amount: grandAmount });
-    }
-    if (window.renderDocumentUserBadge) {
-        window.renderDocumentUserBadge('purchase-user-audit-container', data, false);
-    }
-    if (window.AccountingEngine && typeof window.AccountingEngine.postPurchaseInvoice === 'function') {
-        window.AccountingEngine.postPurchaseInvoice(data);
-    }
-    if (typeof window.rebuildGLFromAllTables === 'function') {
-        window.rebuildGLFromAllTables(false);
-    }
-    if (typeof loadHubTransactions === 'function') loadHubTransactions();
+    try {
+        if (typeof window.logSystemAction === 'function') {
+            const actionLabel = currentViewedInvoiceNo ? 'تعديل فاتورة مشتريات' : 'حفظ فاتورة مشتريات';
+            window.logSystemAction(actionLabel, 'المشتريات', 
+                `${actionLabel} رقم #${committedNo} بقيمة ${grandAmount} ${cur} للمورد (${data.supplierName || 'عام'}) بواسطة ${curUser.fullName}`, 
+                { docId: committedNo, docType: 'purchase', amount: grandAmount });
+        }
+    } catch (_eLog) {}
+    try { if (window.renderDocumentUserBadge) window.renderDocumentUserBadge('purchase-user-audit-container', data, false); } catch (_eBg) {}
+    try { if (window.AccountingEngine && typeof window.AccountingEngine.postPurchaseInvoice === 'function') window.AccountingEngine.postPurchaseInvoice(data); } catch (_eAe) { console.warn('AccountingEngine warn:', _eAe); }
+    try { if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false); } catch (_eGl) { console.warn('GL rebuild warn:', _eGl); }
+    try { if (typeof loadHubTransactions === 'function') loadHubTransactions(); } catch (_eHb) {}
 
     // Add to local inventory cache and live objects (only in auto mode)
     if (shouldApplyEffects) {
@@ -3818,9 +3814,12 @@ function submitInvoice(ignoreWarnings = false) {
     }
 
     // Trigger immediate cloud push so changes are immediately persisted to MySQL
-    if (typeof window.pushToCloud === 'function') {
-        window.pushToCloud(true).catch(e => console.warn("Immediate cloud sync failed:", e));
-    }
+    try {
+        if (typeof window.pushToCloud === 'function') {
+            const _pCloud = window.pushToCloud(true);
+            if (_pCloud && typeof _pCloud.catch === 'function') _pCloud.catch(e => console.warn("Immediate cloud sync failed:", e));
+        }
+    } catch (_eCloud) { console.warn("Immediate cloud sync warn:", _eCloud); }
 
     // 🪞 REAL-TIME MIRROR SYNC + UNIVERSAL OFFLINE QUEUE: Commit purchase invoice to MariaDB or Offline Queue
     try {
@@ -3905,6 +3904,8 @@ function submitInvoice(ignoreWarnings = false) {
     // Save submitted data for WhatsApp integration
     window._lastSubmittedPurchaseInvoice = data;
     window._lastSubmittedPurchaseInvoiceNo = committedNo;
+    window._lastSubmittedPurchaseSig = window._pendingPurchaseSig || '';
+    window._lastSubmittedPurchaseTime = Date.now();
     window.currentViewedInvoiceNo = committedNo;
     currentViewedInvoiceNo = committedNo;
 
@@ -3925,6 +3926,8 @@ function submitInvoice(ignoreWarnings = false) {
         console.error("Critical error in submitInvoice — rolling back atomic state:", err);
         clearTimeout(_submitGuardTimer);
         window.isSubmitting = false;
+        window._lastSubmittedPurchaseSig = '';
+        window._lastSubmittedPurchaseTime = 0;
         // 🔄 ATOMIC ROLLBACK: Restore all localStorage tables to exact pre-transaction state
         try {
             Object.keys(_atomicSnapshot).forEach(k => {

@@ -1054,52 +1054,47 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
                 </div>
             </div>
 
-            <!-- Action Buttons Section Integrated Into Main Card (Single Unified Row — Unified Button DNA) -->
-            <div style="padding: 8px 0 4px 0; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: center; align-items: center; margin-top: 6px; width: 100%;">
-                <div class="footer-actions unified-footer-bar" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 100%; align-items: center; padding: 4px 8px;">
-                    <button type="button" class="btn crystal-btn royal-btn-save btn-save-master" id="btn-save" onclick="saveVoucher()" title="حفظ السند المالي (F10)">
-                        <span class="btn-icon">✅</span> <span>حفظ السند</span> <kbd class="shortcut-kbd">F10</kbd>
+            <!-- Action Buttons Section Integrated Into Main Card (Single Unified Row — Unified 3D Sculpted Royal-Gray Style) -->
+            <div style="padding: 8px 0 4px 0; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: center; align-items: center; margin-top: 6px; width: 100%; overflow-x: auto;">
+                <div class="footer-actions unified-footer-bar" style="display: flex; gap: 6px; flex-wrap: nowrap; justify-content: center; width: 100%; max-width: 100%; align-items: center; padding: 4px 6px;">
+                    <button type="button" class="btn crystal-btn royal-calm-btn royal-calm-save btn-save-master" id="btn-save" onclick="saveVoucher()" title="حفظ السند المالي (F10)" style="padding:0 12px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>حفظ</span> <kbd class="shortcut-kbd">F10</kbd>
                     </button>
 
-                    <button type="button" class="btn crystal-btn royal-btn-edit btn-edit" id="btn-edit" onclick="if(typeof window.triggerUnifiedEditMode === 'function') window.triggerUnifiedEditMode()" title="تعديل السند المالي (F4)">
-                        <span class="btn-icon">✏️</span> <span>تعديل</span> <kbd class="shortcut-kbd">F4</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn btn-edit" id="btn-edit" onclick="if(typeof window.triggerUnifiedEditMode === 'function') window.triggerUnifiedEditMode()" title="تعديل السند المالي (F4)" style="padding:0 12px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>تعديل</span> <kbd class="shortcut-kbd">F4</kbd>
                     </button>
 
-                    <button type="button" class="btn crystal-btn royal-btn-new btn-new" id="btn-new" onclick="resetVoucher()" title="مستند جديد (F2)">
-                        <span class="btn-icon">✨</span> <span>جديد</span> <kbd class="shortcut-kbd">F2</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn btn-new" id="btn-new" onclick="resetVoucher()" title="مستند جديد (F2)" style="padding:0 12px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>جديد</span> <kbd class="shortcut-kbd">F2</kbd>
                     </button>
 
-                    <button type="button" class="btn crystal-btn royal-btn-preview btn-print-preview" id="btn-preview" onclick="printVoucher()" title="معاينة طباعة السند المالي (F9)">
-                        <span class="btn-icon">👁️</span> <span>معاينة</span> <kbd class="shortcut-kbd">F9</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn btn-print-preview" id="btn-preview" onclick="printVoucher()" title="معاينة طباعة السند المالي (F9)" style="padding:0 11px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>معاينة</span> <kbd class="shortcut-kbd">F9</kbd>
                     </button>
 
-                    <button type="button" class="btn crystal-btn royal-btn-print btn-print" id="btn-print" onclick="directPrint()" title="طباعة فورية للسند المالي (Ctrl+P)">
-                        <span class="btn-icon">🖨️</span> <span>طباعة</span> <kbd class="shortcut-kbd">Ctrl+P</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn btn-print" id="btn-print" onclick="directPrint()" title="طباعة فورية للسند المالي (Ctrl+P)" style="padding:0 11px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>طباعة</span> <kbd class="shortcut-kbd">Ctrl+P</kbd>
                     </button>
                     
                     <!-- زر الواتساب -->
-                    <button type="button" class="btn crystal-btn royal-btn-whatsapp btn-whatsapp-icon-only" id="btn-whatsapp-master" onclick="openMasterWhatsAppDispatchModal()" title="إرسال السند عبر واتساب (Alt+W)">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="display: block; flex-shrink: 0;">
-                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.373 0 0 5.373 0 12c0 2.115.552 4.103 1.516 5.832L.057 24l6.34-1.662A11.95 11.95 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z" fill="#25D366"/>
-                            <path fill-rule="evenodd" clip-rule="evenodd" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" fill="#ffffff"/>
-                        </svg>
-                        <span>واتساب</span>
-                        <kbd class="shortcut-kbd">Alt+W</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn" id="btn-whatsapp-master" onclick="openMasterWhatsAppDispatchModal()" title="إرسال السند عبر واتساب (Alt+W)" style="padding:0 11px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span>واتساب</span> <kbd class="shortcut-kbd">Alt+W</kbd>
                     </button>
 
                     <!-- ═══ زر التحكم في الإرسال التلقائي مع الحفظ ═══ -->
-                    <div id="auto-send-control-wrapper">
-                        <button type="button" class="btn crystal-btn btn-auto-send-toggle inactive" id="btn-toggle-auto-send" onclick="window.toggleAutoSendMode()" title="الإرسال التلقائي مع الحفظ">
-                            <span id="auto-send-icon" class="btn-icon">💾</span>
-                            <span id="auto-send-label">إرسال تلقائي:</span>
-                            <span id="auto-send-status-pill" style="padding: 2px 8px; border-radius: 7px; font-size: 0.76rem; font-weight: 900;">معطّل</span>
+                    <div id="auto-send-control-wrapper" style="display:inline-flex; align-items:center; gap:2px; position:relative; flex-shrink:0;">
+                        <button type="button" class="btn crystal-btn royal-calm-btn btn-auto-send-toggle inactive" id="btn-toggle-auto-send" onclick="window.toggleAutoSendMode()" title="الإرسال التلقائي مع الحفظ" style="padding:0 10px !important; height:38px !important; white-space:nowrap !important; font-size:0.84rem !important;">
+                            <span id="auto-send-icon" class="btn-icon" style="display:none;"></span>
+                            <span id="auto-send-label">تلقائي:</span>
+                            <span id="auto-send-status-pill" style="padding: 1px 6px; border-radius: 6px; font-size: 0.76rem; font-weight: 900;">معطّل</span>
                         </button>
-                        <button type="button" class="btn crystal-btn btn-auto-send-options inactive" id="btn-auto-send-options" onclick="window.toggleAutoSendDropdown(event)" title="خيارات الإرسال التلقائي">
+                        <button type="button" class="btn crystal-btn royal-calm-btn btn-auto-send-options inactive" id="btn-auto-send-options" onclick="window.toggleAutoSendDropdown(event)" title="خيارات الإرسال التلقائي" style="padding:0 8px !important; height:38px !important; min-width:30px !important;">
                             ▼
                         </button>
                         
                         <!-- القائمة المنسدلة للخيارات السريعة -->
-                        <div id="auto-send-dropdown-menu" style="display: none; position: absolute; bottom: 52px; left: 0; background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 6px; min-width: 220px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); z-index: 9999; direction: rtl; text-align: right; backdrop-filter: none;">
+                        <div id="auto-send-dropdown-menu" style="display: none; position: absolute; bottom: 44px; left: 0; background: #0f172a; border: 2px solid #334155; border-radius: 12px; padding: 6px; min-width: 210px; box-shadow: 0 12px 30px rgba(0,0,0,0.7); z-index: 9999; direction: rtl; text-align: right; backdrop-filter: none;">
                             <div class="auto-send-opt-item" onclick="window.selectAutoSendOption(false)" style="padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 0.84rem; font-weight: 800; color: #cbd5e1; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; transition: background 0.2s;">
                                 <span>💾</span> <span>حفظ فقط</span>
                             </div>
@@ -1115,11 +1110,8 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
                         </div>
                     </div>
 
-                    <!-- فاصل عزل مكاني لزر الحذف في الطرف البعيد (حماية الذاكرة العضلية) -->
-                    <span class="mcp-delete-isolation-divider" aria-hidden="true" style="width: 2px; height: 32px; background: rgba(239, 68, 68, 0.35); margin-inline: 8px; border-radius: 2px; display: inline-block;"></span>
-
-                    <button type="button" class="btn crystal-btn royal-btn-delete btn-delete" id="btn-delete" onclick="confirmDelete()" title="حذف المستند مع التأكيد المدمج السريع (Del)">
-                        <span class="btn-icon">🗑️</span> <span id="btn-delete-label">حذف</span> <kbd class="shortcut-kbd">Del</kbd>
+                    <button type="button" class="btn crystal-btn royal-calm-btn btn-delete" id="btn-delete" onclick="confirmDelete()" title="حذف المستند مع التأكيد المدمج السريع (Del)" style="padding:0 11px !important; height:38px !important; white-space:nowrap !important; font-size:0.86rem !important;">
+                        <span id="btn-delete-label">حذف</span> <kbd class="shortcut-kbd">Del</kbd>
                     </button>
                 </div>
             </div>

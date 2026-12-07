@@ -2417,7 +2417,7 @@ window.renderBalancesPresets = function() {
         if (p.showInRibbon === false) return;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'preset-ribbon-btn preset-slot-' + idx;
+        btn.className = 'preset-ribbon-btn royal-calm-btn preset-slot-' + idx;
         const cleanName = idx < 9 ? defName : (stripIcons(p.name) || defName);
         const shortTxt = idx < 9 ? compactLabels[idx] : (stripIcons(p.name) || compactLabels[idx]);
         btn.style.cssText = 'flex:1 1 0% !important; min-width:fit-content !important; padding:0 8px !important; height:34px !important; border-radius:9px !important; background:' + gradients[idx] + ' !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; border:1.8px solid ' + borders[idx] + ' !important; font-weight:900 !important; font-size:0.82rem !important; box-shadow:0 3px 10px rgba(0,0,0,0.25) !important; white-space:nowrap !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; cursor:pointer !important;';

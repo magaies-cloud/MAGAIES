@@ -2171,11 +2171,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 let flexJustify = (align === 'center') ? 'center' : ((align === 'right') ? 'flex-start' : 'flex-end');
                 
                 css += `
-                    html body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
+                    html body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"],
+                    html body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span {
                         display: table-cell !important; ${widthCss} text-align: ${align} !important;
                         color: ${darkColor} !important; -webkit-text-fill-color: ${darkColor} !important;
                         font-size: ${fontSize} !important; font-weight: ${fontWeight === 'normal' ? '800' : fontWeight} !important;
                     }
+                    html body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span { display: inline !important; width: auto !important; max-width: none !important; }
                     html body #purchase-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] {
                         display: table-cell !important; ${widthCss} text-align: ${align} !important;
                         color: ${darkColor} !important; -webkit-text-fill-color: ${darkColor} !important;
@@ -2199,9 +2201,10 @@ document.addEventListener('DOMContentLoaded', () => {
                         font-size: ${fontSize} !important; font-weight: ${fontWeight} !important;
                         width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important;
                     }
-                    :root.light-theme body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
+                    :root.light-theme body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"],
+                    :root.light-theme body #purchase-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span {
                         color: ${lightColor} !important; -webkit-text-fill-color: ${lightColor} !important;
-                        font-weight: ${fontWeight === 'normal' ? '900' : fontWeight} !important; text-align: ${align} !important;
+                        font-size: ${fontSize} !important; font-weight: ${fontWeight === 'normal' ? '900' : fontWeight} !important; text-align: ${align} !important;
                     }
                     :root.light-theme body #purchase-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"],
                     :root.light-theme body #purchase-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] input.g-input,
@@ -2368,12 +2371,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const panel = mEl.querySelector('.glass-panel');
             if (panel) {
                 panel.style.setProperty('pointer-events', 'auto', 'important');
-                panel.style.setProperty('width', 'min(780px, 94vw)', 'important');
-                panel.style.setProperty('max-width', '94vw', 'important');
-                panel.style.setProperty('max-height', '82vh', 'important');
-                panel.style.setProperty('padding', '14px', 'important');
+                panel.style.setProperty('width', 'min(920px, 95vw)', 'important');
+                panel.style.setProperty('max-width', '95vw', 'important');
+                panel.style.setProperty('max-height', '90vh', 'important');
+                panel.style.setProperty('padding', '12px 16px', 'important');
                 panel.style.setProperty('overflow', 'hidden', 'important');
-                panel.style.setProperty('overflow', 'auto', 'important');
+                panel.style.setProperty('display', 'flex', 'important');
+                panel.style.setProperty('flex-direction', 'column', 'important');
                 panel.style.setProperty('box-shadow', '0 16px 45px rgba(0,0,0,0.52)', 'important');
                 const hdr = panel.firstElementChild;
                 if (hdr && !hdr._dragBound) {
@@ -2401,7 +2405,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
-            if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
+            if (bodyGrid) {
+                bodyGrid.style.setProperty('grid-template-columns', '0.9fr 1.35fr', 'important');
+                bodyGrid.style.setProperty('gap', '12px', 'important');
+                bodyGrid.style.setProperty('overflow-y', 'auto', 'important');
+            }
         }
     };
 

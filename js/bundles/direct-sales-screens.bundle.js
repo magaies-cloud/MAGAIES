@@ -1411,7 +1411,9 @@
                 
                 css += `
                     html body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"],
-                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] {
+                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"],
+                    html body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span,
+                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span {
                         display: table-cell !important;
                         ${widthCss}
                         text-align: ${align} !important;
@@ -1420,6 +1422,8 @@
                         color: ${col.customColor && col.color ? color : (col.color && col.color.toLowerCase() !== '#ffffff' && col.color.toLowerCase() !== '#fafafa' ? color : '#38bdf8')} !important;
                         -webkit-text-fill-color: ${col.customColor && col.color ? color : (col.color && col.color.toLowerCase() !== '#ffffff' && col.color.toLowerCase() !== '#fafafa' ? color : '#38bdf8')} !important;
                     }
+                    html body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span,
+                    :root.light-theme body #invoice-editor-view #pos-grid#pos-grid thead tr th[data-col-id="${col.id}"] span { display: inline !important; width: auto !important; max-width: none !important; }
                     html body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"],
                     html body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] input,
                     html body #invoice-editor-view #pos-grid#pos-grid tbody tr td[data-col-id="${col.id}"] select,
@@ -1888,11 +1892,13 @@
             const panel = mEl.querySelector('.glass-panel');
             if (panel) {
                 panel.style.setProperty('pointer-events', 'auto', 'important');
-                panel.style.setProperty('width', 'min(780px, 94vw)', 'important');
-                panel.style.setProperty('max-width', '94vw', 'important');
-                panel.style.setProperty('max-height', '82vh', 'important');
-                panel.style.setProperty('padding', '14px', 'important');
+                panel.style.setProperty('width', 'min(920px, 95vw)', 'important');
+                panel.style.setProperty('max-width', '95vw', 'important');
+                panel.style.setProperty('max-height', '90vh', 'important');
+                panel.style.setProperty('padding', '12px 16px', 'important');
                 panel.style.setProperty('overflow', 'hidden', 'important');
+                panel.style.setProperty('display', 'flex', 'important');
+                panel.style.setProperty('flex-direction', 'column', 'important');
                 panel.style.setProperty('box-shadow', '0 16px 45px rgba(0,0,0,0.52)', 'important');
                 const hdr = panel.firstElementChild;
                 if (hdr && !hdr._dragBound) {
@@ -1920,7 +1926,11 @@
                 }
             }
             const bodyGrid = mEl.querySelector('.glass-panel > div:nth-child(2)');
-            if (bodyGrid) bodyGrid.style.setProperty('grid-template-columns', '1fr', 'important');
+            if (bodyGrid) {
+                bodyGrid.style.setProperty('grid-template-columns', '0.9fr 1.35fr', 'important');
+                bodyGrid.style.setProperty('gap', '12px', 'important');
+                bodyGrid.style.setProperty('overflow-y', 'auto', 'important');
+            }
         }
     };
 

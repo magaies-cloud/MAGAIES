@@ -3765,9 +3765,9 @@ function previewCurrentPromissoryNote() {
     }
     
     const tempInv = {
-        invoiceNo: document.getElementById('hdr-inv-no').value,
-        date: document.getElementById('hdr-date').value,
-        dueDate: document.getElementById('pay-credit-due-date').value,
+        invoiceNo: document.getElementById('hdr-inv-no')?.value || '',
+        date: document.getElementById('hdr-date')?.value || new Date().toISOString().split('T')[0],
+        dueDate: document.getElementById('pay-credit-due-date')?.value || '',
         customerName: custSearch || 'عميل آجل',
         currency: getCurrency(),
         creditAmount: creditAmt,
@@ -4571,10 +4571,10 @@ async function submitInvoice(ignoreWarnings = false) {
     // Save invoice data
     let dueDateValue = null;
     if (creditAmt > 0) {
-        dueDateValue = document.getElementById('pay-credit-due-date').value;
+        dueDateValue = document.getElementById('pay-credit-due-date')?.value || '';
     }
 
-    const paymentAccountId = document.getElementById('hdr-payment-account').value; // Cash account ID
+    const paymentAccountId = document.getElementById('hdr-payment-account')?.value || ''; // Cash account ID
 
     const postingMode = window.getPostingMode ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual');
     let finalStatus = 'pending_delivery';
