@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v7_rules2027_returns_grn_parity');
+define('SL_SCHEMA_VER', 'v8_rules2027_grn_wh_parity');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -238,16 +238,21 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     $seenAdjDocs = [];
 
     // Purchases, receipt notes (GRN), purchase returns, and stocktake adjustments
+    $isGrnDoc = static function (array $d): bool {
+        if (!empty($d['isGRN']) || strtolower((string)($d['type'] ?? '')) === 'purchase_receipt') return true;
+        $idStr = strtoupper(trim((string)($d['invoiceNo'] ?? $d['id'] ?? '')));
+        return (strpos($idStr, 'GRN') === 0 || strpos($idStr, 'Z') === 0) && (!empty($d['originalInvoiceId']) || !empty($d['parentInvoiceNo']) || !empty($d['originalInvoiceNo']));
+    };
     $grnBy = [];
     foreach ($pur as $gi => $p) {
-        if (empty($p['isGRN']) || sl_doc_excluded($p)) continue;
+        if (!$isGrnDoc($p) || sl_doc_excluded($p)) continue;
         $refs = array_unique(array_filter(array_map(fn($v) => trim((string)$v), [
-            $p['originalInvoiceId'] ?? '', $p['originalInvoiceNo'] ?? '', $p['relatedInvoice'] ?? '', $p['invoiceId'] ?? '', $p['parentInvoiceId'] ?? ''
+            $p['originalInvoiceId'] ?? '', $p['originalInvoiceNo'] ?? '', $p['parentInvoiceNo'] ?? '', $p['parentInvoiceId'] ?? '', $p['purchaseInvoiceNo'] ?? '', $p['relatedInvoice'] ?? '', $p['invoiceId'] ?? '', $p['refInvoice'] ?? ''
         ]), fn($v) => $v !== ''));
         foreach ($refs as $ref) $grnBy[$ref][$gi] = $p;
     }
     foreach ($pur as $p) {
-        if (!empty($p['isGRN']) || sl_doc_excluded($p)) continue;
+        if ($isGrnDoc($p) || sl_doc_excluded($p)) continue;
         $no = (string)($p['invoiceNo'] ?? $p['id'] ?? ''); $party = (string)($p['supplierName'] ?? $p['vendorName'] ?? $p['supplier'] ?? '');
         [$cur, $rate] = $docCur($p);
         // Purchase return -> actual stock out (-1)
@@ -291,11 +296,25 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         $rcvBase = [];
         foreach ($grns as $g) {
             [$gc, $gr] = (!empty($g['currency']) ? $docCur($g) : [$cur, $rate]);
-            foreach (($g['items'] ?? []) as $l) {
-                if (($l['warehouseId'] ?? '') === 'PENDING_RECEIPT' || $q($l) <= 0) continue;
+            $gWh = '';
+            foreach ([$g['targetWarehouseId'] ?? '', $g['warehouseId'] ?? '', $g['warehouse'] ?? '', $g['warehouseName'] ?? ''] as $gw) {
+                $ngw = $whNorm($gw);
+                if ($ngw !== '' && $ngw !== 'PENDING_RECEIPT') { $gWh = $ngw; break; }
+            }
+            $gDocNo = (string)($g['receiptNo'] ?? $g['grnNo'] ?? $g['id'] ?? $g['invoiceNo'] ?? '');
+            foreach (($g['items'] ?? $g['lines'] ?? []) as $l) {
+                $lWh = '';
+                foreach ([$l['targetWarehouseId'] ?? '', $l['warehouseId'] ?? '', $l['warehouse'] ?? '', $l['warehouseName'] ?? ''] as $lw) {
+                    $nlw = $whNorm($lw);
+                    if ($nlw !== '' && $nlw !== 'PENDING_RECEIPT') { $lWh = $nlw; break; }
+                }
+                $finalWh = $lWh !== '' ? $lWh : $gWh;
+                $lq = $q($l);
+                if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? 0);
+                if ($finalWh === '' || $finalWh === 'PENDING_RECEIPT' || $lq <= 0) continue;
                 $fb = $parentPrices[$key($l)] ?? null;
-                $push('actual', 'grn', (string)($g['id'] ?? ''), $no, $date($g), $l, $q($l), $l['warehouseId'] ?? $g['warehouse'] ?? '', 1, $party, $gc, $gr, 'استلام من فاتورة ' . $no, $fb);
-                $rcvBase[$key($l)] = ($rcvBase[$key($l)] ?? 0) + $base($l, $q($l));
+                $push('actual', 'grn', $gDocNo, $no, $date($g), $l, $lq, $finalWh, 1, $party, $gc, $gr, 'استلام من فاتورة ' . $no, $fb);
+                $rcvBase[$key($l)] = ($rcvBase[$key($l)] ?? 0) + $base($l, $lq);
             }
         }
         foreach (($p['items'] ?? []) as $l) {

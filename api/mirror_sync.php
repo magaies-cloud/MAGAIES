@@ -1095,18 +1095,19 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     }
                 }
             } catch (Throwable $eW) {}
-            $defWhRaw = trim((string)($data['warehouseId'] ?? $data['warehouse'] ?? $data['warehouseName'] ?? ''));
+            $defWhRaw = trim((string)($data['targetWarehouseId'] ?? $data['warehouseId'] ?? $data['warehouse'] ?? $data['warehouseName'] ?? ''));
             $defWhId = $whMap[$defWhRaw] ?? $defWhRaw;
             $grnLines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
             foreach ($grnLines as $gl) {
                 if (!is_array($gl)) continue;
                 $itName = trim((string)($gl['name'] ?? $gl['itemName'] ?? ''));
                 $itId = trim((string)($gl['itemId'] ?? $gl['id'] ?? ''));
-                $qty = (float)($gl['receivedQty'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
+                $qty = (float)($gl['receivedQty'] ?? $gl['receiveQty'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
                 $factor = (float)($gl['customFactor'] ?? $gl['factor'] ?? $gl['unitFactor'] ?? 1);
                 if ($factor <= 0) $factor = 1.0;
                 $baseQty = round($qty * $factor, 4);
-                $lnWhRaw = trim((string)($gl['warehouseId'] ?? $gl['warehouse'] ?? $defWhId));
+                $lnWhRaw = trim((string)($gl['targetWarehouseId'] ?? $gl['warehouseId'] ?? $gl['warehouse'] ?? $gl['warehouseName'] ?? ''));
+                if ($lnWhRaw === '' || $lnWhRaw === 'PENDING_RECEIPT' || strpos($lnWhRaw, 'قيد الاستلام') !== false) $lnWhRaw = $defWhId;
                 $lnWhId = $whMap[$lnWhRaw] ?? $lnWhRaw;
                 if ($baseQty <= 0 || $lnWhId === '' || $lnWhId === 'PENDING_RECEIPT' || ($itName === '' && $itId === '')) continue;
                 $stIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
@@ -1574,8 +1575,8 @@ try {
                 echo json_encode(['success' => false, 'governance_blocked' => true, 'error' => 'مرفوض: الحذف الذري وفك الارتباط يتطلب صلاحية الحذف أو المدير.'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
-            $stIA = $pdo->prepare("SELECT id, data FROM `{$tbA}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-            $stIA->execute([$tenantId, $invA, $invA, $invA]);
+            $stIA = $pdo->prepare("SELECT id, data FROM `{$tbA}` WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+            $stIA->execute([$tenantId, $invA, $invA, $invA, $invA]);
             $rowIA = $stIA->fetch(PDO::FETCH_ASSOC);
             $oldIA = $rowIA ? (json_decode((string)$rowIA['data'], true) ?: []) : [];
             // Block ONLY if a cheque is already cashed/collected
@@ -1642,7 +1643,7 @@ try {
                     }
                 }
             } else {
-                $stGRA = $pdo->prepare("SELECT id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no <> ? AND (invoice_no LIKE 'GRN%' OR invoice_no LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
+                $stGRA = $pdo->prepare("SELECT id, invoice_no, frontend_id, data FROM purchase_invoices WHERE tenant_id = ? AND COALESCE(invoice_no, frontend_id, '') <> ? AND (COALESCE(invoice_no, frontend_id, '') LIKE 'GRN%' OR COALESCE(invoice_no, frontend_id, '') LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
                 $stGRA->execute([$tenantId, $invA]);
                 while ($rGRA = $stGRA->fetch(PDO::FETCH_ASSOC)) {
                     $dGRA = json_decode((string)$rGRA['data'], true);
@@ -1709,14 +1710,14 @@ try {
             if ($rowIA) {
                 $delDocA = $oldIA; $delDocA['deleted'] = 1; $delDocA['isDeleted'] = true;
                 try { applyInvoiceEffectsInDB($pdo, $tenantId, $tbA === 'purchase_invoices' ? 'purchase' : 'sales', $delDocA, $oldIA); } catch (Throwable $eDelA) {}
-                $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (id = ? OR invoice_no = ?)")->execute([$tenantId, $rowIA['id'], $invA]);
+                $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (id = ? OR invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $rowIA['id'], $invA, $invA, $invA, $invA]);
             } else {
-                $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $invA, $invA, $invA]);
+                $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $invA, $invA, $invA, $invA]);
             }
             try {
                 $pdo->prepare("DELETE FROM sync_queue WHERE entity_name = ? AND record_id = ?")->execute([$tbA, $invA]);
                 $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND (doc_no = ? OR parent_no = ?)")->execute([$tenantId, $invA, $invA]);
-                $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invA, $invA]);
+                $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invA, $invA]);
             } catch (Throwable $eClA) {}
             logForensicAudit($pdo, (int)$tenantId, $actorA, 'ATOMIC_UNLINK_DELETE', $tbA, $invA, $oldIA, ['deleted' => true, 'deletedVouchers' => $delVNosA, 'deletedNotes' => $delNotesA]);
             echo json_encode(['success' => true, 'invoiceNo' => $invA, 'deletedVouchers' => array_values(array_unique($delVNosA)), 'deletedNotes' => array_values(array_unique($delNotesA))], JSON_UNESCAPED_UNICODE);
@@ -1753,7 +1754,7 @@ try {
                     }
                 }
             } else {
-                $stGR = $pdo->prepare("SELECT id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no <> ? AND (invoice_no LIKE 'GRN%' OR invoice_no LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
+                $stGR = $pdo->prepare("SELECT id, invoice_no, frontend_id, data FROM purchase_invoices WHERE tenant_id = ? AND COALESCE(invoice_no, frontend_id, '') <> ? AND (COALESCE(invoice_no, frontend_id, '') LIKE 'GRN%' OR COALESCE(invoice_no, frontend_id, '') LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
                 $stGR->execute([$tenantId, $invW]);
                 while ($rGR = $stGR->fetch(PDO::FETCH_ASSOC)) {
                     $dGR = json_decode((string)$rGR['data'], true);
@@ -1933,8 +1934,8 @@ try {
             }
 
             // Check if exists
-            $stmtCheck = $pdo->prepare("SELECT id, data FROM sales_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-            $stmtCheck->execute([$tenantId, $invNo, $invNo, $invNo]);
+            $stmtCheck = $pdo->prepare("SELECT id, data FROM sales_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+            $stmtCheck->execute([$tenantId, $invNo, $invNo, $invNo, $invNo]);
             $existingRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
             $existingId = $existingRow ? $existingRow['id'] : false;
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
@@ -2164,8 +2165,8 @@ try {
                 $purNo = $purSeq['nextPurchaseNo'];
             }
 
-            $stmtCheck = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-            $stmtCheck->execute([$tenantId, $purNo, $purNo, $purNo]);
+            $stmtCheck = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+            $stmtCheck->execute([$tenantId, $purNo, $purNo, $purNo, $purNo]);
             $existingRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
             $existingId = $existingRow ? $existingRow['id'] : false;
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
@@ -2527,8 +2528,8 @@ try {
                     $stmtUpGrn = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUpGrn->execute([$jsonRecord, $existGrnRowId]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
-                    $stmtIns->execute([$tenantId, $recNo, $jsonRecord]);
+                    $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, frontend_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())");
+                    $stmtIns->execute([$tenantId, $recNo, $recNo, $jsonRecord]);
                 }
             } catch (Throwable $e) {}
 

@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-06-mobile-pro-v113';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-08-mobile-pro-v114';
 const OFFLINE_PAGE_URL = './offline.html';
 
 // STRICT 2G RULE: Precache core App Shell + offline governance/delta engines.

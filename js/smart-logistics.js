@@ -2100,6 +2100,7 @@ function executeSlPurchaseReceipt() {
             supplierName: resolvedSupName,
             vendorName: resolvedSupName,
             warehouse: whBatchItems[0].warehouseId,
+            warehouseId: whBatchItems[0].warehouseId,
             warehouseName: whBatchItems[0].warehouseName,
             items: whBatchItems,
             total: 0,
@@ -2159,9 +2160,12 @@ function executeSlPurchaseReceipt() {
             if (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.syncLogisticsReceiptAtomically === 'function') {
                 window.ElsajanaAccountingBrain.syncLogisticsReceiptAtomically(grnRecord, origInv, grnRecord.items);
             } else {
+                const slTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                const slHdrs = { 'Content-Type': 'application/json' };
+                if (slTok) { slHdrs['Authorization'] = 'Bearer ' + slTok; slHdrs['X-Auth-Token'] = slTok; }
                 fetch('api/mirror_sync.php?action=save_purchase_receipt', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: slHdrs,
                     keepalive: true,
                     body: JSON.stringify(grnRecord)
                 }).catch(() => {});

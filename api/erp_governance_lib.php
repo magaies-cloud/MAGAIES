@@ -672,7 +672,7 @@ function erpGovCheckLinkedDependencies(PDO $pdo, int $tenantId, string $table, s
                 }
             } catch (Throwable $eSp) {}
         } elseif ($table === 'purchase_invoices') {
-            $stG = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no <> ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (invoice_no LIKE 'GRN%' OR invoice_no LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
+            $stG = $pdo->prepare("SELECT invoice_no, frontend_id, data FROM purchase_invoices WHERE tenant_id = ? AND COALESCE(invoice_no, frontend_id, '') <> ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (COALESCE(invoice_no, frontend_id, '') LIKE 'GRN%' OR COALESCE(invoice_no, frontend_id, '') LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
             $stG->execute([$tenantId, $docNo]);
             while ($r = $stG->fetch(PDO::FETCH_ASSOC)) {
                 $d = json_decode((string)$r['data'], true);

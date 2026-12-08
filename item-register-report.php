@@ -66,25 +66,31 @@ $page_title = 'سجل الأصناف';
 .irr-btn.wa{background:linear-gradient(135deg,#16a34a,#15803d);border-color:#86efac;color:#fff}
 .irr-btn.ai{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-color:#c4b5fd;color:#fff}
 .irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%;height:28px;font-size:.69rem}
-/* Refined Compact Single-Row Filters (Matches Item Balances) */
-.irr-filters-r1{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px 6px;align-items:end}
-@media(max-width:960px){.irr-filters-r1{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:600px){.irr-filters-r1{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Refined 2-Row Executive Filter & Preset Layout */
+.irr-filters-r1{display:grid;grid-template-columns:1.05fr 1.35fr 1.05fr .95fr 1fr;gap:7px;align-items:end;margin-bottom:6px}
+@media(max-width:860px){.irr-filters-r1{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .irr-fgrp{display:flex;flex-direction:column;gap:2px;min-width:0}
-.irr-fgrp label{font-size:.66rem;font-weight:800;color:var(--gl-lbl);display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
-.irr-inp{height:28px;width:100%;padding:1px 6px;border-radius:6px;border:1.3px solid rgba(148,163,184,.42);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.70rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s;text-align:center;text-align-last:center}
-.irr-inp::placeholder{text-align:center;font-size:.68rem}
-.irr-inp option{text-align:center;font-size:.70rem;font-weight:800}
+.irr-fgrp label{font-size:.65rem;font-weight:800;color:var(--gl-lbl);display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
+.irr-inp{height:33px;width:100%;padding:2px 8px;border-radius:7px;border:1.3px solid rgba(148,163,184,.45);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.77rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s;text-align:center;text-align-last:center}
+.irr-inp::placeholder{text-align:center;font-size:.73rem}
+.irr-inp option{text-align:center;font-size:.76rem;font-weight:800}
 .irr-inp:focus{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,.22)}
-#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.5);font-size:.70rem}
+#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.5)}
 :root.light-theme .irr-inp{border-color:#64748b;color:#000000;background:#ffffff}
 :root.light-theme #irr-item,:root.light-theme #irr-search{color:#9a3412;border-color:#d97706}
-/* Ultra-Compact Preset Buttons Ribbon */
-.irr-presets{margin-top:6px;padding:3px 6px;border-radius:8px;background:rgba(9,15,31,.48);border:1px solid rgba(56,189,248,.22);display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-:root.light-theme .irr-presets{background:#f1f5f9;border-color:#cbd5e1}
-.irr-pbtn{height:23px;padding:0 9px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.06);color:#f8fafc;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;transition:.14s;display:inline-flex;align-items:center;justify-content:center}
+/* Row 2: Default 1..5 Presets + Date From/To + All Button */
+.irr-row2{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 7px;border-radius:8px;background:rgba(9,15,31,.45);border:1px solid rgba(56,189,248,.22)}
+:root.light-theme .irr-row2{background:#f1f5f9;border-color:#cbd5e1}
+.irr-presets{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.irr-pbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid rgba(148,163,184,.38);background:rgba(255,255,255,.06);color:#f8fafc;font-family:inherit;font-size:.69rem;font-weight:800;cursor:pointer;transition:.14s;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 :root.light-theme .irr-pbtn{background:#ffffff;color:#1e293b;border-color:#cbd5e1}
 .irr-pbtn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#000000 !important;border-color:#fef08a !important;box-shadow:0 1px 6px rgba(234,179,8,.38)}
+.irr-dates-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.irr-dbox{display:inline-flex;align-items:center;gap:4px}
+.irr-dbox label{font-size:.66rem;font-weight:800;color:var(--gl-lbl);white-space:nowrap}
+.irr-dbox input[type="date"]{height:28px;padding:1px 6px;border-radius:6px;border:1.2px solid rgba(148,163,184,.45);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.73rem;font-weight:800;text-align:center;outline:none;width:126px}
+:root.light-theme .irr-dbox input[type="date"]{background:#ffffff;color:#000000;border-color:#64748b}
+.irr-btn.all-btn{width:auto;height:28px;padding:0 12px;font-size:.72rem}
 /* 7 Refined Compact 3D Glass Capsules */
 .irr-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:8px}
 @media(max-width:860px){.irr-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
@@ -249,26 +255,21 @@ table.irr-tbl th{cursor:pointer}
           <option value="out">الصادر فقط</option>
         </select>
       </div>
-      <div class="irr-fgrp">
-        <label for="irr-from">📅 من</label>
-        <input type="date" class="irr-inp" id="irr-from">
-      </div>
-      <div class="irr-fgrp">
-        <label for="irr-to">📅 إلى</label>
-        <input type="date" class="irr-inp" id="irr-to">
-      </div>
-      <div class="irr-fgrp">
-        <label>&nbsp;</label>
-        <button type="button" class="irr-btn all-btn" id="irr-btn-all" title="إظهار كل الحركات وكل التواريخ">📅 الكل</button>
-      </div>
     </div>
 
-    <div class="irr-presets">
-      <button type="button" class="irr-pbtn active" data-preset="preset-gl">افتراضي 1</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-navy">افتراضي 2</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-gold">افتراضي 3</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-emerald">افتراضي 4</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-bw">افتراضي 5</button>
+    <div class="irr-row2">
+      <div class="irr-presets">
+        <button type="button" class="irr-pbtn active" data-preset="preset-gl">افتراضي 1</button>
+        <button type="button" class="irr-pbtn" data-preset="preset-navy">افتراضي 2</button>
+        <button type="button" class="irr-pbtn" data-preset="preset-gold">افتراضي 3</button>
+        <button type="button" class="irr-pbtn" data-preset="preset-emerald">افتراضي 4</button>
+        <button type="button" class="irr-pbtn" data-preset="preset-bw">افتراضي 5</button>
+      </div>
+      <div class="irr-dates-bar">
+        <div class="irr-dbox"><label for="irr-from">📅 من</label><input type="date" id="irr-from"></div>
+        <div class="irr-dbox"><label for="irr-to">إلى</label><input type="date" id="irr-to"></div>
+        <button type="button" class="irr-btn all-btn" id="irr-btn-all" title="إظهار كل الحركات وكل التواريخ">📅 الكل</button>
+      </div>
     </div>
   </div>
 
@@ -414,9 +415,17 @@ table.irr-tbl th{cursor:pointer}
 
   function docUrl(mvType, invNo) {
     if (!invNo || invNo === '—') return '';
-    const enc = encodeURIComponent(invNo);
-    if (mvType === 'purchase' || mvType === 'grn' || mvType === 'pending_in' || mvType === 'pur_return') return `purchase.php?inv=${enc}`;
-    if (mvType === 'sale' || mvType === 'gdn' || mvType === 'reserved' || mvType === 'sale_return') return `direct-sales.php?inv=${enc}`;
+    const rawNo = String(invNo).trim();
+    const enc = encodeURIComponent(rawNo);
+    const up = rawNo.toUpperCase();
+    if (mvType === 'purchase' || mvType === 'grn' || mvType === 'pending_in') return `purchase.php?inv=${enc}`;
+    if (mvType === 'pur_return') return `purchase-return.php?search=${enc}`;
+    if (mvType === 'sale' || mvType === 'gdn' || mvType === 'reserved') return `direct-sales.php?inv=${enc}`;
+    if (mvType === 'sale_return') return `sales-return.php?search=${enc}`;
+    if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${enc}`;
+    if (mvType === 'adjustment') return `stock-adjustment.php?search=${enc}`;
+    if (up.startsWith('P') || up.startsWith('GRN') || up.startsWith('Z')) return `purchase.php?inv=${enc}`;
+    if (up.startsWith('S') || up.startsWith('INV') || up.startsWith('DLV') || up.startsWith('GDN')) return `direct-sales.php?inv=${enc}`;
     return '';
   }
 
@@ -540,7 +549,7 @@ table.irr-tbl th{cursor:pointer}
         party: `<td data-col="party" class="t">${esc(m.party || '—')}</td>`,
         notes: `<td data-col="notes" class="t">${esc(m.notes ? m.notes : autoNote)}</td>`
       };
-      return `<tr>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
+      return `<tr${link ? ` data-doc-url="${esc(link)}" style="cursor:context-menu" title="كليك يمين للانتقال مباشرة إلى أصل الفاتورة (${esc(invNo)})"` : ''}>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
     }).join('');
 
     const visCols = ordVis.map(([k]) => k);
@@ -597,6 +606,17 @@ table.irr-tbl th{cursor:pointer}
       if ($('irr-guide')) $('irr-guide').textContent = '⚠️ تعذر تحميل السجل: ' + e.message;
     }
   }
+
+  // Right-Click on any row navigates directly to the original invoice
+  $('irr-table').addEventListener('contextmenu', e => {
+    const tr = e.target.closest('tbody tr[data-doc-url]');
+    if (!tr) return;
+    const url = tr.getAttribute('data-doc-url');
+    if (!url) return;
+    e.preventDefault();
+    const w = window.open(url, '_blank');
+    if (!w) window.location.href = url;
+  });
 
   // Auditor Black/Yellow Cell Toggle
   $('irr-table').addEventListener('click', e => {

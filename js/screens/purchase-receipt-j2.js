@@ -755,9 +755,12 @@
                     } else {
                         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
                         const tId = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+                        const grnTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                        const grnHdrs = { 'Content-Type': 'application/json' };
+                        if (grnTok) { grnHdrs['Authorization'] = 'Bearer ' + grnTok; grnHdrs['X-Auth-Token'] = grnTok; }
                         fetch('api/mirror_sync.php?action=save_purchase_receipt', {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: grnHdrs,
                             body: JSON.stringify(savedGrnObj),
                             signal: ctrl ? ctrl.signal : undefined
                         }).then(r => { if (tId) clearTimeout(tId); return r.json(); })

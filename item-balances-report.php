@@ -69,15 +69,14 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .usl-btn.pri{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#fff}
 /* Compact Refined 2-Row Filter Grid */
 .ibr-hdr-card{background:var(--usl-card);border:1.5px solid var(--usl-brd);border-radius:12px;padding:8px 12px;margin-bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.16)}
-.ibr-filters-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 6px}
-@media(max-width:900px){.ibr-filters-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.ibr-filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ibr-filters-grid{display:grid;grid-template-columns:1.1fr 1.4fr 1.15fr 1fr;gap:7px;margin-bottom:6px}
+@media(max-width:860px){.ibr-filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ibr-fgrp{display:flex;flex-direction:column;min-width:0}
-.ibr-fgrp label{font-size:.66rem;margin-bottom:2px;font-weight:800;color:#fb923c;display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
+.ibr-fgrp label{font-size:.65rem;margin-bottom:2px;font-weight:800;color:#fb923c;display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
 :root.light-theme .ibr-fgrp label{color:#c2410c}
-.ibr-fgrp select,.ibr-fgrp input{height:28px;padding:1px 6px;border-radius:6px;border:1.3px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:800;font-size:.70rem;width:100%;box-sizing:border-box;outline:none;text-align:center;text-align-last:center}
-.ibr-fgrp input::placeholder{text-align:center;font-size:.68rem}
-.ibr-fgrp select option{text-align:center;font-size:.70rem;font-weight:800}
+.ibr-fgrp select,.ibr-fgrp input{height:33px;padding:2px 8px;border-radius:7px;border:1.3px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:800;font-size:.77rem;width:100%;box-sizing:border-box;outline:none;text-align:center;text-align-last:center}
+.ibr-fgrp input::placeholder{text-align:center;font-size:.73rem}
+.ibr-fgrp select option{text-align:center;font-size:.76rem;font-weight:800}
 .irr-hide{display:none !important}
 .irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,18,34,.98));border:1px solid rgba(56,189,248,.35);border-radius:10px;padding:8px 10px;margin-bottom:9px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,.22)}
 .ibr-paper-sheet:not(.preset-royal) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.08)}
@@ -103,12 +102,18 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .ics-chk{display:inline-block;font-weight:900;font-size:.64rem}
 table.usl th{cursor:pointer}
 .ibr-fgrp select:focus,.ibr-fgrp input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
-/* Ultra-Compact Paper Preset Buttons Ribbon */
-.ibr-presets-bar{margin-top:6px;padding:3px 6px;border-radius:8px;background:rgba(15,23,42,.42);border:1px solid rgba(56,189,248,.2);display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-:root.light-theme .ibr-presets-bar{background:#f1f5f9;border-color:#cbd5e1}
-.ibr-preset-btn{height:23px;padding:0 9px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.06);color:#e2e8f0;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;transition:.14s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+/* Row 2: Default 1..5 Presets + Date From/To + Reset */
+.ibr-row2{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 7px;border-radius:8px;background:rgba(15,23,42,.42);border:1px solid rgba(56,189,248,.22)}
+:root.light-theme .ibr-row2{background:#f1f5f9;border-color:#cbd5e1}
+.ibr-presets-bar{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.ibr-preset-btn{height:28px;padding:0 10px;border-radius:6px;border:1px solid rgba(148,163,184,.38);background:rgba(255,255,255,.06);color:#e2e8f0;font-family:inherit;font-size:.69rem;font-weight:800;cursor:pointer;transition:.14s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
 :root.light-theme .ibr-preset-btn{background:#ffffff;color:#1e293b;border-color:#cbd5e1}
 .ibr-preset-btn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#0f172a !important;border-color:#fde047 !important;box-shadow:0 1px 6px rgba(234,179,8,.35)}
+.ibr-dates-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ibr-dbox{display:inline-flex;align-items:center;gap:4px}
+.ibr-dbox label{font-size:.66rem;font-weight:800;color:#fb923c;white-space:nowrap}
+:root.light-theme .ibr-dbox label{color:#c2410c}
+.ibr-dbox input[type="date"]{height:28px;padding:1px 6px;border-radius:6px;border:1.2px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.73rem;font-weight:800;text-align:center;outline:none;width:126px}
 /* 7 Refined Compact Valuation & Stock KPI Cards */
 .usl-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:8px}
 @media(max-width:860px){.usl-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
@@ -275,27 +280,21 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
         <label for="usl-unit">⚖️ وحدة العرض</label>
         <select id="usl-unit"><option value="__base">الوحدة الأساسية</option></select>
       </div>
-      <div class="ibr-fgrp">
-        <label for="usl-from">📅 من تاريخ</label>
-        <input type="date" id="usl-from">
-      </div>
-      <div class="ibr-fgrp">
-        <label for="usl-to">📅 إلى تاريخ</label>
-        <input type="date" id="usl-to">
-      </div>
-      <div class="ibr-fgrp" style="justify-content:flex-end">
-        <label>&nbsp;</label>
-        <button class="usl-btn" id="usl-reset" style="width:100%;height:28px;font-size:.66rem;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#fff" title="عرض كل الحركات وكل الفترات">🌐 مسح الفلاتر</button>
-      </div>
     </div>
 
-    <!-- Ultra-Compact Paper Design Preset Buttons -->
-    <div class="ibr-presets-bar">
-      <button type="button" class="ibr-preset-btn active" data-ibr-preset="preset-navy">افتراضي 1</button>
-      <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-gold">افتراضي 2</button>
-      <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-emerald">افتراضي 3</button>
-      <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-bw">افتراضي 4</button>
-      <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-royal">افتراضي 5</button>
+    <div class="ibr-row2">
+      <div class="ibr-presets-bar">
+        <button type="button" class="ibr-preset-btn active" data-ibr-preset="preset-navy">افتراضي 1</button>
+        <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-gold">افتراضي 2</button>
+        <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-emerald">افتراضي 3</button>
+        <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-bw">افتراضي 4</button>
+        <button type="button" class="ibr-preset-btn" data-ibr-preset="preset-royal">افتراضي 5</button>
+      </div>
+      <div class="ibr-dates-bar">
+        <div class="ibr-dbox"><label for="usl-from">📅 من</label><input type="date" id="usl-from"></div>
+        <div class="ibr-dbox"><label for="usl-to">إلى</label><input type="date" id="usl-to"></div>
+        <button class="usl-btn" id="usl-reset" style="height:28px;padding:0 12px;font-size:.72rem;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#fff" title="عرض كل الحركات وكل الفترات">📅 الكل</button>
+      </div>
     </div>
   </div>
 
