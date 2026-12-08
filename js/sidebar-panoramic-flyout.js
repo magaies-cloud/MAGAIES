@@ -246,7 +246,7 @@
                     icon: '📑',
                     color: '#0d9488',
                     rgb: '13, 148, 136',
-                    href: 'stock-ledger.php?rep=item_reg'
+                    href: 'item-register-report.php'
                 },
                 {
                     title: 'أرصدة الأصناف والمخازن',
@@ -254,13 +254,6 @@
                     color: '#eab308',
                     rgb: '234, 179, 8',
                     href: 'item-balances-report.php'
-                },
-                {
-                    title: 'ملخص الأرصدة الشامل',
-                    icon: '📄',
-                    color: '#2563eb',
-                    rgb: '37, 99, 235',
-                    href: 'stock-ledger.php?rep=wh_sheet'
                 },
                 {
                     title: 'سجل الحركة الموحد',

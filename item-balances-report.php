@@ -67,8 +67,9 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .ibr-filters-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
 @media(max-width:1050px){.ibr-filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ibr-fgrp{display:flex;flex-direction:column;min-width:0}
-.ibr-fgrp label{font-size:.75rem;margin-bottom:4px;font-weight:900;color:var(--usl-info);display:flex;align-items:center;gap:4px;white-space:nowrap}
-.ibr-fgrp select,.ibr-fgrp input{height:38px;padding:4px 9px;border-radius:8px;border:1.5px solid rgba(148,163,184,.38);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:800;font-size:.81rem;width:100%;box-sizing:border-box;outline:none}
+.ibr-fgrp label{font-size:.92rem;margin-bottom:5px;font-weight:900;color:#fb923c;display:flex;align-items:center;gap:4px;white-space:nowrap}
+:root.light-theme .ibr-fgrp label{color:#c2410c}
+.ibr-fgrp select,.ibr-fgrp input{height:43px;padding:5px 11px;border-radius:9px;border:2px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:1.00rem;width:100%;box-sizing:border-box;outline:none}
 .ibr-fgrp select:focus,.ibr-fgrp input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
 /* Account-Balances Paper Preset Ribbon */
 .ibr-presets-bar{margin-top:10px;padding:5px 8px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid rgba(56,189,248,.25);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -84,22 +85,22 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .usl-kpi{background:var(--kbg,var(--usl-card));border:1.8px solid var(--kc,var(--usl-brd));border-radius:12px;padding:9px 11px;position:relative;overflow:hidden;cursor:pointer;transition:.16s;box-shadow:0 4px 14px rgba(0,0,0,.1)}
 .usl-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.16)}
 .usl-kpi::before{content:'';position:absolute;top:0;right:0;left:0;height:3.5px;background:var(--kc,var(--usl-info))}
-.usl-kpi .kl{font-size:.73rem;font-weight:900;color:var(--usl-ink);opacity:.9;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.usl-kpi .kv{font-size:1.12rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;color:var(--usl-ink);display:block;margin-top:3px}
-.usl-kpi .ks{font-size:.69rem;font-weight:800;color:var(--usl-mut);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usl-kpi .kl{font-size:.86rem;font-weight:900;color:var(--usl-ink);opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usl-kpi .kv{font-size:1.38rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;color:var(--usl-ink);display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+.usl-kpi .ks{font-size:.80rem;font-weight:800;color:var(--usl-mut);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Account-Balances Paper Sheet Container & Table Styles */
-.ibr-paper-sheet{background:#ffffff;color:#0f172a;border:2px solid #cbd5e1;border-radius:14px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.18);margin-bottom:16px;transition:.2s}
+.ibr-paper-sheet{background:#ffffff;color:#000000;border:2.2px solid #94a3b8;border-radius:14px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.18);margin-bottom:16px;transition:.2s}
 .ibr-paper-hdr{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:12px;border-bottom:2.5px solid #0f172a}
-.ibr-paper-title-box{text-align:center;padding:6px 18px;border:2px solid #0f172a;border-radius:8px;background:rgba(15,23,42,.03)}
-.ibr-paper-title-box h2{margin:0;font-size:1.15rem;font-weight:900;color:#0f172a}
-.ibr-paper-meta{font-size:.82rem;font-weight:800;color:#334155}
+.ibr-paper-title-box{text-align:center;padding:6px 18px;border:2.2px solid #0f172a;border-radius:8px;background:rgba(15,23,42,.03)}
+.ibr-paper-title-box h2{margin:0;font-size:1.24rem;font-weight:900;color:#000000}
+.ibr-paper-meta{font-size:.94rem;font-weight:900;color:#1e293b}
 .usl-box{overflow-x:auto;overflow-y:visible;border-radius:10px}
-table.usl{width:100%;border-collapse:collapse;font-size:.85rem;font-family:'Cairo','Tajawal',sans-serif}
-table.usl th{padding:10px 8px;text-align:center;font-weight:900;white-space:nowrap;border:1.6px solid #1e293b}
-table.usl td{padding:8px 8px;text-align:center;font-weight:800;white-space:nowrap;border:1.4px solid #cbd5e1;transition:background .12s,color .12s}
-table.usl td.t{text-align:right;white-space:normal;min-width:145px}
+table.usl{width:100%;border-collapse:collapse;font-size:1.02rem;font-family:'Cairo','Tajawal',sans-serif}
+table.usl th{padding:12px 10px;text-align:center;font-size:1.02rem;font-weight:900;white-space:nowrap;border:1.8px solid #1e293b}
+table.usl td{padding:10px 10px;text-align:center;font-size:1.06rem;font-weight:900;white-space:nowrap;border:1.6px solid #94a3b8;font-variant-numeric:tabular-nums;transition:background .12s,color .12s}
+table.usl td.t{text-align:right;white-space:normal;min-width:155px;font-size:1.00rem}
 table.usl td.rc{cursor:context-menu}
-.usl-row-unit{padding:3px 7px;border-radius:7px;border:1.6px solid #64748b;background:#ffffff;color:#0f172a;font-family:inherit;font-weight:900;font-size:.79rem;min-width:102px;max-width:150px;cursor:pointer}
+.usl-row-unit{padding:5px 9px;border-radius:8px;border:2px solid #475569;background:#ffffff;color:#000000;font-family:inherit;font-weight:900;font-size:.92rem;min-width:110px;max-width:160px;cursor:pointer}
 .usl-cat-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.73rem;font-weight:900;background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc}
 /* Paper Preset 1: Classic Navy (أزرق كلاسيكي — أرصدة الحسابات الورقي) */
 .ibr-paper-sheet.preset-navy table.usl th{background:#1e3a8a !important;color:#ffffff !important;border-color:#172554 !important}

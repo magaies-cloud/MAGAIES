@@ -55,9 +55,8 @@
         {
             href: 'inventory-report.php', title: 'تقارير المخازن', icon: '📦', color: '#a78bfa',
             items: [
-                { href: 'stock-ledger.php?rep=item_reg', title: 'سجل الأصناف', icon: '📑' },
+                { href: 'item-register-report.php', title: 'سجل الأصناف', icon: '📑' },
                 { href: 'item-balances-report.php', title: 'أرصدة الأصناف والمخازن', icon: '📦' },
-                { href: 'stock-ledger.php?rep=wh_sheet', title: 'ملخص الأرصدة الشامل', icon: '📄' },
                 { href: 'stock-ledger.php', title: 'سجل الحركة الموحد', icon: '📒' },
                 { href: 'inventory-movement.php', title: 'حركات البضائع', icon: '📦' },
                 { href: 'item-ledger.php', title: 'حركة الأصناف', icon: '🏷️' },
