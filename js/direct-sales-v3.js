@@ -4585,8 +4585,6 @@ async function submitInvoice(ignoreWarnings = false) {
     const isRealSale = (currentSaleType !== 'preliminary');
     const isAutoPosted = (isRealSale && postingMode === 'auto');
     let finalStatus = !isRealSale ? 'preliminary' : (isAutoPosted ? 'posted' : 'pending');
-    const initDeliveryStatus = !isRealSale ? 'preliminary' : ((currentSaleType === 'delivery' || currentSaleType === 'split') ? 'pending_delivery' : 'delivered');
-
     let oldInv = null;
     const wasAmending = !!(currentViewedInvoiceNo && (window.isInvoiceEditingPermitted || window.isAmendingInvoice));
     if (currentViewedInvoiceNo) {
@@ -4595,6 +4593,7 @@ async function submitInvoice(ignoreWarnings = false) {
             if (oldStr) oldInv = JSON.parse(oldStr);
         } catch(e) {}
     }
+    const initDeliveryStatus = !isRealSale ? 'preliminary' : ((oldInv && oldInv.deliveryStatus && oldInv.deliveryStatus !== 'preliminary') ? oldInv.deliveryStatus : 'pending_delivery');
 
     const curUser = (typeof window.getCurrentUserInfo === 'function') ? window.getCurrentUserInfo() : { id: 1, name: 'المسؤول', username: 'admin' };
 
@@ -4662,11 +4661,11 @@ async function submitInvoice(ignoreWarnings = false) {
         totalAmount: grandAmount,
         status: finalStatus,
         deliveryStatus: initDeliveryStatus,
-        isDelivered: (initDeliveryStatus === 'delivered'),
+        isDelivered: !!(oldInv && oldInv.isDelivered === true && initDeliveryStatus === 'delivered'),
         timestamp: new Date().toISOString(),
         customerName: cust ? cust.name : (document.getElementById('hdr-customer-search')?.value || 'عميل نقدي'),
         effectsApplied: isRealSale,
-        inventoryApplied: isRealSale,
+        inventoryApplied: !!(oldInv && oldInv.inventoryApplied),
         isAmended: wasAmending ? true : !!(oldInv?.isAmended),
         amendmentCount: wasAmending ? ((Number(oldInv?.amendmentCount) || 0) + 1) : (oldInv?.amendmentCount || 0),
         lastAmendedAt: wasAmending ? new Date().toISOString() : (oldInv?.lastAmendedAt || null),
@@ -4735,39 +4734,7 @@ async function submitInvoice(ignoreWarnings = false) {
             if (cust && updatedBal !== null) cust.ledger = updatedBal;
         }
         try { if (window.BroadcastChannel) new BroadcastChannel('erp_global_sync').postMessage({ key: 'erp_customers_v1', ts: Date.now() }); } catch(_bc) {}
-
-        // D. Immediate Warehouse Inventory Deduction on Save (Mandatory Stock Effect)
-        try {
-            const whIdSel = document.getElementById('hdr-warehouse')?.value || '';
-            const whObj = (typeof WAREHOUSES !== 'undefined' && Array.isArray(WAREHOUSES)) ? WAREHOUSES.find(w => String(w.id) === String(whIdSel)) : null;
-            const whNameSel = (whObj && whObj.name) || whIdSel || 'المخزن الرئيسي';
-            let curInv = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]') || [];
-            let curItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]') || [];
-            (data.items || []).forEach(r => {
-                const itId = String(r.itemId || '');
-                if (!itId) return;
-                const qtyDeduct = parseFloat(r.customBaseQty ?? ((parseFloat(r.quantity) || 0) * (parseFloat(r.customFactor) || 1))) || 0;
-                if (qtyDeduct <= 0) return;
-                const lineWh = r.warehouseId || whIdSel;
-                let invRow = curInv.find(iv => String(iv.itemId) === itId && (String(iv.warehouseId || iv.warehouse) === String(lineWh) || iv.warehouse === whNameSel));
-                if (invRow) invRow.qty = (parseFloat(invRow.qty ?? invRow.quantity) || 0) - qtyDeduct;
-                else curInv.push({ itemId: itId, warehouse: whNameSel, warehouseId: lineWh, qty: -qtyDeduct, minQty: 10 });
-                const mIdx = curItems.findIndex(x => x && String(x.id) === itId);
-                if (mIdx > -1) {
-                    const it = curItems[mIdx];
-                    if (it.stock && typeof it.stock === 'object' && !Array.isArray(it.stock)) {
-                        it.stock[lineWh] = (parseFloat(it.stock[lineWh]) || 0) - qtyDeduct;
-                        it.currentStock = Object.entries(it.stock).filter(([k]) => k !== 'PENDING_RECEIPT').reduce((a, [, b]) => a + (parseFloat(b) || 0), 0);
-                    } else {
-                        it.currentStock = (parseFloat(it.currentStock ?? it.quantity ?? it.stock ?? 0) || 0) - qtyDeduct;
-                        it.stock = it.currentStock;
-                    }
-                    it.quantity = it.currentStock; it.qty = it.currentStock; it.stockQty = it.currentStock;
-                }
-            });
-            localStorage.setItem('erp_inventory_v1', JSON.stringify(curInv));
-            localStorage.setItem('erp_items_v1', JSON.stringify(curItems));
-        } catch (_stErr) {}
+        // Stock remains in the selected warehouse under "قيد التسليم" (pending_delivery) until full or partial delivery is executed in smart-logistics.php
     }
 
     // ── Linked Financial Movement Voucher (100% Parity with Purchase Screen) ──
@@ -4937,7 +4904,7 @@ async function submitInvoice(ignoreWarnings = false) {
 
     // Show professional success toasts
     if (postingMode === 'manual' && currentSaleType !== 'preliminary') {
-        showToast('✅ تم الحفظ وتحديث المخازن والحسابات فوراً (بانتظار مراجعة الترحيل)', 'success', 5000);
+        showToast('✅ تم حفظ الفاتورة وتحديث الحسابات وإدراج البضاعة في قائمة «قيد التسليم» بالمخزن', 'success', 5000);
     } else {
         if (safeAccountName && cashAmt > 0) {
             showToast(`تمت إضافة ${fmtNum(cashAmt)} ${cur} إلى رصيد: ${safeAccountName}`, 'success', 4000);

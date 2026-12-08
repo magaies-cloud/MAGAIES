@@ -374,7 +374,16 @@ function getProcessedPurchaseInvoices() {
 }
 
 function getProcessedSalesInvoices() {
-    const rawSales = getSlCachedStore('erp_sales_invoices_v1', []);
+    const getTKS = window.getTenantKey || ((k) => k);
+    const salesMap = new Map();
+    [getTKS('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'erp_sales_invoices_v1'].forEach(sk => {
+        (getSlCachedStore(sk, []) || []).forEach(inv => {
+            if (!inv) return;
+            const k = String(inv.invoiceNo || inv.id || '').trim();
+            if (k && !salesMap.has(k)) salesMap.set(k, inv);
+        });
+    });
+    const rawSales = Array.from(salesMap.values());
     const allGdns = (getSlCachedStore('erp_delivery_notes_v1', []) || []).filter(n => n && !n.deleted && !n.isDeleted);
     const gdnByInv = {};
     allGdns.forEach(g => {
@@ -1564,17 +1573,12 @@ function executeSlSalesDelivery() {
     const priInputs = document.querySelectorAll('.sl-qty-primary-input');
     const whSelects = document.querySelectorAll('.sl-row-wh-select');
 
-    // Preventive Guard: block duplicate GRN generation if invoice is ALREADY 100% received!
-    if (origInv.receiptStatus === 'received' || origInv.status === 'received' || (slCurrentDoc && slCurrentDoc._slStatus === 'done')) {
-        showSlToast(`✅ الفاتورة #${invNo} مكتملة الاستلام مسبقاً — لا يمكن إصدار إذن مكرر!`, 'warning', 4500);
-        return false;
-    }
-
     const wasAlreadyDone = (
         inv.isDelivered === true ||
         inv.deliveryStatus === 'delivered' ||
         inv.deliveryStatus === 'Delivered_Pending_Admin' ||
-        inv.deliveryStatus === 'Admin_Closed'
+        inv.deliveryStatus === 'Admin_Closed' ||
+        (slCurrentDoc && slCurrentDoc._slStatus === 'done')
     );
 
     if (wasAlreadyDone) {
@@ -1824,7 +1828,16 @@ function executeSlSalesDelivery() {
     const savedSnap = isSplitModalOpen ? window.captureSlSplitSnapshot(rootGdnBase, preBaseSeq, gdnNo) : null;
     inv.deliveryNo = createdGdnNos[createdGdnNos.length - 1] || rootGdnBase;
     allSales[invIdx] = inv;
-    localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+    const getTKS2 = window.getTenantKey || ((k) => k);
+    Array.from(new Set(['erp_sales_invoices_v1', getTKS2('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS2('magaies_local_sales_invoices_v1')])).forEach(sk => {
+        try {
+            let arr = JSON.parse(localStorage.getItem(sk) || '[]');
+            if (!Array.isArray(arr)) arr = [];
+            const ix = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo);
+            if (ix !== -1) arr[ix] = inv; else arr.unshift(inv);
+            localStorage.setItem(sk, JSON.stringify(arr));
+        } catch (_) {}
+    });
     localStorage.setItem('erp_inv_' + invNo, JSON.stringify(inv));
     localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(deliveryNotes));
     invalidateSlStoreCache();

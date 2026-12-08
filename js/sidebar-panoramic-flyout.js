@@ -249,6 +249,13 @@
                     href: 'stock-ledger.php?rep=item_reg'
                 },
                 {
+                    title: 'أرصدة الأصناف والمخازن',
+                    icon: '📦',
+                    color: '#eab308',
+                    rgb: '234, 179, 8',
+                    href: 'item-balances-report.php'
+                },
+                {
                     title: 'ملخص الأرصدة الشامل',
                     icon: '📄',
                     color: '#2563eb',

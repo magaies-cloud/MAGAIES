@@ -938,7 +938,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 return $whNameToId[$w] ?? $w;
             };
             $invDeliveryStatus = strtolower(trim((string)($data['deliveryStatus'] ?? '')));
-            $skipSalesActual = $isSales && (in_array($invDeliveryStatus, ['reserved', 'draft', 'proforma', 'preliminary'], true) || ($isSplitDoc && $invDeliveryStatus === 'pending_delivery'));
+            $skipSalesActual = $isSales && (empty($data['isDelivered']) && !in_array($invDeliveryStatus, ['delivered', 'delivered_pending_admin', 'admin_closed'], true));
             $defaultWhId = $resolveWhId($data['warehouseId'] ?? ($data['deliveredWarehouse'] ?? ($data['warehouse'] ?? ($data['warehouseName'] ?? ''))));
             $lines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
             foreach ($lines as $line) {
@@ -2203,6 +2203,25 @@ try {
                         $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
                     } else {
                         $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
+                        foreach (($data['items'] ?? []) as $dLn) {
+                            $dQty = (float)($dLn['customBaseQty'] ?? $dLn['qty'] ?? $dLn['quantity'] ?? 0);
+                            $dItId = trim((string)($dLn['itemId'] ?? $dLn['id'] ?? ''));
+                            $dItNm = trim((string)($dLn['name'] ?? $dLn['itemName'] ?? ''));
+                            $dWhId = trim((string)($dLn['warehouseId'] ?? $data['warehouseId'] ?? 'wh-001'));
+                            if ($dQty <= 0 || ($dItId === '' && $dItNm === '')) continue;
+                            try {
+                                $stDI = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                                $stDI->execute([$tenantId, $dItId ?: $dItNm, $dItNm ?: $dItId]);
+                                if ($rDI = $stDI->fetch(PDO::FETCH_ASSOC)) {
+                                    $itD = json_decode((string)$rDI['data'], true) ?: [];
+                                    if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
+                                    $itD['stock'][$dWhId] = round((float)($itD['stock'][$dWhId] ?? 0) - $dQty, 4);
+                                    $totS = 0.0; foreach ($itD['stock'] as $ks => $vs) { if ($ks !== 'PENDING_RECEIPT' && is_numeric($vs)) $totS += (float)$vs; }
+                                    $itD['currentStock'] = round($totS, 4); $itD['quantity'] = $itD['currentStock'];
+                                    $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rDI['id']]);
+                                }
+                            } catch (Throwable $eDI) {}
+                        }
                     }
                 }
             } catch (Throwable $e) {}

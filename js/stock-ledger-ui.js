@@ -506,6 +506,7 @@
   }
 
   function switchRep(rep) {
+    if (location.pathname.indexOf('item-balances-report.php') !== -1 && rep !== 'bal') { openDrill('actual'); return; }
     REPORT = rep;
     document.querySelectorAll('#usl-dock .usl-dock-btn').forEach(b => b.classList.toggle('on', b.dataset.rep === rep));
     renderActiveView();
