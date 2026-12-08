@@ -18,7 +18,7 @@ header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Tenant-Id');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Auth-Token, X-Tenant-Id');
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit(0);
@@ -1710,8 +1710,11 @@ try {
                 $delDocA = $oldIA; $delDocA['deleted'] = 1; $delDocA['isDeleted'] = true;
                 try { applyInvoiceEffectsInDB($pdo, $tenantId, $tbA === 'purchase_invoices' ? 'purchase' : 'sales', $delDocA, $oldIA); } catch (Throwable $eDelA) {}
                 $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (id = ? OR invoice_no = ?)")->execute([$tenantId, $rowIA['id'], $invA]);
+            } else {
+                $pdo->prepare("DELETE FROM `{$tbA}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $invA, $invA, $invA]);
             }
             try {
+                $pdo->prepare("DELETE FROM sync_queue WHERE entity_name = ? AND record_id = ?")->execute([$tbA, $invA]);
                 $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND (doc_no = ? OR parent_no = ?)")->execute([$tenantId, $invA, $invA]);
                 $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invA, $invA]);
             } catch (Throwable $eClA) {}

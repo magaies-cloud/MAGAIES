@@ -5,6 +5,39 @@
 */
 (function () {
   const $ = id => document.getElementById(id);
+  function authHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    try {
+      const t = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+      if (t) { h['Authorization'] = 'Bearer ' + t; h['X-Auth-Token'] = t; }
+    } catch (_) {}
+    return h;
+  }
+  let _prefsPromise = null;
+  function fetchServerPrefs() {
+    if (!_prefsPromise) {
+      _prefsPromise = fetch('api/stock_ledger.php?action=get_prefs', { headers: authHeaders(), cache: 'no-store' })
+        .then(r => r.json())
+        .then(j => (j && j.prefs && typeof j.prefs === 'object') ? j.prefs : {})
+        .catch(() => ({}));
+    }
+    return _prefsPromise;
+  }
+  window.persistReportPreset = function (key, val) {
+    try { localStorage.setItem(key, val); } catch (_) {}
+    return fetch('api/stock_ledger.php?action=save_prefs', {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ [key]: val })
+    }).then(r => r.json()).catch(() => ({}));
+  };
+  window.hydrateReportPreset = function (key, applyFn) {
+    fetchServerPrefs().then(prefs => {
+      if (prefs && typeof prefs[key] === 'string' && prefs[key]) {
+        try { localStorage.setItem(key, prefs[key]); } catch (_) {}
+        if (typeof applyFn === 'function') applyFn(prefs[key], false);
+      }
+    });
+  };
 
   function createStudioEngine(cfg) {
     const DEFAULT_PREFS = {
@@ -30,13 +63,34 @@
     let activeTarget = '__all';
 
     function savePrefs() {
+      P._savedAt = Date.now();
       try { localStorage.setItem(cfg.prefKey, JSON.stringify(P)); } catch (e) {}
-      fetch('api/stock_ledger.php?action=save_prefs', {
+      return fetch('api/stock_ledger.php?action=save_prefs', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ [cfg.prefKey]: P })
-      }).catch(() => {});
+      }).then(r => r.json()).catch(() => ({}));
     }
+
+    fetchServerPrefs().then(prefs => {
+      const sv = prefs && prefs[cfg.prefKey];
+      if (sv && typeof sv === 'object') {
+        const locTs = +(P._savedAt || 0);
+        const srvTs = +(sv._savedAt || 0);
+        if (!locTs || srvTs >= locTs) {
+          P = Object.assign({}, DEFAULT_PREFS, sv);
+          if (!Array.isArray(P.order) || !P.order.length) P.order = DEFAULT_PREFS.order.slice();
+          DEFAULT_PREFS.order.forEach(k => { if (!P.order.includes(k)) P.order.push(k); });
+          if (!Array.isArray(P.hidden)) P.hidden = DEFAULT_PREFS.hidden.slice();
+          if (!P.cols || typeof P.cols !== 'object') P.cols = {};
+          try { localStorage.setItem(cfg.prefKey, JSON.stringify(P)); } catch (_) {}
+          applyDynamicCss();
+          const fn = window[cfg.rerenderGlobal];
+          if (typeof fn === 'function') fn();
+          syncControls();
+        }
+      }
+    });
 
     function applyDynamicCss() {
       let st = $(cfg.styleId);
@@ -271,6 +325,18 @@
           activeTarget = pill.getAttribute('data-pcol');
           syncControls();
           applyDynamicCss();
+        }
+      });
+
+      $('ics-save-all')?.addEventListener('click', async () => {
+        const b = $('ics-save-all');
+        const orig = b ? b.textContent : '';
+        if (b) { b.disabled = true; b.textContent = '⏳ حفظ...'; }
+        await savePrefs();
+        if (b) {
+          b.disabled = false;
+          b.textContent = '✅ تم الحفظ';
+          setTimeout(() => { b.textContent = orig || '💾 حفظ'; }, 1800);
         }
       });
 

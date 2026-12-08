@@ -51,20 +51,35 @@ try {
             $res['rows'] = $rows;
             $res['mismatches'] = count(array_filter($rows, fn($r) => abs($r['diff']) > 0.0001));
             break;
+        case 'get_prefs':
+            try {
+                $prefKey = 'tenant_' . $tenant . '_stock_ledger_ui_prefs_v1';
+                $stPr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stPr->execute([$prefKey]);
+                $prRaw = $stPr->fetchColumn();
+                $res['prefs'] = $prRaw ? (json_decode($prRaw, true) ?: []) : [];
+            } catch (Throwable $e) {
+                $res['prefs'] = [];
+            }
+            break;
         case 'save_prefs':
             $raw = file_get_contents('php://input');
             $p = json_decode($raw, true);
             if (!is_array($p)) throw new Exception('invalid prefs payload');
-            $val = json_encode($p, JSON_UNESCAPED_UNICODE);
             $prefKey = 'tenant_' . $tenant . '_stock_ledger_ui_prefs_v1';
-            $stChk = $pdo->prepare("SELECT setting_key FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stChk = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
             $stChk->execute([$prefKey]);
-            if ($stChk->fetchColumn()) {
+            $exRow = $stChk->fetchColumn();
+            $existing = ($exRow !== false && $exRow !== null) ? (json_decode((string)$exRow, true) ?: []) : [];
+            $merged = array_merge($existing, $p);
+            $val = json_encode($merged, JSON_UNESCAPED_UNICODE);
+            if ($exRow !== false) {
                 $pdo->prepare("UPDATE global_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?")->execute([$val, $prefKey]);
             } else {
                 $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value, updated_at) VALUES (?, ?, NOW())")->execute([$prefKey, $val]);
             }
             $res['saved'] = true;
+            $res['prefs'] = $merged;
             break;
         case 'rebuild': case 'summary': default:
             $st = $pdo->prepare("SELECT bucket, mv_type, COUNT(*) n, ROUND(SUM(qty_base),2) base FROM stock_movements WHERE tenant_id = ? GROUP BY bucket, mv_type"); $st->execute([$tenant]);

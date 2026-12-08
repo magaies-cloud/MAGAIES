@@ -118,8 +118,8 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
     if (PHP_SAPI === 'cli' && empty($_SERVER['HTTP_AUTHORIZATION']) && empty($_SESSION['user'])) return ['authenticated' => true, 'actor' => 'cli-admin', 'role' => 'admin', 'is_admin' => true];
     if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) @session_start(['read_and_close' => true]);
 
-    $actor = $_SESSION['user']['fullName'] ?? $_SESSION['user']['username'] ?? $_SESSION['username'] ?? $_SESSION['saas_user']['username'] ?? null;
-    $role = strtolower((string)($_SESSION['user']['role'] ?? $_SESSION['role'] ?? $_SESSION['saas_user']['role'] ?? ''));
+    $actor = $_SESSION['user']['fullName'] ?? $_SESSION['user']['username'] ?? $_SESSION['full_name'] ?? $_SESSION['username'] ?? $_SESSION['saas_user']['username'] ?? (!empty($_SESSION['saas_admin_id']) ? 'saas_admin' : null);
+    $role = strtolower((string)($_SESSION['user']['role'] ?? $_SESSION['role'] ?? $_SESSION['saas_user']['role'] ?? (!empty($_SESSION['saas_admin_id']) ? 'super_admin' : '')));
 
     $tok = '';
     $authHdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
@@ -185,7 +185,7 @@ function resolveAuthenticatedErpActor(PDO $pdo, int $tenantId): array {
     }
 
     if (!$actor) return ['authenticated' => false, 'actor' => null, 'role' => '', 'is_admin' => false];
-    $isAdmin = in_array($role, ['admin', 'superadmin', 'super_admin', 'manager', 'owner', 'مدير', 'مدير نظام', 'مدير النظام', 'مدير نظام عام'], true);
+    $isAdmin = !empty($_SESSION['saas_admin_id']) || in_array($role, ['admin', 'administrator', 'superadmin', 'super_admin', 'saas_admin', 'manager', 'owner', 'مدير', 'مدير عام', 'مدير نظام', 'مدير النظام', 'مدير نظام عام'], true);
     return ['authenticated' => true, 'actor' => $actor, 'role' => $role, 'is_admin' => $isAdmin];
 }
 

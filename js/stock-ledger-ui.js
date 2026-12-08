@@ -448,7 +448,7 @@
     const f = filters();
     DRILL_STATE = { mode: mode || 'all', item: item !== undefined ? item : f.item, wh: wh !== undefined ? wh : f.wh };
     $('usl-modal-bg').classList.add('open');
-    $('usl-m-guide').innerHTML = '⏳ جارٍ تحليل الحركات وتجهيز المرشد الذكي…';
+    if ($('usl-m-guide')) $('usl-m-guide').innerHTML = '';
     $('usl-m-table').innerHTML = '';
     document.querySelectorAll('#usl-mtabs .usl-mtab').forEach(b => b.classList.toggle('on', b.dataset.m === DRILL_STATE.mode));
 
@@ -456,7 +456,7 @@
     LAST_DRILL = d.drill;
     const dr = d.drill, t = dr.totals;
     $('usl-mtitle').textContent = `${dr.title} — ${dr.item_name} (${dr.warehouse_name})`;
-    $('usl-m-guide').innerHTML = `<b>🧠 المرشد الذكي:</b> ${esc(dr.guide_text)}`;
+    if ($('usl-m-guide')) $('usl-m-guide').innerHTML = esc(dr.guide_text || '');
     $('usl-m-kpis').innerHTML = [
       ['عدد الحركات', num(t.count, 0), '#0284c7'],
       ['الوارد', num(t.in_base, 2), '#10b981'],
@@ -477,7 +477,7 @@
         return `<tr><td>${esc(m.mv_date || '—')}</td><td><b>${esc(typeName[m.mv_type] || m.mv_type)}</b></td><td><b>${esc(m.doc_no)}</b></td><td class="mut">${esc(m.parent_no || '—')}</td><td class="t">${esc(m.item_name)}</td><td>${esc(m.warehouse_name)}</td><td class="${cls(m.qty)}">${num(m.qty)} ${esc(m.unit || '')}</td><td class="${cls(m.qty_base)}">${num(m.qty_base)} ${esc(m.base_unit || '')}</td><td class="${cls(m.qty_base)}"><b>${num(c.val)} ${esc(c.unit)}</b></td><td class="${cls(m.running_base)}"><b>${num(rc.val)}</b></td><td class="inf">${money(m.calc_value)}</td><td class="t mut">${esc(m.party || '—')}</td><td class="t mut">${esc(m.notes || '')}</td></tr>`;
       }).join('') + '</tbody>'
       : '<tr><td class="mut" style="padding:24px">لا توجد حركات مسجلة لهذا التصنيف ضمن الفلاتر الحالية.</td></tr>';
-    if (autoSpeak) speakArabic(dr.guide_text, $('usl-m-speak'));
+    if (autoSpeak && $('usl-m-speak')) speakArabic(dr.guide_text, $('usl-m-speak'));
   }
 
   // ---------- Print & Excel & WhatsApp ----------
@@ -820,9 +820,9 @@
 
   $('usl-m-close').addEventListener('click', () => { stopSpeech(); $('usl-modal-bg').classList.remove('open'); });
   $('usl-modal-bg').addEventListener('click', e => { if (e.target === $('usl-modal-bg')) { stopSpeech(); $('usl-modal-bg').classList.remove('open'); } });
-  $('usl-m-speak').addEventListener('click', () => { if (LAST_DRILL) speakArabic(LAST_DRILL.guide_text, $('usl-m-speak')); });
-  $('usl-m-xls').addEventListener('click', () => exportTableCsv($('usl-m-table'), `كشف_حركة_${Date.now()}.csv`));
-  $('usl-m-print').addEventListener('click', () => printHtml($('usl-mtitle').textContent, $('usl-m-guide').innerHTML, $('usl-m-table').outerHTML));
+  $('usl-m-speak')?.addEventListener('click', () => { if (LAST_DRILL) speakArabic(LAST_DRILL.guide_text, $('usl-m-speak')); });
+  $('usl-m-xls')?.addEventListener('click', () => exportTableCsv($('usl-m-table'), `كشف_حركة_${Date.now()}.csv`));
+  $('usl-m-print')?.addEventListener('click', () => printHtml($('usl-mtitle').textContent, $('usl-m-guide') ? $('usl-m-guide').innerHTML : '', $('usl-m-table').outerHTML));
   $('usl-m-wa').addEventListener('click', () => {
     if (!LAST_DRILL) return;
     const t = LAST_DRILL.totals;

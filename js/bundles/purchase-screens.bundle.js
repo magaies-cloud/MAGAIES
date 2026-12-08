@@ -3116,7 +3116,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 🛡️ Inline Non-Blocking Delete / Clear Confirmation (Zero native confirm/alert)
         window.handleSafePurchaseDeleteOrClear = function(btn) {
-            if (window.currentViewedInvoiceNo && typeof confirmDeleteTransaction === 'function') {
+            const curNo = String(window.currentViewedInvoiceNo || (typeof currentViewedInvoiceNo !== 'undefined' ? currentViewedInvoiceNo : '') || document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || '').trim().replace(/^#/, '');
+            const isSavedExisting = !!(window.currentViewedInvoiceNo || (typeof currentViewedInvoiceNo !== 'undefined' && currentViewedInvoiceNo) || (curNo && curNo !== '---' && typeof getPurchaseInvoicesList === 'function' && (getPurchaseInvoicesList() || []).some(inv => inv && (String(inv.invoiceNo) === curNo || String(inv.id) === curNo))));
+            if (isSavedExisting && typeof confirmDeleteTransaction === 'function') {
+                if (!window.currentViewedInvoiceNo && curNo && curNo !== '---') window.currentViewedInvoiceNo = curNo;
                 confirmDeleteTransaction();
                 return;
             }

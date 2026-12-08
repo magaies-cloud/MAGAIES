@@ -48,13 +48,16 @@ $page_title = 'سجل الأصناف';
 #auto-scroll-header-pill,.auto-scroll-return-pill{display:none !important}
 .irr-wrap{padding:8px 12px 32px;font-family:'Cairo','Tajawal',sans-serif;color:var(--gl-ink);min-height:100vh}
 /* General Ledger Compact Header Launcher Card */
-.irr-hdr-card{background:var(--gl-hdr);border:1.8px solid var(--gl-brd);border-radius:12px;padding:9px 13px;margin-bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
-:root.light-theme .irr-hdr-card{box-shadow:0 4px 14px rgba(15,23,42,.07);border-color:#94a3b8}
-.irr-top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.22)}
-.irr-title{margin:0;font-size:1.12rem;font-weight:900;color:var(--gl-ink);display:flex;align-items:center;gap:7px}
-.irr-title .badge-gl{font-size:.73rem;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,.16);border:1.4px solid #eab308;color:var(--gl-gold);font-weight:900}
-.irr-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
-.irr-btn{height:33px;padding:0 10px;border-radius:8px;border:1.6px solid var(--gl-brd);background:var(--gl-card2);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:.80rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:.15s;white-space:nowrap}
+.irr-hdr-card{background:var(--gl-hdr);border:1.4px solid var(--gl-brd);border-radius:10px;padding:6px 10px;margin-bottom:6px;box-shadow:0 5px 15px rgba(0,0,0,.2)}
+:root.light-theme .irr-hdr-card{box-shadow:0 3px 10px rgba(15,23,42,.06);border-color:#94a3b8}
+.irr-top-bar{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;padding-bottom:4px;margin-bottom:5px;border-bottom:1px solid rgba(148,163,184,.18)}
+.irr-title{margin:0;font-size:.78rem;font-weight:900;color:var(--gl-ink);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.irr-top-search{flex:1 1 180px;max-width:300px;min-width:140px}
+.irr-top-search input{height:26px;width:100%;padding:1px 8px;border-radius:6px;border:1.2px solid rgba(250,204,21,.48);background:var(--gl-inp);color:var(--gl-gold);font-family:'Cairo','Tajawal',sans-serif;font-size:.69rem;font-weight:800;text-align:center;box-sizing:border-box;outline:none}
+.irr-top-search input::placeholder{text-align:center;font-size:.66rem}
+:root.light-theme .irr-top-search input{color:#9a3412;border-color:#d97706;background:#fff}
+.irr-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.irr-btn{height:25px;padding:0 8px;border-radius:6px;border:1.2px solid var(--gl-brd);background:var(--gl-card2);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:800;font-size:.66rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px;transition:.14s;white-space:nowrap}
 .irr-btn:hover{transform:translateY(-1px);border-color:#ffd700}
 .irr-btn.col{background:linear-gradient(135deg,#1e3a8a,#0f172a);border-color:#38bdf8;color:#fff}
 .irr-btn.cur{background:linear-gradient(135deg,#059669,#047857);border-color:#34d399;color:#fff}
@@ -62,34 +65,35 @@ $page_title = 'سجل الأصناف';
 .irr-btn.xls{background:linear-gradient(135deg,#0d9488,#0f766e);border-color:#5eead4;color:#fff}
 .irr-btn.wa{background:linear-gradient(135deg,#16a34a,#15803d);border-color:#86efac;color:#fff}
 .irr-btn.ai{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-color:#c4b5fd;color:#fff}
-.irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%;height:35px}
-/* Filters Grid — Strictly 2 Compact Rows */
-.irr-filters-r1{display:grid;grid-template-columns:1.35fr 1fr 1.4fr 1fr .95fr;gap:7px;align-items:end;margin-bottom:6px}
-.irr-filters-r2{display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:7px;align-items:end}
-@media(max-width:780px){.irr-filters-r1,.irr-filters-r2{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.irr-fgrp{display:flex;flex-direction:column;gap:3px;min-width:0}
-.irr-fgrp label{font-size:.78rem;font-weight:900;color:var(--gl-lbl);display:flex;align-items:center;gap:3px;white-space:nowrap}
-.irr-inp{height:35px;width:100%;padding:3px 8px;border-radius:7px;border:1.6px solid rgba(148,163,184,.42);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.86rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s}
+.irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%;height:28px;font-size:.69rem}
+/* Refined Compact Single-Row Filters (Matches Item Balances) */
+.irr-filters-r1{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px 6px;align-items:end}
+@media(max-width:960px){.irr-filters-r1{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.irr-filters-r1{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.irr-fgrp{display:flex;flex-direction:column;gap:2px;min-width:0}
+.irr-fgrp label{font-size:.66rem;font-weight:800;color:var(--gl-lbl);display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
+.irr-inp{height:28px;width:100%;padding:1px 6px;border-radius:6px;border:1.3px solid rgba(148,163,184,.42);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.70rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s;text-align:center;text-align-last:center}
+.irr-inp::placeholder{text-align:center;font-size:.68rem}
+.irr-inp option{text-align:center;font-size:.70rem;font-weight:800}
 .irr-inp:focus{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,.22)}
-#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.55);font-size:.88rem}
+#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.5);font-size:.70rem}
 :root.light-theme .irr-inp{border-color:#64748b;color:#000000;background:#ffffff}
 :root.light-theme #irr-item,:root.light-theme #irr-search{color:#9a3412;border-color:#d97706}
-/* General Ledger Compact Preset Ribbon */
-.irr-presets{margin-top:7px;padding:4px 8px;border-radius:9px;background:rgba(9,15,31,.65);border:1.2px solid rgba(56,189,248,.25);display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-:root.light-theme .irr-presets{background:#f1f5f9;border-color:#94a3b8}
-.irr-plbl{font-size:.77rem;font-weight:900;color:var(--gl-gold);margin-left:4px;white-space:nowrap}
-.irr-pbtn{height:28px;padding:0 10px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.07);color:#f8fafc;font-family:inherit;font-size:.77rem;font-weight:900;cursor:pointer;transition:.15s}
-:root.light-theme .irr-pbtn{background:#ffffff;color:#000000;border-color:#64748b}
-.irr-pbtn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#000000 !important;border-color:#fef08a !important;box-shadow:0 2px 8px rgba(234,179,8,.4)}
-/* 7 General-Ledger 3D Glass Capsules — All 7 Strictly in 1 Single Row */
-.irr-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:8px}
-@media(max-width:860px){.irr-kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
-.irr-cap{position:relative;overflow:hidden;border-radius:11px;padding:7px 8px;border:2px solid var(--cb,#38bdf8);background:var(--cbg,linear-gradient(135deg,#0f172a,#1e293b));color:#ffffff;cursor:pointer;transition:transform .16s,box-shadow .16s;box-shadow:0 5px 14px rgba(0,0,0,.26);min-width:0}
-.irr-cap:hover{transform:translateY(-2px);border-color:#fde047 !important}
-.irr-cap.active-mode{outline:2.5px solid #fde047;transform:translateY(-2px)}
-.irr-cap .cl{font-size:.72rem;font-weight:900;opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.irr-cap .cv{font-size:.98rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;display:block;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.irr-cap .cs{font-size:.66rem;font-weight:800;opacity:.88;display:block;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Ultra-Compact Preset Buttons Ribbon */
+.irr-presets{margin-top:6px;padding:3px 6px;border-radius:8px;background:rgba(9,15,31,.48);border:1px solid rgba(56,189,248,.22);display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+:root.light-theme .irr-presets{background:#f1f5f9;border-color:#cbd5e1}
+.irr-pbtn{height:23px;padding:0 9px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.06);color:#f8fafc;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;transition:.14s;display:inline-flex;align-items:center;justify-content:center}
+:root.light-theme .irr-pbtn{background:#ffffff;color:#1e293b;border-color:#cbd5e1}
+.irr-pbtn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#000000 !important;border-color:#fef08a !important;box-shadow:0 1px 6px rgba(234,179,8,.38)}
+/* 7 Refined Compact 3D Glass Capsules */
+.irr-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:8px}
+@media(max-width:860px){.irr-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
+.irr-cap{position:relative;overflow:hidden;border-radius:9px;padding:5px 7px;border:1.4px solid var(--cb,#38bdf8);background:var(--cbg,linear-gradient(135deg,#0f172a,#1e293b));color:#ffffff;cursor:pointer;transition:transform .15s,box-shadow .15s;box-shadow:0 3px 10px rgba(0,0,0,.2);min-width:0;text-align:center}
+.irr-cap:hover{transform:translateY(-1px);border-color:#fde047 !important}
+.irr-cap.active-mode{outline:2px solid #fde047;transform:translateY(-1px)}
+.irr-cap .cl{font-size:.64rem;font-weight:800;opacity:.92;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irr-cap .cv{font-size:.86rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;display:block;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irr-cap .cs{font-size:.60rem;font-weight:700;opacity:.84;display:block;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap-cost{--cb:#38bdf8;--cbg:linear-gradient(135deg,#0c4a6e,#0f172a)}
 .cap-mkt{--cb:#a78bfa;--cbg:linear-gradient(135deg,#4c1d95,#1e1b4b)}
 .cap-act{--cb:#34d399;--cbg:linear-gradient(135deg,#065f46,#064e3b)}
@@ -163,22 +167,30 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
   background:#000000 !important;color:#facc15 !important;-webkit-text-fill-color:#facc15 !important;
   font-size:1.25rem !important;font-weight:900 !important;box-shadow:inset 0 0 0 2.5px #facc15 !important;
 }
-/* Inline Live Column Studio Docked Directly Above Table Columns */
+/* Sleek Executive Inline Column Studio */
 .irr-hide{display:none !important}
-.irr-col-studio{background:rgba(15,23,42,.96);border:2px solid #38bdf8;border-radius:11px;padding:8px 10px;margin-bottom:8px;color:#f8fafc;box-shadow:0 8px 22px rgba(0,0,0,.35)}
-:root.light-theme .irr-col-studio,.irr-sheet:not(.preset-gl) .irr-col-studio{background:#f1f5f9;color:#0f172a;border-color:#0284c7}
-.ics-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
-.ics-grp{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.07);border:1.4px solid rgba(148,163,184,.35);border-radius:8px;padding:3px 7px;font-size:.78rem;font-weight:900}
-:root.light-theme .ics-grp,.irr-sheet:not(.preset-gl) .ics-grp{background:#ffffff;border-color:#94a3b8;color:#0f172a}
-.ics-grp select,.ics-grp input[type="text"]{height:27px;border-radius:6px;border:1.4px solid #64748b;background:#090f1f;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;padding:0 6px}
-:root.light-theme .ics-grp select,.irr-sheet:not(.preset-gl) .ics-grp select,:root.light-theme .ics-grp input[type="text"],.irr-sheet:not(.preset-gl) .ics-grp input[type="text"]{background:#fff;color:#000}
-.ics-mini{height:26px;min-width:26px;padding:0 7px;border-radius:6px;border:1.4px solid #38bdf8;background:#1e3a8a;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;cursor:pointer}
-.ics-mini:disabled{opacity:.4;cursor:not-allowed}
-.ics-pills{display:flex;gap:5px;flex-wrap:wrap}
-.ics-pill{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;border:1.5px solid #64748b;background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:.75rem;font-weight:900;cursor:pointer;opacity:.55}
-.ics-pill.on{opacity:1;border-color:#10b981}
-.ics-pill.sel{background:#eab308 !important;color:#000 !important;border-color:#fef08a !important;opacity:1}
-.ics-chk{display:inline-block;padding:0 3px;font-weight:900}
+.irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,18,34,.98));border:1px solid rgba(56,189,248,.35);border-radius:10px;padding:8px 10px;margin-bottom:9px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+:root.light-theme .irr-col-studio,.irr-sheet:not(.preset-gl) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.08)}
+.ics-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(148,163,184,.2);flex-wrap:wrap}
+.ics-head-title{font-size:.70rem;font-weight:900;color:#38bdf8;display:inline-flex;align-items:center;gap:4px}
+:root.light-theme .ics-head-title,.irr-sheet:not(.preset-gl) .ics-head-title{color:#0369a1}
+.ics-head-acts{display:inline-flex;align-items:center;gap:4px}
+.ics-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,max-content));gap:5px;align-items:center;margin-bottom:7px}
+.ics-grp{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.22);border-radius:7px;padding:2px 7px;font-size:.66rem;font-weight:800;height:27px;box-sizing:border-box;white-space:nowrap}
+:root.light-theme .ics-grp,.irr-sheet:not(.preset-gl) .ics-grp{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
+.ics-grp>span:first-child{opacity:.78;font-size:.64rem}
+.ics-grp select,.ics-grp input[type="text"]{height:20px;border-radius:5px;border:1px solid rgba(100,116,139,.4);background:#0b1324;color:#f8fafc;font-family:inherit;font-size:.66rem;font-weight:800;padding:0 5px;text-align:center;text-align-last:center;outline:none}
+:root.light-theme .ics-grp select,.irr-sheet:not(.preset-gl) .ics-grp select,:root.light-theme .ics-grp input[type="text"],.irr-sheet:not(.preset-gl) .ics-grp input[type="text"]{background:#ffffff;color:#0f172a;border-color:#cbd5e1}
+.ics-mini{height:21px;min-width:21px;padding:0 6px;border-radius:5px;border:1px solid rgba(56,189,248,.45);background:#1e3a8a;color:#fff;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.14s}
+.ics-mini:hover{filter:brightness(1.12)}
+.irr-sheet:not(.preset-gl) .ics-mini{background:#0284c7;border-color:#0369a1}
+.ics-mini:disabled{opacity:.35;cursor:not-allowed}
+.ics-pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:4px;padding-top:6px;border-top:1px dashed rgba(148,163,184,.25)}
+.ics-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:23px;padding:0 7px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:.65rem;font-weight:800;cursor:pointer;opacity:.52;transition:.14s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ics-pill:hover{opacity:.92}
+.ics-pill.on{opacity:1;border-color:#10b981;background:rgba(16,185,129,.12)}
+.ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1}
+.ics-chk{display:inline-block;font-weight:900;font-size:.64rem}
 table.irr-tbl th{cursor:pointer}
 @media print{
   body *{visibility:hidden}
@@ -192,14 +204,15 @@ table.irr-tbl th{cursor:pointer}
 <?php include 'includes/header.php'; ?>
 <div class="irr-wrap">
 
-  <!-- General Ledger Style Top Filter Launcher -->
+  <!-- Compact Top Filter Launcher -->
   <div class="irr-hdr-card no-print">
     <div class="irr-top-bar">
-      <h1 class="irr-title">📑 سجل الأصناف <span class="badge-gl">كشف حركة وأرصدة الأصناف الموثّق</span></h1>
+      <h1 class="irr-title">📑 سجل الأصناف</h1>
+      <div class="irr-top-search">
+        <input type="search" id="irr-search" placeholder="🔎 بحث بالصنف، الفاتورة، الإذن…">
+      </div>
       <div class="irr-actions">
         <button type="button" class="irr-btn cur" id="irr-btn-cur">💱 جنيه ⇄ $</button>
-        <button type="button" class="irr-btn ai" id="irr-btn-speak">🔊 شرح صوتي</button>
-        <button type="button" class="irr-btn" id="irr-btn-clear-aud" title="مسح تظليل المراجعة">🧹 مسح التظليل</button>
         <button type="button" class="irr-btn" id="irr-btn-reload">🔄 تحديث</button>
         <button type="button" class="irr-btn prt" id="irr-btn-print">🖨️ طباعة</button>
         <button type="button" class="irr-btn xls" id="irr-btn-xls">📊 Excel</button>
@@ -209,12 +222,8 @@ table.irr-tbl th{cursor:pointer}
 
     <div class="irr-filters-r1">
       <div class="irr-fgrp">
-        <label for="irr-search">🔎 بحث شامل</label>
-        <input type="search" class="irr-inp" id="irr-search" placeholder="ابحث بالصنف، الفاتورة، الإذن، الطرف…">
-      </div>
-      <div class="irr-fgrp">
-        <label for="irr-cat">📂 الفئات والتصنيفات</label>
-        <select class="irr-inp" id="irr-cat"><option value="">كل الفئات والتصنيفات</option></select>
+        <label for="irr-cat">📂 الفئات</label>
+        <select class="irr-inp" id="irr-cat"><option value="">كل الفئات</option></select>
       </div>
       <div class="irr-fgrp">
         <label for="irr-item">📦 الصنف</label>
@@ -228,26 +237,24 @@ table.irr-tbl th{cursor:pointer}
         <label for="irr-unit">⚖️ الوحدات</label>
         <select class="irr-inp" id="irr-unit"><option value="__base">الوحدة الأساسية</option></select>
       </div>
-    </div>
-    <div class="irr-filters-r2">
       <div class="irr-fgrp">
-        <label for="irr-mode">📌 نوع الحركة / الرصيد</label>
+        <label for="irr-mode">📌 الحركة</label>
         <select class="irr-inp" id="irr-mode">
-          <option value="all">🌐 كل الحركات</option>
-          <option value="actual">📦 الرصيد الفعلي (وارد وصادر)</option>
-          <option value="available">✅ المتاح (الفعلي − المحجوز)</option>
-          <option value="reserved">🔒 المحجوز (قيد التسليم)</option>
-          <option value="pending_in">🚚 قيد الاستلام (مشتريات)</option>
-          <option value="in">⬇️ الوارد فقط</option>
-          <option value="out">⬆️ الصادر / المنصرف فقط</option>
+          <option value="all">كل الحركات</option>
+          <option value="actual">الرصيد الفعلي</option>
+          <option value="available">المتاح</option>
+          <option value="reserved">المحجوز</option>
+          <option value="pending_in">قيد الاستلام</option>
+          <option value="in">الوارد فقط</option>
+          <option value="out">الصادر فقط</option>
         </select>
       </div>
       <div class="irr-fgrp">
-        <label for="irr-from">📅 من تاريخ</label>
+        <label for="irr-from">📅 من</label>
         <input type="date" class="irr-inp" id="irr-from">
       </div>
       <div class="irr-fgrp">
-        <label for="irr-to">📅 إلى تاريخ</label>
+        <label for="irr-to">📅 إلى</label>
         <input type="date" class="irr-inp" id="irr-to">
       </div>
       <div class="irr-fgrp">
@@ -257,43 +264,45 @@ table.irr-tbl th{cursor:pointer}
     </div>
 
     <div class="irr-presets">
-      <span class="irr-plbl">🎨 نمط العرض والطباعة (نفس الأستاذ العام):</span>
-      <button type="button" class="irr-pbtn active" data-preset="preset-gl">أستاذ عام ملكي داكن</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-navy">ورقي أزرق كلاسيكي</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-gold">ورقي ذهبي فاخر</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-emerald">ورقي زمردي</button>
-      <button type="button" class="irr-pbtn" data-preset="preset-bw">ورقي أبيض وأسود عريض</button>
+      <button type="button" class="irr-pbtn active" data-preset="preset-gl">افتراضي 1</button>
+      <button type="button" class="irr-pbtn" data-preset="preset-navy">افتراضي 2</button>
+      <button type="button" class="irr-pbtn" data-preset="preset-gold">افتراضي 3</button>
+      <button type="button" class="irr-pbtn" data-preset="preset-emerald">افتراضي 4</button>
+      <button type="button" class="irr-pbtn" data-preset="preset-bw">افتراضي 5</button>
     </div>
   </div>
 
   <!-- 7 Bold General-Ledger 3D Glass Capsules -->
   <div class="irr-kpis no-print" id="irr-kpis"></div>
 
-  <!-- Smart Guide Strip -->
-  <div class="irr-guide no-print" id="irr-guide">⏳ جارٍ تحميل سجل الأصناف وحركات المخازن…</div>
-
   <!-- Direct Ledger Table with Docked Column Properties Bar Right Above Columns -->
   <div class="irr-sheet preset-gl" id="irr-sheet">
     <div class="irr-sheet-hdr">
       <div class="irr-sheet-meta" id="irr-meta-right">المخزن: كل المخازن | الفئة: كل الفئات</div>
-      <div class="irr-sheet-title"><h2 id="irr-sheet-h2">📑 سجل الأصناف — كشف الحركة والأرصدة الموثّق</h2></div>
+      <div class="irr-sheet-title"><h2 id="irr-sheet-h2">📑 سجل الأصناف</h2></div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="irr-sheet-meta" id="irr-meta-left">التاريخ: <?php echo date('Y-m-d'); ?></span>
-        <button type="button" class="irr-btn col no-print" id="irr-btn-cols" title="تنسيق حجم الخط وعرض وألوان وترتيب الأعمدة مباشرة فوق الجدول">⚙️ خصائص الأعمدة</button>
+        <button type="button" class="irr-btn col no-print" id="irr-btn-cols" title="التحكم في الأعمدة">⚙️ خصائص الأعمدة</button>
       </div>
     </div>
 
     <div class="irr-col-studio irr-hide no-print" id="irr-col-studio">
+      <div class="ics-head">
+        <span class="ics-head-title">⚙️ تخصيص الأعمدة</span>
+        <div class="ics-head-acts">
+          <button type="button" class="ics-mini" id="ics-save-all" style="background:#059669;border-color:#34d399;height:23px;padding:0 10px">💾 حفظ نهائي</button>
+          <button type="button" class="ics-mini" id="ics-reset-all" style="background:#9f1239;border-color:#fb7185;height:23px;padding:0 8px">↺ افتراضي</button>
+          <button type="button" class="ics-mini" id="ics-close" style="background:#475569;border-color:#94a3b8;height:23px;padding:0 8px">✖</button>
+        </div>
+      </div>
       <div class="ics-row">
-        <div class="ics-grp"><span>العمود:</span><select id="ics-target"></select></div>
-        <div class="ics-grp"><span>حجم الخط:</span><button type="button" class="ics-mini" id="ics-font-dec">−</button><span id="ics-font-val">15px</span><button type="button" class="ics-mini" id="ics-font-inc">+</button></div>
-        <div class="ics-grp"><span>عرض العمود:</span><button type="button" class="ics-mini" id="ics-w-dec">−</button><input type="range" id="ics-width-rng" min="45" max="420" value="110" style="width:78px"><span id="ics-width-val">تلقائي</span><button type="button" class="ics-mini" id="ics-w-inc">+</button><button type="button" class="ics-mini" id="ics-w-auto">تلقائي</button></div>
-        <div class="ics-grp"><span>حجم الصف:</span><select id="ics-row-pad"><option value="5">مضغوط</option><option value="8" selected>متوسط</option><option value="12">واسع</option></select></div>
-        <div class="ics-grp"><span>السماكة:</span><select id="ics-weight"><option value="">افتراضي (900)</option><option value="900">عريض جداً</option><option value="700">متوسط</option><option value="500">خفيف</option></select></div>
-        <div class="ics-grp"><span>الترتيب:</span><button type="button" class="ics-mini" id="ics-move-r" title="تحريك يمين">▶</button><button type="button" class="ics-mini" id="ics-move-l" title="تحريك يسار">◀</button></div>
-        <div class="ics-grp"><span>لون النص:</span><input type="color" id="ics-color" value="#ffffff" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:62px"><span>خلفية:</span><input type="color" id="ics-bg" value="#0f172a" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><button type="button" class="ics-mini" id="ics-clr-reset">مسح اللون</button></div>
-        <button type="button" class="ics-mini" id="ics-reset-all" style="background:#9f1239;border-color:#fb7185">↺ افتراضي</button>
-        <button type="button" class="ics-mini" id="ics-close" style="background:#334155">✖ إخفاء الشريط</button>
+        <div class="ics-grp"><span>العمود</span><select id="ics-target"></select></div>
+        <div class="ics-grp"><span>الخط</span><button type="button" class="ics-mini" id="ics-font-dec">−</button><span id="ics-font-val">15px</span><button type="button" class="ics-mini" id="ics-font-inc">+</button></div>
+        <div class="ics-grp"><span>العرض</span><button type="button" class="ics-mini" id="ics-w-dec">−</button><input type="range" id="ics-width-rng" min="45" max="420" value="110" style="width:56px;height:13px"><span id="ics-width-val">تلقائي</span><button type="button" class="ics-mini" id="ics-w-inc">+</button><button type="button" class="ics-mini" id="ics-w-auto">تلقائي</button></div>
+        <div class="ics-grp"><span>الصف</span><select id="ics-row-pad"><option value="5">مضغوط</option><option value="8" selected>متوسط</option><option value="12">واسع</option></select></div>
+        <div class="ics-grp"><span>السماكة</span><select id="ics-weight"><option value="">افتراضي</option><option value="900">عريض</option><option value="700">متوسط</option><option value="500">خفيف</option></select></div>
+        <div class="ics-grp"><span>ترتيب</span><button type="button" class="ics-mini" id="ics-move-r" title="يمين">▶</button><button type="button" class="ics-mini" id="ics-move-l" title="يسار">◀</button></div>
+        <div class="ics-grp"><span>لون</span><input type="color" id="ics-color" value="#ffffff" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:48px"><span>خلفية</span><input type="color" id="ics-bg" value="#0f172a" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><button type="button" class="ics-mini" id="ics-clr-reset">مسح</button></div>
       </div>
       <div class="ics-pills" id="ics-pills"></div>
     </div>
@@ -335,18 +344,24 @@ table.irr-tbl th{cursor:pointer}
     return num(v, CUR === 'USD' ? 2 : 0) + (CUR === 'USD' ? ' $' : ' ج.س');
   };
 
-  // Paper / GL Preset Switcher
+  // Paper / GL Preset Switcher (Persisted Permanently in MySQL + localStorage)
   const sheet = $('irr-sheet');
   const pBtns = document.querySelectorAll('[data-preset]');
-  function applyPreset(p) {
+  function applyPreset(p, persist) {
     ['preset-gl', 'preset-navy', 'preset-gold', 'preset-emerald', 'preset-bw'].forEach(c => sheet.classList.remove(c));
     sheet.classList.add(p);
     pBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-preset') === p));
     try { localStorage.setItem('irr_preset_v1', p); } catch (e) {}
+    if (persist !== false && typeof window.persistReportPreset === 'function') {
+      window.persistReportPreset('irr_preset_v1', p);
+    }
   }
   const defPreset = localStorage.getItem('irr_preset_v1') || (document.documentElement.classList.contains('light-theme') ? 'preset-navy' : 'preset-gl');
-  applyPreset(defPreset);
-  pBtns.forEach(b => b.addEventListener('click', () => applyPreset(b.getAttribute('data-preset'))));
+  applyPreset(defPreset, false);
+  pBtns.forEach(b => b.addEventListener('click', () => applyPreset(b.getAttribute('data-preset'), true)));
+  document.addEventListener('DOMContentLoaded', () => {
+    if (typeof window.hydrateReportPreset === 'function') window.hydrateReportPreset('irr_preset_v1', applyPreset);
+  });
 
   async function callApi(action, params) {
     const qs = new URLSearchParams(Object.assign({ action }, params || {}));
@@ -451,7 +466,7 @@ table.irr-tbl th{cursor:pointer}
     const uSample = resolveUnitForItem(itemSel || (ITEMS[0] && ITEMS[0].id));
 
     renderKpis(LAST_BAL_TOT, dr, uSample);
-    $('irr-guide').innerHTML = `<span>🧠 ${esc(dr.guide_text || '')}</span>`;
+    if ($('irr-guide')) $('irr-guide').innerHTML = `<span>🧠 ${esc(dr.guide_text || '')}</span>`;
 
     const whTxt = $('irr-wh').selectedIndex > 0 ? $('irr-wh').options[$('irr-wh').selectedIndex].text : 'كل المخازن';
     const catTxt = $('irr-cat').selectedIndex > 0 ? $('irr-cat').options[$('irr-cat').selectedIndex].text : 'كل الفئات';
@@ -553,8 +568,8 @@ table.irr-tbl th{cursor:pointer}
         ITEMS = s.items || [];
         ITEM_MAP = {}; ITEMS.forEach(i => ITEM_MAP[String(i.id)] = i);
         CATS = s.categories || [];
-        $('irr-cat').innerHTML = `<option value="">📂 كل الفئات والتصنيفات (${CATS.length})</option>` + CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-        $('irr-wh').innerHTML = `<option value="">🏭 كل المخازن</option>` + Object.entries(WH).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('') + '<option value="UNKNOWN">مخزن غير محدد</option>';
+        $('irr-cat').innerHTML = `<option value="">كل الفئات (${CATS.length})</option>` + CATS.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        $('irr-wh').innerHTML = `<option value="">كل المخازن</option>` + Object.entries(WH).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('') + '<option value="UNKNOWN">مخزن غير محدد</option>';
         populateItemsDropdown(false);
         const urlQ = new URLSearchParams(location.search);
         if (urlQ.get('item') && ITEM_MAP[urlQ.get('item')]) { $('irr-item').value = urlQ.get('item'); populateUnitsDropdown(); }
@@ -579,7 +594,7 @@ table.irr-tbl th{cursor:pointer}
       LAST_BAL_TOT = balRes.totals || null;
       renderTable();
     } catch (e) {
-      $('irr-guide').textContent = '⚠️ تعذر تحميل السجل: ' + e.message;
+      if ($('irr-guide')) $('irr-guide').textContent = '⚠️ تعذر تحميل السجل: ' + e.message;
     }
   }
 
@@ -595,7 +610,7 @@ table.irr-tbl th{cursor:pointer}
     }
   });
 
-  $('irr-btn-clear-aud').addEventListener('click', () => {
+  $('irr-btn-clear-aud')?.addEventListener('click', () => {
     AUD_MARKS.clear();
     try { localStorage.removeItem('irr_aud_marks_v1'); } catch (e) {}
     document.querySelectorAll('td.irr-aud-on').forEach(el => el.classList.remove('irr-aud-on'));
@@ -629,12 +644,12 @@ table.irr-tbl th{cursor:pointer}
     a.click();
   });
 
-  $('irr-btn-wa').addEventListener('click', () => {
-    const txt = `📑 *${$('irr-sheet-h2').textContent}*\n${$('irr-meta-right').textContent}\n${$('irr-meta-left').textContent}\n${$('irr-guide').innerText}`;
+  $('irr-btn-wa')?.addEventListener('click', () => {
+    const txt = `📑 *${$('irr-sheet-h2').textContent}*\n${$('irr-meta-right').textContent}\n${$('irr-meta-left').textContent}`;
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   });
 
-  $('irr-btn-speak').addEventListener('click', () => {
+  $('irr-btn-speak')?.addEventListener('click', () => {
     if (!window.speechSynthesis || !LAST_DRILL) return;
     if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
     const u = new SpeechSynthesisUtterance(LAST_DRILL.guide_text || '');
