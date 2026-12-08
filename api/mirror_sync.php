@@ -1653,14 +1653,28 @@ try {
                 if ($existingId) {
                     $pdo->prepare("DELETE FROM sales_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
                 }
-                // Permanently clean up any auto-generated self-voucher & stock/GL rows for this deleted invoice
                 try {
-                    $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromSales') = true")->execute([$tenantId, $invNo]);
-                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromSales') = true")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
                     $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $invNo]);
                     $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invNo, $invNo]);
                 } catch (Throwable $eDelClean) {}
             } elseif ($existingId) {
+                $newPaidS = (float)($data['paidAmount'] ?? $data['downPayment'] ?? 0) + (float)($data['cashAmount'] ?? 0);
+                $hasBtS = !empty($data['bankTransfers']) && is_array($data['bankTransfers']) && array_sum(array_map(static fn($b) => (float)($b['amount'] ?? 0), $data['bankTransfers'])) > 0.001;
+                $hasChS = !empty($data['cheques']) && is_array($data['cheques']) && array_sum(array_map(static fn($c) => (float)($c['amount'] ?? 0), $data['cheques'])) > 0.001;
+                if ($newPaidS <= 0.001 && !$hasBtS && !$hasChS) {
+                    $oldLvS = trim((string)($oldData['linkedFinancialVoucherNo'] ?? ''));
+                    try {
+                        $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? OR (? <> '' AND frontend_id = ?))")->execute([$tenantId, $invNo, $oldLvS, $oldLvS]);
+                        $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? OR (? <> '' AND frontend_id = ?))")->execute([$tenantId, $invNo, $oldLvS, $oldLvS]);
+                        $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
+                    } catch (Throwable $eZeroS) {}
+                    $data['linkedFinancialVoucherNo'] = '';
+                    $data['paidAmount'] = 0; $data['cashAmount'] = 0; $data['bankTransfers'] = []; $data['cheques'] = [];
+                    $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+                }
                 $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
                 $stmtUp->execute([$invNo, $jsonRecord, $existingId]);
             } else {
@@ -1856,13 +1870,28 @@ try {
                 if ($existingId) {
                     $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
                 }
-                // Permanently clean up any auto-generated self-voucher & stock/GL rows for this deleted invoice
                 try {
-                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromPurchase') = true")->execute([$tenantId, $purNo]);
+                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
+                    $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
+                    $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
                     $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $purNo]);
                     $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $purNo, $purNo]);
                 } catch (Throwable $eDelClean) {}
             } elseif ($existingId) {
+                $newPaidP = (float)($data['paidAmount'] ?? $data['downPayment'] ?? 0) + (float)($data['cashAmount'] ?? 0);
+                $hasBtP = !empty($data['bankTransfers']) && is_array($data['bankTransfers']) && array_sum(array_map(static fn($b) => (float)($b['amount'] ?? 0), $data['bankTransfers'])) > 0.001;
+                $hasChP = !empty($data['cheques']) && is_array($data['cheques']) && array_sum(array_map(static fn($c) => (float)($c['amount'] ?? 0), $data['cheques'])) > 0.001;
+                if ($newPaidP <= 0.001 && !$hasBtP && !$hasChP) {
+                    $oldLvP = trim((string)($oldData['linkedFinancialVoucherNo'] ?? ''));
+                    try {
+                        $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? OR (? <> '' AND frontend_id = ?))")->execute([$tenantId, $purNo, $oldLvP, $oldLvP]);
+                        $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? OR (? <> '' AND frontend_id = ?))")->execute([$tenantId, $purNo, $oldLvP, $oldLvP]);
+                        $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
+                    } catch (Throwable $eZeroP) {}
+                    $data['linkedFinancialVoucherNo'] = '';
+                    $data['paidAmount'] = 0; $data['cashAmount'] = 0; $data['bankTransfers'] = []; $data['cheques'] = [];
+                    $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+                }
                 $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
                 $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
             } else {
@@ -1976,8 +2005,9 @@ try {
                 echo json_encode(['success' => false, 'error' => 'بيانات إذن التسليم فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
+            $isVoided = !empty($data['voided']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? '')));
-            if ($idemKey !== '') {
+            if ($idemKey !== '' && !$isVoided) {
                 try {
                     $stIdD = $pdo->prepare("SELECT data FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
                     $stIdD->execute([$tenantId, $idemKey]);
@@ -1992,38 +2022,39 @@ try {
 
             $delSeq = getDeliverySequence($pdo, $tenantId);
             $delNo = trim($data['deliveryNo'] ?? ($data['id'] ?? ''));
-            if (empty($delNo) || $delNo === 'new' || strpos($delNo, 'أوفلاين') !== false || strpos($delNo, 'OFF-') !== false) {
+            if (!$isVoided && (empty($delNo) || $delNo === 'new' || strpos($delNo, 'أوفلاين') !== false || strpos($delNo, 'OFF-') !== false)) {
                 $delNo = $delSeq['nextDeliveryNo'];
             }
             $data['deliveryNo'] = $delNo;
             $data['id'] = $delNo;
-            $isVoided = !empty($data['voided']);
             $data['date'] = $data['date'] ?? date('Y-m-d');
             $data['status'] = $isVoided ? 'voided' : 'delivered';
             $data['deleted'] = $isVoided ? 1 : 0;
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+            $relatedInvNo = trim($data['invoiceNo'] ?? ($data['relatedInvoice'] ?? ''));
 
             try {
-                // Upsert by note number: never duplicate the same delivery note; voided notes are soft-deleted.
-                // NOTE: frontend_id / is_deleted are GENERATED columns (from data.id / data.deleted) — only `data` is written.
-                $stmtFind = $pdo->prepare("SELECT id, data FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
-                $stmtFind->execute([$tenantId, $delNo]);
-                $existDelRow = $stmtFind->fetch(PDO::FETCH_ASSOC) ?: null;
-                $existingDelId = $existDelRow ? $existDelRow['id'] : false;
-                if ($existingDelId) {
-                    __msGovGate($pdo, (int)$tenantId, 'delivery_notes', json_decode((string)$existDelRow['data'], true) ?: null, $data, (string)$delNo);
-                    if ($isVoided) {
-                        $pdo->prepare("UPDATE delivery_notes SET data = JSON_SET(data, '$.deleted', 1, '$.status', 'voided'), updated_at = NOW() WHERE id = ?")->execute([$existingDelId]);
-                    } else {
-                        $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
+                if ($isVoided) {
+                    if (!empty($data['voidAllForInvoice']) && $relatedInvNo !== '') {
+                        $pdo->prepare("DELETE FROM delivery_notes WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)")->execute([$tenantId, $relatedInvNo, $relatedInvNo]);
+                    } elseif ($delNo !== '') {
+                        $pdo->prepare("DELETE FROM delivery_notes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveryNo')) = ?)")->execute([$tenantId, $delNo, $delNo]);
                     }
-                } elseif (!$isVoided) {
-                    $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
+                } else {
+                    $stmtFind = $pdo->prepare("SELECT id, data FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+                    $stmtFind->execute([$tenantId, $delNo]);
+                    $existDelRow = $stmtFind->fetch(PDO::FETCH_ASSOC) ?: null;
+                    $existingDelId = $existDelRow ? $existDelRow['id'] : false;
+                    if ($existingDelId) {
+                        __msGovGate($pdo, (int)$tenantId, 'delivery_notes', json_decode((string)$existDelRow['data'], true) ?: null, $data, (string)$delNo);
+                        $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
+                    } else {
+                        $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
+                    }
                 }
             } catch (Throwable $e) {}
 
             // Update associated sales invoice if provided
-            $relatedInvNo = trim($data['invoiceNo'] ?? ($data['relatedInvoice'] ?? ''));
             if (!empty($relatedInvNo)) {
                 try {
                     $stmtInv = $pdo->prepare("SELECT id, data FROM sales_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)");
@@ -2033,10 +2064,10 @@ try {
                         $invD = json_decode($row['data'], true) ?: [];
                         $isPartialDel = !empty($data['isPartialDelivery']);
                         if (!empty($data['updatedInvoiceItems']) && is_array($data['updatedInvoiceItems'])) {
-                            $invOrig = $invD;
                             $invD['items'] = $data['updatedInvoiceItems'];
-                            $gInv = erpGovernDocWrite($pdo, (int)$tenantId, 'sales_invoices', $invOrig, $invD, (string)$relatedInvNo);
-                            if (empty($gInv['ok'])) { $invD['items'] = $invOrig['items'] ?? []; $governanceBlockedNote = $gInv['reason']; }
+                        } elseif ($isVoided && !empty($invD['items']) && is_array($invD['items'])) {
+                            foreach ($invD['items'] as &$itL) { $itL['deliveredQty'] = 0; }
+                            unset($itL);
                         }
                         if ($isVoided) {
                             $stillDelivered = array_sum(array_map(fn($l) => (float)($l['deliveredQty'] ?? 0), $invD['items'] ?? [])) > 0.0001;
@@ -2211,10 +2242,14 @@ try {
                 exit;
             }
 
+            $isPureDeleteV = !empty($data['deleted']) || !empty($data['isDeleted']);
+            $isEdit = !empty($data['isEdit']) || $isPureDeleteV;
+            $isReceiptV = (strtolower(trim((string)($data['type'] ?? $data['voucherType'] ?? ''))) === 'receipt') || (stripos(trim((string)($data['voucherNo'] ?? $data['id'] ?? '')), 'R') === 0);
+            $vTable = $isReceiptV ? 'single_receipts' : 'single_payments';
             $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
-            if ($idemKey !== '') {
+            if ($idemKey !== '' && !$isEdit) {
                 try {
-                    $stmtIdem = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
+                    $stmtIdem = $pdo->prepare("SELECT data FROM `{$vTable}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
                     $stmtIdem->execute([$tenantId, $idemKey]);
                     $rowIdem = $stmtIdem->fetch(PDO::FETCH_ASSOC);
                     if ($rowIdem) {
@@ -2238,47 +2273,82 @@ try {
 
             $finSeq = getFinanceSequence($pdo, $tenantId);
             $vNo = trim($data['voucherNo'] ?? ($data['id'] ?? ''));
-            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
             $isOffline = (strpos($vNo, 'أوفلاين') !== false || strpos($vNo, 'OFF-') !== false || strpos($vNo, 'offline') !== false);
-            if ($isOffline) {
+            if ($isOffline && !$isPureDeleteV) {
                 $originalOfflineId = $vNo;
                 $data['offline_id'] = $vNo;
                 $vNo = $finSeq['nextVoucherNo'];
-            } elseif (empty($vNo) || $vNo === 'new' || strpos($vNo, 'undefined') !== false || preg_match('/^E\d{10,}$/i', $vNo)) {
+            } elseif (!$isPureDeleteV && (empty($vNo) || $vNo === 'new' || strpos($vNo, 'undefined') !== false || preg_match('/^E\d{10,}$/i', $vNo))) {
                 $vNo = $finSeq['nextVoucherNo'];
             }
 
-            $stmtCheck = $pdo->prepare("SELECT id, data FROM single_payments WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-            $stmtCheck->execute([$tenantId, $vNo, $vNo]);
-            $existingRow = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+            $existingRow = null;
+            $foundTable = $vTable;
+            foreach ([$vTable, ($vTable === 'single_receipts' ? 'single_payments' : 'single_receipts')] as $tbTry) {
+                try {
+                    $stmtCheck = $pdo->prepare("SELECT id, data FROM `{$tbTry}` WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                    $stmtCheck->execute([$tenantId, $vNo, $vNo, $vNo]);
+                    $rTry = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+                    if ($rTry) { $existingRow = $rTry; $foundTable = $tbTry; break; }
+                } catch (Throwable $eTb) {}
+            }
             $existingId = $existingRow ? $existingRow['id'] : false;
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
 
             if ($existingId && !$isEdit) {
-                $vNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, 'payment', (int)($finSeq['maxSeq'] ?? 0)) : $finSeq['nextVoucherNo'];
+                $vNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, $isReceiptV ? 'receipt' : 'payment', (int)($finSeq['maxSeq'] ?? 0)) : $finSeq['nextVoucherNo'];
                 $existingId = false;
                 $oldData = null;
             }
-            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'payment', (string)$vNo);
+            if (!$isPureDeleteV && function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, $isReceiptV ? 'receipt' : 'payment', (string)$vNo);
 
             $data['voucherNo'] = $vNo;
             $data['id'] = $vNo;
-            if ($idemKey !== '') $data['idempotencyKey'] = $idemKey;
+            if ($idemKey !== '' && !$isPureDeleteV) $data['idempotencyKey'] = $idemKey;
             $data['updatedAt'] = date('Y-m-d H:i:s');
             if (empty($data['date'])) $data['date'] = date('Y-m-d');
             $data = normalizeVoucherRecord($data, $vNo);
             $data['isOffline'] = false;
             $data['synced'] = true;
-            if ($existingId) __msGovGate($pdo, (int)$tenantId, 'single_payments', $oldData, $data, (string)$vNo);
-            applyInvoiceEffectsInDB($pdo, $tenantId, 'finance', $data, $oldData);
+            if ($existingId) __msGovGate($pdo, (int)$tenantId, $foundTable, $oldData, $data, (string)$vNo);
+            if ($existingId || !$isPureDeleteV) applyInvoiceEffectsInDB($pdo, $tenantId, 'finance', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
-            if ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE single_payments SET data = ?, updated_at = NOW() WHERE id = ?");
+            if ($isPureDeleteV) {
+                foreach (['single_payments', 'single_receipts', 'payments', 'receipts'] as $tbDel) {
+                    try {
+                        $pdo->prepare("DELETE FROM `{$tbDel}` WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")->execute([$tenantId, $vNo, $vNo, $vNo]);
+                    } catch (Throwable $eVd) {}
+                }
+                try {
+                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $vNo, $vNo]);
+                } catch (Throwable $eGlV) {}
+                // Also unlink self-payment fields on parent invoice if this voucher was linked via refInvoice
+                $refInvLinked = trim((string)($oldData['refInvoice'] ?? $data['refInvoice'] ?? ''));
+                if ($refInvLinked !== '') {
+                    foreach (['sales_invoices', 'purchase_invoices'] as $invTb) {
+                        try {
+                            $stPI = $pdo->prepare("SELECT id, data FROM `{$invTb}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?) LIMIT 1");
+                            $stPI->execute([$tenantId, $refInvLinked, $refInvLinked]);
+                            if ($rPI = $stPI->fetch(PDO::FETCH_ASSOC)) {
+                                $piD = json_decode((string)$rPI['data'], true) ?: [];
+                                if (!empty($oldData['autoFromSales']) || !empty($oldData['autoFromPurchase']) || !empty($data['autoFromSales']) || !empty($data['autoFromPurchase']) || trim((string)($piD['linkedFinancialVoucherNo'] ?? '')) === $vNo) {
+                                    $piD['paidAmount'] = 0; $piD['downPayment'] = 0; $piD['cashAmount'] = 0;
+                                    $piD['bankTransfers'] = []; $piD['cheques'] = []; $piD['linkedFinancialVoucherNo'] = '';
+                                    $piD['remaining'] = (float)($piD['grandTotal'] ?? $piD['total'] ?? 0);
+                                    $pdo->prepare("UPDATE `{$invTb}` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($piD, JSON_UNESCAPED_UNICODE), $rPI['id']]);
+                                    $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $refInvLinked]);
+                                }
+                            }
+                        } catch (Throwable $eUnl) {}
+                    }
+                }
+            } elseif ($existingId) {
+                $stmtUp = $pdo->prepare("UPDATE `{$foundTable}` SET data = ?, updated_at = NOW() WHERE id = ?");
                 $stmtUp->execute([$jsonRecord, $existingId]);
             } else {
-                $stmtIns = $pdo->prepare("INSERT INTO single_payments (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
+                $stmtIns = $pdo->prepare("INSERT INTO `{$vTable}` (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $jsonRecord]);
             }
 

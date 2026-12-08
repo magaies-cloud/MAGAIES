@@ -2669,8 +2669,13 @@ function undoSlTransaction(skipConfirm = false) {
         inv.deliveryStatus = 'pending';
         inv.status = 'pending_delivery';
         if (Array.isArray(inv.rows)) inv.rows = inv.items;
-        allSales[idx] = inv;
-        localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+        const getTKS = window.getTenantKey || ((k) => k);
+        Array.from(new Set(['erp_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1')])).forEach(sk => {
+            try {
+                let arr = JSON.parse(localStorage.getItem(sk) || '[]');
+                if (Array.isArray(arr)) { const i2 = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo); if (i2 !== -1) { arr[i2] = inv; localStorage.setItem(sk, JSON.stringify(arr)); } }
+            } catch (_) {}
+        });
         localStorage.setItem('erp_inv_' + invNo, JSON.stringify(inv));
         localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
         localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
@@ -2680,10 +2685,10 @@ function undoSlTransaction(skipConfirm = false) {
         localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(delNotes));
         invalidateSlStoreCache();
         try {
-            invGdnsToVoid.forEach(n => fetch('api/mirror_sync.php?action=save_delivery_note', {
+            fetch('api/mirror_sync.php?action=save_delivery_note', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-                body: JSON.stringify({ id: n.id || n.deliveryNo, deliveryNo: n.id || n.deliveryNo, invoiceNo: invNo, voided: true, updatedInvoiceItems: inv.items })
-            }).catch(() => {}));
+                body: JSON.stringify({ id: invGdnsToVoid[0]?.id || invGdnsToVoid[0]?.deliveryNo || 'VOID', deliveryNo: invGdnsToVoid[0]?.deliveryNo || invGdnsToVoid[0]?.id || 'VOID', invoiceNo: invNo, voided: true, voidAllForInvoice: true, updatedInvoiceItems: inv.items })
+            }).catch(() => {});
         } catch (_) {}
 
         loadSlDocument(invNo);

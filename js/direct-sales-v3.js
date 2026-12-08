@@ -3365,7 +3365,7 @@ function addBankTransferRow(existingData = null) {
     }).join('');
     
     const isFirst = !container.querySelector('.payment-row-item');
-    const gridCols = '1.1fr 1.1fr 1.2fr 1.3fr 30px';
+    const gridCols = '1.1fr 1.1fr 1.2fr 1.25fr 54px';
     const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#38bdf8;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     const headerHtml = isFirst ? `
         <div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;">
@@ -3376,9 +3376,10 @@ function addBankTransferRow(existingData = null) {
             <div></div>
         </div>` : '';
 
-    const actionBtn = isFirst
-        ? `<button type="button" onclick="addBankTransferRow()" style="background: rgba(6,182,212,0.15); border: 1.5px solid #06b6d4; color: #06b6d4; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none; transition: 0.2s;" onmouseover="this.style.background='rgba(6,182,212,0.3)'" onmouseout="this.style.background='rgba(6,182,212,0.15)'" title="إضافة تحويل بنكي">+</button>`
-        : `<button type="button" onclick="document.getElementById('${rowId}').remove(); onPaymentAmountInput();" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; padding-bottom: 1px; outline: none; transition: 0.2s;" onmouseover="this.style.background='rgba(239,68,68,0.3)'" onmouseout="this.style.background='rgba(239,68,68,0.15)'" title="حذف">×</button>`;
+    const actionBtn = `<div style="display:flex;gap:4px;align-items:center;justify-content:center;">` +
+        `<button type="button" onclick="addBankTransferRow()" style="background:rgba(6,182,212,0.18);border:1.5px solid #06b6d4;color:#06b6d4;border-radius:50%;width:24px;height:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:900;padding:0;" title="إضافة تحويلة">+</button>` +
+        `<button type="button" onclick="window.removeSalesPaymentRow('${rowId}','bank')" style="background:rgba(239,68,68,0.22);border:1.5px solid #ff3b3b;color:#fecaca;border-radius:50%;width:24px;height:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:900;padding:0;" title="حذف هذه التحويلة">×</button>` +
+        `</div>`;
 
     const inputStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(6, 182, 212, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 42px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box; transition: all 0.2s ease;";
     const amountStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(6, 182, 212, 0.5); border-radius: 7px; text-align: center; font-size: 1.28rem; font-weight: 900; color: #fff; height: 42px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box; transition: all 0.2s ease;";
@@ -3386,7 +3387,7 @@ function addBankTransferRow(existingData = null) {
 
     const rowHtml = `${headerHtml}
         <div class="payment-row-item" id="${rowId}" style="display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 6px;">
-            <div class="pay-top-grid" style="display: grid; grid-template-columns: 1.1fr 1.1fr 1.2fr 1.3fr 30px; gap: 8px; align-items: center; width: 100%;">
+            <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
                 <input type="number" class="v-input ctrl-input bt-amount-input dynamic-focus-input dynamic-focus-amount" value="${existingData ? Math.round(parseFloat(existingData.amount)) : ''}" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="${amountStyle}">
                 <input type="text" maxlength="20" class="v-input ctrl-input bt-ref-input dynamic-focus-input dynamic-focus-number" value="${existingData?.reference || existingData?.transferNo || existingData?.chequeNo || ''}" placeholder="رقم التحويلة" style="${amountStyle}">
                 <select class="v-input ctrl-input bt-bank-select" title="إلى حسابي البنكي المسجل (إلزامي)" style="${inputStyle}">
@@ -3420,7 +3421,7 @@ function addChequeRow(existingData = null) {
     }).join('');
 
     const isFirst = !container.querySelector('.payment-row-item');
-    const gridCols = '1.05fr 1.05fr 1.2fr 1.3fr 30px';
+    const gridCols = '1.05fr 1.05fr 1.2fr 1.25fr 54px';
     const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#c084fc;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     const headerHtml = isFirst ? `
         <div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;">
@@ -3431,9 +3432,10 @@ function addChequeRow(existingData = null) {
             <div></div>
         </div>` : '';
 
-    const actionBtn = isFirst
-        ? `<button type="button" onclick="addChequeRow()" style="background: rgba(168,85,247,0.15); border: 1.5px solid #a855f7; color: #a855f7; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none; transition: 0.2s;" onmouseover="this.style.background='rgba(168,85,247,0.3)'" onmouseout="this.style.background='rgba(168,85,247,0.15)'" title="إضافة شيك">+</button>`
-        : `<button type="button" onclick="document.getElementById('${rowId}').remove(); onPaymentAmountInput();" style="background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; color: #ef4444; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; padding-bottom: 1px; outline: none; transition: 0.2s;" onmouseover="this.style.background='rgba(239,68,68,0.3)'" onmouseout="this.style.background='rgba(239,68,68,0.15)'" title="حذف">×</button>`;
+    const actionBtn = `<div style="display:flex;gap:4px;align-items:center;justify-content:center;">` +
+        `<button type="button" onclick="addChequeRow()" style="background:rgba(168,85,247,0.18);border:1.5px solid #a855f7;color:#a855f7;border-radius:50%;width:24px;height:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:900;padding:0;" title="إضافة شيك">+</button>` +
+        `<button type="button" onclick="window.removeSalesPaymentRow('${rowId}','cheque')" style="background:rgba(239,68,68,0.22);border:1.5px solid #ff3b3b;color:#fecaca;border-radius:50%;width:24px;height:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.95rem;font-weight:900;padding:0;" title="حذف هذا الشيك">×</button>` +
+        `</div>`;
 
     const inputStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(168, 85, 247, 0.4); border-radius: 7px; text-align: center; font-size: 0.82rem; font-weight: 800; color: #e2e8f0; height: 42px; outline: none; padding: 0 6px; width: 100%; min-width: 0; box-sizing: border-box; transition: all 0.2s ease;";
     const amountStyle = "background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(168, 85, 247, 0.5); border-radius: 7px; text-align: center; font-size: 1.28rem; font-weight: 900; color: #fff; height: 42px; outline: none; padding: 0 6px; font-family: 'Tajawal', sans-serif; width: 100%; min-width: 0; box-sizing: border-box; transition: all 0.2s ease;";
@@ -3441,7 +3443,7 @@ function addChequeRow(existingData = null) {
 
     const rowHtml = `${headerHtml}
         <div class="payment-row-item" id="${rowId}" style="display: flex; flex-direction: column; gap: 5px; width: 100%; margin-bottom: 6px;">
-            <div class="pay-top-grid" style="display: grid; grid-template-columns: 1.05fr 1.05fr 1.2fr 1.3fr 30px; gap: 8px; align-items: center; width: 100%;">
+            <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
                 <input type="number" class="v-input ctrl-input ch-amount-input dynamic-focus-input dynamic-focus-amount" value="${existingData ? Math.round(parseFloat(existingData.amount)) : ''}" step="1" oninput="onPaymentAmountInput()" placeholder="المبلغ" style="${amountStyle}">
                 <input type="text" maxlength="20" class="v-input ctrl-input ch-no-input dynamic-focus-input dynamic-focus-number" value="${existingData?.chequeNo || ''}" placeholder="رقم الشيك" style="${amountStyle}">
                 <select class="v-input ctrl-input ch-bank-select" title="شيكات تحت التحصيل أو حسابي البنكي" style="${inputStyle}">
@@ -4836,6 +4838,24 @@ async function submitInvoice(ignoreWarnings = false) {
                 fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(finRecord) }).catch(() => {});
             }
         } catch (eFin) { console.warn('[Sales Linked Fin] error:', eFin); }
+    } else if (currentViewedInvoiceNo || (oldInv && oldInv.linkedFinancialVoucherNo)) {
+        const oldFinNo = String((oldInv && oldInv.linkedFinancialVoucherNo) || '').trim();
+        data.linkedFinancialVoucherNo = ''; data.paidAmount = 0; data.cashAmount = 0; data.bankTransfers = []; data.cheques = [];
+        Array.from(new Set(['erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_single_payments_v1', getTK('erp_single_payments_v1'), 'magaies_vouchers_cache', 'magaiees_vouchers_history'])).forEach(k => {
+            try {
+                let arr = JSON.parse(localStorage.getItem(k) || '[]') || [];
+                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(p => !(p && (String(p.refInvoice || '').trim() === String(committedNo) || (oldFinNo && String(p.voucherNo || p.id || '').trim() === oldFinNo))))));
+            } catch (_) {}
+        });
+        Array.from(new Set(['erp_checks_v1', getTK('erp_checks_v1')])).forEach(ck => {
+            try {
+                let cArr = JSON.parse(localStorage.getItem(ck) || '[]') || [];
+                if (Array.isArray(cArr)) localStorage.setItem(ck, JSON.stringify(cArr.filter(c => !(c && String(c.refInvoice || '') === String(committedNo)))));
+            } catch (_) {}
+        });
+        if (navigator.onLine && oldFinNo) {
+            fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: oldFinNo, voucherNo: oldFinNo, type: 'receipt', refInvoice: committedNo, isEdit: true, deleted: 1, isDeleted: true }) }).catch(() => {});
+        }
     }
 
     data.isPosted = (finalStatus === 'posted');
@@ -5168,10 +5188,50 @@ function closeDeleteConfirmModal() {
     }
 }
 
+window.removeSalesPaymentRow = function(rowId, kind) {
+    const el = document.getElementById(rowId);
+    const listId = kind === 'cheque' ? 'cheques-list' : 'bank-transfers-list';
+    const toggleId = kind === 'cheque' ? 'toggle-cheque' : 'toggle-bank';
+    const list = document.getElementById(listId);
+    if (el) el.remove();
+    if (list && list.querySelectorAll('.payment-row-item').length === 0) {
+        list.innerHTML = '';
+        document.getElementById(toggleId)?.classList.remove('active');
+        updatePaymentSectionsVisibility();
+    }
+    onPaymentAmountInput();
+};
+window.clearAllInvoicePayments = function() {
+    if (window.isInvoiceLocked && !window.isInvoiceEditingPermitted) {
+        window.unlockSalesInvoiceForPaymentEdit && window.unlockSalesInvoiceForPaymentEdit();
+    }
+    const cashInp = document.getElementById('pay-cash-amount');
+    if (cashInp) cashInp.value = '0';
+    ['pay-cash-ref', 'pay-cash-note'].forEach(id => { const x = document.getElementById(id); if (x) x.value = ''; });
+    ['bank-transfers-list', 'cheques-list'].forEach(id => { const x = document.getElementById(id); if (x) x.innerHTML = ''; });
+    ['toggle-cash', 'toggle-bank', 'toggle-cheque'].forEach(id => document.getElementById(id)?.classList.remove('active'));
+    document.getElementById('toggle-credit')?.classList.add('active');
+    updatePaymentSectionsVisibility();
+    onPaymentAmountInput();
+    if (typeof showToast === 'function') showToast('🗑️ تم مسح كافة الدفعيات والشيكات والتحويلات — اضغط (حفظ الفاتورة) لاعتماد فك الارتباط المالي.', 'warning', 5500);
+};
+window.unlockSalesInvoiceForPaymentEdit = function() {
+    document.getElementById('gov-blocked-overlay')?.remove();
+    const invNo = (document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || currentViewedInvoiceNo || '').trim();
+    window.isInvoiceEditingPermitted = true;
+    window.isAmendingInvoice = true;
+    if (typeof setInvoiceLockState === 'function') setInvoiceLockState(false, true, invNo);
+    const pLay = document.getElementById('payment-layout');
+    if (pLay) { pLay.style.display = 'flex'; pLay.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (typeof showToast === 'function') showToast('✏️ تم فتح الفاتورة للتعديل — اضغط (🗑️ مسح الدفعيات) أو احذف الشيك/التحويلة ثم احفظ الفاتورة.', 'info', 6500);
+};
+
 function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel = 'حذف الفاتورة') {
     const old = document.getElementById('gov-blocked-overlay');
     if (old) old.remove();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const hasSelfPay = Array.isArray(linkedDocs) && linkedDocs.some(d => d && d.action_type === 'self_payment');
+    const hasWhSales = Array.isArray(linkedDocs) && linkedDocs.some(d => d && d.action_type === 'warehouse_sales');
     const rowsHtml = Array.isArray(linkedDocs) && linkedDocs.length ? linkedDocs.map(d => `
         <li style="background:rgba(127,29,29,0.55);border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;text-align:right;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -5182,7 +5242,7 @@ function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel 
         </li>`).join('') : '';
     const ov = document.createElement('div');
     ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
-    ov.innerHTML = `<div class="modal-card" style="max-width:540px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
+    ov.innerHTML = `<div class="modal-card" style="max-width:560px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
         <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;">
             <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:1.05rem;"><span>🚫</span> مرفوض (الأتمتة الذرية الوقائية) — تعذر ${esc(actionLabel)}</h3>
             <button class="modal-close" style="color:#ffffff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
@@ -5191,10 +5251,12 @@ function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel 
             <div style="background:rgba(220,38,38,0.22);border:1.5px solid #f87171;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#fecaca;font-size:0.96rem;">📄 السند: <span style="color:#fde047;">${esc(docNo || '---')}</span></div>
             <p style="margin:0 0 12px;font-weight:800;color:#ffffff;font-size:0.95rem;">${esc(reason || 'السند مرتبط بعمليات لاحقة ولا يمكن تعديله أو حذفه.')}</p>
             ${rowsHtml ? `<div style="font-weight:900;color:#fca5a5;margin-bottom:6px;font-size:0.88rem;">📋 تفاصيل الارتباطات المانعة (شرح كامل):</div><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul>` : ''}
-            <div style="margin-top:10px;font-size:0.84rem;color:#fde68a;font-weight:800;">💡 الإجراء المطلوب: قم بإلغاء/حذف السندات المرتبطة أعلاه أولاً، بعدها سيُسمح بالحذف النهائي فوراً.</div>
+            <div style="margin-top:10px;font-size:0.84rem;color:#fde68a;font-weight:800;">💡 القاعدة الذهبية: افكّ الارتباط أولاً (حذف الدفعيات وحفظ الفاتورة، أو إرجاع تسليم المخزن)، ثم احذف الفاتورة نهائياً.</div>
         </div>
-        <div class="modal-footer" style="display:flex;justify-content:center;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;">
-            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:8px 26px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">فهمت — إغلاق</button>
+        <div class="modal-footer" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;">
+            ${hasSelfPay ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:2px solid #7dd3fc;color:#ffffff;font-weight:900;padding:8px 18px;" onclick="window.unlockSalesInvoiceForPaymentEdit()">✏️ تعديل وحذف الدفعيات الآن</button>` : ''}
+            ${hasWhSales ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);border:2px solid #fde047;color:#ffffff;font-weight:900;padding:8px 18px;" onclick="window.location.href='smart-logistics.php?mode=sales'">📦 الانتقال للمخزن لإرجاع التسليم</button>` : ''}
+            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:8px 22px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">إغلاق</button>
         </div>
     </div>`;
     document.body.appendChild(ov);
@@ -5215,17 +5277,22 @@ async function executeDeleteTransaction() {
         oldInv = allSales.find(inv => inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo)));
     }
 
-    // Preventive Local Safeguard: block delete if ANY delivery note (GDN) or sales return is linked
+    // Preventive Local Safeguard: block delete if ANY delivery note (GDN) or active payment exists
+    const localBlocks = [];
     try {
         const gdnList = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
         const linkedGdns = Array.isArray(gdnList) ? gdnList.filter(g => g && !g.deleted && g.status !== 'voided' && (
             String(g.invoiceNo) === String(currentInvNo) || String(g.relatedInvoice) === String(currentInvNo) || String(g.sourceDocNo) === String(currentInvNo)
         )) : [];
-        if (linkedGdns.length) {
-            showGovernanceBlockedModal(currentInvNo, `الفاتورة (${currentInvNo}) مرتبطة بإذن تسليم مخزني ولا يمكن حذفها قبل إلغاء التسليم.`, linkedGdns.map(g => ({ type: 'إذن تسليم مخزني (GDN)', no: g.deliveryNo || g.id || 'DLV', date: g.date || g.deliveryDate || '', detail: 'يجب إلغاء/حذف إذن التسليم أولاً قبل حذف فاتورة المبيعات.' })));
-            return;
-        }
+        linkedGdns.forEach(g => localBlocks.push({ type: 'إذن تسليم مخزني (GDN)', no: g.deliveryNo || g.id || 'DLV', date: g.date || g.deliveryDate || '', detail: 'اذهب لشاشة تسليم المبيعات (المخزن) واعكس/ألغِ إذن التسليم أولاً.', action_type: 'warehouse_sales' }));
     } catch (_egdn) {}
+    if (oldInv && ((parseFloat(oldInv.paidAmount || oldInv.downPayment || 0) > 0.001) || (parseFloat(oldInv.cashAmount || 0) > 0.001) || (Array.isArray(oldInv.bankTransfers) && oldInv.bankTransfers.some(b => parseFloat(b?.amount || 0) > 0.001)) || (Array.isArray(oldInv.cheques) && oldInv.cheques.some(c => parseFloat(c?.amount || 0) > 0.001)))) {
+        localBlocks.push({ type: 'سداد/دفعيات على الفاتورة', no: oldInv.linkedFinancialVoucherNo || currentInvNo, date: oldInv.date || '', detail: 'اضغط زر (✏️ تعديل وحذف الدفعيات الآن) ⬅ امسح الدفعيات والشيكات والتحويلات ⬅ احفظ الفاتورة ⬅ ثم احذفها.', action_type: 'self_payment' });
+    }
+    if (localBlocks.length) {
+        showGovernanceBlockedModal(currentInvNo, `الفاتورة (${currentInvNo}) مرتبطة بعمليات مالية أو مخزنية فعّالة — يجب فك الارتباط أولاً قبل الحذف.`, localBlocks);
+        return;
+    }
 
     // Server-First Preventive Governance Delete (verifies zero linked GDNs/returns/vouchers & commits permanent MySQL DELETE BEFORE removing locally)
     const delPayloadBody = Object.assign({}, oldInv || { id: currentInvNo, invoiceNo: currentInvNo }, {

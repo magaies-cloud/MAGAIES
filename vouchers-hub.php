@@ -1084,40 +1084,68 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         if (route) window.location.href = route;
     };
 
-    window.deleteHubVoucher = async function(id, storeKey) {
-        if(!confirm('هل أنت متأكد من حذف هذا السند؟ سيتم تحديث الحسابات ودفتر الأستاذ تلقائياً.')) return;
+    window.showVividRedVoucherDeleteModal = function(titleTxt, bodyTxt, onConfirmFn) {
+        document.getElementById('vh-red-del-modal')?.remove();
+        const ov = document.createElement('div');
+        ov.id = 'vh-red-del-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(5,5,10,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Tajawal,Cairo,sans-serif;';
+        ov.innerHTML = `<div style="width:100%;max-width:460px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);overflow:hidden;">
+            <div style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="color:#ffffff;font-weight:900;margin:0;font-size:1.05rem;display:flex;align-items:center;gap:8px;"><span>🚨</span> ${titleTxt}</h3>
+                <button type="button" onclick="document.getElementById('vh-red-del-modal')?.remove()" style="background:none;border:none;color:#ffffff;font-size:1.15rem;font-weight:900;cursor:pointer;">✕</button>
+            </div>
+            <div style="padding:20px;color:#fef2f2;text-align:center;line-height:1.7;font-size:0.97rem;font-weight:800;">${bodyTxt}<div style="color:#fca5a5;font-size:0.84rem;margin-top:8px;">⚠️ سيتم حذف السند نهائياً وتحديث الحسابات وفك ارتباطه بأي فاتورة تلقائياً.</div></div>
+            <div style="display:flex;justify-content:center;gap:12px;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:13px;">
+                <button type="button" onclick="document.getElementById('vh-red-del-modal')?.remove()" style="padding:9px 20px;border-radius:10px;background:transparent;border:1.5px solid rgba(252,165,165,0.45);color:#fecaca;font-weight:800;cursor:pointer;">✕ تراجع</button>
+                <button type="button" id="vh-red-del-ok" style="padding:9px 22px;border-radius:10px;background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;cursor:pointer;box-shadow:0 0 22px rgba(255,26,26,0.7);">🚨 نعم، حذف السند نهائياً</button>
+            </div>
+        </div>`;
+        document.body.appendChild(ov);
+        ov.querySelector('#vh-red-del-ok').onclick = () => { ov.remove(); onConfirmFn(); };
+    };
+
+    window.deleteHubVoucher = async function(id, storeKey, confirmed = false) {
+        if (!confirmed) {
+            return window.showVividRedVoucherDeleteModal('تأكيد حذف السند المالي', `هل أنت متأكد من حذف السند المالي رقم <strong style="color:#fde047;">(${id})</strong> نهائياً؟`, () => window.deleteHubVoucher(id, storeKey, true));
+        }
         try {
-            let data = (await localforage.getItem(storeKey)) || [];
+            const getTK = window.getTenantKey || ((k) => k);
+            let data = (await localforage.getItem(storeKey)) || JSON.parse(localStorage.getItem(storeKey) || '[]') || [];
             if (!Array.isArray(data) && data) data = Object.values(data);
-            
-            let idx = data.findIndex(v => String(v.id) === String(id) || String(v.voucherNo) === String(id));
-            if(idx > -1) {
-                data[idx].deleted = 1;
-                data[idx].isDeleted = true;
-                data[idx].deletedAt = new Date().toISOString();
-                const delPayload = Object.assign({}, data[idx], { isEdit: true, deleted: 1, isDeleted: true });
-                const mirrorAction = (storeKey === 'erp_journal_vouchers_v1') ? 'save_journal_entry' : 'save_voucher';
-                try {
-                    const srvResp = await fetch('api/mirror_sync.php?action=' + mirrorAction, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delPayload) });
-                    const srvJson = await srvResp.json().catch(() => ({}));
-                    if (srvResp.status === 403 || srvJson.rbac_denied || srvJson.fiscal_locked) {
-                        alert(srvJson.error || 'تعذر حذف السند من الخادم (صلاحية أو فترة مقفلة).');
-                        return;
-                    }
-                } catch (_es) {}
-                await localforage.setItem(storeKey, data);
-                localStorage.setItem(storeKey, JSON.stringify(data)); // Fallback
-                if (typeof window.updateAllLiveBalances === 'function') { try { window.updateAllLiveBalances(); } catch(_eb){} }
-                if (window.rebuildGLFromAllTables) window.rebuildGLFromAllTables(false);
-                if (window.logSystemAction) {
-                    window.logSystemAction('حذف سند من المركز المالي', 'المعاملات المالية', id, `تم حذف السند رقم ${id}`);
-                }
-                if (typeof showToast === 'function') showToast('تم حذف السند وتحديث الحسابات بنجاح.', 'success');
-                else alert('تم الحذف بنجاح.');
-                setTimeout(() => window.location.reload(), 1000);
-            } else {
-                alert('لم يتم العثور على السند.');
+            let idx = data.findIndex(v => v && (String(v.id) === String(id) || String(v.voucherNo) === String(id)));
+            const targetRec = idx > -1 ? data[idx] : { id, voucherNo: id, type: String(storeKey).includes('receipt') ? 'receipt' : 'payment' };
+            const delPayload = Object.assign({}, targetRec, { id, voucherNo: id, isEdit: true, deleted: 1, isDeleted: true });
+            delete delPayload.idempotencyKey; delete delPayload.idempotency_key;
+            const mirrorAction = (storeKey === 'erp_journal_vouchers_v1') ? 'save_journal_entry' : 'save_voucher';
+            const srvResp = await fetch('api/mirror_sync.php?action=' + mirrorAction, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delPayload) });
+            const srvJson = await srvResp.json().catch(() => ({}));
+            if (!srvResp.ok || srvJson.governance_blocked || srvJson.rbac_denied || srvJson.fiscal_locked || srvJson.success === false) {
+                alert('🚫 ' + (srvJson.error || 'تعذر حذف السند من الخادم (صلاحية أو ارتباط أو فترة مقفلة).'));
+                return;
             }
+            const allKeys = Array.from(new Set([storeKey, getTK(storeKey), 'erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_single_payments_v1', getTK('erp_single_payments_v1'), 'magaies_vouchers_cache', 'magaiees_vouchers_history']));
+            for (const k of allKeys) {
+                try {
+                    let arr = JSON.parse(localStorage.getItem(k) || '[]');
+                    if (Array.isArray(arr)) { arr = arr.filter(v => !(v && (String(v.id) === String(id) || String(v.voucherNo) === String(id)))); localStorage.setItem(k, JSON.stringify(arr)); }
+                    let lfArr = await localforage.getItem(k);
+                    if (Array.isArray(lfArr)) await localforage.setItem(k, lfArr.filter(v => !(v && (String(v.id) === String(id) || String(v.voucherNo) === String(id)))));
+                } catch (_) {}
+            }
+            const refInv = String(targetRec.refInvoice || '').trim();
+            if (refInv) {
+                ['erp_sales_invoices_v1', getTK('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', 'erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(ik => {
+                    try {
+                        let ia = JSON.parse(localStorage.getItem(ik) || '[]');
+                        if (Array.isArray(ia)) { ia.forEach(inv => { if (inv && String(inv.invoiceNo || inv.id) === refInv && (targetRec.autoFromSales || targetRec.autoFromPurchase || String(inv.linkedFinancialVoucherNo || '') === String(id))) { inv.paidAmount = 0; inv.cashAmount = 0; inv.bankTransfers = []; inv.cheques = []; inv.linkedFinancialVoucherNo = ''; } }); localStorage.setItem(ik, JSON.stringify(ia)); }
+                    } catch (_) {}
+                });
+                ['erp_inv_' + refInv, 'erp_pur_' + refInv].forEach(sk => { try { const o = JSON.parse(localStorage.getItem(sk) || 'null'); if (o) { o.paidAmount = 0; o.cashAmount = 0; o.bankTransfers = []; o.cheques = []; o.linkedFinancialVoucherNo = ''; localStorage.setItem(sk, JSON.stringify(o)); } } catch (_) {} });
+            }
+            if (typeof window.updateAllLiveBalances === 'function') { try { window.updateAllLiveBalances(); } catch(_eb){} }
+            if (window.rebuildGLFromAllTables) window.rebuildGLFromAllTables(false);
+            if (typeof showToast === 'function') showToast('تم حذف السند نهائياً وفك ارتباطه وتحديث الحسابات.', 'success');
+            setTimeout(() => window.location.reload(), 700);
         } catch(e) {
             console.error(e);
             alert('حدث خطأ أثناء الحذف.');

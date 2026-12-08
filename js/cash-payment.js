@@ -539,13 +539,22 @@ function printVoucher() {
     window.print();
 }
 
-function confirmDelete() {
+function confirmDelete(alreadyOk = false) {
     if (currentViewedIndex === -1) {
         showToast("لا يوجد سند محفوظ لحذفه حالياً", "warning");
         return;
     }
-
-    if (confirm("هل أنت متأكد من حذف هذا السند نهائياً؟ لا يمكن التراجع عن هذه الخطوة.")) {
+    if (!alreadyOk) {
+        document.getElementById('cp-red-del-modal')?.remove();
+        const ov = document.createElement('div');
+        ov.id = 'cp-red-del-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(5,5,10,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Tajawal,Cairo,sans-serif;';
+        ov.innerHTML = `<div style="width:100%;max-width:450px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72);overflow:hidden;"><div style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;"><h3 style="color:#fff;font-weight:900;margin:0;font-size:1.03rem;">🚨 تأكيد حذف السند نهائياً</h3><button type="button" onclick="document.getElementById('cp-red-del-modal')?.remove()" style="background:none;border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button></div><div style="padding:18px;color:#fef2f2;text-align:center;font-weight:800;line-height:1.7;">هل أنت متأكد من حذف هذا السند نهائياً؟<div style="color:#fca5a5;font-size:0.84rem;margin-top:6px;">⚠️ لا يمكن التراجع عن هذه الخطوة.</div></div><div style="display:flex;justify-content:center;gap:12px;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;"><button type="button" onclick="document.getElementById('cp-red-del-modal')?.remove()" style="padding:8px 18px;border-radius:10px;background:transparent;border:1.5px solid rgba(252,165,165,0.45);color:#fecaca;font-weight:800;cursor:pointer;">✕ تراجع</button><button type="button" id="cp-red-ok" style="padding:8px 20px;border-radius:10px;background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#fff;font-weight:900;cursor:pointer;">🚨 حذف السند</button></div></div>`;
+        document.body.appendChild(ov);
+        ov.querySelector('#cp-red-ok').onclick = () => { ov.remove(); confirmDelete(true); };
+        return;
+    }
+    if (true) {
         const oldVoucher = paymentsData[currentViewedIndex];
         
         function applyBulkPaymentEffect(fromAccId, detailsArray, isRevert = false) {
