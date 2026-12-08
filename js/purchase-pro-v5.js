@@ -4619,9 +4619,12 @@ window.removePurchasePaymentRow = function(rowId, kind) {
     }
     onPaymentAmountInput();
 };
-window.clearAllInvoicePayments = function() {
-    if (window.isInvoiceLocked && !window.isInvoiceEditingPermitted) {
-        window.unlockPurchaseInvoiceForPaymentEdit && window.unlockPurchaseInvoiceForPaymentEdit();
+window.clearAllInvoicePayments = async function(andPromptDelete = false) {
+    const invNo = (document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || currentViewedInvoiceNo || '').trim();
+    const getTK = window.getTenantKey || ((k) => k);
+    let savedInv = null;
+    if (invNo && invNo !== '---') {
+        try { savedInv = (getPurchaseInvoicesList() || []).find(x => x && (String(x.invoiceNo) === invNo || String(x.id) === invNo)) || JSON.parse(localStorage.getItem('erp_pur_' + invNo) || 'null'); } catch(_) {}
     }
     const cashInp = document.getElementById('pay-cash-amount');
     if (cashInp) cashInp.value = '0';
@@ -4631,24 +4634,127 @@ window.clearAllInvoicePayments = function() {
     document.getElementById('toggle-credit')?.classList.add('active');
     if (typeof updatePaymentSectionsVisibility === 'function') updatePaymentSectionsVisibility();
     onPaymentAmountInput();
-    if (typeof showToast === 'function') showToast('🗑️ تم مسح كافة الدفعيات والشيكات والتحويلات — اضغط (حفظ الفاتورة) لاعتماد فك الارتباط المالي.', 'warning', 5500);
+    if (!savedInv) {
+        if (typeof showToast === 'function') showToast('🗑️ تم تصفير الدفعيات.', 'info', 3000);
+        return true;
+    }
+    try {
+        const resp = await fetch('api/mirror_sync.php?action=unlink_invoice_payments', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ table: 'purchase_invoices', invoiceNo: invNo })
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok || j.success === false) {
+            showToast('🚫 ' + (j.error || 'تعذر فك ارتباط الدفعيات من الخادم.'), 'error', 6500);
+            return false;
+        }
+        const delVSet = new Set([...(j.deletedVouchers || []), String(savedInv.linkedFinancialVoucherNo || '')].filter(Boolean));
+        Array.from(new Set(['erp_single_payments_v1', getTK('erp_single_payments_v1'), 'erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_payments_v1', getTK('erp_payments_v1'), 'erp_receipts_v1', getTK('erp_receipts_v1'), 'magaies_vouchers_cache', 'magaiees_vouchers_history'])).forEach(k => {
+            try {
+                let arr = JSON.parse(localStorage.getItem(k) || '[]');
+                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(p => !(p && (String(p.refInvoice || p.againstInvoice || p.linkedInvoice || '').trim() === invNo || delVSet.has(String(p.voucherNo || p.id || '').trim()))))));
+            } catch (_) {}
+        });
+        Array.from(new Set(['erp_checks_v1', getTK('erp_checks_v1')])).forEach(ck => {
+            try {
+                let cArr = JSON.parse(localStorage.getItem(ck) || '[]');
+                if (Array.isArray(cArr)) localStorage.setItem(ck, JSON.stringify(cArr.filter(c => !(c && [c.refInvoice, c.sourceRef, c.invoiceNo].some(v => String(v || '').trim() === invNo)))));
+            } catch (_) {}
+        });
+        const gt = parseFloat(savedInv.grandTotal ?? savedInv.total ?? 0) || 0;
+        const cleanInv = Object.assign({}, savedInv, j.record || {}, { paidAmount: 0, downPayment: 0, cashAmount: 0, bankTransfers: [], cheques: [], linkedFinancialVoucherNo: '', paymentMethod: 'credit', creditAmount: gt, remaining: gt });
+        localStorage.setItem('erp_pur_' + invNo, JSON.stringify(cleanInv));
+        Array.from(new Set(['erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v1', getTK('erp_purchases_v1'), 'erp_purchases_v5', getTK('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', getTK('magaies_local_purchase_invoices_v1')])).forEach(sk => {
+            try {
+                let arr = JSON.parse(localStorage.getItem(sk) || '[]');
+                if (Array.isArray(arr)) { const ix = arr.findIndex(x => x && (String(x.invoiceNo) === invNo || String(x.id) === invNo)); if (ix !== -1) { arr[ix] = cleanInv; localStorage.setItem(sk, JSON.stringify(arr)); } }
+            } catch (_) {}
+        });
+        window._cachedPurchaseInvoicesRaw = null; window._cachedPurchaseList = null;
+        if (typeof window.rebuildGLFromAllTables === 'function') { try { window.rebuildGLFromAllTables(false); } catch (_) {} }
+        document.getElementById('gov-blocked-overlay')?.remove();
+        if (andPromptDelete) {
+            showToast('✅ تم حذف الدفعيات وحفظ الفاتورة — جاري حذف الفاتورة الآن...', 'success', 3500);
+            await executeDeleteTransaction();
+        } else {
+            showToast('✅ تم حذف كافة الدفعيات وحفظ الفاتورة بضغطة واحدة — يمكنك الآن حذف الفاتورة مباشرة!', 'success', 5500);
+        }
+        return true;
+    } catch (_eu) {
+        showToast('🚨 تعذر الاتصال بالسيرفر لحفظ مسح الدفعيات.', 'error', 5500);
+        return false;
+    }
 };
-window.unlockPurchaseInvoiceForPaymentEdit = function() {
-    document.getElementById('gov-blocked-overlay')?.remove();
+window.oneClickUnlinkPurchaseWarehouse = async function(andDeleteNow = false) {
     const invNo = (document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || currentViewedInvoiceNo || '').trim();
-    window.isInvoiceEditingPermitted = true;
-    window.isAmendingInvoice = true;
-    if (typeof setInvoiceLockState === 'function') setInvoiceLockState(false, true, invNo);
-    const pLay = document.getElementById('payment-layout');
-    if (pLay) { pLay.style.display = 'flex'; pLay.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    if (typeof showToast === 'function') showToast('✏️ تم فتح فاتورة المشتريات للتعديل — اضغط (🗑️ مسح الدفعيات) أو احذف الشيك/التحويلة ثم احفظ.', 'info', 6500);
+    if (!invNo || invNo === '---') return;
+    const getTK = window.getTenantKey || ((k) => k);
+    try {
+        const resp = await fetch('api/mirror_sync.php?action=unlink_invoice_warehouse', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ table: 'purchase_invoices', invoiceNo: invNo })
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok || j.success === false) {
+            showToast('🚫 ' + (j.error || 'تعذر إرجاع استلام المخزن.'), 'error', 6000);
+            return;
+        }
+        const delSet = new Set((j.deletedNotes || []).map(String));
+        ['erp_purchase_receipts_v1', 'erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v5', getTK('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', 'erp_grn_v1', 'erp_purchase_grn_v1', 'erp_split_deliveries_v1', 'erp_warehouse_receipts_v1'].forEach(gk => {
+            try {
+                let arr = JSON.parse(localStorage.getItem(gk) || '[]');
+                if (!Array.isArray(arr)) return;
+                arr = arr.filter(g => {
+                    if (!g) return false;
+                    const selfNo = String(g.invoiceNo || g.id || '');
+                    const isGrnRec = (gk !== 'erp_purchase_invoices_v1' && gk !== getTK('erp_purchase_invoices_v1') && gk !== 'erp_purchases_v5' && gk !== getTK('erp_purchases_v5') && gk !== 'magaies_local_purchase_invoices_v1') || g.isGRN === true || g.type === 'purchase_receipt';
+                    if (!isGrnRec || selfNo === invNo) return true;
+                    return !(delSet.has(selfNo) || [g.originalInvoiceId, g.originalInvoiceNo, g.relatedInvoice, g.parentInvoiceNo, g.purchaseInvoiceNo].some(v => String(v || '').trim() === invNo));
+                });
+                localStorage.setItem(gk, JSON.stringify(arr));
+            } catch (_) {}
+        });
+        (j.reversedItems || []).forEach(rv => {
+            try {
+                let items = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
+                const mi = items.findIndex(x => x && (String(x.id) === String(rv.itemId) || String(x.name || '').trim() === String(rv.name || '').trim()));
+                if (mi !== -1) {
+                    const wh = rv.warehouseId || 'wh-001';
+                    if (!items[mi].stock || typeof items[mi].stock !== 'object') items[mi].stock = {};
+                    items[mi].stock[wh] = Math.max(0, (parseFloat(items[mi].stock[wh]) || 0) + (parseFloat(rv.delta) || 0));
+                    items[mi].currentStock = Object.entries(items[mi].stock).filter(([k]) => k !== 'PENDING_RECEIPT').reduce((a, [, v]) => a + (parseFloat(v) || 0), 0);
+                    items[mi].quantity = items[mi].currentStock;
+                    localStorage.setItem('erp_items_v1', JSON.stringify(items));
+                }
+            } catch (_) {}
+        });
+        if (j.record && j.record.invoiceNo) {
+            localStorage.setItem('erp_pur_' + invNo, JSON.stringify(j.record));
+            Array.from(new Set(['erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'])).forEach(sk => {
+                try {
+                    let arr = JSON.parse(localStorage.getItem(sk) || '[]');
+                    if (Array.isArray(arr)) { const ix = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo); if (ix !== -1) { arr[ix] = j.record; localStorage.setItem(sk, JSON.stringify(arr)); } }
+                } catch (_) {}
+            });
+        }
+        window._cachedPurchaseInvoicesRaw = null; window._cachedPurchaseList = null;
+        document.getElementById('gov-blocked-overlay')?.remove();
+        if (andDeleteNow) {
+            showToast('↩️ تم إرجاع استلام المخزن بنجاح — جاري متابعة حذف الفاتورة...', 'success', 3500);
+            await executeDeleteTransaction();
+        } else {
+            showToast('↩️ تم إرجاع استلام المخزن وحفظ الفاتورة بضغطة واحدة!', 'success', 5000);
+        }
+    } catch (_) {
+        showToast('🚨 تعذر الاتصال بالسيرفر لإرجاع استلام المخزن.', 'error', 5500);
+    }
 };
 
 function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel = 'حذف فاتورة المشتريات') {
     const old = document.getElementById('gov-blocked-overlay');
     if (old) old.remove();
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const hasSelfPay = Array.isArray(linkedDocs) && linkedDocs.some(d => d && d.action_type === 'self_payment');
+    const hasPayBlock = Array.isArray(linkedDocs) && linkedDocs.some(d => d && (d.action_type === 'self_payment' || d.action_type === 'external_voucher'));
     const hasWhPur = Array.isArray(linkedDocs) && linkedDocs.some(d => d && d.action_type === 'warehouse_purchase');
     const rowsHtml = Array.isArray(linkedDocs) && linkedDocs.length ? linkedDocs.map(d => `
         <li style="background:rgba(127,29,29,0.55);border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;text-align:right;">
@@ -4660,7 +4766,7 @@ function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel 
         </li>`).join('') : '';
     const ov = document.createElement('div');
     ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
-    ov.innerHTML = `<div class="modal-card" style="max-width:560px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
+    ov.innerHTML = `<div class="modal-card" style="max-width:580px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
         <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;">
             <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:1.05rem;"><span>🚫</span> مرفوض (الأتمتة الذرية الوقائية) — تعذر ${esc(actionLabel)}</h3>
             <button class="modal-close" style="color:#ffffff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
@@ -4668,13 +4774,13 @@ function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel 
         <div class="modal-body" style="color:#fef2f2;padding:18px;text-align:right;line-height:1.65;">
             <div style="background:rgba(220,38,38,0.22);border:1.5px solid #f87171;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#fecaca;font-size:0.96rem;">📄 السند: <span style="color:#fde047;">${esc(docNo || '---')}</span></div>
             <p style="margin:0 0 12px;font-weight:800;color:#ffffff;font-size:0.95rem;">${esc(reason || 'السند مرتبط بعمليات لاحقة ولا يمكن تعديله أو حذفه.')}</p>
-            ${rowsHtml ? `<div style="font-weight:900;color:#fca5a5;margin-bottom:6px;font-size:0.88rem;">📋 تفاصيل الارتباطات المانعة (شرح كامل):</div><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul>` : ''}
-            <div style="margin-top:10px;font-size:0.84rem;color:#fde68a;font-weight:800;">💡 القاعدة الذهبية: افكّ الارتباط أولاً (حذف الدفعيات وحفظ الفاتورة، أو إرجاع استلام المخزن)، ثم احذف الفاتورة نهائياً.</div>
+            ${rowsHtml ? `<div style="font-weight:900;color:#fca5a5;margin-bottom:6px;font-size:0.88rem;">📋 تفاصيل الارتباطات المانعة:</div><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul>` : ''}
+            <div style="margin-top:10px;font-size:0.86rem;color:#fde68a;font-weight:900;">⚡ بضغطة زر واحدة أدناه يتم فك الارتباط وحفظ الفاتورة وحذفها نهائياً فوراً:</div>
         </div>
         <div class="modal-footer" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;">
-            ${hasSelfPay ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:2px solid #7dd3fc;color:#ffffff;font-weight:900;padding:8px 18px;" onclick="window.unlockPurchaseInvoiceForPaymentEdit()">✏️ تعديل وحذف الدفعيات الآن</button>` : ''}
-            ${hasWhPur ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);border:2px solid #fde047;color:#ffffff;font-weight:900;padding:8px 18px;" onclick="window.location.href='smart-logistics.php?mode=purchase'">📦 الانتقال للمخزن لإرجاع الاستلام</button>` : ''}
-            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:8px 22px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">إغلاق</button>
+            ${hasPayBlock ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#059669,#047857);border:2px solid #6ee7b7;color:#ffffff;font-weight:900;padding:9px 18px;" onclick="window.clearAllInvoicePayments(true)">🗑️ حذف الدفعيات وحفظ ثم حذف الفاتورة</button>` : ''}
+            ${hasWhPur ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);border:2px solid #fde047;color:#ffffff;font-weight:900;padding:9px 18px;" onclick="window.oneClickUnlinkPurchaseWarehouse(true)">↩️ إرجاع استلام المخزن ثم حذف الفاتورة</button>` : ''}
+            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:9px 20px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">إغلاق</button>
         </div>
     </div>`;
     document.body.appendChild(ov);

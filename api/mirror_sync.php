@@ -69,7 +69,7 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
         if ($__gDocDate !== '') {
             assertFiscalPeriodOpen($pdo, (int)$tenantId, $__gDocDate);
         }
-        if ($action === 'save_sales_invoice' && empty($__gPayload['deleted']) && empty($__gPayload['isDeleted']) && !in_array(strtolower(trim((string)($__gPayload['status'] ?? ''))), ['draft', 'preliminary', 'proforma', 'cancelled'], true) && strtolower(trim((string)($__gPayload['saleType'] ?? ''))) !== 'preliminary') {
+        if ($action === 'save_sales_invoice' && empty($__gPayload['isEdit']) && empty($__gPayload['deleted']) && empty($__gPayload['isDeleted']) && !in_array(strtolower(trim((string)($__gPayload['status'] ?? ''))), ['draft', 'preliminary', 'proforma', 'cancelled'], true) && strtolower(trim((string)($__gPayload['saleType'] ?? ''))) !== 'preliminary') {
             $__gCustId = $__gPayload['customerId'] ?? ($__gPayload['customer_id'] ?? ($__gPayload['customerName'] ?? null));
             $__gCustName = $__gPayload['customerName'] ?? ($__gPayload['customer_name'] ?? null);
             $__gRate = (float)($__gPayload['exchangeRate'] ?? 1);
@@ -1463,7 +1463,8 @@ try {
         'save_sales_invoice', 'save_sales_split', 'save_purchase_invoice', 'save_purchase_split',
         'save_delivery_note', 'save_purchase_receipt', 'delete_purchase_receipt',
         'save_voucher', 'sync_offline_batch', 'save_journal_entry',
-        'save_stock_adjustment', 'save_warehouse_transfer'
+        'save_stock_adjustment', 'save_warehouse_transfer',
+        'unlink_invoice_payments', 'unlink_invoice_warehouse'
     ], true);
     if ($__isAtomicWriteAction && $pdo instanceof PDO && !$pdo->inTransaction()) {
         $pdo->beginTransaction();
@@ -1477,6 +1478,158 @@ try {
         });
     }
     switch ($action) {
+        case 'unlink_invoice_payments':
+            $reqU = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
+            $tbU = (($reqU['table'] ?? '') === 'purchase_invoices') ? 'purchase_invoices' : 'sales_invoices';
+            $invU = trim((string)($reqU['invoiceNo'] ?? $reqU['id'] ?? ''));
+            if ($invU === '') { echo json_encode(['success' => false, 'error' => 'رقم الفاتورة مطلوب'], JSON_UNESCAPED_UNICODE); exit; }
+            $whoU = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+            $actorU = (string)($whoU['actor'] ?? 'anonymous');
+            if (empty($whoU['authenticated']) || (empty($whoU['is_admin']) && !erpGovUserHasGrant($pdo, (int)$tenantId, $actorU, $tbU, 'edit'))) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'governance_blocked' => true, 'error' => 'مرفوض: فك ارتباط الدفعيات يتطلب صلاحية التعديل أو المدير.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $stIU = $pdo->prepare("SELECT id, data FROM `{$tbU}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+            $stIU->execute([$tenantId, $invU, $invU, $invU]);
+            $rowIU = $stIU->fetch(PDO::FETCH_ASSOC);
+            $oldIU = $rowIU ? (json_decode((string)$rowIU['data'], true) ?: []) : [];
+            $oldLvU = trim((string)($oldIU['linkedFinancialVoucherNo'] ?? ''));
+            $delVNos = [];
+            foreach (['single_receipts', 'single_payments', 'receipts', 'payments'] as $ftU) {
+                try {
+                    $stFU = $pdo->prepare("SELECT id, frontend_id, data FROM `{$ftU}` WHERE tenant_id = ?");
+                    $stFU->execute([$tenantId]);
+                    while ($rFU = $stFU->fetch(PDO::FETCH_ASSOC)) {
+                        $dFU = json_decode((string)$rFU['data'], true);
+                        if (!is_array($dFU)) continue;
+                        $vNoU = trim((string)($rFU['frontend_id'] ?: ($dFU['voucherNo'] ?? $dFU['id'] ?? '')));
+                        $refsU = [trim((string)($dFU['refInvoice'] ?? '')), trim((string)($dFU['againstInvoice'] ?? '')), trim((string)($dFU['linkedInvoice'] ?? ''))];
+                        $stmtTxt = trim((string)($dFU['statement'] ?? ''));
+                        if (in_array($invU, $refsU, true) || ($oldLvU !== '' && $vNoU === $oldLvU) || ($stmtTxt !== '' && strpos($stmtTxt, '#' . $invU) !== false)) {
+                            if (!erpGovIsDeleted($dFU)) {
+                                try { applyInvoiceEffectsInDB($pdo, $tenantId, 'finance', ['deleted' => 1, 'id' => $vNoU], $dFU); } catch (Throwable $eEf) {}
+                            }
+                            $pdo->prepare("DELETE FROM `{$ftU}` WHERE id = ? AND tenant_id = ?")->execute([$rFU['id'], $tenantId]);
+                            if ($vNoU !== '') {
+                                $delVNos[] = $vNoU;
+                                try { $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $vNoU, $vNoU]); } catch (Throwable $eGl) {}
+                            }
+                        }
+                    }
+                } catch (Throwable $eFtU) {}
+            }
+            try {
+                $stChU = $pdo->prepare("SELECT id, data FROM checks WHERE tenant_id = ?");
+                $stChU->execute([$tenantId]);
+                while ($rChU = $stChU->fetch(PDO::FETCH_ASSOC)) {
+                    $dChU = json_decode((string)$rChU['data'], true);
+                    if (!is_array($dChU)) continue;
+                    if (in_array($invU, [trim((string)($dChU['refInvoice'] ?? '')), trim((string)($dChU['sourceRef'] ?? '')), trim((string)($dChU['invoiceNo'] ?? ''))], true)) {
+                        $stValC = strtolower(trim((string)($dChU['status'] ?? '')));
+                        if (in_array($stValC, ['', 'issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'], true)) {
+                            $pdo->prepare("DELETE FROM checks WHERE id = ? AND tenant_id = ?")->execute([$rChU['id'], $tenantId]);
+                        }
+                    }
+                }
+            } catch (Throwable $eChU) {}
+            $newIU = $oldIU;
+            if ($rowIU) {
+                $gtU = (float)($newIU['grandTotal'] ?? $newIU['total'] ?? $newIU['netTotal'] ?? 0);
+                $newIU['paidAmount'] = 0; $newIU['downPayment'] = 0; $newIU['cashAmount'] = 0;
+                $newIU['bankTransfers'] = []; $newIU['cheques'] = []; $newIU['linkedFinancialVoucherNo'] = '';
+                $newIU['paymentMethod'] = 'credit'; $newIU['creditAmount'] = $gtU; $newIU['remaining'] = $gtU;
+                $newIU['updatedAt'] = date('Y-m-d H:i:s');
+                try { applyInvoiceEffectsInDB($pdo, $tenantId, $tbU === 'purchase_invoices' ? 'purchase' : 'sales', $newIU, $oldIU); } catch (Throwable $eInvEf) {}
+                $pdo->prepare("UPDATE `{$tbU}` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($newIU, JSON_UNESCAPED_UNICODE), $rowIU['id']]);
+                logForensicAudit($pdo, (int)$tenantId, $actorU, 'UNLINK_PAYMENTS', $tbU, $invU, $oldIU, $newIU);
+            }
+            echo json_encode(['success' => true, 'invoiceNo' => $invU, 'deletedVouchers' => array_values(array_unique($delVNos)), 'record' => $newIU], JSON_UNESCAPED_UNICODE);
+            break;
+
+        case 'unlink_invoice_warehouse':
+            $reqW = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
+            $tbW = (($reqW['table'] ?? '') === 'purchase_invoices') ? 'purchase_invoices' : 'sales_invoices';
+            $invW = trim((string)($reqW['invoiceNo'] ?? $reqW['id'] ?? ''));
+            if ($invW === '') { echo json_encode(['success' => false, 'error' => 'رقم الفاتورة مطلوب'], JSON_UNESCAPED_UNICODE); exit; }
+            $whoW = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+            $actorW = (string)($whoW['actor'] ?? 'anonymous');
+            if (empty($whoW['authenticated']) || (empty($whoW['is_admin']) && !erpGovUserHasGrant($pdo, (int)$tenantId, $actorW, $tbW, 'edit'))) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'governance_blocked' => true, 'error' => 'مرفوض: إرجاع حركة المخزن يتطلب صلاحية التعديل أو المدير.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $delNotesW = []; $revItemsW = [];
+            if ($tbW === 'sales_invoices') {
+                $stGD = $pdo->prepare("SELECT id, frontend_id, data FROM delivery_notes WHERE tenant_id = ?");
+                $stGD->execute([$tenantId]);
+                while ($rGD = $stGD->fetch(PDO::FETCH_ASSOC)) {
+                    $dGD = json_decode((string)$rGD['data'], true);
+                    if (!is_array($dGD)) continue;
+                    if (in_array($invW, [trim((string)($dGD['invoiceNo'] ?? '')), trim((string)($dGD['relatedInvoice'] ?? '')), trim((string)($dGD['sourceDocNo'] ?? '')), trim((string)($dGD['originalInvoiceId'] ?? ''))], true)) {
+                        if (!erpGovIsDeleted($dGD) && strtolower((string)($dGD['status'] ?? '')) !== 'voided') {
+                            foreach (($dGD['items'] ?? []) as $lnW) {
+                                $qW = (float)($lnW['customBaseQty'] ?? $lnW['qty'] ?? $lnW['quantity'] ?? 0);
+                                if ($qW > 0) $revItemsW[] = ['itemId' => (string)($lnW['itemId'] ?? $lnW['id'] ?? ''), 'name' => (string)($lnW['name'] ?? $lnW['itemName'] ?? ''), 'warehouseId' => (string)($lnW['warehouseId'] ?? ''), 'delta' => $qW];
+                            }
+                        }
+                        $delNotesW[] = (string)($rGD['frontend_id'] ?: ($dGD['deliveryNo'] ?? $dGD['id'] ?? ''));
+                        $pdo->prepare("DELETE FROM delivery_notes WHERE id = ? AND tenant_id = ?")->execute([$rGD['id'], $tenantId]);
+                    }
+                }
+            } else {
+                $stGR = $pdo->prepare("SELECT id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no <> ? AND (invoice_no LIKE 'GRN%' OR invoice_no LIKE 'Z%' OR JSON_EXTRACT(data, '$.isGRN') = true)");
+                $stGR->execute([$tenantId, $invW]);
+                while ($rGR = $stGR->fetch(PDO::FETCH_ASSOC)) {
+                    $dGR = json_decode((string)$rGR['data'], true);
+                    if (!is_array($dGR)) continue;
+                    if (in_array($invW, [trim((string)($dGR['originalInvoiceId'] ?? '')), trim((string)($dGR['originalInvoiceNo'] ?? '')), trim((string)($dGR['relatedInvoice'] ?? '')), trim((string)($dGR['parentInvoiceId'] ?? '')), trim((string)($dGR['purchaseInvoiceNo'] ?? ''))], true)) {
+                        if (!erpGovIsDeleted($dGR) && strtolower((string)($dGR['status'] ?? '')) !== 'cancelled') {
+                            foreach (($dGR['items'] ?? []) as $lnW) {
+                                $qW = (float)($lnW['customBaseQty'] ?? $lnW['quantity'] ?? $lnW['qty'] ?? 0);
+                                if ($qW > 0) $revItemsW[] = ['itemId' => (string)($lnW['itemId'] ?? $lnW['id'] ?? ''), 'name' => (string)($lnW['name'] ?? $lnW['itemName'] ?? ''), 'warehouseId' => (string)($lnW['warehouseId'] ?? ''), 'delta' => -$qW];
+                            }
+                        }
+                        $delNotesW[] = (string)($rGR['invoice_no'] ?: ($dGR['receiptNo'] ?? $dGR['id'] ?? ''));
+                        $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$rGR['id'], $tenantId]);
+                    }
+                }
+            }
+            foreach ($revItemsW as $rvW) {
+                try {
+                    $stItW = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
+                    $stItW->execute([$tenantId, $rvW['itemId'], $rvW['name']]);
+                    if ($rItW = $stItW->fetch(PDO::FETCH_ASSOC)) {
+                        $itDW = json_decode((string)$rItW['data'], true) ?: [];
+                        $whKeyW = $rvW['warehouseId'] ?: 'wh-001';
+                        if (isset($itDW['stock']) && is_array($itDW['stock'])) {
+                            $itDW['stock'][$whKeyW] = max(0, (float)($itDW['stock'][$whKeyW] ?? 0) + (float)$rvW['delta']);
+                            $totStW = 0.0; foreach ($itDW['stock'] as $kSt => $vSt) { if ($kSt !== 'PENDING_RECEIPT') $totStW += (float)$vSt; }
+                            $itDW['currentStock'] = $totStW; $itDW['quantity'] = $totStW;
+                        }
+                        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itDW, JSON_UNESCAPED_UNICODE), $rItW['id']]);
+                    }
+                } catch (Throwable $eItW) {}
+            }
+            $stIW = $pdo->prepare("SELECT id, data FROM `{$tbW}` WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+            $stIW->execute([$tenantId, $invW, $invW, $invW]);
+            $rowIW = $stIW->fetch(PDO::FETCH_ASSOC);
+            $newIW = $rowIW ? (json_decode((string)$rowIW['data'], true) ?: []) : [];
+            if ($rowIW) {
+                $oldIW = $newIW;
+                if ($tbW === 'sales_invoices') {
+                    $newIW['isDelivered'] = false; $newIW['deliveryStatus'] = 'pending'; $newIW['status'] = 'pending_delivery';
+                    if (!empty($newIW['items']) && is_array($newIW['items'])) { foreach ($newIW['items'] as &$itLW) { $itLW['deliveredQty'] = 0; } unset($itLW); }
+                } else {
+                    $newIW['isReceived'] = false; $newIW['receiptStatus'] = 'pending';
+                    if (!empty($newIW['items']) && is_array($newIW['items'])) { foreach ($newIW['items'] as &$itLW) { $itLW['receivedQty'] = 0; } unset($itLW); }
+                }
+                $pdo->prepare("UPDATE `{$tbW}` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($newIW, JSON_UNESCAPED_UNICODE), $rowIW['id']]);
+                logForensicAudit($pdo, (int)$tenantId, $actorW, 'UNLINK_WAREHOUSE', $tbW, $invW, $oldIW, $newIW);
+            }
+            echo json_encode(['success' => true, 'invoiceNo' => $invW, 'deletedNotes' => array_values(array_unique(array_filter($delNotesW))), 'reversedItems' => $revItemsW, 'record' => $newIW], JSON_UNESCAPED_UNICODE);
+            break;
+
         case 'check_git_version':
             $gitHead = trim(@shell_exec('git rev-parse HEAD') ?: 'unknown');
             $gitLog = trim(@shell_exec('git log -n 1 --oneline') ?: 'unknown');
