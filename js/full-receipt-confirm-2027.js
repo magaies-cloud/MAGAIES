@@ -174,35 +174,37 @@
         const fromWhValue = cfg.fromWarehouseName || (isSales ? 'المخزن الرئيسي' : '⏳ قيد الاستلام (المشتريات)');
         const liveCard3 = cfg.useLiveSlCard3 ? document.getElementById('sl-doc-meta-card') : null;
 
-        // Fallback replica of Card 3 when opened from purchase-receipt.php
+        // Fallback replica of Card 3 when opened from purchase-receipt.php (High-contrast primary labels + faint placeholders)
         const fbInp = `width:100%;height:39px;padding:6px 11px;border-radius:8px;background:${c.inpBg};color:${c.ink};border:2px solid ${c.border};font-family:inherit;font-size:0.9rem;font-weight:900;`;
-        const nCard = `display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px;min-height:48px;padding:5px 10px;border-radius:9px;background:${c.inpBg};border:1.8px solid ${c.border};overflow:hidden;`;
+        const nCard = `display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;min-height:54px;padding:6px 10px;border-radius:10px;background:${c.inpBg};border:2px solid ${c.border};overflow:hidden;`;
+        const priLbl = `font-size:0.86rem;font-weight:900;color:${isLight ? '#1e3a8a' : '#38bdf8'};`;
+        const bandLbl = `font-size:0.90rem;font-weight:900;color:${isLight ? '#0f172a' : '#fde047'};white-space:nowrap;`;
         const fallbackCard3Html = !liveCard3 ? `<div style="padding:10px 14px;background:${isLight ? 'linear-gradient(180deg,#eadbc4,#dfd0b6)' : 'linear-gradient(145deg,#0d253d,#081829)'};border:2px solid ${c.border};border-radius:12px;display:flex;flex-direction:column;gap:8px;">
             <div style="display:grid;grid-template-columns:1fr 1fr 1.7fr 1.1fr 1fr;gap:8px;align-items:stretch;padding-bottom:8px;border-bottom:1.5px solid ${c.vLine};">
-                <div style="${nCard}"><span style="font-size:0.76rem;font-weight:900;color:${c.muted};">تاريخ الفاتورة</span><strong style="font-size:0.98rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${cfg.invoiceDate || '---'}</strong></div>
-                <div style="${nCard}"><span style="font-size:0.76rem;font-weight:900;color:${c.muted};">رقم الفاتورة</span><strong style="font-size:0.98rem;font-weight:900;color:${c.numNow};font-family:'Outfit','Cairo',sans-serif;">#${cfg.invoiceNo}</strong></div>
-                <div style="${nCard}"><span style="font-size:0.76rem;font-weight:900;color:${c.muted};">${cfg.partyLabel || 'المورد'}</span><strong style="font-size:0.96rem;font-weight:900;color:${c.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${cfg.partyName || '---'}${cfg.partyPhone ? ' • ' + cfg.partyPhone : ''}</strong></div>
-                <div style="${nCard}"><span style="font-size:0.76rem;font-weight:900;color:${c.muted};">رقم الاستلام</span><strong style="font-size:0.98rem;font-weight:900;color:${c.numBase};font-family:'Outfit','Cairo',sans-serif;">${cfg.expectedNoteNo || '---'}</strong></div>
-                <div style="${nCard}"><span style="font-size:0.76rem;font-weight:900;color:${c.muted};">تاريخ الاستلام</span><strong style="font-size:0.98rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${new Date().toISOString().slice(0, 10)}</strong></div>
+                <div style="${nCard}"><span style="${priLbl}">رقم الفاتورة</span><strong style="font-size:1.12rem;font-weight:900;color:${isLight ? '#0369a1' : '#fde047'};font-family:'Outfit','Cairo',sans-serif;">#${cfg.invoiceNo}</strong></div>
+                <div style="${nCard}"><span style="${priLbl}">تاريخ الفاتورة</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${cfg.invoiceDate || '---'}</strong></div>
+                <div style="${nCard}"><span style="${priLbl}">${cfg.partyLabel || 'المورد'}</span><strong style="font-size:1.06rem;font-weight:900;color:${c.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${cfg.partyName || '---'}${cfg.partyPhone ? ' • ' + cfg.partyPhone : ''}</strong></div>
+                <div style="${nCard}"><span style="${priLbl}">رقم الاستلام</span><strong style="font-size:1.12rem;font-weight:900;color:${c.numBase};font-family:'Outfit','Cairo',sans-serif;">${cfg.expectedNoteNo || '---'}</strong></div>
+                <div style="${nCard}"><span style="${priLbl}">تاريخ الاستلام</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${new Date().toISOString().slice(0, 10)}</strong></div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1.15fr 1.15fr;gap:12px;align-items:center;padding-bottom:7px;border-bottom:1.5px solid ${c.vLine};">
-                <div style="display:flex;align-items:center;gap:7px;white-space:nowrap;"><span style="font-size:0.86rem;font-weight:900;color:${c.muted};">من مخزن المشتريات:</span><strong style="font-size:0.96rem;font-weight:900;color:${c.numRem};">${fromWhValue}</strong></div>
-                <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:0.86rem;font-weight:900;color:${c.muted};white-space:nowrap;">إلى المخزن المستلم:</span><select onchange="document.querySelectorAll('.${cfg.rowWhClass}').forEach(s=>s.value=this.value)" style="${fbInp}flex:1;">${whOpts(cfg.defaultWhId)}</select></div>
-                <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:0.86rem;font-weight:900;color:${c.muted};white-space:nowrap;">المخزنجي:</span><input id="grn-fb-receiver" type="text" placeholder="المخزنجي" style="${fbInp}flex:1;"></div>
+            <div style="display:grid;grid-template-columns:1fr 1.15fr 1.15fr;gap:12px;align-items:center;padding:7px 10px;border-radius:9px;background:${isLight ? 'rgba(15,23,42,0.06)' : 'rgba(56,189,248,0.10)'};border:1.5px solid ${c.vLine};">
+                <div style="display:flex;align-items:center;gap:7px;white-space:nowrap;"><span style="${bandLbl}">من مخزن المشتريات:</span><strong style="font-size:1.02rem;font-weight:900;color:${c.numRem};">${fromWhValue}</strong></div>
+                <div style="display:flex;align-items:center;gap:8px;"><span style="${bandLbl}">إلى المخزن المستلم:</span><select onchange="document.querySelectorAll('.${cfg.rowWhClass}').forEach(s=>s.value=this.value)" style="${fbInp}flex:1;">${whOpts(cfg.defaultWhId)}</select></div>
+                <div style="display:flex;align-items:center;gap:8px;"><span style="${bandLbl}">المخزنجي:</span><input id="grn-fb-receiver" class="fr-fb-inp" type="text" placeholder="اكتب اسم المخزنجي..." style="${fbInp}flex:1;"></div>
             </div>
             <div style="display:grid;grid-template-columns:1.15fr 1fr 0.9fr 0.9fr 0.75fr;gap:8px;align-items:center;">
-                <input id="grn-fb-driver" type="text" placeholder="السائق" style="${fbInp}">
-                <input id="grn-fb-driver-phone" type="text" placeholder="رقم هاتف السائق" style="${fbInp}">
-                <input id="grn-fb-plate" type="text" placeholder="رقم اللوحة" style="${fbInp}">
-                <input id="grn-fb-driver-rec" type="text" placeholder="رقم الإذن" style="${fbInp}">
-                <input id="grn-fb-bundles" type="text" placeholder="العدد" style="${fbInp}">
+                <input id="grn-fb-driver" class="fr-fb-inp" type="text" placeholder="اسم السائق" style="${fbInp}">
+                <input id="grn-fb-driver-phone" class="fr-fb-inp" type="text" placeholder="رقم هاتف السائق" style="${fbInp}">
+                <input id="grn-fb-plate" class="fr-fb-inp" type="text" placeholder="رقم اللوحة" style="${fbInp}">
+                <input id="grn-fb-driver-rec" class="fr-fb-inp" type="text" placeholder="رقم الإذن" style="${fbInp}">
+                <input id="grn-fb-bundles" class="fr-fb-inp" type="text" placeholder="العدد / الطرود" style="${fbInp}">
             </div>
             <div style="display:grid;grid-template-columns:0.9fr 0.95fr 1fr 0.95fr 2.2fr;gap:8px;align-items:center;">
-                <input id="grn-fb-ref" type="text" placeholder="رقم المرجع" style="${fbInp}">
-                <input id="grn-fb-manifesto" type="text" placeholder="رقم المنافيستو" style="${fbInp}">
-                <input id="grn-fb-final-inv" type="text" placeholder="رقم الفاتورة النهائية" style="${fbInp}">
-                <input id="grn-fb-permit" type="text" placeholder="تصريح المرور" style="${fbInp}">
-                <input id="grn-fb-notes" type="text" placeholder="ملحوظة" style="${fbInp}">
+                <input id="grn-fb-ref" class="fr-fb-inp" type="text" placeholder="رقم المرجع" style="${fbInp}">
+                <input id="grn-fb-manifesto" class="fr-fb-inp" type="text" placeholder="رقم المنافيستو" style="${fbInp}">
+                <input id="grn-fb-final-inv" class="fr-fb-inp" type="text" placeholder="رقم الفاتورة النهائية" style="${fbInp}">
+                <input id="grn-fb-permit" class="fr-fb-inp" type="text" placeholder="تصريح المرور" style="${fbInp}">
+                <input id="grn-fb-notes" class="fr-fb-inp" type="text" placeholder="ملحوظة الاستلام..." style="${fbInp}">
             </div>
         </div>` : '';
 
@@ -214,7 +216,7 @@
         modal.innerHTML = `<div id="magaies-luxury-full-rcv-box" style="width:100%;min-height:100dvh;height:auto;max-width:100%;background:${c.cardBg};color:${c.ink};border:2px solid ${c.border};border-radius:${curZoom < 0.995 ? '14px' : '0'};display:flex;flex-direction:column;overflow:visible;box-sizing:border-box;transform:scale(${curZoom});transform-origin:center top;transition:transform 0.12s ease;">
             <!-- 1. عنوان تأكيد الاستلام في الأعلى بخط صغير أنيق -->
             <div style="padding:6px 16px;background:${c.subBarBg};border-bottom:1px solid ${c.hLine};display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span style="font-size:0.9rem;font-weight:800;color:${c.numNow};">📥 ${cfg.headerMainTitle || (isSales ? 'تأكيد تسليم كامل للمبيعات' : 'تأكيد استلام كامل للمشتريات')}</span>
+                <span style="font-size:0.96rem;font-weight:900;color:${c.numNow};">📥 ${cfg.headerMainTitle || (isSales ? 'تأكيد التسليم الكامل للمبيعات' : 'تأكيد الاستلام الكامل للمشتريات')}</span>
                 <button type="button" onclick="window.closeLuxuryFullReceiptModal2027()" style="width:26px;height:26px;border-radius:7px;border:1px solid #ef4444;background:rgba(239,68,68,0.14);color:#ef4444;font-weight:900;cursor:pointer;">✕</button>
             </div>
             <!-- 2. البطاقة في الأعلى كما هي بلونها وتصميمها المميز -->
@@ -238,7 +240,7 @@
                 </div>
             </div>
             ${prevBanner}
-            <style>#fr-ops-scroll-box::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;} #fr-ops-tbl-2027 th{position:relative;} .fr-col-resizer{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:col-resize;z-index:5;} .fr-col-resizer:hover{background:rgba(56,189,248,0.55);}</style>
+            <style>#fr-ops-scroll-box::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;} #fr-ops-tbl-2027 th{position:relative;} .fr-col-resizer{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:col-resize;z-index:5;} .fr-col-resizer:hover{background:rgba(56,189,248,0.55);} #magaies-luxury-full-rcv-modal input::placeholder{color:${isLight ? 'rgba(15,23,42,0.36)' : 'rgba(226,232,240,0.40)'}!important;-webkit-text-fill-color:${isLight ? 'rgba(15,23,42,0.36)' : 'rgba(226,232,240,0.40)'}!important;font-weight:500!important;opacity:0.38!important;}</style>
             <!-- 3. فريم خارجي محكم لمنطقة العمليات بدون رولة ظاهرة + سحب يدوي لتغيير عرض الأعمدة -->
             <div id="fr-ops-scroll-box" style="margin:4px 12px 6px;padding:6px;flex:1 1 auto;overflow:visible;background:${c.tblFrameBg};border:2.5px solid ${c.border};border-radius:12px;box-shadow:inset 0 2px 8px rgba(0,0,0,0.18);">
                 <table id="fr-ops-tbl-2027" style="width:100%;border-collapse:collapse;border:2px solid ${c.border};">
@@ -347,7 +349,7 @@
         window.openLuxuryFullReceiptModal2027({
             useLiveSlCard3: true,
             isSales,
-            headerMainTitle: isSales ? 'تأكيد تسليم كامل للمبيعات' : 'تأكيد استلام كامل للمشتريات',
+            headerMainTitle: isSales ? 'تأكيد التسليم الكامل للمبيعات' : 'تأكيد الاستلام الكامل للمشتريات',
             fromWarehouseName: fromWh,
             invoiceNo: doc.invoiceNo, invoiceDate: dRaw, partyLabel: isSales ? 'المشتري' : 'المورد', partyName, partyPhone: phone,
             totalText: totVal > 0 ? Math.round(totVal).toLocaleString('en-US') + ' ج.س' : '',

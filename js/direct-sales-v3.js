@@ -5015,40 +5015,40 @@ function showOverpaymentConfirmModal(options) {
     overlay.style.cssText = 'position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); z-index: 999999; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.25s ease; padding: 15px;';
     
     overlay.innerHTML = `
-        <div class="modal-card" style="max-width: 520px; width: 100%; background: #0f172a; border: 2px solid rgba(16, 185, 129, 0.6); border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85); overflow: hidden; font-family: 'Tajawal', sans-serif; direction: rtl; text-align: right; transform: translateY(-20px); transition: transform 0.25s ease;">
-            <div style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.15)); padding: 16px 20px; border-bottom: 1px solid rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: space-between;">
-                <h3 style="margin: 0; color: #34d399; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 1.35rem;">💰</span> تنبيه: السداد أعلى من قيمة الفاتورة
+        <div class="modal-card" style="max-width: 520px; width: 100%; background: #1c0b0e; border: 2.5px solid #ef4444; border-radius: 16px; box-shadow: 0 25px 55px -10px rgba(220, 38, 38, 0.55), 0 0 0 1px rgba(248, 113, 113, 0.35); overflow: hidden; font-family: 'Tajawal', sans-serif; direction: rtl; text-align: right; transform: translateY(-20px); transition: transform 0.25s ease;">
+            <div style="background: linear-gradient(135deg, rgba(220, 38, 38, 0.42), rgba(127, 29, 29, 0.85)); padding: 16px 20px; border-bottom: 2px solid rgba(239, 68, 68, 0.55); display: flex; align-items: center; justify-content: space-between;">
+                <h3 style="margin: 0; color: #fecaca; font-size: 1.18rem; font-weight: 900; display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 1.4rem;">⚠️</span> تحذير: السداد أعلى من قيمة الفاتورة
                 </h3>
-                <button type="button" id="overpay-btn-close" style="background: transparent; border: none; color: #94a3b8; font-size: 1.3rem; cursor: pointer; padding: 4px 8px; line-height: 1;">✕</button>
+                <button type="button" id="overpay-btn-close" style="background: transparent; border: none; color: #fca5a5; font-size: 1.3rem; cursor: pointer; padding: 4px 8px; line-height: 1; font-weight: 900;">✕</button>
             </div>
-            <div style="padding: 20px; color: #f1f5f9; font-size: 0.95rem; line-height: 1.6;">
-                <p style="margin: 0 0 14px 0; color: #cbd5e1; font-size: 0.98rem;">
-                    المبلغ المسدد أكبر من إجمالي الفاتورة بمقدار <strong style="color: #34d399; font-size: 1.2rem; font-weight: 900;">+${fmtNum(overpaid)} ${cur}</strong>.
+            <div style="padding: 20px; color: #fef2f2; font-size: 0.95rem; line-height: 1.6;">
+                <p style="margin: 0 0 14px 0; color: #fecaca; font-size: 0.98rem; font-weight: 700;">
+                    المبلغ المسدد أكبر من إجمالي الفاتورة بمقدار <strong style="color: #ff4d4d; font-size: 1.25rem; font-weight: 900;">+${fmtNum(overpaid)} ${cur}</strong>.
                 </p>
                 
-                <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center;">
-                    <div style="padding: 8px 4px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px solid rgba(255,255,255,0.05);">
-                        <div style="font-size: 0.74rem; color: #94a3b8; margin-bottom: 4px;">إجمالي الفاتورة</div>
-                        <div style="font-size: 1rem; font-weight: 800; color: #f8fafc;">${fmtNum(grand)} <small style="font-size:0.68rem; color:#94a3b8;">${cur}</small></div>
+                <div style="background: rgba(69, 10, 10, 0.72); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; text-align: center;">
+                    <div style="padding: 8px 4px; background: rgba(255,255,255,0.04); border-radius: 8px; border: 1px solid rgba(252,165,165,0.2);">
+                        <div style="font-size: 0.74rem; color: #fca5a5; margin-bottom: 4px;">إجمالي الفاتورة</div>
+                        <div style="font-size: 1rem; font-weight: 900; color: #ffffff;">${fmtNum(grand)} <small style="font-size:0.68rem; color:#fca5a5;">${cur}</small></div>
                     </div>
-                    <div style="padding: 8px 4px; background: rgba(59, 130, 246, 0.08); border-radius: 8px; border: 1px solid rgba(59, 130, 246, 0.25);">
-                        <div style="font-size: 0.74rem; color: #93c5fd; margin-bottom: 4px;">إجمالي المسدد</div>
-                        <div style="font-size: 1rem; font-weight: 800; color: #60a5fa;">${fmtNum(paid)} <small style="font-size:0.68rem; color:#93c5fd;">${cur}</small></div>
+                    <div style="padding: 8px 4px; background: rgba(239, 68, 68, 0.14); border-radius: 8px; border: 1px solid rgba(248, 113, 113, 0.35);">
+                        <div style="font-size: 0.74rem; color: #fecaca; margin-bottom: 4px;">إجمالي المسدد</div>
+                        <div style="font-size: 1rem; font-weight: 900; color: #fca5a5;">${fmtNum(paid)} <small style="font-size:0.68rem; color:#fecaca;">${cur}</small></div>
                     </div>
-                    <div style="padding: 8px 4px; background: rgba(16, 185, 129, 0.12); border-radius: 8px; border: 1px solid rgba(16, 185, 129, 0.4);">
-                        <div style="font-size: 0.74rem; color: #6ee7b7; margin-bottom: 4px;">فائض السداد</div>
-                        <div style="font-size: 1.05rem; font-weight: 900; color: #34d399;">+${fmtNum(overpaid)} <small style="font-size:0.68rem; color:#6ee7b7;">${cur}</small></div>
+                    <div style="padding: 8px 4px; background: rgba(220, 38, 38, 0.28); border-radius: 8px; border: 1.5px solid #ff3b3b;">
+                        <div style="font-size: 0.74rem; color: #fee2e2; margin-bottom: 4px; font-weight: 800;">فائض السداد</div>
+                        <div style="font-size: 1.08rem; font-weight: 900; color: #ff4d4d;">+${fmtNum(overpaid)} <small style="font-size:0.68rem; color:#fecaca;">${cur}</small></div>
                     </div>
                 </div>
 
-                <div style="background: rgba(56, 189, 248, 0.08); border-right: 4px solid #38bdf8; border-radius: 8px; padding: 12px 14px; color: #bae6fd; font-size: 0.88rem; line-height: 1.5;">
-                    <span style="font-size: 1rem; margin-left: 4px;">ℹ️</span> <strong>الأثر في كشف الحساب:</strong> ${effectText}
+                <div style="background: rgba(220, 38, 38, 0.16); border-right: 4px solid #ef4444; border-radius: 8px; padding: 12px 14px; color: #fee2e2; font-size: 0.88rem; line-height: 1.55;">
+                    <span style="font-size: 1rem; margin-left: 4px;">🚨</span> <strong>الأثر في كشف الحساب:</strong> ${effectText}
                 </div>
             </div>
-            <div style="padding: 14px 20px; background: rgba(15, 23, 42, 0.7); border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-                <button type="button" id="overpay-btn-cancel" style="padding: 8px 16px; border-radius: 8px; font-size: 0.88rem; font-weight: bold; cursor: pointer; background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.12); font-family: 'Tajawal', sans-serif;">✕ مراجعة وتعديل المبلغ</button>
-                <button type="button" id="overpay-btn-confirm" style="padding: 8px 22px; border-radius: 8px; font-size: 0.9rem; font-weight: 800; cursor: pointer; background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; border: none; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4); font-family: 'Tajawal', sans-serif;">✓ تمرير واعتماد الفاتورة</button>
+            <div style="padding: 14px 20px; background: rgba(69, 10, 10, 0.65); border-top: 1.5px solid rgba(239, 68, 68, 0.35); display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+                <button type="button" id="overpay-btn-cancel" style="padding: 9px 18px; border-radius: 8px; font-size: 0.9rem; font-weight: 800; cursor: pointer; background: rgba(255,255,255,0.08); color: #fecaca; border: 1.5px solid rgba(252,165,165,0.35); font-family: 'Tajawal', sans-serif;">✕ مراجعة وتعديل المبلغ</button>
+                <button type="button" id="overpay-btn-confirm" style="padding: 9px 26px; border-radius: 8px; font-size: 0.96rem; font-weight: 900; cursor: pointer; background: linear-gradient(135deg, #ff1a1a, #dc2626); color: #ffffff; border: 2px solid #fca5a5; box-shadow: 0 0 22px rgba(255, 26, 26, 0.72), 0 4px 14px rgba(185, 28, 28, 0.6); font-family: 'Tajawal', sans-serif;">⚠️ حفظ الفاتورة</button>
             </div>
         </div>
     `;
@@ -5137,20 +5137,20 @@ function confirmDeleteTransaction() {
     overlay.id = 'delete-confirm-overlay';
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `
-        <div class="modal-card" style="max-width: 400px; border-color: rgba(239,68,68,0.4);">
-            <div class="modal-header" style="border-bottom-color: rgba(239,68,68,0.2);">
-                <h3 style="color: #f87171; display:flex; align-items:center; gap:8px;">
-                    <span>⚠️</span> تأكيد الحذف
+        <div class="modal-card" style="max-width: 440px; background: #1c0b0e; border: 2.5px solid #ff1a1a; border-radius: 16px; box-shadow: 0 25px 55px rgba(220,38,38,0.6), 0 0 0 1px rgba(252,165,165,0.4);">
+            <div class="modal-header" style="background: linear-gradient(135deg, rgba(220,38,38,0.45), rgba(127,29,29,0.88)); border-bottom: 2px solid #ef4444;">
+                <h3 style="color: #fecaca; font-weight: 900; display:flex; align-items:center; gap:8px;">
+                    <span>🚨</span> تحذير حرج: تأكيد الحذف النهائي
                 </h3>
-                <button class="modal-close" onclick="closeDeleteConfirmModal()">✕</button>
+                <button class="modal-close" style="color:#fca5a5;" onclick="closeDeleteConfirmModal()">✕</button>
             </div>
-            <div class="modal-body" style="color: #f1f5f9; font-size: 0.95rem; line-height: 1.6; text-align: center;">
-                <p>هل أنت متأكد أنك تريد حذف هذه العملية ومسح جميع البيانات؟</p>
-                <p style="color: #cbd5e1; font-size: 0.85rem; margin-top: 8px;">لا يمكن التراجع عن هذا الإجراء.</p>
+            <div class="modal-body" style="color: #fef2f2; font-size: 0.98rem; line-height: 1.65; text-align: center; padding: 20px;">
+                <p style="font-weight: 800; color: #fecaca;">هل أنت متأكد من حذف هذه الفاتورة ومسح جميع بياناتها؟</p>
+                <p style="color: #fca5a5; font-size: 0.86rem; margin-top: 8px; font-weight: 700;">⚠️ لا يمكن التراجع عن الحذف — وسيتم رفضه تلقائياً إذا كانت الفاتورة مرتبطة بتسليم أو سند لاحق.</p>
             </div>
-            <div class="modal-footer" style="display:flex; justify-content:center; gap:15px; border-top-color: rgba(239,68,68,0.2);">
-                <button class="btn btn-ghost" onclick="closeDeleteConfirmModal()">إلغاء</button>
-                <button class="btn btn-primary" style="background: linear-gradient(135deg, rgba(239,68,68,0.2), rgba(185,28,28,0.12)); border-color: rgba(239,68,68,0.4); color: #f87171;" onclick="executeDeleteTransaction()">نعم، احذف العملية</button>
+            <div class="modal-footer" style="display:flex; justify-content:center; gap:14px; background: rgba(69,10,10,0.65); border-top: 1.5px solid rgba(239,68,68,0.4); padding: 14px;">
+                <button class="btn btn-ghost" style="border: 1.5px solid rgba(252,165,165,0.35); color: #fecaca; font-weight: 800;" onclick="closeDeleteConfirmModal()">✕ تراجع</button>
+                <button class="btn btn-primary" style="background: linear-gradient(135deg, #ff1a1a, #dc2626); border: 2px solid #fca5a5; color: #ffffff; font-weight: 900; box-shadow: 0 0 22px rgba(255,26,26,0.72);" onclick="executeDeleteTransaction()">🚨 حذف الفاتورة</button>
             </div>
         </div>
     `;
@@ -5166,49 +5166,71 @@ function closeDeleteConfirmModal() {
     }
 }
 
-function executeDeleteTransaction() {
+async function executeDeleteTransaction() {
     closeDeleteConfirmModal();
     
-    const currentInvNo = document.getElementById('hdr-inv-no').value;
-    if (!currentInvNo) return;
+    const currentInvNo = (document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || '').trim();
+    if (!currentInvNo || currentInvNo === '---') return;
 
-    // Retrieve old invoice to revert its effects
-    let oldInvStr = localStorage.getItem('erp_inv_' + currentInvNo);
+    // Retrieve old invoice to verify linked dependencies & revert effects
     let oldInv = null;
-    if (oldInvStr) {
-        try { oldInv = JSON.parse(oldInvStr); } catch(e) {}
-    }
-    
+    try { oldInv = JSON.parse(localStorage.getItem('erp_inv_' + currentInvNo) || 'null'); } catch(e) {}
     if (!oldInv) {
-        let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
-        oldInv = allSales.find(inv => inv.invoiceNo === currentInvNo || inv.id === currentInvNo);
+        let allSales = getSortedSalesInvoices();
+        oldInv = allSales.find(inv => inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo)));
     }
 
-    if (!oldInv) {
-        localStorage.removeItem('erp_draft_' + currentInvNo);
-        onSuccessNewInvoice(); 
-        showToast('🗑️ تم مسح بيانات الفاتورة', 'success');
-        return;
-    }
-    // Revert effects
-    revertSalesInvoiceEffects(currentInvNo, true);
-
-    // 4. Soft-delete in sales invoices list & sync deletion to MySQL (prevents Zombie Invoices)
-    let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
-    let delSaleObj = null;
-    allSales.forEach(inv => {
-        if (inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))) {
-            inv.deleted = true;
-            inv.isDeleted = true;
-            inv.deletedAt = new Date().toISOString();
-            delSaleObj = inv;
+    // Preventive Local Safeguard: block delete if ANY delivery note (GDN) or sales return is linked
+    try {
+        const gdnList = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
+        const linkedGdn = Array.isArray(gdnList) && gdnList.find(g => g && !g.deleted && g.status !== 'voided' && (
+            String(g.invoiceNo) === String(currentInvNo) || String(g.relatedInvoice) === String(currentInvNo) || String(g.sourceDocNo) === String(currentInvNo)
+        ));
+        if (linkedGdn) {
+            showToast(`🚨 مرفوض (حوكمة وقائية): الفاتورة مرتبطة بإذن تسليم (${linkedGdn.deliveryNo || linkedGdn.id}) — لا يمكن حذفها.`, 'error', 7500);
+            return;
         }
+    } catch (_egdn) {}
+
+    // Server-First Preventive Governance Delete (verifies zero linked GDNs/returns/vouchers & commits permanent MySQL soft-delete BEFORE removing locally)
+    const delPayloadBody = Object.assign({}, oldInv || { id: currentInvNo, invoiceNo: currentInvNo }, {
+        id: currentInvNo, invoiceNo: currentInvNo, isEdit: true, deleted: 1, isDeleted: true, deletedAt: new Date().toISOString()
     });
-    localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
+    try {
+        const resp = await fetch('api/mirror_sync.php?action=save_sales_invoice', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(delPayloadBody)
+        });
+        const j = await resp.json().catch(() => ({}));
+        if (!resp.ok || j.governance_blocked || j.success === false) {
+            showToast('🚨 ' + (j.error || 'مرفوض من الحوكمة الوقائية: الفاتورة مرتبطة بمستند لاحق أو لم يُصرّح بحذفها.'), 'error', 7500);
+            return;
+        }
+    } catch (_netErr) {}
+
+    if (oldInv) revertSalesInvoiceEffects(currentInvNo, true);
+
+    // Permanently remove from ALL local sales caches + offline queue so it NEVER resurrects
+    ['erp_sales_invoices_v1', 'magaies_local_sales_invoices_v1'].forEach(storageKey => {
+        try {
+            let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
+            if (Array.isArray(arr)) {
+                arr = arr.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
+                localStorage.setItem(storageKey, JSON.stringify(arr));
+            }
+        } catch (_ed) {}
+    });
+    try {
+        let qArr = JSON.parse(localStorage.getItem('magaies_mobile_offline_queue_v2') || '[]');
+        if (Array.isArray(qArr)) {
+            qArr = qArr.filter(q => !(q && (String(q.offline_id) === String(currentInvNo) || String(q.payload?.invoiceNo) === String(currentInvNo) || String(q.payload?.id) === String(currentInvNo))));
+            localStorage.setItem('magaies_mobile_offline_queue_v2', JSON.stringify(qArr));
+        }
+    } catch (_eq) {}
+    window._cachedSalesInvoicesRaw = null;
+    window._cachedSalesSorted = null;
     if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
-    if (delSaleObj) {
-        fetch('api/mirror_sync.php?action=save_sales_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, delSaleObj, { isEdit: true, deleted: 1, isDeleted: true })) }).catch(() => {});
-    }
+    if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true).catch(() => {}); } catch(_) {} }
 
     if (window.logSystemAction) {
         window.logSystemAction('حذف فاتورة مبيعات', 'المبيعات', currentInvNo, `تم حذف فاتورة المبيعات رقم ${currentInvNo} وإلغاء تأثيراتها المالية والمخزنية`);
