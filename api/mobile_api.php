@@ -1725,7 +1725,11 @@ try {
             $amount = (float)($input['amount'] ?? 0);
             $currency = strtoupper(trim((string)($input['currency'] ?? 'SDG')));
             $method = trim((string)($input['method'] ?? ($input['paymentMethod'] ?? 'bank')));
-            $refNumber = trim((string)($input['ref_number'] ?? ($input['refNo'] ?? ('TX-' . random_int(100000, 999999)))));
+            $refNumber = trim((string)($input['ref_number'] ?? ($input['refNo'] ?? '')));
+            if ($refNumber === '') {
+                if (!function_exists('nextAtomicDocNumber') && file_exists(__DIR__ . '/erp_governance_lib.php')) require_once __DIR__ . '/erp_governance_lib.php';
+                $refNumber = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenant_id, 'payment') : 'E-1';
+            }
             $notes = trim((string)($input['notes'] ?? 'تحويل ومناقلة مالية عبر تطبيق الجوال'));
             $idemKey = trim((string)($input['idempotencyKey'] ?? ($input['idempotency_key'] ?? '')));
 
@@ -1798,8 +1802,8 @@ try {
                 $receiverRes = $updateEntityBalance($toId, 'to');
 
                 $transferRecord = [
-                    'id' => $refNumber ?: ('TX-' . time()),
-                    'voucherNo' => $refNumber ?: ('TX-' . time()),
+                    'id' => $refNumber,
+                    'voucherNo' => $refNumber,
                     'reference' => $refNumber,
                     'method' => $method,
                     'paymentMethod' => $method,

@@ -1992,6 +1992,47 @@ function renderTable() {
             
             if (conf.dir) td.style.direction = conf.dir;
             
+            // Auditor Review Cell Lock (Black BG + Vivid Yellow Text until clicked again)
+            window.__plAuditChecked = window.__plAuditChecked || new Set();
+            const auditRowKey = String((typeof row !== 'undefined' && row) ? (row.id || row.ref || (row.date + '_' + row.desc)) : '') + '|' + idx;
+            td.dataset.auditKey = auditRowKey;
+            td.style.cursor = 'pointer';
+            const applyPlAudit = (cell, on) => {
+                if (on) {
+                    if (!cell.dataset.auditOrigSaved) {
+                        cell.dataset.auditOrigBg = cell.style.getPropertyValue('background-color') || '';
+                        cell.dataset.auditOrigBgPri = cell.style.getPropertyPriority('background-color') || '';
+                        cell.dataset.auditOrigColor = cell.style.getPropertyValue('color') || '';
+                        cell.dataset.auditOrigColorPri = cell.style.getPropertyPriority('color') || '';
+                        cell.dataset.auditOrigSaved = '1';
+                    }
+                    cell.classList.add('auditor-cell-checked');
+                    cell.classList.remove('num-magnified');
+                    cell.style.setProperty('background', '#000000', 'important');
+                    cell.style.setProperty('background-color', '#000000', 'important');
+                    cell.style.setProperty('color', '#facc15', 'important');
+                    cell.style.setProperty('-webkit-text-fill-color', '#facc15', 'important');
+                    cell.style.setProperty('box-shadow', 'inset 0 0 0 1.5px #facc15', 'important');
+                } else {
+                    cell.classList.remove('auditor-cell-checked', 'num-magnified');
+                    cell.style.removeProperty('background');
+                    cell.style.removeProperty('-webkit-text-fill-color');
+                    cell.style.removeProperty('box-shadow');
+                    if (cell.dataset.auditOrigBg) cell.style.setProperty('background-color', cell.dataset.auditOrigBg, cell.dataset.auditOrigBgPri || '');
+                    else cell.style.removeProperty('background-color');
+                    if (cell.dataset.auditOrigColor) cell.style.setProperty('color', cell.dataset.auditOrigColor, cell.dataset.auditOrigColorPri || '');
+                    else cell.style.removeProperty('color');
+                }
+            };
+            if (window.__plAuditChecked.has(auditRowKey)) applyPlAudit(td, true);
+            td.addEventListener('click', function(e) {
+                if (e.target.closest('a, button, input, select')) return;
+                e.stopPropagation();
+                const isOn = this.classList.contains('auditor-cell-checked');
+                if (isOn) { window.__plAuditChecked.delete(auditRowKey); applyPlAudit(this, false); }
+                else { window.__plAuditChecked.add(auditRowKey); applyPlAudit(this, true); }
+            });
+            
             tr.appendChild(td);
         });
         bodyFrag.appendChild(tr);

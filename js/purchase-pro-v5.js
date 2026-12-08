@@ -288,15 +288,16 @@ function peekNextInvoiceNumber(type) {
     const t = String(type || window.currentSaleType || 'direct').toLowerCase();
     const prefixMap = { direct: 'P-', split: 'PS-', delivery: 'PD-', proforma: 'PP-' };
     const prefix = prefixMap[t] || 'P-';
-    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
+    // Strict dashed sequential prefix ONLY (P-1..∞, PS-1..∞, PD-1..∞, PP-1..∞) — ignores legacy YYMM like P26110045 or timestamps
+    const rx = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d{1,6})$', 'i');
     let max = 0;
     const extractSeq = (raw) => {
-        const s = String(raw || '').trim();
+        const s = String(raw || '').trim().split('/')[0];
         if (!s) return 0;
         const m = s.match(rx);
         if (m) {
             const n = parseInt(m[1], 10);
-            if (!isNaN(n) && n > 0 && n < 100000000) return n;
+            if (!isNaN(n) && n > 0 && n < 100000) return n;
         }
         return 0;
     };
@@ -310,7 +311,7 @@ function peekNextInvoiceNumber(type) {
     }
     if (prefix === 'P-' && window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
         const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_purchase_invoice');
-        if (offMax > max && offMax < 1000000) max = offMax;
+        if (offMax > max && offMax < 100000) max = offMax;
     }
     return `${prefix}${max + 1}`;
 }
@@ -3379,17 +3380,16 @@ function submitInvoice(ignoreWarnings = false) {
     };
 
     const postingMode = window.getPostingMode ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual');
-    const shouldApplyEffects = (postingMode === 'auto' && currentSaleType !== 'proforma');
+    // Mandatory immediate inventory & accounting effects on Save for all real purchase invoices;
+    // isPosted stays false in manual/review mode so the invoice still appears in Posting Hub for remote audit review.
+    const shouldApplyEffects = (currentSaleType !== 'proforma');
+    const isAutoPosted = (postingMode === 'auto' && currentSaleType !== 'proforma');
 
-    // Set status based on posting mode
-    data.isPosted = !!shouldApplyEffects;
-    if (shouldApplyEffects) {
-        data.status = 'posted';
-    } else {
-        data.status = 'pending';
-    }
+    data.isPosted = isAutoPosted;
+    data.effectsApplied = shouldApplyEffects;
+    data.status = isAutoPosted ? 'posted' : (currentSaleType === 'proforma' ? 'proforma' : 'pending');
 
-    // If edit mode is active AND the old invoice had applied effects (posted/received/completed/mobile), revert effects first
+    // If edit mode is active AND the old invoice had applied effects, revert effects first
     if (currentViewedInvoiceNo) {
         const oldStr = localStorage.getItem('erp_pur_' + currentViewedInvoiceNo);
         let oldInv = null;
@@ -3398,7 +3398,7 @@ function submitInvoice(ignoreWarnings = false) {
             const allP = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
             oldInv = allP.find(x => x && String(x.invoiceNo || x.id) === String(currentViewedInvoiceNo)) || null;
         }
-        if (oldInv && !oldInv.deleted && oldInv.status !== 'pending' && oldInv.status !== 'draft' && oldInv.status !== 'preliminary') {
+        if (oldInv && !oldInv.deleted && oldInv.effectsApplied !== false && oldInv.status !== 'draft' && oldInv.status !== 'preliminary' && oldInv.status !== 'proforma') {
             revertOldInvoiceEffects(currentViewedInvoiceNo);
         }
     }
@@ -3523,7 +3523,7 @@ function submitInvoice(ignoreWarnings = false) {
         const dateStr = document.getElementById('hdr-date') ? document.getElementById('hdr-date').value : new Date().toISOString().split('T')[0];
         const hasAnyPaidNow = (cashAmt > 0) || (bankTransfers && bankTransfers.some(b => (parseFloat(b.amount) || 0) > 0)) || (cheques && cheques.some(c => (parseFloat(c.amount) || 0) > 0));
         if (hasAnyPaidNow && paymentMethod !== 'credit') {
-            const finVNo = (existingPur && existingPur.linkedFinancialVoucherNo) ? String(existingPur.linkedFinancialVoucherNo).trim() : ((typeof window.computeNextPurchaseFinVoucherNo === 'function') ? window.computeNextPurchaseFinVoucherNo() : ('E' + new Date().toISOString().slice(2,4) + new Date().toISOString().slice(5,7) + '0001'));
+            const finVNo = (existingPur && existingPur.linkedFinancialVoucherNo) ? String(existingPur.linkedFinancialVoucherNo).trim() : ((typeof window.computeNextPurchaseFinVoucherNo === 'function') ? window.computeNextPurchaseFinVoucherNo() : 'E-1');
             const isBaseSdg = (cur === 'SDG');
             const effRt = parseFloat(rate) || 1;
             const totalPaidRaw = (parseFloat(cashAmt) || 0) + (bankTransfers || []).reduce((s, b) => s + (parseFloat(b.amount) || 0), 0) + (cheques || []).reduce((s, c) => s + (parseFloat(c.amount) || 0), 0);
@@ -3957,7 +3957,29 @@ function postInvoice(invoiceNo) {
         inv = allP.find(i => String(i.invoiceNo) === String(invoiceNo));
     }
     if (!inv) { showToast('❌ لم يتم العثور على الفاتورة', 'error'); return; }
-    if (inv.status === 'posted') { showToast('ℹ️ الفاتورة مرحلة بالفعل', 'warning'); return; }
+    if (inv.status === 'posted' || inv.isPosted === true) { showToast('ℹ️ الفاتورة مرحلة بالفعل', 'warning'); return; }
+
+    // If inventory & accounting effects were already applied immediately on Save, approve/post for Audit Review without double-counting
+    if (inv.effectsApplied === true) {
+        inv.status = 'posted';
+        inv.isPosted = true;
+        inv.postedAt = new Date().toISOString();
+        inv.postedBy = (JSON.parse(localStorage.getItem('user')) || {}).id || 'unknown';
+        localStorage.setItem('erp_pur_' + invoiceNo, JSON.stringify(inv));
+        ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(storageKey => {
+            try {
+                let listArr = JSON.parse(localStorage.getItem(storageKey)) || [];
+                if (!Array.isArray(listArr)) listArr = [];
+                const idx = listArr.findIndex(i => i && (String(i.invoiceNo) === String(invoiceNo) || String(i.id) === String(invoiceNo)));
+                if (idx !== -1) listArr[idx] = inv; else listArr.push(inv);
+                localStorage.setItem(storageKey, JSON.stringify(listArr));
+            } catch (e) {}
+        });
+        if (window.applyImmutabilityUI) window.applyImmutabilityUI('posted');
+        if (typeof updatePostingStatusBar === 'function') updatePostingStatusBar('posted');
+        showToast('✅ تم اعتماد ترحيل المراجعة للفاتورة بنجاح', 'success');
+        return;
+    }
 
     const grandAmount = parseFloat(inv.grandTotal) || 0;
     const paymentMethod = inv.paymentMethod || 'credit';

@@ -923,11 +923,11 @@
             let maxSeq = 0;
             if (typeof allPurchases !== 'undefined' && Array.isArray(allPurchases)) {
                 allPurchases.forEach(p => {
-                    const id = String((p && (p.invoiceNo || p.id)) || '').trim();
-                    const m = id.match(/^GRN[-_]?(\d+)$/i);
+                    const id = String((p && (p.invoiceNo || p.id)) || '').trim().split('/')[0];
+                    const m = id.match(/^GRN-(\d{1,5})$/i);
                     if (m) {
                         const n = parseInt(m[1], 10);
-                        if (!isNaN(n) && n > maxSeq && n < 100000000) maxSeq = n;
+                        if (!isNaN(n) && n > maxSeq && n < 100000) maxSeq = n;
                     }
                 });
             }

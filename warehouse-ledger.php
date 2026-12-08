@@ -936,9 +936,14 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 });
             });
 
-            // 2. Get Sales (exclude deleted and archived split parent invoices)
+            // 2. Get Sales & Standalone Sales Returns (exclude deleted and archived split parent invoices)
             let sales = getStorageList('erp_sales_invoices_v1');
             sales = sales.filter(x => !x.deleted && !x.wasSplit && x.status !== 'draft' && x.status !== 'preliminary');
+            const seenSRetW = new Set(sales.map(s => String(s.id || s.invoiceNo || '')));
+            getStorageList('erp_sales_returns_v1').filter(r => r && !r.deleted && !r.reversed).forEach(sr => {
+                const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+                if (rid && !seenSRetW.has(rid)) { seenSRetW.add(rid); sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true }); }
+            });
             sales.forEach(inv => {
                 let hdrWh = inv.warehouse;
                 
@@ -964,7 +969,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             : ((line.customBaseQty !== undefined) ? (parseFloat(line.customBaseQty) || 0) : (origQty * origFactor));
 
                         let permitNo = inv.orderNo || inv.soNumber || inv.quotationNo || inv.dispatchOrderNo || inv.permitNo || inv.invoiceNo || '-';
-                        let docTarget = inv.isReturn ? `sales-invoice.php?id=${inv.id || inv.invoiceNo}` : `direct-sales.php?id=${inv.id || inv.invoiceNo}`;
+                        let docTarget = `direct-sales.php?id=${encodeURIComponent(inv.id || inv.invoiceNo)}`;
 
                         let typeCode = 'out';
                         let typeName = inv.isSplit ? `فاتورة مبيعات مقسمة (أصل #${inv.rootInvoice || inv.parentInvoice} • تقسيم #${inv.splitBatchNo || 1})` : 'فاتورة مبيعات';

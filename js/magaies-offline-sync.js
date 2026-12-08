@@ -294,39 +294,27 @@
         // ─────────────────────────────────────────────────────────────
         getPrefixForType(rawType) {
             const type = this.normalizeType(rawType);
-            const now = new Date();
-            const yymm = String(now.getFullYear()).slice(-2) + String(now.getMonth() + 1).padStart(2, '0');
-            if (type === 'sales' || type === 'sales_split' || type === 'sales_return') return { letter: 'S', prefix: 'S' + yymm };
-            if (type === 'purchase' || type === 'purchase_split' || type === 'purchase_return') return { letter: 'P', prefix: 'P' + yymm };
-            if (type === 'finance') return { letter: 'E', prefix: 'E' + yymm };
-            if (type === 'delivery') return { letter: 'D', prefix: 'D' + yymm };
-            if (type === 'purchase_receipt') return { letter: 'R', prefix: 'R' + yymm };
-            if (type === 'journal_entry') return { letter: 'J', prefix: 'J' + yymm };
-            if (type === 'stock_adjustment') return { letter: 'I', prefix: 'I' + yymm };
-            if (type === 'warehouse_transfer') return { letter: 'T', prefix: 'T' + yymm };
-            return { letter: 'S', prefix: 'S' + yymm };
+            if (type === 'sales' || type === 'sales_split' || type === 'sales_return') return { letter: 'S', prefix: 'S-' };
+            if (type === 'purchase' || type === 'purchase_split' || type === 'purchase_return') return { letter: 'P', prefix: 'P-' };
+            if (type === 'finance') return { letter: 'E', prefix: 'E-' };
+            if (type === 'delivery') return { letter: 'DLV', prefix: 'DLV-' };
+            if (type === 'purchase_receipt') return { letter: 'GRN', prefix: 'GRN-' };
+            if (type === 'journal_entry') return { letter: 'JV', prefix: 'JV-' };
+            if (type === 'stock_adjustment') return { letter: 'ADJ', prefix: 'ADJ-' };
+            if (type === 'warehouse_transfer') return { letter: 'TRF', prefix: 'TRF-' };
+            return { letter: 'S', prefix: 'S-' };
         },
 
         extractUniversalSeq(rawNo, letter) {
-            const s = String(rawNo || '').trim().toUpperCase();
+            const s = String(rawNo || '').trim().toUpperCase().split('/')[0];
             if (!s) return 0;
-            if (s === 'S26101012' || s === 'P26100045' || s === '840' || s === '841' || s === '842') return 0;
-            const L = String(letter || 'S').toUpperCase();
-            // تجاهل الأرقام العشوائية القديمة المكونة من 5 خانات بعد السنة والشهر (مثل S261048392)
-            if (new RegExp('^' + L + '\\d{4}\\d{5,}$').test(s)) return 0;
-            // صيغة قياسية: S26100625 أو P26100126 أو E26100525
-            let m = s.match(new RegExp('^' + L + '\\d{4}(\\d{4})$'));
-            if (m) return parseInt(m[1], 10) || 0;
-            // صيغة مختصرة مثل P2600126 أو S2600625
-            m = s.match(new RegExp('^' + L + '\\d{3}(\\d{4})$'));
-            if (m) return parseInt(m[1], 10) || 0;
-            // صيغة رقمية خالصة مثل 00625 أو 00126
-            if (/^\d{1,6}$/.test(s)) {
-                const v = parseInt(s, 10) || 0;
+            const L = String(letter || 'S').toUpperCase().replace(/-$/, '');
+            // Strict dashed sequential prefix ONLY (S-1..∞, P-1..∞, E-1..∞, DLV-1..∞, GRN-1..∞)
+            const m = s.match(new RegExp('^' + L + '-(\\d{1,5})$'));
+            if (m) {
+                const v = parseInt(m[1], 10) || 0;
                 return (v > 0 && v < 100000) ? v : 0;
             }
-            m = s.match(new RegExp('^' + L + '[-_]?(\\d{1,5})$'));
-            if (m) return parseInt(m[1], 10) || 0;
             return 0;
         },
 
@@ -449,7 +437,7 @@
             const type = this.normalizeType(rawType);
             const { prefix } = this.getPrefixForType(type);
             const maxSeq = this.getHighestKnownSeq(type);
-            return prefix + String(maxSeq + 1).padStart(4, '0');
+            return prefix + (maxSeq + 1);
         },
 
         getNextSequentialNumber(rawType, commitIncrement = true) {
@@ -470,7 +458,7 @@
                     localStorage.setItem('magaies_last_known_sequences_v1', JSON.stringify(known));
                 } catch (e) {}
             }
-            return prefix + String(nextSeq).padStart(4, '0');
+            return prefix + nextSeq;
         },
 
         getNextOfflineId(rawType) {

@@ -800,7 +800,8 @@ $header_theme_class = "header-theme-inventory";
             }
 
             const adjDate = document.getElementById('adj-date').value || new Date().toISOString().split('T')[0];
-            const voucherId = 'ADJ-' + Date.now().toString().slice(-6);
+            let _mxAdj = 0; (getStorageData('erp_inventory_adjustments_v1') || []).forEach(a => { const m = String((a && (a.voucherNo || a.id)) || '').match(/^ADJ-(\d{1,5})$/i); if (m) { const n = parseInt(m[1], 10); if (n > _mxAdj && n < 100000) _mxAdj = n; } });
+            const voucherId = 'ADJ-' + (_mxAdj + 1);
 
             let confirmMsg = `هل أنت متأكد من اعتماد إذن التسوية رقم [${voucherId}] للمستودع: ${targetWh}؟\n` +
                              `عدد الأصناف المعدلة: ${changedItems.length} صنف\n` +
@@ -1065,10 +1066,10 @@ $header_theme_class = "header-theme-inventory";
                 return alert('الرجاء اختيار صنف وإدخال كمية التحويل أو إضافة أصناف لقائمة المناقلة!');
             }
 
-            const transferId = 'TRF-' + Date.now().toString().slice(-6);
-            const totalQty = itemsToTransfer.reduce((s, i) => s + (parseFloat(i.quantity) || 0), 0);
-
             const transfers = getStorageData('erp_warehouse_transfers_v1') || [];
+            let _mxTrf = 0; transfers.forEach(t => { const m = String((t && (t.transferNo || t.id)) || '').match(/^TRF-(\d{1,5})$/i); if (m) { const n = parseInt(m[1], 10); if (n > _mxTrf && n < 100000) _mxTrf = n; } });
+            const transferId = 'TRF-' + (_mxTrf + 1);
+            const totalQty = itemsToTransfer.reduce((s, i) => s + (parseFloat(i.quantity) || 0), 0);
             const newTransfer = {
                 id: transferId,
                 transferNo: transferId,

@@ -1512,8 +1512,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 });
             });
 
-            // 2. Get Sales (exclude deleted and archived split parent invoices)
+            // 2. Get Sales & Standalone Sales Returns (exclude deleted and archived split parent invoices)
             let sales = getStorageList('erp_sales_invoices_v1').filter(x => !x.deleted && !x.wasSplit && x.status !== 'draft' && x.status !== 'preliminary' && x.status !== 'pending_delivery');
+            const seenSRet = new Set(sales.map(s => String(s.id || s.invoiceNo || '')));
+            getStorageList('erp_sales_returns_v1').filter(r => r && !r.deleted && !r.reversed).forEach(sr => {
+                const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+                if (rid && !seenSRet.has(rid)) { seenSRet.add(rid); sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true }); }
+            });
             sales.forEach(inv => {
                 let hdrWh = inv.warehouse;
                 

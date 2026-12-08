@@ -417,6 +417,11 @@ $header_theme_class = "header-theme-inventory";
                 return (parseFloat(line.quantity ?? line.qty) || 0) * f;
             };
             const sales = (getStorageData('erp_sales_invoices_v1') || []).filter(s => s && !s.deleted && !s.wasSplit && s.status !== 'draft' && s.status !== 'preliminary');
+            const seenSR = new Set(sales.map(s => String(s.id || s.invoiceNo || '')));
+            (getStorageData('erp_sales_returns_v1') || []).filter(r => r && !r.deleted && !r.reversed).forEach(sr => {
+                const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+                if (rid && !seenSR.has(rid)) { seenSR.add(rid); sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true }); }
+            });
             const transfers = (getStorageData('erp_warehouse_transfers_v1') || []).filter(t => t && !t.deleted && t.status !== 'cancelled');
 
             const whIdToName = {};

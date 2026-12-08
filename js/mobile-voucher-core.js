@@ -4004,24 +4004,14 @@
     }
 
     function extractVoucherSeqJs(rawId) {
-      const s = String(rawId || '').trim().toUpperCase();
-      if (!s || s === '840' || s === '841' || s === '842') return 0;
-      let m = s.match(/^(?:E|M|BP|BR)\d{3,4}(\d{3,6})$/);
-      if (m) return parseInt(m[1], 10) || 0;
-      m = s.match(/^E\d{3}(\d{4})$/);
-      if (m) return parseInt(m[1], 10) || 0;
-      m = s.match(/^E[-_]?(\d{1,5})$/);
-      if (m) return parseInt(m[1], 10) || 0;
-      if (/^\d{1,6}$/.test(s)) {
-        const v = parseInt(s, 10) || 0;
-        return (v > 0 && v < 100000) ? v : 0;
-      }
+      const s = String(rawId || '').trim().toUpperCase().split('/')[0];
+      const m = s.match(/^E-(\d{1,5})$/);
+      if (m) { const v = parseInt(m[1], 10) || 0; return (v > 0 && v < 100000) ? v : 0; }
       return 0;
     }
 
     function computeNextVoucherSequentialNo(commitIncrement = false) {
-      const now = new Date();
-      const prefix = 'E' + String(now.getFullYear()).slice(-2) + String(now.getMonth() + 1).padStart(2, '0');
+      const prefix = 'E-';
       let maxSeq = 0;
 
       if (window.PHP_NEXT_NO) {
@@ -4063,7 +4053,7 @@
           localStorage.setItem('magaies_last_known_sequences_v1', JSON.stringify(known));
         } catch (e) {}
       }
-      return prefix + String(nextSeq).padStart(4, '0');
+      return prefix + nextSeq;
     }
 
     function loadVoucher(index) {

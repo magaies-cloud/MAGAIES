@@ -107,26 +107,31 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         .font-tajawal { font-family: 'Tajawal', sans-serif !important; font-weight: 400 !important; font-variant-numeric: tabular-nums !important; }
         .font-cairo { font-family: 'Cairo', sans-serif !important; font-weight: 400 !important; font-variant-numeric: tabular-nums !important; }
 
-        /* Cumulative Non-Overlapping Cell Magnification for Auditing */
-        td.focused-num, body.dark-mode td.focused-num, :root.light-theme td.focused-num {
-            transform: none !important;
-            display: table-cell !important;
-            box-sizing: border-box !important;
-            font-size: 1.28rem !important;
+        /* Auditor Review Cell Toggle (Permanent Black BG + Vivid Yellow Text until clicked again) */
+        html body table.excel-table tbody tr td.auditor-cell-checked,
+        html body table.excel-table tbody tr td.focused-num,
+        html body table.excel-table tfoot tr td.auditor-cell-checked,
+        html body table.excel-table.theme-pure-bw tbody tr td.auditor-cell-checked,
+        html body table.excel-table.theme-pure-bw tbody tr td.focused-num,
+        html body table tbody tr td.auditor-cell-checked *,
+        html body table tbody tr td.focused-num * {
+            background: #000000 !important;
+            background-color: #000000 !important;
+            background-image: none !important;
+            color: #facc15 !important;
+            -webkit-text-fill-color: #facc15 !important;
             font-weight: 900 !important;
-            line-height: 1.2 !important;
-            letter-spacing: 0 !important;
-            color: #0f172a !important;
-            background: #fef08a !important;
-            box-shadow: inset 0 0 0 2px #eab308 !important;
-            border-radius: 4px !important;
-            padding: 3px 6px !important;
+            box-shadow: inset 0 0 0 1.5px #facc15 !important;
             text-shadow: none !important;
-            transition: background 0.15s ease, font-size 0.15s ease !important;
+            transform: none !important;
         }
         @media print {
-            td.focused-num, body.dark-mode td.focused-num, :root.light-theme td.focused-num {
-                background: transparent !important; box-shadow: none !important; font-size: inherit !important; color: inherit !important;
+            html body table.excel-table tbody tr td.auditor-cell-checked,
+            html body table.excel-table tbody tr td.focused-num,
+            html body table.excel-table tfoot tr td.auditor-cell-checked,
+            html body table tbody tr td.auditor-cell-checked *,
+            html body table tbody tr td.focused-num * {
+                background: transparent !important; box-shadow: none !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important;
             }
         }
 

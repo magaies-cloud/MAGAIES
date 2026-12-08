@@ -1309,7 +1309,8 @@ $header_theme_class = "header-theme-inventory";
 
             if (!confirm(`هل أنت متأكد من ترحيل إذن التسوية الجردية لـ (${adjustments.length}) أصناف بصافي أثر مالي (${fmtNum(netDiffValue)} SDG)؟`)) return;
 
-            const voucherNo = `ADJ-${Date.now().toString().slice(-6)}`;
+            let _mxStkAdj = 0; (JSON.parse(localStorage.getItem('erp_inventory_adjustments_v1') || '[]') || []).forEach(a => { const m = String((a && (a.voucherNo || a.id)) || '').match(/^ADJ-(\d{1,5})$/i); if (m) { const n = parseInt(m[1], 10); if (n > _mxStkAdj && n < 100000) _mxStkAdj = n; } });
+            const voucherNo = `ADJ-${_mxStkAdj + 1}`;
             const adjVoucher = {
                 id: voucherNo,
                 invoiceNo: voucherNo,

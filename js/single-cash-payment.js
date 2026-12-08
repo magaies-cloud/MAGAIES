@@ -472,7 +472,9 @@ onDBReady(() => {
     toAccEl.addEventListener('change', updateBalances);
     
     // Initialize UI (do not reset payment sections when opening a saved/linked voucher via ?id=...)
-    if (!window.isVoucherLoadedFromDrilldown && !new URLSearchParams(window.location.search).get('id')) {
+    if (window._activeDrilldownVoucher) {
+        renderVoucher(window._activeDrilldownVoucher);
+    } else if (!window.isVoucherLoadedFromDrilldown && !new URLSearchParams(window.location.search).get('id')) {
         togglePaymentMethod();
     }
     if (window.renderDocumentUserBadge) {
@@ -1088,6 +1090,7 @@ function loadNextVoucher() {
 
 function renderVoucher(v) {
     if (!v) return;
+    window._activeDrilldownVoucher = v;
     window.isVoucherLoadedFromDrilldown = true;
     window.isLoadingVoucher = true;
 
@@ -1134,8 +1137,15 @@ function renderVoucher(v) {
     let fromAcc = resFrom.id || rawFrom;
     let fromAccDisplay = resFrom.name;
 
-    if (document.getElementById('to-account')) document.getElementById('to-account').value = toAcc;
+    const toEl = document.getElementById('to-account');
+    if (toEl) {
+        if (toEl.tagName === 'SELECT' && toAcc && !Array.from(toEl.options).some(o => o.value === String(toAcc))) {
+            toEl.add(new Option(toAccDisplay || toAcc, String(toAcc)));
+        }
+        toEl.value = toAcc;
+    }
     if (document.getElementById('to-account-search')) document.getElementById('to-account-search').value = toAccDisplay;
+    if (document.getElementById('to-account-ledger-btn')) document.getElementById('to-account-ledger-btn').style.display = toAcc ? 'inline-flex' : 'none';
 
     let amt = parseFloat(v.amountLocal ?? v.sdg ?? v.amountSdg ?? v.amount ?? v.totalAmount ?? 0) || 0;
     let rawRate = parseFloat(v.rate ?? v.exchangeRate ?? v.usdRate ?? 0) || 0;
@@ -1165,8 +1175,15 @@ function renderVoucher(v) {
     if (document.getElementById('to-statement')) document.getElementById('to-statement').value = stmtText;
     if (document.getElementById('beneficiary-name')) document.getElementById('beneficiary-name').value = v.beneficiaryName || v.beneficiary || toAccDisplay || '';
 
-    if (document.getElementById('from-account')) document.getElementById('from-account').value = fromAcc;
+    const fromEl = document.getElementById('from-account');
+    if (fromEl) {
+        if (fromEl.tagName === 'SELECT' && fromAcc && !Array.from(fromEl.options).some(o => o.value === String(fromAcc))) {
+            fromEl.add(new Option(fromAccDisplay || fromAcc, String(fromAcc)));
+        }
+        fromEl.value = fromAcc;
+    }
     if (document.getElementById('from-account-search')) document.getElementById('from-account-search').value = fromAccDisplay;
+    if (document.getElementById('from-account-ledger-btn')) document.getElementById('from-account-ledger-btn').style.display = fromAcc ? 'inline-flex' : 'none';
     if (window.fromAccChoice) {
         try { window.fromAccChoice.setChoiceByValue(fromAcc); } catch(e) {}
     }

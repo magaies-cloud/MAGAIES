@@ -1571,9 +1571,9 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
             <div class="filter-group" style="min-width: 0;">
                 <label>حالة الترحيل</label>
                 <select class="filter-input" id="filter-posted">
-                    <option value="ALL">الكل (مرحل ومسودة)</option>
-                    <option value="POSTED">المرحلة فقط</option>
-                    <option value="UNPOSTED">غير المرحلة</option>
+                    <option value="ALL">الكل (مرحّل وغير مرحّل)</option>
+                    <option value="POSTED">المرحّلة فقط (المعتمدة)</option>
+                    <option value="UNPOSTED">غير المرحّلة فقط (للمراجعة)</option>
                 </select>
             </div>
             <div class="filter-group" style="min-width: 0;">
@@ -2106,6 +2106,19 @@ html.light-theme .pos-grid tbody tr:nth-child(odd) td { background-color: #fffff
 html.light-theme .pos-grid tbody tr:nth-child(even) td { background-color: #f8fafc !important; }
 html:not(.light-theme) .pos-grid tbody tr:nth-child(odd) td { background-color: #0b1326 !important; }
 html:not(.light-theme) .pos-grid tbody tr:nth-child(even) td { background-color: #101c36 !important; }
+html body #recent-tbody tr td.auditor-cell-checked,
+html body #recent-tbody tr.gl-row-selected td.auditor-cell-checked,
+html.light-theme body #recent-tbody tr td.auditor-cell-checked,
+html.light-theme body #recent-tbody tr.gl-row-selected td.auditor-cell-checked,
+:root.light-theme body #recent-tbody tr td.auditor-cell-checked,
+html body .pos-grid tbody tr td.auditor-cell-checked,
+html.light-theme body .pos-grid tbody tr td.auditor-cell-checked,
+html body .pos-grid tbody tr td.auditor-cell-checked *,
+html.light-theme body .pos-grid tbody tr td.auditor-cell-checked * {
+    background: #000000 !important; background-color: #000000 !important; background-image: none !important;
+    color: #facc15 !important; -webkit-text-fill-color: #facc15 !important;
+    font-weight: 900 !important; box-shadow: inset 0 0 0 1.5px #facc15 !important; text-shadow: none !important;
+}
 </style>
 </body>
 </html>

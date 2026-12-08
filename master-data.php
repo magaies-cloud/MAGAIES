@@ -1277,9 +1277,12 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     </div>
                                     <textarea id="item-description" placeholder="ملاحظات..." style="width:100%; min-height:70px; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:rgba(0,0,0,0.3); color:#fff; font-family:inherit; resize:vertical; box-sizing:border-box; font-size: 0.95rem; outline: none;"></textarea>
                                 </div>
-                                <div class="md-c3-form-footer" style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.25);">
-                                    <button type="button" onclick="openItemForm()" style="background:linear-gradient(135deg, #38bdf8, #2563eb); color:#fff; padding:9px 20px; border-radius:10px; border:none; cursor:pointer; font-weight:900; font-size:0.9rem;">🧹 جديد / تنظيف <span class="kbd-hint">F2</span></button>
-                                    <button type="button" onclick="saveItem()" style="background:linear-gradient(135deg, var(--success-color), #059669); color:#fff; padding:9px 26px; border-radius:10px; border:1px solid rgba(16,185,129,0.5); cursor:pointer; font-weight:900; font-size:0.95rem; box-shadow:0 4px 14px rgba(16,185,129,0.35);">💾 حفظ <span class="kbd-hint">F10</span></button>
+                                <div class="md-c3-form-footer">
+                                    <button type="button" class="btn-c3-save" onclick="saveItem()">💾 حفظ <span class="kbd-hint">F10</span></button>
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <button type="button" onclick="openItemForm()" style="background:linear-gradient(135deg, #38bdf8, #2563eb); color:#fff; padding:9px 20px; border-radius:10px; border:none; cursor:pointer; font-weight:900; font-size:0.9rem;">🧹 جديد / تنظيف <span class="kbd-hint">F2</span></button>
+                                        <button type="button" class="btn-c3-cancel" onclick="closeItemForm()">✖ إلغاء <span class="kbd-hint">Esc</span></button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

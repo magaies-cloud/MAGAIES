@@ -1743,7 +1743,8 @@ function executeSlSalesDelivery() {
         salesByWh.get(wk).push(di);
     });
     const isSalesSplitOp = isPartialDelivery || existingGdns.length > 0 || salesByWh.size > 1 || docRows.some(r => r._isSplitChild);
-    const rootGdnBase = String(inv.rootSplitNo || (existingGdns[0] && (existingGdns[0].rootSplitNo || existingGdns[0].deliveryNo || existingGdns[0].id)) || inv.deliveryNo || ('GDN-' + Date.now().toString().slice(-6))).split('/')[0];
+    let _mxSlDlv = 0; (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).forEach(x => { const m = String((x && (x.deliveryNo || x.id)) || '').split('/')[0].trim().match(/^DLV-(\d{1,5})$/i); if (m) { const n = parseInt(m[1], 10); if (n > _mxSlDlv && n < 100000) _mxSlDlv = n; } });
+    const rootGdnBase = String(inv.rootSplitNo || (existingGdns[0] && (existingGdns[0].rootSplitNo || existingGdns[0].deliveryNo || existingGdns[0].id)) || inv.deliveryNo || ('DLV-' + (_mxSlDlv + 1))).split('/')[0];
     let nextGdnSeq = existingGdns.length + 1;
     const firstWh = deliveredItemsPayload[0];
     const createdGdnNos = [];

@@ -767,9 +767,14 @@
                 });
             });
 
-            // 2. SUBTRACT Sales (Outward)
+            // 2. SUBTRACT Sales (Outward) & ADD Sales Returns
             let sales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
             sales = sales.filter(x => !x.deleted && !x.wasSplit && x.saleType !== 'preliminary' && x.status !== 'preliminary' && x.status !== 'draft');
+            const seenSM1 = new Set(sales.map(s => String(s.id || s.invoiceNo || '')));
+            (JSON.parse(localStorage.getItem('erp_sales_returns_v1') || '[]') || []).filter(r => r && !r.deleted && !r.reversed).forEach(sr => {
+                const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+                if (rid && !seenSM1.has(rid)) { seenSM1.add(rid); sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true }); }
+            });
             sales.forEach(inv => {
                 let hdrWhName = getWarehouseName(inv.warehouse);
                 const isFullDelivered = inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Delivered_Pending_Admin' || inv.deliveryStatus === 'Admin_Closed';
@@ -1437,6 +1442,11 @@
 
             // 3. Sales & Sales Returns
             let sales = (JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || []).filter(x => !x.deleted && !x.wasSplit && x.saleType !== 'preliminary' && x.status !== 'preliminary' && x.status !== 'draft');
+            const seenSM2 = new Set(sales.map(s => String(s.id || s.invoiceNo || '')));
+            (JSON.parse(localStorage.getItem('erp_sales_returns_v1') || '[]') || []).filter(r => r && !r.deleted && !r.reversed).forEach(sr => {
+                const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+                if (rid && !seenSM2.has(rid)) { seenSM2.add(rid); sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true }); }
+            });
             sales.forEach(inv => {
                 if (inv.saleType === 'reserved' && inv.deliveryStatus !== 'delivered') return;
                 let hdrWh = getWarehouseName(inv.deliveryWarehouse || inv.warehouse);

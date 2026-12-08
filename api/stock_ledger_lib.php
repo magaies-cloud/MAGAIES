@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v6_rules2027_parity');
+define('SL_SCHEMA_VER', 'v7_rules2027_returns_grn_parity');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -73,7 +73,7 @@ function sl_get_usd_rate(PDO $pdo, int $tenant = 0): float {
 
 function sl_source_signature(PDO $pdo, int $tenant): string {
     $parts = [SL_SCHEMA_VER];
-    foreach (['items', 'warehouses', 'purchase_invoices', 'sales_invoices', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'warehouse_transfers', 'inventory'] as $t) {
+    foreach (['items', 'warehouses', 'purchase_invoices', 'purchase_receipts', 'purchase_returns', 'sales_invoices', 'sales_returns', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'warehouse_transfers', 'inventory'] as $t) {
         try {
             $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(updated_at), '') m FROM `$t` WHERE tenant_id = ?");
             $st->execute([$tenant]); $r = $st->fetch(PDO::FETCH_ASSOC);
@@ -252,9 +252,9 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         [$cur, $rate] = $docCur($p);
         // Purchase return -> actual stock out (-1)
         if (!empty($p['isReturn'])) {
-            foreach (($p['items'] ?? []) as $l) {
+            foreach (($p['items'] ?? $p['lines'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
-                if ($wh === 'PENDING_RECEIPT') continue;
+                if ($whNorm($wh) === 'PENDING_RECEIPT') continue;
                 $push('actual', 'pur_return', $no, $p['originalInvoiceId'] ?? null, $date($p), $l, abs($q($l)), $wh, -1, $party, $cur, $rate, 'مرتجع مشتريات');
             }
             continue;
@@ -274,11 +274,17 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         // Match GRNs by BOTH invoiceNo and id (deduped by GRN index)
         $pInvNo = trim((string)($p['invoiceNo'] ?? '')); $pId = trim((string)($p['id'] ?? ''));
         $grns = array_values(($pInvNo !== '' ? ($grnBy[$pInvNo] ?? []) : []) + ($pId !== '' ? ($grnBy[$pId] ?? []) : []));
+        $recSt = strtolower(trim((string)($p['receiptStatus'] ?? '')));
+        $isDocPendingRec = in_array($recSt, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true);
         if (!$grns) {
-            foreach (($p['items'] ?? []) as $l) {
+            foreach (($p['items'] ?? $p['lines'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
-                if ($wh === 'PENDING_RECEIPT') $push('pending_in', 'pending_in', $no, null, $date($p), $l, $q($l), 'PENDING_RECEIPT', 1, $party, $cur, $rate, 'مطلوب كاملاً: ' . round($q($l), 2) . ' ' . $unitOf($l));
-                else $push('actual', 'purchase', $no, null, $date($p), $l, $q($l), $wh, 1, $party, $cur, $rate, 'شراء مباشر للمخزن');
+                $nWh = $whNorm($wh);
+                if ($nWh === '' || $nWh === 'PENDING_RECEIPT' || $isDocPendingRec || preg_match('/(قيد الاستلام|بالطريق|تحت الاستلام)/u', (string)$wh)) {
+                    $push('pending_in', 'pending_in', $no, null, $date($p), $l, $q($l), 'PENDING_RECEIPT', 1, $party, $cur, $rate, 'مطلوب كاملاً: ' . round($q($l), 2) . ' ' . $unitOf($l));
+                } else {
+                    $push('actual', 'purchase', $no, null, $date($p), $l, $q($l), $wh, 1, $party, $cur, $rate, 'شراء مباشر للمخزن');
+                }
             }
             continue;
         }
@@ -456,11 +462,35 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
 function sl_rebuild(PDO $pdo, int $tenant): int {
     sl_ensure_schema($pdo);
     $rate = sl_get_usd_rate($pdo, $tenant);
+    $pur = sl_load($pdo, 'purchase_invoices', $tenant);
+    $seenPur = [];
+    foreach ($pur as $p) {
+        foreach ([$p['id'] ?? '', $p['invoiceNo'] ?? ''] as $k) { $k = trim((string)$k); if ($k !== '') $seenPur[$k] = true; }
+    }
+    foreach (sl_load($pdo, 'purchase_receipts', $tenant) as $gr) {
+        $gid = trim((string)($gr['id'] ?? $gr['receiptNo'] ?? $gr['invoiceNo'] ?? ''));
+        if ($gid !== '' && !isset($seenPur[$gid])) { $seenPur[$gid] = true; $gr['id'] = $gid; $gr['isGRN'] = true; $pur[] = $gr; }
+    }
+    foreach (sl_load($pdo, 'purchase_returns', $tenant) as $pr) {
+        if (!empty($pr['reversed'])) continue;
+        $rid = trim((string)($pr['id'] ?? $pr['returnNo'] ?? $pr['invoiceNo'] ?? ''));
+        if ($rid !== '' && !isset($seenPur[$rid])) { $seenPur[$rid] = true; $pr['id'] = $rid; $pr['invoiceNo'] = $rid; $pr['isReturn'] = true; $pur[] = $pr; }
+    }
+    $sales = sl_load($pdo, 'sales_invoices', $tenant);
+    $seenSal = [];
+    foreach ($sales as $s) {
+        foreach ([$s['id'] ?? '', $s['invoiceNo'] ?? ''] as $k) { $k = trim((string)$k); if ($k !== '') $seenSal[$k] = true; }
+    }
+    foreach (sl_load($pdo, 'sales_returns', $tenant) as $sr) {
+        if (!empty($sr['reversed'])) continue;
+        $rid = trim((string)($sr['id'] ?? $sr['returnNo'] ?? $sr['invoiceNo'] ?? ''));
+        if ($rid !== '' && !isset($seenSal[$rid])) { $seenSal[$rid] = true; $sr['id'] = $rid; $sr['invoiceNo'] = $rid; $sr['isReturn'] = true; $sales[] = $sr; }
+    }
     $mv = sl_derive(
         sl_load($pdo, 'items', $tenant),
         sl_load($pdo, 'warehouses', $tenant),
-        sl_load($pdo, 'purchase_invoices', $tenant),
-        sl_load($pdo, 'sales_invoices', $tenant),
+        $pur,
+        $sales,
         sl_load($pdo, 'delivery_notes', $tenant),
         $rate,
         sl_load($pdo, 'reserved_sales', $tenant),

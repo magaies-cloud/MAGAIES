@@ -387,14 +387,12 @@
 
 (function initPurchaseFinancialMovementBridge() {
     window.computeNextPurchaseFinVoucherNo = function() {
-        const now = new Date();
-        const ym = String(now.getFullYear()).slice(-2) + String(now.getMonth() + 1).padStart(2, '0');
-        const prefix = 'E' + ym;
+        const rx = /^E-(\d{1,5})$/i;
         const extractSeq = (raw) => {
-            const s = String(raw || '').trim();
-            if (!s || !s.startsWith(prefix)) return 0;
-            const n = parseInt(s.slice(prefix.length), 10);
-            return (!isNaN(n) && n > 0 && n < 999999) ? n : 0;
+            const m = String(raw || '').trim().match(rx);
+            if (!m) return 0;
+            const n = parseInt(m[1], 10);
+            return (!isNaN(n) && n > 0 && n < 100000) ? n : 0;
         };
         let max = 0;
         if (window.DB_NEXT_FIN_VOUCHER_NO) {
@@ -408,7 +406,7 @@
                 if (Array.isArray(arr)) arr.forEach(v => { if (v && !v.deleted) { const sq = extractSeq(v.voucherNo || v.id); if (sq > max) max = sq; } });
             } catch (_) {}
         });
-        return prefix + String(max + 1).padStart(4, '0');
+        return 'E-' + (max + 1);
     };
 
     window.findPurchaseLinkedFinRecord = function(invNo) {

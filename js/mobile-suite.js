@@ -3441,25 +3441,12 @@ window.SuiteSalesPOS = {
       },
 
       generateNewInvoiceNo() {
-        const d = new Date();
-        const yy = String(d.getFullYear()).slice(-2);
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const prefix = `S${yy}${mm}`;
-
+        const prefix = 'S-';
         let maxSeq = 0;
         const extractSeq = (raw) => {
-          if (!raw) return 0;
-          const s = String(raw).trim().toUpperCase();
-          if (s === 'S26101012' || s === 'P26100045' || s === 'P26101012') return 0;
-          if (/^[SPE]\d{9,}$/.test(s)) return 0; // ignore old 5-digit random POS numbers
-          const m = s.match(/^S\d{3,4}(\d{4})$/);
-          if (m) return parseInt(m[1], 10) || 0;
-          if (/^\d{1,6}$/.test(s)) return parseInt(s, 10) || 0;
-          const mTail = s.match(/(\d{1,5})$/);
-          if (mTail) {
-            const v = parseInt(mTail[1], 10) || 0;
-            return (v > 0 && v < 9000) ? v : 0;
-          }
+          const s = String(raw || '').trim().toUpperCase().split('/')[0];
+          const m = s.match(/^S-(\d{1,5})$/);
+          if (m) { const v = parseInt(m[1], 10) || 0; return (v > 0 && v < 100000) ? v : 0; }
           return 0;
         };
 
@@ -3483,7 +3470,7 @@ window.SuiteSalesPOS = {
           if (Array.isArray(erpLoc)) erpLoc.forEach(inv => { maxSeq = Math.max(maxSeq, extractSeq(inv.invoiceNo || inv.id)); });
         } catch (e) {}
 
-        const newNo = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+        const newNo = `${prefix}${maxSeq + 1}`;
         const pill = document.getElementById('opSalesInvoiceNoPill');
         if (pill) pill.innerText = newNo;
         this.latestGeneratedInvNo = newNo;
@@ -6905,25 +6892,12 @@ window.SuiteSalesPOS = {
       },
 
       generateNewInvoiceNo() {
-        const d = new Date();
-        const yy = String(d.getFullYear()).slice(-2);
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const prefix = `P${yy}${mm}`;
-
+        const prefix = 'P-';
         let maxSeq = 0;
         const extractSeq = (raw) => {
-          if (!raw) return 0;
-          const s = String(raw).trim().toUpperCase();
-          if (s === 'S26101012' || s === 'P26100045' || s === 'P26101012') return 0;
-          if (/^[SPE]\d{9,}$/.test(s)) return 0;
-          const m = s.match(/^P\d{3,4}(\d{4})$/);
-          if (m) return parseInt(m[1], 10) || 0;
-          if (/^\d{1,6}$/.test(s)) return parseInt(s, 10) || 0;
-          const mTail = s.match(/(\d{1,5})$/);
-          if (mTail) {
-            const v = parseInt(mTail[1], 10) || 0;
-            return (v > 0 && v < 9000) ? v : 0;
-          }
+          const s = String(raw || '').trim().toUpperCase().split('/')[0];
+          const m = s.match(/^P-(\d{1,5})$/);
+          if (m) { const v = parseInt(m[1], 10) || 0; return (v > 0 && v < 100000) ? v : 0; }
           return 0;
         };
 
@@ -6947,7 +6921,7 @@ window.SuiteSalesPOS = {
           });
         } catch (e) {}
 
-        const newNo = `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+        const newNo = `${prefix}${maxSeq + 1}`;
         const pill = document.getElementById('opPurchaseNoPill');
         if (pill) {
           pill.innerText = newNo;

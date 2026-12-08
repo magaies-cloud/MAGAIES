@@ -297,9 +297,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
                 // 3. Create matching single receipt entries for the ledger
                 const receipts = JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || [];
+                let _mxBt = 0; receipts.concat(transfers || []).forEach(r => { const m = String((r && (r.voucherNo || r.id)) || '').match(/^BT-(\d{1,5})$/i); if (m) { const n = parseInt(m[1], 10); if (n > _mxBt && n < 100000) _mxBt = n; } });
+                const nextBtNo = 'BT-' + (_mxBt + 1);
                 const transferVoucher = {
-                    id: 'sr-bt-' + Date.now(),
-                    voucherNo: 'BT-' + Date.now().toString().slice(-6),
+                    id: nextBtNo,
+                    voucherNo: nextBtNo,
                     fromAccount: 'bank-' + fromId,
                     toAccount: 'bank-' + toId,
                     fromAccountName: fromBank.name || fromBank.bankName,

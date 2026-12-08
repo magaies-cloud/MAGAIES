@@ -326,15 +326,16 @@ function peekNextInvoiceNumber(type) {
     const t = String(type || window.currentSaleType || 'direct').toLowerCase();
     const prefixMap = { direct: 'S-', delivery: 'SD-', split: 'SS-', preliminary: 'PRE-', proforma: 'PRE-', costcenter: 'SC-' };
     const prefix = prefixMap[t] || 'S-';
-    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
+    // Strict dashed sequential prefix ONLY (S-1..∞, SD-1..∞, SS-1..∞, PRE-1..∞, SC-1..∞) — ignores legacy YYMM like S26111336 or timestamps
+    const rx = new RegExp('^' + prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d{1,6})$', 'i');
     let max = 0;
     const extractSeq = (raw) => {
-        const s = String(raw || '').trim();
+        const s = String(raw || '').trim().split('/')[0];
         if (!s || s === 'preliminary') return 0;
         const m = s.match(rx);
         if (m) {
             const n = parseInt(m[1], 10);
-            if (!isNaN(n) && n > 0 && n < 100000000) return n;
+            if (!isNaN(n) && n > 0 && n < 100000) return n;
         }
         return 0;
     };
@@ -348,7 +349,7 @@ function peekNextInvoiceNumber(type) {
     }
     if (prefix === 'S-' && window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.getHighestKnownSeq === 'function') {
         const offMax = window.MagaiesOfflineSync.getHighestKnownSeq('save_sales_invoice');
-        if (offMax > max && offMax < 1000000) max = offMax;
+        if (offMax > max && offMax < 100000) max = offMax;
     }
     return `${prefix}${max + 1}`;
 }
@@ -4579,16 +4580,10 @@ async function submitInvoice(ignoreWarnings = false) {
     const paymentAccountId = document.getElementById('hdr-payment-account')?.value || ''; // Cash account ID
 
     const postingMode = window.getPostingMode ? window.getPostingMode() : (localStorage.getItem('erp_posting_mode') || 'manual');
-    let finalStatus = 'pending_delivery';
-    if (currentSaleType === 'preliminary') {
-        finalStatus = 'preliminary';
-    } else {
-        if (postingMode === 'auto') {
-            finalStatus = 'posted';
-        } else {
-            finalStatus = 'pending_delivery';
-        }
-    }
+    const isRealSale = (currentSaleType !== 'preliminary');
+    const isAutoPosted = (isRealSale && postingMode === 'auto');
+    let finalStatus = !isRealSale ? 'preliminary' : (isAutoPosted ? 'posted' : 'pending');
+    const initDeliveryStatus = !isRealSale ? 'preliminary' : ((currentSaleType === 'delivery' || currentSaleType === 'split') ? 'pending_delivery' : 'delivered');
 
     let oldInv = null;
     const wasAmending = !!(currentViewedInvoiceNo && (window.isInvoiceEditingPermitted || window.isAmendingInvoice));
@@ -4664,9 +4659,12 @@ async function submitInvoice(ignoreWarnings = false) {
         netTotal: grandAmount,
         totalAmount: grandAmount,
         status: finalStatus,
+        deliveryStatus: initDeliveryStatus,
+        isDelivered: (initDeliveryStatus === 'delivered'),
         timestamp: new Date().toISOString(),
         customerName: cust ? cust.name : (document.getElementById('hdr-customer-search')?.value || 'عميل نقدي'),
-        effectsApplied: (currentSaleType !== 'preliminary' && postingMode === 'auto'),
+        effectsApplied: isRealSale,
+        inventoryApplied: isRealSale,
         isAmended: wasAmending ? true : !!(oldInv?.isAmended),
         amendmentCount: wasAmending ? ((Number(oldInv?.amendmentCount) || 0) + 1) : (oldInv?.amendmentCount || 0),
         lastAmendedAt: wasAmending ? new Date().toISOString() : (oldInv?.lastAmendedAt || null),
@@ -4679,16 +4677,16 @@ async function submitInvoice(ignoreWarnings = false) {
         updatedAt: currentViewedInvoiceNo ? new Date().toISOString() : (oldInv?.updatedAt || null)
     };
 
-    // If editing, revert old financial effects first
+    // If editing, revert old financial & inventory effects first so re-save never double-counts
     if (currentViewedInvoiceNo) {
-        revertSalesInvoiceEffects(currentViewedInvoiceNo, false); // false = don't revert inventory for edits
+        revertSalesInvoiceEffects(currentViewedInvoiceNo, !!(oldInv && oldInv.inventoryApplied));
     }
 
-    // Update Bank/Safe balance ONLY if not preliminary AND posting mode is auto
+    // Immediate Accounting & Inventory Effects on Save for ALL real sales invoices (even when awaiting Posting Hub audit review)
     let safeAccountName = '';
     let bankTransferNames = [];
     
-    if (currentSaleType !== 'preliminary' && postingMode === 'auto') {
+    if (currentSaleType !== 'preliminary') {
         let banks = [];
         let safes = [];
         try { banks = JSON.parse(localStorage.getItem('erp_banks_v1')) || []; } catch(e) {}
@@ -4735,6 +4733,39 @@ async function submitInvoice(ignoreWarnings = false) {
             if (cust && updatedBal !== null) cust.ledger = updatedBal;
         }
         try { if (window.BroadcastChannel) new BroadcastChannel('erp_global_sync').postMessage({ key: 'erp_customers_v1', ts: Date.now() }); } catch(_bc) {}
+
+        // D. Immediate Warehouse Inventory Deduction on Save (Mandatory Stock Effect)
+        try {
+            const whIdSel = document.getElementById('hdr-warehouse')?.value || '';
+            const whObj = (typeof WAREHOUSES !== 'undefined' && Array.isArray(WAREHOUSES)) ? WAREHOUSES.find(w => String(w.id) === String(whIdSel)) : null;
+            const whNameSel = (whObj && whObj.name) || whIdSel || 'المخزن الرئيسي';
+            let curInv = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]') || [];
+            let curItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]') || [];
+            (data.items || []).forEach(r => {
+                const itId = String(r.itemId || '');
+                if (!itId) return;
+                const qtyDeduct = parseFloat(r.customBaseQty ?? ((parseFloat(r.quantity) || 0) * (parseFloat(r.customFactor) || 1))) || 0;
+                if (qtyDeduct <= 0) return;
+                const lineWh = r.warehouseId || whIdSel;
+                let invRow = curInv.find(iv => String(iv.itemId) === itId && (String(iv.warehouseId || iv.warehouse) === String(lineWh) || iv.warehouse === whNameSel));
+                if (invRow) invRow.qty = (parseFloat(invRow.qty ?? invRow.quantity) || 0) - qtyDeduct;
+                else curInv.push({ itemId: itId, warehouse: whNameSel, warehouseId: lineWh, qty: -qtyDeduct, minQty: 10 });
+                const mIdx = curItems.findIndex(x => x && String(x.id) === itId);
+                if (mIdx > -1) {
+                    const it = curItems[mIdx];
+                    if (it.stock && typeof it.stock === 'object' && !Array.isArray(it.stock)) {
+                        it.stock[lineWh] = (parseFloat(it.stock[lineWh]) || 0) - qtyDeduct;
+                        it.currentStock = Object.entries(it.stock).filter(([k]) => k !== 'PENDING_RECEIPT').reduce((a, [, b]) => a + (parseFloat(b) || 0), 0);
+                    } else {
+                        it.currentStock = (parseFloat(it.currentStock ?? it.quantity ?? it.stock ?? 0) || 0) - qtyDeduct;
+                        it.stock = it.currentStock;
+                    }
+                    it.quantity = it.currentStock; it.qty = it.currentStock; it.stockQty = it.currentStock;
+                }
+            });
+            localStorage.setItem('erp_inventory_v1', JSON.stringify(curInv));
+            localStorage.setItem('erp_items_v1', JSON.stringify(curItems));
+        } catch (_stErr) {}
     }
 
     // ── Linked Financial Movement Voucher (100% Parity with Purchase Screen) ──
@@ -4750,7 +4781,7 @@ async function submitInvoice(ignoreWarnings = false) {
             const amtLocal = isBaseSdg ? totalPaidRaw : (totalPaidRaw * effRt);
             const amtForeign = isBaseSdg ? (totalPaidRaw / effRt) : totalPaidRaw;
             const existingLinked = (oldInv && oldInv.linkedFinancialVoucherNo) || (typeof window.findSalesLinkedFinRecord === 'function' ? window.findSalesLinkedFinRecord(committedNo).voucherNo : '') || '';
-            const finVNo = existingLinked || (typeof window.computeNextSalesFinVoucherNo === 'function' ? window.computeNextSalesFinVoucherNo() : ('R' + String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0') + String(Date.now()).slice(-4)));
+            const finVNo = existingLinked || (typeof window.computeNextSalesFinVoucherNo === 'function' ? window.computeNextSalesFinVoucherNo() : 'R-1');
             const allBanksRef = (JSON.parse(localStorage.getItem(getTK('erp_banks_v1')) || localStorage.getItem('erp_banks_v1') || '[]') || []);
             const allSafesRef = (JSON.parse(localStorage.getItem(getTK('erp_safes_v1')) || localStorage.getItem('erp_safes_v1') || '[]') || []);
             const primaryToId = (cashAmt > 0 && paymentAccountId) ? paymentAccountId : ((bankTransfers[0] && bankTransfers[0].bankAccountId) ? bankTransfers[0].bankAccountId : (paymentAccountId || 'safe-001'));
@@ -4884,7 +4915,7 @@ async function submitInvoice(ignoreWarnings = false) {
 
     // Show professional success toasts
     if (postingMode === 'manual' && currentSaleType !== 'preliminary') {
-        showToast('📋 تم تأكيد الفاتورة — تحتاج ترحيل لتؤثر في الأرصدة', 'warning', 5000);
+        showToast('✅ تم الحفظ وتحديث المخازن والحسابات فوراً (بانتظار مراجعة الترحيل)', 'success', 5000);
     } else {
         if (safeAccountName && cashAmt > 0) {
             showToast(`تمت إضافة ${fmtNum(cashAmt)} ${cur} إلى رصيد: ${safeAccountName}`, 'success', 4000);
@@ -8505,54 +8536,43 @@ function postSalesInvoice(invNo) {
     let oldInv = null;
     try { oldInv = JSON.parse(str); } catch(e) { return; }
     
-    if (oldInv.status === 'posted') {
+    if (oldInv.status === 'posted' || oldInv.isPosted === true) {
         showToast('الفاتورة مُرحلة مسبقاً', 'warning');
         return;
     }
-    
-    const grandAmount = parseFloat(oldInv.grandTotal) || 0;
-    
-    // Apply financial effects
-    // A. Cash
-    let banks = JSON.parse(localStorage.getItem('erp_banks_v1')) || [];
-    if ((oldInv.paymentMethod === 'hybrid' || oldInv.paymentMethod === 'multipay') && oldInv.cashAmount > 0 && oldInv.paymentAccountId) {
-        const bIdx = banks.findIndex(b => b.id === oldInv.paymentAccountId);
-        if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + parseFloat(oldInv.cashAmount);
-    } else if (oldInv.paymentMethod !== 'credit' && oldInv.paymentMethod !== 'hybrid' && oldInv.paymentMethod !== 'multipay' && oldInv.paymentAccountId) {
-        const bIdx = banks.findIndex(b => b.id === oldInv.paymentAccountId);
-        if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + grandAmount;
+
+    // If effects were already applied immediately on Save, approve/post for Audit Review without double-counting
+    if (!oldInv.effectsApplied) {
+        const grandAmount = parseFloat(oldInv.grandTotal) || 0;
+        let banks = JSON.parse(localStorage.getItem('erp_banks_v1')) || [];
+        if ((oldInv.paymentMethod === 'hybrid' || oldInv.paymentMethod === 'multipay') && oldInv.cashAmount > 0 && oldInv.paymentAccountId) {
+            const bIdx = banks.findIndex(b => b.id === oldInv.paymentAccountId);
+            if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + parseFloat(oldInv.cashAmount);
+        } else if (oldInv.paymentMethod !== 'credit' && oldInv.paymentMethod !== 'hybrid' && oldInv.paymentMethod !== 'multipay' && oldInv.paymentAccountId) {
+            const bIdx = banks.findIndex(b => b.id === oldInv.paymentAccountId);
+            if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + grandAmount;
+        }
+        if (oldInv.bankTransfers && oldInv.bankTransfers.length > 0) {
+            oldInv.bankTransfers.forEach(bt => {
+                const bIdx = banks.findIndex(b => b.id === bt.bankAccountId);
+                if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + parseFloat(bt.amount);
+            });
+        }
+        localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
+        let creditRevertAmount = (oldInv.paymentMethod === 'hybrid' || oldInv.paymentMethod === 'multipay') ? (parseFloat(oldInv.creditAmount) || 0) : (oldInv.paymentMethod === 'credit' ? grandAmount : 0);
+        if (creditRevertAmount > 0 && oldInv.customer && oldInv.customer !== 'walk-in') adjustSalesPartnerBalance(oldInv.customer, creditRevertAmount);
     }
-    
-    // B. Bank Transfers
-    if (oldInv.bankTransfers && oldInv.bankTransfers.length > 0) {
-        oldInv.bankTransfers.forEach(bt => {
-            const bIdx = banks.findIndex(b => b.id === bt.bankAccountId);
-            if (bIdx > -1) banks[bIdx].currentBalance = (parseFloat(banks[bIdx].currentBalance) || 0) + parseFloat(bt.amount);
-        });
-    }
-    localStorage.setItem('erp_banks_v1', JSON.stringify(banks));
-    
-    // C. Customer Balance
-    let creditRevertAmount = 0;
-    if (oldInv.paymentMethod === 'hybrid' || oldInv.paymentMethod === 'multipay') {
-        creditRevertAmount = parseFloat(oldInv.creditAmount) || 0;
-    } else if (oldInv.paymentMethod === 'credit') {
-        creditRevertAmount = grandAmount;
-    }
-    if (creditRevertAmount > 0 && oldInv.customer && oldInv.customer !== 'walk-in') {
-        adjustSalesPartnerBalance(oldInv.customer, creditRevertAmount);
-    }
-    
+
     // Update invoice status
     oldInv.status = 'posted';
+    oldInv.isPosted = true;
     oldInv.effectsApplied = true;
     localStorage.setItem('erp_inv_' + invNo, JSON.stringify(oldInv));
-    
-    // Update in global array
     let allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || [];
     const idx = allSales.findIndex(inv => inv.invoiceNo === invNo);
     if (idx !== -1) {
         allSales[idx].status = 'posted';
+        allSales[idx].isPosted = true;
         allSales[idx].effectsApplied = true;
         localStorage.setItem('erp_sales_invoices_v1', JSON.stringify(allSales));
     }
@@ -8703,22 +8723,23 @@ window.getSalesInvoiceDataForWA = function(invoiceNo = null) {
 
 // ── Sales Linked Financial Movement Helpers (100% Parity with Purchase) ──
 window.computeNextSalesFinVoucherNo = function() {
-    const now = new Date();
-    const pfx = 'R' + String(now.getFullYear()).slice(-2) + String(now.getMonth() + 1).padStart(2, '0');
+    const pfx = 'R-';
+    const rx = /^R-(\d{1,6})$/i;
     const getTK = window.getTenantKey || ((k) => k);
     let max = 0;
     const dbNo = String(window.DB_NEXT_SALES_FIN_VOUCHER_NO || '').trim();
-    if (dbNo.startsWith(pfx)) { const dn = parseInt(dbNo.slice(pfx.length), 10); if (!isNaN(dn) && dn - 1 > max && dn < 999999) max = dn - 1; }
+    const dbM = dbNo.match(rx);
+    if (dbM) { const dn = parseInt(dbM[1], 10); if (!isNaN(dn) && dn - 1 > max && dn < 100000) max = dn - 1; }
     [getTK('erp_single_receipts_v1'), 'erp_single_receipts_v1', getTK('erp_single_payments_v1'), 'erp_single_payments_v1', 'magaies_vouchers_cache'].forEach(k => {
         try {
             const arr = JSON.parse(localStorage.getItem(k) || '[]');
             if (Array.isArray(arr)) arr.forEach(v => {
-                const s = String((v && (v.voucherNo || v.id)) || '').trim();
-                if (s.startsWith(pfx)) { const n = parseInt(s.slice(pfx.length), 10); if (!isNaN(n) && n > max && n < 999999) max = n; }
+                const m = String((v && (v.voucherNo || v.id)) || '').trim().match(rx);
+                if (m) { const n = parseInt(m[1], 10); if (!isNaN(n) && n > max && n < 100000) max = n; }
             });
         } catch (_) {}
     });
-    return pfx + String(max + 1).padStart(4, '0');
+    return pfx + (max + 1);
 };
 window.openSalesInboundReceiptsDrawer = function() {
     const ov = document.getElementById('inbound-bankak-drawer-overlay');

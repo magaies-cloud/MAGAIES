@@ -270,24 +270,13 @@ function extractUniversalDocSeq($rawNo, $letter, $currentPrefix) {
         if ((int)$mRand[1] >= 10000) return 0;
     }
 
+    // Strict sequential prefix ONLY (S-1..∞, P-1..∞, E-1..∞) — prevents legacy YYMM numbers like S26111336 or E26110099 from jumping the clean sequence
     if (stripos($rawNo, $currentPrefix) === 0) {
         $rem = substr($rawNo, strlen($currentPrefix));
-        if (preg_match('/^\d{1,4}$/', $rem)) {
-            return (int)$rem;
+        if (preg_match('/^\d{1,5}$/', $rem)) {
+            $v = (int)$rem;
+            if ($v > 0 && $v < 100000) return $v;
         }
-    }
-    if (preg_match('/^' . preg_quote($letter, '/') . '\d{3}(\d{4})$/i', $rawNo, $m3)) {
-        return (int)$m3[1];
-    }
-    if (preg_match('/^' . preg_quote($letter, '/') . '\d{4}(\d{4})$/i', $rawNo, $m4)) {
-        return (int)$m4[1];
-    }
-    if (preg_match('/^' . preg_quote($letter, '/') . 'V?[-_]?(\d{1,6})$/i', $rawNo, $mShort)) {
-        return (int)$mShort[1];
-    }
-    if (preg_match('/^\d{1,5}$/', $rawNo)) {
-        $val = (int)$rawNo;
-        if ($val > 0 && $val < 10000) return $val;
     }
     return 0;
 }
@@ -514,12 +503,10 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
             $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
             $dNo = (string)($jNo ?: ($r['frontend_id'] ?? ''));
             if ($dNo !== '') $takenDelNos[strtoupper($dNo)] = true;
-            if (preg_match('/^(?:DLV|DEL)[-_]?\d{4}(\d{4})$/i', $dNo, $m4)) {
-                $s = (int)$m4[1];
-                if ($s > $maxSeq) $maxSeq = $s;
-            } elseif (preg_match('/^(?:DLV|DEL)[-_]?(\d{1,6})$/i', $dNo, $m)) {
+            $dBase = trim(explode('/', $dNo)[0]);
+            if (preg_match('/^DLV-(\d{1,5})$/i', $dBase, $m)) {
                 $s = (int)$m[1];
-                if ($s > $maxSeq) $maxSeq = $s;
+                if ($s > $maxSeq && $s < 100000) $maxSeq = $s;
             }
             if (empty($r['is_deleted']) && $lastRowId === 0) {
                 $lastRowId = (int)$r['id'];
@@ -567,12 +554,10 @@ function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
             }
             $jNo = ($r['j_no'] !== 'null') ? $r['j_no'] : '';
             $rNo = (string)($r['invoice_no'] ?: $jNo);
-            if (preg_match('/^(?:GRN|Z)[-_]?\d{4}(\d{4})$/i', $rNo, $m4)) {
-                $s = (int)$m4[1];
-                if ($s > $maxSeq) $maxSeq = $s;
-            } elseif (preg_match('/^(?:GRN|Z)[-_]?(\d{1,6})$/i', $rNo, $m)) {
+            $rBase = trim(explode('/', $rNo)[0]);
+            if (preg_match('/^GRN-(\d{1,5})$/i', $rBase, $m)) {
                 $s = (int)$m[1];
-                if ($s > $maxSeq) $maxSeq = $s;
+                if ($s > $maxSeq && $s < 100000) $maxSeq = $s;
             }
         }
         if ($includeLast && $lastRowId > 0) {
@@ -823,7 +808,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
         if (in_array($docType, ['sales', 'sales_split', 'purchase', 'purchase_split'], true)) {
             $invStatusLow = strtolower(trim((string)($data['status'] ?? '')));
             $invSaleTypeLow = strtolower(trim((string)($data['saleType'] ?? '')));
-            if (!empty($data['isCancelled']) || !empty($data['wasSplit']) || !empty($data['isGDN']) || !empty($data['isGRN']) || (isset($data['isPosted']) && $data['isPosted'] === false) || in_array($invStatusLow, ['draft', 'preliminary', 'proforma', 'cancelled'], true) || $invSaleTypeLow === 'preliminary') {
+            if (!empty($data['isCancelled']) || !empty($data['wasSplit']) || !empty($data['isGDN']) || !empty($data['isGRN']) || in_array($invStatusLow, ['draft', 'preliminary', 'proforma', 'cancelled'], true) || $invSaleTypeLow === 'preliminary') {
                 return $postedMeta;
             }
             $isSales = ($docType === 'sales' || $docType === 'sales_split');
@@ -952,8 +937,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 if ($w === '' || $w === 'PENDING_RECEIPT' || strpos($w, 'قيد الاستلام') !== false) return $w === '' ? '' : 'PENDING_RECEIPT';
                 return $whNameToId[$w] ?? $w;
             };
-            $invDeliveryStatus = (string)($data['deliveryStatus'] ?? ($data['status'] ?? ''));
-            $skipSalesActual = $isSales && in_array($invDeliveryStatus, ['pending_delivery', 'pending', 'reserved', 'partial', 'draft', 'proforma'], true);
+            $invDeliveryStatus = strtolower(trim((string)($data['deliveryStatus'] ?? '')));
+            $skipSalesActual = $isSales && (in_array($invDeliveryStatus, ['reserved', 'draft', 'proforma', 'preliminary'], true) || ($isSplitDoc && $invDeliveryStatus === 'pending_delivery'));
             $defaultWhId = $resolveWhId($data['warehouseId'] ?? ($data['deliveredWarehouse'] ?? ($data['warehouse'] ?? ($data['warehouseName'] ?? ''))));
             $lines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
             foreach ($lines as $line) {
@@ -1628,10 +1613,11 @@ try {
 
             // If this is a new invoice (not an explicit edit or split) and the number was already taken by another device (e.g. Laptop), assign the next sequential number
             if ($existingId && !$isEdit && empty($data['isSplit']) && empty($data['wasSplit']) && strpos((string)$invNo, '/') === false) {
-                $invNo = $salesSeq['nextInvoiceNo'];
+                $invNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, 'sale', (int)($salesSeq['maxSeq'] ?? 0)) : $salesSeq['nextInvoiceNo'];
                 $existingId = false;
                 $oldData = null;
             }
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'sale', (string)$invNo);
 
             $data['invoiceNo'] = $invNo;
             $data['id'] = $invNo;
@@ -1786,7 +1772,8 @@ try {
                         $existRec = json_decode($rowIdem['data'], true) ?: [];
                         $existNo = $rowIdem['invoice_no'] ?: ($existRec['invoiceNo'] ?? '');
                         $existRec = normalizeInvoiceRecord($existRec, 'purchase', $existNo);
-                        $updatedSeq = getPurchaseSequence($pdo, $tenantId);
+                        if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
+            $updatedSeq = getPurchaseSequence($pdo, $tenantId);
                         echo json_encode([
                             'success' => true,
                             'idempotent' => true,
@@ -1868,6 +1855,7 @@ try {
                 $stmtSync->execute([$syncId, $purNo, $existingId ? 'UPDATE' : 'INSERT', $jsonRecord]);
             } catch (Throwable $e) {}
 
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -1944,6 +1932,7 @@ try {
                 $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
             }
 
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2045,6 +2034,7 @@ try {
                 } catch (Throwable $e) {}
             }
 
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'delivery', (string)$delNo);
             $updatedDelSeq = getDeliverySequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2082,8 +2072,9 @@ try {
             $recSeq = getReceiptSequence($pdo, $tenantId);
             $recNo = trim($data['receiptNo'] ?? ($data['grnNo'] ?? ($data['id'] ?? '')));
             if (empty($recNo) || $recNo === 'new' || strpos($recNo, 'أوفلاين') !== false || strpos($recNo, 'OFF-') !== false) {
-                $recNo = $recSeq['nextReceiptNo'];
+                $recNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, 'grn', (int)($recSeq['maxSeq'] ?? 0)) : $recSeq['nextReceiptNo'];
             }
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'grn', (string)$recNo);
             $data['receiptNo'] = $recNo;
             $data['id'] = $recNo;
             if ($idemKey !== '') $data['idempotencyKey'] = $idemKey;
@@ -2243,10 +2234,11 @@ try {
             $oldData = ($existingRow && !empty($existingRow['data'])) ? (json_decode($existingRow['data'], true) ?: null) : null;
 
             if ($existingId && !$isEdit) {
-                $vNo = $finSeq['nextVoucherNo'];
+                $vNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, 'payment', (int)($finSeq['maxSeq'] ?? 0)) : $finSeq['nextVoucherNo'];
                 $existingId = false;
                 $oldData = null;
             }
+            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'payment', (string)$vNo);
 
             $data['voucherNo'] = $vNo;
             $data['id'] = $vNo;

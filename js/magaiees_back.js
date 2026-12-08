@@ -448,17 +448,19 @@
         try {
             const allStates = JSON.parse(sessionStorage.getItem(STATE_KEY) || '{}');
             const inputs = {};
-            const els = document.querySelectorAll('input[id]:not([type="password"]):not([type="file"]):not([type="hidden"]), select[id], textarea[id]');
-            for (let i = 0; i < els.length && i < 120; i++) {
+            const els = document.querySelectorAll('input[id]:not([type="password"]):not([type="file"]):not([type="hidden"]), select[id], textarea[id], input[type="hidden"]#from-account, input[type="hidden"]#to-account, input[type="hidden"]#hdr-customer, input[type="hidden"]#hdr-warehouse, input[type="hidden"]#hdr-currency, input[type="hidden"]#currency');
+            for (let i = 0; i < els.length && i < 160; i++) {
                 const el = els[i];
                 if (el.id) inputs[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value;
             }
-            const edView = document.getElementById('purchase-editor-view') || document.getElementById('sales-editor-view');
+            const edView = document.getElementById('purchase-editor-view') || document.getElementById('invoice-editor-view') || document.getElementById('sales-editor-view');
+            const draftRows = (Array.isArray(window.rows) && window.rows.length > 0 && window.rows.some(r => r && (r.itemId || r.name || parseFloat(r.qty || r.quantity) > 0))) ? window.rows.slice(0, 120) : null;
             allStates[curPath] = {
                 ts: Date.now(),
                 scrollY: window.scrollY || 0,
-                inEditor: edView ? (edView.style.display !== 'none') : false,
-                inputs: inputs
+                inEditor: edView ? (window.getComputedStyle(edView).display !== 'none') : false,
+                inputs: inputs,
+                draftRows: draftRows
             };
             sessionStorage.setItem(STATE_KEY, JSON.stringify(allStates));
         } catch (_) {}
@@ -471,18 +473,40 @@
             const allStates = JSON.parse(sessionStorage.getItem(STATE_KEY) || '{}');
             const st = allStates[curPath];
             if (!st) return;
-            if (st.inEditor && typeof window.openPurchaseEditor === 'function' && document.getElementById('purchase-editor-view')) {
-                window.openPurchaseEditor('direct');
+            if (st.inEditor) {
+                if (typeof window.openPurchaseEditor === 'function' && document.getElementById('purchase-editor-view')) window.openPurchaseEditor('direct');
+                else if (typeof window.openSalesEditor === 'function' && document.getElementById('invoice-editor-view')) window.openSalesEditor('direct');
+                else {
+                    const ed = document.getElementById('invoice-editor-view') || document.getElementById('purchase-editor-view');
+                    const hb = document.getElementById('sales-hub-view') || document.getElementById('purchase-hub-view');
+                    if (ed) ed.style.display = 'flex';
+                    if (hb) hb.style.display = 'none';
+                }
             }
-            if (st.inputs) {
-                Object.keys(st.inputs).forEach(id => {
-                    const el = document.getElementById(id);
-                    if (!el || el.value === st.inputs[id]) return;
-                    if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!st.inputs[id];
-                    else el.value = st.inputs[id];
-                });
-            }
-            if (st.scrollY) setTimeout(() => window.scrollTo(0, st.scrollY), 30);
+            const applyDraft = () => {
+                if (st.inputs) {
+                    Object.keys(st.inputs).forEach(id => {
+                        const el = document.getElementById(id);
+                        if (!el) return;
+                        if (el.tagName === 'SELECT' && st.inputs[id] && !Array.from(el.options).some(o => o.value === String(st.inputs[id]))) {
+                            el.add(new Option(String(st.inputs[id + '-search'] || st.inputs[id]), String(st.inputs[id])));
+                        }
+                        if (el.type === 'checkbox' || el.type === 'radio') el.checked = !!st.inputs[id];
+                        else if (el.value !== st.inputs[id]) el.value = st.inputs[id];
+                    });
+                }
+                if (Array.isArray(st.draftRows) && st.draftRows.length > 0 && Array.isArray(window.rows) && !new URLSearchParams(window.location.search).get('id')) {
+                    window.rows = st.draftRows;
+                    if (typeof window.renderGrid === 'function') window.renderGrid();
+                    if (typeof window.recalcAll === 'function') window.recalcAll();
+                }
+                if (typeof window.updateLedgerButton === 'function') window.updateLedgerButton();
+                if (typeof window.updateBalances === 'function') window.updateBalances();
+                if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
+            };
+            applyDraft();
+            setTimeout(applyDraft, 160);
+            if (st.scrollY) setTimeout(() => window.scrollTo(0, st.scrollY), 60);
         } catch (_) {}
     };
 
@@ -505,7 +529,45 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', window.magaiesRestoreScreenState);
     else setTimeout(window.magaiesRestoreScreenState, 20);
 
-    // 1-Step Sequential Back (LIFO: Open Modal/Preview -> Editor-to-Hub -> Previous Screen in Stack / History)
+    // Universal Single-Window Navigation Interceptor (keeps all internal ERP drilldowns in the same tab + preserves draft state)
+    const _origWinOpen = window.open;
+    const _isInternalErpScreen = function(rawUrl, features) {
+        if (!rawUrl || typeof rawUrl !== 'string') return false;
+        const u = rawUrl.trim();
+        if (!u || /^(about:|blob:|data:|javascript:|mailto:|tel:|whatsapp:)/i.test(u)) return false;
+        if (features && /width\s*=|height\s*=/i.test(String(features))) return false;
+        if (/preview-|print|export|pdf|barcode|qr|wa\.me|whatsapp\.com|youtube\.com/i.test(u)) return false;
+        try {
+            const parsed = new URL(u, window.location.href);
+            if (parsed.origin !== window.location.origin) return false;
+            return /\.php(\?|$|#)/i.test(parsed.pathname + parsed.search);
+        } catch (_) { return false; }
+    };
+    window.magaiesNavigateSameWindow = function(targetUrl) {
+        window.magaiesSaveCurrentScreenState();
+        window.isNavigatingBack = true;
+        window.formDirty = false;
+        window.onbeforeunload = null;
+        window.location.href = targetUrl;
+        return window;
+    };
+    window.open = function(url, target, features) {
+        if (_isInternalErpScreen(url, features)) return window.magaiesNavigateSameWindow(url);
+        return _origWinOpen.apply(window, arguments);
+    };
+    document.addEventListener('click', function(e) {
+        const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || a.hasAttribute('download')) return;
+        const href = a.getAttribute('href') || '';
+        if (a.getAttribute('target') === '_blank' && _isInternalErpScreen(href, '')) {
+            e.preventDefault();
+            window.magaiesNavigateSameWindow(href);
+        } else if (_isInternalErpScreen(href, '')) {
+            window.magaiesSaveCurrentScreenState();
+        }
+    }, true);
+
+    // 1-Step Sequential Back (LIFO: Open Modal/Preview -> Direct Return if Drilled-In -> Editor-to-Hub -> Previous Screen in Stack)
     window.magaiesGoBackStepLIFO = function() {
         if (window.self !== window.top && window.parent && window.parent !== window) {
             const pModal = window.parent.document.getElementById('preset-preview-modal');
@@ -527,22 +589,29 @@
             try { if (topModal.id === 'preset-preview-modal') sessionStorage.removeItem('gl_open_preset_idx'); } catch (_) {}
             return false;
         }
-        const purEd = document.getElementById('purchase-editor-view');
-        const purHub = document.getElementById('purchase-hub-view');
-        if (purEd && purHub && window.getComputedStyle(purEd).display !== 'none') {
-            window.magaiesSaveCurrentScreenState();
-            if (typeof window.showPurchaseHub === 'function') window.showPurchaseHub();
-            else { purEd.style.display = 'none'; purHub.style.display = 'flex'; }
-            return false;
-        }
-        const salEd = document.getElementById('sales-editor-view');
-        const salHub = document.getElementById('sales-hub-view');
-        if (salEd && salHub && window.getComputedStyle(salEd).display !== 'none') {
-            window.magaiesSaveCurrentScreenState();
-            salEd.style.display = 'none'; salHub.style.display = 'block';
-            return false;
+        const isDrilledInDoc = /[?&](id|edit|inv|invoice|voucher|accountId|item)=/i.test(window.location.search || '');
+        if (!isDrilledInDoc) {
+            const purEd = document.getElementById('purchase-editor-view');
+            const purHub = document.getElementById('purchase-hub-view');
+            if (purEd && purHub && window.getComputedStyle(purEd).display !== 'none') {
+                window.magaiesSaveCurrentScreenState();
+                if (typeof window.showPurchaseHub === 'function') window.showPurchaseHub();
+                else { purEd.style.display = 'none'; purHub.style.display = 'flex'; }
+                return false;
+            }
+            const salEd = document.getElementById('invoice-editor-view') || document.getElementById('sales-editor-view');
+            const salHub = document.getElementById('sales-hub-view');
+            if (salEd && salHub && window.getComputedStyle(salEd).display !== 'none') {
+                window.magaiesSaveCurrentScreenState();
+                if (typeof window.showSalesHub === 'function') window.showSalesHub();
+                else { salEd.style.display = 'none'; salHub.style.display = 'block'; }
+                return false;
+            }
         }
         window.magaiesSaveCurrentScreenState();
+        window.isNavigatingBack = true;
+        window.formDirty = false;
+        window.onbeforeunload = null;
         try {
             let stack = JSON.parse(sessionStorage.getItem(STACK_KEY) || '[]');
             if (stack.length > 1) {

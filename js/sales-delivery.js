@@ -1644,8 +1644,9 @@ function executeDelivery() {
     let _maxDlvSeq          = 0;
     allDelNotes.forEach(n => {
         const s = String(n.deliveryNo || n.id || '').split('/')[0].trim();
-        const m = s.match(/^(?:DLV|GDN)[-_]?(\d+)$/i);
-        if (m) { const num = parseInt(m[1], 10); if (!isNaN(num) && num > _maxDlvSeq && num < 100000000) _maxDlvSeq = num; }
+        // Strict sequential DLV-1..∞ only — ignores legacy 6-digit random GDN-775694 timestamps
+        const m = s.match(/^DLV-(\d{1,5})$/i);
+        if (m) { const num = parseInt(m[1], 10); if (!isNaN(num) && num > _maxDlvSeq && num < 100000) _maxDlvSeq = num; }
     });
     const nextCleanDlv      = 'DLV-' + (_maxDlvSeq + 1);
     const gdnRoot           = String(inv.rootSplitNo || (prevInvGdns[0] && (prevInvGdns[0].rootSplitNo || prevInvGdns[0].id)) || inv.deliveryNo || nextCleanDlv).split('/')[0];

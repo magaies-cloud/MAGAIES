@@ -72,22 +72,24 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             font-weight: 900 !important;
             font-variant-numeric: tabular-nums !important;
             background: #0f172a !important;
-            background-color: #0f172a !important;
-            color: #fde047 !important;
-            -webkit-text-fill-color: #fde047 !important;
-            border-radius: 6px !important;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.45), inset 0 0 0 2.5px #f59e0b !important;
+            background-color: #000000 !important;
+            color: #facc15 !important;
+            -webkit-text-fill-color: #facc15 !important;
+            box-shadow: inset 0 0 0 1.5px #facc15 !important;
             text-shadow: none !important;
-            padding: 3px 7px !important;
-            white-space: nowrap !important;
-            overflow: visible !important;
-            position: relative !important;
-            z-index: 25 !important;
             cursor: pointer !important;
-            transition: background 0.14s ease, font-size 0.14s ease, color 0.14s ease !important;
+        }
+        html body table.excel-table tbody tr td.auditor-cell-checked,
+        html body table.excel-table tfoot tr td.auditor-cell-checked,
+        html body table.excel-table.theme-pure-bw tbody tr td.auditor-cell-checked,
+        html body table.excel-table tbody tr td.auditor-cell-checked * {
+            background: #000000 !important; background-color: #000000 !important; background-image: none !important;
+            color: #facc15 !important; -webkit-text-fill-color: #facc15 !important;
+            font-weight: 900 !important; box-shadow: inset 0 0 0 1.5px #facc15 !important; text-shadow: none !important;
         }
         @media print {
-            .excel-table tbody td.num-magnified, .excel-table td.num-magnified, td.num-magnified {
+            .excel-table tbody td.num-magnified, .excel-table td.num-magnified, td.num-magnified,
+            html body table.excel-table tbody tr td.auditor-cell-checked, html body table.excel-table tbody tr td.auditor-cell-checked * {
                 background: transparent !important; box-shadow: none !important; font-size: inherit !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important;
             }
         }

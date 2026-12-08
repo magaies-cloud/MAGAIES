@@ -1,21 +1,31 @@
 
 window.toggleNumberMagnification = function(el) {
     if (!el) return;
-    const isMagnified = el.classList.contains('focused-num') || el.classList.contains('num-magnified');
-    const props = ['font-size', 'font-weight', 'border-radius', 'box-shadow', 'transform', 'padding', 'letter-spacing', 'line-height'];
-    if (isMagnified) {
-        el.classList.remove('focused-num', 'num-magnified');
-        props.forEach(p => el.style.removeProperty(p));
+    const isOn = el.classList.contains('auditor-cell-checked');
+    if (isOn) {
+        el.classList.remove('auditor-cell-checked', 'focused-num', 'num-magnified');
+        el.style.removeProperty('background');
+        el.style.removeProperty('-webkit-text-fill-color');
+        el.style.removeProperty('box-shadow');
+        if (el.dataset.auditOrigBg) el.style.setProperty('background-color', el.dataset.auditOrigBg, el.dataset.auditOrigBgPri || '');
+        else el.style.removeProperty('background-color');
+        if (el.dataset.auditOrigColor) el.style.setProperty('color', el.dataset.auditOrigColor, el.dataset.auditOrigColorPri || '');
+        else el.style.removeProperty('color');
     } else {
-        el.classList.add('focused-num', 'num-magnified');
-        const curPx = parseFloat(window.getComputedStyle(el).fontSize) || 15;
-        const nextPx = Math.min(Math.max(curPx * 1.42, 22), 34);
-        el.style.setProperty('font-size', nextPx.toFixed(1) + 'px', 'important');
-        el.style.setProperty('font-weight', '900', 'important');
-        el.style.setProperty('border-radius', '5px', 'important');
-        el.style.setProperty('box-shadow', 'inset 0 0 0 1.5px currentColor', 'important');
-        el.style.setProperty('padding', '4px 7px', 'important');
-        el.style.setProperty('line-height', '1.18', 'important');
+        if (!el.dataset.auditOrigSaved) {
+            el.dataset.auditOrigBg = el.style.getPropertyValue('background-color') || '';
+            el.dataset.auditOrigBgPri = el.style.getPropertyPriority('background-color') || '';
+            el.dataset.auditOrigColor = el.style.getPropertyValue('color') || '';
+            el.dataset.auditOrigColorPri = el.style.getPropertyPriority('color') || '';
+            el.dataset.auditOrigSaved = '1';
+        }
+        el.classList.add('auditor-cell-checked');
+        el.classList.remove('focused-num', 'num-magnified');
+        el.style.setProperty('background', '#000000', 'important');
+        el.style.setProperty('background-color', '#000000', 'important');
+        el.style.setProperty('color', '#facc15', 'important');
+        el.style.setProperty('-webkit-text-fill-color', '#facc15', 'important');
+        el.style.setProperty('box-shadow', 'inset 0 0 0 1.5px #facc15', 'important');
     }
 };
 
@@ -2421,7 +2431,7 @@ window.renderBalancesPresets = function() {
         const td = ev.target && ev.target.closest ? ev.target.closest('table tbody tr td') : null;
         if (!td || td.closest('.modal, .modal-overlay, #columnContextMenu, #md-rightclick-menu')) return;
         if (ev.target.closest('button, a, input, select, textarea, .resizer')) return;
-        td.classList.toggle('auditor-cell-checked');
+        window.toggleNumberMagnification(td);
     }, false);
 })();
 window.addEventListener('storage', function(e) {

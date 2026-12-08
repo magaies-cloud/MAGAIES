@@ -810,7 +810,7 @@ function renderMasterTable() {
         else if (item._metaKey === 'erp_receipts_v1') _srcUrl = 'multi-cash-payment.php?id=' + encodeURIComponent(_refClean) + '&type=receipt';
         else if (item._metaKey === 'erp_journal_vouchers_v1') _srcUrl = 'journal-voucher.php?id=' + encodeURIComponent(_refClean);
         else if (item._metaKey === 'erp_purchase_returns_v1') _srcUrl = 'purchase-return.php?id=' + encodeURIComponent(_refClean);
-        else if (item._metaKey === 'erp_sales_returns_v1') _srcUrl = 'sales-return.php?id=' + encodeURIComponent(_refClean);
+        else if (item._metaKey === 'erp_sales_returns_v1') _srcUrl = 'direct-sales.php?id=' + encodeURIComponent(_refClean);
         else if (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.resolveSourceDrillUrl === 'function') _srcUrl = window.ElsajanaAccountingBrain.resolveSourceDrillUrl(item);
         const _escAttr = (s) => String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         html += `

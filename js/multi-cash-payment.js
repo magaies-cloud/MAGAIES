@@ -2159,8 +2159,7 @@ async function _saveVoucherCore() {
     const displayVal = (document.getElementById('voucher-no-display') ? document.getElementById('voucher-no-display').value : '').trim();
     let vNo = displayVal;
     if (!vNo || vNo.startsWith('MV-') || vNo.startsWith('MV17')) {
-        const yymm = (date || '').replace(/-/g, '').substring(2, 6) || '2608';
-        if (typeof loadNextMultiVoucherNumber === 'function') loadNextMultiVoucherNumber(); vNo = (document.getElementById('voucher-no-display') ? document.getElementById('voucher-no-display').value : '').trim() || ((type === 'receipt' ? 'BR' : 'BP') + yymm + '0001');
+        if (typeof loadNextMultiVoucherNumber === 'function') loadNextMultiVoucherNumber(); vNo = (document.getElementById('voucher-no-display') ? document.getElementById('voucher-no-display').value : '').trim() || ((type === 'receipt' ? 'BR-' : 'BP-') + '1');
         if (document.getElementById('voucher-no-display')) {
             document.getElementById('voucher-no-display').value = vNo;
         }
@@ -2999,15 +2998,15 @@ async function loadNextMultiVoucherNumber() {
     const storageKey = type === 'payment' ? 'erp_payments_v1' : 'erp_receipts_v1';
     let existingData = getStoredVouchers(storageKey);
     const prefix = (type === 'receipt') ? 'BR-' : 'BP-';
-    const rx = new RegExp('^' + prefix.replace('-', '[-_]?') + '(\\d+)$', 'i');
+    const rx = new RegExp('^' + prefix + '(\\d{1,5})$', 'i');
     let max = 0;
     const groupedVouchers = existingData.filter(v => v && v.isGrouped && !v.deleted && !v.isDeleted);
     groupedVouchers.forEach(v => {
-        const vNo = String(v.voucherNo || v.id || '').trim();
+        const vNo = String(v.voucherNo || v.id || '').trim().split('/')[0];
         const m = vNo.match(rx);
         if (m) {
             const seq = parseInt(m[1], 10);
-            if (!isNaN(seq) && seq > max && seq < 100000000) max = seq;
+            if (!isNaN(seq) && seq > max && seq < 100000) max = seq;
         }
     });
     const displayEl = document.getElementById('voucher-no-display');

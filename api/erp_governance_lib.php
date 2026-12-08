@@ -219,18 +219,27 @@ function assertFiscalPeriodOpen(PDO $pdo, int $tenantId, ?string $docDate): void
 }
 
 /**
- * Atomic clean sequential number generator (SELECT ... FOR UPDATE) starting from 1.
+ * Canonical non-overlapping prefix registry (Preventive Numbering Governance 1 -> ∞).
  */
-function nextAtomicDocNumber(PDO $pdo, int $tenantId, string $docType): string {
-    $prefixes = [
-        'sale' => 'S', 'delivery' => 'DLV', 'purchase' => 'P', 'grn' => 'GRN',
-        'sales_return' => 'SR', 'purchase_return' => 'PR', 'receipt' => 'REC',
-        'payment' => 'PAY', 'journal' => 'JV', 'transfer' => 'TRF', 'stocktake' => 'STK'
+function govDocPrefixMap(): array {
+    return [
+        'sale' => 'S', 'sale_delivery' => 'SD', 'sale_split' => 'SS', 'sale_proforma' => 'PRE', 'sale_costcenter' => 'SC',
+        'purchase' => 'P', 'purchase_split' => 'PS', 'purchase_delivery' => 'PD', 'purchase_proforma' => 'PP',
+        'delivery' => 'DLV', 'grn' => 'GRN', 'sales_return' => 'SR', 'purchase_return' => 'PR',
+        'receipt' => 'R', 'payment' => 'E', 'multi_receipt' => 'BR', 'multi_payment' => 'BP',
+        'journal' => 'JV', 'transfer' => 'TRF', 'adjustment' => 'ADJ', 'stocktake' => 'STK', 'bank_transfer' => 'BT'
     ];
+}
+
+/**
+ * Atomic clean sequential number generator (SELECT ... FOR UPDATE) starting from 1 -> ∞.
+ * Guarantees zero collisions across concurrent devices and zero cross-module prefix overlap.
+ */
+function nextAtomicDocNumber(PDO $pdo, int $tenantId, string $docType, int $floorSeq = 0): string {
+    $prefixes = govDocPrefixMap();
     $prefix = $prefixes[$docType] ?? strtoupper(substr(preg_replace('/[^a-zA-Z0-9]/', '', $docType), 0, 4) ?: 'DOC');
     ensureGovernanceTables($pdo);
 
-    // Pre-seed row outside transaction to prevent InnoDB gap-lock deadlocks under high peak concurrency
     try {
         $ins = $pdo->prepare("INSERT IGNORE INTO doc_sequences (tenant_id, doc_type, prefix, last_seq) VALUES (?, ?, ?, 0)");
         $ins->execute([$tenantId, $docType, $prefix]);
@@ -250,11 +259,12 @@ function nextAtomicDocNumber(PDO $pdo, int $tenantId, string $docType): string {
                 $sel->execute([$tenantId, $docType]);
                 $r = $sel->fetch(PDO::FETCH_ASSOC);
             }
-            $next = ((int)($r['last_seq'] ?? 0)) + 1;
-            $pfx = $r['prefix'] ?: $prefix;
+            $base = max((int)($r['last_seq'] ?? 0), max(0, $floorSeq));
+            $next = $base + 1;
+            $pfx = $prefix;
 
-            $upd = $pdo->prepare("UPDATE doc_sequences SET last_seq = ? WHERE tenant_id = ? AND doc_type = ?");
-            $upd->execute([$next, $tenantId, $docType]);
+            $upd = $pdo->prepare("UPDATE doc_sequences SET last_seq = ?, prefix = ? WHERE tenant_id = ? AND doc_type = ?");
+            $upd->execute([$next, $pfx, $tenantId, $docType]);
             if ($ownTx) $pdo->commit();
             return $pfx . '-' . $next;
         } catch (Throwable $e) {
@@ -268,6 +278,22 @@ function nextAtomicDocNumber(PDO $pdo, int $tenantId, string $docType): string {
         }
     }
     throw new RuntimeException('Failed to allocate atomic sequence after retries');
+}
+
+/** Advance doc_sequences monotonically whenever a clean dashed number (e.g. S-5) is committed. */
+function syncAtomicDocSeq(PDO $pdo, int $tenantId, string $docType, string $docNo): void {
+    $prefixes = govDocPrefixMap();
+    $prefix = $prefixes[$docType] ?? '';
+    if ($prefix === '') return;
+    $base = trim(explode('/', trim($docNo))[0]);
+    if (!preg_match('/^' . preg_quote($prefix, '/') . '-(\d{1,5})$/i', $base, $m)) return;
+    $seq = (int)$m[1];
+    if ($seq <= 0 || $seq >= 100000) return;
+    try {
+        ensureGovernanceTables($pdo);
+        $pdo->prepare("INSERT INTO doc_sequences (tenant_id, doc_type, prefix, last_seq) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE last_seq = GREATEST(last_seq, VALUES(last_seq)), prefix = VALUES(prefix)")
+            ->execute([$tenantId, $docType, $prefix, $seq]);
+    } catch (Throwable $e) {}
 }
 
 /**

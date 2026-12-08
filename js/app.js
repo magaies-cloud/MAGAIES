@@ -4891,7 +4891,8 @@ window.openGeneralLedgerForAccount = function(accountId, explicitName) {
     }
     accName = accName.replace(/^\[\d+\]\s*/, '').replace(/^(cust|supp|bank|safe|exp)-\S+\s*/i, '').trim();
     const q = `general-ledger.php?accountId=${encodeURIComponent(rawId)}` + (accName ? `&name=${encodeURIComponent(accName)}` : '');
-    window.open(q, '_blank');
+    if (typeof window.magaiesNavigateSameWindow === 'function') window.magaiesNavigateSameWindow(q);
+    else window.location.href = q;
 };
 
 
@@ -6819,8 +6820,17 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     });
 
     
-    // 4. Sales Invoices (exclude GDN, archived split parents, drafts, and preliminary quotes)
+    // 4. Sales Invoices & Standalone Sales Returns (exclude GDN, archived split parents, drafts, and preliminary quotes)
     const sales = loadSourceTable('erp_sales_invoices_v1').filter(x => !x.isGDN && !x.wasSplit && x.saleType !== 'preliminary' && x.status !== 'draft' && x.status !== 'preliminary');
+    const seenSalIds = new Set(sales.map(s => String(s.invoiceNo || s.id || '')));
+    loadSourceTable('erp_sales_returns_v1').forEach(sr => {
+        if (!sr || sr.deleted || sr.reversed) return;
+        const rid = String(sr.id || sr.returnNo || sr.invoiceNo || '');
+        if (rid && !seenSalIds.has(rid)) {
+            seenSalIds.add(rid);
+            sales.push({ ...sr, id: rid, invoiceNo: rid, isReturn: true });
+        }
+    });
     sales.forEach(inv => {
         let total = parseNum(inv.totalAmount || inv.total || inv.grandTotal);
         const tax = parseNum(inv.taxAmt || inv.vatAmount || inv.taxCost || 0);

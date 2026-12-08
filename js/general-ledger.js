@@ -2774,57 +2774,40 @@ window.navigateToOriginalVoucher = function(type, ref) {
 
 window.togglePreviewCellMagnify = function(td) {
     if (!td) return;
-    if (td.closest('#preview-table')) {
-        const isMag = td.classList.contains('num-magnified');
-        if (isMag) {
-            td.classList.remove('num-magnified');
-            if (td.dataset.origFs) td.style.setProperty('font-size', td.dataset.origFs, 'important');
-            else td.style.removeProperty('font-size');
-            if (td.dataset.origBg) td.style.setProperty('background-color', td.dataset.origBg, 'important');
-            else td.style.removeProperty('background-color');
-            if (td.dataset.origColor) td.style.setProperty('color', td.dataset.origColor, 'important');
-            else td.style.removeProperty('color');
-            td.style.removeProperty('-webkit-text-fill-color');
-            td.style.removeProperty('box-shadow');
-            td.style.removeProperty('z-index');
-            td.style.overflow = 'hidden';
-        } else {
-            const cs = window.getComputedStyle(td);
-            const curPx = parseFloat(cs.fontSize) || 18;
-            td.dataset.origFs = td.style.getPropertyValue('font-size') || (curPx + 'px');
-            td.dataset.origBg = td.style.getPropertyValue('background-color') || cs.backgroundColor || '';
-            td.dataset.origColor = td.style.getPropertyValue('color') || cs.color || '#000000';
-            const bigPx = Math.min(Math.max(curPx * 1.42, 24), 34);
-            td.classList.add('num-magnified');
-            td.style.setProperty('font-size', bigPx.toFixed(1) + 'px', 'important');
-            td.style.setProperty('background-color', '#0f172a', 'important');
-            td.style.setProperty('color', '#fde047', 'important');
-            td.style.setProperty('-webkit-text-fill-color', '#fde047', 'important');
-            td.style.setProperty('box-shadow', '0 4px 14px rgba(15,23,42,0.45), inset 0 0 0 2.5px #f59e0b', 'important');
-            td.style.setProperty('overflow', 'visible', 'important');
-            td.style.setProperty('z-index', '25', 'important');
+    const isOn = td.classList.contains('auditor-cell-checked');
+    if (isOn) {
+        td.classList.remove('auditor-cell-checked', 'num-magnified');
+        td.style.removeProperty('background');
+        td.style.removeProperty('-webkit-text-fill-color');
+        td.style.removeProperty('box-shadow');
+        if (td.dataset.auditOrigBg) td.style.setProperty('background-color', td.dataset.auditOrigBg, td.dataset.auditOrigBgPri || '');
+        else td.style.removeProperty('background-color');
+        if (td.dataset.auditOrigColor) td.style.setProperty('color', td.dataset.auditOrigColor, td.dataset.auditOrigColorPri || '');
+        else td.style.removeProperty('color');
+    } else {
+        if (!td.dataset.auditOrigSaved) {
+            td.dataset.auditOrigBg = td.style.getPropertyValue('background-color') || '';
+            td.dataset.auditOrigBgPri = td.style.getPropertyPriority('background-color') || '';
+            td.dataset.auditOrigColor = td.style.getPropertyValue('color') || '';
+            td.dataset.auditOrigColorPri = td.style.getPropertyPriority('color') || '';
+            td.dataset.auditOrigSaved = '1';
         }
-        return;
+        td.classList.add('auditor-cell-checked');
+        td.classList.remove('num-magnified');
+        td.style.setProperty('background', '#000000', 'important');
+        td.style.setProperty('background-color', '#000000', 'important');
+        td.style.setProperty('color', '#facc15', 'important');
+        td.style.setProperty('-webkit-text-fill-color', '#facc15', 'important');
+        td.style.setProperty('box-shadow', 'inset 0 0 0 1.5px #facc15', 'important');
     }
-    td.classList.toggle('num-magnified');
 };
 
-/* ── Single Click Number Magnification & Global Click Handler ── */
+/* ── Single Click Auditor Cell Lock & Global Click Handler ── */
 document.addEventListener('click', function(e) {
     // Hide GL Context Menu when clicking outside
     const menu = document.getElementById('gl-context-menu');
     if (menu && menu.style.display !== 'none' && !menu.contains(e.target)) {
         menu.style.display = 'none';
-    }
-
-    if (e.target.closest('a, button, strong[onclick], input, select')) return;
-    const td = e.target.closest('#recent-table td, #preview-table td, .pos-grid td, .excel-table td');
-    if (!td) return;
-    const txt = (td.innerText || '').trim();
-    if (!txt || txt === '-') return;
-    const isNum = td.dataset.isNum === 'true' || td.classList.contains('num-cell') || /^[-+(]?[\d,\.\s]+\)?%?$/.test(txt);
-    if (isNum) {
-        window.togglePreviewCellMagnify(td);
     }
 });
 
@@ -3519,10 +3502,10 @@ window.renderLedgerPresets = renderLedgerPresets;
     if (window.__glAuditorCellMarkBound) return;
     window.__glAuditorCellMarkBound = true;
     document.addEventListener('click', function(ev) {
-        const td = ev.target && ev.target.closest ? ev.target.closest('.pos-grid tbody tr td, #ledger-table tbody tr td') : null;
+        const td = ev.target && ev.target.closest ? ev.target.closest('.pos-grid tbody tr td, #ledger-table tbody tr td, #recent-table tbody tr td') : null;
         if (!td || td.closest('.gl-modal, .modal, .modal-overlay, #md-rightclick-menu')) return;
-        if (ev.target.closest('button, a, input, select, textarea, .resizer')) return;
-        td.classList.toggle('auditor-cell-checked');
+        if (ev.target.closest('button, a, strong[onclick], input, select, textarea, .resizer')) return;
+        window.togglePreviewCellMagnify(td);
     }, false);
 })();
 

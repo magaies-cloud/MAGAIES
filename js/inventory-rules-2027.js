@@ -103,13 +103,26 @@
         const items = readStorageList('erp_items_v1').filter((x) => x && !x.deleted && !x.isDeleted && !x.is_deleted);
         const whs = readStorageList('erp_warehouses_v1').filter((x) => x && !x.deleted);
         let pur = readStorageList('erp_purchase_invoices_v1').filter((x) => x && typeof x === 'object');
-        const seenPur = new Set(pur.map((p) => str(p.id || p.invoiceNo)).filter(Boolean));
+        const seenPur = new Set();
+        pur.forEach((p) => { [str(p.id), str(p.invoiceNo)].filter(Boolean).forEach((k) => seenPur.add(k)); });
+        readStorageList('erp_purchase_receipts_v1').forEach((gr) => {
+            if (!gr || gr.deleted || isDocExcluded(gr)) return;
+            const gid = str(gr.id || gr.receiptNo || gr.invoiceNo);
+            if (gid && !seenPur.has(gid)) { seenPur.add(gid); pur.push(Object.assign({}, gr, { id: gid, isGRN: true })); }
+        });
         readStorageList('erp_purchase_returns_v1').forEach((pr) => {
             if (!pr || pr.deleted || pr.reversed || isDocExcluded(pr)) return;
-            const rid = str(pr.id || pr.returnNo);
+            const rid = str(pr.id || pr.returnNo || pr.invoiceNo);
             if (rid && !seenPur.has(rid)) { seenPur.add(rid); pur.push(Object.assign({}, pr, { id: rid, invoiceNo: rid, isReturn: true })); }
         });
         const sales = readStorageList('erp_sales_invoices_v1').filter((x) => x && typeof x === 'object');
+        const seenSal = new Set();
+        sales.forEach((s) => { [str(s.id), str(s.invoiceNo)].filter(Boolean).forEach((k) => seenSal.add(k)); });
+        readStorageList('erp_sales_returns_v1').forEach((sr) => {
+            if (!sr || sr.deleted || sr.reversed || isDocExcluded(sr)) return;
+            const rid = str(sr.id || sr.returnNo || sr.invoiceNo);
+            if (rid && !seenSal.has(rid)) { seenSal.add(rid); sales.push(Object.assign({}, sr, { id: rid, invoiceNo: rid, isReturn: true })); }
+        });
         const gdns = readStorageList('erp_delivery_notes_v1').filter((x) => x && typeof x === 'object');
         const resSales = readStorageList('erp_reserved_sales_v1').filter((x) => x && typeof x === 'object');
         const transfers = loadTransfersOffline();
@@ -188,7 +201,7 @@
             if (p.isReturn) {
                 lines.forEach((l) => {
                     const wh = l.warehouseId || p.warehouseId || p.warehouse || '';
-                    if (wh === 'PENDING_RECEIPT') return;
+                    if (whNorm(wh) === 'PENDING_RECEIPT') return;
                     push('actual', 'pur_return', no, p.originalInvoiceId || null, docDate(p), l, Math.abs(qOf(l)), wh, -1, party, 'مرتجع مشتريات');
                 });
                 return;
@@ -205,11 +218,17 @@
             lines.forEach((pl) => { const pk = keyOf(pl); if (!parentPrices[pk] && num(pl.price) > 0) parentPrices[pk] = num(pl.price); });
             const matchedMap = Object.assign({}, str(p.invoiceNo) ? (grnBy[str(p.invoiceNo)] || {}) : {}, str(p.id) ? (grnBy[str(p.id)] || {}) : {});
             const grns = Object.values(matchedMap);
+            const recSt = str(p.receiptStatus).toLowerCase();
+            const isDocPendingRec = ['pending_receipt', 'pending', 'partially_received', 'partial_received'].includes(recSt);
             if (!grns.length) {
                 lines.forEach((l) => {
                     const wh = l.warehouseId || p.warehouseId || p.warehouse || '';
-                    if (wh === 'PENDING_RECEIPT') push('pending_in', 'pending_in', no, null, docDate(p), l, qOf(l), 'PENDING_RECEIPT', 1, party, 'مطلوب كاملاً: ' + r4(qOf(l)));
-                    else push('actual', 'purchase', no, null, docDate(p), l, qOf(l), wh, 1, party, 'شراء مباشر للمخزن');
+                    const nWh = whNorm(wh);
+                    if (!nWh || nWh === 'PENDING_RECEIPT' || isDocPendingRec || /(قيد الاستلام|بالطريق|تحت الاستلام)/.test(String(wh))) {
+                        push('pending_in', 'pending_in', no, null, docDate(p), l, qOf(l), 'PENDING_RECEIPT', 1, party, 'مطلوب كاملاً: ' + r4(qOf(l)));
+                    } else {
+                        push('actual', 'purchase', no, null, docDate(p), l, qOf(l), wh, 1, party, 'شراء مباشر للمخزن');
+                    }
                 });
                 return;
             }
