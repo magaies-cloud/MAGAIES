@@ -4896,6 +4896,8 @@ async function submitInvoice(ignoreWarnings = false) {
             }).then(r => r.json()).then(res => {
                 if (res && res.success && res.nextInvoiceNo) {
                     window._mirrorNextSalesNo = res.nextInvoiceNo;
+                } else if (res && res.governance_blocked) {
+                    showGovernanceBlockedModal(data.invoiceNo, res.error, res.linked_docs || [], 'تعديل الفاتورة');
                 } else if (!res || !res.success) {
                     if (window.MagaiesOffline && typeof window.MagaiesOffline.enqueue === 'function') {
                         window.MagaiesOffline.enqueue(queueType, data, data.invoiceNo);
@@ -5166,6 +5168,39 @@ function closeDeleteConfirmModal() {
     }
 }
 
+function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel = 'حذف الفاتورة') {
+    const old = document.getElementById('gov-blocked-overlay');
+    if (old) old.remove();
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const rowsHtml = Array.isArray(linkedDocs) && linkedDocs.length ? linkedDocs.map(d => `
+        <li style="background:rgba(127,29,29,0.55);border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;text-align:right;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="color:#fecaca;font-weight:900;font-size:0.95rem;">🔗 ${esc(d.type || 'مستند مرتبط')}: <strong style="color:#fde047;">${esc(d.no || '---')}</strong></span>
+                ${d.date ? `<span style="color:#fca5a5;font-size:0.82rem;font-weight:800;">📅 ${esc(d.date)}</span>` : ''}
+            </div>
+            ${d.detail ? `<div style="color:#fee2e2;font-size:0.84rem;margin-top:4px;font-weight:700;">↳ ${esc(d.detail)}</div>` : ''}
+        </li>`).join('') : '';
+    const ov = document.createElement('div');
+    ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
+    ov.innerHTML = `<div class="modal-card" style="max-width:540px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
+        <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;">
+            <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:1.05rem;"><span>🚫</span> مرفوض (الأتمتة الذرية الوقائية) — تعذر ${esc(actionLabel)}</h3>
+            <button class="modal-close" style="color:#ffffff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
+        </div>
+        <div class="modal-body" style="color:#fef2f2;padding:18px;text-align:right;line-height:1.65;">
+            <div style="background:rgba(220,38,38,0.22);border:1.5px solid #f87171;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#fecaca;font-size:0.96rem;">📄 السند: <span style="color:#fde047;">${esc(docNo || '---')}</span></div>
+            <p style="margin:0 0 12px;font-weight:800;color:#ffffff;font-size:0.95rem;">${esc(reason || 'السند مرتبط بعمليات لاحقة ولا يمكن تعديله أو حذفه.')}</p>
+            ${rowsHtml ? `<div style="font-weight:900;color:#fca5a5;margin-bottom:6px;font-size:0.88rem;">📋 تفاصيل الارتباطات المانعة (شرح كامل):</div><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul>` : ''}
+            <div style="margin-top:10px;font-size:0.84rem;color:#fde68a;font-weight:800;">💡 الإجراء المطلوب: قم بإلغاء/حذف السندات المرتبطة أعلاه أولاً، بعدها سيُسمح بالحذف النهائي فوراً.</div>
+        </div>
+        <div class="modal-footer" style="display:flex;justify-content:center;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;">
+            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:8px 26px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">فهمت — إغلاق</button>
+        </div>
+    </div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('visible'));
+}
+
 async function executeDeleteTransaction() {
     closeDeleteConfirmModal();
     
@@ -5183,19 +5218,20 @@ async function executeDeleteTransaction() {
     // Preventive Local Safeguard: block delete if ANY delivery note (GDN) or sales return is linked
     try {
         const gdnList = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
-        const linkedGdn = Array.isArray(gdnList) && gdnList.find(g => g && !g.deleted && g.status !== 'voided' && (
+        const linkedGdns = Array.isArray(gdnList) ? gdnList.filter(g => g && !g.deleted && g.status !== 'voided' && (
             String(g.invoiceNo) === String(currentInvNo) || String(g.relatedInvoice) === String(currentInvNo) || String(g.sourceDocNo) === String(currentInvNo)
-        ));
-        if (linkedGdn) {
-            showToast(`🚨 مرفوض (حوكمة وقائية): الفاتورة مرتبطة بإذن تسليم (${linkedGdn.deliveryNo || linkedGdn.id}) — لا يمكن حذفها.`, 'error', 7500);
+        )) : [];
+        if (linkedGdns.length) {
+            showGovernanceBlockedModal(currentInvNo, `الفاتورة (${currentInvNo}) مرتبطة بإذن تسليم مخزني ولا يمكن حذفها قبل إلغاء التسليم.`, linkedGdns.map(g => ({ type: 'إذن تسليم مخزني (GDN)', no: g.deliveryNo || g.id || 'DLV', date: g.date || g.deliveryDate || '', detail: 'يجب إلغاء/حذف إذن التسليم أولاً قبل حذف فاتورة المبيعات.' })));
             return;
         }
     } catch (_egdn) {}
 
-    // Server-First Preventive Governance Delete (verifies zero linked GDNs/returns/vouchers & commits permanent MySQL soft-delete BEFORE removing locally)
+    // Server-First Preventive Governance Delete (verifies zero linked GDNs/returns/vouchers & commits permanent MySQL DELETE BEFORE removing locally)
     const delPayloadBody = Object.assign({}, oldInv || { id: currentInvNo, invoiceNo: currentInvNo }, {
         id: currentInvNo, invoiceNo: currentInvNo, isEdit: true, deleted: 1, isDeleted: true, deletedAt: new Date().toISOString()
     });
+    delete delPayloadBody.idempotencyKey; delete delPayloadBody.idempotency_key;
     try {
         const resp = await fetch('api/mirror_sync.php?action=save_sales_invoice', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -5203,23 +5239,29 @@ async function executeDeleteTransaction() {
         });
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok || j.governance_blocked || j.success === false) {
-            showToast('🚨 ' + (j.error || 'مرفوض من الحوكمة الوقائية: الفاتورة مرتبطة بمستند لاحق أو لم يُصرّح بحذفها.'), 'error', 7500);
+            showGovernanceBlockedModal(currentInvNo, j.error || 'مرفوض من الحوكمة الوقائية: الفاتورة مرتبطة بمستند لاحق أو لم يُصرّح بحذفها.', j.linked_docs || []);
             return;
         }
-    } catch (_netErr) {}
+    } catch (_netErr) {
+        showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد الحذف — حاول مرة أخرى.', 'error', 6000);
+        return;
+    }
 
     if (oldInv) revertSalesInvoiceEffects(currentInvNo, true);
 
-    // Permanently remove from ALL local sales caches + offline queue so it NEVER resurrects
-    ['erp_sales_invoices_v1', 'magaies_local_sales_invoices_v1'].forEach(storageKey => {
+    // Permanently remove from ALL local + tenant-prefixed sales caches + offline queue + DB_STORE so ZERO trace remains
+    const getTKS = window.getTenantKey || ((k) => k);
+    Array.from(new Set(['erp_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1')])).forEach(storageKey => {
         try {
             let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
             if (Array.isArray(arr)) {
                 arr = arr.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
                 localStorage.setItem(storageKey, JSON.stringify(arr));
+                if (window.DB_STORE && window.DB_STORE[storageKey]) window.DB_STORE[storageKey] = JSON.stringify(arr);
             }
         } catch (_ed) {}
     });
+    if (Array.isArray(window._PRELOADED_SALES)) window._PRELOADED_SALES = window._PRELOADED_SALES.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
     try {
         let qArr = JSON.parse(localStorage.getItem('magaies_mobile_offline_queue_v2') || '[]');
         if (Array.isArray(qArr)) {

@@ -3852,6 +3852,8 @@ function submitInvoice(ignoreWarnings = false) {
             }).then(res => {
                 if (res && res.success && res.nextPurchaseNo) {
                     window._mirrorNextPurchaseNo = res.nextPurchaseNo;
+                } else if (res && res.governance_blocked) {
+                    showGovernanceBlockedModal(data.invoiceNo, res.error, res.linked_docs || [], 'تعديل فاتورة المشتريات');
                 } else if (!res || !res.success) {
                     enqueuePurchaseOfflineFallback(data, queueType);
                 }
@@ -4603,6 +4605,39 @@ function revertOldInvoiceEffects(currentInvNo) {
     localStorage.setItem('erp_checks_v1', JSON.stringify(checksLog));
 }
 
+function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel = 'حذف فاتورة المشتريات') {
+    const old = document.getElementById('gov-blocked-overlay');
+    if (old) old.remove();
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const rowsHtml = Array.isArray(linkedDocs) && linkedDocs.length ? linkedDocs.map(d => `
+        <li style="background:rgba(127,29,29,0.55);border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;text-align:right;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="color:#fecaca;font-weight:900;font-size:0.95rem;">🔗 ${esc(d.type || 'مستند مرتبط')}: <strong style="color:#fde047;">${esc(d.no || '---')}</strong></span>
+                ${d.date ? `<span style="color:#fca5a5;font-size:0.82rem;font-weight:800;">📅 ${esc(d.date)}</span>` : ''}
+            </div>
+            ${d.detail ? `<div style="color:#fee2e2;font-size:0.84rem;margin-top:4px;font-weight:700;">↳ ${esc(d.detail)}</div>` : ''}
+        </li>`).join('') : '';
+    const ov = document.createElement('div');
+    ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
+    ov.innerHTML = `<div class="modal-card" style="max-width:540px;background:#1c0b0e;border:3px solid #ff1a1a;border-radius:16px;box-shadow:0 28px 60px rgba(220,38,38,0.72),0 0 0 1px rgba(252,165,165,0.45);">
+        <div class="modal-header" style="background:linear-gradient(135deg,#dc2626,#7f1d1d);border-bottom:2px solid #fca5a5;padding:14px 18px;">
+            <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:1.05rem;"><span>🚫</span> مرفوض (الأتمتة الذرية الوقائية) — تعذر ${esc(actionLabel)}</h3>
+            <button class="modal-close" style="color:#ffffff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
+        </div>
+        <div class="modal-body" style="color:#fef2f2;padding:18px;text-align:right;line-height:1.65;">
+            <div style="background:rgba(220,38,38,0.22);border:1.5px solid #f87171;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:900;color:#fecaca;font-size:0.96rem;">📄 السند: <span style="color:#fde047;">${esc(docNo || '---')}</span></div>
+            <p style="margin:0 0 12px;font-weight:800;color:#ffffff;font-size:0.95rem;">${esc(reason || 'السند مرتبط بعمليات لاحقة ولا يمكن تعديله أو حذفه.')}</p>
+            ${rowsHtml ? `<div style="font-weight:900;color:#fca5a5;margin-bottom:6px;font-size:0.88rem;">📋 تفاصيل الارتباطات المانعة (شرح كامل):</div><ul style="list-style:none;padding:0;margin:0;">${rowsHtml}</ul>` : ''}
+            <div style="margin-top:10px;font-size:0.84rem;color:#fde68a;font-weight:800;">💡 الإجراء المطلوب: قم بإلغاء/حذف السندات المرتبطة أعلاه أولاً، بعدها سيُسمح بالحذف النهائي فوراً.</div>
+        </div>
+        <div class="modal-footer" style="display:flex;justify-content:center;background:rgba(69,10,10,0.75);border-top:1.5px solid rgba(239,68,68,0.45);padding:12px;">
+            <button class="btn btn-primary" style="background:linear-gradient(135deg,#ff1a1a,#dc2626);border:2px solid #fca5a5;color:#ffffff;font-weight:900;padding:8px 26px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">فهمت — إغلاق</button>
+        </div>
+    </div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('visible'));
+}
+
 async function executeDeleteTransaction() {
     closeDeleteConfirmModal();
     
@@ -4623,34 +4658,36 @@ async function executeDeleteTransaction() {
     }
 
     if (oldInv && oldInv.status !== 'draft' && oldInv.saleType !== 'proforma') {
-        // 0. Linked Goods Receipt Notes (GRN) / Warehouse Split Deliveries Lock (checks live purchase_receipts & isGRN records too!)
+        // 0. Linked Goods Receipt Notes (GRN) / Warehouse Split Deliveries Lock
         const grnKeys = ['erp_purchase_receipts_v1', 'erp_purchase_invoices_v1', 'erp_grn_v1', 'erp_purchase_grn_v1', 'erp_split_deliveries_v1', 'erp_warehouse_receipts_v1'];
+        const foundGrns = [];
         for (const gKey of grnKeys) {
             try {
                 const gList = JSON.parse(localStorage.getItem(gKey) || '[]');
                 if (Array.isArray(gList)) {
-                    const linkedGrn = gList.find(g => g && !g.deleted && g.status !== 'cancelled' && (gKey !== 'erp_purchase_invoices_v1' || g.isGRN === true || g.type === 'purchase_receipt') && (
-                        String(g.originalInvoiceId) === String(currentInvNo) ||
-                        String(g.originalInvoiceNo) === String(currentInvNo) ||
-                        String(g.invoiceNo) === String(currentInvNo) ||
-                        String(g.refInvoice) === String(currentInvNo) ||
-                        String(g.parentInvoiceNo) === String(currentInvNo) ||
-                        String(g.purchaseInvoiceNo) === String(currentInvNo)
-                    ));
-                    if (linkedGrn) {
-                        showToast(`❌ محمية من الحذف: توجد أذونات استلام مخزني مرتبطة بهذه الفاتورة (${linkedGrn.receiptNo || linkedGrn.grnNo || linkedGrn.id || currentInvNo}). يجب إلغاء إذن الاستلام أولاً.`, 'error', 6500);
-                        return;
-                    }
+                    gList.forEach(g => {
+                        if (!g || g.deleted || g.status === 'cancelled') return;
+                        const selfNo = String(g.invoiceNo || g.id || '');
+                        if (gKey === 'erp_purchase_invoices_v1' && (selfNo === String(currentInvNo) || (!g.isGRN && g.type !== 'purchase_receipt'))) return;
+                        if ([g.originalInvoiceId, g.originalInvoiceNo, g.relatedInvoice, g.parentInvoiceNo, g.purchaseInvoiceNo, gKey !== 'erp_purchase_invoices_v1' ? g.invoiceNo : ''].some(v => v && String(v) === String(currentInvNo))) {
+                            const no = g.receiptNo || g.grnNo || g.invoiceNo || g.id || 'GRN';
+                            if (!foundGrns.some(x => x.no === no)) foundGrns.push({ type: 'إذن استلام مخزني (GRN)', no, date: g.date || g.receiptDate || '', detail: 'تم استلام بضاعة على هذه الفاتورة — يجب إلغاء إذن الاستلام المخزني أولاً.' });
+                        }
+                    });
                 }
             } catch (_eg) {}
+        }
+        if (foundGrns.length) {
+            showGovernanceBlockedModal(currentInvNo, `فاتورة المشتريات (${currentInvNo}) مرتبطة بأذونات استلام مخزني ولا يمكن حذفها قبل إلغائها.`, foundGrns);
+            return;
         }
 
         // 0-B. External Manual Payment Voucher Lock (excludes autoFromPurchase created by this invoice itself)
         try {
             const pLog = JSON.parse(localStorage.getItem('erp_single_payments_v1') || '[]');
-            const extPayment = Array.isArray(pLog) && pLog.find(p => p && !p.deleted && String(p.refInvoice) === String(currentInvNo) && !/^(PMT-PUR-|PV-PUR-|PUR-PMT-|AUTO-PUR-)/i.test(String(p.paymentNo || p.voucherNo || p.id || '')) && !p.autoGenerated && !p.autoFromPurchase);
-            if (extPayment) {
-                showToast(`🚨 مرفوض (حوكمة وقائية): الفاتورة مرتبطة بسند صرف مستقل رقم (${extPayment.voucherNo || extPayment.paymentNo || extPayment.id}). لا يمكن حذفها.`, 'error', 7000);
+            const extPayments = Array.isArray(pLog) ? pLog.filter(p => p && !p.deleted && String(p.refInvoice) === String(currentInvNo) && !/^(PMT-PUR-|PV-PUR-|PUR-PMT-|AUTO-PUR-)/i.test(String(p.paymentNo || p.voucherNo || p.id || '')) && !p.autoGenerated && !p.autoFromPurchase) : [];
+            if (extPayments.length) {
+                showGovernanceBlockedModal(currentInvNo, `فاتورة المشتريات (${currentInvNo}) مرتبطة بسند صرف مستقل ولا يمكن حذفها.`, extPayments.map(p => ({ type: 'سند صرف مستقل', no: p.voucherNo || p.paymentNo || p.id || 'E', date: p.date || '', detail: 'سند صرف مالي مستقل مرتبط بالفاتورة — يجب إلغاؤه أو فك ارتباطه أولاً.' })));
                 return;
             }
         } catch (_ep) {}
@@ -4659,7 +4696,7 @@ async function executeDeleteTransaction() {
         let checksLog = JSON.parse(localStorage.getItem('erp_checks_v1')) || [];
         let processedCheque = checksLog.find(ch => ch && !ch.deleted && String(ch.refInvoice || ch.sourceRef) === String(currentInvNo) && ch.status && !['issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'].includes(String(ch.status)));
         if (processedCheque) {
-            showToast('❌ عذراً، لا يمكن حذف الفاتورة لوجود شيكات مرتبطة بها تم تحصيلها أو صرفها.', 'error', 6000);
+            showGovernanceBlockedModal(currentInvNo, `لا يمكن حذف الفاتورة لوجود شيك مرتبط بها تم تحصيله أو صرفه.`, [{ type: 'شيك مصروف/معالج', no: processedCheque.checkNumber || processedCheque.checkNo || processedCheque.id || 'CHK', date: processedCheque.dueDate || processedCheque.date || '', detail: `حالة الشيك الحالية: (${processedCheque.status}).` }]);
             return;
         }
 
@@ -4683,7 +4720,7 @@ async function executeDeleteTransaction() {
                 const currentStock = (item.stock && item.stock[whId] !== undefined) ? item.stock[whId] : 0;
                 
                 if (currentStock - baseQty < 0) {
-                    showToast(`❌ لا يمكن حذف الفاتورة. رصيد الصنف (${item.name}) لا يسمح بإرجاع الكمية المشتراة!`, 'error', 6000);
+                    showGovernanceBlockedModal(currentInvNo, `لا يمكن حذف الفاتورة لأن جزءاً من البضاعة المشتراة تم التصرف فيه/صرفه والرصيد المتبقي لا يكفي.`, [{ type: 'حركة مخزون لاحقة (عجز رصيد)', no: item.name, date: '', detail: `الرصيد الحالي (${currentStock}) أقل من كمية الفاتورة المطلوب إرجاعها (${baseQty}).` }]);
                     return;
                 }
             }
@@ -4691,10 +4728,11 @@ async function executeDeleteTransaction() {
     }
     // --- END SAFEGUARDS ---
 
-    // Server-First Preventive Governance Delete (verifies zero linked GRNs/returns/vouchers & commits permanent MySQL soft-delete BEFORE removing locally)
+    // Server-First Preventive Governance Delete (verifies zero linked GRNs/returns/vouchers & commits permanent MySQL DELETE BEFORE removing locally)
     const delPayloadBody = Object.assign({}, oldInv || { id: currentInvNo, invoiceNo: currentInvNo }, {
         id: currentInvNo, invoiceNo: currentInvNo, isEdit: true, deleted: 1, isDeleted: true, deletedAt: new Date().toISOString()
     });
+    delete delPayloadBody.idempotencyKey; delete delPayloadBody.idempotency_key;
     try {
         const resp = await fetch('api/mirror_sync.php?action=save_purchase_invoice', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -4702,23 +4740,29 @@ async function executeDeleteTransaction() {
         });
         const j = await resp.json().catch(() => ({}));
         if (!resp.ok || j.governance_blocked || j.success === false) {
-            showToast('🚨 ' + (j.error || 'مرفوض من الحوكمة الوقائية: الفاتورة مرتبطة بمستند آخر أو لم يُصرّح بحذفها.'), 'error', 7500);
+            showGovernanceBlockedModal(currentInvNo, j.error || 'مرفوض من الحوكمة الوقائية: الفاتورة مرتبطة بمستند آخر أو لم يُصرّح بحذفها.', j.linked_docs || []);
             return;
         }
-    } catch (_netErr) {}
+    } catch (_netErr) {
+        showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد الحذف — حاول مرة أخرى.', 'error', 6000);
+        return;
+    }
 
     revertOldInvoiceEffects(currentInvNo);
 
-    // Permanently remove from ALL 4 local purchase caches + offline queue so it NEVER resurrects
-    ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(storageKey => {
+    // Permanently remove from ALL local + tenant-prefixed purchase caches + offline queue + DB_STORE so ZERO trace remains
+    const getTKP = window.getTenantKey || ((k) => k);
+    Array.from(new Set(['erp_purchase_invoices_v1', getTKP('erp_purchase_invoices_v1'), 'erp_purchases_v1', getTKP('erp_purchases_v1'), 'erp_purchases_v5', getTKP('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', getTKP('magaies_local_purchase_invoices_v1')])).forEach(storageKey => {
         try {
             let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
             if (Array.isArray(arr)) {
                 arr = arr.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
                 localStorage.setItem(storageKey, JSON.stringify(arr));
+                if (window.DB_STORE && window.DB_STORE[storageKey]) window.DB_STORE[storageKey] = JSON.stringify(arr);
             }
         } catch (_ed) {}
     });
+    if (Array.isArray(window._PRELOADED_PURCHASES)) window._PRELOADED_PURCHASES = window._PRELOADED_PURCHASES.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
     try {
         let qArr = JSON.parse(localStorage.getItem('magaies_mobile_offline_queue_v2') || '[]');
         if (Array.isArray(qArr)) {

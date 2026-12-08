@@ -549,7 +549,7 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                 <button type="button" id="sl-filter-btn-pending" onclick="setSlRegistryFilter('pending')" class="sl-btn sl-reg-flt-btn sl-flt-active sl-top-bar-ctl" style="background: var(--sl-primary); color: #fff; border-color: var(--sl-primary-light); padding: 0 12px; font-size: 0.80rem; white-space: nowrap; flex: 1.35 1 0 !important;">قيد الاستلام <span id="sl-kpi-val-pending" class="sl-btn-cnt">0</span></button>
                 <button type="button" id="sl-filter-btn-partial" onclick="setSlRegistryFilter('partial')" class="sl-btn sl-reg-flt-btn sl-top-bar-ctl" style="padding: 0 10px; font-size: 0.80rem; white-space: nowrap; flex: 1 1 0 !important;">الجزئي <span id="sl-kpi-val-partial" class="sl-btn-cnt">0</span></button>
                 <button type="button" id="sl-filter-btn-done" onclick="setSlRegistryFilter('done')" class="sl-btn sl-reg-flt-btn sl-top-bar-ctl" style="padding: 0 10px; font-size: 0.80rem; white-space: nowrap; flex: 1 1 0 !important;">المكتمل <span id="sl-kpi-val-done" class="sl-btn-cnt">0</span></button>
-                <button type="button" id="sl-filter-btn-notes" onclick="setSlRegistryFilter('notes')" class="sl-btn sl-reg-flt-btn sl-top-bar-ctl" style="padding: 0 10px; font-size: 0.80rem; white-space: nowrap; flex: 1 1 0 !important;">الأذونات <span id="sl-kpi-val-notes" class="sl-btn-cnt">0</span></button>
+                <button type="button" id="sl-filter-btn-notes" onclick="setSlRegistryFilter('notes')" class="sl-btn sl-reg-flt-btn sl-top-bar-ctl" style="display:none !important;">الأذونات <span id="sl-kpi-val-notes" class="sl-btn-cnt">0</span></button>
                 <button type="button" id="sl-filter-btn-all" onclick="setSlRegistryFilter('all')" class="sl-btn sl-reg-flt-btn sl-top-bar-ctl" style="padding: 0 10px; font-size: 0.80rem; white-space: nowrap; flex: 0.85 1 0 !important;">الكل</button>
 
                 <select id="sl-reg-limit" onchange="onSlPageSelectChange(this.value)" style="display:none !important;"><option value="p_1" selected>1</option></select>
@@ -564,24 +564,34 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                 #sl-scale-stage, #sl-main-wrapper { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }
                 #sl-doc-meta-card.sl-card3-elevated { background: linear-gradient(180deg, #132847 0%, #0c1b33 100%) !important; border: 2px solid rgba(56,189,248,0.6) !important; border-radius: 12px !important; box-shadow: 0 6px 18px rgba(0,0,0,0.35) !important; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated { background: linear-gradient(180deg, var(--lt-card-1, #ffffff) 0%, var(--lt-card-2, #f1f5f9) 100%) !important; border: 2px solid var(--lt-border, #334155) !important; box-shadow: 0 4px 12px rgba(15,23,42,0.08) !important; }
-                #sl-doc-meta-card.sl-card3-elevated .sl-neat-top-card { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 3px; min-height: 54px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1.5px solid rgba(56,189,248,0.45); box-shadow: 0 0 8px rgba(56,189,248,0.12); overflow: hidden; }
-                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-neat-top-card { background: #ffffff !important; border: 2px solid var(--lt-border, #334155) !important; box-shadow: 0 2px 6px rgba(15,23,42,0.08) !important; }
-                #sl-doc-meta-card.sl-card3-elevated .sl-row2-band { background: rgba(56,189,248,0.10); border: 1.5px solid rgba(56,189,248,0.42); border-radius: 10px; padding: 7px 12px; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-zone-primary { background: rgba(14,32,62,0.82); border: 2.5px solid #38bdf8 !important; border-radius: 13px !important; padding: 9px 11px !important; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 4px 14px rgba(2,132,199,0.22); }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-zone-primary { background: var(--lt-card-1, #ffffff) !important; border: 2.5px solid var(--lt-border, #1e293b) !important; box-shadow: 0 3px 10px rgba(15,23,42,0.10) !important; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-zone-secondary { background: rgba(6,13,26,0.68); border: 1.8px dashed rgba(148,163,184,0.52) !important; border-radius: 9px !important; padding: 7px 9px !important; display: flex; flex-direction: column; gap: 6px; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-zone-secondary { background: var(--lt-sub-1, #f1f5f9) !important; border: 1.8px dashed #64748b !important; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-neat-top-card { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 3px; min-height: 54px; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,0.06); border: 2px solid rgba(56,189,248,0.58); box-shadow: 0 0 8px rgba(56,189,248,0.14); overflow: hidden; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-neat-top-card { background: #ffffff !important; border: 2px solid var(--lt-border, #1e293b) !important; border-radius: 12px !important; box-shadow: 0 2px 6px rgba(15,23,42,0.08) !important; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-row2-band { background: rgba(56,189,248,0.10); border: 2px solid rgba(56,189,248,0.48); border-radius: 11px; padding: 7px 12px; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-row2-band { background: var(--lt-sub-2, #e2e8f0) !important; border: 2px solid var(--lt-border, #334155) !important; }
                 #sl-doc-meta-card.sl-card3-elevated .sl-bg-lbl { font-size: 0.86rem !important; font-weight: 900 !important; color: #38bdf8 !important; -webkit-text-fill-color: #38bdf8 !important; line-height: 1.2 !important; letter-spacing: 0.1px; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-bg-lbl { color: #1e3a8a !important; -webkit-text-fill-color: #1e3a8a !important; font-weight: 900 !important; }
-                #sl-doc-meta-card.sl-card3-elevated .sl-row2-band .sl-bg-lbl { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; font-size: 0.90rem !important; font-weight: 900 !important; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-row2-band .sl-bg-lbl { color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important; font-size: 0.90rem !important; font-weight: 900 !important; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-row2-band .sl-bg-lbl { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; font-size: 0.90rem !important; font-weight: 900 !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-from-wh-wrap { background: rgba(250,204,21,0.18); border: 2px solid #facc15; border-radius: 9px; padding: 4px 10px; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-from-wh-wrap { background: #fef08a !important; border: 2px solid #ca8a04 !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-lbl-from-wh { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-from-wh { color: #713f12 !important; -webkit-text-fill-color: #713f12 !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-lbl-wh-select { color: #34d399 !important; -webkit-text-fill-color: #34d399 !important; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-wh-select { color: #047857 !important; -webkit-text-fill-color: #047857 !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-master-warehouse { background: #064e3b !important; border: 2.2px solid #34d399 !important; color: #ecfdf5 !important; -webkit-text-fill-color: #ecfdf5 !important; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-master-warehouse { background: #ecfdf5 !important; border: 2.2px solid #059669 !important; color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; }
                 #sl-doc-meta-card.sl-card3-elevated .sl-bg-val { font-size: 1.12rem !important; font-weight: 900 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-family: 'Outfit','Cairo',sans-serif; line-height: 1.22; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-bg-val { color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
-                #sl-doc-meta-card.sl-card3-elevated #sl-lbl-inv-no { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
-                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-inv-no { color: #0369a1 !important; -webkit-text-fill-color: #0369a1 !important; }
-                #sl-doc-meta-card.sl-card3-elevated #sl-lbl-rec-no { color: #34d399 !important; -webkit-text-fill-color: #34d399 !important; }
-                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-rec-no { color: #047857 !important; -webkit-text-fill-color: #047857 !important; }
-                #sl-doc-meta-card.sl-card3-elevated #sl-val-from-wh { color: #fbbf24 !important; -webkit-text-fill-color: #fbbf24 !important; font-size: 1.02rem !important; }
-                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-val-from-wh { color: #b45309 !important; -webkit-text-fill-color: #b45309 !important; font-size: 1.02rem !important; }
-                #sl-doc-meta-card.sl-card3-elevated .sl-fld-box { display: flex; flex-direction: column; gap: 3px; background: rgba(15,23,42,0.55); padding: 4px 7px 6px; border-radius: 9px; border: 1.5px solid rgba(56,189,248,0.38); }
-                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-fld-box { background: var(--lt-sub-2, #e2e8f0) !important; border: 1.5px solid var(--lt-border, #334155) !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-lbl-inv-no, #sl-doc-meta-card.sl-card3-elevated #sl-lbl-rec-no { color: #38bdf8 !important; -webkit-text-fill-color: #38bdf8 !important; font-size: 1.16rem !important; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-inv-no, html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-lbl-rec-no { color: #0369a1 !important; -webkit-text-fill-color: #0369a1 !important; font-size: 1.16rem !important; }
+                #sl-doc-meta-card.sl-card3-elevated #sl-val-from-wh { color: #facc15 !important; -webkit-text-fill-color: #facc15 !important; font-size: 1.04rem !important; font-weight: 900 !important; }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated #sl-val-from-wh { color: #854d0e !important; -webkit-text-fill-color: #854d0e !important; font-size: 1.04rem !important; font-weight: 900 !important; }
+                #sl-doc-meta-card.sl-card3-elevated .sl-fld-box { display: flex; flex-direction: column; gap: 3px; background: rgba(15,23,42,0.52); padding: 4px 7px 6px; border-radius: 5px; border: 1px solid rgba(148,163,184,0.34); }
+                html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-fld-box { background: #ffffff !important; border: 1.2px solid #94a3b8 !important; border-radius: 5px !important; }
                 #sl-doc-meta-card.sl-card3-elevated .sl-fld-lbl { font-size: 0.78rem !important; font-weight: 900 !important; color: #7dd3fc !important; -webkit-text-fill-color: #7dd3fc !important; text-align: right; line-height: 1.15; white-space: nowrap; }
                 html.light-theme #sl-doc-meta-card.sl-card3-elevated .sl-fld-lbl { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
                 #sl-doc-meta-card.sl-card3-elevated .sl-input { min-height: 36px !important; height: 36px !important; max-height: 38px !important; padding: 4px 10px !important; font-size: 0.90rem !important; font-weight: 900 !important; border-radius: 7px !important; border: 2px solid #38bdf8 !important; background: #1e355c !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; box-shadow: inset 0 1px 3px rgba(0,0,0,0.35) !important; transition: border-color 0.15s, background 0.15s !important; }
@@ -602,8 +612,9 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                 html.light-theme #sl-main-title-banner { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important; border: 2.5px solid #2b0f02 !important; }
                 html.light-theme #sl-main-title-text { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
             </style>
-            <div id="sl-doc-meta-card" class="sl-glass-card sl-card3-elevated" style="padding: 8px 12px; display: flex; flex-direction: column; gap: 6px;">
-                <!-- السطر الأول: 5 بطاقات مهذبة متناسقة مع السمة النشطة في نفس المستوى -->
+            <div id="sl-doc-meta-card" class="sl-glass-card sl-card3-elevated" style="padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;">
+                <!-- القسم الأول (منطقة الهوية الأساسية للفاتورة والاستلام والمخازن — حواف صلبة دائرية) -->
+                <div class="sl-zone-primary">
                 <div style="display: grid; grid-template-columns: 1fr 1fr 1.8fr 1.1fr 1fr; gap: 8px; align-items: stretch;">
                     <h3 id="sl-doc-card-title" style="display:none !important;"></h3>
                     <span id="sl-doc-card-sub" style="display:none !important;"></span>
@@ -630,7 +641,7 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                 <div class="sl-row2-band" style="display: grid; grid-template-columns: 1fr 1.15fr 1.15fr; gap: 12px; align-items: center;">
                     <div id="sl-from-wh-wrap" style="display:flex; align-items:center; gap:7px; white-space:nowrap;">
                         <span id="sl-lbl-from-wh" class="sl-bg-lbl">من مخزن المشتريات:</span>
-                        <strong id="sl-val-from-wh" class="sl-bg-val" style="color:#d97706;">⏳ قيد الاستلام</strong>
+                        <strong id="sl-val-from-wh" class="sl-bg-val">⏳ قيد الاستلام</strong>
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                         <span id="sl-lbl-wh-select" class="sl-bg-lbl" style="white-space:nowrap;">إلى المخزن المستلم:</span>
@@ -641,7 +652,9 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                         <input type="text" id="sl-receiver-name" class="sl-input" placeholder="المخزنجي" style="flex:1; width:100%;">
                     </div>
                 </div>
-                <!-- السطر الثالث والرابع: عناوين ثابتة أعلى كل حقل ومنطقة كتابة متمايزة اللون -->
+                </div>
+                <!-- القسم الثاني (منطقة بيانات الشحن والسائق والمستندات — معزولة بحواف متقطعة مدمجة) -->
+                <div class="sl-zone-secondary">
                 <div style="display: grid; grid-template-columns: 1.15fr 1fr 0.9fr 0.9fr 0.75fr; gap: 7px; align-items: stretch;">
                     <div class="sl-fld-box"><label for="sl-driver-name" class="sl-fld-lbl">اسم السائق</label><input type="text" id="sl-driver-name" class="sl-input" placeholder="اكتب اسم السائق" style="width:100%;"></div>
                     <div class="sl-fld-box"><label for="sl-driver-phone" class="sl-fld-lbl">رقم هاتف السائق</label><input type="text" id="sl-driver-phone" class="sl-input" placeholder="رقم الهاتف" style="width:100%;"></div>
@@ -655,6 +668,7 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
                     <div class="sl-fld-box"><label for="sl-final-inv-no" class="sl-fld-lbl">الفاتورة النهائية</label><input type="text" id="sl-final-inv-no" class="sl-input" placeholder="رقم الفاتورة النهائية" style="width:100%;"></div>
                     <div class="sl-fld-box"><label for="sl-transit-permit-no" class="sl-fld-lbl">تصريح المرور</label><input type="text" id="sl-transit-permit-no" class="sl-input" placeholder="تصريح المرور" style="width:100%;"></div>
                     <div class="sl-fld-box"><label for="sl-warehouse-notes" class="sl-fld-lbl">ملحوظة الاستلام</label><input type="text" id="sl-warehouse-notes" class="sl-input" placeholder="أي ملاحظات إضافية..." style="width:100%;"></div>
+                </div>
                 </div>
 
                 <div id="sl-photo-preview-wrap" style="display:none; text-align:right;">

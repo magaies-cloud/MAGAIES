@@ -174,37 +174,42 @@
         const fromWhValue = cfg.fromWarehouseName || (isSales ? 'المخزن الرئيسي' : '⏳ قيد الاستلام (المشتريات)');
         const liveCard3 = cfg.useLiveSlCard3 ? document.getElementById('sl-doc-meta-card') : null;
 
-        // Fallback replica of Card 3 when opened from purchase-receipt.php (High-contrast primary labels + faint placeholders)
-        const fbInp = `width:100%;height:39px;padding:6px 11px;border-radius:8px;background:${c.inpBg};color:${c.ink};border:2px solid ${c.border};font-family:inherit;font-size:0.9rem;font-weight:900;`;
-        const nCard = `display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;min-height:54px;padding:6px 10px;border-radius:10px;background:${c.inpBg};border:2px solid ${c.border};overflow:hidden;`;
+        // Fallback replica of Card 3 (2-Zone Visual Identity Isolation: Zone 1 Primary Solid Rounded + Zone 2 Secondary Dashed Compact)
+        const fbInp = `width:100%;height:38px;padding:5px 10px;border-radius:6px;background:${c.inpBg};color:${c.ink};border:1.6px solid ${c.border};font-family:inherit;font-size:0.9rem;font-weight:900;`;
+        const nCard = `display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;min-height:54px;padding:6px 10px;border-radius:12px;background:${c.inpBg};border:2px solid ${c.border};overflow:hidden;`;
         const priLbl = `font-size:0.86rem;font-weight:900;color:${isLight ? '#1e3a8a' : '#38bdf8'};`;
-        const bandLbl = `font-size:0.90rem;font-weight:900;color:${isLight ? '#0f172a' : '#fde047'};white-space:nowrap;`;
-        const fallbackCard3Html = !liveCard3 ? `<div style="padding:10px 14px;background:${isLight ? 'linear-gradient(180deg,#eadbc4,#dfd0b6)' : 'linear-gradient(145deg,#0d253d,#081829)'};border:2px solid ${c.border};border-radius:12px;display:flex;flex-direction:column;gap:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr 1.7fr 1.1fr 1fr;gap:8px;align-items:stretch;padding-bottom:8px;border-bottom:1.5px solid ${c.vLine};">
-                <div style="${nCard}"><span style="${priLbl}">رقم الفاتورة</span><strong style="font-size:1.12rem;font-weight:900;color:${isLight ? '#0369a1' : '#fde047'};font-family:'Outfit','Cairo',sans-serif;">#${cfg.invoiceNo}</strong></div>
-                <div style="${nCard}"><span style="${priLbl}">تاريخ الفاتورة</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${cfg.invoiceDate || '---'}</strong></div>
-                <div style="${nCard}"><span style="${priLbl}">${cfg.partyLabel || 'المورد'}</span><strong style="font-size:1.06rem;font-weight:900;color:${c.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${cfg.partyName || '---'}${cfg.partyPhone ? ' • ' + cfg.partyPhone : ''}</strong></div>
-                <div style="${nCard}"><span style="${priLbl}">رقم الاستلام</span><strong style="font-size:1.12rem;font-weight:900;color:${c.numBase};font-family:'Outfit','Cairo',sans-serif;">${cfg.expectedNoteNo || '---'}</strong></div>
-                <div style="${nCard}"><span style="${priLbl}">تاريخ الاستلام</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${new Date().toISOString().slice(0, 10)}</strong></div>
+        const docNoCol = isLight ? '#0369a1' : '#38bdf8';
+        const bandLbl = `font-size:0.90rem;font-weight:900;color:${isLight ? '#0f172a' : '#e2e8f0'};white-space:nowrap;`;
+        const fallbackCard3Html = !liveCard3 ? `<div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="padding:9px 12px;background:${isLight ? '#ffffff' : 'rgba(14,32,62,0.85)'};border:2.5px solid ${c.border};border-radius:13px;display:flex;flex-direction:column;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,0.14);">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1.7fr 1.1fr 1fr;gap:8px;align-items:stretch;">
+                    <div style="${nCard}"><span style="${priLbl}">رقم الفاتورة</span><strong style="font-size:1.15rem;font-weight:900;color:${docNoCol};font-family:'Outfit','Cairo',sans-serif;">#${cfg.invoiceNo}</strong></div>
+                    <div style="${nCard}"><span style="${priLbl}">تاريخ الفاتورة</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${cfg.invoiceDate || '---'}</strong></div>
+                    <div style="${nCard}"><span style="${priLbl}">${cfg.partyLabel || 'المورد'}</span><strong style="font-size:1.06rem;font-weight:900;color:${c.ink};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${cfg.partyName || '---'}${cfg.partyPhone ? ' • ' + cfg.partyPhone : ''}</strong></div>
+                    <div style="${nCard}"><span style="${priLbl}">رقم الاستلام</span><strong style="font-size:1.15rem;font-weight:900;color:${docNoCol};font-family:'Outfit','Cairo',sans-serif;">${cfg.expectedNoteNo || '---'}</strong></div>
+                    <div style="${nCard}"><span style="${priLbl}">تاريخ الاستلام</span><strong style="font-size:1.10rem;font-weight:900;color:${c.ink};font-family:'Outfit','Cairo',sans-serif;">${new Date().toISOString().slice(0, 10)}</strong></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1.15fr 1.15fr;gap:12px;align-items:center;padding:7px 10px;border-radius:11px;background:${isLight ? '#e2e8f0' : 'rgba(56,189,248,0.10)'};border:2px solid ${c.vLine};">
+                    <div style="display:flex;align-items:center;gap:7px;white-space:nowrap;padding:4px 10px;border-radius:9px;background:${isLight ? '#fef08a' : 'rgba(250,204,21,0.16)'};border:2px solid ${isLight ? '#ca8a04' : '#facc15'};"><span style="font-size:0.88rem;font-weight:900;color:${isLight ? '#713f12' : '#fde047'};">من مخزن المشتريات:</span><strong style="font-size:1.02rem;font-weight:900;color:${isLight ? '#854d0e' : '#facc15'};">${fromWhValue}</strong></div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:0.90rem;font-weight:900;color:${isLight ? '#047857' : '#34d399'};white-space:nowrap;">إلى المخزن المستلم:</span><select onchange="document.querySelectorAll('.${cfg.rowWhClass}').forEach(s=>s.value=this.value)" style="${fbInp}flex:1;background:${isLight ? '#ecfdf5' : '#064e3b'};color:${isLight ? '#064e3b' : '#ecfdf5'};border:2.2px solid ${isLight ? '#059669' : '#34d399'};">${whOpts(cfg.defaultWhId)}</select></div>
+                    <div style="display:flex;align-items:center;gap:8px;"><span style="${bandLbl}">المخزنجي:</span><input id="grn-fb-receiver" class="fr-fb-inp" type="text" placeholder="اكتب اسم المخزنجي..." style="${fbInp}flex:1;"></div>
+                </div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1.15fr 1.15fr;gap:12px;align-items:center;padding:7px 10px;border-radius:9px;background:${isLight ? 'rgba(15,23,42,0.06)' : 'rgba(56,189,248,0.10)'};border:1.5px solid ${c.vLine};">
-                <div style="display:flex;align-items:center;gap:7px;white-space:nowrap;"><span style="${bandLbl}">من مخزن المشتريات:</span><strong style="font-size:1.02rem;font-weight:900;color:${c.numRem};">${fromWhValue}</strong></div>
-                <div style="display:flex;align-items:center;gap:8px;"><span style="${bandLbl}">إلى المخزن المستلم:</span><select onchange="document.querySelectorAll('.${cfg.rowWhClass}').forEach(s=>s.value=this.value)" style="${fbInp}flex:1;">${whOpts(cfg.defaultWhId)}</select></div>
-                <div style="display:flex;align-items:center;gap:8px;"><span style="${bandLbl}">المخزنجي:</span><input id="grn-fb-receiver" class="fr-fb-inp" type="text" placeholder="اكتب اسم المخزنجي..." style="${fbInp}flex:1;"></div>
-            </div>
-            <div style="display:grid;grid-template-columns:1.15fr 1fr 0.9fr 0.9fr 0.75fr;gap:8px;align-items:center;">
-                <input id="grn-fb-driver" class="fr-fb-inp" type="text" placeholder="اسم السائق" style="${fbInp}">
-                <input id="grn-fb-driver-phone" class="fr-fb-inp" type="text" placeholder="رقم هاتف السائق" style="${fbInp}">
-                <input id="grn-fb-plate" class="fr-fb-inp" type="text" placeholder="رقم اللوحة" style="${fbInp}">
-                <input id="grn-fb-driver-rec" class="fr-fb-inp" type="text" placeholder="رقم الإذن" style="${fbInp}">
-                <input id="grn-fb-bundles" class="fr-fb-inp" type="text" placeholder="العدد / الطرود" style="${fbInp}">
-            </div>
-            <div style="display:grid;grid-template-columns:0.9fr 0.95fr 1fr 0.95fr 2.2fr;gap:8px;align-items:center;">
-                <input id="grn-fb-ref" class="fr-fb-inp" type="text" placeholder="رقم المرجع" style="${fbInp}">
-                <input id="grn-fb-manifesto" class="fr-fb-inp" type="text" placeholder="رقم المنافيستو" style="${fbInp}">
-                <input id="grn-fb-final-inv" class="fr-fb-inp" type="text" placeholder="رقم الفاتورة النهائية" style="${fbInp}">
-                <input id="grn-fb-permit" class="fr-fb-inp" type="text" placeholder="تصريح المرور" style="${fbInp}">
-                <input id="grn-fb-notes" class="fr-fb-inp" type="text" placeholder="ملحوظة الاستلام..." style="${fbInp}">
+            <div style="padding:7px 10px;background:${isLight ? '#f1f5f9' : 'rgba(6,13,26,0.72)'};border:1.8px dashed ${isLight ? '#64748b' : 'rgba(148,163,184,0.52)'};border-radius:9px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:grid;grid-template-columns:1.15fr 1fr 0.9fr 0.9fr 0.75fr;gap:7px;align-items:center;">
+                    <input id="grn-fb-driver" class="fr-fb-inp" type="text" placeholder="اسم السائق" style="${fbInp}">
+                    <input id="grn-fb-driver-phone" class="fr-fb-inp" type="text" placeholder="رقم هاتف السائق" style="${fbInp}">
+                    <input id="grn-fb-plate" class="fr-fb-inp" type="text" placeholder="رقم اللوحة" style="${fbInp}">
+                    <input id="grn-fb-driver-rec" class="fr-fb-inp" type="text" placeholder="رقم الإذن" style="${fbInp}">
+                    <input id="grn-fb-bundles" class="fr-fb-inp" type="text" placeholder="العدد / الطرود" style="${fbInp}">
+                </div>
+                <div style="display:grid;grid-template-columns:0.9fr 0.95fr 1fr 0.95fr 2.2fr;gap:7px;align-items:center;">
+                    <input id="grn-fb-ref" class="fr-fb-inp" type="text" placeholder="رقم المرجع" style="${fbInp}">
+                    <input id="grn-fb-manifesto" class="fr-fb-inp" type="text" placeholder="رقم المنافيستو" style="${fbInp}">
+                    <input id="grn-fb-final-inv" class="fr-fb-inp" type="text" placeholder="رقم الفاتورة النهائية" style="${fbInp}">
+                    <input id="grn-fb-permit" class="fr-fb-inp" type="text" placeholder="تصريح المرور" style="${fbInp}">
+                    <input id="grn-fb-notes" class="fr-fb-inp" type="text" placeholder="ملحوظة الاستلام..." style="${fbInp}">
+                </div>
             </div>
         </div>` : '';
 
@@ -241,10 +246,10 @@
             </div>
             ${prevBanner}
             <style>#fr-ops-scroll-box::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;} #fr-ops-tbl-2027 th{position:relative;} .fr-col-resizer{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:col-resize;z-index:5;} .fr-col-resizer:hover{background:rgba(56,189,248,0.55);} #magaies-luxury-full-rcv-modal input::placeholder{color:${isLight ? 'rgba(15,23,42,0.36)' : 'rgba(226,232,240,0.40)'}!important;-webkit-text-fill-color:${isLight ? 'rgba(15,23,42,0.36)' : 'rgba(226,232,240,0.40)'}!important;font-weight:500!important;opacity:0.38!important;}</style>
-            <!-- 3. فريم خارجي محكم لمنطقة العمليات بدون رولة ظاهرة + سحب يدوي لتغيير عرض الأعمدة -->
-            <div id="fr-ops-scroll-box" style="margin:4px 12px 6px;padding:6px;flex:1 1 auto;overflow:visible;background:${c.tblFrameBg};border:2.5px solid ${c.border};border-radius:12px;box-shadow:inset 0 2px 8px rgba(0,0,0,0.18);">
-                <table id="fr-ops-tbl-2027" style="width:100%;border-collapse:collapse;border:2px solid ${c.border};">
-                    <thead><tr style="background:${c.tblHead};color:${c.ink};font-weight:900;font-size:0.84rem;border-bottom:2.5px solid ${c.border};">
+            <!-- 3. القسم الثالث (الجزء السفلي — حاوية جدول الأصناف والكميات بهوية بصرية خضراء متميزة ومعزولة تماماً عن القسمين العلويين) -->
+            <div id="fr-ops-scroll-box" style="margin:6px 12px 8px;padding:8px;flex:1 1 auto;overflow:visible;background:${isLight ? '#f0fdf4' : '#061a1b'};border:3px solid ${isLight ? '#047857' : '#10b981'};border-radius:14px;box-shadow:0 6px 20px rgba(16,185,129,0.18), inset 0 2px 8px rgba(0,0,0,0.16);">
+                <table id="fr-ops-tbl-2027" style="width:100%;border-collapse:collapse;border:2px solid ${isLight ? '#059669' : '#10b981'};">
+                    <thead><tr style="background:${isLight ? '#d1fae5' : '#0b352d'};color:${isLight ? '#064e3b' : '#ecfdf5'};font-weight:900;font-size:0.86rem;border-bottom:2.5px solid ${isLight ? '#047857' : '#34d399'};">
                         <th style="${vSep}padding:9px 6px;text-align:center;width:34px;">#</th>
                         <th data-rkey="item" style="${vSep}${wSty('item')}padding:9px 10px;text-align:center;">اسم الصنف<span class="fr-col-resizer" data-rkey="item"></span></th>
                         <th data-frcol="origQty" data-rkey="origQty" style="${disp('origQty')}${vSep}${wSty('origQty')}padding:9px 6px;text-align:center;">كمية الشراء<span class="fr-col-resizer" data-rkey="origQty"></span></th>

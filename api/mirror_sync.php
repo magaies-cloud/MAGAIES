@@ -59,7 +59,7 @@ function __msGovGate(PDO $pdo, int $tenantId, string $table, ?array $old, ?array
     if (!empty($g['ok'])) return;
     try { if ($pdo->inTransaction()) $pdo->commit(); } catch (Throwable $e) {}
     http_response_code(403);
-    echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $g['kind'], 'table' => $table, 'id' => $id, 'error' => $g['reason']], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $g['kind'], 'table' => $table, 'id' => $id, 'error' => $g['reason'], 'linked_docs' => $g['linked_docs'] ?? []], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/', $action)) {
@@ -1562,15 +1562,16 @@ try {
         // 2. SAVE SALES INVOICE (FROM MOBILE OR DESKTOP)
         // ═════════════════════════════════════════════════════════
         case 'save_sales_invoice':
-            $raw = file_get_contents('php://input');
-            $data = json_decode($raw, true) ?: $_POST;
+            $data = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات الفاتورة فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
 
-            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
-            if ($idemKey !== '') {
+            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
+            $isPureDelete = (!empty($data['deleted']) || !empty($data['isDeleted'])) && empty($data['wasSplit']);
+            $idemKey = $isEdit ? '' : trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
+            if ($idemKey !== '' && !$isEdit) {
                 try {
                     $stmtIdem = $pdo->prepare("SELECT invoice_no, data FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
                     $stmtIdem->execute([$tenantId, $idemKey]);
@@ -1594,7 +1595,6 @@ try {
 
             $salesSeq = getSalesSequence($pdo, $tenantId);
             $invNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
-            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
             if (strpos($invNo, 'أوفلاين') !== false || strpos($invNo, 'OFF-') !== false || strpos($invNo, 'offline') !== false) {
                 $originalOfflineId = $invNo;
@@ -1646,10 +1646,21 @@ try {
             $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted']) || !empty($data['wasSplit'])) ? 1 : 0;
 
             if ($existingId) __msGovGate($pdo, (int)$tenantId, 'sales_invoices', $oldData, $data, (string)$invNo);
-            applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', $data, $oldData);
+            if ($existingId || !$isPureDelete) applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
-            if ($existingId) {
+            if ($isPureDelete) {
+                if ($existingId) {
+                    $pdo->prepare("DELETE FROM sales_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
+                }
+                // Permanently clean up any auto-generated self-voucher & stock/GL rows for this deleted invoice
+                try {
+                    $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromSales') = true")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromSales') = true")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $invNo]);
+                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invNo, $invNo]);
+                } catch (Throwable $eDelClean) {}
+            } elseif ($existingId) {
                 $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
                 $stmtUp->execute([$invNo, $jsonRecord, $existingId]);
             } else {
@@ -1679,7 +1690,7 @@ try {
         // 3. SAVE SALES SPLIT / INSTALLMENTS (تقسيم مبيعات وجدولة أقساط)
         // ═════════════════════════════════════════════════════════
         case 'save_sales_split':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات تقسيم المبيعات فارغة'], JSON_UNESCAPED_UNICODE);
@@ -1755,15 +1766,16 @@ try {
         // 4. SAVE PURCHASE INVOICE (FROM MOBILE OR DESKTOP)
         // ═════════════════════════════════════════════════════════
         case 'save_purchase_invoice':
-            $raw = file_get_contents('php://input');
-            $data = json_decode($raw, true) ?: $_POST;
+            $data = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات فاتورة الشراء فارغة'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
 
-            $idemKey = trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
-            if ($idemKey !== '') {
+            $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
+            $isPureDelete = (!empty($data['deleted']) || !empty($data['isDeleted'])) && empty($data['wasSplit']);
+            $idemKey = $isEdit ? '' : trim((string)($data['idempotencyKey'] ?? ($data['idempotency_key'] ?? ($data['client_draft_id'] ?? ''))));
+            if ($idemKey !== '' && !$isEdit) {
                 try {
                     $stmtIdem = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.idempotencyKey')) = ? LIMIT 1");
                     $stmtIdem->execute([$tenantId, $idemKey]);
@@ -1772,8 +1784,7 @@ try {
                         $existRec = json_decode($rowIdem['data'], true) ?: [];
                         $existNo = $rowIdem['invoice_no'] ?: ($existRec['invoiceNo'] ?? '');
                         $existRec = normalizeInvoiceRecord($existRec, 'purchase', $existNo);
-                        if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
-            $updatedSeq = getPurchaseSequence($pdo, $tenantId);
+                        $updatedSeq = getPurchaseSequence($pdo, $tenantId);
                         echo json_encode([
                             'success' => true,
                             'idempotent' => true,
@@ -1838,10 +1849,20 @@ try {
             $data['deleted'] = (!empty($data['deleted']) || !empty($data['isDeleted']) || !empty($data['wasSplit'])) ? 1 : 0;
 
             if ($existingId) __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldData, $data, (string)$purNo);
-            applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $data, $oldData);
+            if ($existingId || !$isPureDelete) applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
-            if ($existingId) {
+            if ($isPureDelete) {
+                if ($existingId) {
+                    $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
+                }
+                // Permanently clean up any auto-generated self-voucher & stock/GL rows for this deleted invoice
+                try {
+                    $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ? AND JSON_EXTRACT(data, '$.autoFromPurchase') = true")->execute([$tenantId, $purNo]);
+                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $purNo]);
+                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $purNo, $purNo]);
+                } catch (Throwable $eDelClean) {}
+            } elseif ($existingId) {
                 $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
                 $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
             } else {
@@ -1849,13 +1870,14 @@ try {
                 $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
             }
 
-            try {
-                $syncId = $idemKey !== '' ? $idemKey : ('sync-' . bin2hex(random_bytes(6)));
-                $stmtSync = $pdo->prepare("INSERT INTO sync_queue (id, entity_name, record_id, operation, payload, status, created_at, synced_at) VALUES (?, 'purchase_invoices', ?, ?, ?, 'SYNCED', NOW(), NOW()) ON DUPLICATE KEY UPDATE record_id = VALUES(record_id), status = 'SYNCED', synced_at = NOW()");
-                $stmtSync->execute([$syncId, $purNo, $existingId ? 'UPDATE' : 'INSERT', $jsonRecord]);
-            } catch (Throwable $e) {}
-
-            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
+            if (!$isPureDelete) {
+                try {
+                    $syncId = $idemKey !== '' ? $idemKey : ('sync-' . bin2hex(random_bytes(6)));
+                    $stmtSync = $pdo->prepare("INSERT INTO sync_queue (id, entity_name, record_id, operation, payload, status, created_at, synced_at) VALUES (?, 'purchase_invoices', ?, ?, ?, 'SYNCED', NOW(), NOW()) ON DUPLICATE KEY UPDATE record_id = VALUES(record_id), status = 'SYNCED', synced_at = NOW()");
+                    $stmtSync->execute([$syncId, $purNo, $existingId ? 'UPDATE' : 'INSERT', $jsonRecord]);
+                } catch (Throwable $e) {}
+                if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
+            }
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -1871,7 +1893,7 @@ try {
         // 4B. SAVE PURCHASE SPLIT / INSTALLMENTS (تقسيم مشتريات وجدولة دفعات المورد)
         // ═════════════════════════════════════════════════════════
         case 'save_purchase_split':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات تقسيم المشتريات فارغة'], JSON_UNESCAPED_UNICODE);
@@ -1948,7 +1970,7 @@ try {
         // 5. SAVE SALES DELIVERY NOTE (تسليم مبيعات)
         // ═════════════════════════════════════════════════════════
         case 'save_delivery_note':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات إذن التسليم فارغة'], JSON_UNESCAPED_UNICODE);
@@ -2050,7 +2072,7 @@ try {
         // 6. SAVE PURCHASE RECEIPT / GRN (تسليم واستلام المشتريات)
         // ═════════════════════════════════════════════════════════
         case 'save_purchase_receipt':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات استلام المشتريات فارغة'], JSON_UNESCAPED_UNICODE);
@@ -2141,7 +2163,7 @@ try {
             break;
 
         case 'delete_purchase_receipt':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             $grnIdToDel = trim((string)($data['id'] ?? ($data['grnNo'] ?? ($data['receiptNo'] ?? ''))));
             $origInvNo  = trim((string)($data['originalInvoiceId'] ?? ($data['invoiceNo'] ?? '')));
@@ -2182,7 +2204,7 @@ try {
         // 6.5 SAVE FINANCIAL VOUCHER / CASH PAYMENT (حركة مالية)
         // ═════════════════════════════════════════════════════════
         case 'save_voucher':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات السند فارغة'], JSON_UNESCAPED_UNICODE);
@@ -2282,7 +2304,7 @@ try {
         // 6.6 ATOMIC BATCH OFFLINE SYNC (ترحيل دفعات الأوفلاين بطلب واحد)
         // ═════════════════════════════════════════════════════════
         case 'sync_offline_batch':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $req = json_decode($raw, true) ?: $_POST;
             $items = $req['items'] ?? [];
             if (!is_array($items) || empty($items)) {
@@ -2657,7 +2679,7 @@ try {
         // 6.7 SAVE MANUAL JOURNAL ENTRY (تسوية قيود مالية / قيد يومية يدوي)
         // ═════════════════════════════════════════════════════════
         case 'save_journal_entry':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات قيد التسوية فارغة'], JSON_UNESCAPED_UNICODE);
@@ -2763,7 +2785,7 @@ try {
         // 6.8 SAVE STOCK ADJUSTMENT (تسوية الجرد المخزني وفروقات التالف)
         // ═════════════════════════════════════════════════════════
         case 'save_stock_adjustment':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات تسوية الجرد فارغة'], JSON_UNESCAPED_UNICODE);
@@ -2803,7 +2825,7 @@ try {
         // 6.9 SAVE WAREHOUSE TRANSFER (تحويل ومناقلة بين المخازن)
         // ═════════════════════════════════════════════════════════
         case 'save_warehouse_transfer':
-            $raw = file_get_contents('php://input');
+            $raw = ($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'));
             $data = json_decode($raw, true) ?: $_POST;
             if (!$data) {
                 echo json_encode(['success' => false, 'error' => 'بيانات التحويل المخزني فارغة'], JSON_UNESCAPED_UNICODE);

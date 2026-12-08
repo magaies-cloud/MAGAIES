@@ -268,7 +268,8 @@ function getProcessedPurchaseInvoices() {
     if (_slStoreCache._procPur && (nowTs - _slStoreCache._procPur.ts) < 1200) return _slStoreCache._procPur.data;
     const deletedGrnSet = new Set((getSlCachedStore('erp_deleted_grns_v1', []) || []).map(String));
     const mergedMap = new Map();
-    ['erp_purchase_invoices_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(k => {
+    // Merge purchase stores with erp_purchase_invoices_v1 taking highest precedence (so fresh receiptStatus='received' is NEVER overwritten by stale cache copies)
+    ['magaies_local_purchase_invoices_v1', 'erp_purchases_v5', 'erp_purchase_invoices_v1'].forEach(k => {
         try {
             (getSlCachedStore(k, []) || []).forEach(p => {
                 if (!p || typeof p !== 'object') return;
@@ -284,18 +285,21 @@ function getProcessedPurchaseInvoices() {
     const grnList = allPurchases.filter(p => p && !p.deleted && !p.isDeleted && p.isGRN && !deletedGrnSet.has(String(p.id || '')));
     const returnList = allPurchases.filter(p => p && !p.deleted && !p.isDeleted && p.isReturn);
 
-    // Map of originalInvoiceId -> { itemKey: receivedQty }
+    // Map of originalInvoiceId -> { byItemId, byItemName, totalReceived, grns } (matches BOTH itemId AND normalized itemName so GRN always reconciles 100%)
+    const normSlName = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
     const receivedByInv = {};
     grnList.forEach(grn => {
-        const rootId = String(grn.originalInvoiceId || '');
+        const rootId = String(grn.originalInvoiceId || grn.parentInvoiceNo || '').trim();
         if (!rootId) return;
-        if (!receivedByInv[rootId]) receivedByInv[rootId] = { totalReceived: 0, byItem: {}, grns: [] };
+        if (!receivedByInv[rootId]) receivedByInv[rootId] = { totalReceived: 0, byItem: {}, byName: {}, grns: [] };
         receivedByInv[rootId].grns.push(grn);
         (grn.items || grn.lines || []).forEach(line => {
             const q = parseFloat(line.quantity ?? line.qty ?? 0) || 0;
             if (q <= 0 || String(line.warehouseId || '') === 'PENDING_RECEIPT') return;
-            const key = String(line.itemId || line.id || line.name || line.itemName || 'صنف');
-            receivedByInv[rootId].byItem[key] = (receivedByInv[rootId].byItem[key] || 0) + q;
+            const idKey = String(line.itemId || line.id || '').trim();
+            const nmKey = normSlName(line.name || line.itemName || '');
+            if (idKey) receivedByInv[rootId].byItem[idKey] = (receivedByInv[rootId].byItem[idKey] || 0) + q;
+            if (nmKey) receivedByInv[rootId].byName[nmKey] = (receivedByInv[rootId].byName[nmKey] || 0) + q;
             receivedByInv[rootId].totalReceived += q;
         });
     });
@@ -304,7 +308,7 @@ function getProcessedPurchaseInvoices() {
 
     const resList = baseInvoices.map(inv => {
         const invNo = String(inv.invoiceNo || inv.id || '');
-        const recInfo = receivedByInv[invNo] || { totalReceived: 0, byItem: {}, grns: [] };
+        const recInfo = receivedByInv[invNo] || { totalReceived: 0, byItem: {}, byName: {}, grns: [] };
         const items = inv.items || inv.lines || [];
 
         let totalOrdered = 0;
@@ -312,7 +316,8 @@ function getProcessedPurchaseInvoices() {
         let totalRem = 0;
 
         const enrichedItems = items.map(line => {
-            const key = String(line.itemId || line.id || line.name || line.itemName || 'صنف');
+            const idKey = String(line.itemId || line.id || '').trim();
+            const nmKey = normSlName(line.name || line.itemName || '');
             const origQty = parseFloat(line.quantity ?? line.qty ?? 0) || 0;
             const lineWh = line.warehouseId || inv.warehouse;
             const isDirectWarehouseAlready = (
@@ -322,9 +327,12 @@ function getProcessedPurchaseInvoices() {
                 (inv.receiptStatus === 'received' || inv.status === 'received') &&
                 recInfo.grns.length === 0
             );
-            const prevRec = isDirectWarehouseAlready
+            const recById = idKey ? (recInfo.byItem[idKey] || 0) : 0;
+            const recByNm = nmKey ? (recInfo.byName[nmKey] || 0) : 0;
+            const matchedRec = Math.max(recById, recByNm, parseFloat(line.receivedQty || 0) || 0);
+            const prevRec = (isDirectWarehouseAlready || inv.receiptStatus === 'received')
                 ? origQty
-                : Math.min(origQty, parseFloat(recInfo.byItem[key] || line.receivedQty || 0));
+                : Math.min(origQty, matchedRec);
             const rem = Math.max(0, +(origQty - prevRec).toFixed(4));
 
             totalOrdered += origQty;
@@ -1550,10 +1558,17 @@ function executeSlSalesDelivery() {
     }
 
     const inv = allSales[invIdx];
-    const whs = getSlWarehouses();
-    const masterWhId = document.getElementById('sl-master-warehouse')?.value || whs[0].id;
+    const whs = getSlWarehouses().filter(w => w && String(w.id) !== 'PENDING_RECEIPT');
+    const rawMasterWh = document.getElementById('sl-master-warehouse')?.value || '';
+    const masterWhId = (rawMasterWh && rawMasterWh !== 'PENDING_RECEIPT') ? rawMasterWh : (whs[0]?.id || 'w-main');
     const priInputs = document.querySelectorAll('.sl-qty-primary-input');
     const whSelects = document.querySelectorAll('.sl-row-wh-select');
+
+    // Preventive Guard: block duplicate GRN generation if invoice is ALREADY 100% received!
+    if (origInv.receiptStatus === 'received' || origInv.status === 'received' || (slCurrentDoc && slCurrentDoc._slStatus === 'done')) {
+        showSlToast(`✅ الفاتورة #${invNo} مكتملة الاستلام مسبقاً — لا يمكن إصدار إذن مكرر!`, 'warning', 4500);
+        return false;
+    }
 
     const wasAlreadyDone = (
         inv.isDelivered === true ||
@@ -1857,10 +1872,17 @@ function executeSlPurchaseReceipt() {
     }
 
     const origInv = allPurchases[origIdx];
-    const whs = getSlWarehouses();
-    const masterWhId = document.getElementById('sl-master-warehouse')?.value || whs[0].id;
+    const whs = getSlWarehouses().filter(w => w && String(w.id) !== 'PENDING_RECEIPT');
+    const rawMasterWh = document.getElementById('sl-master-warehouse')?.value || '';
+    const masterWhId = (rawMasterWh && rawMasterWh !== 'PENDING_RECEIPT') ? rawMasterWh : (whs[0]?.id || 'w-main');
     const priInputs = document.querySelectorAll('.sl-qty-primary-input');
     const whSelects = document.querySelectorAll('.sl-row-wh-select');
+
+    // Preventive Guard: block duplicate GRN generation if invoice is ALREADY 100% received!
+    if (origInv.receiptStatus === 'received' || origInv.status === 'received' || (slCurrentDoc && slCurrentDoc._slStatus === 'done')) {
+        showSlToast(`✅ الفاتورة #${invNo} مكتملة الاستلام مسبقاً — لا يمكن إصدار إذن مكرر!`, 'warning', 4500);
+        return false;
+    }
 
     const grnItems = [];
     let isPartialReceipt = false;
@@ -1879,7 +1901,8 @@ function executeSlPurchaseReceipt() {
             isPartialReceipt = true;
         }
 
-        const rowWhId = whSelects[idx]?.value || masterWhId;
+        let rowWhId = whSelects[idx]?.value || masterWhId;
+        if (!rowWhId || rowWhId === 'PENDING_RECEIPT') rowWhId = masterWhId;
         const rowWhObj = whs.find(w => String(w.id) === String(rowWhId)) || whs[0];
 
         if (receiveNow > 0) {
@@ -2003,21 +2026,31 @@ function executeSlPurchaseReceipt() {
         ? window.getCurrentUserInfo()
         : { id: 1, name: 'مدير النظام' };
 
-    const prevRecByItem = {};
-    allPurchases.filter(p => p && !p.deleted && !p.isDeleted && p.isGRN && String(p.originalInvoiceId) === invNo).forEach(g => {
+    const normKeyP = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const prevRecById = {}, prevRecByNm = {};
+    allPurchases.filter(p => p && !p.deleted && !p.isDeleted && p.isGRN && String(p.originalInvoiceId || p.parentInvoiceNo) === invNo).forEach(g => {
         (g.items || g.lines || []).forEach(l => {
-            const k = String(l.itemId || l.id || l.name || l.itemName || 'صنف');
-            prevRecByItem[k] = (prevRecByItem[k] || 0) + (parseFloat(l.quantity ?? l.qty ?? 0) || 0);
+            const q = parseFloat(l.quantity ?? l.qty ?? 0) || 0;
+            if (q <= 0 || String(l.warehouseId || '') === 'PENDING_RECEIPT') return;
+            const ik = String(l.itemId || l.id || '').trim();
+            const nk = normKeyP(l.name || l.itemName || '');
+            if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + q;
+            if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + q;
         });
     });
     grnItems.forEach(l => {
-        const k = String(l.itemId || l.name || 'صنف');
-        prevRecByItem[k] = (prevRecByItem[k] || 0) + (parseFloat(l.quantity || 0) || 0);
+        const q = parseFloat(l.quantity || 0) || 0;
+        const ik = String(l.itemId || '').trim();
+        const nk = normKeyP(l.name || l.itemName || '');
+        if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + q;
+        if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + q;
     });
     isPartialReceipt = (origInv.items || origInv.lines || []).some(origLine => {
-        const k = String(origLine.itemId || origLine.id || origLine.name || origLine.itemName || 'صنف');
+        const ik = String(origLine.itemId || origLine.id || '').trim();
+        const nk = normKeyP(origLine.name || origLine.itemName || '');
         const orderedQ = parseFloat(origLine.quantity ?? origLine.qty ?? 0) || 0;
-        return (prevRecByItem[k] || 0) < (orderedQ - 0.0001);
+        const gotQ = Math.max(ik ? (prevRecById[ik] || 0) : 0, nk ? (prevRecByNm[nk] || 0) : 0);
+        return gotQ < (orderedQ - 0.0001);
     });
 
     const itemsByWh = new Map();
@@ -2081,8 +2114,28 @@ function executeSlPurchaseReceipt() {
     allPurchases[origIdx].receiptStatus = isPartialReceipt ? 'partial_received' : 'received';
     allPurchases[origIdx].status = isPartialReceipt ? 'partial_received' : 'received';
     allPurchases[origIdx].grnNo = createdGrnIds[createdGrnIds.length - 1];
+    if (!isPartialReceipt && createdRecords[0]) {
+        allPurchases[origIdx].warehouse = createdRecords[0].warehouse;
+        allPurchases[origIdx].warehouseId = createdRecords[0].warehouse;
+        allPurchases[origIdx].warehouseName = createdRecords[0].warehouseName;
+    }
 
     localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
+    // Also sync updated status to mirror purchase caches so stale 'pending' never overrides 'received'
+    ['erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(sk => {
+        try {
+            const sArr = JSON.parse(localStorage.getItem(sk) || '[]');
+            if (Array.isArray(sArr)) {
+                const sIdx = sArr.findIndex(x => x && (String(x.invoiceNo) === invNo || String(x.id) === invNo));
+                if (sIdx !== -1) {
+                    sArr[sIdx].receiptStatus = allPurchases[origIdx].receiptStatus;
+                    sArr[sIdx].status = allPurchases[origIdx].status;
+                    sArr[sIdx].grnNo = allPurchases[origIdx].grnNo;
+                    localStorage.setItem(sk, JSON.stringify(sArr));
+                }
+            }
+        } catch (_) {}
+    });
     if (typeof window.logSystemAction === 'function') {
         window.logSystemAction('استلام مشتريات شجري (GRN)', 'المشتريات / المخازن', grnId, `إصدار إذن استلام مرتبط بالأم (${grnId}) للفاتورة #${invNo}`);
     }
@@ -2117,18 +2170,37 @@ function executeSlPurchaseReceipt() {
 }
 
 function quickExecuteFullSlDoc(invNo, confirmedWhId = null) {
-    if (!loadSlDocument(invNo)) return;
-    if (!confirmedWhId) { openSlTwoStepFullReceiptModal(invNo); return; }
-    const masterSel = document.getElementById('sl-master-warehouse');
-    if (masterSel && confirmedWhId !== '__KEEP_ROWS__') { masterSel.value = confirmedWhId; onSlMasterWarehouseChange(confirmedWhId); }
+    if (!confirmedWhId) {
+        if (!loadSlDocument(invNo)) return;
+        openSlTwoStepFullReceiptModal(invNo);
+        return;
+    }
+    // Preserve user's selected warehouse & row warehouses from the open Full Receipt modal BEFORE executing!
+    const chosenMasterWh = (confirmedWhId !== '__KEEP_ROWS__') ? confirmedWhId : (document.getElementById('sl-master-warehouse')?.value || '');
+    const modalRowWhs = [];
     document.querySelectorAll('.sl-full-rcv-row-wh').forEach(sel => {
-        const rIdx = Number(sel.dataset.ridx);
-        const rowWhSel = document.querySelectorAll('.sl-row-wh-select')[rIdx];
-        if (rowWhSel && sel.value) rowWhSel.value = sel.value;
+        modalRowWhs[Number(sel.dataset.ridx)] = sel.value || chosenMasterWh;
+    });
+    if (!slCurrentDoc || String(slCurrentDoc.invoiceNo) !== String(invNo)) {
+        if (!loadSlDocument(invNo)) return;
+    }
+    const masterSel = document.getElementById('sl-master-warehouse');
+    if (masterSel && chosenMasterWh && chosenMasterWh !== 'PENDING_RECEIPT') {
+        masterSel.value = chosenMasterWh;
+        onSlMasterWarehouseChange(chosenMasterWh);
+    }
+    document.querySelectorAll('.sl-row-wh-select').forEach((rowWhSel, rIdx) => {
+        const chosen = modalRowWhs[rIdx] || chosenMasterWh;
+        if (rowWhSel && chosen && chosen !== 'PENDING_RECEIPT') rowWhSel.value = chosen;
     });
     fillAllSlQuantities(1);
     const ok = executeSlTransaction();
-    if (ok) document.getElementById('sl-twostep-full-modal')?.remove();
+    if (ok) {
+        if (typeof window.closeLuxuryFullReceiptModal2027 === 'function') window.closeLuxuryFullReceiptModal2027();
+        document.getElementById('sl-twostep-full-modal')?.remove();
+        invalidateSlStoreCache();
+        renderSlRegistry();
+    }
 }
 
 function openSlTwoStepFullReceiptModal(invNo) {
