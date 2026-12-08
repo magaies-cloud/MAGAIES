@@ -63,13 +63,30 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .usl-btn.xls{background:linear-gradient(135deg,#0d9488,#0f766e);border-color:#5eead4;color:#fff}
 .usl-btn.ai{background:linear-gradient(135deg,#7c3aed,#6d28d9);border-color:#c4b5fd;color:#fff}
 .usl-btn.pri{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#fff}
-/* Exact Account-Balances Filter Grid */
-.ibr-filters-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px}
-@media(max-width:1050px){.ibr-filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Exact Account-Balances Compact 2-Row Filter Grid */
+.ibr-hdr-card{background:var(--usl-card);border:1.5px solid var(--usl-brd);border-radius:12px;padding:9px 13px;margin-bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.16)}
+.ibr-filters-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+@media(max-width:780px){.ibr-filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ibr-fgrp{display:flex;flex-direction:column;min-width:0}
-.ibr-fgrp label{font-size:.92rem;margin-bottom:5px;font-weight:900;color:#fb923c;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.ibr-fgrp label{font-size:.78rem;margin-bottom:3px;font-weight:900;color:#fb923c;display:flex;align-items:center;gap:4px;white-space:nowrap}
 :root.light-theme .ibr-fgrp label{color:#c2410c}
-.ibr-fgrp select,.ibr-fgrp input{height:43px;padding:5px 11px;border-radius:9px;border:2px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:1.00rem;width:100%;box-sizing:border-box;outline:none}
+.ibr-fgrp select,.ibr-fgrp input{height:35px;padding:3px 8px;border-radius:7px;border:1.6px solid rgba(148,163,184,.45);background:var(--usl-inp);color:var(--usl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:800;font-size:.86rem;width:100%;box-sizing:border-box;outline:none}
+.irr-hide{display:none !important}
+.irr-col-studio{background:#0f172a;border:2px solid #38bdf8;border-radius:11px;padding:8px 10px;margin-bottom:8px;color:#f8fafc;box-shadow:0 8px 22px rgba(0,0,0,.28)}
+.ibr-paper-sheet:not(.preset-royal) .irr-col-studio{background:#f1f5f9;color:#0f172a;border-color:#0284c7}
+.ics-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.ics-grp{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.07);border:1.4px solid rgba(148,163,184,.35);border-radius:8px;padding:3px 7px;font-size:.78rem;font-weight:900}
+.ibr-paper-sheet:not(.preset-royal) .ics-grp{background:#ffffff;border-color:#94a3b8;color:#0f172a}
+.ics-grp select,.ics-grp input[type="text"]{height:27px;border-radius:6px;border:1.4px solid #64748b;background:#090f1f;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;padding:0 6px}
+.ibr-paper-sheet:not(.preset-royal) .ics-grp select,.ibr-paper-sheet:not(.preset-royal) .ics-grp input[type="text"]{background:#fff;color:#000}
+.ics-mini{height:26px;min-width:26px;padding:0 7px;border-radius:6px;border:1.4px solid #38bdf8;background:#1e3a8a;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;cursor:pointer}
+.ics-mini:disabled{opacity:.4;cursor:not-allowed}
+.ics-pills{display:flex;gap:5px;flex-wrap:wrap}
+.ics-pill{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;border:1.5px solid #64748b;background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:.75rem;font-weight:900;cursor:pointer;opacity:.55}
+.ics-pill.on{opacity:1;border-color:#10b981}
+.ics-pill.sel{background:#eab308 !important;color:#000 !important;border-color:#fef08a !important;opacity:1}
+.ics-chk{display:inline-block;padding:0 3px;font-weight:900}
+table.usl th{cursor:pointer}
 .ibr-fgrp select:focus,.ibr-fgrp input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
 /* Account-Balances Paper Preset Ribbon */
 .ibr-presets-bar{margin-top:10px;padding:5px 8px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid rgba(56,189,248,.25);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -80,14 +97,14 @@ $page_title = 'أرصدة الأصناف والمخازن';
 :root.light-theme .ibr-preset-btn{background:#ffffff;color:#1e293b;border-color:#cbd5e1}
 .ibr-preset-btn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#0f172a !important;border-color:#fde047 !important;box-shadow:0 2px 10px rgba(234,179,8,.35)}
 /* 7 Valuation & Stock KPI Cards */
-.usl-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px;margin-bottom:12px}
-@media(max-width:1200px){.usl-kpis{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}}
-.usl-kpi{background:var(--kbg,var(--usl-card));border:1.8px solid var(--kc,var(--usl-brd));border-radius:12px;padding:9px 11px;position:relative;overflow:hidden;cursor:pointer;transition:.16s;box-shadow:0 4px 14px rgba(0,0,0,.1)}
+.usl-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:10px}
+@media(max-width:860px){.usl-kpis{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}}
+.usl-kpi{background:var(--kbg,var(--usl-card));border:1.8px solid var(--kc,var(--usl-brd));border-radius:11px;padding:7px 8px;position:relative;overflow:hidden;cursor:pointer;transition:.16s;box-shadow:0 4px 14px rgba(0,0,0,.1);min-width:0}
 .usl-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.16)}
 .usl-kpi::before{content:'';position:absolute;top:0;right:0;left:0;height:3.5px;background:var(--kc,var(--usl-info))}
-.usl-kpi .kl{font-size:.86rem;font-weight:900;color:var(--usl-ink);opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.usl-kpi .kv{font-size:1.38rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;color:var(--usl-ink);display:block;margin-top:4px;font-variant-numeric:tabular-nums}
-.usl-kpi .ks{font-size:.80rem;font-weight:800;color:var(--usl-mut);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usl-kpi .kl{font-size:.73rem;font-weight:900;color:var(--usl-ink);opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usl-kpi .kv{font-size:1.00rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;color:var(--usl-ink);display:block;margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.usl-kpi .ks{font-size:.67rem;font-weight:800;color:var(--usl-mut);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Account-Balances Paper Sheet Container & Table Styles */
 .ibr-paper-sheet{background:#ffffff;color:#000000;border:2.2px solid #94a3b8;border-radius:14px;padding:16px 18px;box-shadow:0 12px 36px rgba(0,0,0,.18);margin-bottom:16px;transition:.2s}
 .ibr-paper-hdr{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:12px;border-bottom:2.5px solid #0f172a}
@@ -216,7 +233,7 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
     <div class="ibr-top-row">
       <h1 class="ibr-title">📦 أرصدة الأصناف والمخازن</h1>
       <div class="usl-actions">
-        <button class="usl-btn col" id="usl-cols-btn" title="إظهار وإخفاء الأعمدة وحفظها">خصائص وإخفاء الأعمدة</button>
+        <button class="usl-btn col" id="usl-cols-btn" style="display:none" aria-hidden="true"></button>
         <button class="usl-btn cur" id="usl-cur-toggle" title="تبديل العملة جنيه ⇄ دولار">جنيه ⇄ $</button>
         <button class="usl-btn" id="usl-reload" title="تحديث الأرصدة">🔄 تحديث</button>
         <button class="usl-btn prt" id="usl-print" title="طباعة الكشف الورقي">🖨️ طباعة</button>
@@ -280,15 +297,34 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
   <!-- 7 Valuation & Stock KPI Cards -->
   <div class="usl-kpis no-print" id="usl-kpis"></div>
 
-  <!-- Paper Sheet Table matching Account Balances Report -->
+  <!-- Paper Sheet Table matching Account Balances Report + Docked Column Studio Right Above Columns -->
   <div class="ibr-paper-sheet preset-navy" id="ibr-paper-sheet">
     <div class="ibr-paper-hdr">
       <div class="ibr-paper-meta" id="ibr-hdr-right">نظام السجانة ERP — تقارير المخازن المعتمدة</div>
       <div class="ibr-paper-title-box">
         <h2>كشف أرصدة وحركة الأصناف والمخازن</h2>
       </div>
-      <div class="ibr-paper-meta" id="ibr-hdr-left">التاريخ: <?php echo date('Y-m-d'); ?></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="ibr-paper-meta" id="ibr-hdr-left">التاريخ: <?php echo date('Y-m-d'); ?></div>
+        <button type="button" class="usl-btn col no-print" id="ibr-btn-cols" style="height:33px;font-size:.80rem" title="التحكم في حجم الخط ولونه وعرض وترتيب وإخفاء الأعمدة مباشرة فوق الجدول">⚙️ خصائص وإخفاء الأعمدة</button>
+      </div>
     </div>
+
+    <div class="irr-col-studio irr-hide no-print" id="ibr-col-studio">
+      <div class="ics-row">
+        <div class="ics-grp"><span>العمود:</span><select id="ics-target"></select></div>
+        <div class="ics-grp"><span>حجم الخط:</span><button type="button" class="ics-mini" id="ics-font-dec">−</button><span id="ics-font-val">15px</span><button type="button" class="ics-mini" id="ics-font-inc">+</button></div>
+        <div class="ics-grp"><span>عرض العمود:</span><button type="button" class="ics-mini" id="ics-w-dec">−</button><input type="range" id="ics-width-rng" min="45" max="420" value="115" style="width:78px"><span id="ics-width-val">تلقائي</span><button type="button" class="ics-mini" id="ics-w-inc">+</button><button type="button" class="ics-mini" id="ics-w-auto">تلقائي</button></div>
+        <div class="ics-grp"><span>حجم الصف:</span><select id="ics-row-pad"><option value="5">مضغوط</option><option value="8" selected>متوسط</option><option value="12">واسع</option></select></div>
+        <div class="ics-grp"><span>السماكة:</span><select id="ics-weight"><option value="">افتراضي (900)</option><option value="900">عريض جداً</option><option value="700">متوسط</option><option value="500">خفيف</option></select></div>
+        <div class="ics-grp"><span>الترتيب:</span><button type="button" class="ics-mini" id="ics-move-r" title="تحريك يمين">▶</button><button type="button" class="ics-mini" id="ics-move-l" title="تحريك يسار">◀</button></div>
+        <div class="ics-grp"><span>لون الخط:</span><input type="color" id="ics-color" value="#0f172a" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:62px"><span>خلفية:</span><input type="color" id="ics-bg" value="#ffffff" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><button type="button" class="ics-mini" id="ics-clr-reset">مسح اللون</button></div>
+        <button type="button" class="ics-mini" id="ics-reset-all" style="background:#9f1239;border-color:#fb7185">↺ افتراضي</button>
+        <button type="button" class="ics-mini" id="ics-close" style="background:#334155">✖ إخفاء الشريط</button>
+      </div>
+      <div class="ics-pills" id="ics-pills"></div>
+    </div>
+
     <div id="usl-main-stage">
       <div class="usl-box" id="usl-table-box"><table class="usl" id="usl-table"></table></div>
     </div>
@@ -406,6 +442,7 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
     });
 })();
 </script>
+<script src="js/item-register-studio.js?v=<?php echo file_exists('js/item-register-studio.js') ? filemtime('js/item-register-studio.js') : time(); ?>"></script>
 <script src="js/stock-ledger-ui.js?v=<?php echo file_exists('js/stock-ledger-ui.js') ? filemtime('js/stock-ledger-ui.js') : time(); ?>"></script>
 <script defer src="js/localforage.min.js"></script>
 <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : 1; ?>"></script>

@@ -771,7 +771,28 @@ function erpGovernDocWrite(PDO $pdo, int $tenantId, string $table, ?array $old, 
     $kind = erpGovClassifyWrite($table, $old, $new);
     if ($kind === 'none' || $kind === 'create') return ['ok' => true, 'kind' => $kind, 'reason' => ''];
     if ($kind === 'edit' || $kind === 'delete') {
+        $isPayOnlyEdit = false;
+        if ($kind === 'edit' && in_array($table, ['sales_invoices', 'purchase_invoices'], true) && is_array($old) && is_array($new)) {
+            $oldTot = round((float)($old['grandTotal'] ?? $old['total'] ?? $old['netTotal'] ?? 0), 2);
+            $newTot = round((float)($new['grandTotal'] ?? $new['total'] ?? $new['netTotal'] ?? 0), 2);
+            $oldItmCnt = is_array($old['items'] ?? null) ? count($old['items']) : 0;
+            $newItmCnt = is_array($new['items'] ?? null) ? count($new['items']) : 0;
+            $oldPaidAmt = (float)($old['paidAmount'] ?? $old['downPayment'] ?? $old['cashAmount'] ?? 0)
+                + (is_array($old['bankTransfers'] ?? null) ? array_sum(array_map(static fn($b) => (float)($b['amount'] ?? 0), $old['bankTransfers'])) : 0)
+                + (is_array($old['cheques'] ?? null) ? array_sum(array_map(static fn($c) => (float)($c['amount'] ?? 0), $old['cheques'])) : 0);
+            $newPaidAmt = (float)($new['paidAmount'] ?? $new['downPayment'] ?? $new['cashAmount'] ?? 0)
+                + (is_array($new['bankTransfers'] ?? null) ? array_sum(array_map(static fn($b) => (float)($b['amount'] ?? 0), $new['bankTransfers'])) : 0)
+                + (is_array($new['cheques'] ?? null) ? array_sum(array_map(static fn($c) => (float)($c['amount'] ?? 0), $new['cheques'])) : 0);
+            if ($oldPaidAmt > 0.001 && $newPaidAmt < $oldPaidAmt && abs($oldTot - $newTot) < 0.05 && $oldItmCnt === $newItmCnt) {
+                $isPayOnlyEdit = true;
+            }
+        }
         $depRes = erpGovCheckLinkedDependencies($pdo, $tenantId, $table, $entityId, $kind, $old);
+        if ($depRes !== null && $isPayOnlyEdit) {
+            // Allow saving payment clearing/reduction even if a GRN/GDN exists; only block on cashed/collected cheques
+            $hardLinks = array_values(array_filter($depRes['linked_docs'] ?? [], static fn($ld) => !in_array($ld['action_type'] ?? '', ['warehouse_sales', 'warehouse_purchase', 'self_payment', 'external_voucher'], true)));
+            $depRes = empty($hardLinks) ? null : ['reason' => $depRes['reason'], 'linked_docs' => $hardLinks];
+        }
         if ($depRes !== null) {
             $whoD = resolveAuthenticatedErpActor($pdo, $tenantId);
             logForensicAudit($pdo, $tenantId, (string)($whoD['actor'] ?? 'anonymous'), 'BLOCKED_LINKED_' . strtoupper($kind), $table, $entityId, $old, $new);

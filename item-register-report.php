@@ -46,50 +46,50 @@ $page_title = 'سجل الأصناف';
   --gl-ink:#000000;--gl-mut:#1e293b;--gl-lbl:#c2410c;--gl-gold:#b45309;
 }
 #auto-scroll-header-pill,.auto-scroll-return-pill{display:none !important}
-.irr-wrap{padding:12px 18px 42px;font-family:'Cairo','Tajawal',sans-serif;color:var(--gl-ink);min-height:100vh}
-/* General Ledger Header Launcher Card */
-.irr-hdr-card{background:var(--gl-hdr);border:2px solid var(--gl-brd);border-radius:15px;padding:14px 18px;margin-bottom:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-:root.light-theme .irr-hdr-card{box-shadow:0 6px 20px rgba(15,23,42,.08);border-color:#94a3b8}
-.irr-top-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:12px;border-bottom:1.5px solid rgba(148,163,184,.25)}
-.irr-title{margin:0;font-size:1.38rem;font-weight:900;color:var(--gl-ink);display:flex;align-items:center;gap:9px;letter-spacing:.2px}
-.irr-title .badge-gl{font-size:.82rem;padding:3px 10px;border-radius:999px;background:rgba(250,204,21,.16);border:1.5px solid #eab308;color:var(--gl-gold);font-weight:900}
-.irr-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.irr-btn{height:41px;padding:0 14px;border-radius:10px;border:2px solid var(--gl-brd);background:var(--gl-card2);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:.92rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.16s;white-space:nowrap}
-.irr-btn:hover{transform:translateY(-2px);border-color:#ffd700}
+.irr-wrap{padding:8px 12px 32px;font-family:'Cairo','Tajawal',sans-serif;color:var(--gl-ink);min-height:100vh}
+/* General Ledger Compact Header Launcher Card */
+.irr-hdr-card{background:var(--gl-hdr);border:1.8px solid var(--gl-brd);border-radius:12px;padding:9px 13px;margin-bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
+:root.light-theme .irr-hdr-card{box-shadow:0 4px 14px rgba(15,23,42,.07);border-color:#94a3b8}
+.irr-top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid rgba(148,163,184,.22)}
+.irr-title{margin:0;font-size:1.12rem;font-weight:900;color:var(--gl-ink);display:flex;align-items:center;gap:7px}
+.irr-title .badge-gl{font-size:.73rem;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,.16);border:1.4px solid #eab308;color:var(--gl-gold);font-weight:900}
+.irr-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.irr-btn{height:33px;padding:0 10px;border-radius:8px;border:1.6px solid var(--gl-brd);background:var(--gl-card2);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-weight:900;font-size:.80rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:.15s;white-space:nowrap}
+.irr-btn:hover{transform:translateY(-1px);border-color:#ffd700}
 .irr-btn.col{background:linear-gradient(135deg,#1e3a8a,#0f172a);border-color:#38bdf8;color:#fff}
 .irr-btn.cur{background:linear-gradient(135deg,#059669,#047857);border-color:#34d399;color:#fff}
 .irr-btn.prt{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#fff}
 .irr-btn.xls{background:linear-gradient(135deg,#0d9488,#0f766e);border-color:#5eead4;color:#fff}
 .irr-btn.wa{background:linear-gradient(135deg,#16a34a,#15803d);border-color:#86efac;color:#fff}
 .irr-btn.ai{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-color:#c4b5fd;color:#fff}
-.irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%}
-/* Filters Grid — Strong & Bold Typography */
-.irr-filters{display:grid;grid-template-columns:1.35fr 1fr 1.45fr 1fr .95fr .95fr .85fr .85fr .75fr;gap:9px;align-items:end}
-@media(max-width:1380px){.irr-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:760px){.irr-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.irr-fgrp{display:flex;flex-direction:column;gap:5px;min-width:0}
-.irr-fgrp label{font-size:.92rem;font-weight:900;color:var(--gl-lbl);display:flex;align-items:center;gap:4px;white-space:nowrap}
-.irr-inp{height:44px;width:100%;padding:5px 11px;border-radius:9px;border:2px solid rgba(148,163,184,.42);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:1.02rem;font-weight:900;box-sizing:border-box;outline:none;transition:.15s}
-.irr-inp:focus{border-color:#fb923c;box-shadow:0 0 0 3px rgba(251,146,60,.25)}
-#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.55);font-size:1.05rem}
+.irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%;height:35px}
+/* Filters Grid — Strictly 2 Compact Rows */
+.irr-filters-r1{display:grid;grid-template-columns:1.35fr 1fr 1.4fr 1fr .95fr;gap:7px;align-items:end;margin-bottom:6px}
+.irr-filters-r2{display:grid;grid-template-columns:1.25fr 1fr 1fr .8fr;gap:7px;align-items:end}
+@media(max-width:780px){.irr-filters-r1,.irr-filters-r2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.irr-fgrp{display:flex;flex-direction:column;gap:3px;min-width:0}
+.irr-fgrp label{font-size:.78rem;font-weight:900;color:var(--gl-lbl);display:flex;align-items:center;gap:3px;white-space:nowrap}
+.irr-inp{height:35px;width:100%;padding:3px 8px;border-radius:7px;border:1.6px solid rgba(148,163,184,.42);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.86rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s}
+.irr-inp:focus{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,.22)}
+#irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.55);font-size:.88rem}
 :root.light-theme .irr-inp{border-color:#64748b;color:#000000;background:#ffffff}
 :root.light-theme #irr-item,:root.light-theme #irr-search{color:#9a3412;border-color:#d97706}
-/* General Ledger Preset Ribbon */
-.irr-presets{margin-top:11px;padding:7px 10px;border-radius:11px;background:rgba(9,15,31,.65);border:1.5px solid rgba(56,189,248,.28);display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+/* General Ledger Compact Preset Ribbon */
+.irr-presets{margin-top:7px;padding:4px 8px;border-radius:9px;background:rgba(9,15,31,.65);border:1.2px solid rgba(56,189,248,.25);display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 :root.light-theme .irr-presets{background:#f1f5f9;border-color:#94a3b8}
-.irr-plbl{font-size:.88rem;font-weight:900;color:var(--gl-gold);margin-left:6px;white-space:nowrap}
-.irr-pbtn{height:35px;padding:0 14px;border-radius:9px;border:2px solid rgba(148,163,184,.4);background:rgba(255,255,255,.07);color:#f8fafc;font-family:inherit;font-size:.88rem;font-weight:900;cursor:pointer;transition:.15s}
+.irr-plbl{font-size:.77rem;font-weight:900;color:var(--gl-gold);margin-left:4px;white-space:nowrap}
+.irr-pbtn{height:28px;padding:0 10px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.07);color:#f8fafc;font-family:inherit;font-size:.77rem;font-weight:900;cursor:pointer;transition:.15s}
 :root.light-theme .irr-pbtn{background:#ffffff;color:#000000;border-color:#64748b}
-.irr-pbtn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#000000 !important;border-color:#fef08a !important;box-shadow:0 3px 12px rgba(234,179,8,.45)}
-/* 7 General-Ledger 3D Glass Capsules */
-.irr-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-bottom:13px}
-@media(max-width:1280px){.irr-kpis{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}}
-.irr-cap{position:relative;overflow:hidden;border-radius:15px;padding:11px 13px;border:2.6px solid var(--cb,#38bdf8);background:var(--cbg,linear-gradient(135deg,#0f172a,#1e293b));color:#ffffff;cursor:pointer;transition:transform .2s,box-shadow .2s;box-shadow:0 8px 22px rgba(0,0,0,.32)}
-.irr-cap:hover{transform:translateY(-4px);border-color:#fde047 !important}
-.irr-cap.active-mode{outline:3px solid #fde047;transform:translateY(-3px)}
-.irr-cap .cl{font-size:.86rem;font-weight:900;opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.irr-cap .cv{font-size:1.42rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;display:block;margin-top:4px;letter-spacing:.3px;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.35)}
-.irr-cap .cs{font-size:.80rem;font-weight:800;opacity:.92;display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irr-pbtn.active{background:linear-gradient(135deg,#eab308,#ca8a04) !important;color:#000000 !important;border-color:#fef08a !important;box-shadow:0 2px 8px rgba(234,179,8,.4)}
+/* 7 General-Ledger 3D Glass Capsules — All 7 Strictly in 1 Single Row */
+.irr-kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:8px}
+@media(max-width:860px){.irr-kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+.irr-cap{position:relative;overflow:hidden;border-radius:11px;padding:7px 8px;border:2px solid var(--cb,#38bdf8);background:var(--cbg,linear-gradient(135deg,#0f172a,#1e293b));color:#ffffff;cursor:pointer;transition:transform .16s,box-shadow .16s;box-shadow:0 5px 14px rgba(0,0,0,.26);min-width:0}
+.irr-cap:hover{transform:translateY(-2px);border-color:#fde047 !important}
+.irr-cap.active-mode{outline:2.5px solid #fde047;transform:translateY(-2px)}
+.irr-cap .cl{font-size:.72rem;font-weight:900;opacity:.96;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irr-cap .cv{font-size:.98rem;font-weight:900;font-family:'Outfit','Cairo',sans-serif;display:block;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irr-cap .cs{font-size:.66rem;font-weight:800;opacity:.88;display:block;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap-cost{--cb:#38bdf8;--cbg:linear-gradient(135deg,#0c4a6e,#0f172a)}
 .cap-mkt{--cb:#a78bfa;--cbg:linear-gradient(135deg,#4c1d95,#1e1b4b)}
 .cap-act{--cb:#34d399;--cbg:linear-gradient(135deg,#065f46,#064e3b)}
@@ -163,16 +163,23 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
   background:#000000 !important;color:#facc15 !important;-webkit-text-fill-color:#facc15 !important;
   font-size:1.25rem !important;font-weight:900 !important;box-shadow:inset 0 0 0 2.5px #facc15 !important;
 }
-/* Column Customizer Modal */
-.irr-mbg{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,.78);display:none;align-items:center;justify-content:center;padding:14px}
-.irr-mbg.open{display:flex}
-.irr-modal{width:min(680px,95vw);background:var(--gl-card);border:2.5px solid #38bdf8;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.irr-mhdr{padding:12px 16px;background:var(--gl-card2);border-bottom:2px solid var(--gl-brd);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.irr-mhdr h3{margin:0;font-size:1.08rem;font-weight:900;color:var(--gl-ink)}
-.irr-mbody{padding:14px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-@media(max-width:640px){.irr-mbody{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.irr-chk{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;border:1.8px solid var(--gl-brd);background:var(--gl-card2);font-size:.94rem;font-weight:900;cursor:pointer;color:var(--gl-ink)}
-.irr-chk input{width:18px;height:18px;accent-color:#eab308;cursor:pointer}
+/* Inline Live Column Studio Docked Directly Above Table Columns */
+.irr-hide{display:none !important}
+.irr-col-studio{background:rgba(15,23,42,.96);border:2px solid #38bdf8;border-radius:11px;padding:8px 10px;margin-bottom:8px;color:#f8fafc;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+:root.light-theme .irr-col-studio,.irr-sheet:not(.preset-gl) .irr-col-studio{background:#f1f5f9;color:#0f172a;border-color:#0284c7}
+.ics-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.ics-grp{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.07);border:1.4px solid rgba(148,163,184,.35);border-radius:8px;padding:3px 7px;font-size:.78rem;font-weight:900}
+:root.light-theme .ics-grp,.irr-sheet:not(.preset-gl) .ics-grp{background:#ffffff;border-color:#94a3b8;color:#0f172a}
+.ics-grp select,.ics-grp input[type="text"]{height:27px;border-radius:6px;border:1.4px solid #64748b;background:#090f1f;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;padding:0 6px}
+:root.light-theme .ics-grp select,.irr-sheet:not(.preset-gl) .ics-grp select,:root.light-theme .ics-grp input[type="text"],.irr-sheet:not(.preset-gl) .ics-grp input[type="text"]{background:#fff;color:#000}
+.ics-mini{height:26px;min-width:26px;padding:0 7px;border-radius:6px;border:1.4px solid #38bdf8;background:#1e3a8a;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;cursor:pointer}
+.ics-mini:disabled{opacity:.4;cursor:not-allowed}
+.ics-pills{display:flex;gap:5px;flex-wrap:wrap}
+.ics-pill{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 8px;border-radius:999px;border:1.5px solid #64748b;background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:.75rem;font-weight:900;cursor:pointer;opacity:.55}
+.ics-pill.on{opacity:1;border-color:#10b981}
+.ics-pill.sel{background:#eab308 !important;color:#000 !important;border-color:#fef08a !important;opacity:1}
+.ics-chk{display:inline-block;padding:0 3px;font-weight:900}
+table.irr-tbl th{cursor:pointer}
 @media print{
   body *{visibility:hidden}
   #irr-sheet,#irr-sheet *{visibility:visible}
@@ -190,7 +197,6 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
     <div class="irr-top-bar">
       <h1 class="irr-title">📑 سجل الأصناف <span class="badge-gl">كشف حركة وأرصدة الأصناف الموثّق</span></h1>
       <div class="irr-actions">
-        <button type="button" class="irr-btn col" id="irr-btn-cols">⚙️ خصائص الأعمدة</button>
         <button type="button" class="irr-btn cur" id="irr-btn-cur">💱 جنيه ⇄ $</button>
         <button type="button" class="irr-btn ai" id="irr-btn-speak">🔊 شرح صوتي</button>
         <button type="button" class="irr-btn" id="irr-btn-clear-aud" title="مسح تظليل المراجعة">🧹 مسح التظليل</button>
@@ -201,10 +207,10 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
       </div>
     </div>
 
-    <div class="irr-filters">
+    <div class="irr-filters-r1">
       <div class="irr-fgrp">
         <label for="irr-search">🔎 بحث شامل</label>
-        <input type="search" class="irr-inp" id="irr-search" placeholder="ابحث بالصنف، الفاتورة، الإذن، الطرف، البيان…">
+        <input type="search" class="irr-inp" id="irr-search" placeholder="ابحث بالصنف، الفاتورة، الإذن، الطرف…">
       </div>
       <div class="irr-fgrp">
         <label for="irr-cat">📂 الفئات والتصنيفات</label>
@@ -222,6 +228,8 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
         <label for="irr-unit">⚖️ الوحدات</label>
         <select class="irr-inp" id="irr-unit"><option value="__base">الوحدة الأساسية</option></select>
       </div>
+    </div>
+    <div class="irr-filters-r2">
       <div class="irr-fgrp">
         <label for="irr-mode">📌 نوع الحركة / الرصيد</label>
         <select class="irr-inp" id="irr-mode">
@@ -264,31 +272,35 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
   <!-- Smart Guide Strip -->
   <div class="irr-guide no-print" id="irr-guide">⏳ جارٍ تحميل سجل الأصناف وحركات المخازن…</div>
 
-  <!-- Direct Ledger Table (Zero Clutter) -->
+  <!-- Direct Ledger Table with Docked Column Properties Bar Right Above Columns -->
   <div class="irr-sheet preset-gl" id="irr-sheet">
     <div class="irr-sheet-hdr">
       <div class="irr-sheet-meta" id="irr-meta-right">المخزن: كل المخازن | الفئة: كل الفئات</div>
       <div class="irr-sheet-title"><h2 id="irr-sheet-h2">📑 سجل الأصناف — كشف الحركة والأرصدة الموثّق</h2></div>
-      <div class="irr-sheet-meta" id="irr-meta-left">التاريخ: <?php echo date('Y-m-d'); ?></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="irr-sheet-meta" id="irr-meta-left">التاريخ: <?php echo date('Y-m-d'); ?></span>
+        <button type="button" class="irr-btn col no-print" id="irr-btn-cols" title="تنسيق حجم الخط وعرض وألوان وترتيب الأعمدة مباشرة فوق الجدول">⚙️ خصائص الأعمدة</button>
+      </div>
     </div>
+
+    <div class="irr-col-studio irr-hide no-print" id="irr-col-studio">
+      <div class="ics-row">
+        <div class="ics-grp"><span>العمود:</span><select id="ics-target"></select></div>
+        <div class="ics-grp"><span>حجم الخط:</span><button type="button" class="ics-mini" id="ics-font-dec">−</button><span id="ics-font-val">15px</span><button type="button" class="ics-mini" id="ics-font-inc">+</button></div>
+        <div class="ics-grp"><span>عرض العمود:</span><button type="button" class="ics-mini" id="ics-w-dec">−</button><input type="range" id="ics-width-rng" min="45" max="420" value="110" style="width:78px"><span id="ics-width-val">تلقائي</span><button type="button" class="ics-mini" id="ics-w-inc">+</button><button type="button" class="ics-mini" id="ics-w-auto">تلقائي</button></div>
+        <div class="ics-grp"><span>حجم الصف:</span><select id="ics-row-pad"><option value="5">مضغوط</option><option value="8" selected>متوسط</option><option value="12">واسع</option></select></div>
+        <div class="ics-grp"><span>السماكة:</span><select id="ics-weight"><option value="">افتراضي (900)</option><option value="900">عريض جداً</option><option value="700">متوسط</option><option value="500">خفيف</option></select></div>
+        <div class="ics-grp"><span>الترتيب:</span><button type="button" class="ics-mini" id="ics-move-r" title="تحريك يمين">▶</button><button type="button" class="ics-mini" id="ics-move-l" title="تحريك يسار">◀</button></div>
+        <div class="ics-grp"><span>لون النص:</span><input type="color" id="ics-color" value="#ffffff" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:62px"><span>خلفية:</span><input type="color" id="ics-bg" value="#0f172a" style="width:26px;height:24px;border:none;padding:0;cursor:pointer"><button type="button" class="ics-mini" id="ics-clr-reset">مسح اللون</button></div>
+        <button type="button" class="ics-mini" id="ics-reset-all" style="background:#9f1239;border-color:#fb7185">↺ افتراضي</button>
+        <button type="button" class="ics-mini" id="ics-close" style="background:#334155">✖ إخفاء الشريط</button>
+      </div>
+      <div class="ics-pills" id="ics-pills"></div>
+    </div>
+
     <div class="irr-tbox">
       <table class="irr-tbl" id="irr-table"></table>
     </div>
-  </div>
-</div>
-
-<!-- Column Visibility Modal -->
-<div class="irr-mbg" id="irr-cols-modal">
-  <div class="irr-modal">
-    <div class="irr-mhdr">
-      <h3>⚙️ إظهار وإخفاء أعمدة سجل الأصناف (حفظ دائم)</h3>
-      <div class="irr-actions">
-        <button type="button" class="irr-btn prt" id="irr-cols-save">💾 حفظ</button>
-        <button type="button" class="irr-btn cur" id="irr-cols-all">✅ إظهار الكل</button>
-        <button type="button" class="irr-btn" id="irr-cols-close">✖ إغلاق</button>
-      </div>
-    </div>
-    <div class="irr-mbody" id="irr-cols-grid"></div>
   </div>
 </div>
 
@@ -312,12 +324,12 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
     ['in', 'الوارد (+)'], ['out', 'الصادر / المنصرف (−)'], ['bal', 'الرصيد التراكمي'],
     ['val', 'القيمة المالية'], ['party', 'الطرف (المورد / العميل)'], ['notes', 'البيان وملحوظة الحركة']
   ];
+  window.IRR_BASE_COLS = COLS;
 
-  let HIDDEN = new Set(JSON.parse(localStorage.getItem('irr_hidden_cols_v1') || '[]'));
   let ITEMS = [], ITEM_MAP = {}, CATS = [], WH = {}, USD_RATE = 12000, CUR = 'SDG';
   let LAST_DRILL = null, LAST_BAL_TOT = null, AUD_MARKS = new Set(JSON.parse(localStorage.getItem('irr_aud_marks_v1') || '[]'));
 
-  const showCol = k => !HIDDEN.has(k);
+  const activeCols = () => (window.IRR_STUDIO ? window.IRR_STUDIO.getOrderedCols(COLS) : COLS).filter(([k]) => !window.IRR_STUDIO || window.IRR_STUDIO.isVisible(k));
   const money = sdg => {
     const v = (+sdg || 0) / (CUR === 'USD' ? (USD_RATE || 12000) : 1);
     return num(v, CUR === 'USD' ? 2 : 0) + (CUR === 'USD' ? ' $' : ' ج.س');
@@ -457,37 +469,34 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
       );
     }
 
-    const ths = COLS.filter(([k]) => showCol(k)).map(([, lbl]) => `<th>${esc(lbl)}</th>`).join('');
+    const ordVis = activeCols();
+    const ths = ordVis.map(([k, lbl]) => `<th data-col="${k}" title="اضغط لتحديد هذا العمود وتنسيق عرضه وخطه ولونه">${esc(lbl)}</th>`).join('');
     let sumIn = 0, sumOut = 0, sumVal = 0, lastRun = (+dr.totals.opening_base || 0) / (uSample.factor || 1);
 
     let openRow = '';
     if (($('irr-from').value || Math.abs(+dr.totals.opening_base || 0) > 0.0001) && !q) {
       const opU = (+dr.totals.opening_base || 0) / (uSample.factor || 1);
-      const opCells = [];
-      if (showCol('seq')) opCells.push(`<td>0</td>`);
-      if (showCol('date')) opCells.push(`<td><b>${esc($('irr-from').value || 'افتتاحي')}</b></td>`);
-      if (showCol('item')) opCells.push(`<td class="t"><b>رصيد سابق مرحّل قبل الفترة</b></td>`);
-      if (showCol('wh')) opCells.push(`<td>${esc(whTxt)}</td>`);
-      if (showCol('type')) opCells.push(`<td><span class="mv-pill mv-pend">رصيد افتتاحي</span></td>`);
-      if (showCol('inv')) opCells.push(`<td>—</td>`);
-      if (showCol('perm')) opCells.push(`<td>—</td>`);
-      if (showCol('unit')) opCells.push(`<td><b>${esc(uSample.name)}</b></td>`);
-      if (showCol('in')) opCells.push(`<td class="num">—</td>`);
-      if (showCol('out')) opCells.push(`<td class="num">—</td>`);
-      if (showCol('bal')) opCells.push(`<td class="num aud c-bal" data-ak="open_bal">${num(opU)}</td>`);
-      if (showCol('val')) opCells.push(`<td class="num">—</td>`);
-      if (showCol('party')) opCells.push(`<td>—</td>`);
-      if (showCol('notes')) opCells.push(`<td class="t">رصيد ما قبل تاريخ البداية</td>`);
-      openRow = `<tr>${opCells.join('')}</tr>`;
+      const opMap = {
+        seq: `<td data-col="seq">0</td>`,
+        date: `<td data-col="date"><b>${esc($('irr-from').value || 'افتتاحي')}</b></td>`,
+        item: `<td data-col="item" class="t"><b>رصيد سابق مرحّل قبل الفترة</b></td>`,
+        wh: `<td data-col="wh">${esc(whTxt)}</td>`,
+        type: `<td data-col="type"><span class="mv-pill mv-pend">رصيد افتتاحي</span></td>`,
+        inv: `<td data-col="inv">—</td>`, perm: `<td data-col="perm">—</td>`,
+        unit: `<td data-col="unit"><b>${esc(uSample.name)}</b></td>`,
+        in: `<td data-col="in" class="num">—</td>`, out: `<td data-col="out" class="num">—</td>`,
+        bal: `<td data-col="bal" class="num aud c-bal" data-ak="open_bal">${num(opU)}</td>`,
+        val: `<td data-col="val" class="num">—</td>`, party: `<td data-col="party">—</td>`,
+        notes: `<td data-col="notes" class="t">رصيد ما قبل تاريخ البداية</td>`
+      };
+      openRow = `<tr>${ordVis.map(([k]) => opMap[k] || '<td>—</td>').join('')}</tr>`;
     }
 
     const bodyRows = mvs.map((m, idx) => {
       const ui = resolveUnitForItem(m.item_id);
       const qb = (+m.qty_base || 0) / ui.factor;
-      const isPend = m.bucket === 'pending_in';
-      const isRes = m.bucket === 'reserved';
-      const inQ = qb > 0 ? qb : 0;
-      const outQ = qb < 0 ? Math.abs(qb) : 0;
+      const isPend = m.bucket === 'pending_in', isRes = m.bucket === 'reserved';
+      const inQ = qb > 0 ? qb : 0, outQ = qb < 0 ? Math.abs(qb) : 0;
       sumIn += inQ; sumOut += outQ;
       const valSdg = +m.calc_value || +m.line_value || 0;
       sumVal += valSdg;
@@ -499,38 +508,35 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
       const link = docUrl(m.mv_type, invNo);
       const pillCls = isRes ? 'mv-res' : (isPend ? 'mv-pend' : (inQ > 0 ? 'mv-in' : 'mv-out'));
       const rk = `${m.id || idx}`;
-      const cells = [];
-
-      if (showCol('seq')) cells.push(`<td class="num">${idx + 1}</td>`);
-      if (showCol('date')) cells.push(`<td class="num">${esc(m.mv_date || '—')}</td>`);
-      if (showCol('item')) cells.push(`<td class="t"><b>${esc(m.item_name || (ITEM_MAP[m.item_id] && ITEM_MAP[m.item_id].name) || m.item_id)}</b></td>`);
-      if (showCol('wh')) cells.push(`<td><b>${esc(m.warehouse_name || '—')}</b></td>`);
-      if (showCol('type')) cells.push(`<td><span class="mv-pill ${pillCls}">${esc(TYPE_LABELS[m.mv_type] || m.mv_type)}</span></td>`);
-      if (showCol('inv')) cells.push(`<td class="num">${link ? `<a class="doc-lnk c-gold" href="${esc(link)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`);
-      if (showCol('perm')) cells.push(`<td class="num">${esc(permNo)}</td>`);
-      if (showCol('unit')) cells.push(`<td><b>${esc(ui.name)}</b></td>`);
-      if (showCol('in')) cells.push(`<td class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) : '—'}</td>`);
-      if (showCol('out')) cells.push(`<td class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out">${outQ > 0 ? '−' + num(outQ) : '—'}</td>`);
-      if (showCol('bal')) cells.push(`<td class="num aud c-bal${AUD_MARKS.has(rk + '_bal') ? ' irr-aud-on' : ''}" data-ak="${rk}_bal">${num(runQ)}</td>`);
-      if (showCol('val')) cells.push(`<td class="num aud${AUD_MARKS.has(rk + '_val') ? ' irr-aud-on' : ''}" data-ak="${rk}_val">${money(valSdg)}</td>`);
-      if (showCol('party')) cells.push(`<td class="t">${esc(m.party || '—')}</td>`);
-      if (showCol('notes')) {
-        const autoNote = inQ > 0 ? `وارد ${num(inQ)} ${ui.name}` : `صادر/حجز ${num(outQ)} ${ui.name}`;
-        cells.push(`<td class="t">${esc(m.notes ? m.notes : autoNote)}</td>`);
-      }
-      return `<tr>${cells.join('')}</tr>`;
+      const autoNote = inQ > 0 ? `وارد ${num(inQ)} ${ui.name}` : `صادر/حجز ${num(outQ)} ${ui.name}`;
+      const cellMap = {
+        seq: `<td data-col="seq" class="num">${idx + 1}</td>`,
+        date: `<td data-col="date" class="num">${esc(m.mv_date || '—')}</td>`,
+        item: `<td data-col="item" class="t"><b>${esc(m.item_name || (ITEM_MAP[m.item_id] && ITEM_MAP[m.item_id].name) || m.item_id)}</b></td>`,
+        wh: `<td data-col="wh"><b>${esc(m.warehouse_name || '—')}</b></td>`,
+        type: `<td data-col="type"><span class="mv-pill ${pillCls}">${esc(TYPE_LABELS[m.mv_type] || m.mv_type)}</span></td>`,
+        inv: `<td data-col="inv" class="num">${link ? `<a class="doc-lnk c-gold" href="${esc(link)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`,
+        perm: `<td data-col="perm" class="num">${esc(permNo)}</td>`,
+        unit: `<td data-col="unit"><b>${esc(ui.name)}</b></td>`,
+        in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) : '—'}</td>`,
+        out: `<td data-col="out" class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out">${outQ > 0 ? '−' + num(outQ) : '—'}</td>`,
+        bal: `<td data-col="bal" class="num aud c-bal${AUD_MARKS.has(rk + '_bal') ? ' irr-aud-on' : ''}" data-ak="${rk}_bal">${num(runQ)}</td>`,
+        val: `<td data-col="val" class="num aud${AUD_MARKS.has(rk + '_val') ? ' irr-aud-on' : ''}" data-ak="${rk}_val">${money(valSdg)}</td>`,
+        party: `<td data-col="party" class="t">${esc(m.party || '—')}</td>`,
+        notes: `<td data-col="notes" class="t">${esc(m.notes ? m.notes : autoNote)}</td>`
+      };
+      return `<tr>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
     }).join('');
 
-    // Footer totals row
-    const visCols = COLS.filter(([k]) => showCol(k)).map(([k]) => k);
+    const visCols = ordVis.map(([k]) => k);
     const fCells = visCols.map((k, i) => {
-      if (i === 0) return `<td>Σ</td>`;
-      if (i === 1) return `<td class="t">الإجمالي الصافي (${mvs.length} حركة)</td>`;
-      if (k === 'in') return `<td class="num aud c-in" data-ak="tot_in">+${num(sumIn)}</td>`;
-      if (k === 'out') return `<td class="num aud c-out" data-ak="tot_out">−${num(sumOut)}</td>`;
-      if (k === 'bal') return `<td class="num aud c-bal" data-ak="tot_bal">${num(itemSel ? lastRun : (sumIn - sumOut))}</td>`;
-      if (k === 'val') return `<td class="num aud c-gold" data-ak="tot_val">${money(sumVal)}</td>`;
-      return `<td>—</td>`;
+      if (i === 0) return `<td data-col="${k}">Σ</td>`;
+      if (i === 1) return `<td data-col="${k}" class="t">الإجمالي الصافي (${mvs.length} حركة)</td>`;
+      if (k === 'in') return `<td data-col="in" class="num aud c-in" data-ak="tot_in">+${num(sumIn)}</td>`;
+      if (k === 'out') return `<td data-col="out" class="num aud c-out" data-ak="tot_out">−${num(sumOut)}</td>`;
+      if (k === 'bal') return `<td data-col="bal" class="num aud c-bal" data-ak="tot_bal">${num(itemSel ? lastRun : (sumIn - sumOut))}</td>`;
+      if (k === 'val') return `<td data-col="val" class="num aud c-gold" data-ak="tot_val">${money(sumVal)}</td>`;
+      return `<td data-col="${k}">—</td>`;
     }).join('');
 
     const colCount = Math.max(visCols.length, 1);
@@ -636,33 +642,18 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
     speechSynthesis.speak(u);
   });
 
-  // Column Customizer
-  function openColsModal() {
-    $('irr-cols-grid').innerHTML = COLS.map(([k, lbl]) => `
-      <label class="irr-chk">
-        <input type="checkbox" data-col="${esc(k)}"${showCol(k) ? ' checked' : ''}>
-        <span>${esc(lbl)}</span>
-      </label>`).join('');
-    $('irr-cols-modal').classList.add('open');
-  }
-  $('irr-btn-cols').addEventListener('click', openColsModal);
-  $('irr-cols-close').addEventListener('click', () => $('irr-cols-modal').classList.remove('open'));
-  $('irr-cols-all').addEventListener('click', () => {
-    $('irr-cols-grid').querySelectorAll('input[type="checkbox"]').forEach(c => c.checked = true);
-  });
-  $('irr-cols-save').addEventListener('click', () => {
-    HIDDEN = new Set();
-    $('irr-cols-grid').querySelectorAll('input[type="checkbox"]').forEach(c => {
-      if (!c.checked) HIDDEN.add(c.getAttribute('data-col'));
-    });
-    try { localStorage.setItem('irr_hidden_cols_v1', JSON.stringify([...HIDDEN])); } catch (e) {}
-    $('irr-cols-modal').classList.remove('open');
-    renderTable();
+  window.IRR_RERENDER = renderTable;
+  $('irr-table').addEventListener('click', e => {
+    const th = e.target.closest('th[data-col]');
+    if (th && window.IRR_STUDIO) {
+      window.IRR_STUDIO.selectColumnFromHeader(th.getAttribute('data-col'));
+    }
   });
 
   refreshData();
 })();
 </script>
+<script src="js/item-register-studio.js?v=<?php echo file_exists('js/item-register-studio.js') ? filemtime('js/item-register-studio.js') : time(); ?>"></script>
 <script defer src="js/localforage.min.js"></script>
 <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : 1; ?>"></script>
 </body>

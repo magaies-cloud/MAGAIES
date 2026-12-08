@@ -25,6 +25,7 @@
     ['res', 'محجوز'], ['avail', 'المتاح'], ['ucost', 'تكلفة الوحدة'],
     ['cval', 'قيمة التكلفة'], ['mval', 'القيمة السوقية'], ['margin', 'الهامش %'], ['last', 'آخر عملية']
   ];
+  window.IBR_BASE_COLS = BAL_COLS;
   const DEF_HIDDEN = {
     bal: ['ucost', 'cval', 'mval', 'margin'],
     values: ['cat', 'in', 'out', 'pend', 'res', 'avail', 'last']
@@ -137,9 +138,10 @@
     let rows = LAST_BAL.filter(r => r.warehouse_id !== 'PENDING_RECEIPT' || +r.pending_in);
     if (f.q) rows = rows.filter(r => `${r.item_name} ${r.category} ${whName(r.warehouse_id)}`.toLowerCase().includes(f.q));
     if (!rows.length) { $('usl-table').innerHTML = '<tr><td class="mut" style="padding:26px">لا توجد بيانات مطابقة للفلاتر الحالية</td></tr>'; return; }
-    const vis = BAL_COLS.filter(([k]) => colShow(k));
+    const ordBase = window.IBR_STUDIO ? window.IBR_STUDIO.getOrderedCols(BAL_COLS) : BAL_COLS;
+    const vis = ordBase.filter(([k]) => window.IBR_STUDIO ? window.IBR_STUDIO.isVisible(k) : colShow(k));
     $('usl-table').innerHTML =
-      `<thead><tr>${vis.map(([, lbl]) => `<th>${esc(lbl)}</th>`).join('')}</tr></thead><tbody>` +
+      `<thead><tr>${vis.map(([k, lbl]) => `<th data-col="${esc(k)}" title="اضغط لتحديد العمود وتعديل حجم الخط والعرض واللون">${esc(lbl)}</th>`).join('')}</tr></thead><tbody>` +
       rows.map(r => {
         const rk = `${r.item_id}|${r.warehouse_id}`;
         const ui = unitInfo(r.item_id, rk);
@@ -147,25 +149,26 @@
         const unitCostDisp = (+r.avg_cost_base || 0) * ui.factor;
         const da = `data-item="${esc(r.item_id)}" data-wh="${esc(r.warehouse_id)}" data-rk="${esc(rk)}"`;
         const cells = {
-          item: `<td class="t rc" ${da} data-mode="all"><b>${esc(r.item_name)}</b></td>`,
-          cat: `<td><span class="usl-cat-pill">${esc(r.category)}</span></td>`,
-          wh: `<td class="rc" ${da} data-mode="warehouse">${esc(whName(r.warehouse_id))}</td>`,
-          unit: `<td>${unitSelectHtml(r.item_id, rk)}</td>`,
-          in: `<td class="pos rc aud" ${da} data-mode="in">${qv(r.total_in)}</td>`,
-          out: `<td class="neg rc aud" ${da} data-mode="out">${qv(r.total_out)}</td>`,
-          actual: `<td class="${cls(r.actual)} rc aud" ${da} data-mode="actual"><b>${qv(r.actual)}</b></td>`,
-          pend: `<td class="warn rc aud" ${da} data-mode="pending_in">${qv(r.pending_in)}</td>`,
-          res: `<td class="warn rc aud" ${da} data-mode="reserved">${qv(r.reserved)}</td>`,
-          avail: `<td class="${cls(r.available)} rc aud" ${da} data-mode="available"><b>${qv(r.available)}</b></td>`,
-          ucost: `<td class="mut aud">${money(unitCostDisp)}</td>`,
-          cval: `<td class="${cls(r.cost_value)} rc aud" ${da} data-mode="actual"><b>${money(r.cost_value)}</b></td>`,
-          mval: `<td class="inf aud">${money(r.market_value)}</td>`,
-          margin: `<td class="aud ${r.margin_pct > 0 ? 'pos' : (r.margin_pct < 0 ? 'neg' : 'mut')}">${r.margin_pct ? r.margin_pct + '%' : '—'}</td>`,
-          last: `<td class="mut">${esc(r.last_move || '')}</td>`
+          item: `<td data-col="item" class="t rc" ${da} data-mode="all"><b>${esc(r.item_name)}</b></td>`,
+          cat: `<td data-col="cat"><span class="usl-cat-pill">${esc(r.category)}</span></td>`,
+          wh: `<td data-col="wh" class="rc" ${da} data-mode="warehouse">${esc(whName(r.warehouse_id))}</td>`,
+          unit: `<td data-col="unit">${unitSelectHtml(r.item_id, rk)}</td>`,
+          in: `<td data-col="in" class="pos rc aud" ${da} data-mode="in">${qv(r.total_in)}</td>`,
+          out: `<td data-col="out" class="neg rc aud" ${da} data-mode="out">${qv(r.total_out)}</td>`,
+          actual: `<td data-col="actual" class="${cls(r.actual)} rc aud" ${da} data-mode="actual"><b>${qv(r.actual)}</b></td>`,
+          pend: `<td data-col="pend" class="warn rc aud" ${da} data-mode="pending_in">${qv(r.pending_in)}</td>`,
+          res: `<td data-col="res" class="warn rc aud" ${da} data-mode="reserved">${qv(r.reserved)}</td>`,
+          avail: `<td data-col="avail" class="${cls(r.available)} rc aud" ${da} data-mode="available"><b>${qv(r.available)}</b></td>`,
+          ucost: `<td data-col="ucost" class="mut aud">${money(unitCostDisp)}</td>`,
+          cval: `<td data-col="cval" class="${cls(r.cost_value)} rc aud" ${da} data-mode="actual"><b>${money(r.cost_value)}</b></td>`,
+          mval: `<td data-col="mval" class="inf aud">${money(r.market_value)}</td>`,
+          margin: `<td data-col="margin" class="aud ${r.margin_pct > 0 ? 'pos' : (r.margin_pct < 0 ? 'neg' : 'mut')}">${r.margin_pct ? r.margin_pct + '%' : '—'}</td>`,
+          last: `<td data-col="last" class="mut">${esc(r.last_move || '')}</td>`
         };
         return `<tr ${da}>${vis.map(([k]) => cells[k]).join('')}</tr>`;
       }).join('') + '</tbody>';
   }
+  window.IBR_RERENDER = renderBalancesTable;
 
   // ---------- Full-Width Vertical Stacked Cards (Zero Inner Vertical Scroll) ----------
   function renderValuationBreakdown() {

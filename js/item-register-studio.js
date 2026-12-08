@@ -1,0 +1,312 @@
+/* Universal Live Inline Column Studio docked directly above table columns
+   Powers both:
+   1) سجل الأصناف (item-register-report.php -> #irr-table)
+   2) أرصدة الأصناف والمخازن (item-balances-report.php -> #usl-table)
+*/
+(function () {
+  const $ = id => document.getElementById(id);
+
+  function createStudioEngine(cfg) {
+    const DEFAULT_PREFS = {
+      order: cfg.defaultOrder.slice(),
+      hidden: cfg.defaultHidden.slice(),
+      globalFont: 15,
+      rowPad: 8,
+      cols: {}
+    };
+
+    let P = JSON.parse(JSON.stringify(DEFAULT_PREFS));
+    try {
+      const saved = JSON.parse(localStorage.getItem(cfg.prefKey) || 'null');
+      if (saved && typeof saved === 'object') {
+        P = Object.assign({}, DEFAULT_PREFS, saved);
+        if (!Array.isArray(P.order) || !P.order.length) P.order = DEFAULT_PREFS.order.slice();
+        DEFAULT_PREFS.order.forEach(k => { if (!P.order.includes(k)) P.order.push(k); });
+        if (!Array.isArray(P.hidden)) P.hidden = DEFAULT_PREFS.hidden.slice();
+        if (!P.cols || typeof P.cols !== 'object') P.cols = {};
+      }
+    } catch (e) {}
+
+    let activeTarget = '__all';
+
+    function savePrefs() {
+      try { localStorage.setItem(cfg.prefKey, JSON.stringify(P)); } catch (e) {}
+      fetch('api/stock_ledger.php?action=save_prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [cfg.prefKey]: P })
+      }).catch(() => {});
+    }
+
+    function applyDynamicCss() {
+      let st = $(cfg.styleId);
+      if (!st) {
+        st = document.createElement('style');
+        st.id = cfg.styleId;
+        document.head.appendChild(st);
+      }
+      const tbl = cfg.tableSel;
+      const rules = [];
+      const gf = +P.globalFont || 15;
+      const rp = +P.rowPad || 8;
+      rules.push(`${tbl} th, ${tbl} td { padding-top:${rp}px !important; padding-bottom:${rp}px !important; font-size:${gf}px !important; }`);
+      rules.push(`${tbl} td.num, ${tbl} td.aud { font-size:${gf + 1}px !important; }`);
+
+      Object.entries(P.cols || {}).forEach(([k, c]) => {
+        if (!c) return;
+        const sel = `${tbl} [data-col="${k}"]`;
+        const decl = [];
+        if (+c.width > 30) decl.push(`width:${+c.width}px !important; min-width:${+c.width}px !important; max-width:${+c.width}px !important; overflow:hidden; text-overflow:ellipsis;`);
+        if (+c.font >= 10) decl.push(`font-size:${+c.font}px !important;`);
+        if (c.weight) decl.push(`font-weight:${c.weight} !important;`);
+        if (decl.length) rules.push(`${sel} { ${decl.join(' ')} }`);
+        if (c.color) rules.push(`${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark), ${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark) * { color:${c.color} !important; -webkit-text-fill-color:${c.color} !important; }`);
+        if (c.bg) rules.push(`${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark) { background:${c.bg} !important; }`);
+      });
+
+      const box = $(cfg.studioId);
+      if (activeTarget && activeTarget !== '__all' && box && !box.classList.contains('irr-hide')) {
+        rules.push(`${tbl} th[data-col="${activeTarget}"] { outline: 2.5px solid #fde047 !important; outline-offset: -2px; }`);
+      }
+      st.textContent = rules.join('\n');
+    }
+
+    function colCfg(k) {
+      if (!P.cols[k]) P.cols[k] = { width: 0, font: 0, weight: '', color: '', bg: '' };
+      return P.cols[k];
+    }
+
+    const api = {
+      getOrderedCols(baseCols) {
+        const map = {};
+        baseCols.forEach(([k, lbl]) => { map[k] = lbl; });
+        const out = [];
+        P.order.forEach(k => { if (map[k]) out.push([k, map[k]]); });
+        baseCols.forEach(([k, lbl]) => { if (!P.order.includes(k)) out.push([k, lbl]); });
+        return out;
+      },
+      isVisible(k) {
+        return !P.hidden.includes(k);
+      },
+      applyCss: applyDynamicCss,
+      selectColumnFromHeader(k) {
+        const box = $(cfg.studioId);
+        if (!box) return;
+        activeTarget = k;
+        box.classList.remove('irr-hide');
+        syncControls();
+        applyDynamicCss();
+      }
+    };
+
+    function baseColsList() {
+      return window[cfg.baseColsGlobal] || cfg.defaultCols || [];
+    }
+
+    function syncControls() {
+      const sel = $('ics-target');
+      const cols = baseColsList();
+      if (!sel || !cols.length) return;
+      const ordered = api.getOrderedCols(cols);
+      sel.innerHTML = `<option value="__all">🌐 كل الأعمدة معاً</option>` +
+        ordered.map(([k, lbl]) => `<option value="${k}"${k === activeTarget ? ' selected' : ''}>📌 ${lbl}</option>`).join('');
+      sel.value = activeTarget;
+
+      const isAll = activeTarget === '__all';
+      const c = isAll ? null : colCfg(activeTarget);
+      const curFont = isAll ? (+P.globalFont || 15) : (+c.font || +P.globalFont || 15);
+      const curW = isAll ? 0 : (+c.width || 0);
+
+      $('ics-font-val').textContent = curFont + 'px';
+      $('ics-width-rng').disabled = isAll;
+      $('ics-width-rng').value = curW > 0 ? curW : 115;
+      $('ics-width-val').textContent = isAll ? 'اختر عموداً' : (curW > 0 ? curW + 'px' : 'تلقائي');
+      $('ics-row-pad').value = String(+P.rowPad || 8);
+      $('ics-weight').value = isAll ? '' : (c.weight || '');
+      $('ics-color').value = (!isAll && c.color) ? c.color : '#0f172a';
+      $('ics-color-hex').value = (!isAll && c.color) ? c.color : '';
+      $('ics-bg').value = (!isAll && c.bg) ? c.bg : '#ffffff';
+      $('ics-move-r').disabled = isAll;
+      $('ics-move-l').disabled = isAll;
+
+      $('ics-pills').innerHTML = ordered.map(([k, lbl]) => {
+        const vis = !P.hidden.includes(k);
+        const act = k === activeTarget;
+        return `<button type="button" class="ics-pill${vis ? ' on' : ''}${act ? ' sel' : ''}" data-pcol="${k}" title="اضغط لتحديد العمود للتنسيق، أو اضغط ✓ لإظهاره/إخفائه">
+          <span class="ics-chk" data-tcol="${k}">${vis ? '✓' : '✕'}</span>
+          <span>${lbl}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function triggerRender() {
+      applyDynamicCss();
+      const fn = window[cfg.rerenderGlobal];
+      if (typeof fn === 'function') fn();
+      syncControls();
+      savePrefs();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const box = $(cfg.studioId);
+      if (!box) return;
+      applyDynamicCss();
+
+      $(cfg.btnId)?.addEventListener('click', () => {
+        box.classList.toggle('irr-hide');
+        syncControls();
+        applyDynamicCss();
+      });
+      $('ics-close')?.addEventListener('click', () => {
+        box.classList.add('irr-hide');
+        applyDynamicCss();
+      });
+
+      const tblEl = document.querySelector(cfg.tableSel);
+      tblEl?.addEventListener('click', e => {
+        const th = e.target.closest('th[data-col]');
+        if (th) api.selectColumnFromHeader(th.getAttribute('data-col'));
+      });
+
+      $('ics-target')?.addEventListener('change', e => {
+        activeTarget = e.target.value;
+        syncControls();
+        applyDynamicCss();
+      });
+
+      $('ics-font-dec')?.addEventListener('click', () => {
+        if (activeTarget === '__all') P.globalFont = Math.max(11, (+P.globalFont || 15) - 1);
+        else { const c = colCfg(activeTarget); c.font = Math.max(10, (+c.font || +P.globalFont || 15) - 1); }
+        applyDynamicCss(); syncControls(); savePrefs();
+      });
+      $('ics-font-inc')?.addEventListener('click', () => {
+        if (activeTarget === '__all') P.globalFont = Math.min(26, (+P.globalFont || 15) + 1);
+        else { const c = colCfg(activeTarget); c.font = Math.min(28, (+c.font || +P.globalFont || 15) + 1); }
+        applyDynamicCss(); syncControls(); savePrefs();
+      });
+
+      $('ics-w-dec')?.addEventListener('click', () => {
+        if (activeTarget === '__all') {
+          P.order.forEach(k => { const c = colCfg(k); c.width = Math.max(45, (+c.width || 115) - 12); });
+        } else {
+          const c = colCfg(activeTarget); c.width = Math.max(45, (+c.width || 115) - 15);
+        }
+        applyDynamicCss(); syncControls(); savePrefs();
+      });
+      $('ics-w-inc')?.addEventListener('click', () => {
+        if (activeTarget === '__all') {
+          P.order.forEach(k => { const c = colCfg(k); c.width = Math.min(450, (+c.width || 115) + 12); });
+        } else {
+          const c = colCfg(activeTarget); c.width = Math.min(450, (+c.width || 115) + 15);
+        }
+        applyDynamicCss(); syncControls(); savePrefs();
+      });
+      $('ics-width-rng')?.addEventListener('input', e => {
+        if (activeTarget === '__all') return;
+        colCfg(activeTarget).width = +e.target.value;
+        $('ics-width-val').textContent = e.target.value + 'px';
+        applyDynamicCss(); savePrefs();
+      });
+      $('ics-w-auto')?.addEventListener('click', () => {
+        if (activeTarget === '__all') Object.values(P.cols).forEach(c => { if (c) c.width = 0; });
+        else colCfg(activeTarget).width = 0;
+        applyDynamicCss(); syncControls(); savePrefs();
+      });
+
+      $('ics-row-pad')?.addEventListener('change', e => {
+        P.rowPad = +e.target.value || 8;
+        applyDynamicCss(); savePrefs();
+      });
+      $('ics-weight')?.addEventListener('change', e => {
+        if (activeTarget === '__all') P.order.forEach(k => { colCfg(k).weight = e.target.value; });
+        else colCfg(activeTarget).weight = e.target.value;
+        applyDynamicCss(); savePrefs();
+      });
+
+      function moveActive(delta) {
+        if (activeTarget === '__all') return;
+        const idx = P.order.indexOf(activeTarget);
+        const nIdx = idx + delta;
+        if (idx < 0 || nIdx < 0 || nIdx >= P.order.length) return;
+        const tmp = P.order[idx]; P.order[idx] = P.order[nIdx]; P.order[nIdx] = tmp;
+        triggerRender();
+      }
+      $('ics-move-r')?.addEventListener('click', () => moveActive(-1));
+      $('ics-move-l')?.addEventListener('click', () => moveActive(1));
+
+      function setColColor(hex) {
+        if (!hex) return;
+        if (activeTarget === '__all') P.order.forEach(k => { colCfg(k).color = hex; });
+        else colCfg(activeTarget).color = hex;
+        $('ics-color-hex').value = hex;
+        if (/^#[0-9a-fA-F]{6}$/.test(hex)) $('ics-color').value = hex;
+        applyDynamicCss(); savePrefs();
+      }
+      $('ics-color')?.addEventListener('input', e => setColColor(e.target.value));
+      $('ics-color-hex')?.addEventListener('change', e => setColColor(e.target.value.trim()));
+      $('ics-bg')?.addEventListener('input', e => {
+        if (activeTarget === '__all') P.order.forEach(k => { colCfg(k).bg = e.target.value; });
+        else colCfg(activeTarget).bg = e.target.value;
+        applyDynamicCss(); savePrefs();
+      });
+      $('ics-clr-reset')?.addEventListener('click', () => {
+        if (activeTarget === '__all') Object.values(P.cols).forEach(c => { if (c) { c.color = ''; c.bg = ''; } });
+        else { const c = colCfg(activeTarget); c.color = ''; c.bg = ''; }
+        $('ics-color-hex').value = '';
+        applyDynamicCss(); savePrefs();
+      });
+
+      $('ics-pills')?.addEventListener('click', e => {
+        const chk = e.target.closest('[data-tcol]');
+        if (chk) {
+          e.stopPropagation();
+          const k = chk.getAttribute('data-tcol');
+          if (P.hidden.includes(k)) P.hidden = P.hidden.filter(x => x !== k);
+          else if (P.order.length - P.hidden.length > 2) P.hidden.push(k);
+          triggerRender();
+          return;
+        }
+        const pill = e.target.closest('[data-pcol]');
+        if (pill) {
+          activeTarget = pill.getAttribute('data-pcol');
+          syncControls();
+          applyDynamicCss();
+        }
+      });
+
+      $('ics-reset-all')?.addEventListener('click', () => {
+        P = JSON.parse(JSON.stringify(DEFAULT_PREFS));
+        activeTarget = '__all';
+        triggerRender();
+      });
+    });
+
+    return api;
+  }
+
+  if (location.pathname.includes('item-balances-report.php')) {
+    window.IBR_STUDIO = createStudioEngine({
+      prefKey: 'ibr_col_studio_v2',
+      styleId: 'ibr-col-dyn-css',
+      tableSel: '#usl-table',
+      studioId: 'ibr-col-studio',
+      btnId: 'ibr-btn-cols',
+      baseColsGlobal: 'IBR_BASE_COLS',
+      rerenderGlobal: 'IBR_RERENDER',
+      defaultOrder: ['item', 'cat', 'wh', 'unit', 'in', 'out', 'actual', 'pend', 'res', 'avail', 'ucost', 'cval', 'mval', 'margin', 'last'],
+      defaultHidden: ['ucost', 'cval', 'mval', 'margin']
+    });
+  } else {
+    window.IRR_STUDIO = createStudioEngine({
+      prefKey: 'irr_col_studio_v2',
+      styleId: 'irr-col-dyn-css',
+      tableSel: '#irr-table',
+      studioId: 'irr-col-studio',
+      btnId: 'irr-btn-cols',
+      baseColsGlobal: 'IRR_BASE_COLS',
+      rerenderGlobal: 'IRR_RERENDER',
+      defaultOrder: ['seq', 'date', 'item', 'wh', 'type', 'inv', 'perm', 'unit', 'in', 'out', 'bal', 'val', 'party', 'notes'],
+      defaultHidden: []
+    });
+  }
+})();
