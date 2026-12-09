@@ -304,7 +304,7 @@ function getProcessedPurchaseInvoices() {
         });
     });
 
-    const baseInvoices = allPurchases.filter(inv => inv && !inv.deleted && !inv.isGRN && !inv.isReturn && inv.status !== 'draft' && inv.status !== 'proforma');
+    const baseInvoices = allPurchases.filter(inv => inv && !inv.deleted && !inv.isDeleted && !inv.wasSplit && inv.status !== 'split_archived' && !inv.isGRN && !inv.isReturn && inv.status !== 'draft' && inv.status !== 'proforma');
 
     const resList = baseInvoices.map(inv => {
         const invNo = String(inv.invoiceNo || inv.id || '');
@@ -356,6 +356,8 @@ function getProcessedPurchaseInvoices() {
             calcStatus = 'partial';
         } else if (inv.receiptStatus === 'received' || inv.status === 'received') {
             calcStatus = 'done';
+        } else if (inv.isSplit || String(invNo).includes('/')) {
+            calcStatus = 'partial';
         }
 
         const latestGrn = recInfo.grns[recInfo.grns.length - 1];
@@ -392,7 +394,7 @@ function getProcessedSalesInvoices() {
         if (!gdnByInv[k]) gdnByInv[k] = [];
         gdnByInv[k].push(g);
     });
-    const allSales = (Array.isArray(rawSales) ? rawSales : []).filter(i => i && !i.deleted && i.status !== 'draft' && i.status !== 'proforma');
+    const allSales = (Array.isArray(rawSales) ? rawSales : []).filter(i => i && !i.deleted && !i.isDeleted && !i.wasSplit && i.status !== 'split_archived' && i.status !== 'draft' && i.status !== 'proforma');
     return allSales.map(inv => {
         const invNo = String(inv.invoiceNo || inv.id || '');
         const invGdns = gdnByInv[invNo] || [];
@@ -427,7 +429,7 @@ function getProcessedSalesInvoices() {
         let calcStatus = 'pending';
         if (isMarkedDone || (totalOrdered > 0 && totalRem <= 0.0001)) {
             calcStatus = 'done';
-        } else if (inv.deliveryStatus === 'partial' || (totalPrevDel > 0.0001 && totalRem > 0.0001)) {
+        } else if (inv.isSplit || String(invNo).includes('/') || inv.deliveryStatus === 'partial' || (totalPrevDel > 0.0001 && totalRem > 0.0001)) {
             calcStatus = 'partial';
         }
 
@@ -493,6 +495,9 @@ function switchLogisticsMode(mode, silent = false) {
         ? '📤 الكمية المسلّمة الآن (أساسية ⇄ فرعية)'
         : '📥 الكمية المستلمة الآن (أساسية ⇄ فرعية)');
     setTxt('sl-summary-mode-badge', isSales ? '📤 تسليم المبيعات (GDN)' : '📥 استلام المشتريات (GRN)');
+    setTxt('sl-btn-save-split-only', '💾 حفظ واعتماد');
+    setTxt('sl-btn-execute', isSales ? '🚚 حفظ وتسليم القسم الأول' : '📥 حفظ واستلام القسم الأول');
+    setTxt('sl-btn-exec-part2', isSales ? '🚚 حفظ وتسليم القسم الثاني' : '📥 حفظ واستلام القسم الثاني');
 
     const btnExec = document.getElementById('sl-btn-execute');
     if (btnExec) {
@@ -748,13 +753,14 @@ function renderSlRegistry() {
             const vMode = isPartTab ? 'rem_part' : 'orig_full';
             const rawItems = inv.items || [];
             const viewItems = isPartTab ? rawItems.filter(it => (parseFloat(it.remainingQty ?? 0) || 0) > 0.0001) : rawItems;
-            const rootBase = String(inv.rootSplitNo || grnIds[0] || inv._slNoteNo || '').split('/')[0];
-            const nextSeq = grnIds.length + 1;
-            const partNextBadge = isPartTab ? [rootBase ? `${rootBase}/${nextSeq}` : `دفعة /${nextSeq}`] : grnIds;
+            const rootBase = String(inv.rootSplitNo || inv.rootInvoiceNo || grnIds[0] || inv._slNoteNo || '').split('/')[0];
+            const invSlashPart = String(inv.invoiceNo || '').includes('/') ? String(inv.invoiceNo).split('/').pop() : '';
+            const nextSeq = invSlashPart || (inv.splitPartNo ? String(inv.splitPartNo) : String(grnIds.length + 1));
+            const partNextBadge = (inv.isSplit || invSlashPart) ? [inv.invoiceNo] : (isPartTab ? [rootBase ? `${rootBase}/${nextSeq}` : `دفعة /${nextSeq}`] : grnIds);
             return {
                 isOfficialNote: false,
-                isSplitRow: inv._slStatus === 'partial' || grnIds.length > 1,
-                splitTag: isPartTab ? `تقسيم /${nextSeq}` : (inv._slStatus === 'pending' ? '—' : (grnIds.length > 1 || inv._slStatus === 'partial' ? `1..${grnIds.length}` : 'كامل')),
+                isSplitRow: !!(inv.isSplit || invSlashPart || inv._slStatus === 'partial' || grnIds.length > 1),
+                splitTag: (inv.isSplit || invSlashPart) ? `تقسيم /${nextSeq}` : (isPartTab ? `تقسيم /${nextSeq}` : (inv._slStatus === 'pending' ? '—' : (grnIds.length > 1 || inv._slStatus === 'partial' ? `1..${grnIds.length}` : 'كامل'))),
                 noteId: isPartTab ? '' : (grnIds.length ? grnIds[grnIds.length - 1] : (inv._slNoteNo || '')),
                 allNoteIds: partNextBadge,
                 invoiceNo: inv.invoiceNo,
@@ -925,7 +931,7 @@ function renderSlRegistry() {
                <button type="button" onclick="openSlSplitInspectModal('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="padding:4px 11px !important; font-size:0.75rem !important; background:linear-gradient(135deg,#4f46e5,#3730a3); color:#fff; border:1.8px solid #a5b4fc;" title="تقسيم الكمية على دفعات جزئية أو عدة مخازن">تقسيم</button>
                <button type="button" onclick="slPrintInspectionSheet('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="background:rgba(148,163,184,0.22); color:#f1f5f9; border-color:#94a3b8;" title="${isSales ? 'طباعة أمر فحص وعدّ قبل التسليم' : 'طباعة أمر فحص وعدّ قبل الاستلام'}">فحص</button>`
             : (!effDoneView && r._slStatus === 'partial')
-                ? `<button type="button" onclick="quickExecuteFullSlDoc('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="background:linear-gradient(135deg,#0284c7,#0369a1); border-color:#7dd3fc; color:#fff;" title="${isSales ? 'تسليم كامل الرصيد المتبقي' : 'استلام كامل الرصيد المتبقي'}">${isSales ? 'تسليم المتبقي' : 'استلام المتبقي'}</button>
+                ? `<button type="button" onclick="quickExecuteFullSlDoc('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="background:linear-gradient(135deg,#0284c7,#0369a1); border-color:#7dd3fc; color:#fff;" title="${isSales ? 'تسليم كامل الكمية' : 'استلام كامل الكمية'}">${(r.rawInv && r.rawInv.isSplit) ? (isSales ? 'تسليم' : 'استلام') : (isSales ? 'تسليم المتبقي' : 'استلام المتبقي')}</button>
                    <button type="button" onclick="openSlSplitInspectModal('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="background:rgba(99,102,241,0.24); color:#c7d2fe; border-color:#818cf8;" title="استلام دفعة جزئية جديدة من المتبقي">تقسيم</button>
                    <button type="button" onclick="slRowEditDoc('${r.invoiceNo}', 'partial')" class="sl-btn sl-act-mini" style="background:rgba(245,158,11,0.22); color:#fde047; border-color:#fbbf24;" title="فك وتعديل الدفعات المستلمة سابقاً">تعديل</button>
                    <button type="button" onclick="slRowPrintDoc('${r.invoiceNo}')" class="sl-btn sl-act-mini" style="background:rgba(16,185,129,0.22); color:#6ee7b7; border-color:#34d399;" title="طباعة إذن الاستلام الجزئي">طباعة</button>
@@ -1525,8 +1531,12 @@ window.lockSlSplitModalAfterSave = function(snap) {
     document.querySelectorAll('#sl-btn-fill-full, #sl-btn-fill-zero, #sl-btn-undo, [id^="sl-auto-split-btn-"], [onclick^="mergeSlSplitRow"]').forEach(b => {
         b.disabled = true; b.style.pointerEvents = 'none'; b.style.opacity = '0.42';
     });
-    const exBtn = document.getElementById('sl-btn-execute');
-    if (exBtn) { exBtn.disabled = true; exBtn.style.pointerEvents = 'none'; exBtn.style.opacity = '0.72'; exBtn.textContent = '🔒 تم الحفظ والاعتماد (جاهز للطباعة فقط)'; }
+    ['sl-btn-save-split-only', 'sl-btn-execute', 'sl-btn-exec-part2'].forEach(bid => {
+        const b = document.getElementById(bid);
+        if (b) { b.disabled = true; b.style.pointerEvents = 'none'; b.style.opacity = '0.62'; }
+    });
+    const exBtn = document.getElementById('sl-btn-save-split-only') || document.getElementById('sl-btn-execute');
+    if (exBtn) exBtn.textContent = '🔒 تم الحفظ والاعتماد (جاهز للطباعة)';
     const pill = document.getElementById('sl-doc-status-pill');
     if (pill) { pill.className = 'sl-badge sl-badge-done'; pill.textContent = '🔒 تم الحفظ — اطبع القسم (1) والقسم (2)'; }
     if (snap && snap.noteId) { const rn = document.getElementById('sl-lbl-rec-no'); if (rn) rn.textContent = '#' + snap.noteId; }
@@ -1540,8 +1550,14 @@ window.unlockSlSplitModalControls = function() {
     document.querySelectorAll('#sl-btn-fill-full, #sl-btn-fill-zero, #sl-btn-undo').forEach(b => {
         b.disabled = false; b.style.pointerEvents = ''; b.style.opacity = '';
     });
-    const exBtn = document.getElementById('sl-btn-execute');
-    if (exBtn) { exBtn.disabled = false; exBtn.style.pointerEvents = ''; exBtn.style.opacity = ''; exBtn.textContent = (slCurrentMode === 'sales') ? '🚚 حفظ واعتماد التسليم' : '📥 حفظ واعتماد الاستلام'; }
+    const isS = (slCurrentMode === 'sales');
+    const b0 = document.getElementById('sl-btn-save-split-only');
+    const b1 = document.getElementById('sl-btn-execute');
+    const b2 = document.getElementById('sl-btn-exec-part2');
+    [b0, b1, b2].forEach(b => { if (b) { b.disabled = false; b.style.pointerEvents = ''; b.style.opacity = ''; } });
+    if (b0) b0.textContent = '💾 حفظ واعتماد';
+    if (b1) b1.textContent = isS ? '🚚 حفظ وتسليم القسم الأول' : '📥 حفظ واستلام القسم الأول';
+    if (b2) b2.textContent = isS ? '🚚 حفظ وتسليم القسم الثاني' : '📥 حفظ واستلام القسم الثاني';
 };
 
 function executeSlTransaction() {
@@ -3701,16 +3717,37 @@ document.addEventListener('DOMContentLoaded', () => {
                     const rNo = rInv.invoiceNo || rInv.id; if (!rNo) return;
                     const idx = allP.findIndex(p => p && String(p.invoiceNo || p.id) === String(rNo));
                     if (idx === -1) { allP.unshift(rInv); chg = true; }
-                    else if (rInv.receiptStatus && allP[idx].receiptStatus !== rInv.receiptStatus) { allP[idx].receiptStatus = rInv.receiptStatus; allP[idx].status = rInv.status || rInv.receiptStatus; chg = true; }
+                    else {
+                        if (rInv.wasSplit && !allP[idx].wasSplit) { allP[idx].wasSplit = true; allP[idx].status = 'split_archived'; chg = true; }
+                        else if (!allP[idx].wasSplit && rInv.receiptStatus && allP[idx].receiptStatus !== rInv.receiptStatus) { allP[idx].receiptStatus = rInv.receiptStatus; allP[idx].status = rInv.status || rInv.receiptStatus; chg = true; }
+                    }
                 });
                 if (chg) { localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allP)); invalidateSlStoreCache(); renderSlRegistry(); }
             }
         } catch (_) {}
     }, 350);
 
-    const qrParam = params.get('qr_deliver') || params.get('inv');
-    if (qrParam) {
-        setTimeout(() => processSlContinuousQr(qrParam), 150);
+    const qrDeliverParam = params.get('qr_deliver');
+    const deepInvParam = params.get('inv') || params.get('doc') || '';
+    const openDeepLinkedDoc = () => {
+        if (!deepInvParam || window._slDeepLinkOpened) return;
+        const list = (slCurrentMode === 'sales') ? getProcessedSalesInvoices() : getProcessedPurchaseInvoices();
+        const docP = String(params.get('doc') || '').trim();
+        const invP = String(params.get('inv') || '').trim();
+        const hit = list.find(x => (invP && String(x.invoiceNo) === invP) || (docP && (String(x._slNoteNo) === docP || (Array.isArray(x._slGrns) && x._slGrns.some(g => String(g.id || g.deliveryNo) === docP)) || String(x.invoiceNo) === docP)));
+        if (hit) {
+            window._slDeepLinkOpened = true;
+            const whF = document.getElementById('sl-reg-wh-filter');
+            if (whF && hit._slStatus === 'done') { whF.value = 'all'; whF.dataset.userPicked = '1'; }
+            setSlRegistryFilter(hit._slStatus === 'done' ? 'done' : (hit._slStatus === 'partial' ? 'partial' : 'pending'));
+            openSlSplitInspectModal(hit.invoiceNo);
+        }
+    };
+    if (qrDeliverParam) {
+        setTimeout(() => processSlContinuousQr(qrDeliverParam), 150);
+    } else if (deepInvParam) {
+        setTimeout(openDeepLinkedDoc, 160);
+        setTimeout(openDeepLinkedDoc, 950);
     }
 });
 
@@ -3890,18 +3927,106 @@ document.addEventListener('DOMContentLoaded', () => {
     window.updateSlPartyFinancialStrip(null);
 });
 
+window.saveSlSplitParts = function(execPart = 0) {
+    if (window._slSplitModalLocked) return showSlToast('🔒 تم حفظ هذا التقسيم مسبقاً — يمكنك طباعة القسم (1) والقسم (2)', 'info');
+    if (!slCurrentDoc || !Array.isArray(slCurrentDoc.items) || !slCurrentDoc.items.length) return showSlToast('⚠️ اختر مستنداً أولاً', 'warning');
+    const isSales = (slCurrentMode === 'sales'), invNo = String(slCurrentDoc.invoiceNo);
+    const priInputs = document.querySelectorAll('.sl-qty-primary-input'), whSelects = document.querySelectorAll('.sl-row-wh-select'), whs = getSlWarehouses();
+    const hasRowChild = slCurrentDoc.items.some(r => r._isSplitChild);
+    const p1Items = [], p2Items = [], snapRows = [];
+    let p1Sub = 0, p2Sub = 0;
+    const cleanClone = (it, q, whId) => {
+        const m = resolveSlItemMeta(it), up = parseFloat(m.price) || ((parseFloat(it.total || it.lineTotal) || 0) / Math.max(0.0001, parseFloat(m.qty) || 1)) || 0;
+        const c = Object.assign({}, it, { qty: q, quantity: q, origInvQty: parseFloat(it.origInvQty ?? m.qty) || q, receivedQty: 0, deliveredQty: 0, remainingQty: q, price: up, unitPrice: up, total: +(q * up).toFixed(2), lineTotal: +(q * up).toFixed(2), warehouseId: isSales ? (whId || it.warehouseId || whs[0]?.id || '') : 'PENDING_RECEIPT', _targetWhId: whId || whs[0]?.id || '' });
+        delete c._isSplitChild; delete c._parentIdx; delete c._tempExecQty; delete c._splitGroup; delete c._groupTotalRem;
+        return c;
+    };
+    slCurrentDoc.items.forEach((it, idx) => {
+        const m = resolveSlItemMeta(it), origQ = parseFloat(m.qty) || 0, prevQ = parseFloat(it.deliveredQty || it.receivedQty || 0) || 0;
+        const maxRem = slCurrentDoc._slStatus === 'done' ? origQ : Math.max(0, +(origQ - prevQ).toFixed(4));
+        const execQ = priInputs[idx] ? Math.min(maxRem, Math.max(0, parseFloat(priInputs[idx].value) || 0)) : maxRem;
+        const remQ = (it && it._splitGroup) ? 0 : Math.max(0, +(maxRem - execQ).toFixed(4));
+        const whId = (whSelects[idx]?.value && whSelects[idx].value !== 'PENDING_RECEIPT') ? whSelects[idx].value : (whs[0]?.id || 'wh_1');
+        const whName = (whs.find(w => String(w.id) === String(whId)) || whs[0] || { name: 'المخزن الرئيسي' }).name;
+        if (hasRowChild && (it._splitGroup || it._isSplitChild) && remQ <= 0.0001) {
+            if (execQ > 0.0001) { const cl = cleanClone(it, execQ, whId); if (it._isSplitChild) { p2Items.push(cl); p2Sub += cl.total; snapRows.push({ name: m.name, unit: m.unit, baseUnit: m.baseUnit, factor: m.factor || 1, origQ: it._groupTotalRem || origQ, execQ: 0, remAfter: execQ, whName }); } else { p1Items.push(cl); p1Sub += cl.total; snapRows.push({ name: m.name, unit: m.unit, baseUnit: m.baseUnit, factor: m.factor || 1, origQ: it._groupTotalRem || origQ, execQ, remAfter: 0, whName }); } }
+        } else {
+            if (execQ > 0.0001) { const cl = cleanClone(it, execQ, whId); p1Items.push(cl); p1Sub += cl.total; }
+            if (remQ > 0.0001) { const cl = cleanClone(it, remQ, whId); p2Items.push(cl); p2Sub += cl.total; }
+            snapRows.push({ name: m.name, unit: m.unit, baseUnit: m.baseUnit, factor: m.factor || 1, origQ: maxRem, execQ, remAfter: remQ, whName });
+        }
+    });
+    if (!p2Items.length) {
+        if (execPart === 1 && p1Items.length) return executeSlTransaction();
+        return showSlToast('⚠️ حدد كمية القسم الأول ليتكون القسم الثاني (المتبقي) قبل حفظ التقسيم، أو اضغط حفظ واستلام القسم الأول لاستلام الإذن كاملاً', 'warning', 4500);
+    }
+    if (!p1Items.length) return showSlToast('⚠️ يجب أن تكون كمية القسم الأول أكبر من صفر', 'warning');
+    const storeKeys = isSales ? [_slTenantKey('erp_sales_invoices_v1'), 'erp_sales_invoices_v1', _slTenantKey('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1'] : [_slTenantKey('erp_purchase_invoices_v1'), 'erp_purchase_invoices_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'];
+    const mainKey = isSales ? 'erp_sales_invoices_v1' : 'erp_purchase_invoices_v1';
+    let allArr = JSON.parse(localStorage.getItem(mainKey) || localStorage.getItem(_slTenantKey(mainKey)) || '[]');
+    const origIdx = allArr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo);
+    const baseDoc = origIdx !== -1 ? allArr[origIdx] : Object.assign({}, slCurrentDoc);
+    const rootNo = String(baseDoc.rootInvoiceNo || invNo).split('/')[0];
+    let maxSeq = 0;
+    allArr.forEach(x => { const no = String(x?.invoiceNo || x?.id || ''); if (no.startsWith(rootNo + '/')) { const n = parseInt(no.slice(rootNo.length + 1), 10); if (n > maxSeq) maxSeq = n; } });
+    const seq1 = maxSeq + 1, seq2 = maxSeq + 2, part1No = `${rootNo}/${seq1}`, part2No = `${rootNo}/${seq2}`, nowIso = new Date().toISOString();
+    const sumSub = Math.max(0.0001, p1Sub + p2Sub), origTot = parseFloat(baseDoc.grandTotal ?? baseDoc.total ?? baseDoc.netTotal ?? sumSub) || sumSub, origPaid = parseFloat(baseDoc.paidAmount ?? baseDoc.downPayment ?? 0) || 0;
+    const r1 = p1Sub / sumSub, tot1 = +(origTot * r1).toFixed(2), tot2 = Math.max(0, +(origTot - tot1).toFixed(2)), paid1 = +(origPaid * r1).toFixed(2), paid2 = Math.max(0, +(origPaid - paid1).toFixed(2));
+    const archivedParent = Object.assign({}, baseDoc, { wasSplit: true, status: 'split_archived', splitAt: nowIso, splitChildren: [part1No, part2No], updatedAt: nowIso });
+    const mkChild = (pNo, pSeq, items, gTot, pAmt) => Object.assign({}, baseDoc, { id: pNo, invoiceNo: pNo, isSplit: true, wasSplit: false, parentInvoiceNo: invNo, rootInvoiceNo: rootNo, splitPartNo: pSeq, items, lines: items, rows: items, grandTotal: gTot, total: gTot, netTotal: gTot, paidAmount: pAmt, downPayment: pAmt, remainingBalance: +(gTot - pAmt).toFixed(2), status: isSales ? 'pending_delivery' : 'pending_receipt', receiptStatus: 'pending_receipt', deliveryStatus: 'pending_delivery', isReceived: false, isDelivered: false, grnNo: '', deliveryNo: '', warehouse: isSales ? (items[0]?._targetWhId || baseDoc.warehouse || '') : '⏳ قيد الاستلام', warehouseId: isSales ? (items[0]?._targetWhId || baseDoc.warehouseId || '') : 'PENDING_RECEIPT', savedAt: nowIso, updatedAt: nowIso });
+    const child1 = mkChild(part1No, seq1, p1Items, tot1, paid1), child2 = mkChild(part2No, seq2, p2Items, tot2, paid2);
+    const seenKeys = new Set();
+    storeKeys.forEach(sk => {
+        if (!sk || seenKeys.has(sk)) return; seenKeys.add(sk);
+        try {
+            const arr = JSON.parse(localStorage.getItem(sk) || '[]'); if (!Array.isArray(arr)) return;
+            const ix = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo);
+            if (ix !== -1) arr[ix] = archivedParent; else if (sk.includes(mainKey)) arr.unshift(archivedParent);
+            const filtered = arr.filter(x => x && String(x.invoiceNo || x.id) !== part1No && String(x.invoiceNo || x.id) !== part2No);
+            filtered.unshift(child2); filtered.unshift(child1);
+            localStorage.setItem(sk, JSON.stringify(filtered));
+        } catch (_) {}
+    });
+    const slTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+    const slHdrs = { 'Content-Type': 'application/json' }; if (slTok) { slHdrs['Authorization'] = 'Bearer ' + slTok; slHdrs['X-Auth-Token'] = slTok; }
+    const postSync = (act, bodyObj) => fetch('api/mirror_sync.php?action=' + act, { method: 'POST', headers: slHdrs, keepalive: true, body: JSON.stringify(bodyObj) }).then(r => r.json().catch(() => null));
+    Promise.resolve().then(() => postSync(isSales ? 'save_sales_invoice' : 'save_purchase_invoice', archivedParent))
+        .then(() => postSync(isSales ? 'save_sales_split' : 'save_purchase_split', child1))
+        .then(() => postSync(isSales ? 'save_sales_split' : 'save_purchase_split', child2))
+        .then(() => { try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'split', docNo: part1No, timestamp: Date.now() }); bc.close(); } catch (_) {} }).catch(() => {});
+    invalidateSlStoreCache();
+    const snap = { invNo, part1No, part2No, isSales, partyName: resolveSlPartyName(baseDoc, slCurrentMode), rootBase: rootNo, baseSeq: maxSeq, noteId: `${part1No} + ${part2No}`, rows: snapRows };
+    if (execPart === 1 || execPart === 2) {
+        const targetChild = execPart === 1 ? child1 : child2;
+        window.unlockSlSplitModalControls();
+        loadSlDocument(targetChild.invoiceNo);
+        document.querySelectorAll('.sl-row-wh-select').forEach((sel, i) => { const tw = targetChild.items[i]?._targetWhId; if (tw && tw !== 'PENDING_RECEIPT') sel.value = tw; });
+        fillAllSlQuantities(1);
+        executeSlTransaction();
+        snap.invNo = String(slCurrentDoc?.invoiceNo || targetChild.invoiceNo);
+        window.lockSlSplitModalAfterSave(snap);
+        setSlRegistryFilter('partial');
+        showSlToast(`✅ تم حفظ التقسيم (${part1No} و ${part2No}) وتنفيذ القسم (${execPart}) فوراً وبقاء القسم الآخر في (الجزئي)!`, 'success', 4800);
+        return true;
+    }
+    setSlRegistryFilter('partial');
+    window.lockSlSplitModalAfterSave(snap);
+    showSlToast(`💾 تم حفظ واعتماد التقسيم (${part1No} و ${part2No}) ونقلهما إلى (الجزئي) بدون استلام — جاهز لطباعة الإذنين!`, 'success', 4800);
+    return true;
+};
+
 window.printSlSplitPartFromModal = function(partNo = 1) {
     if (!slCurrentDoc || !Array.isArray(slCurrentDoc.items) || !slCurrentDoc.items.length) {
         return showSlToast('⚠️ اختر مستنداً أولاً للطباعة', 'warning');
     }
     const isSales = (slCurrentMode === 'sales');
     const invNo = slCurrentDoc.invoiceNo;
-    const snap = (window._slSplitModalLocked && window._slSavedSplitSnapshot && String(window._slSavedSplitSnapshot.invNo) === String(invNo)) ? window._slSavedSplitSnapshot : null;
+    const snap = (window._slSplitModalLocked && window._slSavedSplitSnapshot) ? window._slSavedSplitSnapshot : null;
     const partyName = snap ? snap.partyName : resolveSlPartyName(slCurrentDoc, slCurrentMode);
-    const rootBase = snap ? snap.rootBase : String(slCurrentDoc.rootSplitNo || slCurrentDoc._slNoteNo || (isSales ? `GDN-${invNo}` : window.getNextSlZGrnNumber(0))).split('/')[0];
-    const baseSeq = snap ? snap.baseSeq : (Array.isArray(slCurrentDoc._slGrns) ? slCurrentDoc._slGrns.length : 0);
+    const rootBase = snap ? snap.rootBase : String(slCurrentDoc.rootInvoiceNo || slCurrentDoc.rootSplitNo || invNo).split('/')[0];
+    const baseSeq = snap ? snap.baseSeq : 0;
     const splitSeq = partNo === 1 ? (baseSeq + 1) : (baseSeq + 2);
-    const fullNoteNo = `${rootBase}/${splitSeq}`;
+    const fullNoteNo = snap ? (partNo === 1 ? (snap.part1No || `${rootBase}/${splitSeq}`) : (snap.part2No || `${rootBase}/${splitSeq}`)) : `${rootBase}/${splitSeq}`;
     const rows = [];
     if (snap && Array.isArray(snap.rows)) {
         snap.rows.forEach(sr => {

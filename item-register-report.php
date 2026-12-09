@@ -198,6 +198,16 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
 .ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1;box-shadow:0 2px 8px rgba(234,179,8,.35)}
 .ics-chk{display:inline-block;font-weight:900;font-size:.84rem}
 table.irr-tbl th{cursor:pointer}
+.irr-ctx-bg{position:fixed;inset:0;z-index:10050;background:rgba(2,6,23,.52);display:none;align-items:center;justify-content:center;padding:16px}
+.irr-ctx-bg.open{display:flex}
+.irr-ctx{width:min(380px,94vw);background:#0f172a;border:2.5px solid #38bdf8;border-radius:16px;box-shadow:0 22px 58px rgba(0,0,0,.62);padding:12px;color:#f8fafc}
+:root.light-theme .irr-ctx{background:#ffffff;color:#0f172a;border-color:#0284c7}
+.irr-ctx-hdr{padding:7px 10px;font-size:.90rem;font-weight:900;color:#38bdf8;border-bottom:1.5px solid rgba(148,163,184,.28);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+:root.light-theme .irr-ctx-hdr{color:#0369a1}
+.irr-ctx a.act,.irr-ctx button.act{width:100%;box-sizing:border-box;text-decoration:none;text-align:right;padding:10px 12px;border:1.5px solid rgba(148,163,184,.28);border-radius:10px;background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-weight:900;font-size:.86rem;cursor:pointer;display:flex;align-items:center;gap:8px;margin-bottom:6px;transition:.14s}
+:root.light-theme .irr-ctx a.act,:root.light-theme .irr-ctx button.act{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
+.irr-ctx a.act:hover,.irr-ctx button.act:hover{background:rgba(2,132,199,.22);border-color:#38bdf8}
+.irr-ctx a.act.pri{background:linear-gradient(135deg,#0f766e,#0d9488) !important;color:#ffffff !important;border-color:#2dd4bf !important}
 @media print{
   body *{visibility:hidden}
   #irr-sheet,#irr-sheet *{visibility:visible}
@@ -301,9 +311,11 @@ table.irr-tbl th{cursor:pointer}
         <div class="ics-grp"><span>الخط</span><button type="button" class="ics-mini" id="ics-font-dec">−</button><span id="ics-font-val">15px</span><button type="button" class="ics-mini" id="ics-font-inc">+</button></div>
         <div class="ics-grp"><span>العرض</span><button type="button" class="ics-mini" id="ics-w-dec">−</button><input type="range" id="ics-width-rng" min="45" max="420" value="110" style="width:56px;height:13px"><span id="ics-width-val">تلقائي</span><button type="button" class="ics-mini" id="ics-w-inc">+</button><button type="button" class="ics-mini" id="ics-w-auto">تلقائي</button></div>
         <div class="ics-grp"><span>الصف</span><select id="ics-row-pad"><option value="5">مضغوط</option><option value="8" selected>متوسط</option><option value="12">واسع</option></select></div>
-        <div class="ics-grp"><span>السماكة</span><select id="ics-weight"><option value="">افتراضي</option><option value="900">عريض</option><option value="700">متوسط</option><option value="500">خفيف</option></select></div>
+        <div class="ics-grp"><span>السماكة</span><select id="ics-weight"><option value="">افتراضي</option><option value="900">عريض جداً (900)</option><option value="800">عريض (800)</option><option value="700">متوسط (700)</option><option value="500">عادي (500)</option></select></div>
+        <div class="ics-grp"><span>الفاصل الألفي</span><select id="ics-thousands"><option value="1">تفعيل (,)</option><option value="0">بدون</option></select></div>
+        <div class="ics-grp"><span>الكسور العشرية</span><select id="ics-decimals"><option value="auto">تلقائي</option><option value="0">0 (صحيح)</option><option value="1">1 (.0)</option><option value="2">2 (.00)</option><option value="3">3 (.000)</option></select></div>
         <div class="ics-grp"><span>ترتيب</span><button type="button" class="ics-mini" id="ics-move-r" title="يمين">▶</button><button type="button" class="ics-mini" id="ics-move-l" title="يسار">◀</button></div>
-        <div class="ics-grp"><span>لون</span><input type="color" id="ics-color" value="#ffffff" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:48px"><span>خلفية</span><input type="color" id="ics-bg" value="#0f172a" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><button type="button" class="ics-mini" id="ics-clr-reset">مسح</button></div>
+        <div class="ics-grp"><span>لون العمود</span><input type="color" id="ics-color" value="#ffffff" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><input type="text" id="ics-color-hex" placeholder="#hex" style="width:52px"><button type="button" data-ics-sw="#ffffff" style="width:14px;height:14px;border-radius:50%;background:#ffffff;border:1px solid #64748b;cursor:pointer;padding:0" title="أبيض"></button><button type="button" data-ics-sw="#000000" style="width:14px;height:14px;border-radius:50%;background:#000000;border:1px solid #94a3b8;cursor:pointer;padding:0" title="أسود"></button><button type="button" data-ics-sw="#38bdf8" style="width:14px;height:14px;border-radius:50%;background:#38bdf8;border:none;cursor:pointer;padding:0" title="سماوي"></button><button type="button" data-ics-sw="#10b981" style="width:14px;height:14px;border-radius:50%;background:#10b981;border:none;cursor:pointer;padding:0" title="أخضر"></button><button type="button" data-ics-sw="#f43f5e" style="width:14px;height:14px;border-radius:50%;background:#f43f5e;border:none;cursor:pointer;padding:0" title="أحمر"></button><button type="button" data-ics-sw="#fbbf24" style="width:14px;height:14px;border-radius:50%;background:#fbbf24;border:none;cursor:pointer;padding:0" title="ذهبي"></button><span>خلفية</span><input type="color" id="ics-bg" value="#0f172a" style="width:19px;height:18px;border:none;padding:0;cursor:pointer;border-radius:4px"><button type="button" class="ics-mini" id="ics-clr-reset">مسح</button></div>
       </div>
       <div class="ics-pills" id="ics-pills"></div>
     </div>
@@ -314,12 +326,23 @@ table.irr-tbl th{cursor:pointer}
   </div>
 </div>
 
+<div id="irr-unit-tip" class="no-print" style="display:none;position:fixed;z-index:100020;pointer-events:none;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;border:1.8px solid #38bdf8;border-radius:9px;padding:7px 12px;font-size:12.5px;font-weight:900;box-shadow:0 10px 26px rgba(0,0,0,.55);max-width:360px;line-height:1.45;direction:rtl;"></div>
+<div class="irr-ctx-bg no-print" id="irr-ctx-bg">
+  <div class="irr-ctx" id="irr-ctx">
+    <div class="irr-ctx-hdr">
+      <span id="irr-ctx-title">📌 خيارات السند</span>
+      <button type="button" class="ics-mini" id="irr-ctx-close" style="background:#475569;border-color:#94a3b8">✖</button>
+    </div>
+    <div id="irr-ctx-body"></div>
+  </div>
+</div>
+
 <script>
 (function () {
   const API = 'api/stock_ledger.php';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const num = (v, d = 2) => (+v || 0).toLocaleString('en-US', { maximumFractionDigits: d });
+  const num = (v, d = 2) => window.IRR_STUDIO && typeof window.IRR_STUDIO.formatNum === 'function' ? window.IRR_STUDIO.formatNum(v, d) : (+v || 0).toLocaleString('en-US', { maximumFractionDigits: d });
 
   const TYPE_LABELS = {
     purchase: 'شراء مباشر', grn: 'إذن استلام مخزني', pur_return: 'مرتجع مشتريات', adjustment: 'تسوية جردية',
@@ -420,13 +443,19 @@ table.irr-tbl th{cursor:pointer}
     return { name: u.name, factor: +u.factor };
   }
 
-  function allUnitsSub(itemId, baseQty, activeUnitName) {
-    const bq = +baseQty || 0;
+  function allUnitsTipText(itemId, baseQty, activeQty, activeUnitName, origQty, origUnit) {
+    const bq = Math.abs(+baseQty || 0);
     const it = ITEM_MAP[String(itemId)];
-    if (!it || !it.units || it.units.length < 2 || Math.abs(bq) < 1e-6) return '';
-    const ak = normUnitKey(activeUnitName);
-    const parts = it.units.filter(u => u.factor > 0 && normUnitKey(u.name) !== ak).map(u => `${num(bq / u.factor, 2)} ${esc(u.name)}`);
-    return parts.length ? `<div style="font-size:10px;opacity:.75;font-weight:700;line-height:1.2">${parts.join(' • ')}</div>` : '';
+    const chunks = [];
+    if (origUnit && normUnitKey(origUnit) !== normUnitKey(activeUnitName) && Math.abs(+origQty || 0) > 1e-6) {
+      chunks.push(`أصل السند: ${num(Math.abs(+origQty || 0), 2)} ${origUnit}`);
+    }
+    if (it && it.units && it.units.length >= 2 && bq > 1e-6) {
+      const ak = normUnitKey(activeUnitName);
+      const parts = it.units.filter(u => u.factor > 0 && normUnitKey(u.name) !== ak).map(u => `${num(bq / u.factor, 2)} ${u.name}`);
+      if (parts.length) chunks.push(`⚖️ معادل (${num(Math.abs(+activeQty || 0), 2)} ${activeUnitName}): ${parts.join(' • ')}`);
+    }
+    return chunks.join(' | ');
   }
 
   function docUrl(mvType, invNo, permNo, itemName) {
@@ -441,7 +470,7 @@ table.irr-tbl th{cursor:pointer}
     const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm);
     const encPerm = encodeURIComponent(hasPerm ? rawPerm : rawInv);
     const up = (hasInv ? rawInv : rawPerm).toUpperCase();
-    if (mvType === 'grn') return `purchase-receipt.php?id=${encPerm}&inv=${encInv}`;
+    if (mvType === 'grn') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
     if (mvType === 'purchase' || mvType === 'pending_in') return `purchase.php?inv=${encInv}`;
     if (mvType === 'pur_return') return `purchase-return.php?search=${encInv}`;
     if (mvType === 'gdn') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
@@ -449,7 +478,7 @@ table.irr-tbl th{cursor:pointer}
     if (mvType === 'sale_return') return `sales-return.php?search=${encInv}`;
     if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${encInv}`;
     if (mvType === 'adjustment') return `stock-adjustment.php?search=${encInv}`;
-    if (up.startsWith('GRN') || up.startsWith('Z')) return `purchase-receipt.php?id=${encPerm}&inv=${encInv}`;
+    if (up.startsWith('GRN') || up.startsWith('Z')) return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
     if (up.startsWith('P')) return `purchase.php?inv=${encInv}`;
     if (up.startsWith('DLV') || up.startsWith('GDN')) return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
     if (up.startsWith('S') || up.startsWith('INV')) return `direct-sales.php?inv=${encInv}`;
@@ -563,6 +592,11 @@ table.irr-tbl th{cursor:pointer}
       const pillCls = isRes ? 'mv-res' : (isPend ? 'mv-pend' : (inQ > 0 ? 'mv-in' : 'mv-out'));
       const rk = `${m.id || idx}`;
       const autoNote = inQ > 0 ? `وارد ${num(inQ)} ${ui.name}` : `صادر/حجز ${num(outQ)} ${ui.name}`;
+      const absBase = Math.abs(+m.qty_base || 0);
+      const inTip = inQ > 0 ? allUnitsTipText(m.item_id, absBase, inQ, ui.name, m.qty, m.unit) : '';
+      const outTip = outQ > 0 ? allUnitsTipText(m.item_id, absBase, outQ, ui.name, m.qty, m.unit) : '';
+      const balTip = Math.abs(runBase) > 1e-6 ? allUnitsTipText(m.item_id, Math.abs(runBase), runQ, ui.name, 0, '') : '';
+      const unitTip = inTip || outTip;
       const cellMap = {
         seq: `<td data-col="seq" class="num">${idx + 1}</td>`,
         date: `<td data-col="date" class="num">${esc(m.mv_date || '—')}</td>`,
@@ -571,15 +605,18 @@ table.irr-tbl th{cursor:pointer}
         type: `<td data-col="type"><span class="mv-pill ${pillCls}">${esc(TYPE_LABELS[m.mv_type] || m.mv_type)}</span></td>`,
         inv: `<td data-col="inv" class="num">${invLink ? `<a class="doc-lnk c-gold" href="${esc(invLink)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`,
         perm: `<td data-col="perm" class="num">${permNo !== '—' && link ? `<a class="doc-lnk" href="${esc(link)}" target="_blank" title="فتح أصل الإذن مباشرة">${esc(permNo)}</a>` : esc(permNo)}</td>`,
-        unit: `<td data-col="unit"><b>${esc(ui.name)}</b>${m.unit && normUnitKey(m.unit) !== normUnitKey(ui.name) ? `<div style="font-size:10px;opacity:.72">الأصل: ${num(Math.abs(+m.qty || 0), 2)} ${esc(m.unit)}</div>` : ''}</td>`,
-        in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) + allUnitsSub(m.item_id, Math.abs(+m.qty_base || 0), ui.name) : '—'}</td>`,
-        out: `<td data-col="out" class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out">${outQ > 0 ? '−' + num(outQ) : '—'}</td>`,
-        bal: `<td data-col="bal" class="num aud c-bal${AUD_MARKS.has(rk + '_bal') ? ' irr-aud-on' : ''}" data-ak="${rk}_bal">${num(runQ)}</td>`,
+        unit: `<td data-col="unit"${unitTip ? ` data-utip="${esc(unitTip)}"` : ''}><b>${esc(ui.name)}</b></td>`,
+        in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in"${inTip ? ` data-utip="${esc(inTip)}"` : ''}>${inQ > 0 ? '+' + num(inQ) : '—'}</td>`,
+        out: `<td data-col="out" class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out"${outTip ? ` data-utip="${esc(outTip)}"` : ''}>${outQ > 0 ? '−' + num(outQ) : '—'}</td>`,
+        bal: `<td data-col="bal" class="num aud c-bal${AUD_MARKS.has(rk + '_bal') ? ' irr-aud-on' : ''}" data-ak="${rk}_bal"${balTip ? ` data-utip="${esc(balTip)}"` : ''}>${num(runQ)}</td>`,
         val: `<td data-col="val" class="num aud${AUD_MARKS.has(rk + '_val') ? ' irr-aud-on' : ''}" data-ak="${rk}_val">${money(valSdg)}</td>`,
         party: `<td data-col="party" class="t">${esc(m.party || '—')}</td>`,
         notes: `<td data-col="notes" class="t">${esc(m.notes ? m.notes : autoNote)}</td>`
       };
-      return `<tr${link ? ` data-doc-url="${esc(link)}" style="cursor:context-menu" title="كليك يمين للانتقال مباشرة إلى أصل السند (${esc(permNo !== '—' ? permNo : invNo)})"` : ''}>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
+      const docLbl = `${TYPE_LABELS[m.mv_type] || m.mv_type} (${permNo !== '—' ? permNo : invNo})`;
+      const rowExplain = `حركة رقم ${idx + 1} بتاريخ ${m.mv_date || '—'} لصنف (${itemDispName}) في (${m.warehouse_name || '—'}): نوع الحركة (${TYPE_LABELS[m.mv_type] || m.mv_type})، سند (${permNo !== '—' ? permNo : invNo})، ${inQ > 0 ? 'وارد +' + num(inQ) : 'صادر −' + num(outQ)} ${ui.name}، ليصبح الرصيد التراكمي ${num(runQ)} ${ui.name} بقيمة ${money(valSdg)}، الطرف (${m.party || 'غير محدد'}).`;
+      const fallbackUrl = link || (m.mv_type === 'grn' || m.mv_type === 'pending_in' ? 'smart-logistics.php?mode=purchases' : (m.mv_type === 'gdn' || m.mv_type === 'reserved' ? 'smart-logistics.php?mode=sales' : `items.php?search=${encodeURIComponent(itemDispName)}`));
+      return `<tr data-row-idx="${idx}" data-doc-url="${esc(fallbackUrl)}" data-inv-url="${esc(invLink || '')}" data-doc-lbl="${esc(docLbl)}" data-inv-no="${esc(invNo)}" data-item-id="${esc(m.item_id || '')}" data-item-name="${esc(itemDispName)}" data-wh-id="${esc(m.warehouse_id || '')}" data-explain="${esc(rowExplain)}" data-utip-all="${esc(unitTip || balTip || '')}" style="cursor:context-menu" title="كليك يمين في أي مكان بالسطر للخيارات والانتقال إلى أصل السند">${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
     }).join('');
 
     const visCols = ordVis.map(([k]) => k);
@@ -637,15 +674,76 @@ table.irr-tbl th{cursor:pointer}
     }
   }
 
-  // Right-Click on any row navigates directly to the original invoice
+  // Right-Click on any row opens instant context menu with #1 Option = Go directly to Original Document
+  const irrCtxBg = $('irr-ctx-bg'), irrCtxBody = $('irr-ctx-body'), irrCtxTitle = $('irr-ctx-title');
+  $('irr-ctx-close')?.addEventListener('click', () => irrCtxBg?.classList.remove('open'));
+  irrCtxBg?.addEventListener('click', e => { if (e.target === irrCtxBg) irrCtxBg.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') irrCtxBg?.classList.remove('open'); });
+
   $('irr-table').addEventListener('contextmenu', e => {
-    const tr = e.target.closest('tbody tr[data-doc-url]');
+    const tr = e.target.closest('tbody tr[data-row-idx]');
     if (!tr) return;
-    const url = tr.getAttribute('data-doc-url');
-    if (!url) return;
     e.preventDefault();
-    const w = window.open(url, '_blank');
-    if (!w) window.location.href = url;
+    e.stopPropagation();
+    const url = tr.getAttribute('data-doc-url') || '';
+    const docLbl = tr.getAttribute('data-doc-lbl') || 'السند الأصلي';
+    const invUrl = tr.getAttribute('data-inv-url') || '';
+    const invNo = tr.getAttribute('data-inv-no') || '';
+    const itId = tr.getAttribute('data-item-id') || '';
+    const itNm = tr.getAttribute('data-item-name') || '';
+    const whId = tr.getAttribute('data-wh-id') || '';
+    const explain = tr.getAttribute('data-explain') || '';
+    const utipAll = tr.getAttribute('data-utip-all') || '';
+    if (irrCtxTitle) irrCtxTitle.textContent = `📌 ${itNm || docLbl}`;
+    let html = `<a class="act pri" href="${esc(url)}" target="_blank" rel="noopener">📄 الذهاب إلى أصل السند: ${esc(docLbl)}</a>`;
+    if (invUrl && invUrl !== url && invNo && invNo !== '—') {
+      html += `<a class="act" href="${esc(invUrl)}" target="_blank" rel="noopener">🧾 فتح الفاتورة الأم (${esc(invNo)})</a>`;
+    }
+    html += `<button type="button" class="act" data-ctx-act="voice" style="width:100%;text-align:right;cursor:pointer;font-family:inherit">🔊 شرح صوتي كامل</button>`;
+    html += `<button type="button" class="act" data-ctx-act="text" style="width:100%;text-align:right;cursor:pointer;font-family:inherit">📝 شرح كتابي كامل</button>`;
+    html += `<button type="button" class="act" data-ctx-act="guide" style="width:100%;text-align:right;cursor:pointer;font-family:inherit">🧭 المرشد الذكي التفاعلي</button>`;
+    html += `<button type="button" class="act" data-ctx-act="ai" style="width:100%;text-align:right;cursor:pointer;font-family:inherit">🤖 التحليل والتنبؤ بالذكاء الاصطناعي</button>`;
+    const balQs = new URLSearchParams();
+    if (itId) balQs.set('item', itId);
+    if (whId && whId !== 'PENDING_RECEIPT' && whId !== 'UNKNOWN') balQs.set('wh', whId);
+    html += `<a class="act" href="item-balances-report.php${balQs.toString() ? '?' + balQs.toString() : ''}" target="_blank" rel="noopener">📊 أرصدة هذا الصنف في المخازن</a>`;
+    if (itNm) html += `<a class="act" href="items.php?search=${encodeURIComponent(itNm)}" target="_blank" rel="noopener">📦 فتح بطاقة الصنف (${esc(itNm)})</a>`;
+    html += `<div id="irr-ctx-info" style="display:none;margin-top:6px;padding:9px 11px;border-radius:8px;background:rgba(15,23,42,.92);border:1.5px solid #38bdf8;color:#f8fafc;font-size:.78rem;line-height:1.55;font-weight:800"></div>`;
+    if (irrCtxBody) {
+      irrCtxBody.innerHTML = html;
+      irrCtxBody.querySelectorAll('a.act').forEach(a => a.addEventListener('click', () => irrCtxBg.classList.remove('open')));
+      const infoBox = $('irr-ctx-info');
+      irrCtxBody.querySelectorAll('[data-ctx-act]').forEach(btn => btn.addEventListener('click', () => {
+        const act = btn.getAttribute('data-ctx-act');
+        const allMvs = (LAST_DRILL && LAST_DRILL.movements || []).filter(x => !itId || String(x.item_id) === String(itId));
+        let tIn = 0, tOut = 0;
+        allMvs.forEach(x => { const q = +x.qty_base || 0; if (q > 0 && x.mv_type !== 'pending_in') tIn += q; else if (q < 0 || x.mv_type === 'reserved') tOut += Math.abs(q); });
+        const ui = resolveUnitForItem(itId), f = ui.factor || 1;
+        if (act === 'voice') {
+          if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(explain + (utipAll ? ' . ' + utipAll : '')); u.lang = 'ar-SA'; u.rate = 0.98; speechSynthesis.speak(u); }
+          if (infoBox) { infoBox.style.display = 'block'; infoBox.textContent = '🔊 جاري القراءة الصوتية: ' + explain; }
+        } else if (act === 'text' && infoBox) {
+          infoBox.style.display = 'block';
+          infoBox.innerHTML = `📝 <b>الشرح الكتابي الكامل:</b><br>${esc(explain)}${utipAll ? `<br><span style="color:#7dd3fc">${esc(utipAll)}</span>` : ''}`;
+        } else if (act === 'guide' && infoBox) {
+          infoBox.style.display = 'block';
+          infoBox.innerHTML = `🧭 <b>المرشد الذكي التفاعلي:</b><br>• المصدر المباشر: <b>${esc(docLbl)}</b> (اضغط الخيار الأول لفتحه مباشرة).<br>• إجمالي حركات الصنف المعروضة: <b>${allMvs.length} حركة</b> (وارد: +${num(tIn / f)} ${esc(ui.name)} | صادر: −${num(tOut / f)} ${esc(ui.name)}).${utipAll ? `<br>• ${esc(utipAll)}` : ''}`;
+        } else if (act === 'ai' && infoBox) {
+          const net = (tIn - tOut) / f, burnRatio = tIn > 0 ? Math.round((tOut / tIn) * 100) : 0;
+          const rec = net <= 0 ? '⚠️ الرصيد صفري أو مستنفد — يُوصى بإصدار طلب شراء أو استلام الأذونات المعلقة.' : (burnRatio >= 75 ? '📈 دوران سحب مرتفع (' + burnRatio + '%) — يُوصى بتعزيز المخزون قريباً.' : '✅ رصيد مستقر ومغطى بنسبة سحب (' + burnRatio + '%).');
+          infoBox.style.display = 'block';
+          infoBox.innerHTML = `🤖 <b>التحليل والتنبؤ بالذكاء الاصطناعي (${esc(itNm)}):</b><br>• صافي الرصيد الفعلي: <b>${num(net)} ${esc(ui.name)}</b> | معدل السحب من الوارد: <b>${burnRatio}%</b>.<br>• التوصية الذكية: <span style="color:#fde047">${rec}</span>`;
+        }
+      }));
+    }
+    irrCtxBg?.classList.add('open');
+  });
+
+  $('irr-table').addEventListener('dblclick', e => {
+    if (e.target.closest('td.aud,a')) return;
+    const tr = e.target.closest('tbody tr[data-doc-url]');
+    const url = tr && tr.getAttribute('data-doc-url');
+    if (url) { const w = window.open(url, '_blank'); if (!w) window.location.href = url; }
   });
 
   // Auditor Black/Yellow Cell Toggle
@@ -716,6 +814,20 @@ table.irr-tbl th{cursor:pointer}
   });
 
   window.IRR_RERENDER = renderTable;
+  const uTipEl = $('irr-unit-tip');
+  $('irr-table').addEventListener('mouseover', e => {
+    const td = e.target.closest('td[data-utip]');
+    if (!uTipEl) return;
+    if (!td) { uTipEl.style.display = 'none'; return; }
+    uTipEl.textContent = td.getAttribute('data-utip') || '';
+    uTipEl.style.display = uTipEl.textContent ? 'block' : 'none';
+  });
+  $('irr-table').addEventListener('mousemove', e => {
+    if (!uTipEl || uTipEl.style.display === 'none') return;
+    uTipEl.style.left = Math.max(12, Math.min(window.innerWidth - 340, e.clientX - 150)) + 'px';
+    uTipEl.style.top = Math.max(10, e.clientY - 48) + 'px';
+  });
+  $('irr-table').addEventListener('mouseleave', () => { if (uTipEl) uTipEl.style.display = 'none'; });
   $('irr-table').addEventListener('click', e => {
     const th = e.target.closest('th[data-col]');
     if (th && window.IRR_STUDIO) {

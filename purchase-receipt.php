@@ -1,4 +1,15 @@
 <?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php
+// توجيه تلقائي للشاشة الحديثة الموحدة لاستلام وتقسيم المشتريات (إيقاف الشاشة القديمة نهائياً)
+$__qs = ['mode' => 'purchases'];
+if (!empty($_GET['inv'])) $__qs['inv'] = (string)$_GET['inv'];
+if (!empty($_GET['id'])) $__qs['doc'] = (string)$_GET['id'];
+elseif (!empty($_GET['grn'])) $__qs['doc'] = (string)$_GET['grn'];
+elseif (!empty($_GET['doc'])) $__qs['doc'] = (string)$_GET['doc'];
+if (!empty($_GET['search']) && empty($__qs['inv'])) $__qs['inv'] = (string)$_GET['search'];
+header('Location: smart-logistics.php?' . http_build_query($__qs));
+exit;
+?>
 <?php $page_title = 'استلام البضاعة (GRN)'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">

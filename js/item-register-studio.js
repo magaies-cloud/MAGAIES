@@ -45,6 +45,8 @@
       hidden: cfg.defaultHidden.slice(),
       globalFont: 15,
       rowPad: 8,
+      thousandsSep: true,
+      decimals: 'auto',
       cols: {}
     };
 
@@ -108,13 +110,14 @@
 
       Object.entries(P.cols || {}).forEach(([k, c]) => {
         if (!c) return;
-        const sel = `${tbl} [data-col="${k}"]`;
+        const sel = `${tbl} th[data-col="${k}"], ${tbl} td[data-col="${k}"], ${tbl} td.num[data-col="${k}"], ${tbl} td.aud[data-col="${k}"], ${tbl} tfoot td[data-col="${k}"]`;
         const decl = [];
         if (+c.width > 30) decl.push(`width:${+c.width}px !important; min-width:${+c.width}px !important; max-width:${+c.width}px !important; overflow:hidden; text-overflow:ellipsis;`);
         if (+c.font >= 10) decl.push(`font-size:${+c.font}px !important;`);
         if (c.weight) decl.push(`font-weight:${c.weight} !important;`);
         if (decl.length) rules.push(`${sel} { ${decl.join(' ')} }`);
-        if (c.color) rules.push(`${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark), ${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark) * { color:${c.color} !important; -webkit-text-fill-color:${c.color} !important; }`);
+        if (+c.font >= 10 || c.weight) rules.push(`${tbl} th[data-col="${k}"] *, ${tbl} td[data-col="${k}"] * { ${+c.font >= 10 ? `font-size:${+c.font}px !important;` : ''} ${c.weight ? `font-weight:${c.weight} !important;` : ''} }`);
+        if (c.color) rules.push(`${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark), ${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark) *, ${tbl} tfoot td[data-col="${k}"], ${tbl} tfoot td[data-col="${k}"] * { color:${c.color} !important; -webkit-text-fill-color:${c.color} !important; }`);
         if (c.bg) rules.push(`${tbl} tbody td[data-col="${k}"]:not(.irr-aud-on):not(.usl-audit-mark) { background:${c.bg} !important; }`);
       });
 
@@ -143,6 +146,16 @@
         return !P.hidden.includes(k);
       },
       applyCss: applyDynamicCss,
+      formatNum(val, defDec = 2) {
+        const n = +val || 0;
+        const useGrp = P.thousandsSep !== false;
+        const decMode = (P.decimals !== undefined && P.decimals !== '') ? String(P.decimals) : 'auto';
+        if (decMode !== 'auto' && !isNaN(+decMode)) {
+          const fd = Math.max(0, Math.min(4, +decMode));
+          return n.toLocaleString('en-US', { useGrouping: useGrp, minimumFractionDigits: fd, maximumFractionDigits: fd });
+        }
+        return n.toLocaleString('en-US', { useGrouping: useGrp, maximumFractionDigits: defDec });
+      },
       selectColumnFromHeader(k) {
         const box = $(cfg.studioId);
         if (!box) return;
@@ -177,6 +190,8 @@
       $('ics-width-val').textContent = isAll ? 'اختر عموداً' : (curW > 0 ? curW + 'px' : 'تلقائي');
       $('ics-row-pad').value = String(+P.rowPad || 8);
       $('ics-weight').value = isAll ? '' : (c.weight || '');
+      if ($('ics-thousands')) $('ics-thousands').value = P.thousandsSep === false ? '0' : '1';
+      if ($('ics-decimals')) $('ics-decimals').value = String(P.decimals || 'auto');
       $('ics-color').value = (!isAll && c.color) ? c.color : '#0f172a';
       $('ics-color-hex').value = (!isAll && c.color) ? c.color : '';
       $('ics-bg').value = (!isAll && c.bg) ? c.bg : '#ffffff';
@@ -297,7 +312,11 @@
         applyDynamicCss(); savePrefs();
       }
       $('ics-color')?.addEventListener('input', e => setColColor(e.target.value));
+      $('ics-color-hex')?.addEventListener('input', e => { const v = e.target.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(v)) setColColor(v); });
       $('ics-color-hex')?.addEventListener('change', e => setColColor(e.target.value.trim()));
+      box.querySelectorAll('[data-ics-sw]').forEach(sw => sw.addEventListener('click', () => setColColor(sw.getAttribute('data-ics-sw'))));
+      $('ics-thousands')?.addEventListener('change', e => { P.thousandsSep = e.target.value !== '0'; triggerRender(); });
+      $('ics-decimals')?.addEventListener('change', e => { P.decimals = e.target.value; triggerRender(); });
       $('ics-bg')?.addEventListener('input', e => {
         if (activeTarget === '__all') P.order.forEach(k => { colCfg(k).bg = e.target.value; });
         else colCfg(activeTarget).bg = e.target.value;

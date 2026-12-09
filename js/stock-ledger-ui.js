@@ -3,14 +3,36 @@
   const API = 'api/stock_ledger.php';
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  const num = (v, d = 2) => (+v || 0).toLocaleString('en-US', { maximumFractionDigits: d });
+  const num = (v, d = 2) => window.IBR_STUDIO && typeof window.IBR_STUDIO.formatNum === 'function' ? window.IBR_STUDIO.formatNum(v, d) : (+v || 0).toLocaleString('en-US', { maximumFractionDigits: d });
   const cls = v => (+v > 0.0001 ? 'pos' : (+v < -0.0001 ? 'neg' : 'mut'));
   const typeName = {
+    opening: 'رصيد افتتاحي',
     purchase: 'شراء مباشر', grn: 'إذن استلام', pur_return: 'مرتجع مشتريات', adjustment: 'تسوية جردية',
     sale: 'بيع مباشر', gdn: 'إذن تسليم', sale_return: 'مرتجع مبيعات',
     pending_in: 'قيد الاستلام', reserved: 'محجوز للعميل',
     transfer_in: 'تحويل وارد', transfer_out: 'تحويل صادر'
   };
+  function uslDocUrl(mvType, invNo, permNo, itemName) {
+    const rawInv = String(invNo || '').trim(), rawPerm = String(permNo || '').trim();
+    const hasInv = rawInv && rawInv !== '—', hasPerm = rawPerm && rawPerm !== '—';
+    if (mvType === 'opening') return itemName ? `items.php?search=${encodeURIComponent(String(itemName).trim())}` : 'items.php';
+    if (!hasInv && !hasPerm) return '';
+    const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm), encPerm = encodeURIComponent(hasPerm ? rawPerm : rawInv);
+    const up = (hasInv ? rawInv : rawPerm).toUpperCase();
+    if (mvType === 'grn') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'purchase' || mvType === 'pending_in') return `purchase.php?inv=${encInv}`;
+    if (mvType === 'pur_return') return `purchase-return.php?search=${encInv}`;
+    if (mvType === 'gdn') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'sale' || mvType === 'reserved') return `direct-sales.php?inv=${encInv}`;
+    if (mvType === 'sale_return') return `sales-return.php?search=${encInv}`;
+    if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${encInv}`;
+    if (mvType === 'adjustment') return `stock-adjustment.php?search=${encInv}`;
+    if (up.startsWith('GRN') || up.startsWith('Z')) return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
+    if (up.startsWith('P')) return `purchase.php?inv=${encInv}`;
+    if (up.startsWith('DLV') || up.startsWith('GDN')) return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (up.startsWith('S') || up.startsWith('INV')) return `direct-sales.php?inv=${encInv}`;
+    return '';
+  }
 
   let WH = {}, ITEMS = [], ITEM_MAP = {}, CATS = [], USD_RATE = window.SYSTEM_USD_RATE || 12000;
   let CURRENCY = 'SDG', REPORT = 'bal';
@@ -255,7 +277,9 @@
     $('usl-table').innerHTML = `<thead><tr><th>التاريخ</th><th>النوع</th><th>رقم المستند / الإذن</th><th>الفاتورة الأم</th><th>الصنف</th><th>الفئة</th><th>المخزن</th><th>الكمية (مستند)</th><th>بالأساسية</th><th>بوحدة العرض</th><th>القيمة</th><th>الطرف</th><th>تفاصيل</th></tr></thead><tbody>` +
       mvs.map(m => {
         const c = convQty(m.item_id, m.qty_base, null);
-        return `<tr><td>${esc(m.mv_date || '—')}</td><td>${esc(typeName[m.mv_type] || m.mv_type)}</td><td><b>${esc(m.doc_no)}</b></td><td class="mut">${esc(m.parent_no || '—')}</td><td class="t rc" data-item="${esc(m.item_id)}" data-wh="${esc(m.warehouse_id)}" data-mode="all"><b>${esc(m.item_name)}</b></td><td><span class="usl-cat-pill">${esc(m.category)}</span></td><td>${esc(m.warehouse_name)}</td><td class="${cls(m.qty)}">${num(m.qty)} ${esc(m.unit || '')}</td><td class="${cls(m.qty_base)}">${num(m.qty_base)} ${esc(m.base_unit || '')}</td><td class="${cls(m.qty_base)}">${num(c.val)} ${esc(c.unit)}</td><td class="inf">${money(m.calc_value)}</td><td class="t mut">${esc(m.party || '—')}</td><td class="t mut">${esc(m.notes || '')}</td></tr>`;
+        const invN = m.parent_no || m.doc_no || '—', prmN = m.parent_no ? (m.doc_no || '—') : (m.mv_type === 'grn' || m.mv_type === 'gdn' ? (m.doc_no || '—') : '—');
+        const du = uslDocUrl(m.mv_type, invN, prmN, m.item_name);
+        return `<tr${du ? ` data-doc-url="${esc(du)}" data-doc-lbl="${esc((typeName[m.mv_type] || m.mv_type) + ' ' + (prmN !== '—' ? prmN : invN))}" data-item-id="${esc(m.item_id || '')}" style="cursor:context-menu"` : ''}><td>${esc(m.mv_date || '—')}</td><td>${esc(typeName[m.mv_type] || m.mv_type)}</td><td><b>${du ? `<a href="${esc(du)}" target="_blank" style="color:inherit">${esc(m.doc_no)}</a>` : esc(m.doc_no)}</b></td><td class="mut">${esc(m.parent_no || '—')}</td><td class="t rc" data-item="${esc(m.item_id)}" data-wh="${esc(m.warehouse_id)}" data-mode="all"><b>${esc(m.item_name)}</b></td><td><span class="usl-cat-pill">${esc(m.category)}</span></td><td>${esc(m.warehouse_name)}</td><td class="${cls(m.qty)}">${num(m.qty)} ${esc(m.unit || '')}</td><td class="${cls(m.qty_base)}">${num(m.qty_base)} ${esc(m.base_unit || '')}</td><td class="${cls(m.qty_base)}">${num(c.val)} ${esc(c.unit)}</td><td class="inf">${money(m.calc_value)}</td><td class="t mut">${esc(m.party || '—')}</td><td class="t mut">${esc(m.notes || '')}</td></tr>`;
       }).join('') + '</tbody>';
   }
 
@@ -488,7 +512,9 @@
         const rk = `${m.item_id}|${m.warehouse_id}`;
         const c = convQty(m.item_id, m.qty_base, rk);
         const rc = convQty(m.item_id, m.running_base, rk);
-        return `<tr><td>${esc(m.mv_date || '—')}</td><td><b>${esc(typeName[m.mv_type] || m.mv_type)}</b></td><td><b>${esc(m.doc_no)}</b></td><td class="mut">${esc(m.parent_no || '—')}</td><td class="t">${esc(m.item_name)}</td><td>${esc(m.warehouse_name)}</td><td class="${cls(m.qty)}">${num(m.qty)} ${esc(m.unit || '')}</td><td class="${cls(m.qty_base)}">${num(m.qty_base)} ${esc(m.base_unit || '')}</td><td class="${cls(m.qty_base)}"><b>${num(c.val)} ${esc(c.unit)}</b></td><td class="${cls(m.running_base)}"><b>${num(rc.val)}</b></td><td class="inf">${money(m.calc_value)}</td><td class="t mut">${esc(m.party || '—')}</td><td class="t mut">${esc(m.notes || '')}</td></tr>`;
+        const invN = m.parent_no || m.doc_no || '—', prmN = m.parent_no ? (m.doc_no || '—') : (m.mv_type === 'grn' || m.mv_type === 'gdn' ? (m.doc_no || '—') : '—');
+        const du = uslDocUrl(m.mv_type, invN, prmN, m.item_name);
+        return `<tr${du ? ` data-doc-url="${esc(du)}" data-doc-lbl="${esc((typeName[m.mv_type] || m.mv_type) + ' ' + (prmN !== '—' ? prmN : invN))}" data-item-id="${esc(m.item_id || '')}" style="cursor:context-menu"` : ''}><td>${esc(m.mv_date || '—')}</td><td><b>${esc(typeName[m.mv_type] || m.mv_type)}</b></td><td><b>${du ? `<a href="${esc(du)}" target="_blank" style="color:inherit">${esc(m.doc_no)}</a>` : esc(m.doc_no)}</b></td><td class="mut">${esc(m.parent_no || '—')}</td><td class="t">${esc(m.item_name)}</td><td>${esc(m.warehouse_name)}</td><td class="${cls(m.qty)}">${num(m.qty)} ${esc(m.unit || '')}</td><td class="${cls(m.qty_base)}">${num(m.qty_base)} ${esc(m.base_unit || '')}</td><td class="${cls(m.qty_base)}"><b>${num(c.val)} ${esc(c.unit)}</b></td><td class="${cls(m.running_base)}"><b>${num(rc.val)}</b></td><td class="inf">${money(m.calc_value)}</td><td class="t mut">${esc(m.party || '—')}</td><td class="t mut">${esc(m.notes || '')}</td></tr>`;
       }).join('') + '</tbody>'
       : '<tr><td class="mut" style="padding:24px">لا توجد حركات مسجلة لهذا التصنيف ضمن الفلاتر الحالية.</td></tr>';
     if (autoSpeak && $('usl-m-speak')) speakArabic(dr.guide_text, $('usl-m-speak'));
@@ -674,14 +700,15 @@
       sumIn += inQ; sumOut += outQ;
       const runQ = (+m.running_base || 0) / uFactor;
       const invNo = m.parent_no ? m.parent_no : m.doc_no;
-      const permNo = m.parent_no ? m.doc_no : '—';
+      const permNo = m.parent_no ? m.doc_no : (m.mv_type === 'grn' || m.mv_type === 'gdn' ? m.doc_no : '—');
+      const du = uslDocUrl(m.mv_type, invNo, permNo, dr.item_name || m.item_name);
       const verb = inQ > 0 ? `تم استلام / إضافة ${num(inQ)} ${uName}` : `تم خصم / حجز ${num(outQ)} ${uName}`;
-      return `<tr>
+      return `<tr${du ? ` data-doc-url="${esc(du)}" data-doc-lbl="${esc((typeName[m.mv_type] || m.mv_type) + ' ' + (permNo !== '—' ? permNo : invNo))}" data-item-id="${esc(m.item_id || IREG_STATE.item || '')}" style="cursor:context-menu" title="كليك يمين للانتقال إلى أصل السند"` : ''}>
         <td>${idx + 1}</td>
         <td><b>${esc(m.mv_date || '—')}</b></td>
         <td><span class="usl-pbadge ${badgeOf(m.mv_type)}">${esc(typeName[m.mv_type] || m.mv_type)}</span></td>
         <td><b>${esc(invNo)}</b></td>
-        <td><b>${esc(permNo)}</b></td>
+        <td><b>${du && permNo !== '—' ? `<a href="${esc(du)}" target="_blank" style="color:inherit">${esc(permNo)}</a>` : esc(permNo)}</b></td>
         <td>${esc(m.warehouse_name)}</td>
         <td class="t">${esc(verb)}${m.notes ? ' — <span style="color:#475569">' + esc(m.notes) + '</span>' : ''}</td>
         <td class="aud" style="color:#047857"><b>${inQ > 0 ? '+' + num(inQ) : '—'}</b></td>
@@ -771,6 +798,32 @@
 
   const ctxBg = $('usl-ctx-bg'), ctx = $('usl-ctx');
   document.addEventListener('contextmenu', e => {
+    const docTr = e.target.closest('tr[data-doc-url]');
+    if (docTr && !e.target.closest('td.rc')) {
+      const du = docTr.getAttribute('data-doc-url');
+      if (du) {
+        e.preventDefault(); e.stopPropagation();
+        let dBg = $('usl-doc-ctx-bg');
+        if (!dBg) {
+          dBg = document.createElement('div');
+          dBg.id = 'usl-doc-ctx-bg';
+          dBg.className = 'usl-ctx-bg';
+          dBg.innerHTML = `<div class="usl-ctx"><div class="usl-ctx-hdr"><span id="usl-doc-ctx-hdr">📌 خيارات السند</span><button type="button" class="usl-btn" id="usl-doc-ctx-close" style="height:28px;padding:0 8px;font-size:.74rem">✖</button></div><div id="usl-doc-ctx-body"></div></div>`;
+          document.body.appendChild(dBg);
+          $('usl-doc-ctx-close').addEventListener('click', () => dBg.classList.remove('open'));
+          dBg.addEventListener('click', ev => { if (ev.target === dBg) dBg.classList.remove('open'); });
+        }
+        const dlbl = docTr.getAttribute('data-doc-lbl') || 'السند الأصلي';
+        const itId = docTr.getAttribute('data-item-id') || '';
+        $('usl-doc-ctx-hdr').textContent = `📌 ${dlbl}`;
+        $('usl-doc-ctx-body').innerHTML =
+          `<a class="act" href="${esc(du)}" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box;background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;border-color:#2dd4bf;font-weight:900">📄 الذهاب إلى أصل السند: ${esc(dlbl)}</a>` +
+          (itId ? `<a class="act" href="item-register-report.php?item=${encodeURIComponent(itId)}" target="_blank" rel="noopener" style="text-decoration:none;box-sizing:border-box">📑 فتح سجل الأصناف لهذا الصنف</a>` : '');
+        $('usl-doc-ctx-body').querySelectorAll('a.act').forEach(a => a.addEventListener('click', () => dBg.classList.remove('open')));
+        dBg.classList.add('open');
+        return;
+      }
+    }
     const cell = e.target.closest('td.rc, tr.rc');
     if (!cell || !cell.closest('#usl-print-area')) return;
     e.preventDefault(); e.stopPropagation();
