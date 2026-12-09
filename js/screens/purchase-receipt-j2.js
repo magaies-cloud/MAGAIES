@@ -638,16 +638,18 @@
                 });
 
                 const seenGroups = new Set();
-                let totalMaxPending = 0;
-                let totalReceivingNow = 0;
+                let totalMaxPendingBase = 0;
+                let totalReceivingNowBase = 0;
                 (receiptLines || []).forEach(l => {
-                    totalReceivingNow += parseFloat(l.receiveQty) || 0;
+                    const lf = parseFloat(l.factor || l.customFactor) || 1;
+                    totalReceivingNowBase += (parseFloat(l.receiveQty) || 0) * lf;
                     if (!seenGroups.has(l.lineGroup)) {
                         seenGroups.add(l.lineGroup);
-                        totalMaxPending += parseFloat(l.maxPending) || 0;
+                        const mpBase = l._maxPendingBaseQty !== undefined ? parseFloat(l._maxPendingBaseQty) : ((parseFloat(l.maxPending) || 0) * lf);
+                        totalMaxPendingBase += mpBase || 0;
                     }
                 });
-                const isFullyReceivedNow = (totalReceivingNow >= totalMaxPending - 0.001);
+                const isFullyReceivedNow = (totalReceivingNowBase >= totalMaxPendingBase - 0.01);
                 const activeInvId = currentInvoiceId;
 
                 // Call original saveReceiptNote
@@ -664,6 +666,16 @@
                         p.driverInfo = driverInfo;
                         p.inspectorName = inspector;
                         p.isFullyReceived = isFullyReceivedNow;
+                        const wObj = (typeof warehousesDb !== 'undefined' && Array.isArray(warehousesDb)) ? warehousesDb.find(w => String(w.id) === String(p.warehouse || p.warehouseId)) : null;
+                        if (wObj && wObj.name) p.warehouseName = wObj.name;
+                        if (Array.isArray(p.items) && typeof warehousesDb !== 'undefined' && Array.isArray(warehousesDb)) {
+                            p.items.forEach(itL => {
+                                if (itL && itL.warehouseId && itL.warehouseId !== 'PENDING_RECEIPT' && !itL.warehouseName) {
+                                    const iw = warehousesDb.find(w => String(w.id) === String(itL.warehouseId));
+                                    if (iw && iw.name) itL.warehouseName = iw.name;
+                                }
+                            });
+                        }
                         if (window._currentGrnPhotoDataUrl) {
                             p.inspectionPhoto = window._currentGrnPhotoDataUrl;
                         }
@@ -755,7 +767,7 @@
                     } else {
                         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
                         const tId = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
-                        const grnTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                        const grnTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
                         const grnHdrs = { 'Content-Type': 'application/json' };
                         if (grnTok) { grnHdrs['Authorization'] = 'Bearer ' + grnTok; grnHdrs['X-Auth-Token'] = grnTok; }
                         fetch('api/mirror_sync.php?action=save_purchase_receipt', {
@@ -5004,9 +5016,12 @@
                         if (!item || !item.payload) return { ok: true, item };
                         const nano = window.packGrnNanoPacket(item.payload);
                         try {
+                            const flTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                            const flHdrs = { 'Content-Type': 'application/json' };
+                            if (flTok) { flHdrs['Authorization'] = 'Bearer ' + flTok; flHdrs['X-Auth-Token'] = flTok; }
                             const res = await fetch('api/mirror_sync.php?action=save_purchase_receipt', {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: flHdrs,
                                 body: JSON.stringify(nano),
                                 keepalive: true
                             }).then(r => r.json());

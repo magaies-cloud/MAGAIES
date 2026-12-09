@@ -22,6 +22,14 @@ try {
 
     $usdRate = sl_get_usd_rate($pdo, $tenant);
     $whNames = []; foreach (sl_load($pdo, 'warehouses', $tenant) as $w) $whNames[(string)$w['id']] = $w['name'] ?? $w['id'];
+    try {
+        $stWhMv = $pdo->prepare("SELECT DISTINCT warehouse_id FROM stock_movements WHERE tenant_id = ? AND warehouse_id <> '' AND warehouse_id <> 'UNKNOWN'");
+        $stWhMv->execute([$tenant]);
+        foreach ($stWhMv->fetchAll(PDO::FETCH_COLUMN) as $mWhId) {
+            $mWhId = (string)$mWhId;
+            if (!isset($whNames[$mWhId])) $whNames[$mWhId] = $mWhId;
+        }
+    } catch (Throwable $eW) {}
     $whNames['PENDING_RECEIPT'] = 'قيد الاستلام';
     $res = ['success' => true, 'tenant' => $tenant, 'usd_rate' => $usdRate, 'ledger' => $fresh, 'warehouses' => $whNames];
 

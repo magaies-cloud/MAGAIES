@@ -1625,37 +1625,61 @@ function executeSlSalesDelivery() {
         const origQty = parseFloat(item._origLineQty || meta.qty) || 0;
         const prevDel = parseFloat(item.deliveredQty || 0) || 0;
         const maxRem = item._splitGroup ? (parseFloat(item._groupTotalRem || origQty) || origQty) : Math.max(0, +(origQty - prevDel).toFixed(4));
+        const maxRemBase = +(maxRem * meta.factor).toFixed(4);
         let deliverNow = maxRem;
+        let exactBaseQty = null;
 
-        if (priInputs[idx]) {
+        const baseInp = document.querySelector(`.sl-qty-base-input[data-item-idx="${idx}"]`);
+        const isBaseMode = document.getElementById(`sl-ubox-base-${idx}`)?.classList.contains('is-active-unit-mode') || slDeductionLevel === 'base';
+        if (isBaseMode && baseInp && baseInp.value.trim() !== '') {
+            const parsedB = parseFloat(baseInp.value);
+            if (!isNaN(parsedB)) {
+                exactBaseQty = Math.min(maxRemBase, Math.max(0, parsedB));
+                deliverNow = meta.factor > 0 ? +(exactBaseQty / meta.factor).toFixed(6) : exactBaseQty;
+            }
+        } else if (priInputs[idx]) {
             const parsed = parseFloat(priInputs[idx].value);
             if (!isNaN(parsed)) deliverNow = Math.min(maxRem, Math.max(0, parsed));
+            if (deliverNow <= 0 && baseInp && baseInp.value.trim() !== '') {
+                const parsedB = parseFloat(baseInp.value);
+                if (!isNaN(parsedB) && parsedB > 0) {
+                    exactBaseQty = Math.min(maxRemBase, parsedB);
+                    deliverNow = meta.factor > 0 ? +(exactBaseQty / meta.factor).toFixed(6) : exactBaseQty;
+                }
+            }
         }
+        const computedBase = exactBaseQty !== null ? +exactBaseQty.toFixed(4) : +(deliverNow * meta.factor).toFixed(4);
 
         const rowWhId = whSelects[idx]?.value || item.warehouseId || masterWhId;
         const rowWhObj = whs.find(w => String(w.id) === String(rowWhId)) || whs[0];
         const k = String(meta.itemId || meta.name || idx);
         delivSumByKey[k] = (delivSumByKey[k] || 0) + deliverNow;
 
-        if (deliverNow > 0) {
+        if (computedBase > 0) {
             const cleanRow = { ...item };
             delete cleanRow._isSplitChild; delete cleanRow._parentIdx; delete cleanRow._tempExecQty; delete cleanRow._splitGroup; delete cleanRow._groupTotalRem;
-            const lineFactor = parseFloat(meta.factor) || 1;
+            const useBaseUnit = isBaseMode && meta.baseUnit && meta.factor > 1;
+            const delUnit = useBaseUnit ? meta.baseUnit : meta.unit;
+            const delQty = useBaseUnit ? computedBase : deliverNow;
+            const delFactor = useBaseUnit ? 1 : (parseFloat(meta.factor) || 1);
+            const delPrice = (useBaseUnit && meta.factor > 0) ? +(meta.price / meta.factor).toFixed(4) : meta.price;
             deliveredItemsPayload.push({
                 ...cleanRow,
+                itemId: meta.itemId,
                 name: meta.name,
                 itemName: meta.name,
-                unit: meta.unit,
-                unitName: meta.unit,
-                selectedUnit: meta.unit,
-                qty: deliverNow,
-                quantity: deliverNow,
+                unit: delUnit,
+                unitName: delUnit,
+                selectedUnit: delUnit,
+                qty: delQty,
+                quantity: delQty,
                 orderedQty: origQty,
-                factor: lineFactor,
-                customFactor: lineFactor,
+                factor: delFactor,
+                customFactor: delFactor,
                 baseUnit: meta.baseUnit,
-                customBaseQty: +(deliverNow * lineFactor).toFixed(4),
-                baseQty: +(deliverNow * lineFactor).toFixed(4),
+                customBaseQty: computedBase,
+                baseQty: computedBase,
+                price: delPrice,
                 stockBasis: 'base',
                 warehouseId: rowWhObj.id,
                 warehouseName: rowWhObj.name,
@@ -1843,17 +1867,20 @@ function executeSlSalesDelivery() {
     invalidateSlStoreCache();
 
     try {
+        const slTokD = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+        const slHdrsD = { 'Content-Type': 'application/json' };
+        if (slTokD) { slHdrsD['Authorization'] = 'Bearer ' + slTokD; slHdrsD['X-Auth-Token'] = slTokD; }
         createdGdnRecords.forEach(gdnRecord => {
             fetch('api/mirror_sync.php?action=save_delivery_note', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: slHdrsD,
                 keepalive: true,
                 body: JSON.stringify({ ...gdnRecord, updatedInvoiceItems: inv.items })
             }).catch(() => {});
         });
         fetch('api/mirror_sync.php?action=save_sales_invoice', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: slHdrsD,
             keepalive: true,
             body: JSON.stringify(Object.assign({}, inv, { isEdit: true }))
         }).catch(() => {});
@@ -1903,14 +1930,31 @@ function executeSlPurchaseReceipt() {
     (slCurrentDoc.items || []).forEach((row, idx) => {
         const meta = resolveSlItemMeta(row);
         const maxRem = parseFloat(row.remainingQty ?? meta.qty) || 0;
+        const maxRemBase = +(maxRem * meta.factor).toFixed(4);
         let receiveNow = maxRem;
+        let exactBaseQty = null;
 
-        if (priInputs[idx]) {
+        const baseInp = document.querySelector(`.sl-qty-base-input[data-item-idx="${idx}"]`);
+        const isBaseMode = document.getElementById(`sl-ubox-base-${idx}`)?.classList.contains('is-active-unit-mode');
+        if (isBaseMode && baseInp && baseInp.value.trim() !== '') {
+            const parsedB = parseFloat(baseInp.value);
+            if (!isNaN(parsedB)) {
+                exactBaseQty = Math.min(maxRemBase, Math.max(0, parsedB));
+                receiveNow = meta.factor > 0 ? +(exactBaseQty / meta.factor).toFixed(6) : exactBaseQty;
+            }
+        } else if (priInputs[idx]) {
             const parsed = parseFloat(priInputs[idx].value);
             if (!isNaN(parsed)) receiveNow = Math.min(maxRem, Math.max(0, parsed));
+            if (receiveNow <= 0 && baseInp && baseInp.value.trim() !== '') {
+                const parsedB = parseFloat(baseInp.value);
+                if (!isNaN(parsedB) && parsedB > 0) {
+                    exactBaseQty = Math.min(maxRemBase, parsedB);
+                    receiveNow = meta.factor > 0 ? +(exactBaseQty / meta.factor).toFixed(6) : exactBaseQty;
+                }
+            }
         }
-
-        if (receiveNow < maxRem - 0.0001) {
+        const computedBase = exactBaseQty !== null ? +exactBaseQty.toFixed(4) : +(receiveNow * meta.factor).toFixed(4);
+        if (computedBase < maxRemBase - 0.001) {
             isPartialReceipt = true;
         }
 
@@ -1918,19 +1962,24 @@ function executeSlPurchaseReceipt() {
         if (!rowWhId || rowWhId === 'PENDING_RECEIPT') rowWhId = masterWhId;
         const rowWhObj = whs.find(w => String(w.id) === String(rowWhId)) || whs[0];
 
-        if (receiveNow > 0) {
+        if (computedBase > 0) {
+            const recUnit = (isBaseMode && meta.baseUnit && meta.factor > 1) ? meta.baseUnit : meta.unit;
+            const recQty = (isBaseMode && meta.baseUnit && meta.factor > 1) ? computedBase : receiveNow;
+            const recFactor = (isBaseMode && meta.baseUnit && meta.factor > 1) ? 1 : meta.factor;
+            const recPrice = (isBaseMode && meta.baseUnit && meta.factor > 1 && meta.factor > 0) ? +(meta.price / meta.factor).toFixed(4) : meta.price;
             grnItems.push({
                 itemId: meta.itemId,
                 name: meta.name,
                 itemName: meta.name,
-                unitId: meta.unit,
-                unit: meta.unit,
-                quantity: receiveNow,
-                qty: receiveNow,
-                customFactor: meta.factor,
-                factor: meta.factor,
-                customBaseQty: +(receiveNow * meta.factor).toFixed(2),
-                price: meta.price,
+                unitId: recUnit,
+                unit: recUnit,
+                unitName: recUnit,
+                quantity: recQty,
+                qty: recQty,
+                customFactor: recFactor,
+                factor: recFactor,
+                customBaseQty: computedBase,
+                price: recPrice,
                 total: +(receiveNow * meta.price).toFixed(2),
                 warehouseId: rowWhObj.id,
                 warehouseName: rowWhObj.name
@@ -2040,30 +2089,39 @@ function executeSlPurchaseReceipt() {
         : { id: 1, name: 'مدير النظام' };
 
     const normKeyP = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const lineBaseQ = (l) => {
+        const cbq = parseFloat(l.customBaseQty);
+        if (!isNaN(cbq) && cbq > 0) return cbq;
+        const q = parseFloat(l.quantity ?? l.qty ?? 0) || 0;
+        const f = parseFloat(l.customFactor || l.factor || l.unitFactor || 1) || 1;
+        return q * f;
+    };
     const prevRecById = {}, prevRecByNm = {};
     allPurchases.filter(p => p && !p.deleted && !p.isDeleted && p.isGRN && String(p.originalInvoiceId || p.parentInvoiceNo) === invNo).forEach(g => {
         (g.items || g.lines || []).forEach(l => {
-            const q = parseFloat(l.quantity ?? l.qty ?? 0) || 0;
-            if (q <= 0 || String(l.warehouseId || '') === 'PENDING_RECEIPT') return;
+            const rawQ = parseFloat(l.quantity ?? l.qty ?? 0) || 0;
+            if (rawQ <= 0 || String(l.warehouseId || '') === 'PENDING_RECEIPT') return;
+            const qb = lineBaseQ(l);
             const ik = String(l.itemId || l.id || '').trim();
             const nk = normKeyP(l.name || l.itemName || '');
-            if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + q;
-            if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + q;
+            if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + qb;
+            if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + qb;
         });
     });
     grnItems.forEach(l => {
-        const q = parseFloat(l.quantity || 0) || 0;
+        const qb = lineBaseQ(l);
         const ik = String(l.itemId || '').trim();
         const nk = normKeyP(l.name || l.itemName || '');
-        if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + q;
-        if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + q;
+        if (ik) prevRecById[ik] = (prevRecById[ik] || 0) + qb;
+        if (nk) prevRecByNm[nk] = (prevRecByNm[nk] || 0) + qb;
     });
     isPartialReceipt = (origInv.items || origInv.lines || []).some(origLine => {
         const ik = String(origLine.itemId || origLine.id || '').trim();
         const nk = normKeyP(origLine.name || origLine.itemName || '');
-        const orderedQ = parseFloat(origLine.quantity ?? origLine.qty ?? 0) || 0;
-        const gotQ = Math.max(ik ? (prevRecById[ik] || 0) : 0, nk ? (prevRecByNm[nk] || 0) : 0);
-        return gotQ < (orderedQ - 0.0001);
+        const oMeta = resolveSlItemMeta(origLine);
+        const orderedB = (parseFloat(origLine.quantity ?? origLine.qty ?? 0) || 0) * (oMeta.factor || 1);
+        const gotB = Math.max(ik ? (prevRecById[ik] || 0) : 0, nk ? (prevRecByNm[nk] || 0) : 0);
+        return gotB < (orderedB - 0.01);
     });
 
     const itemsByWh = new Map();
@@ -2090,6 +2148,7 @@ function executeSlPurchaseReceipt() {
             id: subGrnId,
             rootSplitNo: rootPurBase,
             isSplitPart: isPurSplitOp,
+            isFullyReceived: !isPartialReceipt,
             isGRN: true,
             originalInvoiceId: invNo,
             parentInvoiceNo: invNo,
@@ -2160,7 +2219,7 @@ function executeSlPurchaseReceipt() {
             if (window.ElsajanaAccountingBrain && typeof window.ElsajanaAccountingBrain.syncLogisticsReceiptAtomically === 'function') {
                 window.ElsajanaAccountingBrain.syncLogisticsReceiptAtomically(grnRecord, origInv, grnRecord.items);
             } else {
-                const slTok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                const slTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
                 const slHdrs = { 'Content-Type': 'application/json' };
                 if (slTok) { slHdrs['Authorization'] = 'Bearer ' + slTok; slHdrs['X-Auth-Token'] = slTok; }
                 fetch('api/mirror_sync.php?action=save_purchase_receipt', {
@@ -2702,8 +2761,11 @@ function undoSlTransaction(skipConfirm = false) {
         localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(delNotes));
         invalidateSlStoreCache();
         try {
+            const vTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const vHdrs = { 'Content-Type': 'application/json' };
+            if (vTok) { vHdrs['Authorization'] = 'Bearer ' + vTok; vHdrs['X-Auth-Token'] = vTok; }
             fetch('api/mirror_sync.php?action=save_delivery_note', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+                method: 'POST', headers: vHdrs, keepalive: true,
                 body: JSON.stringify({ id: invGdnsToVoid[0]?.id || invGdnsToVoid[0]?.deliveryNo || 'VOID', deliveryNo: invGdnsToVoid[0]?.deliveryNo || invGdnsToVoid[0]?.id || 'VOID', invoiceNo: invNo, voided: true, voidAllForInvoice: true, updatedInvoiceItems: inv.items })
             }).catch(() => {});
         } catch (_) {}

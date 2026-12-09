@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v9_units_grn_transfers_parity');
+define('SL_SCHEMA_VER', 'v11_unified_lifecycle_units_splits');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -201,7 +201,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         return str_replace(['أ', 'إ', 'آ', 'ة', 'ى', 'الطن'], ['ا', 'ا', 'ا', 'ه', 'ي', 'طن'], $s);
     };
     $factor = function ($l) use ($itemOf, $unitOf, $normU) {
-        $f = (float)($l['customFactor'] ?? $l['factor'] ?? $l['unitFactor'] ?? $l['equiv'] ?? 0); if ($f > 0) return $f;
+        $f = (float)($l['customFactor'] ?? $l['factor'] ?? $l['unitFactor'] ?? $l['conversionFactor'] ?? $l['equiv'] ?? 0); if ($f > 0) return $f;
         $it = $itemOf($l); $un = $normU($unitOf($l));
         if ($it && $un !== '') {
             $uList = array_merge(
@@ -324,7 +324,8 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         foreach (array_keys($grnsMap) as $gIdxHit) $consumedGrnIdx[$gIdxHit] = true;
         $grns = array_values($grnsMap);
         $recSt = strtolower(trim((string)($p['receiptStatus'] ?? '')));
-        $isDocPendingRec = in_array($recSt, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true);
+        $isDocPendingRec = in_array($recSt, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true)
+            || (!empty($p['isSplit']) && empty($p['isReceived']) && $recSt !== 'received');
         if (!$grns) {
             foreach (($p['items'] ?? $p['lines'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
@@ -355,6 +356,10 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 $finalWh = $lWh !== '' ? $lWh : $gWh;
                 $lq = $q($l);
                 if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? $l['qtyReceived'] ?? 0);
+                if ($lq <= 0 && isset($l['customBaseQty']) && (float)$l['customBaseQty'] > 0) {
+                    $fTmp = $factor($l);
+                    $lq = (float)$l['customBaseQty'] / ($fTmp > 0 ? $fTmp : 1.0);
+                }
                 if ($finalWh === '' || $finalWh === 'PENDING_RECEIPT' || $lq <= 0) continue;
                 $fb = $parentPrices[$key($l)] ?? null;
                 $push('actual', 'grn', $gDocNo, $no, $date($g), $l, $lq, $finalWh, 1, $party, $gc, $gr, 'استلام من فاتورة ' . $no, $fb);
@@ -392,15 +397,20 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
             $finalWh = $lWh !== '' ? $lWh : $gWh;
             $lq = $q($l);
             if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? $l['qtyReceived'] ?? 0);
+            if ($lq <= 0 && isset($l['customBaseQty']) && (float)$l['customBaseQty'] > 0) {
+                $fTmp = $factor($l);
+                $lq = (float)$l['customBaseQty'] / ($fTmp > 0 ? $fTmp : 1.0);
+            }
             if ($finalWh === '' || $finalWh === 'PENDING_RECEIPT' || $lq <= 0) continue;
             $push('actual', 'grn', $gDocNo, $gParent, $date($g), $l, $lq, $finalWh, 1, $gParty, $gc, $gr, 'استلام مخزني ' . ($gParent ? ('من فاتورة ' . $gParent) : 'مباشر'));
         }
     }
 
     // Sales, delivery notes (GDN), and sales returns
-    $gdnBy = [];
+    $gdnBy = []; $allGdns = []; $consumedGdnIdx = [];
     foreach ($gdns as $gi => $g) {
         if (sl_doc_excluded($g)) continue;
+        $allGdns[$gi] = $g;
         $refs = array_unique(array_filter(array_map(fn($v) => trim((string)$v), [
             $g['invoiceNo'] ?? '', $g['relatedInvoice'] ?? '', $g['invoiceId'] ?? '', $g['originalInvoiceId'] ?? ''
         ]), fn($v) => $v !== ''));
@@ -433,15 +443,23 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         $parentPrices = [];
         foreach (($s['items'] ?? []) as $sl) { $sk = $key($sl); $pr = (float)($sl['price'] ?? $sl['unitPrice'] ?? 0); if (!isset($parentPrices[$sk]) && $pr > 0) $parentPrices[$sk] = $pr; }
         $sInvNo = trim((string)($s['invoiceNo'] ?? '')); $sId = trim((string)($s['id'] ?? ''));
-        $notes = array_values(($sInvNo !== '' ? ($gdnBy[$sInvNo] ?? []) : []) + ($sId !== '' ? ($gdnBy[$sId] ?? []) : []));
+        $notesMap = ($sInvNo !== '' ? ($gdnBy[$sInvNo] ?? []) : []) + ($sId !== '' ? ($gdnBy[$sId] ?? []) : []);
+        foreach (array_keys($notesMap) as $dIdxHit) $consumedGdnIdx[$dIdxHit] = true;
+        $notes = array_values($notesMap);
         if ($notes) {
             $delB = [];
             foreach ($notes as $g) {
-                foreach (($g['items'] ?? []) as $l) {
-                    if ($q($l) <= 0) continue;
+                foreach (($g['items'] ?? $g['lines'] ?? []) as $l) {
+                    $dq = $q($l);
+                    if ($dq <= 0) $dq = (float)($l['deliveredQty'] ?? 0);
+                    if ($dq <= 0 && isset($l['customBaseQty']) && (float)$l['customBaseQty'] > 0) {
+                        $fTmpD = $factor($l);
+                        $dq = (float)$l['customBaseQty'] / ($fTmpD > 0 ? $fTmpD : 1.0);
+                    }
+                    if ($dq <= 0) continue;
                     $fb = $parentPrices[$key($l)] ?? null;
-                    $push('actual', 'gdn', (string)($g['id'] ?? $g['deliveryNo'] ?? ''), $no, $date($g), $l, $q($l), $l['warehouseId'] ?? $g['warehouseId'] ?? $invWh, -1, $party, $cur, $rate, 'تسليم لفاتورة ' . $no, $fb);
-                    $delB[$key($l)] = ($delB[$key($l)] ?? 0) + $base($l, $q($l));
+                    $push('actual', 'gdn', (string)($g['id'] ?? $g['deliveryNo'] ?? ''), $no, $date($g), $l, $dq, $l['warehouseId'] ?? $l['warehouse'] ?? $g['warehouseId'] ?? $g['warehouse'] ?? $invWh, -1, $party, $cur, $rate, 'تسليم لفاتورة ' . $no, $fb);
+                    $delB[$key($l)] = ($delB[$key($l)] ?? 0) + $base($l, $dq);
                 }
             }
             foreach (($s['items'] ?? []) as $l) {
@@ -457,7 +475,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         }
         $st = strtolower(trim((string)($s['deliveryStatus'] ?? $s['status'] ?? '')));
         $isPendingSplit = in_array($st, ['pending_delivery', 'pending', 'split_pending', 'awaiting_delivery', 'undelivered'], true)
-            || (!empty($s['isSplit']) && empty($s['isDelivered']) && $st === '');
+            || (!empty($s['isSplit']) && empty($s['isDelivered']) && in_array($st, ['', 'split'], true));
         $isPartialDel = in_array($st, ['partial', 'partial_delivery', 'partially_delivered'], true);
         foreach (($s['items'] ?? []) as $l) {
             $wh = $salesWh($s, $l); $o = $q($l);
@@ -472,6 +490,25 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 continue;
             }
             $push('actual', 'sale', $no, null, $date($s), $l, $o, $wh, -1, $party, $cur, $rate, 'بيع مباشر وتسليم فوري');
+        }
+    }
+    // Emit any standalone / unmatched GDNs so no completed sales delivery ever disappears from stock reports
+    foreach ($allGdns as $gi => $g) {
+        if (!empty($consumedGdnIdx[$gi])) continue;
+        [$gc, $gr] = $docCur($g);
+        $gParty = (string)($g['customerName'] ?? $g['customer'] ?? 'تسليم مخزني');
+        $gDocNo = (string)($g['deliveryNo'] ?? $g['id'] ?? 'DLV');
+        $gParent = trim((string)($g['invoiceNo'] ?? $g['relatedInvoice'] ?? $g['invoiceId'] ?? '')) ?: null;
+        foreach (($g['items'] ?? $g['lines'] ?? []) as $l) {
+            $dq = $q($l);
+            if ($dq <= 0) $dq = (float)($l['deliveredQty'] ?? 0);
+            if ($dq <= 0 && isset($l['customBaseQty']) && (float)$l['customBaseQty'] > 0) {
+                $fTmpD = $factor($l);
+                $dq = (float)$l['customBaseQty'] / ($fTmpD > 0 ? $fTmpD : 1.0);
+            }
+            if ($dq <= 0) continue;
+            $dWh = $l['warehouseId'] ?? $l['warehouse'] ?? $g['warehouseId'] ?? $g['warehouse'] ?? $defaultWhId;
+            $push('actual', 'gdn', $gDocNo, $gParent, $date($g), $l, $dq, $dWh, -1, $gParty, $gc, $gr, 'تسليم مبيعات ' . ($gParent ? ('لفاتورة ' . $gParent) : 'مباشر'));
         }
     }
     // Dedicated reserved_sales table (active reservations not yet converted/cancelled)

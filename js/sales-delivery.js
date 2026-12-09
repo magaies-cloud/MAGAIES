@@ -1717,9 +1717,12 @@ function executeDelivery() {
     localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(deliveryNotes));
 
     try {
+        const sdTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+        const sdHdrs = { 'Content-Type': 'application/json' };
+        if (sdTok) { sdHdrs['Authorization'] = 'Bearer ' + sdTok; sdHdrs['X-Auth-Token'] = sdTok; }
         fetch('api/mirror_sync.php?action=save_delivery_note', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: sdHdrs,
             body: JSON.stringify({ ...gdnRecord, updatedInvoiceItems: inv.items })
         }).catch(() => {});
     } catch (eOff) {}

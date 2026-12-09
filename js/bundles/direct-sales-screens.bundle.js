@@ -3965,9 +3965,12 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
 
             // 4. Sync with MariaDB via api/mirror_sync.php?action=save_delivery_note
             try {
+                const dsTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                const dsHdrs = { 'Content-Type': 'application/json' };
+                if (dsTok) { dsHdrs['Authorization'] = 'Bearer ' + dsTok; dsHdrs['X-Auth-Token'] = dsTok; }
                 fetch('api/mirror_sync.php?action=save_delivery_note', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: dsHdrs,
                     body: JSON.stringify({
                         ...gdnRecord,
                         updatedInvoiceItems: inv.items

@@ -718,6 +718,196 @@ function recordImmutableAccountingAudit($pdo, $tenantId, $docType, $actionType, 
     } catch (Throwable $eAudit) {}
 }
 
+/** Unified multi-unit factor & base-quantity resolver across ALL sales, purchases, splits, receipts, deliveries, returns & transfers. */
+function msResolveItemFactorAndBase(array $line, ?array $itemObj = null): array {
+    $qty = (float)($line['receivedQty'] ?? $line['receiveQty'] ?? $line['qtyReceived'] ?? $line['deliveredQty'] ?? $line['qty'] ?? $line['quantity'] ?? 0);
+    $factor = (float)($line['customFactor'] ?? $line['factor'] ?? $line['unitFactor'] ?? $line['conversionFactor'] ?? $line['equiv'] ?? 0);
+    $rawUnit = trim((string)($line['selectedUnit'] ?? $line['unitName'] ?? $line['unit'] ?? ''));
+    if (($factor <= 0 || abs($factor - 1.0) < 0.0001) && is_array($itemObj) && $rawUnit !== '') {
+        $normU = static fn(string $s): string => str_replace(['أ', 'إ', 'آ', 'ة', 'ى', 'الطن'], ['ا', 'ا', 'ا', 'ه', 'ي', 'طن'], mb_strtolower(trim($s), 'UTF-8'));
+        $uKey = $normU($rawUnit);
+        $baseKey = $normU((string)($itemObj['baseUnit'] ?? $itemObj['unit'] ?? ''));
+        if ($baseKey !== '' && $uKey === $baseKey) {
+            $factor = 1.0;
+        } else {
+            $uList = array_merge(
+                is_array($itemObj['unitsArray'] ?? null) ? $itemObj['unitsArray'] : [],
+                is_array($itemObj['units'] ?? null) ? $itemObj['units'] : [],
+                is_array($itemObj['unitConversions'] ?? null) ? $itemObj['unitConversions'] : []
+            );
+            foreach ($uList as $u) {
+                if (!is_array($u)) continue;
+                $cKey = $normU((string)($u['name'] ?? $u['unitName'] ?? $u['unit'] ?? ''));
+                $uf = (float)($u['factor'] ?? $u['equiv'] ?? $u['conversionFactor'] ?? $u['ratio'] ?? 0);
+                if ($cKey !== '' && $cKey === $uKey && $uf > 0) { $factor = $uf; break; }
+            }
+        }
+    }
+    if ($factor <= 0) $factor = 1.0;
+    $rawCbq = isset($line['customBaseQty']) && is_numeric($line['customBaseQty']) ? (float)$line['customBaseQty'] : 0.0;
+    $baseQty = ($rawCbq > 0 && $qty >= 0) ? round($rawCbq, 4) : round(abs($qty) * $factor, 4);
+    return [$factor, $baseQty, $qty];
+}
+
+/** Preventive Automation: force instant stock_ledger rebuild on next read so reports never show stale balances. */
+function __msTouchStockLedger(PDO $pdo, int $tenantId): void {
+    try {
+        $pdo->prepare("UPDATE stock_ledger_meta SET src_sig = '' WHERE tenant_id = ?")->execute([$tenantId]);
+    } catch (Throwable $e) {}
+}
+
+/** Preventive Governance: validate GRN/GDN quantities in base units against parent invoice & warehouse stock, and return server-authoritative completion status. */
+function __msPreventiveLogisticsGate(PDO $pdo, int $tenantId, string $mode, string $parentNo, string $curDocNo, array $newDoc, array $whMap): array {
+    $normKey = static fn(string $s): string => mb_strtolower(trim($s), 'UTF-8');
+    $itemsByKey = [];
+    try {
+        $stItAll = $pdo->prepare("SELECT frontend_id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+        $stItAll->execute([$tenantId]);
+        foreach ($stItAll->fetchAll(PDO::FETCH_ASSOC) as $rI) {
+            $oI = json_decode((string)$rI['data'], true); if (!is_array($oI)) continue;
+            $k1 = trim((string)($oI['id'] ?? $rI['frontend_id'] ?? ''));
+            $k2 = $normKey((string)($oI['name'] ?? ''));
+            if ($k1 !== '') $itemsByKey[$k1] = $oI;
+            if ($k2 !== '') $itemsByKey['nm:' . $k2] = $oI;
+        }
+    } catch (Throwable $eI) {}
+    $findItem = static function(array $ln) use ($itemsByKey, $normKey): array {
+        $id = trim((string)($ln['itemId'] ?? $ln['id'] ?? ''));
+        $nm = $normKey((string)($ln['name'] ?? $ln['itemName'] ?? ''));
+        $obj = ($id !== '' && isset($itemsByKey[$id])) ? $itemsByKey[$id] : (($nm !== '' && isset($itemsByKey['nm:' . $nm])) ? $itemsByKey['nm:' . $nm] : null);
+        $key = $obj ? trim((string)($obj['id'] ?? $id ?: $nm)) : ($id !== '' ? $id : $nm);
+        $label = $obj ? trim((string)($obj['name'] ?? $id)) : trim((string)($ln['name'] ?? $ln['itemName'] ?? $id));
+        return [$key, $label, $obj];
+    };
+    $newReqByKey = []; $newByWhItem = [];
+    $defWh = trim((string)($newDoc['targetWarehouseId'] ?? $newDoc['warehouseId'] ?? $newDoc['warehouse'] ?? ''));
+    foreach (($newDoc['items'] ?? []) as $ln) {
+        if (!is_array($ln)) continue;
+        $rawWh = trim((string)($ln['targetWarehouseId'] ?? $ln['warehouseId'] ?? $ln['warehouse'] ?? ''));
+        if ($mode === 'grn' && ($rawWh === 'PENDING_RECEIPT' || strpos($rawWh, 'قيد الاستلام') !== false)) continue;
+        $rawQ = (float)($ln['receivedQty'] ?? $ln['receiveQty'] ?? $ln['qtyReceived'] ?? $ln['deliveredQty'] ?? $ln['qty'] ?? $ln['quantity'] ?? 0);
+        if ($rawQ < 0) continue;
+        [$k, $lbl, $obj] = $findItem($ln);
+        if ($k === '') continue;
+        [, $bQty] = msResolveItemFactorAndBase($ln, $obj);
+        if ($bQty <= 0) continue;
+        if (!isset($newReqByKey[$k])) $newReqByKey[$k] = ['base' => 0.0, 'label' => $lbl, 'obj' => $obj];
+        $newReqByKey[$k]['base'] += $bQty;
+        $wId = $whMap[$rawWh ?: $defWh] ?? ($rawWh ?: $defWh ?: 'wh-001');
+        $wk = $k . '@@' . $wId;
+        if (!isset($newByWhItem[$wk])) $newByWhItem[$wk] = ['base' => 0.0, 'label' => $lbl, 'wh' => $wId, 'obj' => $obj];
+        $newByWhItem[$wk]['base'] += $bQty;
+    }
+
+    // Rule 1: Preventive Zero-Negative-Stock Gate on Outbound Delivery (GDN)
+    if ($mode === 'gdn' && empty($newDoc['allowNegativeStock'])) {
+        $allowNegGlobal = false;
+        try {
+            $stNs = $pdo->prepare("SELECT setting_value FROM global_settings WHERE tenant_id = ? AND setting_key IN ('allowNegativeStock','allow_negative_stock') LIMIT 1");
+            $stNs->execute([$tenantId]);
+            $vNs = strtolower(trim((string)($stNs->fetchColumn() ?: '')));
+            if (in_array($vNs, ['1', 'true', 'yes'], true)) $allowNegGlobal = true;
+        } catch (Throwable $eNs) {}
+        if (!$allowNegGlobal) {
+            // Credit back old delivery quantities if editing an existing GDN
+            $editCreditByWhItem = [];
+            if ($curDocNo !== '') {
+                try {
+                    $stOldD = $pdo->prepare("SELECT data FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+                    $stOldD->execute([$tenantId, $curDocNo]);
+                    if ($oDj = $stOldD->fetchColumn()) {
+                        $oDo = json_decode((string)$oDj, true);
+                        $oDefW = trim((string)($oDo['warehouseId'] ?? $oDo['warehouse'] ?? ''));
+                        foreach (($oDo['items'] ?? []) as $ol) {
+                            if (!is_array($ol)) continue;
+                            [$ok, , $oObj] = $findItem($ol); if ($ok === '') continue;
+                            [, $obq] = msResolveItemFactorAndBase($ol, $oObj);
+                            $ow = trim((string)($ol['warehouseId'] ?? $ol['warehouse'] ?? $oDefW));
+                            $owId = $whMap[$ow] ?? ($ow ?: 'wh-001');
+                            $editCreditByWhItem[$ok . '@@' . $owId] = ($editCreditByWhItem[$ok . '@@' . $owId] ?? 0.0) + $obq;
+                        }
+                    }
+                } catch (Throwable $eOd) {}
+            }
+            foreach ($newByWhItem as $wk => $req) {
+                $obj = $req['obj']; if (!is_array($obj)) continue;
+                $wId = $req['wh'];
+                $avail = (isset($obj['stock']) && is_array($obj['stock']) && array_keys($obj['stock']) !== range(0, count($obj['stock']) - 1))
+                    ? (float)($obj['stock'][$wId] ?? 0) : (float)($obj['currentStock'] ?? $obj['quantity'] ?? $obj['stock'] ?? 0);
+                $avail += (float)($editCreditByWhItem[$wk] ?? 0.0);
+                if (($avail - $req['base']) < -0.01) {
+                    return ['ok' => false, 'code' => 409, 'kind' => 'negative_stock_blocked', 'error' => "مرفوض (حوكمة وقائية — منع الرصيد السالب): رصيد ({$req['label']}) المتاح في المخزن ({$avail}) أقل من الكمية المطلوبة للتسليم ({$req['base']}) بالوحدة الأساسية!"];
+                }
+            }
+        }
+    }
+
+    // Rule 2: Preventive Over-Receipt / Over-Delivery Gate + Authoritative Completion Computation
+    $isFullyDone = null;
+    if ($parentNo !== '') {
+        $parentTbl = ($mode === 'grn') ? 'purchase_invoices' : 'sales_invoices';
+        try {
+            $extraWhere = ($mode === 'grn') ? "AND (JSON_EXTRACT(data, '$.isGRN') IS NULL OR JSON_EXTRACT(data, '$.isGRN') = false)" : "";
+            $stPar = $pdo->prepare("SELECT data FROM `$parentTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?) $extraWhere LIMIT 1");
+            $stPar->execute([$tenantId, $parentNo, $parentNo]);
+            if ($pJson = $stPar->fetchColumn()) {
+                $pObj = json_decode((string)$pJson, true) ?: [];
+                $ordByKey = [];
+                foreach (($pObj['items'] ?? $pObj['lines'] ?? []) as $pl) {
+                    if (!is_array($pl)) continue;
+                    [$pk, $plbl, $pIt] = $findItem($pl); if ($pk === '') continue;
+                    [, $obq] = msResolveItemFactorAndBase($pl, $pIt);
+                    if (!isset($ordByKey[$pk])) $ordByKey[$pk] = ['base' => 0.0, 'label' => $plbl];
+                    $ordByKey[$pk]['base'] += $obq;
+                }
+                if ($ordByKey) {
+                    $prevByKey = [];
+                    if ($mode === 'grn') {
+                        $stPrev = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
+                        $stPrev->execute([$tenantId, $parentNo, $parentNo]);
+                    } else {
+                        $stPrev = $pdo->prepare("SELECT frontend_id AS invoice_no, data FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)");
+                        $stPrev->execute([$tenantId, $parentNo, $parentNo]);
+                    }
+                    foreach ($stPrev->fetchAll(PDO::FETCH_ASSOC) as $prRow) {
+                        $prNo = trim((string)($prRow['invoice_no'] ?? ''));
+                        if ($curDocNo !== '' && $prNo === $curDocNo) continue;
+                        $prD = json_decode((string)$prRow['data'], true); if (!is_array($prD)) continue;
+                        foreach (($prD['items'] ?? $prD['lines'] ?? []) as $pl2) {
+                            if (!is_array($pl2)) continue;
+                            $rw2 = trim((string)($pl2['warehouseId'] ?? ''));
+                            if ($mode === 'grn' && $rw2 === 'PENDING_RECEIPT') continue;
+                            $rq2 = (float)($pl2['receivedQty'] ?? $pl2['receiveQty'] ?? $pl2['qtyReceived'] ?? $pl2['deliveredQty'] ?? $pl2['qty'] ?? $pl2['quantity'] ?? 0);
+                            if ($rq2 < 0) continue;
+                            [$pk2, , $pIt2] = $findItem($pl2); if ($pk2 === '') continue;
+                            [, $pbq] = msResolveItemFactorAndBase($pl2, $pIt2);
+                            $prevByKey[$pk2] = ($prevByKey[$pk2] ?? 0.0) + $pbq;
+                        }
+                    }
+                    $allowOver = ($mode === 'grn') ? !empty($newDoc['overReceiptAuthorized']) : !empty($newDoc['overDeliveryAuthorized']);
+                    if (!$allowOver) {
+                        foreach ($newReqByKey as $rk => $rqInfo) {
+                            if (!isset($ordByKey[$rk])) continue;
+                            $totBase = round(($prevByKey[$rk] ?? 0.0) + $rqInfo['base'], 4);
+                            $ordBase = round($ordByKey[$rk]['base'], 4);
+                            if ($totBase > ($ordBase + 0.05)) {
+                                $opLbl = ($mode === 'grn') ? 'الاستلام' : 'التسليم';
+                                return ['ok' => false, 'code' => 409, 'kind' => 'over_quantity_blocked', 'error' => "مرفوض (حوكمة وقائية — منع تجاوز {$opLbl}): إجمالي {$opLbl} للصنف ({$rqInfo['label']}) يبلغ ({$totBase}) ويتجاوز كمية الفاتورة الأصلية ({$ordBase}) بالوحدة الأساسية!"];
+                            }
+                        }
+                    }
+                    $isFullyDone = true;
+                    foreach ($ordByKey as $okKey => $ordInfo) {
+                        $doneBase = ($prevByKey[$okKey] ?? 0.0) + ($newReqByKey[$okKey]['base'] ?? 0.0);
+                        if ($doneBase < ($ordInfo['base'] - 0.05)) { $isFullyDone = false; break; }
+                    }
+                }
+            }
+        } catch (Throwable $ePar) {}
+    }
+    return ['ok' => true, 'is_fully_done' => $isFullyDone];
+}
+
 function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = null) {
     try {
         // 0. توثيق رقابي محاسبي غير قابل للمسح (Immutable Audit Trail) لكل عملية إنشاء أو تعديل أو حذف مالي
@@ -955,7 +1145,17 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 return $whNameToId[$w] ?? $w;
             };
             $invDeliveryStatus = strtolower(trim((string)($data['deliveryStatus'] ?? '')));
-            $skipSalesActual = $isSales && (empty($data['isDelivered']) && !in_array($invDeliveryStatus, ['delivered', 'delivered_pending_admin', 'admin_closed'], true));
+            $hasExistingGdn = false;
+            if ($isSales && !empty($data['invoiceNo'])) {
+                try {
+                    $stChkD = $pdo->prepare("SELECT id FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?) LIMIT 1");
+                    $stChkD->execute([$tenantId, (string)$data['invoiceNo'], (string)$data['invoiceNo']]);
+                    $hasExistingGdn = (bool)$stChkD->fetchColumn();
+                } catch (Throwable $eCd) {}
+            }
+            $skipSalesActual = $isSales && ($hasExistingGdn || (empty($data['isDelivered']) && !in_array($invDeliveryStatus, ['delivered', 'delivered_pending_admin', 'admin_closed'], true)));
+            $invRecStatus = strtolower(trim((string)($data['receiptStatus'] ?? '')));
+            $isPurPendingRec = !$isSales && (in_array($invRecStatus, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true) || (!empty($data['isSplit']) && empty($data['isReceived']) && $invRecStatus !== 'received'));
             $defaultWhId = $resolveWhId($data['warehouseId'] ?? ($data['deliveredWarehouse'] ?? ($data['warehouse'] ?? ($data['warehouseName'] ?? ''))));
             $lines = (isset($data['items']) && is_array($data['items'])) ? $data['items'] : [];
             foreach ($lines as $line) {
@@ -963,10 +1163,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 $itName = trim((string)($line['name'] ?? ($line['itemName'] ?? '')));
                 $itId = trim((string)($line['itemId'] ?? ($line['id'] ?? '')));
                 $qty = (float)($line['qty'] ?? ($line['quantity'] ?? 0));
-                $factor = (float)($line['customFactor'] ?? ($line['factor'] ?? ($line['unitFactor'] ?? 1)));
-                if ($factor <= 0) $factor = 1.0;
-                $baseQtyAbs = (isset($line['customBaseQty']) && is_numeric($line['customBaseQty']) && (float)$line['customBaseQty'] > 0) ? (float)$line['customBaseQty'] : ($qty * $factor);
-                $lineWhId = $resolveWhId($line['warehouseId'] ?? ($line['warehouse'] ?? $defaultWhId));
+                $lineWhId = $isPurPendingRec ? 'PENDING_RECEIPT' : $resolveWhId($line['warehouseId'] ?? ($line['warehouse'] ?? $defaultWhId));
                 $linePrice = (float)($line['price'] ?? 0);
 
                 if ($qty <= 0 || ($itName === '' && $itId === '')) continue;
@@ -976,6 +1173,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 $rowIt = $stmtIt->fetch(PDO::FETCH_ASSOC);
                 if ($rowIt) {
                     $itData = json_decode($rowIt['data'], true) ?: [];
+                    [$factor, $baseQtyAbs] = msResolveItemFactorAndBase($line, $itData);
                     $baseQtyDelta = ($isSales ? -1.0 : 1.0) * $baseQtyAbs;
                     $shouldPostStock = !$skipSalesActual && ($lineWhId !== '');
                     if ($shouldPostStock) {
@@ -1102,18 +1300,18 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 if (!is_array($gl)) continue;
                 $itName = trim((string)($gl['name'] ?? $gl['itemName'] ?? ''));
                 $itId = trim((string)($gl['itemId'] ?? $gl['id'] ?? ''));
-                $qty = (float)($gl['receivedQty'] ?? $gl['receiveQty'] ?? $gl['qtyReceived'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
-                $factor = (float)($gl['customFactor'] ?? $gl['factor'] ?? $gl['unitFactor'] ?? 1);
-                if ($factor <= 0) $factor = 1.0;
-                $baseQty = round($qty * $factor, 4);
                 $lnWhRaw = trim((string)($gl['targetWarehouseId'] ?? $gl['warehouseId'] ?? $gl['warehouse'] ?? $gl['warehouseName'] ?? ''));
-                if ($lnWhRaw === '' || $lnWhRaw === 'PENDING_RECEIPT' || strpos($lnWhRaw, 'قيد الاستلام') !== false) $lnWhRaw = $defWhId;
+                if ($lnWhRaw === 'PENDING_RECEIPT' || strpos($lnWhRaw, 'قيد الاستلام') !== false) continue;
+                if ($lnWhRaw === '') $lnWhRaw = $defWhId;
                 $lnWhId = $whMap[$lnWhRaw] ?? $lnWhRaw;
-                if ($baseQty <= 0 || $lnWhId === '' || $lnWhId === 'PENDING_RECEIPT' || ($itName === '' && $itId === '')) continue;
+                $rawQtyChk = (float)($gl['receivedQty'] ?? $gl['receiveQty'] ?? $gl['qtyReceived'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
+                if ($rawQtyChk < 0 || $lnWhId === '' || $lnWhId === 'PENDING_RECEIPT' || ($itName === '' && $itId === '')) continue;
                 $stIt = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
                 $stIt->execute([$tenantId, $itId ?: $itName, $itId ?: $itName, $itName]);
                 if ($rIt = $stIt->fetch(PDO::FETCH_ASSOC)) {
                     $itD = json_decode((string)$rIt['data'], true) ?: [];
+                    [, $baseQty] = msResolveItemFactorAndBase($gl, $itD);
+                    if ($baseQty <= 0) continue;
                     if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
                     $itD['stock'][$lnWhId] = round((float)($itD['stock'][$lnWhId] ?? 0) + $baseQty, 4);
                     $pendingBefore = (float)($itD['stock']['PENDING_RECEIPT'] ?? 0);
@@ -1394,10 +1592,11 @@ function normalizeInvoiceRecord(array $d, string $docKind = 'sales', string $fal
     $items = (isset($d['items']) && is_array($d['items'])) ? $d['items'] : [];
     $firstItem = (!empty($items[0]) && is_array($items[0])) ? $items[0] : [];
 
-    $warehouse = trim((string)($d['warehouse'] ?? ($d['warehouseName'] ?? ($firstItem['warehouse'] ?? ($firstItem['warehouseName'] ?? 'المخزن الرئيسي')))));
+    $rawWhId = trim((string)($d['warehouseId'] ?? ($firstItem['warehouseId'] ?? '')));
+    $warehouse = ($rawWhId === 'PENDING_RECEIPT') ? 'PENDING_RECEIPT' : trim((string)($d['warehouse'] ?? ($d['warehouseName'] ?? ($firstItem['warehouse'] ?? ($firstItem['warehouseName'] ?? 'المخزن الرئيسي')))));
     if ($warehouse === '') $warehouse = 'المخزن الرئيسي';
     $d['warehouse'] = $warehouse;
-    $d['warehouseName'] = $warehouse;
+    $d['warehouseName'] = ($warehouse === 'PENDING_RECEIPT') ? 'قيد الاستلام' : $warehouse;
     $d['costCenter'] = $d['costCenter'] ?? ($d['costCenterName'] ?? 'المركز الرئيسي');
 
     $generalNotes = trim((string)($d['notes'] ?? ($d['note'] ?? ($d['generalNote'] ?? ($firstItem['notes'] ?? ($firstItem['note'] ?? ''))))));
@@ -1442,6 +1641,13 @@ function normalizeInvoiceRecord(array $d, string $docKind = 'sales', string $fal
         $it['unitName'] = $itUnit;
         $it['qty'] = $itQty;
         $it['quantity'] = $itQty;
+        $itFactor = (float)($it['customFactor'] ?? ($it['factor'] ?? ($it['unitFactor'] ?? ($it['conversionFactor'] ?? 1))));
+        if ($itFactor <= 0) $itFactor = 1.0;
+        $it['factor'] = $itFactor;
+        $it['customFactor'] = $itFactor;
+        if (!isset($it['customBaseQty']) || !is_numeric($it['customBaseQty']) || (float)$it['customBaseQty'] <= 0) {
+            $it['customBaseQty'] = round($itQty * $itFactor, 4);
+        }
         $it['price'] = $itPrice;
         $it['grossTotal'] = $itGross;
         $it['subtotal'] = $itGross;
@@ -2298,6 +2504,7 @@ try {
                 } catch (Throwable $e) {}
             }
 
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedSeq = getSalesSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2341,7 +2548,8 @@ try {
             $data['id'] = $invNo;
             $data['isSplit'] = true;
             $data['saleType'] = 'split';
-            $data['status'] = 'split';
+            $data['status'] = $data['status'] ?? 'split';
+            $data['deliveryStatus'] = $data['deliveryStatus'] ?? (!empty($data['isDelivered']) ? 'delivered' : 'pending_delivery');
             $data['date'] = $data['date'] ?? date('Y-m-d');
             $data['updatedAt'] = date('Y-m-d H:i:s');
             $data = normalizeInvoiceRecord($data, 'sales', $invNo);
@@ -2376,6 +2584,7 @@ try {
                 $stmtIns->execute([$tenantId, $invNo, $jsonRecord]);
             }
 
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedSeq = getSalesSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2548,6 +2757,7 @@ try {
                 } catch (Throwable $e) {}
                 if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
             }
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2591,7 +2801,8 @@ try {
             $data['id'] = $purNo;
             $data['isSplit'] = true;
             $data['purchaseType'] = 'split';
-            $data['status'] = 'split';
+            $data['status'] = $data['status'] ?? 'split';
+            $data['receiptStatus'] = $data['receiptStatus'] ?? (!empty($data['isReceived']) ? 'received' : 'pending_receipt');
             $data['date'] = $data['date'] ?? date('Y-m-d');
             $data['updatedAt'] = date('Y-m-d H:i:s');
             $data = normalizeInvoiceRecord($data, 'purchase', $purNo);
@@ -2627,6 +2838,7 @@ try {
             }
 
             if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'purchase', (string)$purNo);
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2676,8 +2888,58 @@ try {
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
             $relatedInvNo = trim($data['invoiceNo'] ?? ($data['relatedInvoice'] ?? ''));
 
+            $whMapDel = [];
+            try {
+                $stWD = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stWD->execute([$tenantId]);
+                foreach ($stWD->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) { $whMapDel[trim((string)($wd['name'] ?? ''))] = (string)$wd['id']; $whMapDel[(string)$wd['id']] = (string)$wd['id']; }
+                }
+                foreach (($data['items'] ?? []) as $diW) {
+                    if (!is_array($diW)) continue;
+                    $dwId = trim((string)($diW['warehouseId'] ?? '')); $dwNm = trim((string)($diW['warehouseName'] ?? ''));
+                    if ($dwId !== '' && $dwNm !== '' && !isset($whMapDel[$dwId])) {
+                        $wJ = json_encode(['id' => $dwId, 'name' => $dwNm, 'status' => 'active', 'deleted' => 0], JSON_UNESCAPED_UNICODE);
+                        $pdo->prepare("INSERT INTO warehouses (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $wJ]);
+                        $whMapDel[$dwId] = $dwId; $whMapDel[$dwNm] = $dwId;
+                    }
+                }
+            } catch (Throwable $eWD) {}
+            $applyGdnItemsStock = function(array $gdnItems, float $sign, string $defWh) use ($pdo, $tenantId, $whMapDel) {
+                foreach ($gdnItems as $dLn) {
+                    if (!is_array($dLn)) continue;
+                    $dItId = trim((string)($dLn['itemId'] ?? $dLn['id'] ?? ''));
+                    $dItNm = trim((string)($dLn['name'] ?? $dLn['itemName'] ?? ''));
+                    $rawWh = trim((string)($dLn['warehouseId'] ?? $dLn['warehouse'] ?? $defWh ?: 'wh-001'));
+                    $dWhId = $whMapDel[$rawWh] ?? $rawWh;
+                    if ($dItId === '' && $dItNm === '') continue;
+                    try {
+                        $stDI = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1 FOR UPDATE");
+                        $stDI->execute([$tenantId, $dItId ?: $dItNm, $dItId ?: $dItNm, $dItNm ?: $dItId]);
+                        if ($rDI = $stDI->fetch(PDO::FETCH_ASSOC)) {
+                            $itD = json_decode((string)$rDI['data'], true) ?: [];
+                            [, $dQty] = msResolveItemFactorAndBase($dLn, $itD);
+                            if ($dQty <= 0) continue;
+                            if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
+                            $itD['stock'][$dWhId] = round((float)($itD['stock'][$dWhId] ?? 0) + ($sign * $dQty), 4);
+                            $totS = 0.0; foreach ($itD['stock'] as $ks => $vs) { if ($ks !== 'PENDING_RECEIPT' && is_numeric($vs)) $totS += (float)$vs; }
+                            $itD['currentStock'] = round($totS, 4); $itD['quantity'] = $itD['currentStock'];
+                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rDI['id']]);
+                        }
+                    } catch (Throwable $eDI) {}
+                }
+            };
             try {
                 if ($isVoided) {
+                    $stPrevD = !empty($data['voidAllForInvoice']) && $relatedInvNo !== ''
+                        ? $pdo->prepare("SELECT data FROM delivery_notes WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)")
+                        : $pdo->prepare("SELECT data FROM delivery_notes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveryNo')) = ?)");
+                    $stPrevD->execute(!empty($data['voidAllForInvoice']) && $relatedInvNo !== '' ? [$tenantId, $relatedInvNo, $relatedInvNo] : [$tenantId, $delNo, $delNo]);
+                    foreach ($stPrevD->fetchAll(PDO::FETCH_COLUMN) as $prevDj) {
+                        $prevDo = json_decode((string)$prevDj, true);
+                        if (is_array($prevDo) && !empty($prevDo['items'])) $applyGdnItemsStock($prevDo['items'], 1.0, (string)($prevDo['warehouseId'] ?? 'wh-001'));
+                    }
                     if (!empty($data['voidAllForInvoice']) && $relatedInvNo !== '') {
                         $pdo->prepare("DELETE FROM delivery_notes WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)")->execute([$tenantId, $relatedInvNo, $relatedInvNo]);
                     } elseif ($delNo !== '') {
@@ -2688,33 +2950,33 @@ try {
                     $stmtFind->execute([$tenantId, $delNo]);
                     $existDelRow = $stmtFind->fetch(PDO::FETCH_ASSOC) ?: null;
                     $existingDelId = $existDelRow ? $existDelRow['id'] : false;
+                    $gdnGov = __msPreventiveLogisticsGate($pdo, (int)$tenantId, 'gdn', $relatedInvNo, $existingDelId ? $delNo : '', $data, $whMapDel);
+                    if (empty($gdnGov['ok'])) {
+                        if ($pdo->inTransaction()) $pdo->rollBack();
+                        http_response_code((int)($gdnGov['code'] ?? 409));
+                        echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $gdnGov['kind'] ?? 'governance_blocked', 'error' => $gdnGov['error']], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if ($gdnGov['is_fully_done'] !== null) {
+                        $data['isPartialDelivery'] = !$gdnGov['is_fully_done'];
+                        $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+                    }
                     if ($existingDelId) {
-                        __msGovGate($pdo, (int)$tenantId, 'delivery_notes', json_decode((string)$existDelRow['data'], true) ?: null, $data, (string)$delNo);
+                        $oldDelData = json_decode((string)$existDelRow['data'], true) ?: null;
+                        __msGovGate($pdo, (int)$tenantId, 'delivery_notes', $oldDelData, $data, (string)$delNo);
+                        if (is_array($oldDelData) && !empty($oldDelData['items'])) $applyGdnItemsStock($oldDelData['items'], 1.0, (string)($oldDelData['warehouseId'] ?? 'wh-001'));
+                        $applyGdnItemsStock($data['items'] ?? [], -1.0, (string)($data['warehouseId'] ?? 'wh-001'));
                         $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
                     } else {
                         $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
-                        foreach (($data['items'] ?? []) as $dLn) {
-                            $dQty = (float)($dLn['customBaseQty'] ?? $dLn['qty'] ?? $dLn['quantity'] ?? 0);
-                            $dItId = trim((string)($dLn['itemId'] ?? $dLn['id'] ?? ''));
-                            $dItNm = trim((string)($dLn['name'] ?? $dLn['itemName'] ?? ''));
-                            $dWhId = trim((string)($dLn['warehouseId'] ?? $data['warehouseId'] ?? 'wh-001'));
-                            if ($dQty <= 0 || ($dItId === '' && $dItNm === '')) continue;
-                            try {
-                                $stDI = $pdo->prepare("SELECT id, data FROM items WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.name')) = ?) LIMIT 1");
-                                $stDI->execute([$tenantId, $dItId ?: $dItNm, $dItNm ?: $dItId]);
-                                if ($rDI = $stDI->fetch(PDO::FETCH_ASSOC)) {
-                                    $itD = json_decode((string)$rDI['data'], true) ?: [];
-                                    if (!isset($itD['stock']) || !is_array($itD['stock'])) $itD['stock'] = [];
-                                    $itD['stock'][$dWhId] = round((float)($itD['stock'][$dWhId] ?? 0) - $dQty, 4);
-                                    $totS = 0.0; foreach ($itD['stock'] as $ks => $vs) { if ($ks !== 'PENDING_RECEIPT' && is_numeric($vs)) $totS += (float)$vs; }
-                                    $itD['currentStock'] = round($totS, 4); $itD['quantity'] = $itD['currentStock'];
-                                    $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rDI['id']]);
-                                }
-                            } catch (Throwable $eDI) {}
-                        }
+                        $applyGdnItemsStock($data['items'] ?? [], -1.0, (string)($data['warehouseId'] ?? 'wh-001'));
                     }
                 }
-            } catch (Throwable $e) {}
+            } catch (Throwable $e) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => 'فشل حفظ إذن تسليم المبيعات في قاعدة البيانات: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             // Update associated sales invoice if provided
             if (!empty($relatedInvNo)) {
@@ -2750,6 +3012,7 @@ try {
             }
 
             if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'delivery', (string)$delNo);
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedDelSeq = getDeliverySequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
@@ -2803,6 +3066,28 @@ try {
 
             $relatedPurNo = trim($data['originalInvoiceId'] ?? ($data['invoiceNo'] ?? ''));
 
+            // Auto-ensure referenced GRN warehouse exists in MySQL `warehouses` so reports always list it
+            try {
+                $whPairs = [];
+                $gWId = trim((string)($data['warehouseId'] ?? $data['warehouse'] ?? ''));
+                $gWNm = trim((string)($data['warehouseName'] ?? ''));
+                if ($gWId !== '' && $gWId !== 'PENDING_RECEIPT' && $gWNm !== '') $whPairs[$gWId] = $gWNm;
+                foreach (($data['items'] ?? []) as $giW) {
+                    if (!is_array($giW)) continue;
+                    $iwId = trim((string)($giW['warehouseId'] ?? $giW['warehouse'] ?? ''));
+                    $iwNm = trim((string)($giW['warehouseName'] ?? ''));
+                    if ($iwId !== '' && $iwId !== 'PENDING_RECEIPT' && $iwNm !== '') $whPairs[$iwId] = $iwNm;
+                }
+                foreach ($whPairs as $wId => $wNm) {
+                    $stWE = $pdo->prepare("SELECT id FROM warehouses WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data,'$.id')) = ?) LIMIT 1");
+                    $stWE->execute([$tenantId, $wId, $wId]);
+                    if (!$stWE->fetchColumn()) {
+                        $wJson = json_encode(['id' => $wId, 'name' => $wNm, 'status' => 'active', 'deleted' => 0], JSON_UNESCAPED_UNICODE);
+                        $pdo->prepare("INSERT INTO warehouses (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $wJson]);
+                    }
+                }
+            } catch (Throwable $eWhEnsure) {}
+
             try {
                 $stmtChkGrn = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no = ? LIMIT 1");
                 $stmtChkGrn->execute([$tenantId, $recNo]);
@@ -2810,6 +3095,16 @@ try {
                 $existGrnRowId = $existGrnRow ? $existGrnRow['id'] : false;
                 $oldGrnData = ($existGrnRow && !empty($existGrnRow['data'])) ? (json_decode((string)$existGrnRow['data'], true) ?: null) : null;
 
+                $grnGov = __msPreventiveLogisticsGate($pdo, (int)$tenantId, 'grn', $relatedPurNo, $existGrnRowId ? $recNo : '', $data, []);
+                if (empty($grnGov['ok'])) {
+                    if ($pdo->inTransaction()) $pdo->rollBack();
+                    http_response_code((int)($grnGov['code'] ?? 409));
+                    echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => $grnGov['kind'] ?? 'over_quantity_blocked', 'error' => $grnGov['error']], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($grnGov['is_fully_done'] !== null) {
+                    $data['isFullyReceived'] = (bool)$grnGov['is_fully_done'];
+                }
                 if ($existGrnRowId) __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldGrnData, $data, (string)$recNo);
                 applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $data, $oldGrnData);
                 $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -2818,10 +3113,14 @@ try {
                     $stmtUpGrn = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                     $stmtUpGrn->execute([$jsonRecord, $existGrnRowId]);
                 } else {
-                    $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, frontend_id, data, created_at, updated_at) VALUES (?, ?, ?, ?, NOW(), NOW())");
-                    $stmtIns->execute([$tenantId, $recNo, $recNo, $jsonRecord]);
+                    $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
+                    $stmtIns->execute([$tenantId, $recNo, $jsonRecord]);
                 }
-            } catch (Throwable $e) {}
+            } catch (Throwable $e) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'error' => 'فشل حفظ إذن الاستلام في قاعدة البيانات: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
 
             // Update parent purchase invoice if provided (preserving receiptNos history)
             if (!empty($relatedPurNo)) {
@@ -2845,6 +3144,7 @@ try {
                 } catch (Throwable $e) {}
             }
 
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedRecSeq = getReceiptSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
