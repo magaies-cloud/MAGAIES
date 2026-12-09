@@ -875,7 +875,7 @@
                 }
             }
 
-            const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const tok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
             const hdrs = { 'Content-Type': 'application/json' };
             if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
 
@@ -911,13 +911,20 @@
                 try {
                     const resp = await fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
                         method: 'POST', headers: hdrs,
-                        body: JSON.stringify({ id: grnId, originalInvoiceId: origInvId, hasRemainingGrns: remainingGrnsForInv.length > 0 })
+                        body: JSON.stringify({ id: grnId, originalInvoiceId: origInvId, hasRemainingGrns: remainingGrnsForInv.length > 0, voidAllForInvoice: remainingGrnsForInv.length === 0 })
                     });
                     const rj = await resp.json().catch(() => ({}));
                     if (!resp.ok || rj.governance_blocked || rj.success === false) {
                         showToast('🚫 ' + (rj.error || 'مرفوض من الحوكمة الوقائية: تعذر حذف إذن الاستلام.'), 'error', 7000);
                         return;
                     }
+                    try {
+                        if (typeof BroadcastChannel !== 'undefined') {
+                            const bcD = new BroadcastChannel('erp_live_sync');
+                            bcD.postMessage({ type: 'ledger_rebuilt', module: 'delete_grn', docNo: grnId, timestamp: Date.now() });
+                            bcD.close();
+                        }
+                    } catch (_ebd) {}
                 } catch (_eG) {
                     showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد حذف إذن الاستلام.', 'error', 5500);
                     return;

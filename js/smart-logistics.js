@@ -2546,10 +2546,24 @@ window.slRowWhatsAppDoc = function(invNo, noteId = null) { if (loadSlDocument(in
 // Tell the server a reversed GRN is void, so stale receipts never re-appear in reports or inflate "received" qty
 window._slSyncVoidGrns = function(ids, invNo, hasRemainingGrns = false) {
     try {
-        (ids || []).filter(Boolean).forEach(id => fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-            body: JSON.stringify({ id: String(id), originalInvoiceId: String(invNo || ''), hasRemainingGrns: !!hasRemainingGrns })
-        }).catch(() => {}));
+        const tok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+        const hdrs = { 'Content-Type': 'application/json' };
+        if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+        const list = (ids || []).filter(Boolean);
+        const payloads = (!hasRemainingGrns && invNo)
+            ? [{ id: list[0] ? String(list[0]) : '', originalInvoiceId: String(invNo), voidAllForInvoice: true, hasRemainingGrns: false }]
+            : list.map(id => ({ id: String(id), originalInvoiceId: String(invNo || ''), hasRemainingGrns: !!hasRemainingGrns }));
+        payloads.forEach(bodyObj => fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
+            method: 'POST', headers: hdrs, keepalive: true,
+            body: JSON.stringify(bodyObj)
+        }).then(r => r.json().catch(() => ({ success: false })))
+          .then(res => {
+              if (!res || !res.success) {
+                  if (typeof showSlToast === 'function') showSlToast('⛔ ' + ((res && res.error) || 'تعذر إلغاء الاستلام في قاعدة البيانات'), 'error', 6500);
+              } else if (typeof BroadcastChannel !== 'undefined') {
+                  try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'delete_grn', docNo: invNo, timestamp: Date.now() }); bc.close(); } catch (_) {}
+              }
+          }).catch(() => {}));
     } catch (_) {}
 };
 window.slRowUndoSingleNote = function(noteId, invNo) {

@@ -3216,93 +3216,122 @@ try {
             $data = json_decode($raw, true) ?: $_POST;
             $grnIdToDel = trim((string)($data['id'] ?? ($data['grnNo'] ?? ($data['receiptNo'] ?? ''))));
             $origInvNo  = trim((string)($data['originalInvoiceId'] ?? ($data['invoiceNo'] ?? '')));
-            if ($grnIdToDel !== '') {
-                $stOldG = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
-                $stOldG->execute([$tenantId, $grnIdToDel, $grnIdToDel, $grnIdToDel]);
-                if ($oldGRow = $stOldG->fetch(PDO::FETCH_ASSOC)) {
-                    $oldGObj = json_decode((string)$oldGRow['data'], true) ?: null;
-                    $gDate = trim((string)($oldGObj['date'] ?? ''));
-                    if ($gDate !== '') {
-                        try { assertFiscalPeriodOpen($pdo, (int)$tenantId, $gDate); } catch (Throwable $eFpGrn) {
-                            if ($pdo->inTransaction()) $pdo->rollBack();
-                            http_response_code(403);
-                            echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => 'fiscal_period_closed', 'error' => $eFpGrn->getMessage()], JSON_UNESCAPED_UNICODE);
-                            exit;
-                        }
-                    }
-                    __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldGObj, null, (string)$grnIdToDel);
-                    $revGrnLines = [];
-                    if (is_array($oldGObj) && !empty($oldGObj['items']) && is_array($oldGObj['items'])) {
-                        $hWhGrn = trim((string)($oldGObj['targetWarehouseId'] ?? $oldGObj['warehouseId'] ?? $oldGObj['warehouse'] ?? ''));
-                        $stItChk = $pdo->prepare("SELECT id, frontend_id, data FROM items WHERE tenant_id = ?");
-                        $stItChk->execute([$tenantId]);
-                        $itRowsChk = $stItChk->fetchAll(PDO::FETCH_ASSOC);
-                        foreach ($oldGObj['items'] as $lnGrn) {
-                            $fGrn = (float)($lnGrn['customFactor'] ?? $lnGrn['factor'] ?? $lnGrn['unitFactor'] ?? 1); if ($fGrn <= 0) $fGrn = 1.0;
-                            $qGrn = (float)($lnGrn['receivedBaseQty'] ?? $lnGrn['customBaseQty'] ?? 0);
-                            if ($qGrn <= 0) $qGrn = round((float)($lnGrn['receivedQty'] ?? $lnGrn['receiveQty'] ?? $lnGrn['qtyReceived'] ?? $lnGrn['qty'] ?? $lnGrn['quantity'] ?? 0) * $fGrn, 4);
-                            if ($qGrn <= 0) continue;
-                            $whGrn = trim((string)($lnGrn['targetWarehouseId'] ?? $lnGrn['warehouseId'] ?? $hWhGrn)) ?: 'المستودع الرئيسي';
-                            $idGrn = trim((string)($lnGrn['itemId'] ?? $lnGrn['id'] ?? ''));
-                            $nmGrn = trim((string)($lnGrn['name'] ?? $lnGrn['itemName'] ?? ''));
-                            foreach ($itRowsChk as $irChk) {
-                                $idObjChk = json_decode((string)$irChk['data'], true); if (!is_array($idObjChk)) continue;
-                                if (!(($idGrn !== '' && ((string)$irChk['frontend_id'] === $idGrn || (string)($idObjChk['id'] ?? '') === $idGrn)) || ($nmGrn !== '' && trim((string)($idObjChk['name'] ?? '')) === $nmGrn))) continue;
-                                $availChk = (isset($idObjChk['stock']) && is_array($idObjChk['stock']) && array_keys($idObjChk['stock']) !== range(0, count($idObjChk['stock']) - 1))
-                                    ? (float)($idObjChk['stock'][$whGrn] ?? 0) : (float)($idObjChk['quantity'] ?? $idObjChk['stock'] ?? 0);
-                                if (($availChk - $qGrn) < -0.0001) {
-                                    if ($pdo->inTransaction()) $pdo->rollBack();
-                                    http_response_code(409);
-                                    echo json_encode(['success' => false, 'governance_blocked' => true, 'error' => "مرفوض: لا يمكن إلغاء إذن الاستلام ({$grnIdToDel}) لأن رصيد ({$nmGrn}) الحالي ({$availChk}) في ({$whGrn}) أقل من المستلم ({$qGrn})!"], JSON_UNESCAPED_UNICODE);
-                                    exit;
-                                }
-                                $revGrnLines[] = ['rowId' => (int)$irChk['id'], 'wh' => $whGrn, 'qty' => $qGrn];
-                                break;
-                            }
-                        }
-                    }
-                    $revData = ['deleted' => 1, 'isDeleted' => true];
-                    applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $revData, $oldGObj);
-                    if (empty($oldGObj['_ledgerPosted']['stockDeltas']) && !empty($revGrnLines)) {
-                        foreach ($revGrnLines as $rgl) {
-                            $stRu = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1 FOR UPDATE");
-                            $stRu->execute([$rgl['rowId']]);
-                            if ($rrU = $stRu->fetch(PDO::FETCH_ASSOC)) {
-                                $uObj = json_decode((string)$rrU['data'], true) ?: [];
-                                if (isset($uObj['stock']) && is_array($uObj['stock']) && array_keys($uObj['stock']) !== range(0, count($uObj['stock']) - 1)) {
-                                    $uObj['stock'][$rgl['wh']] = round((float)($uObj['stock'][$rgl['wh']] ?? 0) - $rgl['qty'], 4);
-                                    $totU = 0.0;
-                                    foreach ($uObj['stock'] as $skU => $svU) if ($skU !== 'PENDING_RECEIPT' && is_numeric($svU)) $totU += (float)$svU;
-                                    $uObj['currentStock'] = round($totU, 4);
-                                    $uObj['quantity'] = $uObj['currentStock'];
-                                } else {
-                                    $uObj['quantity'] = round((float)($uObj['quantity'] ?? $uObj['stock'] ?? 0) - $rgl['qty'], 4);
-                                    $uObj['stock'] = $uObj['quantity'];
-                                    $uObj['currentStock'] = $uObj['quantity'];
-                                }
-                                $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($uObj, JSON_UNESCAPED_UNICODE), $rrU['id']]);
-                            }
-                        }
-                    }
-                    $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$oldGRow['id'], $tenantId]);
-                    try {
-                        $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $grnIdToDel]);
-                        $pdo->prepare("DELETE FROM sync_queue WHERE record_id = ?")->execute([$grnIdToDel]);
-                    } catch (Throwable $eClGrn) {}
-                    $whoGrn = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
-                    logForensicAudit($pdo, (int)$tenantId, (string)($whoGrn['actor'] ?? 'anonymous'), 'DELETE_GRN', 'purchase_invoices', (string)$grnIdToDel, $oldGObj, ['deleted' => true]);
+            $voidAllForInv = !empty($data['voidAllForInvoice']) || ($grnIdToDel === '' && $origInvNo !== '') || strtoupper($grnIdToDel) === 'ALL';
+            $whMapDelG = [];
+            try {
+                $stWg = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stWg->execute([$tenantId]);
+                foreach ($stWg->fetchAll(PDO::FETCH_COLUMN) as $wj) {
+                    $wd = json_decode($wj, true);
+                    if (is_array($wd) && !empty($wd['id'])) { $whMapDelG[trim((string)($wd['name'] ?? ''))] = (string)$wd['id']; $whMapDelG[(string)$wd['id']] = (string)$wd['id']; }
                 }
+            } catch (Throwable $eWg) {}
+            $grnRowsToDelete = [];
+            if ($voidAllForInv && $origInvNo !== '') {
+                $stAllG = $pdo->prepare("SELECT id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
+                $stAllG->execute([$tenantId, $origInvNo, $origInvNo]);
+                $grnRowsToDelete = $stAllG->fetchAll(PDO::FETCH_ASSOC);
+            } elseif ($grnIdToDel !== '') {
+                $stOldG = $pdo->prepare("SELECT id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $stOldG->execute([$tenantId, $grnIdToDel, $grnIdToDel, $grnIdToDel]);
+                if ($r1g = $stOldG->fetch(PDO::FETCH_ASSOC)) $grnRowsToDelete[] = $r1g;
+            }
+            foreach ($grnRowsToDelete as $oldGRow) {
+                $delDocId = trim((string)($oldGRow['invoice_no'] ?? $grnIdToDel));
+                $oldGObj = json_decode((string)$oldGRow['data'], true) ?: null;
+                $gDate = trim((string)($oldGObj['date'] ?? ''));
+                if ($gDate !== '') {
+                    try { assertFiscalPeriodOpen($pdo, (int)$tenantId, $gDate); } catch (Throwable $eFpGrn) {
+                        if ($pdo->inTransaction()) $pdo->rollBack();
+                        http_response_code(403);
+                        echo json_encode(['success' => false, 'governance_blocked' => true, 'kind' => 'fiscal_period_closed', 'error' => $eFpGrn->getMessage()], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+                __msGovGate($pdo, (int)$tenantId, 'purchase_invoices', $oldGObj, null, (string)$delDocId);
+                $revGrnLines = [];
+                if (is_array($oldGObj) && !empty($oldGObj['items']) && is_array($oldGObj['items'])) {
+                    $hWhRaw = trim((string)($oldGObj['targetWarehouseId'] ?? $oldGObj['warehouseId'] ?? $oldGObj['warehouse'] ?? ''));
+                    $hWhGrn = $whMapDelG[$hWhRaw] ?? $hWhRaw;
+                    $stItChk = $pdo->prepare("SELECT id, frontend_id, data FROM items WHERE tenant_id = ?");
+                    $stItChk->execute([$tenantId]);
+                    $itRowsChk = $stItChk->fetchAll(PDO::FETCH_ASSOC);
+                    foreach ($oldGObj['items'] as $lnGrn) {
+                        if (!is_array($lnGrn)) continue;
+                        $whRawG = trim((string)($lnGrn['targetWarehouseId'] ?? $lnGrn['warehouseId'] ?? $lnGrn['warehouse'] ?? ''));
+                        if ($whRawG === 'PENDING_RECEIPT' || strpos($whRawG, 'قيد الاستلام') !== false) continue;
+                        $rawQg = (float)($lnGrn['receivedQty'] ?? $lnGrn['receiveQty'] ?? $lnGrn['qtyReceived'] ?? $lnGrn['qty'] ?? $lnGrn['quantity'] ?? 0);
+                        if ($rawQg < 0) continue;
+                        $whGrn = $whMapDelG[$whRawG] ?? ($whRawG ?: ($hWhGrn ?: 'المستودع الرئيسي'));
+                        $idGrn = trim((string)($lnGrn['itemId'] ?? $lnGrn['id'] ?? ''));
+                        $nmGrn = trim((string)($lnGrn['name'] ?? $lnGrn['itemName'] ?? ''));
+                        foreach ($itRowsChk as $irChk) {
+                            $idObjChk = json_decode((string)$irChk['data'], true); if (!is_array($idObjChk)) continue;
+                            if (!(($idGrn !== '' && ((string)$irChk['frontend_id'] === $idGrn || (string)($idObjChk['id'] ?? '') === $idGrn)) || ($nmGrn !== '' && trim((string)($idObjChk['name'] ?? '')) === $nmGrn))) continue;
+                            [, $qGrn] = msResolveItemFactorAndBase($lnGrn, $idObjChk);
+                            if ($qGrn <= 0) break;
+                            $availChk = (isset($idObjChk['stock']) && is_array($idObjChk['stock']) && array_keys($idObjChk['stock']) !== range(0, count($idObjChk['stock']) - 1))
+                                ? (float)($idObjChk['stock'][$whGrn] ?? ($idObjChk['stock'][$whRawG] ?? 0)) : (float)($idObjChk['quantity'] ?? $idObjChk['stock'] ?? 0);
+                            if (($availChk - $qGrn) < -0.01 && !empty($oldGObj['_ledgerPosted']['stockDeltas'])) {
+                                if ($pdo->inTransaction()) $pdo->rollBack();
+                                http_response_code(409);
+                                echo json_encode(['success' => false, 'governance_blocked' => true, 'error' => "مرفوض: لا يمكن إلغاء إذن الاستلام ({$delDocId}) لأن رصيد ({$nmGrn}) الحالي ({$availChk}) في ({$whGrn}) أقل من المستلم ({$qGrn})!"], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
+                            $revGrnLines[] = ['rowId' => (int)$irChk['id'], 'wh' => $whGrn, 'qty' => $qGrn];
+                            break;
+                        }
+                    }
+                }
+                $revData = ['deleted' => 1, 'isDeleted' => true];
+                applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $revData, $oldGObj);
+                if (empty($oldGObj['_ledgerPosted']['stockDeltas']) && !empty($revGrnLines)) {
+                    foreach ($revGrnLines as $rgl) {
+                        $stRu = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1 FOR UPDATE");
+                        $stRu->execute([$rgl['rowId']]);
+                        if ($rrU = $stRu->fetch(PDO::FETCH_ASSOC)) {
+                            $uObj = json_decode((string)$rrU['data'], true) ?: [];
+                            if (isset($uObj['stock']) && is_array($uObj['stock']) && array_keys($uObj['stock']) !== range(0, count($uObj['stock']) - 1)) {
+                                $uObj['stock'][$rgl['wh']] = max(0.0, round((float)($uObj['stock'][$rgl['wh']] ?? 0) - $rgl['qty'], 4));
+                                $totU = 0.0;
+                                foreach ($uObj['stock'] as $skU => $svU) if ($skU !== 'PENDING_RECEIPT' && is_numeric($svU)) $totU += (float)$svU;
+                                $uObj['currentStock'] = round($totU, 4);
+                                $uObj['quantity'] = $uObj['currentStock'];
+                            } else {
+                                $uObj['quantity'] = max(0.0, round((float)($uObj['quantity'] ?? $uObj['stock'] ?? 0) - $rgl['qty'], 4));
+                                $uObj['stock'] = $uObj['quantity'];
+                                $uObj['currentStock'] = $uObj['quantity'];
+                            }
+                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($uObj, JSON_UNESCAPED_UNICODE), $rrU['id']]);
+                        }
+                    }
+                }
+                $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$oldGRow['id'], $tenantId]);
+                try {
+                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $delDocId]);
+                    $pdo->prepare("DELETE FROM sync_queue WHERE record_id = ?")->execute([$delDocId]);
+                } catch (Throwable $eClGrn) {}
+                $whoGrn = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
+                logForensicAudit($pdo, (int)$tenantId, (string)($whoGrn['actor'] ?? 'anonymous'), 'DELETE_GRN', 'purchase_invoices', (string)$delDocId, $oldGObj, ['deleted' => true]);
             }
             if ($origInvNo !== '') {
                 try {
-                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)");
+                    $stRemG = $pdo->prepare("SELECT invoice_no FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
+                    $stRemG->execute([$tenantId, $origInvNo, $origInvNo]);
+                    $remGrnNos = $stRemG->fetchAll(PDO::FETCH_COLUMN);
+                    $hasRemNow = count($remGrnNos) > 0;
+                    $stmtPur = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?) AND (JSON_EXTRACT(data, '$.isGRN') IS NULL OR JSON_EXTRACT(data, '$.isGRN') = false)");
                     $stmtPur->execute([$tenantId, $origInvNo, $origInvNo]);
-                    $row = $stmtPur->fetch(PDO::FETCH_ASSOC);
-                    if ($row) {
+                    foreach ($stmtPur->fetchAll(PDO::FETCH_ASSOC) as $row) {
                         $pD = json_decode($row['data'], true) ?: [];
-                        $pD['receiptStatus'] = !empty($data['hasRemainingGrns']) ? 'partially_received' : 'pending';
-                        if (($pD['status'] ?? '') === 'received') {
-                            $pD['status'] = 'completed';
+                        $pD['receiptStatus'] = $hasRemNow ? 'partially_received' : 'pending_receipt';
+                        if (!$hasRemNow) {
+                            if (($pD['status'] ?? '') === 'received') $pD['status'] = 'pending_receipt';
+                            unset($pD['receiptNo'], $pD['receiptNos'], $pD['receivedAt'], $pD['grnNo'], $pD['deliveredWarehouse'], $pD['deliveredWarehouseName']);
+                        } else {
+                            $pD['receiptNos'] = $remGrnNos;
+                            $pD['receiptNo'] = end($remGrnNos);
+                            if (($pD['status'] ?? '') === 'received') $pD['status'] = 'completed';
                         }
                         $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
                         $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id']]);
@@ -3310,7 +3339,7 @@ try {
                 } catch (Throwable $e) {}
             }
             __msTouchStockLedger($pdo, (int)$tenantId);
-            echo json_encode(['success' => true, 'deletedId' => $grnIdToDel], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['success' => true, 'deletedId' => $grnIdToDel, 'deletedCount' => count($grnRowsToDelete)], JSON_UNESCAPED_UNICODE);
             break;
 
         // ═════════════════════════════════════════════════════════

@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v12_unified_steel_grn_gdn_auto');
+define('SL_SCHEMA_VER', 'v13_unified_legacy_received_selfheal');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -336,10 +336,20 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         $isDocPendingRec = in_array($recSt, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true)
             || (!empty($p['isSplit']) && empty($p['isReceived']) && $recSt !== 'received');
         if (!$grns) {
+            $isMarkedReceivedNoGrn = ($recSt === 'received' || strtolower(trim((string)($p['status'] ?? ''))) === 'received' || !empty($p['receiptNo']) || !empty($p['receivedAt']));
             foreach (($p['items'] ?? $p['lines'] ?? []) as $l) {
                 $wh = $l['warehouseId'] ?? $p['warehouseId'] ?? $p['warehouse'] ?? '';
                 $nWh = $whNorm($wh);
-                if ($nWh === '' || $nWh === 'PENDING_RECEIPT' || $isDocPendingRec || preg_match('/(قيد الاستلام|بالطريق|تحت الاستلام)/u', (string)$wh)) {
+                if ($isMarkedReceivedNoGrn) {
+                    $recWh = '';
+                    foreach ([$l['deliveredWarehouseId'] ?? '', $l['targetWarehouseId'] ?? '', $p['deliveredWarehouse'] ?? '', $p['targetWarehouseId'] ?? '', $wh, $defaultWhId] as $cw) {
+                        $ncw = $whNorm($cw);
+                        if ($ncw !== '' && $ncw !== 'PENDING_RECEIPT') { $recWh = $ncw; break; }
+                    }
+                    $rDocNo = trim((string)($p['receiptNo'] ?? $p['grnNo'] ?? '')) ?: $no;
+                    $rDate = !empty($p['receivedAt']) ? substr((string)$p['receivedAt'], 0, 10) : $date($p);
+                    $push('actual', 'grn', $rDocNo, $no, $rDate, $l, $q($l), $recWh ?: $defaultWhId, 1, $party, $cur, $rate, 'استلام مكتمل لفاتورة ' . $no);
+                } elseif ($nWh === '' || $nWh === 'PENDING_RECEIPT' || $isDocPendingRec || preg_match('/(قيد الاستلام|بالطريق|تحت الاستلام)/u', (string)$wh)) {
                     $push('pending_in', 'pending_in', $no, null, $date($p), $l, $q($l), 'PENDING_RECEIPT', 1, $party, $cur, $rate, 'مطلوب كاملاً: ' . round($q($l), 2) . ' ' . $unitOf($l));
                 } else {
                     $push('actual', 'purchase', $no, null, $date($p), $l, $q($l), $wh, 1, $party, $cur, $rate, 'شراء مباشر للمخزن');

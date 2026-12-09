@@ -186,17 +186,21 @@
                             allPurchases.unshift(remoteInv);
                             changed = true;
                         } else {
-                            if (remoteInv.receiptStatus === 'received' && allPurchases[existIdx].receiptStatus !== 'received') {
-                                allPurchases[existIdx].receiptStatus = 'received';
-                                allPurchases[existIdx].status = 'received';
+                            const rRecSt = String(remoteInv.receiptStatus || '').toLowerCase();
+                            const lRecSt = String(allPurchases[existIdx].receiptStatus || '').toLowerCase();
+                            if (rRecSt && rRecSt !== lRecSt) {
+                                allPurchases[existIdx].receiptStatus = remoteInv.receiptStatus;
+                                allPurchases[existIdx].status = remoteInv.status || allPurchases[existIdx].status;
                                 changed = true;
                             }
                         }
                     });
                     if (Array.isArray(data.receipts)) {
+                        const remoteGrnIds = new Set();
                         data.receipts.forEach(remoteGrn => {
                             const gNo = remoteGrn.receiptNo || remoteGrn.grnNo || remoteGrn.id;
                             if (!gNo || deletedSet.has(String(gNo))) return;
+                            remoteGrnIds.add(String(gNo));
                             remoteGrn.isGRN = true;
                             remoteGrn.id = gNo;
                             const exG = allPurchases.findIndex(p => p && p.isGRN && String(p.id || p.receiptNo || '') === String(gNo));
@@ -204,6 +208,19 @@
                                 allPurchases.push(remoteGrn);
                                 changed = true;
                             }
+                        });
+                        // Self-heal: remove stale local GRNs for invoices that server confirmed pending_receipt, and push unsynced valid local GRNs to MySQL
+                        const serverPendingInvs = new Set(data.purchases.filter(p => ['pending', 'pending_receipt'].includes(String(p.receiptStatus || '').toLowerCase())).map(p => String(p.invoiceNo || p.id || '')));
+                        const beforeLen = allPurchases.length;
+                        allPurchases = allPurchases.filter(p => !(p && p.isGRN && !remoteGrnIds.has(String(p.id || '')) && serverPendingInvs.has(String(p.originalInvoiceId || ''))));
+                        if (allPurchases.length !== beforeLen) changed = true;
+                        const unsyncedGrns = allPurchases.filter(p => p && p.isGRN && !p.deleted && !p.isDeleted && !deletedSet.has(String(p.id || '')) && !remoteGrnIds.has(String(p.id || '')) && !serverPendingInvs.has(String(p.originalInvoiceId || '')));
+                        unsyncedGrns.slice(0, 12).forEach(ug => {
+                            fetch('api/mirror_sync.php?action=save_purchase_receipt', {
+                                method: 'POST',
+                                headers: Object.assign({ 'Content-Type': 'application/json' }, _prHdrs),
+                                body: JSON.stringify(ug)
+                            }).catch(() => {});
                         });
                     }
                     if (changed) {
