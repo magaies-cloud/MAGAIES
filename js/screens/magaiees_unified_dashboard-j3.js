@@ -348,7 +348,6 @@
             { id: 'smart_reports', href: 'smart_reports_hub.php', label: 'التقرير الذكي', category: 'المالية والحسابات', icon: 'fa-brain', color: '#c084fc', bg: 'rgba(168, 85, 247, 0.2)', border: '#a855f7' },
             { id: 'master_data', href: 'master-data.php', label: 'البيانات الأساسية', category: 'البيانات الأساسية', icon: 'fa-database', color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.2)', border: '#3b82f6' },
             { id: 'jobs', href: 'jobs.php', label: 'المهام', category: 'الإدارة والصلاحيات', icon: 'fa-list-check', color: '#34d399', bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981' },
-            { id: 'account_stmt', href: 'account-statement.php', label: 'كشف حساب', category: 'المالية والحسابات', icon: 'fa-file-invoice-dollar', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)', border: '#38bdf8' },
             { id: 'ledger', href: 'general-ledger.php', label: 'دفتر الأستاذ', category: 'المالية والحسابات', icon: 'fa-book-bookmark', color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.2)', border: '#3b82f6' },
             { id: 'customer_portfolio', href: 'customer-portfolio.php', label: 'محفظة العملاء', category: 'المبيعات والمشتريات', icon: 'fa-users', color: '#34d399', bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981' },
             { id: 'inv_report', href: 'inventory-report.php', label: 'تقرير المخزون', category: 'المخزون والمستودعات', icon: 'fa-warehouse', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', border: '#fbbf24' },
@@ -407,13 +406,14 @@
                 try {
                     let parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        if (!localStorage.getItem('dashboard_qa_inv_seeded_v1')) {
+                        parsed = parsed.filter(id => id !== 'account_stmt');
+                        if (!localStorage.getItem('dashboard_qa_inv_seeded_v2')) {
                             ['item_register', 'item_balances'].forEach(nid => {
                                 if (!parsed.includes(nid)) parsed.splice(Math.min(8, parsed.length), 0, nid);
                             });
                             parsed = parsed.slice(0, 12);
                             localStorage.setItem('dashboard_quick_actions_12', JSON.stringify(parsed));
-                            localStorage.setItem('dashboard_qa_inv_seeded_v1', '1');
+                            localStorage.setItem('dashboard_qa_inv_seeded_v2', '1');
                         }
                         selectedIds = parsed.slice(0, 12);
                     }
@@ -448,13 +448,14 @@
                 try {
                     let parsed = JSON.parse(saved);
                     if (Array.isArray(parsed) && parsed.length > 0) {
-                        if (!localStorage.getItem('dashboard_qa_inv_seeded_v1')) {
+                        parsed = parsed.filter(id => id !== 'account_stmt');
+                        if (!localStorage.getItem('dashboard_qa_inv_seeded_v2')) {
                             ['item_register', 'item_balances'].forEach(nid => {
                                 if (!parsed.includes(nid)) parsed.splice(Math.min(8, parsed.length), 0, nid);
                             });
                             parsed = parsed.slice(0, 12);
                             localStorage.setItem('dashboard_quick_actions_12', JSON.stringify(parsed));
-                            localStorage.setItem('dashboard_qa_inv_seeded_v1', '1');
+                            localStorage.setItem('dashboard_qa_inv_seeded_v2', '1');
                         }
                         selectedIds = parsed.slice(0, 12);
                     }
