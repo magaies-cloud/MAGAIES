@@ -359,6 +359,16 @@
         }
       });
 
+      $('ics-head-acts');
+      const rstBtn = $('ics-reset-all');
+      if (rstBtn && !box.querySelector('#ics-show-all')) {
+        const showAllBtn = document.createElement('button');
+        showAllBtn.type = 'button'; showAllBtn.id = 'ics-show-all'; showAllBtn.className = 'ics-mini';
+        showAllBtn.style.cssText = 'background:#0284c7;border-color:#7dd3fc;height:23px;padding:0 9px';
+        showAllBtn.textContent = '👁️ إظهار كل الأعمدة';
+        showAllBtn.addEventListener('click', () => { P.hidden = []; triggerRender(); });
+        rstBtn.parentNode.insertBefore(showAllBtn, rstBtn);
+      }
       $('ics-reset-all')?.addEventListener('click', () => {
         P = JSON.parse(JSON.stringify(DEFAULT_PREFS));
         activeTarget = '__all';
@@ -371,7 +381,7 @@
 
   if (location.pathname.includes('item-balances-report.php')) {
     window.IBR_STUDIO = createStudioEngine({
-      prefKey: 'ibr_col_studio_v2',
+      prefKey: 'ibr_col_studio_v3',
       styleId: 'ibr-col-dyn-css',
       tableSel: '#usl-table',
       studioId: 'ibr-col-studio',
@@ -379,7 +389,7 @@
       baseColsGlobal: 'IBR_BASE_COLS',
       rerenderGlobal: 'IBR_RERENDER',
       defaultOrder: ['item', 'cat', 'wh', 'unit', 'in', 'out', 'actual', 'pend', 'res', 'avail', 'ucost', 'cval', 'mval', 'margin', 'last'],
-      defaultHidden: ['ucost', 'cval', 'mval', 'margin']
+      defaultHidden: []
     });
   } else {
     window.IRR_STUDIO = createStudioEngine({

@@ -108,8 +108,8 @@ localStorage.getItem = function(key) {
     return val;
 };
 
-let WAREHOUSES = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
-if (!WAREHOUSES || WAREHOUSES.length === 0) {
+let WAREHOUSES = (Array.isArray(window._PRELOADED_WAREHOUSES) && window._PRELOADED_WAREHOUSES.length ? window._PRELOADED_WAREHOUSES : null) || JSON.parse(localStorage.getItem('erp_warehouses_v1') || 'null');
+if (!Array.isArray(WAREHOUSES) || WAREHOUSES.length === 0) {
     WAREHOUSES = [{ id:'w-main', name:'المخزن الرئيسي' }];
 }
 
@@ -430,13 +430,17 @@ function initSalesApp() {
     }
     // ────── END MIGRATION ──────
     try {
-        // Reload WAREHOUSES from localStorage
+        // Reload WAREHOUSES from preloaded MySQL + tenant localStorage + plain localStorage (never empty!)
         let localWH = [];
         try {
-            localWH = JSON.parse(localStorage.getItem('erp_warehouses_v1'));
+            const tkWh = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_warehouses_v1') : 'erp_warehouses_v1';
+            localWH = (Array.isArray(window._PRELOADED_WAREHOUSES) && window._PRELOADED_WAREHOUSES.length ? window._PRELOADED_WAREHOUSES : null)
+                || JSON.parse(localStorage.getItem(tkWh) || 'null')
+                || JSON.parse(localStorage.getItem('erp_warehouses_v1') || 'null')
+                || [];
         } catch(e) { console.error(e); }
         const _isT12 = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
-        WAREHOUSES = (Array.isArray(localWH) && localWH.length > 0) ? localWH : (_isT12 ? [{ id:'w-main', name:'المخزن الرئيسي' }] : []);
+        WAREHOUSES = (Array.isArray(localWH) && localWH.length > 0) ? localWH.filter(w => w && !w.deleted) : [{ id:'w-main', name:'المخزن الرئيسي' }];
 
         // Load real customer data from master-data (100% zero-leak empty on new tenants)
         CUSTOMERS = _isT12 ? [{ id:'walk-in', name:'زبون نقدي (Walk-in)', ledger:0, checks:0, creditLimit:0, status:'active' }] : [];
@@ -1582,7 +1586,8 @@ function loadInvoiceFromStorage(invNo, opts = {}) {
     try {
         const docNo = data.invoiceNo || data.id || invNo;
         const isPosted = (data.status === 'posted' || data.status === 'completed' || data.effectsApplied || opts.isPosted);
-        const isLocked = (isPosted || opts.isLocked === true);
+        const isLocked = (opts.isLocked !== undefined) ? !!opts.isLocked : isPosted;
+        if (!isLocked) { window.isInvoiceEditingPermitted = true; window.isAmendingInvoice = !!isPosted; }
 
         currentViewedInvoiceNo = docNo;
         window.currentViewedInvoiceNo = docNo;
@@ -2527,8 +2532,11 @@ function selectQuickItem(itemId) {
 //  WAREHOUSE CHANGE
 // ════════════════════════════════════════
 function onMainWarehouseChange() {
-    // Recalc available qty for rows using fallback warehouse
+    if (Array.isArray(rows)) {
+        rows.forEach(r => { if (r) { r.warehouseId = ''; delete r.warehouse; } });
+    }
     renderGrid();
+    if (typeof recalcAll === 'function') recalcAll();
 }
 
 // ════════════════════════════════════════

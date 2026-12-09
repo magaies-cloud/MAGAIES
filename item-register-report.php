@@ -256,8 +256,8 @@ table.irr-tbl th{cursor:pointer}
       <div class="irr-fgrp">
         <label for="irr-mode">📌 الحركة</label>
         <select class="irr-inp" id="irr-mode">
-          <option value="all">كل الحركات</option>
-          <option value="actual">الرصيد الفعلي</option>
+          <option value="actual" selected>الرصيد الفعلي (وارد وصادر)</option>
+          <option value="all">كل الحركات (شامل المعلق)</option>
           <option value="available">المتاح</option>
           <option value="reserved">المحجوز</option>
           <option value="pending_in">قيد الاستلام</option>
@@ -551,7 +551,10 @@ table.irr-tbl th{cursor:pointer}
 
     const ordVis = activeCols();
     const ths = ordVis.map(([k, lbl]) => `<th data-col="${k}" title="اضغط لتحديد هذا العمود وتنسيق عرضه وخطه ولونه">${esc(lbl)}</th>`).join('');
-    let sumIn = 0, sumOut = 0, sumVal = 0, lastRun = (+dr.totals.opening_base || 0) / (uSample.factor || 1);
+    let sumIn = 0, sumOut = 0, sumVal = 0;
+    let runAcc = !q ? ((+dr.totals.opening_base || 0) / (uSample.factor || 1)) : 0;
+    let runAccBase = !q ? (+dr.totals.opening_base || 0) : 0;
+    let lastRun = runAcc;
 
     let openRow = '';
     if (($('irr-from').value || Math.abs(+dr.totals.opening_base || 0) > 0.0001) && !q) {
@@ -580,8 +583,10 @@ table.irr-tbl th{cursor:pointer}
       sumIn += inQ; sumOut += outQ;
       const valSdg = +m.calc_value || +m.line_value || 0;
       sumVal += valSdg;
-      const runBase = +m.running_base || 0;
-      const runQ = runBase / ui.factor;
+      runAccBase = +(runAccBase + (+m.qty_base || 0)).toFixed(4);
+      runAcc = +(runAcc + inQ - outQ).toFixed(4);
+      const runBase = runAccBase;
+      const runQ = runAcc;
       lastRun = runQ;
 
       const invNo = m.parent_no ? m.parent_no : (m.doc_no || '—');
@@ -626,7 +631,7 @@ table.irr-tbl th{cursor:pointer}
       if (i === 1) return `<td data-col="${k}" class="t">الإجمالي الصافي (${mvs.length} حركة)</td>`;
       if (k === 'in') return `<td data-col="in" class="num aud c-in" data-ak="tot_in">+${num(sumIn)}</td>`;
       if (k === 'out') return `<td data-col="out" class="num aud c-out" data-ak="tot_out">−${num(sumOut)}</td>`;
-      if (k === 'bal') return `<td data-col="bal" class="num aud c-bal" data-ak="tot_bal">${num(itemSel ? lastRun : (sumIn - sumOut))}</td>`;
+      if (k === 'bal') return `<td data-col="bal" class="num aud c-bal" data-ak="tot_bal">${num(lastRun)}</td>`;
       if (k === 'val') return `<td data-col="val" class="num aud c-gold" data-ak="tot_val">${money(sumVal)}</td>`;
       return `<td data-col="${k}">—</td>`;
     }).join('');
@@ -783,7 +788,7 @@ table.irr-tbl th{cursor:pointer}
 
   $('irr-btn-all').addEventListener('click', () => {
     $('irr-search').value = ''; $('irr-cat').value = ''; populateItemsDropdown(false);
-    $('irr-wh').value = ''; $('irr-mode').value = 'all'; $('irr-from').value = ''; $('irr-to').value = '';
+    $('irr-wh').value = ''; $('irr-mode').value = 'actual'; $('irr-from').value = ''; $('irr-to').value = '';
     refreshData();
   });
 

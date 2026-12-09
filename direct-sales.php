@@ -59,6 +59,16 @@ try {
             }
         }
         $preloadedItemsJson = json_encode($pItems, JSON_UNESCAPED_UNICODE);
+        $preloadedWarehousesJson = '[]';
+        try {
+            $stWh = $pdo->prepare("SELECT data FROM warehouses WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+            $stWh->execute([$activeSalesTenantId ?? 1]);
+            $pWhs = [];
+            while ($rWh = $stWh->fetch(PDO::FETCH_ASSOC)) {
+                if (!empty($rWh['data'])) { $dWh = json_decode($rWh['data'], true); if ($dWh && empty($dWh['deleted'])) $pWhs[] = $dWh; }
+            }
+            $preloadedWarehousesJson = json_encode($pWhs, JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $_ew) {}
         try {
             $stB = $pdo->prepare("SELECT data FROM banks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
             $stB->execute([$activeSalesTenantId ?? 1]);
@@ -84,6 +94,7 @@ try {
 <script>
 window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;
 window._PRELOADED_ITEMS = <?= $preloadedItemsJson ?: '[]' ?>;
+window._PRELOADED_WAREHOUSES = <?= ($preloadedWarehousesJson ?? '[]') ?: '[]' ?>;
 window._PRELOADED_BANKS = <?= $preloadedBanksJson ?: '[]' ?>;
 window.SUDAN_BANKS_DIRECTORY = <?= $sudanBanksDirectoryJson ?: '[]' ?>;
 try {
@@ -104,6 +115,11 @@ try {
         try { localStorage.removeItem("erp_items_v1"); } catch(_e) {}
         if (tId) localStorage.setItem("tenant_" + tId + "_erp_items_v1", iStr);
         else localStorage.setItem("erp_items_v1", iStr);
+    }
+    if (Array.isArray(window._PRELOADED_WAREHOUSES) && window._PRELOADED_WAREHOUSES.length > 0) {
+        const wStr = JSON.stringify(window._PRELOADED_WAREHOUSES);
+        localStorage.setItem("erp_warehouses_v1", wStr);
+        if (tId) localStorage.setItem("tenant_" + tId + "_erp_warehouses_v1", wStr);
     }
 } catch(e) {}
 </script>
@@ -370,44 +386,55 @@ try {
             </button>
         </div>
 
-        <!-- Unified Sales, Delivery & Split Table -->
-        <div class="neo-card" id="unified-sales-table-card" style="flex: 1; display: flex; flex-direction: column; overflow: visible; margin-bottom: 15px;">
-            <div class="neo-card-title" style="font-size: 1.05rem; display: flex; flex-direction: column; gap: 10px; align-items: stretch;">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                        <span style="color: #38bdf8 !important; font-weight: 900; font-size: 1.12rem;">✂️🚚 فاتورة تقسيم وتسليم المبيعات</span>
-                        <span style="background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.4); color:#6ee7b7; padding:3px 10px; border-radius:99px; font-size:0.76rem; font-weight:800;">✨ جدول عالمي موحد: تسليم وتقسيم وطباعة الجزئين بالوحدة الأساسية والفرعية</span>
+        <!-- Smart Filter Bar (شريط الفلترة الذكي — مطابق لسجل فواتير المشتريات 100%) -->
+        <div class="neo-card smart-filter-bar" style="margin-bottom: 12px; padding: 15px; background: linear-gradient(135deg, rgba(30, 27, 50, 0.7), rgba(15, 12, 30, 0.7)); border: 1px solid rgba(56, 189, 248, 0.15); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4); border-radius: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; direction: rtl;">
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; min-width: 300px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 1.1rem; filter: drop-shadow(0 0 5px rgba(56,189,248,0.5));">🔍</span>
+                        <span style="font-size: 0.9rem; font-weight: 800; color: #38bdf8;">تصفية الفواتير:</span>
                     </div>
-                    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-                        <button type="button" onclick="if(typeof openDeliveryQrScannerModal==='function') openDeliveryQrScannerModal();" class="btn-action" style="width:auto; padding:6px 12px; font-size:0.8rem; font-weight:900; background:linear-gradient(135deg,#d97706,#b45309); color:#fff; border:none; border-radius:9px; cursor:pointer;">📷 مسح باركود (QR)</button>
-                        <input type="text" id="hub-search" class="v-input" placeholder="🔍 ابحث برقم الفاتورة، العميل، الصنف، المستلم..." style="width: 270px; margin:0;" oninput="filterHubTransactions()">
-                        <button class="btn-action" style="width: auto; padding: 6px 12px; font-size: 0.8rem; background: rgba(255,255,255,0.06); border-radius:9px;" onclick="loadHubTransactions()">🔄 تحديث</button>
+                    <div style="position: relative; min-width: 160px;">
+                        <select id="hub-filter-type" class="v-input ctrl-input" onchange="if(window.updateSalesHubFilterValueUI) window.updateSalesHubFilterValueUI();" style="width: 100%; cursor: pointer;">
+                            <option value="all">🔍 بحث عام</option>
+                            <option value="invoiceNo">📄 رقم الفاتورة</option>
+                            <option value="status">⏳ الحالة (مسلمة / قيد التسليم / مبدئية)</option>
+                            <option value="warehouse">📦 المخزن</option>
+                            <option value="customer">👤 العميل</option>
+                            <option value="item">🏷️ الصنف</option>
+                            <option value="date">📅 التاريخ</option>
+                        </select>
                     </div>
+                    <span style="color: rgba(255,255,255,0.2); font-weight: bold; font-size: 1rem;">←</span>
+                    <div id="hub-filter-value-container" style="display: flex; align-items: center; min-width: 220px; flex: 0.5;">
+                        <input type="text" id="hub-filter-value" class="v-input ctrl-input" placeholder="بحث عام..." style="width: 200px;" oninput="filterHubTransactions()">
+                    </div>
+                    <input type="hidden" id="hub-search" value="">
                 </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <div class="filter-time-group" style="display: flex; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.05);">
+                        <button type="button" class="hub-time-btn" data-period="all" onclick="window.setSalesHubTimePeriod && window.setSalesHubTimePeriod('all')" style="background:rgba(56,189,248,0.15); border:none; color:#38bdf8; padding:6px 14px; border-radius:8px; font-size:0.8rem; font-weight:700; cursor:pointer;">الكل</button>
+                        <button type="button" class="hub-time-btn" data-period="today" onclick="window.setSalesHubTimePeriod && window.setSalesHubTimePeriod('today')" style="background:transparent; border:none; color:#94a3b8; padding:6px 14px; border-radius:8px; font-size:0.8rem; font-weight:700; cursor:pointer;">اليوم</button>
+                        <button type="button" class="hub-time-btn" data-period="week" onclick="window.setSalesHubTimePeriod && window.setSalesHubTimePeriod('week')" style="background:transparent; border:none; color:#94a3b8; padding:6px 14px; border-radius:8px; font-size:0.8rem; font-weight:700; cursor:pointer;">آخر 7 أيام</button>
+                        <button type="button" class="hub-time-btn" data-period="month" onclick="window.setSalesHubTimePeriod && window.setSalesHubTimePeriod('month')" style="background:transparent; border:none; color:#94a3b8; padding:6px 14px; border-radius:8px; font-size:0.8rem; font-weight:700; cursor:pointer;">الشهر الحالي</button>
+                    </div>
+                    <button type="button" class="btn-action refresh-btn-premium" style="width: auto; height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; font-size: 0.84rem; font-weight: 800; background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(99,102,241,0.15)); border: 1px solid rgba(56,189,248,0.35); color: #38bdf8; border-radius: 8px; cursor: pointer;" onclick="loadHubTransactions()" title="تحديث ومزامنة السجل"><span>🔄 تحديث</span></button>
+                    <button type="button" class="btn-action" style="width: auto; height: 38px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 13px; font-size: 0.82rem; font-weight: 800; background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.45); color: #34d399; border-radius: 8px; cursor: pointer;" onclick="window.exportSalesHubToExcel && window.exportSalesHubToExcel()" title="تصدير سجل المبيعات إلى Excel"><span>📊 Excel</span></button>
+                    <button type="button" class="btn-action" style="width: auto; height: 38px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 13px; font-size: 0.82rem; font-weight: 800; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.45); color: #fbbf24; border-radius: 8px; cursor: pointer;" onclick="window.printSalesHubReportA4 && window.printSalesHubReportA4()" title="طباعة تقرير سجل المبيعات A4"><span>🖨️ طباعة السجل</span></button>
+                </div>
+            </div>
+        </div>
 
-                <!-- Unified Quick Filter Tabs Bar -->
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: rgba(2,6,23,0.65); border: 1px solid rgba(148,163,184,0.2); padding: 8px 12px; border-radius: 12px;">
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;" id="unified-hub-filter-pills">
-                        <button type="button" id="uhub-tab-all" onclick="setUnifiedHubFilter('all')" style="padding:6px 14px; border-radius:9px; font-size:0.82rem; font-weight:900; cursor:pointer; border:1.5px solid #38bdf8; background:rgba(56,189,248,0.22); color:#fff;">
-                            📋 كل المبيعات (<span id="uhub-cnt-all">0</span>)
-                        </button>
-                        <button type="button" id="uhub-tab-pending" onclick="setUnifiedHubFilter('pending')" style="padding:6px 14px; border-radius:9px; font-size:0.82rem; font-weight:900; cursor:pointer; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); color:#cbd5e1;">
-                            🚚 قيد التسليم والتقسيم (<span id="uhub-cnt-pending">0</span>)
-                        </button>
-                        <button type="button" id="uhub-tab-split_only" onclick="setUnifiedHubFilter('split_only')" style="padding:6px 14px; border-radius:9px; font-size:0.82rem; font-weight:900; cursor:pointer; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); color:#cbd5e1;">
-                            ✂️ الأذونات المقسمة / طباعة الجزئين (<span id="uhub-cnt-split">0</span>)
-                        </button>
-                        <button type="button" id="uhub-tab-delivered" onclick="setUnifiedHubFilter('delivered')" style="padding:6px 14px; border-radius:9px; font-size:0.82rem; font-weight:900; cursor:pointer; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); color:#cbd5e1;">
-                            ✅ المسلمة للمخزن (<span id="uhub-cnt-delivered">0</span>)
-                        </button>
-                        <button type="button" id="uhub-tab-preliminary" onclick="setUnifiedHubFilter('preliminary')" style="padding:6px 14px; border-radius:9px; font-size:0.82rem; font-weight:900; cursor:pointer; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); color:#cbd5e1;">
-                            💜 عروض مبدئية (<span id="uhub-cnt-prelim">0</span>)
-                        </button>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:#94a3b8; font-weight:800;">
-                        <span>💡 اضغط <b>📦 تسليم</b> للصرف المخزني أو <b>✂️ تقسيم</b> لفك الفاتورة لجزئين وطباعتهما</span>
-                        <button type="button" class="unified-col-props-btn" onclick="if(typeof openScopedTableCustomizer==='function') openScopedTableCustomizer('#sales-hub-pos-grid','sales_hub_registry','🛒 سجل فواتير المبيعات');" style="display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:6px !important; height:36px !important; padding:0 14px !important; border-radius:9px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:0.86rem !important; font-weight:900 !important; cursor:pointer !important; box-shadow:0 4px 12px rgba(14,165,233,0.25) !important; white-space:nowrap !important;" title="خصائص أعمدة سجل فواتير المبيعات (مستقلة تماماً عن الفاتورة)"><span>⚙️</span><span>خصائص الأعمدة</span></button>
-                    </div>
+        <!-- Sales Invoices Register Card (نسخة طبق الأصل من سجل فواتير المشتريات) -->
+        <div class="neo-card" id="unified-sales-table-card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; margin-bottom: 15px;">
+            <div class="neo-card-title" style="font-size: 1.15rem; font-weight: 900; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 2px solid rgba(56,189,248,0.25); padding-bottom: 12px; margin-bottom: 12px;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span style="font-size: 1.22rem; font-weight: 900;">🛒 سجل فواتير المبيعات</span>
+                    <button type="button" onclick="if(window.openSalesAIAuditModal) window.openSalesAIAuditModal();" style="height: 34px; padding: 0 13px; border-radius: 9px; background: linear-gradient(135deg, #7c3aed, #4f46e5); border: 2px solid #c4b5fd; color: #ffffff !important; font-size: 0.85rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(124,58,237,0.35);">🤖 الذكاء الاصطناعي للأسعار</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-right:auto;">
+                    <div id="hub-summary-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; font-weight: 900;"></div>
+                    <button type="button" class="unified-col-props-btn" onclick="if(typeof openScopedTableCustomizer==='function') openScopedTableCustomizer('#sales-hub-pos-grid','sales_hub_registry','🛒 سجل فواتير المبيعات');" style="display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:7px !important; height:43px !important; padding:0 18px !important; border-radius:10px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:0.92rem !important; font-weight:900 !important; cursor:pointer !important; box-shadow:0 4px 12px rgba(14,165,233,0.25) !important; white-space:nowrap !important; flex-shrink:0 !important;" title="خصائص أعمدة سجل فواتير المبيعات (مستقلة تماماً عن الفاتورة)"><span>⚙️</span><span>خصائص الأعمدة</span></button>
                 </div>
             </div>
             
@@ -415,13 +442,14 @@ try {
                 <table class="pos-grid hub-table" id="sales-hub-pos-grid" data-scoped-grid="sales_hub_registry" data-scoped-title="🛒 سجل فواتير المبيعات" style="width: 100%;">
                     <thead>
                         <tr>
-                            <th data-col-id="inv_no" style="text-align:right; min-width:150px;">📄 رقم الفاتورة والحالة</th>
-                            <th data-col-id="date" style="text-align:center; width:135px;">📅 التاريخ والوقت</th>
-                            <th data-col-id="customer" style="text-align:right; min-width:155px;">👤 العميل والدفع</th>
-                            <th data-col-id="items" style="text-align:right; min-width:280px;">📦 الأصناف والوحدات (أساسي ⇄ فرعي)</th>
-                            <th data-col-id="warehouse" style="text-align:center; width:150px;">🏢 المخزن والكمية</th>
-                            <th data-col-id="total" style="text-align:center; width:125px;">💰 الإجمالي</th>
-                            <th data-col-id="actions" style="text-align:center; min-width:250px;">⚡ الإجراءات المباشرة (تسليم / تقسيم / طباعة)</th>
+                            <th data-col-id="inv_no" style="text-align:right;">📄 الرقم</th>
+                            <th data-col-id="date" style="text-align:right;">📅 التاريخ</th>
+                            <th data-col-id="customer" style="text-align:right;">👤 العميل</th>
+                            <th data-col-id="items" style="text-align:right;">📦 الأصناف</th>
+                            <th data-col-id="total" style="text-align:center;">💰 الجملة (ج.س / $)</th>
+                            <th data-col-id="status" style="text-align:center;">⏳ الحالة</th>
+                            <th data-col-id="warehouse" style="text-align:center;">🏢 المخزن</th>
+                            <th data-col-id="actions" style="text-align:center;">⚡ الإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="hub-transactions-body">

@@ -259,395 +259,177 @@
             window.setUnifiedHubFilter('pending', false);
         }
 
-        function loadHubTransactions() {
-            const tbody = document.getElementById('hub-transactions-body');
-            const emptyState = document.getElementById('hub-empty-state');
-            if (!tbody) return;
-            
-            // Fetch from localStorage with cache
-            window._hubSalesCache = window._hubSalesCache || { raw: null, obj: [] };
-            const savedData = localStorage.getItem('erp_sales_invoices_v1');
-            let invoices = window._hubSalesCache.obj;
-            if (savedData !== null && window._hubSalesCache.raw !== savedData) {
-                try { invoices = JSON.parse(savedData) || []; } catch(e) {}
-                window._hubSalesCache.raw = savedData;
-                window._hubSalesCache.obj = invoices;
-            }
-            
-            // Active (non-deleted, non-archived-split) invoices
-            invoices = (invoices || []).filter(inv => !inv.deleted && !inv.wasSplit);
-
-            // Calculate live counters for filter tabs
-            let cntAll = invoices.length;
-            let cntPending = 0;
-            let cntSplit = 0;
-            let cntDelivered = 0;
-            let cntPrelim = 0;
-
-            invoices.forEach(inv => {
-                const isPrelim = inv.saleType === 'preliminary' || inv.status === 'preliminary';
-                const isDel = !isPrelim && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed');
-                const isSplitFam = !!(inv.isSplit || inv.parentInvoice || inv.rootInvoice);
-                if (isPrelim) cntPrelim++;
-                else if (isDel) cntDelivered++;
-                else cntPending++;
-                if (isSplitFam) cntSplit++;
+        let salesHubTimePeriod = 'all';
+        let salesHubFilteredList = [];
+        window.setSalesHubTimePeriod = function(period) {
+            salesHubTimePeriod = period || 'all';
+            document.querySelectorAll('#sales-hub-view .hub-time-btn').forEach(b => {
+                const act = b.getAttribute('data-period') === salesHubTimePeriod;
+                b.style.background = act ? 'rgba(56,189,248,0.18)' : 'transparent';
+                b.style.color = act ? '#38bdf8' : '#94a3b8';
             });
-
-            const elAll = document.getElementById('uhub-cnt-all');
-            const elPend = document.getElementById('uhub-cnt-pending');
-            const elSpl = document.getElementById('uhub-cnt-split');
-            const elDel = document.getElementById('uhub-cnt-delivered');
-            const elPre = document.getElementById('uhub-cnt-prelim');
-            if (elAll) elAll.textContent = cntAll;
-            if (elPend) elPend.textContent = cntPending;
-            if (elSpl) elSpl.textContent = cntSplit;
-            if (elDel) elDel.textContent = cntDelivered;
-            if (elPre) elPre.textContent = cntPrelim;
-
-            // Filter by unified tab mode
-            const fMode = window.unifiedHubFilterMode || 'all';
-            if (fMode === 'pending' || fMode === 'split') {
-                invoices = invoices.filter(inv => {
-                    const isPrelim = inv.saleType === 'preliminary' || inv.status === 'preliminary';
-                    const isDel = inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed';
-                    return !isPrelim && !isDel;
-                });
-            } else if (fMode === 'split_only') {
-                invoices = invoices.filter(inv => !!(inv.isSplit || inv.parentInvoice || inv.rootInvoice));
-            } else if (fMode === 'delivered') {
-                invoices = invoices.filter(inv => {
-                    const isPrelim = inv.saleType === 'preliminary' || inv.status === 'preliminary';
-                    return !isPrelim && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed');
-                });
-            } else if (fMode === 'preliminary') {
-                invoices = invoices.filter(inv => inv.saleType === 'preliminary' || inv.status === 'preliminary');
-            }
-            
-            if (!invoices || invoices.length === 0) {
-                tbody.innerHTML = '';
-                if (emptyState) emptyState.style.display = 'flex';
-                const pagEl = document.getElementById('hub-pagination-bar');
-                if (pagEl) pagEl.style.display = 'none';
-                return;
-            }
-
-            // Load customers to map IDs to names
-            window._hubCustCache = window._hubCustCache || { raw: null, obj: [] };
-            let rawCusts = localStorage.getItem('erp_customers_v1');
-            let customers = window._hubCustCache.obj;
-            if (rawCusts !== null && window._hubCustCache.raw !== rawCusts) {
-                try { customers = typeof rawCusts === 'string' ? JSON.parse(rawCusts) : rawCusts; } catch(e) { customers = []; }
-                window._hubCustCache.raw = rawCusts;
-                window._hubCustCache.obj = customers || [];
-            }
-
-            function getCustomerName(id) {
-                if (id === 'walk-in' || !id) return 'عميل نقدي';
-                const c = customers.find(x => x && x.id === id);
-                return c ? c.name : id;
-            }
-
-            // Load warehouses to map IDs to names
-            window._hubWhCache = window._hubWhCache || { raw: null, obj: [] };
-            let rawWh = localStorage.getItem('erp_warehouses_v1');
-            let warehouses = window._hubWhCache.obj;
-            if (rawWh !== null && window._hubWhCache.raw !== rawWh) {
-                try { warehouses = typeof rawWh === 'string' ? JSON.parse(rawWh) : rawWh; } catch(e) { warehouses = []; }
-                window._hubWhCache.raw = rawWh;
-                window._hubWhCache.obj = warehouses || [];
-            }
-            if (!warehouses || warehouses.length === 0) {
-                warehouses = [{ id: 1, name: 'المخزن الرئيسي' }];
-            }
-
-            function getWarehouseName(id) {
-                if (!id) return warehouses[0]?.name || 'المخزن الرئيسي';
-                const w = warehouses.find(x => x && (String(x.id) === String(id) || x.name === id));
-                return w ? w.name : id;
-            }
-
-            // Load items to map IDs to names
-            window._hubItemsCache = window._hubItemsCache || { raw: null, obj: [] };
-            let rawItems = localStorage.getItem('erp_items_v1');
-            let items = window._hubItemsCache.obj;
-            if (rawItems !== null && window._hubItemsCache.raw !== rawItems) {
-                try { items = typeof rawItems === 'string' ? JSON.parse(rawItems) : rawItems; } catch(e) { items = []; }
-                window._hubItemsCache.raw = rawItems;
-                window._hubItemsCache.obj = items || [];
-            }
-
-            function getItemName(id) {
-                const item = items.find(x => x && x.id === id);
-                return item ? item.name : id || 'صنف غير معروف';
-            }
-
-            // Apply search/filter options in memory
-            const query = document.getElementById('hub-search')?.value.trim().toLowerCase() || '';
-            if (query) {
-                invoices = invoices.filter(inv => {
-                    const itemsNames = (inv.items || []).map(it => it.itemName || it.name || getItemName(it.itemId)).join(' ');
-                    const text = [
-                        inv.invoiceNo,
-                        inv.rootInvoice,
-                        inv.parentInvoice,
-                        inv.deliveryNo,
-                        inv.customerName,
-                        inv.receiverName,
-                        inv.truckPlate,
-                        getCustomerName(inv.customer || inv.customerId),
-                        itemsNames,
-                        inv.date
-                    ].join(' ').toLowerCase();
-                    return text.includes(query);
-                });
-            }
-
-            if (invoices.length === 0) {
-                tbody.innerHTML = '';
-                if (emptyState) emptyState.style.display = 'flex';
-                const pagEl = document.getElementById('hub-pagination-bar');
-                if (pagEl) pagEl.style.display = 'none';
-                return;
-            }
-
-            if (emptyState) emptyState.style.display = 'none';
-            tbody.innerHTML = '';
-            
-            // Sort by date/time descending
-            invoices.sort((a,b) => {
-                const dateA = new Date(a.timestamp || a.date || 0).getTime();
-                const dateB = new Date(b.timestamp || b.date || 0).getTime();
-                return (isNaN(dateB) ? 0 : dateB) - (isNaN(dateA) ? 0 : dateA);
-            });
-
-            // Pagination
-            const totalPages = Math.ceil(invoices.length / HUB_PAGE_SIZE);
-            if (hubCurrentPage > totalPages) hubCurrentPage = totalPages || 1;
-            const startIdx = (hubCurrentPage - 1) * HUB_PAGE_SIZE;
-            const pageInvoices = invoices.slice(startIdx, startIdx + HUB_PAGE_SIZE);
-            
-            // Render pagination bar
-            const pagEl = document.getElementById('hub-pagination-bar');
-            if (pagEl) {
-                if (totalPages <= 1) {
-                    pagEl.style.display = 'none';
-                } else {
-                    pagEl.style.display = 'flex';
-                    pagEl.innerHTML = `
-                        <button onclick="hubGoToPage(${hubCurrentPage - 1})" ${hubCurrentPage <= 1 ? 'disabled style="opacity:0.3; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); color:#94a3b8; padding:6px 14px; border-radius:8px; cursor:default;"' : 'style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; padding:6px 14px; border-radius:8px; cursor:pointer;"'}>→ السابق</button>
-                        <span style="color:#94a3b8; font-size:0.9rem;">صفحة <strong style="color:#fff;">${hubCurrentPage}</strong> من <strong style="color:#fff;">${totalPages}</strong></span>
-                        <button onclick="hubGoToPage(${hubCurrentPage + 1})" ${hubCurrentPage >= totalPages ? 'disabled style="opacity:0.3; background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05); color:#94a3b8; padding:6px 14px; border-radius:8px; cursor:default;"' : 'style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#fff; padding:6px 14px; border-radius:8px; cursor:pointer;"'}>التالي ←</button>
-                    `;
-                }
-            }
-            
-            const fragment = document.createDocumentFragment();
-            pageInvoices.forEach(inv => {
-                const tr = document.createElement('tr');
-                const invNo = String(inv.invoiceNo || inv.id || '');
-                const escHubNo = invNo.replace(/'/g, "\\'");
-                const isPrelim = inv.saleType === 'preliminary' || inv.status === 'preliminary';
-                const isDelivered = !isPrelim && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed');
-                const isPartial = !isPrelim && !isDelivered && inv.deliveryStatus === 'partial';
-                const isUndelivered = !isPrelim && !isDelivered;
-                const isSplitFamily = !!(inv.isSplit || inv.parentInvoice || inv.rootInvoice);
-
-                const defaultWhObj = warehouses.find(w => String(w.id) === String(inv.warehouseId || inv.warehouse || 1) || w.name === (inv.warehouseId || inv.warehouse)) || warehouses[0];
-                const whOptions = warehouses.map(w => `<option value="${w.id}" ${String(w.id) === String(defaultWhObj.id) ? 'selected' : ''}>${w.name}</option>`).join('');
-
-                const lines = Array.isArray(inv.items) ? inv.items : [];
-                let totalInvRemQty = 0;
-                let totalInvRemSubQty = 0;
-                let hasAnyMultiUnit = false;
-
-                const itemsPillsHtml = lines.map((line, itemIdx) => {
-                    const uMeta = (typeof window.resolveItemMeta === 'function') ? window.resolveItemMeta(line, defaultWhObj) : null;
-                    const iName = uMeta ? uMeta.name : (line.itemName || line.name || getItemName(line.itemId));
-                    const pUnit = uMeta ? uMeta.unit : (line.selectedUnit || line.unit || 'وحدة');
-                    const bUnit = uMeta ? uMeta.baseUnit : 'وحدة';
-                    const factor = uMeta ? (uMeta.factor || 1) : 1;
-                    if (factor > 1) hasAnyMultiUnit = true;
-                    const qVal = parseFloat(line.quantity ?? line.qty ?? 0) || 0;
-                    const delQ = parseFloat(line.deliveredQty || 0) || 0;
-                    const remQ = isDelivered ? qVal : Math.max(0, +(qVal - delQ).toFixed(3));
-                    const remSub = +(remQ * factor).toFixed(2);
-                    totalInvRemQty += remQ;
-                    totalInvRemSubQty += remSub;
-
-                    return `
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; background:rgba(15,23,42,0.75); border:1px solid rgba(56,189,248,0.22); padding:5px 8px; border-radius:9px; margin-bottom:4px;">
-                            <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:140px;">
-                                <span style="background:rgba(56,189,248,0.18); color:#38bdf8; width:20px; height:20px; border-radius:5px; font-size:0.72rem; font-weight:900; display:inline-flex; align-items:center; justify-content:center;">${itemIdx + 1}</span>
-                                <span style="font-weight:900; color:#f8fafc; font-size:0.88rem;">${iName}</span>
-                                ${factor > 1 ? `<span style="font-size:0.7rem; color:#38bdf8; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.25); padding:1px 6px; border-radius:5px; font-weight:800;">⚖️ 1 ${pUnit} = ${factor} ${bUnit}</span>` : ''}
-                            </div>
-                            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                                <button type="button" onclick="${isUndelivered ? `window.openDeliveryForInvoiceFromHub('${escHubNo}', ${itemIdx}, 'primary')` : ''}" style="background:linear-gradient(135deg, #10b981, #059669); color:#ffffff; border:1px solid #34d399; padding:3px 9px; border-radius:6px; font-size:0.78rem; font-weight:900; cursor:${isUndelivered ? 'pointer' : 'default'}; display:inline-flex; align-items:center; gap:4px;" title="اضغط للتسليم بالوحدة الأساسية (${pUnit})">
-                                    📦 ${fmtNum(remQ)} ${pUnit}
-                                </button>
-                                ${factor > 1 ? `
-                                <button type="button" onclick="${isUndelivered ? `window.openDeliveryForInvoiceFromHub('${escHubNo}', ${itemIdx}, 'base')` : ''}" style="background:rgba(99,102,241,0.22); color:#c4b5fd; border:1px solid rgba(129,140,248,0.5); padding:3px 9px; border-radius:6px; font-size:0.76rem; font-weight:900; cursor:${isUndelivered ? 'pointer' : 'default'}; display:inline-flex; align-items:center; gap:4px;" title="اضغط للتسليم بالوحدة الفرعية (${bUnit})">
-                                    🔢 ⇄ ${fmtNum(remSub)} ${bUnit}
-                                </button>
-                                ` : ''}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
-                const statusBadge = isPrelim
-                    ? `<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(168,85,247,0.16); border:1px solid rgba(192,132,252,0.4); color:#e9d5ff; padding:2px 8px; border-radius:99px; font-size:0.72rem; font-weight:800;">📋 عرض مبدئي</span>`
-                    : (isDelivered
-                        ? `<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.35); color:#6ee7b7; padding:2px 8px; border-radius:99px; font-size:0.72rem; font-weight:800;">✅ تم الصرف (${inv.deliveryNo || 'GDN'})</span>`
-                        : (isPartial
-                            ? `<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(245,158,11,0.16); border:1px solid rgba(251,191,36,0.35); color:#fcd34d; padding:2px 8px; border-radius:99px; font-size:0.72rem; font-weight:800;">🌗 تسليم جزئي</span>`
-                            : `<span style="display:inline-flex; align-items:center; gap:4px; background:rgba(249,115,22,0.16); border:1px solid rgba(251,146,60,0.35); color:#fdba74; padding:2px 8px; border-radius:99px; font-size:0.72rem; font-weight:800;">⏳ بانتظار التسليم</span>`));
-
-                const splitBadgeHtml = (typeof window.renderSplitGenealogyBadge === 'function') ? window.renderSplitGenealogyBadge(inv, true) : '';
-                const serialColor = isPrelim ? '#c084fc' : '#38bdf8';
-
-                let isTargetDate = false;
-                if (inv.date === '2026-06-27' || (inv.timestamp && inv.timestamp.startsWith('2026-06-27'))) {
-                    isTargetDate = true;
-                }
-                const numColor = isTargetDate ? '#ef4444' : '#10b981';
-
-                let actionBtns = `
-                    <div style="display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:center;">
-                        ${isUndelivered ? `
-                            <button onclick="window.openDeliveryForInvoiceFromHub('${escHubNo}', 0, 'primary')" class="kinetic-glow-arm kinetic-arm-emerald" style="border-radius:8px; padding:0 11px; height:34px; cursor:pointer; font-size:0.8rem; font-weight:900; display:inline-flex; align-items:center; gap:4px;" title="تسليم وصرف البضاعة (بالوحدة الأساسية أو الفرعية)">📦 تسليم</button>
-                            <button onclick="window.openSplitForInvoiceFromDelivery('${escHubNo}')" class="kinetic-glow-arm kinetic-arm-pink" style="border-radius:8px; padding:0 11px; height:34px; cursor:pointer; font-size:0.8rem; font-weight:900; display:inline-flex; align-items:center; gap:4px;" title="تقسيم الفاتورة / الإذن لجزئين (100/17/1 و 100/17/2) بالوحدة الأساسية أو الفرعية">✂️ تقسيم</button>
-                            <button onclick="executeInstantOneClickDelivery('${escHubNo}')" style="background:rgba(16,185,129,0.16); border:1px solid rgba(52,211,153,0.4); color:#6ee7b7; border-radius:8px; padding:0 9px; height:34px; cursor:pointer; font-size:0.76rem; font-weight:900; display:inline-flex; align-items:center; gap:3px;" title="صرف مخزني فوري بكامل الكمية">⚡ فوري</button>
-                        ` : (!isPrelim ? `
-                            <button onclick="window.openDeliveryForInvoiceFromHub('${escHubNo}', 0, 'primary')" style="background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); color:#38bdf8; border-radius:8px; padding:0 10px; height:34px; cursor:pointer; font-size:0.78rem; font-weight:900; display:inline-flex; align-items:center; gap:4px;" title="عرض إذن الصرف">👁️ الإذن</button>
-                            <button onclick="undoGdnDelivery('${escHubNo}')" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; border-radius:8px; padding:0 9px; height:34px; cursor:pointer; font-size:0.76rem; font-weight:900; display:inline-flex; align-items:center; gap:3px;" title="تراجع عن التسليم وإعادة الكمية للمخزن">↩️ تراجع</button>
-                        ` : '')}
-                        ${isSplitFamily ? `
-                            <button onclick="if(typeof window.printSplitFamilyVouchers==='function') window.printSplitFamilyVouchers('${escHubNo}')" class="kinetic-glow-arm kinetic-arm-cyan" style="border-radius:8px; padding:0 9px; height:34px; cursor:pointer; font-size:0.76rem; font-weight:900; display:inline-flex; align-items:center; gap:4px;" title="طباعة الجزئين / جميع الأذونات المقسمة">🖨️ الجزئين</button>
-                            <button onclick="if(typeof window.openSplitGenealogyModal==='function') window.openSplitGenealogyModal('${escHubNo}')" style="background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#38bdf8; border-radius:7px; width:34px; height:34px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="شجرة التقسيم والنسب">🌳</button>
-                        ` : ''}
-                        ${!isPrelim ? `
-                            <button onclick="showInvoiceDeliveryQrModal('${escHubNo}')" style="background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.3); color:#38bdf8; border-radius:7px; width:34px; height:34px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="باركود QR للتسليم">📱</button>
-                            <button onclick="printOfficialGdnGatePass('${escHubNo}')" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); color:#f8fafc; border-radius:7px; width:34px; height:34px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="طباعة إذن الصرف">🖨️</button>
-                        ` : ''}
-                        <button onclick="editHubTransaction('${escHubNo}')" style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); color:#38bdf8; border-radius:7px; width:34px; height:34px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="تعديل / عرض الفاتورة">👁️</button>
-                        <button onclick="deleteHubTransaction('${escHubNo}')" style="background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); color:#ef4444; border-radius:7px; width:34px; height:34px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="حذف">🗑️</button>
-                    </div>
-                `;
-
-                if (isPrelim) {
-                    actionBtns = `
-                        <button onclick="convertToOfficial('${escHubNo}')" style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.4); color:#10b981; border-radius:7px; padding:0 10px; height:34px; cursor:pointer; margin-left:4px; font-weight:900; font-size:0.78rem; display:inline-flex; align-items:center; gap:4px;" title="تحويل لفاتورة رسمية">✅ اعتماد رسمية</button>
-                    ` + actionBtns;
-                }
-
-                const custDisplayName = inv.customerName || getCustomerName(inv.customer || inv.customerId) || 'عميل نقدي';
-                const payBadge = inv.paymentMethod === 'credit'
-                    ? `<span style="background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.35); color:#fcd34d; padding:1px 7px; border-radius:6px; font-size:0.72rem; font-weight:800;">✍️ آجل</span>`
-                    : `<span style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; padding:1px 7px; border-radius:6px; font-size:0.72rem; font-weight:800;">💵 نقدي</span>`;
-
-                tr.innerHTML = `
-                    <td style="text-align:right; font-weight:800; color:${serialColor};">
-                        <div style="font-family:'Outfit',monospace; font-size:1.05rem; font-weight:900;">#${invNo}</div>
-                        ${splitBadgeHtml ? `<div style="margin-top:3px;">${splitBadgeHtml}</div>` : ''}
-                        <div style="margin-top:4px;">${statusBadge}</div>
-                    </td>
-                    <td style="text-align:center; color:var(--text-dim); font-size:0.84rem; font-weight:700;">
-                        ${new Date(inv.timestamp || inv.date).toLocaleString('ar-EG-u-nu-latn')}
-                    </td>
-                    <td style="text-align:right;">
-                        <div style="font-weight:900; color:#f8fafc; font-size:0.94rem;">👤 ${custDisplayName}</div>
-                        <div style="margin-top:3px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-                            ${payBadge}
-                            ${inv.receiverName ? `<span style="font-size:0.73rem; color:#34d399; font-weight:700;">المستلم: ${inv.receiverName}</span>` : ''}
-                        </div>
-                    </td>
-                    <td style="text-align:right;">
-                        ${itemsPillsHtml || '<span style="color:#94a3b8; font-size:0.8rem;">بدون أصناف</span>'}
-                    </td>
-                    <td style="text-align:center;">
-                        <div style="font-weight:800; color:#e2e8f0; font-size:0.82rem; margin-bottom:4px;">
-                            📦 <strong style="color:#34d399;">${fmtNum(totalInvRemQty)}</strong>
-                            ${hasAnyMultiUnit ? `<div style="font-size:0.74rem; color:#c4b5fd;">(🔢 ⇄ ${fmtNum(totalInvRemSubQty)} فرعي)</div>` : ''}
-                        </div>
-                        <select id="del-wh-${invNo}" class="gdn-borderless-select" style="width:100%; font-size:0.78rem; padding:4px 6px;" ${isDelivered ? 'disabled' : ''}>
-                            ${whOptions}
-                        </select>
-                    </td>
-                    <td style="text-align:center; font-weight:900; direction:ltr; color:${numColor}; font-family:'Outfit',monospace; font-size:1.05rem;">
-                        ${fmtNum(inv.totals?.grandTotal || inv.grandTotal || inv.total || 0)} <span style="color:#a855f7; font-weight:700; font-size:0.78rem;">${inv.currency || 'SDG'}</span>
-                    </td>
-                    <td style="text-align:center;">
-                        ${actionBtns}
-                    </td>
-                `;
-                fragment.appendChild(tr);
-            });
-            tbody.appendChild(fragment);
-        }
-        
-        function hubGoToPage(page) {
-            if (page < 1) return;
-            hubCurrentPage = page;
-            loadHubTransactions();
-        }
-        
-        function filterHubTransactions() {
             hubCurrentPage = 1;
             loadHubTransactions();
+        };
+        window.toggleSalesHubSummaryCurrency = function() {
+            window._salesHubShowInUsd = !window._salesHubShowInUsd;
+            loadHubTransactions();
+        };
+        window.updateSalesHubFilterValueUI = function() {
+            const ft = document.getElementById('hub-filter-type')?.value || 'all';
+            const box = document.getElementById('hub-filter-value-container');
+            if (!box) return;
+            const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey : (k => k);
+            const rd = (k) => { try { return JSON.parse(localStorage.getItem(tk(k)) || localStorage.getItem(k) || '[]') || []; } catch (_) { return []; } };
+            if (ft === 'status') {
+                box.innerHTML = `<select id="hub-filter-value" class="v-input ctrl-input" style="width:200px;cursor:pointer;" onchange="filterHubTransactions()"><option value="">كل الحالات</option><option value="delivered">✅ مسلمة بالكامل</option><option value="partial">📦 مسلمة جزئياً</option><option value="pending">⏳ قيد التسليم</option><option value="preliminary">📋 فاتورة مبدئية</option></select>`;
+            } else if (ft === 'warehouse') {
+                const whs = (Array.isArray(window._PRELOADED_WAREHOUSES) && window._PRELOADED_WAREHOUSES.length ? window._PRELOADED_WAREHOUSES : rd('erp_warehouses_v1')).filter(w => w && !w.deleted);
+                box.innerHTML = `<select id="hub-filter-value" class="v-input ctrl-input" style="width:200px;cursor:pointer;" onchange="filterHubTransactions()"><option value="">كل المخازن</option>` + whs.map(w => `<option value="${w.id}">📦 ${w.name}</option>`).join('') + `</select>`;
+            } else if (ft === 'customer') {
+                const cs = rd('erp_customers_v1').filter(c => c && !c.deleted);
+                box.innerHTML = `<select id="hub-filter-value" class="v-input ctrl-input" style="width:200px;cursor:pointer;" onchange="filterHubTransactions()"><option value="">كل العملاء</option>` + cs.map(c => `<option value="${c.id}">👤 ${c.name}</option>`).join('') + `</select>`;
+            } else if (ft === 'item') {
+                const its = (Array.isArray(window._PRELOADED_ITEMS) && window._PRELOADED_ITEMS.length ? window._PRELOADED_ITEMS : rd('erp_items_v1')).filter(i => i && !i.deleted);
+                box.innerHTML = `<select id="hub-filter-value" class="v-input ctrl-input" style="width:200px;cursor:pointer;" onchange="filterHubTransactions()"><option value="">كل الأصناف</option>` + its.map(i => `<option value="${i.id}">🏷️ ${i.name}</option>`).join('') + `</select>`;
+            } else if (ft === 'date') {
+                box.innerHTML = `<input type="date" id="hub-filter-value" class="v-input ctrl-input" style="width:200px;" onchange="filterHubTransactions()">`;
+            } else {
+                box.innerHTML = `<input type="text" id="hub-filter-value" class="v-input ctrl-input" placeholder="${ft === 'invoiceNo' ? 'رقم الفاتورة...' : 'بحث عام...'}" style="width:200px;" oninput="filterHubTransactions()">`;
+            }
+            filterHubTransactions();
+        };
+        function updateSalesHubSummary(list, delivCnt, pendCnt) {
+            const el = document.getElementById('hub-summary-bar'); if (!el) return;
+            const exRate = parseFloat(document.getElementById('hdr-exchange-rate')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 2650;
+            const totSdg = list.reduce((s, inv) => { const g = parseFloat(inv.totals?.grandTotal ?? inv.grandTotal ?? inv.total ?? 0) || 0; return s + ((inv.currency === 'USD') ? g * exRate : g); }, 0);
+            const totUsd = exRate > 0 ? (totSdg / exRate) : 0;
+            const currLbl = window._salesHubShowInUsd ? 'دولار ⇄' : 'جنيه ⇄';
+            el.innerHTML = `<span class="hub-sum-cap" style="background:linear-gradient(135deg,#334155,#1e293b);border:2px solid #94a3b8;color:#fff !important;padding:4px 11px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;font-weight:900;">📊 الفواتير: <strong style="color:#fff !important;font-size:1.1rem;font-family:'Outfit';">${list.length}</strong></span>` +
+                `<span class="hub-sum-cap" style="background:linear-gradient(135deg,#059669,#047857);border:2px solid #6ee7b7;color:#fff !important;padding:4px 11px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;font-weight:900;">✅ المسلمة: <strong style="color:#fff !important;font-size:1.1rem;font-family:'Outfit';">${delivCnt}</strong></span>` +
+                `<span class="hub-sum-cap" style="background:linear-gradient(135deg,#d97706,#b45309);border:2px solid #fcd34d;color:#fff !important;padding:4px 11px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;font-weight:900;">⏳ قيد التسليم: <strong style="color:#fff !important;font-size:1.1rem;font-family:'Outfit';">${pendCnt}</strong></span>` +
+                `<span class="hub-sum-cap" style="background:linear-gradient(135deg,#e11d48,#be123c);border:2px solid #fda4af;color:#fff !important;padding:4px 12px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;font-weight:900;">💰 الجملة (ج.س): <strong style="color:#fff !important;font-size:1.18rem;font-family:'Outfit';">${fmtNum(totSdg)}</strong></span>` +
+                `<span class="hub-sum-cap" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:2px solid #7dd3fc;color:#fff !important;padding:4px 12px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;font-weight:900;">💵 بالدولار ($): <strong style="color:#fff !important;font-size:1.18rem;font-family:'Outfit';">$${totUsd.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong></span>` +
+                `<button type="button" id="hub-fin-curr-toggle-btn" onclick="window.toggleSalesHubSummaryCurrency()" style="height:32px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#7c3aed,#5b21b6);border:2px solid #c4b5fd;color:#fff !important;font-weight:900;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">💱 ${currLbl}</button>`;
         }
-
-        async function editHubTransaction(invNo) {
-            try {
-                let allSales = [];
-                try { allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1')) || []; } catch(e) {}
-                let inv = allSales.find(i => (i.invoiceNo || i.id) === invNo);
-                if (!inv) {
-                    let str = localStorage.getItem('erp_inv_' + invNo) || localStorage.getItem('erp_draft_' + invNo);
-                    if (str) try { inv = JSON.parse(str); } catch(e) {}
-                }
-
-                const isPosted = !!(inv && (inv.status === 'posted' || inv.effectsApplied));
-                let wantsToEdit = false;
-
-                if (isPosted) {
-                    // Posted invoice: STRICT READ-ONLY. No edits allowed under any circumstances!
-                    wantsToEdit = false;
-                    showToast('🔒 الفاتورة مرحلة محاسبياً في دفتر الأستاذ - وضع المعاينة فقط (ممنوع التعديل نهائياً)', 'warning', 6000);
-                } else if (inv) {
-                    // Saved unposted invoice: Ask user if they want to edit
-                    const editPromptMsg = `هذه الفاتورة (رقم: ${invNo}) تم حفظها مسبقاً في النظام.\nهل تريد فتحها للتعديل أم للمعاينة والقراءة فقط؟`;
-                    wantsToEdit = typeof window.showCenteredConfirmModal === 'function'
-                        ? await window.showCenteredConfirmModal({ title: 'فتح فاتورة محفوظة', badge: 'اختر وضع الفتح', icon: '📄', tone: 'sky', message: editPromptMsg, confirmText: '✏️ فتح للتعديل', cancelText: '👁️ معاينة فقط' })
-                        : confirm('⚠️ تنبيه:\n\nهذه الفاتورة (رقم: ' + invNo + ') تم حفظها مسبقاً في النظام.\n\nهل تريد تعديل بيانات هذه الفاتورة؟');
-                    if (!wantsToEdit) {
-                        showToast('👁️ وضع المعاينة فقط - الحقول مغلقة ضد التعديل', 'info', 4000);
-                    }
-                }
-
-                openInvoiceEditor(undefined, true);
-                if(typeof loadInvoiceFromStorage === 'function') {
-                    setTimeout(() => {
-                        try {
-                            const success = loadInvoiceFromStorage(invNo, {
-                                isLocked: isPosted ? true : (!wantsToEdit),
-                                isPosted: isPosted
-                            });
-                            if (!success) {
-                                showToast('❌ فشل تحميل بيانات الفاتورة من التخزين', 'error');
-                            }
-                        } catch (innerErr) {
-                            console.error(innerErr);
-                            alert('خطأ أثناء تحميل تفاصيل الفاتورة: ' + innerErr.message + '\n' + innerErr.stack);
-                        }
-                    }, 100);
-                } else {
-                    alert('خطأ: لم يتم العثور على دالة تحميل الفاتورة!');
-                }
-            } catch (err) {
-                console.error(err);
-                alert('خطأ في محرر الفواتير: ' + err.message);
+        function loadHubTransactions() {
+            const tbody = document.getElementById('hub-transactions-body'), emptyState = document.getElementById('hub-empty-state');
+            if (!tbody) return;
+            const tk = typeof window.getTenantKey === 'function' ? window.getTenantKey : (k => k);
+            const sMap = new Map();
+            ['magaies_local_sales_invoices_v1', tk('magaies_local_sales_invoices_v1'), 'erp_sales_invoices_v1', tk('erp_sales_invoices_v1')].forEach(sk => {
+                try { (JSON.parse(localStorage.getItem(sk) || '[]') || []).forEach(inv => { if (inv && (inv.invoiceNo || inv.id)) sMap.set(String(inv.invoiceNo || inv.id), inv); }); } catch (_) {}
+            });
+            let invoices = Array.from(sMap.values()).filter(inv => inv && !inv.deleted && !inv.isDeleted && !inv.wasSplit);
+            if (salesHubTimePeriod !== 'all') {
+                const now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                invoices = invoices.filter(inv => {
+                    const dt = new Date(inv.timestamp || inv.date); if (isNaN(dt.getTime())) return false;
+                    if (salesHubTimePeriod === 'today') return dt >= t0;
+                    if (salesHubTimePeriod === 'week') { const w = new Date(t0); w.setDate(w.getDate() - 7); return dt >= w; }
+                    if (salesHubTimePeriod === 'month') return dt >= new Date(now.getFullYear(), now.getMonth(), 1);
+                    return true;
+                });
+            }
+            const rd = (k) => { try { return JSON.parse(localStorage.getItem(tk(k)) || localStorage.getItem(k) || '[]') || []; } catch (_) { return []; } };
+            const customers = rd('erp_customers_v1');
+            const warehouses = (Array.isArray(window._PRELOADED_WAREHOUSES) && window._PRELOADED_WAREHOUSES.length ? window._PRELOADED_WAREHOUSES : rd('erp_warehouses_v1'));
+            const items = (Array.isArray(window._PRELOADED_ITEMS) && window._PRELOADED_ITEMS.length ? window._PRELOADED_ITEMS : rd('erp_items_v1'));
+            const getCustName = (id) => (!id || id === 'walk-in') ? 'عميل نقدي' : ((customers.find(x => x && String(x.id) === String(id)) || {}).name || id);
+            const getWhName = (id) => !id ? (warehouses[0]?.name || 'المخزن الرئيسي') : ((warehouses.find(x => x && (String(x.id) === String(id) || x.name === id)) || {}).name || id);
+            const getItName = (id) => ((items.find(x => x && String(x.id) === String(id)) || {}).name || id || 'صنف');
+            const ft = document.getElementById('hub-filter-type')?.value || 'all';
+            const fv = (document.getElementById('hub-filter-value')?.value || document.getElementById('hub-search')?.value || '').trim();
+            if (fv) {
+                const norm = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').trim();
+                const q = norm(fv);
+                invoices = invoices.filter(inv => {
+                    const isPre = inv.saleType === 'preliminary' || inv.status === 'preliminary';
+                    const isDel = !isPre && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed');
+                    const isPart = !isPre && !isDel && inv.deliveryStatus === 'partial';
+                    if (ft === 'invoiceNo') return norm(inv.invoiceNo || inv.id).includes(q);
+                    if (ft === 'status') return (fv === 'preliminary' && isPre) || (fv === 'delivered' && isDel) || (fv === 'partial' && isPart) || (fv === 'pending' && !isPre && !isDel && !isPart);
+                    if (ft === 'warehouse') return String(inv.warehouseId || inv.warehouse || '') === fv || getWhName(inv.warehouseId || inv.warehouse) === getWhName(fv);
+                    if (ft === 'customer') return String(inv.customerId || inv.customer || '') === fv;
+                    if (ft === 'item') return (inv.items || []).some(r => String(r.itemId) === fv);
+                    if (ft === 'date') return String(inv.date || '').includes(fv);
+                    const itNms = (inv.items || []).map(r => r.itemName || r.name || getItName(r.itemId)).join(' ');
+                    return norm([inv.invoiceNo, inv.customerName, getCustName(inv.customer || inv.customerId), itNms, inv.notes, inv.date].join(' ')).includes(q);
+                });
+            }
+            invoices.sort((a, b) => (new Date(b.timestamp || b.date || 0).getTime() || 0) - (new Date(a.timestamp || a.date || 0).getTime() || 0));
+            salesHubFilteredList = invoices;
+            let delivCnt = 0, pendCnt = 0;
+            invoices.forEach(inv => { const isPre = inv.saleType === 'preliminary' || inv.status === 'preliminary'; if (!isPre && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed')) delivCnt++; else if (!isPre) pendCnt++; });
+            updateSalesHubSummary(invoices, delivCnt, pendCnt);
+            const pagEl = document.getElementById('hub-pagination-bar');
+            if (!invoices.length) { tbody.innerHTML = ''; if (emptyState) emptyState.style.display = 'flex'; if (pagEl) pagEl.style.display = 'none'; return; }
+            if (emptyState) emptyState.style.display = 'none';
+            const totalPages = Math.ceil(invoices.length / HUB_PAGE_SIZE);
+            if (hubCurrentPage > totalPages) hubCurrentPage = totalPages || 1;
+            const pageInvoices = invoices.slice((hubCurrentPage - 1) * HUB_PAGE_SIZE, hubCurrentPage * HUB_PAGE_SIZE);
+            if (pagEl) {
+                if (totalPages <= 1) pagEl.style.display = 'none';
+                else { pagEl.style.display = 'flex'; pagEl.innerHTML = `<button onclick="hubGoToPage(${hubCurrentPage - 1})" ${hubCurrentPage <= 1 ? 'disabled style="opacity:0.3;"' : ''} style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#fff;padding:6px 14px;border-radius:8px;cursor:pointer;">→ السابق</button><span style="color:#94a3b8;font-size:0.9rem;">صفحة <strong style="color:#fff;">${hubCurrentPage}</strong> من <strong style="color:#fff;">${totalPages}</strong></span><button onclick="hubGoToPage(${hubCurrentPage + 1})" ${hubCurrentPage >= totalPages ? 'disabled style="opacity:0.3;"' : ''} style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#fff;padding:6px 14px;border-radius:8px;cursor:pointer;">التالي ←</button>`; }
+            }
+            const exRate = parseFloat(document.getElementById('hdr-exchange-rate')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 2650;
+            const frag = document.createDocumentFragment();
+            pageInvoices.forEach(inv => {
+                const tr = document.createElement('tr');
+                const invNo = String(inv.invoiceNo || inv.id || ''), escNo = invNo.replace(/'/g, "\\'");
+                const lines = Array.isArray(inv.items) ? inv.items : [];
+                const itemText = lines.length === 1 ? (lines[0].itemName || lines[0].name || getItName(lines[0].itemId)) : (lines.length > 1 ? lines.length + ' أصناف' : 'بدون أصناف');
+                const isPre = inv.saleType === 'preliminary' || inv.status === 'preliminary';
+                const isDel = !isPre && (inv.isDelivered === true || inv.deliveryStatus === 'delivered' || inv.deliveryStatus === 'Admin_Closed');
+                const isPart = !isPre && !isDel && (inv.deliveryStatus === 'partial' || inv.isSplit);
+                const statusBadge = isPre ? '<span style="background:rgba(168,85,247,0.18);color:#d8b4fe;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;border:1px solid rgba(168,85,247,0.4);">📋 مبدئية</span>'
+                    : isDel ? '<span style="background:rgba(16,185,129,0.2);color:#34d399;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;border:1px solid rgba(16,185,129,0.45);">✅ مسلمة بالكامل</span>'
+                    : isPart ? '<span style="background:rgba(56,189,248,0.18);color:#38bdf8;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;border:1px solid rgba(56,189,248,0.45);">📦 جزئي / مقسم</span>'
+                    : '<span style="background:rgba(251,191,36,0.15);color:#fbbf24;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;border:1px solid rgba(251,191,36,0.3);">⏳ قيد التسليم</span>';
+                const rawGrand = parseFloat(inv.totals?.grandTotal ?? inv.grandTotal ?? inv.total ?? 0) || 0, invCur = inv.currency || 'SDG';
+                const dispGrand = window._salesHubShowInUsd ? ('$' + (invCur === 'USD' ? rawGrand : rawGrand / exRate).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (fmtNum(invCur === 'USD' ? rawGrand * exRate : rawGrand) + ' <span class="hub-curr-tag" style="color:#a855f7;font-weight:900;">ج.س</span>');
+                const custName = inv.customerName || getCustName(inv.customer || inv.customerId);
+                const custId = inv.customerId || inv.customer || '';
+                const actPrefix = isPre
+                    ? `<button onclick="convertToOfficial('${escNo}')" style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.45);color:#34d399;border-radius:6px;width:32px;height:32px;cursor:pointer;margin-left:3px;display:inline-flex;align-items:center;justify-content:center;" title="تحويل لفاتورة رسمية">🔄</button>`
+                    : `<button onclick="window.location.href='smart-logistics.php?mode=sales&inv=${encodeURIComponent(invNo)}'" style="background:rgba(14,165,233,0.15);border:1px solid rgba(56,189,248,0.45);color:#38bdf8;border-radius:6px;width:32px;height:32px;cursor:pointer;margin-left:3px;display:inline-flex;align-items:center;justify-content:center;" title="فتح في تسليم وتقسيم المبيعات">📤</button><button onclick="window.location.href='sales-return.php?inv=${encodeURIComponent(invNo)}'" style="background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.35);color:#fb7185;border-radius:6px;width:32px;height:32px;cursor:pointer;margin-left:3px;display:inline-flex;align-items:center;justify-content:center;" title="مرتجع مبيعات">↩️</button>`;
+                tr.innerHTML = `<td class="hub-col-invno" style="text-align:right;font-weight:900;font-size:1.22rem;font-family:'Outfit','Cairo',sans-serif;color:var(--gold-primary);">${invNo}</td>` +
+                    `<td class="hub-col-date" style="text-align:right;font-weight:900;font-size:1.05rem;font-family:'Outfit','Cairo',sans-serif;">${new Date(inv.timestamp || inv.date).toLocaleString('ar-EG-u-nu-latn')}</td>` +
+                    `<td class="hub-col-supplier" style="text-align:right;font-weight:900;font-size:1.02rem;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;"><span>${custName}</span><button type="button" onclick="event.stopPropagation();window.open('account-statement.php?id=${encodeURIComponent('cust-' + custId)}','_blank');" title="كشف حساب العميل (أستاذ)" style="height:26px;padding:0 8px;border-radius:6px;background:linear-gradient(135deg,#0284c7,#0369a1);border:1.5px solid #38bdf8;color:#fff !important;font-size:0.74rem;font-weight:900;cursor:pointer;flex-shrink:0;">📖 أستاذ</button></div></td>` +
+                    `<td class="hub-col-items" style="text-align:right;font-weight:800;">${itemText}</td>` +
+                    `<td class="hub-col-total" style="text-align:center;font-weight:900;font-size:1.18rem;font-family:'Outfit','Cairo',sans-serif;direction:ltr;"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="pur-price-lamp ${rawGrand > 0 ? 'lamp-green' : 'lamp-amber'}" style="width:16px !important;height:16px !important;min-width:16px !important;"></span><span>${dispGrand}</span></span></td>` +
+                    `<td style="text-align:center;">${statusBadge}</td>` +
+                    `<td class="hub-col-wh" style="text-align:center;font-weight:900;">${getWhName(inv.warehouseId || inv.warehouse)}${inv.deliveryNo ? `<div style="font-size:0.72rem;color:#10b981;font-weight:900;">GDN: ${inv.deliveryNo}</div>` : ''}</td>` +
+                    `<td style="text-align:center;white-space:nowrap;">${actPrefix}<button onclick="editHubTransaction('${escNo}')" style="background:rgba(56,189,248,0.16);border:1.5px solid rgba(56,189,248,0.45);color:#38bdf8;border-radius:6px;width:32px;height:32px;cursor:pointer;margin-left:3px;display:inline-flex;align-items:center;justify-content:center;" title="تعديل الفاتورة (بما فيها المخزن والكميات والأسعار)">✏️</button><button onclick="deleteHubTransaction('${escNo}')" style="background:rgba(239,68,68,0.16);border:1.5px solid rgba(239,68,68,0.45);color:#ef4444;border-radius:6px;width:32px;height:32px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;" title="حذف">🗑️</button></td>`;
+                frag.appendChild(tr);
+            });
+            tbody.innerHTML = '';
+            tbody.appendChild(frag);
+        }
+        window.exportSalesHubToExcel = function() {
+            const rows = [['الرقم', 'التاريخ', 'العميل', 'الأصناف', 'الإجمالي', 'العملة', 'المخزن'].join(',')];
+            (salesHubFilteredList || []).forEach(inv => {
+                const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                rows.push([q(inv.invoiceNo || inv.id), q(inv.date || ''), q(inv.customerName || inv.customer || 'عميل نقدي'), q((inv.items || []).map(x => x.itemName || x.name || '').join(' + ')), parseFloat(inv.totals?.grandTotal ?? inv.grandTotal ?? inv.total ?? 0) || 0, q(inv.currency || 'SDG'), q(inv.warehouse || inv.warehouseId || '')].join(','));
+            });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' })); a.download = 'sales_register_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+        };
+        window.printSalesHubReportA4 = function() {
+            const w = window.open('', '_blank', 'width=960,height=740'); if (!w) return;
+            const trs = (salesHubFilteredList || []).map((inv, i) => `<tr><td>${i + 1}</td><td>${inv.invoiceNo || inv.id}</td><td>${(inv.date || '').slice(0, 10)}</td><td>${inv.customerName || inv.customer || 'عميل نقدي'}</td><td>${(inv.items || []).length}</td><td>${fmtNum(inv.totals?.grandTotal ?? inv.grandTotal ?? inv.total ?? 0)} ${inv.currency || 'ج.س'}</td><td>${inv.warehouse || ''}</td></tr>`).join('');
+            w.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>سجل فواتير المبيعات</title><style>body{font-family:Cairo,Tajawal,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#0f172a;color:#fff;padding:8px;border:1.5px solid #000}td{padding:7px;border:1.5px solid #000;text-align:center;font-weight:800}</style></head><body><h2>🛒 تقرير سجل فواتير المبيعات</h2><table><thead><tr><th>#</th><th>الرقم</th><th>التاريخ</th><th>العميل</th><th>الأصناف</th><th>الإجمالي</th><th>المخزن</th></tr></thead><tbody>${trs}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+            w.document.close();
+        };
+        function hubGoToPage(page) { if (page < 1) return; hubCurrentPage = page; loadHubTransactions(); }
+        function filterHubTransactions() { hubCurrentPage = 1; loadHubTransactions(); }
+        function editHubTransaction(invNo) {
+            openInvoiceEditor(undefined, true);
+            if (typeof loadInvoiceFromStorage === 'function') {
+                setTimeout(() => {
+                    window.isInvoiceEditingPermitted = true;
+                    const ok = loadInvoiceFromStorage(invNo, { isLocked: false });
+                    if (!ok && typeof showToast === 'function') showToast('❌ تعذر تحميل بيانات الفاتورة', 'error');
+                }, 80);
             }
         }
         let currentDeleteInvoiceNo = null;

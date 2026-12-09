@@ -967,10 +967,10 @@ function sl_drilldown(PDO $pdo, int $tenant, string $mode, ?string $item, ?strin
             $run += $qb;
         } elseif ($m['bucket'] === 'reserved') {
             $sumRes += abs($qb);
-            if ($mode === 'available' || $mode === 'reserved') $run += $qb;
+            if ($mode === 'available' || $mode === 'reserved' || $mode === 'all') $run += $qb;
         } elseif ($m['bucket'] === 'pending_in') {
             $sumPend += $qb;
-            if ($mode === 'pending_in') $run += $qb;
+            if ($mode === 'pending_in' || $mode === 'all') $run += $qb;
         }
         $sumVal += $val;
         $m['running_base'] = round($run, 4);

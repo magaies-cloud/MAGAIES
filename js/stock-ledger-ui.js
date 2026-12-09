@@ -49,12 +49,12 @@
   ];
   window.IBR_BASE_COLS = BAL_COLS;
   const DEF_HIDDEN = {
-    bal: ['ucost', 'cval', 'mval', 'margin'],
-    values: ['cat', 'in', 'out', 'pend', 'res', 'avail', 'last']
+    bal: [],
+    values: []
   };
-  let HIDDEN_BY_TAB = { bal: new Set(DEF_HIDDEN.bal), values: new Set(DEF_HIDDEN.values) };
+  let HIDDEN_BY_TAB = { bal: new Set(), values: new Set() };
   try {
-    const saved = JSON.parse(localStorage.getItem('usl_hidden_cols_v2') || 'null');
+    const saved = JSON.parse(localStorage.getItem('usl_hidden_cols_v3') || 'null');
     if (saved && saved.bal) HIDDEN_BY_TAB.bal = new Set(saved.bal);
     if (saved && saved.values) HIDDEN_BY_TAB.values = new Set(saved.values);
   } catch (e) {}
@@ -62,7 +62,7 @@
   const colShow = (k, tabKey) => !HIDDEN_BY_TAB[tabKey || activeColTab()].has(k);
   const saveHiddenCols = (syncServer = false) => {
     const payload = { bal: Array.from(HIDDEN_BY_TAB.bal), values: Array.from(HIDDEN_BY_TAB.values) };
-    try { localStorage.setItem('usl_hidden_cols_v2', JSON.stringify(payload)); } catch (e) {}
+    try { localStorage.setItem('usl_hidden_cols_v3', JSON.stringify(payload)); } catch (e) {}
     if (syncServer) {
       fetch(API + '?action=save_prefs', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
