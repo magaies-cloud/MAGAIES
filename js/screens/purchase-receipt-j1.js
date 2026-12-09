@@ -102,12 +102,15 @@
                 }
                 return [];
             }
+            let _initDelGrns = [];
+            try { _initDelGrns = JSON.parse(localStorage.getItem('erp_deleted_grns_v1') || '[]'); } catch (_) {}
+            const _initDelSet = new Set(Array.isArray(_initDelGrns) ? _initDelGrns.map(String) : []);
             const mergedPurMap = new Map();
             ['erp_purchase_invoices_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(k => {
                 (loadKey(k) || []).forEach(p => {
-                    if (!p || typeof p !== 'object') return;
+                    if (!p || typeof p !== 'object' || p.deleted || p.isDeleted) return;
                     const pid = String(p.id || p.invoiceNo || '').trim();
-                    if (!pid) return;
+                    if (!pid || _initDelSet.has(pid)) return;
                     mergedPurMap.set(pid, mergedPurMap.has(pid) ? Object.assign({}, mergedPurMap.get(pid), p) : p);
                 });
             });
@@ -209,19 +212,29 @@
                                 changed = true;
                             }
                         });
-                        // Self-heal: remove stale local GRNs for invoices that server confirmed pending_receipt, and push unsynced valid local GRNs to MySQL
-                        const serverPendingInvs = new Set(data.purchases.filter(p => ['pending', 'pending_receipt'].includes(String(p.receiptStatus || '').toLowerCase())).map(p => String(p.invoiceNo || p.id || '')));
+                        // Authoritative DB reconciliation: purge any local GRN that no longer exists in MySQL (unless queued offline), so deleted GRNs NEVER resurrect after refresh
+                        let queuedIds = new Set();
+                        try {
+                            const gq = JSON.parse(localStorage.getItem('erp_grn_offline_queue_v1') || '[]');
+                            if (Array.isArray(gq)) gq.forEach(x => { if (x && x.id) queuedIds.add(String(x.id)); });
+                        } catch (_eq) {}
                         const beforeLen = allPurchases.length;
-                        allPurchases = allPurchases.filter(p => !(p && p.isGRN && !remoteGrnIds.has(String(p.id || '')) && serverPendingInvs.has(String(p.originalInvoiceId || ''))));
-                        if (allPurchases.length !== beforeLen) changed = true;
-                        const unsyncedGrns = allPurchases.filter(p => p && p.isGRN && !p.deleted && !p.isDeleted && !deletedSet.has(String(p.id || '')) && !remoteGrnIds.has(String(p.id || '')) && !serverPendingInvs.has(String(p.originalInvoiceId || '')));
-                        unsyncedGrns.slice(0, 12).forEach(ug => {
-                            fetch('api/mirror_sync.php?action=save_purchase_receipt', {
-                                method: 'POST',
-                                headers: Object.assign({ 'Content-Type': 'application/json' }, _prHdrs),
-                                body: JSON.stringify(ug)
-                            }).catch(() => {});
+                        allPurchases = allPurchases.filter(p => {
+                            if (!p || !p.isGRN) return true;
+                            const gid = String(p.id || p.receiptNo || '');
+                            if (!gid || p.deleted || p.isDeleted || deletedSet.has(gid)) return false;
+                            return remoteGrnIds.has(gid) || queuedIds.has(gid);
                         });
+                        if (allPurchases.length !== beforeLen) changed = true;
+                        // Persist cleaned state across ALL purchase storage keys so erp_purchases_v5 never holds zombie GRNs
+                        if (changed) {
+                            const cleanSer = JSON.stringify(allPurchases);
+                            const getTK = window.getTenantKey || ((k) => k);
+                            Array.from(new Set(['erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v1', 'erp_purchases_v5', getTK('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1'])).forEach(sk => {
+                                try { localStorage.setItem(sk, cleanSer); } catch (_) {}
+                            });
+                            try { localStorage.setItem('erp_grn_v1', JSON.stringify(allPurchases.filter(p => p && p.isGRN))); } catch (_) {}
+                        }
                     }
                     if (changed) {
                         localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));

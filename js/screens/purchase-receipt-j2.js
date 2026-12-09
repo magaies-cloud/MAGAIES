@@ -964,7 +964,13 @@
             }
 
             const serializedAll = JSON.stringify(allPurchases);
-            ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(k => {
+            const getTKDel = window.getTenantKey || ((k) => k);
+            Array.from(new Set([
+                'erp_purchase_invoices_v1', getTKDel('erp_purchase_invoices_v1'),
+                'erp_purchases_v1', getTKDel('erp_purchases_v1'),
+                'erp_purchases_v5', getTKDel('erp_purchases_v5'),
+                'magaies_local_purchase_invoices_v1', getTKDel('magaies_local_purchase_invoices_v1')
+            ])).forEach(k => {
                 localStorage.setItem(k, serializedAll);
                 if (window.DB_STORE) window.DB_STORE[k] = serializedAll;
                 if (typeof localforage !== 'undefined') localforage.setItem(k, serializedAll).catch(() => {});
@@ -973,6 +979,18 @@
                 const sg = JSON.stringify(allPurchases.filter(p => p && p.isGRN));
                 localStorage.setItem('erp_grn_v1', sg);
                 if (typeof localforage !== 'undefined') localforage.setItem('erp_grn_v1', sg).catch(() => {});
+                const rList = JSON.parse(localStorage.getItem('erp_purchase_receipts_v1') || '[]');
+                if (Array.isArray(rList)) {
+                    const cleanR = rList.filter(r => r && String(r.grnNo || r.receiptNo || r.id || '') !== String(grnId));
+                    localStorage.setItem('erp_purchase_receipts_v1', JSON.stringify(cleanR));
+                    if (typeof localforage !== 'undefined') localforage.setItem('erp_purchase_receipts_v1', JSON.stringify(cleanR)).catch(() => {});
+                }
+                const gq = JSON.parse(localStorage.getItem('erp_grn_offline_queue_v1') || '[]');
+                if (Array.isArray(gq)) {
+                    const cleanQ = gq.filter(x => x && String(x.id || '') !== String(grnId));
+                    localStorage.setItem('erp_grn_offline_queue_v1', JSON.stringify(cleanQ));
+                    if (window.GrnCrashGuardIDB && typeof window.GrnCrashGuardIDB.set === 'function') window.GrnCrashGuardIDB.set('erp_grn_offline_queue_v1', cleanQ);
+                }
             } catch (_eg) {}
 
             try {

@@ -2608,12 +2608,21 @@ window._execSlUndoSingleNote = function(noteId, invNo) {
     try {
         const delGrns = JSON.parse(localStorage.getItem('erp_deleted_grns_v1') || '[]');
         if (!delGrns.includes(String(noteId))) { delGrns.push(String(noteId)); localStorage.setItem('erp_deleted_grns_v1', JSON.stringify(delGrns)); }
-        ['erp_purchases_v5', 'magaies_local_purchase_invoices_v1', 'erp_grn_v1'].forEach(sk => {
+        const getTK1 = window.getTenantKey || ((k) => k);
+        Array.from(new Set(['erp_purchase_invoices_v1', getTK1('erp_purchase_invoices_v1'), 'erp_purchases_v1', 'erp_purchases_v5', getTK1('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', 'erp_grn_v1', 'erp_purchase_receipts_v1'])).forEach(sk => {
             const arr = JSON.parse(localStorage.getItem(sk) || '[]');
-            if (Array.isArray(arr)) { arr.forEach(p => { if (p && String(p.id) === String(noteId)) { p.deleted = true; p.isDeleted = true; } }); localStorage.setItem(sk, JSON.stringify(arr)); }
+            if (Array.isArray(arr)) {
+                const flt = arr.filter(p => !(p && String(p.id || p.grnNo || p.receiptNo || '') === String(noteId)));
+                const ser = JSON.stringify(flt);
+                localStorage.setItem(sk, ser);
+                if (typeof localforage !== 'undefined') localforage.setItem(sk, ser).catch(() => {});
+            }
         });
+        const gq = JSON.parse(localStorage.getItem('erp_grn_offline_queue_v1') || '[]');
+        if (Array.isArray(gq)) localStorage.setItem('erp_grn_offline_queue_v1', JSON.stringify(gq.filter(x => x && String(x.id || '') !== String(noteId))));
     } catch (_) {}
-    localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPur));
+    const cleanMainPur = allPur.filter(p => !(p && p.isGRN && String(p.id || '') === String(noteId)));
+    localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(cleanMainPur));
     localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
     localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
     if (typeof window.pushToCloud === 'function') window.pushToCloud(true);
@@ -2849,20 +2858,36 @@ function undoSlTransaction(skipConfirm = false) {
         };
         if (origIdx !== -1) resetOrigInvState(allPurchases[origIdx]);
         const undoneIds = new Set(grnsToUndo.map(g => String(g.id || '')).filter(Boolean));
-        ['erp_purchases_v5', 'magaies_local_purchase_invoices_v1', 'erp_grn_v1'].forEach(sk => {
+        allPurchases = allPurchases.filter(p => !(p && p.isGRN && (undoneIds.has(String(p.id || '')) || String(p.originalInvoiceId || p.parentInvoiceNo || '') === invNo)));
+        const getTKSl = window.getTenantKey || ((k) => k);
+        Array.from(new Set([
+            'erp_purchase_invoices_v1', getTKSl('erp_purchase_invoices_v1'),
+            'erp_purchases_v1', getTKSl('erp_purchases_v1'),
+            'erp_purchases_v5', getTKSl('erp_purchases_v5'),
+            'magaies_local_purchase_invoices_v1', getTKSl('magaies_local_purchase_invoices_v1'),
+            'erp_grn_v1', 'erp_purchase_receipts_v1'
+        ])).forEach(sk => {
             try {
                 const arr = JSON.parse(localStorage.getItem(sk) || '[]');
                 if (Array.isArray(arr)) {
-                    let hit = false;
-                    arr.forEach(p => {
-                        if (!p) return;
-                        if (p.isGRN && (undoneIds.has(String(p.id || '')) || String(p.originalInvoiceId) === invNo)) { p.deleted = true; p.isDeleted = true; hit = true; }
-                        else if (!p.isGRN && String(p.invoiceNo || p.id) === invNo) { resetOrigInvState(p); hit = true; }
+                    const cleaned = arr.filter(p => {
+                        if (!p) return false;
+                        const pid = String(p.id || p.grnNo || p.receiptNo || '');
+                        const pOrig = String(p.originalInvoiceId || p.parentInvoiceNo || p.originalInvoiceNo || '');
+                        if ((p.isGRN || sk === 'erp_grn_v1' || sk === 'erp_purchase_receipts_v1') && (undoneIds.has(pid) || pOrig === invNo)) return false;
+                        return true;
                     });
-                    if (hit) localStorage.setItem(sk, JSON.stringify(arr));
+                    cleaned.forEach(p => { if (p && !p.isGRN && String(p.invoiceNo || p.id) === invNo) resetOrigInvState(p); });
+                    const sClean = JSON.stringify(cleaned);
+                    localStorage.setItem(sk, sClean);
+                    if (typeof localforage !== 'undefined') localforage.setItem(sk, sClean).catch(() => {});
                 }
             } catch (_) {}
         });
+        try {
+            const gq = JSON.parse(localStorage.getItem('erp_grn_offline_queue_v1') || '[]');
+            if (Array.isArray(gq)) localStorage.setItem('erp_grn_offline_queue_v1', JSON.stringify(gq.filter(x => x && !undoneIds.has(String(x.id || '')))));
+        } catch (_) {}
 
         localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
         localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));

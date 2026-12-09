@@ -656,6 +656,54 @@ function sl_rebuild(PDO $pdo, int $tenant): int {
     return count($mv);
 }
 
+/** Auto-sync MySQL `items` card stock maps (`stock[wh]`, `currentStock`, `quantity`) directly from authoritative `stock_movements` so item accounting & all reports stay 100% identical with zero drift. */
+function sl_sync_item_cards_from_ledger(PDO $pdo, int $tenant): int {
+    $st = $pdo->prepare("SELECT item_id, warehouse_id, bucket, ROUND(SUM(qty_base), 4) q FROM stock_movements WHERE tenant_id = ? AND bucket IN ('actual','pending_in') GROUP BY item_id, warehouse_id, bucket");
+    $st->execute([$tenant]);
+    $byItem = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $iid = (string)$r['item_id']; if ($iid === '') continue;
+        $wh = (string)$r['warehouse_id']; $q = (float)$r['q'];
+        if ($r['bucket'] === 'pending_in') {
+            $byItem[$iid]['PENDING_RECEIPT'] = round(($byItem[$iid]['PENDING_RECEIPT'] ?? 0.0) + $q, 4);
+        } elseif ($wh !== '' && $wh !== 'PENDING_RECEIPT') {
+            $byItem[$iid][$wh] = round(($byItem[$iid][$wh] ?? 0.0) + $q, 4);
+        }
+    }
+    $stIt = $pdo->prepare("SELECT id, frontend_id, data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+    $stIt->execute([$tenant]);
+    $updated = 0;
+    foreach ($stIt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $d = json_decode((string)$row['data'], true); if (!is_array($d)) continue;
+        $iid = trim((string)($d['id'] ?? $row['frontend_id'] ?? '')); if ($iid === '') continue;
+        $targetMap = $byItem[$iid] ?? [];
+        $realTot = 0.0;
+        foreach ($targetMap as $wk => $wv) { if ($wk !== 'PENDING_RECEIPT') $realTot += (float)$wv; }
+        $realTot = round($realTot, 4);
+        $curStock = is_array($d['stock'] ?? null) ? $d['stock'] : [];
+        $curTot = round((float)($d['currentStock'] ?? $d['quantity'] ?? 0), 4);
+        $diff = abs($curTot - $realTot) > 0.0005;
+        if (!$diff) {
+            $allKeys = array_unique(array_merge(array_keys($curStock), array_keys($targetMap)));
+            foreach ($allKeys as $k) {
+                if (abs((float)($curStock[$k] ?? 0) - (float)($targetMap[$k] ?? 0)) > 0.0005) { $diff = true; break; }
+            }
+        }
+        if (!$diff) continue;
+        $d['stock'] = $targetMap;
+        $d['currentStock'] = $realTot;
+        $d['quantity'] = $realTot;
+        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $row['id']]);
+        $updated++;
+    }
+    if ($updated > 0) {
+        try {
+            $pdo->prepare("UPDATE stock_ledger_meta SET src_sig = ? WHERE tenant_id = ?")->execute([sl_source_signature($pdo, $tenant), $tenant]);
+        } catch (Throwable $eS) {}
+    }
+    return $updated;
+}
+
 function sl_ensure_fresh(PDO $pdo, int $tenant): array {
     sl_ensure_schema($pdo);
     $sig = sl_source_signature($pdo, $tenant);

@@ -763,6 +763,7 @@ function __msTouchStockLedger(PDO $pdo, int $tenantId): void {
         if (is_file(__DIR__ . '/stock_ledger_lib.php')) {
             require_once __DIR__ . '/stock_ledger_lib.php';
             if (function_exists('sl_rebuild')) sl_rebuild($pdo, $tenantId);
+            if (function_exists('sl_sync_item_cards_from_ledger')) sl_sync_item_cards_from_ledger($pdo, $tenantId);
         }
     } catch (Throwable $e) {}
 }
@@ -2962,8 +2963,10 @@ try {
                     }
                     if (!empty($data['voidAllForInvoice']) && $relatedInvNo !== '') {
                         $pdo->prepare("DELETE FROM delivery_notes WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)")->execute([$tenantId, $relatedInvNo, $relatedInvNo]);
+                        try { $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND mv_type = 'gdn' AND parent_no = ?")->execute([$tenantId, $relatedInvNo]); } catch (Throwable $eMd) {}
                     } elseif ($delNo !== '') {
                         $pdo->prepare("DELETE FROM delivery_notes WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveryNo')) = ?)")->execute([$tenantId, $delNo, $delNo]);
+                        try { $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $delNo]); } catch (Throwable $eMd) {}
                     }
                 } else {
                     $stmtFind = $pdo->prepare("SELECT id, data FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
@@ -3308,6 +3311,9 @@ try {
                 }
                 $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$oldGRow['id'], $tenantId]);
                 try {
+                    $pdo->prepare("DELETE FROM purchase_receipts WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.receiptNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.grnNo')) = ?)")->execute([$tenantId, $delDocId, $delDocId, $delDocId, $delDocId]);
+                } catch (Throwable $ePrTbl) {}
+                try {
                     $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $delDocId]);
                     $pdo->prepare("DELETE FROM sync_queue WHERE record_id = ?")->execute([$delDocId]);
                 } catch (Throwable $eClGrn) {}
@@ -3315,6 +3321,11 @@ try {
                 logForensicAudit($pdo, (int)$tenantId, (string)($whoGrn['actor'] ?? 'anonymous'), 'DELETE_GRN', 'purchase_invoices', (string)$delDocId, $oldGObj, ['deleted' => true]);
             }
             if ($origInvNo !== '') {
+                if ($voidAllForInv) {
+                    try {
+                        $pdo->prepare("DELETE FROM purchase_receipts WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ?)")->execute([$tenantId, $origInvNo, $origInvNo, $origInvNo]);
+                    } catch (Throwable $ePrAll) {}
+                }
                 try {
                     $stRemG = $pdo->prepare("SELECT invoice_no FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
                     $stRemG->execute([$tenantId, $origInvNo, $origInvNo]);
