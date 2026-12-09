@@ -403,14 +403,28 @@ table.irr-tbl th{cursor:pointer}
     }
   }
 
+  function normUnitKey(s) {
+    return String(s || '').trim().toLowerCase().replace(/[\u064b-\u065f\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^الطن/, 'طن');
+  }
+
   function resolveUnitForItem(itemId) {
     const chosen = $('irr-unit').value;
     const it = ITEM_MAP[String(itemId)];
     const baseName = (it && it.baseUnit) || 'وحدة';
-    if (!it || !chosen || chosen === '__base' || chosen === baseName) return { name: baseName, factor: 1 };
-    const u = (it.units || []).find(x => x.name === chosen);
+    if (!it || !chosen || chosen === '__base' || normUnitKey(chosen) === normUnitKey(baseName)) return { name: baseName, factor: 1 };
+    const ck = normUnitKey(chosen);
+    const u = (it.units || []).find(x => x.name === chosen || normUnitKey(x.name) === ck);
     if (!u || !(u.factor > 0)) return { name: baseName, factor: 1 };
     return { name: u.name, factor: +u.factor };
+  }
+
+  function allUnitsSub(itemId, baseQty, activeUnitName) {
+    const bq = +baseQty || 0;
+    const it = ITEM_MAP[String(itemId)];
+    if (!it || !it.units || it.units.length < 2 || Math.abs(bq) < 1e-6) return '';
+    const ak = normUnitKey(activeUnitName);
+    const parts = it.units.filter(u => u.factor > 0 && normUnitKey(u.name) !== ak).map(u => `${num(bq / u.factor, 2)} ${esc(u.name)}`);
+    return parts.length ? `<div style="font-size:10px;opacity:.75;font-weight:700;line-height:1.2">${parts.join(' • ')}</div>` : '';
   }
 
   function docUrl(mvType, invNo) {
@@ -541,8 +555,8 @@ table.irr-tbl th{cursor:pointer}
         type: `<td data-col="type"><span class="mv-pill ${pillCls}">${esc(TYPE_LABELS[m.mv_type] || m.mv_type)}</span></td>`,
         inv: `<td data-col="inv" class="num">${link ? `<a class="doc-lnk c-gold" href="${esc(link)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`,
         perm: `<td data-col="perm" class="num">${esc(permNo)}</td>`,
-        unit: `<td data-col="unit"><b>${esc(ui.name)}</b></td>`,
-        in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) : '—'}</td>`,
+        unit: `<td data-col="unit"><b>${esc(ui.name)}</b>${m.unit && normUnitKey(m.unit) !== normUnitKey(ui.name) ? `<div style="font-size:10px;opacity:.72">الأصل: ${num(Math.abs(+m.qty || 0), 2)} ${esc(m.unit)}</div>` : ''}</td>`,
+        in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) + allUnitsSub(m.item_id, Math.abs(+m.qty_base || 0), ui.name) : '—'}</td>`,
         out: `<td data-col="out" class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out">${outQ > 0 ? '−' + num(outQ) : '—'}</td>`,
         bal: `<td data-col="bal" class="num aud c-bal${AUD_MARKS.has(rk + '_bal') ? ' irr-aud-on' : ''}" data-ak="${rk}_bal">${num(runQ)}</td>`,
         val: `<td data-col="val" class="num aud${AUD_MARKS.has(rk + '_val') ? ' irr-aud-on' : ''}" data-ak="${rk}_val">${money(valSdg)}</td>`,

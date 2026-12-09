@@ -9,14 +9,21 @@ try {
         exit;
     }
 
+    $gridId = preg_replace('/[^a-zA-Z0-9_\-:.]/', '', trim((string)$input['grid_id']));
+    if ($gridId === '' || strlen($gridId) > 96) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid grid_id']);
+        exit;
+    }
+
     $tenantId = resolveCurrentTenantId($pdo, $input);
-    $key = 'tenant_' . $tenantId . '_grid_config_' . $input['grid_id'];
+    $key = 'tenant_' . $tenantId . '_grid_config_' . $gridId;
     $configJson = json_encode($input['config'], JSON_UNESCAPED_UNICODE);
 
     $stmt = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
     $stmt->execute([$key, $configJson]);
 
-    echo json_encode(['status' => 'success']);
+    echo json_encode(['status' => 'success', 'grid_id' => $gridId, 'tenant_id' => (int)$tenantId]);
 } catch (Exception $e) {
     http_response_code(500);
     echo json_encode(['error' => $e->getMessage()]);

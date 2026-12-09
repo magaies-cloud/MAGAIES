@@ -737,22 +737,65 @@ function printVoucher() {
     window.print();
 }
 
-function confirmDelete() {
+async function confirmDelete(alreadyConfirmed = false) {
     if (currentViewedIndex === -1) {
         showToast("لا يوجد قيد محفوظ مفتوح حالياً لحذفه", "warning");
         return;
     }
-    if (confirm("هل أنت متأكد من حذف وإلغاء هذا القيد من دفتر اليومية والأستاذ العام؟")) {
-        jvData = readAllStoredJVs();
-        const deletedVoucher = jvData[currentViewedIndex];
-        const deletedId = deletedVoucher ? deletedVoucher.id : '---';
-        jvData.splice(currentViewedIndex, 1);
-        saveAllStoredJVs(jvData);
-        if (window.logSystemAction) window.logSystemAction('حذف قيد يومية', 'القيود والأستاذ العام', deletedId, `تم حذف قيد اليومية رقم ${deletedId}`);
-        showToast("🗑️ تم حذف القيد وتحديث الأستاذ العام بنجاح", "success");
-        renderJournalArchiveTable();
-        resetVoucherSilent();
+    jvData = readAllStoredJVs();
+    const targetJv = jvData[currentViewedIndex];
+    const deletedId = String(targetJv?.voucherNo || targetJv?.id || '---').trim();
+    const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+    const hdrs = { 'Content-Type': 'application/json' };
+    if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+    if (!alreadyConfirmed) {
+        const blocks = [];
+        if (targetJv?.ref || targetJv?.refNo) blocks.push({ type: 'مستند مرجعي مرتبط بالقيد', no: targetJv.ref || targetJv.refNo, date: targetJv.date || '', action_type: 'linked_doc' });
+        let pfErr = '';
+        try {
+            const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+            const r = await fetch('api/mirror_sync.php?action=preflight_delete_journal', { method: 'POST', headers: hdrs, body: JSON.stringify({ voucherNo: deletedId, date: targetJv?.date || '' }), signal: ctrl.signal });
+            clearTimeout(tm);
+            const j = await r.json().catch(() => ({}));
+            if (j?.kind === 'fiscal_period_closed') pfErr = j.reason || 'تاريخ القيد يقع ضمن فترة مالية مغلقة.';
+            if (Array.isArray(j?.linked_docs)) j.linked_docs.forEach(d => { if (!blocks.some(b => b.no === d.no)) blocks.push(d); });
+        } catch (_) {}
+        if (typeof window.showDocDeleteGovernanceModal === 'function') {
+            window.showDocDeleteGovernanceModal({ docNo: deletedId, docMode: 'journal', linkedDocs: blocks, preflightErr: pfErr, onConfirm: () => confirmDelete(true) });
+            return;
+        }
+        if (!confirm("هل أنت متأكد من حذف وإلغاء هذا القيد من دفتر اليومية والأستاذ العام؟")) return;
     }
+    try {
+        const resp = await fetch('api/mirror_sync.php?action=save_journal_entry', {
+            method: 'POST', headers: hdrs,
+            body: JSON.stringify(Object.assign({}, targetJv, { id: deletedId, voucherNo: deletedId, isEdit: true, deleted: 1, isDeleted: true }))
+        });
+        const rj = await resp.json().catch(() => ({}));
+        if (!resp.ok || rj.governance_blocked || rj.success === false) {
+            showToast('🚫 ' + (rj.error || 'مرفوض من الحوكمة الوقائية: تعذر حذف قيد اليومية.'), 'error', 7000);
+            return;
+        }
+    } catch (_ejn) {
+        showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد حذف قيد اليومية.', 'error', 5500);
+        return;
+    }
+    jvData.splice(currentViewedIndex, 1);
+    saveAllStoredJVs(jvData);
+    try {
+        const pld = { type: 'journal_deleted', module: 'journal', voucherNo: deletedId, timestamp: Date.now() };
+        if (typeof BroadcastChannel !== 'undefined') {
+            const bc1 = new BroadcastChannel('magaiees_sync_channel'); bc1.postMessage(pld); bc1.close();
+            const bc2 = new BroadcastChannel('erp_live_sync'); bc2.postMessage(pld); bc2.close();
+        }
+        window.dispatchEvent(new CustomEvent('erp_data_updated', { detail: pld }));
+    } catch (_) {}
+    if (typeof window.rebuildGLFromAllTables === 'function') { try { window.rebuildGLFromAllTables(false); } catch (_) {} }
+    if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true).catch(() => {}); } catch (_) {} }
+    if (window.logSystemAction) window.logSystemAction('حذف قيد يومية', 'القيود والأستاذ العام', deletedId, `تم حذف قيد اليومية رقم ${deletedId}`);
+    showToast("🗑️ تم حذف القيد وتحديث الأستاذ العام بنجاح", "success");
+    renderJournalArchiveTable();
+    resetVoucherSilent();
 }
 
 window.shareJournalWhatsApp = function() {

@@ -803,13 +803,13 @@
         };
 
         // 🛡️ Safeguarded deleteGRN with Negative Stock Protection, Fiscal Period Check, erp_items_v1 Reversion & BroadcastChannel
-        window.deleteGRN = function(grnId, confirmedByModal) {
+        window.deleteGRN = async function(grnId, confirmedByModal) {
             const grn = (allPurchases || []).find(p => p && p.id === grnId);
             if (!grn) return;
 
             // 1. Fiscal Period Policy Check
-            if (grn.date && typeof window.canEditRecord === 'function') {
-                if (!window.canEditRecord(grn.date.split('T')[0], 'purchase')) {
+            if (!confirmedByModal && grn.date && typeof window.canEditRecord === 'function') {
+                if (typeof window.canEditRecordAsync === 'function' ? !(await window.canEditRecordAsync(grn.date.split('T')[0], 'purchase')) : !window.canEditRecord(grn.date.split('T')[0], 'purchase')) {
                     return;
                 }
             }
@@ -833,14 +833,53 @@
                 }
             }
 
-            if (!confirmedByModal && typeof window.openGrnConfirmModal === 'function') {
-                return window.openGrnConfirmModal({
-                    title: '🗑️ تأكيد حذف إذن الاستلام',
-                    message: `هل أنت متأكد من حذف عملية الاستلام (${grnId})؟ سيؤدي ذلك لإعادة الكميات المستلمة كبضاعة معلقة قيد الاستلام.`,
-                    confirmText: '🗑️ نعم، حذف الإذن',
-                    isDanger: true,
-                    onConfirm: () => window.deleteGRN(grnId, true)
-                });
+            const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const hdrs = { 'Content-Type': 'application/json' };
+            if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+
+            if (!confirmedByModal) {
+                const blocks = [];
+                let pfErr = '';
+                try {
+                    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+                    const r = await fetch('api/mirror_sync.php?action=preflight_delete_grn', { method: 'POST', headers: hdrs, body: JSON.stringify({ id: grnId, date: grn.date || '' }), signal: ctrl.signal });
+                    clearTimeout(tm);
+                    const j = await r.json().catch(() => ({}));
+                    if (j?.kind === 'fiscal_period_closed') pfErr = j.reason || 'إذن الاستلام يقع ضمن فترة مالية مغلقة.';
+                    if (Array.isArray(j?.linked_docs)) j.linked_docs.forEach(d => blocks.push(d));
+                } catch (_) {}
+                if (typeof window.showDocDeleteGovernanceModal === 'function') {
+                    window.showDocDeleteGovernanceModal({ docNo: grnId, docMode: 'grn', linkedDocs: blocks, preflightErr: pfErr, onConfirm: () => window.deleteGRN(grnId, true) });
+                    return;
+                }
+                if (typeof window.openGrnConfirmModal === 'function') {
+                    return window.openGrnConfirmModal({
+                        title: '🗑️ تأكيد حذف إذن الاستلام',
+                        message: `هل أنت متأكد من حذف عملية الاستلام (${grnId})؟ سيؤدي ذلك لإعادة الكميات المستلمة كبضاعة معلقة قيد الاستلام.`,
+                        confirmText: '🗑️ نعم، حذف الإذن',
+                        isDanger: true,
+                        onConfirm: () => window.deleteGRN(grnId, true)
+                    });
+                }
+            }
+
+            const origInvId = grn.originalInvoiceId;
+            const remainingGrnsForInv = (allPurchases || []).filter(p => p && p.id !== grnId && p.isGRN && String(p.originalInvoiceId) === String(origInvId));
+            if (navigator.onLine) {
+                try {
+                    const resp = await fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
+                        method: 'POST', headers: hdrs,
+                        body: JSON.stringify({ id: grnId, originalInvoiceId: origInvId, hasRemainingGrns: remainingGrnsForInv.length > 0 })
+                    });
+                    const rj = await resp.json().catch(() => ({}));
+                    if (!resp.ok || rj.governance_blocked || rj.success === false) {
+                        showToast('🚫 ' + (rj.error || 'مرفوض من الحوكمة الوقائية: تعذر حذف إذن الاستلام.'), 'error', 7000);
+                        return;
+                    }
+                } catch (_eG) {
+                    showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد حذف إذن الاستلام.', 'error', 5500);
+                    return;
+                }
             }
 
             // 3. Revert erp_inventory_v1 AND erp_items_v1 atomically
@@ -866,9 +905,7 @@
             itemsDb = itemsMaster;
 
             // 4. Remove GRN & Update Parent Invoice Status
-            const origInvId = grn.originalInvoiceId;
             allPurchases = (allPurchases || []).filter(p => p && p.id !== grnId);
-            const remainingGrnsForInv = allPurchases.filter(p => p && p.isGRN && String(p.originalInvoiceId) === String(origInvId));
             const parentIdx = allPurchases.findIndex(p => p && !p.isGRN && !p.isReturn && String(p.invoiceNo || p.id) === String(origInvId));
             if (parentIdx > -1) {
                 allPurchases[parentIdx].receiptStatus = remainingGrnsForInv.length > 0 ? 'partially_received' : 'pending';
@@ -878,11 +915,15 @@
             }
 
             const serializedAll = JSON.stringify(allPurchases);
-            localStorage.setItem('erp_purchase_invoices_v1', serializedAll);
-            localStorage.setItem('erp_purchases_v1', serializedAll);
-            localStorage.setItem('magaies_local_purchase_invoices_v1', serializedAll);
+            ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(k => {
+                localStorage.setItem(k, serializedAll);
+                if (window.DB_STORE) window.DB_STORE[k] = serializedAll;
+                if (typeof localforage !== 'undefined') localforage.setItem(k, serializedAll).catch(() => {});
+            });
             try {
-                localStorage.setItem('erp_grn_v1', JSON.stringify(allPurchases.filter(p => p && p.isGRN)));
+                const sg = JSON.stringify(allPurchases.filter(p => p && p.isGRN));
+                localStorage.setItem('erp_grn_v1', sg);
+                if (typeof localforage !== 'undefined') localforage.setItem('erp_grn_v1', sg).catch(() => {});
             } catch (_eg) {}
 
             try {
@@ -891,14 +932,6 @@
                 if (!delIds.includes(grnId)) delIds.push(grnId);
                 localStorage.setItem('erp_deleted_grns_v1', JSON.stringify(delIds.slice(-500)));
             } catch (_ed) {}
-
-            if (navigator.onLine) {
-                fetch('api/mirror_sync.php?action=delete_purchase_receipt', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ id: grnId, originalInvoiceId: origInvId, hasRemainingGrns: remainingGrnsForInv.length > 0 })
-                }).catch(() => {});
-            }
 
             if (window.logSystemAction) {
                 window.logSystemAction('حذف إذن استلام بضاعة', 'المشتريات / المخازن', grnId, `تم حذف إذن استلام البضاعة رقم ${grnId} وإرجاع الكميات لقيد الاستلام`);
@@ -9650,10 +9683,10 @@
                 if (typeof _origEditGRN === 'function') return _origEditGRN.apply(this, arguments);
             };
 
-            window.deleteGRN = function(grnId) {
+            window.deleteGRN = function(grnId, confirmedByModal) {
                 const id = String(grnId || '').trim();
                 const cfg = loadC12SecurityCfg();
-                if (cfg.strictPostSaveLock && !window.__c12ForensicOverrideActive) {
+                if (!confirmedByModal && cfg.strictPostSaveLock && !window.__c12ForensicOverrideActive) {
                     window.logGrnForensicSecurityEvent(
                         'BLOCKED_POST_SAVE_DELETE',
                         'CRITICAL',

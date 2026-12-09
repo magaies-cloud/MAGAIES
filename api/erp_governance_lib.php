@@ -578,7 +578,8 @@ function erpGovValidateSinglePaymentInterParty(?array $new): ?string {
  */
 function erpGovCheckLinkedDependencies(PDO $pdo, int $tenantId, string $table, string $entityId, string $kind = 'delete', ?array $oldDoc = null): ?array {
     $docNo = trim($entityId);
-    if ($docNo === '' || !in_array($table, ['sales_invoices', 'purchase_invoices'], true)) return null;
+    $vTables = ['single_payments', 'single_receipts', 'payments', 'receipts'];
+    if ($docNo === '' || !in_array($table, array_merge(['sales_invoices', 'purchase_invoices'], $vTables), true)) return null;
     $links = [];
     $addLink = static function(string $type, string $no, string $date, string $detail, string $actionType = 'other') use (&$links): void {
         $k = $type . '|' . $no;
@@ -613,12 +614,29 @@ function erpGovCheckLinkedDependencies(PDO $pdo, int $tenantId, string $table, s
                 while ($r = $stSr->fetch(PDO::FETCH_ASSOC)) {
                     $d = json_decode((string)$r['data'], true);
                     if (!is_array($d) || erpGovIsDeleted($d) || !empty($d['reversed'])) continue;
-                    if ($matchRef([$d['originalInvoiceId'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
+                    if ($matchRef([$d['originalInvoiceId'] ?? '', $d['originalInvoiceNo'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
                         $rNo = (string)($r['frontend_id'] ?: ($d['returnNo'] ?? $d['id'] ?? 'SR'));
-                        $addLink('مرتجع مبيعات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مبيعات فعّال — يلزم إلغاء المرتجع أولاً.');
+                        $addLink('مرتجع مبيعات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مبيعات فعّال — يلزم إلغاء المرتجع أولاً.', 'hard_block');
                     }
                 }
             } catch (Throwable $eSr) {}
+            try {
+                $gsKeysSr = ($tenantId === 1) ? ['t1_erp_sales_returns_v1', 'erp_sales_returns_v1'] : ["t{$tenantId}_erp_sales_returns_v1"];
+                $phSr = implode(',', array_fill(0, count($gsKeysSr), '?'));
+                $stGsSr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN ({$phSr})");
+                $stGsSr->execute($gsKeysSr);
+                while ($gRow = $stGsSr->fetch(PDO::FETCH_ASSOC)) {
+                    $arrSr = json_decode((string)$gRow['setting_value'], true);
+                    if (!is_array($arrSr)) continue;
+                    foreach ($arrSr as $d) {
+                        if (!is_array($d) || erpGovIsDeleted($d) || !empty($d['reversed'])) continue;
+                        if ($matchRef([$d['originalInvoiceId'] ?? '', $d['originalInvoiceNo'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
+                            $rNo = (string)($d['returnNo'] ?? $d['id'] ?? 'SR');
+                            $addLink('مرتجع مبيعات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مبيعات فعّال — يلزم إلغاء المرتجع أولاً.', 'hard_block');
+                        }
+                    }
+                }
+            } catch (Throwable $eGsSr) {}
             foreach (['single_receipts' => 'سند قبض مالي', 'single_payments' => 'سند صرف مالي', 'receipts' => 'سند قبض متعدد'] as $ft => $lbl) {
                 try {
                     $stF = $pdo->prepare("SELECT frontend_id, data FROM `{$ft}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
@@ -688,12 +706,29 @@ function erpGovCheckLinkedDependencies(PDO $pdo, int $tenantId, string $table, s
                 while ($r = $stPr->fetch(PDO::FETCH_ASSOC)) {
                     $d = json_decode((string)$r['data'], true);
                     if (!is_array($d) || erpGovIsDeleted($d) || !empty($d['reversed'])) continue;
-                    if ($matchRef([$d['originalInvoiceId'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
+                    if ($matchRef([$d['originalInvoiceId'] ?? '', $d['originalInvoiceNo'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
                         $rNo = (string)($r['frontend_id'] ?: ($d['returnNo'] ?? $d['id'] ?? 'PR'));
-                        $addLink('مرتجع مشتريات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مشتريات فعّال — يلزم إلغاء المرتجع أولاً.');
+                        $addLink('مرتجع مشتريات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مشتريات فعّال — يلزم إلغاء المرتجع أولاً.', 'hard_block');
                     }
                 }
             } catch (Throwable $ePr) {}
+            try {
+                $gsKeysPr = ($tenantId === 1) ? ['t1_erp_purchase_returns_v1', 'erp_purchase_returns_v1'] : ["t{$tenantId}_erp_purchase_returns_v1"];
+                $phPr = implode(',', array_fill(0, count($gsKeysPr), '?'));
+                $stGsPr = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN ({$phPr})");
+                $stGsPr->execute($gsKeysPr);
+                while ($gRow = $stGsPr->fetch(PDO::FETCH_ASSOC)) {
+                    $arrPr = json_decode((string)$gRow['setting_value'], true);
+                    if (!is_array($arrPr)) continue;
+                    foreach ($arrPr as $d) {
+                        if (!is_array($d) || erpGovIsDeleted($d) || !empty($d['reversed'])) continue;
+                        if ($matchRef([$d['originalInvoiceId'] ?? '', $d['originalInvoiceNo'] ?? '', $d['invoiceNo'] ?? '', $d['refInvoice'] ?? ''], $docNo)) {
+                            $rNo = (string)($d['returnNo'] ?? $d['id'] ?? 'PR');
+                            $addLink('مرتجع مشتريات', $rNo, (string)($d['date'] ?? ''), 'مرتبط بمرتجع مشتريات فعّال — يلزم إلغاء المرتجع أولاً.', 'hard_block');
+                        }
+                    }
+                }
+            } catch (Throwable $eGsPr) {}
             foreach (['single_payments' => 'سند صرف مالي', 'payments' => 'سند صرف متعدد'] as $ft => $lbl) {
                 try {
                     $stF = $pdo->prepare("SELECT frontend_id, data FROM `{$ft}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
@@ -746,12 +781,61 @@ function erpGovCheckLinkedDependencies(PDO $pdo, int $tenantId, string $table, s
                     if (is_array($d) && !erpGovIsDeleted($d)) $addLink('فاتورة مشتريات متفرعة (تقسيم)', (string)$r['invoice_no'], (string)($d['date'] ?? ''), 'نتجت عن تقسيم هذه الفاتورة — يلزم معالجتها أولاً.');
                 }
             } catch (Throwable $eSp) {}
+        } elseif (in_array($table, $vTables, true)) {
+            $refInvV = trim((string)($oldDoc['refInvoice'] ?? $oldDoc['againstInvoice'] ?? $oldDoc['linkedInvoice'] ?? ''));
+            $isAutoV = !empty($oldDoc['autoFromSales']) || !empty($oldDoc['autoFromPurchase']) || !empty($oldDoc['autoGenerated']);
+            try {
+                $stChV = $pdo->prepare("SELECT frontend_id, data FROM checks WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stChV->execute([$tenantId]);
+                while ($r = $stChV->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode((string)$r['data'], true);
+                    if (!is_array($d) || erpGovIsDeleted($d)) continue;
+                    $matchV = $matchRef([$d['voucherNo'] ?? '', $d['voucherId'] ?? '', $d['sourceDocNo'] ?? '', $d['sourceRef'] ?? ''], $docNo);
+                    $matchInv = ($isAutoV && $refInvV !== '' && $matchRef([$d['refInvoice'] ?? '', $d['sourceRef'] ?? '', $d['invoiceNo'] ?? ''], $refInvV));
+                    if (!$matchV && !$matchInv) continue;
+                    $st = strtolower(trim((string)($d['status'] ?? '')));
+                    $isPending = in_array($st, ['', 'issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'], true);
+                    $cNo = (string)($d['checkNumber'] ?? $d['checkNo'] ?? $r['frontend_id'] ?? 'CHK');
+                    if (!$isPending) {
+                        $addLink('شيك محصّل/معالج', $cNo, (string)($d['dueDate'] ?? $d['date'] ?? ''), "حالة الشيك ({$d['status']}) تمنع حذف السند — اعكس الشيك من دورة الشيكات أولاً.", 'hard_block');
+                    } elseif ($kind === 'delete') {
+                        $addLink('شيك مرتبط بالسند', $cNo, (string)($d['dueDate'] ?? $d['date'] ?? ''), 'سيُحذف الشيك غير المحصّل المرتبط بالسند تلقائياً.', 'pending_check');
+                    }
+                }
+            } catch (Throwable $eChV) {}
+            try {
+                $stBr = $pdo->prepare("SELECT frontend_id, data FROM bank_reconciliations WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stBr->execute([$tenantId]);
+                while ($r = $stBr->fetch(PDO::FETCH_ASSOC)) {
+                    $d = json_decode((string)$r['data'], true);
+                    if (!is_array($d) || erpGovIsDeleted($d)) continue;
+                    $stB = strtolower(trim((string)($d['status'] ?? '')));
+                    if (in_array($stB, ['matched', 'reconciled', 'approved'], true) && $matchRef([$d['matched_id'] ?? '', $d['voucherNo'] ?? '', $d['ref'] ?? ''], $docNo)) {
+                        $addLink('تسوية بنكية معتمدة', (string)($r['frontend_id'] ?: ($d['stmt_ref'] ?? 'REC')), (string)($d['stmt_date'] ?? ''), 'السند مطابق في تسوية بنكية — ألغِ التسوية أولاً.', 'hard_block');
+                    }
+                }
+            } catch (Throwable $eBr) {}
+            if ($refInvV !== '') {
+                foreach (['sales_invoices' => 'فاتورة مبيعات مرتبطة', 'purchase_invoices' => 'فاتورة مشتريات مرتبطة'] as $iTb => $iLbl) {
+                    try {
+                        $stIv = $pdo->prepare("SELECT invoice_no, data FROM `{$iTb}` WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ?) AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1");
+                        $stIv->execute([$tenantId, $refInvV, $refInvV]);
+                        if ($rIv = $stIv->fetch(PDO::FETCH_ASSOC)) {
+                            $dIv = json_decode((string)$rIv['data'], true) ?: [];
+                            if (!erpGovIsDeleted($dIv)) {
+                                $addLink($iLbl, $refInvV, (string)($dIv['date'] ?? ''), "سيُفك الارتباط وتُفتح مديونية الفاتورة ({$refInvV}) عند حذف السند.", 'linked_invoice');
+                            }
+                            break;
+                        }
+                    } catch (Throwable $eIv) {}
+                }
+            }
         }
     } catch (Throwable $e) {}
     if (empty($links)) return null;
     $list = array_values($links);
     $parts = array_map(static fn($x) => $x['type'] . ' (' . $x['no'] . ($x['date'] !== '' ? ' بتاريخ ' . $x['date'] : '') . ')', $list);
-    $docLbl = ($table === 'purchase_invoices') ? 'فاتورة المشتريات' : 'فاتورة المبيعات';
+    $docLbl = in_array($table, $vTables, true) ? 'السند المالي' : (($table === 'purchase_invoices') ? 'فاتورة المشتريات' : 'فاتورة المبيعات');
     return [
         'reason' => "مرفوض (الأتمتة الذرية الوقائية): {$docLbl} ({$docNo}) مرتبطة بعمليات فعّالة: " . implode(' ، ', $parts) . " — يجب فك الارتباط أولاً.",
         'linked_docs' => $list
@@ -792,6 +876,10 @@ function erpGovernDocWrite(PDO $pdo, int $tenantId, string $table, ?array $old, 
             // Allow saving payment clearing/reduction even if a GRN/GDN exists; only block on cashed/collected cheques
             $hardLinks = array_values(array_filter($depRes['linked_docs'] ?? [], static fn($ld) => !in_array($ld['action_type'] ?? '', ['warehouse_sales', 'warehouse_purchase', 'self_payment', 'external_voucher'], true)));
             $depRes = empty($hardLinks) ? null : ['reason' => $depRes['reason'], 'linked_docs' => $hardLinks];
+        }
+        if ($depRes !== null && $kind === 'delete' && in_array($table, ['single_payments', 'single_receipts', 'payments', 'receipts'], true) && !empty($new['confirmedLinkedUnlink'])) {
+            $hardVLinks = array_values(array_filter($depRes['linked_docs'] ?? [], static fn($ld) => ($ld['action_type'] ?? '') === 'hard_block'));
+            $depRes = empty($hardVLinks) ? null : ['reason' => $depRes['reason'], 'linked_docs' => $hardVLinks];
         }
         if ($depRes !== null) {
             $whoD = resolveAuthenticatedErpActor($pdo, $tenantId);

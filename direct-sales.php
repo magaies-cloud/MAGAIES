@@ -404,23 +404,24 @@ try {
                             💜 عروض مبدئية (<span id="uhub-cnt-prelim">0</span>)
                         </button>
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px; font-size:0.78rem; color:#94a3b8; font-weight:800;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:#94a3b8; font-weight:800;">
                         <span>💡 اضغط <b>📦 تسليم</b> للصرف المخزني أو <b>✂️ تقسيم</b> لفك الفاتورة لجزئين وطباعتهما</span>
+                        <button type="button" class="unified-col-props-btn" onclick="if(typeof openScopedTableCustomizer==='function') openScopedTableCustomizer('#sales-hub-pos-grid','sales_hub_registry','🛒 سجل فواتير المبيعات');" style="display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:6px !important; height:36px !important; padding:0 14px !important; border-radius:9px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:0.86rem !important; font-weight:900 !important; cursor:pointer !important; box-shadow:0 4px 12px rgba(14,165,233,0.25) !important; white-space:nowrap !important;" title="خصائص أعمدة سجل فواتير المبيعات (مستقلة تماماً عن الفاتورة)"><span>⚙️</span><span>خصائص الأعمدة</span></button>
                     </div>
                 </div>
             </div>
             
             <div class="grid-scroll-wrap" style="flex: 1; margin-top: 10px;">
-                <table class="pos-grid hub-table" style="width: 100%;">
+                <table class="pos-grid hub-table" id="sales-hub-pos-grid" data-scoped-grid="sales_hub_registry" data-scoped-title="🛒 سجل فواتير المبيعات" style="width: 100%;">
                     <thead>
                         <tr>
-                            <th style="text-align:right; min-width:150px;">📄 رقم الفاتورة والحالة</th>
-                            <th style="text-align:center; width:135px;">📅 التاريخ والوقت</th>
-                            <th style="text-align:right; min-width:155px;">👤 العميل والدفع</th>
-                            <th style="text-align:right; min-width:280px;">📦 الأصناف والوحدات (أساسي ⇄ فرعي)</th>
-                            <th style="text-align:center; width:150px;">🏢 المخزن والكمية</th>
-                            <th style="text-align:center; width:125px;">💰 الإجمالي</th>
-                            <th style="text-align:center; min-width:250px;">⚡ الإجراءات المباشرة (تسليم / تقسيم / طباعة)</th>
+                            <th data-col-id="inv_no" style="text-align:right; min-width:150px;">📄 رقم الفاتورة والحالة</th>
+                            <th data-col-id="date" style="text-align:center; width:135px;">📅 التاريخ والوقت</th>
+                            <th data-col-id="customer" style="text-align:right; min-width:155px;">👤 العميل والدفع</th>
+                            <th data-col-id="items" style="text-align:right; min-width:280px;">📦 الأصناف والوحدات (أساسي ⇄ فرعي)</th>
+                            <th data-col-id="warehouse" style="text-align:center; width:150px;">🏢 المخزن والكمية</th>
+                            <th data-col-id="total" style="text-align:center; width:125px;">💰 الإجمالي</th>
+                            <th data-col-id="actions" style="text-align:center; min-width:250px;">⚡ الإجراءات المباشرة (تسليم / تقسيم / طباعة)</th>
                         </tr>
                     </thead>
                     <tbody id="hub-transactions-body">

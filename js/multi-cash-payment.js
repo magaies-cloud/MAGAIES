@@ -1773,53 +1773,90 @@ window.resetInlineDeleteConfirm = function() {
     if (delLbl) delLbl.textContent = 'حذف';
 };
 
-async function confirmDelete() {
+async function confirmDelete(alreadyConfirmed = false) {
     const voucherNoEl = document.getElementById('voucher-no-display');
-    const voucherNo = voucherNoEl ? voucherNoEl.value : '';
+    const voucherNo = String(voucherNoEl ? voucherNoEl.value : '').trim();
     if (!voucherNo) {
         showToast('لا يوجد مستند لحذفه.', 'error', 2600, voucherNoEl);
         return;
     }
-
-    // التأكيد المدمج السريع داخل زر الحذف المعزول (Inline Fast Confirmation — الدستور الثالث الأمر 2 و 5)
-    if (!window._mcpDeleteConfirmPending) {
-        window._mcpDeleteConfirmPending = true;
-        const delBtn = document.getElementById('btn-delete');
-        const delLbl = document.getElementById('btn-delete-label');
-        if (delBtn) delBtn.classList.add('confirming-delete-active');
-        let remSec = 3;
-        if (delLbl) delLbl.textContent = `تأكيد الحذف؟ (${remSec}ث)`;
-        showToast(`⚠️ اضغط على زر (حذف) مرة ثانية خلال 3 ثوانٍ لتأكيد حذف السند رقم ${voucherNo}`, 'warning', 3200);
-        if (window._mcpDeleteConfirmInterval) clearInterval(window._mcpDeleteConfirmInterval);
-        window._mcpDeleteConfirmInterval = setInterval(() => {
-            remSec--;
-            if (remSec > 0) {
-                if (delLbl) delLbl.textContent = `تأكيد الحذف؟ (${remSec}ث)`;
-            } else {
-                window.resetInlineDeleteConfirm();
-            }
-        }, 1000);
-        return;
-    }
-
-    window.resetInlineDeleteConfirm();
-    
     const type = document.getElementById('voucher-type').value;
     const storageKey = type === 'payment' ? 'erp_payments_v1' : 'erp_receipts_v1';
-    
-    try {
-        let existingData = getStoredVouchers(storageKey);
-        
-        const idx = existingData.findIndex(v => v && (v.voucherNo === voucherNo || v.id === voucherNo) && v.isGrouped === true);
-        if (idx > -1) {
-            // Revert balance effects before soft-deleting and syncing deletion to MySQL
-            const delVoucher = Object.assign({}, existingData[idx], { deleted: 1, isDeleted: true, isEdit: true, deletedAt: new Date().toISOString() });
-            if (typeof applyGroupedVoucherEffect === 'function') {
-                applyGroupedVoucherEffect(existingData[idx], true);
+    const existingData = getStoredVouchers(storageKey);
+    const idx = existingData.findIndex(v => v && (v.voucherNo === voucherNo || v.id === voucherNo) && v.isGrouped === true);
+    if (idx === -1) {
+        showToast('المستند غير محفوظ بعد، تم تفريغ الحقول.', 'info');
+        resetVoucher();
+        return;
+    }
+    const oldVoucher = existingData[idx];
+    const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+    const hdrs = { 'Content-Type': 'application/json' };
+    if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+    if (!alreadyConfirmed) {
+        const blocks = [];
+        const refInvL = String(oldVoucher?.refInvoice || oldVoucher?.againstInvoice || '').trim();
+        if (refInvL) blocks.push({ type: 'فاتورة مرتبطة بالسند', no: refInvL, date: oldVoucher?.date || '', action_type: 'linked_invoice' });
+        try {
+            const chks = JSON.parse(localStorage.getItem('erp_checks_v1') || '[]');
+            if (Array.isArray(chks)) chks.forEach(c => {
+                if (!c || c.deleted) return;
+                if (![c.voucherNo, c.voucherId, c.sourceDocNo, c.sourceRef].some(x => String(x || '').trim() === voucherNo)) return;
+                const st = String(c.status || '').toLowerCase().trim();
+                const pend = ['', 'issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'].includes(st);
+                blocks.push({ type: pend ? 'شيك مرتبط بالسند' : 'شيك محصّل/معالج', no: c.checkNumber || c.checkNo || c.id || 'CHK', date: c.dueDate || c.date || '', action_type: pend ? 'pending_check' : 'hard_block' });
+            });
+        } catch (_) {}
+        let pfErr = '';
+        try {
+            const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+            const r = await fetch('api/mirror_sync.php?action=preflight_delete_voucher', { method: 'POST', headers: hdrs, body: JSON.stringify({ voucherNo, date: oldVoucher?.date || '' }), signal: ctrl.signal });
+            clearTimeout(tm);
+            const j = await r.json().catch(() => ({}));
+            if (j?.kind === 'fiscal_period_closed') pfErr = j.reason || 'تاريخ السند يقع ضمن فترة مالية مغلقة.';
+            if (Array.isArray(j?.linked_docs)) {
+                const seen = new Set(blocks.map(b => `${b.action_type || ''}|${b.no || ''}`));
+                j.linked_docs.forEach(d => { const k = `${d.action_type || ''}|${d.no || ''}`; if (!seen.has(k)) { seen.add(k); blocks.push(d); } });
             }
-            existingData[idx] = delVoucher;
-            saveStoredVouchers(storageKey, existingData);
-            fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delVoucher) }).catch(() => {});
+        } catch (_) {}
+        if (typeof window.showVoucherGovernanceModal === 'function') {
+            window.showVoucherGovernanceModal({
+                docNo: voucherNo,
+                voucherType: type,
+                amount: oldVoucher?.totalAmount || oldVoucher?.amountLocal || oldVoucher?.amount || 0,
+                currency: oldVoucher?.currency || 'SDG',
+                linkedDocs: blocks,
+                preflightErr: pfErr,
+                onConfirm: () => confirmDelete(true)
+            });
+            return;
+        }
+    }
+    window.resetInlineDeleteConfirm();
+    try {
+        const delVoucher = Object.assign({}, oldVoucher, { id: voucherNo, voucherNo, isEdit: true, deleted: 1, isDeleted: true, confirmedLinkedUnlink: true, deletedAt: new Date().toISOString() });
+        delete delVoucher.idempotencyKey; delete delVoucher.idempotency_key;
+        const resp = await fetch('api/mirror_sync.php?action=save_voucher', { method: 'POST', headers: hdrs, body: JSON.stringify(delVoucher) });
+        const rj = await resp.json().catch(() => ({}));
+        if (!resp.ok || rj.governance_blocked || rj.success === false) {
+            showToast('🚫 ' + (rj.error || 'مرفوض من الحوكمة الوقائية: تعذر حذف السند.'), 'error', 7000);
+            return;
+        }
+        if (typeof applyGroupedVoucherEffect === 'function') applyGroupedVoucherEffect(oldVoucher, true);
+        const filtered = existingData.filter(v => !(v && (v.voucherNo === voucherNo || v.id === voucherNo)));
+        saveStoredVouchers(storageKey, filtered);
+        const getTK = window.getTenantKey || (k => k);
+        Array.from(new Set([storageKey, getTK(storageKey), 'magaies_vouchers_cache', 'magaiees_vouchers_history'])).forEach(k => {
+            try {
+                const a = JSON.parse(localStorage.getItem(k) || '[]');
+                if (Array.isArray(a)) {
+                    const s = JSON.stringify(a.filter(v => !(v && String(v.voucherNo || v.id || '') === voucherNo)));
+                    localStorage.setItem(k, s);
+                    if (window.DB_STORE) window.DB_STORE[k] = s;
+                    if (typeof localforage !== 'undefined') localforage.setItem(k, s).catch(() => {});
+                }
+            } catch (_) {}
+        });
         try {
             const savedSeq = window.extractUniversalVoucherSeq ? window.extractUniversalVoucherSeq(voucherNo) : 0;
             if (savedSeq > 0) {
@@ -1828,22 +1865,27 @@ async function confirmDelete() {
                 known.finance = Math.max(parseInt(known.finance, 10) || 0, savedSeq);
                 localStorage.setItem('magaies_last_known_sequences_v1', JSON.stringify(known));
             }
-        } catch(eSeq) {} if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true); } catch(e){} } if (typeof window.updateAllLiveBalances === 'function') { try { window.updateAllLiveBalances(); } catch(e){} }
-            if (window.rebuildGLFromAllTables) {
-                try { window.rebuildGLFromAllTables(false); } catch(e) {}
+        } catch(eSeq) {}
+        try {
+            const pld = { type: 'voucher_deleted', module: 'finance', voucherNo, timestamp: Date.now() };
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc1 = new BroadcastChannel('magaiees_sync_channel'); bc1.postMessage(pld); bc1.close();
+                const bc2 = new BroadcastChannel('erp_live_sync'); bc2.postMessage(pld); bc2.close();
             }
-            if (window.logSystemAction) {
-                const actionType = type === 'payment' ? 'حذف حركة دفع متعددة' : 'حذف استلام متعدد';
-                window.logSystemAction(actionType, 'المعاملات المالية', voucherNo, `تم حذف المستند رقم ${voucherNo}`);
-            }
-            showToast('تم حذف المستند بنجاح وعكس تأثيره المحاسبي!', 'success');
-        } else {
-            showToast('المستند غير محفوظ بعد، تم تفريغ الحقول.', 'info');
+            window.dispatchEvent(new CustomEvent('erp_data_updated', { detail: pld }));
+        } catch (_) {}
+        if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true).catch(() => {}); } catch(e){} }
+        if (typeof window.updateAllLiveBalances === 'function') { try { window.updateAllLiveBalances(); } catch(e){} }
+        if (window.rebuildGLFromAllTables) { try { window.rebuildGLFromAllTables(false); } catch(e) {} }
+        if (window.logSystemAction) {
+            const actionType = type === 'payment' ? 'حذف حركة دفع متعددة' : 'حذف استلام متعدد';
+            window.logSystemAction(actionType, 'المعاملات المالية', voucherNo, `تم حذف المستند رقم ${voucherNo}`);
         }
+        showToast('تم حذف المستند بنجاح وعكس تأثيره المحاسبي!', 'success');
         resetVoucher();
     } catch (e) {
         console.error('Delete error:', e);
-        showToast('حدث خطأ أثناء الحذف!', 'error');
+        showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد حذف السند!', 'error');
     }
 }
 

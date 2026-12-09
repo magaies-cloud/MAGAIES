@@ -1478,11 +1478,11 @@ function saveDraft() {
     showToast('📑 تم حفظ المسودة بنجاح', 'success', 2500);
 }
 
-function submitInvoice(ignoreWarnings = false) {
+async function submitInvoice(ignoreWarnings = false) {
     if (currentViewedInvoiceNo) {
         // Edit mode check
         const invDate = document.getElementById('hdr-date').value;
-        if (!window.canEditRecord(invDate, 'sales')) {
+        if (typeof window.canEditRecordAsync === 'function' ? !(await window.canEditRecordAsync(invDate, 'sales')) : !window.canEditRecord(invDate, 'sales')) {
             return; // blocked by policy
         }
     }

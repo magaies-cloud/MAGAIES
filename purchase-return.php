@@ -1213,11 +1213,41 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
         }
 
-        function reversePurchaseReturn(retId) {
+        async function reversePurchaseReturn(retId, alreadyConfirmed = false) {
             const retIdx = (allPurchases || []).findIndex(r => r && String(r.id || r.invoiceNo) === String(retId));
             if (retIdx === -1) return;
-            if (!confirm(`هل أنت متأكد من إلغاء وعكس إشعار المرتجع رقم ${retId} وإعادة الكميات للمخزن؟`)) return;
             const ret = allPurchases[retIdx];
+            const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const hdrs = { 'Content-Type': 'application/json' };
+            if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+            if (!alreadyConfirmed) {
+                const blocks = [];
+                if (ret.originalInvoiceId) blocks.push({ type: 'فاتورة مشتريات أصلية', no: ret.originalInvoiceId, date: ret.date || '' });
+                let pfErr = '';
+                try {
+                    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+                    const r = await fetch('api/mirror_sync.php?action=preflight_delete_invoice', { method: 'POST', headers: hdrs, body: JSON.stringify({ table: 'purchase_invoices', invoiceNo: String(retId) }), signal: ctrl.signal });
+                    clearTimeout(tm);
+                    const j = await r.json().catch(() => ({}));
+                    if (j?.kind === 'fiscal_period_closed') pfErr = j.reason || 'تاريخ المرتجع يقع ضمن فترة مالية مغلقة.';
+                } catch (_) {}
+                if (typeof window.showDocDeleteGovernanceModal === 'function') {
+                    window.showDocDeleteGovernanceModal({ docNo: String(retId), docMode: 'purchase_return', linkedDocs: blocks, preflightErr: pfErr, onConfirm: () => reversePurchaseReturn(retId, true) });
+                    return;
+                }
+                if (!confirm(`هل أنت متأكد من إلغاء وعكس إشعار المرتجع رقم ${retId} وإعادة الكميات للمخزن؟`)) return;
+            }
+            try {
+                const resp = await fetch('api/mirror_sync.php?action=save_purchase_invoice', { method: 'POST', headers: hdrs, body: JSON.stringify(Object.assign({}, ret, { isEdit: true, deleted: 1, isDeleted: true })) });
+                const rj = await resp.json().catch(() => ({}));
+                if (!resp.ok || rj.governance_blocked || rj.success === false) {
+                    showToast('🚫 ' + (rj.error || 'مرفوض من الحوكمة الوقائية: تعذر إلغاء المرتجع.'), 'error', 7000);
+                    return;
+                }
+            } catch (_ePrNet) {
+                showToast('🚨 تعذر الاتصال بالسيرفر لتأكيد إلغاء المرتجع.', 'error', 5500);
+                return;
+            }
             const whId = ret.warehouse || 'w-main';
             const whName = ret.warehouseName || getWarehouseName(whId) || 'المستودع الرئيسي';
 
@@ -1292,15 +1322,23 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     }
                 } catch (_ej) {}
             });
-            localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
+            const remainingPurchases = (allPurchases || []).filter(p => p && String(p.id || p.invoiceNo) !== String(retId));
+            const ser = JSON.stringify(remainingPurchases);
+            ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(k => {
+                localStorage.setItem(k, ser);
+                if (window.DB_STORE) window.DB_STORE[k] = ser;
+                if (typeof localforage !== 'undefined') localforage.setItem(k, ser).catch(() => {});
+            });
+            try {
+                const pld = { type: 'purchase_return_deleted', module: 'purchase', invoiceNo: String(retId), timestamp: Date.now() };
+                if (typeof BroadcastChannel !== 'undefined') {
+                    const bc1 = new BroadcastChannel('magaiees_sync_channel'); bc1.postMessage(pld); bc1.close();
+                    const bc2 = new BroadcastChannel('erp_live_sync'); bc2.postMessage(pld); bc2.close();
+                }
+                window.dispatchEvent(new CustomEvent('erp_data_updated', { detail: pld }));
+            } catch (_) {}
             if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
-            fetch('api/mirror_sync.php?action=save_purchase_invoice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, allPurchases[retIdx], { isEdit: true, deleted: 1, isDeleted: true })) }).catch(() => {});
-
-            allPurchases[retIdx].deleted = true;
-            const ser = JSON.stringify(allPurchases);
-            localStorage.setItem('erp_purchase_invoices_v1', ser);
-            localStorage.setItem('erp_purchases_v1', ser);
-            localStorage.setItem('magaies_local_purchase_invoices_v1', ser);
+            if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true).catch(() => {}); } catch (_) {} }
             if (window.logSystemAction) {
                 window.logSystemAction('إلغاء مرتجع مشتريات', 'المشتريات', retId, `تم إلغاء وعكس إشعار المرتجع رقم ${retId}`);
             }

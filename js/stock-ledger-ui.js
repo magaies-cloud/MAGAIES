@@ -72,16 +72,30 @@
     return j;
   }
 
+  function normUnitKey(s) {
+    return String(s || '').trim().toLowerCase().replace(/[\u064b-\u065f\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^الطن/, 'طن');
+  }
+
   function unitInfo(itemId, rowKey) {
     const it = ITEM_MAP[String(itemId)];
     const baseName = (it && it.baseUnit) || '';
     const rowChoice = rowKey && ROW_UNITS[rowKey];
     const glob = $('usl-unit').value;
     const chosen = rowChoice || (glob !== '__base' ? glob : '__base');
-    if (!it || chosen === '__base' || chosen === baseName) return { name: baseName || 'وحدة', factor: 1, exact: true };
-    const u = (it.units || []).find(x => x.name === chosen);
+    if (!it || chosen === '__base' || normUnitKey(chosen) === normUnitKey(baseName)) return { name: baseName || 'وحدة', factor: 1, exact: true };
+    const ck = normUnitKey(chosen);
+    const u = (it.units || []).find(x => x.name === chosen || normUnitKey(x.name) === ck);
     if (!u || !(u.factor > 0)) return { name: baseName || 'وحدة', factor: 1, exact: false };
     return { name: u.name, factor: +u.factor, exact: true };
+  }
+
+  function allUnitsHint(itemId, baseQty, activeUnitName) {
+    const bq = +baseQty || 0;
+    const it = ITEM_MAP[String(itemId)];
+    if (!it || !it.units || it.units.length < 2 || Math.abs(bq) < 1e-6) return '';
+    const actK = normUnitKey(activeUnitName);
+    const parts = it.units.filter(u => u.factor > 0 && normUnitKey(u.name) !== actK).map(u => `${num(bq / u.factor, 2)} ${esc(u.name)}`);
+    return parts.length ? `<div style="font-size:10px;opacity:.78;font-weight:700;line-height:1.25;margin-top:2px">${parts.join(' • ')}</div>` : '';
   }
 
   function convQty(itemId, baseQty, rowKey) {
@@ -155,10 +169,10 @@
           unit: `<td data-col="unit">${unitSelectHtml(r.item_id, rk)}</td>`,
           in: `<td data-col="in" class="pos rc aud" ${da} data-mode="in">${qv(r.total_in)}</td>`,
           out: `<td data-col="out" class="neg rc aud" ${da} data-mode="out">${qv(r.total_out)}</td>`,
-          actual: `<td data-col="actual" class="${cls(r.actual)} rc aud" ${da} data-mode="actual"><b>${qv(r.actual)}</b></td>`,
-          pend: `<td data-col="pend" class="warn rc aud" ${da} data-mode="pending_in">${qv(r.pending_in)}</td>`,
+          actual: `<td data-col="actual" class="${cls(r.actual)} rc aud" ${da} data-mode="actual"><b>${qv(r.actual)}</b>${allUnitsHint(r.item_id, r.actual, ui.name)}</td>`,
+          pend: `<td data-col="pend" class="warn rc aud" ${da} data-mode="pending_in">${qv(r.pending_in)}${allUnitsHint(r.item_id, r.pending_in, ui.name)}</td>`,
           res: `<td data-col="res" class="warn rc aud" ${da} data-mode="reserved">${qv(r.reserved)}</td>`,
-          avail: `<td data-col="avail" class="${cls(r.available)} rc aud" ${da} data-mode="available"><b>${qv(r.available)}</b></td>`,
+          avail: `<td data-col="avail" class="${cls(r.available)} rc aud" ${da} data-mode="available"><b>${qv(r.available)}</b>${allUnitsHint(r.item_id, r.available, ui.name)}</td>`,
           ucost: `<td data-col="ucost" class="mut aud">${money(unitCostDisp)}</td>`,
           cval: `<td data-col="cval" class="${cls(r.cost_value)} rc aud" ${da} data-mode="actual"><b>${money(r.cost_value)}</b></td>`,
           mval: `<td data-col="mval" class="inf aud">${money(r.market_value)}</td>`,

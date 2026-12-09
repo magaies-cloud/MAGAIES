@@ -1456,6 +1456,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <script src="js/magaiees_back.js?v=<?php echo file_exists(__DIR__ . '/../js/magaiees_back.js') ? filemtime(__DIR__ . '/../js/magaiees_back.js') : time(); ?>" defer></script>
 <script src="js/md-delayed-tooltips.js?v=<?php echo file_exists(__DIR__ . '/../js/md-delayed-tooltips.js') ? filemtime(__DIR__ . '/../js/md-delayed-tooltips.js') : time(); ?>" defer></script>
+<script src="js/scoped-table-customizer.js?v=<?php echo file_exists(__DIR__ . '/../js/scoped-table-customizer.js') ? filemtime(__DIR__ . '/../js/scoped-table-customizer.js') : time(); ?>" defer></script>
 <script>
 (function(){
     var guideLoaded = false, guideLoading = false, guideQueue = [], guideVer = "<?php echo file_exists(__DIR__ . '/../js/magaies-smart-guide.js') ? filemtime(__DIR__ . '/../js/magaies-smart-guide.js') : '2027'; ?>";

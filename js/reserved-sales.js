@@ -1347,11 +1347,11 @@ function saveDraft() {
     showToast('📑 تم حفظ المسودة بنجاح', 'success', 2500);
 }
 
-function submitReservedInvoice(ignoreWarnings = false) {
+async function submitReservedInvoice(ignoreWarnings = false) {
     if (currentViewedInvoiceNo) {
         // Edit mode check
         const invDate = document.getElementById('hdr-date').value;
-        if (typeof window.canEditRecord === 'function' && !window.canEditRecord(invDate, 'sales')) {
+        if (typeof window.canEditRecordAsync === 'function' ? !(await window.canEditRecordAsync(invDate, 'sales')) : (typeof window.canEditRecord === 'function' && !window.canEditRecord(invDate, 'sales'))) {
             return; // blocked by policy
         }
     }

@@ -6,18 +6,24 @@ header('Pragma: no-cache');
 header('Expires: 0');
 
 try {
-    $grid_id = $_GET['grid_id'] ?? '';
-    if (!$grid_id) {
+    $grid_id = preg_replace('/[^a-zA-Z0-9_\-:.]/', '', trim((string)($_GET['grid_id'] ?? '')));
+    if (!$grid_id || strlen($grid_id) > 96) {
         echo json_encode(['config' => null]);
         exit;
     }
 
-    $tenantId = resolveCurrentTenantId($pdo);
+    $tenantId = (int)resolveCurrentTenantId($pdo);
     $tenantKey = 'tenant_' . $tenantId . '_grid_config_' . $grid_id;
-    $legacyKey = 'grid_config_' . $grid_id;
+    $allowLegacy = in_array($grid_id, ['purchase_grid', 'sales_grid', 'purchase_grid_default', 'sales_grid_default'], true) && $tenantId <= 1;
 
-    $stmt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) ORDER BY (setting_key = ?) DESC LIMIT 1");
-    $stmt->execute([$tenantKey, $legacyKey, $tenantKey]);
+    if ($allowLegacy) {
+        $legacyKey = 'grid_config_' . $grid_id;
+        $stmt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) ORDER BY (setting_key = ?) DESC LIMIT 1");
+        $stmt->execute([$tenantKey, $legacyKey, $tenantKey]);
+    } else {
+        $stmt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+        $stmt->execute([$tenantKey]);
+    }
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if ($row && $row['setting_value']) {

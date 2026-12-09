@@ -501,22 +501,22 @@
                         <button type="button" id="btn-grn-hub-a4" class="btn-action grn-light-clear-btn grn-btn-a4" style="height: 36px; padding: 0 12px; font-size: 0.82rem; font-weight: 900; border-radius: 9px; background: rgba(14, 165, 233, 0.25); border: 2px solid #0284c7;" onclick="window.printGrnHubReport && window.printGrnHubReport('a4')">📄 PDF</button>
                         <button type="button" id="btn-grn-hub-thermal" class="btn-action grn-light-clear-btn grn-btn-thermal" style="height: 36px; padding: 0 12px; font-size: 0.82rem; font-weight: 900; border-radius: 9px; background: rgba(124, 58, 237, 0.25); border: 2px solid #7c3aed;" onclick="window.printGrnHubReport && window.printGrnHubReport('thermal')">🖨️ حراري</button>
                         <button type="button" id="btn-grn-hub-wa" class="btn-action grn-light-clear-btn grn-btn-wa" style="height: 36px; padding: 0 12px; font-size: 0.82rem; font-weight: 900; border-radius: 9px; background: rgba(5, 150, 105, 0.25); border: 2px solid #059669;" onclick="window.shareGrnHubSummaryWhatsApp && window.shareGrnHubSummaryWhatsApp()">💬 واتساب</button>
-                        <button type="button" class="unified-col-props-btn" onclick="openGridSettings()" style="display:inline-flex !important; align-items:center !important; gap:6px !important; height:36px !important; padding:0 14px !important; border-radius:9px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-size:0.84rem !important; font-weight:900 !important; cursor:pointer !important;"><span>⚙️</span><span>الأعمدة</span></button>
+                        <button type="button" class="unified-col-props-btn" onclick="if(typeof openScopedTableCustomizer==='function'){var rec=document.getElementById('hub-received-container');if(rec && rec.style.display!=='none'){openScopedTableCustomizer('#recent-grns-container table','grn_hub_received','✅ سجل أذونات الاستلام المكتملة');}else{openScopedTableCustomizer('#grn-hub-pending-table','grn_hub_pending','🚛 سجل المشتريات قيد الاستلام');}}" style="display:inline-flex !important; align-items:center !important; gap:6px !important; height:36px !important; padding:0 14px !important; border-radius:9px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-size:0.84rem !important; font-weight:900 !important; cursor:pointer !important;" title="خصائص أعمدة سجل الاستلام (مستقلة تماماً عن شاشة أصناف الاستلام)"><span>⚙️</span><span>خصائص الأعمدة</span></button>
                     </div>
                 </div>
                 <div id="grn-hub-filters-bar" style="display:none !important;"><div id="grn-cross-screen-nav"></div></div>
                 
                 <div id="hub-pending-container">
                     <div class="grid-scroll-wrap">
-                        <table class="pos-grid" id="grn-hub-pending-table">
+                        <table class="pos-grid" id="grn-hub-pending-table" data-scoped-grid="grn_hub_pending" data-scoped-title="🚛 سجل المشتريات قيد الاستلام">
                             <thead>
                                 <tr>
-                                    <th style="text-align:center;">التاريخ</th>
-                                    <th style="text-align:center;">رقم الفاتورة</th>
-                                    <th style="text-align:center;">المورد</th>
-                                    <th style="text-align:center;">الأصناف (المعلق والقيمة)</th>
-                                    <th style="text-align:center;">إجمالي المعلق</th>
-                                    <th style="text-align:center;">إجراء</th>
+                                    <th data-col-id="date" style="text-align:center;">التاريخ</th>
+                                    <th data-col-id="inv_no" style="text-align:center;">رقم الفاتورة</th>
+                                    <th data-col-id="supplier" style="text-align:center;">المورد</th>
+                                    <th data-col-id="items" style="text-align:center;">الأصناف (المعلق والقيمة)</th>
+                                    <th data-col-id="pending_total" style="text-align:center;">إجمالي المعلق</th>
+                                    <th data-col-id="actions" style="text-align:center;">إجراء</th>
                                 </tr>
                             </thead>
                             <tbody id="invoices-tbody">

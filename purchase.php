@@ -340,22 +340,22 @@ try {
                 </div>
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-right:auto;">
                     <div id="hub-summary-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; font-weight: 900;"></div>
-                    <button type="button" class="unified-col-props-btn" onclick="if(typeof openGridSettingsModal==='function') openGridSettingsModal();" style="display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:7px !important; height:43px !important; padding:0 18px !important; border-radius:10px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:0.92rem !important; font-weight:900 !important; cursor:pointer !important; box-shadow:0 4px 12px rgba(14,165,233,0.25) !important; white-space:nowrap !important; flex-shrink:0 !important;"><span>⚙️</span><span>خصائص الأعمدة</span></button>
+                    <button type="button" class="unified-col-props-btn" onclick="if(typeof openScopedTableCustomizer==='function') openScopedTableCustomizer('#hub-pos-grid','purchase_hub_registry','📦 سجل فواتير المشتريات');" style="display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:7px !important; height:43px !important; padding:0 18px !important; border-radius:10px !important; background:linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important; border:1.8px solid #38bdf8 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:0.92rem !important; font-weight:900 !important; cursor:pointer !important; box-shadow:0 4px 12px rgba(14,165,233,0.25) !important; white-space:nowrap !important; flex-shrink:0 !important;" title="خصائص أعمدة سجل فواتير المشتريات (مستقلة تماماً عن الفاتورة)"><span>⚙️</span><span>خصائص الأعمدة</span></button>
                 </div>
             </div>
             
             <div class="grid-scroll-wrap" style="flex: 1; margin-top: 10px;">
-                <table class="pos-grid" id="hub-pos-grid" style="width: 100%;">
+                <table class="pos-grid" id="hub-pos-grid" data-scoped-grid="purchase_hub_registry" data-scoped-title="📦 سجل فواتير المشتريات" style="width: 100%;">
                     <thead>
                         <tr>
-                            <th style="text-align:right;">📄 الرقم</th>
-                            <th style="text-align:right;">📅 التاريخ</th>
-                            <th style="text-align:right;">👤 المورد</th>
-                            <th style="text-align:right;">📦 الأصناف</th>
-                            <th style="text-align:center;">💰 الجملة (ج.س / $)</th>
-                            <th style="text-align:center;">⏳ الحالة</th>
-                            <th style="text-align:center;">🏢 المخزن</th>
-                            <th style="text-align:center;">⚡ الإجراءات</th>
+                            <th data-col-id="inv_no" style="text-align:right;">📄 الرقم</th>
+                            <th data-col-id="date" style="text-align:right;">📅 التاريخ</th>
+                            <th data-col-id="supplier" style="text-align:right;">👤 المورد</th>
+                            <th data-col-id="items" style="text-align:right;">📦 الأصناف</th>
+                            <th data-col-id="total" style="text-align:center;">💰 الجملة (ج.س / $)</th>
+                            <th data-col-id="status" style="text-align:center;">⏳ الحالة</th>
+                            <th data-col-id="warehouse" style="text-align:center;">🏢 المخزن</th>
+                            <th data-col-id="actions" style="text-align:center;">⚡ الإجراءات</th>
                         </tr>
                     </thead>
                     <tbody id="hub-transactions-body">

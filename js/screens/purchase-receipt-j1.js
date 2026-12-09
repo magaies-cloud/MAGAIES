@@ -245,54 +245,65 @@
             const activePur = (allPurchases || []).filter(p => p && !p.deleted && !p.isDeleted && p.id !== editingGRNId);
             const grnsByRoot = {};
             activePur.filter(p => p.isGRN || p.isReturn).forEach(doc => {
-                const rootId = String(doc.originalInvoiceId || '').trim();
+                const rootId = String(doc.originalInvoiceId || doc.originalInvoiceNo || doc.parentInvoiceNo || '').trim();
                 if (!rootId) return;
-                if (!grnsByRoot[rootId]) grnsByRoot[rootId] = { byKey: {}, count: 0 };
+                if (!grnsByRoot[rootId]) grnsByRoot[rootId] = { byKeyBase: {}, count: 0 };
                 if (doc.isGRN) grnsByRoot[rootId].count++;
                 const lines = doc.items || doc.lines || [];
                 const hasNegReversal = lines.some(l => (parseFloat(l.quantity ?? l.qty ?? 0) || 0) < 0);
                 lines.forEach(line => {
-                    const rawQ = parseFloat(line.quantity ?? line.qty ?? 0) || 0;
+                    const rawQ = parseFloat(line.quantity ?? line.qty ?? line.receivedQty ?? 0) || 0;
                     if (hasNegReversal && rawQ > 0) return;
-                    const deductQ = Math.abs(rawQ);
+                    const fG = parseFloat(line.customFactor || line.factor || line.unitFactor || line.equiv || 1) || 1;
+                    const deductBase = (line.customBaseQty !== undefined && line.customBaseQty !== null && !isNaN(parseFloat(line.customBaseQty)))
+                        ? Math.abs(parseFloat(line.customBaseQty))
+                        : (Math.abs(rawQ) * fG);
                     const k = String(line.itemId || line.id || line.name || line.itemName || 'صنف').trim();
-                    grnsByRoot[rootId].byKey[k] = (grnsByRoot[rootId].byKey[k] || 0) + deductQ;
+                    grnsByRoot[rootId].byKeyBase[k] = (grnsByRoot[rootId].byKeyBase[k] || 0) + deductBase;
                 });
             });
 
             activePur.filter(inv => !inv.isGRN && !inv.isReturn && inv.status !== 'draft' && inv.status !== 'proforma').forEach(inv => {
                 const rootInvId = String(inv.invoiceNo || inv.id || '').trim();
                 if (!rootInvId) return;
-                const recInfo = grnsByRoot[rootInvId] || { byKey: {}, count: 0 };
+                const recInfo = grnsByRoot[rootInvId] || { byKeyBase: {}, count: 0 };
                 const items = inv.items || inv.lines || [];
                 const globalWh = inv.warehouseId || inv.warehouse || '';
                 const isAlreadyDirectRcvd = (inv.receiptStatus === 'received' || inv.status === 'received') && recInfo.count === 0 && globalWh && globalWh !== 'PENDING_RECEIPT' && !String(globalWh).includes('قيد الاستلام');
                 if (isAlreadyDirectRcvd) return;
 
+                const usedBaseByKey = {};
                 const linesMap = {};
                 items.forEach(line => {
                     const origQ = parseFloat(line.quantity ?? line.qty ?? 0) || 0;
                     if (origQ <= 0) return;
                     const resolvedItemId = String(line.itemId || line.id || line.name || line.itemName || 'صنف').trim();
                     const resolvedUnit = line.unitId || line.selectedUnit || line.unit || line.unitName || 'حبة';
+                    const lineFactor = (typeof resolveGrnElsajanaSteelFactor === 'function')
+                        ? resolveGrnElsajanaSteelFactor(line.unitName || line.selectedUnit || line.unit, parseFloat(line.customFactor || line.factor || line.equiv || line.conversionFactor || 1) || 1)
+                        : (parseFloat(line.customFactor || line.factor || line.equiv || line.conversionFactor || 1) || 1);
+                    const origBase = (line.customBaseQty !== undefined && parseFloat(line.customBaseQty) > 0) ? parseFloat(line.customBaseQty) : (origQ * lineFactor);
+                    const availRecBase = Math.max(0, (recInfo.byKeyBase[resolvedItemId] || 0) - (usedBaseByKey[resolvedItemId] || 0));
+                    const prevRecBase = Math.min(origBase, availRecBase > 0 ? availRecBase : ((parseFloat(line.receivedQty || 0) || 0) * lineFactor));
+                    usedBaseByKey[resolvedItemId] = (usedBaseByKey[resolvedItemId] || 0) + prevRecBase;
+                    const remBase = Math.max(0, origBase - prevRecBase);
+                    const remQ = Math.round((remBase / (lineFactor > 0 ? lineFactor : 1)) * 1000) / 1000;
+                    if (remBase <= 0.0001 || remQ <= 0) return;
                     const lineKey = resolvedItemId + '|' + resolvedUnit;
-                    const prevRec = Math.min(origQ, parseFloat(recInfo.byKey[resolvedItemId] || line.receivedQty || 0) || 0);
-                    const remQ = Math.round(Math.max(0, origQ - prevRec) * 100) / 100;
-                    if (remQ <= 0) return;
                     if (!linesMap[lineKey]) {
                         linesMap[lineKey] = {
                             itemId: resolvedItemId,
                             itemName: line.name || line.itemName || '',
                             unitId: resolvedUnit,
                             unitName: line.unitName || line.selectedUnit || line.unit || 'حبة',
-                            factor: line.customFactor || line.factor || line.equiv || line.conversionFactor || 1,
+                            factor: lineFactor,
                             price: parseFloat(line.price ?? line.unitPrice ?? 0) || 0,
                             origQty: 0,
                             pendingQty: 0
                         };
                     }
                     linesMap[lineKey].origQty += origQ;
-                    linesMap[lineKey].pendingQty = Math.round((linesMap[lineKey].pendingQty + remQ) * 100) / 100;
+                    linesMap[lineKey].pendingQty = Math.round((linesMap[lineKey].pendingQty + remQ) * 1000) / 1000;
                 });
 
                 if (Object.keys(linesMap).length > 0) {

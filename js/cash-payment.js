@@ -399,7 +399,7 @@ function renderVoucher(v) {
     calcTotals();
 }
 
-function submitVoucher() {
+async function submitVoucher() {
     const total = parseNum(document.getElementById('footer-grand').innerText);
     if (total <= 0) {
         showToast("لا يمكن اعتماد سند صرف بقيمة صفر", "error");
@@ -505,7 +505,7 @@ function submitVoucher() {
 
     if (currentViewedIndex !== -1) {
         // Edit mode
-        if (!window.canEditRecord(voucherData.date, 'finance')) return;
+        if (typeof window.canEditRecordAsync === 'function' ? !(await window.canEditRecordAsync(voucherData.date, 'finance')) : !window.canEditRecord(voucherData.date, 'finance')) return;
         
         // Revert old payment effect
         const oldVoucher = paymentsData[currentViewedIndex];

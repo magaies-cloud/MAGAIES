@@ -1593,6 +1593,68 @@ JSON.parse = function(val) {
         return true;
     };
 
+    window.showVoucherGovernanceModal = function({ docNo, voucherType, docMode = '', amount, currency, linkedDocs = [], preflightErr = '', onConfirm }) {
+        document.getElementById('gov-voucher-del-ov')?.remove();
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const isLight = document.body.classList.contains('light-theme') || document.body.classList.contains('light-mode') || document.documentElement.classList.contains('light-mode') || (localStorage.getItem('theme') === 'light');
+        const isHard = d => d && (d.action_type === 'hard_block' || /محصّل|مصروف|تسوية|عجز مخزني/.test(String(d.type || '')));
+        const hardDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(isHard);
+        const invDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type === 'linked_invoice');
+        const chkDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type !== 'linked_invoice');
+        const vLbl = voucherType === 'receipt' ? 'سند قبض' : 'سند صرف';
+        const stages = [];
+        if (preflightErr) {
+            stages.push({ kind: 'hard', icon: '🔐', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: preflightErr, docs: [] });
+        } else if (hardDocs.length) {
+            stages.push({ kind: 'hard', icon: '⛔', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: 'يوجد قيد مانع (شيك معالَج أو عجز مخزني أو تسوية) — عالجه أولاً!', docs: hardDocs });
+        } else if (docMode === 'grn') {
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — إذن استلام', accent: '#ea580c', msg: 'خطر مخزني: حذف إذن الاستلام سيسحب البضاعة من المخزن ويعيدها لقيد الاستلام فوراً!', docs: chkDocs });
+        } else if (docMode === 'journal') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — قيد يومية', accent: '#dc2626', msg: 'خطر محاسبي: حذف القيد سيمسح أطرافه من دفتر اليومية والأستاذ العام فوراً بلا تراجع!', docs: chkDocs });
+        } else if (docMode === 'purchase_return') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — مرتجع مشتريات', accent: '#dc2626', msg: 'خطر مالي: عكس المرتجع سيُعيد المديونية للمورد ويمسح إشعار الاسترداد فوراً!', docs: chkDocs });
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — مرتجع مشتريات', accent: '#ea580c', msg: 'خطر مخزني: عكس المرتجع سيُعيد الكميات المرتجعة إلى رصيد المخزن فوراً!', docs: [] });
+        } else {
+            const amtTxt = amount ? ` (${amount} ${currency || 'SDG'})` : '';
+            stages.push({ kind: 'fin', icon: '🚨', title: `تحذير مالي صارم — ${vLbl}`, accent: '#dc2626', msg: `خطر مالي${amtTxt}: الحذف سيمسح السند ويعكس أرصدة الخزينة/الحسابات فوراً بلا تراجع!`, docs: chkDocs });
+            if (invDocs.length) stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير ربط فاتورة', accent: '#ea580c', msg: 'هذا السند مرتبط بفاتورة — الحذف سيفك السداد ويعيد فتح مديونية الفاتورة فوراً!', docs: invDocs });
+        }
+        const renderStage = (idx) => {
+            document.getElementById('gov-voucher-del-ov')?.remove();
+            const stg = stages[idx];
+            const isLast = idx === stages.length - 1;
+            const stepTag = stages.length > 1 ? ` (${idx + 1}/${stages.length})` : '';
+            const listHtml = stg.docs.map(d => `<li style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:9px;margin-bottom:5px;background:${isLight ? '#fef2f2' : 'rgba(185,28,28,0.28)'};border:1.5px solid ${stg.accent};"><span style="font-weight:900;font-size:0.86rem;color:${isLight ? '#7f1d1d' : '#fff'};">${esc(d.type || 'مستند')}: <b style="color:${isLight ? '#b91c1c' : '#fde047'};">${esc(d.no || '---')}</b></span>${d.date ? `<span style="font-size:0.74rem;font-weight:800;color:${isLight ? '#64748b' : '#fca5a5'};">${esc(d.date)}</span>` : ''}</li>`).join('');
+            const ov = document.createElement('div');
+            ov.id = 'gov-voucher-del-ov';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            const btnTxt = !isLast ? '🚨 أؤكد الحذف المالي ← التالي' : (stg.kind === 'inv_link' ? '🚨 أؤكد الحذف المخزني نهائياً' : '🚨 أؤكد الحذف نهائياً');
+            ov.innerHTML = `<div style="width:100%;max-width:430px;background:${isLight ? '#ffffff' : '#140608'};border:3px solid ${stg.accent};border-radius:16px;overflow:hidden;box-shadow:0 22px 55px rgba(220,38,38,0.45);">
+                <div style="background:linear-gradient(135deg,${stg.accent},${stg.kind === 'inv_link' ? '#9a3412' : '#7f1d1d'});border-bottom:2px solid #facc15;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="color:#fff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:0.98rem;"><span>${stg.icon}</span><span>${stg.title}${stepTag} — ${esc(docNo || '---')}</span></h3>
+                    <button type="button" data-act="cancel" style="background:none;border:none;color:#fff;font-weight:900;font-size:1.1rem;cursor:pointer;">✕</button>
+                </div>
+                <div style="padding:14px 16px;text-align:right;color:${isLight ? '#1e293b' : '#fef2f2'};">
+                    <p style="margin:0 0 10px;font-weight:900;font-size:0.95rem;color:${isLight ? '#b91c1c' : '#fecaca'};line-height:1.55;">⚠️ ${esc(stg.msg)}</p>
+                    ${listHtml ? `<ul style="list-style:none;padding:0;margin:0;max-height:140px;overflow-y:auto;">${listHtml}</ul>` : ''}
+                </div>
+                <div style="display:flex;justify-content:center;gap:8px;background:${isLight ? '#fef2f2' : '#24090c'};border-top:1.5px solid ${stg.accent}88;padding:11px 14px;">
+                    ${stg.kind !== 'hard' ? `<button type="button" data-act="ok" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:2px solid #facc15;color:#fff;font-weight:900;padding:9px 16px;border-radius:10px;cursor:pointer;font-family:inherit;">${btnTxt}</button>` : ''}
+                    <button type="button" data-act="cancel" style="background:transparent;border:1.5px solid ${isLight ? '#94a3b8' : '#64748b'};color:${isLight ? '#334155' : '#e2e8f0'};font-weight:900;padding:9px 15px;border-radius:10px;cursor:pointer;font-family:inherit;">تراجع</button>
+                </div>
+            </div>`;
+            ov.onclick = (e) => {
+                if (e.target === ov) { ov.remove(); return; }
+                const act = e.target.closest('[data-act]')?.dataset.act;
+                if (act === 'cancel') ov.remove();
+                else if (act === 'ok') { if (isLast) { ov.remove(); onConfirm && onConfirm(); } else renderStage(idx + 1); }
+            };
+            document.body.appendChild(ov);
+        };
+        renderStage(0);
+    };
+    window.showDocDeleteGovernanceModal = window.showVoucherGovernanceModal;
+
     // Global helper for showing original clean duplicate warning modal
     window.showDuplicateWarningModal = function(referenceNo, type) {
         // Remove existing duplicate modal if any
@@ -3133,6 +3195,68 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
     };
 
+    window.showVoucherGovernanceModal = function({ docNo, voucherType, docMode = '', amount, currency, linkedDocs = [], preflightErr = '', onConfirm }) {
+        document.getElementById('gov-voucher-del-ov')?.remove();
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const isLight = document.body.classList.contains('light-theme') || document.body.classList.contains('light-mode') || document.documentElement.classList.contains('light-mode') || (localStorage.getItem('theme') === 'light');
+        const isHard = d => d && (d.action_type === 'hard_block' || /محصّل|مصروف|تسوية|عجز مخزني/.test(String(d.type || '')));
+        const hardDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(isHard);
+        const invDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type === 'linked_invoice');
+        const chkDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type !== 'linked_invoice');
+        const vLbl = voucherType === 'receipt' ? 'سند قبض' : 'سند صرف';
+        const stages = [];
+        if (preflightErr) {
+            stages.push({ kind: 'hard', icon: '🔐', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: preflightErr, docs: [] });
+        } else if (hardDocs.length) {
+            stages.push({ kind: 'hard', icon: '⛔', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: 'يوجد قيد مانع (شيك معالَج أو عجز مخزني أو تسوية) — عالجه أولاً!', docs: hardDocs });
+        } else if (docMode === 'grn') {
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — إذن استلام', accent: '#ea580c', msg: 'خطر مخزني: حذف إذن الاستلام سيسحب البضاعة من المخزن ويعيدها لقيد الاستلام فوراً!', docs: chkDocs });
+        } else if (docMode === 'journal') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — قيد يومية', accent: '#dc2626', msg: 'خطر محاسبي: حذف القيد سيمسح أطرافه من دفتر اليومية والأستاذ العام فوراً بلا تراجع!', docs: chkDocs });
+        } else if (docMode === 'purchase_return') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — مرتجع مشتريات', accent: '#dc2626', msg: 'خطر مالي: عكس المرتجع سيُعيد المديونية للمورد ويمسح إشعار الاسترداد فوراً!', docs: chkDocs });
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — مرتجع مشتريات', accent: '#ea580c', msg: 'خطر مخزني: عكس المرتجع سيُعيد الكميات المرتجعة إلى رصيد المخزن فوراً!', docs: [] });
+        } else {
+            const amtTxt = amount ? ` (${amount} ${currency || 'SDG'})` : '';
+            stages.push({ kind: 'fin', icon: '🚨', title: `تحذير مالي صارم — ${vLbl}`, accent: '#dc2626', msg: `خطر مالي${amtTxt}: الحذف سيمسح السند ويعكس أرصدة الخزينة/الحسابات فوراً بلا تراجع!`, docs: chkDocs });
+            if (invDocs.length) stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير ربط فاتورة', accent: '#ea580c', msg: 'هذا السند مرتبط بفاتورة — الحذف سيفك السداد ويعيد فتح مديونية الفاتورة فوراً!', docs: invDocs });
+        }
+        const renderStage = (idx) => {
+            document.getElementById('gov-voucher-del-ov')?.remove();
+            const stg = stages[idx];
+            const isLast = idx === stages.length - 1;
+            const stepTag = stages.length > 1 ? ` (${idx + 1}/${stages.length})` : '';
+            const listHtml = stg.docs.map(d => `<li style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:9px;margin-bottom:5px;background:${isLight ? '#fef2f2' : 'rgba(185,28,28,0.28)'};border:1.5px solid ${stg.accent};"><span style="font-weight:900;font-size:0.86rem;color:${isLight ? '#7f1d1d' : '#fff'};">${esc(d.type || 'مستند')}: <b style="color:${isLight ? '#b91c1c' : '#fde047'};">${esc(d.no || '---')}</b></span>${d.date ? `<span style="font-size:0.74rem;font-weight:800;color:${isLight ? '#64748b' : '#fca5a5'};">${esc(d.date)}</span>` : ''}</li>`).join('');
+            const ov = document.createElement('div');
+            ov.id = 'gov-voucher-del-ov';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            const btnTxt = !isLast ? '🚨 أؤكد الحذف المالي ← التالي' : (stg.kind === 'inv_link' ? '🚨 أؤكد الحذف المخزني نهائياً' : '🚨 أؤكد الحذف نهائياً');
+            ov.innerHTML = `<div style="width:100%;max-width:430px;background:${isLight ? '#ffffff' : '#140608'};border:3px solid ${stg.accent};border-radius:16px;overflow:hidden;box-shadow:0 22px 55px rgba(220,38,38,0.45);">
+                <div style="background:linear-gradient(135deg,${stg.accent},${stg.kind === 'inv_link' ? '#9a3412' : '#7f1d1d'});border-bottom:2px solid #facc15;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="color:#fff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:0.98rem;"><span>${stg.icon}</span><span>${stg.title}${stepTag} — ${esc(docNo || '---')}</span></h3>
+                    <button type="button" data-act="cancel" style="background:none;border:none;color:#fff;font-weight:900;font-size:1.1rem;cursor:pointer;">✕</button>
+                </div>
+                <div style="padding:14px 16px;text-align:right;color:${isLight ? '#1e293b' : '#fef2f2'};">
+                    <p style="margin:0 0 10px;font-weight:900;font-size:0.95rem;color:${isLight ? '#b91c1c' : '#fecaca'};line-height:1.55;">⚠️ ${esc(stg.msg)}</p>
+                    ${listHtml ? `<ul style="list-style:none;padding:0;margin:0;max-height:140px;overflow-y:auto;">${listHtml}</ul>` : ''}
+                </div>
+                <div style="display:flex;justify-content:center;gap:8px;background:${isLight ? '#fef2f2' : '#24090c'};border-top:1.5px solid ${stg.accent}88;padding:11px 14px;">
+                    ${stg.kind !== 'hard' ? `<button type="button" data-act="ok" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:2px solid #facc15;color:#fff;font-weight:900;padding:9px 16px;border-radius:10px;cursor:pointer;font-family:inherit;">${btnTxt}</button>` : ''}
+                    <button type="button" data-act="cancel" style="background:transparent;border:1.5px solid ${isLight ? '#94a3b8' : '#64748b'};color:${isLight ? '#334155' : '#e2e8f0'};font-weight:900;padding:9px 15px;border-radius:10px;cursor:pointer;font-family:inherit;">تراجع</button>
+                </div>
+            </div>`;
+            ov.onclick = (e) => {
+                if (e.target === ov) { ov.remove(); return; }
+                const act = e.target.closest('[data-act]')?.dataset.act;
+                if (act === 'cancel') ov.remove();
+                else if (act === 'ok') { if (isLast) { ov.remove(); onConfirm && onConfirm(); } else renderStage(idx + 1); }
+            };
+            document.body.appendChild(ov);
+        };
+        renderStage(0);
+    };
+    window.showDocDeleteGovernanceModal = window.showVoucherGovernanceModal;
+
     window.canEditRecord = function(recordDateStr, moduleId) {
         const userStr = localStorage.getItem('user');
         if (!userStr) return false;
@@ -3155,21 +3279,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (recordDateStr) {
             const recordDate = new Date(recordDateStr);
             const today = new Date();
-            // set times to zero for accurate day comparison
             recordDate.setHours(0,0,0,0);
             today.setHours(0,0,0,0);
-            
-            const daysPassed = (today - recordDate) / (1000 * 60 * 60 * 24);
-            
+            const daysPassed = Math.round((today - recordDate) / (1000 * 60 * 60 * 24));
             if (daysPassed > 0) {
-                // It's an old record
                 if ((user.securityLevel || 1) < 5 && user.username !== 'admin') {
                     alert('عفواً، لا يمكن تعديل سجل قديم. يرجى مراجعة الإدارة.');
                     return false;
                 } else {
-                    // It's Admin
                     if (confirm('تنبيه: أنت كمدير تقوم بتعديل سجل قديم. سيتم توثيق ذلك في سجل الرقابة. هل تريد المتابعة؟')) {
-                        return true; // The specific page logic should call logSystemAction
+                        return true;
                     } else {
                         return false;
                     }
@@ -3190,6 +3309,164 @@ document.addEventListener('DOMContentLoaded', () => {
         
         return true;
     };
+
+    window.showManagerAuditModal = function(opts) {
+        return new Promise((resolve) => {
+            const old = document.getElementById('mgr-audit-guard-ov');
+            if (old) old.remove();
+            const isLight = document.body.classList.contains('light-theme') || document.body.classList.contains('light-mode') || document.documentElement.classList.contains('light-mode') || (localStorage.getItem('theme') === 'light');
+            const isConfirm = opts.mode === 'confirm';
+            const accent = opts.accent || (isConfirm ? '#f59e0b' : '#ef4444');
+            const bgCard = isLight ? 'linear-gradient(180deg,#ffffff,#f8fafc)' : 'linear-gradient(180deg,#0f172a,#152342)';
+            const txtMain = isLight ? '#0f172a' : '#f8fafc';
+            const txtSub = isLight ? '#334155' : '#cbd5e1';
+            const chipBg = isLight ? '#fffbeb' : 'rgba(245,158,11,0.14)';
+            const chipBd = isLight ? '#fcd34d' : 'rgba(251,191,36,0.45)';
+            const chipTxt = isLight ? '#92400e' : '#fde68a';
+            const ov = document.createElement('div');
+            ov.id = 'mgr-audit-guard-ov';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.72);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .2s ease;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            ov.innerHTML = `<div style="width:100%;max-width:470px;background:${bgCard};border:2.5px solid ${accent};border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,0.5),0 0 0 1px rgba(255,255,255,0.08);overflow:hidden;transform:scale(.95);transition:transform .22s cubic-bezier(.22,1,.36,1);" id="mgr-audit-guard-card">
+                <div style="padding:16px 20px;background:linear-gradient(135deg,${isConfirm ? 'rgba(245,158,11,0.22),rgba(217,119,6,0.08)' : 'rgba(239,68,68,0.22),rgba(185,28,28,0.08)'});border-bottom:1.5px solid ${accent}55;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <span style="width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:1.35rem;background:${accent}26;border:1.5px solid ${accent};box-shadow:0 4px 12px ${accent}33;">${opts.icon || '🛡️'}</span>
+                        <div>
+                            <div style="font-size:1.05rem;font-weight:900;color:${txtMain};line-height:1.2;">${opts.title}</div>
+                            <div style="font-size:0.78rem;font-weight:800;color:${accent};margin-top:2px;">${opts.subtitle || 'الحوكمة وسجل الرقابة الجنائي'}</div>
+                        </div>
+                    </div>
+                    <button type="button" data-act="cancel" style="background:transparent;border:none;color:${txtSub};font-size:1.2rem;font-weight:900;cursor:pointer;padding:4px 8px;border-radius:8px;">✕</button>
+                </div>
+                <div style="padding:20px 22px;color:${txtMain};line-height:1.75;">
+                    <div style="font-size:0.98rem;font-weight:800;margin-bottom:12px;">${opts.message}</div>
+                    ${opts.meta ? `<div style="display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:12px;background:${chipBg};border:1.5px solid ${chipBd};color:${chipTxt};font-size:0.84rem;font-weight:800;">${opts.meta}</div>` : ''}
+                </div>
+                <div style="padding:14px 20px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid ${isLight ? '#e2e8f0' : 'rgba(148,163,184,0.18)'};background:${isLight ? '#f1f5f9' : 'rgba(2,6,23,0.35)'};">
+                    ${isConfirm ? `<button type="button" data-act="cancel" style="padding:9px 18px;border-radius:11px;border:1.5px solid ${isLight ? '#cbd5e1' : 'rgba(148,163,184,0.35)'};background:transparent;color:${txtSub};font-weight:900;font-size:0.9rem;cursor:pointer;font-family:inherit;">✕ إلغاء</button>
+                    <button type="button" data-act="ok" style="padding:9px 22px;border-radius:11px;border:none;background:linear-gradient(135deg,#059669,#10b981);color:#ffffff;font-weight:900;font-size:0.92rem;cursor:pointer;box-shadow:0 6px 18px rgba(16,185,129,0.4);font-family:inherit;">🛡️ نعم، متابعة وتوثيق</button>` :
+                    `<button type="button" data-act="cancel" style="padding:9px 24px;border-radius:11px;border:none;background:linear-gradient(135deg,#dc2626,#ef4444);color:#ffffff;font-weight:900;font-size:0.92rem;cursor:pointer;font-family:inherit;">حسناً، فهمت</button>`}
+                </div>
+            </div>`;
+            const finish = (val) => {
+                document.removeEventListener('keydown', onKey);
+                ov.style.opacity = '0';
+                setTimeout(() => ov.remove(), 180);
+                resolve(val);
+            };
+            const onKey = (e) => { if (e.key === 'Escape') finish(false); else if (e.key === 'Enter' && isConfirm) { e.preventDefault(); finish(true); } };
+            ov.addEventListener('click', (e) => {
+                if (e.target === ov) return finish(false);
+                const btn = e.target.closest('[data-act]');
+                if (btn) finish(btn.dataset.act === 'ok');
+            });
+            document.addEventListener('keydown', onKey);
+            document.body.appendChild(ov);
+            requestAnimationFrame(() => { ov.style.opacity = '1'; const c = document.getElementById('mgr-audit-guard-card'); if (c) c.style.transform = 'scale(1)'; });
+        });
+    };
+
+    window.canEditRecordAsync = async function(recordDateStr, moduleId) {
+        const user = window.getCurrentUser();
+        const perms = user.permissions || {};
+        if (user.username === 'admin' || user.securityLevel === 5) {
+            if (!perms[moduleId]) perms[moduleId] = {};
+            perms[moduleId].edit = true;
+        }
+        if (!perms[moduleId] || !perms[moduleId].edit) {
+            await window.showManagerAuditModal({ mode: 'alert', icon: '🔒', title: 'صلاحية التعديل غير متاحة', message: 'عفواً، لا تملك صلاحية التعديل (السماح) في هذه الشاشة.' });
+            return false;
+        }
+        if (recordDateStr) {
+            const periods = JSON.parse(localStorage.getItem('erp_financial_periods_v1')) || [];
+            const docDate = new Date(recordDateStr);
+            const closedPeriod = periods.find(p => p.status === 'closed' && new Date(p.startDate) <= docDate && new Date(p.endDate) >= docDate);
+            if (closedPeriod) {
+                await window.showManagerAuditModal({ mode: 'alert', icon: '🔐', title: 'فترة مالية مغلقة', message: `لا يمكن الحفظ أو التعديل لأن التاريخ (${recordDateStr}) يقع ضمن فترة مالية مغلقة (${closedPeriod.name}).` });
+                return false;
+            }
+            const recordDate = new Date(recordDateStr);
+            const today = new Date();
+            recordDate.setHours(0,0,0,0); today.setHours(0,0,0,0);
+            const daysPassed = Math.round((today - recordDate) / (1000 * 60 * 60 * 24));
+            if (daysPassed > 0) {
+                if ((user.securityLevel || 1) < 5 && user.username !== 'admin') {
+                    await window.showManagerAuditModal({ mode: 'alert', icon: '⛔', title: 'سجل تاريخي محمي', message: 'عفواً، لا يمكن تعديل سجل قديم إلا بصلاحية الإدارة العليا. يرجى مراجعة المدير.' });
+                    return false;
+                }
+                const ok = await window.showManagerAuditModal({
+                    mode: 'confirm', icon: '🛡️', accent: '#f59e0b',
+                    title: 'تنبيه الرقابة الإدارية — تعديل سجل قديم',
+                    subtitle: `صلاحية المدير (${user.name || user.username || 'Admin'})`,
+                    message: 'أنت كمدير تقوم الآن بتعديل سجل بتاريخ سابق، وسيتم توثيق هذه العملية تلقائياً في سجل الرقابة الجنائي. هل تريد المتابعة؟',
+                    meta: `<span>📅 تاريخ السجل: <b>${recordDateStr}</b></span><span>•</span><span>⏱️ منذ <b>${daysPassed}</b> يوم</span><span>•</span><span>🕵️ توثيق تلقائي بسجل الرقابة</span>`
+                });
+                return !!ok;
+            }
+        }
+        return true;
+    };
+
+    window.showVoucherGovernanceModal = function({ docNo, voucherType, docMode = '', amount, currency, linkedDocs = [], preflightErr = '', onConfirm }) {
+        document.getElementById('gov-voucher-del-ov')?.remove();
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const isLight = document.body.classList.contains('light-theme') || document.body.classList.contains('light-mode') || document.documentElement.classList.contains('light-mode') || (localStorage.getItem('theme') === 'light');
+        const isHard = d => d && (d.action_type === 'hard_block' || /محصّل|مصروف|تسوية|عجز مخزني/.test(String(d.type || '')));
+        const hardDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(isHard);
+        const invDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type === 'linked_invoice');
+        const chkDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHard(d) && d.action_type !== 'linked_invoice');
+        const vLbl = voucherType === 'receipt' ? 'سند قبض' : 'سند صرف';
+        const stages = [];
+        if (preflightErr) {
+            stages.push({ kind: 'hard', icon: '🔐', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: preflightErr, docs: [] });
+        } else if (hardDocs.length) {
+            stages.push({ kind: 'hard', icon: '⛔', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', msg: 'يوجد قيد مانع (شيك معالَج أو عجز مخزني أو تسوية) — عالجه أولاً!', docs: hardDocs });
+        } else if (docMode === 'grn') {
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — إذن استلام', accent: '#ea580c', msg: 'خطر مخزني: حذف إذن الاستلام سيسحب البضاعة من المخزن ويعيدها لقيد الاستلام فوراً!', docs: chkDocs });
+        } else if (docMode === 'journal') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — قيد يومية', accent: '#dc2626', msg: 'خطر محاسبي: حذف القيد سيمسح أطرافه من دفتر اليومية والأستاذ العام فوراً بلا تراجع!', docs: chkDocs });
+        } else if (docMode === 'purchase_return') {
+            stages.push({ kind: 'fin', icon: '🚨', title: 'تحذير مالي صارم — مرتجع مشتريات', accent: '#dc2626', msg: 'خطر مالي: عكس المرتجع سيُعيد المديونية للمورد ويمسح إشعار الاسترداد فوراً!', docs: chkDocs });
+            stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير مخزني صارم — مرتجع مشتريات', accent: '#ea580c', msg: 'خطر مخزني: عكس المرتجع سيُعيد الكميات المرتجعة إلى رصيد المخزن فوراً!', docs: [] });
+        } else {
+            const amtTxt = amount ? ` (${amount} ${currency || 'SDG'})` : '';
+            stages.push({ kind: 'fin', icon: '🚨', title: `تحذير مالي صارم — ${vLbl}`, accent: '#dc2626', msg: `خطر مالي${amtTxt}: الحذف سيمسح السند ويعكس أرصدة الخزينة/الحسابات فوراً بلا تراجع!`, docs: chkDocs });
+            if (invDocs.length) stages.push({ kind: 'inv_link', icon: '🚨', title: 'تحذير ربط فاتورة', accent: '#ea580c', msg: 'هذا السند مرتبط بفاتورة — الحذف سيفك السداد ويعيد فتح مديونية الفاتورة فوراً!', docs: invDocs });
+        }
+        const renderStage = (idx) => {
+            document.getElementById('gov-voucher-del-ov')?.remove();
+            const stg = stages[idx];
+            const isLast = idx === stages.length - 1;
+            const stepTag = stages.length > 1 ? ` (${idx + 1}/${stages.length})` : '';
+            const listHtml = stg.docs.map(d => `<li style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:9px;margin-bottom:5px;background:${isLight ? '#fef2f2' : 'rgba(185,28,28,0.28)'};border:1.5px solid ${stg.accent};"><span style="font-weight:900;font-size:0.86rem;color:${isLight ? '#7f1d1d' : '#fff'};">${esc(d.type || 'مستند')}: <b style="color:${isLight ? '#b91c1c' : '#fde047'};">${esc(d.no || '---')}</b></span>${d.date ? `<span style="font-size:0.74rem;font-weight:800;color:${isLight ? '#64748b' : '#fca5a5'};">${esc(d.date)}</span>` : ''}</li>`).join('');
+            const ov = document.createElement('div');
+            ov.id = 'gov-voucher-del-ov';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            const btnTxt = !isLast ? '🚨 أؤكد الحذف المالي ← التالي' : (stg.kind === 'inv_link' ? '🚨 أؤكد الحذف المخزني نهائياً' : '🚨 أؤكد الحذف نهائياً');
+            ov.innerHTML = `<div style="width:100%;max-width:430px;background:${isLight ? '#ffffff' : '#140608'};border:3px solid ${stg.accent};border-radius:16px;overflow:hidden;box-shadow:0 22px 55px rgba(220,38,38,0.45);">
+                <div style="background:linear-gradient(135deg,${stg.accent},${stg.kind === 'inv_link' ? '#9a3412' : '#7f1d1d'});border-bottom:2px solid #facc15;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="color:#fff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:0.98rem;"><span>${stg.icon}</span><span>${stg.title}${stepTag} — ${esc(docNo || '---')}</span></h3>
+                    <button type="button" data-act="cancel" style="background:none;border:none;color:#fff;font-weight:900;font-size:1.1rem;cursor:pointer;">✕</button>
+                </div>
+                <div style="padding:14px 16px;text-align:right;color:${isLight ? '#1e293b' : '#fef2f2'};">
+                    <p style="margin:0 0 10px;font-weight:900;font-size:0.95rem;color:${isLight ? '#b91c1c' : '#fecaca'};line-height:1.55;">⚠️ ${esc(stg.msg)}</p>
+                    ${listHtml ? `<ul style="list-style:none;padding:0;margin:0;max-height:140px;overflow-y:auto;">${listHtml}</ul>` : ''}
+                </div>
+                <div style="display:flex;justify-content:center;gap:8px;background:${isLight ? '#fef2f2' : '#24090c'};border-top:1.5px solid ${stg.accent}88;padding:11px 14px;">
+                    ${stg.kind !== 'hard' ? `<button type="button" data-act="ok" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:2px solid #facc15;color:#fff;font-weight:900;padding:9px 16px;border-radius:10px;cursor:pointer;font-family:inherit;">${btnTxt}</button>` : ''}
+                    <button type="button" data-act="cancel" style="background:transparent;border:1.5px solid ${isLight ? '#94a3b8' : '#64748b'};color:${isLight ? '#334155' : '#e2e8f0'};font-weight:900;padding:9px 15px;border-radius:10px;cursor:pointer;font-family:inherit;">تراجع</button>
+                </div>
+            </div>`;
+            ov.onclick = (e) => {
+                if (e.target === ov) { ov.remove(); return; }
+                const act = e.target.closest('[data-act]')?.dataset.act;
+                if (act === 'cancel') ov.remove();
+                else if (act === 'ok') { if (isLast) { ov.remove(); onConfirm && onConfirm(); } else renderStage(idx + 1); }
+            };
+            document.body.appendChild(ov);
+        };
+        renderStage(0);
+    };
+    window.showDocDeleteGovernanceModal = window.showVoucherGovernanceModal;
 
     
     window.normalizeArabic = function(text) {

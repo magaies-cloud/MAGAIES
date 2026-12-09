@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v8_rules2027_grn_wh_parity');
+define('SL_SCHEMA_VER', 'v9_units_grn_transfers_parity');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -73,9 +73,13 @@ function sl_get_usd_rate(PDO $pdo, int $tenant = 0): float {
 
 function sl_source_signature(PDO $pdo, int $tenant): string {
     $parts = [SL_SCHEMA_VER];
-    foreach (['items', 'warehouses', 'purchase_invoices', 'purchase_receipts', 'purchase_returns', 'sales_invoices', 'sales_returns', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'warehouse_transfers', 'inventory'] as $t) {
+    foreach (['items', 'warehouses', 'purchase_invoices', 'purchase_receipts', 'purchase_returns', 'sales_invoices', 'sales_returns', 'delivery_notes', 'reserved_sales', 'stock_transfers', 'stock_transfers_v2', 'warehouse_transfers', 'inventory'] as $t) {
         try {
-            $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(updated_at), '') m FROM `$t` WHERE tenant_id = ?");
+            if ($t === 'stock_transfers_v2') {
+                $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(COALESCE(received_at, dispatched_at)), '') m FROM `stock_transfers_v2` WHERE tenant_id = ?");
+            } else {
+                $st = $pdo->prepare("SELECT COUNT(*) c, COALESCE(MAX(updated_at), '') m FROM `$t` WHERE tenant_id = ?");
+            }
             $st->execute([$tenant]); $r = $st->fetch(PDO::FETCH_ASSOC);
             $parts[] = $t . ':' . ($r['c'] ?? 0) . '@' . ($r['m'] ?? '');
         } catch (Throwable $e) {}
@@ -128,6 +132,25 @@ function sl_load_transfers(PDO $pdo, int $tenant): array {
             $out[] = $tr;
         }
     }
+    // Relational stock_transfers_v2 (transfer_no, from_wh, to_wh, item_id, item_name, qty, status)
+    try {
+        $st = $pdo->prepare("SELECT id, transfer_no, from_wh, to_wh, item_id, item_name, qty, status, dispatched_at, received_at, notes FROM stock_transfers_v2 WHERE tenant_id = ?");
+        $st->execute([$tenant]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $stt = strtolower(trim((string)($r['status'] ?? '')));
+            if (in_array($stt, ['cancelled', 'canceled', 'rejected', 'void', 'deleted'], true)) continue;
+            $tNo = trim((string)($r['transfer_no'] ?? ('TRV2-' . $r['id'])));
+            if (isset($seen[$tNo])) continue;
+            $seen[$tNo] = true;
+            $out[] = [
+                'id' => $tNo, 'transferNo' => $tNo,
+                'date' => substr((string)($r['received_at'] ?? $r['dispatched_at'] ?? date('Y-m-d')), 0, 10),
+                'fromWarehouseId' => (string)$r['from_wh'], 'toWarehouseId' => (string)$r['to_wh'],
+                'itemId' => (string)$r['item_id'], 'itemName' => (string)$r['item_name'],
+                'qty' => (float)$r['qty'], 'notes' => (string)($r['notes'] ?? '')
+            ];
+        }
+    } catch (Throwable $e) {}
     return $out;
 }
 
@@ -173,10 +196,26 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
     };
     $q = fn($l) => (float)($l['quantity'] ?? $l['qty'] ?? 0);
     $unitOf = fn($l) => trim((string)($l['selectedUnit'] ?? $l['unitName'] ?? $l['unit'] ?? ''));
-    $factor = function ($l) use ($itemOf, $unitOf) {
-        $f = (float)($l['customFactor'] ?? $l['factor'] ?? 0); if ($f > 0) return $f;
-        $it = $itemOf($l); $un = $unitOf($l);
-        if ($it) foreach (($it['unitsArray'] ?? []) as $u) if (trim((string)($u['name'] ?? $u['unitName'] ?? '')) === $un) return max(0.000001, (float)($u['factor'] ?? 1));
+    $normU = static function (string $s): string {
+        $s = mb_strtolower(trim($s), 'UTF-8');
+        return str_replace(['أ', 'إ', 'آ', 'ة', 'ى', 'الطن'], ['ا', 'ا', 'ا', 'ه', 'ي', 'طن'], $s);
+    };
+    $factor = function ($l) use ($itemOf, $unitOf, $normU) {
+        $f = (float)($l['customFactor'] ?? $l['factor'] ?? $l['unitFactor'] ?? $l['equiv'] ?? 0); if ($f > 0) return $f;
+        $it = $itemOf($l); $un = $normU($unitOf($l));
+        if ($it && $un !== '') {
+            $uList = array_merge(
+                is_array($it['unitsArray'] ?? null) ? $it['unitsArray'] : [],
+                is_array($it['units'] ?? null) ? $it['units'] : [],
+                is_array($it['unitConversions'] ?? null) ? $it['unitConversions'] : []
+            );
+            foreach ($uList as $u) {
+                if (!is_array($u)) continue;
+                $cand = $normU((string)($u['name'] ?? $u['unitName'] ?? $u['unit'] ?? ''));
+                $uf = (float)($u['factor'] ?? $u['equiv'] ?? $u['conversionFactor'] ?? $u['ratio'] ?? 0);
+                if ($cand !== '' && $cand === $un && $uf > 0) return $uf;
+            }
+        }
         return 1.0;
     };
     $base = function ($l, $qty) use ($factor, $q) {
@@ -244,8 +283,11 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         return (strpos($idStr, 'GRN') === 0 || strpos($idStr, 'Z') === 0) && (!empty($d['originalInvoiceId']) || !empty($d['parentInvoiceNo']) || !empty($d['originalInvoiceNo']));
     };
     $grnBy = [];
+    $allGrns = [];
+    $consumedGrnIdx = [];
     foreach ($pur as $gi => $p) {
         if (!$isGrnDoc($p) || sl_doc_excluded($p)) continue;
+        $allGrns[$gi] = $p;
         $refs = array_unique(array_filter(array_map(fn($v) => trim((string)$v), [
             $p['originalInvoiceId'] ?? '', $p['originalInvoiceNo'] ?? '', $p['parentInvoiceNo'] ?? '', $p['parentInvoiceId'] ?? '', $p['purchaseInvoiceNo'] ?? '', $p['relatedInvoice'] ?? '', $p['invoiceId'] ?? '', $p['refInvoice'] ?? ''
         ]), fn($v) => $v !== ''));
@@ -278,7 +320,9 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
         foreach (($p['items'] ?? []) as $pl) { $pk = $key($pl); if (!isset($parentPrices[$pk]) && isset($pl['price']) && (float)$pl['price'] > 0) $parentPrices[$pk] = (float)$pl['price']; }
         // Match GRNs by BOTH invoiceNo and id (deduped by GRN index)
         $pInvNo = trim((string)($p['invoiceNo'] ?? '')); $pId = trim((string)($p['id'] ?? ''));
-        $grns = array_values(($pInvNo !== '' ? ($grnBy[$pInvNo] ?? []) : []) + ($pId !== '' ? ($grnBy[$pId] ?? []) : []));
+        $grnsMap = ($pInvNo !== '' ? ($grnBy[$pInvNo] ?? []) : []) + ($pId !== '' ? ($grnBy[$pId] ?? []) : []);
+        foreach (array_keys($grnsMap) as $gIdxHit) $consumedGrnIdx[$gIdxHit] = true;
+        $grns = array_values($grnsMap);
         $recSt = strtolower(trim((string)($p['receiptStatus'] ?? '')));
         $isDocPendingRec = in_array($recSt, ['pending_receipt', 'pending', 'partially_received', 'partial_received'], true);
         if (!$grns) {
@@ -325,6 +369,31 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 $note = 'مطلوب ' . round($q($l), 2) . ' • مستلم ' . round($use / $f, 2) . ' • متبقي ' . round($remB / $f, 2) . ' ' . $unitOf($l);
                 $push('pending_in', 'pending_in', $no, null, $date($p), $l, $remB / $f, 'PENDING_RECEIPT', 1, $party, $cur, $rate, $note);
             }
+        }
+    }
+    // Emit any standalone / unmatched GRNs so no completed receipt ever disappears from warehouse stock
+    foreach ($allGrns as $gi => $g) {
+        if (!empty($consumedGrnIdx[$gi])) continue;
+        [$gc, $gr] = $docCur($g);
+        $gParty = (string)($g['supplierName'] ?? $g['vendorName'] ?? $g['supplier'] ?? 'استلام مخزني');
+        $gWh = '';
+        foreach ([$g['targetWarehouseId'] ?? '', $g['warehouseId'] ?? '', $g['warehouse'] ?? '', $g['warehouseName'] ?? ''] as $gw) {
+            $ngw = $whNorm($gw);
+            if ($ngw !== '' && $ngw !== 'PENDING_RECEIPT') { $gWh = $ngw; break; }
+        }
+        $gDocNo = (string)($g['receiptNo'] ?? $g['grnNo'] ?? $g['id'] ?? $g['invoiceNo'] ?? 'GRN');
+        $gParent = trim((string)($g['originalInvoiceId'] ?? $g['originalInvoiceNo'] ?? $g['parentInvoiceNo'] ?? '')) ?: null;
+        foreach (($g['items'] ?? $g['lines'] ?? []) as $l) {
+            $lWh = '';
+            foreach ([$l['targetWarehouseId'] ?? '', $l['warehouseId'] ?? '', $l['warehouse'] ?? '', $l['warehouseName'] ?? ''] as $lw) {
+                $nlw = $whNorm($lw);
+                if ($nlw !== '' && $nlw !== 'PENDING_RECEIPT') { $lWh = $nlw; break; }
+            }
+            $finalWh = $lWh !== '' ? $lWh : $gWh;
+            $lq = $q($l);
+            if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? $l['qtyReceived'] ?? 0);
+            if ($finalWh === '' || $finalWh === 'PENDING_RECEIPT' || $lq <= 0) continue;
+            $push('actual', 'grn', $gDocNo, $gParent, $date($g), $l, $lq, $finalWh, 1, $gParty, $gc, $gr, 'استلام مخزني ' . ($gParent ? ('من فاتورة ' . $gParent) : 'مباشر'));
         }
     }
 
@@ -556,16 +625,40 @@ function sl_item_catalog(PDO $pdo, int $tenant): array {
     $mvAgg = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $mvAgg[(string)$r['item_id']] = $r;
 
+    $mvUnits = [];
+    try {
+        $stMu = $pdo->prepare("SELECT item_id, unit, MAX(factor) f FROM stock_movements WHERE tenant_id = ? AND unit IS NOT NULL AND unit <> '' GROUP BY item_id, unit");
+        $stMu->execute([$tenant]);
+        foreach ($stMu->fetchAll(PDO::FETCH_ASSOC) as $mu) {
+            $mvUnits[(string)$mu['item_id']][] = ['name' => trim((string)$mu['unit']), 'factor' => max(0.000001, (float)$mu['f'])];
+        }
+    } catch (Throwable $eMu) {}
+
+    $normCatU = static function (string $s): string {
+        return str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], mb_strtolower(trim($s), 'UTF-8'));
+    };
     $cat = [];
     foreach ($items as $it) {
         $id = (string)($it['id'] ?? ''); if ($id === '') continue;
         $cl = sl_classify_item($it);
         $baseUnit = trim((string)($it['baseUnit'] ?? $it['unit'] ?? ''));
         $units = []; $seenU = [];
-        if ($baseUnit !== '') { $units[] = ['name' => $baseUnit, 'factor' => 1.0]; $seenU[$baseUnit] = true; }
-        foreach (is_array($it['unitsArray'] ?? null) ? $it['unitsArray'] : [] as $u) {
-            $un = trim((string)($u['name'] ?? $u['unitName'] ?? '')); $uf = (float)($u['factor'] ?? 0);
-            if ($un !== '' && $uf > 0 && !isset($seenU[$un])) { $units[] = ['name' => $un, 'factor' => $uf]; $seenU[$un] = true; }
+        if ($baseUnit !== '') { $units[] = ['name' => $baseUnit, 'factor' => 1.0]; $seenU[$normCatU($baseUnit)] = true; }
+        $rawUList = array_merge(
+            is_array($it['unitsArray'] ?? null) ? $it['unitsArray'] : [],
+            is_array($it['units'] ?? null) ? $it['units'] : [],
+            is_array($it['unitConversions'] ?? null) ? $it['unitConversions'] : []
+        );
+        foreach ($rawUList as $u) {
+            if (!is_array($u)) continue;
+            $un = trim((string)($u['name'] ?? $u['unitName'] ?? $u['unit'] ?? ''));
+            $uf = (float)($u['factor'] ?? $u['equiv'] ?? $u['conversionFactor'] ?? $u['ratio'] ?? 0);
+            $nk = $normCatU($un);
+            if ($un !== '' && $uf > 0 && !isset($seenU[$nk])) { $units[] = ['name' => $un, 'factor' => $uf]; $seenU[$nk] = true; }
+        }
+        foreach (($mvUnits[$id] ?? []) as $mu) {
+            $nk = $normCatU($mu['name']);
+            if ($mu['name'] !== '' && $mu['factor'] > 0 && !isset($seenU[$nk])) { $units[] = $mu; $seenU[$nk] = true; }
         }
         $m = $mvAgg[$id] ?? null;
         // Cost per 1 base unit (SDG): prioritize ledger weighted avg, then card averageCost, then lastPurchaseCost normalized, then sane costPrice

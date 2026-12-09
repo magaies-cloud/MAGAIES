@@ -3134,8 +3134,51 @@ async function confirmDelete(alreadyConfirmed = false) {
         return;
     }
     const oldVoucher = singlePaymentsData[currentViewedIndex];
+    const vIdChk = String(oldVoucher?.voucherNo || oldVoucher?.id || '').trim();
+    const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+    const hdrs = { 'Content-Type': 'application/json' };
+    if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
     if (!alreadyConfirmed) {
-        showSingleVoucherRedDeleteModal(oldVoucher, () => confirmDelete(true));
+        const blocks = [];
+        const refInvL = String(oldVoucher?.refInvoice || oldVoucher?.againstInvoice || oldVoucher?.linkedInvoice || '').trim();
+        if (refInvL) blocks.push({ type: 'فاتورة مرتبطة بالسند', no: refInvL, date: oldVoucher?.date || '', action_type: 'linked_invoice' });
+        try {
+            const chks = JSON.parse(localStorage.getItem('erp_checks_v1') || '[]');
+            if (Array.isArray(chks)) chks.forEach(c => {
+                if (!c || c.deleted) return;
+                const mV = [c.voucherNo, c.voucherId, c.sourceDocNo, c.sourceRef].some(x => String(x || '').trim() === vIdChk);
+                const mI = (oldVoucher?.autoFromSales || oldVoucher?.autoFromPurchase) && refInvL && [c.refInvoice, c.sourceRef, c.invoiceNo].some(x => String(x || '').trim() === refInvL);
+                if (!mV && !mI) return;
+                const st = String(c.status || '').toLowerCase().trim();
+                const pend = ['', 'issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'].includes(st);
+                blocks.push({ type: pend ? 'شيك مرتبط بالسند' : 'شيك محصّل/معالج', no: c.checkNumber || c.checkNo || c.id || 'CHK', date: c.dueDate || c.date || '', action_type: pend ? 'pending_check' : 'hard_block' });
+            });
+        } catch (_) {}
+        let pfErr = '';
+        try {
+            const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+            const r = await fetch('api/mirror_sync.php?action=preflight_delete_voucher', { method: 'POST', headers: hdrs, body: JSON.stringify({ voucherNo: vIdChk, date: oldVoucher?.date || '' }), signal: ctrl.signal });
+            clearTimeout(tm);
+            const j = await r.json().catch(() => ({}));
+            if (j?.kind === 'fiscal_period_closed') pfErr = j.reason || 'تاريخ السند يقع ضمن فترة مالية مغلقة.';
+            if (Array.isArray(j?.linked_docs)) {
+                const seen = new Set(blocks.map(b => `${b.action_type || ''}|${b.no || ''}`));
+                j.linked_docs.forEach(d => { const k = `${d.action_type || ''}|${d.no || ''}`; if (!seen.has(k)) { seen.add(k); blocks.push(d); } });
+            }
+        } catch (_) {}
+        if (typeof window.showVoucherGovernanceModal === 'function') {
+            window.showVoucherGovernanceModal({
+                docNo: vIdChk,
+                voucherType: oldVoucher?.type || (String(vIdChk).startsWith('R') ? 'receipt' : 'payment'),
+                amount: oldVoucher?.amount || oldVoucher?.amountLocal || 0,
+                currency: oldVoucher?.currency || 'SDG',
+                linkedDocs: blocks,
+                preflightErr: pfErr,
+                onConfirm: () => confirmDelete(true)
+            });
+        } else {
+            showSingleVoucherRedDeleteModal(oldVoucher, () => confirmDelete(true));
+        }
         return;
     }
     if (true) {
@@ -3216,11 +3259,11 @@ async function confirmDelete(alreadyConfirmed = false) {
         }
         
         const vIdDel = String(oldVoucher.voucherNo || oldVoucher.id || '').trim();
-        const deletedVoucher = Object.assign({}, oldVoucher, { id: vIdDel, voucherNo: vIdDel, isEdit: true, deleted: 1, isDeleted: true, updatedAt: new Date().toISOString() });
+        const deletedVoucher = Object.assign({}, oldVoucher, { id: vIdDel, voucherNo: vIdDel, isEdit: true, deleted: 1, isDeleted: true, confirmedLinkedUnlink: true, updatedAt: new Date().toISOString() });
         delete deletedVoucher.idempotencyKey; delete deletedVoucher.idempotency_key;
         try {
             const resp = await fetch('api/mirror_sync.php?action=save_voucher', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deletedVoucher)
+                method: 'POST', headers: hdrs, body: JSON.stringify(deletedVoucher)
             });
             const rj = await resp.json().catch(() => ({}));
             if (!resp.ok || rj.governance_blocked || rj.success === false) {
@@ -3237,7 +3280,12 @@ async function confirmDelete(alreadyConfirmed = false) {
         Array.from(new Set(['erp_single_payments_v1', getTenantKey('erp_single_payments_v1'), 'erp_single_receipts_v1', getTenantKey('erp_single_receipts_v1'), 'magaies_vouchers_cache', 'magaiees_vouchers_history'])).forEach(k => {
             try {
                 let arr = JSON.parse(localStorage.getItem(k) || '[]') || [];
-                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => !(v && (String(v.voucherNo || v.id || '') === vIdDel)))));
+                if (Array.isArray(arr)) {
+                    const s = JSON.stringify(arr.filter(v => !(v && (String(v.voucherNo || v.id || '') === vIdDel))));
+                    localStorage.setItem(k, s);
+                    if (window.DB_STORE) window.DB_STORE[k] = s;
+                    if (typeof localforage !== 'undefined') localforage.setItem(k, s).catch(() => {});
+                }
             } catch (_) {}
         });
         window.SERVER_SINGLE_PAYMENTS = (window.SERVER_SINGLE_PAYMENTS || []).filter(v => !(v && String(v.voucherNo || v.id || '') === vIdDel));
@@ -3247,11 +3295,25 @@ async function confirmDelete(alreadyConfirmed = false) {
             ['erp_sales_invoices_v1', getTenantKey('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', 'erp_purchase_invoices_v1', getTenantKey('erp_purchase_invoices_v1'), 'erp_purchases_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'].forEach(ik => {
                 try {
                     let ia = JSON.parse(localStorage.getItem(ik) || '[]');
-                    if (Array.isArray(ia)) { ia.forEach(inv => { if (inv && String(inv.invoiceNo || inv.id) === refInv && (oldVoucher.autoFromSales || oldVoucher.autoFromPurchase || String(inv.linkedFinancialVoucherNo || '') === vIdDel)) { inv.paidAmount = 0; inv.cashAmount = 0; inv.bankTransfers = []; inv.cheques = []; inv.linkedFinancialVoucherNo = ''; } }); localStorage.setItem(ik, JSON.stringify(ia)); }
+                    if (Array.isArray(ia)) {
+                        ia.forEach(inv => { if (inv && String(inv.invoiceNo || inv.id) === refInv && (oldVoucher.autoFromSales || oldVoucher.autoFromPurchase || String(inv.linkedFinancialVoucherNo || '') === vIdDel)) { inv.paidAmount = 0; inv.cashAmount = 0; inv.bankTransfers = []; inv.cheques = []; inv.linkedFinancialVoucherNo = ''; } });
+                        const si = JSON.stringify(ia); localStorage.setItem(ik, si);
+                        if (window.DB_STORE) window.DB_STORE[ik] = si;
+                        if (typeof localforage !== 'undefined') localforage.setItem(ik, si).catch(() => {});
+                    }
                 } catch (_) {}
             });
-            ['erp_inv_' + refInv, 'erp_pur_' + refInv].forEach(sk => { try { const o = JSON.parse(localStorage.getItem(sk) || 'null'); if (o) { o.paidAmount = 0; o.cashAmount = 0; o.bankTransfers = []; o.cheques = []; o.linkedFinancialVoucherNo = ''; localStorage.setItem(sk, JSON.stringify(o)); } } catch (_) {} });
+            ['erp_inv_' + refInv, 'erp_pur_' + refInv].forEach(sk => { try { const o = JSON.parse(localStorage.getItem(sk) || 'null'); if (o) { o.paidAmount = 0; o.cashAmount = 0; o.bankTransfers = []; o.cheques = []; o.linkedFinancialVoucherNo = ''; const so = JSON.stringify(o); localStorage.setItem(sk, so); if (window.DB_STORE) window.DB_STORE[sk] = so; } } catch (_) {} });
         }
+        try {
+            const pld = { type: 'voucher_deleted', module: 'finance', voucherNo: vIdDel, timestamp: Date.now() };
+            if (typeof BroadcastChannel !== 'undefined') {
+                const bc1 = new BroadcastChannel('magaiees_sync_channel'); bc1.postMessage(pld); bc1.close();
+                const bc2 = new BroadcastChannel('erp_live_sync'); bc2.postMessage(pld); bc2.close();
+            }
+            window.dispatchEvent(new CustomEvent('erp_data_updated', { detail: pld }));
+        } catch (_) {}
+        if (typeof window.pushToCloud === 'function') { try { window.pushToCloud(true).catch(() => {}); } catch (_) {} }
         if (typeof window.rebuildGLFromAllTables === 'function') window.rebuildGLFromAllTables(false);
         if (window.logSystemAction) {
             window.logSystemAction('حذف سند مالي', 'المعاملات المالية', vIdDel, `تم حذف السند رقم ${vIdDel} بمبلغ ${oldVoucher.amountLocal} ${oldVoucher.currency}`);

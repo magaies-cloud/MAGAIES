@@ -4075,7 +4075,7 @@ async function submitInvoice(ignoreWarnings = false) {
         if (currentViewedInvoiceNo) {
             // Edit mode check
             const invDate = document.getElementById('hdr-date').value;
-            if (!window.canEditRecord(invDate, 'sales')) {
+            if (typeof window.canEditRecordAsync === 'function' ? !(await window.canEditRecordAsync(invDate, 'sales')) : !window.canEditRecord(invDate, 'sales')) {
                 window.isSubmitting = false;
                 return; // blocked by policy
             }
@@ -4877,15 +4877,18 @@ async function submitInvoice(ignoreWarnings = false) {
                 window.MagaiesOffline.enqueue(queueType, data, data.invoiceNo);
             }
         } else {
+            const _tokS = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const _hdrS = { 'Content-Type': 'application/json' };
+            if (_tokS) { _hdrS['Authorization'] = 'Bearer ' + _tokS; _hdrS['X-Auth-Token'] = _tokS; }
             fetch('api/mirror_sync.php?action=' + (queueType === 'sales_split' ? 'save_sales_split' : 'save_sales_invoice'), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: _hdrS,
                 body: JSON.stringify(data)
             }).then(r => r.json()).then(res => {
                 if (res && res.success && res.nextInvoiceNo) {
                     window._mirrorNextSalesNo = res.nextInvoiceNo;
-                } else if (res && res.governance_blocked) {
-                    showGovernanceBlockedModal(data.invoiceNo, res.error, res.linked_docs || [], 'تعديل الفاتورة');
+                } else if (res && (res.governance_blocked || res.kind === 'fiscal_period_closed')) {
+                    showGovernanceBlockedModal(data.invoiceNo, res.error, res.linked_docs || [], 'edit');
                 } else if (!res || !res.success) {
                     if (window.MagaiesOffline && typeof window.MagaiesOffline.enqueue === 'function') {
                         window.MagaiesOffline.enqueue(queueType, data, data.invoiceNo);
@@ -5140,12 +5143,16 @@ function _collectLocalSalesDeleteBlocks(invNo, oldInv) {
     try {
         const chLog = JSON.parse(localStorage.getItem('erp_checks_v1') || '[]');
         const procCh = Array.isArray(chLog) ? chLog.find(c => c && !c.deleted && [c.refInvoice, c.sourceRef, c.invoiceNo].some(v => String(v || '') === String(invNo)) && c.status && !['issued', 'pending', 'in_portfolio', 'في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'].includes(String(c.status))) : null;
-        if (procCh) blocks.push({ type: 'شيك محصّل/معالج', no: procCh.checkNumber || procCh.checkNo || procCh.id || 'CHK', date: procCh.dueDate || procCh.date || '', detail: `حالة الشيك الحالية: (${procCh.status}) — يلزم عكسه من دورة الشيكات أولاً.` });
+        if (procCh) blocks.push({ type: 'شيك محصّل/معالج', no: procCh.checkNumber || procCh.checkNo || procCh.id || 'CHK', date: procCh.dueDate || procCh.date || '', detail: `حالة الشيك الحالية: (${procCh.status}) — يلزم عكسه من دورة الشيكات أولاً.`, action_type: 'hard_block' });
+    } catch (_) {}
+    try {
+        const srLog = JSON.parse(localStorage.getItem('erp_sales_returns_v1') || '[]');
+        if (Array.isArray(srLog)) srLog.forEach(sr => { if (sr && !sr.deleted && !sr.reversed && [sr.originalInvoiceId, sr.originalInvoiceNo, sr.invoiceNo, sr.refInvoice].some(v => String(v || '') === String(invNo))) blocks.push({ type: 'مرتجع مبيعات', no: sr.returnNo || sr.id || 'SR', date: sr.date || '', detail: 'مرتجع فعّال — احذف المرتجع أولاً.', action_type: 'hard_block' }); });
     } catch (_) {}
     return blocks;
 }
 
-function confirmDeleteTransaction() {
+async function confirmDeleteTransaction() {
     const existing = document.getElementById('delete-confirm-overlay');
     if (existing) existing.remove();
     const curNo = String(currentViewedInvoiceNo || window.currentViewedInvoiceNo || document.getElementById('hdr-inv-no')?.value || document.getElementById('inv-number')?.textContent || '').trim().replace(/^#/, '');
@@ -5156,8 +5163,26 @@ function confirmDeleteTransaction() {
             oldInv = (getSortedSalesInvoices() || []).find(inv => inv && (String(inv.invoiceNo) === curNo || String(inv.id) === curNo));
         }
         const preBlocks = _collectLocalSalesDeleteBlocks(curNo, oldInv);
+        try {
+            const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 2500);
+            const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+            const hdrs = { 'Content-Type': 'application/json' };
+            if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+            const r = await fetch('api/mirror_sync.php?action=preflight_delete_invoice', { method: 'POST', headers: hdrs, body: JSON.stringify({ table: 'sales_invoices', invoiceNo: curNo }), signal: ctrl.signal });
+            clearTimeout(tm);
+            const j = await r.json().catch(() => ({}));
+            if (j && j.kind === 'fiscal_period_closed') {
+                if (typeof window.showManagerAuditModal === 'function') await window.showManagerAuditModal({ mode: 'alert', icon: '🔐', title: 'فترة مالية مغلقة', message: j.reason || 'لا يمكن حذف فاتورة ضمن فترة مالية مغلقة.' });
+                else showToast('🔐 ' + (j.reason || 'فترة مالية مغلقة'), 'error', 5000);
+                return;
+            }
+            if (Array.isArray(j?.linked_docs)) {
+                const seen = new Set(preBlocks.map(b => `${b.action_type || b.type}|${b.no || ''}`));
+                j.linked_docs.forEach(d => { const k = `${d.action_type || d.type}|${d.no || ''}`; if (!seen.has(k)) { seen.add(k); preBlocks.push(d); } });
+            }
+        } catch (_) {}
         if (preBlocks.length) {
-            showGovernanceBlockedModal(curNo, `فاتورة المبيعات (${curNo}) مرتبطة بعمليات مالية أو مخزنية — أكّد الإقرار للتنفيذ والحذف النهائي مباشرة.`, preBlocks);
+            showGovernanceBlockedModal(curNo, `فاتورة المبيعات (${curNo}) مرتبطة بعمليات مالية أو مخزنية.`, preBlocks);
             return;
         }
     }
@@ -5377,14 +5402,15 @@ window.atomicUnlinkAndDeleteSalesInvoice = async function(btnEl) {
         const delVSet = new Set(j.deletedVouchers || []);
         const delNSet = new Set(j.deletedNotes || []);
         Array.from(new Set(['erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_single_payments_v1', getTK('erp_single_payments_v1'), 'erp_receipts_v1', getTK('erp_receipts_v1'), 'erp_payments_v1', getTK('erp_payments_v1'), 'magaies_vouchers_cache', 'magaiees_vouchers_history'])).forEach(k => {
-            try { let a = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(p => !(p && (String(p.refInvoice || p.againstInvoice || p.linkedInvoice || '').trim() === invNo || delVSet.has(String(p.voucherNo || p.id || '').trim()))))); localStorage.setItem(k, s); if (window.DB_STORE && window.DB_STORE[k] !== undefined) window.DB_STORE[k] = s; } } catch (_) {}
+            try { let a = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(p => !(p && (String(p.refInvoice || p.againstInvoice || p.linkedInvoice || '').trim() === invNo || delVSet.has(String(p.voucherNo || p.id || '').trim()))))); localStorage.setItem(k, s); if (window.DB_STORE) window.DB_STORE[k] = s; if (typeof localforage !== 'undefined') localforage.setItem(k, s).catch(() => {}); } } catch (_) {}
         });
         Array.from(new Set(['erp_checks_v1', getTK('erp_checks_v1')])).forEach(ck => {
-            try { let a = JSON.parse(localStorage.getItem(ck) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(c => !(c && [c.refInvoice, c.sourceRef, c.invoiceNo].some(v => String(v || '').trim() === invNo)))); localStorage.setItem(ck, s); if (window.DB_STORE && window.DB_STORE[ck] !== undefined) window.DB_STORE[ck] = s; } } catch (_) {}
+            try { let a = JSON.parse(localStorage.getItem(ck) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(c => !(c && [c.refInvoice, c.sourceRef, c.invoiceNo].some(v => String(v || '').trim() === invNo)))); localStorage.setItem(ck, s); if (window.DB_STORE) window.DB_STORE[ck] = s; if (typeof localforage !== 'undefined') localforage.setItem(ck, s).catch(() => {}); } } catch (_) {}
         });
         Array.from(new Set(['erp_delivery_notes_v1', getTK('erp_delivery_notes_v1')])).forEach(dk => {
-            try { let a = JSON.parse(localStorage.getItem(dk) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(g => !(g && ([g.invoiceNo, g.relatedInvoice, g.sourceDocNo, g.originalInvoiceId].some(v => String(v || '').trim() === invNo) || delNSet.has(String(g.deliveryNo || g.id || '').trim()))))); localStorage.setItem(dk, s); if (window.DB_STORE && window.DB_STORE[dk] !== undefined) window.DB_STORE[dk] = s; } } catch (_) {}
+            try { let a = JSON.parse(localStorage.getItem(dk) || '[]'); if (Array.isArray(a)) { const s = JSON.stringify(a.filter(g => !(g && ([g.invoiceNo, g.relatedInvoice, g.sourceDocNo, g.originalInvoiceId].some(v => String(v || '').trim() === invNo) || delNSet.has(String(g.deliveryNo || g.id || '').trim()))))); localStorage.setItem(dk, s); if (window.DB_STORE) window.DB_STORE[dk] = s; if (typeof localforage !== 'undefined') localforage.setItem(dk, s).catch(() => {}); } } catch (_) {}
         });
+        try { if (typeof window.logSystemAction === 'function') window.logSystemAction('ATOMIC_DELETE_SALES', `حذف ذري ثنائي المرحلة لفاتورة المبيعات ${invNo} (سندات: ${delVSet.size}، تسليمات: ${delNSet.size})`); } catch (_) {}
         try { revertSalesInvoiceEffects(invNo, true); } catch (_) {}
         localStorage.removeItem('erp_inv_' + invNo);
         localStorage.removeItem('erp_draft_' + invNo);
@@ -5448,62 +5474,57 @@ function showGovernanceBlockedModal(docNo, reason, linkedDocs = [], actionLabel 
         if (AC) { const ctx = new AC(); [0, 0.16].forEach(t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = t ? 520 : 680; g.gain.setValueAtTime(0.08, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.13); o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.14); }); }
     } catch (_) {}
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const hasPayBlock = Array.isArray(linkedDocs) && linkedDocs.some(d => d && (d.action_type === 'self_payment' || d.action_type === 'external_voucher'));
-    const hasWhSales = Array.isArray(linkedDocs) && linkedDocs.some(d => d && d.action_type === 'warehouse_sales');
-    const hasHardCheck = Array.isArray(linkedDocs) && linkedDocs.some(d => d && (String(d.type || '').includes('محصّل') || String(d.type || '').includes('مصروف')));
-    const canAtomic = !hasHardCheck && Array.isArray(linkedDocs) && linkedDocs.length > 0;
-    const invDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && (d.action_type === 'warehouse_sales' || String(d.type || '').includes('تسليم') || String(d.type || '').includes('مرتجع')));
-    const accDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !invDocs.includes(d));
-    const renderDocList = (list) => list.map(d => {
-        const jUrl = getSalesLinkedDocUrl(d, docNo);
-        return `<li style="background:rgba(127,29,29,0.68);border:1.8px solid #f87171;border-radius:9px;padding:8px 11px;margin-bottom:6px;text-align:right;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="color:#ffffff;font-weight:900;font-size:0.93rem;">🔴 ${esc(d.type || 'مستند مرتبط')}: <strong style="color:#fde047;">${esc(d.no || '---')}</strong></span>
-                <div style="display:flex;align-items:center;gap:6px;">
-                    ${d.date ? `<span style="color:#fca5a5;font-size:0.80rem;font-weight:800;">📅 ${esc(d.date)}</span>` : ''}
-                    ${jUrl ? `<a href="${jUrl}" target="_blank" style="background:linear-gradient(135deg,#0284c7,#0369a1);border:1.5px solid #7dd3fc;color:#ffffff;font-weight:900;font-size:0.76rem;padding:3px 9px;border-radius:7px;text-decoration:none;white-space:nowrap;">🔗 فتح المستند ↗</a>` : ''}
-                </div>
+    const isEditMode = actionLabel === 'edit' || String(actionLabel || '').includes('تعديل');
+    const hasPayBlock = !isEditMode && Array.isArray(linkedDocs) && linkedDocs.some(d => d && (d.action_type === 'self_payment' || d.action_type === 'external_voucher'));
+    const isHardItem = (d) => d && (d.action_type === 'hard_block' || /محصّل|مصروف|مرتجع|متفرعة|عجز مخزني/.test(String(d.type || '')));
+    const hardDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(isHardItem);
+    const hasHardCheck = isEditMode || hardDocs.length > 0;
+    const canAtomic = !isEditMode && !hasHardCheck && Array.isArray(linkedDocs) && linkedDocs.length > 0;
+    const invDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHardItem(d) && (d.action_type === 'warehouse_sales' || String(d.type || '').includes('تسليم')));
+    const accDocs = (Array.isArray(linkedDocs) ? linkedDocs : []).filter(d => d && !isHardItem(d) && !invDocs.includes(d));
+    const isLight = document.body.classList.contains('light-theme') || document.body.classList.contains('light-mode') || document.documentElement.classList.contains('light-mode') || (localStorage.getItem('theme') === 'light');
+    const stages = [];
+    if (isEditMode) stages.push({ kind: 'hard', icon: '⛔', title: 'ممنوع التعديل نهائياً', accent: '#b91c1c', badge: '🔒 قيد مانع', msg: reason || 'لا يمكن تعديل هذه الفاتورة لوجود قيد أو فترة مغلقة.', docs: Array.isArray(linkedDocs) ? linkedDocs : [] });
+    else if (hasHardCheck) stages.push({ kind: 'hard', icon: '⛔', title: 'ممنوع الحذف نهائياً', accent: '#b91c1c', badge: '🔒 قيد مانع', msg: 'يوجد قيد مانع (شيك معالَج أو مرتجع أو تقسيم) — عالجه أولاً!', docs: hardDocs });
+    else {
+        if (accDocs.length) stages.push({ kind: 'acc', icon: '🚨', title: 'تحذير مالي صارم', accent: '#dc2626', badge: '💰 قيود مالية', msg: 'خطر مالي: الحذف سيمسح السندات ويعكس القيود فوراً بلا تراجع!', docs: accDocs });
+        if (invDocs.length) stages.push({ kind: 'inv', icon: '🚨', title: 'تحذير مخزني صارم', accent: '#ea580c', badge: '📦 قيود مخزنية', msg: 'خطر مخزني: الحذف سيلغي التسليم ويعيد البضاعة للمخزن فوراً بلا تراجع!', docs: invDocs });
+    }
+    if (!stages.length) stages.push({ kind: 'gen', icon: '🚨', title: 'تحذير حذف صارم', accent: '#dc2626', badge: '⚠️ تنبيه', msg: reason || 'هذه الفاتورة مرتبطة بمستندات فعّالة!', docs: [] });
+    const renderStage = (idx) => {
+        const oldOv = document.getElementById('gov-blocked-overlay');
+        if (oldOv) oldOv.remove();
+        const stg = stages[idx];
+        const isLast = idx === stages.length - 1;
+        const stepBadge = stages.length > 1 ? ` (${idx + 1}/${stages.length})` : '';
+        const listHtml = stg.docs.map(d => {
+            const u = getSalesLinkedDocUrl(d, docNo);
+            return `<li style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:9px;margin-bottom:5px;background:${isLight ? '#fef2f2' : 'rgba(185,28,28,0.28)'};border:1.5px solid ${stg.accent};"><span style="font-weight:900;font-size:0.86rem;color:${isLight ? '#7f1d1d' : '#fff'};">${esc(d.type || 'مستند')}: <b style="color:${isLight ? '#b91c1c' : '#fde047'};">${esc(d.no || '---')}</b></span>${u ? `<a href="${u}" target="_blank" style="font-size:0.75rem;font-weight:900;color:${isLight ? '#0369a1' : '#38bdf8'};text-decoration:none;white-space:nowrap;">فتح ↗</a>` : ''}</li>`;
+        }).join('');
+        const ov = document.createElement('div');
+        ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
+        const btnLabel = !isLast ? '🚨 أؤكد الحذف المالي ← التالي' : (stg.kind === 'inv' ? '🚨 أؤكد الحذف المخزني نهائياً' : '🚨 أؤكد الحذف المالي نهائياً');
+        ov.innerHTML = `<div class="modal-card" style="max-width:430px;background:${isLight ? '#ffffff' : '#140608'};border:3px solid ${stg.accent};border-radius:16px;overflow:hidden;box-shadow:0 22px 55px rgba(220,38,38,0.45);">
+            <div class="modal-header" style="background:linear-gradient(135deg,${stg.accent},${stg.kind === 'inv' ? '#9a3412' : '#7f1d1d'});border-bottom:2px solid #facc15;padding:11px 15px;">
+                <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:8px;font-size:0.98rem;"><span class="gov-beacon-lamp" style="width:22px;height:22px;font-size:0.78rem;">${stg.icon}</span><span>${stg.title}${stepBadge} — ${esc(docNo || '---')}</span></h3>
+                <button class="modal-close" style="color:#fff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
             </div>
-            ${d.detail ? `<div style="color:#fee2e2;font-size:0.82rem;margin-top:3px;font-weight:800;">↳ ${esc(d.detail)}</div>` : ''}
-        </li>`;
-    }).join('');
-    const accBoxHtml = accDocs.length ? `<div style="background:linear-gradient(135deg,rgba(185,28,28,.40),rgba(69,10,10,.78));border:2.5px solid #facc15;border-radius:12px;padding:11px 13px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:9px;color:#fde047;font-weight:900;font-size:0.99rem;margin-bottom:5px;"><span class="gov-beacon-lamp" style="width:22px;height:22px;font-size:0.78rem;">💰</span><span>الرسالة التحذيرية للحسابات والأموال (شديدة اللهجة — الدرجة الأولى)</span></div>
-        <div style="color:#ffffff;font-weight:800;font-size:0.88rem;margin-bottom:8px;">⚠️ تحذير مالي صارم: هذه الفاتورة عليها دفعيات/قيود محاسبية مسجّلة على الخزينة والبنوك وحساب العميل! الموافقة تعني إرجاع كافة المبالغ لمكانها وحذف سندات القبض المرتبطة وتعديل دفتر الأستاذ العام فوراً ولا يمكن التراجع عنها.</div>
-        <ul style="list-style:none;padding:0;margin:0;max-height:130px;overflow-y:auto;">${renderDocList(accDocs)}</ul>
-    </div>` : '';
-    const invBoxHtml = invDocs.length ? `<div style="background:linear-gradient(135deg,rgba(154,52,18,.48),rgba(69,10,10,.82));border:2.5px solid #fb923c;border-radius:12px;padding:11px 13px;margin-bottom:10px;">
-        <div style="display:flex;align-items:center;gap:9px;color:#fed7aa;font-weight:900;font-size:0.99rem;margin-bottom:5px;"><span class="gov-beacon-lamp" style="width:22px;height:22px;font-size:0.78rem;">📦</span><span>الرسالة التحذيرية للمخزون والمستودعات (شديدة اللهجة — الدرجة الأولى)</span></div>
-        <div style="color:#ffffff;font-weight:800;font-size:0.88rem;margin-bottom:8px;">⚠️ تحذير مخزني صارم: هذه الفاتورة تم تسليم بضاعتها فعلياً من المستودع عبر إذن تسليم مخزني! الموافقة تعني إلغاء إذن التسليم وإرجاع الكميات فعلياً لأرصدة المخازن وسجل الأصناف فوراً ولا يمكن التراجع عنها.</div>
-        <ul style="list-style:none;padding:0;margin:0;max-height:130px;overflow-y:auto;">${renderDocList(invDocs)}</ul>
-    </div>` : '';
-    const chkFn = `var a=document.getElementById('gov-ack-acc'),w=document.getElementById('gov-ack-inv'),b=document.getElementById('gov-atomic-exec-btn');var ok=(!a||a.checked)&&(!w||w.checked);if(b){b.disabled=!ok;b.style.opacity=ok?'1':'0.42';b.style.cursor=ok?'pointer':'not-allowed';}`;
-    const ov = document.createElement('div');
-    ov.id = 'gov-blocked-overlay'; ov.className = 'modal-overlay'; ov.style.zIndex = '100050';
-    ov.innerHTML = `<div class="modal-card" style="max-width:670px;background:#160608;border:3.5px solid #ff1a1a;border-radius:16px;overflow:hidden;animation:govCardAlertBorder 1.2s ease-in-out infinite;">
-        <div class="gov-hazard-tape"></div>
-        <div class="modal-header" style="background:linear-gradient(135deg,#b91c1c 0%,#7f1d1d 55%,#450a0a 100%);border-bottom:2.5px solid #facc15;padding:13px 18px;">
-            <h3 style="color:#ffffff;font-weight:900;margin:0;display:flex;align-items:center;gap:11px;font-size:1.06rem;">
-                <span class="gov-beacon-lamp" title="تنبيه خطر من الدرجة الأولى">🚨</span>
-                <span>تحذير أمني من الدرجة الأولى — فاتورة مبيعات (${esc(docNo || '---')})</span>
-            </h3>
-            <button class="modal-close" style="color:#ffffff;font-weight:900;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">✕</button>
-        </div>
-        <div class="modal-body" style="color:#fef2f2;padding:14px 18px;text-align:right;line-height:1.65;max-height:70vh;overflow-y:auto;">
-            ${accBoxHtml}${invBoxHtml}
-            ${!accBoxHtml && !invBoxHtml ? `<p style="margin:0 0 10px;font-weight:900;color:#ffffff;">${esc(reason || '')}</p>` : ''}
-            ${canAtomic && accDocs.length ? `<label style="display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 12px;background:rgba(250,204,21,0.14);border:2px solid #facc15;border-radius:10px;cursor:pointer;font-weight:900;color:#fef08a;font-size:0.88rem;"><input type="checkbox" id="gov-ack-acc" style="width:19px;height:19px;accent-color:#ef4444;cursor:pointer;flex-shrink:0;" onchange="${chkFn}"><span>أقرّ بقراءة <u>تحذير الحسابات والأموال</u> وأوافق على إرجاع المبالغ لمكانها على مسؤوليتي.</span></label>` : ''}
-            ${canAtomic && invDocs.length ? `<label style="display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 12px;background:rgba(251,146,60,0.16);border:2px solid #fb923c;border-radius:10px;cursor:pointer;font-weight:900;color:#fed7aa;font-size:0.88rem;"><input type="checkbox" id="gov-ack-inv" style="width:19px;height:19px;accent-color:#f97316;cursor:pointer;flex-shrink:0;" onchange="${chkFn}"><span>أقرّ بقراءة <u>تحذير المخزون والمستودعات</u> وأوافق على إرجاع الكميات للمخزن على مسؤوليتي.</span></label>` : ''}
-        </div>
-        <div class="modal-footer" style="display:flex;justify-content:center;gap:9px;flex-wrap:wrap;background:#2a080c;border-top:2px solid #ef4444;padding:12px;">
-            ${canAtomic ? `<button id="gov-atomic-exec-btn" disabled class="btn btn-primary" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:2.5px solid #facc15;color:#ffffff;font-weight:900;padding:10px 18px;opacity:0.42;cursor:not-allowed;" onclick="window.atomicUnlinkAndDeleteSalesInvoice(this)">🚨 تنفيذ الإرجاع الذري وحذف الفاتورة نهائياً</button>` : ''}
-            ${hasPayBlock ? `<button class="btn btn-primary" style="background:linear-gradient(135deg,#d97706,#b45309);border:2px solid #fde047;color:#ffffff;font-weight:900;padding:10px 14px;" onclick="window.clearAllInvoicePayments(false)">🗑️ حذف الدفعيات فقط وحفظ الفاتورة</button>` : ''}
-            <button class="btn btn-primary" style="background:linear-gradient(135deg,#334155,#0f172a);border:2px solid #94a3b8;color:#ffffff;font-weight:900;padding:10px 18px;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">تراجع وإغلاق</button>
-        </div>
-        <div class="gov-hazard-tape"></div>
-    </div>`;
-    document.body.appendChild(ov);
-    requestAnimationFrame(() => ov.classList.add('visible'));
+            <div class="modal-body" style="padding:14px 16px;text-align:right;color:${isLight ? '#1e293b' : '#fef2f2'};">
+                <p style="margin:0 0 10px;font-weight:900;font-size:0.96rem;color:${isLight ? '#b91c1c' : '#fecaca'};line-height:1.55;">⚠️ ${esc(stg.msg)}</p>
+                ${listHtml ? `<ul style="list-style:none;padding:0;margin:0;max-height:140px;overflow-y:auto;">${listHtml}</ul>` : ''}
+            </div>
+            <div class="modal-footer" style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;background:${isLight ? '#fef2f2' : '#24090c'};border-top:1.5px solid ${stg.accent}88;padding:11px 14px;">
+                ${canAtomic ? `<button id="gov-atomic-exec-btn" class="btn btn-primary" style="background:linear-gradient(135deg,#dc2626,#991b1b);border:2px solid #facc15;color:#fff;font-weight:900;padding:9px 16px;border-radius:10px;cursor:pointer;">${btnLabel}</button>` : ''}
+                ${stg.kind === 'acc' && hasPayBlock && !hasHardCheck ? `<button class="btn btn-primary" style="background:#0284c7;border:none;color:#fff;font-weight:800;padding:9px 12px;border-radius:10px;cursor:pointer;font-size:0.83rem;" onclick="window.clearAllInvoicePayments(false)">حذف الدفعيات فقط</button>` : ''}
+                <button class="btn btn-ghost" style="border:1.5px solid ${isLight ? '#94a3b8' : '#64748b'};color:${isLight ? '#334155' : '#e2e8f0'};font-weight:900;padding:9px 15px;border-radius:10px;cursor:pointer;" onclick="document.getElementById('gov-blocked-overlay')?.remove()">تراجع</button>
+            </div>
+        </div>`;
+        document.body.appendChild(ov);
+        const execBtn = ov.querySelector('#gov-atomic-exec-btn');
+        if (execBtn) execBtn.onclick = () => isLast ? window.atomicUnlinkAndDeleteSalesInvoice(execBtn) : renderStage(idx + 1);
+        requestAnimationFrame(() => ov.classList.add('visible'));
+    };
+    renderStage(0);
 }
 
 async function executeDeleteTransaction() {
