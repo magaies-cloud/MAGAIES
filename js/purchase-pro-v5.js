@@ -4853,13 +4853,18 @@ window.atomicUnlinkAndDeletePurchaseInvoice = async function(btnEl) {
         try { if (typeof revertOldInvoiceEffects === 'function') revertOldInvoiceEffects(invNo); } catch (_) {}
         localStorage.removeItem('erp_pur_' + invNo);
         localStorage.removeItem('erp_draft_' + invNo);
+        if (typeof localforage !== 'undefined') {
+            try { localforage.removeItem('erp_pur_' + invNo); localforage.removeItem(getTK('erp_pur_' + invNo)); } catch (_) {}
+        }
+        if (window.DB_STORE) { delete window.DB_STORE['erp_pur_' + invNo]; delete window.DB_STORE[getTK('erp_pur_' + invNo)]; }
         Array.from(new Set(['erp_purchase_invoices_v1', getTK('erp_purchase_invoices_v1'), 'erp_purchases_v1', getTK('erp_purchases_v1'), 'erp_purchases_v5', getTK('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', getTK('magaies_local_purchase_invoices_v1'), 'erp_purchase_receipts_v1', getTK('erp_purchase_receipts_v1'), 'erp_grn_v1', 'erp_purchase_grn_v1'])).forEach(sk => {
             try {
                 let a = JSON.parse(localStorage.getItem(sk) || '[]');
                 if (Array.isArray(a)) {
                     const f = a.filter(x => !(x && (String(x.invoiceNo) === invNo || String(x.id) === invNo || delNSet.has(String(x.invoiceNo || x.receiptNo || x.id || '').trim()) || [x.originalInvoiceId, x.originalInvoiceNo, x.parentInvoiceId, x.purchaseInvoiceNo].some(v => String(v || '').trim() === invNo))));
                     const s = JSON.stringify(f); localStorage.setItem(sk, s);
-                    if (window.DB_STORE && window.DB_STORE[sk] !== undefined) window.DB_STORE[sk] = s;
+                    if (window.DB_STORE) window.DB_STORE[sk] = s;
+                    if (typeof localforage !== 'undefined') localforage.setItem(sk, s).catch(() => {});
                 }
             } catch (_) {}
         });
@@ -5027,13 +5032,19 @@ async function executeDeleteTransaction() {
 
     // Permanently remove from ALL local + tenant-prefixed purchase caches + offline queue + DB_STORE so ZERO trace remains
     const getTKP = window.getTenantKey || ((k) => k);
+    if (typeof localforage !== 'undefined') {
+        try { localforage.removeItem('erp_pur_' + currentInvNo); localforage.removeItem(getTKP('erp_pur_' + currentInvNo)); } catch (_) {}
+    }
+    if (window.DB_STORE) { delete window.DB_STORE['erp_pur_' + currentInvNo]; delete window.DB_STORE[getTKP('erp_pur_' + currentInvNo)]; }
     Array.from(new Set(['erp_purchase_invoices_v1', getTKP('erp_purchase_invoices_v1'), 'erp_purchases_v1', getTKP('erp_purchases_v1'), 'erp_purchases_v5', getTKP('erp_purchases_v5'), 'magaies_local_purchase_invoices_v1', getTKP('magaies_local_purchase_invoices_v1')])).forEach(storageKey => {
         try {
             let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
             if (Array.isArray(arr)) {
                 arr = arr.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
-                localStorage.setItem(storageKey, JSON.stringify(arr));
-                if (window.DB_STORE && window.DB_STORE[storageKey]) window.DB_STORE[storageKey] = JSON.stringify(arr);
+                const sArr = JSON.stringify(arr);
+                localStorage.setItem(storageKey, sArr);
+                if (window.DB_STORE) window.DB_STORE[storageKey] = sArr;
+                if (typeof localforage !== 'undefined') localforage.setItem(storageKey, sArr).catch(() => {});
             }
         } catch (_ed) {}
     });

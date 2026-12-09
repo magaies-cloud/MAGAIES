@@ -310,7 +310,7 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 }
                 $finalWh = $lWh !== '' ? $lWh : $gWh;
                 $lq = $q($l);
-                if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? 0);
+                if ($lq <= 0) $lq = (float)($l['receivedQty'] ?? $l['receiveQty'] ?? $l['qtyReceived'] ?? 0);
                 if ($finalWh === '' || $finalWh === 'PENDING_RECEIPT' || $lq <= 0) continue;
                 $fb = $parentPrices[$key($l)] ?? null;
                 $push('actual', 'grn', $gDocNo, $no, $date($g), $l, $lq, $finalWh, 1, $party, $gc, $gr, 'استلام من فاتورة ' . $no, $fb);

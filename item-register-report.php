@@ -52,8 +52,8 @@ $page_title = 'سجل الأصناف';
 :root.light-theme .irr-hdr-card{box-shadow:0 3px 10px rgba(15,23,42,.06);border-color:#94a3b8}
 .irr-top-bar{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;padding-bottom:4px;margin-bottom:5px;border-bottom:1px solid rgba(148,163,184,.18)}
 .irr-title{margin:0;font-size:.78rem;font-weight:900;color:var(--gl-ink);display:flex;align-items:center;gap:4px;white-space:nowrap}
-.irr-top-search{flex:1 1 180px;max-width:300px;min-width:140px}
-.irr-top-search input{height:26px;width:100%;padding:1px 8px;border-radius:6px;border:1.2px solid rgba(250,204,21,.48);background:var(--gl-inp);color:var(--gl-gold);font-family:'Cairo','Tajawal',sans-serif;font-size:.69rem;font-weight:800;text-align:center;box-sizing:border-box;outline:none}
+.irr-top-search{flex:1 1 220px;max-width:360px;min-width:160px}
+.irr-top-search input{height:31px;width:100%;padding:2px 10px;border-radius:7px;border:1.3px solid rgba(250,204,21,.48);background:var(--gl-inp);color:var(--gl-gold);font-family:'Cairo','Tajawal',sans-serif;font-size:.70rem;font-weight:800;text-align:center;box-sizing:border-box;outline:none}
 .irr-top-search input::placeholder{text-align:center;font-size:.66rem}
 :root.light-theme .irr-top-search input{color:#9a3412;border-color:#d97706;background:#fff}
 .irr-actions{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
@@ -67,13 +67,13 @@ $page_title = 'سجل الأصناف';
 .irr-btn.ai{background:linear-gradient(135deg,#7c3aed,#5b21b6);border-color:#c4b5fd;color:#fff}
 .irr-btn.all-btn{background:linear-gradient(135deg,#d97706,#b45309);border-color:#fde047;color:#fff;width:100%;height:28px;font-size:.69rem}
 /* Refined 2-Row Executive Filter & Preset Layout */
-.irr-filters-r1{display:grid;grid-template-columns:1.05fr 1.35fr 1.05fr .95fr 1fr;gap:7px;align-items:end;margin-bottom:6px}
+.irr-filters-r1{display:grid;grid-template-columns:1.1fr 1.65fr 1.25fr 1fr 1fr;gap:8px;align-items:end;margin-bottom:7px}
 @media(max-width:860px){.irr-filters-r1{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.irr-fgrp{display:flex;flex-direction:column;gap:2px;min-width:0}
-.irr-fgrp label{font-size:.65rem;font-weight:800;color:var(--gl-lbl);display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
-.irr-inp{height:33px;width:100%;padding:2px 8px;border-radius:7px;border:1.3px solid rgba(148,163,184,.45);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.77rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s;text-align:center;text-align-last:center}
-.irr-inp::placeholder{text-align:center;font-size:.73rem}
-.irr-inp option{text-align:center;font-size:.76rem;font-weight:800}
+.irr-fgrp{display:flex;flex-direction:column;gap:3px;min-width:0}
+.irr-fgrp label{font-size:.66rem;font-weight:800;color:var(--gl-lbl);display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;text-align:center}
+.irr-inp{height:40px;width:100%;padding:0 10px;line-height:normal;border-radius:8px;border:1.5px solid rgba(148,163,184,.55);background:var(--gl-inp);color:var(--gl-ink);font-family:'Cairo','Tajawal',sans-serif;font-size:.78rem;font-weight:800;box-sizing:border-box;outline:none;transition:.15s;text-align:center;text-align-last:center}
+.irr-inp::placeholder{text-align:center;font-size:.74rem}
+.irr-inp option{text-align:center;font-size:.80rem;font-weight:800}
 .irr-inp:focus{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,.22)}
 #irr-item,#irr-search{color:var(--gl-gold);border-color:rgba(250,204,21,.5)}
 :root.light-theme .irr-inp{border-color:#64748b;color:#000000;background:#ffffff}
@@ -637,10 +637,18 @@ table.irr-tbl th{cursor:pointer}
   });
 
   // Filter Events
-  $('irr-cat').addEventListener('change', () => { populateItemsDropdown(true); refreshData(); });
-  $('irr-item').addEventListener('change', () => { populateUnitsDropdown(); refreshData(); });
-  ['irr-wh', 'irr-mode', 'irr-from', 'irr-to'].forEach(id => $(id).addEventListener('change', () => refreshData()));
-  $('irr-unit').addEventListener('change', () => renderTable());
+  function fitIrrSelectFont(el) {
+    if (!el || el.tagName !== 'SELECT') return;
+    const txt = el.selectedIndex >= 0 && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : '';
+    const len = txt.trim().length;
+    el.style.fontSize = len > 28 ? '10px' : (len > 20 ? '11px' : (len > 13 ? '12px' : '12.8px'));
+  }
+  const fitAllIrrSelects = () => ['irr-cat', 'irr-item', 'irr-wh', 'irr-unit', 'irr-mode'].forEach(id => fitIrrSelectFont($(id)));
+  $('irr-cat').addEventListener('change', () => { populateItemsDropdown(true); fitAllIrrSelects(); refreshData(); });
+  $('irr-item').addEventListener('change', () => { populateUnitsDropdown(); fitAllIrrSelects(); refreshData(); });
+  ['irr-wh', 'irr-mode', 'irr-from', 'irr-to'].forEach(id => $(id).addEventListener('change', () => { fitIrrSelectFont($(id)); refreshData(); }));
+  $('irr-unit').addEventListener('change', () => { fitIrrSelectFont($('irr-unit')); renderTable(); });
+  setTimeout(fitAllIrrSelects, 900);
   $('irr-search').addEventListener('input', () => renderTable());
 
   $('irr-btn-all').addEventListener('click', () => {

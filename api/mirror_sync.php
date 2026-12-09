@@ -1102,7 +1102,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                 if (!is_array($gl)) continue;
                 $itName = trim((string)($gl['name'] ?? $gl['itemName'] ?? ''));
                 $itId = trim((string)($gl['itemId'] ?? $gl['id'] ?? ''));
-                $qty = (float)($gl['receivedQty'] ?? $gl['receiveQty'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
+                $qty = (float)($gl['receivedQty'] ?? $gl['receiveQty'] ?? $gl['qtyReceived'] ?? $gl['qty'] ?? $gl['quantity'] ?? 0);
                 $factor = (float)($gl['customFactor'] ?? $gl['factor'] ?? $gl['unitFactor'] ?? 1);
                 if ($factor <= 0) $factor = 1.0;
                 $baseQty = round($qty * $factor, 4);
@@ -1925,12 +1925,14 @@ try {
             $salesSeq = getSalesSequence($pdo, $tenantId);
             $invNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
             $originalOfflineId = '';
-            if (strpos($invNo, 'أوفلاين') !== false || strpos($invNo, 'OFF-') !== false || strpos($invNo, 'offline') !== false) {
-                $originalOfflineId = $invNo;
-                $data['offline_id'] = $invNo;
-                $invNo = $salesSeq['nextInvoiceNo'];
-            } elseif (empty($invNo) || strpos($invNo, 'undefined') !== false || $invNo === 'new' || $invNo === 'SAL-NEW' || $invNo === 'S26101012' || preg_match('/^S\d{4}\d{5,}$/i', $invNo) || preg_match('/^S\d{10,}$/i', $invNo)) {
-                $invNo = $salesSeq['nextInvoiceNo'];
+            if (!$isEdit && !$isPureDelete) {
+                if (strpos($invNo, 'أوفلاين') !== false || strpos($invNo, 'OFF-') !== false || strpos($invNo, 'offline') !== false) {
+                    $originalOfflineId = $invNo;
+                    $data['offline_id'] = $invNo;
+                    $invNo = $salesSeq['nextInvoiceNo'];
+                } elseif (empty($invNo) || strpos($invNo, 'undefined') !== false || $invNo === 'new' || $invNo === 'SAL-NEW' || $invNo === 'S26101012' || preg_match('/^S\d{4}\d{5,}$/i', $invNo) || preg_match('/^S\d{10,}$/i', $invNo)) {
+                    $invNo = $salesSeq['nextInvoiceNo'];
+                }
             }
 
             // Check if exists
@@ -1946,7 +1948,7 @@ try {
                 $existingId = false;
                 $oldData = null;
             }
-            if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'sale', (string)$invNo);
+            if (!$isPureDelete && function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'sale', (string)$invNo);
 
             $data['invoiceNo'] = $invNo;
             $data['id'] = $invNo;
@@ -1978,16 +1980,18 @@ try {
             if ($existingId || !$isPureDelete) applyInvoiceEffectsInDB($pdo, $tenantId, 'sales', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
+            $deletedCount = 0;
             if ($isPureDelete) {
-                if ($existingId) {
-                    $pdo->prepare("DELETE FROM sales_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
-                }
+                $stDelAllS = $pdo->prepare("DELETE FROM sales_invoices WHERE tenant_id = ? AND (id = ? OR invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
+                $stDelAllS->execute([$tenantId, $existingId ?: 0, $invNo, $invNo, $invNo, $invNo]);
+                $deletedCount = $stDelAllS->rowCount();
                 try {
+                    $pdo->prepare("DELETE FROM sync_queue WHERE entity_name = 'sales_invoices' AND record_id = ?")->execute([$invNo]);
                     $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
                     $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
                     $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $invNo]);
-                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $invNo]);
-                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invNo, $invNo]);
+                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND (doc_no = ? OR parent_no = ?)")->execute([$tenantId, $invNo, $invNo]);
+                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $invNo, $invNo]);
                 } catch (Throwable $eDelClean) {}
             } elseif ($existingId) {
                 $newPaidS = (float)($data['paidAmount'] ?? $data['downPayment'] ?? 0) + (float)($data['cashAmount'] ?? 0);
@@ -2023,17 +2027,21 @@ try {
                 $stmtIns->execute([$tenantId, $invNo, $jsonRecord]);
             }
 
-            // Sync queue
-            try {
-                $syncId = $idemKey !== '' ? $idemKey : ('sync-' . bin2hex(random_bytes(6)));
-                $stmtSync = $pdo->prepare("INSERT INTO sync_queue (id, entity_name, record_id, operation, payload, status, created_at, synced_at) VALUES (?, 'sales_invoices', ?, ?, ?, 'SYNCED', NOW(), NOW()) ON DUPLICATE KEY UPDATE record_id = VALUES(record_id), status = 'SYNCED', synced_at = NOW()");
-                $stmtSync->execute([$syncId, $invNo, $existingId ? 'UPDATE' : 'INSERT', $jsonRecord]);
-            } catch (Throwable $e) {}
+            // Sync queue (NEVER write a phantom sync_queue entry for pure deletes!)
+            if (!$isPureDelete) {
+                try {
+                    $syncId = $idemKey !== '' ? $idemKey : ('sync-' . bin2hex(random_bytes(6)));
+                    $stmtSync = $pdo->prepare("INSERT INTO sync_queue (id, entity_name, record_id, operation, payload, status, created_at, synced_at) VALUES (?, 'sales_invoices', ?, ?, ?, 'SYNCED', NOW(), NOW()) ON DUPLICATE KEY UPDATE record_id = VALUES(record_id), status = 'SYNCED', synced_at = NOW()");
+                    $stmtSync->execute([$syncId, $invNo, $existingId ? 'UPDATE' : 'INSERT', $jsonRecord]);
+                } catch (Throwable $e) {}
+            }
 
             $updatedSeq = getSalesSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
-                'message' => 'تم حفظ فاتورة المبيعات في قاعدة البيانات بنجاح',
+                'deleted' => $isPureDelete,
+                'deletedCount' => $deletedCount,
+                'message' => $isPureDelete ? 'تم حذف فاتورة المبيعات نهائياً من قاعدة البيانات' : 'تم حفظ فاتورة المبيعات في قاعدة البيانات بنجاح',
                 'invoiceNo' => $invNo,
                 'original_offline_id' => $originalOfflineId,
                 'nextInvoiceNo' => $updatedSeq['nextInvoiceNo'],
@@ -2157,12 +2165,14 @@ try {
             $purNo = trim($data['invoiceNo'] ?? ($data['id'] ?? ''));
             $isEdit = !empty($data['isEdit']) || !empty($data['deleted']) || !empty($data['isDeleted']);
             $originalOfflineId = '';
-            if (strpos($purNo, 'أوفلاين') !== false || strpos($purNo, 'OFF-') !== false || strpos($purNo, 'offline') !== false) {
-                $originalOfflineId = $purNo;
-                $data['offline_id'] = $purNo;
-                $purNo = $purSeq['nextPurchaseNo'];
-            } elseif (empty($purNo) || strpos($purNo, 'undefined') !== false || $purNo === 'new' || $purNo === 'P26100045' || preg_match('/^P\d{10,}$/i', $purNo)) {
-                $purNo = $purSeq['nextPurchaseNo'];
+            if (!$isEdit && !$isPureDelete) {
+                if (strpos($purNo, 'أوفلاين') !== false || strpos($purNo, 'OFF-') !== false || strpos($purNo, 'offline') !== false) {
+                    $originalOfflineId = $purNo;
+                    $data['offline_id'] = $purNo;
+                    $purNo = $purSeq['nextPurchaseNo'];
+                } elseif (empty($purNo) || strpos($purNo, 'undefined') !== false || $purNo === 'new' || $purNo === 'P26100045' || preg_match('/^P\d{4}\d{5,}$/i', $purNo) || preg_match('/^P\d{10,}$/i', $purNo)) {
+                    $purNo = $purSeq['nextPurchaseNo'];
+                }
             }
 
             $stmtCheck = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
@@ -2207,16 +2217,18 @@ try {
             if ($existingId || !$isPureDelete) applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase', $data, $oldData);
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
+            $deletedCountP = 0;
             if ($isPureDelete) {
-                if ($existingId) {
-                    $pdo->prepare("DELETE FROM purchase_invoices WHERE id = ? AND tenant_id = ?")->execute([$existingId, $tenantId]);
-                }
+                $stDelAllP = $pdo->prepare("DELETE FROM purchase_invoices WHERE tenant_id = ? AND (id = ? OR invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)");
+                $stDelAllP->execute([$tenantId, $existingId ?: 0, $purNo, $purNo, $purNo, $purNo]);
+                $deletedCountP = $stDelAllP->rowCount();
                 try {
+                    $pdo->prepare("DELETE FROM sync_queue WHERE entity_name = 'purchase_invoices' AND record_id = ?")->execute([$purNo]);
                     $pdo->prepare("DELETE FROM single_payments WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
                     $pdo->prepare("DELETE FROM single_receipts WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
                     $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $purNo]);
-                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND doc_no = ?")->execute([$tenantId, $purNo]);
-                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (ref_no = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $purNo, $purNo]);
+                    $pdo->prepare("DELETE FROM stock_movements WHERE tenant_id = ? AND (doc_no = ? OR parent_no = ?)")->execute([$tenantId, $purNo, $purNo]);
+                    $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.ref')) = ?)")->execute([$tenantId, $purNo, $purNo]);
                 } catch (Throwable $eDelClean) {}
             } elseif ($existingId) {
                 $newPaidP = (float)($data['paidAmount'] ?? $data['downPayment'] ?? 0) + (float)($data['cashAmount'] ?? 0);
@@ -2263,7 +2275,9 @@ try {
             $updatedSeq = getPurchaseSequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,
-                'message' => 'تم حفظ فاتورة المشتريات في قاعدة البيانات بنجاح',
+                'deleted' => $isPureDelete,
+                'deletedCount' => $deletedCountP,
+                'message' => $isPureDelete ? 'تم حذف فاتورة المشتريات نهائياً من قاعدة البيانات' : 'تم حفظ فاتورة المشتريات في قاعدة البيانات بنجاح',
                 'invoiceNo' => $purNo,
                 'original_offline_id' => $originalOfflineId,
                 'nextPurchaseNo' => $updatedSeq['nextPurchaseNo'],

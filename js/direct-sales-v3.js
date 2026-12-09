@@ -5388,8 +5388,12 @@ window.atomicUnlinkAndDeleteSalesInvoice = async function(btnEl) {
         try { revertSalesInvoiceEffects(invNo, true); } catch (_) {}
         localStorage.removeItem('erp_inv_' + invNo);
         localStorage.removeItem('erp_draft_' + invNo);
+        if (typeof localforage !== 'undefined') {
+            try { localforage.removeItem('erp_inv_' + invNo); localforage.removeItem(getTK('erp_inv_' + invNo)); } catch (_) {}
+        }
+        if (window.DB_STORE) { delete window.DB_STORE['erp_inv_' + invNo]; delete window.DB_STORE[getTK('erp_inv_' + invNo)]; }
         Array.from(new Set(['erp_sales_invoices_v1', getTK('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTK('magaies_local_sales_invoices_v1')])).forEach(sk => {
-            try { let a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) { const f = a.filter(x => !(x && (String(x.invoiceNo) === invNo || String(x.id) === invNo))); const s = JSON.stringify(f); localStorage.setItem(sk, s); if (window.DB_STORE && window.DB_STORE[sk] !== undefined) window.DB_STORE[sk] = s; } } catch (_) {}
+            try { let a = JSON.parse(localStorage.getItem(sk) || '[]'); if (Array.isArray(a)) { const f = a.filter(x => !(x && (String(x.invoiceNo) === invNo || String(x.id) === invNo))); const s = JSON.stringify(f); localStorage.setItem(sk, s); if (window.DB_STORE) window.DB_STORE[sk] = s; if (typeof localforage !== 'undefined') localforage.setItem(sk, s).catch(() => {}); } } catch (_) {}
         });
         try {
             let qArr = JSON.parse(localStorage.getItem('magaies_mobile_offline_queue_v2') || '[]');
@@ -5550,13 +5554,19 @@ async function executeDeleteTransaction() {
 
     // Permanently remove from ALL local + tenant-prefixed sales caches + offline queue + DB_STORE so ZERO trace remains
     const getTKS = window.getTenantKey || ((k) => k);
+    if (typeof localforage !== 'undefined') {
+        try { localforage.removeItem('erp_inv_' + currentInvNo); localforage.removeItem(getTKS('erp_inv_' + currentInvNo)); } catch (_) {}
+    }
+    if (window.DB_STORE) { delete window.DB_STORE['erp_inv_' + currentInvNo]; delete window.DB_STORE[getTKS('erp_inv_' + currentInvNo)]; }
     Array.from(new Set(['erp_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1')])).forEach(storageKey => {
         try {
             let arr = JSON.parse(localStorage.getItem(storageKey)) || [];
             if (Array.isArray(arr)) {
                 arr = arr.filter(inv => !(inv && (String(inv.invoiceNo) === String(currentInvNo) || String(inv.id) === String(currentInvNo))));
-                localStorage.setItem(storageKey, JSON.stringify(arr));
-                if (window.DB_STORE && window.DB_STORE[storageKey]) window.DB_STORE[storageKey] = JSON.stringify(arr);
+                const sArr = JSON.stringify(arr);
+                localStorage.setItem(storageKey, sArr);
+                if (window.DB_STORE) window.DB_STORE[storageKey] = sArr;
+                if (typeof localforage !== 'undefined') localforage.setItem(storageKey, sArr).catch(() => {});
             }
         } catch (_ed) {}
     });
