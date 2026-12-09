@@ -164,7 +164,10 @@
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const tId = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
             try {
+                const _prTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+                const _prHdrs = _prTok ? { 'Authorization': 'Bearer ' + _prTok, 'X-Auth-Token': _prTok } : {};
                 const res = await fetch('api/mirror_sync.php?action=get_recent_purchases&_t=' + Date.now(), {
+                    headers: _prHdrs,
                     signal: ctrl ? ctrl.signal : undefined
                 });
                 if (tId) clearTimeout(tId);
@@ -178,7 +181,7 @@
                     data.purchases.forEach(remoteInv => {
                         const rNo = remoteInv.invoiceNo || remoteInv.id;
                         if (!rNo || deletedSet.has(String(rNo))) return;
-                        const existIdx = allPurchases.findIndex(p => (p.invoiceNo || p.id) === rNo);
+                        const existIdx = allPurchases.findIndex(p => !p.isGRN && (p.invoiceNo || p.id) === rNo);
                         if (existIdx === -1) {
                             allPurchases.unshift(remoteInv);
                             changed = true;
@@ -190,6 +193,19 @@
                             }
                         }
                     });
+                    if (Array.isArray(data.receipts)) {
+                        data.receipts.forEach(remoteGrn => {
+                            const gNo = remoteGrn.receiptNo || remoteGrn.grnNo || remoteGrn.id;
+                            if (!gNo || deletedSet.has(String(gNo))) return;
+                            remoteGrn.isGRN = true;
+                            remoteGrn.id = gNo;
+                            const exG = allPurchases.findIndex(p => p && p.isGRN && String(p.id || p.receiptNo || '') === String(gNo));
+                            if (exG === -1) {
+                                allPurchases.push(remoteGrn);
+                                changed = true;
+                            }
+                        });
+                    }
                     if (changed) {
                         localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allPurchases));
                         calculatePendingGoods();
@@ -997,12 +1013,22 @@
                 lineFactor = resolveGrnElsajanaSteelFactor(line.unitName || line.unit, lineFactor);
                 const baseQtyReceived = (parseFloat(line.receiveQty) || 0) * lineFactor;
 
+                const resolvedItName = typeof getItemName === 'function' ? getItemName(line.itemId) : (line.itemName || line.name || line.itemId);
+                const resolvedUnitLbl = line.unitName || line.unit || 'حبة';
+                const whFound = (typeof warehousesDb !== 'undefined' && Array.isArray(warehousesDb)) ? warehousesDb.find(w => String(w.id) === String(line.warehouseId)) : null;
+                const resolvedWhName = (whFound && whFound.name) ? whFound.name : (line.warehouseName || '');
+
                 // Negative (Take out of PENDING)
                 newItems.push({
                     itemId: line.itemId,
+                    name: resolvedItName,
+                    itemName: resolvedItName,
                     unitId: line.unitId,
-                    unitName: line.unitName,
+                    unit: resolvedUnitLbl,
+                    selectedUnit: resolvedUnitLbl,
+                    unitName: resolvedUnitLbl,
                     quantity: -line.receiveQty,
+                    qty: -line.receiveQty,
                     factor: lineFactor,
                     customFactor: lineFactor,
                     customBaseQty: -baseQtyReceived,
@@ -1015,13 +1041,19 @@
                 // Positive (Put into ACTUAL)
                 newItems.push({
                     itemId: line.itemId,
+                    name: resolvedItName,
+                    itemName: resolvedItName,
                     unitId: line.unitId,
-                    unitName: line.unitName,
+                    unit: resolvedUnitLbl,
+                    selectedUnit: resolvedUnitLbl,
+                    unitName: resolvedUnitLbl,
                     quantity: line.receiveQty,
+                    qty: line.receiveQty,
                     factor: lineFactor,
                     customFactor: lineFactor,
                     customBaseQty: baseQtyReceived,
                     warehouseId: line.warehouseId,
+                    warehouseName: resolvedWhName,
                     price: line.price || 0,
                     taxRate: 0,
                     notes: line.notes || '',
@@ -1038,9 +1070,11 @@
             const curUser = (typeof window.getCurrentUserInfo === 'function') ? window.getCurrentUserInfo() : { id: 1, name: 'المسؤول', username: 'admin' };
 
             const grnInv = {
-                id: generateGRNNumber(),
+                id: editingGRNId || generateGRNNumber(),
+                isEdit: !!editingGRNId,
                 isGRN: true,
                 originalInvoiceId: currentInvoiceId,
+                parentInvoiceNo: currentInvoiceId,
                 type: 'purchase',
                 customerId: invData.supplierId,
                 date: new Date().toISOString(),

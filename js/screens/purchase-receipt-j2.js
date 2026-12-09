@@ -775,8 +775,38 @@
                             headers: grnHdrs,
                             body: JSON.stringify(savedGrnObj),
                             signal: ctrl ? ctrl.signal : undefined
-                        }).then(r => { if (tId) clearTimeout(tId); return r.json(); })
-                          .then(res => { if (!res || !res.success) enqueueGrnOffline(savedGrnObj); })
+                        }).then(r => { if (tId) clearTimeout(tId); return r.json().catch(() => ({ success: false, error: 'HTTP ' + r.status })); })
+                          .then(res => {
+                              if (!res || !res.success) {
+                                  const errMsg = (res && res.error) ? res.error : 'تعذر مزامنة إذن الاستلام مع قاعدة البيانات';
+                                  if (res && res.governance_blocked) {
+                                      if (typeof showToast === 'function') showToast('⛔ ' + errMsg, 'error');
+                                  } else {
+                                      enqueueGrnOffline(savedGrnObj);
+                                      if (typeof showToast === 'function') showToast('⚠️ ' + errMsg + ' (تم حفظه في طابور المزامنة)', 'warning');
+                                  }
+                                  return;
+                              }
+                              if (res.receiptNo && String(res.receiptNo) !== String(savedGrnObj.id)) {
+                                  const oldId = savedGrnObj.id;
+                                  savedGrnObj.id = res.receiptNo;
+                                  savedGrnObj.receiptNo = res.receiptNo;
+                                  try {
+                                      ['erp_purchase_invoices_v1', 'erp_purchases_v1', 'magaies_local_purchase_invoices_v1'].forEach(k => {
+                                          const arr = JSON.parse(localStorage.getItem(k) || '[]');
+                                          const ix = arr.findIndex(x => x && x.isGRN && String(x.id) === String(oldId));
+                                          if (ix > -1) { arr[ix].id = res.receiptNo; arr[ix].receiptNo = res.receiptNo; localStorage.setItem(k, JSON.stringify(arr)); }
+                                      });
+                                  } catch (_er) {}
+                              }
+                              try {
+                                  if (typeof BroadcastChannel !== 'undefined') {
+                                      const bcL = new BroadcastChannel('erp_live_sync');
+                                      bcL.postMessage({ type: 'ledger_rebuilt', module: 'purchase_receipt', docNo: res.receiptNo || savedGrnObj.id, timestamp: Date.now() });
+                                      bcL.close();
+                                  }
+                              } catch (_el) {}
+                          })
                           .catch(() => { if (tId) clearTimeout(tId); enqueueGrnOffline(savedGrnObj); });
                     }
                 }

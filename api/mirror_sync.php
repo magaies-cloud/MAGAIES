@@ -743,16 +743,27 @@ function msResolveItemFactorAndBase(array $line, ?array $itemObj = null): array 
             }
         }
     }
+    if ($factor <= 1.0 && $rawUnit !== '') {
+        if (mb_strpos($rawUnit, 'طن عددي', 0, 'UTF-8') !== false) $factor = 135.0;
+        elseif ($rawUnit === 'طن' || mb_strpos($rawUnit, 'طن وزني', 0, 'UTF-8') !== false) {
+            $nmCheck = (string)($line['name'] ?? $line['itemName'] ?? ($itemObj['name'] ?? ''));
+            if (preg_match('/(سيخ|حديد|تسليح|steel|rebar)/iu', $nmCheck)) $factor = 140.0;
+        } elseif (mb_strpos($rawUnit, 'شيلة', 0, 'UTF-8') !== false) $factor = 15.0;
+    }
     if ($factor <= 0) $factor = 1.0;
     $rawCbq = isset($line['customBaseQty']) && is_numeric($line['customBaseQty']) ? (float)$line['customBaseQty'] : 0.0;
     $baseQty = ($rawCbq > 0 && $qty >= 0) ? round($rawCbq, 4) : round(abs($qty) * $factor, 4);
     return [$factor, $baseQty, $qty];
 }
 
-/** Preventive Automation: force instant stock_ledger rebuild on next read so reports never show stale balances. */
+/** Preventive Automation: force instant stock_ledger rebuild right after any stock mutation so reports never show stale balances. */
 function __msTouchStockLedger(PDO $pdo, int $tenantId): void {
     try {
         $pdo->prepare("UPDATE stock_ledger_meta SET src_sig = '' WHERE tenant_id = ?")->execute([$tenantId]);
+        if (is_file(__DIR__ . '/stock_ledger_lib.php')) {
+            require_once __DIR__ . '/stock_ledger_lib.php';
+            if (function_exists('sl_rebuild')) sl_rebuild($pdo, $tenantId);
+        }
     } catch (Throwable $e) {}
 }
 
@@ -789,10 +800,11 @@ function __msPreventiveLogisticsGate(PDO $pdo, int $tenantId, string $mode, stri
         if ($rawQ < 0) continue;
         [$k, $lbl, $obj] = $findItem($ln);
         if ($k === '') continue;
-        [, $bQty] = msResolveItemFactorAndBase($ln, $obj);
+        [$fNew, $bQty] = msResolveItemFactorAndBase($ln, $obj);
         if ($bQty <= 0) continue;
-        if (!isset($newReqByKey[$k])) $newReqByKey[$k] = ['base' => 0.0, 'label' => $lbl, 'obj' => $obj];
+        if (!isset($newReqByKey[$k])) $newReqByKey[$k] = ['base' => 0.0, 'label' => $lbl, 'obj' => $obj, 'factor' => $fNew, 'unit' => trim((string)($ln['selectedUnit'] ?? $ln['unitName'] ?? $ln['unit'] ?? ''))];
         $newReqByKey[$k]['base'] += $bQty;
+        if ($fNew > ($newReqByKey[$k]['factor'] ?? 1.0)) $newReqByKey[$k]['factor'] = $fNew;
         $wId = $whMap[$rawWh ?: $defWh] ?? ($rawWh ?: $defWh ?: 'wh-001');
         $wk = $k . '@@' . $wId;
         if (!isset($newByWhItem[$wk])) $newByWhItem[$wk] = ['base' => 0.0, 'label' => $lbl, 'wh' => $wId, 'obj' => $obj];
@@ -856,7 +868,15 @@ function __msPreventiveLogisticsGate(PDO $pdo, int $tenantId, string $mode, stri
                 foreach (($pObj['items'] ?? $pObj['lines'] ?? []) as $pl) {
                     if (!is_array($pl)) continue;
                     [$pk, $plbl, $pIt] = $findItem($pl); if ($pk === '') continue;
-                    [, $obq] = msResolveItemFactorAndBase($pl, $pIt);
+                    [$pf, $obq, $pRawQ] = msResolveItemFactorAndBase($pl, $pIt);
+                    // Legacy invoice alignment: if parent invoice was saved with factor=1 in same unit while receipt uses resolved factor>1, align parent base qty so valid steel/unit receipts are never falsely blocked
+                    if ($pf <= 1.0 && isset($newReqByKey[$pk]) && ($newReqByKey[$pk]['factor'] ?? 1.0) > 1.0) {
+                        $pUnit = trim((string)($pl['selectedUnit'] ?? $pl['unitName'] ?? $pl['unit'] ?? ''));
+                        $rUnit = (string)($newReqByKey[$pk]['unit'] ?? '');
+                        if ($pUnit !== '' && ($pUnit === $rUnit || mb_strpos($pUnit, 'طن', 0, 'UTF-8') !== false || mb_strpos($pUnit, 'شيلة', 0, 'UTF-8') !== false)) {
+                            $obq = round(abs($pRawQ) * (float)$newReqByKey[$pk]['factor'], 4);
+                        }
+                    }
                     if (!isset($ordByKey[$pk])) $ordByKey[$pk] = ['base' => 0.0, 'label' => $plbl];
                     $ordByKey[$pk]['base'] += $obq;
                 }
@@ -2950,6 +2970,22 @@ try {
                     $stmtFind->execute([$tenantId, $delNo]);
                     $existDelRow = $stmtFind->fetch(PDO::FETCH_ASSOC) ?: null;
                     $existingDelId = $existDelRow ? $existDelRow['id'] : false;
+                    $oldDelTmp = ($existDelRow && !empty($existDelRow['data'])) ? (json_decode((string)$existDelRow['data'], true) ?: null) : null;
+                    $oldDelInv = is_array($oldDelTmp) ? trim((string)($oldDelTmp['invoiceNo'] ?? $oldDelTmp['relatedInvoice'] ?? '')) : '';
+                    if ($existingDelId && empty($data['isEdit']) && $relatedInvNo !== '' && $oldDelInv !== '' && $oldDelInv !== $relatedInvNo) {
+                        $delNo = $delSeq['nextDeliveryNo'];
+                        for ($tryD = 0; $tryD < 25; $tryD++) {
+                            $stCd = $pdo->prepare("SELECT id FROM delivery_notes WHERE tenant_id = ? AND frontend_id = ? LIMIT 1");
+                            $stCd->execute([$tenantId, $delNo]);
+                            if (!$stCd->fetchColumn()) break;
+                            $delNo = 'DLV-' . ((int)preg_replace('/\D+/', '', $delNo) + 1);
+                        }
+                        $data['deliveryNo'] = $delNo;
+                        $data['id'] = $delNo;
+                        $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
+                        $existingDelId = false;
+                        $existDelRow = null;
+                    }
                     $gdnGov = __msPreventiveLogisticsGate($pdo, (int)$tenantId, 'gdn', $relatedInvNo, $existingDelId ? $delNo : '', $data, $whMapDel);
                     if (empty($gdnGov['ok'])) {
                         if ($pdo->inTransaction()) $pdo->rollBack();
@@ -3089,11 +3125,31 @@ try {
             } catch (Throwable $eWhEnsure) {}
 
             try {
-                $stmtChkGrn = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND invoice_no = ? LIMIT 1");
-                $stmtChkGrn->execute([$tenantId, $recNo]);
+                $stmtChkGrn = $pdo->prepare("SELECT id, data FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ?) LIMIT 1");
+                $stmtChkGrn->execute([$tenantId, $recNo, $recNo]);
                 $existGrnRow = $stmtChkGrn->fetch(PDO::FETCH_ASSOC);
                 $existGrnRowId = $existGrnRow ? $existGrnRow['id'] : false;
                 $oldGrnData = ($existGrnRow && !empty($existGrnRow['data'])) ? (json_decode((string)$existGrnRow['data'], true) ?: null) : null;
+
+                // Auto-resolve stale client GRN number collisions (e.g. client sent GRN-1 for a brand new receipt while GRN-1 already exists for another invoice or was deleted)
+                $isExplicitGrnEdit = !empty($data['isEdit']) || !empty($data['editingGRNId']);
+                $oldOrigInv = is_array($oldGrnData) ? trim((string)($oldGrnData['originalInvoiceId'] ?? $oldGrnData['parentInvoiceNo'] ?? '')) : '';
+                $oldWasDeleted = is_array($oldGrnData) && (!empty($oldGrnData['deleted']) || !empty($oldGrnData['isDeleted']));
+                if ($existGrnRowId && !$isExplicitGrnEdit && ($oldWasDeleted || ($relatedPurNo !== '' && $oldOrigInv !== '' && $oldOrigInv !== $relatedPurNo) || empty($oldGrnData['isGRN']))) {
+                    $recNo = function_exists('nextAtomicDocNumber') ? nextAtomicDocNumber($pdo, (int)$tenantId, 'grn', (int)($recSeq['maxSeq'] ?? 0)) : $recSeq['nextReceiptNo'];
+                    // Guarantee allocated number is truly unused in purchase_invoices
+                    for ($tryN = 0; $tryN < 25; $tryN++) {
+                        $stC2 = $pdo->prepare("SELECT id FROM purchase_invoices WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ?) LIMIT 1");
+                        $stC2->execute([$tenantId, $recNo, $recNo]);
+                        if (!$stC2->fetchColumn()) break;
+                        $recNo = 'GRN-' . ((int)preg_replace('/\D+/', '', $recNo) + 1);
+                    }
+                    if (function_exists('syncAtomicDocSeq')) syncAtomicDocSeq($pdo, (int)$tenantId, 'grn', (string)$recNo);
+                    $data['receiptNo'] = $recNo;
+                    $data['id'] = $recNo;
+                    $existGrnRowId = false;
+                    $oldGrnData = null;
+                }
 
                 $grnGov = __msPreventiveLogisticsGate($pdo, (int)$tenantId, 'grn', $relatedPurNo, $existGrnRowId ? $recNo : '', $data, []);
                 if (empty($grnGov['ok'])) {
@@ -3253,6 +3309,7 @@ try {
                     }
                 } catch (Throwable $e) {}
             }
+            __msTouchStockLedger($pdo, (int)$tenantId);
             echo json_encode(['success' => true, 'deletedId' => $grnIdToDel], JSON_UNESCAPED_UNICODE);
             break;
 
@@ -3952,6 +4009,7 @@ try {
             $stmtIns = $pdo->prepare("INSERT INTO inventory (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
             $stmtIns->execute([$tenantId, $jsonRecord]);
 
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedISeq = getInventorySequence($pdo, $tenantId, 'I');
             echo json_encode([
                 'success' => true,
@@ -4044,6 +4102,7 @@ try {
             $whoTr = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
             logForensicAudit($pdo, (int)$tenantId, (string)($whoTr['actor'] ?? 'anonymous'), 'WAREHOUSE_TRANSFER', 'stock_transfers', (string)$docNo, null, $data);
 
+            __msTouchStockLedger($pdo, (int)$tenantId);
             $updatedTSeq = getInventorySequence($pdo, $tenantId);
             echo json_encode([
                 'success' => true,

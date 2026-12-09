@@ -1876,7 +1876,14 @@ function executeSlSalesDelivery() {
                 headers: slHdrsD,
                 keepalive: true,
                 body: JSON.stringify({ ...gdnRecord, updatedInvoiceItems: inv.items })
-            }).catch(() => {});
+            }).then(r => r.json().catch(() => ({ success: false, error: 'HTTP ' + r.status })))
+              .then(res => {
+                  if (!res || !res.success) {
+                      if (typeof showSlToast === 'function') showSlToast('⛔ ' + ((res && res.error) || 'تعذر حفظ إذن التسليم في قاعدة البيانات'), 'error', 6000);
+                  } else if (typeof BroadcastChannel !== 'undefined') {
+                      try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'sales_delivery', docNo: res.deliveryNo || gdnRecord.id, timestamp: Date.now() }); bc.close(); } catch (_) {}
+                  }
+              }).catch(() => {});
         });
         fetch('api/mirror_sync.php?action=save_sales_invoice', {
             method: 'POST',
@@ -2227,7 +2234,14 @@ function executeSlPurchaseReceipt() {
                     headers: slHdrs,
                     keepalive: true,
                     body: JSON.stringify(grnRecord)
-                }).catch(() => {});
+                }).then(r => r.json().catch(() => ({ success: false, error: 'HTTP ' + r.status })))
+                  .then(res => {
+                      if (!res || !res.success) {
+                          if (typeof showSlToast === 'function') showSlToast('⛔ ' + ((res && res.error) || 'تعذر حفظ إذن الاستلام في قاعدة البيانات'), 'error', 6000);
+                      } else if (typeof BroadcastChannel !== 'undefined') {
+                          try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'purchase_receipt', docNo: res.receiptNo || grnRecord.id, timestamp: Date.now() }); bc.close(); } catch (_) {}
+                      }
+                  }).catch(() => {});
             }
         });
     } catch (e) {}

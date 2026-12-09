@@ -5,7 +5,7 @@
  * Buckets: actual (فعلي) | pending_in (قيد الاستلام) | reserved (محجوز/قيد التسليم).
  */
 
-define('SL_SCHEMA_VER', 'v11_unified_lifecycle_units_splits');
+define('SL_SCHEMA_VER', 'v12_unified_steel_grn_gdn_auto');
 
 function sl_ensure_schema(PDO $pdo): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS stock_movements (
@@ -215,6 +215,15 @@ function sl_derive(array $items, array $whs, array $pur, array $sales, array $gd
                 $uf = (float)($u['factor'] ?? $u['equiv'] ?? $u['conversionFactor'] ?? $u['ratio'] ?? 0);
                 if ($cand !== '' && $cand === $un && $uf > 0) return $uf;
             }
+        }
+        $rawU = $unitOf($l);
+        if ($rawU !== '') {
+            if (mb_strpos($rawU, 'طن عددي', 0, 'UTF-8') !== false) return 135.0;
+            if ($rawU === 'طن' || mb_strpos($rawU, 'طن وزني', 0, 'UTF-8') !== false) {
+                $nmC = (string)($l['name'] ?? $l['itemName'] ?? ($it['name'] ?? ''));
+                if (preg_match('/(سيخ|حديد|تسليح|steel|rebar)/iu', $nmC)) return 140.0;
+            }
+            if (mb_strpos($rawU, 'شيلة', 0, 'UTF-8') !== false) return 15.0;
         }
         return 1.0;
     };

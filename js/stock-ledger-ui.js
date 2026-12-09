@@ -955,4 +955,14 @@
 
   renderTemplatesBar();
   loadAll();
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel('erp_live_sync');
+      bc.onmessage = (ev) => {
+        const t = ev && ev.data && ev.data.type;
+        if (t === 'ledger_rebuilt' || t === 'grn_saved' || t === 'gdn_saved' || t === 'invoice_saved') loadAll();
+      };
+    } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadAll(); });
 })();

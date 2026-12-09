@@ -366,7 +366,9 @@ table.irr-tbl th{cursor:pointer}
 
   async function callApi(action, params) {
     const qs = new URLSearchParams(Object.assign({ action }, params || {}));
-    const r = await fetch(API + '?' + qs.toString(), { cache: 'no-store' });
+    const tok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+    const hdrs = tok ? { 'Authorization': 'Bearer ' + tok, 'X-Auth-Token': tok } : {};
+    const r = await fetch(API + '?' + qs.toString(), { cache: 'no-store', headers: hdrs });
     const j = await r.json();
     if (!j.success) throw new Error(j.error || 'خطأ في التحميل');
     if (j.usd_rate > 1) USD_RATE = +j.usd_rate;
@@ -708,6 +710,16 @@ table.irr-tbl th{cursor:pointer}
   });
 
   refreshData();
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      const bc = new BroadcastChannel('erp_live_sync');
+      bc.onmessage = (ev) => {
+        const t = ev && ev.data && ev.data.type;
+        if (t === 'ledger_rebuilt' || t === 'grn_saved' || t === 'gdn_saved' || t === 'invoice_saved') refreshData(false);
+      };
+    } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshData(false); });
 })();
 </script>
 <script src="js/item-register-studio.js?v=<?php echo file_exists('js/item-register-studio.js') ? filemtime('js/item-register-studio.js') : time(); ?>"></script>
