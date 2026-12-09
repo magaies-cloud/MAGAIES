@@ -1613,22 +1613,29 @@
         // 10. Deep-Link Handler: Support ?inv=... or ?id=Z26... or ?id=PUR-... or ?invoice=... from item-ledger.php, warehouse-ledger.php, purchase.php
         function handleIncomingDeepLink() {
             const params = new URLSearchParams(window.location.search);
-            const targetId = (params.get('inv') || params.get('id') || params.get('invoice') || params.get('grn') || '').trim();
+            const targetGrn = (params.get('id') || params.get('grn') || '').trim();
+            const targetInv = (params.get('inv') || params.get('invoice') || '').trim();
+            const targetId = targetGrn || targetInv;
             if (!targetId) return;
 
-            if (pendingMap && pendingMap[targetId]) {
-                openReceiptEditor(targetId);
-                return;
-            }
-            const grnMatch = (allPurchases || []).find(p => p && p.isGRN && (String(p.id) === targetId || String(p.originalInvoiceId) === targetId));
+            const grnMatch = (allPurchases || []).find(p => p && p.isGRN && !p.deleted && !p.isDeleted && (
+                (targetGrn && (String(p.id || '') === targetGrn || String(p.receiptNo || '') === targetGrn)) ||
+                (targetInv && String(p.originalInvoiceId || p.parentInvoiceNo || '') === targetInv)
+            ));
             if (grnMatch) {
                 const toggleInput = document.getElementById('uiverse-toggle');
                 if (toggleInput) toggleInput.checked = true;
                 const searchInp = document.getElementById('search-inv');
-                if (searchInp) searchInp.value = targetId;
+                if (searchInp) searchInp.value = String(grnMatch.id || targetId);
                 toggleHubViewBySwitch(true);
+                if (typeof renderRecentGRNs === 'function') renderRecentGRNs(true);
+                return;
+            }
+            if (pendingMap && (pendingMap[targetInv] || pendingMap[targetId])) {
+                openReceiptEditor(pendingMap[targetInv] ? targetInv : targetId);
             }
         }
+        window._grnHandleIncomingDeepLink = handleIncomingDeepLink;
 
         setTimeout(() => {
             injectHubCrossScreenLinks();

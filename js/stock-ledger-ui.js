@@ -800,6 +800,15 @@
     ctxBg.classList.remove('open');
     if (!CTX_TARGET) return;
     const act = b.dataset.act;
+    if (act === 'item_register') {
+      const qs = new URLSearchParams();
+      if (CTX_TARGET.item) qs.set('item', CTX_TARGET.item);
+      if (CTX_TARGET.wh) qs.set('wh', CTX_TARGET.wh);
+      const u = 'item-register-report.php' + (qs.toString() ? '?' + qs.toString() : '');
+      const w = window.open(u, '_blank');
+      if (!w) window.location.href = u;
+      return;
+    }
     if (act === 'drill') openDrill(CTX_TARGET.mode, CTX_TARGET.item, CTX_TARGET.wh, false);
     else if (act === 'speak') openDrill(CTX_TARGET.mode, CTX_TARGET.item, CTX_TARGET.wh, true);
     else if (act === 'item_all') openDrill('all', CTX_TARGET.item, '');

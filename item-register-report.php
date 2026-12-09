@@ -175,28 +175,28 @@ td.aud.irr-aud-on,table.irr-tbl tbody tr td.aud.irr-aud-on,table.irr-tbl tbody t
 }
 /* Sleek Executive Inline Column Studio */
 .irr-hide{display:none !important}
-.irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,18,34,.98));border:1px solid rgba(56,189,248,.35);border-radius:10px;padding:8px 10px;margin-bottom:9px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,.22)}
-:root.light-theme .irr-col-studio,.irr-sheet:not(.preset-gl) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.08)}
-.ics-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(148,163,184,.2);flex-wrap:wrap}
-.ics-head-title{font-size:.70rem;font-weight:900;color:#38bdf8;display:inline-flex;align-items:center;gap:4px}
+.irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.97),rgba(11,18,34,.99));border:1.5px solid rgba(56,189,248,.45);border-radius:12px;padding:12px 14px;margin-bottom:12px;color:#f1f5f9;box-shadow:0 8px 24px rgba(0,0,0,.24)}
+:root.light-theme .irr-col-studio,.irr-sheet:not(.preset-gl) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#94a3b8;box-shadow:0 4px 14px rgba(15,23,42,.1)}
+.ics-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:1.5px solid rgba(148,163,184,.25);flex-wrap:wrap}
+.ics-head-title{font-size:.92rem;font-weight:900;color:#38bdf8;display:inline-flex;align-items:center;gap:6px}
 :root.light-theme .ics-head-title,.irr-sheet:not(.preset-gl) .ics-head-title{color:#0369a1}
-.ics-head-acts{display:inline-flex;align-items:center;gap:4px}
-.ics-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,max-content));gap:5px;align-items:center;margin-bottom:7px}
-.ics-grp{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.22);border-radius:7px;padding:2px 7px;font-size:.66rem;font-weight:800;height:27px;box-sizing:border-box;white-space:nowrap}
-:root.light-theme .ics-grp,.irr-sheet:not(.preset-gl) .ics-grp{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
-.ics-grp>span:first-child{opacity:.78;font-size:.64rem}
-.ics-grp select,.ics-grp input[type="text"]{height:20px;border-radius:5px;border:1px solid rgba(100,116,139,.4);background:#0b1324;color:#f8fafc;font-family:inherit;font-size:.66rem;font-weight:800;padding:0 5px;text-align:center;text-align-last:center;outline:none}
-:root.light-theme .ics-grp select,.irr-sheet:not(.preset-gl) .ics-grp select,:root.light-theme .ics-grp input[type="text"],.irr-sheet:not(.preset-gl) .ics-grp input[type="text"]{background:#ffffff;color:#0f172a;border-color:#cbd5e1}
-.ics-mini{height:21px;min-width:21px;padding:0 6px;border-radius:5px;border:1px solid rgba(56,189,248,.45);background:#1e3a8a;color:#fff;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.14s}
+.ics-head-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ics-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.ics-grp{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.06);border:1.5px solid rgba(148,163,184,.3);border-radius:8px;padding:4px 10px;font-size:.82rem;font-weight:800;min-height:34px;box-sizing:border-box;white-space:nowrap;flex:0 0 auto}
+:root.light-theme .ics-grp,.irr-sheet:not(.preset-gl) .ics-grp{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
+.ics-grp>span:first-child{opacity:.88;font-size:.80rem;font-weight:900}
+.ics-grp select,.ics-grp input[type="text"]{height:26px;border-radius:6px;border:1px solid rgba(100,116,139,.45);background:#0b1324;color:#f8fafc;font-family:inherit;font-size:.80rem;font-weight:800;padding:0 8px;text-align:center;text-align-last:center;outline:none}
+:root.light-theme .ics-grp select,.irr-sheet:not(.preset-gl) .ics-grp select,:root.light-theme .ics-grp input[type="text"],.irr-sheet:not(.preset-gl) .ics-grp input[type="text"]{background:#ffffff;color:#0f172a;border-color:#94a3b8}
+.ics-mini{height:26px;min-width:26px;padding:0 9px;border-radius:6px;border:1px solid rgba(56,189,248,.5);background:#1e3a8a;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.14s;white-space:nowrap}
 .ics-mini:hover{filter:brightness(1.12)}
 .irr-sheet:not(.preset-gl) .ics-mini{background:#0284c7;border-color:#0369a1}
 .ics-mini:disabled{opacity:.35;cursor:not-allowed}
-.ics-pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:4px;padding-top:6px;border-top:1px dashed rgba(148,163,184,.25)}
-.ics-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:23px;padding:0 7px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:.65rem;font-weight:800;cursor:pointer;opacity:.52;transition:.14s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ics-pill:hover{opacity:.92}
-.ics-pill.on{opacity:1;border-color:#10b981;background:rgba(16,185,129,.12)}
-.ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1}
-.ics-chk{display:inline-block;font-weight:900;font-size:.64rem}
+.ics-pills{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1.5px dashed rgba(148,163,184,.3);align-items:center}
+.ics-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:5px 13px;border-radius:8px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:.86rem;font-weight:900;cursor:pointer;opacity:.62;transition:.14s;white-space:nowrap;overflow:visible;flex:0 0 auto;line-height:1.2}
+.ics-pill:hover{opacity:.95;transform:translateY(-1px)}
+.ics-pill.on{opacity:1;border-color:#10b981;background:rgba(16,185,129,.16)}
+.ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1;box-shadow:0 2px 8px rgba(234,179,8,.35)}
+.ics-chk{display:inline-block;font-weight:900;font-size:.84rem}
 table.irr-tbl th{cursor:pointer}
 @media print{
   body *{visibility:hidden}
@@ -429,19 +429,30 @@ table.irr-tbl th{cursor:pointer}
     return parts.length ? `<div style="font-size:10px;opacity:.75;font-weight:700;line-height:1.2">${parts.join(' • ')}</div>` : '';
   }
 
-  function docUrl(mvType, invNo) {
-    if (!invNo || invNo === '—') return '';
-    const rawNo = String(invNo).trim();
-    const enc = encodeURIComponent(rawNo);
-    const up = rawNo.toUpperCase();
-    if (mvType === 'purchase' || mvType === 'grn' || mvType === 'pending_in') return `purchase.php?inv=${enc}`;
-    if (mvType === 'pur_return') return `purchase-return.php?search=${enc}`;
-    if (mvType === 'sale' || mvType === 'gdn' || mvType === 'reserved') return `direct-sales.php?inv=${enc}`;
-    if (mvType === 'sale_return') return `sales-return.php?search=${enc}`;
-    if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${enc}`;
-    if (mvType === 'adjustment') return `stock-adjustment.php?search=${enc}`;
-    if (up.startsWith('P') || up.startsWith('GRN') || up.startsWith('Z')) return `purchase.php?inv=${enc}`;
-    if (up.startsWith('S') || up.startsWith('INV') || up.startsWith('DLV') || up.startsWith('GDN')) return `direct-sales.php?inv=${enc}`;
+  function docUrl(mvType, invNo, permNo, itemName) {
+    const rawInv = String(invNo || '').trim();
+    const rawPerm = String(permNo || '').trim();
+    const hasInv = rawInv && rawInv !== '—';
+    const hasPerm = rawPerm && rawPerm !== '—';
+    if (mvType === 'opening') {
+      return itemName ? `items.php?search=${encodeURIComponent(String(itemName).trim())}` : 'items.php';
+    }
+    if (!hasInv && !hasPerm) return '';
+    const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm);
+    const encPerm = encodeURIComponent(hasPerm ? rawPerm : rawInv);
+    const up = (hasInv ? rawInv : rawPerm).toUpperCase();
+    if (mvType === 'grn') return `purchase-receipt.php?id=${encPerm}&inv=${encInv}`;
+    if (mvType === 'purchase' || mvType === 'pending_in') return `purchase.php?inv=${encInv}`;
+    if (mvType === 'pur_return') return `purchase-return.php?search=${encInv}`;
+    if (mvType === 'gdn') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'sale' || mvType === 'reserved') return `direct-sales.php?inv=${encInv}`;
+    if (mvType === 'sale_return') return `sales-return.php?search=${encInv}`;
+    if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${encInv}`;
+    if (mvType === 'adjustment') return `stock-adjustment.php?search=${encInv}`;
+    if (up.startsWith('GRN') || up.startsWith('Z')) return `purchase-receipt.php?id=${encPerm}&inv=${encInv}`;
+    if (up.startsWith('P')) return `purchase.php?inv=${encInv}`;
+    if (up.startsWith('DLV') || up.startsWith('GDN')) return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (up.startsWith('S') || up.startsWith('INV')) return `direct-sales.php?inv=${encInv}`;
     return '';
   }
 
@@ -545,18 +556,21 @@ table.irr-tbl th{cursor:pointer}
 
       const invNo = m.parent_no ? m.parent_no : (m.doc_no || '—');
       const permNo = m.parent_no ? (m.doc_no || '—') : (m.mv_type === 'grn' || m.mv_type === 'gdn' || m.mv_type === 'adjustment' ? (m.doc_no || '—') : '—');
-      const link = docUrl(m.mv_type, invNo);
+      const itemDispName = m.item_name || (ITEM_MAP[m.item_id] && ITEM_MAP[m.item_id].name) || m.item_id;
+      const link = docUrl(m.mv_type, invNo, permNo, itemDispName);
+      const invLink = (m.mv_type === 'grn') ? (invNo && invNo !== '—' ? `purchase.php?inv=${encodeURIComponent(invNo)}` : link)
+        : (m.mv_type === 'gdn' ? (invNo && invNo !== '—' ? `direct-sales.php?inv=${encodeURIComponent(invNo)}` : link) : link);
       const pillCls = isRes ? 'mv-res' : (isPend ? 'mv-pend' : (inQ > 0 ? 'mv-in' : 'mv-out'));
       const rk = `${m.id || idx}`;
       const autoNote = inQ > 0 ? `وارد ${num(inQ)} ${ui.name}` : `صادر/حجز ${num(outQ)} ${ui.name}`;
       const cellMap = {
         seq: `<td data-col="seq" class="num">${idx + 1}</td>`,
         date: `<td data-col="date" class="num">${esc(m.mv_date || '—')}</td>`,
-        item: `<td data-col="item" class="t"><b>${esc(m.item_name || (ITEM_MAP[m.item_id] && ITEM_MAP[m.item_id].name) || m.item_id)}</b></td>`,
+        item: `<td data-col="item" class="t"><b>${esc(itemDispName)}</b></td>`,
         wh: `<td data-col="wh"><b>${esc(m.warehouse_name || '—')}</b></td>`,
         type: `<td data-col="type"><span class="mv-pill ${pillCls}">${esc(TYPE_LABELS[m.mv_type] || m.mv_type)}</span></td>`,
-        inv: `<td data-col="inv" class="num">${link ? `<a class="doc-lnk c-gold" href="${esc(link)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`,
-        perm: `<td data-col="perm" class="num">${esc(permNo)}</td>`,
+        inv: `<td data-col="inv" class="num">${invLink ? `<a class="doc-lnk c-gold" href="${esc(invLink)}" target="_blank" title="فتح الفاتورة الأصلية">${esc(invNo)}</a>` : `<span class="c-gold">${esc(invNo)}</span>`}</td>`,
+        perm: `<td data-col="perm" class="num">${permNo !== '—' && link ? `<a class="doc-lnk" href="${esc(link)}" target="_blank" title="فتح أصل الإذن مباشرة">${esc(permNo)}</a>` : esc(permNo)}</td>`,
         unit: `<td data-col="unit"><b>${esc(ui.name)}</b>${m.unit && normUnitKey(m.unit) !== normUnitKey(ui.name) ? `<div style="font-size:10px;opacity:.72">الأصل: ${num(Math.abs(+m.qty || 0), 2)} ${esc(m.unit)}</div>` : ''}</td>`,
         in: `<td data-col="in" class="num aud c-in${AUD_MARKS.has(rk + '_in') ? ' irr-aud-on' : ''}" data-ak="${rk}_in">${inQ > 0 ? '+' + num(inQ) + allUnitsSub(m.item_id, Math.abs(+m.qty_base || 0), ui.name) : '—'}</td>`,
         out: `<td data-col="out" class="num aud c-out${AUD_MARKS.has(rk + '_out') ? ' irr-aud-on' : ''}" data-ak="${rk}_out">${outQ > 0 ? '−' + num(outQ) : '—'}</td>`,
@@ -565,7 +579,7 @@ table.irr-tbl th{cursor:pointer}
         party: `<td data-col="party" class="t">${esc(m.party || '—')}</td>`,
         notes: `<td data-col="notes" class="t">${esc(m.notes ? m.notes : autoNote)}</td>`
       };
-      return `<tr${link ? ` data-doc-url="${esc(link)}" style="cursor:context-menu" title="كليك يمين للانتقال مباشرة إلى أصل الفاتورة (${esc(invNo)})"` : ''}>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
+      return `<tr${link ? ` data-doc-url="${esc(link)}" style="cursor:context-menu" title="كليك يمين للانتقال مباشرة إلى أصل السند (${esc(permNo !== '—' ? permNo : invNo)})"` : ''}>${ordVis.map(([k]) => cellMap[k] || '<td>—</td>').join('')}</tr>`;
     }).join('');
 
     const visCols = ordVis.map(([k]) => k);

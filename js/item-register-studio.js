@@ -8,7 +8,7 @@
   function authHeaders() {
     const h = { 'Content-Type': 'application/json' };
     try {
-      const t = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+      const t = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
       if (t) { h['Authorization'] = 'Bearer ' + t; h['X-Auth-Token'] = t; }
     } catch (_) {}
     return h;

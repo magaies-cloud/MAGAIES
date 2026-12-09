@@ -78,28 +78,28 @@ $page_title = 'أرصدة الأصناف والمخازن';
 .ibr-fgrp input::placeholder{text-align:center;font-size:.74rem}
 .ibr-fgrp select option{text-align:center;font-size:.80rem;font-weight:800}
 .irr-hide{display:none !important}
-.irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,18,34,.98));border:1px solid rgba(56,189,248,.35);border-radius:10px;padding:8px 10px;margin-bottom:9px;color:#e2e8f0;box-shadow:0 8px 24px rgba(0,0,0,.22)}
-.ibr-paper-sheet:not(.preset-royal) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#cbd5e1;box-shadow:0 4px 14px rgba(15,23,42,.08)}
-.ics-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(148,163,184,.2);flex-wrap:wrap}
-.ics-head-title{font-size:.70rem;font-weight:900;color:#38bdf8;display:inline-flex;align-items:center;gap:4px}
+.irr-col-studio{background:linear-gradient(180deg,rgba(15,23,42,.97),rgba(11,18,34,.99));border:1.5px solid rgba(56,189,248,.45);border-radius:12px;padding:12px 14px;margin-bottom:12px;color:#f1f5f9;box-shadow:0 8px 24px rgba(0,0,0,.24)}
+.ibr-paper-sheet:not(.preset-royal) .irr-col-studio{background:linear-gradient(180deg,#ffffff,#f8fafc);color:#0f172a;border-color:#94a3b8;box-shadow:0 4px 14px rgba(15,23,42,.1)}
+.ics-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:1.5px solid rgba(148,163,184,.25);flex-wrap:wrap}
+.ics-head-title{font-size:.92rem;font-weight:900;color:#38bdf8;display:inline-flex;align-items:center;gap:6px}
 .ibr-paper-sheet:not(.preset-royal) .ics-head-title{color:#0369a1}
-.ics-head-acts{display:inline-flex;align-items:center;gap:4px}
-.ics-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,max-content));gap:5px;align-items:center;margin-bottom:7px}
-.ics-grp{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.22);border-radius:7px;padding:2px 7px;font-size:.66rem;font-weight:800;height:27px;box-sizing:border-box;white-space:nowrap}
-.ibr-paper-sheet:not(.preset-royal) .ics-grp{background:#f8fafc;border-color:#cbd5e1;color:#1e293b}
-.ics-grp>span:first-child{opacity:.78;font-size:.64rem}
-.ics-grp select,.ics-grp input[type="text"]{height:20px;border-radius:5px;border:1px solid rgba(100,116,139,.4);background:#0b1324;color:#f8fafc;font-family:inherit;font-size:.66rem;font-weight:800;padding:0 5px;text-align:center;text-align-last:center;outline:none}
-.ibr-paper-sheet:not(.preset-royal) .ics-grp select,.ibr-paper-sheet:not(.preset-royal) .ics-grp input[type="text"]{background:#ffffff;color:#0f172a;border-color:#cbd5e1}
-.ics-mini{height:21px;min-width:21px;padding:0 6px;border-radius:5px;border:1px solid rgba(56,189,248,.45);background:#1e3a8a;color:#fff;font-family:inherit;font-size:.66rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.14s}
+.ics-head-acts{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ics-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.ics-grp{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.06);border:1.5px solid rgba(148,163,184,.3);border-radius:8px;padding:4px 10px;font-size:.82rem;font-weight:800;min-height:34px;box-sizing:border-box;white-space:nowrap;flex:0 0 auto}
+.ibr-paper-sheet:not(.preset-royal) .ics-grp{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
+.ics-grp>span:first-child{opacity:.88;font-size:.80rem;font-weight:900}
+.ics-grp select,.ics-grp input[type="text"]{height:26px;border-radius:6px;border:1px solid rgba(100,116,139,.45);background:#0b1324;color:#f8fafc;font-family:inherit;font-size:.80rem;font-weight:800;padding:0 8px;text-align:center;text-align-last:center;outline:none}
+.ibr-paper-sheet:not(.preset-royal) .ics-grp select,.ibr-paper-sheet:not(.preset-royal) .ics-grp input[type="text"]{background:#ffffff;color:#0f172a;border-color:#94a3b8}
+.ics-mini{height:26px;min-width:26px;padding:0 9px;border-radius:6px;border:1px solid rgba(56,189,248,.5);background:#1e3a8a;color:#fff;font-family:inherit;font-size:.78rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:.14s;white-space:nowrap}
 .ics-mini:hover{filter:brightness(1.12)}
 .ibr-paper-sheet:not(.preset-royal) .ics-mini{background:#0284c7;border-color:#0369a1}
 .ics-mini:disabled{opacity:.35;cursor:not-allowed}
-.ics-pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:4px;padding-top:6px;border-top:1px dashed rgba(148,163,184,.25)}
-.ics-pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:23px;padding:0 7px;border-radius:6px;border:1px solid rgba(148,163,184,.35);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:.65rem;font-weight:800;cursor:pointer;opacity:.52;transition:.14s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ics-pill:hover{opacity:.92}
-.ics-pill.on{opacity:1;border-color:#10b981;background:rgba(16,185,129,.12)}
-.ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1}
-.ics-chk{display:inline-block;font-weight:900;font-size:.64rem}
+.ics-pills{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1.5px dashed rgba(148,163,184,.3);align-items:center}
+.ics-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:5px 13px;border-radius:8px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.06);color:inherit;font-family:inherit;font-size:.86rem;font-weight:900;cursor:pointer;opacity:.62;transition:.14s;white-space:nowrap;overflow:visible;flex:0 0 auto;line-height:1.2}
+.ics-pill:hover{opacity:.95;transform:translateY(-1px)}
+.ics-pill.on{opacity:1;border-color:#10b981;background:rgba(16,185,129,.16)}
+.ics-pill.sel{background:#eab308 !important;color:#0f172a !important;border-color:#ca8a04 !important;opacity:1;box-shadow:0 2px 8px rgba(234,179,8,.35)}
+.ics-chk{display:inline-block;font-weight:900;font-size:.84rem}
 table.usl th{cursor:pointer}
 .ibr-fgrp select:focus,.ibr-fgrp input:focus{border-color:#38bdf8;box-shadow:0 0 0 2px rgba(56,189,248,.2)}
 /* Row 2: Default 1..5 Presets + Date From/To + Reset */
@@ -366,6 +366,7 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
       <span id="usl-ctx-hdr">تفاصيل الخلية</span>
       <button class="usl-btn" id="usl-ctx-close" style="height:28px;padding:0 8px;font-size:.74rem">✖</button>
     </div>
+    <button class="act" data-act="item_register" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#ffffff;border-color:#2dd4bf;font-weight:900">📑 سجل الأصناف (فتح سجل حركة الصنف)</button>
     <button class="act" data-act="drill">🔍 فتح كشف الحركة التفصيلي</button>
     <button class="act" data-act="available">✅ تحليل المتاح (الفعلي − المحجوز)</button>
     <button class="act" data-act="reserved">🔒 كشف المحجوز وقيد التسليم</button>

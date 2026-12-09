@@ -328,6 +328,7 @@ table.usl-ptbl td.t{text-align:right}
       <span id="usl-ctx-hdr">تفاصيل الخلية</span>
       <button class="usl-btn" id="usl-ctx-close" style="padding:2px 8px;font-size:.74rem">✖</button>
     </div>
+    <button class="act" data-act="item_register" style="background:linear-gradient(135deg,#0f766e,#0d9488);color:#ffffff;border-color:#2dd4bf;font-weight:900">📑 سجل الأصناف (فتح سجل حركة الصنف)</button>
     <button class="act" data-act="drill">🔍 فتح كشف الحركة + المرشد الذكي</button>
     <button class="act" data-act="speak">🔊 شرح صوتي فوري للخلية</button>
     <button class="act" data-act="available">✅ تحليل المتاح (الفعلي − المحجوز)</button>
