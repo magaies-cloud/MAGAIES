@@ -1,5 +1,4 @@
 <?php
-// Unified Bridge to Sales Delivery Screen (sales-delivery.php)
 $qs = $_SERVER['QUERY_STRING'] ?? '';
-header('Location: sales-delivery.php' . ($qs ? '?' . $qs : ''));
+header('Location: smart-logistics.php?mode=sales' . ($qs ? '&' . $qs : ''));
 exit;

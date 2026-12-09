@@ -19,11 +19,11 @@
     if (!hasInv && !hasPerm) return '';
     const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm), encPerm = encodeURIComponent(hasPerm ? rawPerm : rawInv);
     const up = (hasInv ? rawInv : rawPerm).toUpperCase();
-    if (mvType === 'grn') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
-    if (mvType === 'purchase' || mvType === 'pending_in') return `purchase.php?inv=${encInv}`;
+    if (mvType === 'grn' || mvType === 'pending_in') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'purchase') return `purchase.php?inv=${encInv}`;
     if (mvType === 'pur_return') return `purchase-return.php?search=${encInv}`;
-    if (mvType === 'gdn') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
-    if (mvType === 'sale' || mvType === 'reserved') return `direct-sales.php?inv=${encInv}`;
+    if (mvType === 'gdn' || mvType === 'reserved') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'sale') return `direct-sales.php?inv=${encInv}`;
     if (mvType === 'sale_return') return `sales-return.php?search=${encInv}`;
     if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${encInv}`;
     if (mvType === 'adjustment') return `stock-adjustment.php?search=${encInv}`;

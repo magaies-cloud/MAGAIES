@@ -377,16 +377,35 @@ function getProcessedPurchaseInvoices() {
 
 function getProcessedSalesInvoices() {
     const getTKS = window.getTenantKey || ((k) => k);
+    const deletedGdnSet = new Set((getSlCachedStore('erp_deleted_gdns_v1', []) || []).concat(JSON.parse(localStorage.getItem('erp_deleted_gdns_v1') || '[]') || []).map(String));
     const salesMap = new Map();
-    [getTKS('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'erp_sales_invoices_v1'].forEach(sk => {
-        (getSlCachedStore(sk, []) || []).forEach(inv => {
-            if (!inv) return;
+    ['magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1'), 'erp_sales_invoices_v1', getTKS('erp_sales_invoices_v1')].forEach(sk => {
+        let list = [];
+        try { list = JSON.parse(localStorage.getItem(sk) || '[]') || []; } catch (_) {}
+        (Array.isArray(list) ? list : []).forEach(inv => {
+            if (!inv || typeof inv !== 'object') return;
             const k = String(inv.invoiceNo || inv.id || '').trim();
-            if (k && !salesMap.has(k)) salesMap.set(k, inv);
+            if (!k) return;
+            const prev = salesMap.get(k);
+            if (prev && (prev.deleted || prev.isDeleted)) return;
+            const merged = prev ? Object.assign({}, prev, inv) : inv;
+            if (prev && prev.wasSplit) { merged.wasSplit = true; merged.status = 'split_archived'; }
+            salesMap.set(k, merged);
         });
     });
     const rawSales = Array.from(salesMap.values());
-    const allGdns = (getSlCachedStore('erp_delivery_notes_v1', []) || []).filter(n => n && !n.deleted && !n.isDeleted);
+    const gdnMap = new Map();
+    ['erp_delivery_notes_v1', _slTenantKey('erp_delivery_notes_v1')].forEach(dk => {
+        try {
+            (JSON.parse(localStorage.getItem(dk) || '[]') || []).forEach(n => {
+                if (!n || n.deleted || n.isDeleted) return;
+                const nid = String(n.deliveryNo || n.id || '').trim();
+                if (!nid || deletedGdnSet.has(nid)) return;
+                gdnMap.set(nid, n);
+            });
+        } catch (_) {}
+    });
+    const allGdns = Array.from(gdnMap.values());
     const gdnByInv = {};
     allGdns.forEach(g => {
         const k = String(g.invoiceNo || g.relatedInvoice || '');
@@ -663,7 +682,9 @@ function renderSlRegistry() {
             const origMap = {};
             rawItems.forEach(ln => {
                 const k = String(ln.itemId || ln.id || ln.name || ln.itemName || 'صنف');
-                origMap[k] = { q: (origMap[k]?.q || 0) + (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0), p: parseFloat(ln.price ?? ln.unitPrice ?? 0) || 0, unit: ln.unitName || ln.selectedUnit || ln.unit || '' };
+                const rootOrigQ = parseFloat(ln.origInvQty ?? ln.qty ?? ln.quantity ?? 0) || 0;
+                const curPartQ = parseFloat(ln.qty ?? ln.quantity ?? 0) || 0;
+                origMap[k] = { q: (origMap[k]?.q || 0) + curPartQ, rootQ: (origMap[k]?.rootQ || 0) + rootOrigQ, p: parseFloat(ln.price ?? ln.unitPrice ?? 0) || 0, unit: ln.unitName || ln.selectedUnit || ln.unit || '' };
             });
             const batches = (!isSales ? (Array.isArray(inv._slGrns) ? inv._slGrns : []) : whFilteredNotes.filter(n => String(n.invoiceNo || n.relatedInvoice || '') === String(inv.invoiceNo)))
                 .slice().sort((a, b) => (Date.parse(a.savedAt || a.date || a.createdAt || '') || 0) - (Date.parse(b.savedAt || b.date || b.createdAt || '') || 0));
@@ -680,9 +701,10 @@ function renderSlRegistry() {
                         const k = String(it.itemId || it.id || it.name || it.itemName || 'صنف');
                         const bQ = parseFloat(it.quantity ?? it.qty ?? 0) || 0;
                         const oQ = origMap[k]?.q || parseFloat(it.origQty || bQ) || bQ;
+                        const rootOrigQ = origMap[k]?.rootQ || parseFloat(it.origInvQty || oQ) || oQ;
                         cum[k] = (cum[k] || 0) + bQ;
                         const remAfter = Math.max(0, +(oQ - cum[k]).toFixed(4));
-                        return { ...it, origInvQty: oQ, qty: oQ, quantity: oQ, receivedQty: bQ, deliveredQty: bQ, remainingQty: remAfter, price: parseFloat(it.price || origMap[k]?.p || 0) || 0 };
+                        return { ...it, origInvQty: rootOrigQ, qty: oQ, quantity: oQ, receivedQty: bQ, deliveredQty: bQ, remainingQty: remAfter, price: parseFloat(it.price || origMap[k]?.p || 0) || 0 };
                     });
                     const nid = b.id || b.deliveryNo || inv._slNoteNo || '';
                     const anyRem = bItems.some(x => x.remainingQty > 0.0001);
@@ -880,7 +902,7 @@ function renderSlRegistry() {
         }).join('') || '<span style="color:#64748b;">---</span>';
         const origQtyCells = itemsArr.map((it, idx) => {
             const m = resolveSlItemMeta(it);
-            const totQ = +(parseFloat(m.qty) || 0).toFixed(3);
+            const totQ = +(parseFloat(it.origInvQty ?? m.qty) || 0).toFixed(3);
             return `<div onclick="event.stopPropagation(); loadSlDocument('${r.invoiceNo}', ${idx})" style="${rowBoxStyle}justify-content:center;" title="أصل الفاتورة: ${totQ} ${m.unit}"><span style="font-size:0.71rem;font-weight:900;color:#38bdf8;white-space:nowrap;">${totQ} ${m.unit}</span></div>`;
         }).join('') || '<span style="color:#64748b;">---</span>';
         const qtyCells = itemsArr.map((it, idx) => {
@@ -1574,9 +1596,15 @@ function executeSlTransaction() {
 
 function executeSlSalesDelivery() {
     invalidateSlStoreCache();
-    const allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');
+    let allSales = JSON.parse(localStorage.getItem(_slTenantKey('erp_sales_invoices_v1')) || localStorage.getItem('erp_sales_invoices_v1') || '[]');
     const invNo = String(slCurrentDoc.invoiceNo);
-    const invIdx = allSales.findIndex(i => String(i.invoiceNo || i.id) === invNo);
+    let invIdx = allSales.findIndex(i => i && String(i.invoiceNo || i.id) === invNo);
+    if (invIdx === -1 && slCurrentDoc) {
+        const seedS = Object.assign({}, slCurrentDoc);
+        delete seedS._slStatus; delete seedS._slNoteNo; delete seedS._slGrns; delete seedS._slCompletedAt;
+        allSales.unshift(seedS);
+        invIdx = 0;
+    }
     if (invIdx === -1) {
         showSlToast('❌ الفاتورة غير موجودة في سجل المبيعات', 'error');
         return false;
@@ -1793,8 +1821,8 @@ function executeSlSalesDelivery() {
     localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
 
     const nowIso = new Date().toISOString();
-    let deliveryNotes = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
-    const existingGdns = deliveryNotes.filter(n => n && !n.deleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+    let deliveryNotes = JSON.parse(localStorage.getItem(_slTenantKey('erp_delivery_notes_v1')) || localStorage.getItem('erp_delivery_notes_v1') || '[]');
+    const existingGdns = deliveryNotes.filter(n => n && !n.deleted && !n.isDeleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
     const salesByWh = new Map();
     deliveredItemsPayload.forEach(di => {
         const wk = String(di.warehouseId);
@@ -1879,7 +1907,9 @@ function executeSlSalesDelivery() {
         } catch (_) {}
     });
     localStorage.setItem('erp_inv_' + invNo, JSON.stringify(inv));
-    localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(deliveryNotes));
+    const serDelNotes = JSON.stringify(deliveryNotes);
+    localStorage.setItem('erp_delivery_notes_v1', serDelNotes);
+    localStorage.setItem(_slTenantKey('erp_delivery_notes_v1'), serDelNotes);
     invalidateSlStoreCache();
 
     try {
@@ -2754,16 +2784,23 @@ function undoSlTransaction(skipConfirm = false) {
 
     invalidateSlStoreCache();
     if (isSales) {
-        const allSales = JSON.parse(localStorage.getItem('erp_sales_invoices_v1') || '[]');
-        const idx = allSales.findIndex(i => String(i.invoiceNo || i.id) === invNo);
+        const allSales = JSON.parse(localStorage.getItem(_slTenantKey('erp_sales_invoices_v1')) || localStorage.getItem('erp_sales_invoices_v1') || '[]');
+        const idx = allSales.findIndex(i => i && String(i.invoiceNo || i.id) === invNo);
         if (idx === -1) return;
         const inv = allSales[idx];
         const fallbackWhId = inv.deliveredWarehouse || inv.warehouseId || inv.warehouse || getSlWarehouses()[0].id;
         let inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
         let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
 
-        // Reverse exactly what each delivery note deducted, per warehouse (multi-warehouse safe)
-        const invGdnsToVoid = (JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && !n.isDeleted && String(n.invoiceNo || n.relatedInvoice) === invNo);
+        const rawAllGdns = (JSON.parse(localStorage.getItem(_slTenantKey('erp_delivery_notes_v1')) || '[]') || []).concat(JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]') || []);
+        const seenGdn = new Set();
+        const invGdnsToVoid = rawAllGdns.filter(n => {
+            if (!n || n.deleted || n.isDeleted || String(n.invoiceNo || n.relatedInvoice) !== invNo) return false;
+            const nid = String(n.deliveryNo || n.id || '');
+            if (nid && seenGdn.has(nid)) return false;
+            if (nid) seenGdn.add(nid);
+            return true;
+        });
         const returnsList = [];
         invGdnsToVoid.forEach(n => (n.items || []).forEach(ln => {
             const q = ln.customBaseQty !== undefined ? (parseFloat(ln.customBaseQty) || 0) : (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0);
@@ -2795,23 +2832,42 @@ function undoSlTransaction(skipConfirm = false) {
         });
 
         inv.isDelivered = false;
-        inv.deliveryStatus = 'pending';
+        inv.deliveryStatus = inv.isSplit ? 'pending_delivery' : 'pending';
         inv.status = 'pending_delivery';
+        inv.deliveryNo = '';
+        inv.deliveredAt = '';
         if (Array.isArray(inv.rows)) inv.rows = inv.items;
         const getTKS = window.getTenantKey || ((k) => k);
-        Array.from(new Set(['erp_sales_invoices_v1', getTKS('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1')])).forEach(sk => {
+        Array.from(new Set(['erp_sales_invoices_v1', _slTenantKey('erp_sales_invoices_v1'), getTKS('erp_sales_invoices_v1'), 'magaies_local_sales_invoices_v1', getTKS('magaies_local_sales_invoices_v1')])).forEach(sk => {
             try {
                 let arr = JSON.parse(localStorage.getItem(sk) || '[]');
-                if (Array.isArray(arr)) { const i2 = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo); if (i2 !== -1) { arr[i2] = inv; localStorage.setItem(sk, JSON.stringify(arr)); } }
+                if (Array.isArray(arr)) {
+                    const i2 = arr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo);
+                    if (i2 !== -1) arr[i2] = inv; else arr.unshift(inv);
+                    const serS = JSON.stringify(arr);
+                    localStorage.setItem(sk, serS);
+                    if (typeof localforage !== 'undefined') localforage.setItem(sk, serS).catch(() => {});
+                }
             } catch (_) {}
         });
         localStorage.setItem('erp_inv_' + invNo, JSON.stringify(inv));
         localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
         localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
 
-        let delNotes = JSON.parse(localStorage.getItem('erp_delivery_notes_v1') || '[]');
-        delNotes = delNotes.filter(n => String(n.invoiceNo || n.relatedInvoice) !== invNo);
-        localStorage.setItem('erp_delivery_notes_v1', JSON.stringify(delNotes));
+        const voidGdnIds = invGdnsToVoid.map(n => String(n.deliveryNo || n.id || '')).filter(Boolean);
+        try {
+            const delGdns = JSON.parse(localStorage.getItem('erp_deleted_gdns_v1') || '[]');
+            voidGdnIds.forEach(gid => { if (!delGdns.includes(gid)) delGdns.push(gid); });
+            const serDel = JSON.stringify(delGdns);
+            localStorage.setItem('erp_deleted_gdns_v1', serDel);
+            localStorage.setItem(_slTenantKey('erp_deleted_gdns_v1'), serDel);
+            Array.from(new Set(['erp_delivery_notes_v1', _slTenantKey('erp_delivery_notes_v1'), getTKS('erp_delivery_notes_v1')])).forEach(dk => {
+                const dn = (JSON.parse(localStorage.getItem(dk) || '[]') || []).filter(n => n && String(n.invoiceNo || n.relatedInvoice) !== invNo && !voidGdnIds.includes(String(n.deliveryNo || n.id || '')));
+                const serDn = JSON.stringify(dn);
+                localStorage.setItem(dk, serDn);
+                if (typeof localforage !== 'undefined') localforage.setItem(dk, serDn).catch(() => {});
+            });
+        } catch (_) {}
         invalidateSlStoreCache();
         try {
             const vTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
@@ -2820,6 +2876,12 @@ function undoSlTransaction(skipConfirm = false) {
             fetch('api/mirror_sync.php?action=save_delivery_note', {
                 method: 'POST', headers: vHdrs, keepalive: true,
                 body: JSON.stringify({ id: invGdnsToVoid[0]?.id || invGdnsToVoid[0]?.deliveryNo || 'VOID', deliveryNo: invGdnsToVoid[0]?.deliveryNo || invGdnsToVoid[0]?.id || 'VOID', invoiceNo: invNo, voided: true, voidAllForInvoice: true, updatedInvoiceItems: inv.items })
+            }).then(r => r.json().catch(() => null)).then(res => {
+                if (!res || !res.success) {
+                    if (typeof showSlToast === 'function') showSlToast('⛔ ' + ((res && res.error) || 'تعذر إلغاء التسليم في قاعدة البيانات'), 'error', 6000);
+                } else if (typeof BroadcastChannel !== 'undefined') {
+                    try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'delete_gdn', docNo: invNo, timestamp: Date.now() }); bc.close(); } catch (_) {}
+                }
             }).catch(() => {});
         } catch (_) {}
 
@@ -3636,9 +3698,10 @@ function openSlInvoiceSplitBoard() {
 async function refreshAllSlData() {
     invalidateSlStoreCache();
     try {
-        const [salesRes, purRes] = await Promise.allSettled([
+        const [salesRes, purRes, delRes] = await Promise.allSettled([
             fetch('api/mirror_sync.php?action=get_recent_sales&_t=' + Date.now()),
-            fetch('api/mirror_sync.php?action=get_recent_purchases&_t=' + Date.now())
+            fetch('api/mirror_sync.php?action=get_recent_purchases&_t=' + Date.now()),
+            fetch('api/mirror_sync.php?action=get_recent_deliveries&_t=' + Date.now())
         ]);
         if (salesRes.status === 'fulfilled' && salesRes.value.ok) {
             const sData = await salesRes.value.json();
@@ -3647,18 +3710,34 @@ async function refreshAllSlData() {
                 if (sData.sales.length === 0) {
                     localStorage.setItem(sKey, '[]');
                 } else {
-                    let allSales = JSON.parse(localStorage.getItem(sKey) || '[]');
+                    let allSales = JSON.parse(localStorage.getItem(sKey) || localStorage.getItem('erp_sales_invoices_v1') || '[]');
                     let sChanged = false;
                     sData.sales.forEach(remoteInv => {
                         const rNo = remoteInv.invoiceNo || remoteInv.id;
                         if (!rNo) return;
-                        if (!allSales.some(s => String(s.invoiceNo || s.id) === String(rNo))) {
-                            allSales.unshift(remoteInv);
-                            sChanged = true;
-                        }
+                        const ix = allSales.findIndex(s => s && String(s.invoiceNo || s.id) === String(rNo));
+                        if (ix === -1) { allSales.unshift(remoteInv); sChanged = true; }
+                        else if (remoteInv.wasSplit && !allSales[ix].wasSplit) { allSales[ix].wasSplit = true; allSales[ix].status = 'split_archived'; sChanged = true; }
+                        else if (!allSales[ix].wasSplit && remoteInv.deliveryStatus && allSales[ix].deliveryStatus !== remoteInv.deliveryStatus) { allSales[ix].deliveryStatus = remoteInv.deliveryStatus; allSales[ix].isDelivered = !!remoteInv.isDelivered; sChanged = true; }
                     });
-                    if (sChanged) localStorage.setItem(sKey, JSON.stringify(allSales));
+                    if (sChanged) { const serS = JSON.stringify(allSales); localStorage.setItem(sKey, serS); localStorage.setItem('erp_sales_invoices_v1', serS); }
                 }
+            }
+        }
+        if (delRes && delRes.status === 'fulfilled' && delRes.value.ok) {
+            const dData = await delRes.value.json();
+            const rNotes = dData && dData.success ? (dData.deliveries || dData.notes || dData.list) : null;
+            if (Array.isArray(rNotes)) {
+                const delGdnSet = new Set((JSON.parse(localStorage.getItem('erp_deleted_gdns_v1') || '[]') || []).map(String));
+                const dKey = _slTenantKey('erp_delivery_notes_v1');
+                let allDn = JSON.parse(localStorage.getItem(dKey) || localStorage.getItem('erp_delivery_notes_v1') || '[]');
+                let dChg = false;
+                rNotes.forEach(rn => {
+                    const nid = String(rn?.deliveryNo || rn?.id || '');
+                    if (!nid || delGdnSet.has(nid)) return;
+                    if (!allDn.some(x => x && String(x.deliveryNo || x.id) === nid)) { allDn.unshift(rn); dChg = true; }
+                });
+                if (dChg) { const serD = JSON.stringify(allDn); localStorage.setItem(dKey, serD); localStorage.setItem('erp_delivery_notes_v1', serD); }
             }
         }
         if (purRes.status === 'fulfilled' && purRes.value.ok) {
@@ -3707,23 +3786,60 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => startSlMobileBridgeListener(false), 1800);
     setTimeout(async () => {
         try {
-            const res = await fetch('api/mirror_sync.php?action=get_recent_purchases&_t=' + Date.now());
-            if (!res.ok) return;
-            const d = await res.json();
-            if (d && d.success && Array.isArray(d.purchases)) {
-                let allP = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
-                let chg = false;
-                d.purchases.forEach(rInv => {
-                    const rNo = rInv.invoiceNo || rInv.id; if (!rNo) return;
-                    const idx = allP.findIndex(p => p && String(p.invoiceNo || p.id) === String(rNo));
-                    if (idx === -1) { allP.unshift(rInv); chg = true; }
-                    else {
-                        if (rInv.wasSplit && !allP[idx].wasSplit) { allP[idx].wasSplit = true; allP[idx].status = 'split_archived'; chg = true; }
+            const [resP, resS, resD] = await Promise.allSettled([
+                fetch('api/mirror_sync.php?action=get_recent_purchases&_t=' + Date.now()),
+                fetch('api/mirror_sync.php?action=get_recent_sales&_t=' + Date.now()),
+                fetch('api/mirror_sync.php?action=get_recent_deliveries&_t=' + Date.now())
+            ]);
+            let anyChg = false;
+            if (resP.status === 'fulfilled' && resP.value.ok) {
+                const d = await resP.value.json();
+                if (d && d.success && Array.isArray(d.purchases)) {
+                    let allP = JSON.parse(localStorage.getItem('erp_purchase_invoices_v1') || '[]');
+                    let chg = false;
+                    d.purchases.forEach(rInv => {
+                        const rNo = rInv.invoiceNo || rInv.id; if (!rNo) return;
+                        const idx = allP.findIndex(p => p && String(p.invoiceNo || p.id) === String(rNo));
+                        if (idx === -1) { allP.unshift(rInv); chg = true; }
+                        else if (rInv.wasSplit && !allP[idx].wasSplit) { allP[idx].wasSplit = true; allP[idx].status = 'split_archived'; chg = true; }
                         else if (!allP[idx].wasSplit && rInv.receiptStatus && allP[idx].receiptStatus !== rInv.receiptStatus) { allP[idx].receiptStatus = rInv.receiptStatus; allP[idx].status = rInv.status || rInv.receiptStatus; chg = true; }
-                    }
-                });
-                if (chg) { localStorage.setItem('erp_purchase_invoices_v1', JSON.stringify(allP)); invalidateSlStoreCache(); renderSlRegistry(); }
+                    });
+                    if (chg) { const serP = JSON.stringify(allP); localStorage.setItem('erp_purchase_invoices_v1', serP); localStorage.setItem(_slTenantKey('erp_purchase_invoices_v1'), serP); anyChg = true; }
+                }
             }
+            if (resS.status === 'fulfilled' && resS.value.ok) {
+                const ds = await resS.value.json();
+                if (ds && ds.success && Array.isArray(ds.sales)) {
+                    const sKey = _slTenantKey('erp_sales_invoices_v1');
+                    let allS = JSON.parse(localStorage.getItem(sKey) || localStorage.getItem('erp_sales_invoices_v1') || '[]');
+                    let sChg = false;
+                    ds.sales.forEach(rInv => {
+                        const rNo = rInv.invoiceNo || rInv.id; if (!rNo) return;
+                        const ix = allS.findIndex(s => s && String(s.invoiceNo || s.id) === String(rNo));
+                        if (ix === -1) { allS.unshift(rInv); sChg = true; }
+                        else if (rInv.wasSplit && !allS[ix].wasSplit) { allS[ix].wasSplit = true; allS[ix].status = 'split_archived'; sChg = true; }
+                        else if (!allS[ix].wasSplit && rInv.deliveryStatus && allS[ix].deliveryStatus !== rInv.deliveryStatus) { allS[ix].deliveryStatus = rInv.deliveryStatus; allS[ix].isDelivered = !!rInv.isDelivered; sChg = true; }
+                    });
+                    if (sChg) { const serS = JSON.stringify(allS); localStorage.setItem(sKey, serS); localStorage.setItem('erp_sales_invoices_v1', serS); anyChg = true; }
+                }
+            }
+            if (resD.status === 'fulfilled' && resD.value.ok) {
+                const dd = await resD.value.json();
+                const rNotes = dd && dd.success ? (dd.deliveries || dd.notes || dd.list) : null;
+                if (Array.isArray(rNotes)) {
+                    const delGdnSet = new Set((JSON.parse(localStorage.getItem('erp_deleted_gdns_v1') || '[]') || []).map(String));
+                    const dKey = _slTenantKey('erp_delivery_notes_v1');
+                    let allDn = JSON.parse(localStorage.getItem(dKey) || localStorage.getItem('erp_delivery_notes_v1') || '[]');
+                    let dChg = false;
+                    rNotes.forEach(rn => {
+                        const nid = String(rn?.deliveryNo || rn?.id || '');
+                        if (!nid || delGdnSet.has(nid)) return;
+                        if (!allDn.some(x => x && String(x.deliveryNo || x.id) === nid)) { allDn.unshift(rn); dChg = true; }
+                    });
+                    if (dChg) { const serD = JSON.stringify(allDn); localStorage.setItem(dKey, serD); localStorage.setItem('erp_delivery_notes_v1', serD); anyChg = true; }
+                }
+            }
+            if (anyChg) { invalidateSlStoreCache(); renderSlRegistry(); }
         } catch (_) {}
     }, 350);
 
@@ -3927,7 +4043,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.updateSlPartyFinancialStrip(null);
 });
 
-window.saveSlSplitParts = function(execPart = 0) {
+window.saveSlSplitParts = async function(execPart = 0) {
     if (window._slSplitModalLocked) return showSlToast('🔒 تم حفظ هذا التقسيم مسبقاً — يمكنك طباعة القسم (1) والقسم (2)', 'info');
     if (!slCurrentDoc || !Array.isArray(slCurrentDoc.items) || !slCurrentDoc.items.length) return showSlToast('⚠️ اختر مستنداً أولاً', 'warning');
     const isSales = (slCurrentMode === 'sales'), invNo = String(slCurrentDoc.invoiceNo);
@@ -3989,14 +4105,15 @@ window.saveSlSplitParts = function(execPart = 0) {
     });
     const slTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
     const slHdrs = { 'Content-Type': 'application/json' }; if (slTok) { slHdrs['Authorization'] = 'Bearer ' + slTok; slHdrs['X-Auth-Token'] = slTok; }
-    const postSync = (act, bodyObj) => fetch('api/mirror_sync.php?action=' + act, { method: 'POST', headers: slHdrs, keepalive: true, body: JSON.stringify(bodyObj) }).then(r => r.json().catch(() => null));
-    Promise.resolve().then(() => postSync(isSales ? 'save_sales_invoice' : 'save_purchase_invoice', archivedParent))
+    const postSync = (act, bodyObj) => fetch('api/mirror_sync.php?action=' + act, { method: 'POST', headers: slHdrs, keepalive: true, body: JSON.stringify(bodyObj) }).then(r => r.json().catch(() => null)).catch(() => null);
+    const syncChain = postSync(isSales ? 'save_sales_invoice' : 'save_purchase_invoice', archivedParent)
         .then(() => postSync(isSales ? 'save_sales_split' : 'save_purchase_split', child1))
         .then(() => postSync(isSales ? 'save_sales_split' : 'save_purchase_split', child2))
-        .then(() => { try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'split', docNo: part1No, timestamp: Date.now() }); bc.close(); } catch (_) {} }).catch(() => {});
+        .then(() => { try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'split', docNo: part1No, timestamp: Date.now() }); bc.close(); } catch (_) {} });
     invalidateSlStoreCache();
     const snap = { invNo, part1No, part2No, isSales, partyName: resolveSlPartyName(baseDoc, slCurrentMode), rootBase: rootNo, baseSeq: maxSeq, noteId: `${part1No} + ${part2No}`, rows: snapRows };
     if (execPart === 1 || execPart === 2) {
+        await syncChain;
         const targetChild = execPart === 1 ? child1 : child2;
         window.unlockSlSplitModalControls();
         loadSlDocument(targetChild.invoiceNo);
@@ -4011,7 +4128,7 @@ window.saveSlSplitParts = function(execPart = 0) {
     }
     setSlRegistryFilter('partial');
     window.lockSlSplitModalAfterSave(snap);
-    showSlToast(`💾 تم حفظ واعتماد التقسيم (${part1No} و ${part2No}) ونقلهما إلى (الجزئي) بدون استلام — جاهز لطباعة الإذنين!`, 'success', 4800);
+    showSlToast(`💾 تم حفظ واعتماد التقسيم (${part1No} و ${part2No}) ونقلهما إلى (الجزئي) بدون ${isSales ? 'تسليم' : 'استلام'} — جاهز لطباعة الإذنين!`, 'success', 4800);
     return true;
 };
 

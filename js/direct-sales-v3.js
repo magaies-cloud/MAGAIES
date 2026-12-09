@@ -2877,19 +2877,17 @@ function renderGrid() {
             <td data-col-id="col_qty"><input type="text" inputmode="decimal" class="g-input" value="${row.quantity || ''}" placeholder="0"
                 onfocus="this.select()" oninput="updateRow(${row.id},'quantity',this.value)"
                 onblur="this.value=parseNum(this.value)||''; checkAutoAddRow(${row.id})"></td>
-            <td data-col-id="col_price" style="text-align: center; position: relative; vertical-align: middle;">
-                <input type="text" inputmode="decimal" class="g-input" data-price-input="${row.id}" value="${fmtNum(row.price, 'col_price')}"
+            <td data-col-id="col_price" style="text-align: center; position: relative;">
+                <input type="text" inputmode="decimal" class="g-input input-price" data-price-input="${row.id}" value="${fmtNum(row.price, 'col_price')}"
                     onfocus="this.select()" oninput="updateRow(${row.id},'price',this.value); if(window.autoFitSingleInput) window.autoFitSingleInput(this);"
                     onblur="this.value=fmtNum(parseNum(this.value)); checkAutoAddRow(${row.id}); if(window.autoFitSingleInput) window.autoFitSingleInput(this);" style="text-align: center; width: 100%; margin: 0 auto; display: block;">
                 <span class="btn-icon pur-price-audit-pill" data-price-hint="${row.id}" onclick="if(typeof showPriceHistory==='function') showPriceHistory(${row.id}, 'sales')" style="display:none;" title="سجل أسعار الصنف للعميل"></span>
             </td>
-            <td data-col-id="col_baseqty" style="vertical-align:top;">
-                <div style="display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:2px; width:100%;">
-                    <input type="text" inputmode="decimal" class="g-input" data-base-input="${row.id}" value="${fmtNum(calcs.baseQty, 'col_baseqty')}" placeholder="0"
-                        onfocus="this.select()" oninput="updateRow(${row.id},'customBaseQty',this.value)"
-                        onblur="this.value=fmtNum(parseNum(this.value))" style="width:100%; text-align:center;" tabindex="-1">
-                    ${item && item.baseUnit ? `<span class="sal-baseunit-sub" style="font-size:11px; font-weight:800; color:#38bdf8; line-height:1.15; white-space:nowrap;">${item.baseUnit}</span>` : ''}
-                </div>
+            <td data-col-id="col_baseqty" style="position:relative;">
+                <input type="text" inputmode="decimal" class="g-input" data-base-input="${row.id}" value="${fmtNum(calcs.baseQty, 'col_baseqty')}" placeholder="0"
+                    onfocus="this.select()" oninput="updateRow(${row.id},'customBaseQty',this.value)"
+                    onblur="this.value=fmtNum(parseNum(this.value))" style="width:100%; text-align:center;" tabindex="-1">
+                ${item && item.baseUnit ? `<span class="sal-baseunit-sub">${item.baseUnit}</span>` : ''}
             </td>
             <td data-col-id="col_avail"><span class="g-readonly" data-avail="${row.id}" style="display:block; text-align:center;">${calcs.availQty !== '—' ? fmtNum(calcs.availQty, 'col_avail') : '—'}</span></td>
             <td data-col-id="col_wh" class="td-wh">

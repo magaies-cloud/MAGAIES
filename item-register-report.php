@@ -470,11 +470,11 @@ table.irr-tbl th{cursor:pointer}
     const encInv = encodeURIComponent(hasInv ? rawInv : rawPerm);
     const encPerm = encodeURIComponent(hasPerm ? rawPerm : rawInv);
     const up = (hasInv ? rawInv : rawPerm).toUpperCase();
-    if (mvType === 'grn') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
-    if (mvType === 'purchase' || mvType === 'pending_in') return `purchase.php?inv=${encInv}`;
+    if (mvType === 'grn' || mvType === 'pending_in') return `smart-logistics.php?mode=purchases&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'purchase') return `purchase.php?inv=${encInv}`;
     if (mvType === 'pur_return') return `purchase-return.php?search=${encInv}`;
-    if (mvType === 'gdn') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
-    if (mvType === 'sale' || mvType === 'reserved') return `direct-sales.php?inv=${encInv}`;
+    if (mvType === 'gdn' || mvType === 'reserved') return `smart-logistics.php?mode=sales&inv=${encInv}&doc=${encPerm}`;
+    if (mvType === 'sale') return `direct-sales.php?inv=${encInv}`;
     if (mvType === 'sale_return') return `sales-return.php?search=${encInv}`;
     if (mvType === 'transfer_in' || mvType === 'transfer_out') return `warehouse-transfer.php?search=${encInv}`;
     if (mvType === 'adjustment') return `stock-adjustment.php?search=${encInv}`;
@@ -580,7 +580,8 @@ table.irr-tbl th{cursor:pointer}
       sumIn += inQ; sumOut += outQ;
       const valSdg = +m.calc_value || +m.line_value || 0;
       sumVal += valSdg;
-      const runQ = (+m.running_base || 0) / ui.factor;
+      const runBase = +m.running_base || 0;
+      const runQ = runBase / ui.factor;
       lastRun = runQ;
 
       const invNo = m.parent_no ? m.parent_no : (m.doc_no || '—');
@@ -671,6 +672,7 @@ table.irr-tbl th{cursor:pointer}
       renderTable();
     } catch (e) {
       if ($('irr-guide')) $('irr-guide').textContent = '⚠️ تعذر تحميل السجل: ' + e.message;
+      if ($('irr-table')) $('irr-table').innerHTML = `<tbody><tr><td style="padding:24px;text-align:center;color:#fb7185;font-weight:900">⚠️ تعذر تحميل السجل: ${esc(e && e.message ? e.message : String(e))}</td></tr></tbody>`;
     }
   }
 
