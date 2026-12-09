@@ -15,7 +15,7 @@ usort($report_data, function($a, $b) { return $a['days_coverage'] <=> $b['days_c
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ط£ظٹط§ظ… طھط؛ط·ظٹط© ط§ظ„ظ…ط®ط²ظˆظ† ط§ظ„ظپط¹ظ„ظٹ - MAGAIEES ERP</title>
+    <title>ط£ظٹط§ظ… طھط؛ط·ظٹط© ط§ظ„ظ…ط®ط²ظˆظ† ط§ظ„ظپط¹ظ„ظٹ - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

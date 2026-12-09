@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - كاشف التدفقات النقدية الفعلي V2
+// نظام السيطرة الذكي ERP 2026 - كاشف التدفقات النقدية الفعلي V2
 // ====================================================================
 $selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
 $page_title = 'كاشف التدفقات النقدية الفعلي (IAS 7)';
@@ -242,7 +242,7 @@ $trend_outflow = count($monthly_outflows) > 1 ? (($monthly_outflows[count($month
 </script>
 <head>
     <meta charset="UTF-8">
-    <title>كاشف التدفقات النقدية | Al-Sajana ERP</title>
+    <title>كاشف التدفقات النقدية | السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

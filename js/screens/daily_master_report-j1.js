@@ -286,7 +286,7 @@
 
         window.shareDailyReportWhatsApp = function() {
             const st = window._lastDailyStats || {};
-            const msg = `📅 *التقرير اليومي الشامل — نظام السجانة ERP*\n` +
+            const msg = `📅 *التقرير اليومي الشامل — نظام السيطرة ERP*\n` +
                 `📆 *التاريخ:* ${st.targetDate || ''}\n` +
                 `━━━━━━━━━━━━━━\n` +
                 `🛒 *صافي المبيعات:* ${(st.totalSalesAmt || 0).toLocaleString()} SDG\n` +

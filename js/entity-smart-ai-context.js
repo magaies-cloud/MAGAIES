@@ -232,7 +232,7 @@
     try {
       const prompt = ent
         ? `قدم تحليلاً مالياً وتنبؤياً مختصراً في 4 نقاط عملية لـ (${ent.ico}: ${ent.name}، كود الشجرة ${ent.coa}، ${ent.metric}) مع توصيات لتحسين الربحية وتقليل المخاطر.`
-        : `قدم تحليلاً تنفيذياً وتنبؤياً مختصراً لشاشة (${document.title}) في نظام مقاييس ERP.`;
+        : `قدم تحليلاً تنفيذياً وتنبؤياً مختصراً لشاشة (${document.title}) في نظام السيطرة ERP.`;
       const r = await fetch('api/ai-assistant.php', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ prompt, message:prompt, context:ent || { page:location.pathname } }) });
       const j = await r.json();
       const txt = j.reply || j.response || j.answer || j.text || (j.data && j.data.reply) || 'تم التحليل اللحظي بنجاح عبر محرك القواعد التنبؤي المحلي أعلاه.';

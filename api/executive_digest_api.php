@@ -91,7 +91,7 @@ function magaiesBuildExecutiveDigest(PDO $pdo, int $tenantId): array {
 
     $dateAr = date('Y-m-d H:i');
     $waLines = [
-        "📊 *الموجز التنفيذي الذكي — مقاييس ERP*",
+        "📊 *الموجز التنفيذي الذكي — السيطرة ERP*",
         "🕒 {$dateAr} | مستوى المخاطر: *{$riskLevel}*",
         "────────────────",
         "💰 *المبيعات:* {$snap['sales_count']} فاتورة | الإجمالي: " . number_format($snap['sales_total'], 0) . " | الذمم: " . number_format($snap['sales_remaining'], 0),

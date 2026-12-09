@@ -11,7 +11,7 @@ $page_title = 'أرصدة الأصناف والمخازن';
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>أرصدة الأصناف والمخازن | Al-Sajana ERP</title>
+<title>أرصدة الأصناف والمخازن | السيطرة ERP</title>
 <script>
 (function initIbrToneEarly() {
     try {
@@ -310,7 +310,7 @@ td.aud.usl-audit-mark *{color:#facc15 !important;-webkit-text-fill-color:#facc15
   <!-- Paper Sheet Table matching Account Balances Report + Docked Column Studio Right Above Columns -->
   <div class="ibr-paper-sheet preset-navy" id="ibr-paper-sheet">
     <div class="ibr-paper-hdr">
-      <div class="ibr-paper-meta" id="ibr-hdr-right">نظام السجانة ERP — تقارير المخازن المعتمدة</div>
+      <div class="ibr-paper-meta" id="ibr-hdr-right">نظام السيطرة ERP — تقارير المخازن المعتمدة</div>
       <div class="ibr-paper-title-box">
         <h2>كشف أرصدة وحركة الأصناف والمخازن</h2>
       </div>

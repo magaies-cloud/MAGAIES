@@ -310,7 +310,7 @@
       const cred = await navigator.credentials.create({
         publicKey: {
           challenge: b64uToBytes(ch.challenge_b64u),
-          rp: { name: ch.rp.name || 'مقاييس ERP', id: ch.rp.id },
+          rp: { name: ch.rp.name || 'السيطرة ERP', id: ch.rp.id },
           user: { id: new TextEncoder().encode(String(ch.user.tenant_id) + ':' + ch.user.name), name: ch.user.name, displayName: ch.user.name },
           pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
           authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },

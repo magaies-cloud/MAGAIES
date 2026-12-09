@@ -134,7 +134,7 @@ function switchToMobileEdition() {
     <meta name="theme-color" content="#0F172A">
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-    <title>Magaiees ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
+    <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
     <link rel="stylesheet" href="css/tailwind.min.css">
     <style>.text-\[10\.5px\]{font-size:10.5px}</style>
     <link rel="preload" href="css/design-system.css?v=20260723_v14" as="style">
@@ -1158,7 +1158,7 @@ function switchToMobileEdition() {
             <div id="print-modal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4">
                 <div class="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl num-font">
                     <div class="text-center border-b-2 border-slate-200 pb-3 mb-4">
-                        <h2 class="text-xl font-black text-emerald-800">نظام السيطرة ERP - السجانة</h2>
+                        <h2 class="text-xl font-black text-emerald-800">نظام السيطرة ERP</h2>
                         <p class="text-xs text-slate-500" id="prt-type">فاتورة مبيعات وأوزان معتمدة</p>
                     </div>
                     <div class="space-y-2 text-xs mb-4">

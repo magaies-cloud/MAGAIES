@@ -164,7 +164,7 @@ try {
                     $mail->Port       = $smtpPort ?: 465;
                     $mail->CharSet    = 'UTF-8';
 
-                    $mail->setFrom($smtpUser, 'MAGAIES Backup System');
+                    $mail->setFrom($smtpUser, 'AL-SAYTARA Backup System');
                     $mail->addAddress($backupEmail);
                     $mail->isHTML(true);
                     $mail->Subject = "النسخة الاحتياطية اليومية المعزولة - {$tenantName}";

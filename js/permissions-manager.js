@@ -20,7 +20,7 @@
                 {
                     id: 'magaiees_unified_dashboard',
                     file: 'magaiees_unified_dashboard.php',
-                    title: 'لوحة التحكم الموحدة (MAGAIEES Dashboard)',
+                    title: 'لوحة التحكم الموحدة (السيطرة Dashboard)',
                     icon: 'fa-gauge-high',
                     desc: 'الشاشة الرئيسية للبرنامج، تشتمل على المؤشرات، الرسوم، والأزرار السريعة',
                     supportedActions: ['preview', 'print', 'export']

@@ -44,7 +44,7 @@ try {
 </script>
 <head>
     <meta charset="UTF-8">
-    <title>بوابة المخازن والتقارير الاستراتيجية الـ 20 - MAGAIEES ERP</title>
+    <title>بوابة المخازن والتقارير الاستراتيجية الـ 20 - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

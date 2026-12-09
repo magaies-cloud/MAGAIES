@@ -76,7 +76,7 @@
         const paidAmt = parseFloat(inv.paidAmount || inv.cashAmount || grandTotal) || 0;
         const remAmt = Math.max(0, grandTotal - paidAmt);
         const lines = [
-            `✂️ *بطاقة إيصال وتقسيم فاتورة مبيعات #${rootNo} — السيطرة السجانة ERP*`,
+            `✂️ *بطاقة إيصال وتقسيم فاتورة مبيعات #${rootNo} — السيطرة ERP*`,
             `👤 العميل: ${inv.customerName || 'عميل نقدي'}`,
             `📅 التاريخ: ${inv.date || new Date().toISOString().slice(0, 10)}`,
             `💵 الإجمالي الكلي: ${grandTotal.toLocaleString('en-US')} ${currency} | المدفوع: ${paidAmt.toLocaleString('en-US')} | المتبقي: ${remAmt.toLocaleString('en-US')}`,

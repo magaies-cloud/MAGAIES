@@ -5900,7 +5900,7 @@ window.renderWAVoucherImageCard = function(targetType = 'debtor', parties) {
     ctx.fillRect(6, height - 38, width - 12, 32);
     ctx.fillStyle = '#475569';
     ctx.font = '11px "Tajawal", monospace';
-    ctx.fillText(`ELSAJANA ERP • FINANCIAL VOUCHER SYSTEM • SECURE DISPATCH`, width - 35, height - 18);
+    ctx.fillText(`AL-SAYTARA ERP • FINANCIAL VOUCHER SYSTEM • SECURE DISPATCH`, width - 35, height - 18);
 
     const previewImg = document.getElementById('wa-modal-image-preview');
     if (previewImg) {
@@ -6084,7 +6084,7 @@ window.buildWAPromissoryPDFCaption = function(targetType = 'debtor', parties) {
     caption += `👤 *المعني:* ${activeParty?.name || '—'}\n`;
     caption += `💰 *المبلغ الصافي:* *${fmtNum(amount)}* ${currency}\n`;
     if (parties?.statement) caption += `📝 *البيان:* ${parties.statement}\n`;
-    caption += `📎 *مرفق أعلاه:* ورقة كمبيالة السند المعتمدة رسمياً والمقيدة إلكترونياً بنظام الحسابات ELSAJANA ERP (ملف PDF عالي الجودة) 📄✅`;
+    caption += `📎 *مرفق أعلاه:* ورقة كمبيالة السند المعتمدة رسمياً والمقيدة إلكترونياً بنظام الحسابات السيطرة ERP (ملف PDF عالي الجودة) 📄✅`;
     return caption;
 };
 
@@ -6344,7 +6344,7 @@ window.generatePromissoryNoteHTML = function(targetType = 'debtor', parties, qrD
             <!-- 9. Document Bottom Security Stripe -->
             <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #cbd5e1; padding-top:6px; margin-top:8px; font-size:0.72rem; color:#64748b; font-weight:800;">
                 <div>VERIFICATION: <span style="font-family:monospace; color:#0f172a; font-weight:900;">#DOC-${vNo}-${vDate.replace(/-/g, '')}</span></div>
-                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام ELSAJANA ERP 🔒</div>
+                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام السيطرة ERP 🔒</div>
             </div>
         </div>
     </div>
@@ -8708,7 +8708,7 @@ window.printVoucher = function() {
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem('tenant_' + tenantId + '_erp_settings_v1') || '{}'); } catch(e) {}
     const companyLogo = cfg.logoBase64 || '';
-    const companyName = cfg.companyName || 'السيطرة (MAGAIEES)';
+    const companyName = cfg.companyName || 'السيطرة (AL-SAYTARA)';
     const printDateTime = new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
 
     // Extract detailed items from DOM blocks

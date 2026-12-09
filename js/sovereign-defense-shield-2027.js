@@ -443,7 +443,7 @@
             await navigator.credentials.create({
               publicKey: {
                 challenge: chal,
-                rp: { name: 'Al-Sajana Sovereign ERP' },
+                rp: { name: 'Al-Saytara Sovereign ERP' },
                 user: { id: new TextEncoder().encode(String(u.id || u.username || 'u1')), name: String(u.username || 'user'), displayName: String(u.fullName || u.username || 'User') },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
                 authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },

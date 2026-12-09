@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - بوابة التقارير الذكية العالمية V2
+// نظام السيطرة الذكي ERP 2026 - بوابة التقارير الذكية العالمية V2
 // تم تصميمها وهندستها لتكون مستقلة تماماً لحماية نظامك القديم من الأخطاء
 // ====================================================================
 
@@ -25,7 +25,7 @@ $header_theme_class = 'header-theme-reports';
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>بوابة التقارير الذكية العالمية | Al-Sajana ERP</title>
+    <title>بوابة التقارير الذكية العالمية | السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">

@@ -5,7 +5,7 @@ $page_title = 'التنبؤ المالي الذكي (AI Forecasting)';
 $header_theme_class = 'header-theme-reports';
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - التنبؤ بالسيولة والمبيعات القادمة (AI)
+// نظام السيطرة الذكي ERP 2026 - التنبؤ بالسيولة والمبيعات القادمة (AI)
 // ====================================================================
 // الاتصال بقاعدة البيانات بشكل آمن
 require_once __DIR__ . '/db_bridge.php';
@@ -262,7 +262,7 @@ if (!function_exists('convertReportAmount')) {
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التنبؤ المالي الذكي | Al-Sajana ERP</title>
+    <title>التنبؤ المالي الذكي | السيطرة ERP</title>
     
     <script src="js/vendor/chart.umd.min.js"></script>
     <style>

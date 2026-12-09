@@ -881,7 +881,7 @@
         const phoneInput = document.getElementById('erp-wa-phone-input');
         const phone = cleanPhoneNumber(phoneInput ? phoneInput.value : '');
 
-        let title = 'مستند نظام السجانة المحاسبي';
+        let title = 'مستند نظام السيطرة المحاسبي';
         if (activeModalContext.screen === 'sales') {
             title = `مستند مبيعات #${activeModalContext.data?.invoiceNo || ''}`;
         } else if (activeModalContext.screen === 'purchase') {
@@ -2124,7 +2124,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ca8a04; padding-bottom: 12px; margin-bottom: 15px;">
                     <div>
                         <h2 style="margin: 0; font-size: 1.4rem; color: #0f172a; font-weight: 900;">${title}</h2>
-                        <span style="font-size: 0.85rem; color: #64748b; font-weight: bold;">مستند مالي رسمي معتمد - نظام السجانة المحاسبي</span>
+                        <span style="font-size: 0.85rem; color: #64748b; font-weight: bold;">مستند مالي رسمي معتمد - نظام السيطرة المحاسبي</span>
                     </div>
                     <div style="text-align: left;">
                         <div style="font-weight: 900; font-size: 1.2rem; color: #ca8a04; font-family: monospace;">#${invNo}</div>
@@ -2224,7 +2224,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 14px;">
                     <div>
                         <h2 style="margin: 0; font-size: 1.35rem; color: #0f172a; font-weight: 900;">كشف حساب مالي معتمد</h2>
-                        <span style="font-size: 0.82rem; color: #64748b; font-weight: bold;">دفتر الأستاذ العام - نظام السجانة المحاسبي</span>
+                        <span style="font-size: 0.82rem; color: #64748b; font-weight: bold;">دفتر الأستاذ العام - نظام السيطرة المحاسبي</span>
                     </div>
                     <div style="text-align: left;">
                         <div style="font-size: 0.82rem; color: #475569;">تاريخ الطباعة: ${new Date().toISOString().split('T')[0]}</div>
@@ -2393,7 +2393,7 @@
             const shareText = `*كشف حساب معتمد* 📊\n` +
                 `*الحساب:* ${accountName}\n` +
                 `*الرصيد النهائي الحالي:* ${Math.abs(balNum).toLocaleString()} SDG (${balType})\n` +
-                `نظام السجانة للحلول المحاسبية 🏢`;
+                `نظام السيطرة للحلول المحاسبية 🏢`;
 
             const shareUrl = window.location.href.split('?')[0].replace('general-ledger.php', 'preview-ledger.php') + `?presetIndex=${presetIndex || 0}`;
 

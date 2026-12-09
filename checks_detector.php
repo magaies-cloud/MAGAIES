@@ -101,7 +101,7 @@ if (!function_exists('convertReportAmount')) {
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 
     <meta charset="UTF-8">
-    <title>كاشف الشيكات المقارن | Al-Sajana ERP</title>
+    <title>كاشف الشيكات المقارن | السيطرة ERP</title>
     
     <script src="js/vendor/chart.umd.min.js"></script>
     <style>

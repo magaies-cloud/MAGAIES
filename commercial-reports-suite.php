@@ -356,7 +356,7 @@ switch ($rep) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= htmlspecialchars($repTitle) ?> | Al-Sajana ERP</title>
+    <title><?= htmlspecialchars($repTitle) ?> | السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

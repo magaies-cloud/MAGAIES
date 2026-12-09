@@ -9470,7 +9470,7 @@
     </div>
     <div class="header-box">
         <div>
-            <div class="company-title">منظومة السجانة ERP — إدارة المخازن والرقابة المالية والجنائية</div>
+            <div class="company-title">منظومة السيطرة ERP — إدارة المخازن والرقابة المالية والجنائية</div>
             <div style="font-size:11px;color:#475569;font-weight:700;">نظام محصن ضد التلاعب وإعادة الصرف (الدستور 12 من 14)</div>
             ${copyBadgeHtml}
         </div>
@@ -10206,7 +10206,7 @@
                 const paid = (method === 'CREDIT') ? 0 : total;
                 const remainingDebt = Math.max(0, Number((total - paid).toFixed(2)));
 
-                const msg = `🛡️ *إشعار مطابقة رقابي فوري — منظومة السجانة ERP (الدستور 12)*\n`
+                const msg = `🛡️ *إشعار مطابقة رقابي فوري — منظومة السيطرة ERP (الدستور 12)*\n`
                     + `📄 رقم السند: *${doc.id}*\n`
                     + `🏢 المورد / الجهة: *${doc.supplierName}*\n`
                     + `💰 *الإجمالي المعتمد: ${total.toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.س — المسدد فعلياً: ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.س — المتبقي كدين: ${remainingDebt.toLocaleString('en-US', { minimumFractionDigits: 2 })} ج.س*\n`
@@ -12200,7 +12200,7 @@
         <button onclick="window.close()" style="background:#334155;color:#fff;border:none;padding:5px 10px;border-radius:6px;cursor:pointer;">إغلاق</button>
     </div>
     <div class="center">
-        <div style="font-size:14px;font-weight:900;">منظومة السجانة ERP</div>
+        <div style="font-size:14px;font-weight:900;">منظومة السيطرة ERP</div>
         <div style="font-size:11px;font-weight:800;">إيصال استلام وفحص مخزني (80mm)</div>
         <div style="font-family:monospace;font-weight:900;font-size:12px;margin-top:2px;">${escapeHtml(doc.id)}</div>
     </div>
@@ -12261,7 +12261,7 @@
 <html lang="ar" dir="rtl" class="has-sidebar">
 <head>
     <meta charset="UTF-8">
-    <title>التقرير العالمي وكشف الحساب التراكمي (A4) — السجانة ERP</title>
+    <title>التقرير العالمي وكشف الحساب التراكمي (A4) — السيطرة ERP</title>
     <style>
         @page { size: A4 landscape; margin: 10mm; }
         * { box-sizing: border-box; font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; }
@@ -12283,7 +12283,7 @@
     </div>
     <div class="hdr">
         <div>
-            <div style="font-size:17px;font-weight:900;">منظومة السجانة ERP — التقرير العالمي وكشف الحساب التراكمي للمخازن والمشتريات</div>
+            <div style="font-size:17px;font-weight:900;">منظومة السيطرة ERP — التقرير العالمي وكشف الحساب التراكمي للمخازن والمشتريات</div>
             <div style="font-size:11px;color:#475569;font-weight:700;">طباعة هندسية موزونة (A4) بدون قطع أعمدة — شاملة رصيد أول المدة والرصيد التراكمي المتحرك</div>
         </div>
         <div style="text-align:left;font-family:monospace;font-size:11px;">
@@ -12389,7 +12389,7 @@
                     `${i + 1}. [${r.date}] *${r.id}* | ${r.supplierName} | +${fmt(r.debit)} | التراكمي: *${fmt(r.runningBalance)} ج.س*`
                 ).join('\n');
 
-                const text = `📊 *كشف حساب وتقرير استلام مخزني مفهرس — منظومة السجانة ERP (الدستور 14)*\n`
+                const text = `📊 *كشف حساب وتقرير استلام مخزني مفهرس — منظومة السيطرة ERP (الدستور 14)*\n`
                     + `━━━━━━━━━━━━━━━━━━━━\n`
                     + `🟢 *رصيد أول المدة:* ${fmt(rep.openingBalance)} ج.س\n`
                     + `📥 *إجمالي الاستلام (+):* ${fmt(rep.totalDebit)} ج.س\n`

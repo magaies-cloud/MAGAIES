@@ -1,6 +1,6 @@
 <?php
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
- $page_title = 'السيطرة (MAGAIEES) - كشف المخزن التحليلي'; ?>
+ $page_title = 'السيطرة (AL-SAYTARA) - كشف المخزن التحليلي'; ?>
 <!-- c:\mynewapp\frontend-pwa\warehouse-ledger.html -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -18,7 +18,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>السيطرة (MAGAIEES) - كشف المخزن التحليلي</title>
+    <title>السيطرة (AL-SAYTARA) - كشف المخزن التحليلي</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
@@ -1583,7 +1583,7 @@ try {
 
                 <!-- 6. Footer Disclaimer -->
                 <div style="margin-top:25px; border-top:1px solid #e2e8f0; padding-top:8px; display:flex; justify-content:space-between; font-size:0.72rem; color:#94a3b8; direction:rtl;">
-                    <div>تم استخراج هذا الكشف من النظام المحاسبي الآلي بواسطة ERP ماجايس © MAGAIEES CLOUD</div>
+                    <div>تم استخراج هذا الكشف من النظام المحاسبي الآلي بواسطة السيطرة ERP © AL-SAYTARA CLOUD</div>
                     <div>صفحة 1 من 1</div>
                 </div>
 `;

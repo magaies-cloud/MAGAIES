@@ -25,7 +25,7 @@ foreach ($raw_data as $row) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ط§ظ„ط¨ط¶ط§ط¹ط© ط§ظ„ظ…ظ„طھط²ظ… ط¨ظ‡ط§ ظ„ظ„ط¹ظ…ظ„ط§ط، - MAGAIEES ERP</title>
+    <title>ط§ظ„ط¨ط¶ط§ط¹ط© ط§ظ„ظ…ظ„طھط²ظ… ط¨ظ‡ط§ ظ„ظ„ط¹ظ…ظ„ط§ط، - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

@@ -68,7 +68,7 @@ exit;
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>استلام البضاعة (GRN) | Al-Sajana ERP</title>
+    <title>استلام البضاعة (GRN) | السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

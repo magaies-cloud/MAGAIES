@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // =========================================================================
-// نظام السجانة والسيطرة ERP 2026
+// نظام السيطرة ERP 2026
 // مستشار الذكاء الاصطناعي للأموال والسيولة والائتمان (AI Money & Liquidity Advisor)
 // مخصص ومفصول 100% للمعاملات المالية والسيولة والمديونيات والشيكات (10 محركات ذكية)
 // =========================================================================
@@ -48,7 +48,7 @@ $serverPayload = json_encode([
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($page_title); ?> | السجانة ERP</title>
+    <title><?php echo htmlspecialchars($page_title); ?> | السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">

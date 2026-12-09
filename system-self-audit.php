@@ -1,7 +1,7 @@
 <?php
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
-$pageTitle = 'درع السيادة | مقاييس ERP';
+$pageTitle = 'درع السيادة | السيطرة ERP';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -448,7 +448,7 @@ $pageTitle = 'درع السيادة | مقاييس ERP';
         const sc = document.getElementById('kpi-score')?.textContent || '100%';
         const ps = document.getElementById('kpi-pass')?.textContent || '0';
         const is = document.getElementById('kpi-issues')?.textContent || '0';
-        const msg = `🛡️ *تقرير درع السيادة — مقاييس*\n• المطابقة: ${sc}\n• اختبارات ناجحة: ${ps}\n• تنبيهات/أخطاء: ${is}\n• التاريخ: ${new Date().toLocaleString('ar-EG')}`;
+        const msg = `🛡️ *تقرير درع السيادة — السيطرة*\n• المطابقة: ${sc}\n• اختبارات ناجحة: ${ps}\n• تنبيهات/أخطاء: ${is}\n• التاريخ: ${new Date().toLocaleString('ar-EG')}`;
         const uid = window._saWaUid || localStorage.getItem('erp_wa_user_id') || 'wa_tenant_12';
         try {
             const res = await fetch('api_index.php?r=wa-tenant&endpoint=send&userId=' + encodeURIComponent(uid), {

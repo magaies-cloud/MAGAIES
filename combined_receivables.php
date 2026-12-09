@@ -5,7 +5,7 @@ $page_title = 'حساب مديونية الأرصدة الشامل';
 $header_theme_class = 'header-theme-reports';
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - تقرير حساب مديونية الأرصدة الشامل (دفتر الأستاذ + الشيكات)
+// نظام السيطرة الذكي ERP 2026 - تقرير حساب مديونية الأرصدة الشامل (دفتر الأستاذ + الشيكات)
 // ====================================================================
 
 $selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'BOTH'); // SDG, USD, BOTH
@@ -147,7 +147,7 @@ if (!function_exists('convertReportAmount')) {
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 
     <meta charset="UTF-8">
-    <title>تقرير مديونية الأرصدة الشامل | Al-Sajana ERP</title>
+    <title>تقرير مديونية الأرصدة الشامل | السيطرة ERP</title>
     
     <link rel="stylesheet" href="css/tailwind.min.css">
     <link rel="stylesheet" href="css/all.min.css?v=2027">

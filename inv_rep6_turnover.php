@@ -28,7 +28,7 @@ usort($report_data, function($a, $b) { return $b['turnover'] <=> $a['turnover'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ظ…ط¹ط¯ظ„ ط¯ظˆط±ط§ظ† ط§ظ„ظ…ط®ط²ظˆظ† - MAGAIEES ERP</title>
+    <title>ظ…ط¹ط¯ظ„ ط¯ظˆط±ط§ظ† ط§ظ„ظ…ط®ط²ظˆظ† - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

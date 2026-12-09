@@ -47,7 +47,7 @@ foreach ($report_data as $row) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ط¯ظ‚ط© ط·ظ„ط¨ط§طھ ط§ظ„طµط±ظپ - MAGAIEES ERP</title>
+    <title>ط¯ظ‚ط© ط·ظ„ط¨ط§طھ ط§ظ„طµط±ظپ - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

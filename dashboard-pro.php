@@ -10,7 +10,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>تسجيل الدخول - MAGAIEES ERP</title>
+    <title>تسجيل الدخول - السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     
@@ -111,7 +111,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <div class="auth-container" id="authWrapper">
         <div class="glass-login-card" id="loginCard">
             <h2>لوحة تمكين السيطرة</h2>
-            <p>MAGAIEES ERP — SECURE GATEWAY</p>
+            <p>AL-SAYTARA ERP — SECURE GATEWAY</p>
             
             <form onsubmit="initiateProfessionalAccess(event)">
                 <div class="input-group">

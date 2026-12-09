@@ -105,7 +105,7 @@ try {
 <script src="js/screens/purchase-inline-20.js?v=<?= @filemtime(__DIR__ . '/js/screens/purchase-inline-20.js') ?: '2027' ?>"></script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مشتريات | Al-Sajana ERP</title>
+    <title>مشتريات | السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20261029_fast">
     <link rel="stylesheet" href="css/theme.css?v=20261101_crystal">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

@@ -36,7 +36,7 @@ if (!$drIsAdmin) {
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تصفير بيانات التطبيق | Al-Sajana ERP</title>
+    <title>تصفير بيانات التطبيق | السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css"><link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
     <style>

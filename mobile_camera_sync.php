@@ -200,7 +200,7 @@ $sideLabel = $side === 'A' ? 'الطرف الأول (كشف حسابنا)' : 'ا
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>جسر كاميرا الجوال | Al-Sajana ERP</title>
+    <title>جسر كاميرا الجوال | السيطرة ERP</title>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/tailwind.min.css">
@@ -269,7 +269,7 @@ $sideLabel = $side === 'A' ? 'الطرف الأول (كشف حسابنا)' : 'ا
             </p>
             <button type="button" onclick="switchToCloudEndpoint()" class="w-full py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xs shadow flex items-center justify-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-cloud"></i>
-                <span>التحويل للسيرفر السحابي (Elsajana HTTPS) ⚡</span>
+                <span>التحويل للسيرفر السحابي (السيطرة HTTPS) ⚡</span>
             </button>
         </div>
 

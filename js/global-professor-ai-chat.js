@@ -92,7 +92,7 @@
     }
 
     function readLiveContext() {
-        const title = document.title || 'نظام السجانة ERP';
+        const title = document.title || 'نظام السيطرة ERP';
         const sal = (document.getElementById('strip-sal-amt')?.innerText || '').trim();
         const pur = (document.getElementById('strip-pur-amt')?.innerText || '').trim();
         const liq = (document.getElementById('strip-liq-amt')?.innerText || '').trim();

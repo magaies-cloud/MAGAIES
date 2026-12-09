@@ -125,7 +125,7 @@ if (realpath(__FILE__) === realpath($_SERVER['SCRIPT_FILENAME'] ?? '')) {
         $purpose = $action === 'register_challenge' ? 'register' : 'auth';
         $ch = magaiesWebAuthnIssueChallenge($pdo, $tid, $user, $purpose);
         $host = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
-        echo json_encode(['status' => 'ok', 'rp' => ['name' => 'مقاييس ERP', 'id' => $host], 'user' => ['name' => $user, 'tenant_id' => $tid]] + $ch, JSON_UNESCAPED_UNICODE);
+        echo json_encode(['status' => 'ok', 'rp' => ['name' => 'السيطرة ERP', 'id' => $host], 'user' => ['name' => $user, 'tenant_id' => $tid]] + $ch, JSON_UNESCAPED_UNICODE);
         exit;
     }
     if ($action === 'register_verify') {

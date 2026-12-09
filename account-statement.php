@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>كشف الحساب - 25 نموذج عالمي | Al-Sajana ERP</title>
+    <title>كشف الحساب - 25 نموذج عالمي | السيطرة ERP</title>
     
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

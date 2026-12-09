@@ -217,7 +217,7 @@
                 `<a href="${s.url}" class="chat-pill" style="text-decoration:none;display:inline-block;">🔗 ${s.title}</a>`
             ).join('');
             return {
-                html: `🗂️ <b>الدليل الشامل لجميع شاشات منظومة السجانة:</b><br>اضغط على أي شاشة للانتقال إليها مباشرة أو اسألني عن أي زر بداخلها:<div class="chat-options" style="max-height:220px;overflow-y:auto;margin-top:8px;">${linksHtml}</div>`,
+                html: `🗂️ <b>الدليل الشامل لجميع شاشات منظومة السيطرة:</b><br>اضغط على أي شاشة للانتقال إليها مباشرة أو اسألني عن أي زر بداخلها:<div class="chat-options" style="max-height:220px;overflow-y:auto;margin-top:8px;">${linksHtml}</div>`,
                 btnHtml: ''
             };
         }

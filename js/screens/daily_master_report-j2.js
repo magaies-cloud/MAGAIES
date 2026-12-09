@@ -835,7 +835,7 @@
         const st = window._dmrSupremeStats || {};
         const nl = String.fromCharCode(10);
         const msg = [
-            '👑 *تقرير الحالة المالية وتقفيل اليومية الشامل — السجانة ERP*',
+            '👑 *تقرير الحالة المالية وتقفيل اليومية الشامل — السيطرة ERP*',
             '📆 *الفترة:* ' + (st.periodLabel || 'اليوم'),
             '━━━━━━━━━━━━━━━',
             '💵 *1. صافي الكاش (الخزينة):* ' + fmtMoney(st.netCash) + ' (وارد: ' + fmtMoney(st.cashIn) + ' | منصرف: ' + fmtMoney(st.cashOut) + ')',

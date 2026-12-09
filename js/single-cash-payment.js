@@ -2990,7 +2990,7 @@ window.generateVoucherDocumentHTML = function(voucher, qrDataUrl) {
         <div style="margin-top: 8px; border-top: 1px dashed #cbd5e1; padding-top: 6px;">
             <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.70rem; color:#64748b; font-weight:800; margin-bottom: 4px;">
                 <div>VERIFICATION: <span style="font-family:monospace; color:#0f172a; font-weight:900;">#DOC-${voucher.id}-${String(voucher.date).replace(/-/g, '')}</span></div>
-                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام ELSAJANA ERP 🔒</div>
+                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام السيطرة ERP 🔒</div>
             </div>
             <div style="font-size: 0.72rem; color: #475569; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; background: #f8fafc; padding: 4px 8px; border-radius: 6px; border: 1px solid #e2e8f0;">
                 <span>👤 المستخدم (معد السند): <strong>${voucher.createdByName || voucher.createdByUsername || voucher.createdBy || '—'}</strong>${voucher.updatedByName ? ' | عُدلت بواسطة: <strong>' + voucher.updatedByName + '</strong>' : ''} | طُبع بواسطة: <strong>${((typeof window.getCurrentUserInfo === 'function') ? window.getCurrentUserInfo().fullName : 'المسؤول')}</strong> | وقت الطباعة: ${new Date().toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -5335,7 +5335,7 @@ window.buildWAPromissoryPDFCaption = function(targetType = 'debtor', parties) {
     caption += `👤 *المعني:* ${activeParty?.name || '—'}\n`;
     caption += `💰 *المبلغ الصافي:* *${window.fmtNum(amount)}* ${currency}\n`;
     if (parties?.statement) caption += `📝 *البيان:* ${parties.statement}\n`;
-    caption += `📎 *مرفق أعلاه:* ورقة كمبيالة السند المعتمدة رسمياً والمقيدة إلكترونياً بنظام الحسابات ELSAJANA ERP (ملف PDF عالي الجودة) 📄✅`;
+    caption += `📎 *مرفق أعلاه:* ورقة كمبيالة السند المعتمدة رسمياً والمقيدة إلكترونياً بنظام الحسابات السيطرة ERP (ملف PDF عالي الجودة) 📄✅`;
     return caption;
 };
 
@@ -5592,7 +5592,7 @@ window.generatePromissoryNoteHTML = function(targetType = 'debtor', parties, qrD
             <!-- 9. Document Bottom Security Stripe -->
             <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #cbd5e1; padding-top:6px; margin-top:8px; font-size:0.72rem; color:#64748b; font-weight:800;">
                 <div>VERIFICATION: <span style="font-family:monospace; color:#0f172a; font-weight:900;">#DOC-${vNo}-${vDate.replace(/-/g, '')}</span></div>
-                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام ELSAJANA ERP 🔒</div>
+                <div>وثيقة مالية معتمدة ومقيدة بالنظام المحاسبي العام السيطرة ERP 🔒</div>
             </div>
         </div>
     </div>
@@ -6313,7 +6313,7 @@ window.renderWAVoucherImageCard = function(targetType = 'debtor', parties) {
     ctx.fillRect(6, height - 38, width - 12, 32);
     ctx.fillStyle = '#475569';
     ctx.font = '11px "Tajawal", monospace';
-    ctx.fillText(`ELSAJANA ERP • FINANCIAL VOUCHER SYSTEM • SECURE DISPATCH`, width - 35, height - 18);
+    ctx.fillText(`AL-SAYTARA ERP • FINANCIAL VOUCHER SYSTEM • SECURE DISPATCH`, width - 35, height - 18);
 
     const previewImg = document.getElementById('wa-modal-image-preview');
     if (previewImg) {

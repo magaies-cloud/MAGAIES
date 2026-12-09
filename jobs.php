@@ -10,7 +10,7 @@ $header_theme_class = 'header-theme-dashboard';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مركز إدارة المهام والأعمال التنفيذية 360° | Magaiees ERP</title>
+    <title>مركز إدارة المهام والأعمال التنفيذية 360° | السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">

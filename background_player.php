@@ -8,7 +8,7 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>بث مباشر في الخلفية | Al-Sajana</title>
+    <title>بث مباشر في الخلفية | السيطرة</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -173,7 +173,7 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
 
     <div class="footer">
         <span style="color: #34d399;">✓ يعمل بشكل متواصل في خلفية الويندوز</span>
-        <span style="color: #cbd5e1;">Al-Sajana Protocol</span>
+        <span style="color: #cbd5e1;">Al-Saytara ERP</span>
     </div>
 
     <script>

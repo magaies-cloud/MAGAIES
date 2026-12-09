@@ -18,7 +18,7 @@ $page_title = 'العقل الذكي الموحد';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>العقل الذكي الموحد - MAGAIEES ERP</title>
+    <title>العقل الذكي الموحد - السيطرة ERP</title>
     
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     
@@ -227,7 +227,7 @@ $page_title = 'العقل الذكي الموحد';
                     <i class="fa-solid fa-brain" style="color: #c084fc; -webkit-text-fill-color: initial; filter: drop-shadow(0 0 10px rgba(192, 132, 252, 0.5));"></i> 
                     العقل الذكي الموحد
                 </h1>
-                <p style="color: #94a3b8; font-size: 1.05rem; margin: 0; font-weight: 500;">مركز الإدارة والرقابة الاستراتيجية الشاملة لجميع أقسام منظومة MAGAIEES ERP</p>
+                <p style="color: #94a3b8; font-size: 1.05rem; margin: 0; font-weight: 500;">مركز الإدارة والرقابة الاستراتيجية الشاملة لجميع أقسام منظومة السيطرة ERP</p>
             </div>
             <button class="ub-action-btn ub-action-primary" style="width: auto; padding: 14px 32px; font-size: 1.1rem; border-radius: 14px; background: linear-gradient(135deg, #a855f7, #6366f1); font-weight: 800; cursor: pointer; border: none; color: white; box-shadow: 0 6px 20px rgba(168, 85, 247, 0.4);" id="page-analyze-btn" onclick="runPageAnalysis()">
                 <i class="fa-solid fa-wand-magic-sparkles"></i> تشغيل التحليل الذكي الشامل

@@ -296,7 +296,7 @@
                         <span style="font-size:1.7rem;">${critical ? '🚨' : '⚠️'}</span>
                         <div>
                             <div style="font-size:1.18rem;font-weight:900;color:${borderCol};">${title}</div>
-                            <div style="font-size:0.82rem;opacity:0.8;">رادار المخاطر الذكي الاستباقي — Magaies AI Risk Radar 2027</div>
+                            <div style="font-size:0.82rem;opacity:0.8;">رادار المخاطر الذكي الاستباقي — Al-Saytara AI Risk Radar 2027</div>
                         </div>
                     </div>
                     <div style="max-height:260px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">${itemsHtml}</div>

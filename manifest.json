@@ -1,7 +1,7 @@
 {
-  "name": "Magaiees ERP - السيطرة",
+  "name": "السيطرة ERP (AL-SAYTARA)",
   "short_name": "السيطرة ERP",
-  "description": "منظومة السيطرة لإدارة الموارد والمبيعات والمخزون والحسابات - Magaiees ERP & POS System",
+  "description": "منظومة السيطرة لإدارة الموارد والمبيعات والمخزون والحسابات - Al-Saytara ERP & POS System",
   "id": "magaiees-erp-2026-m-brand-new-v6",
   "start_url": "index.php",
   "scope": "./",

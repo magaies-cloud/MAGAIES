@@ -22,7 +22,7 @@ $page_title = 'حساب الأرصدة الأساسية';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>حساب الأرصدة الأساسية | Al-Sajana ERP</title>
+    <title>حساب الأرصدة الأساسية | السيطرة ERP</title>
     <script>
     (function initMbMaster13ToneEarly() {
         try {

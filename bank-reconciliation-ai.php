@@ -3,7 +3,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>المطابقة البنكية الذكية | Al-Sajana ERP</title>
+<title>المطابقة البنكية الذكية | السيطرة ERP</title>
 <script src="js/lang.js"></script>
 <script>
 (function(){var g=function(k){try{return localStorage.getItem(k)||''}catch(e){return''}};

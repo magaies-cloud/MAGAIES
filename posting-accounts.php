@@ -138,7 +138,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 </script>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ترحيل الحسابات | السيطرة (MAGAIEES)</title>
+    <title>ترحيل الحسابات | السيطرة (AL-SAYTARA)</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css?v=<?php echo file_exists('css/components.css') ? filemtime('css/components.css') : 1; ?>">

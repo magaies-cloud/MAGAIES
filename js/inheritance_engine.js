@@ -1064,7 +1064,7 @@ function printIslamicInheritanceReport() {
             <div style="font-size:20px; margin-bottom:5px;">﷽</div>
             <h1>وثيقة حصر وتوزيع التركة الشرعية</h1>
             <p>مستخرج رسمي وتوثيقي وفق أحكام الشريعة الإسلامية وعلم الفرائض والمواريث</p>
-            <p>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-SA')} | نظام السجانة لإدارة الأعمال (ELSAJANA2)</p>
+            <p>تاريخ الاستخراج: ${new Date().toLocaleDateString('ar-SA')} | نظام السيطرة لإدارة الأعمال (AL-SAYTARA)</p>
         </div>
 
         <div class="stat-box">
@@ -1121,7 +1121,7 @@ function shareIslamicInheritanceWhatsApp() {
     const curr = out.financials.currency;
     const formatMoney = (n) => Math.round(n).toLocaleString('ar-SA') + ' ' + curr;
 
-    let text = `*⚖️ تقرير توزيع الميراث الشرعي - نظام السجانة ⚖️*\n\n`;
+    let text = `*⚖️ تقرير توزيع الميراث الشرعي - نظام السيطرة ⚖️*\n\n`;
     text += `💰 *إجمالي التركة:* ${formatMoney(out.financials.grossEstate)}\n`;
     text += `📉 *الديون والوصية والمؤن:* ${formatMoney(out.financials.funeral + out.financials.debts + out.financials.actualBequest)}\n`;
     text += `💎 *صافي التركة للتوزيع:* ${formatMoney(out.financials.distributableEstate)}\n`;

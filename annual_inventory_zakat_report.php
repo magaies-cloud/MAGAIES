@@ -228,7 +228,7 @@ $net_capital_after_zakat = $net_total_capital_all - $zakat_amount;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>السيطرة (MAGAIEES) - تقرير الجرد السنوي المجمع والزكاة الشرعية</title>
+    <title>السيطرة (AL-SAYTARA) - تقرير الجرد السنوي المجمع والزكاة الشرعية</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

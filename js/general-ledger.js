@@ -3626,7 +3626,7 @@ window.shareCurrentLedgerReport = async function(presetIndex = 0, presetName = '
         `• إجمالي الدائن: ${totalCredit} SDG\n` +
         `• *الرصيد النهائي الحالي:* ${Math.abs(balNum).toLocaleString()} SDG (${balType})\n` +
         `──────────────────\n` +
-        `نظام السجانة للحلول المحاسبية 🏢`;
+        `نظام السيطرة للحلول المحاسبية 🏢`;
 
     const shareUrl = window.location.href.split('?')[0].replace('general-ledger.php', 'preview-ledger.php') + `?presetIndex=${presetIndex || 0}`;
 

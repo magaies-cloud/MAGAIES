@@ -9,7 +9,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>&#x0627;&#x0633;&#x062A;&#x0648;&#x062F;&#x064A;&#x0648; &#x0645;&#x0639;&#x0627;&#x064A;&#x0646;&#x0629; &#x0648;&#x062A;&#x0635;&#x0645;&#x064A;&#x0645; &#x0627;&#x0644;&#x062A;&#x0642;&#x0631;&#x064A;&#x0631; | MAGAIEES ERP</title>
+    <title>&#x0627;&#x0633;&#x062A;&#x0648;&#x062F;&#x064A;&#x0648; &#x0645;&#x0639;&#x0627;&#x064A;&#x0646;&#x0629; &#x0648;&#x062A;&#x0635;&#x0645;&#x064A;&#x0645; &#x0627;&#x0644;&#x062A;&#x0642;&#x0631;&#x064A;&#x0631; | &#x0627;&#x0644;&#x0633;&#x064A;&#x0637;&#x0631;&#x0629; ERP</title>
     <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;800&family=Almarai:wght@400;700;800&family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;600;800;900&family=Changa:wght@400;600;800&family=Tajawal:wght@400;500;700;800;900&family=JetBrains+Mono:wght@400;600;800&family=Roboto+Mono:wght@400;600;800&family=Fira+Code:wght@400;600;800&family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     
     <style id="dynamic-paper-style">

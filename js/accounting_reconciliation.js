@@ -1090,10 +1090,10 @@
         if (res.varianceMatches.length > 0) {
             whatsappLetter += `📌 حركات متطابقة بالمرجع وبها فارق بسيط للمراجعة المشتركة:\n` + res.varianceMatches.slice(0, 3).map(v => `• مرجع ${(v.rowA ? v.rowA.ref : null)} | فارق: ${formatMoney(Math.abs(v.diff))} (${v.explanation})`).join('\n') + `\n\n`;
         }
-        whatsappLetter += `نرجو التكرم بمراجعة البنود المذكورة لمطابقة الحساب وإغلاقه بشكل نهائي.\nشاكرين ومقدرين حسن تعاونكم الدائم.\nنظام السيطرة MAGAIEES ERP 2026`;
+        whatsappLetter += `نرجو التكرم بمراجعة البنود المذكورة لمطابقة الحساب وإغلاقه بشكل نهائي.\nشاكرين ومقدرين حسن تعاونكم الدائم.\nنظام السيطرة (AL-SAYTARA ERP)`;
 
         return {
-            engine: 'محرك التدقيق الجنائي الداخلي MAGAIEES 2026',
+            engine: 'محرك التدقيق الجنائي الداخلي السيطرة',
             executive_summary: execSummary,
             net_difference_explained: netExplained,
             causes: causes,
@@ -2681,7 +2681,7 @@
 
         // 1. Summary Sheet
         const summaryData = [
-            ["تقرير التطابق والتسوية المحاسبية الذكية - نظام السيطرة MAGAIEES 2026"],
+            ["تقرير التطابق والتسوية المحاسبية الذكية - نظام السيطرة (AL-SAYTARA ERP)"],
             ["تاريخ إعداد التقرير", new Date().toLocaleString('ar-SA')],
             [""],
             ["الطرف الأول (كشف الحساب الخاص)", stateA.name, "رصيد الإغلاق", stateA.summary.balance],

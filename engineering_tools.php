@@ -1,7 +1,7 @@
 <?php
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - حزمة المساعدات ومفاتيح البنوك والموسوعة الكبرى لفتاوى البيوع V12
+// نظام السيطرة الذكي ERP 2026 - حزمة المساعدات ومفاتيح البنوك والموسوعة الكبرى لفتاوى البيوع V12
 // كوكبة الأئمة الـ 12 + مكتبة أمهات الكتب + القواعد الفقهية الـ 5 + معجم المصطلحات + محرك البحث الذكي
 // ====================================================================
 $page_title = 'الأدوات المساعدة والحاسبات ومفاتيح تحويلات البنوك وفتاوى البيوع';
@@ -27,7 +27,7 @@ $pdo = getDBConnection();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مركز الأدوات والمساعدات ومفاتيح البنوك | السيطرة (MAGAIEES)</title>
+    <title>مركز الأدوات والمساعدات ومفاتيح البنوك | السيطرة (AL-SAYTARA)</title>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
@@ -21527,7 +21527,7 @@ $pdo = getDBConnection();
         </div>
 
         <div class="text-center text-xs text-slate-500 font-bold mt-2 no-print">
-            نظام Al-Sajana Smart ERP 2026 · منصة المساعدات والحاسبات الهندسية والتجارية ومفاتيح البنوك
+            نظام السيطرة الذكي ERP 2026 · منصة المساعدات والحاسبات الهندسية والتجارية ومفاتيح البنوك
         </div>
 
     </div>
@@ -22158,7 +22158,7 @@ $pdo = getDBConnection();
         </div>
 
         <div class="text-center text-xs text-slate-500 font-bold mt-4 mb-8 no-print">
-            نظام Al-Sajana Smart ERP 2026 · منصة المساعدات والحاسبات الهندسية والتجارية ومفاتيح البنوك والبث الإسلامي المبارك
+            نظام السيطرة الذكي ERP 2026 · منصة المساعدات والحاسبات الهندسية والتجارية ومفاتيح البنوك والبث الإسلامي المبارك
         </div>
 
     <!-- Master Fiqh 4,500 Fatwas Data Library (Synchronous Instant Memory Preload) -->

@@ -121,7 +121,7 @@ class EmailService {
 
     private static function sendViaLocalTransport($email, $subject, $htmlContent) {
         $fromEmail = 'info@elsajana.com';
-        $fromName  = 'السيطرة MAGAIES';
+        $fromName  = 'السيطرة AL-SAYTARA';
 
         // 1. Try local MTA on 127.0.0.1:25 (Postfix / Exim) if listening
         $fp = @fsockopen('127.0.0.1', 25, $errno, $errstr, 1.5);
@@ -209,7 +209,7 @@ class EmailService {
         // 4. Try native PHP mail() with LF headers for Linux MTA compatibility
         $headers  = "MIME-Version: 1.0\n";
         $headers .= "Content-Type: text/html; charset=UTF-8\n";
-        $headers .= "From: MAGAIES <{$fromEmail}>\n";
+        $headers .= "From: AL-SAYTARA <{$fromEmail}>\n";
         $headers .= "Reply-To: {$fromEmail}\n";
         $mailSent = @mail($email, $subject, $htmlContent, $headers, "-f{$fromEmail}");
         if ($mailSent) {
@@ -246,7 +246,7 @@ class EmailService {
                 ]
             ];
 
-            $mail->setFrom($smtp['smtp_user'], 'السيطرة MAGAIES');
+            $mail->setFrom($smtp['smtp_user'], 'السيطرة AL-SAYTARA');
             $mail->addAddress($email);
 
             $mail->isHTML(true);
@@ -271,7 +271,7 @@ class EmailService {
                     </div>
                     <p style="color: #64748b; font-size: 14px;">هذا الرمز صالح لمدة 10 دقائق فقط. إذا لم تطلب هذا الرمز، يرجى تجاهل هذه الرسالة.</p>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-                    <p style="color: #94a3b8; font-size: 12px; text-align: center;">جميع الحقوق محفوظة © السيطرة MAGAIES</p>
+                    <p style="color: #94a3b8; font-size: 12px; text-align: center;">جميع الحقوق محفوظة © السيطرة AL-SAYTARA</p>
                 </div>
             </div>';
 
@@ -289,7 +289,7 @@ class EmailService {
                     </div>
                     <p style="color: #64748b; font-size: 14px;">هذا الرمز صالح لمدة 10 دقائق فقط. إذا لم تطلب إعادة تعيين كلمة المرور، يرجى تجاهل هذا البريد وتأمين حسابك.</p>
                     <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-                    <p style="color: #94a3b8; font-size: 12px; text-align: center;">جميع الحقوق محفوظة © السيطرة MAGAIES</p>
+                    <p style="color: #94a3b8; font-size: 12px; text-align: center;">جميع الحقوق محفوظة © السيطرة AL-SAYTARA</p>
                 </div>
             </div>';
 

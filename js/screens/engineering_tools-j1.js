@@ -2289,7 +2289,7 @@
         }
         textToCopy += `البيان والفتوى:\n${item.summary}\n\n`;
         textToCopy += `المرجع والتوثيق:\nالشيخ: ${item.scholar_name}\nالمصدر: ${item.source}\n\n`;
-        textToCopy += `— منقول من: موسوعة فتاوى المعاملات والبيوع الإسلامية (نظام السجانة الذكي)`;
+        textToCopy += `— منقول من: موسوعة فتاوى المعاملات والبيوع الإسلامية (نظام السيطرة الذكي)`;
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(textToCopy).then(() => {
@@ -2330,7 +2330,7 @@
         }
         text += `*البيان والفتوى*: ${item.summary}\n\n`;
         text += `*المرجع*: ${item.scholar_name} - ${item.source}\n`;
-        text += `_من موسوعة فتاوى المعاملات والبيوع (نظام السجانة)_`;
+        text += `_من موسوعة فتاوى المعاملات والبيوع (نظام السيطرة)_`;
 
         const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
         window.open(url, '_blank');
@@ -2395,7 +2395,7 @@
         textToCopy += `النص القرآني المحكم:\n${item.verseText}\n\n`;
         textToCopy += `الأحكام والفوائد الفقهية والاقتصادية المستنبطة:\n${item.guidance}\n\n`;
         textToCopy += `التصنيف: ${item.catBadge} | نص قطعي الثبوت والدلالة\n`;
-        textToCopy += `— منقول من: الدستور القرآني للمعاملات المالية (نظام السجانة الذكي)`;
+        textToCopy += `— منقول من: الدستور القرآني للمعاملات المالية (نظام السيطرة الذكي)`;
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(textToCopy).then(() => {
@@ -2417,7 +2417,7 @@
         text += `*الموضع*: ${item.surah}\n\n`;
         text += `${item.verseText}\n\n`;
         text += `*الأحكام والفوائد*: ${item.guidance}\n\n`;
-        text += `_منظومة السجانة الذكية_`;
+        text += `_منظومة السيطرة الذكية_`;
 
         const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
         window.open(url, '_blank');
@@ -2437,7 +2437,7 @@
         textToCopy += `الحديث النبوي الشريف:\n${item.matn}\n\n`;
         textToCopy += `التخريج والمصدر المعتمد:\n${item.source}\n\n`;
         textToCopy += `الضابط والفائدة للتاجر والمحاسب:\n${item.benefit}\n\n`;
-        textToCopy += `— منقول من: الموسوعة النبوية الصحيحة للمعاملات المالية (نظام السجانة الذكي)`;
+        textToCopy += `— منقول من: الموسوعة النبوية الصحيحة للمعاملات المالية (نظام السيطرة الذكي)`;
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(textToCopy).then(() => {
@@ -2464,7 +2464,7 @@
         text += `${item.matn}\n\n`;
         text += `*التخريج*: ${item.source}\n\n`;
         text += `*الضابط والفائدة*: ${item.benefit}\n\n`;
-        text += `_منظومة السجانة الذكية_`;
+        text += `_منظومة السيطرة الذكية_`;
 
         const url = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
         window.open(url, '_blank');
@@ -2976,7 +2976,7 @@
     // ── Share Active Calculator Summary via WhatsApp ──
     window.shareActiveCalculatorWhatsApp = function() {
         const msg = [
-            '📐 *تقرير مركز الأدوات الهندسية والمالية والشرعية — السجانة ERP*',
+            '📐 *تقرير مركز الأدوات الهندسية والمالية والشرعية — السيطرة ERP*',
             '• حديد التسليح: ' + (document.getElementById('res_total_summary')?.textContent || '—'),
             '• الخرسانة والتشطيبات: ' + (document.getElementById('res_concrete_m3')?.textContent || '—') + ' | حديد: ' + (document.getElementById('res_rebar_tons')?.textContent || '—'),
             '• الطاقة الشمسية: ' + (document.getElementById('res_inverter_kw')?.textContent || '—') + ' | ' + (document.getElementById('res_panel_count')?.textContent || '—'),
@@ -3009,7 +3009,7 @@
                         <span style="font-size:24px;">🤖</span>
                         <div>
                             <h3 style="margin:0;font-size:17px;font-weight:900;color:#e9d5ff;">المستشار الهندسي والمالي والشرعي التنبؤي (AI Advisor 360°)</h3>
-                            <p style="margin:0;font-size:11px;color:#cbd5e1;">تحليل تنبؤي متكامل يربط الحاسبات الهندسية والزكاة والجدوى والمطابقة ببيانات السجانة الحية</p>
+                            <p style="margin:0;font-size:11px;color:#cbd5e1;">تحليل تنبؤي متكامل يربط الحاسبات الهندسية والزكاة والجدوى والمطابقة ببيانات السيطرة الحية</p>
                         </div>
                     </div>
                     <button onclick="document.getElementById('tools-ai-predictive-modal').remove()" style="background:rgba(244,63,94,0.2);color:#fda4af;border:1px solid rgba(244,63,94,0.4);border-radius:10px;padding:4px 12px;font-weight:900;cursor:pointer;">✕ إغلاق</button>

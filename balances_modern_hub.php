@@ -5,7 +5,7 @@ $page_title = 'مركز الأرصدة ومقاصة الحسابات';
 $header_theme_class = 'header-theme-reports';
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - مركز الأرصدة ومقاصة الحسابات
+// نظام السيطرة الذكي ERP 2026 - مركز الأرصدة ومقاصة الحسابات
 // ====================================================================
 $selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
 $rate = ($selected_currency === 'SDG') ? 600000 : 1000;
@@ -139,7 +139,7 @@ if (!function_exists('convertReportAmount')) {
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">
 
     <meta charset="UTF-8">
-    <title>مركز الأرصدة ومقاصة الحسابات | Al-Sajana ERP</title>
+    <title>مركز الأرصدة ومقاصة الحسابات | السيطرة ERP</title>
     
     <script src="js/vendor/chart.umd.min.js"></script>
     <style>

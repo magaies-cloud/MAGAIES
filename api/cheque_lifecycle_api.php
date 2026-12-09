@@ -486,7 +486,7 @@ if (!function_exists('processChequeLifecycleTransition')) {
                 }
 
                 // Prepare WhatsApp + Alert Log payload (fail-safe insert inside/after)
-                $waMsg = "🚨 *تنبيه ارتداد شيك — نظام السجانة ERP*\n"
+                $waMsg = "🚨 *تنبيه ارتداد شيك — نظام السيطرة ERP*\n"
                     . "رقم الشيك: {$resolvedCheckNo}\n"
                     . "الطرف: {$resolvedPartyName}\n"
                     . "البنك: {$resolvedBankName}\n"

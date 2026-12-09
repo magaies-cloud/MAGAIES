@@ -53,7 +53,7 @@ try {
     })();
     </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>التقرير اليومي الشامل | Al-Sajana ERP</title>
+    <title>التقرير اليومي الشامل | السيطرة ERP</title>
     <script>
     (function initDmrMaster13ToneEarly() {
         try {

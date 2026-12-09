@@ -3096,7 +3096,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                     </svg>
                 </span>
-                <span class="sidebar-logo-text">${_t('sidebar.brand', 'السيطرة (MAGAIEES)')}</span>
+                <span class="sidebar-logo-text">${_t('sidebar.brand', 'السيطرة (AL-SAYTARA)')}</span>
             </div>
             <nav class="sidebar-nav">${navHTML}</nav>
             <div class="sidebar-footer">
@@ -5480,7 +5480,7 @@ window.openReportPreview = function(title, targetSelector) {
 
     let footerHtml = `
         <div style="margin-top:40px; border-top:1px solid #94a3b8; padding-top:15px; display:flex; justify-content:space-between; font-size:0.75rem; color:#64748b; direction:rtl;">
-            <div>طُبع بواسطة نظام MAGAIES للمحاسبة والمستودعات · magaees.cloud</div>
+            <div>طُبع بواسطة نظام السيطرة للمحاسبة والمستودعات</div>
             <div>صفحة 1 من 1</div>
         </div>
     `;

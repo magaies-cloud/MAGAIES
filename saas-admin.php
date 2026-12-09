@@ -1,7 +1,7 @@
 <?php
 if (!headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache'); }
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
-$page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
+$page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -13,7 +13,7 @@ $page_title = 'SaaS Super Admin - السيطرة (MAGAIEES)';
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#050505">
-    <title>SaaS Super Admin - السيطرة (MAGAIEES)</title>
+    <title>SaaS Super Admin - السيطرة (AL-SAYTARA)</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

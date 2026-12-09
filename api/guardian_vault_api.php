@@ -324,7 +324,7 @@ if ($action === 'wa_inbound_cmd') {
     $cStmt = $pdo->prepare("SELECT COUNT(*) FROM guardian_owner_proposals WHERE tenant_id = ? AND status = 'pending'");
     $cStmt->execute([$tid]);
     $cnt = (int)$cStmt->fetchColumn();
-    echo json_encode(['success' => true, 'reply' => "🛡️ *حارس مقاييس الأمين*: النظام سليم ويعمل بكفاءة 100%.\n• الملاحظات والتطويرات بانتظار قرارك: ({$cnt}).\n• للاعتماد افتح المربع الأحمر أسفل أيقونة الجوال في الشريط الجانبي."], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => true, 'reply' => "🛡️ *حارس السيطرة الأمين*: النظام سليم ويعمل بكفاءة 100%.\n• الملاحظات والتطويرات بانتظار قرارك: ({$cnt}).\n• للاعتماد افتح المربع الأحمر أسفل أيقونة الجوال في الشريط الجانبي."], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -630,11 +630,11 @@ if ($action === 'send_whatsapp') {
     $pStmt->execute([$tid]);
     $pendingTitles = $pStmt->fetchAll(PDO::FETCH_COLUMN);
     $cnt = count($pendingTitles);
-    $msgLines = ["🛡️ *تقرير حارس مقاييس السري للمالك* ({$cnt} ملحوظة بانتظار قرارك):"];
+    $msgLines = ["🛡️ *تقرير حارس السيطرة السري للمالك* ({$cnt} ملحوظة بانتظار قرارك):"];
     foreach (array_slice($pendingTitles, 0, 15) as $t) {
         $msgLines[] = "• " . $t;
     }
-    $msgLines[] = "\n🔐 للاعتماد أو الرفض: اضغط على المربع الأحمر بجوار شعار *مقاييس* أعلى لوحة التحكم وأدخل كلمة المرور السرية.";
+    $msgLines[] = "\n🔐 للاعتماد أو الرفض: اضغط على المربع الأحمر بجوار شعار *السيطرة* أعلى لوحة التحكم وأدخل كلمة المرور السرية.";
     $fullText = implode("\n", $msgLines);
 
     $upPh = $pdo->prepare("INSERT INTO guardian_owner_vault (tenant_id, pass_hash, owner_whatsapp) VALUES (?, '', ?) ON DUPLICATE KEY UPDATE owner_whatsapp = VALUES(owner_whatsapp)");

@@ -3538,7 +3538,7 @@ window.SuiteSalesPOS = {
             (labor > 0 ? `🚚 *العتالة:* ${labor} ${currency}\n` : '');
         }
 
-        const text = `🧾 *فاتورة مبيعات - MAGAIES ERP* 🏢\n` +
+        const text = `🧾 *فاتورة مبيعات - السيطرة ERP* 🏢\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `🔢 *رقم الفاتورة:* ${invNo}\n` +
           `📅 *التاريخ:* ${invDate}\n` +
@@ -6269,7 +6269,7 @@ window.SuiteSalesPOS = {
 
         const qrImg = document.getElementById('suiteShareQrImg');
         if (qrImg) {
-          const qrData = `MAGAIES ERP INVOICE\nNo: #${invNo}\nDate: ${date}\nCustomer: ${cust}\nTotal: ${total} ${cur}`;
+          const qrData = `AL-SAYTARA ERP INVOICE\nNo: #${invNo}\nDate: ${date}\nCustomer: ${cust}\nTotal: ${total} ${cur}`;
           qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(qrData)}`;
         }
 
@@ -6301,7 +6301,7 @@ window.SuiteSalesPOS = {
         const price = document.getElementById('salesPriceInput')?.value || '0';
         const unit = document.getElementById('salesUnitSelect')?.value || 'طن عددي';
 
-        const text = `🧾 *فاتورة مبيعات إلكترونية موثقة - MAGAIES ERP* 🏢\n` +
+        const text = `🧾 *فاتورة مبيعات إلكترونية موثقة - السيطرة ERP* 🏢\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `🔢 *رقم الفاتورة:* #${invNo}\n` +
           `📅 *التاريخ:* ${invDate}\n` +
@@ -12764,7 +12764,7 @@ async function commitOpSales(andPay = false) {
 
       AudioEngine.play('success');
       triggerHapticPulse([60, 40, 60]);
-      const text = encodeURIComponent(`🔔 تجربة إشعار إدارة المخاطر من نظام ELSAJANA ERP:\nتم تأكيد تفعيل قناة الإشعارات المباشرة لواتساب الإدارة بنجاح.`);
+      const text = encodeURIComponent(`🔔 تجربة إشعار إدارة المخاطر من نظام السيطرة ERP:\nتم تأكيد تفعيل قناة الإشعارات المباشرة لواتساب الإدارة بنجاح.`);
       const url = `https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${text}`;
       window.open(url, '_blank');
       showFloatingToast(`📲 جاري تجربة إرسال إشعار فوري إلى واتساب المدير: ${phone}`);

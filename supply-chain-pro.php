@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/db_bridge.php';
-$pageTitle = 'مركز سلسلة الإمداد والمخازن العالمية | مقاييس ERP 2027';
+$pageTitle = 'مركز سلسلة الإمداد والمخازن العالمية | السيطرة ERP 2027';
 $activePage = 'supply-chain-pro.php';
 include __DIR__ . '/includes/header.php';
 ?>

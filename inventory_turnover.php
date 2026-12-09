@@ -5,7 +5,7 @@ $page_title = 'محلل ركود البضائع ومعدل الدوران';
 $header_theme_class = 'header-theme-reports';
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - محلل ركود البضائع ومعدلات الدوران
+// نظام السيطرة الذكي ERP 2026 - محلل ركود البضائع ومعدلات الدوران
 // ====================================================================
 // الاتصال بقاعدة البيانات
 require_once __DIR__ . '/db_bridge.php';
@@ -288,7 +288,7 @@ if (!function_exists('convertReportAmount')) {
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>محلل ركود البضائع ومعدل دوران المخزون | Al-Sajana ERP</title>
+    <title>محلل ركود البضائع ومعدل دوران المخزون | السيطرة ERP</title>
     
     <script src="js/vendor/chart.umd.min.js"></script>
     <style>

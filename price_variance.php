@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - احترافية التسعير وانحراف السعر V2
+// نظام السيطرة الذكي ERP 2026 - احترافية التسعير وانحراف السعر V2
 // تم التحديث لاستغلال العرض الكامل للشاشة باحترافية وتناسق تام
 // ====================================================================
 $page_title = 'احترافية التسعير وانحراف السعر';
@@ -63,7 +63,7 @@ if (!function_exists('convertReportAmount')) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>احترافية التسعير وانحراف السعر | Al-Sajana ERP</title>
+    <title>احترافية التسعير وانحراف السعر | السيطرة ERP</title>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
@@ -369,7 +369,7 @@ if (!function_exists('convertReportAmount')) {
         </div>
 
         <div class="text-center text-xs text-slate-500 font-bold mt-2 no-print">
-            آخر تحديث للحسابات: <?php echo date('Y-m-d H:i'); ?> · Al-Sajana Smart ERP 2026
+            آخر تحديث للحسابات: <?php echo date('Y-m-d H:i'); ?> · السيطرة الذكي ERP 2026
         </div>
 
     </div>

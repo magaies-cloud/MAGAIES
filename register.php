@@ -1,14 +1,14 @@
 <?php
 if (!headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache'); }
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
- $page_title = 'تسجيل شركة جديدة - السيطرة (MAGAIEES) SaaS'; ?>
+ $page_title = 'تسجيل شركة جديدة - السيطرة (AL-SAYTARA) SaaS'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل شركة جديدة - السيطرة (MAGAIEES) SaaS</title>
+    <title>تسجيل شركة جديدة - السيطرة (AL-SAYTARA) SaaS</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <script src="js/magaiees_back.js?v=2026_back_universal" defer></script>

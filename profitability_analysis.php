@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - محلل ربحية وهامش مساهمة الأصناف
+// نظام السيطرة الذكي ERP 2026 - محلل ربحية وهامش مساهمة الأصناف
 // ====================================================================
 $selected_currency = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
 $page_title = 'محلل ربحية وهامش مساهمة الأصناف 🎯';
@@ -310,7 +310,7 @@ foreach ($chart_products as $cp) {
 </script>
 <head>
     <meta charset="UTF-8">
-    <title>محلل الربحية وهامش المساهمة | Al-Sajana ERP</title>
+    <title>محلل الربحية وهامش المساهمة | السيطرة ERP</title>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

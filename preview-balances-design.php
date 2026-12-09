@@ -9,7 +9,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>معاينة وتصميم الأرصدة | Al-Sajana ERP</title>
+    <title>معاينة وتصميم الأرصدة | السيطرة ERP</title>
     <!-- Non-blocking font load for weak/offline internet + instant zero-animation popup render -->
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <style id="popup-zero-lag">*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important;}</style>

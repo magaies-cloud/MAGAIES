@@ -14,7 +14,7 @@ $report_data = getWarehouseCapacities($pdo);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ط§ظ„ط·ط§ظ‚ط© ط§ظ„ط§ط³طھظٹط¹ط§ط¨ظٹط© ظ„ظ„ط¹ظ†ط§ط¨ط± - MAGAIEES ERP</title>
+    <title>ط§ظ„ط·ط§ظ‚ط© ط§ظ„ط§ط³طھظٹط¹ط§ط¨ظٹط© ظ„ظ„ط¹ظ†ط§ط¨ط± - السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css?v=20260723_v14">
     <link rel="stylesheet" href="css/theme.css?v=20260723_v14">
     <link rel="stylesheet" href="css/components.css?v=20260723_v14">

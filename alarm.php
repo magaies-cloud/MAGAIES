@@ -2,7 +2,7 @@
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - مصفوفة الرقابة والتنبيهات العالمية Titanium V8
+// نظام السيطرة الذكي ERP 2026 - مصفوفة الرقابة والتنبيهات العالمية Titanium V8
 // أقوى منظومة رقابية استراتيجية متكاملة تضم 88 قاعدة تنبيه ورقابة جنائية ومنع تلاعب
 // ====================================================================
 $page_title = 'مصفوفة الرقابة وإدارة التنبيهات العالمية (88 قاعدة)';
@@ -2145,7 +2145,7 @@ foreach ($rules as $r) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مصفوفة الرقابة وإدارة التنبيهات العالمية Titanium (88 قاعدة) | Al-Sajana ERP</title>
+    <title>مصفوفة الرقابة وإدارة التنبيهات العالمية Titanium (88 قاعدة) | السيطرة ERP</title>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <link rel="stylesheet" href="css/design-system.css">
@@ -3166,7 +3166,7 @@ foreach ($rules as $r) {
 
 
         <div class="text-center text-xs text-slate-500 font-bold mt-2 no-print">
-            نظام Al-Sajana Smart ERP 2026 · مصفوفة الرقابة والتنبيهات الموحدة العالمية (Titanium Tier-1)
+            نظام السيطرة الذكي ERP 2026 · مصفوفة الرقابة والتنبيهات الموحدة العالمية (Titanium Tier-1)
         </div>
 
     </div>

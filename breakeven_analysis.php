@@ -5,7 +5,7 @@ $page_title = 'تحليل نقطة التعادل الفوري (Break-Even)';
 $header_theme_class = 'header-theme-reports';
 
 // ====================================================================
-// نظام Al-Sajana Smart ERP 2026 - تحليل نقطة التعادل الفوري (ديناميكي)
+// نظام السيطرة الذكي ERP 2026 - تحليل نقطة التعادل الفوري (ديناميكي)
 // ====================================================================
 // الاتصال بقاعدة البيانات
 require_once __DIR__ . '/db_bridge.php';
@@ -288,7 +288,7 @@ if (!function_exists('convertReportAmount')) {
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تحليل نقطة التعادل | Al-Sajana ERP</title>
+    <title>تحليل نقطة التعادل | السيطرة ERP</title>
     
     <script defer src="js/vendor/chart.umd.min.js"></script>
     <style>

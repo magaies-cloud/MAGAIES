@@ -403,7 +403,7 @@ window.InvoicePrinter = (function () {
 
     function buildPromissoryNoteHTML(data) {
         const cfg = getSettings();
-        const companyName = cfg.companyName || 'MAGAIES ERP';
+        const companyName = cfg.companyName || 'السيطرة ERP';
         const dateStr = data.date || new Date().toISOString().split('T')[0];
         const creditAmt = parseFloat(data.creditAmount || 0);
         const curStr = data.currency || 'SDG';

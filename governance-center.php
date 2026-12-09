@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/db_bridge.php';
-$pageTitle = 'مركز الحوكمة والرقابة المالية | مقاييس ERP 2027';
+$pageTitle = 'مركز الحوكمة والرقابة المالية | السيطرة ERP 2027';
 $activePage = 'governance-center.php';
 include __DIR__ . '/includes/header.php';
 ?>

@@ -87,7 +87,7 @@ if ($isDesktopOrLaptop && $savedPref !== 'mobile') {
     <link rel="shortcut icon" href="assets/favicon.ico?v=2026_m_v5">
     <meta name="theme-color" content="#0F172A">
 
-    <title>Magaiees ERP - السيطرة | جاري التحويل للواجهة المثالية...</title>
+    <title>السيطرة ERP (AL-SAYTARA) | جاري التحويل للواجهة المثالية...</title>
     
     <script>
     (function() {
@@ -187,7 +187,7 @@ if ($isDesktopOrLaptop && $savedPref !== 'mobile') {
     <div class="gateway-card">
         <div class="gateway-logo">⚡</div>
         <div class="spinner"></div>
-        <strong style="display:block; font-size:1rem; color:#fff; margin-bottom:6px;">السجانة ERP الذكي</strong>
+        <strong style="display:block; font-size:1rem; color:#fff; margin-bottom:6px;">السيطرة ERP الذكي</strong>
         <span style="font-size:0.8rem; color:rgba(255,255,255,0.7);">جاري فحص دقة الشاشة وتوجيهك فوراً...</span>
     </div>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>

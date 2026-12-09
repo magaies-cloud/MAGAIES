@@ -25,7 +25,7 @@ $header_theme_class = 'header-theme-reports';
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مركز تقرير الحسابات العامة V2 | Al-Sajana ERP</title>
+    <title>مركز تقرير الحسابات العامة V2 | السيطرة ERP</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">
     <link rel="stylesheet" href="css/components.css">
