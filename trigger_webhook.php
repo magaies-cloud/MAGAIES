@@ -1,7 +1,23 @@
 <?php
 header('Content-Type: text/plain; charset=UTF-8');
-set_time_limit(120);
+if (function_exists('set_time_limit')) @set_time_limit(120);
 chdir(__DIR__);
+
+// Cryptographic Live Deployment Password Gate (Salted SHA-256 — Zero Plaintext)
+$givenPass = (string)(getenv('MAGAIES_MAIN_PASS') ?: ($_POST['pass'] ?? $_GET['pass'] ?? ''));
+if (PHP_SAPI === 'cli' && !empty($argv)) {
+    foreach ($argv as $i => $arg) {
+        if (strpos($arg, '--pass=') === 0) $givenPass = substr($arg, 7);
+        elseif ($arg === '--pass' && isset($argv[$i + 1])) $givenPass = $argv[$i + 1];
+    }
+}
+$normPass = strtr(trim($givenPass), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+$expectedHash = '3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906';
+if ($normPass === '' || !hash_equals($expectedHash, hash('sha256', 'MAGAIES_MAIN_GUARD_2027::' . $normPass))) {
+    http_response_code(403);
+    fwrite(defined('STDERR') ? STDERR : fopen('php://output', 'w'), "⛔ [LOCKED] Live deployment (الرئيسي والحي) is strictly blocked! Secret password required.\n");
+    exit(1);
+}
 
 $tStart = microtime(true);
 
