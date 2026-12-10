@@ -40,9 +40,11 @@
             (document.head || document.documentElement).appendChild(st);
         }
         st.textContent = [
-            'html body .magaies-rtl-dmy-wrap{position:relative !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;direction:rtl !important;box-sizing:border-box !important;vertical-align:middle !important;overflow:hidden !important;cursor:text !important;}',
-            'html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input{position:absolute !important;inset:0 !important;width:100% !important;min-width:0 !important;max-width:none !important;height:100% !important;min-height:0 !important;max-height:none !important;margin:0 !important;padding:0 !important;color:transparent !important;-webkit-text-fill-color:transparent !important;caret-color:transparent !important;z-index:0 !important;pointer-events:none !important;transform:none !important;}',
-            'html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-datetime-edit,html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-datetime-edit-fields-wrapper,html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-calendar-picker-indicator,html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-inner-spin-button{opacity:0 !important;pointer-events:none !important;width:0 !important;margin:0 !important;padding:0 !important;display:none !important;}',
+            'html body .magaies-rtl-dmy-wrap{position:relative !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;direction:rtl !important;box-sizing:border-box !important;vertical-align:middle !important;overflow:hidden !important;cursor:text !important;border-radius:9px !important;}',
+            'html body .magaies-rtl-dmy-wrap[data-dmy-tone="dark"]{background:#0b1120 !important;border:1.5px solid rgba(56,189,248,0.42) !important;box-shadow:inset 0 1px 2px rgba(0,0,0,0.55) !important;}',
+            'html body .magaies-rtl-dmy-wrap[data-dmy-tone="light"],:root.light-theme body .magaies-rtl-dmy-wrap{background:#ffffff !important;border:2px solid var(--lt-border,#1e293b) !important;box-shadow:none !important;}',
+            'html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input,html body #invoice-info-box .magaies-rtl-dmy-wrap>input[type="date"]#hdr-date,:root.light-theme body #invoice-info-box .magaies-rtl-dmy-wrap>input[type="date"]#hdr-date{position:absolute !important;top:0 !important;left:0 !important;width:1px !important;min-width:0 !important;max-width:1px !important;height:1px !important;min-height:0 !important;max-height:1px !important;margin:0 !important;padding:0 !important;border:0 !important;outline:0 !important;opacity:0 !important;clip-path:inset(50%) !important;overflow:hidden !important;background:transparent !important;color:transparent !important;-webkit-text-fill-color:transparent !important;caret-color:transparent !important;z-index:-1 !important;pointer-events:none !important;transform:none !important;}',
+            'html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-datetime-edit,html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-datetime-edit-fields-wrapper,html body .magaies-rtl-dmy-wrap>input[type="date"].dmy-backing-input::-webkit-calendar-picker-indicator,html body #purchase-editor-view #purchase-top-container #invoice-info-box #hdr-date.dmy-backing-input::-webkit-calendar-picker-indicator,html body #invoice-editor-view #sales-top-container #invoice-info-box #hdr-date.dmy-backing-input::-webkit-calendar-picker-indicator{opacity:0 !important;pointer-events:none !important;width:0 !important;height:0 !important;margin:0 !important;padding:0 !important;display:none !important;}',
             'html body .magaies-rtl-dmy-fg{position:relative !important;z-index:3 !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;direction:rtl !important;gap:2px !important;width:100% !important;height:100% !important;padding:0 7px !important;box-sizing:border-box !important;font-family:"Outfit","Cairo","Tajawal",sans-serif !important;font-variant-numeric:tabular-nums !important;background:transparent !important;border:0 !important;box-shadow:none !important;}',
             'html body .magaies-rtl-dmy-fg span.dmy-seg,html body #invoice-info-box .magaies-rtl-dmy-fg span.dmy-seg,:root.light-theme body #invoice-info-box .magaies-rtl-dmy-fg span.dmy-seg{display:inline-flex !important;align-items:center !important;justify-content:center !important;border:0 !important;outline:none !important;background:transparent !important;box-shadow:none !important;padding:1px 2px !important;margin:0 !important;height:26px !important;min-height:26px !important;font-family:"Outfit","Cairo",sans-serif !important;font-size:15.5px !important;font-weight:900 !important;font-variant-numeric:tabular-nums !important;text-align:center !important;direction:ltr !important;line-height:1 !important;border-radius:4px !important;user-select:none !important;cursor:text !important;}',
             'html body .magaies-rtl-dmy-fg span.dmy-dd,html body .magaies-rtl-dmy-fg span.dmy-mm{min-width:23px !important;}',
@@ -115,6 +117,8 @@
         }
         wrap.setAttribute('data-dmy-tone', detectTone(inp));
         inp.classList.add('dmy-backing-input');
+        inp.style.removeProperty('color');
+        inp.style.removeProperty('-webkit-text-fill-color');
         inp.tabIndex = -1;
 
         const fg = document.createElement('span');
@@ -332,12 +336,28 @@
         });
     }
 
+    function syncDynamicSerialFontSize() {
+        const invEl = document.getElementById('inv-number');
+        if (!invEl) return;
+        const txt = (invEl.textContent || '').trim();
+        const len = txt.length || 7;
+        // Exact 15.5px matching Date font for P-12345 / S-12345 (up to 7 chars), dynamic shrink when digits increase
+        const px = len <= 7 ? 15.5 : Math.max(10.5, Number((110 / len).toFixed(1)));
+        invEl.style.setProperty('--inv-dyn-fs', px + 'px');
+        invEl.style.setProperty('font-size', px + 'px', 'important');
+        if (!invEl._dynSerialObs && typeof MutationObserver !== 'undefined') {
+            invEl._dynSerialObs = true;
+            new MutationObserver(syncDynamicSerialFontSize).observe(invEl, { childList: true, characterData: true, subtree: true });
+        }
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => scanAll(document));
+        document.addEventListener('DOMContentLoaded', () => { scanAll(document); syncDynamicSerialFontSize(); });
     } else {
         scanAll(document);
+        syncDynamicSerialFontSize();
     }
-    window.addEventListener('load', () => { scanAll(document); refreshAllTonesAndValues(); });
+    window.addEventListener('load', () => { scanAll(document); refreshAllTonesAndValues(); syncDynamicSerialFontSize(); });
 
     if (typeof MutationObserver !== 'undefined') {
         const startObs = () => {

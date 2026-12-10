@@ -1317,7 +1317,9 @@
             const invNoEl = document.getElementById('inv-number');
             if (invNoEl) {
                 const invTxt = (invNoEl.textContent || '').trim();
-                let invPx = invTxt.length > 11 ? 13.0 : (invTxt.length > 9 ? 14.2 : 16.0);
+                const len = invTxt.length || 7;
+                let invPx = len <= 7 ? 15.5 : Math.max(10.5, Number((110 / len).toFixed(1)));
+                invNoEl.style.setProperty('--inv-dyn-fs', invPx + 'px');
                 invNoEl.style.setProperty('font-size', invPx + 'px', 'important');
             }
 

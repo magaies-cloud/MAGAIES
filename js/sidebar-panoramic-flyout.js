@@ -522,7 +522,21 @@
             accentRgb: '236, 72, 153',
             items: [
                 {
-                    title: 'بورصة السيطرة (العامة والداخلية)',
+                    title: 'تشغيل / إظهار شريط بورصة السيطرة الحي',
+                    icon: '📈',
+                    color: '#10b981',
+                    rgb: '16, 185, 129',
+                    href: '#toggle-bourse',
+                    samePageAction: () => {
+                        if (typeof window.toggleMagaieesBourseGlobal === 'function') {
+                            window.toggleMagaieesBourseGlobal();
+                            return true;
+                        }
+                        return false;
+                    }
+                },
+                {
+                    title: 'بورصة السيطرة (العامة والداخلية — التحكم)',
                     icon: '🏛️',
                     color: '#38bdf8',
                     rgb: '56, 189, 248',

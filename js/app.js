@@ -8053,7 +8053,7 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
     pgs.src = 'js/print-governance.js?v=2027_pg1';
     pgs.defer = true;
     (document.head || document.documentElement).appendChild(pgs);
-    ['js/lazy-assets-2027.js?v=2027_lz1', 'js/delta-sync-client.js?v=2027_ds1', 'js/rtl-dmy-date-2027.js?v=2027_dmy3'].forEach((u) => {
+    ['js/lazy-assets-2027.js?v=2027_lz1', 'js/delta-sync-client.js?v=2027_ds1', 'js/rtl-dmy-date-2027.js?v=2027_dmy4'].forEach((u) => {
         const sc = document.createElement('script');
         sc.src = u;
         sc.defer = true;

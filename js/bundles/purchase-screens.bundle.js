@@ -1864,7 +1864,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const invEl = document.getElementById('inv-number');
             if (invEl) {
                 const invTxt = (invEl.textContent || '').trim();
-                let invPx = invTxt.length > 11 ? 13.0 : (invTxt.length > 9 ? 14.2 : 16.0);
+                const len = invTxt.length || 7;
+                let invPx = len <= 7 ? 15.5 : Math.max(10.5, Number((110 / len).toFixed(1)));
+                invEl.style.setProperty('--inv-dyn-fs', invPx + 'px');
                 invEl.style.setProperty('font-size', invPx + 'px', 'important');
             }
 

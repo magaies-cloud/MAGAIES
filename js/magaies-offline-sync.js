@@ -1538,7 +1538,7 @@
     if (!window.__MAGAIES_RTL_DMY_BOOT__ && typeof document !== 'undefined') {
         window.__MAGAIES_RTL_DMY_BOOT__ = true;
         const ds = document.createElement('script');
-        ds.src = (location.pathname.indexOf('/pwa_dist/') !== -1 ? '../js/rtl-dmy-date-2027.js?v=2027_dmy3' : 'js/rtl-dmy-date-2027.js?v=2027_dmy3');
+        ds.src = (location.pathname.indexOf('/pwa_dist/') !== -1 ? '../js/rtl-dmy-date-2027.js?v=2027_dmy4' : 'js/rtl-dmy-date-2027.js?v=2027_dmy4');
         ds.defer = true;
         (document.head || document.documentElement).appendChild(ds);
     }

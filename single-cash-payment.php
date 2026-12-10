@@ -717,8 +717,11 @@ $voucher_no = (string)($maxSeq + 1);
                                 </div>
                             </div>
 
-                            <!-- Next / Prev -->
-                            <div class="header-group group-nav">
+                            <!-- Next / Prev + Dedicated Screen AI Mic -->
+                            <div class="header-group group-nav" style="display:inline-flex;align-items:center;gap:6px;">
+                                <button type="button" id="scp-screen-ai-mic-btn" onclick="window.toggleDedicatedScreenAiVoicePilot && window.toggleDedicatedScreenAiVoicePilot(event)" title="🎙️ المايك الذكي المتخصص لشاشة الحركة المالية (Alt+M)" style="width:38px;height:38px;border-radius:10px;background:linear-gradient(145deg,#0f172a,#0284c7);border:1.8px solid #7dd3fc;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;box-shadow:0 3px 10px rgba(2,132,199,0.4);">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                                </button>
                                 <div class="crystal-pill nav-crystal hover-scale" id="voucher-nav-pill">
                                     <button class="crystal-btn-sm btn-blue-glass crystal-btn-icon-only prev-btn" onclick="loadPreviousVoucher()" title="السند السابق">
                                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -1713,6 +1716,7 @@ $voucher_no = (string)($maxSeq + 1);
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
     <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
+    <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 
     
 ">

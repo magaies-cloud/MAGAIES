@@ -387,6 +387,10 @@ try {
                 <!-- ROW 0: ONE SINGLE UNBROKEN LINE (الرقم مع السهمين + التاريخ + جنيه ⇄ + الرصيد + المديونية + الشيكات + الحد + المتاح) -->
                 <div id="purchase-row0-bar" style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; width: 100%; margin: 0;">
                     <div id="invoice-info-box" style="display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 3px 7px; border-radius: 10px;">
+                        <button type="button" id="pur-screen-ai-mic-btn" class="pur-ai-master-mic-btn pro-serial-btn-exempt" onclick="window.togglePurchaseScreenAiVoicePilot && window.togglePurchaseScreenAiVoicePilot(event)" title="🎙️ المايك الذكي المتخصص لشاشة المشتريات بالكامل (Alt+M) — المورد، المخزن، البيان، الأصناف، الوحدات، المصروفات، الدفع، والحفظ">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                        </button>
+                        <div style="width: 1px; height: 20px; background: rgba(255,255,255,0.22); flex-shrink: 0;"></div>
                         <div class="h-form-group group-invoice" style="display:flex; align-items:center; gap:2px; margin:0;">
                             <div class="pro-serial-container" style="display:inline-flex; align-items:center; gap:3px; width:max-content; padding:0 5px; overflow:hidden;">
                                 <button class="pro-serial-btn" type="button" onclick="loadPreviousInvoice()" title="الفاتورة السابقة" style="background: rgba(56,189,248,0.22); border: 1.5px solid #38bdf8; border-radius: 4px; color: #38bdf8; font-size: 0.56rem; font-weight: 900; cursor: pointer; width: 14px; height: 18px; display:inline-flex !important; align-items:center; justify-content:center; flex-shrink:0; padding:0;">❯</button>
@@ -1389,5 +1393,6 @@ try {
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
 <!-- PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW -->
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
+    <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 </body>
 </html>

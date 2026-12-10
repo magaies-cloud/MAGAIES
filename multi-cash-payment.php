@@ -722,6 +722,9 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
                     <div style="display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.35); border: 1.5px solid rgba(56,189,248,0.35); border-radius: 12px; height: 51px; padding: 0 16px; min-width: 225px; justify-content: space-between; flex-shrink: 0;">
                         <button type="button" onclick="navigateVoucher(-1)" style="background: transparent; border: none; color: #38bdf8; cursor: pointer; font-size: 1.15rem; padding: 0 6px; outline: none; transition: color 0.2s;" title="السند السابق">◀</button>
                         <div style="display: flex; align-items: center; gap: 6px;">
+                            <button type="button" id="mcp-screen-ai-mic-btn" onclick="window.toggleDedicatedScreenAiVoicePilot && window.toggleDedicatedScreenAiVoicePilot(event)" title="🎙️ المايك الذكي المتخصص لشاشة الحركة المالية المجمعة (Alt+M)" style="width:36px;height:36px;border-radius:9px;background:linear-gradient(145deg,#0f172a,#0284c7);border:1.8px solid #7dd3fc;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;margin-left:4px;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                            </button>
                             <span style="color: #cbd5e1; font-size: 1.05rem; font-weight: 800; white-space: nowrap;">📄 السند:</span>
                             <input type="text" id="voucher-no-display" readonly style="background: transparent !important; border: none !important; color: #ef4444; font-weight: 900; width: 124px; text-align: center; outline: none !important; font-size: 1.42rem; letter-spacing: 0.8px; box-shadow: none !important; padding: 0;" value="">
                         </div>
@@ -2547,6 +2550,7 @@ window.DB_UNIVERSAL_MAX_SEQ = <?php echo (int)$UNIVERSAL_MAX_SEQ; ?>;
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
     <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
+    <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
     <!-- الدستور الثاني (Constitution 2): هندسة المرشد الذكي، الصوت الرجالي، عدم تكرار الافتتاحية، والمحاكاة الحية للشاشات الوليدة -->
