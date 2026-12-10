@@ -3786,19 +3786,7 @@
             }
         } catch(e) { console.warn('Failed loading suppliers:', e); }
 
-        // Zero-demo policy: new/empty companies stay 100% clean with no fallback demo suppliers
-        if (false && !accounts.some(a => a.category === 'الموردين')) {
-            const defSupps = [
-                { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -15000000, currency: 'SDG', notes: 'المورد الرئيسي لقضبان التسليح' },
-                { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -8500000, currency: 'SDG', notes: 'توريد زوايا ومواسير وحديد مبوم' },
-                { id: 'SUP-003', code: 'SUP-003', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -22000000, currency: 'SDG', notes: 'توريد أسمنت بورتلاندي عادي ومقاوم' },
-                { id: 'SUP-004', code: 'SUP-004', name: 'مجمع جياد الصناعي', phone: '0901234567', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -45000000, currency: 'SDG', notes: 'توريد الصاج والألواح والمواسير' },
-                { id: 'SUP-005', code: 'SUP-005', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -12000000, currency: 'SDG', notes: 'حديد تسليح عالي المقاومة' },
-                { id: 'SUP-006', code: 'SUP-006', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -18000000, currency: 'SDG', notes: 'أسمنت صخر السودان' },
-                { id: 'SUP-007', code: 'SUP-007', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', category: 'الموردين', badgeColor: 'purple', iconClass: 'fa-solid fa-industry', balance: -6500000, currency: 'SDG', notes: 'مستلزمات البناء والتشييد' }
-            ];
-            accounts.push(...defSupps);
-        }
+        // Zero-Demo Constitution: strictly zero fallback suppliers/banks/customers/safes.
 
         // 2. Banks (البنوك)
         try {
@@ -3822,16 +3810,7 @@
             }
         } catch(e) { console.warn('Failed loading banks:', e); }
 
-        // Zero-demo policy: no fallback demo banks
-        if (false && !accounts.some(a => a.category === 'البنوك')) {
-            const defBanks = [
-                { id: 'bank-001', code: 'BNK-01', name: 'بنك الخرطوم (بنكك - Bankak)', phone: 'حساب: 1234567', category: 'البنوك', badgeColor: 'sky', iconClass: 'fa-solid fa-building-columns', balance: 34500000, currency: 'SDG', notes: 'حساب التحويلات والمقاصة الإلكترونية' },
-                { id: 'bank-002', code: 'BNK-02', name: 'بنك فيصل الإسلامي (فوري - Fawry)', phone: 'حساب: 2345678', category: 'البنوك', badgeColor: 'sky', iconClass: 'fa-solid fa-building-columns', balance: 18200000, currency: 'SDG', notes: 'حساب الموردين والمشتروات' },
-                { id: 'bank-003', code: 'BNK-03', name: 'بنك أمدرمان الوطني (أوكاش - O-Cash)', phone: 'حساب: 3456789', category: 'البنوك', badgeColor: 'sky', iconClass: 'fa-solid fa-building-columns', balance: 9800000, currency: 'SDG', notes: 'حساب الضمانات والاعتمادات' },
-                { id: 'bank-004', code: 'BNK-04', name: 'بنك النيل (سريع)', phone: 'حساب: 4567890', category: 'البنوك', badgeColor: 'sky', iconClass: 'fa-solid fa-building-columns', balance: 5200000, currency: 'SDG', notes: 'حساب العمليات التجارية' }
-            ];
-            accounts.push(...defBanks);
-        }
+        // Zero-Demo Constitution: strictly zero fallback banks.
 
         // 3. Customers (العملاء)
         try {
@@ -3855,20 +3834,7 @@
             }
         } catch(e) { console.warn('Failed loading customers:', e); }
 
-        // Zero-demo policy: no fallback demo customers
-        const defCusts = [];
-        if (false) { const _unusedDefCusts = [
-            { id: 'CUST-MAHDI-01', code: 'CUST-109', name: 'آية مهدي', phone: '0912345678', category: 'العملاء', badgeColor: 'emerald', iconClass: 'fa-solid fa-user-check', balance: 18500000, currency: 'SDG', notes: 'كشف حساب عميل معتمد - آية مهدي' },
-            { id: 'CUST-MAHDI-02', code: 'CUST-110', name: 'همس مهدي', phone: '0923456789', category: 'العملاء', badgeColor: 'emerald', iconClass: 'fa-solid fa-user', balance: 7400000, currency: 'SDG', notes: 'عميل تجاري' },
-            { id: 'CUST-MAHDI-03', code: 'CUST-111', name: 'مهدي مصر', phone: '0901234567', category: 'العملاء', badgeColor: 'emerald', iconClass: 'fa-solid fa-user', balance: -12500000, currency: 'SDG', notes: 'مشتريات وعمليات توريد' },
-            { id: 'CUST-MAHDI-04', code: 'CUST-112', name: 'محمد عمار', phone: '0123456789', category: 'العملاء', badgeColor: 'emerald', iconClass: 'fa-solid fa-user', balance: 3500000, currency: 'SDG', notes: 'عميل رئيسي' },
-            { id: 'CUST-MAHDI-05', code: 'CUST-113', name: 'حسن علي', phone: '0912001122', category: 'العملاء', badgeColor: 'emerald', iconClass: 'fa-solid fa-user', balance: -4200000, currency: 'SDG', notes: 'عميل معتمد' }
-        ]; }
-        defCusts.forEach(dc => {
-            if (!accounts.some(a => a.name === dc.name || a.id === dc.id)) {
-                accounts.push(dc);
-            }
-        });
+        // Zero-Demo Constitution: strictly zero fallback customers.
 
         // 4. Safes (الخزن والصناديق)
         try {
@@ -3892,15 +3858,7 @@
             }
         } catch(e) { console.warn('Failed loading safes:', e); }
 
-        // Zero-demo policy: no fallback demo safes
-        if (false && !accounts.some(a => a.category === 'الخزن')) {
-            const defSafes = [
-                { id: 'SAFE-001', code: 'SAFE-01', name: 'الخزينة النقدية الرئيسية (الإدارة العامة)', phone: '', category: 'الخزن', badgeColor: 'amber', iconClass: 'fa-solid fa-vault', balance: 14500000, currency: 'SDG', notes: 'الخزينة المركزية للسيولة النقدية' },
-                { id: 'SAFE-002', code: 'SAFE-02', name: 'صندوق العهد النقدية والمصروفات المستعجلة', phone: '', category: 'الخزن', badgeColor: 'amber', iconClass: 'fa-solid fa-cash-register', balance: 2800000, currency: 'SDG', notes: 'صندوق العهدة التشغيلية' },
-                { id: 'SAFE-003', code: 'SAFE-03', name: 'خزينة فرع المعرض والبيع المباشر', phone: '', category: 'الخزن', badgeColor: 'amber', iconClass: 'fa-solid fa-shop', balance: 6400000, currency: 'SDG', notes: 'خزينة مبيعات الصالة' }
-            ];
-            accounts.push(...defSafes);
-        }
+        // Zero-Demo Constitution: strictly zero fallback safes.
 
         // 5. Expenses & Operational Costs (المصروفات والنفقات التشغيلية)
         try {

@@ -61,10 +61,11 @@ if (!function_exists('loadEnv')) {
 }
 
 loadEnv(__DIR__ . '/../.env');
+require_once __DIR__ . '/crypto_tenant_isolation.php';
 
 if (!function_exists('magaiees_offline_token_hmac_secret')) {
     function magaiees_offline_token_hmac_secret() {
-        return getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
+        return mg_crypto_master_key();
     }
 }
 
@@ -229,6 +230,10 @@ if (!function_exists('resolveCurrentTenantId')) {
                     $stmt->execute([$token]);
                     $tokTenant = (int)$stmt->fetchColumn();
                     if ($tokTenant > 0) {
+                        $hdrTid = (int)($_SERVER['HTTP_X_TENANT_ID'] ?? 0);
+                        if ($hdrTid > 0 && $hdrTid !== $tokTenant) {
+                            error_log("[TENANT_ISOLATION_GUARD] Blocked mismatched X-Tenant-Id={$hdrTid} against verified token tenant={$tokTenant}");
+                        }
                         return $tokTenant;
                     }
                 } catch (\Throwable $e) {}

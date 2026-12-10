@@ -50,6 +50,8 @@ $commands = [
     'git update-index --no-skip-worktree whatsapp-service.mjs 2>/dev/null || true',
     'chmod 644 whatsapp-service.mjs 2>/dev/null || true',
     'git fetch origin main --depth=5 2>&1',
+    // Sovereign Constitution Server-Side Firewall: block deployment if origin/main contains DB dumps, backups, receipts, or secrets from ANY machine
+    'FORBIDDEN=$(git ls-tree -r --name-only origin/main | grep -E "(\.(sql|dump|bak|sqlite|sqlite3|db|csv|xlsx|zip|env)$|^backups/|^baileys_auth_|^uploads/receipts/|secrets\.local\.php$)" | grep -vE "^(database/schema\.sql|database/migrations/.*\.sql|backups/\.(gitignore|htaccess))$" || true); if [ -n "$FORBIDDEN" ]; then echo "CONSTITUTION_BLOCK:$FORBIDDEN"; exit 42; fi',
     'CHANGED_FILES=$(git diff --name-only HEAD origin/main 2>/dev/null; git diff --name-only HEAD~1 origin/main 2>/dev/null || echo "")',
     '(git update-index --refresh -q 2>/dev/null || true) && (git reset --hard origin/main 2>&1 || (git checkout -f origin/main 2>&1 && git reset --hard origin/main 2>&1))',
     '(if [ ! -f /var/www/magaiees_app/index.php ]; then mkdir -p /var/www/magaiees_app && cp -rf /var/www/magaees/magaiees_app/. /var/www/magaiees_app/ && chown -R www-data:www-data /var/www/magaiees_app 2>/dev/null || true; fi)',
@@ -69,6 +71,11 @@ if ($lockFp) {
 }
 
 @file_put_contents($logFile, "[$timestamp] Result: $result\n", FILE_APPEND);
+
+if (is_string($result) && strpos($result, 'CONSTITUTION_BLOCK:') !== false) {
+    http_response_code(403);
+    die(json_encode(['status' => 'blocked', 'error' => 'Source-Code-Only Constitution Violation', 'output' => $result, 'timestamp' => $timestamp]));
+}
 
 http_response_code(200);
 echo json_encode([

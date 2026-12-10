@@ -402,7 +402,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 } catch(e) {}
             }
             if (!Array.isArray(localSource) || localSource.length === 0) {
-                localSource = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(localSourceKey) || '[]');
+                localSource = JSON.parse(localStorage.getItem(tKey) || '[]');
             }
             if (!Array.isArray(localSource)) localSource = Object.values(localSource);
 
@@ -2564,20 +2564,8 @@ function buildAccountsArray() {
 
     for (const store of stores) {
         const tKey = getTenantKey(store.key);
-        let data = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(store.key) || '[]');
+        let data = JSON.parse(localStorage.getItem(tKey) || '[]');
         if (!Array.isArray(data)) data = Object.values(data);
-        if (store.key === 'erp_suppliers_v1' && (!data || data.length === 0) && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
-            data = [
-        { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', currentBalance: 0, creditLimit: 50000000 },
-        { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', currentBalance: 0, creditLimit: 30000000 },
-        { id: 'SUP-003', code: 'SUP-003', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', currentBalance: 0, creditLimit: 20000000 },
-        { id: 'SUP-004', code: 'SUP-004', name: 'مجمع جياد الصناعي', phone: '0901234567', currentBalance: 0, creditLimit: 100000000 },
-        { id: 'SUP-005', code: 'SUP-005', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', currentBalance: 0, creditLimit: 15000000 },
-        { id: 'SUP-006', code: 'SUP-006', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', currentBalance: 0, creditLimit: 25000000 },
-        { id: 'SUP-007', code: 'SUP-007', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', currentBalance: 0, creditLimit: 40000000 }
-    ];
-            try { localStorage.setItem(tKey, JSON.stringify(data)); localStorage.setItem(store.key, JSON.stringify(data)); } catch(e){}
-        }
         
         data.forEach(item => {
             if (item.deleted) return;
@@ -2821,7 +2809,7 @@ function buildCostCentersArray() {
     try {
         const tKey = getTenantKey('erp_cost_centers_v1');
         const jKey = getTenantKey('erp_jobs_v1');
-        localCC = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(jKey) || '[]');
+        localCC = JSON.parse(localStorage.getItem(tKey) || '[]');
     } catch(e) { localCC = []; }
     if (!Array.isArray(localCC)) localCC = Object.values(localCC);
 
@@ -9399,7 +9387,7 @@ window.saveQuickAddAccountModal = function() {
 
     const tKey = getTenantKey(storageKey);
     let list = [];
-    try { list = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(storageKey) || '[]'); } catch(e) { list = []; }
+    try { list = JSON.parse(localStorage.getItem(tKey) || '[]'); } catch(e) { list = []; }
     if (!Array.isArray(list)) list = [];
     list.push(newRecord);
     try {
@@ -9422,7 +9410,7 @@ window.saveQuickAddAccountModal = function() {
             body: JSON.stringify({ type: type === 'supplier' ? 'save_supplier' : 'save_customer', data: newRecord })
         }).then(r => r.json()).then(res => {
             if (res && res.success && res.data) {
-                const curList = JSON.parse(localStorage.getItem(tKey) || localStorage.getItem(storageKey) || '[]');
+                const curList = JSON.parse(localStorage.getItem(tKey) || '[]');
                 const idx = curList.findIndex(x => x && String(x.id) === String(rawId));
                 if (idx > -1) {
                     curList[idx] = Object.assign({}, curList[idx], res.data);

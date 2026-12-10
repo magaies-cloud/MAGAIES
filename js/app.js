@@ -184,6 +184,19 @@ JSON.parse = function(val) {
                 }
             }
             keysToDrop.forEach(k => { try { originalRemoveItem.call(localStorage, k); } catch(_) {} });
+            try { sessionStorage.removeItem('magaies_md_sync_ts'); } catch(_) {}
+            if (typeof localforage !== 'undefined' && typeof localforage.keys === 'function') {
+                localforage.keys().then(lfKeys => {
+                    (lfKeys || []).forEach(k => {
+                        if (!k || uiOnly.has(k)) return;
+                        const isForeignTenant = keepTid && /^tenant_\d+_/.test(k) && !k.startsWith('tenant_' + keepTid + '_');
+                        const isLegacyUnprefixed = k.startsWith('erp_') || k === 'companyName' || k === 'company_logo_base64';
+                        if (isForeignTenant || isLegacyUnprefixed) {
+                            localforage.removeItem(k).catch(() => {});
+                        }
+                    });
+                }).catch(() => {});
+            }
             if (keepTid) { try { originalSetItem.call(localStorage, 'magaies_last_active_tenant_id', keepTid); } catch(_) {} }
         } catch(e) {}
     };
@@ -1060,78 +1073,8 @@ JSON.parse = function(val) {
         }
         }
 
-        // ═════════════════════════════════════════════════════════════════════
-        //  ENSURE DEFAULT SUPPLIERS/SAFES/BANKS ARE SEEDED ONLY FOR TENANT 12
-        // ═════════════════════════════════════════════════════════════════════
-        if (getTenantPrefix() === 'tenant_12_') {
-            try {
-                const suppTenantKey = window.getTenantKey('erp_suppliers_v1');
-                let currentSuppsRaw = window.DB_STORE[suppTenantKey] || localGetItem(suppTenantKey);
-                let parsedSupps = [];
-                try { parsedSupps = JSON.parse(currentSuppsRaw || '[]'); } catch(e) { parsedSupps = []; }
-                if (!Array.isArray(parsedSupps)) parsedSupps = [];
-                parsedSupps = parsedSupps.filter(s => s && !s.deleted);
-
-                if (parsedSupps.length === 0 && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
-                    const defaultSuppliers = [
-                        { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', whatsapp: '0123456789', email: 'alasaad@steel.sd', address: 'المنطقة الصناعية - الخرطوم بحري', currency: 'SDG', currentBalance: 0, creditLimit: 50000000, securityLevel: 1, status: 'active', notes: 'المورد الرئيسي لقضبان التسليح' },
-                        { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', whatsapp: '0912345678', email: 'omega@steel.sd', address: 'سوبا الصناعية', currency: 'SDG', currentBalance: 0, creditLimit: 30000000, securityLevel: 1, status: 'active', notes: 'توريد زوايا ومواسير وحديد مبوم' },
-                        { id: 'SUP-003', code: 'SUP-003', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', whatsapp: '0112345678', email: 'atbara@cement.sd', address: 'عطبرة - ولاية نهر النيل', currency: 'SDG', currentBalance: 0, creditLimit: 20000000, securityLevel: 1, status: 'active', notes: 'توريد أسمنت بورتلاندي عادي ومقاوم' },
-                        { id: 'SUP-004', code: 'SUP-004', name: 'مجمع جياد الصناعي', phone: '0901234567', whatsapp: '0901234567', email: 'giad@giad.com', address: 'مدينة جياد الصناعية', currency: 'SDG', currentBalance: 0, creditLimit: 100000000, securityLevel: 1, status: 'active', notes: 'توريد الصاج والألواح والمواسير المجلفنة' },
-                        { id: 'SUP-005', code: 'SUP-005', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', whatsapp: '0123987654', email: 'alhuda@supply.sd', address: 'السجانة - السوق المركزي', currency: 'SDG', currentBalance: 0, creditLimit: 15000000, securityLevel: 1, status: 'active', notes: 'مستلزمات البناء والتشييد' },
-                        { id: 'SUP-006', code: 'SUP-006', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', whatsapp: '0912987654', email: 'berber@cement.sd', address: 'بربر - ولاية نهر النيل', currency: 'SDG', currentBalance: 0, creditLimit: 25000000, securityLevel: 1, status: 'active', notes: 'توريد أسمنت صخر السودان' },
-                        { id: 'SUP-007', code: 'SUP-007', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', whatsapp: '0123112233', email: 'alrajhi@steel.sd', address: 'المنطقة الحرة - قري', currency: 'SDG', currentBalance: 0, creditLimit: 40000000, securityLevel: 1, status: 'active', notes: 'حديد تسليح عالي المقاومة' }
-                    ];
-                    const suppStr = JSON.stringify(defaultSuppliers);
-                    window.DB_STORE[suppTenantKey] = suppStr;
-                    localSetItem(suppTenantKey, suppStr);
-                    if (typeof localforage !== 'undefined') {
-                        localforage.setItem(suppTenantKey, suppStr).catch(e => {});
-                    }
-                }
-            } catch(suppErr) {
-                console.warn('Auto-seed suppliers failed:', suppErr);
-            }
-
-            try {
-                const safesTenantKey = window.getTenantKey('erp_safes_v1');
-                let currentSafesRaw = window.DB_STORE[safesTenantKey] || localGetItem(safesTenantKey);
-                let parsedSafes = [];
-                try { parsedSafes = JSON.parse(currentSafesRaw || '[]'); } catch(e) { parsedSafes = []; }
-                if (!Array.isArray(parsedSafes)) parsedSafes = [];
-                parsedSafes = parsedSafes.filter(s => s && !s.deleted);
-
-                if (parsedSafes.length === 0) {
-                    const defaultSafes = [
-                        { id: 'safe-001', code: 'SAFE-01', name: 'الخزينة الرئيسية (نقدية المركز)', type: 'safe', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'safe-002', code: 'SAFE-02', name: 'خزينة مبيعات الصالة (كاش)', type: 'safe', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'safe-003', code: 'SAFE-03', name: 'صندوق العهد والمصروفات النثرية', type: 'safe', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' },
-                        { id: 'safe-004', code: 'SAFE-04', name: 'خزينة فرع بحري', type: 'safe', currency: 'SDG', openingBalance: 0, currentBalance: 0, status: 'active' }
-                    ];
-                    const safesStr = JSON.stringify(defaultSafes);
-                    window.DB_STORE[safesTenantKey] = safesStr;
-                    localSetItem(safesTenantKey, safesStr);
-                    if (typeof localforage !== 'undefined') {
-                        localforage.setItem(safesTenantKey, safesStr).catch(e => {});
-                    }
-                }
-            } catch(safesErr) {
-                console.warn('Auto-seed safes failed:', safesErr);
-            }
-
-            try {
-                const banksTenantKey = window.getTenantKey('erp_banks_v1');
-                let currentBanksRaw = window.DB_STORE[banksTenantKey] || localGetItem(banksTenantKey);
-                let parsedBanks = [];
-                try { parsedBanks = JSON.parse(currentBanksRaw || '[]'); } catch(e) { parsedBanks = []; }
-                if (!Array.isArray(parsedBanks)) parsedBanks = [];
-                parsedBanks = parsedBanks.filter(b => b && !b.deleted);
-
-                // Zero-Demo Policy: never auto-seed fake default banks (bank-001..bank-006); only real banks from banks.php/MySQL appear.
-            } catch(banksErr) {
-                console.warn('Auto-seed banks failed:', banksErr);
-            }
-        }
+        // Zero-Demo Constitution: NEVER auto-seed default suppliers, safes, customers, or banks for any tenant.
+        // All master records come strictly from MySQL per tenant_id.
 
         // ── Universal Master Entities Sync from MySQL (api/get_master_data.php) across ALL screens ──
         const _refreshMasterDataFromServer = async (force = false) => {

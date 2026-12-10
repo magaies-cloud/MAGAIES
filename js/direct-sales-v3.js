@@ -3279,7 +3279,7 @@ function getSalesRegisteredBanks() {
     if (Array.isArray(window._PRELOADED_BANKS) && window._PRELOADED_BANKS.length > 0) return window._PRELOADED_BANKS.filter(b => b && !b.deleted);
     try {
         const getTK = window.getTenantKey || ((k) => k);
-        const arr = JSON.parse(localStorage.getItem(getTK('erp_banks_v1')) || localStorage.getItem('erp_banks_v1') || '[]');
+        const arr = JSON.parse(localStorage.getItem(getTK('erp_banks_v1')) || '[]');
         return Array.isArray(arr) ? arr.filter(b => b && !b.deleted) : [];
     } catch(_) { return []; }
 }
@@ -3288,10 +3288,8 @@ function _salNormBank(s) {
 }
 function buildSalesMyBankOptionsHtml(existingData) {
     const userBanks = getSalesRegisteredBanks();
-    const catalog = getSalesSudanBanksCatalog();
     const seen = new Set();
     const list = [];
-    catalog.forEach(cb => { const k = _salNormBank(cb.name); if (!seen.has(k)) { seen.add(k); list.push(cb.name); } });
     userBanks.forEach(ub => { const k = _salNormBank(ub.name); if (k && !seen.has(k)) { seen.add(k); list.push(ub.name); } });
     let exName = existingData ? (existingData.bankName || '') : '';
     if (!exName && existingData && (existingData.bankAccountId || existingData.bankId)) {

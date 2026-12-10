@@ -98,6 +98,15 @@ _archived_unused_2027/check_db*.php
 
 # ── Environment, Credentials & Local Configs (Never Commit) ──
 .env.*
+api/config/secrets.local.php
+*.csv
+*.xlsx
+*.xls
+tenant_*.json
+erp_*.json
+backups/
+!backups/.gitignore
+!backups/.htaccess
 *.env
 env.php
 env.local.php

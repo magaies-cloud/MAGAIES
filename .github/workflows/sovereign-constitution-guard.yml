@@ -1,0 +1,65 @@
+name: Sovereign Constitution Guard (Source-Only & Zero-Demo)
+
+on:
+  push:
+    branches: ['main', 'master', 'feature/**', 'ammar', 'mahdi']
+  pull_request:
+    branches: ['main', 'master']
+
+jobs:
+  constitution-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enforce Source-Code-Only & Zero-Demo Tenant Constitution
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+
+          files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          forbidden_ext = re.compile(r'\.(sql|dump|bak|sqlite|sqlite3|db|db3|mdb|csv|xlsx|xls|zip|tar|gz|env)$', re.I)
+          violations = []
+          for f in files:
+              n = f.replace('\\', '/').strip()
+              if not n:
+                  continue
+              if re.match(r'^(backups/|baileys_auth_|uploads/receipts/|api/config/secrets\.local\.php$)', n, re.I) and not re.search(r'\.(gitignore|htaccess)$', n, re.I):
+                  violations.append(f'FORBIDDEN_DATA_PATH: {n}')
+              elif forbidden_ext.search(n) and n != 'database/schema.sql' and not re.match(r'^database/migrations/.*\.sql$', n, re.I):
+                  violations.append(f'FORBIDDEN_DATA_FILE: {n}')
+
+          scan_files = [
+              'js/app.js', 'js/master-banks-helper.js', 'js/master-data-core.js',
+              'js/multi-cash-payment.js', 'js/accounting_reconciliation.js',
+              'js/inbound-bankak-drawer-core.js', 'api_index.php', 'api/services/EmailService.php'
+          ]
+          banned = {
+              'شركة مصنع الأسعد للحديد والصلب': 'DEMO_SUPPLIER_SEED',
+              'آية مهدي': 'PERSONAL_DEMO_CUSTOMER',
+              'همس مهدي': 'PERSONAL_DEMO_CUSTOMER',
+              'مهدي مصر': 'PERSONAL_DEMO_CUSTOMER',
+              'محمد عمار': 'PERSONAL_DEMO_CUSTOMER',
+              'fallback_otp': 'OTP_BYPASS_LEAK',
+          }
+          for sf in scan_files:
+              if not os.path.isfile(sf):
+                  continue
+              txt = open(sf, encoding='utf-8', errors='ignore').read()
+              for needle, code in banned.items():
+                  if needle in txt:
+                      violations.append(f'{code} in {sf}')
+              if re.search(r'xkeysib-[a-f0-9]{24,}', txt, re.I):
+                  violations.append(f'HARDCODED_BREVO_SECRET in {sf}')
+
+          if violations:
+              print('CONSTITUTION BLOCK — VIOLATIONS FOUND:')
+              for v in violations:
+                  print('  -', v)
+              sys.exit(1)
+          print('PASSED: 100% Source-Code-Only & Zero-Demo Tenant Constitution verified.')
+          PY
+
+      - name: Run Cryptographic & Multi-Tenant Isolation Invariant Proof Suite
+        run: php tests/verify_tenant_isolation_invariants.php

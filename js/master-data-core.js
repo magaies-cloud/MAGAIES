@@ -3265,20 +3265,7 @@
                 const dualCusts = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []).filter(c => c && !c.deleted && c.isDualPartner && !suppliers.some(s => String(s.id) === String(c.id)));
                 dualCusts.forEach(c => suppliers.push(Object.assign({}, c, { _sourceType: 'customer', _crossLabel: 'عميل' })));
             } catch (_e) {}
-            const isTenant12Demo = (typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_');
-            if (suppliers.length === 0 && !query && isTenant12Demo) {
-                suppliers = [
-    { id: 'SUP-001', code: 'SUP-001', name: 'شركة مصنع الأسعد للحديد والصلب', phone: '0123456789', currentBalance: 0, creditLimit: 50000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-002', code: 'SUP-002', name: 'شركة أوميغا للصناعات والصلب', phone: '0912345678', currentBalance: 0, creditLimit: 30000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-003', code: 'SUP-003', name: 'شركة أسمنت عطبرة المحدودة', phone: '0112345678', currentBalance: 0, creditLimit: 20000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-004', code: 'SUP-004', name: 'مجمع جياد الصناعي', phone: '0901234567', currentBalance: 0, creditLimit: 100000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-005', code: 'SUP-005', name: 'مؤسسة الهدى للتجارة والتوريدات', phone: '0123987654', currentBalance: 0, creditLimit: 15000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-006', code: 'SUP-006', name: 'شركة أسمنت بربر المحدودة', phone: '0912987654', currentBalance: 0, creditLimit: 25000000, status: 'active', securityLevel: 1 },
-    { id: 'SUP-007', code: 'SUP-007', name: 'مصنع الراجحي للحديد والصلب', phone: '0123112233', currentBalance: 0, creditLimit: 40000000, status: 'active', securityLevel: 1 }
-];
-                try { localStorage.setItem('erp_suppliers_v1', JSON.stringify(suppliers)); } catch(e){}
-                suppliers = ensureSupplierReceiptCodes().filter(s => !s.deleted);
-            }
+            // Zero-Demo Constitution: never auto-seed hardcoded suppliers for any tenant.
 
             if (query) {
                 const norm = typeof window.normalizeArabicFuzzyText === 'function' ? window.normalizeArabicFuzzyText : (s => normalizeDigitsToAscii(s || '').trim().toLowerCase());

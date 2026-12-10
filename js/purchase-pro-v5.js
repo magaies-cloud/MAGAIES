@@ -5921,10 +5921,8 @@ function _normBankName(s) {
 }
 function buildSudanBankOptionsHtml(existingData) {
     const userBanks = getAvailableBanks();
-    const catalog = getSudanBanksCatalog();
     const seen = new Set();
     const list = [];
-    catalog.forEach(cb => { const k = _normBankName(cb.name); if (!seen.has(k)) { seen.add(k); list.push(cb.name); } });
     userBanks.forEach(ub => { const k = _normBankName(ub.name); if (k && !seen.has(k)) { seen.add(k); list.push(ub.name); } });
     let exName = existingData ? (existingData.bankName || '') : '';
     if (!exName && existingData && (existingData.bankAccountId || existingData.bankId)) {

@@ -2593,48 +2593,10 @@ window.InboundBankakManager = {
         }
     },
 
-    // ═══ محاكاة إشعار بنكك فوري للاختبار والتجربة الحية ═══
+    // Zero-Demo Constitution: simulation disabled to guarantee 100% pure live tenant data
     simulateIncomingReceipt: async function() {
-        const sampleNames = [
-            'مهدي مكي',
-            'همس مهدي شيريهان مكي',
-            'دكتور شول',
-            'مؤسسة التضامن الهندسية',
-            'شركة الرواد للاستيراد والتصدير'
-        ];
-        const randomName = sampleNames[Math.floor(Math.random() * sampleNames.length)];
-        const randomAmt = (Math.floor(Math.random() * 50) + 10) * 10000; // e.g. 100,000 to 600,000
-        const randomNo = String(Math.floor(Math.random() * 89999999) + 10000000); // 8-digit transfer no
-        const tId = this.getActiveTenantId();
-
-        try {
-            const res = await fetch('api/inbound_receipts.php?action=upload', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'upload',
-                    tenant_id: tId,
-                    customer_name: randomName,
-                    customer_phone: '09' + Math.floor(Math.random() * 89999999 + 10000000),
-                    amount: randomAmt,
-                    transfer_no: randomNo,
-                    bank_name: 'بنك الخرطوم (بنكك)',
-                    bank_code: '170',
-                    receipt_image: 'assets/sample_receipt_bok.png',
-                    notes: 'تحويل بنكك تم استلامه وفحصه وتنزيله في الحسابات فورياً'
-                })
-            });
-            const data = await res.json();
-            if (data.success) {
-                if (data.posting && data.posting.voucher_no) {
-                    this.syncPostedReceiptToLocalErp(data.receipt || data, data.posting);
-                }
-                // Instantly refresh & trigger live sound and toast
-                this.refreshReceipts();
-            }
-        } catch(err) {
-            console.error('Simulation error:', err);
-        }
+        if (window.showToast) window.showToast('🛡️ محاكاة الإشعارات التجريبية معطّلة دستورياً لضمان صفرية ونقاء بيانات المنشأة.', 'info');
+        return false;
     }
 };
 
