@@ -645,14 +645,18 @@
                     line-height: 1.4 !important;
                     font-weight: 900;
                 }
-                /* Authentic Color-Coded Tajweed Palette */
-                .kf-tj-g, .kf-tj-n { color: #059669 !important; } /* غنة وإدغام بغنة — أخضر */
-                .kf-tj-q { color: #0284c7 !important; }           /* قلقلة — أزرق */
-                .kf-tj-m, .kf-tj-o { color: #dc2626 !important; } /* مد لازم / واجب — أحمر */
-                .kf-tj-p { color: #d97706 !important; }           /* مد طبيعي / جائز — برتقالي ذهبي */
-                .kf-tj-i, .kf-tj-f, .kf-tj-c { color: #9333ea !important; } /* إخفاء وإقلاب — بنفسجي */
-                .kf-tj-h, .kf-tj-s, .kf-tj-l { color: #94a3b8 !important; } /* همزة وصل / لا ينطق — رمادي */
-                .kf-tj-u, .kf-tj-a { color: #1e3a8a !important; } /* تفخيم — كحلي */
+                /* Authentic Dar-Al-Maarifah Color-Coded Tajweed Palette (<tajweed class="..."> + fallback) */
+                tajweed.ghunnah, tajweed.idgham_ghunnah, tajweed.idgham_shafawi, .kf-tj-g, .kf-tj-n { color: #059669 !important; font-weight: 700; }
+                tajweed.idgham_wo_ghunnah, tajweed.idgham_mutajanisayn, tajweed.idgham_mutaqaribayn { color: #475569 !important; }
+                tajweed.qalaqah, .kf-tj-q { color: #0284c7 !important; font-weight: 700; }
+                tajweed.madda_necessary, .kf-tj-m { color: #991b1b !important; font-weight: 700; }
+                tajweed.madda_obligatory, .kf-tj-o { color: #dc2626 !important; font-weight: 700; }
+                tajweed.madda_permissible { color: #ea580c !important; }
+                tajweed.madda_normal, .kf-tj-p { color: #b45309 !important; }
+                tajweed.ikhafa, tajweed.ikhafa_shafawi, tajweed.iqlab, .kf-tj-i, .kf-tj-f, .kf-tj-c { color: #9333ea !important; font-weight: 700; }
+                tajweed.ham_wasl, tajweed.slnt, tajweed.laam_shamsiyah, .kf-tj-h, .kf-tj-s, .kf-tj-l { color: #94a3b8 !important; }
+                .kf-page-sheet tajweed { font-family: inherit !important; font-size: inherit !important; line-height: inherit !important; }
+                .kf-page-sheet span.end { display: none !important; }
             `;
             document.head.appendChild(st);
         }
@@ -664,10 +668,14 @@
         let imgZoomPct = Math.min(220, Math.max(55, parseInt(localStorage.getItem('magaiees_mushaf_img_zoom') || '100', 10) || 100));
         let styleMode = localStorage.getItem('magaiees_mushaf_style') || 'tajweed'; // 'tajweed' | 'uthmani_kfgqpc' | 'uthmani_amiri' | 'uthmani_naskh' | 'uthmani_modern' | 'image'
         if (!FONT_FAMILIES[styleMode] && styleMode !== 'image') styleMode = 'tajweed';
-        let reciterId = localStorage.getItem('magaiees_mushaf_reciter') || 'ar.husarymujawwad';
+        let reciterId = localStorage.getItem('magaiees_mushaf_reciter') || 'ar.mahermuaiqly';
         let autoContinueRecite = localStorage.getItem('magaiees_mushaf_autorecite') !== '0';
+        let ayahRepeatMode = parseInt(localStorage.getItem('magaiees_mushaf_repeat') || '1', 10) || 1; // 1 | 2 | 3 | 5 | 999 (infinite single ayah)
         let selectedAyahGlobal = null;
-        let selectedAyahLabel = 'اضغط على أي آية لتحديدها أو سماعها بالتجويد';
+        let selectedSurahNo = 1;
+        let selectedAyahInSurah = 1;
+        let selectedSurahTotalAyahs = 7;
+        let selectedAyahLabel = 'حدد أي آية ثم اضغط اقرأ للتلاوة المستمرة';
 
         let autoScrollOn = false;
         let scrollSpeedLvl = Math.min(15, Math.max(1, parseInt(localStorage.getItem('magaiees_mushaf_spd') || '4', 10) || 4));
@@ -688,12 +696,15 @@
         // RTL flex-direction: row -> First child is the RIGHT Control Sidebar, Second child is the Top-to-Bottom 100vh Mushaf Stream!
         ov.innerHTML = `
             <aside id="kf-right-control-panel" onclick="event.stopPropagation()" style="width:270px;min-width:255px;max-width:280px;height:100vh;overflow-y:auto;background:linear-gradient(180deg,#022c22 0%,#0b1222 45%,#020617 100%);border-left:2px solid #fbbf24;padding:12px 11px;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;color:#fff;box-shadow:-6px 0 24px rgba(0,0,0,0.75);z-index:2;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(251,191,36,0.35);padding-bottom:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid rgba(251,191,36,0.35);padding-bottom:8px;">
                     <div>
-                        <div style="font-size:14.5px;font-weight:900;color:#fde047;">📖 القرآن المجيد</div>
-                        <div style="font-size:10.5px;font-weight:800;color:#6ee7b7;">مصحف الملك فهد • تمرير متصل</div>
+                        <div style="font-size:14px;font-weight:900;color:#fde047;">📖 القرآن المجيد</div>
+                        <div style="font-size:10px;font-weight:800;color:#6ee7b7;">مصحف الملك فهد والمجوّد</div>
                     </div>
-                    <button type="button" id="kf-close-btn" title="إغلاق المصحف (Esc)" style="width:30px;height:30px;border-radius:8px;background:#7f1d1d;border:1px solid #f87171;color:#fff;font-weight:900;cursor:pointer;">✕</button>
+                    <div style="display:flex;gap:4px;">
+                        <button type="button" id="kf-back-step-btn" title="رجوع خطوة واحدة لداخل البرنامج دون الخروج" style="height:29px;padding:0 9px;border-radius:8px;background:linear-gradient(135deg,#0369a1,#1d4ed8);border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">↩️ رجوع</button>
+                        <button type="button" id="kf-home-dash-btn" title="الانتقال للشاشة الرئيسية للبرنامج" style="width:29px;height:29px;border-radius:8px;background:#065f46;border:1px solid #34d399;color:#fef08a;font-size:12px;cursor:pointer;">🏠</button>
+                    </div>
                 </div>
 
                 <div>
@@ -756,22 +767,38 @@
                 </div>
 
                 <div style="padding:8px;border-radius:10px;background:linear-gradient(145deg,rgba(30,27,75,0.9),rgba(15,23,42,0.95));border:1.4px solid #fbbf24;display:flex;flex-direction:column;gap:6px;">
-                    <div style="font-size:11px;font-weight:900;color:#fde047;">🔊 قراءة الآية المحددة بالتجويد:</div>
-                    <select id="kf-reciter-sel" style="width:100%;height:29px;border-radius:7px;background:#020617;border:1px solid #38bdf8;color:#fff;font-family:inherit;font-size:11px;font-weight:800;padding:0 4px;">
-                        <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>🎙️ الحصري (المصحف المجوّد)</option>
-                        <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>🎙️ عبد الباسط (المصحف المجوّد)</option>
-                        <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>🎙️ المنشاوي (المصحف المجوّد)</option>
+                    <div style="font-size:11px;font-weight:900;color:#fde047;">🔊 التلاوة المستمرة وتكرار الآيات:</div>
+                    <select id="kf-reciter-sel" style="width:100%;height:30px;border-radius:7px;background:#020617;border:1.3px solid #38bdf8;color:#fef08a;font-family:inherit;font-size:11px;font-weight:900;padding:0 4px;">
+                        <option value="ar.mahermuaiqly" ${reciterId === 'ar.mahermuaiqly' ? 'selected' : ''}>🕋 الشيخ ماهر المعيقلي</option>
+                        <option value="sd.alzain" ${reciterId === 'sd.alzain' ? 'selected' : ''}>🇸🇩 الشيخ الزين محمد أحمد</option>
+                        <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>🇸🇩 الشيخ نورين محمد صديق</option>
+                        <option value="sd.awadjabra" ${reciterId === 'sd.awadjabra' ? 'selected' : ''}>🇸🇩 الشيخ عوض محمد جبرة</option>
+                        <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>🇸🇩 الشيخ أحمد محمد طاهر</option>
+                        <option value="ar.abdulbasitmurattal" ${reciterId === 'ar.abdulbasitmurattal' ? 'selected' : ''}>🎙️ عبد الباسط عبد الصمد (مرتل)</option>
+                        <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>🎙️ عبد الباسط عبد الصمد (مجوّد)</option>
+                        <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>🎙️ محمود خليل الحصري (مجوّد)</option>
+                        <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>🎙️ محمد صديق المنشاوي (مجوّد)</option>
                         <option value="ar.husary" ${reciterId === 'ar.husary' ? 'selected' : ''}>🎙️ محمود خليل الحصري (مرتل)</option>
                         <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>🎙️ مشاري راشد العفاسي</option>
-                        <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🎙️ عبد الرحمن السديس</option>
+                        <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🕋 عبد الرحمن السديس</option>
                     </select>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
+                        <span style="font-size:10.5px;font-weight:900;color:#93c5fd;">🔁 تكرار الآية:</span>
+                        <select id="kf-repeat-sel" style="flex:1;height:27px;border-radius:6px;background:#020617;border:1px solid #fbbf24;color:#fff;font-family:inherit;font-size:10.5px;font-weight:800;padding:0 4px;">
+                            <option value="1" ${ayahRepeatMode === 1 ? 'selected' : ''}>بدون تكرار (قراءة مستمرة ∞)</option>
+                            <option value="2" ${ayahRepeatMode === 2 ? 'selected' : ''}>تكرار الآية مرتين ثم متابعة</option>
+                            <option value="3" ${ayahRepeatMode === 3 ? 'selected' : ''}>تكرار الآية 3 مرات ثم متابعة</option>
+                            <option value="5" ${ayahRepeatMode === 5 ? 'selected' : ''}>تكرار الآية 5 مرات ثم متابعة</option>
+                            <option value="999" ${ayahRepeatMode === 999 ? 'selected' : ''}>تكرار هذه الآية فقط بلا توقف ∞</option>
+                        </select>
+                    </div>
                     <div id="kf-sel-ayah-info" style="font-size:10.5px;font-weight:800;color:#a7f3d0;min-height:16px;">${selectedAyahLabel}</div>
                     <div style="display:flex;gap:5px;">
-                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:30px;border-radius:7px;background:linear-gradient(135deg,#059669,#047857);border:1.3px solid #fde047;color:#fff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">▶️ اقرأ الآية</button>
-                        <button type="button" id="kf-stop-ayah-btn" style="width:36px;height:30px;border-radius:7px;background:#7f1d1d;border:1px solid #f87171;color:#fff;font-weight:900;cursor:pointer;">⏹️</button>
+                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:31px;border-radius:7px;background:linear-gradient(135deg,#059669,#047857);border:1.3px solid #fde047;color:#fff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">▶️ اقرأ مستمر ∞</button>
+                        <button type="button" id="kf-stop-ayah-btn" style="width:36px;height:31px;border-radius:7px;background:#7f1d1d;border:1px solid #f87171;color:#fff;font-weight:900;cursor:pointer;">⏹️</button>
                     </div>
                     <label style="display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:#cbd5e1;cursor:pointer;">
-                        <input type="checkbox" id="kf-autorecite-chk" ${autoContinueRecite ? 'checked' : ''}> تلاوة متصلة للآيات التالية تلقائياً
+                        <input type="checkbox" id="kf-autorecite-chk" ${autoContinueRecite ? 'checked' : ''}> استمرار لا نهائي بعد الآية المحددة
                     </label>
                 </div>
             </aside>
@@ -826,48 +853,107 @@
             surahSel.value = String(ms[2]);
         }
 
+        const SURAH_STREAM_SERVERS = {
+            'sd.alzain':     'https://server9.mp3quran.net/alzain/',
+            'sd.noreen':     'https://server16.mp3quran.net/nourin_siddig/Rewayat-Aldori-A-n-Abi-Amr/',
+            'sd.awadjabra':  'https://archive.org/download/awad-muhammad-awad-jabra/',
+            'sd.ahmedtaher': 'https://archive.org/download/64---kb---alsodany--ahmad--mohammad---taher--mp3--full--mushaf--quran--106----/'
+        };
+        let curRepeatPlayed = 0;
+
         function selectAyahElement(spanEl, playNow) {
             if (!spanEl) return;
             streamEl.querySelectorAll('.kf-ayah-span.is-selected-ayah').forEach(el => el.classList.remove('is-selected-ayah'));
             spanEl.classList.add('is-selected-ayah');
             selectedAyahGlobal = parseInt(spanEl.getAttribute('data-ayah-global'), 10);
+            selectedSurahNo = parseInt(spanEl.getAttribute('data-surah-no') || '1', 10) || 1;
+            selectedAyahInSurah = parseInt(spanEl.getAttribute('data-ayah-in-surah') || '1', 10) || 1;
+            selectedSurahTotalAyahs = parseInt(spanEl.getAttribute('data-surah-total') || '7', 10) || 7;
             const sName = spanEl.getAttribute('data-surah-name') || '';
-            const inSurah = spanEl.getAttribute('data-ayah-in-surah') || '';
-            ayahInfoEl.textContent = `✓ محددة: ${sName} — الآية ﴿${toArabicIndic(inSurah)}﴾`;
-            if (playNow) playAyahByGlobalNumber(selectedAyahGlobal);
+            ayahInfoEl.textContent = `✓ محددة: ${sName} — الآية ﴿${toArabicIndic(selectedAyahInSurah)}﴾`;
+            if (playNow) { curRepeatPlayed = 0; playAyahByGlobalNumber(selectedAyahGlobal); }
         }
 
-        function playAyahByGlobalNumber(gNum) {
-            if (!gNum || gNum < 1 || gNum > 6236) return;
+        function playSurahContinuousStream(sNo, startAyahInSurah, totalAyahsInSurah) {
+            const base = SURAH_STREAM_SERVERS[reciterId];
+            if (!base) return;
+            const cleanSurah = ((sNo - 1) % 114) + 1;
+            const padS = String(cleanSurah).padStart(3, '0');
+            if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
+            const aud = new Audio(`${base}${padS}.mp3`);
+            activeAyahAudio = aud;
+            const sMeta = SURAH_PAGES.find(x => x[0] === cleanSurah) || SURAH_PAGES[0];
+            ayahInfoEl.textContent = `🔊 يتلو الآن مستمراً: سورة ${sMeta[1]}`;
+            if (startAyahInSurah > 1 && totalAyahsInSurah > 1) {
+                aud.addEventListener('loadedmetadata', () => {
+                    if (aud.duration && isFinite(aud.duration)) {
+                        aud.currentTime = Math.max(0, ((startAyahInSurah - 1) / totalAyahsInSurah) * aud.duration);
+                    }
+                }, { once: true });
+            }
+            aud.onended = () => {
+                if (!document.getElementById('king-fahd-mushaf-modal')) return;
+                if (ayahRepeatMode === 999) { playSurahContinuousStream(cleanSurah, 1, 1); return; }
+                if (autoContinueRecite) {
+                    const nextS = cleanSurah >= 114 ? 1 : (cleanSurah + 1);
+                    const nextMeta = SURAH_PAGES.find(x => x[0] === nextS);
+                    if (nextMeta) resetStreamAtPage(nextMeta[2]);
+                    playSurahContinuousStream(nextS, 1, 1);
+                }
+            };
+            aud.play().catch(() => {});
+        }
+
+        function playAyahByGlobalNumber(gNum, isRepeatPass) {
+            if (!gNum || gNum < 1) gNum = 1;
+            if (gNum > 6236) gNum = 1; // Endless wrap-around!
+            if (!isRepeatPass) curRepeatPlayed = 0;
             if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
             streamEl.querySelectorAll('.kf-ayah-span.is-playing-ayah').forEach(el => el.classList.remove('is-playing-ayah'));
             const targetSpan = streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${gNum}"]`);
             if (targetSpan) {
                 targetSpan.classList.add('is-playing-ayah');
                 selectAyahElement(targetSpan, false);
-                targetSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (!autoScrollOn) targetSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-            const bitrates = { 'ar.husarymujawwad': 128, 'ar.abdulsamad': 64, 'ar.minshawimujawwad': 64, 'ar.husary': 128, 'ar.alafasy': 128, 'ar.abdurrahmaansudais': 192 };
-            const br = bitrates[reciterId] || 128;
-            const aud = new Audio(`https://cdn.islamic.network/quran/audio/${br}/${reciterId}/${gNum}.mp3`);
+            if (SURAH_STREAM_SERVERS[reciterId]) {
+                playSurahContinuousStream(selectedSurahNo, selectedAyahInSurah, selectedSurahTotalAyahs);
+                return;
+            }
+            let audioUrl = '';
+            if (reciterId === 'ar.abdulbasitmurattal') {
+                const padS = String(selectedSurahNo || 1).padStart(3, '0');
+                const padA = String(selectedAyahInSurah || 1).padStart(3, '0');
+                audioUrl = `https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/${padS}${padA}.mp3`;
+            } else {
+                const bitrates = { 'ar.mahermuaiqly': 128, 'ar.husarymujawwad': 128, 'ar.abdulsamad': 64, 'ar.minshawimujawwad': 64, 'ar.husary': 128, 'ar.alafasy': 128, 'ar.abdurrahmaansudais': 192 };
+                const br = bitrates[reciterId] || 128;
+                audioUrl = `https://cdn.islamic.network/quran/audio/${br}/${reciterId}/${gNum}.mp3`;
+            }
+            const aud = new Audio(audioUrl);
             activeAyahAudio = aud;
             aud.onended = async () => {
+                if (!document.getElementById('king-fahd-mushaf-modal')) return;
+                curRepeatPlayed++;
+                if (ayahRepeatMode === 999 || curRepeatPlayed < ayahRepeatMode) {
+                    playAyahByGlobalNumber(gNum, true);
+                    return;
+                }
                 if (targetSpan) targetSpan.classList.remove('is-playing-ayah');
-                if (autoContinueRecite && gNum < 6236 && document.getElementById('king-fahd-mushaf-modal')) {
-                    if (!streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${gNum + 1}"]`) && highestLoadedPage < 604) {
+                if (autoContinueRecite) {
+                    const nextG = gNum >= 6236 ? 1 : (gNum + 1);
+                    if (nextG === 1) await resetStreamAtPage(1);
+                    else if (!streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${nextG}"]`) && highestLoadedPage < 604) {
                         await appendNextPage();
                     }
-                    playAyahByGlobalNumber(gNum + 1);
+                    playAyahByGlobalNumber(nextG, false);
                 }
             };
             aud.onerror = () => {
-                // Fallback to 64kbps if 128kbps unavailable for that reciter
-                if (br !== 64) {
-                    const aud2 = new Audio(`https://cdn.islamic.network/quran/audio/64/${reciterId}/${gNum}.mp3`);
-                    activeAyahAudio = aud2;
-                    aud2.onended = aud.onended;
-                    aud2.play().catch(() => {});
-                }
+                const aud2 = new Audio(`https://cdn.islamic.network/quran/audio/64/${reciterId}/${gNum}.mp3`);
+                activeAyahAudio = aud2;
+                aud2.onended = aud.onended;
+                aud2.play().catch(() => {});
             };
             aud.play().catch(() => {});
         }
@@ -875,13 +961,25 @@
         async function fetchPageAyahs(pNum, wantTajweed) {
             const cacheObj = wantTajweed ? tajweedPageCache : pageCache;
             if (cacheObj[pNum]) return cacheObj[pNum];
-            const edition = wantTajweed ? 'quran-tajweed' : 'quran-uthmani';
             try {
-                const r = await fetch(`https://api.alquran.cloud/v1/page/${pNum}/${edition}`);
-                const j = await r.json();
-                if (j && j.data && Array.isArray(j.data.ayahs)) {
-                    cacheObj[pNum] = j.data.ayahs;
-                    return j.data.ayahs;
+                const [rBase, rTj] = await Promise.all([
+                    fetch(`https://api.alquran.cloud/v1/page/${pNum}/quran-uthmani`).then(r => r.json()),
+                    wantTajweed ? fetch(`https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?page_number=${pNum}`).then(r => r.json()).catch(() => null) : Promise.resolve(null)
+                ]);
+                if (rBase && rBase.data && Array.isArray(rBase.data.ayahs)) {
+                    const baseAyahs = rBase.data.ayahs;
+                    if (wantTajweed && rTj && Array.isArray(rTj.verses)) {
+                        const tjMap = {};
+                        rTj.verses.forEach(v => { if (v && v.verse_key && v.text_uthmani_tajweed) tjMap[v.verse_key] = v.text_uthmani_tajweed; });
+                        const merged = baseAyahs.map(a => {
+                            const vk = `${a.surah?.number}:${a.numberInSurah}`;
+                            return Object.assign({}, a, { tjHtml: tjMap[vk] || null });
+                        });
+                        cacheObj[pNum] = merged;
+                        return merged;
+                    }
+                    cacheObj[pNum] = baseAyahs;
+                    return baseAyahs;
                 }
             } catch (_) {}
             return null;
@@ -938,12 +1036,18 @@
                         }
                     }
                 }
-                let rawTxt = a.text || '';
-                if (a.numberInSurah === 1 && sNo !== 1 && sNo !== 9) {
-                    rawTxt = rawTxt.replace(/^بِسْمِ\s*\[[^\]]+\]?\s*ٱللَّهِ[\s\S]{0,65}?ٱلرَّحِيمِ\s*/, '').replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '');
+                let renderedTxt = '';
+                if (wantTj && a.tjHtml) {
+                    renderedTxt = a.tjHtml.replace(/<span class=["']?end["']?>[\s\S]*?<\/span>/gi, '');
+                } else {
+                    let rawTxt = a.text || '';
+                    if (a.numberInSurah === 1 && sNo !== 1 && sNo !== 9) {
+                        rawTxt = rawTxt.replace(/^بِسْمِ\s*\[[^\]]+\]?\s*ٱللَّهِ[\s\S]{0,65}?ٱلرَّحِيمِ\s*/, '').replace(/^بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\s*/, '');
+                    }
+                    renderedTxt = wantTj ? parseTajweedMarkup(rawTxt) : rawTxt;
                 }
-                const renderedTxt = wantTj ? parseTajweedMarkup(rawTxt) : rawTxt;
-                html += `<span class="kf-ayah-span" data-ayah-global="${a.number}" data-surah-name="${a.surah?.name || ''}" data-ayah-in-surah="${a.numberInSurah}" title="اضغط لتحديد الآية، أو انقر مرتين / اضغط Enter لقراءتها بالتجويد">${renderedTxt}<span class="kf-ayah-end">﴿${toArabicIndic(a.numberInSurah)}﴾</span></span> `;
+                const totInS = a.surah?.numberOfAyahs || 7;
+                html += `<span class="kf-ayah-span" data-ayah-global="${a.number}" data-surah-no="${sNo || 1}" data-surah-total="${totInS}" data-surah-name="${a.surah?.name || ''}" data-ayah-in-surah="${a.numberInSurah}" title="اضغط لتحديد الآية، أو انقر مرتين / اضغط Enter لقراءتها مستمرة">${renderedTxt}<span class="kf-ayah-end">﴿${toArabicIndic(a.numberInSurah)}﴾</span></span> `;
             });
 
             sheet.innerHTML = html;
@@ -1048,25 +1152,54 @@
             scrollRafId = requestAnimationFrame(stepAutoScroll);
         }
 
-        const closeMushaf = () => {
+        // Trap Browser Back Button (popstate) so pressing Back closes Mushaf 1 step back INSIDE the ERP screen instead of leaving the program!
+        let pushedHistoryState = false;
+        try {
+            history.pushState({ kfMushafModalOpen: 1 }, '');
+            pushedHistoryState = true;
+        } catch (_) {}
+
+        const closeMushaf = (fromPopState) => {
             stopAutoScroll();
             if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
-            ov.remove();
+            window.removeEventListener('popstate', onPopState);
             document.removeEventListener('keydown', onKey);
+            if (ov.parentNode) ov.remove();
+            if (pushedHistoryState && !fromPopState) {
+                pushedHistoryState = false;
+                try { history.back(); } catch (_) {}
+            }
         };
+        const onPopState = () => {
+            pushedHistoryState = false;
+            closeMushaf(true);
+        };
+        window.addEventListener('popstate', onPopState);
+
         const onKey = (e) => {
             if (!document.getElementById('king-fahd-mushaf-modal')) { document.removeEventListener('keydown', onKey); return; }
             if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-            if (e.key === 'Enter' && selectedAyahGlobal) { e.preventDefault(); playAyahByGlobalNumber(selectedAyahGlobal); }
+            if (e.key === 'Enter' && selectedAyahGlobal) { e.preventDefault(); playAyahByGlobalNumber(selectedAyahGlobal, false); }
             else if (e.key === ' ') { e.preventDefault(); ov.querySelector('#kf-auto-scroll-btn').click(); }
             else if (e.key === '+' || e.key === '=') { e.preventDefault(); ov.querySelector('#kf-fs-plus').click(); }
             else if (e.key === '-') { e.preventDefault(); ov.querySelector('#kf-fs-minus').click(); }
-            else if (e.key === 'Escape') closeMushaf();
+            else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); closeMushaf(false); }
         };
         document.addEventListener('keydown', onKey);
 
-        ov.onclick = closeMushaf;
-        ov.querySelector('#kf-close-btn').onclick = closeMushaf;
+        ov.onclick = () => closeMushaf(false);
+        ov.querySelector('#kf-back-step-btn').onclick = () => closeMushaf(false);
+        ov.querySelector('#kf-home-dash-btn').onclick = () => {
+            pushedHistoryState = false;
+            closeMushaf(true);
+            if (location.pathname.indexOf('magaiees_unified_dashboard.php') === -1) {
+                window.location.href = 'magaiees_unified_dashboard.php';
+            }
+        };
+        ov.querySelector('#kf-repeat-sel').onchange = function () {
+            ayahRepeatMode = parseInt(this.value, 10) || 1;
+            localStorage.setItem('magaiees_mushaf_repeat', String(ayahRepeatMode));
+        };
         styleSel.onchange = function () {
             styleMode = this.value;
             localStorage.setItem('magaiees_mushaf_style', styleMode);
