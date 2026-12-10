@@ -1313,12 +1313,12 @@
     // ═══════════════════════════════════════════════════════════════════════════
     window.autoFitHeaderFields = function() {
         try {
-            // 1. Invoice Number (#inv-number) — Exact Unified Font Matching Date (#hdr-date)
+            // 1. Invoice Number (#inv-number) — Crisp 16px for 5-digit serials (+ prefix), gentle shrink only for legacy long IDs
             const invNoEl = document.getElementById('inv-number');
-            const dtEl = document.getElementById('hdr-date');
             if (invNoEl) {
-                const dtSize = dtEl ? (window.getComputedStyle(dtEl).fontSize || '15.5px') : '15.5px';
-                invNoEl.style.setProperty('font-size', dtSize, 'important');
+                const invTxt = (invNoEl.textContent || '').trim();
+                let invPx = invTxt.length > 11 ? 13.0 : (invTxt.length > 9 ? 14.2 : 16.0);
+                invNoEl.style.setProperty('font-size', invPx + 'px', 'important');
             }
 
             // 2. Customer Search Input (#hdr-customer-search) — Scales with name length & box width
@@ -1384,24 +1384,20 @@
                 const pills = Array.from(finStrip.querySelectorAll('.fin-metric-pill'));
                 const stripW = finStrip.clientWidth || 580;
                 const curBtn = document.getElementById('fin-strip-currency-btn');
-                const curBtnW = curBtn ? (curBtn.offsetWidth || 72) : 72;
-                const totalAvail = Math.max(260, stripW - curBtnW - 28);
-                const totalChars = pills.reduce((acc, p) => acc + ((p.textContent || '').replace(/\s+/g, '').length || 6), 0);
+                const curBtnW = (curBtn && curBtn.offsetParent) ? (curBtn.offsetWidth || 68) : 0;
+                const totalAvail = Math.max(260, stripW - curBtnW - 30);
+                const equalAllocW = Math.max(54, Math.floor(totalAvail / Math.max(1, pills.length)));
                 pills.forEach(pill => {
                     const lbl = pill.querySelector('.fin-lbl');
                     const val = pill.querySelector('.fin-val');
                     const lblTxt = lbl ? (lbl.textContent || '').trim() : '';
                     const valTxt = val ? (val.textContent || '').trim() : '';
-                    const charShare = Math.max(0.14, ((lblTxt.length + valTxt.length) || 6) / Math.max(1, totalChars));
-                    const allocW = Math.max(52, Math.floor(totalAvail * charShare));
-                    let lblPx = valTxt.length > 9 ? 9.5 : 10.5;
-                    let valPx = pill.id === 'fin-wrap-remaining' ? 15.5 : 14.0;
-                    if (valTxt.length > 8) valPx = Math.min(valPx, 12.5);
-                    if (valTxt.length > 11) valPx = Math.min(valPx, 11.0);
-                    const maxTxtW = Math.max(42, (pill.clientWidth || allocW) - 10);
-                    while (valPx > 8.5 && (measureSalesTextWidthPx(lblTxt, `900 ${lblPx}px 'Cairo', sans-serif`) + measureSalesTextWidthPx(valTxt, `900 ${valPx}px 'Outfit', sans-serif`) + 5) > maxTxtW) {
+                    let lblPx = 10.5;
+                    let valPx = pill.id === 'fin-wrap-remaining' ? 16.0 : 15.0;
+                    const maxTxtW = Math.max(44, (pill.clientWidth || equalAllocW) - 10);
+                    while (valPx > 9.0 && Math.max(measureSalesTextWidthPx(lblTxt, `900 ${lblPx}px 'Cairo', sans-serif`), measureSalesTextWidthPx(valTxt, `900 ${valPx}px 'Outfit', sans-serif`)) > maxTxtW) {
                         valPx -= 0.5;
-                        if (lblPx > 8.5) lblPx -= 0.25;
+                        if (lblPx > 8.5) lblPx -= 0.2;
                     }
                     if (lbl) lbl.style.setProperty('font-size', lblPx + 'px', 'important');
                     if (val) val.style.setProperty('font-size', valPx + 'px', 'important');

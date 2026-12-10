@@ -369,12 +369,12 @@
 
     window.autoFitHeaderFields = function() {
         try {
-            // 1. Invoice Number (#inv-number) — Exact Unified Font Matching Date (#hdr-date)
+            // 1. Invoice Number (#inv-number) — Crisp 16px for 5-digit serials (+ prefix), gentle shrink only for legacy long IDs
             const invEl = document.getElementById('inv-number');
-            const dtEl = document.getElementById('hdr-date');
             if (invEl) {
-                const dtSize = dtEl ? (window.getComputedStyle(dtEl).fontSize || '15.5px') : '15.5px';
-                invEl.style.setProperty('font-size', dtSize, 'important');
+                const invTxt = (invEl.textContent || '').trim();
+                let invPx = invTxt.length > 11 ? 13.0 : (invTxt.length > 9 ? 14.2 : 16.0);
+                invEl.style.setProperty('font-size', invPx + 'px', 'important');
             }
 
             // 2. Supplier Input (#hdr-customer-search) - Auto-fit based on supplier name length & box width
@@ -423,23 +423,28 @@
             // 4b. Auto-fit Financial Strip (#customer-financial-card .fin-strip-inner) so all metrics (الرصيد، المديونية، شيكات، الحد، المتاح) are 100% visible
             const finInner = document.querySelector('#customer-financial-card .fin-strip-inner');
             if (finInner && finInner.clientWidth > 100) {
-                const lbls = finInner.querySelectorAll('.fin-lbl');
-                const vals = finInner.querySelectorAll('.fin-val');
-                let valPx = 13.5;
-                let lblPx = 11.8;
-                let gapPx = 6;
-                finInner.style.setProperty('gap', gapPx + 'px', 'important');
-                finInner.style.setProperty('padding', '0 8px', 'important');
-                lbls.forEach(el => el.style.setProperty('font-size', lblPx + 'px', 'important'));
-                vals.forEach(el => el.style.setProperty('font-size', valPx + 'px', 'important'));
-                while (finInner.scrollWidth > finInner.clientWidth && valPx > 9.5) {
-                    valPx -= 0.5;
-                    lblPx = Math.max(9.0, lblPx - 0.4);
-                    gapPx = Math.max(3, gapPx - 0.5);
-                    finInner.style.setProperty('gap', gapPx + 'px', 'important');
-                    lbls.forEach(el => el.style.setProperty('font-size', lblPx + 'px', 'important'));
-                    vals.forEach(el => el.style.setProperty('font-size', valPx + 'px', 'important'));
-                }
+                const pills = Array.from(finInner.querySelectorAll('.fin-metric-pill'));
+                const curBtn = document.getElementById('fin-strip-currency-btn');
+                const curBtnW = (curBtn && curBtn.offsetParent) ? (curBtn.offsetWidth || 68) : 0;
+                const totalAvail = Math.max(260, finInner.clientWidth - curBtnW - 30);
+                const equalAllocW = Math.max(54, Math.floor(totalAvail / Math.max(1, pills.length)));
+                finInner.style.setProperty('gap', '5px', 'important');
+                finInner.style.setProperty('padding', '2px 5px', 'important');
+                pills.forEach(pill => {
+                    const lbl = pill.querySelector('.fin-lbl');
+                    const val = pill.querySelector('.fin-val');
+                    const lblTxt = lbl ? (lbl.textContent || '').trim() : '';
+                    const valTxt = val ? (val.textContent || '').trim() : '';
+                    let lblPx = 10.5;
+                    let valPx = pill.id === 'fin-wrap-remaining' ? 16.0 : 15.0;
+                    const maxTxtW = Math.max(44, (pill.clientWidth || equalAllocW) - 10);
+                    while (valPx > 9.0 && Math.max(measureTextWidthPx(lblTxt, `900 ${lblPx}px 'Cairo', sans-serif`), measureTextWidthPx(valTxt, `900 ${valPx}px 'Outfit', sans-serif`)) > maxTxtW) {
+                        valPx -= 0.5;
+                        if (lblPx > 8.5) lblPx -= 0.2;
+                    }
+                    if (lbl) lbl.style.setProperty('font-size', lblPx + 'px', 'important');
+                    if (val) val.style.setProperty('font-size', valPx + 'px', 'important');
+                });
             }
 
             // 5. Auto-Fit Bottom Action Buttons (Scales text up & down automatically with button width/height)

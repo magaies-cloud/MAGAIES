@@ -1385,7 +1385,7 @@ try {
     <script>window.DB_NEXT_FIN_VOUCHER_NO = <?= json_encode($purNextFinNo) ?>;</script>
     <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
     <?php include 'includes/financial-ocr-modal.php'; ?>
-    <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
+    <script defer src="js/magaies-offline-sync.js?v=<?= @filemtime(__DIR__ . '/js/magaies-offline-sync.js') ?: '2027' ?>"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
 <!-- PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW -->
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>

@@ -1302,7 +1302,7 @@
                             letter-spacing: 0px !important;
                             font-variant-numeric: tabular-nums !important;
                         }
-                        #inv-number {
+                        #inv-number:not(.pro-serial-number) {
                             min-width: 110px !important;
                             padding-left: 4px !important;
                             padding-right: 4px !important;
@@ -1336,7 +1336,7 @@
                 }
 
                 const invInput = document.getElementById('inv-number');
-                if (invInput && invInput.parentElement) {
+                if (invInput && !invInput.closest('#sales-top-container, #purchase-top-container') && invInput.parentElement) {
                     const parent = invInput.parentElement;
                     if (parent.dataset.fitExpanded !== '1') {
                         if (parent.style && parent.style.flex && parent.style.flex.includes('85px')) {
@@ -1373,6 +1373,7 @@
                 const elements = document.querySelectorAll(selectors);
                 elements.forEach(el => {
                     if (!el) return;
+                    if (el.id === 'inv-number' && el.closest('#sales-top-container, #purchase-top-container')) return;
                     if (el.id === 'currentVoucherDisplay' && typeof window.fitVoucherDisplaySize === 'function') {
                         window.fitVoucherDisplaySize();
                         return;
