@@ -647,7 +647,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 <span class="reset-modal-icon">📩</span>
                 <h3>تأكيد رمز التحقق (OTP)</h3>
                 <p id="reset-otp-desc">أرسلنا رمزاً مكوناً من 6 أرقام لحسابك</p>
-                <div class="otp-timer-badge" id="reset-otp-timer">⏳ تنتهي صلاحية الرمز خلال: 10:00</div>
+                <div class="otp-timer-badge" id="reset-otp-timer">⏳ تنتهي صلاحية الرمز خلال: 15:00</div>
             </div>
 
             <div class="otp-digits-container" style="display:flex; justify-content:center; gap:8px; margin: 20px 0; direction: ltr;">
@@ -1008,7 +1008,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 try {
                     const localUrl = getResetApiUrl() + 'api_index.php?r=public&a=request-reset-otp';
                     const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 6000);
+                    const timeoutId = setTimeout(() => controller.abort(), 25000);
                     const res = await fetch(localUrl, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -1028,7 +1028,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     try {
                         const cloudUrl = 'https://c.elsajana.com/api_index.php?r=public&a=request-reset-otp';
                         const cloudController = new AbortController();
-                        const cloudTimeout = setTimeout(() => cloudController.abort(), 8000);
+                        const cloudTimeout = setTimeout(() => cloudController.abort(), 25000);
                         const cloudRes = await fetch(cloudUrl, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -1050,8 +1050,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
 
                 if (success && data) {
                     currentResetTarget = data.target || '';
-                    document.getElementById('reset-otp-desc').innerText = `أرسلنا رمزاً مكوناً من 6 أرقام إلى (${currentResetTarget})`;
+                    const descEl = document.getElementById('reset-otp-desc');
+                    if (descEl) {
+                        descEl.innerText = data.auto_failover && data.message
+                            ? `${data.message} (${currentResetTarget})`
+                            : `أرسلنا رمزاً مكوناً من 6 أرقام إلى (${currentResetTarget})`;
+                    }
                     openResetModal('otp');
+                    startResetOtpTimer(900);
                 } else {
                     alert((data && data.error) || 'حدث خطأ أثناء إرسال الرمز، يرجى التأكد من بيانات الحساب.');
                 }
@@ -1061,9 +1067,23 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             }
         }
 
+        function normalizeArabicOtpDigits(str) {
+            return String(str || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/\D/g, '');
+        }
+
         function moveResetOtp(index, event) {
-            const val = event.target.value;
-            if (val && index < 6) {
+            const cleaned = normalizeArabicOtpDigits(event.target.value);
+            if (cleaned.length > 1) {
+                for (let i = 1; i <= 6; i++) {
+                    const box = document.getElementById(`reset-otp-${i}`);
+                    if (box) box.value = cleaned[i - 1] || '';
+                }
+                const lastBox = document.getElementById(`reset-otp-${Math.min(6, cleaned.length)}`);
+                if (lastBox) lastBox.focus();
+                return;
+            }
+            event.target.value = cleaned;
+            if (cleaned && index < 6) {
                 document.getElementById(`reset-otp-${index + 1}`).focus();
             } else if (event.key === 'Backspace' && index > 1) {
                 document.getElementById(`reset-otp-${index - 1}`).focus();
@@ -1075,7 +1095,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             for (let i = 1; i <= 6; i++) {
                 otp += document.getElementById(`reset-otp-${i}`).value.trim();
             }
-            return otp;
+            return normalizeArabicOtpDigits(otp);
         }
 
         function startResetOtpTimer(seconds) {

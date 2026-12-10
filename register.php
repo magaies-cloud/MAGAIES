@@ -708,17 +708,27 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     }
                 } catch (e) {}
 
-                const res = await fetch('api_index.php?r=public&a=send-otp', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ 
-                        email: document.getElementById('owner_email').value,
-                        phone: document.getElementById('owner_phone').value,
-                        channel: channel,
-                        smtp_config: localSmtpConfig
-                    })
-                });
-                const data = await res.json();
+                const fetchOtpOnce = async () => {
+                    const ctrl = new AbortController();
+                    const tid = setTimeout(() => ctrl.abort(), 25000);
+                    try {
+                        const r = await fetch('api_index.php?r=public&a=send-otp', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({ 
+                                email: document.getElementById('owner_email').value,
+                                phone: document.getElementById('owner_phone').value,
+                                channel: channel,
+                                smtp_config: localSmtpConfig
+                            }),
+                            signal: ctrl.signal
+                        });
+                        return await r.json();
+                    } finally { clearTimeout(tid); }
+                };
+                let data;
+                try { data = await fetchOtpOnce(); }
+                catch (firstNetErr) { data = await fetchOtpOnce(); }
                 if(data.success) {
                     if (data.fallback_otp) {
                         if (headerText) {
@@ -756,18 +766,21 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             }
         }
 
-        // Setup OTP auto-tabbing and paste events
+        // Setup OTP auto-tabbing, Arabic/Persian digit normalization, and paste events
         document.addEventListener('DOMContentLoaded', () => {
+            const normDigits = s => String(s || '').replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/\D/g, '');
             const inputs = document.querySelectorAll('.otp-digit');
             inputs.forEach((input, index) => {
                 input.addEventListener('input', (e) => {
-                    if (e.target.value && !/^[0-9]$/.test(e.target.value)) {
-                        e.target.value = '';
+                    const cleaned = normDigits(e.target.value);
+                    if (!cleaned) { e.target.value = ''; return; }
+                    if (cleaned.length > 1) {
+                        cleaned.slice(0, 6).split('').forEach((ch, i) => { if (inputs[i]) inputs[i].value = ch; });
+                        inputs[Math.min(5, cleaned.length - 1)].focus();
                         return;
                     }
-                    if (e.target.value.length === 1 && index < inputs.length - 1) {
-                        inputs[index + 1].focus();
-                    }
+                    e.target.value = cleaned;
+                    if (index < inputs.length - 1) inputs[index + 1].focus();
                 });
                 
                 input.addEventListener('keydown', (e) => {
@@ -783,11 +796,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 
                 input.addEventListener('paste', (e) => {
                     e.preventDefault();
-                    const pasteData = e.clipboardData.getData('text').trim();
+                    const pasteData = normDigits(e.clipboardData.getData('text').trim());
                     if (/^\d{6}$/.test(pasteData)) {
-                        inputs.forEach((inp, i) => {
-                            inp.value = pasteData[i];
-                        });
+                        inputs.forEach((inp, i) => { inp.value = pasteData[i]; });
                         inputs[5].focus();
                     }
                 });
@@ -892,7 +903,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         let otpInterval;
         function startOtpCountdown() {
             clearInterval(otpInterval);
-            let duration = 600; // 10 minutes in seconds
+            let duration = 900; // 15 minutes in seconds
             const timerDisplay = document.getElementById('otp-timer');
             
             function updateTimer() {

@@ -143,7 +143,7 @@ class EmailService {
                 $mail->Subject = $subject;
                 $mail->Body    = $htmlContent;
                 if ($mail->send()) {
-                    return ['success' => true, 'message' => 'تم إرسال الإيميل بنجاح'];
+                    return ['success' => true, 'transport' => 'local_unverified', 'verified_delivery' => false, 'message' => 'تم إرسال الإيميل بنجاح'];
                 }
             } catch (\Throwable $e) {}
         }
@@ -160,14 +160,14 @@ class EmailService {
                 $mail->Subject = $subject;
                 $mail->Body    = $htmlContent;
                 if ($mail->send()) {
-                    return ['success' => true, 'message' => 'تم إرسال الإيميل بنجاح'];
+                    return ['success' => true, 'transport' => 'local_unverified', 'verified_delivery' => false, 'message' => 'تم إرسال الإيميل بنجاح'];
                 }
             } catch (\Throwable $e) {}
         }
 
-        // 3. Try Direct MX SMTP Delivery to recipient's mail server (Port 25)
+        // 3. Try Direct MX SMTP Delivery to recipient's mail server (Port 25) — Linux only with fast 3s timeout
         $atPos = strrpos($email, '@');
-        if ($atPos !== false) {
+        if (stristr(PHP_OS, 'WIN') === false && $atPos !== false) {
             $domain = substr($email, $atPos + 1);
             $mxHosts = [];
             $mxWeights = [];
@@ -175,7 +175,7 @@ class EmailService {
                 if (!empty($mxWeights) && count($mxWeights) === count($mxHosts)) {
                     array_multisort($mxWeights, SORT_ASC, $mxHosts);
                 }
-                foreach (array_slice($mxHosts, 0, 2) as $mxHost) {
+                foreach (array_slice($mxHosts, 0, 1) as $mxHost) {
                     try {
                         $mail = new PHPMailer(true);
                         $mail->isSMTP();
@@ -185,7 +185,7 @@ class EmailService {
                         $mail->SMTPAutoTLS = true;
                         $mail->Hostname    = 'elsajana.com';
                         $mail->CharSet     = 'UTF-8';
-                        $mail->Timeout     = 6;
+                        $mail->Timeout     = 3;
                         $mail->SMTPOptions = [
                             'ssl' => [
                                 'verify_peer'       => false,
@@ -206,14 +206,16 @@ class EmailService {
             }
         }
 
-        // 4. Try native PHP mail() with LF headers for Linux MTA compatibility
-        $headers  = "MIME-Version: 1.0\n";
-        $headers .= "Content-Type: text/html; charset=UTF-8\n";
-        $headers .= "From: AL-SAYTARA <{$fromEmail}>\n";
-        $headers .= "Reply-To: {$fromEmail}\n";
-        $mailSent = @mail($email, $subject, $htmlContent, $headers, "-f{$fromEmail}");
-        if ($mailSent) {
-            return ['success' => true, 'message' => 'تم الإرسال بنجاح (mail)'];
+        // 4. Try native PHP mail() on Linux MTA only (avoid Windows sendmail hang when no local MTA runs)
+        if (stristr(PHP_OS, 'WIN') === false) {
+            $headers  = "MIME-Version: 1.0\n";
+            $headers .= "Content-Type: text/html; charset=UTF-8\n";
+            $headers .= "From: AL-SAYTARA <{$fromEmail}>\n";
+            $headers .= "Reply-To: {$fromEmail}\n";
+            $mailSent = @mail($email, $subject, $htmlContent, $headers, "-f{$fromEmail}");
+            if ($mailSent) {
+                return ['success' => true, 'transport' => 'local_unverified', 'verified_delivery' => false, 'message' => 'تم الإرسال بنجاح (mail)'];
+            }
         }
 
         return ['success' => false, 'error' => 'تعذر إرسال البريد الإلكتروني حالياً. يرجى التأكد من إعدادات البريد (SMTP).'];
@@ -237,7 +239,7 @@ class EmailService {
             }
             $mail->Port       = $port;
             $mail->CharSet    = 'UTF-8';
-            $mail->Timeout    = 10;
+            $mail->Timeout    = 7;
             $mail->SMTPOptions = [
                 'ssl' => [
                     'verify_peer'       => false,
@@ -254,7 +256,7 @@ class EmailService {
             $mail->Body    = $htmlContent;
 
             $mail->send();
-            return ['success' => true, 'message' => 'تم إرسال الإيميل بنجاح'];
+            return ['success' => true, 'transport' => 'smtp', 'verified_delivery' => true, 'message' => 'تم إرسال الإيميل بنجاح'];
         } catch (PHPMailerException $e) {
             return ['success' => false, 'error' => "فشل إرسال الإيميل: {$mail->ErrorInfo}"];
         }
@@ -348,7 +350,8 @@ class EmailService {
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($mailData));
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 7);
             curl_setopt($ch, CURLOPT_HTTPHEADER, [
                 'accept: application/json',
                 'api-key: ' . $brevo_api_key,
@@ -360,7 +363,7 @@ class EmailService {
             curl_close($ch);
 
             if ($httpCode === 201 || $httpCode === 200) {
-                return ['success' => true, 'message' => 'تم الإرسال بنجاح'];
+                return ['success' => true, 'transport' => 'brevo', 'verified_delivery' => true, 'message' => 'تم الإرسال بنجاح'];
             }
         }
 
