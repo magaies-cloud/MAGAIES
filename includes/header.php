@@ -729,8 +729,7 @@ table.pos-grid tbody td select {
 /* Magical tweaks for inner items */
 .magical-glass-header .clock-container, 
 .magical-glass-header .user-info, 
-.magical-glass-header #online-users-badge,
-.magical-glass-header #global-exchange-rate-box {
+.magical-glass-header #online-users-badge {
     background: rgba(20, 10, 40, 0.6) !important;
     border: 1px solid rgba(192, 132, 252, 0.25) !important;
     /* gpu-opt */
@@ -739,8 +738,7 @@ table.pos-grid tbody td select {
 }
 .magical-glass-header .clock-container:hover, 
 .magical-glass-header .user-info:hover, 
-.magical-glass-header #online-users-badge:hover,
-.magical-glass-header #global-exchange-rate-box:hover {
+.magical-glass-header #online-users-badge:hover {
     border-color: rgba(192, 132, 252, 0.8) !important;
     box-shadow: 0 0 16px rgba(192, 132, 252, 0.35), inset 0 0 8px rgba(192, 132, 252, 0.18) !important;
     transform: translateY(-1px);
@@ -980,9 +978,9 @@ table.pos-grid tbody td select {
     }
     ?>
     <!-- 1. الركن الأيمن الملكي الفاخر (مهذب بالكامل: نظام إدارة الشركات + سعر صرف الدولار البارز + التاريخ والوقت فقط) -->
-    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0.88 1 315px !important; min-width:280px !important; max-width:455px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:6px 10px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
+    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0.98 1 368px !important; min-width:342px !important; max-width:475px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:6px 9px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
         <!-- الصف الأول والثاني متساويان في الارتفاع والعرض بنظام شبكي متناسق 100% -->
-        <div style="display:grid; grid-template-columns:94px 74px minmax(0,1fr); align-items:center; gap:5px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
+        <div style="display:grid; grid-template-columns:88px 68px minmax(0,1fr); align-items:center; gap:5px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
             <!-- 1. أيقونة السيطرة وكلمة السيطرة -->
             <a href="magaiees_unified_dashboard.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:5px; text-decoration:none; height:29px; padding:0 5px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — AL-SAYTARA ERP">
                 <img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة" style="height:21px; width:auto; object-fit:contain; flex-shrink:0;">
@@ -1004,7 +1002,7 @@ table.pos-grid tbody td select {
         </div>
 
         <!-- الصف الثاني: مطابق تماماً لمقاسات وأعمدة الصف الأول (سعر الصرف | غلاف القرآن المزخرف | ميقات الصلاة والساعة) -->
-        <div class="header-enterprise-meta-pod" style="display:grid !important; grid-template-columns:94px 74px minmax(0,1fr) !important; align-items:center !important; gap:5px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
+        <div class="header-enterprise-meta-pod" style="display:grid !important; grid-template-columns:88px 68px minmax(0,1fr) !important; align-items:center !important; gap:5px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
             <!-- 1. بطاقة سعر الصرف المختصرة (مطابقة لعمود السيطرة أعلاها) -->
             <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="width:100% !important; min-width:0 !important; justify-content:center; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 4px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; cursor:pointer; box-sizing:border-box !important; overflow:hidden;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
                 <span class="fx-pill-inner" style="font-size:11px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:3px;">
@@ -1021,13 +1019,37 @@ table.pos-grid tbody td select {
                 <span>القرآن</span>
             </button>
 
-            <!-- 3. كبسولة ميقات الصلاة والساعة الموحدة (مطابقة تماماً لعرض وارتفاع اسم الشاشة أعلاها!) -->
-            <div id="khartoum-next-prayer-pill" role="button" tabindex="0" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 7px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، سرعة القرآن، وخيارات تنبيه الأذان">
-                <span class="clock-container" style="display:inline-flex;align-items:center;gap:2px;flex-shrink:0;"><span id="header-clock" style="font-size:10.5px !important; font-weight:900 !important; color:#6ee7b7; font-family:'Outfit',sans-serif !important; direction:ltr;"><script>var _n=new Date();document.write(_n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false}))</script></span><span style="color:rgba(254,240,138,0.45);font-size:10px;">|</span></span>
-                <span style="font-size:10px;flex-shrink:0;">🕌</span>
-                <span id="khartoum-prayer-lbl" style="font-size:11px !important; font-weight:900 !important; color:#fef08a; overflow:hidden; text-overflow:ellipsis;">الصلاة</span>
-                <span id="khartoum-prayer-rem" style="font-size:9.5px !important; font-weight:900 !important; color:#022c22 !important; background:#fde047 !important; padding:1px 5px !important; border-radius:999px !important; font-family:'Outfit','Cairo',sans-serif !important; flex-shrink:0 !important; line-height:1.2 !important;">--:--</span>
-            </div>
+            <!-- 3. كبسولة ميقات الصلاة والعداد التنازلي الحي (مطابقة تماماً لعرض وارتفاع اسم الشاشة أعلاها!) -->
+            <button id="khartoum-next-prayer-pill" type="button" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 7px !important; border-radius:8px !important; gap:5px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important; font-family:inherit !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، وخيارات تنبيه الأذان">
+                <span id="khartoum-prayer-lbl" class="m7-solid-badge-guard" style="display:inline-flex !important; align-items:center !important; gap:4px !important; min-width:0; white-space:nowrap;">
+                    <span id="khartoum-prayer-name" class="m7-solid-badge-guard" style="font-size:12px !important; font-weight:900 !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; line-height:1;">المغرب</span>
+                    <span id="khartoum-prayer-time" class="m7-solid-badge-guard" style="font-size:12px !important; font-weight:900 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Outfit',sans-serif !important; font-variant-numeric:tabular-nums; direction:ltr; line-height:1;">--:--</span>
+                </span>
+                <span id="khartoum-prayer-rem" style="font-size:10.5px !important; font-weight:900 !important; color:#022c22 !important; -webkit-text-fill-color:#022c22 !important; background:#fde047 !important; padding:1.5px 6px !important; border-radius:999px !important; font-family:'Outfit','Cairo',sans-serif !important; font-variant-numeric:tabular-nums; flex-shrink:0 !important; line-height:1.2 !important; direction:ltr; box-shadow:0 1px 3px rgba(0,0,0,0.35);">--:--:--</span>
+            </button>
+            <style>
+            html body .header-compact-right-cluster .header-magaiees-emblem-badge span,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster .header-magaiees-emblem-badge span,
+            html body .header-compact-right-cluster #header-ext-lang-btn,
+            html body .header-compact-right-cluster #header-ext-lang-btn span,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #header-ext-lang-btn span,
+            html body .header-compact-right-cluster #header-king-fahd-mushaf-btn,
+            html body .header-compact-right-cluster #header-king-fahd-mushaf-btn span,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #header-king-fahd-mushaf-btn span,
+            html body .header-compact-right-cluster #khartoum-prayer-name,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-name { color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; }
+            html body .header-compact-right-cluster .header-page-title,
+            html body .header-compact-right-cluster .header-page-title span,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster .header-page-title span,
+            html body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
+            html body .header-compact-right-cluster #khartoum-prayer-time,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-time { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+            html body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val),
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val) { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
+            html body .header-compact-right-cluster #khartoum-prayer-rem,
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-rem { color: #022c22 !important; -webkit-text-fill-color: #022c22 !important; background: #fde047 !important; }
+            </style>
             <script defer src="js/king-fahd-mushaf-prayer-2027.js?v=<?= @filemtime(__DIR__ . '/../js/king-fahd-mushaf-prayer-2027.js') ?: '2027_kf2' ?>"></script>
             <script>
             window.toggleMagaieesBourseGlobal = function(forceState) {

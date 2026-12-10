@@ -202,50 +202,60 @@
         if (!forcePreview && mode === 'off') return;
         const effMode = (forcePreview && mode === 'off') ? 'takbir_voice' : mode;
 
-        // 2-Second Reverent Spiritual "اللَّهُ أَكْبَرُ" Full-Screen Overlay
+        // Majestic Spiritual "اللَّهُ أَكْبَرُ" Full-Screen Overlay + Resonant Recorded Makkah Al-Haram Audio
         const oldFl = document.getElementById('mg-takbir-2s-overlay');
         if (oldFl) oldFl.remove();
         const fl = document.createElement('div');
         fl.id = 'mg-takbir-2s-overlay';
-        fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(6,95,70,0.92) 0%,rgba(2,44,34,0.88) 48%,rgba(2,6,23,0.85) 100%);transition:opacity 0.32s ease;opacity:1;direction:rtl;font-family:Amiri,Cairo,Tajawal,serif;';
-        fl.innerHTML = '<div style="position:relative;padding:28px 56px;border-radius:999px 999px 28px 28px;border:2.5px solid #fbbf24;box-shadow:0 0 65px rgba(251,191,36,0.6),inset 0 0 38px rgba(16,185,129,0.48);background:linear-gradient(180deg,rgba(4,120,87,0.6),rgba(2,6,23,0.78));text-align:center;">'
-            + '<div style="font-size:1.5rem;color:#6ee7b7;letter-spacing:8px;margin-bottom:4px;">۞ 🕌 ۞</div>'
-            + '<div style="font-size:clamp(3.5rem,8vw,6.4rem);font-weight:900;color:#fef08a;text-shadow:0 4px 24px rgba(0,0,0,0.95),0 0 42px rgba(251,191,36,0.9),0 0 70px rgba(16,185,129,0.85);line-height:1.15;">﴿ اللَّهُ أَكْبَرُ ﴾</div>'
-            + (prayerName ? '<div style="margin-top:10px;font-size:1.25rem;font-weight:900;color:#ffffff;font-family:Cairo,sans-serif;background:rgba(6,95,70,0.92);border:1.5px solid #fde047;padding:4px 20px;border-radius:999px;display:inline-block;">حان الآن موعد أذان ' + prayerName + '</div>' : '')
+        fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;cursor:pointer;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(6,95,70,0.93) 0%,rgba(2,44,34,0.89) 48%,rgba(2,6,23,0.86) 100%);transition:opacity 0.4s ease;opacity:1;direction:rtl;font-family:Amiri,Cairo,Tajawal,serif;';
+        fl.innerHTML = '<div style="position:relative;padding:30px 58px;border-radius:999px 999px 28px 28px;border:2.5px solid #fbbf24;box-shadow:0 0 70px rgba(251,191,36,0.65),inset 0 0 38px rgba(16,185,129,0.48);background:linear-gradient(180deg,rgba(4,120,87,0.64),rgba(2,6,23,0.82));text-align:center;">'
+            + '<div style="font-size:1.5rem;color:#6ee7b7;letter-spacing:8px;margin-bottom:4px;">۞ 🕋 ۞</div>'
+            + '<div style="font-size:clamp(3.6rem,8.2vw,6.6rem);font-weight:900;color:#fef08a;text-shadow:0 4px 24px rgba(0,0,0,0.95),0 0 42px rgba(251,191,36,0.92),0 0 70px rgba(16,185,129,0.88);line-height:1.15;">﴿ اللَّهُ أَكْبَرُ ﴾</div>'
+            + (prayerName ? '<div style="margin-top:10px;font-size:1.25rem;font-weight:900;color:#ffffff;font-family:Cairo,sans-serif;background:rgba(6,95,70,0.92);border:1.5px solid #fde047;padding:4px 22px;border-radius:999px;display:inline-block;">حان الآن موعد أذان ' + prayerName + '</div>' : '')
+            + '<div style="margin-top:8px;font-size:0.82rem;font-weight:800;color:#a7f3d0;font-family:Cairo,sans-serif;">(اضغط في أي مكان للإغلاق وإيقاف الصوت)</div>'
             + '</div>';
+        const dismissOverlay = () => {
+            fl.style.opacity = '0';
+            setTimeout(() => { if (fl.parentNode) fl.remove(); }, 360);
+        };
+        fl.onclick = () => { window.stopMagaieesAdhanAudio(); dismissOverlay(); };
         document.body.appendChild(fl);
-        setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => { if (fl.parentNode) fl.remove(); }, 320); }, 2000);
+        const overlayMs = effMode === 'visual_only' ? 3200 : 7500;
+        setTimeout(dismissOverlay, overlayMs);
 
         if (effMode === 'visual_only') return;
 
         window.stopMagaieesAdhanAudio();
-        const speakArabic = (txt, rate) => {
-            try {
-                if (!window.speechSynthesis) return;
-                const utt = new SpeechSynthesisUtterance(txt);
-                utt.lang = 'ar-SA';
-                utt.rate = rate || 0.76;
-                utt.pitch = 0.88;
-                utt.volume = 1.0;
-                const vcs = window.speechSynthesis.getVoices() || [];
-                const arV = vcs.find(v => /^ar/i.test(v.lang));
-                if (arV) utt.voice = arV;
-                window.speechSynthesis.speak(utt);
-            } catch (_) {}
+        const playRecordedHaram = (primaryUrl, fallbackUrl, maxSec) => {
+            const aud = new Audio(primaryUrl);
+            aud.volume = 1.0;
+            activeAdhanAudio = aud;
+            if (maxSec && maxSec > 0) {
+                aud.ontimeupdate = () => {
+                    if (activeAdhanAudio !== aud) return;
+                    if (aud.currentTime >= maxSec - 0.8 && aud.currentTime < maxSec) {
+                        aud.volume = Math.max(0.08, (maxSec - aud.currentTime) / 0.8);
+                    } else if (aud.currentTime >= maxSec) {
+                        aud.pause();
+                        activeAdhanAudio = null;
+                    }
+                };
+            }
+            aud.play().catch(() => {
+                if (fallbackUrl) {
+                    const aud2 = new Audio(fallbackUrl);
+                    aud2.volume = 1.0;
+                    activeAdhanAudio = aud2;
+                    aud2.play().catch(() => {});
+                }
+            });
         };
 
         if (effMode === 'full_adhan') {
-            try {
-                const aud = new Audio('https://cdn.islamic.network/adhan/makkah.mp3');
-                activeAdhanAudio = aud;
-                aud.play().catch(() => {
-                    speakArabic('اللَّهُ أَكْبَر، اللَّهُ أَكْبَر. اللَّهُ أَكْبَر، اللَّهُ أَكْبَر. أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّه. أَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّه. حَيَّ عَلَى الصَّلَاة. حَيَّ عَلَى الْفَلَاح. اللَّهُ أَكْبَر، اللَّهُ أَكْبَر. لَا إِلَهَ إِلَّا اللَّه.', 0.74);
-                });
-            } catch (_) {
-                speakArabic('اللَّهُ أَكْبَر، اللَّهُ أَكْبَر، حَيَّ عَلَى الصَّلَاة، حَيَّ عَلَى الْفَلَاح، اللَّهُ أَكْبَر، لَا إِلَهَ إِلَّا اللَّه', 0.74);
-            }
+            playRecordedHaram('assets/audio/adhan_makkah_haram.mp3', 'https://cdn.aladhan.com/audio/adhans/a1.mp3', 0);
         } else {
-            speakArabic('اللَّهُ أَكْبَر', 0.78);
+            // Resonant, majestic recorded Makkah Al-Haram Muezzin Takbir ("اللَّهُ أَكْبَرُ اللَّهُ أَكْبَر")!
+            playRecordedHaram('assets/audio/takbir_haram.mp3', 'assets/audio/adhan_makkah_haram.mp3', 10.8);
         }
     };
 
@@ -267,15 +277,26 @@
                 }
             }
         }
+        const pNameEl = document.getElementById('khartoum-prayer-name');
+        const pTimeEl = document.getElementById('khartoum-prayer-time');
         const lbl = document.getElementById('khartoum-prayer-lbl');
         const rem = document.getElementById('khartoum-prayer-rem');
         const pill = document.getElementById('khartoum-next-prayer-pill');
-        const totMin = Math.max(1, Math.ceil(sc.diffH * 60));
-        const rH = Math.floor(totMin / 60), rM = totMin % 60;
-        const remShort = rH > 0 ? `${rH}:${String(rM).padStart(2, '0')}` : `${rM}د`;
-        if (lbl) lbl.textContent = (sc.nextP.shortName || sc.nextP.name) + ' ' + fmtHM(sc.nextP.h);
-        if (rem) rem.textContent = '(' + remShort + ')';
-        if (pill) pill.title = `الصلاة التالية: ${sc.nextP.shortName || sc.nextP.name} (${fmtHM(sc.nextP.h)}) — المتبقي: ${fmtCountdownHMS(sc.diffH)} — ${c.name}`;
+        const totSec = Math.max(0, Math.floor(sc.diffH * 3600));
+        const rH = Math.floor(totSec / 3600);
+        const rM = Math.floor((totSec % 3600) / 60);
+        const rS = totSec % 60;
+        const liveCd = `${String(rH).padStart(2, '0')}:${String(rM).padStart(2, '0')}:${String(rS).padStart(2, '0')}`;
+        const pTitle = sc.nextP.shortName || sc.nextP.name;
+        const pClock = fmtHM(sc.nextP.h);
+        if (pNameEl && pTimeEl) {
+            pNameEl.textContent = pTitle;
+            pTimeEl.textContent = pClock;
+        } else if (lbl) {
+            lbl.textContent = pTitle + ' ' + pClock;
+        }
+        if (rem) rem.textContent = liveCd;
+        if (pill) pill.title = `الصلاة القادمة: ${sc.nextP.shortName || sc.nextP.name} (${fmtHM(sc.nextP.h)}) — المتبقي: ${fmtCountdownHMS(sc.diffH)} — ${c.name}`;
     }
 
     function applyHeaderQuranTickerSpeed() {
@@ -670,7 +691,9 @@
         if (!FONT_FAMILIES[styleMode] && styleMode !== 'image') styleMode = 'tajweed';
         let reciterId = localStorage.getItem('magaiees_mushaf_reciter') || 'ar.mahermuaiqly';
         let autoContinueRecite = localStorage.getItem('magaiees_mushaf_autorecite') !== '0';
-        let ayahRepeatMode = parseInt(localStorage.getItem('magaiees_mushaf_repeat') || '1', 10) || 1; // 1 | 2 | 3 | 5 | 999 (infinite single ayah)
+        let syncVoiceWithAyahs = true;
+        const voiceNaturalRate = 1.0;
+        let ayahRepeatMode = parseInt(localStorage.getItem('magaiees_mushaf_repeat') || '1', 10) || 1;
         let selectedAyahGlobal = null;
         let selectedSurahNo = 1;
         let selectedAyahInSurah = 1;
@@ -769,18 +792,18 @@
                 <div style="padding:8px;border-radius:10px;background:linear-gradient(145deg,rgba(30,27,75,0.9),rgba(15,23,42,0.95));border:1.4px solid #fbbf24;display:flex;flex-direction:column;gap:6px;">
                     <div style="font-size:11px;font-weight:900;color:#fde047;">🔊 التلاوة المستمرة وتكرار الآيات:</div>
                     <select id="kf-reciter-sel" style="width:100%;height:30px;border-radius:7px;background:#020617;border:1.3px solid #38bdf8;color:#fef08a;font-family:inherit;font-size:11px;font-weight:900;padding:0 4px;">
-                        <option value="ar.mahermuaiqly" ${reciterId === 'ar.mahermuaiqly' ? 'selected' : ''}>🕋 الشيخ ماهر المعيقلي</option>
-                        <option value="sd.alzain" ${reciterId === 'sd.alzain' ? 'selected' : ''}>🇸🇩 الشيخ الزين محمد أحمد</option>
-                        <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>🇸🇩 الشيخ نورين محمد صديق</option>
-                        <option value="sd.awadjabra" ${reciterId === 'sd.awadjabra' ? 'selected' : ''}>🇸🇩 الشيخ عوض محمد جبرة</option>
-                        <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>🇸🇩 الشيخ أحمد محمد طاهر</option>
-                        <option value="ar.abdulbasitmurattal" ${reciterId === 'ar.abdulbasitmurattal' ? 'selected' : ''}>🎙️ عبد الباسط عبد الصمد (مرتل)</option>
-                        <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>🎙️ عبد الباسط عبد الصمد (مجوّد)</option>
-                        <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>🎙️ محمود خليل الحصري (مجوّد)</option>
-                        <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>🎙️ محمد صديق المنشاوي (مجوّد)</option>
-                        <option value="ar.husary" ${reciterId === 'ar.husary' ? 'selected' : ''}>🎙️ محمود خليل الحصري (مرتل)</option>
-                        <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>🎙️ مشاري راشد العفاسي</option>
-                        <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🕋 عبد الرحمن السديس</option>
+                        <option value="ar.mahermuaiqly" ${reciterId === 'ar.mahermuaiqly' ? 'selected' : ''}>🕋 ماهر المعيقلي (مربوط بالآيات)</option>
+                        <option value="ar.abdulbasitmurattal" ${reciterId === 'ar.abdulbasitmurattal' ? 'selected' : ''}>🎙️ عبد الباسط مرتل (مربوط بالآيات)</option>
+                        <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>🎙️ عبد الباسط مجوّد (مربوط بالآيات)</option>
+                        <option value="ar.husary" ${reciterId === 'ar.husary' ? 'selected' : ''}>🎙️ الحصري مرتل (مربوط بالآيات)</option>
+                        <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>🎙️ الحصري مجوّد (مربوط بالآيات)</option>
+                        <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>🎙️ المنشاوي مجوّد (مربوط بالآيات)</option>
+                        <option value="sd.alzain" ${reciterId === 'sd.alzain' ? 'selected' : ''}>🇸🇩 الشيخ الزين محمد أحمد (مربوط بالآيات)</option>
+                        <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>🎙️ مشاري العفاسي (مربوط بالآيات)</option>
+                        <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🕋 عبد الرحمن السديس (مربوط بالآيات)</option>
+                        <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>🇸🇩 الشيخ نورين محمد صديق (طبيعي مستقل)</option>
+                        <option value="sd.awadjabra" ${reciterId === 'sd.awadjabra' ? 'selected' : ''}>🇸🇩 الشيخ عوض محمد جبرة (طبيعي مستقل)</option>
+                        <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>🇸🇩 الشيخ أحمد محمد طاهر (طبيعي مستقل)</option>
                     </select>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
                         <span style="font-size:10.5px;font-weight:900;color:#93c5fd;">🔁 تكرار الآية:</span>
@@ -853,13 +876,57 @@
             surahSel.value = String(ms[2]);
         }
 
+        // Studio Continuous Surah Streams WITH Exact Millisecond Ayah & Page Timing (MP3Quran v3 — 100% Natural Unaccelerated Voice + Live Ayah Sync!)
+        const TIMED_SURAH_READS = {
+            'ar.mahermuaiqly':       { read: 133, base: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r3/' },
+            'sd.alzain':             { read: 13,  base: 'https://cdn.mp3quran.net/audio/zain-ahmad/r1/' },
+            'ar.abdurrahmaansudais': { read: 54,  base: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/' },
+            'ar.alafasy':            { read: 123, base: 'https://cdn.mp3quran.net/audio/mishary-alafasy/r1/' },
+            'ar.husary':             { read: 118, base: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r1/' }
+        };
+        // Un-segmented Sudanese Surah Streams (Play at 100% Natural Voice Independently while user controls Mushaf scroll manually!)
         const SURAH_STREAM_SERVERS = {
-            'sd.alzain':     'https://server9.mp3quran.net/alzain/',
             'sd.noreen':     'https://server16.mp3quran.net/nourin_siddig/Rewayat-Aldori-A-n-Abi-Amr/',
             'sd.awadjabra':  'https://archive.org/download/awad-muhammad-awad-jabra/',
             'sd.ahmedtaher': 'https://archive.org/download/64---kb---alsodany--ahmad--mohammad---taher--mp3--full--mushaf--quran--106----/'
         };
+        const timingCache = {};
         let curRepeatPlayed = 0;
+
+        function applyNaturalAudioRate(aud) {
+            if (!aud) return;
+            try {
+                aud.preservesPitch = true;
+                aud.mozPreservesPitch = true;
+                aud.webkitPreservesPitch = true;
+                aud.defaultPlaybackRate = voiceNaturalRate;
+                aud.playbackRate = voiceNaturalRate;
+            } catch (_) {}
+        }
+
+        async function highlightSyncedAyahInMushaf(surahNo, ayahInSurah, optPageNum) {
+            if (!syncVoiceWithAyahs) return;
+            if (optPageNum && optPageNum > highestLoadedPage && optPageNum <= startPage + 12) {
+                while (highestLoadedPage < optPageNum && highestLoadedPage < 604) await appendNextPage();
+            }
+            if (styleMode === 'image') {
+                const targetPage = optPageNum || (SURAH_PAGES.find(x => x[0] === surahNo) || SURAH_PAGES[0])[2];
+                const sheet = streamEl.querySelector(`.kf-page-sheet[data-page-num="${targetPage}"]`);
+                if (sheet && !autoScrollOn) sheet.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+            }
+            streamEl.querySelectorAll('.kf-ayah-span.is-playing-ayah').forEach(el => el.classList.remove('is-playing-ayah'));
+            let sp = streamEl.querySelector(`.kf-ayah-span[data-surah-no="${surahNo}"][data-ayah-in-surah="${ayahInSurah}"]`);
+            if (!sp && highestLoadedPage < 604) {
+                await appendNextPage();
+                sp = streamEl.querySelector(`.kf-ayah-span[data-surah-no="${surahNo}"][data-ayah-in-surah="${ayahInSurah}"]`);
+            }
+            if (sp) {
+                sp.classList.add('is-playing-ayah');
+                selectAyahElement(sp, false);
+                if (!autoScrollOn) sp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
 
         function selectAyahElement(spanEl, playNow) {
             if (!spanEl) return;
@@ -874,31 +941,98 @@
             if (playNow) { curRepeatPlayed = 0; playAyahByGlobalNumber(selectedAyahGlobal); }
         }
 
-        function playSurahContinuousStream(sNo, startAyahInSurah, totalAyahsInSurah) {
+        async function playTimedSurahWithAyahSync(sNo, startAyahInSurah) {
+            const cfg = TIMED_SURAH_READS[reciterId];
+            if (!cfg) return;
+            const cleanSurah = ((sNo - 1) % 114) + 1;
+            const padS = String(cleanSurah).padStart(3, '0');
+            if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
+            const cacheKey = `${cfg.read}_${cleanSurah}`;
+            let timings = timingCache[cacheKey];
+            if (!timings) {
+                try {
+                    const res = await fetch(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${cleanSurah}&read=${cfg.read}`).then(r => r.json());
+                    if (Array.isArray(res) && res.length) { timings = res; timingCache[cacheKey] = res; }
+                } catch (_) {}
+            }
+            const aud = new Audio(`${cfg.base}${padS}.mp3`);
+            applyNaturalAudioRate(aud);
+            activeAyahAudio = aud;
+            const sMeta = SURAH_PAGES.find(x => x[0] === cleanSurah) || SURAH_PAGES[0];
+            let activeTimedAyah = startAyahInSurah || 1;
+            let repeatTargetRow = null;
+            if (timings && startAyahInSurah > 1) {
+                const row = timings.find(t => Number(t.ayah) === Number(startAyahInSurah));
+                if (row && row.start_time != null) {
+                    repeatTargetRow = row;
+                    const seekSec = Math.max(0, Number(row.start_time) / 1000);
+                    aud.addEventListener('loadedmetadata', () => { try { aud.currentTime = seekSec; applyNaturalAudioRate(aud); } catch (_) {} }, { once: true });
+                }
+            } else if (timings) {
+                repeatTargetRow = timings.find(t => Number(t.ayah) === 1) || null;
+            }
+            let lastSyncedAyah = -1;
+            aud.ontimeupdate = () => {
+                if (activeAyahAudio !== aud || !timings) return;
+                const ms = aud.currentTime * 1000;
+                if (repeatTargetRow && (ayahRepeatMode === 999 || ayahRepeatMode > 1) && ms >= Number(repeatTargetRow.end_time) - 45) {
+                    curRepeatPlayed++;
+                    if (ayahRepeatMode === 999 || curRepeatPlayed < ayahRepeatMode) {
+                        aud.currentTime = Math.max(0, Number(repeatTargetRow.start_time) / 1000);
+                        return;
+                    }
+                    curRepeatPlayed = 0;
+                    if (!autoContinueRecite) { aud.pause(); return; }
+                    const nxt = timings.find(t => Number(t.ayah) === Number(repeatTargetRow.ayah) + 1);
+                    repeatTargetRow = nxt || null;
+                }
+                for (let i = 0; i < timings.length; i++) {
+                    const t = timings[i];
+                    const ay = Number(t.ayah);
+                    if (ay > 0 && ms >= Number(t.start_time) && ms < Number(t.end_time)) {
+                        if (ay !== lastSyncedAyah) {
+                            lastSyncedAyah = ay;
+                            activeTimedAyah = ay;
+                            const pgMatch = typeof t.page === 'string' ? t.page.match(/(\d+)\.svg/) : null;
+                            const pgNo = pgMatch ? parseInt(pgMatch[1], 10) : null;
+                            ayahInfoEl.textContent = `🔗 متزامن طبيعياً: سورة ${sMeta[1]} — الآية ﴿${toArabicIndic(ay)}﴾`;
+                            highlightSyncedAyahInMushaf(cleanSurah, ay, pgNo);
+                        }
+                        break;
+                    }
+                }
+            };
+            aud.onplay = () => applyNaturalAudioRate(aud);
+            aud.onended = async () => {
+                if (!document.getElementById('king-fahd-mushaf-modal') || activeAyahAudio !== aud) return;
+                if (autoContinueRecite) {
+                    const nextS = cleanSurah >= 114 ? 1 : (cleanSurah + 1);
+                    const nextMeta = SURAH_PAGES.find(x => x[0] === nextS);
+                    if (syncVoiceWithAyahs && nextMeta && nextMeta[2] > highestLoadedPage) await resetStreamAtPage(nextMeta[2]);
+                    playTimedSurahWithAyahSync(nextS, 1);
+                }
+            };
+            aud.play().catch(() => {});
+        }
+
+        function playSurahContinuousStream(sNo) {
             const base = SURAH_STREAM_SERVERS[reciterId];
             if (!base) return;
             const cleanSurah = ((sNo - 1) % 114) + 1;
             const padS = String(cleanSurah).padStart(3, '0');
             if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
             const aud = new Audio(`${base}${padS}.mp3`);
+            applyNaturalAudioRate(aud);
             activeAyahAudio = aud;
             const sMeta = SURAH_PAGES.find(x => x[0] === cleanSurah) || SURAH_PAGES[0];
-            ayahInfoEl.textContent = `🔊 يتلو الآن مستمراً: سورة ${sMeta[1]}`;
-            if (startAyahInSurah > 1 && totalAyahsInSurah > 1) {
-                aud.addEventListener('loadedmetadata', () => {
-                    if (aud.duration && isFinite(aud.duration)) {
-                        aud.currentTime = Math.max(0, ((startAyahInSurah - 1) / totalAyahsInSurah) * aud.duration);
-                    }
-                }, { once: true });
-            }
+            ayahInfoEl.textContent = `🔓 تلاوة طبيعية مستقلة: سورة ${sMeta[1]} (اضبط سرعة الآيات ⚡ يدوياً)`;
+            aud.onplay = () => applyNaturalAudioRate(aud);
             aud.onended = () => {
-                if (!document.getElementById('king-fahd-mushaf-modal')) return;
-                if (ayahRepeatMode === 999) { playSurahContinuousStream(cleanSurah, 1, 1); return; }
+                if (!document.getElementById('king-fahd-mushaf-modal') || activeAyahAudio !== aud) return;
+                if (ayahRepeatMode === 999) { playSurahContinuousStream(cleanSurah); return; }
                 if (autoContinueRecite) {
                     const nextS = cleanSurah >= 114 ? 1 : (cleanSurah + 1);
-                    const nextMeta = SURAH_PAGES.find(x => x[0] === nextS);
-                    if (nextMeta) resetStreamAtPage(nextMeta[2]);
-                    playSurahContinuousStream(nextS, 1, 1);
+                    playSurahContinuousStream(nextS);
                 }
             };
             aud.play().catch(() => {});
@@ -906,19 +1040,24 @@
 
         function playAyahByGlobalNumber(gNum, isRepeatPass) {
             if (!gNum || gNum < 1) gNum = 1;
-            if (gNum > 6236) gNum = 1; // Endless wrap-around!
+            if (gNum > 6236) gNum = 1;
             if (!isRepeatPass) curRepeatPlayed = 0;
             if (activeAyahAudio) { try { activeAyahAudio.pause(); } catch (_) {} activeAyahAudio = null; }
+            if (TIMED_SURAH_READS[reciterId]) {
+                playTimedSurahWithAyahSync(selectedSurahNo || 1, selectedAyahInSurah || 1);
+                return;
+            }
+            if (SURAH_STREAM_SERVERS[reciterId]) {
+                streamEl.querySelectorAll('.kf-ayah-span.is-playing-ayah').forEach(el => el.classList.remove('is-playing-ayah'));
+                playSurahContinuousStream(selectedSurahNo || 1);
+                return;
+            }
             streamEl.querySelectorAll('.kf-ayah-span.is-playing-ayah').forEach(el => el.classList.remove('is-playing-ayah'));
             const targetSpan = streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${gNum}"]`);
             if (targetSpan) {
-                targetSpan.classList.add('is-playing-ayah');
+                if (syncVoiceWithAyahs) targetSpan.classList.add('is-playing-ayah');
                 selectAyahElement(targetSpan, false);
-                if (!autoScrollOn) targetSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-            if (SURAH_STREAM_SERVERS[reciterId]) {
-                playSurahContinuousStream(selectedSurahNo, selectedAyahInSurah, selectedSurahTotalAyahs);
-                return;
+                if (syncVoiceWithAyahs && !autoScrollOn) targetSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             let audioUrl = '';
             if (reciterId === 'ar.abdulbasitmurattal') {
@@ -926,31 +1065,36 @@
                 const padA = String(selectedAyahInSurah || 1).padStart(3, '0');
                 audioUrl = `https://everyayah.com/data/Abdul_Basit_Murattal_192kbps/${padS}${padA}.mp3`;
             } else {
-                const bitrates = { 'ar.mahermuaiqly': 128, 'ar.husarymujawwad': 128, 'ar.abdulsamad': 64, 'ar.minshawimujawwad': 64, 'ar.husary': 128, 'ar.alafasy': 128, 'ar.abdurrahmaansudais': 192 };
+                const bitrates = { 'ar.husarymujawwad': 128, 'ar.abdulsamad': 64, 'ar.minshawimujawwad': 64 };
                 const br = bitrates[reciterId] || 128;
                 audioUrl = `https://cdn.islamic.network/quran/audio/${br}/${reciterId}/${gNum}.mp3`;
             }
             const aud = new Audio(audioUrl);
+            applyNaturalAudioRate(aud);
             activeAyahAudio = aud;
+            aud.onplay = () => applyNaturalAudioRate(aud);
             aud.onended = async () => {
-                if (!document.getElementById('king-fahd-mushaf-modal')) return;
+                if (!document.getElementById('king-fahd-mushaf-modal') || activeAyahAudio !== aud) return;
                 curRepeatPlayed++;
                 if (ayahRepeatMode === 999 || curRepeatPlayed < ayahRepeatMode) {
-                    playAyahByGlobalNumber(gNum, true);
+                    setTimeout(() => { if (activeAyahAudio === aud) playAyahByGlobalNumber(gNum, true); }, 260);
                     return;
                 }
                 if (targetSpan) targetSpan.classList.remove('is-playing-ayah');
                 if (autoContinueRecite) {
                     const nextG = gNum >= 6236 ? 1 : (gNum + 1);
-                    if (nextG === 1) await resetStreamAtPage(1);
-                    else if (!streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${nextG}"]`) && highestLoadedPage < 604) {
-                        await appendNextPage();
+                    if (syncVoiceWithAyahs) {
+                        if (nextG === 1) await resetStreamAtPage(1);
+                        else if (!streamEl.querySelector(`.kf-ayah-span[data-ayah-global="${nextG}"]`) && highestLoadedPage < 604) {
+                            await appendNextPage();
+                        }
                     }
-                    playAyahByGlobalNumber(nextG, false);
+                    setTimeout(() => { if (document.getElementById('king-fahd-mushaf-modal')) playAyahByGlobalNumber(nextG, false); }, 260);
                 }
             };
             aud.onerror = () => {
                 const aud2 = new Audio(`https://cdn.islamic.network/quran/audio/64/${reciterId}/${gNum}.mp3`);
+                applyNaturalAudioRate(aud2);
                 activeAyahAudio = aud2;
                 aud2.onended = aud.onended;
                 aud2.play().catch(() => {});
@@ -1241,14 +1385,19 @@
         ov.querySelector('#kf-reciter-sel').onchange = function () {
             reciterId = this.value;
             localStorage.setItem('magaiees_mushaf_reciter', reciterId);
-            if (activeAyahAudio && selectedAyahGlobal) playAyahByGlobalNumber(selectedAyahGlobal);
+            if (activeAyahAudio) playAyahByGlobalNumber(selectedAyahGlobal || 1);
         };
         ov.querySelector('#kf-play-ayah-btn').onclick = () => {
             if (!selectedAyahGlobal) {
                 const firstSp = streamEl.querySelector('.kf-ayah-span');
                 if (firstSp) selectAyahElement(firstSp, false);
+                else {
+                    const curPg = parseInt(pageInp.value, 10) || startPage;
+                    const ms = findSurahForPage(curPg);
+                    selectedSurahNo = ms[0]; selectedAyahInSurah = 1; selectedAyahGlobal = 1;
+                }
             }
-            if (selectedAyahGlobal) playAyahByGlobalNumber(selectedAyahGlobal);
+            playAyahByGlobalNumber(selectedAyahGlobal || 1);
         };
         ov.querySelector('#kf-stop-ayah-btn').onclick = () => {
             if (activeAyahAudio) { try { activeAyahAudio.pause(); activeAyahAudio.currentTime = 0; } catch (_) {} activeAyahAudio = null; }
