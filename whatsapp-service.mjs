@@ -3776,6 +3776,23 @@ app.get('/wa/generate-qr', async (req, res) => {
 });
 
 
+// Proactive 45s SaaS OTP Self-Healing Watchdog: keeps default-saas-admin alive 24/7 whenever creds exist
+setInterval(() => {
+    try {
+        const otpClient = manager.getClient('default-saas-admin');
+        if (!otpClient || otpClient.isConnected || otpClient.status === 'CONNECTING' || otpClient.isInitializing) return;
+        const cp = path.join(otpClient.authFolder, 'creds.json');
+        if (fs.existsSync(cp)) {
+            const raw = fs.readFileSync(cp, 'utf8');
+            if (raw.includes('"me"') && raw.includes('"id"')) {
+                otpClient.reconnectAttempts = 0;
+                otpClient.lastInitTime = 0;
+                otpClient.init().catch(() => {});
+            }
+        }
+    } catch (_) {}
+}, 45000);
+
 // ── POST /wa/send (and aliases /wa/send-message, /send) ────────
 app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, res) => {
     const userId  = req.body?.userId || req.query?.userId;
@@ -3783,7 +3800,7 @@ app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, re
     const message = req.body?.message || req.query?.message || '';
     let   client  = manager.findActiveClient(userId);
 
-    // If client is not connected yet, attempt fast auto-init / wait if credentials exist or connection is in progress
+    // If client is not connected yet, attempt fast auto-init / wait up to 9s if credentials exist or connection is in progress
     if (client && !client.isConnected) {
         const credsPath = path.join(client.authFolder, 'creds.json');
         let hasSavedIdentity = Boolean(client.phoneNumber);
@@ -3794,14 +3811,14 @@ app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, re
             } catch (_) {}
         }
 
-        if (hasSavedIdentity && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'DISCONNECTED')) {
+        if (hasSavedIdentity && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'DISCONNECTED' || client.status === 'QR_READY')) {
             client.reconnectAttempts = 0;
             client.lastInitTime = 0;
             client.init().catch(e => logErr(client.userId, 'send auto-init failed:', e.message));
         }
 
-        if (hasSavedIdentity || client.status === 'AUTHENTICATED') {
-            for (let i = 0; i < 12; i++) {
+        if (hasSavedIdentity || client.status === 'AUTHENTICATED' || client.status === 'CONNECTING') {
+            for (let i = 0; i < 36; i++) {
                 if (client.isConnected) break;
                 await new Promise(r => setTimeout(r, 250));
             }

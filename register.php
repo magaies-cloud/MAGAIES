@@ -734,6 +734,14 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         if (/^\d{6}$/.test(digits) && inputs.length === 6) {
                             inputs.forEach((inp, idx) => { inp.value = digits[idx]; });
                         }
+                    } else if (data.auto_failover && otpDesc) {
+                        if (data.channel_used === 'email') {
+                            otpDesc.innerText = `تم التحويل التلقائي وإرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني: ${document.getElementById('owner_email').value}`;
+                            otpDesc.style.color = '#38bdf8';
+                        } else if (data.channel_used === 'whatsapp') {
+                            otpDesc.innerText = `تم التحويل التلقائي وإرسال رمز التحقق (6 أرقام) إلى واتساب: ${document.getElementById('owner_phone').value}`;
+                            otpDesc.style.color = '#10b981';
+                        }
                     }
                 } else {
                     showModal('error', 'فشل الإرسال', data.error || 'حدث خطأ أثناء إرسال الرمز');

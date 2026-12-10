@@ -56,10 +56,8 @@ class AuthController {
         $stmt->execute([$owner_email, $otp]);
         $otpRecord = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$otpRecord) {
-            jsonResponse(['error' => 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية — تأكد من آخر رمز وصل إلى واتسابك.'], 400);
+            jsonResponse(['error' => 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية — تأكد من آخر رمز وصل إليك.'], 400);
         }
-
-        $this->pdo->prepare("UPDATE otp_verifications SET is_used = 1 WHERE id = ?")->execute([$otpRecord['id']]);
 
         if (strlen($password) < 6) {
             jsonResponse(['error' => 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'], 400);
@@ -147,6 +145,7 @@ class AuthController {
                 $stmt->execute([$tenant_id, $username, $hashed]);
             }
 
+            $this->pdo->prepare("UPDATE otp_verifications SET is_used = 1 WHERE id = ?")->execute([$otpRecord['id']]);
             $this->pdo->commit();
             $auditReport = $this->runAutomatedTenantProvisioningAudit((int)$tenant_id, $subdomain, $company_name, $owner_name, $owner_phone);
             $msg = $isTrial ? 'تم إنشاء الحساب واجتياز فحوصات الأمان والعزل التلقائية (6/6) بنجاح! يمكنك الآن تسجيل الدخول.' : "تم إنشاء الحساب واجتياز الفحص الأمني التلقائي (6/6)! سيتم تفعيل حسابك خلال $activation_delay_hours ساعة.";
