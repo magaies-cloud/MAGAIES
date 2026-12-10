@@ -618,9 +618,34 @@
                     box-shadow: 0 0 0 2px #059669;
                 }
                 .kf-ayah-span.is-playing-ayah {
-                    background: rgba(251, 191, 36, 0.38) !important;
-                    box-shadow: 0 0 0 2.5px #d97706;
+                    background: linear-gradient(180deg, rgba(253, 230, 138, 0.52), rgba(217, 119, 6, 0.22)) !important;
+                    box-shadow: 0 0 0 2px #d97706, 0 2px 10px rgba(217, 119, 6, 0.22);
                 }
+                @keyframes kfSpiritualEq { 0%,100%{transform:scaleY(0.32);opacity:0.55} 50%{transform:scaleY(1);opacity:1} }
+                #kf-right-control-panel select, #kf-right-control-panel input[type="number"] {
+                    background: #021610 !important; border: 1.3px solid rgba(212,175,55,0.62) !important; color: #fef3c7 !important;
+                    border-radius: 9px !important; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+                }
+                #kf-right-control-panel select:focus, #kf-right-control-panel input[type="number"]:focus {
+                    border-color: #fde047 !important; box-shadow: 0 0 0 2px rgba(253,224,71,0.22) !important;
+                }
+                .kf-mihrab-card {
+                    position: relative; padding: 12px 11px 11px; border-radius: 20px 20px 12px 12px;
+                    background: radial-gradient(circle at 50% 0%, rgba(212,175,55,0.22) 0%, rgba(4,58,42,0.94) 46%, rgba(2,24,17,0.98) 100%);
+                    border: 1.6px solid rgba(245,208,97,0.82);
+                    box-shadow: inset 0 0 0 2px rgba(254,240,138,0.14), 0 8px 22px rgba(0,0,0,0.55);
+                    display: flex; flex-direction: column; gap: 8px;
+                }
+                .kf-mihrab-card.is-reciting {
+                    border-color: #fde047;
+                    box-shadow: inset 0 0 0 2px rgba(253,224,71,0.28), 0 0 22px rgba(212,175,55,0.32), 0 8px 22px rgba(0,0,0,0.6);
+                }
+                .kf-eq-bars { display:inline-flex; align-items:flex-end; gap:2px; height:13px; }
+                .kf-eq-bars i { display:block; width:2.5px; height:12px; border-radius:2px; background:#f5d061; transform:scaleY(0.3); transform-origin:bottom; opacity:0.45; }
+                .kf-mihrab-card.is-reciting .kf-eq-bars i:nth-child(1) { animation: kfSpiritualEq 0.9s ease-in-out infinite; }
+                .kf-mihrab-card.is-reciting .kf-eq-bars i:nth-child(2) { animation: kfSpiritualEq 0.7s ease-in-out 0.2s infinite; }
+                .kf-mihrab-card.is-reciting .kf-eq-bars i:nth-child(3) { animation: kfSpiritualEq 1.05s ease-in-out 0.35s infinite; }
+                .kf-mihrab-card.is-reciting .kf-eq-bars i:nth-child(4) { animation: kfSpiritualEq 0.8s ease-in-out 0.12s infinite; }
                 .kf-ayah-end {
                     display: inline-flex;
                     align-items: center;
@@ -638,18 +663,19 @@
                     vertical-align: middle;
                 }
                 .kf-surah-ornament {
-                    margin: 8px 0 10px;
-                    padding: 6px 18px;
-                    border-radius: 10px;
-                    background: linear-gradient(90deg, #064e3b 0%, #047857 50%, #064e3b 100%);
-                    border: 2px solid #fbbf24;
-                    box-shadow: inset 0 0 0 2px rgba(254,240,138,0.45);
-                    color: #fef08a;
+                    margin: 10px 0 12px;
+                    padding: 7px 22px;
+                    border-radius: 14px;
+                    background: linear-gradient(90deg, #03281e 0%, #065f46 50%, #03281e 100%);
+                    border: 2px solid #d4af37;
+                    box-shadow: inset 0 0 0 2px rgba(254,240,138,0.42), 0 3px 10px rgba(6,78,59,0.22);
+                    color: #fef3c7;
                     text-align: center;
                     font-family: 'Amiri', 'Cairo', serif !important;
-                    font-size: 0.86em !important;
+                    font-size: 0.88em !important;
                     line-height: 1.5 !important;
                     font-weight: 700;
+                    letter-spacing: 0.4px;
                 }
                 .kf-page-divider-ribbon {
                     display: flex;
@@ -719,15 +745,18 @@
 
         // RTL flex-direction: row -> First child is the RIGHT Control Sidebar, Second child is the Top-to-Bottom 100vh Mushaf Stream!
         ov.innerHTML = `
-            <aside id="kf-right-control-panel" onclick="event.stopPropagation()" style="width:270px;min-width:255px;max-width:280px;height:100vh;overflow-y:auto;background:linear-gradient(180deg,#022c22 0%,#0b1222 45%,#020617 100%);border-left:2px solid #fbbf24;padding:12px 11px;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;color:#fff;box-shadow:-6px 0 24px rgba(0,0,0,0.75);z-index:2;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;border-bottom:1px solid rgba(251,191,36,0.35);padding-bottom:8px;">
-                    <div>
-                        <div style="font-size:14px;font-weight:900;color:#fde047;">📖 القرآن المجيد</div>
-                        <div style="font-size:10px;font-weight:800;color:#6ee7b7;">مصحف الملك فهد والمجوّد</div>
+            <aside id="kf-right-control-panel" onclick="event.stopPropagation()" style="width:282px;min-width:268px;max-width:292px;height:100vh;overflow-y:auto;background:linear-gradient(180deg,#03241a 0%,#042f22 46%,#02150f 100%);border-left:2px solid #d4af37;box-shadow:inset 2px 0 0 rgba(254,240,138,0.16),-8px 0 28px rgba(0,0,0,0.78);padding:13px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;color:#fef3c7;z-index:2;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;border-bottom:1px solid rgba(212,175,55,0.42);padding-bottom:9px;">
+                    <div style="display:flex;align-items:center;gap:7px;">
+                        <svg width="24" height="26" viewBox="0 0 24 26" fill="none" style="flex-shrink:0;"><path d="M12 1.5C8.5 5 5 8.5 5 13.5V24.5H19V13.5C19 8.5 15.5 5 12 1.5Z" fill="rgba(212,175,55,0.16)" stroke="#f5d061" stroke-width="1.6"/><circle cx="12" cy="14" r="2.6" fill="#fde047"/></svg>
+                        <div>
+                            <div style="font-size:15px;font-weight:900;color:#fef08a;font-family:'Amiri','Cairo',serif;line-height:1.15;">القرآن الكريم</div>
+                            <div style="font-size:10px;font-weight:800;color:#a7f3d0;">مصحف الملك فهد والتجويد</div>
+                        </div>
                     </div>
                     <div style="display:flex;gap:4px;">
-                        <button type="button" id="kf-back-step-btn" title="رجوع خطوة واحدة لداخل البرنامج دون الخروج" style="height:29px;padding:0 9px;border-radius:8px;background:linear-gradient(135deg,#0369a1,#1d4ed8);border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">↩️ رجوع</button>
-                        <button type="button" id="kf-home-dash-btn" title="الانتقال للشاشة الرئيسية للبرنامج" style="width:29px;height:29px;border-radius:8px;background:#065f46;border:1px solid #34d399;color:#fef08a;font-size:12px;cursor:pointer;">🏠</button>
+                        <button type="button" id="kf-back-step-btn" title="رجوع خطوة واحدة لداخل البرنامج دون الخروج" style="height:29px;padding:0 10px;border-radius:8px;background:linear-gradient(135deg,#065f46,#047857);border:1.3px solid #d4af37;color:#fef3c7;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">رجوع</button>
+                        <button type="button" id="kf-home-dash-btn" title="الانتقال للشاشة الرئيسية للبرنامج" style="width:29px;height:29px;border-radius:8px;background:#032219;border:1.3px solid rgba(212,175,55,0.65);color:#fde047;font-size:12px;cursor:pointer;">⌂</button>
                     </div>
                 </div>
 
@@ -751,25 +780,25 @@
                     <span style="color:#9333ea;">● إخفاء/إقلاب</span>
                 </div>
 
-                <div style="padding:8px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.4);">
+                <div style="padding:8px 9px;border-radius:11px;background:rgba(3,29,21,0.75);border:1px solid rgba(212,175,55,0.38);">
                     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;">
-                        <span style="font-size:11px;font-weight:900;color:#7dd3fc;">🔍 التكبير والتصغير (للخط والمصور):</span>
+                        <span style="font-size:11px;font-weight:900;color:#fde68a;">حجم الخط والعرض:</span>
                         <span id="kf-zoom-val-lbl" style="font-size:11.5px;font-weight:900;color:#fde047;font-family:Outfit,sans-serif;">${styleMode === 'image' ? imgZoomPct + '%' : fontPx + 'px'}</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:5px;">
-                        <button type="button" id="kf-fs-minus" style="width:34px;height:30px;border-radius:7px;background:#065f46;border:1px solid #34d399;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">A−</button>
-                        <input id="kf-zoom-slider" type="range" min="${styleMode === 'image' ? 55 : 18}" max="${styleMode === 'image' ? 220 : 64}" value="${styleMode === 'image' ? imgZoomPct : fontPx}" style="flex:1;accent-color:#fbbf24;cursor:pointer;">
-                        <button type="button" id="kf-fs-plus" style="width:34px;height:30px;border-radius:7px;background:#065f46;border:1px solid #34d399;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">A+</button>
+                        <button type="button" id="kf-fs-minus" style="width:34px;height:29px;border-radius:8px;background:#064e3b;border:1px solid rgba(212,175,55,0.6);color:#fef3c7;font-size:12px;font-weight:900;cursor:pointer;">A−</button>
+                        <input id="kf-zoom-slider" type="range" min="${styleMode === 'image' ? 55 : 18}" max="${styleMode === 'image' ? 220 : 64}" value="${styleMode === 'image' ? imgZoomPct : fontPx}" style="flex:1;accent-color:#d4af37;cursor:pointer;">
+                        <button type="button" id="kf-fs-plus" style="width:34px;height:29px;border-radius:8px;background:#064e3b;border:1px solid rgba(212,175,55,0.6);color:#fef3c7;font-size:12px;font-weight:900;cursor:pointer;">A+</button>
                     </div>
                 </div>
 
-                <div style="padding:8px;border-radius:10px;background:rgba(6,78,59,0.45);border:1px solid #34d399;">
-                    <button type="button" id="kf-auto-scroll-btn" style="width:100%;height:32px;border-radius:8px;background:#0284c7;border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;margin-bottom:6px;">▶️ تشغيل الصعود التلقائي للأعلى</button>
+                <div style="padding:8px 9px;border-radius:11px;background:rgba(4,54,39,0.55);border:1px solid rgba(212,175,55,0.38);">
+                    <button type="button" id="kf-auto-scroll-btn" style="width:100%;height:31px;border-radius:8px;background:linear-gradient(135deg,#065f46,#047857);border:1.3px solid #d4af37;color:#fef3c7;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;margin-bottom:6px;">تشغيل التمرير الهادئ للأعلى</button>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
-                        <span style="font-size:11px;font-weight:900;color:#a7f3d0;">سرعة الصعود:</span>
-                        <button type="button" id="kf-spd-minus" style="width:28px;height:26px;border-radius:6px;background:#1e293b;border:1px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">−</button>
-                        <span id="kf-spd-lbl" style="font-size:12px;font-weight:900;color:#fde047;font-family:Outfit,sans-serif;">⚡ ${scrollSpeedLvl}</span>
-                        <button type="button" id="kf-spd-plus" style="width:28px;height:26px;border-radius:6px;background:#1e293b;border:1px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">+</button>
+                        <span style="font-size:11px;font-weight:900;color:#a7f3d0;">سرعة التمرير:</span>
+                        <button type="button" id="kf-spd-minus" style="width:28px;height:25px;border-radius:7px;background:#032219;border:1px solid rgba(212,175,55,0.55);color:#fef3c7;font-weight:900;cursor:pointer;">−</button>
+                        <span id="kf-spd-lbl" style="font-size:12px;font-weight:900;color:#fde047;font-family:Outfit,sans-serif;">${scrollSpeedLvl}</span>
+                        <button type="button" id="kf-spd-plus" style="width:28px;height:25px;border-radius:7px;background:#032219;border:1px solid rgba(212,175,55,0.55);color:#fef3c7;font-weight:900;cursor:pointer;">+</button>
                     </div>
                 </div>
 
@@ -790,38 +819,48 @@
                     </div>
                 </div>
 
-                <div style="padding:8px;border-radius:10px;background:linear-gradient(145deg,rgba(30,27,75,0.9),rgba(15,23,42,0.95));border:1.4px solid #fbbf24;display:flex;flex-direction:column;gap:6px;">
-                    <div style="font-size:11px;font-weight:900;color:#fde047;">🔊 التلاوة المستمرة وتكرار الآيات:</div>
-                    <select id="kf-reciter-sel" style="width:100%;height:30px;border-radius:7px;background:#020617;border:1.3px solid #38bdf8;color:#fef08a;font-family:inherit;font-size:11px;font-weight:900;padding:0 4px;">
-                        <option value="ar.mahermuaiqly" ${reciterId === 'ar.mahermuaiqly' ? 'selected' : ''}>🕋 ماهر المعيقلي (مربوط بالآيات)</option>
-                        <option value="ar.abdulbasitmurattal" ${reciterId === 'ar.abdulbasitmurattal' ? 'selected' : ''}>🎙️ عبد الباسط مرتل (مربوط بالآيات)</option>
-                        <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>🎙️ عبد الباسط مجوّد (مربوط بالآيات)</option>
-                        <option value="ar.husary" ${reciterId === 'ar.husary' ? 'selected' : ''}>🎙️ الحصري مرتل (مربوط بالآيات)</option>
-                        <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>🎙️ الحصري مجوّد (مربوط بالآيات)</option>
-                        <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>🎙️ المنشاوي مجوّد (مربوط بالآيات)</option>
-                        <option value="sd.alzain" ${reciterId === 'sd.alzain' ? 'selected' : ''}>🇸🇩 الشيخ الزين محمد أحمد (مربوط بالآيات)</option>
-                        <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>🎙️ مشاري العفاسي (مربوط بالآيات)</option>
-                        <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🕋 عبد الرحمن السديس (مربوط بالآيات)</option>
-                        <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>🇸🇩 الشيخ نورين محمد صديق (طبيعي مستقل)</option>
-                        <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>🇸🇩 الشيخ أحمد محمد طاهر (طبيعي مستقل)</option>
-                    </select>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
-                        <span style="font-size:10.5px;font-weight:900;color:#93c5fd;">🔁 تكرار الآية:</span>
-                        <select id="kf-repeat-sel" style="flex:1;height:27px;border-radius:6px;background:#020617;border:1px solid #fbbf24;color:#fff;font-family:inherit;font-size:10.5px;font-weight:800;padding:0 4px;">
-                            <option value="1" ${ayahRepeatMode === 1 ? 'selected' : ''}>بدون تكرار (قراءة مستمرة ∞)</option>
-                            <option value="2" ${ayahRepeatMode === 2 ? 'selected' : ''}>تكرار الآية مرتين ثم متابعة</option>
-                            <option value="3" ${ayahRepeatMode === 3 ? 'selected' : ''}>تكرار الآية 3 مرات ثم متابعة</option>
-                            <option value="5" ${ayahRepeatMode === 5 ? 'selected' : ''}>تكرار الآية 5 مرات ثم متابعة</option>
-                            <option value="999" ${ayahRepeatMode === 999 ? 'selected' : ''}>تكرار هذه الآية فقط بلا توقف ∞</option>
+                <div id="kf-mihrab-recite-card" class="kf-mihrab-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(245,208,97,0.28);padding-bottom:6px;">
+                        <span style="display:inline-flex;align-items:center;gap:6px;font-family:'Amiri','Cairo',serif;font-size:14px;font-weight:900;color:#fef08a;">
+                            <svg width="14" height="16" viewBox="0 0 16 18" fill="none"><path d="M8 1C5.2 3.6 2.5 6.4 2.5 10.2V17H13.5V10.2C13.5 6.4 10.8 3.6 8 1Z" stroke="#f5d061" stroke-width="1.5" fill="rgba(245,208,97,0.18)"/></svg>
+                            <span>محراب التلاوة والترتيل</span>
+                        </span>
+                        <span class="kf-eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    </div>
+                    <div>
+                        <label style="display:block;font-size:10.5px;font-weight:800;color:#d1fae5;margin-bottom:3px;">القارئ المرتل:</label>
+                        <select id="kf-reciter-sel" style="width:100%;height:32px;font-family:inherit;font-size:11.5px;font-weight:900;padding:0 7px;">
+                            <option value="ar.mahermuaiqly" ${reciterId === 'ar.mahermuaiqly' ? 'selected' : ''}>الشيخ ماهر المعيقلي — مرتبط بالآيات</option>
+                            <option value="ar.abdulbasitmurattal" ${reciterId === 'ar.abdulbasitmurattal' ? 'selected' : ''}>الشيخ عبد الباسط (مرتل) — مرتبط بالآيات</option>
+                            <option value="ar.abdulsamad" ${reciterId === 'ar.abdulsamad' ? 'selected' : ''}>الشيخ عبد الباسط (مجوّد) — مرتبط بالآيات</option>
+                            <option value="ar.husary" ${reciterId === 'ar.husary' ? 'selected' : ''}>الشيخ محمود خليل الحصري (مرتل) — مرتبط بالآيات</option>
+                            <option value="ar.husarymujawwad" ${reciterId === 'ar.husarymujawwad' ? 'selected' : ''}>الشيخ محمود خليل الحصري (مجوّد) — مرتبط بالآيات</option>
+                            <option value="ar.minshawimujawwad" ${reciterId === 'ar.minshawimujawwad' ? 'selected' : ''}>الشيخ محمد صديق المنشاوي (مجوّد) — مرتبط بالآيات</option>
+                            <option value="sd.alzain" ${reciterId === 'sd.alzain' ? 'selected' : ''}>الشيخ الزين محمد أحمد — مرتبط بالآيات</option>
+                            <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>الشيخ مشاري راشد العفاسي — مرتبط بالآيات</option>
+                            <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>الشيخ عبد الرحمن السديس — مرتبط بالآيات</option>
+                            <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>الشيخ نورين محمد صديق — تلاوة متصلة</option>
+                            <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>الشيخ أحمد محمد طاهر — تلاوة متصلة</option>
                         </select>
                     </div>
-                    <div id="kf-sel-ayah-info" style="font-size:10.5px;font-weight:800;color:#a7f3d0;min-height:16px;">${selectedAyahLabel}</div>
-                    <div style="display:flex;gap:5px;">
-                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:31px;border-radius:7px;background:linear-gradient(135deg,#059669,#047857);border:1.3px solid #fde047;color:#fff;font-family:inherit;font-size:11.5px;font-weight:900;cursor:pointer;">▶️ اقرأ مستمر ∞</button>
-                        <button type="button" id="kf-stop-ayah-btn" style="width:36px;height:31px;border-radius:7px;background:#7f1d1d;border:1px solid #f87171;color:#fff;font-weight:900;cursor:pointer;">⏹️</button>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                        <span style="font-size:10.5px;font-weight:800;color:#d1fae5;white-space:nowrap;">نظام التكرار:</span>
+                        <select id="kf-repeat-sel" style="flex:1;height:29px;font-family:inherit;font-size:10.5px;font-weight:800;padding:0 6px;">
+                            <option value="1" ${ayahRepeatMode === 1 ? 'selected' : ''}>تلاوة متصلة بدون تكرار</option>
+                            <option value="2" ${ayahRepeatMode === 2 ? 'selected' : ''}>تكرار الآية مرتين ثم متابعة</option>
+                            <option value="3" ${ayahRepeatMode === 3 ? 'selected' : ''}>تكرار الآية ٣ مرات ثم متابعة</option>
+                            <option value="5" ${ayahRepeatMode === 5 ? 'selected' : ''}>تكرار الآية ٥ مرات ثم متابعة</option>
+                            <option value="999" ${ayahRepeatMode === 999 ? 'selected' : ''}>تكرار الآية المحددة باستمرار</option>
+                        </select>
                     </div>
-                    <label style="display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;color:#cbd5e1;cursor:pointer;">
-                        <input type="checkbox" id="kf-autorecite-chk" ${autoContinueRecite ? 'checked' : ''}> استمرار لا نهائي بعد الآية المحددة
+                    <div id="kf-sel-ayah-info" style="padding:5px 8px;border-radius:9px;background:rgba(254,243,199,0.08);border:1px solid rgba(245,208,97,0.32);font-family:'Amiri','Cairo',serif;font-size:12px;font-weight:700;color:#fef08a;text-align:center;min-height:19px;line-height:1.4;">${selectedAyahLabel}</div>
+                    <div style="display:flex;gap:6px;">
+                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:34px;border-radius:9px;background:linear-gradient(135deg,#065f46 0%,#047857 55%,#064e3b 100%);border:1.5px solid #f5d061;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),0 3px 10px rgba(0,0,0,0.4);color:#fef3c7;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><span>۞</span><span>بدء التلاوة المتصلة</span></button>
+                        <button type="button" id="kf-stop-ayah-btn" title="إيقاف التلاوة" style="padding:0 11px;height:34px;border-radius:9px;background:rgba(69,10,10,0.72);border:1.3px solid rgba(252,165,165,0.55);color:#fecaca;font-family:inherit;font-size:11px;font-weight:900;cursor:pointer;">إيقاف</button>
+                    </div>
+                    <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding-top:2px;font-size:10.5px;font-weight:800;color:#a7f3d0;cursor:pointer;">
+                        <input type="checkbox" id="kf-autorecite-chk" ${autoContinueRecite ? 'checked' : ''} style="accent-color:#d4af37;width:14px;height:14px;cursor:pointer;">
+                        <span>مواصلة التلاوة تلقائياً للآيات التالية</span>
                     </label>
                 </div>
             </aside>
@@ -892,8 +931,14 @@
         const timingCache = {};
         let curRepeatPlayed = 0;
 
+        function setReciteGlow(on) {
+            const mc = ov.querySelector('#kf-mihrab-recite-card');
+            if (mc) mc.classList.toggle('is-reciting', !!on);
+        }
         function applyNaturalAudioRate(aud) {
             if (!aud) return;
+            setReciteGlow(true);
+            aud.addEventListener('pause', () => { if (activeAyahAudio === aud && aud.ended) setReciteGlow(false); });
             try {
                 aud.preservesPitch = true;
                 aud.mozPreservesPitch = true;
@@ -1400,6 +1445,7 @@
         };
         ov.querySelector('#kf-stop-ayah-btn').onclick = () => {
             if (activeAyahAudio) { try { activeAyahAudio.pause(); activeAyahAudio.currentTime = 0; } catch (_) {} activeAyahAudio = null; }
+            setReciteGlow(false);
             streamEl.querySelectorAll('.kf-ayah-span.is-playing-ayah').forEach(el => el.classList.remove('is-playing-ayah'));
         };
         ov.querySelector('#kf-autorecite-chk').onchange = function () {

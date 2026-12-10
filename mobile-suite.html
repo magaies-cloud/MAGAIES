@@ -229,6 +229,17 @@
           <span id="activeThemeBadge" class="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">A+</span>
         </button>
 
+        <div class="relative inline-flex" data-keep-arabic="1">
+          <button id="mobileLangToggleBtn" type="button" data-keep-arabic="1" onclick="event.stopPropagation();var p=document.getElementById('mobileLangPop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile relative" style="padding:0 6px;min-width:36px;gap:2px;border:1.4px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fef08a;font-size:10px;font-weight:900;" title="تغيير اللغة (العربية / English / 中文)">
+            <span>🌐</span><span id="hdr-mini-lang-code"><script>document.write(({ar:'ع',en:'EN',zh:'中'})[localStorage.getItem('erp_lang')||'ar']||'ع')</script></span>
+          </button>
+          <div id="mobileLangPop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:46px;right:48px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:11px;padding:6px;gap:5px;flex-direction:column;min-width:132px;box-shadow:0 16px 36px rgba(0,0,0,0.88);">
+            <button type="button" onclick="window.setMagaiesSystemLang('ar',true)" style="padding:6px 10px;border-radius:8px;background:#065f46;border:1px solid #34d399;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇸🇦 العربية</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('en',true)" style="padding:6px 10px;border-radius:8px;background:#1e3a8a;border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇬🇧 English</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('zh',true)" style="padding:6px 10px;border-radius:8px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇨🇳 中文</button>
+          </div>
+        </div>
+
         <button id="headerOmniSearchBtn" onclick="focusOmniSearch(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-search" title="البحث الذكي الشامل">
           <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
@@ -8459,5 +8470,6 @@
 <script src="js/print-governance.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_06_v2" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_03_v12','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
+<script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';location.reload();};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v5_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

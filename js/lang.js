@@ -463,16 +463,31 @@
         html.setAttribute('lang', lang || 'ar');
     }
 
+    window.__mgI18nCatalog = translations;
+
+    function resolveI18nEntry(entry, lang) {
+        if (!entry) return '';
+        if (lang === 'ar') return entry.ar || '';
+        if (entry[lang]) return entry[lang];
+        if (lang === 'zh' && entry.ar) {
+            if (typeof window.translateMagaiesText === 'function') {
+                const zhTr = window.translateMagaiesText(entry.ar, 'zh');
+                if (zhTr && zhTr !== entry.ar) return zhTr;
+            }
+            return entry.ar; // Keep Arabic momentarily so lang-6pack translates it to Chinese (never force English in ZH!)
+        }
+        return entry.en || entry.ar || '';
+    }
+
     /** Scan DOM for data-i18n attributes and apply translations */
     function applyTranslations() {
         const lang = getLang();
 
-        // Translate elements with data-i18n attribute (preserve non-ar/en languages via lang-6pack instead of forcing Arabic)
         document.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
             const entry = translations[key];
             if (entry) {
-                const txt = entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']);
+                const txt = resolveI18nEntry(entry, lang);
                 if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
                     if (el.getAttribute('placeholder')) {
                         el.setAttribute('placeholder', txt);
@@ -485,31 +500,28 @@
             }
         });
 
-        // Translate elements with data-i18n-placeholder attribute
         document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
             const key = el.getAttribute('data-i18n-placeholder');
             const entry = translations[key];
             if (entry) {
-                el.setAttribute('placeholder', entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']));
+                el.setAttribute('placeholder', resolveI18nEntry(entry, lang));
             }
         });
 
-        // Translate elements with data-i18n-title attribute
         document.querySelectorAll('[data-i18n-title]').forEach(el => {
             const key = el.getAttribute('data-i18n-title');
             const entry = translations[key];
             if (entry) {
-                el.setAttribute('title', entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']));
+                el.setAttribute('title', resolveI18nEntry(entry, lang));
             }
         });
 
-        // Update page title if data-i18n-page is on <title> tag
         const titleEl = document.querySelector('title[data-i18n]');
         if (titleEl) {
             const key = titleEl.getAttribute('data-i18n');
             const entry = translations[key];
             if (entry) {
-                document.title = entry[lang] || (lang !== 'ar' ? (entry['en'] || entry['ar']) : entry['ar']);
+                document.title = resolveI18nEntry(entry, lang);
             }
         }
 
@@ -1490,5 +1502,10 @@
         vfs.src = 'js/voice-field-filter.js?v=2027_ai10';
         vfs.defer = true;
         (document.head || document.documentElement).appendChild(vfs);
+    }
+    if (getLang() !== 'ar' && !window.__magaiesLang6PackV5 && !document.querySelector('script[src*="lang-6pack.js"]')) {
+        var l6 = document.createElement('script');
+        l6.src = 'js/lang-6pack.js?v=2027_v5_oxford';
+        (document.head || document.documentElement).appendChild(l6);
     }
 })();

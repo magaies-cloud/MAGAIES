@@ -1187,17 +1187,20 @@
         linkEl.classList.add('panoramic-hovered');
         activeSidebarLink = linkEl;
 
-        // Rebuild shortcut buttons ONCE per category and cache DOM nodes for 0ms switching
-        if (activeHrefKey !== rawHref) {
-            activeHrefKey = rawHref;
+        // Rebuild shortcut buttons per (category + language) for 0ms switching & 100% EN/ZH/AR governance
+        const curLang = localStorage.getItem('erp_lang') || 'ar';
+        const cacheKey = rawHref + '__' + curLang;
+        const trFn = (s) => (curLang !== 'ar' && typeof window.translateMagaiesText === 'function') ? window.translateMagaiesText(s, curLang) : s;
+        if (activeHrefKey !== cacheKey) {
+            activeHrefKey = cacheKey;
             panel.style.setProperty('--pf-accent', menuConfig.accent);
             panel.style.setProperty('--pf-accent-rgb', menuConfig.accentRgb);
             document.getElementById('pf-emblem').textContent = menuConfig.icon;
-            document.getElementById('pf-title').textContent = menuConfig.title;
+            document.getElementById('pf-title').textContent = trFn(menuConfig.title);
 
             const grid = document.getElementById('pf-grid');
             window.__pfDomCache = window.__pfDomCache || {};
-            if (!window.__pfDomCache[rawHref]) {
+            if (!window.__pfDomCache[cacheKey]) {
                 const visibleItems = menuConfig.items.filter(item => !(window.__saasIsItemHidden && window.__saasIsItemHidden(item.href, false)));
                 const cards = visibleItems.map((item, idx) => {
                     const card = document.createElement('a');
@@ -1206,20 +1209,27 @@
                     card.style.setProperty('--card-color', item.color || menuConfig.accent);
                     card.style.setProperty('--card-rgb', item.rgb || menuConfig.accentRgb);
                     card.style.setProperty('--card-idx', idx);
-                    const cleanTitle = String(item.title || '').replace(/^\d+[\.\-\)]\s*/, '').trim();
-                    const words = cleanTitle.split(/\s+/);
-                    const mainLine = words.slice(0, 3).join(' ');
-                    const subLine = words.length > 3 ? words.slice(3).join(' ') : (item.sub || '');
+                    const rawTitle = String(item.title || '').replace(/^\d+[\.\-\)]\s*/, '').trim();
+                    const cleanTitle = trFn(rawTitle);
+                    let mainLine = cleanTitle, subLine = item.sub ? trFn(item.sub) : '';
+                    if (curLang !== 'zh') {
+                        const words = cleanTitle.split(/\s+/);
+                        mainLine = words.slice(0, 3).join(' ');
+                        if (words.length > 3) subLine = words.slice(3).join(' ');
+                    }
                     card.innerHTML = `<div class="pf-card-icon-wrap"><div class="pf-card-icon-box">${item.icon}</div></div><div class="pf-card-body"><span class="pf-card-title">${mainLine}</span>${subLine ? `<span class="pf-card-sub">${subLine}</span>` : ''}</div>`;
                     card.addEventListener('click', (ev) => handleSubItemClick(ev, item, rawHref));
                     return card;
                 });
-                window.__pfDomCache[rawHref] = cards;
+                window.__pfDomCache[cacheKey] = cards;
             }
-            const cachedCards = window.__pfDomCache[rawHref];
+            const cachedCards = window.__pfDomCache[cacheKey];
             if (!cachedCards.length) { hidePanoramicFlyout(false); return; }
             cachedCards.forEach(c => c.classList.remove('pf-hidden-layer'));
             grid.replaceChildren(...cachedCards);
+            if (curLang !== 'ar' && typeof window.applyMagaiesMultiLang === 'function') {
+                window.applyMagaiesMultiLang(curLang, panel);
+            }
         }
 
         // Show & Position smoothly relative to the hovered sidebar item
