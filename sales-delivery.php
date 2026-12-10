@@ -928,5 +928,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
          ═══════════════════════════════════════════════════════════════════ -->
 ">
 <script id="sl-purchase-constitution-9tones-engine" src="js/screens/sales-delivery-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/sales-delivery-j1.js') ?: '2027' ?>"></script>
+<script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v6_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

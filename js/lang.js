@@ -1505,7 +1505,7 @@
     }
     if (getLang() !== 'ar' && !window.__magaiesLang6PackV5 && !document.querySelector('script[src*="lang-6pack.js"]')) {
         var l6 = document.createElement('script');
-        l6.src = 'js/lang-6pack.js?v=2027_v5_oxford';
+        l6.src = 'js/lang-6pack.js?v=2027_v6_oxford';
         (document.head || document.documentElement).appendChild(l6);
     }
 })();

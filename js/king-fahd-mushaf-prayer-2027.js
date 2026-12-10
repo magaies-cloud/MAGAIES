@@ -624,8 +624,14 @@
                 @keyframes kfSpiritualEq { 0%,100%{transform:scaleY(0.32);opacity:0.55} 50%{transform:scaleY(1);opacity:1} }
                 #kf-right-control-panel select, #kf-right-control-panel input[type="number"] {
                     background: #021610 !important; border: 1.3px solid rgba(212,175,55,0.62) !important; color: #fef3c7 !important;
-                    border-radius: 9px !important; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+                    border-radius: 9px !important; font-size: 11px !important; line-height: 1.25 !important; height: 31px !important;
+                    padding: 0 6px !important; min-height: 0 !important; outline: none; box-sizing: border-box !important;
                 }
+                #kf-right-control-panel button {
+                    font-size: 11px !important; line-height: 1.15 !important; min-height: 0 !important;
+                    letter-spacing: 0 !important; white-space: nowrap !important; box-sizing: border-box !important;
+                }
+                #kf-right-control-panel button span { font-size: inherit !important; line-height: inherit !important; }
                 #kf-right-control-panel select:focus, #kf-right-control-panel input[type="number"]:focus {
                     border-color: #fde047 !important; box-shadow: 0 0 0 2px rgba(253,224,71,0.22) !important;
                 }
@@ -843,9 +849,9 @@
                             <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>الشيخ أحمد محمد طاهر — تلاوة متصلة</option>
                         </select>
                     </div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                        <span style="font-size:10.5px;font-weight:800;color:#d1fae5;white-space:nowrap;">نظام التكرار:</span>
-                        <select id="kf-repeat-sel" style="flex:1;height:29px;font-family:inherit;font-size:10.5px;font-weight:800;padding:0 6px;">
+                    <div>
+                        <label style="display:block;font-size:10.5px;font-weight:800;color:#d1fae5;margin-bottom:3px;">نظام التكرار:</label>
+                        <select id="kf-repeat-sel" style="width:100%;font-family:inherit;font-weight:800;">
                             <option value="1" ${ayahRepeatMode === 1 ? 'selected' : ''}>تلاوة متصلة بدون تكرار</option>
                             <option value="2" ${ayahRepeatMode === 2 ? 'selected' : ''}>تكرار الآية مرتين ثم متابعة</option>
                             <option value="3" ${ayahRepeatMode === 3 ? 'selected' : ''}>تكرار الآية ٣ مرات ثم متابعة</option>
@@ -853,10 +859,10 @@
                             <option value="999" ${ayahRepeatMode === 999 ? 'selected' : ''}>تكرار الآية المحددة باستمرار</option>
                         </select>
                     </div>
-                    <div id="kf-sel-ayah-info" style="padding:5px 8px;border-radius:9px;background:rgba(254,243,199,0.08);border:1px solid rgba(245,208,97,0.32);font-family:'Amiri','Cairo',serif;font-size:12px;font-weight:700;color:#fef08a;text-align:center;min-height:19px;line-height:1.4;">${selectedAyahLabel}</div>
+                    <div id="kf-sel-ayah-info" style="padding:4px 7px;border-radius:8px;background:rgba(254,243,199,0.08);border:1px solid rgba(245,208,97,0.32);font-family:'Amiri','Cairo',serif;font-size:11.5px !important;font-weight:700;color:#fef08a;text-align:center;min-height:18px;line-height:1.35;">${selectedAyahLabel}</div>
                     <div style="display:flex;gap:6px;">
-                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:34px;border-radius:9px;background:linear-gradient(135deg,#065f46 0%,#047857 55%,#064e3b 100%);border:1.5px solid #f5d061;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),0 3px 10px rgba(0,0,0,0.4);color:#fef3c7;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;"><span>۞</span><span>بدء التلاوة المتصلة</span></button>
-                        <button type="button" id="kf-stop-ayah-btn" title="إيقاف التلاوة" style="padding:0 11px;height:34px;border-radius:9px;background:rgba(69,10,10,0.72);border:1.3px solid rgba(252,165,165,0.55);color:#fecaca;font-family:inherit;font-size:11px;font-weight:900;cursor:pointer;">إيقاف</button>
+                        <button type="button" id="kf-play-ayah-btn" style="flex:1;height:32px !important;padding:0 6px !important;border-radius:9px;background:linear-gradient(135deg,#065f46 0%,#047857 55%,#064e3b 100%);border:1.4px solid #f5d061;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22),0 3px 8px rgba(0,0,0,0.38);color:#fef3c7 !important;font-family:inherit;font-size:10.5px !important;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;"><span>۞</span><span>بدء التلاوة المتصلة</span></button>
+                        <button type="button" id="kf-stop-ayah-btn" title="إيقاف التلاوة" style="padding:0 9px !important;height:32px !important;border-radius:9px;background:rgba(69,10,10,0.72);border:1.3px solid rgba(252,165,165,0.55);color:#fecaca !important;font-family:inherit;font-size:10.5px !important;font-weight:900;cursor:pointer;">إيقاف</button>
                     </div>
                     <label style="display:flex;align-items:center;justify-content:center;gap:6px;padding-top:2px;font-size:10.5px;font-weight:800;color:#a7f3d0;cursor:pointer;">
                         <input type="checkbox" id="kf-autorecite-chk" ${autoContinueRecite ? 'checked' : ''} style="accent-color:#d4af37;width:14px;height:14px;cursor:pointer;">

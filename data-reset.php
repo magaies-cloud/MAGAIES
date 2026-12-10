@@ -18,7 +18,8 @@ if (!$drIsAdmin) {
     http_response_code(403);
     die('<!DOCTYPE html><html dir="rtl" lang="ar">
 <head>
-    <meta charset="UTF-8"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div></body></html>');
+    <meta charset="UTF-8"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div><script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v6_oxford';document.head.appendChild(s);}})();</script>
+</body></html>');
 }
  $page_title = 'تصفير بيانات التطبيق'; ?>
 <!DOCTYPE html>

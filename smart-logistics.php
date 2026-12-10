@@ -1201,5 +1201,6 @@ $page_title = 'بوابة الاستلام والتسليم الذكية الم�
         :root.light-theme #sl-reg-search { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; }
         @media (max-width: 1100px) { #sl-inspection-cockpit { grid-template-columns: 1fr !important; } }
     </style>
+<script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v6_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

@@ -8055,7 +8055,7 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
     (document.head || document.documentElement).appendChild(pgs);
     if ((localStorage.getItem('erp_lang') || 'ar') !== 'ar' && !window.__magaiesLang6PackV5 && !document.querySelector('script[src*="lang-6pack.js"]')) {
         const l6 = document.createElement('script');
-        l6.src = 'js/lang-6pack.js?v=2027_v5_oxford';
+        l6.src = 'js/lang-6pack.js?v=2027_v6_oxford';
         (document.head || document.documentElement).appendChild(l6);
     }
     ['js/lazy-assets-2027.js?v=2027_lz1', 'js/delta-sync-client.js?v=2027_ds1', 'js/rtl-dmy-date-2027.js?v=2027_dmy4'].forEach((u) => {

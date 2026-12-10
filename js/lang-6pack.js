@@ -14,7 +14,7 @@
     const SUPPORTED = ['ar', 'en', 'zh'];
     const LANG_IDX = { en: 0, zh: 1 };
     const AR_RE = /[\u0600-\u06FF]/;
-    const CACHE_KEY_PREFIX = 'magaies_ui_tr_v5_oxford_';
+    const CACHE_KEY_PREFIX = 'magaies_ui_tr_v6_oxford_';
 
     // ── 1. Strict Preventive Language Governance Lock (حوكمة وقائية صارمة) ──
     const rawGetItem = Storage.prototype.getItem;
@@ -100,6 +100,30 @@
         'تكرار الآية ٥ مرات ثم متابعة': ['Repeat Verse 5x then Continue', '重复5次后继续'],
         'تكرار الآية المحددة باستمرار': ['Loop Selected Verse Continuously', '持续循环所选经文'],
         'بدء التلاوة المتصلة': ['Start Continuous Recitation', '开始连续诵读'],
+        'بدء التلاوة': ['Start Recitation', '开始诵读'],
+        'أمين المخزن': ['Storekeeper', '仓库管理员'],
+        'جزئي': ['Partial', '部分'],
+        'مكتمل': ['Completed', '已完成'],
+        'أعمدة': ['Columns', '列设置'],
+        'الأعمدة': ['Columns', '列设置'],
+        'مسح ذكي': ['Smart Scan', '智能扫描'],
+        'المسح الذكي': ['Smart Scan', '智能扫描'],
+        'من حساب': ['From Account', '转出账户'],
+        'إلى حساب': ['To Account', '转入账户'],
+        'طرق الدفع والتفصيل': ['Payment Methods & Breakdown', '付款方式与结算明细'],
+        'طرق الدفع': ['Payment Methods', '付款方式'],
+        'رقم التحويلة': ['Transfer Ref No.', '转账参考号'],
+        'إلى بنك': ['To Bank', '收款银行'],
+        'من بنك': ['From Bank', '付款银行'],
+        'تحويلة المبلغ': ['Transfer Amount', '转账金额'],
+        'مبلغ التحويلة': ['Transfer Amount', '转账金额'],
+        'وارد': ['Inward', '入库'],
+        'صادر': ['Outward', '出库'],
+        'الوارد': ['Inward', '入库量'],
+        'الصادر': ['Outward', '出库量'],
+        'الرصيد التراكمي': ['Running Balance', '累计结存'],
+        'رصيد سابق': ['Previous Balance', '上期余额'],
+        'رصيد حالي': ['Current Balance', '当前余额'],
         'مواصلة التلاوة تلقائياً للآيات التالية': ['Auto-continue to following verses', '自动连续诵读后续经文'],
         'حجم الخط والعرض': ['Font Size & Zoom', '字体与显示缩放'],
         'تشغيل التمرير الهادئ للأعلى': ['Start Gentle Auto-Scroll', '开启平滑向上滚动'],
@@ -719,7 +743,7 @@
         const lang = forcedLang || getGovernedLang();
         if (!text || lang === 'ar') return text;
         const s = String(text);
-        const trimmed = s.trim();
+        const trimmed = s.replace(/\s+/g, ' ').trim();
         if (!trimmed || !AR_RE.test(trimmed)) return s;
         const cache = getCache(lang);
         const hit = lookupSync(trimmed, lang, cache);
@@ -859,7 +883,7 @@
                 if (curVal !== arSource) el.setAttribute(attr, arSource);
                 continue;
             }
-            const trimmed = arSource.trim();
+            const trimmed = arSource.replace(/\s+/g, ' ').trim();
             if (!trimmed || trimmed.length > 360) continue;
             const s = lookupSync(trimmed, lang, cache);
             if (s) el.setAttribute(attr, s);
@@ -873,9 +897,10 @@
             if (arLbl) {
                 if (lang === 'ar') el.setAttribute('label', arLbl);
                 else {
-                    const s = lookupSync(arLbl.trim(), lang, cache);
+                    const normLbl = arLbl.replace(/\s+/g, ' ').trim();
+                    const s = lookupSync(normLbl, lang, cache);
                     if (s) el.setAttribute('label', s);
-                    else queueRemote(arLbl.trim(), { type: 'attr', el, attr: 'label' }, lang);
+                    else queueRemote(normLbl, { type: 'attr', el, attr: 'label' }, lang);
                 }
             }
         }
@@ -888,7 +913,7 @@
                 if (lang === 'ar') {
                     if (el.value !== arV) el.value = arV;
                 } else {
-                    const trimmed = arV.trim();
+                    const trimmed = arV.replace(/\s+/g, ' ').trim();
                     const s = lookupSync(trimmed, lang, cache);
                     if (s) el.value = s;
                     else queueRemote(trimmed, { type: 'val', el }, lang);
@@ -920,7 +945,7 @@
 
         if (n.__mgLastLang === lang && curRaw === n.__mgLastVal && !AR_RE.test(curRaw)) return;
 
-        const trimmed = arRaw.trim();
+        const trimmed = arRaw.replace(/\s+/g, ' ').trim();
         if (!trimmed || trimmed.length > 360 || hasSacredQuranBrackets(trimmed)) return;
         const lead = (arRaw.match(/^\s*/) || [''])[0];
         const trail = (arRaw.match(/\s*$/) || [''])[0];
