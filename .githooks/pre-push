@@ -1,35 +1,69 @@
 #!/bin/sh
-# SOVEREIGN PILLAR #1 ENFORCEMENT (Pre-Push):
-# Last-line mandatory gate preventing ANY person or tool from pushing DB dumps, configs, secrets, or test data to GitHub.
+# SOVEREIGN CONSTITUTION PRE-PUSH GUARD (Tracked in .githooks/pre-push)
+# Pillar 1: Source-Code-Only Gate (blocks adding/modifying DB dumps, receipts, zips, secrets on ALL branches)
+# Pillar 2: Automated Cryptographic & Zero-Demo Invariant Proof Suite (166+ checks)
+# Pillar 3: Cryptographic Main Branch Password Lock (Salted SHA-256 on main/master)
 
 REMOTE_REF=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || echo "origin/main")
-CHANGED=$(git diff --name-only "$REMOTE_REF"..HEAD 2>/dev/null || git diff-tree --no-commit-id --name-only -r HEAD)
-[ -z "$CHANGED" ] && exit 0
+CHANGED=$(git diff --name-only --diff-filter=ACMR "$REMOTE_REF"..HEAD 2>/dev/null || git diff-tree --no-commit-id --name-only --diff-filter=ACMR -r HEAD)
 
 BLOCKED=""
-while IFS= read -r f; do
-  [ -z "$f" ] && continue
-  lower=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')
-  base=$(basename "$lower")
-  case "$lower" in
-    database/schema.sql|database/migrations/*.sql|backups/.gitignore|backups/.htaccess) continue ;;
-    backups/*|scratch/*|uploads/*|baileys_auth_*/*)
-      BLOCKED="$BLOCKED\n  - $f (Forbidden directory)"
-      continue
-      ;;
-  esac
-  case "$base" in
-    *.sql|*.sqlite|*.sqlite3|*.db|*.dump|*.frm|*.ibd|*.mad|*.mai|.env|.env.*|*.env|config.local.*|config.prod*|*credentials*|*.pem|*.key|sim_*|*sandbox_data*|*.bak)
-      BLOCKED="$BLOCKED\n  - $f (Forbidden database/config/secret/simulation file)"
-      ;;
-  esac
-done <<EOF
+if [ -n "$CHANGED" ]; then
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    lower=$(printf '%s' "$f" | tr '[:upper:]' '[:lower:]')
+    base=$(basename "$lower")
+    case "$lower" in
+      database/schema.sql|database/migrations/*.sql|backups/.gitignore|backups/.htaccess|uploads/ads/*.svg) continue ;;
+      backups/*|scratch/*|uploads/*|baileys_auth_*/*|api/config/secrets.local.php)
+        BLOCKED="$BLOCKED\n  - $f (Forbidden data/upload/secret path)"
+        continue
+        ;;
+    esac
+    case "$base" in
+      *.sql|*.sqlite|*.sqlite3|*.db|*.dump|*.zip|*.tar|*.gz|*.csv|*.xlsx|*.xls|*.frm|*.ibd|*.mad|*.mai|.env|.env.*|*.env|config.local.*|config.prod*|*credentials*|*.pem|*.key|sim_*|*sandbox_data*|*.bak)
+        BLOCKED="$BLOCKED\n  - $f (Forbidden database/config/secret/data file)"
+        ;;
+    esac
+  done <<EOF
 $CHANGED
 EOF
+fi
 
 if [ -n "$BLOCKED" ]; then
-  printf "\n[SOVEREIGN PILLAR #1 BLOCKED PUSH] Code-only deployment enforced — forbidden files detected:%b\n\n" "$BLOCKED" >&2
+  printf "\n⛔ [SOVEREIGN CONSTITUTION BLOCKED PUSH] Source-code-only deployment enforced — forbidden files detected:%b\n\n" "$BLOCKED" >&2
   exit 1
 fi
+
+PHP_BIN="php"
+if [ -x "/c/xampp/php/php.exe" ]; then PHP_BIN="/c/xampp/php/php.exe"; fi
+
+if [ -f "tests/verify_tenant_isolation_invariants.php" ]; then
+  "$PHP_BIN" tests/verify_tenant_isolation_invariants.php
+  if [ $? -ne 0 ]; then
+    exit 1
+  fi
+fi
+
+# Pillar 3: Cryptographic Main Branch Password Lock (Salted SHA-256)
+while read local_ref local_sha remote_ref remote_sha
+do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      "$PHP_BIN" -r '
+        $raw = trim((string)getenv("MAGAIES_MAIN_PASS"));
+        $norm = strtr($raw, ["٠"=>"0","١"=>"1","٢"=>"2","٣"=>"3","٤"=>"4","٥"=>"5","٦"=>"6","٧"=>"7","٨"=>"8","٩"=>"9"]);
+        $expected = "3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906";
+        if ($norm === "" || !hash_equals($expected, hash("sha256", "MAGAIES_MAIN_GUARD_2027::" . $norm))) {
+            fwrite(STDERR, "\n⛔ [LOCKED] Push to main (الرئيسي) is strictly blocked! Secret password required.\n");
+            exit(1);
+        }
+      '
+      if [ $? -ne 0 ]; then
+        exit 1
+      fi
+      ;;
+  esac
+done
 
 exit 0
