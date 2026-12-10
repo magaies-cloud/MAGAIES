@@ -729,21 +729,20 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 let data;
                 try { data = await fetchOtpOnce(); }
                 catch (firstNetErr) { data = await fetchOtpOnce(); }
+                window._pendingApprovalToken = '';
+                document.querySelectorAll('.otp-digit').forEach(inp => { inp.disabled = false; inp.style.opacity = ''; });
                 if(data.success) {
-                    if (data.fallback_otp) {
+                    if (data.channel_used === 'pending_approval' && data.pending_token) {
+                        window._pendingApprovalToken = data.pending_token;
                         if (headerText) {
-                            headerText.innerText = 'رمز التحقق الفوري جاهز';
-                            headerText.parentElement.style.color = '#10b981';
+                            headerText.innerText = 'طلب إنشاء منشأة (مراجعة أمنية)';
+                            headerText.parentElement.style.color = '#f59e0b';
                         }
                         if (otpDesc) {
-                            otpDesc.innerHTML = `رمز التحقق الخاص بك هو: <strong style="color: #fff; background: rgba(16, 185, 129, 0.25); border: 1px solid #10b981; padding: 2px 10px; border-radius: 6px; letter-spacing: 3px; font-size: 1.1rem;">${data.fallback_otp}</strong> (تمت تعبئته تلقائياً لإتمام التسجيل)`;
-                            otpDesc.style.color = '#10b981';
+                            otpDesc.innerHTML = '🛡️ تعذر التسليم الفوري عبر الواتساب والبريد حالياً؛ حفاظاً على أمان حسابك سيُنشأ الطلب بحالة <strong style="color:#fbbf24;">معلّق للمراجعة</strong> حتى توافق عليه الإدارة. اضغط <strong>تأكيد وإنشاء الحساب</strong> للمتابعة.';
+                            otpDesc.style.color = '#fbbf24';
                         }
-                        const digits = String(data.fallback_otp).trim();
-                        const inputs = document.querySelectorAll('.otp-digit');
-                        if (/^\d{6}$/.test(digits) && inputs.length === 6) {
-                            inputs.forEach((inp, idx) => { inp.value = digits[idx]; });
-                        }
+                        document.querySelectorAll('.otp-digit').forEach(inp => { inp.value = '•'; inp.disabled = true; inp.style.opacity = '0.45'; });
                     } else if (data.auto_failover && otpDesc) {
                         if (data.channel_used === 'email') {
                             otpDesc.innerText = `تم التحويل التلقائي وإرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني: ${document.getElementById('owner_email').value}`;
@@ -942,8 +941,9 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const owner_phone2 = document.getElementById('owner_phone2') ? document.getElementById('owner_phone2').value : '';
             const hp_field = document.getElementById('hp_field') ? document.getElementById('hp_field').value : '';
             const otp = getOtpValue();
+            const pending_token = window._pendingApprovalToken || '';
 
-            if(otp.length < 6) {
+            if(!pending_token && otp.length < 6) {
                 showModal('error', 'نقص البيانات', 'يرجى إدخال رمز التحقق كاملاً (6 أرقام)');
                 return;
             }
@@ -966,7 +966,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
             try {
                 const res = await apiFetch('?r=auth&a=register', 'POST', {
-                    company_name, subdomain, username, password, owner_name, owner_phone, owner_phone2, owner_email, plan_id: selectedPlanId, receipt_base64, hp_field, otp
+                    company_name, subdomain, username, password, owner_name, owner_phone, owner_phone2, owner_email, plan_id: selectedPlanId, receipt_base64, hp_field, otp, pending_token
                 });
 
                 if(res.success) {

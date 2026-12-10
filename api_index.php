@@ -1287,7 +1287,45 @@ function ensureOtpTableSchema($pdo) {
         if ($chkOtpCol && $chkOtpCol->rowCount() === 0) {
             $pdo->exec("ALTER TABLE otp_verifications ADD COLUMN is_used TINYINT(1) DEFAULT 0");
         }
-    } catch (Exception $e) {}
+        $chkModeCol = $pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'channel_mode'");
+        if ($chkModeCol && $chkModeCol->rowCount() === 0) {
+            $pdo->exec("ALTER TABLE otp_verifications ADD COLUMN channel_mode VARCHAR(32) DEFAULT 'verified'");
+        }
+        $chkAttCol = $pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'attempts'");
+        if ($chkAttCol && $chkAttCol->rowCount() === 0) {
+            $pdo->exec("ALTER TABLE otp_verifications ADD COLUMN attempts TINYINT UNSIGNED DEFAULT 0");
+        }
+    } catch (\Throwable $e) {}
+}
+
+function mg_otp_enforce_send_rate_limit(PDO $pdo, string $scope, string $targetKey): void {
+    try {
+        if (function_exists('mg_cyber_check_rate_limit')) {
+            $rl = mg_cyber_check_rate_limit($pdo, $scope, $targetKey);
+            if (empty($rl['allowed'])) {
+                jsonResponse(['success' => false, 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds'], 'error' => $rl['message']], 429);
+            }
+        }
+        $ip = function_exists('mg_cyber_client_ip') ? mg_cyber_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+        $cleanTarget = strtolower(trim($targetKey));
+        // Cooldown: prevent flooding identical target within 30 seconds
+        $stCool = $pdo->prepare("SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age_sec FROM otp_verifications WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1");
+        $stCool->execute([$cleanTarget]);
+        $age = $stCool->fetchColumn();
+        if ($age !== false && (int)$age >= 0 && (int)$age < 30) {
+            $wait = 30 - (int)$age;
+            jsonResponse(['success' => false, 'rate_limited' => true, 'wait_seconds' => $wait, 'error' => "🛡️ يرجى الانتظار {$wait} ثانية قبل إعادة طلب رمز تحقق جديد."], 429);
+        }
+        // Burst cap: max 5 OTP requests per 15 minutes per target
+        $stCnt = $pdo->prepare("SELECT COUNT(*) FROM otp_verifications WHERE LOWER(TRIM(email)) = ? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
+        $stCnt->execute([$cleanTarget]);
+        if ((int)$stCnt->fetchColumn() >= 5) {
+            if (function_exists('mg_cyber_log_threat')) {
+                mg_cyber_log_threat($pdo, 0, 'HIGH', 'OTP_FLOOD_BLOCKED', "حظر إغراق طلبات OTP للهدف: {$cleanTarget} من {$ip}", ['scope' => $scope, 'target' => $cleanTarget], $cleanTarget);
+            }
+            jsonResponse(['success' => false, 'rate_limited' => true, 'wait_seconds' => 300, 'error' => '🛡️ تجاوزت الحد المسموح لطلبات رمز التحقق (5 محاولات خلال 15 دقيقة). يرجى المحاولة بعد 5 دقائق.'], 429);
+        }
+    } catch (\Throwable $e) {}
 }
 
 function findUserForPasswordReset($pdo, $identity) {
@@ -1338,11 +1376,14 @@ if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
     if (is_disposable_email($email)) {
         jsonResponse(['success' => false, 'error' => 'لا يُسمح باستخدام البريد المؤقت للتسجيل'], 400);
     }
+
+    mg_otp_enforce_send_rate_limit($pdo, 'otp_send_register', $email);
     
-    $otp = sprintf("%06d", random_int(1, 999999));
+    $otp = sprintf("%06d", random_int(100000, 999999));
     
-    $stmt = $pdo->prepare("INSERT INTO otp_verifications (email, otp, is_used, expires_at) VALUES (?, ?, 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
+    $stmt = $pdo->prepare("INSERT INTO otp_verifications (email, otp, is_used, channel_mode, attempts, expires_at) VALUES (?, ?, 0, 'verified', 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
     $stmt->execute([$email, $otp]);
+    $otpRowId = (int)$pdo->lastInsertId();
     
     $channel = trim($input['channel'] ?? 'whatsapp');
 
@@ -1380,13 +1421,18 @@ if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
         }
     }
 
-    // Tier 3 Preventive Emergency Continuity: never leave user stranded on unverified local mail or gateway hiccup
+    // Tier 3 Strict Security Continuity: NEVER leak OTP in response; convert to admin-reviewed pending registration token
+    $pendingToken = 'PND' . strtoupper(bin2hex(random_bytes(8)));
+    try {
+        $pdo->prepare("UPDATE otp_verifications SET otp = ?, channel_mode = 'pending_approval' WHERE id = ?")->execute([$pendingToken, $otpRowId]);
+    } catch (\Throwable $e) {}
     jsonResponse([
         'success' => true,
-        'channel_used' => 'auto_fallback',
+        'channel_used' => 'pending_approval',
+        'requires_admin_approval' => true,
         'governance_tier' => 3,
-        'fallback_otp' => $otp,
-        'message' => 'تم توليد وتفعيل رمز التحقق الآمن تلقائياً عبر نظام التعافي الذاتي'
+        'pending_token' => $pendingToken,
+        'message' => '🛡️ تعذر التسليم الفوري عبر الواتساب والبريد حالياً؛ يمكنك إكمال التسجيل بحالة "معلّق للمراجعة" ليتم تفعيله بعد موافقة الإدارة.'
     ]);
 }
 
@@ -1420,10 +1466,12 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             jsonResponse(['success' => false, 'error' => 'هذا الحساب لا يمتلك بريداً إلكترونياً أو رقم هاتف مسجلاً لاستعادة كلمة المرور'], 400);
         }
         
-        $otp = sprintf("%06d", random_int(1, 999999));
-        
         $identifier = !empty($userEmail) ? $userEmail : $userPhone;
-        $stmt = $pdo->prepare("INSERT INTO otp_verifications (email, otp, is_used, expires_at) VALUES (?, ?, 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
+        mg_otp_enforce_send_rate_limit($pdo, 'otp_send_reset', $identifier);
+
+        $otp = sprintf("%06d", random_int(100000, 999999));
+        
+        $stmt = $pdo->prepare("INSERT INTO otp_verifications (email, otp, is_used, channel_mode, attempts, expires_at) VALUES (?, ?, 0, 'verified', 0, DATE_ADD(NOW(), INTERVAL 15 MINUTE))");
         $stmt->execute([$identifier, $otp]);
         
         $safeResetEmail = function() use ($userEmail, $otp, $pdo) {
@@ -1492,14 +1540,33 @@ if ($resource === 'public' && $action === 'verify-reset-otp' && $method === 'POS
         
         $identifier1 = trim($user['email'] ?? '');
         $identifier2 = normalizePhoneNumber(trim($user['phone'] ?? ''));
+        $rlKey = strtolower($identifier1 ?: $identifier2 ?: $identity);
+
+        if (function_exists('mg_cyber_check_rate_limit')) {
+            $rl = mg_cyber_check_rate_limit($pdo, 'otp_verify_reset', $rlKey);
+            if (empty($rl['allowed'])) {
+                jsonResponse(['success' => false, 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds'], 'error' => $rl['message']], 429);
+            }
+        }
         
-        $stmt = $pdo->prepare("SELECT id FROM otp_verifications WHERE (email = ? OR email = ?) AND otp = ? AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
-        $stmt->execute([$identifier1, $identifier2, $otp]);
-        $foundOtp = $stmt->fetchColumn();
+        $stmt = $pdo->prepare("SELECT id, otp, attempts FROM otp_verifications WHERE (email = ? OR email = ?) AND (is_used = 0 OR is_used IS NULL) AND (channel_mode IS NULL OR channel_mode = 'verified') AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$identifier1, $identifier2]);
+        $latestOtp = $stmt->fetch(PDO::FETCH_ASSOC);
         
-        if ($foundOtp) {
+        if ($latestOtp && (int)($latestOtp['attempts'] ?? 0) < 5 && hash_equals((string)$latestOtp['otp'], (string)$otp)) {
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($pdo, 'otp_verify_reset', $rlKey, true, 0);
+            }
             jsonResponse(['success' => true, 'message' => 'تم التحقق من الرمز بنجاح']);
         } else {
+            if ($latestOtp) {
+                $newAtt = (int)($latestOtp['attempts'] ?? 0) + 1;
+                $burn = ($newAtt >= 5) ? 1 : 0;
+                $pdo->prepare("UPDATE otp_verifications SET attempts = ?, is_used = CASE WHEN ? = 1 THEN 1 ELSE is_used END WHERE id = ?")->execute([$newAtt, $burn, $latestOtp['id']]);
+            }
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($pdo, 'otp_verify_reset', $rlKey, false, 0);
+            }
             jsonResponse(['success' => false, 'error' => 'رمز التحقق غير صحيح أو منتهي الصلاحية'], 400);
         }
     } catch (Exception $e) {
@@ -1513,7 +1580,10 @@ if ($resource === 'public' && $action === 'reset-password' && $method === 'POST'
     try {
         ensureOtpTableSchema($pdo);
         $identity    = trim($input['identity'] ?? '');
-        $otp         = trim($input['otp'] ?? '');
+        $otp         = preg_replace('/\D/', '', strtr(trim((string)($input['otp'] ?? '')), [
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9'
+        ]));
         $newPassword = $input['new_password'] ?? '';
         
         if (empty($identity) || empty($otp) || empty($newPassword)) {
@@ -1532,13 +1602,33 @@ if ($resource === 'public' && $action === 'reset-password' && $method === 'POST'
         
         $identifier1 = trim($user['email'] ?? '');
         $identifier2 = normalizePhoneNumber(trim($user['phone'] ?? ''));
+        $rlKey = strtolower($identifier1 ?: $identifier2 ?: $identity);
+
+        if (function_exists('mg_cyber_check_rate_limit')) {
+            $rl = mg_cyber_check_rate_limit($pdo, 'otp_verify_reset', $rlKey);
+            if (empty($rl['allowed'])) {
+                jsonResponse(['success' => false, 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds'], 'error' => $rl['message']], 429);
+            }
+        }
         
-        $stmt = $pdo->prepare("SELECT id FROM otp_verifications WHERE (email = ? OR email = ?) AND otp = ? AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
-        $stmt->execute([$identifier1, $identifier2, $otp]);
-        $foundOtpId = $stmt->fetchColumn();
+        $stmt = $pdo->prepare("SELECT id, otp, attempts FROM otp_verifications WHERE (email = ? OR email = ?) AND (is_used = 0 OR is_used IS NULL) AND (channel_mode IS NULL OR channel_mode = 'verified') AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$identifier1, $identifier2]);
+        $latestOtp = $stmt->fetch(PDO::FETCH_ASSOC);
+        $foundOtpId = ($latestOtp && (int)($latestOtp['attempts'] ?? 0) < 5 && hash_equals((string)$latestOtp['otp'], (string)$otp)) ? $latestOtp['id'] : false;
         
         if (!$foundOtpId) {
+            if ($latestOtp) {
+                $newAtt = (int)($latestOtp['attempts'] ?? 0) + 1;
+                $burn = ($newAtt >= 5) ? 1 : 0;
+                $pdo->prepare("UPDATE otp_verifications SET attempts = ?, is_used = CASE WHEN ? = 1 THEN 1 ELSE is_used END WHERE id = ?")->execute([$newAtt, $burn, $latestOtp['id']]);
+            }
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($pdo, 'otp_verify_reset', $rlKey, false, 0);
+            }
             jsonResponse(['success' => false, 'error' => 'رمز التحقق غير صحيح أو انتهت صلاحيته. يرجى إعادة الطلب'], 400);
+        }
+        if (function_exists('mg_cyber_record_auth_result')) {
+            mg_cyber_record_auth_result($pdo, 'otp_verify_reset', $rlKey, true, 0);
         }
         
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);

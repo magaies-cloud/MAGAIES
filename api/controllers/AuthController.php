@@ -28,7 +28,9 @@ class AuthController {
         $plan_id      = $input['plan_id'] ?? null;
         $receipt_base64 = $input['receipt_base64'] ?? null;
         $honeypot     = $input['hp_field'] ?? '';
-        $otp = preg_replace('/\D/', '', strtr(trim((string)($input['otp'] ?? '')), [
+        $pendingToken = trim((string)($input['pending_token'] ?? ''));
+        $otpRaw = trim((string)($input['otp'] ?? ''));
+        $otp = preg_replace('/\D/', '', strtr($otpRaw, [
             '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
             '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9'
         ]));
@@ -37,7 +39,7 @@ class AuthController {
             jsonResponse(['error' => 'Unauthorized request'], 403);
         }
 
-        if (!$company_name || !$subdomain || !$username || !$password || !$owner_name || !$owner_phone || !$owner_email || !$otp) {
+        if (!$company_name || !$subdomain || !$username || !$password || !$owner_name || !$owner_phone || !$owner_email || (!$otp && !$pendingToken)) {
             jsonResponse(['error' => 'جميع الحقول الأساسية ورمز التحقق مطلوبة'], 400);
         }
 
@@ -45,17 +47,43 @@ class AuthController {
             jsonResponse(['error' => 'البريد المؤقت غير مسموح به'], 400);
         }
 
+        if (function_exists('mg_cyber_check_rate_limit')) {
+            $rl = mg_cyber_check_rate_limit($this->pdo, 'otp_verify_register', strtolower($owner_email));
+            if (empty($rl['allowed'])) {
+                jsonResponse(['error' => $rl['message'], 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds']], 429);
+            }
+        }
+
         try {
             $chkOtp = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'is_used'");
-            if ($chkOtp && $chkOtp->rowCount() === 0) {
-                $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN is_used TINYINT(1) DEFAULT 0");
-            }
-        } catch (Exception $e) {}
+            if ($chkOtp && $chkOtp->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN is_used TINYINT(1) DEFAULT 0");
+            $chkMode = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'channel_mode'");
+            if ($chkMode && $chkMode->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN channel_mode VARCHAR(32) DEFAULT 'verified'");
+            $chkAtt = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'attempts'");
+            if ($chkAtt && $chkAtt->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN attempts TINYINT UNSIGNED DEFAULT 0");
+        } catch (Throwable $e) {}
 
-        $stmt = $this->pdo->prepare("SELECT id FROM otp_verifications WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND otp = ? AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
-        $stmt->execute([$owner_email, $otp]);
-        $otpRecord = $stmt->fetch(PDO::FETCH_ASSOC);
-        if (!$otpRecord) {
+        $stmt = $this->pdo->prepare("SELECT id, otp, channel_mode, attempts FROM otp_verifications WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
+        $stmt->execute([$owner_email]);
+        $latestRec = $stmt->fetch(PDO::FETCH_ASSOC);
+        $submittedSecret = ($pendingToken !== '' && strpos($pendingToken, 'PND') === 0) ? $pendingToken : $otp;
+        $isPendingApprovalMode = false;
+        $otpRecord = null;
+        if ($latestRec && (int)($latestRec['attempts'] ?? 0) < 5 && hash_equals((string)$latestRec['otp'], (string)$submittedSecret)) {
+            $otpRecord = $latestRec;
+            $isPendingApprovalMode = (($latestRec['channel_mode'] ?? 'verified') === 'pending_approval');
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), true, 0);
+            }
+        } else {
+            if ($latestRec) {
+                $newAtt = (int)($latestRec['attempts'] ?? 0) + 1;
+                $burn = ($newAtt >= 5) ? 1 : 0;
+                $this->pdo->prepare("UPDATE otp_verifications SET attempts = ?, is_used = CASE WHEN ? = 1 THEN 1 ELSE is_used END WHERE id = ?")->execute([$newAtt, $burn, $latestRec['id']]);
+            }
+            if (function_exists('mg_cyber_record_auth_result')) {
+                mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), false, 0);
+            }
             jsonResponse(['error' => 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية — تأكد من آخر رمز وصل إليك.'], 400);
         }
 
@@ -89,6 +117,9 @@ class AuthController {
         } catch(Exception $e) {}
 
         $receipt_path = null;
+        if ($isPendingApprovalMode) {
+            $status = 'pending';
+        }
         if (!$isTrial) {
             $status = 'pending';
             if ($receipt_base64) {
@@ -148,8 +179,10 @@ class AuthController {
             $this->pdo->prepare("UPDATE otp_verifications SET is_used = 1 WHERE id = ?")->execute([$otpRecord['id']]);
             $this->pdo->commit();
             $auditReport = $this->runAutomatedTenantProvisioningAudit((int)$tenant_id, $subdomain, $company_name, $owner_name, $owner_phone);
-            $msg = $isTrial ? 'تم إنشاء الحساب واجتياز فحوصات الأمان والعزل التلقائية (6/6) بنجاح! يمكنك الآن تسجيل الدخول.' : "تم إنشاء الحساب واجتياز الفحص الأمني التلقائي (6/6)! سيتم تفعيل حسابك خلال $activation_delay_hours ساعة.";
-            jsonResponse(['success' => true, 'message' => $msg, 'tenant_id' => $tenant_id, 'provisioning_audit' => $auditReport]);
+            $msg = $isPendingApprovalMode
+                ? '🛡️ تم استلام طلب إنشاء المنشأة بحالة "معلّق للمراجعة الأمنية" (لتعذر التحقق اللحظي عبر OTP) — سيتم التفعيل فور موافقة الإدارة.'
+                : ($isTrial ? 'تم إنشاء الحساب واجتياز فحوصات الأمان والعزل التلقائية (6/6) بنجاح! يمكنك الآن تسجيل الدخول.' : "تم إنشاء الحساب واجتياز الفحص الأمني التلقائي (6/6)! سيتم تفعيل حسابك خلال $activation_delay_hours ساعة.");
+            jsonResponse(['success' => true, 'pending_approval' => $isPendingApprovalMode, 'status' => $status, 'message' => $msg, 'tenant_id' => $tenant_id, 'provisioning_audit' => $auditReport]);
         } catch (Exception $e) {
             $this->pdo->rollBack();
             error_log('Register error: ' . $e->getMessage());

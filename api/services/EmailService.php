@@ -333,7 +333,13 @@ class EmailService {
         }
 
         if (empty($brevo_api_key)) {
-            $brevo_api_key = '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';
+            $localSecretsFile = __DIR__ . '/../config/secrets.local.php';
+            if (is_file($localSecretsFile)) {
+                $sec = @include $localSecretsFile;
+                if (is_array($sec) && !empty($sec['brevo_api_key'])) {
+                    $brevo_api_key = trim((string)$sec['brevo_api_key']);
+                }
+            }
         }
 
         if (!empty($brevo_api_key) && $brevo_api_key !== 'YOUR_BREVO_API_KEY') {
