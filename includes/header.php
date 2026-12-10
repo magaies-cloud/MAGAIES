@@ -979,49 +979,90 @@ table.pos-grid tbody td select {
         elseif (strpos($page_title, 'Audit') !== false || strpos($page_title, 'الصندوق') !== false) $dynamic_icon = '🔒';
     }
     ?>
-    <!-- 1. الركن الأيمن الملكي المهذب (الصف 1: شعار السيطرة + اسم الشاشة الواضح + زر اللغة | الصف 2: سعر الدولار + التاريخ اليوم/الشهر/السنة والساعة) -->
-    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:5px; flex:1.12 1 390px !important; min-width:320px !important; max-width:545px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:5px 10px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
-        <!-- الصف الأول: أيقونة وشعار السيطرة + اسم الشاشة واضحاً بالكامل + زر اللغة -->
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:7px; white-space:nowrap; height:34px; border-bottom:1px solid rgba(251, 191, 36, 0.22); padding-bottom:3px; overflow:hidden;">
-            <a href="index.php" class="header-magaiees-emblem-badge" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; flex-shrink:0; height:30px; padding:1px 9px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.85); box-shadow:0 2px 8px rgba(0, 0, 0, 0.7);" title="السيطرة لإدارة الأعمال — AL-SAYTARA ERP">
-                <img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة" style="height:24px; width:auto; max-height:26px; object-fit:contain; filter:drop-shadow(0 2px 5px rgba(0,0,0,0.9));">
-                <span id="header-company-name-top" style="color:#fef08a; font-weight:900; font-size:15px; letter-spacing:0.3px;">السيطرة</span>
+    <!-- 1. الركن الأيمن الملكي الفاخر (مهذب بالكامل: نظام إدارة الشركات + سعر صرف الدولار البارز + التاريخ والوقت فقط) -->
+    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0.88 1 315px !important; min-width:280px !important; max-width:455px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:6px 10px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
+        <!-- الصف الأول: شعار السيطرة وكلمة السيطرة أولاً + بعد ذلك نظام إدارة الشركات ERP -->
+        <div style="display:flex; align-items:center; justify-content:flex-start; gap:8px; white-space:nowrap; height:34px; border-bottom:1px solid rgba(251, 191, 36, 0.22); padding-bottom:3px; overflow:hidden;">
+            <!-- 1. شعار السيطرة المعتمد الكبير وكلمة السيطرة في الأول -->
+            <a href="index.php" class="header-magaiees-emblem-badge" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; flex-shrink:0; height:32px; padding:1px 7px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(2, 6, 23, 0.98)); border:1.5px solid rgba(251, 191, 36, 0.75); box-shadow:0 2px 10px rgba(0, 0, 0, 0.7), 0 0 12px rgba(251, 191, 36, 0.35); transition:all 0.25s ease;" title="شعار السيطرة المعتمد — AL-SAYTARA ERP">
+                <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة المعتمد" style="height:30px; width:auto; max-height:32px; object-fit:contain; filter:drop-shadow(0 2px 6px rgba(0,0,0,0.9)) drop-shadow(0 0 8px rgba(251, 191, 36, 0.5));">
+                <span style="color:#fef08a; font-weight:900; font-size:14.5px; letter-spacing:0.4px; text-shadow:0 2px 6px rgba(0,0,0,0.95), 0 0 10px rgba(251, 191, 36, 0.4);">السيطرة</span>
             </a>
-            <?php $clean_hdr_title = !empty($page_title) ? trim(explode(' - ', explode(' | ', $page_title)[0])[0]) : 'لوحة التحكم'; ?>
-            <span class="header-page-title m7-solid-badge-guard" style="flex:1 1 auto; min-width:0; height:29px; font-size:13px; font-weight:900; background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0c4a6e 100%); border:1.5px solid rgba(56, 189, 248, 0.78); color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 10px; border-radius:8px; display:inline-flex !important; align-items:center; justify-content:center; gap:5px; line-height:1; overflow:hidden; box-shadow:0 2px 8px rgba(0, 0, 0, 0.4);" title="<?php echo htmlspecialchars($page_title ?? $clean_hdr_title); ?>">
-                <span class="header-page-title-icon" style="font-size:13px; flex-shrink:0;"><?php echo $dynamic_icon; ?></span>
-                <span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_hdr_title); ?></span>
-            </span>
-            <div style="position:relative;display:inline-flex;align-items:center;flex-shrink:0;">
-                <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" onclick="event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');" title="تغيير اللغة (العربية / English / 中文)" style="height:29px;padding:0 8px;border-radius:8px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #38bdf8;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;font-size:11.5px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:4px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,0.4);">🌐 <span id="hdr-mini-lang-code"><script>document.write(({ar:'عربي',en:'EN',zh:'中文'})[localStorage.getItem('erp_lang')||'ar']||'عربي')</script></span></button>
-                <div id="header-ext-lang-pop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:52px;right:18px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:10px;padding:5px;gap:4px;flex-direction:column;min-width:132px;box-shadow:0 14px 32px rgba(0,0,0,0.85);">
+            <!-- 2. بعد ذلك نظام إدارة الشركات ERP -->
+            <div style="display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; flex-shrink:1;">
+                <span style="color:#ffffff; font-weight:900; font-size:17.5px; letter-spacing:0.2px; text-shadow:0 2px 8px rgba(0,0,0,0.95), 0 0 14px rgba(251, 191, 36, 0.5); overflow:hidden; text-overflow:ellipsis;" id="header-company-name-top" data-i18n="sidebar.brand">نظام إدارة الشركات</span>
+                <span style="background:linear-gradient(135deg, rgba(251, 191, 36, 0.35), rgba(16, 185, 129, 0.35)); border:1.5px solid rgba(254, 240, 138, 0.85); color:#fef08a; font-size:11.5px; font-weight:900; padding:2px 7px; border-radius:999px; letter-spacing:0.4px; flex-shrink:0; box-shadow:0 0 8px rgba(251, 191, 36, 0.3);">ERP</span>
+            </div>
+            <?php if (!empty($page_title)): ?><span class="header-page-title m7-solid-badge-guard" style="margin-right:auto; height:26px; font-size:12px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 9px; border-radius:7px; display:inline-flex !important; align-items:center; gap:4px; line-height:1; flex-shrink:0; box-shadow:0 2px 8px rgba(249, 115, 22, 0.35);"><span class="header-page-title-icon" style="font-size:12px;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important;"><?php echo htmlspecialchars($page_title); ?></span></span><?php else: ?><span class="header-page-title" style="display:none !important;"><span class="header-page-title-icon"></span></span><?php endif; ?>
+        </div>
+
+        <!-- الصف الثاني: بطاقة سعر صرف الدولار البارزة والمطلوبة + كبسولة التاريخ والوقت المدمجة -->
+        <div class="header-enterprise-meta-pod" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; gap:8px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
+            <!-- بطاقة سعر الدولار الرسمية (بارزة وواضحة وقابلة للنقر) -->
+            <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="display:inline-flex !important; height:29px !important; padding:0 9px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; box-shadow:0 0 10px rgba(251, 191, 36, 0.35) !important; cursor:pointer;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر صرف الدولار الأمريكي الرسمي — اضغط للتعديل أو سجل الأسعار">
+                <span class="fx-pill-inner" style="font-size:11.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:4px;">
+                    <span style="font-size:12px;">💵 $</span>
+                    <span style="color:#fde047;">الدولار:</span>
+                    <span id="global-exchange-rate-trend" style="margin-left:1px;"></span>
+                    <span id="global-exchange-rate-val" style="font-size:12.5px !important; font-weight:900 !important; color:#ffffff !important; letter-spacing:0.4px !important;"><?php echo number_format((float)$systemUsdRate, 2); ?></span>
+                    <span style="font-size:10px; color:#fef08a;">SDG</span>
+                </span>
+            </div>
+
+            <!-- كبسولة التاريخ والوقت -->
+            <div class="clock-container enterprise-time-pill" style="height:29px !important; padding:0 8px !important; border-radius:8px !important; gap:4px !important; width:auto !important; background:linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.65); box-shadow:inset 0 1px 2px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4);">
+                <span style="font-size:11px;">📅</span>
+                <span id="header-date-mini" style="font-size:11px !important; font-weight:900 !important; color:#fef08a; letter-spacing:0.3px !important;"><script>(function(){var _d=new Date();var _dd=String(_d.getDate()).padStart(2,'0');var _mm=String(_d.getMonth()+1).padStart(2,'0');var _yy=_d.getFullYear();document.write(_dd+'/'+_mm+'/'+_yy);})()</script></span>
+                <span class="time-pill-divider" style="font-size:10.5px; color:rgba(251, 191, 36, 0.5);">|</span>
+                <span style="font-size:11px;">🕒</span>
+                <span id="header-clock" style="font-size:11.5px !important; font-weight:900 !important; color:#34d399; letter-spacing:0.6px !important;"><script>var _n=new Date();document.write(_n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))</script></span>
+            </div>
+
+            <!-- شارة بورصة السيطرة المدمجة تحت لوحة التحكم مباشرة بدون مربع جانبي وبنفس نسق لوحة التحكم -->
+            <div style="position:relative;display:inline-flex;align-items:center;">
+                <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" onclick="event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');" title="تغيير اللغة (العربية / English / 中文)" style="height:22px;padding:0 6px;border-radius:6px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.4px solid #38bdf8;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;font-size:10px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:3px;line-height:1;box-shadow:0 2px 6px rgba(0,0,0,0.4);">🌐 <span id="hdr-mini-lang-code"><script>document.write(({ar:'ع',en:'EN',zh:'中文'})[localStorage.getItem('erp_lang')||'ar']||'ع')</script></span></button>
+                <div id="header-ext-lang-pop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:74px;right:18px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:10px;padding:5px;gap:4px;flex-direction:column;min-width:132px;box-shadow:0 14px 32px rgba(0,0,0,0.85);">
                     <button type="button" onclick="localStorage.setItem('erp_lang','ar');document.cookie='erp_lang=ar;path=/;max-age=31536000';location.reload();" style="padding:5px 9px;border-radius:7px;background:#065f46;border:1px solid #34d399;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇸🇦 العربية</button>
                     <button type="button" onclick="localStorage.setItem('erp_lang','en');document.cookie='erp_lang=en;path=/;max-age=31536000';location.reload();" style="padding:5px 9px;border-radius:7px;background:#1e3a8a;border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇬🇧 English</button>
                     <button type="button" onclick="localStorage.setItem('erp_lang','zh');document.cookie='erp_lang=zh;path=/;max-age=31536000';location.reload();" style="padding:5px 9px;border-radius:7px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇨🇳 中文</button>
                 </div>
             </div>
             <script>document.addEventListener('click',function(){var p=document.getElementById('header-ext-lang-pop');if(p&&p.style.display==='flex')p.style.display='none';});</script>
-        </div>
-
-        <!-- الصف الثاني: بطاقة سعر صرف الدولار + كبسولة التاريخ (اليوم/الشهر/السنة من اليمين لليسار) والوقت -->
-        <div class="header-enterprise-meta-pod" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; gap:7px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
-            <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="display:inline-flex !important; align-items:center; justify-content:center; height:29px !important; padding:0 10px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; box-shadow:0 0 10px rgba(251, 191, 36, 0.3) !important; cursor:pointer; flex-shrink:0;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر صرف الدولار الأمريكي الرسمي — اضغط للتعديل أو سجل الأسعار">
-                <span class="fx-pill-inner" style="font-size:11.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:4px;">
-                    <span style="font-size:12px;">💵</span>
-                    <span style="color:#fde047;">الدولار:</span>
-                    <span id="global-exchange-rate-trend" style="margin-left:1px;"></span>
-                    <span id="global-exchange-rate-val" style="font-size:13px !important; font-weight:900 !important; color:#ffffff !important; font-family:'Outfit',sans-serif;"><?php echo number_format((float)$systemUsdRate, 2); ?></span>
-                    <span style="font-size:10px; color:#fef08a;">SDG</span>
-                </span>
-            </div>
-
-            <div class="clock-container enterprise-time-pill" style="flex:1 1 auto; justify-content:center; display:inline-flex; align-items:center; height:29px !important; padding:0 10px !important; border-radius:8px !important; gap:6px !important; background:linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.65); box-shadow:inset 0 1px 2px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4); direction:rtl;">
-                <span style="font-size:11.5px;">📅</span>
-                <span id="header-date-mini" style="font-size:12.5px !important; font-weight:900 !important; color:#fef08a; font-family:'Outfit','Cairo',sans-serif; direction:rtl;"><script>(function(){var _d=new Date();var _dd=String(_d.getDate()).padStart(2,'0');var _mm=String(_d.getMonth()+1).padStart(2,'0');var _yy=_d.getFullYear();document.write(_dd+'\u200f/'+_mm+'\u200f/'+_yy);})()</script></span>
-                <span class="time-pill-divider" style="font-size:11px; color:rgba(251, 191, 36, 0.5);">|</span>
-                <span style="font-size:11.5px;">🕒</span>
-                <span id="header-clock" style="font-size:12.5px !important; font-weight:900 !important; color:#34d399; font-family:'Outfit',sans-serif; letter-spacing:0.5px !important; direction:ltr;"><script>var _n=new Date();document.write(_n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))</script></span>
-            </div>
+            <span id="header-magaiees-bourse-btn" role="button" tabindex="0" class="m7-solid-badge-guard" onclick="window.toggleMagaieesBourseGlobal();" title="إظهار أو إخفاء شريط بورصة السيطرة فوراً" style="margin-right:auto; height:22px; font-size:11px; font-weight:900; background:linear-gradient(135deg, #059669, #065f46); border:1.5px solid #fde047; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 8px; border-radius:6px; display:inline-flex !important; align-items:center; justify-content:center; line-height:1; flex-shrink:0; cursor:pointer; user-select:none; box-shadow:0 0 8px rgba(16, 185, 129, 0.4);">بورصة السيطرة</span>
+            <script>
+            window.toggleMagaieesBourseGlobal = function() {
+                var dashWrap = document.getElementById('market-broker-ticker-wrap');
+                var btn = document.getElementById('header-magaiees-bourse-btn');
+                if (dashWrap) {
+                    var isHidden = dashWrap.classList.contains('is-broker-hidden') || dashWrap.style.display === 'none' || window.getComputedStyle(dashWrap).display === 'none';
+                    var nextShow = isHidden;
+                    window._userManuallyClosedBroker = !nextShow;
+                    localStorage.setItem('magaiees_hide_broker_ticker', nextShow ? '0' : '1');
+                    dashWrap.classList.toggle('is-broker-hidden', !nextShow);
+                    dashWrap.style.setProperty('display', nextShow ? 'flex' : 'none', 'important');
+                    if (nextShow) {
+                        var r1 = document.getElementById('market-broker-offers-row');
+                        var r2 = document.getElementById('market-broker-orders-row');
+                        if (r1) { r1.classList.remove('is-row-hidden'); r1.style.setProperty('display', 'flex', 'important'); }
+                        if (r2) { r2.classList.remove('is-row-hidden'); r2.style.setProperty('display', 'flex', 'important'); }
+                    }
+                    if (btn) {
+                        btn.style.background = nextShow ? 'linear-gradient(135deg, #059669, #065f46)' : 'linear-gradient(135deg, #be123c, #881337)';
+                    }
+                    return;
+                }
+                var gBar = document.getElementById('global-screens-broker-ticker');
+                if (gBar) {
+                    localStorage.setItem('magaiees_hide_broker_ticker', '1');
+                    gBar.remove();
+                    if (btn) btn.style.background = 'linear-gradient(135deg, #be123c, #881337)';
+                } else {
+                    localStorage.setItem('magaiees_hide_broker_ticker', '0');
+                    if (btn) btn.style.background = 'linear-gradient(135deg, #059669, #065f46)';
+                    if (typeof window.renderGlobalScreensBrokerBar === 'function') window.renderGlobalScreensBrokerBar();
+                }
+            };
+            </script>
         </div>
     </div>
 
@@ -1161,7 +1202,7 @@ table.pos-grid tbody td select {
         endif;
         ?>
         <style id="hdr-royal-6pod-css">
-.hdr-royal-6pod{width:312px !important;min-width:298px !important;max-width:320px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:4px 5px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
+.hdr-royal-6pod{width:318px !important;min-width:304px !important;max-width:324px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:4px 5px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
 .hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:31px !important;max-height:33px !important;padding:2px 6px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:space-between !important;gap:4px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;}
 .hdr-6pod-btn:hover{border-color:#ffffff !important;}
 .hdr-6pod-ico{width:20px !important;height:20px !important;min-width:20px !important;border-radius:5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;font-size:12.5px !important;line-height:1 !important;background:rgba(0,0,0,0.28) !important;border:1px solid rgba(255,255,255,0.28) !important;flex-shrink:0 !important;}
@@ -2189,8 +2230,18 @@ try {
             var oldReopen = document.getElementById('global-screens-broker-reopen');
             if (oldReopen) oldReopen.remove();
             if (document.getElementById('market-broker-ticker-wrap')) return;
-            var mountReopenBtn = function() {};
-            if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') { return; }
+            var mountReopenBtn = function() {
+                if (document.getElementById('global-screens-broker-reopen')) return;
+                var rb = document.createElement('button');
+                rb.id = 'global-screens-broker-reopen';
+                rb.type = 'button';
+                rb.title = 'إعادة فتح شريط بورصة السيطرة';
+                rb.style.cssText = 'position:fixed;bottom:10px;left:14px;z-index:9991;padding:6px 13px;border-radius:999px;background:linear-gradient(135deg,#0c4a6e,#0284c7);border:1.8px solid #fde047;color:#fde047;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);display:inline-flex;align-items:center;gap:6px;';
+                rb.innerHTML = '🏛️ فتح البورصة';
+                rb.onclick = function() { window.toggleMagaieesBourseGlobal(true); };
+                document.body.appendChild(rb);
+            };
+            if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') { mountReopenBtn(); return; }
             var renderItems = function(res) {
                 var bMode = (res && res.bourse_mode) || localStorage.getItem('magaiees_bourse_display_mode') || 'both';
                 var showLoc = (res && typeof res.show_local_bourse === 'boolean') ? res.show_local_bourse : (bMode === 'both' || bMode === 'external');
@@ -2267,7 +2318,7 @@ try {
                     + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar(false);" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍</button>'
                     + '<button type="button" onclick="window.toggleMagaieesBourseGlobal(false);" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إغلاق مؤقت لشريط البورصة">🙈</button>'
                     + '</div>';
-                var hdr = document.querySelector('header.premium-header, .unified-header');
+                var hdr = document.querySelector('.unified-header');
                 if (dock === 'top' && hdr && hdr.parentNode) hdr.parentNode.insertBefore(bar, hdr.nextSibling);
                 else document.body.appendChild(bar);
                 requestAnimationFrame(function(){ window.applyGlobalBrokerTickerSpeed(curSpd); });
@@ -2285,28 +2336,13 @@ try {
             }).catch(function(){});
         };
         window.toggleMagaieesBourseGlobal = function(forceOpen) {
-            sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
-            var dashWrap = document.getElementById('market-broker-ticker-wrap');
-            if (dashWrap) {
-                var isHidden = dashWrap.classList.contains('is-broker-hidden') || dashWrap.style.display === 'none' || window.getComputedStyle(dashWrap).display === 'none';
-                var nextShow = (typeof forceOpen === 'boolean') ? forceOpen : isHidden;
-                window._userManuallyClosedBroker = !nextShow;
-                localStorage.setItem('magaiees_hide_broker_ticker', nextShow ? '0' : '1');
-                dashWrap.classList.toggle('is-broker-hidden', !nextShow);
-                dashWrap.style.setProperty('display', nextShow ? 'flex' : 'none', 'important');
-                if (nextShow) {
-                    var r1 = document.getElementById('market-broker-offers-row');
-                    var r2 = document.getElementById('market-broker-orders-row');
-                    if (r1) { r1.classList.remove('is-row-hidden'); r1.style.setProperty('display', 'flex', 'important'); }
-                    if (r2) { r2.classList.remove('is-row-hidden'); r2.style.setProperty('display', 'flex', 'important'); }
-                }
-                return;
-            }
             var gBar = document.getElementById('global-screens-broker-ticker');
             var shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : !gBar;
+            sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
             if (!shouldOpen) {
                 localStorage.setItem('magaiees_hide_broker_ticker', '1');
                 if (gBar) gBar.remove();
+                window.renderGlobalScreensBrokerBar(false);
             } else {
                 localStorage.setItem('magaiees_hide_broker_ticker', '0');
                 localStorage.setItem('magaiees_broker_all_screens', '1');
