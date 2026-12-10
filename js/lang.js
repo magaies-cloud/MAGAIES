@@ -57,7 +57,7 @@
             if (!window.__MAGAIES_RTL_DMY_BOOT__) {
                 window.__MAGAIES_RTL_DMY_BOOT__ = true;
                 var ds = document.createElement('script');
-                ds.src = 'js/rtl-dmy-date-2027.js?v=2027_dmy1';
+                ds.src = 'js/rtl-dmy-date-2027.js?v=2027_dmy2';
                 ds.defer = true;
                 (document.head || document.documentElement).appendChild(ds);
             }

@@ -529,6 +529,20 @@
                     href: 'bourse-control.php'
                 },
                 {
+                    title: 'إظهار / إخفاء شريط بورصة السيطرة الحي',
+                    icon: '📈',
+                    color: '#10b981',
+                    rgb: '16, 185, 129',
+                    href: 'bourse-control.php',
+                    samePageAction: () => {
+                        if (typeof window.toggleMagaieesBourseGlobal === 'function') {
+                            window.toggleMagaieesBourseGlobal();
+                            return true;
+                        }
+                        return false;
+                    }
+                },
+                {
                     title: 'المساعد الذكي التفاعلي',
                     icon: '🤖',
                     color: '#34d399',

@@ -98,6 +98,8 @@ $pdo = getDBConnection();
         <div class="no-print mb-3" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:9px 14px; border-radius:16px; background:rgba(15,23,42,0.88); border:1.5px solid rgba(236,72,153,0.32);">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                 <span style="font-size:0.76rem; font-weight:900; color:#f472b6;">🔗 تكامل الأدوات مع الشاشات والتقارير:</span>
+                <a href="bourse-control.php" class="px-2.5 py-1 rounded-lg text-xs font-black bg-emerald-950 text-amber-300 border border-amber-400/60 hover:bg-emerald-900">🏛️ بورصة السيطرة</a>
+                <button type="button" onclick="if(typeof window.toggleMagaieesBourseGlobal==='function')window.toggleMagaieesBourseGlobal();" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-emerald-300 border border-emerald-500/40 hover:bg-slate-800 cursor-pointer">📈 إظهار/إخفاء شريط البورصة</button>
                 <a href="magaiees_unified_dashboard.php" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-sky-300 border border-sky-500/30 hover:bg-slate-800">🏠 لوحة التحكم</a>
                 <a href="master-data.php" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-cyan-300 border border-cyan-500/30 hover:bg-slate-800">🏛️ البيانات الأساسية</a>
                 <a href="sales-invoice.php" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-emerald-300 border border-emerald-500/30 hover:bg-slate-800">🛒 فواتير المبيعات</a>
