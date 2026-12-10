@@ -690,6 +690,7 @@
         let styleMode = localStorage.getItem('magaiees_mushaf_style') || 'tajweed'; // 'tajweed' | 'uthmani_kfgqpc' | 'uthmani_amiri' | 'uthmani_naskh' | 'uthmani_modern' | 'image'
         if (!FONT_FAMILIES[styleMode] && styleMode !== 'image') styleMode = 'tajweed';
         let reciterId = localStorage.getItem('magaiees_mushaf_reciter') || 'ar.mahermuaiqly';
+        if (reciterId === 'sd.awadjabra') { reciterId = 'sd.alzain'; localStorage.setItem('magaiees_mushaf_reciter', reciterId); }
         let autoContinueRecite = localStorage.getItem('magaiees_mushaf_autorecite') !== '0';
         let syncVoiceWithAyahs = true;
         const voiceNaturalRate = 1.0;
@@ -731,9 +732,9 @@
                 </div>
 
                 <div>
-                    <label style="display:block;font-size:11px;font-weight:900;color:#fde047;margin-bottom:3px;">🎨 نوع المصحف والخط (شامل المجوّد والمصور):</label>
+                    <label style="display:block;font-size:11px;font-weight:900;color:#fde047;margin-bottom:3px;">نوع المصحف والخط (شامل المجوّد والمصور):</label>
                     <select id="kf-style-sel" style="width:100%;height:32px;border-radius:8px;background:#020617;border:1.4px solid #fbbf24;color:#fef08a;font-family:inherit;font-size:11.5px;font-weight:900;padding:0 6px;">
-                        <option value="tajweed" ${styleMode === 'tajweed' ? 'selected' : ''}>🌈 المصحف المجوّد الملوّن (أحكام التجويد)</option>
+                        <option value="tajweed" ${styleMode === 'tajweed' ? 'selected' : ''}>المصحف المجوّد الملوّن (أحكام التجويد)</option>
                         <option value="uthmani_kfgqpc" ${styleMode === 'uthmani_kfgqpc' ? 'selected' : ''}>📜 خط مصحف الملك فهد العثماني (حفص)</option>
                         <option value="uthmani_amiri" ${styleMode === 'uthmani_amiri' ? 'selected' : ''}>✒️ خط أميري قرآني كلاسيكي</option>
                         <option value="uthmani_naskh" ${styleMode === 'uthmani_naskh' ? 'selected' : ''}>🖋️ خط النسخ القرآني الواضح (شهرزاد)</option>
@@ -802,7 +803,6 @@
                         <option value="ar.alafasy" ${reciterId === 'ar.alafasy' ? 'selected' : ''}>🎙️ مشاري العفاسي (مربوط بالآيات)</option>
                         <option value="ar.abdurrahmaansudais" ${reciterId === 'ar.abdurrahmaansudais' ? 'selected' : ''}>🕋 عبد الرحمن السديس (مربوط بالآيات)</option>
                         <option value="sd.noreen" ${reciterId === 'sd.noreen' ? 'selected' : ''}>🇸🇩 الشيخ نورين محمد صديق (طبيعي مستقل)</option>
-                        <option value="sd.awadjabra" ${reciterId === 'sd.awadjabra' ? 'selected' : ''}>🇸🇩 الشيخ عوض محمد جبرة (طبيعي مستقل)</option>
                         <option value="sd.ahmedtaher" ${reciterId === 'sd.ahmedtaher' ? 'selected' : ''}>🇸🇩 الشيخ أحمد محمد طاهر (طبيعي مستقل)</option>
                     </select>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
@@ -887,7 +887,6 @@
         // Un-segmented Sudanese Surah Streams (Play at 100% Natural Voice Independently while user controls Mushaf scroll manually!)
         const SURAH_STREAM_SERVERS = {
             'sd.noreen':     'https://server16.mp3quran.net/nourin_siddig/Rewayat-Aldori-A-n-Abi-Amr/',
-            'sd.awadjabra':  'https://archive.org/download/awad-muhammad-awad-jabra/',
             'sd.ahmedtaher': 'https://archive.org/download/64---kb---alsodany--ahmad--mohammad---taher--mp3--full--mushaf--quran--106----/'
         };
         const timingCache = {};
