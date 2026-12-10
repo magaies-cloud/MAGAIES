@@ -1364,6 +1364,19 @@ function findUserForPasswordReset($pdo, $identity) {
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
+// Public: Registration Config (Live OTP On/Off Toggle controlled from SaaS Admin)
+if ($resource === 'public' && $action === 'registration-config' && $method === 'GET') {
+    $otpEnabled = true;
+    try {
+        $stCfg = $pdo->query("SELECT setting_value FROM global_settings WHERE setting_key = 'registration_otp_enabled' LIMIT 1");
+        $v = $stCfg ? $stCfg->fetchColumn() : false;
+        if ($v !== false && ($v === '0' || strtolower((string)$v) === 'false')) {
+            $otpEnabled = false;
+        }
+    } catch (\Throwable $e) {}
+    jsonResponse(['success' => true, 'otp_enabled' => $otpEnabled]);
+}
+
 // Public: Send OTP
 if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
     ensureOtpTableSchema($pdo);

@@ -446,9 +446,9 @@ class TenantController {
         // --- GLOBAL SETTINGS ---
         if ($method === 'GET' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'exchange-rate') {
             try {
-                $stmt = $this->pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'activation_delay_hours', 'auto_logout_value', 'auto_logout_unit')");
+                $stmt = $this->pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'activation_delay_hours', 'auto_logout_value', 'auto_logout_unit', 'registration_otp_enabled')");
                 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                $res = ['rate' => 1.0, 'visible' => false, 'activation_delay_hours' => 12, 'auto_logout_value' => 30, 'auto_logout_unit' => 'minutes'];
+                $res = ['rate' => 1.0, 'visible' => false, 'activation_delay_hours' => 12, 'auto_logout_value' => 30, 'auto_logout_unit' => 'minutes', 'registration_otp_enabled' => true];
                 foreach ($rows as $row) {
                     if ($row['setting_key'] === 'exchange_rate') {
                         $ex = json_decode($row['setting_value'], true);
@@ -466,10 +466,13 @@ class TenantController {
                     if ($row['setting_key'] === 'auto_logout_unit') {
                         $res['auto_logout_unit'] = $row['setting_value'];
                     }
+                    if ($row['setting_key'] === 'registration_otp_enabled') {
+                        $res['registration_otp_enabled'] = ($row['setting_value'] !== '0' && strtolower((string)$row['setting_value']) !== 'false');
+                    }
                 }
                 jsonResponse($res);
             } catch (Exception $e) {
-                jsonResponse(['rate' => 1.0, 'visible' => false, 'activation_delay_hours' => 12, 'auto_logout_value' => 30, 'auto_logout_unit' => 'minutes']);
+                jsonResponse(['rate' => 1.0, 'visible' => false, 'activation_delay_hours' => 12, 'auto_logout_value' => 30, 'auto_logout_unit' => 'minutes', 'registration_otp_enabled' => true]);
             }
         }
         
@@ -626,8 +629,25 @@ class TenantController {
                 $this->pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('activation_delay_hours', ?) ON DUPLICATE KEY UPDATE setting_value = ?")->execute([(string)$activation_delay_hours, (string)$activation_delay_hours]);
                 $this->pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('auto_logout_value', ?) ON DUPLICATE KEY UPDATE setting_value = ?")->execute([(string)$auto_logout_value, (string)$auto_logout_value]);
                 $this->pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('auto_logout_unit', ?) ON DUPLICATE KEY UPDATE setting_value = ?")->execute([$auto_logout_unit, $auto_logout_unit]);
-                $this->logSaaSAction('تعديل الإعدادات العامة', 'تعديل سعر الصرف، زمن التفعيل، أو مدة الخروج التلقائي');
+                if (array_key_exists('registration_otp_enabled', $input)) {
+                    $otpFlag = !empty($input['registration_otp_enabled']) ? '1' : '0';
+                    $this->pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('registration_otp_enabled', ?) ON DUPLICATE KEY UPDATE setting_value = ?")->execute([$otpFlag, $otpFlag]);
+                }
+                $this->logSaaSAction('تعديل الإعدادات العامة', 'تعديل سعر الصرف، زمن التفعيل، حالة الـ OTP، أو مدة الخروج التلقائي');
                 jsonResponse(['success' => true]);
+            } catch (Exception $e) {
+                jsonResponse(['error' => 'Database error: ' . $e->getMessage()], 500);
+            }
+        }
+
+        if ($method === 'POST' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'otp-toggle') {
+            $input = json_decode(file_get_contents('php://input'), true);
+            $enabled = isset($input['enabled']) ? (bool)$input['enabled'] : true;
+            $val = $enabled ? '1' : '0';
+            try {
+                $this->pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('registration_otp_enabled', ?) ON DUPLICATE KEY UPDATE setting_value = ?")->execute([$val, $val]);
+                $this->logSaaSAction('التحكم في OTP التسجيل', $enabled ? 'تم تفعيل التحقق الإلزامي بـ OTP عند إنشاء المنشآت' : 'تم إيقاف التحقق بـ OTP مؤقتاً (دخول مباشر عند التسجيل)');
+                jsonResponse(['success' => true, 'registration_otp_enabled' => $enabled]);
             } catch (Exception $e) {
                 jsonResponse(['error' => 'Database error: ' . $e->getMessage()], 500);
             }

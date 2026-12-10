@@ -1179,6 +1179,8 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         <button type="button" class="saas-act-pill" onclick="quickFilterActivity('active_live')" style="background:rgba(16,185,129,0.16);border-color:#10b981;color:#6ee7b7;">🟢 نشطة ومتحركة: <span id="act-cnt-live">0</span></button>
                         <button type="button" class="saas-act-pill" onclick="quickFilterActivity('moderate')" style="background:rgba(245,158,11,0.16);border-color:#f59e0b;color:#fde68a;">🟡 نشاط متوسط: <span id="act-cnt-mod">0</span></button>
                         <button type="button" class="saas-act-pill" onclick="quickFilterActivity('stagnant')" style="background:rgba(239,68,68,0.16);border-color:#ef4444;color:#fca5a5;">🔴 شركات راكدة: <span id="act-cnt-stag">0</span></button>
+                        <button type="button" class="saas-act-pill" onclick="quickFilterActivity('pending')" style="background:rgba(245,158,11,0.24);border-color:#fbbf24;color:#fef08a;font-weight:900;">⏳ قيد المراجعة (معلّق): <span id="act-cnt-pending">0</span></button>
+                        <button type="button" id="quick-otp-toggle-btn" class="saas-act-pill" onclick="toggleRegistrationOtp(!window._regOtpEnabled)" style="margin-right:auto;background:rgba(16,185,129,0.2);border-color:#10b981;color:#6ee7b7;font-weight:900;cursor:pointer;">🛡️ OTP التسجيل: مفعّل</button>
                     </div>
                     <div class="table-responsive">
                         <table id="saas-tenants-table">
@@ -1747,6 +1749,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 عندما يسجل مستخدم جديد شركته، تكون حالته "قيد المراجعة". هذا الرقم سيظهر للمستخدم في رسالة الانتظار كالتالي: <br>
                 <span style="color:#fbbf24; margin-top: 5px; display: inline-block;">"طلبك قيد المراجعة. سيتم تفعيل حسابك خلال [الرقم الذي تدخله هنا] ساعة كحد أقصى."</span>
             </div>
+        </div>
+        <div class="form-group" style="margin-top:20px; padding:18px; border-radius:14px; background:rgba(15,23,42,0.55); border:1.5px solid rgba(56,189,248,0.35); display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div>
+                <div style="font-weight:900; font-size:1.05rem; color:#f8fafc;">🛡️ التحقق برمز OTP عند إنشاء منشأة جديدة</div>
+                <div id="otp-toggle-desc" style="font-size:0.88rem; color:#94a3b8; margin-top:4px;">عند الإيقاف المؤقت يُسمح بإنشاء المنشأة والدخول المباشر بدون طلب رمز OTP؛ أعد تفعيله فور الانتهاء لحماية المنصة.</div>
+            </div>
+            <button type="button" id="settings-otp-toggle-btn" onclick="toggleRegistrationOtp(!window._regOtpEnabled)" style="padding:11px 22px; border-radius:12px; border:1.5px solid #10b981; background:rgba(16,185,129,0.22); color:#6ee7b7; font-weight:900; font-size:0.98rem; cursor:pointer; min-width:190px;">🟢 مفعّل (إلزامي)</button>
         </div>
         <button class="btn-primary" onclick="saveGlobalSettings()" style="width:100%; margin-top: 20px; padding: 16px; font-size: 1.1rem; border-radius: 14px;">💾 حفظ زمن التفعيل</button>
     </div>
@@ -3728,6 +3737,8 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         setT('act-cnt-stag', s.stagnant || 0);
                         setT('act-cnt-all', (s.active_live || 0) + (s.moderate || 0) + (s.stagnant || 0));
                     }
+                    const pndEl = document.getElementById('act-cnt-pending');
+                    if (pndEl) pndEl.textContent = allTenants.filter(x => x.status === 'pending').length;
                     renderTenantsTable();
                     renderTenantsPagination();
                     
@@ -5382,6 +5393,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     if(data.activation_delay_hours !== undefined) {
                         document.getElementById('global-activation-delay').value = data.activation_delay_hours;
                     }
+                    renderRegistrationOtpToggleUI(data.registration_otp_enabled !== false);
                     if(data.auto_logout_value !== undefined) {
                         document.getElementById('global-auto-logout-value').value = data.auto_logout_value;
                         autoLogoutValue = parseInt(data.auto_logout_value);
@@ -5405,6 +5417,47 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     document.getElementById('backdoor-username').value = data.username;
                 }
             } catch(e) {}
+        }
+
+        window._regOtpEnabled = true;
+        function renderRegistrationOtpToggleUI(enabled) {
+            window._regOtpEnabled = !!enabled;
+            const qBtn = document.getElementById('quick-otp-toggle-btn');
+            const sBtn = document.getElementById('settings-otp-toggle-btn');
+            if (qBtn) {
+                qBtn.innerText = enabled ? '🛡️ OTP التسجيل: مفعّل (اضغط للإيقاف)' : '🔓 OTP التسجيل: موقوف مؤقتاً (اضغط للتفعيل)';
+                qBtn.style.background = enabled ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.24)';
+                qBtn.style.borderColor = enabled ? '#10b981' : '#f87171';
+                qBtn.style.color = enabled ? '#6ee7b7' : '#fecaca';
+            }
+            if (sBtn) {
+                sBtn.innerText = enabled ? '🟢 مفعّل (إلزامي)' : '🔴 موقوف مؤقتاً (دخول مباشر)';
+                sBtn.style.background = enabled ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.25)';
+                sBtn.style.borderColor = enabled ? '#10b981' : '#f87171';
+                sBtn.style.color = enabled ? '#6ee7b7' : '#fecaca';
+            }
+        }
+        async function toggleRegistrationOtp(nextState) {
+            try {
+                const res = await fetch(apiUrl('saas', 'settings', 'otp-toggle'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SAAS_TOKEN },
+                    body: JSON.stringify({ enabled: !!nextState })
+                });
+                const data = await res.json();
+                if (data && data.success) {
+                    renderRegistrationOtpToggleUI(data.registration_otp_enabled);
+                    const msg = data.registration_otp_enabled
+                        ? '🛡️ تم تفعيل التحقق الإلزامي بـ OTP عند إنشاء المنشآت.'
+                        : '🔓 تم إيقاف الـ OTP مؤقتاً — يمكنك الآن إنشاء المنشأة والدخول مباشرة بدون رمز.';
+                    if (window.showToast) window.showToast(msg, data.registration_otp_enabled ? 'success' : 'warning');
+                    else alert(msg);
+                } else {
+                    alert((data && data.error) || 'تعذر تحديث حالة الـ OTP');
+                }
+            } catch (e) {
+                alert('خطأ في الاتصال أثناء تحديث حالة الـ OTP');
+            }
         }
 
         async function saveGlobalSettings() {

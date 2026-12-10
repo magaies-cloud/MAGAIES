@@ -39,7 +39,16 @@ class AuthController {
             jsonResponse(['error' => 'Unauthorized request'], 403);
         }
 
-        if (!$company_name || !$subdomain || !$username || !$password || !$owner_name || !$owner_phone || !$owner_email || (!$otp && !$pendingToken)) {
+        $otpRequired = true;
+        try {
+            $stOtpFlag = $this->pdo->query("SELECT setting_value FROM global_settings WHERE setting_key = 'registration_otp_enabled' LIMIT 1");
+            $flagVal = $stOtpFlag ? $stOtpFlag->fetchColumn() : false;
+            if ($flagVal !== false && ($flagVal === '0' || strtolower((string)$flagVal) === 'false')) {
+                $otpRequired = false;
+            }
+        } catch (Throwable $eFlag) {}
+
+        if (!$company_name || !$subdomain || !$username || !$password || !$owner_name || !$owner_phone || !$owner_email || ($otpRequired && !$otp && !$pendingToken)) {
             jsonResponse(['error' => 'جميع الحقول الأساسية ورمز التحقق مطلوبة'], 400);
         }
 
@@ -47,44 +56,46 @@ class AuthController {
             jsonResponse(['error' => 'البريد المؤقت غير مسموح به'], 400);
         }
 
-        if (function_exists('mg_cyber_check_rate_limit')) {
-            $rl = mg_cyber_check_rate_limit($this->pdo, 'otp_verify_register', strtolower($owner_email));
-            if (empty($rl['allowed'])) {
-                jsonResponse(['error' => $rl['message'], 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds']], 429);
-            }
-        }
-
-        try {
-            $chkOtp = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'is_used'");
-            if ($chkOtp && $chkOtp->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN is_used TINYINT(1) DEFAULT 0");
-            $chkMode = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'channel_mode'");
-            if ($chkMode && $chkMode->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN channel_mode VARCHAR(32) DEFAULT 'verified'");
-            $chkAtt = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'attempts'");
-            if ($chkAtt && $chkAtt->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN attempts TINYINT UNSIGNED DEFAULT 0");
-        } catch (Throwable $e) {}
-
-        $stmt = $this->pdo->prepare("SELECT id, otp, channel_mode, attempts FROM otp_verifications WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
-        $stmt->execute([$owner_email]);
-        $latestRec = $stmt->fetch(PDO::FETCH_ASSOC);
-        $submittedSecret = ($pendingToken !== '' && strpos($pendingToken, 'PND') === 0) ? $pendingToken : $otp;
         $isPendingApprovalMode = false;
         $otpRecord = null;
-        if ($latestRec && (int)($latestRec['attempts'] ?? 0) < 5 && hash_equals((string)$latestRec['otp'], (string)$submittedSecret)) {
-            $otpRecord = $latestRec;
-            $isPendingApprovalMode = (($latestRec['channel_mode'] ?? 'verified') === 'pending_approval');
-            if (function_exists('mg_cyber_record_auth_result')) {
-                mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), true, 0);
+        if ($otpRequired) {
+            if (function_exists('mg_cyber_check_rate_limit')) {
+                $rl = mg_cyber_check_rate_limit($this->pdo, 'otp_verify_register', strtolower($owner_email));
+                if (empty($rl['allowed'])) {
+                    jsonResponse(['error' => $rl['message'], 'rate_limited' => true, 'wait_seconds' => (int)$rl['wait_seconds']], 429);
+                }
             }
-        } else {
-            if ($latestRec) {
-                $newAtt = (int)($latestRec['attempts'] ?? 0) + 1;
-                $burn = ($newAtt >= 5) ? 1 : 0;
-                $this->pdo->prepare("UPDATE otp_verifications SET attempts = ?, is_used = CASE WHEN ? = 1 THEN 1 ELSE is_used END WHERE id = ?")->execute([$newAtt, $burn, $latestRec['id']]);
+
+            try {
+                $chkOtp = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'is_used'");
+                if ($chkOtp && $chkOtp->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN is_used TINYINT(1) DEFAULT 0");
+                $chkMode = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'channel_mode'");
+                if ($chkMode && $chkMode->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN channel_mode VARCHAR(32) DEFAULT 'verified'");
+                $chkAtt = $this->pdo->query("SHOW COLUMNS FROM otp_verifications LIKE 'attempts'");
+                if ($chkAtt && $chkAtt->rowCount() === 0) $this->pdo->exec("ALTER TABLE otp_verifications ADD COLUMN attempts TINYINT UNSIGNED DEFAULT 0");
+            } catch (Throwable $e) {}
+
+            $stmt = $this->pdo->prepare("SELECT id, otp, channel_mode, attempts FROM otp_verifications WHERE LOWER(TRIM(email)) = LOWER(TRIM(?)) AND (is_used = 0 OR is_used IS NULL) AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
+            $stmt->execute([$owner_email]);
+            $latestRec = $stmt->fetch(PDO::FETCH_ASSOC);
+            $submittedSecret = ($pendingToken !== '' && strpos($pendingToken, 'PND') === 0) ? $pendingToken : $otp;
+            if ($latestRec && (int)($latestRec['attempts'] ?? 0) < 5 && hash_equals((string)$latestRec['otp'], (string)$submittedSecret)) {
+                $otpRecord = $latestRec;
+                $isPendingApprovalMode = (($latestRec['channel_mode'] ?? 'verified') === 'pending_approval');
+                if (function_exists('mg_cyber_record_auth_result')) {
+                    mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), true, 0);
+                }
+            } else {
+                if ($latestRec) {
+                    $newAtt = (int)($latestRec['attempts'] ?? 0) + 1;
+                    $burn = ($newAtt >= 5) ? 1 : 0;
+                    $this->pdo->prepare("UPDATE otp_verifications SET attempts = ?, is_used = CASE WHEN ? = 1 THEN 1 ELSE is_used END WHERE id = ?")->execute([$newAtt, $burn, $latestRec['id']]);
+                }
+                if (function_exists('mg_cyber_record_auth_result')) {
+                    mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), false, 0);
+                }
+                jsonResponse(['error' => 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية — تأكد من آخر رمز وصل إليك.'], 400);
             }
-            if (function_exists('mg_cyber_record_auth_result')) {
-                mg_cyber_record_auth_result($this->pdo, 'otp_verify_register', strtolower($owner_email), false, 0);
-            }
-            jsonResponse(['error' => 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية — تأكد من آخر رمز وصل إليك.'], 400);
         }
 
         if (strlen($password) < 6) {
@@ -176,7 +187,9 @@ class AuthController {
                 $stmt->execute([$tenant_id, $username, $hashed]);
             }
 
-            $this->pdo->prepare("UPDATE otp_verifications SET is_used = 1 WHERE id = ?")->execute([$otpRecord['id']]);
+            if ($otpRecord && !empty($otpRecord['id'])) {
+                $this->pdo->prepare("UPDATE otp_verifications SET is_used = 1 WHERE id = ?")->execute([$otpRecord['id']]);
+            }
             $this->pdo->commit();
             $auditReport = $this->runAutomatedTenantProvisioningAudit((int)$tenant_id, $subdomain, $company_name, $owner_name, $owner_phone);
             $msg = $isPendingApprovalMode

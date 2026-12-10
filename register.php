@@ -631,6 +631,19 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 return;
             }
             
+            // Check live SaaS Admin OTP toggle before opening OTP modal
+            let otpRequired = true;
+            try {
+                const cfgRes = await fetch('api_index.php?r=public&a=registration-config');
+                const cfgData = await cfgRes.json();
+                if (cfgData && cfgData.otp_enabled === false) otpRequired = false;
+            } catch (eCfg) {}
+
+            if (!otpRequired) {
+                await handleRegister(true);
+                return;
+            }
+            
             // Show the channel selection modal
             document.getElementById('otp-channel-modal').classList.add('active');
         }
@@ -930,7 +943,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             otpInterval = setInterval(updateTimer, 1000);
         }
 
-        async function handleRegister() {
+        async function handleRegister(skipOtpBypass = false) {
             const company_name = document.getElementById('company_name').value;
             const subdomain = document.getElementById('subdomain').value;
             const username = document.getElementById('username').value;
@@ -940,17 +953,22 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const owner_email = document.getElementById('owner_email').value;
             const owner_phone2 = document.getElementById('owner_phone2') ? document.getElementById('owner_phone2').value : '';
             const hp_field = document.getElementById('hp_field') ? document.getElementById('hp_field').value : '';
-            const otp = getOtpValue();
-            const pending_token = window._pendingApprovalToken || '';
+            const otp = skipOtpBypass ? '' : getOtpValue();
+            const pending_token = skipOtpBypass ? '' : (window._pendingApprovalToken || '');
 
-            if(!pending_token && otp.length < 6) {
+            if(!skipOtpBypass && !pending_token && otp.length < 6) {
                 showModal('error', 'نقص البيانات', 'يرجى إدخال رمز التحقق كاملاً (6 أرقام)');
                 return;
             }
 
-            const btnSubmit = document.querySelector('#step-4 .btn-submit:nth-child(2)');
-            btnSubmit.innerHTML = 'جاري الإنشاء... 🚀';
-            btnSubmit.disabled = true;
+            const btnSubmit = skipOtpBypass
+                ? document.querySelector('#step-3 .btn-submit:nth-child(2)')
+                : document.querySelector('#step-4 .btn-submit:nth-child(2)');
+            const prevBtnText = btnSubmit ? btnSubmit.innerHTML : 'تأكيد وإنشاء الحساب 🚀';
+            if (btnSubmit) {
+                btnSubmit.innerHTML = 'جاري الإنشاء... 🚀';
+                btnSubmit.disabled = true;
+            }
 
             // قراءة الإشعار كـ Base64
             let receipt_base64 = null;
@@ -1023,8 +1041,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 }
             } catch(e) {
                 showModal('error', 'حدث خطأ', e.message);
-                btnSubmit.innerHTML = 'تأكيد وإنشاء الحساب 🚀';
-                btnSubmit.disabled = false;
+                if (btnSubmit) {
+                    btnSubmit.innerHTML = prevBtnText;
+                    btnSubmit.disabled = false;
+                }
             }
         }
 
