@@ -1003,27 +1003,34 @@ table.pos-grid tbody td select {
             <span class="header-page-title m7-solid-badge-guard" title="<?php echo htmlspecialchars($page_title ?: 'لوحة التحكم'); ?>" style="flex:1 1 auto; min-width:0; height:28px; font-size:13px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 10px; border-radius:7px; display:inline-flex !important; align-items:center; justify-content:center; gap:5px; line-height:1; overflow:hidden; box-shadow:0 2px 8px rgba(249, 115, 22, 0.35);"><span class="header-page-title-icon" style="font-size:12.5px;flex-shrink:0;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_screen_title); ?></span></span>
         </div>
 
-        <!-- الصف الثاني: تنسيق عالي جداً لسعر صرف الدولار + التاريخ والوقت فقط (ونقل زر البورصة للأدوات المساعدة) -->
-        <div class="header-enterprise-meta-pod" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; gap:6px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
-            <!-- بطاقة سعر الدولار الرسمية -->
-            <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="flex:1 1 0%; justify-content:center; display:inline-flex !important; height:29px !important; padding:0 8px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; box-shadow:0 0 10px rgba(251, 191, 36, 0.3) !important; cursor:pointer;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر صرف الدولار الأمريكي الرسمي — اضغط للتعديل أو سجل الأسعار">
-                <span class="fx-pill-inner" style="font-size:11.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:4px;">
-                    <span style="font-size:12px;">💵</span>
-                    <span style="color:#fde047;">الدولار:</span>
-                    <span id="global-exchange-rate-trend" style="margin-left:1px;"></span>
-                    <span id="global-exchange-rate-val" style="font-size:13px !important; font-weight:900 !important; color:#ffffff !important; letter-spacing:0.3px !important;"><?php echo number_format((float)$systemUsdRate, 2); ?></span>
-                    <span style="font-size:10px; color:#fef08a;">SDG</span>
+        <!-- الصف الثاني: سعر الدولار المختصر ($ السعر ج.س) + الساعة + أيقونة القرآن المجيد + مؤقت الصلاة والعد التنازلي -->
+        <div class="header-enterprise-meta-pod" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; gap:4px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
+            <!-- 1. بطاقة سعر الدولار المختصرة ($ السعر ج.س بدون كلمة الدولار أو SDG) -->
+            <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="flex:0 1 auto; justify-content:center; display:inline-flex !important; height:28px !important; padding:0 7px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; box-shadow:0 0 8px rgba(251, 191, 36, 0.28) !important; cursor:pointer;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
+                <span class="fx-pill-inner" style="font-size:11px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:3px;">
+                    <span style="color:#fde047; font-family:'Outfit',sans-serif; font-weight:900;">$</span>
+                    <span id="global-exchange-rate-trend" style="display:none;"></span>
+                    <span id="global-exchange-rate-val" style="font-size:12px !important; font-weight:900 !important; color:#ffffff !important; font-family:'Outfit',sans-serif;"><?php echo number_format((float)$systemUsdRate, 0); ?></span>
+                    <span style="font-size:10px; color:#fef08a; font-weight:900;">ج.س</span>
                 </span>
             </div>
 
-            <!-- كبسولة التاريخ والوقت (اليوم/الشهر/السنة) -->
-            <div class="clock-container enterprise-time-pill" style="flex:1.15 1 0%; justify-content:center; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 8px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.65); box-shadow:inset 0 1px 2px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4);">
-                <span style="font-size:11px;">📅</span>
-                <span id="header-date-mini" style="font-size:11.5px !important; font-weight:900 !important; color:#fef08a; letter-spacing:0.3px !important;"><script>(function(){var _d=new Date();var _dd=String(_d.getDate()).padStart(2,'0');var _mm=String(_d.getMonth()+1).padStart(2,'0');var _yy=_d.getFullYear();document.write(_dd+'/'+_mm+'/'+_yy);})()</script></span>
-                <span class="time-pill-divider" style="font-size:10.5px; color:rgba(251, 191, 36, 0.5);">|</span>
-                <span style="font-size:11px;">🕒</span>
-                <span id="header-clock" style="font-size:11.5px !important; font-weight:900 !important; color:#34d399; letter-spacing:0.5px !important;"><script>var _n=new Date();document.write(_n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))</script></span>
+            <!-- 2. الساعة الحية -->
+            <div class="clock-container enterprise-time-pill" style="flex:0 0 auto; justify-content:center; display:inline-flex !important; align-items:center !important; height:28px !important; padding:0 6px !important; border-radius:8px !important; gap:3px !important; background:linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(56, 189, 248, 0.65); box-shadow:inset 0 1px 2px rgba(0,0,0,0.6);">
+                <span style="font-size:10px;">🕒</span>
+                <span id="header-clock" style="font-size:11px !important; font-weight:900 !important; color:#34d399; font-family:'Outfit',sans-serif !important; letter-spacing:0.3px !important; direction:ltr;"><script>var _n=new Date();document.write(_n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}))</script></span>
             </div>
+
+            <!-- 3. زر صغير أنيق للمصحف الشريف (القرآن المجيد — مصحف الملك فهد 604 صفحات) -->
+            <button id="header-king-fahd-mushaf-btn" type="button" onclick="window.openKingFahdMushafModal && window.openKingFahdMushafModal();" title="📖 فتح المصحف الشريف (القرآن المجيد — تصميم مصحف الملك فهد بالمدينة المنورة والتمرير التلقائي)" style="flex:0 0 28px; width:28px; height:28px; padding:0; border-radius:8px; background:linear-gradient(135deg,#064e3b,#047857); border:1.5px solid #fbbf24; color:#fef08a; font-size:13px; line-height:1; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.45);">📖</button>
+
+            <!-- 4. ميقات أقرب صلاة + المتبقي + نافذة التحكم الكاملة -->
+            <div id="khartoum-next-prayer-pill" role="button" tabindex="0" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="flex:1 1 auto; min-width:0; justify-content:center; display:inline-flex !important; align-items:center !important; height:28px !important; padding:0 7px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, rgba(6, 78, 59, 0.96), rgba(4, 120, 87, 0.9)); border:1.5px solid #34d399; box-shadow:0 0 8px rgba(16, 185, 129, 0.28); cursor:pointer; user-select:none; overflow:hidden;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، سرعة القرآن، وخيارات تنبيه الأذان">
+                <span style="font-size:10px;flex-shrink:0;">🕌</span>
+                <span id="khartoum-prayer-lbl" style="font-size:10.5px !important; font-weight:900 !important; color:#fef08a; overflow:hidden; text-overflow:ellipsis;">الصلاة</span>
+                <span id="khartoum-prayer-rem" style="font-size:10.5px !important; font-weight:900 !important; color:#a7f3d0 !important; font-family:'Outfit','Cairo',sans-serif !important; flex-shrink:0;">--:--</span>
+            </div>
+            <script defer src="js/king-fahd-mushaf-prayer-2027.js?v=<?= @filemtime(__DIR__ . '/../js/king-fahd-mushaf-prayer-2027.js') ?: '2027_kf1' ?>"></script>
             <script>
             window.toggleMagaieesBourseGlobal = function(forceState) {
                 var dashWrap = document.getElementById('market-broker-ticker-wrap');

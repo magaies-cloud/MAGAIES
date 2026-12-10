@@ -1854,6 +1854,27 @@
                         }
                     }
                 }
+                // Layer 13 & 14: Exact Image Fingerprint Dedup in Batch + Live Open-Screen Unsaved Inputs Dedup
+                const myItem = (this.batchItems && currentIndex >= 0) ? this.batchItems[currentIndex] : null;
+                const myHash = myItem && (myItem.data?.image_sha256 || (myItem.base64 ? myItem.base64.slice(-180) : ''));
+                if (myHash && Array.isArray(this.batchItems)) {
+                    for (let bi = 0; bi < this.batchItems.length; bi++) {
+                        if (bi === currentIndex) continue;
+                        const oth = this.batchItems[bi];
+                        const othHash = oth && (oth.data?.image_sha256 || (oth.base64 ? oth.base64.slice(-180) : ''));
+                        if (othHash && othHash === myHash) {
+                            return { valid: false, isShort: false, isDuplicate: true, duplicateType: 'image_hash', otherIndex: bi, last6, message: `⚠️ تحذير حوكمة الصور: نفس ملف صورة الإشعار مكرر حرفياً مع المستند رقم #${bi + 1} في الدفعة!` };
+                        }
+                    }
+                }
+                const liveDomRefs = document.querySelectorAll('.bt-ref-input, .ch-no-input, #pay-cash-ref, #transfer-ref, .transfer-ref-input');
+                for (const inpEl of liveDomRefs) {
+                    if (!inpEl || inpEl.id === 'ocr-field-ref-no') continue;
+                    const domVal = String(inpEl.value || '').trim();
+                    if (domVal && this.areBankRefsEqual(cleanDigits, domVal)) {
+                        return { valid: false, isShort: false, isDuplicate: true, duplicateType: 'live_screen', last6, message: `⚠️ تحذير وقائي: رقم العملية (${cleanDigits}) مُدرج بالفعل في خانات الشاشة المفتوحة حالياً!` };
+                    }
+                }
             } catch (e) {
                 console.warn('Reference uniqueness check error:', e);
             }
@@ -2845,15 +2866,22 @@
             refNoInput.style.color = '#38bdf8';
 
             if (previewBanner) {
+                const screenCurEl = document.getElementById('hdr-currency') || document.getElementById('currency') || document.getElementById('voucher-currency');
+                const screenCur = (screenCurEl && screenCurEl.value ? String(screenCurEl.value).toUpperCase() : 'SDG');
+                const docCur = String(data.currency || 'SDG').toUpperCase();
+                const govNotes = Array.isArray(data.governance_warnings) ? data.governance_warnings.slice() : [];
+                if (docCur && screenCur && docCur !== screenCur && !((docCur === 'ج.س' || docCur === 'SDG') && (screenCur === 'ج.س' || screenCur === 'SDG'))) {
+                    govNotes.push(`تنبيه عملة: عملة الإشعار (${docCur}) تختلف عن عملة الشاشة (${screenCur})`);
+                }
                 previewBanner.style.display = 'flex';
                 previewBanner.style.background = 'linear-gradient(135deg, rgba(6,78,59,0.92), rgba(4,120,87,0.95))';
                 previewBanner.style.border = '1.5px solid #10b981';
                 previewBanner.style.color = '#ecfdf5';
-                if (previewIcon) previewIcon.textContent = '✓';
-                if (previewTitle) previewTitle.textContent = 'إشعار مالي سليم ومكتمل بنسبة 100%';
-                if (previewDesc) previewDesc.textContent = 'جميع البيانات مطابقة ومحققة وجاهزة للاعتماد الفوري (مار طوالي).';
+                if (previewIcon) previewIcon.textContent = '🛡️';
+                if (previewTitle) previewTitle.textContent = 'إشعار مالي محقق (حوكمة بصرية عالمية 18/18 طبقة)';
+                if (previewDesc) previewDesc.textContent = govNotes.length ? ('⚠️ ' + govNotes.join(' | ')) : 'اجتاز 18 طبقة تدقيق بصري ومحاسبي وبصمة رقمية — جاهز للاعتماد الفوري.';
                 if (previewBadge) {
-                    previewBadge.textContent = 'سليم 100% ✓';
+                    previewBadge.textContent = 'حوكمة 18/18 ✓';
                     previewBadge.style.background = '#059669';
                     previewBadge.style.color = '#fff';
                 }

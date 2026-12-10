@@ -17,12 +17,16 @@
     const VOICE_LANG_MAP = {
         ar: { bcp: 'ar-SA', badge: '🇸🇦 عربي' },
         en: { bcp: 'en-US', badge: '🇬🇧 EN' },
-        zh: { bcp: 'zh-CN', badge: '🇨🇳 中文' },
-        fr: { bcp: 'fr-FR', badge: '🇫🇷 FR' }
+        zh: { bcp: 'zh-CN', badge: '🇨🇳 中文' }
     };
-    let voiceLang = VOICE_LANG_MAP[localStorage.getItem('erp_voice_pilot_lang') || localStorage.getItem('erp_lang') || 'ar']
-        ? (localStorage.getItem('erp_voice_pilot_lang') || localStorage.getItem('erp_lang') || 'ar')
-        : 'ar';
+    function resolveInitialVoiceLang() {
+        const cur = localStorage.getItem('erp_voice_pilot_lang') || localStorage.getItem('erp_lang') || 'ar';
+        return VOICE_LANG_MAP[cur] ? cur : 'ar';
+    }
+    let voiceLang = resolveInitialVoiceLang();
+    let silenceAutoOffTimer = null;
+    let interimFlushTimer = null;
+    let latestInterimText = '';
 
     function setVoicePilotLang(code) {
         if (!VOICE_LANG_MAP[code]) return;
@@ -263,6 +267,13 @@
             }
         }
 
+        // Prefix & First-Name Boost ("التجاني" -> "التجاني محمد أحمد", "الملكية" -> "مخزن الملكية")
+        if (qTokens.length === 1 && qTokens[0].length >= 3) {
+            if (cTokens[0] === qTokens[0]) return 0.94;
+            if (cTokens.includes(qTokens[0])) return 0.91;
+            if (cTokens.some(ct => ct.startsWith(qTokens[0]) || (phoneticAr(ct) === phoneticAr(qTokens[0])))) return 0.88;
+        }
+
         const allTokensPresent = qTokens.every(qt => cTokens.some(ct => ct === qt || ct.includes(qt) || (qt.length >= 3 && phoneticAr(ct) === phoneticAr(qt))));
         if (allTokensPresent) {
             const ratio = qTokens.length / Math.max(qTokens.length, cTokens.length);
@@ -351,7 +362,7 @@
             hud.querySelector('#pur-vhud-close-btn').onclick = () => { stopVoicePilot(); hud.style.display = 'none'; };
             hud.querySelector('#pur-vhud-undo-btn').onclick = () => performVoiceUndo();
             hud.querySelector('#pur-vhud-lang-btn').onclick = () => {
-                const order = ['ar', 'en', 'zh', 'fr'];
+                const order = ['ar', 'en', 'zh'];
                 const next = order[(order.indexOf(voiceLang) + 1) % order.length];
                 setVoicePilotLang(next);
             };
@@ -364,6 +375,18 @@
     }
 
     function showHudUpdate(statusTxt, transcriptTxt, tagsArr, choicesArr, autoHideMs) {
+        // Silent Background Governance Mode: Keep 15-layer governance working invisibly in background!
+        // Only display HUD when disambiguation choice pills are needed, or on critical errors (⚠️ / ⏹️ if HUD already open).
+        const hasChoices = Array.isArray(choicesArr) && choicesArr.length > 0;
+        const isWarn = typeof statusTxt === 'string' && statusTxt.indexOf('⚠️') !== -1;
+        const existingHud = document.getElementById('pur-ai-voice-hud');
+        if (!hasChoices && !isWarn) {
+            if (choicesArr === false) {
+                pendingChoices = null;
+                if (existingHud) existingHud.style.display = 'none';
+            }
+            return;
+        }
         const hud = ensureHud();
         if (!hud) return;
         if (hudHideTimer) { clearTimeout(hudHideTimer); hudHideTimer = null; }
@@ -443,7 +466,7 @@
 
         const prevId = document.getElementById('hdr-customer')?.value || '';
         const prevName = searchEl ? searchEl.value : '';
-        if (ranked.length === 1 || (allowAutoSelect && ranked.length > 1 && ranked[0].score >= 0.91 && (ranked[0].score - ranked[1].score) >= 0.11)) {
+        if (ranked.length === 1 || (allowAutoSelect && ranked.length > 1 && ranked[0].score >= 0.84 && (ranked[0].score - ranked[1].score) >= 0.05)) {
             const v = ranked[0].item;
             pushUndoSnapshot('المورد', () => {
                 if (prevId && typeof selectCustomer === 'function') selectCustomer(prevId, prevName);
@@ -454,10 +477,11 @@
             tagsOut.push('👤 ' + PARTY_LABEL + ': ' + v.name);
             return null;
         }
-        // Preventive Governance: Multiple matches or partial query -> Filter live dropdown + offer numbered pills
+        // Preventive Governance: Multiple equal matches -> Open & Filter live dropdown + offer numbered pills
         if (searchEl) {
             searchEl.value = cleaned;
             searchEl.focus();
+            if (typeof showCustomerDropdown === 'function') showCustomerDropdown();
             if (typeof filterCustomerDropdown === 'function') filterCustomerDropdown();
             flashFieldSuccess(searchEl);
         }
@@ -483,7 +507,7 @@
         const whSel = document.getElementById('hdr-warehouse');
         if (!whSel || ranked.length === 0) return null;
 
-        if (ranked.length === 1 || (ranked[0].score >= 0.86 && (ranked[0].score - (ranked[1]?.score || 0)) >= 0.10)) {
+        if (ranked.length === 1 || (ranked[0].score >= 0.80 && (ranked[0].score - (ranked[1]?.score || 0)) >= 0.05)) {
             const prevWh = whSel.value;
             pushUndoSnapshot('المخزن', () => { whSel.value = prevWh; whSel.dispatchEvent(new Event('change', { bubbles: true })); });
             whSel.value = ranked[0].item.id;
@@ -510,13 +534,16 @@
         const rowId = getTargetPurchaseRowId(forceNewRow !== false);
         if (!rowId) return null;
 
-        if (ranked.length === 1 || (ranked.length > 1 && ranked[0].score >= 0.91 && (ranked[0].score - ranked[1].score) >= 0.10)) {
+        if (ranked.length === 1 || (ranked.length > 1 && ranked[0].score >= 0.84 && (ranked[0].score - ranked[1].score) >= 0.05)) {
             const it = ranked[0].item;
             const rowObj = (typeof rows !== 'undefined' && Array.isArray(rows)) ? rows.find(r => r.id === rowId) : null;
             const prevItemId = rowObj ? rowObj.itemId : '';
             pushUndoSnapshot('الصنف', () => { if (typeof updateRow === 'function') updateRow(rowId, 'itemId', prevItemId); if (typeof renderGrid === 'function') renderGrid(); if (typeof recalcAll === 'function') recalcAll(); });
-            if (typeof updateRow === 'function') updateRow(rowId, 'itemId', it.id);
-            if (typeof renderGrid === 'function') renderGrid();
+            if (typeof selectRowItem === 'function') selectRowItem(rowId, it.id, false);
+            else {
+                if (typeof updateRow === 'function') updateRow(rowId, 'itemId', it.id);
+                if (typeof renderGrid === 'function') renderGrid();
+            }
             if (typeof recalcAll === 'function') recalcAll();
             flashFieldSuccess(document.getElementById('item-search-' + rowId));
             tagsOut.push('📦 الصنف: ' + it.name);
@@ -803,24 +830,26 @@
     function extractScatteredMultiEntities(text, catalogs) {
         const cleaned = normAr(normalizeSpokenSteelAndDigits(text));
         const tokens = cleaned.split(/\s+/).filter(Boolean);
-        if (tokens.length < 3) return null;
-
+        if (tokens.length < 2) return null;
+        const stopSingleWords = new Set(['طن','وزني','عددي','سيخه','سيخ','شيله','شوال','جوال','كرتونه','قطعه','كيس','كيلو','متر','سعر','كميه','عدد','جنيه','دولار','من','في','الي','على']);
         const candidates = [];
         const maxSpan = Math.min(6, tokens.length);
         for (let i = 0; i < tokens.length; i++) {
-            for (let len = maxSpan; len >= 2; len--) {
+            for (let len = maxSpan; len >= 1; len--) {
                 if (i + len > tokens.length) continue;
                 const phrase = tokens.slice(i, i + len).join(' ');
-                if (/^\d+(?:\s+\d+)*$/.test(phrase)) continue;
+                if (/^\d+(?:\.\d+)?(?:\s+\d+(?:\.\d+)?)*$/.test(phrase)) continue;
+                if (len === 1 && (phrase.length < 3 || stopSingleWords.has(phrase))) continue;
 
+                const minSc = len === 1 ? 0.87 : 0.84;
                 const wTop = rankCandidates(phrase, catalogs.warehouses, w => w.name || '')[0];
-                if (wTop && wTop.score >= 0.86) candidates.push({ kind: 'warehouse', start: i, end: i + len - 1, len, score: wTop.score + len * 0.015, phrase, match: wTop });
+                if (wTop && wTop.score >= minSc) candidates.push({ kind: 'warehouse', start: i, end: i + len - 1, len, score: wTop.score + len * 0.02, phrase, match: wTop });
 
                 const iTop = rankCandidates(phrase, catalogs.items, it => it.name || '')[0];
-                if (iTop && iTop.score >= 0.85) candidates.push({ kind: 'item', start: i, end: i + len - 1, len, score: iTop.score + len * 0.015, phrase, match: iTop });
+                if (iTop && iTop.score >= minSc) candidates.push({ kind: 'item', start: i, end: i + len - 1, len, score: iTop.score + len * 0.02, phrase, match: iTop });
 
                 const vTop = rankCandidates(phrase, catalogs.vendors, v => v.name || '')[0];
-                if (vTop && vTop.score >= 0.86) candidates.push({ kind: 'vendor', start: i, end: i + len - 1, len, score: vTop.score + len * 0.015, phrase, match: vTop });
+                if (vTop && vTop.score >= minSc) candidates.push({ kind: 'vendor', start: i, end: i + len - 1, len, score: vTop.score + len * 0.02, phrase, match: vTop });
             }
         }
         candidates.sort((a, b) => b.score - a.score || b.len - a.len);
@@ -922,34 +951,33 @@
         const exactLangSwitch = {
             'english': 'en', 'انجليزي': 'en', 'اللغه الانجليزيه': 'en', '英文': 'en', '英语': 'en',
             'chinese': 'zh', 'صيني': 'zh', 'اللغه الصينيه': 'zh', '中文': 'zh', '汉语': 'zh',
-            'arabic': 'ar', 'عربي': 'ar', 'اللغه العربيه': 'ar', '阿拉伯语': 'ar',
-            'french': 'fr', 'فرنسي': 'fr', 'اللغه الفرنسيه': 'fr', 'français': 'fr'
+            'arabic': 'ar', 'عربي': 'ar', 'اللغه العربيه': 'ar', '阿拉伯语': 'ar'
         };
         const low = normAr(s);
         if (exactLangSwitch[low] || exactLangSwitch[s.toLowerCase()]) {
             return { switchLang: exactLangSwitch[low] || exactLangSwitch[s.toLowerCase()] };
         }
-        // Chinese & English & French fast lexical bridge -> canonical Arabic triggers
+        // Chinese & English fast lexical bridge -> canonical Arabic triggers (Zero manual alert needed!)
         const lexMap = [
-            [/^(?:undo|revert|撤销|撤回|annuler)$/i, 'تراجع'],
-            [/^(?:save|submit|save invoice|保存|提交|保存发票|enregistrer)$/i, 'حفظ'],
-            [/^(?:new|new invoice|新建|新发票|nouveau)$/i, 'جديد'],
-            [/^(?:delete|clear invoice|删除|清空|supprimer)$/i, 'حذف'],
-            [/^(?:print|delivery note|receipt note|打印|打印单据|imprimer)$/i, 'اذن'],
-            [/^(?:statement|account statement|对账单|账单|relevé)$/i, 'كشف حساب'],
-            [/^(?:share|分享|partager)$/i, 'مشاركه'],
+            [/^(?:undo|revert|撤销|撤回)$/i, 'تراجع'],
+            [/^(?:save|submit|save invoice|保存|提交|保存发票)$/i, 'حفظ'],
+            [/^(?:new|new invoice|新建|新发票)$/i, 'جديد'],
+            [/^(?:delete|clear invoice|删除|清空)$/i, 'حذف'],
+            [/^(?:print|delivery note|receipt note|打印|打印单据)$/i, 'اذن'],
+            [/^(?:statement|account statement|对账单|账单)$/i, 'كشف حساب'],
+            [/^(?:share|分享)$/i, 'مشاركه'],
             [/^(?:excel|export excel|导出表格|导出excel)$/i, 'تصدير اكسل'],
-            [/^(?:back|go back|返回|retour)$/i, 'رجوع'],
-            [/^(?:exit|close|dashboard|退出|关闭|fermer)$/i, 'خروج'],
-            [/^(?:previous|previous invoice|上一张|précédent)$/i, 'السابق'],
-            [/^(?:next|next invoice|下一张|suivant)$/i, 'التالي'],
-            [/^(?:add row|new row|添加行|新增一行|ajouter ligne)$/i, 'سطر جديد'],
+            [/^(?:back|go back|返回)$/i, 'رجوع'],
+            [/^(?:exit|close|dashboard|退出|关闭)$/i, 'خروج'],
+            [/^(?:previous|previous invoice|上一张)$/i, 'السابق'],
+            [/^(?:next|next invoice|下一张)$/i, 'التالي'],
+            [/^(?:add row|new row|添加行|新增一行)$/i, 'سطر جديد'],
             [/^(?:dollar|usd|美元|美金)$/i, 'دولار'],
             [/^(?:pound|sdg|苏丹镑|镑)$/i, 'جنيه'],
-            [/^(?:credit|on account|赊账|挂账|crédit)$/i, 'اجل'],
-            [/^(?:add transfer|new transfer|添加转账|新增转账|ajouter virement)/i, 'اضافه تحويله'],
-            [/^(?:add check|add cheque|new check|添加支票|新增支票|ajouter chèque)/i, 'اضافه شيك'],
-            [/^(?:note|description|remark|备注|说明|摘要|remarque)\s*[:：]?\s*/i, 'بيان '],
+            [/^(?:credit|on account|赊账|挂账)$/i, 'اجل'],
+            [/^(?:add transfer|new transfer|添加转账|新增转账)/i, 'اضافه تحويله'],
+            [/^(?:add check|add cheque|new check|添加支票|新增支票)/i, 'اضافه شيك'],
+            [/^(?:note|description|remark|备注|说明|摘要)\s*[:：]?\s*/i, 'بيان '],
             [/\b(?:supplier|vendor|customer|client)\b\s*[:：]?\s*/gi, 'المورد '],
             [/(?:供应商|客户)\s*[:：]?\s*/g, 'المورد '],
             [/\b(?:warehouse|store|depot)\b\s*[:：]?\s*/gi, 'المخزن '],
@@ -1120,8 +1148,8 @@
             return;
         }
 
-        // 2. Explicit "بيان ..." / "ملاحظة ..." (100% Locked to #hdr-description)
-        const bayanMatch = raw.match(/^(?:البيان|بيان|ملاحظه|ملاحظة|اكتب بيان)\s+([\s\S]+)$/i);
+        // 2. Explicit "بيان ..." / "ملاحظة ..." / "ملحوظة ..." (100% Locked to #hdr-description)
+        const bayanMatch = raw.match(/^(?:البيان|بيان|ملاحظه|ملاحظة|الملاحظه|الملاحظة|ملحوظه|ملحوظة|الملحوظه|الملحوظة|اكتب بيان)\s+([\s\S]+)$/i);
         if (bayanMatch && bayanMatch[1].trim()) {
             const descTxt = bayanMatch[1].trim();
             const dEl = document.getElementById('hdr-description');
@@ -1275,6 +1303,23 @@
             executeStructuredActions([{ type: 'cash_payment', safe: sName }], tags);
             showHudUpdate('✅ تم اختيار الخزنة', raw, tags, false, 3200);
             return;
+        }
+
+        // 7a-0. Natural "[Number] + [Unit] + [Item]" (+ optional Unit/Price, e.g., "3 طن ماستر", "5 طن وزني سيخ 3 لينية", "15 شوال اسمنت عطبرة")
+        const qtyUnitItemM = n.match(/^(\d+(?:\.\d+)?|(?:(?:واحد|واحده|اثنين|اتنين|ثلاث\w*|تلات\w*|اربع\w*|خمس\w*|ست\w*|سبع\w*|ثمان\w*|تمان\w*|تسع\w*|عشر\w*|حداشر|طناشر|خمستاشر|عشرين)\s*)+)\s+(طن عددي|طن وزني|طن|اطنان|سيخات|سيخه|شوال|شوالات|جوال|جوالات|شيله|شيلات|كرتونه|كراتين|قطعه|قطع|كيس|كيلو|لفه|ربطه)\s+([\u0600-\u06FF0-9\s]{2,})$/);
+        if (qtyUnitItemM) {
+            const qNum0 = parseSpokenNumber(qtyUnitItemM[1]);
+            const uSpoken0 = qtyUnitItemM[2];
+            const itemTail0 = qtyUnitItemM[3].trim();
+            const cat0 = getPurchaseCatalogs();
+            const iCheck0 = rankCandidates(itemTail0, cat0.items, it => it.name || '');
+            if (qNum0 !== null && qNum0 > 0 && iCheck0.length > 0 && iCheck0[0].score >= 0.65) {
+                choices = applyItemQuery(itemTail0, true, tags);
+                applyUnitName(uSpoken0, tags);
+                applyRowNumber('quantity', qNum0, tags);
+                showHudUpdate('✅ تم تسجيل الصنف والوحدة والكمية', raw, tags, choices || false, 2800);
+                return;
+            }
         }
 
         // 7a. Keywordless "[Number] + [Unit]" (e.g., "5 طن", "5 طن وزني", "6 سيخات", "15 شوال", "10 شيلة", "20 كرتونة")
@@ -1487,7 +1532,18 @@
         if (dot) dot.className = 'pur-vhud-dot' + (isListening ? ' is-live' : '');
     }
 
+    function clearPilotTimers() {
+        if (silenceAutoOffTimer) { clearTimeout(silenceAutoOffTimer); silenceAutoOffTimer = null; }
+        if (interimFlushTimer) { clearTimeout(interimFlushTimer); interimFlushTimer = null; }
+    }
+
     function stopVoicePilot() {
+        clearPilotTimers();
+        if (latestInterimText.trim()) {
+            const leftover = latestInterimText.trim();
+            latestInterimText = '';
+            routePurchaseVoiceUtterance(leftover);
+        }
         keepListening = false;
         isListening = false;
         if (recognition) {
@@ -1497,20 +1553,32 @@
         syncMicBtnState();
     }
 
+    function armSilenceAutoOff(ms) {
+        if (silenceAutoOffTimer) clearTimeout(silenceAutoOffTimer);
+        silenceAutoOffTimer = setTimeout(() => {
+            if (isListening) stopVoicePilot();
+        }, ms || 3000);
+    }
+
     function startVoicePilot() {
         if (!SpeechRec) {
             showHudUpdate('⚠️ المتصفح لا يدعم Web Speech API — استخدم Chrome أو Edge لتشغيل المايك الصوتي', '', [], false, 5000);
             return;
         }
-        // Stop any active single-field mic or global chat mic so only this Screen's Dedicated Pilot owns the microphone
+        // Auto-sync voice language with active screen language (ar / en / zh) if user didn't explicitly lock another
+        const curErpLang = localStorage.getItem('erp_lang');
+        if (curErpLang && VOICE_LANG_MAP[curErpLang] && !localStorage.getItem('erp_voice_pilot_lang')) {
+            voiceLang = curErpLang;
+        }
         const activeFieldMic = document.querySelector('.mg-vf-mic-btn.is-listening');
         if (activeFieldMic) { try { activeFieldMic.click(); } catch (_) {} }
-        const screenTitle = IS_SCP_SCREEN ? 'شاشة الحركة المالية' : (IS_MCP_SCREEN ? 'شاشة الحركة المالية المجمعة' : (IS_SALES_SCREEN ? 'شاشة المبيعات' : 'شاشة المشتريات'));
 
+        latestInterimText = '';
         keepListening = true;
         isListening = true;
         syncMicBtnState();
-        showHudUpdate('🎙️ حوكمة وقائية (15 طبقة موزونة • 0ms) — ' + screenTitle + ' فقط...', '', ['🛡️ 15 طبقة وقائية', VOICE_LANG_MAP[voiceLang].badge], null);
+        // 15-layer governance runs 100% silently in background (only red glowing mic indicator!). Auto-off after 5s if no speech starts, 3s after speech stops!
+        armSilenceAutoOff(5000);
 
         const launchRec = () => {
             if (!keepListening) return;
@@ -1522,15 +1590,20 @@
             rec.maxAlternatives = 3;
 
             rec.onresult = (event) => {
+                // Reset 3-second silence auto-off timer on every speech packet!
+                armSilenceAutoOff(3000);
+                if (interimFlushTimer) { clearTimeout(interimFlushTimer); interimFlushTimer = null; }
+
                 let interim = '';
                 for (let i = event.resultIndex; i < event.results.length; i++) {
                     const res = event.results[i];
                     const txt = (res[0] && res[0].transcript) ? res[0].transcript.trim() : '';
                     if (res.isFinal) {
+                        latestInterimText = '';
                         if (txt) {
                             if (/^(?:ايقاف المايك|اغلاق المايك|اقفل المايك|توقف|stop mic|stop listening|关闭麦克风|停止)$/.test(normAr(txt))) {
+                                latestInterimText = '';
                                 stopVoicePilot();
-                                showHudUpdate('⏹️ تم إيقاف مايك المشتريات', '', [], false, 2000);
                                 return;
                             }
                             routePurchaseVoiceUtterance(txt);
@@ -1539,9 +1612,16 @@
                         interim += ' ' + txt;
                     }
                 }
-                if (interim.trim()) {
+                latestInterimText = interim.trim();
+                if (latestInterimText) {
                     const trEl = document.getElementById('pur-vhud-transcript');
-                    if (trEl) trEl.textContent = '«' + interim.trim() + ' ...»';
+                    if (trEl) trEl.textContent = '«' + latestInterimText + ' ...»';
+                    // Live Interim Execution During Speech: if speaker pauses 1.3s mid-sentence while Chrome holds interim words, force segment commit immediately!
+                    interimFlushTimer = setTimeout(() => {
+                        if (keepListening && latestInterimText && recognition === rec) {
+                            try { rec.stop(); } catch (_) {} // fires final onresult or onend -> instant execution while continuing to listen until 3s silence!
+                        }
+                    }, 1300);
                 }
             };
 
