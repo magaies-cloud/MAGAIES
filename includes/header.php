@@ -2300,7 +2300,7 @@ try {
                     var isAd = (it.scope === 'ad' || it.type === 'ad');
                     var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                     var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
-                    var clr = (idx % 2 === 0) ? '#f5d061' : '#f8fafc';
+                    var clr = (idx % 2 === 0) ? '#f5d061' : '#cfefff';
                     var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
                         ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'

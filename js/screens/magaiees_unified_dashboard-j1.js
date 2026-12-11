@@ -706,7 +706,7 @@
                             const txtCls = isBottomRow ? (isEven ? 'brk-ord-bg-green' : 'brk-ord-bg-red') : ('brk-off-txt-' + (idx % 2));
                             const hdrCls = isBottomRow ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off';
                             const timeCls = isBottomRow ? 'brk-ord-time' : 'brk-off-time';
-                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#f5d061' : '#f8fafc');
+                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#f5d061' : '#cfefff');
                             const fontStyle = `color:${altClr}!important;-webkit-text-fill-color:${altClr}!important;`;
                             const getAgeMin = (item) => {
                                 if (!isGlb && !isAd && item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
