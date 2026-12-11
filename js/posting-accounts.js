@@ -716,7 +716,11 @@ function renderMasterTable() {
     if (filteredData.length === 0) {
         table.style.display = 'table';
         noDataMsg.style.display = 'none';
-        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:38px 16px;color:#94a3b8;font-size:0.98rem;font-weight:900;">📭 لا توجد حركات مطابقة في هذا التبويب حالياً — يمكنك التبديل إلى (✅ مرحّلة) أو فتح (📥 إشعارات واتساب) أو الضغط على <button type="button" onclick="injectDummyData()" style="margin-right:8px;padding:5px 12px;border-radius:8px;background:rgba(56,189,248,0.18);border:1.5px solid #38bdf8;color:#7dd3fc;font-weight:900;cursor:pointer;">➕ تجربة قيد تجريبي</button></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:38px 16px;color:#94a3b8;font-size:0.98rem;font-weight:900;">📭 لا توجد حركات مطابقة في هذا التبويب حالياً — يمكنك التبديل إلى (✅ مرحّلة) أو فتح (📥 إشعارات واتساب) أو الضغط على <button type="button" onclick="injectDummyData()" style="margin-right:8px;padding:5px 12px;border-radius:8px;background:rgba(56,189,248,0.18);border:1.5px solid #38bdf8;color:#7dd3fc;font-weight:900;cursor:pointer;">➕ تجربة قيد تجريبي</button></td></tr>';
+        const tfootEmpty = document.getElementById('table-foot');
+        if (tfootEmpty) tfootEmpty.innerHTML = '';
+        const sumTopEl = document.getElementById('pa-kpi-unposted-sum');
+        if (sumTopEl) sumTopEl.textContent = '0.00';
         return;
     }
 
@@ -835,6 +839,28 @@ function renderMasterTable() {
     }
 
     tbody.innerHTML = html;
+
+    const grandTotal = filteredData.reduce((acc, it) => acc + (parseFloat(it.totalAmount || it.amountLocal || it.amount || it.netTotal || it.total || it.grandTotal || 0) || 0), 0);
+    const sumTopEl = document.getElementById('pa-kpi-unposted-sum');
+    if (sumTopEl) sumTopEl.textContent = fmtCurrency(grandTotal);
+    const tfoot = document.getElementById('table-foot');
+    if (tfoot) {
+        const stLbl = currentStatus === 'unposted' ? 'إجمالي المعلق' : 'إجمالي المرحّل';
+        tfoot.innerHTML = `<tr class="pa-tfoot-row">
+            <td style="text-align:center;">∑</td>
+            <td>${stLbl}</td>
+            <td style="font-variant-numeric:tabular-nums;">${filteredData.length} حركة</td>
+            <td>—</td>
+            <td>الإجمالي العام للحسابات المعروضة</td>
+            <td class="extra-column"></td>
+            <td class="extra-column"></td>
+            <td class="extra-column"></td>
+            <td></td>
+            <td style="text-align:left;opacity:0.85;">التوتال:</td>
+            <td class="pa-tfoot-amt">${fmtCurrency(grandTotal)}</td>
+            <td style="text-align:center;font-size:0.82rem;color:#34d399 !important;">ج.س</td>
+        </tr>`;
+    }
 }
 
 function selectRow(index) {

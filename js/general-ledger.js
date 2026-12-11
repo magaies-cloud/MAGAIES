@@ -1284,7 +1284,7 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
                     foreignAmount: +(amt / sysRate).toFixed(2),
                     amountForeign: +(amt / sysRate).toFixed(2),
                     currency: r.currency || 'SDG',
-                    exchangeRate: 1,
+                    exchangeRate: sysRate,
                     systemExchangeRate: sysRate,
                     paymentMethod: 'hybrid',
                     inboundReceiptId: Number(r.id),

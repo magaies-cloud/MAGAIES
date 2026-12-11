@@ -118,22 +118,32 @@ window.InboundBankakManager = {
     populateHeaderBankDropdown: function() {
         this.syncHeaderBankFromRows();
     },
-    openAccountSearchMenu: function(inputEl, target) {
+    toggleAccountSearchMenu: function(inputEl, target) {
+        const m = document.getElementById('inbound-acc-live-menu');
+        if (m && m.style.display === 'block' && m._owner === inputEl) { m.style.display = 'none'; return; }
+        if (inputEl) inputEl.focus();
+        this.openAccountSearchMenu(inputEl, target, true);
+    },
+    openAccountSearchMenu: function(inputEl, target, showAllNow) {
         if (!inputEl) return;
         let m = document.getElementById('inbound-acc-live-menu');
         if (!m) {
             m = document.createElement('div'); m.id = 'inbound-acc-live-menu';
             m.style.cssText = 'position:fixed;z-index:2147483647;background:#0f172a;border:2px solid #38bdf8;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,0.92);max-height:320px;overflow-y:auto;direction:rtl;font-family:Cairo,Tajawal,sans-serif;padding:6px;';
             document.body.appendChild(m);
-            document.addEventListener('mousedown', (ev) => { if (m.style.display === 'block' && !m.contains(ev.target) && ev.target !== m._owner) m.style.display = 'none'; });
+            document.addEventListener('mousedown', (ev) => { if (m.style.display === 'block' && !m.contains(ev.target) && ev.target !== m._owner && !ev.target.closest?.('.inbound-acc-dd-arrow')) m.style.display = 'none'; });
         }
         m._owner = inputEl;
         const raw = String(inputEl.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim().toLowerCase();
-        const q = (inputEl.dataset.curLabel && String(inputEl.value || '').trim() === inputEl.dataset.curLabel) ? '' : raw;
+        const q = (showAllNow || (inputEl.dataset.curLabel && String(inputEl.value || '').trim() === inputEl.dataset.curLabel)) ? '' : raw;
+        const curVal = String(inputEl.dataset.accVal || '');
         const all = this.getAllReceivingAccounts().filter(x => !q || x.name.toLowerCase().includes(q) || x.rawId.toLowerCase().includes(q) || x.grp.toLowerCase().includes(q));
-        const r = inputEl.getBoundingClientRect(), w = Math.max(300, r.width);
+        const r = inputEl.getBoundingClientRect(), w = Math.max(290, r.width);
         m.style.width = w + 'px'; m.style.top = Math.min(window.innerHeight - 330, r.bottom + 4) + 'px'; m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
-        m.innerHTML = (all.length ? all.slice(0, 180).map(x => `<div data-rc-account-id="${escapeHtml(x.val)}" data-rc-account-name="${escapeHtml(x.name)}" data-val="${escapeHtml(x.val)}" data-name="${escapeHtml(x.name)}" data-lbl="${escapeHtml(x.name)}" style="padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(148,163,184,0.12);"><span style="font-size:0.92rem;font-weight:900;color:#fff;">${escapeHtml(x.name)}</span><span style="font-size:0.72rem;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,0.14);padding:2px 7px;border-radius:99px;white-space:nowrap;">${escapeHtml(x.grp)}</span></div>`).join('') : `<div style="padding:12px;text-align:center;color:#94a3b8;font-weight:800;">لا يوجد حساب مطابق</div>`);
+        m.innerHTML = (all.length ? all.slice(0, 180).map(x => {
+            const isSel = curVal && x.val === curVal;
+            return `<div data-rc-account-id="${escapeHtml(x.val)}" data-rc-account-name="${escapeHtml(x.name)}" data-val="${escapeHtml(x.val)}" data-name="${escapeHtml(x.name)}" data-lbl="${escapeHtml(x.name)}" style="padding:7px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(148,163,184,0.12);background:${isSel ? 'rgba(16,185,129,0.22)' : 'transparent'};"><span style="font-size:0.90rem;font-weight:900;color:${isSel ? '#6ee7b7' : '#fff'};">${isSel ? '✓ ' : ''}${escapeHtml(x.name)}</span><span style="font-size:0.72rem;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,0.14);padding:2px 7px;border-radius:99px;white-space:nowrap;">${escapeHtml(x.grp)}</span></div>`;
+        }).join('') : `<div style="padding:12px;text-align:center;color:#94a3b8;font-weight:800;">لا يوجد حساب مطابق</div>`);
         m.querySelectorAll('[data-val]').forEach(el => {
             el.onmouseenter = () => { el.style.background = 'rgba(56,189,248,0.22)'; }; el.onmouseleave = () => { el.style.background = 'transparent'; };
             el.onmousedown = (ev) => {
@@ -750,11 +760,18 @@ window.InboundBankakManager = {
         const badReasons = ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'];
         const cleanReceipts = (this.receipts || []).filter(r => r.status !== 'duplicate_rejected' && !badReasons.includes(r.issue_reason));
         const isPostedRec = (r) => (r.status === 'verified' || r.status === 'reconciled') && !!(r.voucher_no);
-        const verified = cleanReceipts.filter(isPostedRec).length;
-        const awaiting = cleanReceipts.filter(r => !isPostedRec(r)).length;
+        const verifiedList = cleanReceipts.filter(isPostedRec);
+        const awaitingList = cleanReceipts.filter(r => !isPostedRec(r));
+        const verified = verifiedList.length;
+        const awaiting = awaitingList.length;
         const pending = 0;
         const total = cleanReceipts.length;
         const dup = 0;
+        const sumAmt = (arr) => arr.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+        const fmtSum = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        const allSum = sumAmt(cleanReceipts);
+        const awaitingSum = sumAmt(awaitingList);
+        const verifiedSum = sumAmt(verifiedList);
 
         // Top bar badge
         const badge = document.getElementById('inbound-receipts-badge-count');
@@ -785,6 +802,12 @@ window.InboundBankakManager = {
         if (elPen) elPen.textContent = pending;
         const elAll = document.getElementById('tab-all-count');
         if (elAll) elAll.textContent = total;
+        const elAllSum = document.getElementById('tab-all-sum');
+        if (elAllSum) elAllSum.textContent = fmtSum(allSum) + ' ج.س';
+        const elAwSum = document.getElementById('stat-awaiting-sum');
+        if (elAwSum) elAwSum.textContent = fmtSum(awaitingSum) + ' ج.س';
+        const elVerSum = document.getElementById('stat-verified-sum');
+        if (elVerSum) elVerSum.textContent = fmtSum(verifiedSum) + ' ج.س';
     },
 
     filterTab: function(filter, btn) {
@@ -892,7 +915,7 @@ window.InboundBankakManager = {
                 <td class="inbound-name-cell" data-rc-account-id="${escapeHtml(rcCustId)}" data-rc-account-name="${cleanName}" data-rc-account-phone="${escapeHtml(phoneTxt)}" data-rc-account-type="customer" title="${cleanName} — كليك يمين للخيارات" style="padding:5px 5px;box-sizing:border-box;text-align:center;cursor:context-menu;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${sep}">
                     <span style="font-family:'Cairo','Tajawal',sans-serif;font-weight:800;color:#ffffff;font-size:${nameFs};display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cleanName}</span>
                 </td>
-                <td data-hover-label="الحساب المرسل إليه في الإشعار" data-hover-text="${tipReceiver}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;overflow:hidden;${sep}"><div style="position:relative;width:100%;"><input type="text" class="inbound-row-rec-input" data-row-id="${r.id}" data-rc-account-id="${escapeHtml(recAcc.val)}" data-rc-account-name="${escapeHtml(recAcc.name)}" data-acc-val="${escapeHtml(recAcc.val)}" data-acc-name="${escapeHtml(recAcc.name)}" value="${curLbl}" data-cur-label="${curLbl}" autocomplete="off" ${isUnlocked ? `onfocus="this.select();InboundBankakManager.openAccountSearchMenu(this, ${r.id})" oninput="InboundBankakManager.openAccountSearchMenu(this, ${r.id})"` : 'readonly'} placeholder="ابحث عن إلى حساب..." style="width:100%;height:26px;box-sizing:border-box;background:${isUnlocked ? '#0f172a' : 'rgba(100,116,139,0.42)'};color:${isUnlocked ? '#fde047' : '#cbd5e1'};border:${isUnlocked ? '1.4px solid rgba(245,158,11,0.68)' : '1px solid rgba(148,163,184,0.48)'};border-radius:7px;padding:0 ${isUnlocked ? '5px' : '22px'} 0 5px;font-family:'Cairo','Tajawal',sans-serif;font-size:${recFs};font-weight:${isUnlocked ? '900' : '700'};text-align:center;outline:none;cursor:${isUnlocked ? 'text' : 'not-allowed'};overflow:hidden;text-overflow:ellipsis;">${!isUnlocked ? `<span style="position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:0.70rem;color:#94a3b8;pointer-events:none;">🔒</span>` : ''}</div></td>
+                <td data-hover-label="الحساب المرسل إليه في الإشعار" data-hover-text="${tipReceiver}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;overflow:hidden;${sep}"><div style="position:relative;width:100%;"><input type="text" class="inbound-row-rec-input" data-row-id="${r.id}" data-rc-account-id="${escapeHtml(recAcc.val)}" data-rc-account-name="${escapeHtml(recAcc.name)}" data-acc-val="${escapeHtml(recAcc.val)}" data-acc-name="${escapeHtml(recAcc.name)}" value="${curLbl}" data-cur-label="${curLbl}" autocomplete="off" ${isUnlocked ? `onclick="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" onfocus="this.select();InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" oninput="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, false)"` : 'readonly'} placeholder="اختر إلى حساب..." style="width:100%;height:26px;box-sizing:border-box;background:${isUnlocked ? '#0f172a' : 'rgba(100,116,139,0.42)'};color:${isUnlocked ? '#fde047' : '#cbd5e1'};border:${isUnlocked ? '1.4px solid rgba(245,158,11,0.68)' : '1px solid rgba(148,163,184,0.48)'};border-radius:7px;padding:0 5px 0 22px;font-family:'Cairo','Tajawal',sans-serif;font-size:${recFs};font-weight:${isUnlocked ? '900' : '700'};text-align:center;outline:none;cursor:${isUnlocked ? 'pointer' : 'not-allowed'};overflow:hidden;text-overflow:ellipsis;">${isUnlocked ? `<button type="button" class="inbound-acc-dd-arrow" tabindex="-1" onclick="event.stopPropagation();InboundBankakManager.toggleAccountSearchMenu(this.previousElementSibling, ${r.id})" title="فتح القائمة المنسدلة" style="position:absolute;left:2px;top:50%;transform:translateY(-50%);width:19px;height:20px;border:none;border-radius:5px;background:rgba(245,158,11,0.22);color:#fde047;font-size:0.72rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;">▾</button>` : `<span style="position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:0.70rem;color:#94a3b8;pointer-events:none;">🔒</span>`}</div></td>
                 <td data-hover-label="التعليق في الإشعار" data-hover-text="${tipComment}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;${sep}"><div style="color:#7dd3fc;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;font-size:${refFs};overflow:hidden;text-overflow:ellipsis;">${escapeHtml(refStr)}</div><div style="font-size:0.69rem;color:#cbd5e1;font-weight:800;font-variant-numeric:tabular-nums;">${escapeHtml(dtShort)}</div></td>
                 <td style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sep}"><strong style="color:#fde047;font-size:${amtFs};font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtAmt}</strong></td>
                 <td style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;">
@@ -907,6 +930,9 @@ window.InboundBankakManager = {
                 </div></td>
             </tr>`;
         }).join('');
+        const filteredTotalAmt = filtered.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+        const fmtFilteredTotal = filteredTotalAmt.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        const tabFootLbl = this.activeFilter === 'verified' ? 'إجمالي الإشعارات المرحّلة' : (this.activeFilter === 'awaiting_approval' ? 'إجمالي إشعارات الانتظار' : 'الإجمالي العام للإشعارات');
         container.innerHTML = `<div style="border:1.5px solid rgba(56,189,248,0.38);border-radius:10px;overflow-y:auto;overflow-x:hidden;background:rgba(2,6,23,0.78);width:100%;box-sizing:border-box;">
             <table style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;">
                 <colgroup>
@@ -926,6 +952,12 @@ window.InboundBankakManager = {
                     <th style="padding:8px 6px;text-align:center;">خيارات الإجراء</th>
                 </tr></thead>
                 <tbody>${rowsHtml}</tbody>
+                <tfoot><tr style="background:linear-gradient(90deg,#0f172a,#1e293b);border-top:2px solid #38bdf8;color:#f8fafc;font-family:'Cairo','Tajawal',sans-serif;font-weight:900;position:sticky;bottom:0;z-index:5;">
+                    <td style="padding:9px 4px;text-align:center;color:#7dd3fc;font-size:0.95rem;${sep}">∑</td>
+                    <td colspan="3" style="padding:9px 10px;text-align:right;font-size:0.88rem;color:#e0f2fe;${sep}">${tabFootLbl} <span style="display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:rgba(56,189,248,0.22);border:1px solid rgba(125,211,252,0.45);color:#7dd3fc;font-size:0.80rem;font-variant-numeric:tabular-nums;">${filtered.length} إشعار</span></td>
+                    <td style="padding:9px 5px;text-align:center;direction:ltr;white-space:nowrap;${sep}"><strong style="color:#fde047;font-size:1.08rem;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtFilteredTotal}</strong></td>
+                    <td style="padding:9px 8px;text-align:center;font-size:0.82rem;color:#34d399;">التوتال النهائي (ج.س)</td>
+                </tr></tfoot>
             </table>
         </div>`;
     },
@@ -1075,24 +1107,106 @@ window.InboundBankakManager = {
         const nextId = (idx >= 0 && idx < list.length - 1) ? list[idx + 1].id : null;
         const panel = document.createElement('div');
         panel.id = pid;
-        panel.style.cssText = 'position:fixed; right:6px; top:6px; bottom:6px; width:min(595px, 48vw); z-index:2147483646; background:#0b1222; border:2px solid #38bdf8; border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; box-shadow:-12px 0 40px rgba(0,0,0,0.88); font-family:Cairo,Tajawal,sans-serif; direction:rtl; box-sizing:border-box;';
+        const savedPos = this._sidePreviewPos || { dock: 'right', left: null, top: 8 };
+        const initZoom = Number(this._sidePreviewZoom || 1);
+        const posCss = (savedPos.left !== null && isFinite(savedPos.left))
+            ? `left:${Math.max(4, Math.min(window.innerWidth - 260, savedPos.left))}px; top:${Math.max(4, Math.min(window.innerHeight - 160, savedPos.top || 8))}px;`
+            : (savedPos.dock === 'left' ? 'left:8px; top:8px;' : 'right:8px; top:8px;');
+        panel.style.cssText = `position:fixed; ${posCss} width:fit-content; min-width:255px; max-width:min(460px, 52vw); max-height:calc(100vh - 16px); z-index:2147483646; background:#0b1222; border:2px solid #38bdf8; border-radius:11px; padding:6px 7px; display:flex; flex-direction:column; gap:5px; box-shadow:0 12px 34px rgba(0,0,0,0.86); font-family:Cairo,Tajawal,sans-serif; direction:rtl; box-sizing:border-box;`;
         panel.innerHTML = `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px solid rgba(56,189,248,0.28); padding-bottom:5px; flex-shrink:0;">
-                <div style="display:flex; flex-direction:column; min-width:0;">
-                    <strong style="color:#f8fafc; font-size:0.86rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">👁 #${idx + 1} — ${escapeHtml(rawCust)}</strong>
-                    <span style="color:#fde047; font-size:0.75rem; font-weight:900;">المبلغ: ${fmtAmt} | رقم العملية: ${escapeHtml(r.transfer_no || '---')}</span>
+            <div id="inbound-sp-drag-hdr" title="اسحب المربع لتحريكه يميناً أو يساراً" style="display:flex; flex-direction:column; gap:4px; border-bottom:1px solid rgba(56,189,248,0.26); padding-bottom:5px; flex-shrink:0; cursor:grab; user-select:none;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:5px;">
+                    <strong style="color:#f8fafc; font-size:0.80rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px;">✋ #${idx + 1} ${escapeHtml(rawCust)}</strong>
+                    <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+                        <button type="button" onclick="InboundBankakManager.dockSidePreview('right')" title="نقل المربع أقصى اليمين" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يمين</button>
+                        <button type="button" onclick="InboundBankakManager.dockSidePreview('left')" title="نقل المربع أقصى اليسار" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يسار</button>
+                        <button type="button" onclick="document.getElementById('${pid}').remove();InboundBankakManager._highlightPreviewRow(0)" style="width:22px; height:22px; border-radius:5px; background:rgba(239,68,68,0.28); border:1.1px solid #ef4444; color:#fecaca; font-weight:900; font-size:0.75rem; cursor:pointer; padding:0;">✕</button>
+                    </div>
                 </div>
-                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                    <button type="button" ${prevId ? `onclick="InboundBankakManager.openSidePreviewById(${prevId})"` : 'disabled'} style="height:26px; padding:0 8px; border-radius:6px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.74rem; cursor:${prevId ? 'pointer' : 'not-allowed'}; opacity:${prevId ? '1' : '0.4'};">◀ السابق</button>
-                    <button type="button" ${nextId ? `onclick="InboundBankakManager.openSidePreviewById(${nextId})"` : 'disabled'} style="height:26px; padding:0 8px; border-radius:6px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.74rem; cursor:${nextId ? 'pointer' : 'not-allowed'}; opacity:${nextId ? '1' : '0.4'};">التالي ▶</button>
-                    <button type="button" onclick="document.getElementById('${pid}').remove();InboundBankakManager._highlightPreviewRow(0)" style="width:26px; height:26px; border-radius:6px; background:rgba(239,68,68,0.26); border:1.2px solid #ef4444; color:#fecaca; font-weight:900; cursor:pointer;">✕</button>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; flex-wrap:nowrap;">
+                    <span style="color:#fde047; font-size:0.72rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fmtAmt} | ${escapeHtml(r.transfer_no || '---')}</span>
+                    <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+                        <button type="button" onclick="InboundBankakManager.zoomSidePreview(-0.18)" title="تصغير" style="width:22px; height:22px; padding:0; border-radius:5px; background:rgba(148,163,184,0.2); border:1px solid #94a3b8; color:#fff; font-weight:900; font-size:0.82rem; cursor:pointer;">−</button>
+                        <button type="button" id="inbound-sp-zoom-lbl" onclick="InboundBankakManager.zoomSidePreview(0)" title="إعادة الحجم الطبيعي" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(15,23,42,0.9); border:1px solid #475569; color:#7dd3fc; font-weight:900; font-size:0.68rem; cursor:pointer;">${Math.round(initZoom * 100)}%</button>
+                        <button type="button" onclick="InboundBankakManager.zoomSidePreview(0.18)" title="تكبير" style="width:22px; height:22px; padding:0; border-radius:5px; background:rgba(16,185,129,0.24); border:1px solid #34d399; color:#d1fae5; font-weight:900; font-size:0.82rem; cursor:pointer;">+</button>
+                        <button type="button" ${prevId ? `onclick="InboundBankakManager.openSidePreviewById(${prevId})"` : 'disabled'} title="السابق" style="height:22px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:${prevId ? 'pointer' : 'not-allowed'}; opacity:${prevId ? '1' : '0.4'};">◀</button>
+                        <button type="button" ${nextId ? `onclick="InboundBankakManager.openSidePreviewById(${nextId})"` : 'disabled'} title="التالي" style="height:22px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:${nextId ? 'pointer' : 'not-allowed'}; opacity:${nextId ? '1' : '0.4'};">▶</button>
+                    </div>
                 </div>
             </div>
-            <div style="flex:1; min-height:0; overflow:hidden; background:#020617; border-radius:9px; padding:4px; display:flex; justify-content:center; align-items:center;">
-                <img src="${escapeHtml(imgUrl)}" onerror="if(this.src!=='${escapeHtml(cloudFallback)}'){this.src='${escapeHtml(cloudFallback)}';}" alt="Receipt" style="max-width:91%; max-height:100%; width:auto; height:100%; border-radius:7px; object-fit:contain; display:block; transform:scaleX(1.10); transform-origin:center;">
+            <div id="inbound-sp-img-wrap" style="overflow:auto; background:#020617; border-radius:8px; padding:3px; display:flex; justify-content:center; align-items:flex-start; max-height:calc(100vh - 88px); scrollbar-width:thin;">
+                <img id="inbound-sp-img" src="${escapeHtml(imgUrl)}" onerror="if(this.src!=='${escapeHtml(cloudFallback)}'){this.src='${escapeHtml(cloudFallback)}';}" alt="Receipt" style="display:block; width:auto; height:auto; max-width:min(350px, 34vw); max-height:calc(100vh - 96px); border-radius:6px; object-fit:contain; transition:width 0.14s ease, max-width 0.14s ease;">
             </div>
         `;
         document.body.appendChild(panel);
+        const imgEl = panel.querySelector('#inbound-sp-img');
+        if (imgEl) {
+            imgEl.onload = () => {
+                const maxH = Math.max(260, window.innerHeight - 98);
+                const ratio = (imgEl.naturalWidth && imgEl.naturalHeight) ? (imgEl.naturalWidth / imgEl.naturalHeight) : 0.56;
+                const fitW = Math.max(230, Math.min(Math.round(maxH * ratio), Math.round(window.innerWidth * 0.36)));
+                imgEl.dataset.baseW = String(fitW);
+                this._applySidePreviewZoom(initZoom);
+            };
+            imgEl.addEventListener('wheel', (ev) => {
+                ev.preventDefault();
+                this.zoomSidePreview(ev.deltaY < 0 ? 0.14 : -0.14);
+            }, { passive: false });
+        }
+        const hdr = panel.querySelector('#inbound-sp-drag-hdr');
+        if (hdr) {
+            hdr.addEventListener('mousedown', (ev) => {
+                if (ev.button !== 0 || ev.target.closest('button')) return;
+                ev.preventDefault();
+                hdr.style.cursor = 'grabbing';
+                const rect = panel.getBoundingClientRect();
+                panel.style.right = 'auto';
+                panel.style.left = rect.left + 'px';
+                panel.style.top = rect.top + 'px';
+                const dx = ev.clientX - rect.left, dy = ev.clientY - rect.top;
+                const onMove = (e) => {
+                    const nl = Math.max(4, Math.min(window.innerWidth - Math.min(rect.width, 220), e.clientX - dx));
+                    const nt = Math.max(4, Math.min(window.innerHeight - 70, e.clientY - dy));
+                    panel.style.left = nl + 'px';
+                    panel.style.top = nt + 'px';
+                    this._sidePreviewPos = { dock: 'free', left: nl, top: nt };
+                };
+                const onUp = () => { hdr.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onUp);
+            });
+        }
+    },
+
+    dockSidePreview: function(side) {
+        const panel = document.getElementById('inbound-side-preview-panel');
+        if (!panel) return;
+        panel.style.top = '8px';
+        if (side === 'left') { panel.style.right = 'auto'; panel.style.left = '8px'; }
+        else { panel.style.left = 'auto'; panel.style.right = '8px'; }
+        this._sidePreviewPos = { dock: side === 'left' ? 'left' : 'right', left: null, top: 8 };
+    },
+
+    _applySidePreviewZoom: function(z) {
+        const panel = document.getElementById('inbound-side-preview-panel');
+        const imgEl = document.getElementById('inbound-sp-img');
+        const lbl = document.getElementById('inbound-sp-zoom-lbl');
+        if (!panel || !imgEl) return;
+        const clamped = Math.max(0.65, Math.min(2.6, Number(z) || 1));
+        this._sidePreviewZoom = clamped;
+        const baseW = Number(imgEl.dataset.baseW || 300);
+        const targetW = Math.round(baseW * clamped);
+        const maxPanelW = Math.min(window.innerWidth - 20, Math.max(255, targetW + 20));
+        panel.style.maxWidth = maxPanelW + 'px';
+        imgEl.style.maxWidth = 'none';
+        imgEl.style.maxHeight = clamped <= 1.05 ? 'calc(100vh - 96px)' : 'none';
+        imgEl.style.width = targetW + 'px';
+        if (lbl) lbl.textContent = Math.round(clamped * 100) + '%';
+    },
+
+    zoomSidePreview: function(delta) {
+        const cur = Number(this._sidePreviewZoom || 1);
+        this._applySidePreviewZoom(delta === 0 ? 1 : (cur + delta));
     },
 
     rescanReceiptById: async function(receiptId, btnEl) {
@@ -1941,9 +2055,11 @@ window.InboundBankakManager = {
                 }
                 manualAmt = String(parseFloat(entered.replace(/,/g, '')));
             }
-            const url = `api/inbound_receipts.php?action=post_to_accounts&id=${receiptId}&force_post=1&bank_id=${encodeURIComponent(bankId)}&bank_name=${encodeURIComponent(bankName)}${manualAmt ? '&amount=' + encodeURIComponent(manualAmt) : ''}&tenant_id=${encodeURIComponent(tId)}`;
+            const url = `api/inbound_receipts.php?action=post_to_accounts&id=${receiptId}&force_post=1&bank_id=${encodeURIComponent(bankId)}&target_bank_id=${encodeURIComponent(bankId)}&bank_name=${encodeURIComponent(bankName)}&target_bank_name=${encodeURIComponent(bankName)}${manualAmt ? '&amount=' + encodeURIComponent(manualAmt) : ''}&tenant_id=${encodeURIComponent(tId)}`;
             const res = await fetch(url);
-            const data = await res.json();
+            const rawTxt = await res.text();
+            const jsonStart = rawTxt.indexOf('{');
+            const data = jsonStart >= 0 ? JSON.parse(rawTxt.slice(jsonStart)) : { success: false, error: rawTxt.slice(0, 160) || 'استجابة غير صالحة من الخادم' };
             if (data.success && data.voucher_no) {
                 const r = this.receipts.find(x => x.id == receiptId) || { id: receiptId, voucher_no: data.voucher_no };
                 r.voucher_no = data.voucher_no;
@@ -1960,21 +2076,15 @@ window.InboundBankakManager = {
                     try { window.buildAccountsList(); window.extractFilters(); window.applyLedgerFilters(); } catch (e) {}
                 }
                 if (typeof showToast === 'function') {
-                    showToast(`✅ تم تمرير وتنزيل الإشعار في حساب (${data.customer_name}) وبنك (${data.bank_name || 'البنك'}) بالسند رقم (${data.voucher_no})!`, 'success');
+                    showToast(`✅ تم تمرير وتنزيل الإشعار في حساب (${data.customer_name}) وحساب (${data.bank_name || 'البنك'}) بالسند رقم (${data.voucher_no})!`, 'success');
                 }
             } else {
                 alert(data.error || 'تعذر تنزيل الإشعار في الحسابات');
-                if (btnElement) {
-                    btnElement.disabled = false;
-                    btnElement.innerHTML = '<span>✔️</span> <span>تمرير وترحيل للحساب</span>';
-                }
+                if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
             }
         } catch (e) {
             alert('خطأ أثناء التنزيل في الحسابات: ' + e.message);
-            if (btnElement) {
-                btnElement.disabled = false;
-                btnElement.innerHTML = '<span>✔️</span> <span>تمرير وترحيل للحساب</span>';
-            }
+            if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
         }
     },
 
@@ -2098,11 +2208,24 @@ window.InboundBankakManager = {
                 scpToSearch.dispatchEvent(new Event('change', { bubbles: true }));
                 const vDateEl = document.getElementById('voucher-date');
                 if (vDateEl && syncDate) vDateEl.value = syncDate;
-                if (r.voucher_no && document.getElementById('voucher-no')) document.getElementById('voucher-no').textContent = r.voucher_no;
+                if (r.voucher_no) {
+                    const vNumScp = document.getElementById('voucher-number') || document.getElementById('voucher-no');
+                    if (vNumScp) { vNumScp.textContent = r.voucher_no; if ('value' in vNumScp) vNumScp.value = r.voucher_no; }
+                }
                 const cleanAmt = parseFloat(r.amount || 0) || 0;
                 const fmtStr = cleanAmt > 0 ? Math.round(cleanAmt).toLocaleString('en-US') : '';
                 const amtLoc = document.getElementById('amount-local');
                 if (amtLoc && cleanAmt > 0) { amtLoc.value = fmtStr; amtLoc.dispatchEvent(new Event('input', { bubbles: true })); }
+                const rateEl = document.getElementById('exchange-rate');
+                const effRate = parseFloat(String(rateEl?.value || '').replace(/,/g, '')) || parseFloat(window.globalExchangeRate || 0) || parseFloat(r.exchangeRate || r.systemExchangeRate || 0) || 5999;
+                const amtFor = document.getElementById('amount-foreign');
+                if (amtFor && cleanAmt > 0 && effRate > 0) {
+                    const usdVal = +(cleanAmt / effRate).toFixed(2);
+                    amtFor.value = usdVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    amtFor.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                if (typeof window.calcEquiv === 'function') { try { window.calcEquiv('local'); } catch (_) {} }
+                if (typeof window.autoFitVoucherSerial === 'function') { try { window.autoFitVoucherSerial(); } catch (_) {} }
                 const btnBank = document.getElementById('toggle-bank');
                 if (btnBank && !btnBank.classList.contains('active')) btnBank.click();
                 setTimeout(() => {
@@ -2126,6 +2249,13 @@ window.InboundBankakManager = {
             return;
         }
 
+        if (!document.getElementById('accounts-blocks-container') && !document.querySelector('.account-block')) {
+            if (r.voucher_no) {
+                const isMultiV = /^M/i.test(String(r.voucher_no));
+                window.location.href = (isMultiV ? 'multi-cash-payment.php' : 'single-cash-payment.php') + '?type=receipt&id=' + encodeURIComponent(r.voucher_no);
+            }
+            return;
+        }
         // Dynamically resolve the real .account-block data-block-id on multi-cash-payment.php
         setTimeout(() => {
             const vDateMulti = document.getElementById('voucher-date');

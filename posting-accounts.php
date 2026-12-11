@@ -168,8 +168,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <h3 class="pa-title-compact">ترحيل الحسابات</h3>
 
                 <div class="status-toggle">
-                    <button class="status-btn active unposted" id="status-unposted" onclick="setStatus('unposted')">المعلق (<span id="pa-kpi-unposted-count">0</span>)</button>
-                    <button class="status-btn posted" id="status-posted" onclick="setStatus('posted')">المرحل (<span id="pa-kpi-posted-count">0</span>)</button>
+                    <button class="status-btn active unposted" id="status-unposted" onclick="setStatus('unposted')">المعلق (<span id="pa-kpi-unposted-count">0</span>) <span id="pa-kpi-unposted-pill-sum" class="pa-tab-sum-badge">0</span></button>
+                    <button class="status-btn posted" id="status-posted" onclick="setStatus('posted')">المرحل (<span id="pa-kpi-posted-count">0</span>) <span id="pa-kpi-posted-pill-sum" class="pa-tab-sum-badge">0</span></button>
                 </div>
 
                 <div class="search-box pa-search-compact">
@@ -241,7 +241,16 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         <tbody id="table-body">
                             <!-- Rows injected via JS -->
                         </tbody>
+                        <tfoot id="table-foot"></tfoot>
                     </table>
+                    <style>
+                        .pa-tab-sum-badge{display:inline-block;margin-right:5px;padding:1px 7px;border-radius:999px;background:rgba(2,6,23,0.45);border:1px solid rgba(253,224,71,0.55);color:#fde047;font-size:0.78rem;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr;}
+                        html.light-theme .pa-tab-sum-badge{background:rgba(255,255,255,0.92)!important;border-color:var(--lt-border,#5c2808)!important;color:#0f172a!important;-webkit-text-fill-color:#0f172a!important;}
+                        #table-foot tr.pa-tfoot-row td{position:sticky;bottom:0;z-index:6;background:linear-gradient(90deg,#0f172a,#1e293b)!important;border-top:2.5px solid #38bdf8!important;color:#f8fafc!important;font-weight:900!important;padding:9px 10px!important;font-size:0.92rem!important;box-shadow:0 -3px 10px rgba(0,0,0,0.4);}
+                        #table-foot tr.pa-tfoot-row td.pa-tfoot-amt{color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-size:1.08rem!important;font-family:'Inter','Cairo',sans-serif!important;font-variant-numeric:tabular-nums;text-align:left!important;direction:ltr;}
+                        html.light-theme #table-foot tr.pa-tfoot-row td{background:linear-gradient(90deg,var(--lt-sub-2,#e7d8be),var(--lt-card-2,#f3e7d1))!important;border-top:2.5px solid var(--lt-border,#5c2808)!important;color:#120500!important;-webkit-text-fill-color:#120500!important;box-shadow:0 -3px 8px rgba(15,23,42,0.14);}
+                        html.light-theme #table-foot tr.pa-tfoot-row td.pa-tfoot-amt{color:#065f46!important;-webkit-text-fill-color:#065f46!important;}
+                    </style>
 
                     <div id="no-data-msg" style="display: none; text-align: center; padding: 36px 20px; flex-direction: column; align-items: center; justify-content: center;">
                         <div style="font-size: 3rem; margin-bottom: 12px;">📭</div>

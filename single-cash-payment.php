@@ -542,25 +542,46 @@ $prefix = 'E' . date('ym');
 $maxSeq = 0;
 $page_title = 'حركة مالية';
 $SERVER_SINGLE_PAYMENTS_json = '[]';
+$SERVER_SINGLE_RECEIPTS_json = '[]';
 $SERVER_ALL_TRANSFERS_json = '[]';
 $isFastDrillDownReq = !empty($_GET['id']);
 try {
     if ($pdo) {
         $effTenant = !empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 12;
-        $stmt = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? ORDER BY id ASC");
+        $trackSeq = function($d) use (&$maxSeq, $prefix) {
+            if (!empty($d['deleted']) || !empty($d['isDeleted'])) return;
+            $id = trim((string)($d['voucherNo'] ?? ($d['id'] ?? '')));
+            if ($id === '') return;
+            if (ctype_digit($id)) {
+                $seq = (int)$id;
+                if ($seq > $maxSeq && $seq < 999999) $maxSeq = $seq;
+            } elseif (strpos($id, $prefix) === 0 || preg_match('/^[ER]\d{4}(\d+)$/i', $id, $ms)) {
+                $seq = isset($ms[1]) ? (int)$ms[1] : (int)substr($id, strlen($prefix));
+                if ($seq > $maxSeq && $seq < 999999) $maxSeq = $seq;
+            }
+        };
+        $stmt = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC");
         $stmt->execute([$effTenant]);
         $arr = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $d = json_decode($row['data'], true);
             if (!is_array($d)) continue;
             $arr[] = $d;
-            $id = isset($d['id']) ? (string)$d['id'] : '';
-            if (strpos($id, $prefix) === 0) {
-                $seq = (int)substr($id, strlen($prefix));
-                if ($seq > $maxSeq && $seq < 999999) $maxSeq = $seq;
-            }
+            $trackSeq($d);
         }
         $SERVER_SINGLE_PAYMENTS_json = json_encode($arr, JSON_UNESCAPED_UNICODE);
+
+        $stmtRec = $pdo->prepare("SELECT data FROM single_receipts WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id ASC");
+        $stmtRec->execute([$effTenant]);
+        $arrRec = [];
+        while ($rowR = $stmtRec->fetch(PDO::FETCH_ASSOC)) {
+            $dR = json_decode($rowR['data'], true);
+            if (!is_array($dR)) continue;
+            if (empty($dR['type'])) $dR['type'] = 'receipt';
+            $arrRec[] = $dR;
+            $trackSeq($dR);
+        }
+        $SERVER_SINGLE_RECEIPTS_json = json_encode($arrRec, JSON_UNESCAPED_UNICODE);
         if (!$isFastDrillDownReq) {
             $SERVER_ALL_TRANSFERS_json = json_encode(fetchAllDbTransfers($pdo, $effTenant), JSON_UNESCAPED_UNICODE);
         }
@@ -1476,6 +1497,7 @@ $voucher_no = (string)($maxSeq + 1);
     </script>
     <script>
         window.SERVER_SINGLE_PAYMENTS = <?php echo $SERVER_SINGLE_PAYMENTS_json; ?>;
+        window.SERVER_SINGLE_RECEIPTS = <?php echo $SERVER_SINGLE_RECEIPTS_json; ?>;
         window.DB_ALL_TRANSFER_REFS = <?php echo $SERVER_ALL_TRANSFERS_json; ?>;
     </script>
     <script defer src="js/master-banks-helper.js?v=<?php echo file_exists('js/master-banks-helper.js') ? filemtime('js/master-banks-helper.js') : '1'; ?>"></script>

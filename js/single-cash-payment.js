@@ -21,7 +21,15 @@ window.getAllSinglePayments = function() {
                 .map(q => Object.assign({}, q.payload, { id: q.offline_id || q.tempId || q.payload.voucherNo || q.payload.id, isOffline: true }));
         }
     } catch(e){}
+    let localRecs = [];
+    let tenantRecs = [];
+    try { localRecs = JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || []; } catch(e){}
+    try {
+        const tkR = getTK('erp_single_receipts_v1');
+        if (tkR !== 'erp_single_receipts_v1') tenantRecs = JSON.parse(localStorage.getItem(tkR)) || [];
+    } catch(e){}
     let serverInvs = window.SERVER_SINGLE_PAYMENTS || [];
+    let serverRecs = window.SERVER_SINGLE_RECEIPTS || [];
     let map = new Map();
     const mergeSmart = (oldObj, newObj) => {
         const res = Object.assign({}, oldObj);
@@ -49,12 +57,15 @@ window.getAllSinglePayments = function() {
         }
     };
     serverInvs.forEach(putVoucher);
+    serverRecs.forEach(putVoucher);
     mobInvs.forEach(putVoucher);
     cacheInvs.forEach(putVoucher);
     offQueue.forEach(putVoucher);
     uniQueue.forEach(putVoucher);
     localInvs.forEach(putVoucher);
     tenantInvs.forEach(putVoucher);
+    localRecs.forEach(putVoucher);
+    tenantRecs.forEach(putVoucher);
     const seqKey = (v) => {
         const s = String(v.voucherNo || v.id || '').trim();
         const m = s.match(/^[A-Za-z]+(\d+)$/);

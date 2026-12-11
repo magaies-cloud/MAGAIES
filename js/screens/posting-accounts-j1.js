@@ -275,15 +275,21 @@
             // input storm disabled for 60fps smoothness
             function syncPaKpiStrip() {
                 const rows = Array.isArray(window.allTransactionsData) ? window.allTransactionsData : (Array.isArray(window.allTransactions) ? window.allTransactions : []);
-                let unCnt = 0, unSum = 0, poCnt = 0;
+                let unCnt = 0, unSum = 0, poCnt = 0, poSum = 0;
                 rows.forEach(function(r) {
-                    const v = Number(r.totalAmount || r.amountLocal || r.amount || 0) || 0;
-                    if (r.isPosted) poCnt++; else { unCnt++; unSum += v; }
+                    const v = Number(r.totalAmount || r.amountLocal || r.amount || r.netTotal || r.total || r.grandTotal || 0) || 0;
+                    if (r.isPosted) { poCnt++; poSum += v; } else { unCnt++; unSum += v; }
                 });
                 const uEl = document.getElementById('pa-kpi-unposted-count'), sEl = document.getElementById('pa-kpi-unposted-sum'), pEl = document.getElementById('pa-kpi-posted-count');
+                const uSumEl = document.getElementById('pa-kpi-unposted-pill-sum'), pSumEl = document.getElementById('pa-kpi-posted-pill-sum');
+                const fmtCompactSum = function(n) { return Math.round(n).toLocaleString('en-US'); };
                 if (uEl) uEl.textContent = String(unCnt);
-                if (sEl) sEl.textContent = unSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                if (uSumEl) uSumEl.textContent = fmtCompactSum(unSum);
                 if (pEl) pEl.textContent = String(poCnt);
+                if (pSumEl) pSumEl.textContent = fmtCompactSum(poSum);
+                const curList = Array.isArray(window.filteredData) ? window.filteredData : null;
+                const activeSum = curList ? curList.reduce(function(a, r) { return a + (Number(r.totalAmount || r.amountLocal || r.amount || r.netTotal || r.total || r.grandTotal || 0) || 0); }, 0) : unSum;
+                if (sEl) sEl.textContent = activeSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                 const tEl = document.getElementById('pa-kpi-unposted-tafqeet');
                 if (tEl && window.paTafqeetArabic) tEl.textContent = window.paTafqeetArabic(unSum);
                 const cEl = document.getElementById('pa-kpi-crdt-sync');
