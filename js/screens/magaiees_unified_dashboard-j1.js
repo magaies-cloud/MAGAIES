@@ -323,14 +323,16 @@
                 window._brokerOrdersSec = Math.max(20, Math.min(200, parseInt(_savedBrkPrefs.ordersSec ?? '200', 10) || 200));
                 window._brokerFontStep = Math.max(-3, Math.min(10, parseInt(_savedBrkPrefs.fontStep ?? localStorage.getItem('magaiees_broker_font_step') ?? '2', 10)));
                 if (isNaN(window._brokerFontStep)) window._brokerFontStep = 2;
-                window._brokerFontFamily = _savedBrkPrefs.fontFamily || localStorage.getItem('magaiees_broker_font_family') || 'Cairo, Tajawal, sans-serif';
+                const _defBrkFont = "'IBM Plex Sans Arabic', 'Readex Pro', sans-serif";
+                const _rawSavedFont = _savedBrkPrefs.fontFamily || localStorage.getItem('magaiees_broker_font_family') || '';
+                window._brokerFontFamily = (localStorage.getItem('magaiees_broker_font_v2') === '1' && _rawSavedFont) ? _rawSavedFont : _defBrkFont;
                 window._brokerMaxAgeHours = parseInt(_savedBrkPrefs.maxAgeHours ?? localStorage.getItem('magaiees_broker_max_age_h') ?? '24', 10) || 24;
                 window._brokerHideNames = _savedBrkPrefs.hideNames !== undefined ? !!_savedBrkPrefs.hideNames : (localStorage.getItem('magaiees_broker_hide_names') === '1');
                 window._brokerDockMode = (_savedBrkPrefs.dockMode === 'bottom' || localStorage.getItem('magaiees_broker_dock_mode') === 'bottom') ? 'bottom' : 'top';
                 function saveBrokerPrefs(showNotice) {
                     const prefs = {
                         fontStep: window._brokerFontStep ?? 2,
-                        fontFamily: window._brokerFontFamily || 'Cairo, Tajawal, sans-serif',
+                        fontFamily: window._brokerFontFamily || "'IBM Plex Sans Arabic', 'Readex Pro', sans-serif",
                         offersSec: window._brokerOffersSec || 160,
                         ordersSec: window._brokerOrdersSec || 200,
                         maxAgeHours: window._brokerMaxAgeHours || 24,
@@ -715,7 +717,7 @@
                             const badge = isAd ? (it.kind === 'news' ? '📺 خبر تجاري' : '📢 إعلان ودعاية') : (isInt ? '🏢 داخلي' : (isGlb ? '🌍 بورصة عالمية' : (isOrd ? '🟠 مطلوب' : '🟢 عرض')));
                             const cleanSender = String(it.sender_name || '').replace(/\s*#?\d+\s*🔒?/g, '').trim();
                             const fPx = (13.2 + (window._brokerFontStep || 0) * 1.6).toFixed(1);
-                            const fFam = window._brokerFontFamily || 'Cairo, Tajawal, sans-serif';
+                            const fFam = window._brokerFontFamily || "'IBM Plex Sans Arabic', 'Readex Pro', sans-serif";
                             let newTag = '';
                             if (!isGlb && ageMin <= 270) {
                                 const stageBg = ageMin <= 90
@@ -723,15 +725,15 @@
                                     : (ageMin <= 180
                                         ? 'background:#9a3412!important;border:1px solid rgba(255,255,255,0.45)!important;'
                                         : 'background:#166534!important;border:1px solid rgba(255,255,255,0.45)!important;');
-                                newTag = `<span class="brk-new-chip" style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0 6px;border-radius:999px;font-size:${(parseFloat(fPx)*0.74).toFixed(1)}px;font-weight:900;line-height:1.2;${stageBg}">جديد</span>`;
+                                newTag = `<span class="brk-new-chip" style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0 6px;border-radius:999px;font-size:${(parseFloat(fPx)*0.74).toFixed(1)}px;font-weight:700;line-height:1.2;${stageBg}">جديد</span>`;
                             }
                             const hdrTxt = (isGlb || window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
                             const elapsedTxt = isGlb ? 'مباشر' : formatElapsed(it);
-                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.86).toFixed(1)}px;font-weight:700;opacity:0.9;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
+                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.86).toFixed(1)}px;font-weight:600;opacity:0.9;letter-spacing:0;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
                             const pillBg = isBottomRow ? (isEven ? 'linear-gradient(135deg,#0f4c3a,#0d3f31)' : 'linear-gradient(135deg,#6b1d2f,#571625)') : 'transparent';
                             const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
                             const sepHtml = isBottomRow ? '' : `<span style="color:rgba(245,208,97,0.45);font-size:11px;padding:0 4px;user-select:none;">❖</span>`;
-                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:6px;padding:${isBottomRow ? '1px 14px' : '1px 10px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.12;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:13px;height:13px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8.5px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:6px;padding:${isBottomRow ? '1px 14px' : '1px 10px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.12;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:13px;height:13px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8.5px;font-weight:700;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:700;letter-spacing:0!important;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
                         };
                         const buildSeamlessHalves = (arr, isBottomRow) => {
                             const src = arr.length ? arr : [{
@@ -932,11 +934,12 @@
                                     <button type="button" onclick="adjustMarketBrokerFont(-1)" title="إنقاص الخط حتى -3" style="height:32px;padding:0 9px;border-radius:9px;background:#1e293b;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #475569;font-size:12px;font-weight:900;cursor:pointer;">🔡 خط −</button>
                                     <span id="brk-font-step-lbl" style="height:32px;padding:0 8px;border-radius:8px;background:#0f172a;color:#fde047!important;-webkit-text-fill-color:#fde047!important;border:1px solid #38bdf8;font-size:11.5px;font-weight:900;display:inline-flex;align-items:center;">${formatBrokerFontSizeLabel(window._brokerFontStep)}</span>
                                     <button type="button" onclick="adjustMarketBrokerFont(1)" title="تكبير الخط حتى +10" style="height:32px;padding:0 9px;border-radius:9px;background:#0284c7;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #7dd3fc;font-size:12px;font-weight:900;cursor:pointer;">🔠 خط +</button>
-                                    <select id="brk-font-family-sel" onchange="window._brokerFontFamily=this.value;_safeBrkSet('magaiees_broker_font_family',this.value);saveBrokerPrefs(true);window._lastBrokerSig='';loadMarketBrokerTicker();" title="خيارات نوع خط البورصة" style="height:32px;padding:0 8px;border-radius:9px;background:#0f172a;color:#7dd3fc!important;-webkit-text-fill-color:#7dd3fc!important;border:1px solid #38bdf8;font-size:11.5px;font-weight:900;cursor:pointer;">
-                                        <option value="Cairo, Tajawal, sans-serif" ${(!window._brokerFontFamily||window._brokerFontFamily.includes('Cairo'))?'selected':''}>✒️ خط القاهرة (Cairo)</option>
+                                    <select id="brk-font-family-sel" onchange="window._brokerFontFamily=this.value;_safeBrkSet('magaiees_broker_font_family',this.value);_safeBrkSet('magaiees_broker_font_v2','1');saveBrokerPrefs(true);window._lastBrokerSig='';loadMarketBrokerTicker();" title="خيارات نوع خط البورصة" style="height:32px;padding:0 8px;border-radius:9px;background:#0f172a;color:#7dd3fc!important;-webkit-text-fill-color:#7dd3fc!important;border:1px solid #38bdf8;font-size:11.5px;font-weight:900;cursor:pointer;">
+                                        <option value="'IBM Plex Sans Arabic', 'Readex Pro', sans-serif" ${(!window._brokerFontFamily||window._brokerFontFamily.includes('IBM Plex'))?'selected':''}>⭐ آي بي إم بلكس (الأوضح للبورصة)</option>
+                                        <option value="'Readex Pro', 'IBM Plex Sans Arabic', sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith("'Readex"))?'selected':''}>✒️ خط ريدكس (Readex Pro)</option>
+                                        <option value="Cairo, Tajawal, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Cairo'))?'selected':''}>✒️ خط القاهرة (Cairo)</option>
                                         <option value="Tajawal, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Tajawal'))?'selected':''}>✒️ خط تجوال (Tajawal)</option>
                                         <option value="Almarai, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Almarai'))?'selected':''}>✒️ خط المراعي (Almarai)</option>
-                                        <option value="'Readex Pro', Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.includes('Readex'))?'selected':''}>✒️ خط ريدكس (Readex)</option>
                                         <option value="Changa, Cairo, sans-serif" ${(window._brokerFontFamily&&window._brokerFontFamily.startsWith('Changa'))?'selected':''}>✒️ خط تشانغا (Changa)</option>
                                     </select>
                                     <button type="button" id="brk-toggle-names-btn" onclick="toggleMarketBrokerNames()" style="height:32px;padding:0 9px;border-radius:9px;background:${window._brokerHideNames?'#059669':'#1e293b'};color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #10b981;font-size:11.5px;font-weight:900;cursor:pointer;">${window._brokerHideNames?'👤 الأسماء: مخفية':'👤 الأسماء: ظاهرة'}</button>
