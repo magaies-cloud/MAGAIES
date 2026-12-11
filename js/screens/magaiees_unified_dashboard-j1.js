@@ -399,10 +399,10 @@
                     const isHidden = localStorage.getItem('magaiees_hide_broker_ticker') === '1' || window._userManuallyClosedBroker;
                     const disp = isHidden ? 'none!important' : 'flex';
                     if (next === 'bottom') {
-                        w.style.cssText = `position:fixed;bottom:2px;left:6px;right:calc(var(--sb-collapsed, 62px) + 6px);z-index:9990;display:${disp};flex-direction:column;gap:6px;padding:0;margin:0;background:#52646c;border-radius:7px;`;
+                        w.style.cssText = `position:fixed;bottom:2px;left:6px;right:calc(var(--sb-collapsed, 62px) + 6px);z-index:9990;display:${disp};flex-direction:column;gap:3px;padding:0;margin:0;background:#2d3a4b;border-radius:6px;`;
                     } else {
                         if (qaBar && qaBar.parentNode && w.nextElementSibling !== qaBar) qaBar.parentNode.insertBefore(w, qaBar);
-                        w.style.cssText = `display:${disp};flex-direction:column;gap:6px;padding:0;margin:0;z-index:9990;background:#52646c;border-radius:7px;`;
+                        w.style.cssText = `display:${disp};flex-direction:column;gap:3px;padding:0;margin:0;z-index:9990;background:#2d3a4b;border-radius:6px;`;
                     }
                     if (isHidden) w.classList.add('is-broker-hidden');
                     const btn = document.getElementById('brk-dock-pos-btn');
@@ -704,7 +704,7 @@
                             const txtCls = isBottomRow ? (isEven ? 'brk-ord-bg-green' : 'brk-ord-bg-red') : ('brk-off-txt-' + (idx % 2));
                             const hdrCls = isBottomRow ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off';
                             const timeCls = isBottomRow ? 'brk-ord-time' : 'brk-off-time';
-                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#facc15' : '#f8fafc');
+                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#f5d061' : '#f8fafc');
                             const fontStyle = `color:${altClr}!important;-webkit-text-fill-color:${altClr}!important;`;
                             const getAgeMin = (item) => {
                                 if (!isGlb && !isAd && item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
@@ -719,19 +719,19 @@
                             let newTag = '';
                             if (!isGlb && ageMin <= 270) {
                                 const stageBg = ageMin <= 90
-                                    ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'
+                                    ? 'background:#991b1b!important;border:1px solid rgba(255,255,255,0.45)!important;'
                                     : (ageMin <= 180
-                                        ? 'background:#c2410c!important;border:1px solid rgba(255,255,255,0.5)!important;'
-                                        : 'background:#15803d!important;border:1px solid rgba(255,255,255,0.5)!important;');
-                                newTag = `<span class="brk-new-chip" style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 7px;border-radius:999px;font-size:${(parseFloat(fPx)*0.76).toFixed(1)}px;font-weight:900;${stageBg}">جديد</span>`;
+                                        ? 'background:#9a3412!important;border:1px solid rgba(255,255,255,0.45)!important;'
+                                        : 'background:#166534!important;border:1px solid rgba(255,255,255,0.45)!important;');
+                                newTag = `<span class="brk-new-chip" style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0 6px;border-radius:999px;font-size:${(parseFloat(fPx)*0.74).toFixed(1)}px;font-weight:900;line-height:1.2;${stageBg}">جديد</span>`;
                             }
                             const hdrTxt = (isGlb || window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
                             const elapsedTxt = isGlb ? 'مباشر' : formatElapsed(it);
                             const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.86).toFixed(1)}px;font-weight:700;opacity:0.9;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
-                            const pillBg = isBottomRow ? (isEven ? 'linear-gradient(135deg,#16593b,#144d33)' : 'linear-gradient(135deg,#8c222d,#731a24)') : 'transparent';
+                            const pillBg = isBottomRow ? (isEven ? 'linear-gradient(135deg,#0f4c3a,#0d3f31)' : 'linear-gradient(135deg,#6b1d2f,#571625)') : 'transparent';
                             const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
-                            const sepHtml = isBottomRow ? '' : `<span style="color:rgba(255,255,255,0.45);font-size:12px;padding:0 5px;user-select:none;">❖</span>`;
-                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:${isBottomRow ? '3px 16px' : '2px 10px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
+                            const sepHtml = isBottomRow ? '' : `<span style="color:rgba(245,208,97,0.45);font-size:11px;padding:0 4px;user-select:none;">❖</span>`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:6px;padding:${isBottomRow ? '1px 14px' : '1px 10px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.12;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:13px;height:13px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:8.5px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
                         };
                         const buildSeamlessHalves = (arr, isBottomRow) => {
                             const src = arr.length ? arr : [{

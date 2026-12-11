@@ -2292,15 +2292,15 @@ try {
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
-                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#162c56 0%,#1b3a6e 50%,#152b54 100%);border:1.5px solid rgba(250,204,21,0.55);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;'
-                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#162c56 0%,#1b3a6e 50%,#152b54 100%);border:1.5px solid rgba(250,204,21,0.55);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.45);overflow:hidden;';
+                    ? 'position:fixed;bottom:3px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#0f2140 0%,#162f59 50%,#0e1e3a 100%);border:1px solid rgba(245,208,97,0.45);border-radius:7px;padding:2px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;line-height:1.12;box-shadow:0 3px 10px rgba(0,0,0,0.5);overflow:hidden;'
+                    : 'margin:3px 76px 3px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#0f2140 0%,#162f59 50%,#0e1e3a 100%);border:1px solid rgba(245,208,97,0.45);border-radius:7px;padding:2px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;line-height:1.12;box-shadow:0 3px 10px rgba(0,0,0,0.4);overflow:hidden;';
                 var sliceArr = listArr.slice(0, 14);
                 if (sliceArr.length % 2 !== 0 && sliceArr.length > 0) sliceArr = sliceArr.concat(sliceArr);
                 var txt = sliceArr.map(function(it, idx){
                     var isAd = (it.scope === 'ad' || it.type === 'ad');
                     var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                     var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
-                    var clr = (idx % 2 === 0) ? '#facc15' : '#f8fafc';
+                    var clr = (idx % 2 === 0) ? '#f5d061' : '#f8fafc';
                     var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
                         ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'
