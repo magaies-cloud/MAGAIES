@@ -48,6 +48,21 @@ import { execSync, exec } from 'child_process';
 // ─── ESM __dirname polyfill ────────────────────────────────────
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
+try {
+    const _envPath = path.join(__dirname, '.env');
+    if (fs.existsSync(_envPath)) {
+        for (const _ln of fs.readFileSync(_envPath, 'utf8').split(/\r?\n/)) {
+            const _t = _ln.trim();
+            if (!_t || _t.startsWith('#')) continue;
+            const _eq = _t.indexOf('=');
+            if (_eq > 0) {
+                const _k = _t.slice(0, _eq).trim();
+                const _v = _t.slice(_eq + 1).trim().replace(/^["']|["']$/g, '');
+                if (_k && !process.env[_k]) process.env[_k] = _v;
+            }
+        }
+    }
+} catch (_) {}
 
 // ─── Constants ─────────────────────────────────────────────────
 const PORT                   = 3001;
@@ -1197,7 +1212,8 @@ class WhatsAppClient {
             msg?.participant,
             this.lidToPhoneMap.get(remoteJid),
             this.lidToPhoneMap.get(remoteJid.replace(/@.*$/, '')),
-            (!remoteJid.endsWith('@lid') ? remoteJid : '')
+            (!remoteJid.endsWith('@lid') ? remoteJid : ''),
+            (msg?.key?.fromMe && this.phoneNumber ? this.phoneNumber : '')
         ];
         for (const c of candidates) {
             if (c && !String(c).endsWith('@lid')) {
