@@ -739,6 +739,7 @@ switch ($action) {
                         'fileName' => basename($imagePath),
                         'mimeType' => 'image/jpeg',
                         'processed' => false,
+                        'processedByLaptop' => false,
                         'timestamp' => round(microtime(true) * 1000)
                     ];
                     @file_put_contents($bFile, json_encode($bState, JSON_UNESCAPED_UNICODE));

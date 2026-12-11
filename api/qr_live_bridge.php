@@ -215,7 +215,7 @@ if ($action === 'push_scan') {
 if ($action === 'poll') {
     $state = readBridgeState($stateFile);
     $nowMs = round(microtime(true) * 1000);
-    $studioLive = (($nowMs - ($state['mobileConnectedAt'] ?? 0)) < 15000) && empty($state['waBoundAt']);
+    $studioLive = (($nowMs - ($state['mobileConnectedAt'] ?? 0)) < 120000) && empty($state['waBoundAt']);
     $waBound = !empty($state['waBoundAt']) && ((time() - (int)$state['waBoundAt']) < 43200);
     $waBoundPhone = $waBound ? (string)($state['waBoundPhone'] ?? '') : '';
 
@@ -228,8 +228,8 @@ if ($action === 'poll') {
         if (empty($r['processedByLaptop'])) $unprocessedReceipts[] = $r;
     }
 
-    // Skip blocking remote cloud poll when local LAN Studio already delivered receipts or is actively connected
-    if (PHP_OS_FAMILY === 'Windows' && empty($unprocessedReceipts) && !$studioLive) {
+    // Poll Cloud Hub for WhatsApp-session receipts & waBound state (every ~2s even while local Studio is connected, or immediately when not)
+    if (PHP_OS_FAMILY === 'Windows' && empty($unprocessedReceipts) && (!$studioLive || (time() % 2 === 0))) {
         $chR = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=poll&channel=' . urlencode($channel));
         curl_setopt_array($chR, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
         $rawR = @curl_exec($chR);
@@ -241,7 +241,7 @@ if ($action === 'poll') {
                 $waBound = true;
                 if (!empty($rem['waBoundPhone'])) $waBoundPhone = (string)$rem['waBoundPhone'];
             }
-            if (!empty($rem['mobileConnected']) && empty($rem['waBound']) && ($nowMs - $remConnAt) < 15000) {
+            if (!empty($rem['mobileConnected']) && empty($rem['waBound']) && ($nowMs - $remConnAt) < 120000) {
                 $studioLive = true;
             }
             foreach (($rem['unprocessedReceipts'] ?? []) as $rr) {

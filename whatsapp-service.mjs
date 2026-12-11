@@ -845,8 +845,9 @@ class WhatsAppClient {
                                     /^(?:ع|اسعار|أسعار|عروض|الاسعار|الأسعار|ط|طلبات|طلبيات|الطلبات|(?:عرض|عروض|طلب|مطلوب|دلالة|سمسار|بورصة|للبيع)[\s:：\-]*\S.*|(?:تواصل|شراء|توريد|صفقة|صفقه|كود)\s*#?\d{2,5})$/is.test(normalizedText) ||
                                     (/(?:عرض|عروض|مطلوب|طلب\s*شراء|دلالة|سمسار|بورصة|للبيع|سيخ|اسمنت|أسمنت|لينية|لينيه|طن|سعر|أسعار|اسعار|كيلو|كرتونة|جوال|طن)/i.test(normalizedText) && /\d+/.test(normalizedText))
                                 );
+                                const isWaSessionBindKw = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(normalizedText);
                                 const allowFromMeQuery = msg.key.fromMe && !isBotOwnReply && textMsg.length <= 400 && (
-                                    hasStmtOrBalanceKw || hasPinInquiryKw || isPinOrCodeFormat || isMarketBrokerFast
+                                    isWaSessionBindKw || hasStmtOrBalanceKw || hasPinInquiryKw || isPinOrCodeFormat || isMarketBrokerFast
                                 );
 
                                 if (textMsg && textMsg.length <= 400 && (!msg.key.fromMe || allowFromMeQuery)) {

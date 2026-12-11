@@ -367,11 +367,17 @@
                         }
                     }
                     const st = document.getElementById('fin-qr-live-status');
-                    if (st && d.mobileConnected) {
+                    if (st) {
                         const isLightSt = document.documentElement.classList.contains('light-theme');
-                        st.setAttribute('data-conn', '1');
-                        st.style.background = isLightSt ? '#065f46' : 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = isLightSt ? '#ffffff' : '#6ee7b7'; st.style.webkitTextFillColor = isLightSt ? '#ffffff' : '#6ee7b7';
-                        st.textContent = d.waBound ? `🟢 جلسة الواتساب مرتبطة ونشطة (${d.waBoundPhone || ''})! أرسل أو حوّل الإشعارات لواتساب المؤسسة لتفتح هنا فوراً.` : '🟢 الجوال متصل الآن! اختر الإشعار من الهاتف ليفتح هنا فوراً...';
+                        if (d.mobileConnected) {
+                            st.setAttribute('data-conn', '1');
+                            st.style.background = isLightSt ? '#065f46' : 'rgba(16,185,129,0.2)'; st.style.borderColor = '#10b981'; st.style.color = isLightSt ? '#ffffff' : '#6ee7b7'; st.style.webkitTextFillColor = isLightSt ? '#ffffff' : '#6ee7b7';
+                            st.textContent = d.waBound ? `🟢 جلسة الواتساب مرتبطة ونشطة (${d.waBoundPhone || ''})! أرسل أو حوّل الإشعارات لواتساب المؤسسة لتفتح هنا فوراً.` : '🟢 الجوال متصل الآن! اختر الإشعار من الهاتف ليفتح هنا فوراً...';
+                        } else {
+                            st.setAttribute('data-conn', '0');
+                            st.style.background = isLightSt ? '#fef2f2' : 'rgba(239,68,68,0.14)'; st.style.borderColor = isLightSt ? '#dc2626' : 'rgba(239,68,68,0.45)'; st.style.color = isLightSt ? '#991b1b' : '#fca5a5'; st.style.webkitTextFillColor = isLightSt ? '#991b1b' : '#fca5a5';
+                            st.textContent = '🔴 غير مرتبط — امسح الكود بكاميرا الجوال للربط المباشر';
+                        }
                     }
                     const dot = document.getElementById('btn-fin-qr-dot');
                     if (dot) { dot.style.background = d.mobileConnected ? '#22c55e' : '#f59e0b'; dot.style.boxShadow = d.mobileConnected ? '0 0 8px #22c55e' : 'none'; }
