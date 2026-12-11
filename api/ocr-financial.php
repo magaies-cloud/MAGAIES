@@ -1615,12 +1615,13 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
-    // Verified fastest high-accuracy Vision models with MEDIA_RESOLUTION_HIGH from the very first scan
+        : ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    // Verified fastest high-accuracy Vision models with MEDIA_RESOLUTION_HIGH (zero 60s hang on burst)
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
     $modelsToTry = $needMaxReasoning
-        ? array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)))
-        : array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash', $model], $fallbackModels)));
+        ? array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)))
+        : array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', $model], $fallbackModels)));
+    $modelsToTry = array_values(array_filter($modelsToTry, function($m) { return $m !== 'gemini-3.5-flash' && $m !== 'gemini-2.5-flash'; }));
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1639,8 +1640,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 24 : 16,
-                CURLOPT_CONNECTTIMEOUT => 6
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 14 : 9,
+                CURLOPT_CONNECTTIMEOUT => 4
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1744,17 +1745,16 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
             $parsedData['transaction_ref'] = $normAiRef;
         }
 
-        // تصعيد تلقائي داخل نفس الطلب: إذا خرجت القراءة الأولى ضعيفة (مبلغ صفر / رقم عملية مفقود / حكم «مقطوع» / نموذج خفيف)
-        // نعيد القراءة فوراً بأقوى نموذج مع تفكير أعمق — بدل أن يضطر المحاسب للضغط على ريفريش عدة مرات
-        $isWeakRead = ($amount <= 0 || empty($parsedData['transaction_ref']) || !empty($parsedData['is_cropped']) || strpos((string)$usedModel, '-lite') !== false);
+        // تصعيد تلقائي فقط عند نقص فعلي (مبلغ صفر أو رقم عملية مفقود أو حكم «مقطوع») — دون إعادة طلب مضاعفة عند نجاح lite بقراءة مكتملة
+        $isWeakRead = ($amount <= 0 || empty($parsedData['transaction_ref']) || !empty($parsedData['is_cropped']));
         if ($isWeakRead && empty($needMaxReasoning) && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
             $escPayload = $payload;
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية ثانية: القراءة الأولى لم تكتمل. اقرأ المبلغ ورقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) كاملين بدقة 100% حتى لو كان الخط صغيراً أو باهتاً أو مقسوماً على سطرين. لا تضع is_cropped=true إلا إذا كان الإشعار نفسه مقصوصاً من حافة الصورة فعلاً.";
-            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
-            foreach (['gemini-3.6-flash', 'gemini-3.5-flash'] as $escModel) {
+            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
+            foreach (['gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $escModel) {
                 $chE = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$escModel}:generateContent?key=" . trim((string)$apiKey));
                 curl_setopt_array($chE, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                    CURLOPT_POSTFIELDS => json_encode($escPayload), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 28, CURLOPT_CONNECTTIMEOUT => 6]);
+                    CURLOPT_POSTFIELDS => json_encode($escPayload), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 4]);
                 $escResp = curl_exec($chE); $escCode = (int)curl_getinfo($chE, CURLINFO_HTTP_CODE); curl_close($chE);
                 if ($escResp === false || $escCode < 200 || $escCode >= 300) continue;
                 $escTxt = trim((string)(json_decode($escResp, true)['candidates'][0]['content']['parts'][0]['text'] ?? ''));

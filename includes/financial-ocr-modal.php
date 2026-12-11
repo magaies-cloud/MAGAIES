@@ -452,8 +452,9 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         <div id="ocr-batch-container" style="display:flex; flex-direction:column; flex:1 1 0; min-height:80px; overflow:hidden; background:rgba(10,15,30,0.6); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:4px; margin-bottom:4px; box-sizing:border-box;">
                             <div id="ocr-batch-tabs" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; align-content:start; width:100%; height:100%; overflow-y:auto; padding:3px; scrollbar-width:thin; box-sizing:border-box;">
                             </div>
-                            <div id="ocr-card-hover-bar" style="min-height:19px; padding:2px 8px; margin-top:3px; border-top:1px solid rgba(56,189,248,0.22); font-size:0.70rem; font-weight:800; color:#7dd3fc; display:flex; align-items:center; justify-content:space-between; direction:rtl; flex-shrink:0;">
-                                <span id="ocr-card-hover-text">مرّر الماوس على أي بطاقة لعرض رقم العملية وتاريخها • كليك يمين لتمييز المراجعة ✓</span>
+                            <style>.ocr-batch-card.ocr-card-reviewed,html.light-theme .ocr-batch-card.ocr-card-reviewed{background:#000000 !important;background-image:linear-gradient(135deg,#000000 0%,#0f172a 100%) !important;border:2px solid #facc15 !important;border-right:5px solid #facc15 !important;box-shadow:0 0 12px rgba(250,204,21,0.55) !important;color:#facc15 !important;}.ocr-batch-card.ocr-card-reviewed .ocr-card-amt-txt,html.light-theme .ocr-batch-card.ocr-card-reviewed .ocr-card-amt-txt{color:#facc15 !important;-webkit-text-fill-color:#facc15 !important;}</style>
+                            <div id="ocr-card-hover-bar" style="min-height:22px; padding:3px 8px; margin-top:3px; border-top:1px solid rgba(56,189,248,0.22); border-radius:6px; font-size:0.72rem; font-weight:900; color:#7dd3fc; display:flex; align-items:center; justify-content:space-between; direction:rtl; flex-shrink:0; transition:background 0.15s,border-color 0.15s;">
+                                <span id="ocr-card-hover-text" style="line-height:1.35;">مرّر الماوس على أي بطاقة لعرض رقم العملية وحالتها وتفاصيل التكرار • كليك يمين لتمييز المراجعة (أسود ✓)</span>
                             </div>
                         </div>
 

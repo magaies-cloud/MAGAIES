@@ -427,7 +427,7 @@
                     this.isStreamingInBackground = true;
                     this.showStreamingIndicator(true, this.batchItems.length, this.totalFilesCount);
                     const q = files.slice();
-                    const workers = Array.from({ length: Math.min(6, q.length) }, async () => {
+                    const workers = Array.from({ length: Math.min(3, q.length) }, async () => {
                         while (q.length) {
                             const f = q.shift();
                             if (!f) break;
@@ -1125,70 +1125,80 @@
             this._previewZoomBound = true;
         },
 
-        // 2. Client-Side Ultra-HD Image Enhancement (2048px / 0.92 + Adaptive Contrast & Unsharp Clarity for Faint/Blurry Receipts)
+        // 2. Dynamic Adaptive Image Quality Engine (scales resolution, JPEG quality & contrast per receipt image)
         compressImage(file) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = (e) => {
                     const img = new Image();
                     img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        let width = img.width;
-                        let height = img.height;
-                        const maxDim = 1800; // Crisp 1800px HD fidelity without bloating upload or clipping text
-
-                        if (width > maxDim || height > maxDim) {
-                            if (width > height) {
-                                height = Math.round((height * maxDim) / width);
-                                width = maxDim;
-                            } else {
-                                width = Math.round((width * maxDim) / height);
-                                height = maxDim;
+                        let width = img.width || 1, height = img.height || 1;
+                        const nativeMax = Math.max(width, height);
+                        let spread = 200, avgL = 180, edgeSharp = 18;
+                        try {
+                            const pw = Math.min(width, 160), ph = Math.min(height, 160);
+                            const pc = document.createElement('canvas'); pc.width = pw; pc.height = ph;
+                            const pctx = pc.getContext('2d', { willReadFrequently: true });
+                            pctx.drawImage(img, 0, 0, pw, ph);
+                            const pd = pctx.getImageData(0, 0, pw, ph).data;
+                            let minL = 255, maxL = 0, sumL = 0, gradSum = 0, cnt = 0;
+                            const lum = new Float32Array(pw * ph);
+                            for (let p = 0; p < pw * ph; p++) {
+                                const o = p * 4;
+                                const l = 0.299 * pd[o] + 0.587 * pd[o + 1] + 0.114 * pd[o + 2];
+                                lum[p] = l;
+                                if (l < minL) minL = l; if (l > maxL) maxL = l; sumL += l; cnt++;
                             }
-                        } else if (Math.max(width, height) > 0 && Math.max(width, height) < 900) {
-                            const scaleUp = Math.min(1.6, 1280 / Math.max(width, height));
+                            for (let y = 1; y < ph; y++) {
+                                for (let x = 1; x < pw; x++) {
+                                    const i = y * pw + x;
+                                    gradSum += Math.abs(lum[i] - lum[i - 1]) + Math.abs(lum[i] - lum[i - pw]);
+                                }
+                            }
+                            spread = maxL - minL;
+                            avgL = cnt ? (sumL / cnt) : 128;
+                            edgeSharp = ((pw - 1) * (ph - 1)) > 0 ? (gradSum / ((pw - 1) * (ph - 1))) : 18;
+                        } catch (_) {}
+
+                        // Dynamic 3-Tier Quality Scaling: Crisp Screenshot ↓(fast 1150px/0.86) | Normal Camera ↔(1440px/0.90) | Faint/Blurry/Dark ↑(1760px/0.94 + enhance)
+                        const isWeakImg = (spread < 125 || avgL < 75 || edgeSharp < 10.5 || nativeMax < 520);
+                        const isCrispScreenshot = (!isWeakImg && spread >= 165 && avgL >= 115 && edgeSharp >= 13.5);
+                        const targetMaxDim = isWeakImg ? 1760 : (isCrispScreenshot ? 1150 : 1440);
+                        const targetQuality = isWeakImg ? 0.94 : (isCrispScreenshot ? 0.86 : 0.90);
+
+                        if (width > targetMaxDim || height > targetMaxDim) {
+                            if (width > height) { height = Math.round((height * targetMaxDim) / width); width = targetMaxDim; }
+                            else { width = Math.round((width * targetMaxDim) / height); height = targetMaxDim; }
+                        } else if (isWeakImg && nativeMax > 0 && nativeMax < 640) {
+                            const scaleUp = Math.min(1.75, 1080 / nativeMax);
                             width = Math.round(width * scaleUp);
                             height = Math.round(height * scaleUp);
                         }
 
-                        canvas.width = width;
-                        canvas.height = height;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width; canvas.height = height;
                         const ctx = canvas.getContext('2d', { willReadFrequently: true });
                         if (ctx) {
                             ctx.imageSmoothingEnabled = true;
                             ctx.imageSmoothingQuality = 'high';
+                            if (isWeakImg) {
+                                const cBoost = spread < 95 ? 1.30 : 1.18;
+                                const bBoost = avgL < 70 ? 1.20 : (avgL > 225 ? 0.94 : 1.03);
+                                ctx.filter = `contrast(${cBoost}) brightness(${bBoost})`;
+                            } else if (!isCrispScreenshot && spread < 155) {
+                                ctx.filter = 'contrast(1.08)';
+                            }
                             ctx.drawImage(img, 0, 0, width, height);
-                            try {
-                                const sampleW = Math.min(width, 200), sampleH = Math.min(height, 200);
-                                const sc = document.createElement('canvas'); sc.width = sampleW; sc.height = sampleH;
-                                const sctx = sc.getContext('2d');
-                                sctx.drawImage(canvas, 0, 0, sampleW, sampleH);
-                                const sd = sctx.getImageData(0, 0, sampleW, sampleH).data;
-                                let minL = 255, maxL = 0, sumL = 0, cnt = 0;
-                                for (let i = 0; i < sd.length; i += 16) {
-                                    const l = 0.299 * sd[i] + 0.587 * sd[i + 1] + 0.114 * sd[i + 2];
-                                    if (l < minL) minL = l; if (l > maxL) maxL = l; sumL += l; cnt++;
-                                }
-                                const spread = maxL - minL;
-                                const avgL = cnt ? (sumL / cnt) : 128;
-                                // ONLY enhance genuinely washed-out or dark camera photos — NEVER alter clean white digital screenshots!
-                                const isTrulyFaint = (spread < 120 || avgL < 65);
-                                if (isTrulyFaint) {
-                                    const brightBoost = (avgL < 65) ? 1.18 : 1.02;
-                                    ctx.save();
-                                    ctx.filter = `contrast(1.18) brightness(${brightBoost})`;
-                                    ctx.drawImage(img, 0, 0, width, height);
-                                    ctx.restore();
-                                }
-                            } catch (_) {}
+                            ctx.filter = 'none';
                         }
 
-                        let compressedBase64 = canvas.toDataURL('image/jpeg', 0.90);
-                        if (compressedBase64.length > 3.5 * 1024 * 1024) compressedBase64 = canvas.toDataURL('image/jpeg', 0.82);
+                        let compressedBase64 = canvas.toDataURL('image/jpeg', targetQuality);
+                        if (compressedBase64.length > 3.2 * 1024 * 1024) compressedBase64 = canvas.toDataURL('image/jpeg', 0.82);
                         resolve({
                             file: file,
                             fileName: file.name || 'مستند مالي',
-                            base64: compressedBase64
+                            base64: compressedBase64,
+                            qualityProfile: { tier: isWeakImg ? 'boost' : (isCrispScreenshot ? 'fast_hd' : 'balanced'), maxDim: targetMaxDim, quality: targetQuality, spread: Math.round(spread), sharpness: +edgeSharp.toFixed(1) }
                         });
                     };
                     img.onerror = () => {
@@ -4511,15 +4521,59 @@
                         box-shadow: ${cardShadow};
                     `;
 
+                    const cardDays = (() => {
+                        const ds = item.data.date;
+                        if (!ds) return 0;
+                        const t0 = new Date(); t0.setHours(0,0,0,0);
+                        const td = new Date(ds + 'T00:00:00');
+                        return isNaN(td.getTime()) ? 0 : Math.round((t0 - td) / 86400000);
+                    })();
+                    const daysLbl = cardDays === 0 ? 'اليوم' : (cardDays > 0 ? `منذ ${cardDays} يوم` : `مستقبلي`);
+                    const dateTag = item.data.date ? ` (${item.data.date})` : '';
+                    let hoverStatusText = '✓ سليم ومكتمل';
+                    if (isDuplicate) {
+                        if (valRes.duplicateType === 'batch' || valRes.duplicateType === 'image_hash') {
+                            const othIt = (typeof valRes.otherIndex === 'number' && this.batchItems) ? this.batchItems[valRes.otherIndex] : null;
+                            const othDt = othIt?.data?.date ? ` — بتاريخ ${othIt.data.date}` : '';
+                            hoverStatusText = `🚨 مكرر مع مستند #${(valRes.otherIndex ?? 0) + 1} في هذه الدفعة${othDt}`;
+                        } else if (valRes.duplicateInfo) {
+                            const di = valRes.duplicateInfo;
+                            const dp = [`في ${di.source || di.source_label || 'النظام'} رقم (${di.voucher_no || '---'})`];
+                            if (di.date) dp.push(`بتاريخ: ${di.date}`);
+                            if (di.party_name) dp.push(`باسم: ${di.party_name}`);
+                            hoverStatusText = `🚨 مكرر ${dp.join(' — ')}`;
+                        } else if (valRes.message) {
+                            const cleanDupMsg = String(valRes.message)
+                                .replace(/^⚠️\s*تحذير(?:\s*وقائي|\s*حوكمة الصور)?:\s*رقم العملية\s*\([^)]*\)\s*/u, '')
+                                .replace(/\s*—?\s*بمبلغ:\s*[0-9,.\s]+(?:SDG|ج\.س)?/giu, '')
+                                .replace(/!+$/, '')
+                                .trim();
+                            hoverStatusText = `🚨 ${cleanDupMsg || 'مكرر ومسجل مسبقاً'}`;
+                        } else {
+                            hoverStatusText = '🚨 مكرر ومسجل مسبقاً في النظام';
+                        }
+                    } else if (isSuspicious) {
+                        hoverStatusText = `🕵️ اشتباه تزوير (${tamperingScore}%)`;
+                    } else if (isGolden) {
+                        hoverStatusText = `⚠️ ${item.data.rejection_reason || 'غير واضح / غير مالي'}`;
+                    } else if (isCroppedOrMissingRef) {
+                        hoverStatusText = item.data.is_cropped ? '✂️ صورة مقطوعة' : '🔢 ناقص رقم العملية';
+                    }
+
                     card.onmouseenter = () => {
                         card.style.transform = 'translateY(-1px) scale(1.01)';
                         if (!isSelected && !isReviewed) {
                             card.style.borderColor = isDuplicate ? '#fca5a5' : (isSuspicious ? '#d8b4fe' : (isGolden ? '#fde68a' : (isCroppedOrMissingRef ? '#67e8f9' : '#6ee7b7')));
                         }
+                        const hBar = document.getElementById('ocr-card-hover-bar');
                         const hTxt = document.getElementById('ocr-card-hover-text');
+                        if (hBar) {
+                            hBar.style.background = isDuplicate ? 'linear-gradient(135deg,rgba(153,27,27,0.92),rgba(127,29,29,0.96))' : (isReviewed ? '#000000' : (isGolden ? 'rgba(146,64,14,0.88)' : (isCroppedOrMissingRef ? 'rgba(14,116,144,0.85)' : 'rgba(6,78,59,0.82)')));
+                            hBar.style.borderColor = isDuplicate ? '#f87171' : (isReviewed ? '#facc15' : (isGolden ? '#fbbf24' : (isCroppedOrMissingRef ? '#22d3ee' : '#34d399')));
+                        }
                         if (hTxt) {
-                            hTxt.style.color = isReviewed ? '#facc15' : '#7dd3fc';
-                            hTxt.textContent = `${isReviewed ? '✓ تمت المراجعة | ' : ''}🔖 رقم العملية: ${refVal || '---'} • 📅 ${daysLbl} • #${idx + 1}`;
+                            hTxt.style.color = isDuplicate ? '#fecaca' : (isReviewed ? '#facc15' : '#ffffff');
+                            hTxt.textContent = `🔖 ${refVal || '---'} • 📅 ${daysLbl}${dateTag} • ${hoverStatusText}${isReviewed ? ' • ✓ تمت المراجعة' : ''}`;
                         }
                     };
                     card.onmouseleave = () => {
@@ -4567,16 +4621,8 @@
                     }
 
                     const hasSeqAnomaly = Boolean(item.data.sequence_anomaly && item.data.sequence_anomaly.hasAnomaly);
-                    const cardDays = (() => {
-                        const ds = item.data.date;
-                        if (!ds) return 0;
-                        const t0 = new Date(); t0.setHours(0,0,0,0);
-                        const td = new Date(ds + 'T00:00:00');
-                        return isNaN(td.getTime()) ? 0 : Math.round((t0 - td) / 86400000);
-                    })();
-                    const daysLbl = cardDays === 0 ? 'اليوم' : (cardDays > 0 ? `منذ ${cardDays} يوم` : `مستقبلي`);
                     card.className = isReviewed ? 'ocr-batch-card ocr-card-reviewed' : 'ocr-batch-card';
-                    card.title = `🔖 رقم العملية: ${refVal || 'غير متوفر'} | 📅 ${daysLbl} | المبلغ: ${Math.round(amt).toLocaleString('en-US')} SDG${isReviewed ? ' | ✓ تمت المراجعة (كليك يمين للإلغاء)' : ''}`;
+                    card.title = `🔖 رقم العملية: ${refVal || 'غير متوفر'} | 📅 ${daysLbl}${dateTag} | ${hoverStatusText}${isReviewed ? ' | ✓ تمت المراجعة (كليك يمين للإلغاء)' : ' | كليك يمين: تمييز تمت المراجعة'}`;
 
                     const idxBadgeHtml = isReviewed
                         ? `<span style="font-size:0.70rem; font-weight:900; color:#facc15; background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.55); border-radius:4px; padding:1px 3px; font-family:'Bahnschrift','Segoe UI',sans-serif; line-height:1; flex-shrink:0; pointer-events:none; text-shadow:0 0 6px rgba(250,204,21,0.6);">✓#${idx + 1}</span>`
