@@ -3151,6 +3151,9 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                     if (ctype_digit($fid)) {
                         $n = (int)$fid;
                         if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;
+                    } elseif (preg_match('/^[ER][-_]?(\d+)$/i', $fid, $ms)) {
+                        $n = (int)$ms[1];
+                        if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;
                     } elseif (preg_match('/^[ER]\d{4}(\d+)$/i', $fid, $ms)) {
                         $n = (int)$ms[1];
                         if ($n > $maxSeqNo && $n < 999999) $maxSeqNo = $n;

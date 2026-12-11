@@ -804,13 +804,22 @@ function setNextVoucherNumber() {
         spData = window.getAllSinglePayments();
     } catch(e) {}
 
-    // Clean universal sequence: E-1, E-2, E-3... -> ∞
+    // Unified continuous numeric sequence across Notifications + Manual Financial Movements: 1, 2, 3, 4... -> ∞
     const extractVoucherSeq = (raw) => {
         const s = String(raw || '').trim();
-        const m = s.match(/^E[-_]?(\d+)$/i);
-        if (m) {
-            const n = parseInt(m[1], 10);
+        if (/^\d+$/.test(s)) {
+            const n = parseInt(s, 10);
             if (!isNaN(n) && n > 0 && n < 100000000) return n;
+        }
+        const mShort = s.match(/^[ER][-_]?(\d+)$/i);
+        if (mShort) {
+            const n = parseInt(mShort[1], 10);
+            if (!isNaN(n) && n > 0 && n < 100000000) return n;
+        }
+        const mLong = s.match(/^[ER]\d{4}(\d+)$/i);
+        if (mLong) {
+            const n = parseInt(mLong[1], 10);
+            if (!isNaN(n) && n > 0 && n < 1000000) return n;
         }
         return 0;
     };
@@ -830,7 +839,7 @@ function setNextVoucherNumber() {
         if (offMax > max && offMax < 1000000) max = offMax;
     }
 
-    const nextNo = `E-${max + 1}`;
+    const nextNo = String(max + 1);
     const vNumEl = document.getElementById('voucher-number');
     if (vNumEl) {
         vNumEl.innerText = nextNo;
@@ -1059,12 +1068,7 @@ function resetVoucherSilent() {
     if (typeof initPaymentContainers === 'function') initPaymentContainers();
 
     updateBalances();
-    if (window.DB_NEXT_VOUCHER_NO) {
-        const vEl = document.getElementById('voucher-number');
-        if (vEl) vEl.innerText = window.DB_NEXT_VOUCHER_NO;
-    } else {
-        setNextVoucherNumber();
-    }
+    setNextVoucherNumber();
     updateLedgerButtons();
     if (typeof updateActionButtonsVisibility === 'function') updateActionButtonsVisibility();
     if (window.renderDocumentUserBadge) {

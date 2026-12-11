@@ -504,17 +504,29 @@ if (isset($_GET['api']) && $_GET['api'] === 'flash_delta_sync') {
             }
             $latestDigest = md5(json_encode($records, JSON_UNESCAPED_UNICODE));
             $clientDigest = isset($req['clientDigest']) ? (string)$req['clientDigest'] : '';
-            $syncPrefix = 'E' . date('ym');
             $syncMaxSeq = 0;
+            $extractSyncSeq = function($rid) {
+                $rid = trim((string)$rid);
+                if (ctype_digit($rid)) return (int)$rid;
+                if (preg_match('/^[ER][-_]?(\d+)$/i', $rid, $m)) return (int)$m[1];
+                if (preg_match('/^[ER]\d{4}(\d+)$/i', $rid, $m)) return (int)$m[1];
+                return 0;
+            };
             foreach ($records as $recItem) {
                 if (!is_array($recItem) || !empty($recItem['deleted'])) continue;
                 $rid = isset($recItem['voucherNo']) && $recItem['voucherNo'] !== '' ? (string)$recItem['voucherNo'] : (isset($recItem['id']) ? (string)$recItem['id'] : '');
-                if (strpos($rid, $syncPrefix) === 0) {
-                    $sqN = (int)substr($rid, strlen($syncPrefix));
+                $sqN = $extractSyncSeq($rid);
+                if ($sqN > $syncMaxSeq && $sqN < 999999) $syncMaxSeq = $sqN;
+            }
+            try {
+                $stRecSeq = $pdo->prepare("SELECT frontend_id FROM single_receipts WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
+                $stRecSeq->execute([$effTenant]);
+                while ($rfid = $stRecSeq->fetchColumn()) {
+                    $sqN = $extractSyncSeq($rfid);
                     if ($sqN > $syncMaxSeq && $sqN < 999999) $syncMaxSeq = $sqN;
                 }
-            }
-            $syncNextVoucherNo = $syncPrefix . str_pad($syncMaxSeq + 1, 4, '0', STR_PAD_LEFT);
+            } catch (Exception $eRecSeq) {}
+            $syncNextVoucherNo = (string)($syncMaxSeq + 1);
 
             echo json_encode([
                 'success' => true,
@@ -554,6 +566,9 @@ try {
             if ($id === '') return;
             if (ctype_digit($id)) {
                 $seq = (int)$id;
+                if ($seq > $maxSeq && $seq < 999999) $maxSeq = $seq;
+            } elseif (preg_match('/^[ER][-_]?(\d+)$/i', $id, $ms)) {
+                $seq = (int)$ms[1];
                 if ($seq > $maxSeq && $seq < 999999) $maxSeq = $seq;
             } elseif (strpos($id, $prefix) === 0 || preg_match('/^[ER]\d{4}(\d+)$/i', $id, $ms)) {
                 $seq = isset($ms[1]) ? (int)$ms[1] : (int)substr($id, strlen($prefix));
