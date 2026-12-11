@@ -1447,411 +1447,7 @@ ensureAlertTablesExist($pdo, $GLOBAL_TENANT_ID);
 // -------------------------------------------------------------
 // 2. محرك فحص البيانات الحية والذكاء التحليلي الشامل (الأبواب السبعة)
 // -------------------------------------------------------------
-function resolveAlarmItemStock(array $item): float {
-    if (isset($item['stock']) && is_array($item['stock'])) {
-        $sum = 0.0;
-        foreach ($item['stock'] as $whKey => $whVal) {
-            if ((string)$whKey === 'PENDING_RECEIPT') continue;
-            $sum += (float)$whVal;
-        }
-        return $sum;
-    }
-    if (isset($item['currentStock']) && is_numeric($item['currentStock'])) return (float)$item['currentStock'];
-    if (isset($item['stock']) && is_numeric($item['stock'])) return (float)$item['stock'];
-    if (isset($item['stockQuantity']) && is_numeric($item['stockQuantity'])) return (float)$item['stockQuantity'];
-    if (isset($item['quantity']) && is_numeric($item['quantity'])) return (float)$item['quantity'];
-    if (isset($item['qty']) && is_numeric($item['qty'])) return (float)$item['qty'];
-    return 0.0;
-}
-
-function runAlertEngine($pdo) {
-    global $GLOBAL_TENANT_ID;
-    try {
-        // Refresh engine-computed live rule alerts across all 7 pillars
-        $engineKeys = [
-            'sales_credit_limit_exceeded', 'credit_debt_concentration_risk',
-            'fin_negative_cash_balance', 'fin_min_liquidity_threshold', 'fin_bounced_cheques', 'fin_overdue_checks', 'fin_duplicate_transfer_no',
-            'master_selling_below_cost', 'sales_below_cost',
-            'sales_negative_stock', 'inv_critical_zero_stock', 'inv_low_stock', 'inv_overstock_capacity', 'inv_expiring_soon',
-            'pur_three_way_matching_mismatch', 'pur_price_hike_alert',
-            'sec_missed_db_backup', 'sec_unbalanced_entries',
-            'inv_ai_deadstock_capital_freeze', 'inv_ai_anomaly_fast_surge'
-        ];
-        $ph = implode(',', array_fill(0, count($engineKeys), '?'));
-        $pdo->prepare("DELETE FROM alert_logs WHERE tenant_id = ? AND rule_key IN ($ph)")->execute(array_merge([$GLOBAL_TENANT_ID], $engineKeys));
-        $insLog = $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, ?, ?, ?, ?)");
-
-        $stmtSet = $pdo->prepare("SELECT rule_key, is_enabled, warning_threshold, critical_threshold FROM alert_settings WHERE is_enabled = 1 AND tenant_id = ?");
-        $stmtSet->execute([$GLOBAL_TENANT_ID]);
-        $settings = [];
-        while ($row = $stmtSet->fetch(PDO::FETCH_ASSOC)) {
-            $settings[$row['rule_key']] = $row;
-        }
-
-        // 1. الائتمان للعملاء: فحص تجاوز الحد الائتماني وتركز الديون
-        if (isset($settings['sales_credit_limit_exceeded']) || isset($settings['credit_debt_concentration_risk'])) {
-            try {
-                $warnPct = isset($settings['sales_credit_limit_exceeded']) ? (float)$settings['sales_credit_limit_exceeded']['warning_threshold'] : 80;
-                $critPct = isset($settings['sales_credit_limit_exceeded']) ? (float)$settings['sales_credit_limit_exceeded']['critical_threshold'] : 100;
-                $stmt = $pdo->prepare("SELECT data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                $stmt->execute([$GLOBAL_TENANT_ID]);
-                $totalCompanyDebt = 0.0;
-                $customerList = [];
-                while ($row = $stmt->fetch()) {
-                    $c = json_decode($row['data'], true);
-                    if ($c && empty($c['deleted'])) {
-                        $bal = (float)($c['currentBalance'] ?? ($c['balance'] ?? 0));
-                        if ($bal > 0) $totalCompanyDebt += $bal;
-                        $customerList[] = $c;
-                    }
-                }
-                foreach ($customerList as $c) {
-                    $name = $c['name'] ?? 'عميل غير معروف';
-                    $bal = (float)($c['currentBalance'] ?? ($c['balance'] ?? 0));
-                    $limit = (float)($c['creditLimit'] ?? ($c['credit_limit'] ?? 0));
-                    if ($limit > 0 && isset($settings['sales_credit_limit_exceeded'])) {
-                        $pct = ($bal / $limit) * 100;
-                        if ($pct >= $critPct) {
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'sales_credit_limit_exceeded', 'RED', "🚨 خطر ائتماني حرج! العميل [{$name}] تجاوز الحد الائتماني بنسبة " . round($pct) . "% (الرصيد: " . number_format($bal, 2) . " / الحد: " . number_format($limit, 2) . ")", 'direct-sales.php']);
-                        } elseif ($pct >= $warnPct) {
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'sales_credit_limit_exceeded', 'YELLOW', "⚠️ تنبيه ائتماني! العميل [{$name}] اقترب من سقف الائتمان المسموح بنسبة " . round($pct) . "% (الرصيد: " . number_format($bal, 2) . ")", 'direct-sales.php']);
-                        }
-                    }
-                    if ($totalCompanyDebt > 0 && isset($settings['credit_debt_concentration_risk'])) {
-                        $concPct = ($bal / $totalCompanyDebt) * 100;
-                        $concCrit = (float)($settings['credit_debt_concentration_risk']['critical_threshold'] ?: 35);
-                        if ($concPct >= $concCrit && $bal > 50000) {
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'credit_debt_concentration_risk', 'YELLOW', "⚠️ تركز مديونية عالي! العميل [{$name}] يستحوذ على " . round($concPct) . "% من إجمالي مديونيات المنشأة (مبلغ: " . number_format($bal, 2) . ")!", 'customer_exposure.php']);
-                        }
-                    }
-                }
-            } catch (Exception $ex) {}
-        }
-
-        // 2. الخزن والسيولة: فحص الرصيد السالب + السيولة المنخفضة الإجمالية
-        if (isset($settings['fin_negative_cash_balance']) || isset($settings['fin_min_liquidity_threshold'])) {
-            try {
-                $totalLiquidity = 0.0;
-                $activeCashAccs = 0;
-                foreach (['safes' => 'خزينة', 'banks' => 'بنك'] as $tbl => $lbl) {
-                    $stmt = $pdo->prepare("SELECT data FROM `$tbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                    $stmt->execute([$GLOBAL_TENANT_ID]);
-                    while ($row = $stmt->fetch()) {
-                        $acc = json_decode($row['data'], true);
-                        if ($acc && empty($acc['deleted']) && empty($acc['isInactive'])) {
-                            $activeCashAccs++;
-                            $name = $acc['name'] ?? $lbl;
-                            $bal = (float)($acc['currentBalance'] ?? ($acc['balance'] ?? 0));
-                            $totalLiquidity += $bal;
-                            if ($bal < 0 && isset($settings['fin_negative_cash_balance'])) {
-                                $insLog->execute([$GLOBAL_TENANT_ID, 'fin_negative_cash_balance', 'RED', "🚨 عجز نقدي حرج! رصيد {$lbl} [{$name}] أصبح سالباً بمبلغ (" . number_format($bal, 2) . ")!", 'single-cash-payment.php']);
-                            }
-                        }
-                    }
-                }
-                if ($activeCashAccs > 0 && isset($settings['fin_min_liquidity_threshold'])) {
-                    $liqWarn = (float)($settings['fin_min_liquidity_threshold']['warning_threshold'] ?? 0);
-                    $liqCrit = (float)($settings['fin_min_liquidity_threshold']['critical_threshold'] ?? 0);
-                    if ($liqCrit > 0 && $totalLiquidity <= $liqCrit) {
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'fin_min_liquidity_threshold', 'RED', "🚨 إنذار سيولة حرجة! إجمالي السيولة المتاحة بالخزن والبنوك (" . number_format($totalLiquidity, 2) . ") هبط تحت الحد الحرج (" . number_format($liqCrit, 2) . ").", 'vouchers-hub.php']);
-                    } elseif ($liqWarn > 0 && $totalLiquidity <= $liqWarn) {
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'fin_min_liquidity_threshold', 'YELLOW', "⚠️ تنبيه انخفاض سيولة! إجمالي السيولة المتاحة (" . number_format($totalLiquidity, 2) . ") اقترب من الحد الأدنى (" . number_format($liqWarn, 2) . ").", 'vouchers-hub.php']);
-                    }
-                }
-            } catch (Exception $ex) {}
-        }
-
-        // 3. المخازن والأصناف (جمع مصفوفة stock باستثناء PENDING_RECEIPT + قرب انتهاء الصلاحية خلال 30 يوماً)
-        $itemsIndexById = [];
-        $itemsIndexByName = [];
-        $activeItemsForAi = [];
-        try {
-            $lowWarn = isset($settings['inv_low_stock']) ? (float)$settings['inv_low_stock']['warning_threshold'] : 10;
-            $lowCrit = isset($settings['inv_low_stock']) ? (float)$settings['inv_low_stock']['critical_threshold'] : 5;
-            $overCrit = isset($settings['inv_overstock_capacity']) ? (float)$settings['inv_overstock_capacity']['critical_threshold'] : 500;
-            $expWarnDays = isset($settings['inv_expiring_soon']) && (float)$settings['inv_expiring_soon']['warning_threshold'] > 0 ? (int)$settings['inv_expiring_soon']['warning_threshold'] : 60;
-            $expCritDays = isset($settings['inv_expiring_soon']) && (float)$settings['inv_expiring_soon']['critical_threshold'] > 0 ? (int)$settings['inv_expiring_soon']['critical_threshold'] : 30;
-            $todayTs = strtotime(date('Y-m-d'));
-
-            $stmt = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-            $stmt->execute([$GLOBAL_TENANT_ID]);
-            while ($row = $stmt->fetch()) {
-                $item = json_decode($row['data'], true);
-                if (!$item || !empty($item['deleted'])) continue;
-                $name = trim((string)($item['name'] ?? 'صنف'));
-                $itemId = trim((string)($item['id'] ?? ''));
-                $stock = resolveAlarmItemStock($item);
-                $cost = (float)($item['costPrice'] ?? ($item['avgCost'] ?? ($item['purchasePrice'] ?? ($item['cost'] ?? 0))));
-                $sellPrice = (float)($item['sellingPrice'] ?? ($item['sellPrice'] ?? ($item['price'] ?? 0)));
-                $minStock = (float)($item['minStock'] ?? ($item['reorderLevel'] ?? $lowWarn));
-
-                $itemMeta = ['id' => $itemId, 'name' => $name, 'stock' => $stock, 'cost' => $cost, 'sell' => $sellPrice];
-                if ($itemId !== '') $itemsIndexById[strtolower($itemId)] = $itemMeta;
-                if ($name !== '') $itemsIndexByName[mb_strtolower($name, 'UTF-8')] = $itemMeta;
-                $activeItemsForAi[] = $itemMeta;
-
-                if ($cost > 0 && $sellPrice > 0 && $sellPrice < $cost && isset($settings['master_selling_below_cost'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'master_selling_below_cost', 'YELLOW', "⚠️ خلل تسعير بالبيانات الأساسية! الصنف [{$name}] سعر بيعه الافتراضي ({$sellPrice}) أقل من سعر التكلفة ({$cost})!", 'master-data.php']);
-                }
-                if ($stock < -0.0001 && (isset($settings['sales_negative_stock']) || isset($settings['inv_negative_stock_balance']))) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'sales_negative_stock', 'RED', "🚨 رصيد مخزني سالب! الصنف [{$name}] رصيده سالب ({$stock} وحدة) في المستودع ويجب تسوية الجرد فوراً!", 'inventory-report.php']);
-                } elseif (abs($stock) < 0.0001 && isset($settings['inv_critical_zero_stock'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'inv_critical_zero_stock', 'RED', "🚨 نفاد مخزون كامل! الصنف [{$name}] رصيده الحالي بالمخزن صفر (0 وحدة).", 'inventory-report.php']);
-                } elseif ($stock <= $lowCrit && $stock > 0 && isset($settings['inv_low_stock'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'inv_low_stock', 'RED', "🚨 خطر نفاد وشيك! الصنف [{$name}] وصل لمستوى حرج جداً (المتبقي: {$stock} وحدة).", 'inventory-report.php']);
-                } elseif ($stock <= $minStock && $stock > 0 && isset($settings['inv_low_stock'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'inv_low_stock', 'YELLOW', "⚠️ حد إعادة الطلب! الصنف [{$name}] وصل لحد الطلب الأدنى (المتبقي: {$stock} وحدة).", 'inventory-report.php']);
-                } elseif ($stock >= $overCrit && isset($settings['inv_overstock_capacity'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'inv_overstock_capacity', 'YELLOW', "⚠️ تكدس وتجاوز الحد الأعلى! الصنف [{$name}] رصيده ({$stock} وحدة) يتجاوز سقف التخزين الآمن ({$overCrit} وحدة).", 'smart_inventory_report.php']);
-                }
-
-                // فحص قرب انتهاء الصلاحية (expiryDate خلال 30 يوماً)
-                if (isset($settings['inv_expiring_soon']) && $stock > 0) {
-                    $expRaw = trim((string)($item['expiryDate'] ?? ($item['expiry_date'] ?? ($item['expDate'] ?? ''))));
-                    if ($expRaw !== '' && ($expTs = strtotime(substr($expRaw, 0, 10))) !== false) {
-                        $daysLeft = (int)floor(($expTs - $todayTs) / 86400);
-                        if ($daysLeft <= $expCritDays) {
-                            $lblExp = $daysLeft < 0 ? ("منتهي الصلاحية منذ " . abs($daysLeft) . " يوم") : ("تنتهي صلاحيته خلال {$daysLeft} يوم");
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'inv_expiring_soon', 'RED', "🚨 إنذار صلاحية حرج! الصنف [{$name}] (رصيد {$stock}) {$lblExp} (التاريخ: " . substr($expRaw, 0, 10) . ").", 'inventory-report.php']);
-                        } elseif ($daysLeft <= $expWarnDays) {
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'inv_expiring_soon', 'YELLOW', "⚠️ تنبيه صلاحية! الصنف [{$name}] (رصيد {$stock}) تنتهي صلاحيته خلال {$daysLeft} يوم (التاريخ: " . substr($expRaw, 0, 10) . ").", 'inventory-report.php']);
-                        }
-                    }
-                }
-            }
-        } catch (Exception $ex) {}
-
-        // 4. المبيعات والأسعار (البيع تحت التكلفة) + تغذية محرك AI للتنبؤ (آخر 30 يوماً مقابل الـ 30 يوماً السابقة)
-        $soldLast30 = [];
-        $soldPrev30 = [];
-        $lastSoldTsByKey = [];
-        $nowTs = time();
-        $ts30Ago = $nowTs - (30 * 86400);
-        $ts60Ago = $nowTs - (60 * 86400);
-        try {
-            $sStmt = $pdo->prepare("SELECT data, created_at FROM sales_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 400");
-            $sStmt->execute([$GLOBAL_TENANT_ID]);
-            $belowCostAlerted = 0;
-            while ($row = $sStmt->fetch(PDO::FETCH_ASSOC)) {
-                $inv = json_decode($row['data'], true);
-                if (!$inv || !empty($inv['deleted'])) continue;
-                $stLow = strtolower((string)($inv['status'] ?? ''));
-                if (in_array($stLow, ['draft', 'proforma', 'cancelled', 'void'], true)) continue;
-                $invNo = (string)($inv['invoiceNo'] ?? ($inv['number'] ?? ($inv['id'] ?? '---')));
-                $invDateStr = substr((string)($inv['date'] ?? ($inv['invoiceDate'] ?? ($row['created_at'] ?? ''))), 0, 10);
-                $invTs = $invDateStr !== '' ? (strtotime($invDateStr) ?: $nowTs) : $nowTs;
-                $lines = is_array($inv['items'] ?? null) ? $inv['items'] : [];
-                foreach ($lines as $ln) {
-                    if (!is_array($ln)) continue;
-                    $lnId = strtolower(trim((string)($ln['itemId'] ?? ($ln['id'] ?? ''))));
-                    $lnName = trim((string)($ln['name'] ?? ($ln['itemName'] ?? 'صنف')));
-                    $lnNameKey = mb_strtolower($lnName, 'UTF-8');
-                    $qty = (float)($ln['qty'] ?? ($ln['quantity'] ?? 0));
-                    $unitPrice = (float)($ln['price'] ?? ($ln['unitPrice'] ?? 0));
-                    $itemRef = ($lnId !== '' && isset($itemsIndexById[$lnId])) ? $itemsIndexById[$lnId] : ($itemsIndexByName[$lnNameKey] ?? null);
-                    $unitCost = (float)($ln['costPrice'] ?? ($ln['cost'] ?? ($itemRef['cost'] ?? 0)));
-
-                    if (isset($settings['sales_below_cost']) && $unitCost > 0 && $unitPrice > 0 && $unitPrice < $unitCost && $belowCostAlerted < 12) {
-                        $belowCostAlerted++;
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'sales_below_cost', 'RED', "🚨 بيع أقل من التكلفة! فاتورة المبيعات [#{$invNo}] باعت الصنف [{$lnName}] بسعر (" . number_format($unitPrice, 2) . ") أقل من التكلفة (" . number_format($unitCost, 2) . ").", 'direct-sales.php']);
-                    }
-
-                    $aiKey = $lnId !== '' ? ('id:' . $lnId) : ('nm:' . $lnNameKey);
-                    if ($qty > 0) {
-                        if (!isset($lastSoldTsByKey[$aiKey]) || $invTs > $lastSoldTsByKey[$aiKey]) {
-                            $lastSoldTsByKey[$aiKey] = $invTs;
-                        }
-                        if ($invTs >= $ts30Ago) {
-                            $soldLast30[$aiKey] = ($soldLast30[$aiKey] ?? 0.0) + $qty;
-                        } elseif ($invTs >= $ts60Ago) {
-                            $soldPrev30[$aiKey] = ($soldPrev30[$aiKey] ?? 0.0) + $qty;
-                        }
-                    }
-                }
-            }
-        } catch (Exception $ex) {}
-
-        // 5. المشتريات والمطابقة (فواتير PENDING_RECEIPT بانتظار GRN + قفزة سعر شراء > 15%)
-        if (isset($settings['pur_three_way_matching_mismatch']) || isset($settings['pur_price_hike_alert'])) {
-            try {
-                $hikePctLimit = isset($settings['pur_price_hike_alert']) && (float)$settings['pur_price_hike_alert']['warning_threshold'] > 0
-                    ? (float)$settings['pur_price_hike_alert']['warning_threshold'] : 15.0;
-                $pendingGrnCount = 0;
-                $hikeAlerts = 0;
-                $seenPurItemPrice = [];
-                $pStmt = $pdo->prepare("SELECT data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 300");
-                $pStmt->execute([$GLOBAL_TENANT_ID]);
-                while ($row = $pStmt->fetch(PDO::FETCH_ASSOC)) {
-                    $p = json_decode($row['data'], true);
-                    if (!$p || !empty($p['deleted']) || !empty($p['isGRN']) || !empty($p['isReturn'])) continue;
-                    $pStatus = strtoupper(trim((string)($p['status'] ?? '')));
-                    if (in_array($pStatus, ['DRAFT', 'PROFORMA', 'CANCELLED'], true)) continue;
-                    if ($pStatus === 'PENDING_RECEIPT') {
-                        $pendingGrnCount++;
-                    }
-                    if (isset($settings['pur_price_hike_alert']) && $hikeAlerts < 10 && !empty($p['items']) && is_array($p['items'])) {
-                        $pNo = (string)($p['invoiceNo'] ?? ($p['number'] ?? ($p['id'] ?? '---')));
-                        foreach ($p['items'] as $ln) {
-                            if (!is_array($ln)) continue;
-                            $pKey = strtolower(trim((string)($ln['itemId'] ?? ($ln['name'] ?? ''))));
-                            $pName = trim((string)($ln['name'] ?? ($ln['itemName'] ?? 'صنف')));
-                            $pPrice = (float)($ln['price'] ?? ($ln['unitPrice'] ?? ($ln['costPrice'] ?? 0)));
-                            if ($pKey === '' || $pPrice <= 0) continue;
-                            if (!isset($seenPurItemPrice[$pKey])) {
-                                $seenPurItemPrice[$pKey] = ['latest' => $pPrice, 'invNo' => $pNo, 'name' => $pName, 'checked' => false];
-                                // Also compare against master cost if available
-                                $refCost = $itemsIndexById[$pKey]['cost'] ?? ($itemsIndexByName[mb_strtolower($pName, 'UTF-8')]['cost'] ?? 0);
-                                if ($refCost > 0 && $pPrice > $refCost * (1 + ($hikePctLimit / 100))) {
-                                    $pctUp = round((($pPrice - $refCost) / $refCost) * 100, 1);
-                                    $seenPurItemPrice[$pKey]['checked'] = true;
-                                    $hikeAlerts++;
-                                    $insLog->execute([$GLOBAL_TENANT_ID, 'pur_price_hike_alert', ($pctUp >= 30 ? 'RED' : 'YELLOW'), "📈 قفزة سعر شراء (+{$pctUp}%)! الصنف [{$pName}] في فاتورة الشراء [#{$pNo}] بسعر (" . number_format($pPrice, 2) . ") مقابل التكلفة المرجعية (" . number_format($refCost, 2) . ").", 'purchase.php']);
-                                }
-                            } elseif (!$seenPurItemPrice[$pKey]['checked']) {
-                                $latestP = $seenPurItemPrice[$pKey]['latest'];
-                                $seenPurItemPrice[$pKey]['checked'] = true;
-                                if ($latestP > $pPrice * (1 + ($hikePctLimit / 100))) {
-                                    $pctUp = round((($latestP - $pPrice) / $pPrice) * 100, 1);
-                                    $hikeAlerts++;
-                                    $insLog->execute([$GLOBAL_TENANT_ID, 'pur_price_hike_alert', ($pctUp >= 30 ? 'RED' : 'YELLOW'), "📈 قفزة سعر شراء (+{$pctUp}%)! الصنف [{$seenPurItemPrice[$pKey]['name']}] ارتفع في فاتورة [#{$seenPurItemPrice[$pKey]['invNo']}] إلى (" . number_format($latestP, 2) . ") مقارنة بالشراء السابق (" . number_format($pPrice, 2) . ").", 'purchase.php']);
-                                }
-                            }
-                        }
-                    }
-                }
-                if ($pendingGrnCount > 0 && isset($settings['pur_three_way_matching_mismatch'])) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'pur_three_way_matching_mismatch', 'YELLOW', "🚛 مطابقة المشتريات (GRN): يوجد ({$pendingGrnCount}) فاتورة مشتريات بحالة PENDING_RECEIPT لم تُستلم مخزنياً بعد.", 'smart-logistics.php?mode=purchases']);
-                }
-            } catch (Exception $ex) {}
-        }
-
-        // 6. الشيكات المتأخرة والمرتدة + تكرار أرقام التحويلات البنكية
-        if (isset($settings['fin_overdue_checks']) || isset($settings['fin_bounced_cheques'])) {
-            try {
-                $stmt = $pdo->prepare("SELECT data FROM `checks` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                $stmt->execute([$GLOBAL_TENANT_ID]);
-                while ($row = $stmt->fetch()) {
-                    $ch = json_decode($row['data'], true);
-                    if ($ch && empty($ch['deleted'])) {
-                        $no = $ch['checkNo'] ?? ($ch['no'] ?? '---');
-                        $amt = (float)($ch['amount'] ?? 0);
-                        $rawSt = trim((string)($ch['status'] ?? ''));
-                        $status = strtoupper($rawSt);
-                        $isBounced = in_array($status, ['BOUNCED', 'REJECTED', 'RETURNED'], true) || in_array($rawSt, ['مرتجع', 'مرتد', 'مرفوض'], true);
-                        $isPending = in_array($status, ['PENDING', 'IN_SAFE', 'UNDER_COLLECTION'], true) || in_array($rawSt, ['في الخزينة', 'في الخزنة', 'تحت التحصيل', 'برسم التحصيل'], true);
-                        if ($isBounced && isset($settings['fin_bounced_cheques'])) {
-                            $insLog->execute([$GLOBAL_TENANT_ID, 'fin_bounced_cheques', 'RED', "🚨 شيك مرتد! الشيك رقم [{$no}] بمبلغ (" . number_format($amt, 2) . ") تم رفضه من البنك!", 'checks-cycle.php']);
-                        } elseif ($isPending && isset($settings['fin_overdue_checks'])) {
-                            $due = $ch['dueDate'] ?? ($ch['due_date'] ?? '');
-                            if ($due && $due < date('Y-m-d')) {
-                                $insLog->execute([$GLOBAL_TENANT_ID, 'fin_overdue_checks', 'YELLOW', "⚠️ شيك متأخر! الشيك رقم [{$no}] بمبلغ (" . number_format($amt, 2) . ") تجاوز تاريخ استحقاقه ({$due}).", 'checks-cycle.php']);
-                            }
-                        }
-                    }
-                }
-            } catch (Exception $ex) {}
-        }
-
-        if (isset($settings['fin_duplicate_transfer_no'])) {
-            try {
-                $transferMap = [];
-                foreach (['single_payments', 'single_receipts', 'receipts', 'payments'] as $vTbl) {
-                    try {
-                        $stmt = $pdo->prepare("SELECT data FROM `$vTbl` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
-                        $stmt->execute([$GLOBAL_TENANT_ID]);
-                        while ($row = $stmt->fetch()) {
-                            $v = json_decode($row['data'], true);
-                            if (!$v || !empty($v['deleted'])) continue;
-                            $transfers = $v['bankTransfers'] ?? ($v['transfers'] ?? []);
-                            if (empty($transfers) && !empty($v['mobileTransferNo'])) $transfers = [['transferNo' => $v['mobileTransferNo']]];
-                            if (empty($transfers) && !empty($v['transferNo'])) $transfers = [['transferNo' => $v['transferNo']]];
-                            foreach ($transfers as $tr) {
-                                $tNo = trim((string)($tr['transferNo'] ?? ''));
-                                if ($tNo !== '' && $tNo !== '0' && strlen($tNo) >= 5) $transferMap[$tNo] = ($transferMap[$tNo] ?? 0) + 1;
-                            }
-                        }
-                    } catch (Throwable $tEx) {}
-                }
-                foreach ($transferMap as $tNo => $cnt) {
-                    if ($cnt > 1) {
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'fin_duplicate_transfer_no', 'RED', "🚨 تكرار رقم مستند مالي! رقم التحويلة البنكية [{$tNo}] مكرر في ({$cnt}) سندات مختلفة!", 'single-cash-payment.php']);
-                    }
-                }
-            } catch (Exception $ex) {}
-        }
-
-        // 7. الأمان والرقابة: فحص النسخ الاحتياطي (مخصص للمنشأة الرئيسية 12 فقط لمنع التنبيهات الوهمية للمنشآت الجديدة) + قيود اليومية غير المتوازنة
-        if (isset($settings['sec_missed_db_backup']) && (int)$GLOBAL_TENANT_ID === 12) {
-            $backupDir = __DIR__ . '/backups';
-            $hasRecentBackup = false;
-            if (is_dir($backupDir)) {
-                $files = glob($backupDir . '/*.sql');
-                if (!empty($files)) {
-                    $latest = max(array_map('filemtime', $files));
-                    if ((time() - $latest) <= 86400) $hasRecentBackup = true;
-                }
-            }
-            if (!$hasRecentBackup) {
-                $insLog->execute([$GLOBAL_TENANT_ID, 'sec_missed_db_backup', 'RED', "🚨 تنبيه أمان حرج! لم يتم إنشاء نسخة احتياطية لقاعدة البيانات خلال آخر 24 ساعة.", 'settings.php']);
-            }
-        }
-        if (isset($settings['sec_unbalanced_entries'])) {
-            try {
-                $jvStmt = $pdo->prepare("SELECT data FROM journal_vouchers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 300");
-                $jvStmt->execute([$GLOBAL_TENANT_ID]);
-                $unbalCnt = 0;
-                while ($row = $jvStmt->fetch(PDO::FETCH_ASSOC)) {
-                    $jv = json_decode($row['data'], true);
-                    if (!$jv || !empty($jv['deleted'])) continue;
-                    $d = (float)($jv['totalDebit'] ?? ($jv['debit'] ?? 0));
-                    $c = (float)($jv['totalCredit'] ?? ($jv['credit'] ?? 0));
-                    if (abs($d - $c) > 0.05) $unbalCnt++;
-                }
-                if ($unbalCnt > 0) {
-                    $insLog->execute([$GLOBAL_TENANT_ID, 'sec_unbalanced_entries', 'RED', "🚨 خلل توازن محاسبي! يوجد ({$unbalCnt}) قيد يومية غير متوازن بين المدين والدائن.", 'journal.php']);
-                }
-            } catch (Throwable $ex) {}
-        }
-
-        // 8. التنبؤ بالمخاطر بالذكاء الاصطناعي (ركود مخزون + تسارع سحب خلال آخر 30 يوماً فعلياً)
-        if (isset($settings['inv_ai_deadstock_capital_freeze']) || isset($settings['inv_ai_anomaly_fast_surge'])) {
-            $surgeWarnPct = isset($settings['inv_ai_anomaly_fast_surge']) && (float)$settings['inv_ai_anomaly_fast_surge']['warning_threshold'] > 0
-                ? (float)$settings['inv_ai_anomaly_fast_surge']['warning_threshold'] : 150.0;
-            $deadstockCount = 0;
-            $deadstockCapital = 0.0;
-            $surgeCount = 0;
-            foreach ($activeItemsForAi as $it) {
-                $kId = $it['id'] !== '' ? ('id:' . strtolower($it['id'])) : '';
-                $kNm = 'nm:' . mb_strtolower($it['name'], 'UTF-8');
-                $q30 = ($kId !== '' && isset($soldLast30[$kId])) ? $soldLast30[$kId] : ($soldLast30[$kNm] ?? 0.0);
-                $qPrev = ($kId !== '' && isset($soldPrev30[$kId])) ? $soldPrev30[$kId] : ($soldPrev30[$kNm] ?? 0.0);
-
-                if (isset($settings['inv_ai_deadstock_capital_freeze']) && $it['stock'] > 0 && $q30 <= 0.0001 && $qPrev <= 0.0001) {
-                    $deadstockCount++;
-                    $deadstockCapital += ($it['stock'] * max(0, $it['cost']));
-                }
-                if (isset($settings['inv_ai_anomaly_fast_surge']) && $q30 > 0) {
-                    $isSurge = ($qPrev > 0 && (($q30 / $qPrev) * 100) >= $surgeWarnPct);
-                    $daysCover = ($it['stock'] > 0) ? ($it['stock'] / ($q30 / 30.0)) : 999;
-                    if (($isSurge || $daysCover <= 7) && $surgeCount < 6) {
-                        $surgeCount++;
-                        $surgeDetail = $isSurge
-                            ? ("تسارع سحب بنسبة " . round(($q30 / $qPrev) * 100) . "% آخر 30 يوماً")
-                            : ("الرصيد يكفي " . max(1, (int)round($daysCover)) . " أيام فقط بمعدل السحب الحالي");
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'inv_ai_anomaly_fast_surge', ($daysCover <= 5 ? 'RED' : 'YELLOW'), "🚀 تنبؤ AI بسحب متسارع! الصنف [{$it['name']}] — {$surgeDetail} (سحب 30 يوم: {$q30} | المتاح: {$it['stock']}).", 'smart_inventory_report.php']);
-                    }
-                }
-            }
-            if ($deadstockCount > 0 && isset($settings['inv_ai_deadstock_capital_freeze'])) {
-                $capTxt = $deadstockCapital > 0 ? (" برأس مال مجمد يُقدر بـ " . number_format($deadstockCapital, 0)) : "";
-                $insLog->execute([$GLOBAL_TENANT_ID, 'inv_ai_deadstock_capital_freeze', 'YELLOW', "🧊 تنبؤ AI بركود مخزني: يوجد ({$deadstockCount}) صنف راكد بلا حركة بيع خلال آخر 60 يوماً{$capTxt}.", 'smart_inventory_report.php']);
-            }
-        }
-
-    } catch (Exception $e) {
-        error_log("Error running alert engine: " . $e->getMessage());
-    }
-}
+require_once __DIR__ . '/api/alarm_engine_lib.php';
 
 function requireAlarmAdminOrForbid(PDO $pdo, int $tenantId): void {
     $actor = function_exists('resolveAuthenticatedErpActor')
@@ -1871,6 +1467,21 @@ function requireAlarmAdminOrForbid(PDO $pdo, int $tenantId): void {
 // -------------------------------------------------------------
 // 3. معالجة طلبات AJAX و POST
 // -------------------------------------------------------------
+// مراقبة تسليم تنبيهات الواتساب (آخر 24 ساعة + آخر الإخفاقات) — معزولة بالمنشأة وللمدير فقط
+if (isset($_GET['wa_delivery_log'])) {
+    requireAlarmAdminOrForbid($pdo, (int)$GLOBAL_TENANT_ID);
+    header('Content-Type: application/json; charset=UTF-8');
+    $tidL = intval($GLOBAL_TENANT_ID);
+    $lf = __DIR__ . '/uploads/receipts_inbox/' . $tidL . '/alert_wa_delivery_' . $tidL . '.json';
+    $log = is_file($lf) ? (json_decode((string)@file_get_contents($lf), true) ?: []) : [];
+    $cut = time() - 86400; $ok = 0; $bad = 0; $fails = [];
+    foreach ($log as $e) {
+        if (strtotime((string)($e['ts'] ?? '')) < $cut) continue;
+        if (!empty($e['ok'])) $ok++; else { $bad++; $fails[] = $e; }
+    }
+    echo json_encode(['success' => true, 'sent_24h' => $ok, 'failed_24h' => $bad, 'last_failures' => array_slice(array_reverse($fails), 0, 8)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
 
@@ -2984,10 +2595,30 @@ foreach ($rules as $r) {
                     <div style="font-weight:900; color:#6ee7b7; font-size:0.95rem;">📥 تنبيه رسائل وإشعارات الواتساب الواردة (إرسال صورة الإشعار وبيانات العميل تلقائياً للمحددين أدناه):</div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button type="button" onclick="window._mgrAlerts12.alertMap={}; localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12)); fetch('api/inbound_receipts.php?action=save_manager_alerts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({alertMap:{}})}).catch(()=>{}); window.renderAllRuleCardsSlots12(); renderLiveViolations(window._allHybridAlerts||[]);" style="padding:5px 12px; border-radius:10px; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; font-size:0.78rem; font-weight:900; cursor:pointer;">🗑️ تفريغ كافة علامات الصح</button>
-                        <a href="settings.php" onclick="localStorage.setItem('open_settings_tab','manager-alerts')" style="padding:5px 12px; border-radius:10px; background:rgba(245,158,11,0.2); border:1px solid rgba(245,158,11,0.5); color:#fde68a; font-size:0.78rem; font-weight:900; text-decoration:none;">⚙️ تعريف أرقام الـ 12 مستلم في الإعدادات ↗</a>
+                        <a href="settings.php" onclick="localStorage.setItem('open_settings_tab','manager-alerts')" style="padding:5px 12px; border-radius:10px; background:rgba(245,158,11,0.2); border:1px solid rgba(245,158,11,0.5); color:#fde68a; font-size:0.78rem; font-weight:900; text-decoration:none;">⚙️ تعريف أرقام الـ 28 مستلم في الإعدادات ↗</a>
                     </div>
                 </div>
                 <div id="wa-tray-slots-strip"></div>
+                <div id="wa-delivery-monitor" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 10px; border-radius:12px; background:rgba(2,6,23,0.7); border:1px dashed rgba(148,163,184,0.3); font-size:0.78rem; font-weight:800; color:#cbd5e1;">📡 مراقبة التسليم: جارٍ التحميل...</div>
+                <script>
+                (function(){
+                    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+                    async function loadWaDelivery(){
+                        const box = document.getElementById('wa-delivery-monitor'); if (!box) return;
+                        try {
+                            const d = await (await fetch('alarm.php?wa_delivery_log=1', {cache:'no-store'})).json();
+                            if (!d || !d.success) { box.innerHTML = '📡 مراقبة التسليم: متاحة للمدير فقط'; return; }
+                            const bad = d.failed_24h > 0;
+                            box.style.borderColor = bad ? 'rgba(239,68,68,0.7)' : 'rgba(16,185,129,0.55)';
+                            let html = `📡 <span>مراقبة تسليم التنبيهات (24 ساعة):</span> <span style="color:#34d399;">✅ وصلت ${d.sent_24h}</span> <span style="color:${bad?'#f87171':'#94a3b8'};">❌ فشلت ${d.failed_24h}</span>`;
+                            if (bad) html += '<div style="flex-basis:100%; color:#fca5a5; font-weight:700;">' + d.last_failures.map(f => `• ${esc((f.ts||'').slice(11,16))} رقم (${esc(f.slot)}) ${esc(f.phone)} — ${esc(f.error || 'فشل')} (إعادة محاولة تلقائية كل 5 دقائق)`).join('<br>') + '</div>';
+                            box.innerHTML = html;
+                        } catch (_) { box.innerHTML = '📡 مراقبة التسليم: تعذر التحميل'; }
+                    }
+                    document.addEventListener('DOMContentLoaded', loadWaDelivery);
+                    setInterval(loadWaDelivery, 60000);
+                })();
+                </script>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="live-violations-grid"></div>
@@ -3716,26 +3347,27 @@ foreach ($rules as $r) {
         runHybridLiveScanner(false);
     }
 
-    window._mgrAlerts12 = { recipients: Array.from({length:12}, (_,i)=>({slot:i+1, role:i<4?`مدير ${i+1}`:`موظف ${i+1}`, phone:''})), alertMap: {} };
+    window._mgrAlerts12 = { recipients: Array.from({length:28}, (_,i)=>({slot:i+1, role:i<8?`مدير ${i+1}`:`موظف ${i-7}`, name:'', phone:''})), alertMap: {} };
     function getMgrAlertsKey() { return alarmTenantKey('erp_manager_alerts_v1'); }
     window.buildSlots12StripHtml = function(alertKey) {
         const cleanKey = String(alertKey || 'default_alert').replace(/[^a-zA-Z0-9_-]/g, '_');
         const selected = (window._mgrAlerts12.alertMap && Array.isArray(window._mgrAlerts12.alertMap[cleanKey])) ? window._mgrAlerts12.alertMap[cleanKey] : [];
         let boxes = '';
-        for (let i = 1; i <= 12; i++) {
+        for (let i = 1; i <= 28; i++) {
             const rcp = (window._mgrAlerts12.recipients || []).find(r => Number(r.slot) === i) || {};
-            const isMgr = i <= 4;
+            const isMgr = i <= 8;
             const chk = selected.includes(i) ? 'checked' : '';
             const clr = isMgr ? '#fbbf24' : '#38bdf8';
             const bdr = isMgr ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.35)';
-            const tip = `${isMgr ? 'مدير ' + i : 'موظف ' + i}${rcp.phone ? ' (' + rcp.phone + ')' : ' (لم يُسجّل رقمه بعد في الإعدادات)'}`;
-            boxes += `<label title="${tip}" style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:30px; padding:3px 5px; border-radius:8px; background:rgba(2,6,23,0.75); border:1px solid ${bdr}; cursor:pointer; user-select:none; gap:2px;">
+            const nm = rcp.name ? ` — ${rcp.name}` : '';
+            const tip = `${isMgr ? 'مدير ' + i : 'موظف ' + (i - 8)}${nm}${rcp.phone ? ' (' + rcp.phone + ')' : ' (لم يُسجّل رقمه بعد في الإعدادات)'}`;
+            boxes += `<label title="${tip}" style="display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:28px; padding:3px 4px; border-radius:8px; background:rgba(2,6,23,0.75); border:1px solid ${bdr}; cursor:pointer; user-select:none; gap:2px;">
                 <span style="font-size:11px; font-weight:900; color:${clr}; line-height:1;">${i}</span>
                 <input type="checkbox" class="mgr-slot-chk" data-alert-key="${cleanKey}" data-slot="${i}" ${chk} onchange="window.toggleAlertSlot12('${cleanKey}', ${i}, this.checked)" style="width:14px; height:14px; accent-color:${isMgr?'#f59e0b':'#0284c7'}; cursor:pointer;">
             </label>`;
         }
-        return `<div class="mgr-12-bar" style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:8px; padding:6px 10px; border-radius:12px; background:rgba(15,23,42,0.75); border:1px dashed rgba(148,163,184,0.28);">
-            <span style="font-size:11px; font-weight:900; color:#cbd5e1; margin-left:4px;">📲 واتساب (1-4 مدراء | 5-12 موظفين):</span>${boxes}
+        return `<div class="mgr-12-bar" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; margin-top:8px; padding:6px 10px; border-radius:12px; background:rgba(15,23,42,0.75); border:1px dashed rgba(148,163,184,0.28);">
+            <span style="font-size:11px; font-weight:900; color:#cbd5e1; margin-left:4px;">📲 واتساب (1-8 مدراء | 9-28 موظفين):</span>${boxes}
         </div>`;
     };
     window.toggleAlertSlot12 = function(alertKey, slot, isChecked) {

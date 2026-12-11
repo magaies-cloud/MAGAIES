@@ -3793,6 +3793,23 @@ setInterval(() => {
     } catch (_) {}
 }, 45000);
 
+// 24/7 Alert Engine Scheduler: every 5 minutes evaluate all tenants' alert rules and send WhatsApp to checked slots (1-28)
+// Runs on the 24/7 cloud server only (Windows laptop skips to avoid duplicate sends with the cloud hub)
+if (process.platform !== 'win32') {
+    const runAlertsEngineCron = async () => {
+        try {
+            const { execFile } = await import('child_process');
+            const phpBin = process.env.PHP_BIN || 'php';
+            execFile(phpBin, [path.join(__dirname, 'api', 'cron', 'alerts_engine.php')], { timeout: 240000, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (err, stdout) => {
+                if (err) console.warn('[ALERTS-CRON] failed:', err.message);
+                else if (stdout && /tenants processed/.test(stdout)) console.log('[ALERTS-CRON]', stdout.trim().split('\n').pop());
+            });
+        } catch (e) { console.warn('[ALERTS-CRON] error:', e.message); }
+    };
+    setTimeout(runAlertsEngineCron, 60000);
+    setInterval(runAlertsEngineCron, 5 * 60 * 1000);
+}
+
 // ── POST /wa/send (and aliases /wa/send-message, /send) ────────
 app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, res) => {
     const userId  = req.body?.userId || req.query?.userId;

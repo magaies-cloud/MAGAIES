@@ -551,15 +551,31 @@ switch ($action) {
     case 'get_manager_alerts':
         $cfgFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
         $defRecips = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $defRecips[] = ['slot' => $i, 'role' => ($i <= 4 ? "مدير $i" : "موظف $i"), 'phone' => ''];
+        for ($i = 1; $i <= 28; $i++) {
+            $defRecips[] = ['slot' => $i, 'role' => ($i <= 8 ? "مدير $i" : "موظف " . ($i - 8)), 'name' => '', 'phone' => ''];
         }
         $saved = is_file($cfgFile) ? json_decode(@file_get_contents($cfgFile), true) : null;
         if (!is_array($saved)) $saved = [];
+        $recips = (!empty($saved['recipients']) && is_array($saved['recipients'])) ? $saved['recipients'] : [];
+        $bySlot = [];
+        foreach ($recips as $r) {
+            $s = intval($r['slot'] ?? 0);
+            if ($s >= 1 && $s <= 28) $bySlot[$s] = $r;
+        }
+        $mergedRecips = [];
+        for ($i = 1; $i <= 28; $i++) {
+            $r = $bySlot[$i] ?? [];
+            $mergedRecips[] = [
+                'slot' => $i,
+                'role' => ($i <= 8 ? "مدير $i" : "موظف " . ($i - 8)),
+                'name' => trim((string)($r['name'] ?? '')),
+                'phone' => trim((string)($r['phone'] ?? ''))
+            ];
+        }
         echo json_encode([
             'success' => true,
             'tenant_id' => $activeTenantId,
-            'recipients' => (!empty($saved['recipients']) && is_array($saved['recipients'])) ? $saved['recipients'] : $defRecips,
+            'recipients' => $mergedRecips,
             'alertMap' => (isset($saved['alertMap']) && is_array($saved['alertMap'])) ? $saved['alertMap'] : (object)[]
         ]);
         break;
@@ -3369,18 +3385,19 @@ function resolveRegisteredManagerRecipients($pdo, $activeTenantId): array {
     $traySlots = (isset($mgrCfg['alertMap']) && is_array($mgrCfg['alertMap']) && !empty($mgrCfg['alertMap']['wa_receipts_tray']))
         ? array_map('intval', (array)$mgrCfg['alertMap']['wa_receipts_tray'])
         : [];
-    $autoEnableAllFilled = empty($traySlots);
+    // لا تفعيل تلقائي: يصل الإشعار فقط لمن عليه علامة صح في شاشة التنبيهات
+    if (empty($traySlots)) return [];
 
     $out = [];
     foreach ($mgrCfg['recipients'] as $rcp) {
         $sl = intval($rcp['slot'] ?? 0);
-        if ($sl > 16) continue; // 4 managers (1..4) + 12 employees (5..16)
+        if ($sl < 1 || $sl > 28) continue; // 8 managers (1..8) + 20 employees (9..28)
         $ph = normalizePhoneNumber((string)($rcp['phone'] ?? ''));
         if (strlen(preg_replace('/\D+/', '', $ph)) < 8) continue;
-        if ($autoEnableAllFilled || $sl <= 0 || in_array($sl, $traySlots, true)) {
+        if (in_array($sl, $traySlots, true)) {
             $out[$ph] = [
                 'slot' => $sl,
-                'role' => (string)($rcp['role'] ?? ($sl <= 4 ? "مدير {$sl}" : "موظف {$sl}")),
+                'role' => (string)($rcp['role'] ?? ($sl <= 8 ? "مدير {$sl}" : "موظف " . ($sl - 8))),
                 'phone' => $ph,
             ];
         }

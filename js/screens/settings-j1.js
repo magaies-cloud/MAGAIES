@@ -1265,6 +1265,9 @@
         // ─── Save Settings ─────────────────────────────────────────
     function saveSettings() {
         try {
+            if (typeof window.saveManagerAlerts12 === 'function') {
+                window.saveManagerAlerts12(true);
+            }
             const getVal = (id, def = '') => { const el = document.getElementById(id); return el ? el.value.trim() : def; };
             const getNum = (id, def = 0) => { const el = document.getElementById(id); return el ? (parseFloat(el.value) || def) : def; };
             const getBool = (id, def = false) => { const el = document.getElementById(id); return el ? !!el.checked : def; };

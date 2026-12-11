@@ -357,58 +357,115 @@ window.openMaster7ThemesModal = function() {
     `;
     document.body.appendChild(overlay);
 };
+window._loadMasterEmployeesForAlerts = async function() {
+    let emps = [];
+    const pushArr = (arr) => { if (Array.isArray(arr)) emps.push(...arr); };
+    try {
+        pushArr(JSON.parse(localStorage.getItem('erp_employees_v1') || '[]'));
+        pushArr(JSON.parse(localStorage.getItem('erp_users_v1') || '[]'));
+        if (typeof getTenantKey === 'function') {
+            pushArr(JSON.parse(localStorage.getItem(getTenantKey('erp_employees_v1')) || '[]'));
+            pushArr(JSON.parse(localStorage.getItem(getTenantKey('erp_users_v1')) || '[]'));
+        }
+    } catch (_) {}
+    pushArr(window.SERVER_EMPLOYEES);
+    pushArr(window.SERVER_USERS);
+    try {
+        const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+        let tenantId = localStorage.getItem('currentTenantId') || '';
+        if (!tenantId) {
+            try { const u = JSON.parse(localStorage.getItem('user') || '{}'); if (u && u.tenant_id) tenantId = u.tenant_id; } catch (_) {}
+        }
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
+        const res = await fetch('api/get_master_data.php', { headers });
+        const json = await res.json();
+        if (json && json.success && json.data) {
+            pushArr(json.data.employees);
+            pushArr(json.data.users);
+        }
+    } catch (_) {}
+    const seen = new Set();
+    return emps.filter(e => e && !e.deleted).map(e => ({
+        name: String(e.name || e.fullName || e.full_name || e.employee_name || e.username || '').trim(),
+        phone: String(e.phone || e.whatsapp || e.mobile || '').trim()
+    })).filter(e => {
+        if (!e.name) return false;
+        if (seen.has(e.name)) {
+            return false;
+        }
+        seen.add(e.name);
+        return true;
+    });
+};
 window.loadManagerAlerts12 = async function() {
     const g1 = document.getElementById('mgr-slots-1-4'), g2 = document.getElementById('mgr-slots-5-12');
     if (!g1 || !g2) return;
     const tKey = (typeof getTenantKey === 'function') ? getTenantKey('erp_manager_alerts_v1') : 'erp_manager_alerts_v1';
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(tKey) || '{}') || {}; } catch (_) {}
-    try {
-        const res = await fetch('api/inbound_receipts.php?action=get_manager_alerts');
-        const d = await res.json();
-        if (d && d.success) { cfg.recipients = d.recipients || cfg.recipients; cfg.alertMap = d.alertMap || cfg.alertMap; localStorage.setItem(tKey, JSON.stringify(cfg)); }
-    } catch (_) {}
-    const list = Array.isArray(cfg.recipients) && cfg.recipients.length === 12 ? cfg.recipients : Array.from({length:12}, (_,i)=>({slot:i+1, role:i<4?`مدير ${i+1}`:`موظف ${i+1}`, phone:''}));
+    const [empList] = await Promise.all([
+        window._loadMasterEmployeesForAlerts(),
+        (async () => {
+            try {
+                const res = await fetch('api/inbound_receipts.php?action=get_manager_alerts');
+                const d = await res.json();
+                if (d && d.success) { cfg.recipients = d.recipients || cfg.recipients; cfg.alertMap = d.alertMap || cfg.alertMap; localStorage.setItem(tKey, JSON.stringify(cfg)); }
+            } catch (_) {}
+        })()
+    ]);
+    const savedBySlot = new Map((Array.isArray(cfg.recipients) ? cfg.recipients : []).map(r => [Number(r.slot), r]));
+    const list = Array.from({length: 28}, (_, i) => {
+        const s = i + 1, prev = savedBySlot.get(s) || {};
+        return { slot: s, role: s <= 8 ? `مدير ${s}` : `موظف ${s - 8}`, name: prev.name || '', phone: prev.phone || '' };
+    });
+    const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
     const cardHtml = (r) => {
-        const isMgr = r.slot <= 4;
+        const isMgr = r.slot <= 8;
         const bdr = isMgr ? 'rgba(245,158,11,0.45)' : 'rgba(56,189,248,0.38)';
         const badgeBg = isMgr ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,#0284c7,#0369a1)';
-        const lbl = isMgr ? `مدير ${r.slot}` : `موظف ${r.slot}`;
-        return `<div style="background:rgba(15,23,42,0.85); border:1.5px solid ${bdr}; border-radius:14px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+        const lbl = isMgr ? `مدير ${r.slot}` : `موظف ${r.slot - 8}`;
+        const hasSavedCustom = r.name && !empList.some(e => e.name === r.name);
+        const opts = `<option value="">-- اختر الاسم من الموظفين --</option>` +
+            (hasSavedCustom ? `<option value="${esc(r.name)}" selected>${esc(r.name)}</option>` : '') +
+            empList.map(e => `<option value="${esc(e.name)}" data-phone="${esc(e.phone)}" ${r.name === e.name ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+        return `<div style="background:rgba(15,23,42,0.85); border:1.5px solid ${bdr}; border-radius:14px; padding:11px; display:flex; flex-direction:column; gap:7px;">
             <div style="display:flex; align-items:center; justify-content:space-between;">
-                <span style="background:${badgeBg}; color:#fff; font-weight:900; font-size:0.85rem; padding:3px 10px; border-radius:8px;">رقم (${r.slot}) — ${lbl}</span>
-                <span style="font-size:0.78rem; color:#94a3b8; font-weight:800;">واتساب 📲</span>
+                <span style="background:${badgeBg}; color:#fff; font-weight:900; font-size:0.82rem; padding:2px 9px; border-radius:8px;">رقم (${r.slot}) — ${lbl}</span>
+                <span style="font-size:0.75rem; color:#94a3b8; font-weight:800;">واتساب 📲</span>
             </div>
-            <input type="tel" dir="ltr" id="mgr-phone-slot-${r.slot}" value="${(r.phone||'').replace(/"/g,'&quot;')}" placeholder="2499XXXXXXXX" style="width:100%; padding:10px 12px; border-radius:10px; border:1.5px solid rgba(255,255,255,0.18); background:#0b1120; color:#fff; font-weight:900; font-size:1rem; text-align:left; font-family:monospace;">
+            <select id="mgr-emp-slot-${r.slot}" onchange="const p=this.options[this.selectedIndex]?.dataset?.phone||''; const inp=document.getElementById('mgr-phone-slot-${r.slot}'); if(inp && p) inp.value=p;" style="width:100%; padding:8px 10px; border-radius:9px; border:1.2px solid rgba(255,255,255,0.2); background:#0b1120; color:#f8fafc; font-weight:800; font-size:0.88rem;">${opts}</select>
+            <input type="tel" dir="ltr" id="mgr-phone-slot-${r.slot}" value="${esc(r.phone)}" placeholder="2499XXXXXXXX" style="width:100%; padding:8px 10px; border-radius:9px; border:1.5px solid rgba(255,255,255,0.18); background:#0b1120; color:#fff; font-weight:900; font-size:0.95rem; text-align:left; font-family:monospace;">
         </div>`;
     };
-    g1.innerHTML = list.slice(0, 4).map(cardHtml).join('');
-    g2.innerHTML = list.slice(4, 12).map(cardHtml).join('');
+    g1.innerHTML = list.slice(0, 8).map(cardHtml).join('');
+    g2.innerHTML = list.slice(8, 28).map(cardHtml).join('');
 };
-window.saveManagerAlerts12 = async function() {
+window.saveManagerAlerts12 = async function(silent = false) {
     const tKey = (typeof getTenantKey === 'function') ? getTenantKey('erp_manager_alerts_v1') : 'erp_manager_alerts_v1';
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(tKey) || '{}') || {}; } catch (_) {}
+    if (!document.getElementById('mgr-phone-slot-1')) return;
     const recipients = [];
-    const filledSlots = [];
-    for (let i = 1; i <= 12; i++) {
+    for (let i = 1; i <= 28; i++) {
         const el = document.getElementById('mgr-phone-slot-' + i);
+        const empEl = document.getElementById('mgr-emp-slot-' + i);
         const phoneVal = el ? el.value.trim() : '';
-        recipients.push({ slot: i, role: i <= 4 ? `مدير ${i}` : `موظف ${i}`, phone: phoneVal });
-        if (phoneVal.replace(/\D/g, '').length >= 7) filledSlots.push(i);
+        const nameVal = empEl ? empEl.value.trim() : '';
+        recipients.push({ slot: i, role: i <= 8 ? `مدير ${i}` : `موظف ${i - 8}`, name: nameVal, phone: phoneVal });
     }
     cfg.recipients = recipients;
     if (!cfg.alertMap || typeof cfg.alertMap !== 'object') cfg.alertMap = {};
-    // فعّل تلقائياً جميع الخانات المعبأة داخل wa_receipts_tray لتصل إشعارات الواتساب للمدراء فوراً دون خطوة يدوية إضافية
-    const existingTray = Array.isArray(cfg.alertMap.wa_receipts_tray) ? cfg.alertMap.wa_receipts_tray.map(Number) : [];
-    const mergedTray = Array.from(new Set([...existingTray.filter(s => filledSlots.includes(s)), ...filledSlots])).sort((a, b) => a - b);
-    cfg.alertMap.wa_receipts_tray = mergedTray;
+    // لا نفعّل أي رقم تلقائياً — المستخدم يحدد يدوياً في شاشة التنبيهات من تصله الإشعارات
     localStorage.setItem(tKey, JSON.stringify(cfg));
     try {
         await fetch('api/inbound_receipts.php?action=save_manager_alerts', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ recipients, alertMap: cfg.alertMap }) });
     } catch (_) {}
-    if (typeof showToast === 'function') showToast('✅ تم حفظ أرقام المدراء (1-4) والموظفين (5-12) وتفعيل تنبيهات الواتساب تلقائياً', 'success');
-    else alert('✅ تم حفظ الأرقام الـ 12 وتفعيل تنبيهات الواتساب بنجاح');
+    if (!silent) {
+        if (typeof showToast === 'function') showToast('✅ تم حفظ أرقام المدراء (1-8) والموظفين (9-28) بنجاح', 'success');
+        else alert('✅ تم حفظ الأرقام الـ 28 بنجاح');
+    }
 };
 document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {

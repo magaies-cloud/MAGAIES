@@ -276,10 +276,10 @@ try {
         <button class="tab-btn" onclick="switchTab('cybersecurity', this)">🔐 الأمان السيبراني والحوكمة</button>
         <button class="tab-btn" onclick="switchTab('screen', this)">🖥️ إعدادات الشاشة</button>
         <button class="tab-btn" onclick="switchTab('fonts', this)">🔤 إعدادات الخطوط</button>
-        <button class="tab-btn" onclick="switchTab('manager-alerts', this); if(window.loadManagerAlerts12) window.loadManagerAlerts12();" style="border-color: rgba(16,185,129,0.5); color: #34d399; font-weight: 900;">👔 إشعارات الإدارة (12 رقم)</button>
+        <button class="tab-btn" onclick="switchTab('manager-alerts', this); if(window.loadManagerAlerts12) window.loadManagerAlerts12();">🔔 تنبيهات الإدارة</button>
         <button class="tab-btn" onclick="switchTab('ui', this)" data-i18n="settings.langUI">🎨 اللغة والواجهة</button>
         <button class="tab-btn" onclick="switchTab('system', this)" data-i18n="settings.system">💾 النظام والنسخ</button>
-        <button class="tab-btn" onclick="switchTab('archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('settings-archive-mount','tenant');" style="border-color: rgba(245,158,11,0.55); color: #fbbf24; font-weight: 900;">🗄️ الأرشيف</button>
+        <button class="tab-btn" onclick="switchTab('archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('settings-archive-mount','tenant');">🗄️ الأرشيف</button>
     </div>
 
     <div class="settings-layout">
@@ -1304,18 +1304,17 @@ try {
             <div class="glass-panel" style="padding: 24px; border-radius: 20px; background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(2, 6, 23, 0.96)); border: 2px solid rgba(16, 185, 129, 0.45); box-shadow: 0 12px 35px rgba(0,0,0,0.4);">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:14px;">
                     <div>
-                        <h3 style="margin:0; color:#34d399; font-size:1.3rem; font-weight:900;">👔 أرقام واتساب الإدارة والموظفين (4 مدراء + 8 موظفين = 12 رقماً)</h3>
-                        <p style="margin:5px 0 0; color:#cbd5e1; font-size:0.9rem; font-weight:700;">أدخل أرقام الواتساب مع مفتاح الدولة (مثل: <code style="color:#fde68a;">249912345678</code>). في شاشة التنبيهات ستظهر الأرقام من <b>1 إلى 12</b> وتحت كل رقم علامة صح ☑️ لاختيار المستلمين لكل تنبيه.</p>
+                        <h3 style="margin:0; color:#34d399; font-size:1.25rem; font-weight:900;">🔔 أرقام واتساب الإدارة والموظفين (8 مدراء + 20 موظفاً = 28) لتلقي التنبيهات</h3>
+                        <p style="margin:5px 0 0; color:#cbd5e1; font-size:0.88rem; font-weight:700;">اختر اسم الموظف أو المدير من القائمة وأدخل رقم الواتساب مع مفتاح الدولة (مثل: <code style="color:#fde68a;">249912345678</code>) — ولا يُفعّل أي رقم تلقائياً، بل تحدد من تصله التنبيهات يدوياً من شاشة التنبيهات.</p>
                     </div>
                     <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                        <a href="alarm.php" style="padding:10px 16px; border-radius:12px; background:rgba(244,63,94,0.18); border:1.5px solid rgba(244,63,94,0.5); color:#fda4af; font-weight:900; text-decoration:none; font-size:0.88rem;">🚨 فتح شاشة توزيع التنبيهات (1–12) ↗</a>
-                        <button type="button" onclick="window.saveManagerAlerts12()" style="padding:10px 22px; border-radius:12px; background:linear-gradient(135deg,#10b981,#059669); border:none; color:#fff; font-weight:900; cursor:pointer; font-size:0.95rem; box-shadow:0 6px 18px rgba(16,185,129,0.35);">💾 حفظ الأرقام الـ 12</button>
+                        <a href="alarm.php" style="padding:10px 16px; border-radius:12px; background:rgba(244,63,94,0.18); border:1.5px solid rgba(244,63,94,0.5); color:#fda4af; font-weight:900; text-decoration:none; font-size:0.88rem;">🚨 فتح شاشة توزيع التنبيهات (1–28) ↗</a>
                     </div>
                 </div>
-                <h4 style="margin:0 0 10px; color:#fde68a; font-size:1rem; font-weight:900;">👑 أولاً: أرقام المدراء الأربعة (1 – 4)</h4>
-                <div id="mgr-slots-1-4" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; margin-bottom:20px;"></div>
-                <h4 style="margin:0 0 10px; color:#38bdf8; font-size:1rem; font-weight:900;">👥 ثانياً: أرقام الموظفين الثمانية (5 – 12)</h4>
-                <div id="mgr-slots-5-12" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px;"></div>
+                <h4 style="margin:0 0 10px; color:#fde68a; font-size:1rem; font-weight:900;">👑 أولاً: أرقام المدراء الثمانية (1 – 8)</h4>
+                <div id="mgr-slots-1-4" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(235px,1fr)); gap:12px; margin-bottom:20px;"></div>
+                <h4 style="margin:0 0 10px; color:#38bdf8; font-size:1rem; font-weight:900;">👥 ثانياً: أرقام الموظفين العشرين (9 – 28)</h4>
+                <div id="mgr-slots-5-12" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(235px,1fr)); gap:12px;"></div>
             </div>
         </div>
 
