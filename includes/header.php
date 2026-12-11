@@ -274,7 +274,7 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
 </script>
 <style id="global-zero-lag-css">
 .ambient-bg, .ambient-bg .orb, .glow-orb, .preset-ribbon-btn::after, .preset-btn::after, .btn-action-hero::after, .btn-run::after, .action-tab.active::before, .sticky-footer::before { display: none !important; content: none !important; }
-*:not(#market-broker-ticker-track):not(#market-broker-orders-track):not(#market-broker-orders-green-track):not(#global-screens-broker-ticker-track):not(#global-screens-broker-green-track):not(#global-screens-broker-red-track):not(#athkar-marquee-track):not(.quran-seamless-track), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; will-change: auto !important; }
+*:not(#market-broker-ticker-track):not(#market-broker-orders-track):not(#global-screens-broker-ticker-track):not(#athkar-marquee-track):not(.quran-seamless-track), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; will-change: auto !important; }
 input, select, textarea, button, .btn, .modern-btn, .crystal-btn, .royal-crystal-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .action-tab, .fin-card, .fin-strip-inner, .fin-metric-pill, .input-group, .pro-field-card, .h-form-group, #form-fields-card, #invoice-info-box, .pro-serial-container, .hub-action-card, .sidebar-item, .pf-card, tr, td { transition: none !important; }
 html body :is(.btn, .modern-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .del-btn, .modal-close, .qa-ribbon-btn, .hub-action-card):hover { transform: none !important; }
 .global-sidebar .sidebar-nav { scrollbar-gutter: stable; overflow-x: hidden !important; }
@@ -2292,25 +2292,26 @@ try {
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
-                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 50%,#1e40af 100%);border:1.5px solid rgba(253,224,71,0.75);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#ffffff;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);overflow:hidden;'
-                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 50%,#1e40af 100%);border:1.5px solid rgba(253,224,71,0.75);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#ffffff;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;';
-                var txt = listArr.slice(0, 14).map(function(it, idx){
+                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#162c56 0%,#1b3a6e 50%,#152b54 100%);border:1.5px solid rgba(250,204,21,0.55);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;'
+                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#162c56 0%,#1b3a6e 50%,#152b54 100%);border:1.5px solid rgba(250,204,21,0.55);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#f8fafc;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.45);overflow:hidden;';
+                var sliceArr = listArr.slice(0, 14);
+                if (sliceArr.length % 2 !== 0 && sliceArr.length > 0) sliceArr = sliceArr.concat(sliceArr);
+                var txt = sliceArr.map(function(it, idx){
                     var isAd = (it.scope === 'ad' || it.type === 'ad');
                     var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                     var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
-                    var clr = (idx % 2 === 0) ? '#fde047' : '#ffffff';
+                    var clr = (idx % 2 === 0) ? '#facc15' : '#f8fafc';
                     var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
-                        ? 'background:#dc2626!important;border:1.5px solid #fca5a5!important;'
-                        : (ageM <= 180 ? 'background:#f97316!important;border:1.5px solid #fdba74!important;' : 'background:#16a34a!important;border:1.5px solid #86efac!important;');
-                    var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:900;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
+                        ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'
+                        : (ageM <= 180 ? 'background:#c2410c!important;border:1px solid rgba(255,255,255,0.5)!important;' : 'background:#15803d!important;border:1px solid rgba(255,255,255,0.5)!important;');
+                    var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:900;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
                     var lbl = isAd
-                        ? '<span style="background:#d97706;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">' + (it.kind === 'news' ? '📺 خبر:' : '📢 إعلان:') + '</span> '
-                        : (isInt ? '<span style="background:#0284c7;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🏢 داخلي:</span> '
-                        : (isGlb ? '<span style="background:#059669;color:#fff;padding:0 6px;border-radius:5px;font-size:11px;margin-left:4px;">🌍 عالمي:</span> ' : (it.type === 'order' ? '<span style="color:#fb923c;">🟠 طلب:</span> ' : '<span style="color:#4ade80;">🟢 عرض:</span> ')));
+                        ? (it.kind === 'news' ? '📺 خبر: ' : '📢 إعلان: ')
+                        : (isInt ? '🏢 داخلي: ' : (isGlb ? '🌍 عالمي: ' : (it.type === 'order' ? '🟠 طلب: ' : '🟢 عرض: ')));
                     var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                    return '<span style="color:' + clr + ';-webkit-text-fill-color:' + clr + ';">' + nBadge + lbl + safeTxt + '</span>';
-                }).join(' <span style="color:#fb923c;">❖</span> ');
+                    return '<span style="color:' + clr + '!important;-webkit-text-fill-color:' + clr + '!important;">' + nBadge + lbl + safeTxt + '</span>';
+                }).join(' <span style="color:rgba(255,255,255,0.45);">❖</span> ');
                 if (!document.getElementById('mkt-global-marquee-kf')) {
                     var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
                     stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee var(--mkt-dur, 120s) linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track,#global-screens-broker-ticker.is-paused #global-screens-broker-ticker-track{animation-play-state:paused!important;}';

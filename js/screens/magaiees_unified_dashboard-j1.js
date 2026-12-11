@@ -455,10 +455,8 @@
                     };
                     const track = document.getElementById('market-broker-ticker-track');
                     const ordTrack = document.getElementById('market-broker-orders-track');
-                    const grnTrack = document.getElementById('market-broker-orders-green-track');
                     setTrackSpeed(track, window._brokerOffersSec || 160);
                     setTrackSpeed(ordTrack, window._brokerOrdersSec || 200);
-                    setTrackSpeed(grnTrack, window._brokerOrdersSec || 200);
                     try { localStorage.setItem('magaiees_broker_speed_px', String(getBrokerSpeedPxPerSec(window._brokerOffersSec || 160))); } catch (_) {}
                 }
                 function adjustMarketBrokerSpeed(dir, which) {
@@ -488,7 +486,7 @@
                 window.toggleMarketBrokerTicker = toggleMarketBrokerTicker;
                 window.saveBrokerPrefs = saveBrokerPrefs;
                 setTimeout(() => {
-                    ['market-broker-ticker-track', 'market-broker-orders-track', 'market-broker-orders-green-track'].forEach(id => {
+                    ['market-broker-ticker-track', 'market-broker-orders-track'].forEach(id => {
                         const el = document.getElementById(id);
                         if (el && typeof MutationObserver !== 'undefined') {
                             new MutationObserver(() => requestAnimationFrame(applyMarketBrokerSpeed)).observe(el, { childList: true });
@@ -697,16 +695,17 @@
                             if (days === 0) return `منذ ${fmtHr(hrs)}`;
                             return hrs > 0 ? `منذ ${fmtDay(days)} و${fmtHr(hrs)}` : `منذ ${fmtDay(days)}`;
                         };
-                        const renderPill = (it, idx) => {
+                        const renderPill = (it, idx, isBottomRow) => {
                             const isAd = (it.scope === 'ad' || it.type === 'ad');
                             const isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                             const isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
                             const isOrd = !isAd && !isInt && !isGlb && it.type === 'order';
-                            const txtCls = (isAd || isInt || isGlb) ? '' : (isOrd ? 'brk-ord-txt-0' : ('brk-off-txt-' + (idx % 2)));
-                            const hdrCls = (isAd || isInt || isGlb) ? '' : (isOrd ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off');
-                            const timeCls = isOrd ? 'brk-ord-time' : 'brk-off-time';
-                            const altBlueClr = (idx % 2 === 0) ? '#fde047' : '#ffffff';
-                            const intFontStyle = isAd ? 'color:#fde047!important;-webkit-text-fill-color:#fde047!important;' : (isInt ? `color:${altBlueClr}!important;-webkit-text-fill-color:${altBlueClr}!important;` : (isGlb ? 'color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;' : ''));
+                            const isEven = (idx % 2 === 0);
+                            const txtCls = isBottomRow ? (isEven ? 'brk-ord-bg-green' : 'brk-ord-bg-red') : ('brk-off-txt-' + (idx % 2));
+                            const hdrCls = isBottomRow ? 'brk-pill-hdr-ord' : 'brk-pill-hdr-off';
+                            const timeCls = isBottomRow ? 'brk-ord-time' : 'brk-off-time';
+                            const altClr = isBottomRow ? '#ffffff' : (isEven ? '#facc15' : '#f8fafc');
+                            const fontStyle = `color:${altClr}!important;-webkit-text-fill-color:${altClr}!important;`;
                             const getAgeMin = (item) => {
                                 if (!isGlb && !isAd && item.ts && Number(item.ts) > 1000000000) return Math.max(0, (Date.now() - Number(item.ts) * 1000) / 60000);
                                 return 999;
@@ -720,40 +719,39 @@
                             let newTag = '';
                             if (!isGlb && ageMin <= 270) {
                                 const stageBg = ageMin <= 90
-                                    ? 'background:#dc2626!important;box-shadow:0 0 10px rgba(220,38,38,0.85)!important;border:1.5px solid #fca5a5!important;'
+                                    ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'
                                     : (ageMin <= 180
-                                        ? 'background:#f97316!important;box-shadow:0 0 10px rgba(249,115,22,0.85)!important;border:1.5px solid #fdba74!important;'
-                                        : 'background:#16a34a!important;box-shadow:0 0 10px rgba(22,163,74,0.85)!important;border:1.5px solid #86efac!important;');
-                                newTag = `<span style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 8px;border-radius:999px;font-size:${(parseFloat(fPx)*0.78).toFixed(1)}px;font-weight:900;${stageBg}">جديد</span>`;
+                                        ? 'background:#c2410c!important;border:1px solid rgba(255,255,255,0.5)!important;'
+                                        : 'background:#15803d!important;border:1px solid rgba(255,255,255,0.5)!important;');
+                                newTag = `<span class="brk-new-chip" style="display:inline-flex;align-items:center;color:#fff!important;-webkit-text-fill-color:#fff!important;padding:1px 7px;border-radius:999px;font-size:${(parseFloat(fPx)*0.76).toFixed(1)}px;font-weight:900;${stageBg}">جديد</span>`;
                             }
                             const hdrTxt = (isGlb || window._brokerHideNames || isMasked || !cleanSender || /تاجر معتمد|مورد معتمد|مشتري معتمد/.test(cleanSender)) ? `${badge}:` : `${badge} (${cleanSender}):`;
                             const elapsedTxt = isGlb ? 'مباشر' : formatElapsed(it);
-                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.88).toFixed(1)}px;font-weight:700;${intFontStyle}">⏱️ ${elapsedTxt}</small>`;
-                            const pillBrd = isOrd ? 'rgba(255,255,255,0.42)' : ((idx % 2 === 0) ? 'rgba(253,224,71,0.55)' : 'rgba(255,255,255,0.48)');
-                            const pillBg = isOrd ? 'rgba(0,0,0,0.22)' : 'rgba(15,23,42,0.34)';
+                            const tailTxt = `<small class="${timeCls}" style="font-size:${(parseFloat(fPx)*0.86).toFixed(1)}px;font-weight:700;opacity:0.9;${fontStyle}">⏱️ ${elapsedTxt}</small>`;
+                            const pillBg = isBottomRow ? (isEven ? 'linear-gradient(135deg,#16593b,#144d33)' : 'linear-gradient(135deg,#8c222d,#731a24)') : 'transparent';
                             const clickAttr = (isInt || isGlb) ? `location.href='bourse-control.php?tab=${isGlb ? 'ai' : 'internal'}'` : `openBrokerDealAction('${it.sender_name}', '${it.text}', '${it.deal_code || ''}', '${it.privacy || 'public'}', '${it.phone || ''}')`;
-                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:3px 12px;background:${pillBg};border:1.5px solid ${pillBrd};border-radius:999px;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;${intFontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(225,29,72,0.22);color:#fda4af;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${intFontStyle}">${hdrTxt}</span><span class="${txtCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${intFontStyle}">${it.text}</span>${tailTxt}</span><span style="color:#fbbf24;font-size:13px;padding:0 6px;user-select:none;">❖</span>`;
+                            const sepHtml = isBottomRow ? '' : `<span style="color:rgba(255,255,255,0.45);font-size:12px;padding:0 5px;user-select:none;">❖</span>`;
+                            return `<span onclick="${clickAttr}" class="${txtCls}" style="display:inline-flex;align-items:center;gap:7px;padding:${isBottomRow ? '3px 16px' : '2px 10px'};background:${pillBg};border:none;border-radius:0;font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;letter-spacing:0.2px;cursor:pointer;line-height:1.3;${fontStyle}"><button type="button" onclick="hideSingleBrokerOffer('${it.id}', event)" title="إخفاء" style="width:14px;height:14px;padding:0;background:rgba(255,255,255,0.16);color:#ffffff;border:none;border-radius:50%;font-size:9px;font-weight:900;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">✕</button>${newTag}<span class="${hdrCls}" style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:900;${fontStyle}">${hdrTxt}</span><span style="font-family:${fFam}!important;font-size:${fPx}px!important;font-weight:800;${fontStyle}">${it.text}</span>${tailTxt}</span>${sepHtml}`;
                         };
-                        const buildSeamlessHalves = (arr, isOrdFallback) => {
+                        const buildSeamlessHalves = (arr, isBottomRow) => {
                             const src = arr.length ? arr : [{
-                                id: isOrdFallback ? 'info-ord' : 'info-off',
-                                type: bMode === 'internal' ? 'internal' : (isOrdFallback ? 'order' : 'offer'),
+                                id: isBottomRow ? 'info-ord' : 'info-off',
+                                type: bMode === 'internal' ? 'internal' : (isBottomRow ? 'order' : 'offer'),
                                 scope: bMode === 'internal' ? 'internal' : 'external',
                                 sender_name: bMode === 'internal' ? 'إدارة المنشأة' : 'بورصة السيطرة',
-                                text: bMode === 'internal' ? 'البورصة الداخلية نشطة — أرسل تعاميم وتعليمات المنشأة عبر واتساب البورصة الداخلية أو لوحة التحكم' : (isOrdFallback ? 'أرسل طلب الشراء عبر واتساب البورصة ليظهر هنا تلقائياً' : 'أرسل عرض الأسعار عبر واتساب البورصة ليظهر هنا تلقائياً'),
+                                text: bMode === 'internal' ? 'البورصة الداخلية نشطة — أرسل تعاميم وتعليمات المنشأة عبر واتساب البورصة الداخلية أو لوحة التحكم' : (isBottomRow ? 'أرسل طلب الشراء عبر واتساب البورصة ليظهر هنا تلقائياً' : 'أرسل عرض الأسعار عبر واتساب البورصة ليظهر هنا تلقائياً'),
                                 phone: '201550886559', deal_code: '0', privacy: 'public', ts: Math.floor(Date.now() / 1000)
                             }];
                             let base = [...src];
                             while (base.length < 4) base = base.concat(src);
-                            const seg = base.map(renderPill).join('');
-                            return `<div style="display:inline-flex;align-items:center;gap:10px;padding-left:18px;">${seg}</div><div aria-hidden="true" style="display:inline-flex;align-items:center;gap:10px;padding-left:18px;">${seg}</div>`;
+                            if (base.length % 2 !== 0) base = base.concat(src);
+                            const seg = base.map((it, idx) => renderPill(it, idx, isBottomRow)).join('');
+                            const rowGap = isBottomRow ? '0px' : '8px';
+                            const rowPad = isBottomRow ? '0px' : '16px';
+                            return `<div style="display:inline-flex;align-items:center;gap:${rowGap};padding-left:${rowPad};">${seg}</div><div aria-hidden="true" style="display:inline-flex;align-items:center;gap:${rowGap};padding-left:${rowPad};">${seg}</div>`;
                         };
                         track.innerHTML = buildSeamlessHalves(offers, false);
-                        const grnTrack = document.getElementById('market-broker-orders-green-track');
-                        const grnItems = [...globalList, ...internalList, ...offers.filter(x => x.type !== 'order')];
-                        const redItems = orders.length ? orders : [...adsList];
-                        if (grnTrack) grnTrack.innerHTML = buildSeamlessHalves(grnItems.length ? grnItems : offers, false);
-                        if (ordTrack) ordTrack.innerHTML = buildSeamlessHalves(redItems, true);
+                        if (ordTrack) ordTrack.innerHTML = buildSeamlessHalves(orders, true);
                         requestAnimationFrame(() => applyMarketBrokerSpeed());
                         if (document.getElementById('broker-post-modal')?.style.display === 'flex') renderBrokerModalTable();
                     } catch (e) {} finally {
