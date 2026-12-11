@@ -2064,6 +2064,7 @@
             if (!item) return;
 
             item.data.is_cropped = !item.data.is_cropped;
+            item.data._manualCropped = item.data.is_cropped;
             this.updateReferenceValidationUI(item.data);
             this.renderBatchTabs();
 
@@ -2454,7 +2455,8 @@
 
             // Tier 4: Cropped or missing reference number (سليم ومار ولكن مقطوع في التصوير أو ناقص رقم العملية)
             const isRefMissing = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
-            const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || Boolean(data.is_cropped));
+            const isEffCropped = Boolean(data._manualCropped || (data.is_cropped && isRefMissing));
+            const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || isEffCropped);
             const isClean = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef;
 
             // Update Chronological Sequence Anomaly UI Indicators
@@ -2801,16 +2803,17 @@
                     btnToggleCropped.style.boxShadow = '0 0 10px rgba(6,182,212,0.85)';
                 }
 
+                const isTrulyCroppedUi = Boolean(data._manualCropped || (data.is_cropped && isRefMissing));
                 if (previewBanner) {
                     previewBanner.style.display = 'flex';
                     previewBanner.style.background = 'linear-gradient(135deg, rgba(8, 145, 178, 0.95), rgba(14, 116, 144, 0.98))';
                     previewBanner.style.border = '1.5px solid #06b6d4';
                     previewBanner.style.color = '#ecfeff';
-                    if (previewIcon) previewIcon.textContent = '✂️';
-                    if (previewTitle) previewTitle.textContent = 'إشعار سليم ومار (مقطوع في التصوير أو ناقص رقم العملية)';
+                    if (previewIcon) previewIcon.textContent = isTrulyCroppedUi ? '✂️' : '🔢';
+                    if (previewTitle) previewTitle.textContent = isTrulyCroppedUi ? 'إشعار سليم ومار (مقطوع في التصوير — رقم العملية ناقص)' : 'إشعار سليم ومار — رقم العملية غير مقروء';
                     if (previewDesc) previewDesc.textContent = 'المبلغ والبيانات سليمة ومعتمدة. أدخل أو أكمل رقم العملية لتحويله تلقائياً للأخضر (مكتمل ✓).';
                     if (previewBadge) {
-                        previewBadge.textContent = 'مقطوع / ناقص رقم ✂️';
+                        previewBadge.textContent = isTrulyCroppedUi ? 'مقطوع ✂️' : 'ناقص رقم 🔢';
                         previewBadge.style.background = '#0891b2';
                         previewBadge.style.color = '#fff';
                     }
@@ -2821,14 +2824,16 @@
                     formReasonBox.style.background = 'rgba(8, 145, 178, 0.22)';
                     formReasonBox.style.border = '1.5px solid #06b6d4';
                     formReasonBox.style.color = '#cffafe';
-                    if (formReasonIcon) formReasonIcon.textContent = '✂️';
-                    if (formReasonTitle) formReasonTitle.textContent = 'إشعار سليم ومار — مقطوع في التصوير أو ناقص رقم العملية';
+                    if (formReasonIcon) formReasonIcon.textContent = isTrulyCroppedUi ? '✂️' : '🔢';
+                    if (formReasonTitle) formReasonTitle.textContent = isTrulyCroppedUi ? 'إشعار سليم ومار — مقطوع في التصوير' : 'إشعار سليم ومار — رقم العملية غير ظاهر للقراءة التلقائية';
                     if (formReasonBadge) {
-                        formReasonBadge.textContent = 'مقطوع ✂️';
+                        formReasonBadge.textContent = isTrulyCroppedUi ? 'مقطوع ✂️' : 'أدخل الرقم 🔢';
                         formReasonBadge.style.background = '#0891b2';
                         formReasonBadge.style.color = '#fff';
                     }
-                    if (formReasonDesc) formReasonDesc.textContent = 'المبلغ مالي سليم ومار، ولكن صورة الإشعار مقطوعة أو رقم العملية غير مكتمل. اكتب رقم العملية في خانة الرقم أعلاه وسيتحول الإشعار فوراً للون الأخضر المكتمل.';
+                    if (formReasonDesc) formReasonDesc.textContent = isTrulyCroppedUi
+                        ? 'المبلغ مالي سليم ومار، ولكن صورة الإشعار مقطوعة من جهة رقم العملية. اكتب رقم العملية أعلاه وسيتحول الإشعار فوراً للون الأخضر المكتمل.'
+                        : 'الصورة سليمة والمبلغ صحيح، فقط لم يُقرأ رقم العملية تلقائياً. اكتب رقم العملية في الخانة أعلاه وسيتحول الإشعار فوراً للأخضر المكتمل.';
                 }
 
                 // Enable single approval button
@@ -4261,7 +4266,7 @@
                 const isSusp = !isDup && !isNonFin && hasFc && (Boolean(item.data.is_suspicious) || ts >= 35);
                 const isGold = !isDup && !isSusp && (isNonFin || a <= 0 || Boolean(item.data.scan_error));
                 const isRefMis = (!r || r === '---' || r.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
-                const isCrp = !isDup && !isSusp && !isGold && (isRefMis || Boolean(item.data.is_cropped));
+                const isCrp = !isDup && !isSusp && !isGold && (isRefMis || Boolean(item.data._manualCropped));
                 if (isDup || isSusp || isGold || isCrp) issueCount++;
             });
 
@@ -4285,7 +4290,7 @@
                     const curSusp = !curDup && !curNonFin && curHasFc && (Boolean(cur.data.is_suspicious) || curTs >= 35);
                     const curGold = !curDup && !curSusp && (curNonFin || curAmt <= 0 || Boolean(cur.data.scan_error));
                     const curRefMis = (!curRef || curRef === '---' || curRef.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(curRef));
-                    const curCrp = !curDup && !curSusp && !curGold && (curRefMis || Boolean(cur.data.is_cropped));
+                    const curCrp = !curDup && !curSusp && !curGold && (curRefMis || Boolean(cur.data._manualCropped));
                     const curIsClean = !curDup && !curSusp && !curGold && !curCrp;
                     if (curIsClean) {
                         const firstIssueIdx = displayItems.findIndex((it, i) => {
@@ -4299,7 +4304,7 @@
                             const s = !d && !nF && itHasFc && (Boolean(it.data.is_suspicious) || t >= 35);
                             const g = !d && !s && (nF || a <= 0 || Boolean(it.data.scan_error));
                             const rm = (!r || r === '---' || r.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
-                            const c = !d && !s && !g && (rm || Boolean(it.data.is_cropped));
+                            const c = !d && !s && !g && (rm || Boolean(it.data._manualCropped));
                             return (d || s || g || c);
                         });
                         if (firstIssueIdx !== -1 && firstIssueIdx !== this.currentBatchIndex) {
@@ -4345,7 +4350,7 @@
                     const isSuspicious = !isDuplicate && !isNonFinancial && hasFraudCheck && (Boolean(item.data.is_suspicious) || tamperingScore >= 35);
                     const isGolden = !isDuplicate && !isSuspicious && (isNonFinancial || isAmtZero || Boolean(item.data.scan_error));
                     const isRefMissing = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
-                    const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || Boolean(item.data.is_cropped));
+                    const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || Boolean(item.data._manualCropped));
                     const isClean = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef;
 
                     // Status Indicator: Square hazard lamp / purple suspicion badge / golden warning button / cropped button / clean checkmark badge
@@ -5792,10 +5797,29 @@
                 document.exitFullscreen().catch(() => {});
             }
             this.stopGoldenAutoRefresh();
+            this._bridgeQueue = [];
+            this._bridgeStreamActive = false;
+            this.isStreamingInBackground = false;
+            this.showLoading(false);
+            this.showStreamingIndicator(false, 0, 0);
             this.batchItems = [];
             this.currentBatchIndex = 0;
             this.previewRotation = 0;
             this.resetPreviewZoom();
+        },
+
+        cancelAndExitLoading(alsoCloseReview = false) {
+            this._bridgeQueue = [];
+            this._bridgeStreamActive = false;
+            this.isStreamingInBackground = false;
+            if (this._bridgeCoalesceTimer) { clearTimeout(this._bridgeCoalesceTimer); this._bridgeCoalesceTimer = null; }
+            if (this._bridgeAuditTimer) { clearTimeout(this._bridgeAuditTimer); this._bridgeAuditTimer = null; }
+            this.stopGoldenAutoRefresh();
+            this.showLoading(false);
+            this.showStreamingIndicator(false, 0, 0);
+            if (alsoCloseReview || document.getElementById('financial-ocr-review-modal')?.style.display !== 'flex') {
+                this.closeReviewModal();
+            }
         },
 
         // Helper to get active form data

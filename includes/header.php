@@ -274,7 +274,7 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
 </script>
 <style id="global-zero-lag-css">
 .ambient-bg, .ambient-bg .orb, .glow-orb, .preset-ribbon-btn::after, .preset-btn::after, .btn-action-hero::after, .btn-run::after, .action-tab.active::before, .sticky-footer::before { display: none !important; content: none !important; }
-*:not(#market-broker-ticker-track):not(#market-broker-orders-track):not(#global-screens-broker-ticker-track):not(#athkar-marquee-track):not(.quran-seamless-track), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; will-change: auto !important; }
+*:not(#market-broker-ticker-track):not(#market-broker-orders-track):not(#market-broker-orders-green-track):not(#global-screens-broker-ticker-track):not(#global-screens-broker-green-track):not(#global-screens-broker-red-track):not(#athkar-marquee-track):not(.quran-seamless-track), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; will-change: auto !important; }
 input, select, textarea, button, .btn, .modern-btn, .crystal-btn, .royal-crystal-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .action-tab, .fin-card, .fin-strip-inner, .fin-metric-pill, .input-group, .pro-field-card, .h-form-group, #form-fields-card, #invoice-info-box, .pro-serial-container, .hub-action-card, .sidebar-item, .pf-card, tr, td { transition: none !important; }
 html body :is(.btn, .modern-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .del-btn, .modal-close, .qa-ribbon-btn, .hub-action-card):hover { transform: none !important; }
 .global-sidebar .sidebar-nav { scrollbar-gutter: stable; overflow-x: hidden !important; }
@@ -2292,13 +2292,13 @@ try {
                 var bar = document.createElement('div');
                 bar.id = 'global-screens-broker-ticker';
                 bar.style.cssText = dock === 'bottom'
-                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:#0c1d47;border:1.5px solid rgba(253,224,71,0.65);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);overflow:hidden;'
-                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:#0c1d47;border:1.5px solid rgba(253,224,71,0.65);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#fde047;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;';
+                    ? 'position:fixed;bottom:4px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 50%,#1e40af 100%);border:1.5px solid rgba(253,224,71,0.75);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#ffffff;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.65);overflow:hidden;'
+                    : 'margin:6px 76px 6px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 50%,#1e40af 100%);border:1.5px solid rgba(253,224,71,0.75);border-radius:9px;padding:5px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;color:#ffffff;font-size:12.5px;font-weight:900;box-shadow:0 4px 14px rgba(0,0,0,0.55);overflow:hidden;';
                 var txt = listArr.slice(0, 14).map(function(it, idx){
                     var isAd = (it.scope === 'ad' || it.type === 'ad');
                     var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
                     var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
-                    var clr = isAd ? '#fde047' : (isInt ? intClr : (isGlb ? '#34d399' : ((idx % 2 === 0) ? '#fb923c' : '#fde047')));
+                    var clr = (idx % 2 === 0) ? '#fde047' : '#ffffff';
                     var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
                     var nBadgeStyle = ageM <= 90
                         ? 'background:#dc2626!important;border:1.5px solid #fca5a5!important;'

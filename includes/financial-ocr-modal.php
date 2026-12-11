@@ -65,6 +65,7 @@ html.light-theme #ocr-ad-badge-1{color:#e9d5ff !important;-webkit-text-fill-colo
 html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-webkit-text-fill-color:#fca5a5 !important}
 </style>
 <div id="financial-ocr-loading" style="display:none; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 30%, rgba(15,23,42,0.98) 0%, rgba(2,6,23,0.99) 100%); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); z-index:9999999; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:'Tajawal',sans-serif; direction:rtl; padding:15px; overflow-y:auto; overflow-x:hidden; user-select:none; box-sizing:border-box;">
+    <button type="button" id="btn-ocr-loading-exit-top" onclick="FinancialOCR.cancelAndExitLoading()" title="خروج وإلغاء الفحص فوراً" style="position:fixed; top:16px; left:18px; z-index:10000005; display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:10px; background:linear-gradient(135deg,#dc2626,#991b1b) !important; border:2px solid #fecaca !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Tajawal',sans-serif; font-size:0.92rem; font-weight:900; cursor:pointer; box-shadow:0 4px 16px rgba(220,38,38,0.55);">✕ خروج</button>
 
     <!-- Background Ambient Glows & Mesh (إيماءات ضوئية خلفية) -->
     <div style="position:absolute; top:-10%; right:-10%; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%); filter:blur(40px); pointer-events:none;"></div>
@@ -142,9 +143,10 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
             <div id="financial-ocr-loading-progress-bar" style="width:10%; height:100%; background:linear-gradient(90deg, #38bdf8, #10b981); border-radius:10px; transition:width 0.25s ease;"></div>
         </div>
 
-        <div style="display:flex; align-items:center; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
             <span id="financial-ocr-loading-count" style="color:#fbbf24; font-size:0.95rem; font-weight:900;">1 / 1</span>
             <span id="financial-ocr-loading-msg" style="color:#cbd5e1; font-size:0.86rem; font-weight:700;">يتم الآن قراءة بصمة الإشعار وتفريغ البيانات بدقة...</span>
+            <button type="button" onclick="FinancialOCR.cancelAndExitLoading()" style="margin-right:8px; padding:4px 14px; border-radius:8px; background:linear-gradient(135deg,#dc2626,#b91c1c) !important; border:1.5px solid #fca5a5 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Tajawal',sans-serif; font-size:0.82rem; font-weight:900; cursor:pointer;">✕ خروج</button>
         </div>
     </div>
 
@@ -401,7 +403,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         <!-- Row 2: سهم الرجوع + الكل + تركيز + تزوير + ريفريش + علامة زائد -->
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0; flex-shrink:0; flex-wrap:nowrap;">
                             <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-                                <button type="button" onclick="FinancialOCR.closeReviewModal()" style="height:27px; padding:0 9px; border-radius:6px; background:rgba(239,68,68,0.28); border:1.4px solid #ef4444; color:#fecaca; font-size:0.76rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;" title="الرجوع إلى الشاشة السابقة">↩ رجوع</button>
+                                <button type="button" onclick="FinancialOCR.closeReviewModal()" style="height:27px; padding:0 10px; border-radius:6px; background:linear-gradient(135deg,#dc2626,#991b1b) !important; border:1.5px solid #fecaca !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-size:0.78rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; box-shadow:0 2px 8px rgba(220,38,38,0.45);" title="خروج وإغلاق الشاشة">✕ خروج</button>
                                 <button type="button" id="btn-ocr-filter-all" onclick="FinancialOCR.setFocusMode(false)" style="height:27px; padding:0 7px; border-radius:6px; background:rgba(56,189,248,0.25); border:1.2px solid #38bdf8; color:#e0f2fe; font-size:0.70rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;" title="إظهار الشريط التوضيحي والتنبيهات">
                                     <span>الكل (<span id="ocr-count-all-pills">0</span>)</span>
                                 </button>
@@ -428,7 +430,10 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                                 </span>
                                 <span id="ocr-streaming-text" style="font-size:0.83rem; font-weight:900; color:#e0f2fe;">جاري استكمال مسح بقية المستندات في الخلفية...</span>
                             </div>
-                            <span id="ocr-streaming-badge" style="background:#0284c7; color:#fff; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:900; font-family:'Consolas',monospace; box-shadow:0 0 8px rgba(56,189,248,0.5);">4 / 7</span>
+                            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                                <span id="ocr-streaming-badge" style="background:#0284c7; color:#fff; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:900; font-family:'Consolas',monospace; box-shadow:0 0 8px rgba(56,189,248,0.5);">4 / 7</span>
+                                <button type="button" onclick="FinancialOCR.cancelAndExitLoading(true)" title="إيقاف الفحص والخروج" style="padding:2px 8px; border-radius:7px; background:#dc2626; border:1px solid #fecaca; color:#ffffff; font-size:0.72rem; font-weight:900; cursor:pointer;">✕ خروج</button>
+                            </div>
                         </div>
 
                         <!-- Smart Search & Review Filter Bar (بحث ذكي فوري + فلترة المراجعة) -->
@@ -1243,6 +1248,13 @@ if (!window.FinancialOCR) {
         closeReviewModal: function() {
             var m = document.getElementById('financial-ocr-review-modal');
             if (m) m.style.display = 'none';
+            document.body.classList.remove('ocr-modal-active');
+        },
+        cancelAndExitLoading: function(alsoCloseReview) {
+            var l = document.getElementById('financial-ocr-loading');
+            if (l) l.style.display = 'none';
+            if (alsoCloseReview) this.closeReviewModal();
+            else if (document.getElementById('financial-ocr-review-modal')?.style.display !== 'flex') document.body.classList.remove('ocr-modal-active');
         }
     };
 }

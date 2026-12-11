@@ -520,7 +520,7 @@ if (!defined('MAGAIEES_OCR_LIBRARY_ONLY')) {
 $refExpertRules = "
 قواعد صارمة ودقيقة جداً لاستخراج رقم العملية (transaction_ref):
 1. المسميات المعتمدة لرقم العملية في الإشعارات البنكية:
-   - 'رقم العملية' أو 'العملية' (في تطبيق بنكك - بنك الخرطوم، وعادة يتكون من 11 رقماً يبدأ بـ 20 أو 21).
+   - 'رقم العملية' أو 'العملية' أو 'رقم الإشعار' (في بنكك وبنك الخرطوم والإشعارات البيضاء، ويتكون عادةً من 9 إلى 14 رقماً يبدأ غالباً بـ 20 أو 21).
    - 'الرقم المرجعي' أو 'رقم مرجعي' (في تطبيق فوري - بنك فيصل ويتكون من 12 رقماً، وفي تطبيق أوكاش - بنك أمدرمان ويتكون من 18 رقماً يبدأ بـ 1010).
    - 'مرجع البنك' (في تطبيق ساهل - بنك النيل، ويتكون من 18 رقماً).
    - 'تسلسل العملية'، 'رقم المعاملة'، 'رقم التحويل'، 'رقم الإشعار'، 'رقم السند'، 'رقم المرجع'، 'Trx. ID'، 'Transaction ID'، 'Ref No'، 'Reference'.
@@ -616,7 +616,7 @@ if (!empty($inputData['retry_amount'])) {
     $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%."
         . " ابحث عن رقم العملية تحت أي من هذه التسميات: رقم العملية، رقم المرجع، رقم الإشعار، رقم المعاملة، رقم التحويل، Trx ID، Transaction ID، Transaction No، Reference، Ref No، RRN، Operation ID."
         . " قد يكون بخط صغير أو باهت في أعلى أو أسفل الإشعار، أو مقسوماً على سطرين، أو بجانب رمز نسخ؛ اجمع أرقامه كاملة بالترتيب دون حذف أي رقم."
-        . " لا تضع is_cropped=true إلا إذا كان جزء من الإشعار نفسه مقصوصاً فعلاً من حافة الصورة، وليس لمجرد صعوبة قراءة رقم العملية.";
+        . " لا تضع is_cropped=true إلا إذا كان جزء من بيانات الإشعار نفسها (المبلغ أو رقم العملية) مقصوصاً فعلاً من حافة الصورة، وإذا ظهر كلٌ من المبلغ ورقم العملية كاملين فاجعل is_cropped: false دائماً حتى لو كانت حواف الشاشة مقصوصة.";
 }
 
 if (!empty($inputData['is_refresh'])) {
@@ -1586,7 +1586,8 @@ if (!function_exists('runLocalReceiptOcrFallback')) {
             'fraud_checked'       => (bool)$fraudCheck,
             'tampering_score'     => $fraudCheck ? $tamperingScore : 0,
             'is_suspicious'       => $fraudCheck ? $isSuspicious : false,
-            'is_cropped'          => $isCroppedMissingRef,
+            'is_cropped'          => false,
+            'ref_missing'         => $isCroppedMissingRef,
             'is_duplicate_in_db'  => ($dupInfo !== null),
             'duplicate_info'      => $dupInfo,
             'tampering_reasons'   => $fraudCheck ? $tamperingReasons : '',
@@ -1619,8 +1620,8 @@ if ($hasStudioGeminiKey) {
     // Verified fastest high-accuracy Vision models with MEDIA_RESOLUTION_HIGH (zero 60s hang on burst)
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
     $modelsToTry = $needMaxReasoning
-        ? array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)))
-        : array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', $model], $fallbackModels)));
+        ? array_values(array_unique(array_merge(['gemini-3.1-pro-preview', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)))
+        : array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.1-pro-preview', 'gemini-3.5-flash-lite', $model], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) { return $m !== 'gemini-3.5-flash' && $m !== 'gemini-2.5-flash'; }));
     $apiKeys = [trim((string)$apiKey)];
 
@@ -1629,7 +1630,8 @@ if ($hasStudioGeminiKey) {
             $apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/{$tryModel}:generateContent?key={$tryKey}";
             $tryPayload = $payload;
             $isLiteModel = (strpos($tryModel, '-lite') !== false);
-            if (!$isLiteModel) {
+            $isProModel = (strpos($tryModel, '-pro') !== false);
+            if (!$isLiteModel && !$isProModel) {
                 $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 512 : 0];
             }
 
@@ -1640,8 +1642,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 14 : 9,
-                CURLOPT_CONNECTTIMEOUT => 4
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 22 : ($isProModel ? 18 : 12),
+                CURLOPT_CONNECTTIMEOUT => 5
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1750,11 +1752,13 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
         if ($isWeakRead && empty($needMaxReasoning) && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
             $escPayload = $payload;
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية ثانية: القراءة الأولى لم تكتمل. اقرأ المبلغ ورقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) كاملين بدقة 100% حتى لو كان الخط صغيراً أو باهتاً أو مقسوماً على سطرين. لا تضع is_cropped=true إلا إذا كان الإشعار نفسه مقصوصاً من حافة الصورة فعلاً.";
-            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
-            foreach (['gemini-3.6-flash', 'gemini-3.5-flash-lite'] as $escModel) {
+            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
+            foreach (['gemini-3.1-pro-preview', 'gemini-3.6-flash'] as $escModel) {
+                $escPayloadTry = $escPayload;
+                if (strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
                 $chE = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$escModel}:generateContent?key=" . trim((string)$apiKey));
                 curl_setopt_array($chE, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                    CURLOPT_POSTFIELDS => json_encode($escPayload), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 4]);
+                    CURLOPT_POSTFIELDS => json_encode($escPayloadTry), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 5]);
                 $escResp = curl_exec($chE); $escCode = (int)curl_getinfo($chE, CURLINFO_HTTP_CODE); curl_close($chE);
                 if ($escResp === false || $escCode < 200 || $escCode >= 300) continue;
                 $escTxt = trim((string)(json_decode($escResp, true)['candidates'][0]['content']['parts'][0]['text'] ?? ''));
@@ -1900,9 +1904,10 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
         $parsedData['governance_warnings'] = array_merge($amountWordsWarnings, $govWarnings);
 
         $isRefMissing = empty($parsedData['transaction_ref']);
-        // فصل الحالتين: «مقطوع» فقط عندما يحكم الذكاء الاصطناعي بأن الصورة ناقصة فعلاً، و«رقم العملية غير ظاهر» للصورة السليمة بلا رقم
+        $hasFullCoreData = (($parsedData['amount'] ?? 0) > 0 && !$isRefMissing);
+        // لا يُعتبر الإشعار «مقطوعاً» أبداً إذا ظهر المبلغ ورقم العملية كاملين، وحتى عند غياب الرقم يُميَّز بين مقطوع فعلاً وبين رقم غير مقروء
         $parsedData['ref_missing'] = ($isRefMissing && ($parsedData['amount'] ?? 0) > 0);
-        $parsedData['is_cropped'] = !empty($parsedData['is_cropped']);
+        $parsedData['is_cropped'] = $hasFullCoreData ? false : (!empty($parsedData['is_cropped']) && $isRefMissing);
 
         $dupInfo = !empty($parsedData['transaction_ref']) ? checkBankReferenceDuplicateInDB($parsedData['transaction_ref']) : null;
         $parsedData['is_duplicate_in_db'] = ($dupInfo !== null);

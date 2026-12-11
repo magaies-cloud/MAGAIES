@@ -448,11 +448,14 @@ function switchToMobileEdition() {
                 </div>
                 <button type="button" onclick="openMarketBrokerQuickPostModal('offer')" title="تحكم شريط العروض العلوي: جدول العروض + إضافة عرض سعر + السرعة + القفل" style="width:18px;height:18px;min-width:18px;padding:0;border-radius:5px;background:#059669;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:none;font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;z-index:6;">🎛️</button>
             </div>
-            <div class="mkt-broker-row" id="market-broker-orders-row">
-                <div style="flex:1;overflow:hidden;position:relative;direction:rtl;">
+            <div class="mkt-broker-row" id="market-broker-orders-row" style="padding:0 !important;gap:0 !important;">
+                <div class="mkt-split-green" style="flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;position:relative;direction:rtl;background:linear-gradient(135deg,#15803d,#166534) !important;padding:2px 8px;border-left:2px solid rgba(255,255,255,0.45);">
+                    <div id="market-broker-orders-green-track"></div>
+                </div>
+                <div class="mkt-split-red" style="flex:1;min-width:0;display:flex;align-items:center;overflow:hidden;position:relative;direction:rtl;background:linear-gradient(135deg,#dc2626,#991b1b) !important;padding:2px 8px;">
                     <div id="market-broker-orders-track"></div>
                 </div>
-                <button type="button" onclick="openMarketBrokerQuickPostModal('order')" title="تحكم شريط الطلبات السفلي: جدول الطلبات + إضافة طلب شراء + السرعة + القفل" style="width:18px;height:18px;min-width:18px;padding:0;border-radius:5px;background:#d97706;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:none;font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;z-index:6;">🎛️</button>
+                <button type="button" onclick="openMarketBrokerQuickPostModal('order')" title="تحكم شريط الطلبات السفلي: جدول الطلبات + إضافة طلب شراء + السرعة + القفل" style="width:20px;height:20px;min-width:20px;margin:0 4px;padding:0;border-radius:5px;background:#7f1d1d;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1px solid rgba(255,255,255,0.45);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;z-index:6;">🎛️</button>
             </div>
         </div>
 
@@ -584,20 +587,25 @@ function switchToMobileEdition() {
                 html body #market-broker-ticker-wrap#market-broker-ticker-wrap.is-broker-hidden, html.light-theme body #market-broker-ticker-wrap#market-broker-ticker-wrap.is-broker-hidden { display: none !important; }
                 #market-broker-ticker-wrap > .mkt-broker-row { display: flex; align-items: center !important; gap: 6px !important; overflow: hidden; width: 100% !important; min-height: 0 !important; height: auto !important; max-height: none !important; padding: 1px 8px !important; margin: 0 !important; border-radius: 0 !important; border: none !important; line-height: 1.1 !important; box-sizing: border-box !important; }
                 #market-broker-ticker-wrap > .mkt-broker-row.is-row-hidden { display: none !important; }
-                #market-broker-offers-row, html.light-theme #market-broker-offers-row, html.light-theme[data-light-tone] #market-broker-offers-row { background: #0c1d47 !important; border: none !important; box-shadow: none !important; }
-                #market-broker-orders-row, html.light-theme #market-broker-orders-row, html.light-theme[data-light-tone] #market-broker-orders-row { background: #0a2536 !important; border: none !important; box-shadow: none !important; }
-                #market-broker-ticker-track > div > span[onclick], #market-broker-orders-track > div > span[onclick] { padding: 0 10px !important; border: none !important; line-height: 1.15 !important; }
+                #market-broker-offers-row, html.light-theme #market-broker-offers-row, html.light-theme[data-light-tone] #market-broker-offers-row { background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #1e40af 100%) !important; border: none !important; box-shadow: none !important; }
+                #market-broker-orders-row, html.light-theme #market-broker-orders-row, html.light-theme[data-light-tone] #market-broker-orders-row { background: #991b1b !important; border: none !important; box-shadow: none !important; padding: 0 !important; gap: 0 !important; }
+                #market-broker-orders-row .mkt-split-green, html.light-theme #market-broker-orders-row .mkt-split-green { background: linear-gradient(135deg, #15803d 0%, #166534 100%) !important; }
+                #market-broker-orders-row .mkt-split-red, html.light-theme #market-broker-orders-row .mkt-split-red { background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%) !important; }
+                #market-broker-orders-green-track { display: inline-flex !important; align-items: center !important; width: max-content !important; white-space: nowrap !important; animation: mktBrokerMarquee var(--brk-dur, 160s) linear infinite !important; will-change: transform; }
+                #market-broker-orders-row .mkt-split-green:hover #market-broker-orders-green-track { animation-play-state: paused !important; }
+                #market-broker-ticker-track > div > span[onclick], #market-broker-orders-track > div > span[onclick], #market-broker-orders-green-track > div > span[onclick] { padding: 0 10px !important; border: none !important; line-height: 1.15 !important; }
                 html.light-theme body #market-broker-ticker-wrap#market-broker-ticker-wrap { border: 2.5px solid var(--lt-border, #5c2808) !important; box-shadow: 0 4px 12px rgba(15,23,42,0.22) !important; }
                 #market-broker-ticker-wrap .brk-pill-hdr-off, html.light-theme #market-broker-ticker-wrap .brk-pill-hdr-off { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; font-weight: 900 !important; }
-                #market-broker-ticker-wrap .brk-off-txt-0, html.light-theme #market-broker-ticker-wrap .brk-off-txt-0 { color: #fdba74 !important; -webkit-text-fill-color: #fdba74 !important; }
-                #market-broker-ticker-wrap .brk-off-txt-1, html.light-theme #market-broker-ticker-wrap .brk-off-txt-1 { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
-                #market-broker-ticker-wrap .brk-off-txt-2, html.light-theme #market-broker-ticker-wrap .brk-off-txt-2 { color: #fb923c !important; -webkit-text-fill-color: #fb923c !important; }
+                #market-broker-ticker-wrap .brk-off-txt-0, html.light-theme #market-broker-ticker-wrap .brk-off-txt-0 { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
+                #market-broker-ticker-wrap .brk-off-txt-1, html.light-theme #market-broker-ticker-wrap .brk-off-txt-1 { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+                #market-broker-ticker-wrap .brk-off-txt-2, html.light-theme #market-broker-ticker-wrap .brk-off-txt-2 { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
                 #market-broker-ticker-wrap .brk-off-time, html.light-theme #market-broker-ticker-wrap .brk-off-time { color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; }
-                #market-broker-ticker-wrap .brk-pill-hdr-ord, html.light-theme #market-broker-ticker-wrap .brk-pill-hdr-ord { color: #bbf7d0 !important; -webkit-text-fill-color: #bbf7d0 !important; font-weight: 900 !important; }
-                #market-broker-ticker-wrap .brk-ord-txt-0, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-0 { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
-                #market-broker-ticker-wrap .brk-ord-txt-1, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-1 { color: #dcfce7 !important; -webkit-text-fill-color: #dcfce7 !important; }
-                #market-broker-ticker-wrap .brk-ord-txt-2, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-2 { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
-                #market-broker-ticker-wrap .brk-ord-time, html.light-theme #market-broker-ticker-wrap .brk-ord-time { color: #bbf7d0 !important; -webkit-text-fill-color: #bbf7d0 !important; font-weight: 900 !important; }
+                #market-broker-ticker-wrap .brk-pill-hdr-ord, html.light-theme #market-broker-ticker-wrap .brk-pill-hdr-ord { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; }
+                #market-broker-ticker-wrap .brk-ord-txt-0, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-0,
+                #market-broker-ticker-wrap .brk-ord-txt-1, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-1,
+                #market-broker-ticker-wrap .brk-ord-txt-2, html.light-theme #market-broker-ticker-wrap .brk-ord-txt-2,
+                #market-broker-orders-row *, html.light-theme #market-broker-orders-row * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+                #market-broker-ticker-wrap .brk-ord-time, html.light-theme #market-broker-ticker-wrap .brk-ord-time { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-weight: 900 !important; }
                 html:not(.light-theme) #dash-today-harvest-strip .exec-jewel-btn { background: var(--jewel-bg, linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96))) !important; }
                 html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip { background: linear-gradient(150deg, var(--lt-card-1, #fffdf8) 0%, var(--lt-card-2, #f1e4ce) 100%) !important; border: 2.5px solid var(--lt-border, #4a2106) !important; box-shadow: 0 8px 22px rgba(15,23,42,0.18), inset 0 1px 0 #ffffff !important; }
                 html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-btn { border: 2.5px solid var(--lt-border, #4a2106) !important; border-right: 6px solid var(--jewel-accent, #0284c7) !important; background: #ffffff !important; box-shadow: 0 4px 12px rgba(15,23,42,0.16) !important; }
