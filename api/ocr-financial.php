@@ -1677,8 +1677,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini wasn't configured or failed
-if ($response === false || $httpCode >= 400) {
+// 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini isn't configured or failed with a non-quota error (avoid 24s Tesseract stall on 429/503 bursts)
+if (($response === false || $httpCode >= 400) && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([

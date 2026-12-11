@@ -407,49 +407,61 @@
             if (!files || !files.length) return;
             this._bridgeQueue = (this._bridgeQueue || []).concat(files);
             if (this._bridgeAuditTimer) { clearTimeout(this._bridgeAuditTimer); this._bridgeAuditTimer = null; }
+            if (this._bridgeStreamActive) {
+                this.totalFilesCount = (this.batchItems ? this.batchItems.length : 0) + this._bridgeQueue.length;
+                this.showStreamingIndicator(true, this.batchItems ? this.batchItems.length : 0, this.totalFilesCount);
+                return;
+            }
             if (this._bridgeCoalesceTimer) clearTimeout(this._bridgeCoalesceTimer);
             const isOpen = (document.getElementById('financial-ocr-review-modal')?.style.display === 'flex');
             this._bridgeCoalesceTimer = setTimeout(() => {
                 this._bridgeCoalesceTimer = null;
-                const batch = (this._bridgeQueue || []).splice(0);
-                if (batch.length) this._drainBridgeBatch(batch);
-            }, isOpen ? 80 : 180);
+                if (!this._bridgeStreamActive && this._bridgeQueue && this._bridgeQueue.length) this._drainBridgeBatch();
+            }, isOpen ? 180 : 250);
         },
 
-        async _drainBridgeBatch(files) {
+        async _drainBridgeBatch() {
+            if (this._bridgeStreamActive) return;
             this._bridgeStreamActive = true;
             try {
-                const isOpen = (document.getElementById('financial-ocr-review-modal')?.style.display === 'flex');
-                if (!isOpen || !this.batchItems || !this.batchItems.length) {
-                    await this.handleFileSelected({ files, _fromBridge: true });
-                } else {
-                    this.totalFilesCount = (this.batchItems.length || 0) + files.length + ((this._bridgeQueue && this._bridgeQueue.length) || 0);
+                while (this._bridgeQueue && this._bridgeQueue.length) {
+                    const isOpen = (document.getElementById('financial-ocr-review-modal')?.style.display === 'flex');
+                    if (!isOpen || !this.batchItems || !this.batchItems.length) {
+                        const firstOne = this._bridgeQueue.splice(0, 1);
+                        await this.handleFileSelected({ files: firstOne, _fromBridge: true });
+                        continue;
+                    }
                     this.isStreamingInBackground = true;
-                    this.showStreamingIndicator(true, this.batchItems.length, this.totalFilesCount);
-                    const q = files.slice();
-                    const workers = Array.from({ length: Math.min(3, q.length) }, async () => {
-                        while (q.length) {
-                            const f = q.shift();
+                    const updateTot = () => {
+                        this.totalFilesCount = Math.max(this.totalFilesCount || 0, (this.batchItems.length || 0) + (this._bridgeQueue ? this._bridgeQueue.length : 0));
+                        this.showStreamingIndicator(true, this.batchItems.length, this.totalFilesCount);
+                    };
+                    updateTot();
+                    const WORKER_COUNT = 2;
+                    const workers = Array.from({ length: WORKER_COUNT }, async (_, wi) => {
+                        if (wi > 0) await new Promise(r => setTimeout(r, wi * 300));
+                        while (this._bridgeQueue && this._bridgeQueue.length) {
+                            const f = this._bridgeQueue.shift();
                             if (!f) break;
                             try {
                                 const item = f.base64 ? f : await this.compressImage(f);
                                 const extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
                                 this.batchItems.push({ id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), fileName: item.fileName, base64: item.base64, data: extracted, originalData: JSON.parse(JSON.stringify(extracted)), applied: false });
-                                this.updateStreamingProgress(this.batchItems.length, Math.max(this.totalFilesCount, this.batchItems.length));
+                                updateTot();
                                 this.renderBatchTabs();
                             } catch (_) {}
+                            await new Promise(r => setTimeout(r, 220));
                         }
                     });
                     await Promise.all(workers);
-                    if (!this._bridgeQueue || !this._bridgeQueue.length) {
-                        this.isStreamingInBackground = false;
-                        this.showStreamingIndicator(false, this.batchItems.length, this.batchItems.length);
-                        this.renderBatchTabs();
-                        this.updateReferenceValidationUI(this.batchItems[this.currentBatchIndex]?.data || {});
-                    }
                 }
+                this.isStreamingInBackground = false;
+                this.showStreamingIndicator(false, this.batchItems.length, this.batchItems.length);
+                this.renderBatchTabs();
+                this.updateReferenceValidationUI(this.batchItems[this.currentBatchIndex]?.data || {});
             } finally {
                 this._bridgeStreamActive = false;
+                this.triggerGoldenAutoRefresh();
                 this.scheduleSettledBatchAudit();
             }
         },
@@ -1405,9 +1417,9 @@
 
                 // 1. Fail fast if API key is missing/invalid (avoid 3x blind retries on 30 images)
                 const isAuthIssue = !!(result.is_auth_error || response.status === 401 || response.status === 403);
-                const isQuotaIssue = !isAuthIssue && !!(result.is_quota_exceeded || response.status === 429 || (result.error && (result.error.includes('quota') || result.error.includes('exhausted'))));
-                if (!result.success && !isAuthIssue && retryCount < 2) {
-                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 2000) : 900;
+                const isQuotaIssue = !isAuthIssue && !!(result.is_quota_exceeded || response.status === 429 || response.status === 503 || (result.error && (result.error.includes('quota') || result.error.includes('exhausted') || result.error.includes('high demand'))));
+                if (!result.success && !isAuthIssue && retryCount < 3) {
+                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 2500) : 1000;
                     console.warn(`[OCR API Issue] Retrying in ${delayMs}ms (attempt ${retryCount + 1}/2)...`, result.error);
                     if (isQuotaIssue && retryCount === 0) {
                         this.showToast(`⏳ ضغط على واجهة الذكاء الاصطناعي... جاري إعادة المحاولة تلقائياً...`, 'warning');
@@ -3242,7 +3254,8 @@
                 const isGolden = !isDuplicate && !isSuspicious && (isNF || isAmtZero || Boolean(d.scan_error));
 
                 const attempts = item.autoRefreshAttempts || 0;
-                if (isGolden && attempts < 2 && !item.isAutoRefreshing && !item.isConfirmedGolden) {
+                const maxAttempts = (d.is_api_error || d.is_quota_exceeded || d.scan_error) ? 3 : 2;
+                if (isGolden && attempts < maxAttempts && !item.isAutoRefreshing && !item.isConfirmedGolden) {
                     candidates.push(idx);
                 }
             });
