@@ -4386,7 +4386,8 @@
                             `;
                         }
                     } else if (isCroppedOrMissingRef) {
-                        // Square Cropped / Missing Ref Status Button (مربع التنبيه الفيروزي/السماوي للمستند السليم المقطوع في التصوير أو ناقص رقم العملية)
+                        // فصل الحالتين: ✂️ صورة مقطوعة فعلاً (حكم الذكاء الاصطناعي) / 🔢 صورة سليمة لكن رقم العملية غير ظاهر
+                        const isTrulyCropped = Boolean(item.data.is_cropped);
                         statusSquareBtnHtml = `
                             <button type="button" 
                                     onclick="event.stopPropagation(); FinancialOCR.showCroppedAlert(${idx})" 
@@ -4396,8 +4397,8 @@
                                            color:#ffffff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; 
                                            font-size:0.85rem; padding:0; line-height:1; margin-top:2px; 
                                            box-shadow:0 0 8px rgba(6,182,212,0.85); animation:ocrWarningPulse 1.3s infinite alternate;" 
-                                    title="✂️ إشعار سليم ومار (مقطوع في التصوير أو ناقص رقم العملية) - انقر للتفاصيل">
-                                ✂️
+                                    title="${isTrulyCropped ? '✂️ الصورة مقطوعة في التصوير — انقر للتفاصيل' : '🔢 الصورة سليمة لكن رقم العملية غير ظاهر — أدخله يدوياً أو انقر للتفاصيل'}">
+                                ${isTrulyCropped ? '✂️' : '🔢'}
                             </button>
                         `;
                     } else {

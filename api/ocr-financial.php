@@ -613,7 +613,10 @@ if ($fraudCheck) {
 $systemPrompt .= "\n\nقواعد دقة المبلغ والصور الباهتة القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100% حتى في الصور الباهتة أو المائلة أو ضعيفة الإضاءة؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000، ولا تُرجع صفراً ما دام المبلغ قابلاً للقراءة بأي درجة. احذف فقط القروش (.00) بعد النقطة العشرية." . $customGuidelineText;
 
 if (!empty($inputData['retry_amount'])) {
-    $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%.";
+    $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%."
+        . " ابحث عن رقم العملية تحت أي من هذه التسميات: رقم العملية، رقم المرجع، رقم الإشعار، رقم المعاملة، رقم التحويل، Trx ID، Transaction ID، Transaction No، Reference، Ref No، RRN، Operation ID."
+        . " قد يكون بخط صغير أو باهت في أعلى أو أسفل الإشعار، أو مقسوماً على سطرين، أو بجانب رمز نسخ؛ اجمع أرقامه كاملة بالترتيب دون حذف أي رقم."
+        . " لا تضع is_cropped=true إلا إذا كان جزء من الإشعار نفسه مقصوصاً فعلاً من حافة الصورة، وليس لمجرد صعوبة قراءة رقم العملية.";
 }
 
 if (!empty($inputData['is_refresh'])) {
@@ -1741,6 +1744,41 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
             $parsedData['transaction_ref'] = $normAiRef;
         }
 
+        // تصعيد تلقائي داخل نفس الطلب: إذا خرجت القراءة الأولى ضعيفة (مبلغ صفر / رقم عملية مفقود / حكم «مقطوع» / نموذج خفيف)
+        // نعيد القراءة فوراً بأقوى نموذج مع تفكير أعمق — بدل أن يضطر المحاسب للضغط على ريفريش عدة مرات
+        $isWeakRead = ($amount <= 0 || empty($parsedData['transaction_ref']) || !empty($parsedData['is_cropped']) || strpos((string)$usedModel, '-lite') !== false);
+        if ($isWeakRead && empty($needMaxReasoning) && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
+            $escPayload = $payload;
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية ثانية: القراءة الأولى لم تكتمل. اقرأ المبلغ ورقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) كاملين بدقة 100% حتى لو كان الخط صغيراً أو باهتاً أو مقسوماً على سطرين. لا تضع is_cropped=true إلا إذا كان الإشعار نفسه مقصوصاً من حافة الصورة فعلاً.";
+            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
+            foreach (['gemini-3.6-flash', 'gemini-3.5-flash'] as $escModel) {
+                $chE = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$escModel}:generateContent?key=" . trim((string)$apiKey));
+                curl_setopt_array($chE, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                    CURLOPT_POSTFIELDS => json_encode($escPayload), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 28, CURLOPT_CONNECTTIMEOUT => 6]);
+                $escResp = curl_exec($chE); $escCode = (int)curl_getinfo($chE, CURLINFO_HTTP_CODE); curl_close($chE);
+                if ($escResp === false || $escCode < 200 || $escCode >= 300) continue;
+                $escTxt = trim((string)(json_decode($escResp, true)['candidates'][0]['content']['parts'][0]['text'] ?? ''));
+                $escTxt = preg_replace(['/^```(?:json)?\s*/', '/\s*```$/'], '', $escTxt);
+                $esc = json_decode($escTxt, true);
+                if (!is_array($esc)) continue;
+                $escAmt = cleanFinancialAmount($esc['amount'] ?? null, $escTxt);
+                $escRef = normalizeBankRefDigits(trim((string)($esc['transaction_ref'] ?? '')));
+                if ($escRef !== '' && (($sAccD !== '' && $escRef === $sAccD) || ($rAccD !== '' && $escRef === $rAccD) || ($escAmt > 0 && $escRef === (string)round($escAmt)))) $escRef = '';
+                if ($escAmt > 0 && ($amount <= 0 || $escRef !== '' || empty($parsedData['transaction_ref']))) {
+                    if ($amount > 0 && abs($escAmt - $amount) >= 0.5) $parsedData['amount_mismatch'] = true; // القراءتان اختلفتا في المبلغ ← مراجعة
+                    $amount = $escAmt; $parsedData['amount'] = $escAmt;
+                    if ($escRef !== '') $parsedData['transaction_ref'] = $escRef;
+                    $parsedData['is_cropped'] = !empty($esc['is_cropped']);
+                    foreach (['amount_in_words', 'date', 'sender_name', 'receiver_name', 'bank_name', 'app_name'] as $fk) {
+                        if (!empty($esc[$fk]) && empty($parsedData[$fk])) $parsedData[$fk] = $esc[$fk];
+                    }
+                    $parsedData['escalated_read'] = true;
+                    $usedModel = $escModel . ' (تصعيد)';
+                }
+                break;
+            }
+        }
+
         // Cross-check with local spatial OCR if AI missed transaction_ref or amount
         if ((empty($parsedData['transaction_ref']) || $parsedData['amount'] <= 0) && $localOcrData !== null) {
             if (empty($parsedData['transaction_ref']) && !empty($localOcrData['transaction_ref'])) {
@@ -1805,6 +1843,17 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
             }
         }
 
+        // طبقة مطابقة المبلغ بالأرقام مع المبلغ بالحروف (التفقيط): تصحيح أخطاء الأصفار 500↔5000 ورفع تحذير عند أي اختلاف آخر
+        $amountWordsWarnings = [];
+        if (empty($parsedData['is_non_financial'])) {
+            require_once __DIR__ . '/ocr_amount_words.php';
+            $amountWordsWarnings = ocrCrossCheckAmountWithWords($parsedData);
+            if (($parsedData['amount'] ?? 0) > 0.0 && !empty($parsedData['amount_source'])) {
+                $parsedData['is_unclear_amount'] = false;
+                $parsedData['is_unclear'] = false;
+            }
+        }
+
         if ($parsedData['amount'] <= 0.0) {
             $parsedData['is_unclear_amount'] = true;
             $parsedData['is_unclear'] = true;
@@ -1848,10 +1897,12 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
             $govWarnings[] = 'رقم عملية بنكك أقصر من المعتاد (' . strlen($refDigitsOnly) . ' أرقام)';
         }
         $parsedData['governance_layers'] = 18;
-        $parsedData['governance_warnings'] = $govWarnings;
+        $parsedData['governance_warnings'] = array_merge($amountWordsWarnings, $govWarnings);
 
         $isRefMissing = empty($parsedData['transaction_ref']);
-        $parsedData['is_cropped'] = !empty($parsedData['is_cropped']) || ($isRefMissing && ($parsedData['amount'] ?? 0) > 0);
+        // فصل الحالتين: «مقطوع» فقط عندما يحكم الذكاء الاصطناعي بأن الصورة ناقصة فعلاً، و«رقم العملية غير ظاهر» للصورة السليمة بلا رقم
+        $parsedData['ref_missing'] = ($isRefMissing && ($parsedData['amount'] ?? 0) > 0);
+        $parsedData['is_cropped'] = !empty($parsedData['is_cropped']);
 
         $dupInfo = !empty($parsedData['transaction_ref']) ? checkBankReferenceDuplicateInDB($parsedData['transaction_ref']) : null;
         $parsedData['is_duplicate_in_db'] = ($dupInfo !== null);

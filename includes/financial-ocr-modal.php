@@ -465,7 +465,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                             </div>
                             <div style="display:flex; align-items:center; gap:3px; color:#67e8f9;" title="المستند سليم ومار ولكن مقطوع في التصوير أو ناقص رقم العملية">
                                 <span style="width:8px; height:8px; border-radius:50%; background:#06b6d4; box-shadow:0 0 6px #06b6d4; display:inline-block;"></span>
-                                <span>🔷 أزرق: مقطوع / ناقص رقم</span>
+                                <span>🔷 أزرق: ✂️ مقطوع / 🔢 رقم غير ظاهر</span>
                             </div>
                             <div style="display:flex; align-items:center; gap:3px; color:#f87171;" title="رقم المعاملة مسجل مسبقاً في النظام أو متكرر بالدفعة">
                                 <span style="width:8px; height:8px; border-radius:50%; background:#ef4444; box-shadow:0 0 6px #ef4444; display:inline-block;"></span>

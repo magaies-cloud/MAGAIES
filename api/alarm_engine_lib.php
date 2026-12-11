@@ -388,13 +388,18 @@ function runAlertEngine($pdo) {
                 }
                 if (isset($settings['inv_ai_anomaly_fast_surge']) && $q30 > 0) {
                     $isSurge = ($qPrev > 0 && (($q30 / $qPrev) * 100) >= $surgeWarnPct);
-                    $daysCover = ($it['stock'] > 0) ? ($it['stock'] / ($q30 / 30.0)) : 999;
+                    $dailyRate = $q30 / 30.0;
+                    // إصلاح: الصنف النافد (رصيد صفر أو سالب) مع وجود طلب هو الأكثر إلحاحاً وليس 999 يوماً
+                    $daysCover = ($it['stock'] > 0) ? ($it['stock'] / $dailyRate) : 0;
                     if (($isSurge || $daysCover <= 7) && $surgeCount < 6) {
                         $surgeCount++;
                         $surgeDetail = $isSurge
                             ? ("تسارع سحب بنسبة " . round(($q30 / $qPrev) * 100) . "% آخر 30 يوماً")
-                            : ("الرصيد يكفي " . max(1, (int)round($daysCover)) . " أيام فقط بمعدل السحب الحالي");
-                        $insLog->execute([$GLOBAL_TENANT_ID, 'inv_ai_anomaly_fast_surge', ($daysCover <= 5 ? 'RED' : 'YELLOW'), "🚀 تنبؤ AI بسحب متسارع! الصنف [{$it['name']}] — {$surgeDetail} (سحب 30 يوم: {$q30} | المتاح: {$it['stock']}).", 'smart_inventory_report.php']);
+                            : ($it['stock'] > 0 ? ("الرصيد يكفي " . max(1, (int)round($daysCover)) . " أيام فقط بمعدل السحب الحالي") : "الصنف نافد مع وجود طلب مستمر");
+                        // اقتراح كمية إعادة الطلب: تغطية 30 يوماً + 7 أيام مخزون أمان بمعدل السحب الفعلي
+                        $reorderQty = (int)max(0, ceil($dailyRate * 37 - max(0, (float)$it['stock'])));
+                        $reorderTxt = $reorderQty > 0 ? " | 📦 الكمية المقترحة للطلب: {$reorderQty} (تغطية 30 يوماً + 7 أيام أمان)" : '';
+                        $insLog->execute([$GLOBAL_TENANT_ID, 'inv_ai_anomaly_fast_surge', ($daysCover <= 5 ? 'RED' : 'YELLOW'), "🚀 تنبؤ AI بسحب متسارع! الصنف [{$it['name']}] — {$surgeDetail} (سحب 30 يوم: {$q30} | المتاح: {$it['stock']}){$reorderTxt}.", 'smart_inventory_report.php']);
                     }
                 }
             }

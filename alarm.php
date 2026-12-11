@@ -2611,7 +2611,7 @@ foreach ($rules as $r) {
                             const bad = d.failed_24h > 0;
                             box.style.borderColor = bad ? 'rgba(239,68,68,0.7)' : 'rgba(16,185,129,0.55)';
                             let html = `📡 <span>مراقبة تسليم التنبيهات (24 ساعة):</span> <span style="color:#34d399;">✅ وصلت ${d.sent_24h}</span> <span style="color:${bad?'#f87171':'#94a3b8'};">❌ فشلت ${d.failed_24h}</span>`;
-                            if (bad) html += '<div style="flex-basis:100%; color:#fca5a5; font-weight:700;">' + d.last_failures.map(f => `• ${esc((f.ts||'').slice(11,16))} رقم (${esc(f.slot)}) ${esc(f.phone)} — ${esc(f.error || 'فشل')} (إعادة محاولة تلقائية كل 5 دقائق)`).join('<br>') + '</div>';
+                            if (bad) html += '<div style="flex-basis:100%; color:#fca5a5; font-weight:700;">' + d.last_failures.map(f => `• ${esc((f.ts||'').slice(11,16))} رقم (${esc(f.slot)}) ${esc(f.phone)} — ${esc(f.error || 'فشل')} (إعادة محاولة تلقائية كل 15 دقيقة)`).join('<br>') + '</div>';
                             box.innerHTML = html;
                         } catch (_) { box.innerHTML = '📡 مراقبة التسليم: تعذر التحميل'; }
                     }

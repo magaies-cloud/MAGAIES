@@ -1840,10 +1840,13 @@ class WhatsAppClient {
                     const data = await res.json();
                     if (data && data.success) {
                         const balPart = data.new_balance_label ? `\n📊 *الرصيد الحالي:* ${data.new_balance_label}` : '';
-                        await sock.sendMessage(remoteJid, {
-                            text: `✅ تم اعتماد الباسورد (${pinCode}) وتوجيه عدد (*${data.updated_count || recentBatch.receiptIds.length}*) إشعار بنكي إلى حساب: *${data.customer_name}* (${data.bank_name || 'بنك الخرطوم'}) بنجاح!${balPart} ✨`
-                        }, { quoted: msg });
-                        log(this.userId, `🔀 Rerouted ${recentBatch.receiptIds.length} receipt(s) to ${data.customer_name} via follow-up PIN ${pinCode}`);
+                        const cnt = data.updated_count || recentBatch.receiptIds.length;
+                        const isReviewHold = data.approval_mode === 'review_first';
+                        const replyTxt = isReviewHold
+                            ? `⏳ تم اعتماد الباسورد (${pinCode}) وتوجيه عدد (*${cnt}*) إشعار بنكي لحساب: *${data.customer_name}*، وهو الآن *قيد المراجعة* لدى الإدارة المالية ليتم اعتماده وترحيله للحساب.`
+                            : `✅ تم اعتماد الباسورد (${pinCode}) وتوجيه عدد (*${cnt}*) إشعار بنكي إلى حساب: *${data.customer_name}* (${data.bank_name || 'بنك الخرطوم'}) بنجاح!${balPart} ✨`;
+                        await sock.sendMessage(remoteJid, { text: replyTxt }, { quoted: msg });
+                        log(this.userId, `🔀 Rerouted ${recentBatch.receiptIds.length} receipt(s) to ${data.customer_name} via follow-up PIN ${pinCode} (mode=${data.approval_mode || 'auto_post'})`);
                         return;
                     }
                     if (data && data.success === false) {
@@ -3793,7 +3796,7 @@ setInterval(() => {
     } catch (_) {}
 }, 45000);
 
-// 24/7 Alert Engine Scheduler: every 5 minutes evaluate all tenants' alert rules and send WhatsApp to checked slots (1-28)
+// 24/7 Alert Engine Scheduler: every 15 minutes evaluate all tenants' alert rules and send WhatsApp to checked slots (1-28)
 // Runs on the 24/7 cloud server only (Windows laptop skips to avoid duplicate sends with the cloud hub)
 if (process.platform !== 'win32') {
     const runAlertsEngineCron = async () => {
@@ -3807,7 +3810,7 @@ if (process.platform !== 'win32') {
         } catch (e) { console.warn('[ALERTS-CRON] error:', e.message); }
     };
     setTimeout(runAlertsEngineCron, 60000);
-    setInterval(runAlertsEngineCron, 5 * 60 * 1000);
+    setInterval(runAlertsEngineCron, 15 * 60 * 1000);
 }
 
 // ── POST /wa/send (and aliases /wa/send-message, /send) ────────
