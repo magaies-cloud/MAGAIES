@@ -694,7 +694,25 @@ switch ($action) {
                 $activeSessFile = $bridgeDirSess . 'active_tenant_session_' . intval($activeTenantId) . '.json';
                 $sessEntry = null;
                 $isDirectSenderBind = false;
-                if (!empty($custPhone)) {
+                if (!empty($caption) && preg_match('/(?:#SESSION_|جلسة_)([a-zA-Z0-9_-]+)/ui', $caption, $mCapSess)) {
+                    $chCap = $mCapSess[1];
+                    $sDigitsCap = !empty($custPhone) ? substr(preg_replace('/\D+/', '', $custPhone), -9) : '';
+                    if ($sDigitsCap !== '') {
+                        $mapFileCap = $bridgeDirSess . 'wa_sender_map_' . intval($activeTenantId) . '.json';
+                        $sMapCap = is_file($mapFileCap) ? (json_decode(@file_get_contents($mapFileCap), true) ?: []) : [];
+                        $sMapCap[$sDigitsCap] = ['channel' => $chCap, 'ts' => time(), 'customer_name' => ''];
+                        @file_put_contents($mapFileCap, json_encode($sMapCap, JSON_UNESCAPED_UNICODE));
+                    }
+                    $bFileCap = $bridgeDirSess . 'bridge_' . $chCap . '.json';
+                    $bStCap = is_file($bFileCap) ? (json_decode(@file_get_contents($bFileCap), true) ?: []) : ['channel' => $chCap, 'scans' => [], 'receipts' => []];
+                    $bStCap['mobileConnectedAt'] = round(microtime(true) * 1000);
+                    $bStCap['waBoundPhone'] = $sDigitsCap;
+                    $bStCap['waBoundAt'] = time();
+                    @file_put_contents($bFileCap, json_encode($bStCap, JSON_UNESCAPED_UNICODE));
+                    $sessEntry = ['channel' => $chCap, 'ts' => time()];
+                    $isDirectSenderBind = true;
+                }
+                if (!$sessEntry && !empty($custPhone)) {
                     $mapFile = $bridgeDirSess . 'wa_sender_map_' . intval($activeTenantId) . '.json';
                     $sDigits = substr(preg_replace('/\D+/', '', $custPhone), -9);
                     if ($sDigits !== '' && is_file($mapFile)) {

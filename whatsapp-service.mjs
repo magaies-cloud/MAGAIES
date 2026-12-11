@@ -204,15 +204,50 @@ class WhatsAppClient {
 
     get isTenantSession() {
         const uid = String(this.userId || '').trim();
-        if (!/^wa_tenant_\d+$/i.test(uid)) return false;
-        // Strict isolation: if this phone number is registered as the SaaS OTP number (default-saas-admin), never run company bots on it
-        if (this.phoneNumber && typeof manager !== 'undefined' && manager && manager.clients) {
-            const saasClient = manager.clients.get('default-saas-admin');
-            if (saasClient && saasClient !== this && saasClient.phoneNumber && saasClient.phoneNumber === this.phoneNumber) {
-                return false;
+        return /^wa_tenant_\d+$/i.test(uid);
+    }
+
+    _isYieldedToSharedPhonePeer(rawText, senderPhone) {
+        try {
+            const bridgeDir = path.join(__dirname, 'uploads', 'qr_bridge');
+            const mSess = String(rawText || '').match(/(?:#SESSION_|جلسة_)([a-zA-Z0-9_-]+)/i);
+            if (mSess && mSess[1]) {
+                const sf = path.join(bridgeDir, `session_${mSess[1]}.json`);
+                if (fs.existsSync(sf)) {
+                    const sd = JSON.parse(fs.readFileSync(sf, 'utf8') || '{}');
+                    if (sd && sd.tenant_id) return String(sd.tenant_id) !== String(this.tenantId);
+                }
             }
-        }
-        return true;
+            if (!this.phoneNumber || typeof manager === 'undefined' || !manager?.clients) return false;
+            const peers = [];
+            for (const c of manager.clients.values()) {
+                if (c !== this && c.isTenantSession && c.tenantId && c.isConnected && c.phoneNumber === this.phoneNumber) peers.push(c);
+            }
+            if (!peers.length) return false;
+            const nowSec = Math.floor(Date.now() / 1000);
+            const s9 = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
+            const readMapTs = (tid) => {
+                if (!s9) return 0;
+                const mf = path.join(bridgeDir, `wa_sender_map_${tid}.json`);
+                if (!fs.existsSync(mf)) return 0;
+                const md = JSON.parse(fs.readFileSync(mf, 'utf8') || '{}');
+                const ts = Number(md?.[s9]?.ts || 0);
+                return (ts && (nowSec - ts) <= 43200) ? ts : 0;
+            };
+            const myMapTs = readMapTs(this.tenantId);
+            if (peers.some(p => readMapTs(p.tenantId) > myMapTs)) return true;
+            if (myMapTs > 0) return false;
+            const readActTs = (tid) => {
+                const af = path.join(bridgeDir, `active_tenant_session_${tid}.json`);
+                if (!fs.existsSync(af)) return 0;
+                const ad = JSON.parse(fs.readFileSync(af, 'utf8') || '{}');
+                const ts = Number(ad?.updated_at || 0);
+                return (ts && (nowSec - ts) <= 3600) ? ts : 0;
+            };
+            const myActTs = readActTs(this.tenantId);
+            if (peers.some(p => readActTs(p.tenantId) > myActTs)) return true;
+        } catch (_) {}
+        return false;
     }
 
     get tenantId() {
@@ -789,6 +824,10 @@ class WhatsAppClient {
 
                             // SaaS Admin WhatsApp (default-saas-admin) is strictly for outbound OTPs & SaaS broadcasts — never run company receipt/statement bots on it
                             if (!this.isTenantSession || !this.tenantId) {
+                                continue;
+                            }
+                            const _peerCheckTxt = unwrapped?.conversation || unwrapped?.extendedTextMessage?.text || unwrapped?.imageMessage?.caption || unwrapped?.documentMessage?.caption || '';
+                            if (!isGroupOrBroadcast && this._isYieldedToSharedPhonePeer(_peerCheckTxt, this._resolveSenderPhone(msg, sock))) {
                                 continue;
                             }
                             const isImg = unwrapped && (
