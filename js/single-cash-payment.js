@@ -839,7 +839,7 @@ function setNextVoucherNumber() {
         if (offMax > max && offMax < 1000000) max = offMax;
     }
 
-    const nextNo = String(max + 1);
+    const nextNo = `E-${max + 1}`;
     const vNumEl = document.getElementById('voucher-number');
     if (vNumEl) {
         vNumEl.innerText = nextNo;

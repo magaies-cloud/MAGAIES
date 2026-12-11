@@ -526,7 +526,7 @@ if (isset($_GET['api']) && $_GET['api'] === 'flash_delta_sync') {
                     if ($sqN > $syncMaxSeq && $sqN < 999999) $syncMaxSeq = $sqN;
                 }
             } catch (Exception $eRecSeq) {}
-            $syncNextVoucherNo = (string)($syncMaxSeq + 1);
+            $syncNextVoucherNo = 'E-' . ($syncMaxSeq + 1);
 
             echo json_encode([
                 'success' => true,
@@ -602,7 +602,7 @@ try {
         }
     }
 } catch (Exception $e) {}
-$voucher_no = (string)($maxSeq + 1);
+$voucher_no = 'E-' . ($maxSeq + 1);
 ?>
 
 <!DOCTYPE html>

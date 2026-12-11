@@ -3161,7 +3161,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 }
             } catch (Throwable $seqErr) {}
         }
-        $vNo = (string)($maxSeqNo + 1);
+        $vNo = 'E-' . ($maxSeqNo + 1);
     }
 
     $today = '';
