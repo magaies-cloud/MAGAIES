@@ -317,31 +317,37 @@ try {
                 </div>
                 
                 <!-- 🏛️ منطقة اسم المنشأة والشعار والتوقيع / الختم المعتمد للسندات والإشعارات -->
-                <div class="wa-voucher-branding-bar" style="margin-top: 5px; margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(250, 204, 21, 0.35); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 240px;">
-                        <span style="color: #fde047; font-weight: 900; font-size: 0.85rem; white-space: nowrap;">🏢 اسم المنشأة (تحت سند رصيد):</span>
-                        <input type="text" class="wa-policy-company-name" placeholder="مثال: منظومة السودان بلد الأحرار" onchange="syncAdminWaPolicyFromUI(this)" style="flex: 1; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(250, 204, 21, 0.45); background: rgba(0, 0, 0, 0.4); color: #ffffff; font-weight: 800; font-size: 0.9rem;">
+                <div class="wa-voucher-branding-bar" style="margin-top: 5px; margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(250, 204, 21, 0.35); display: flex; flex-direction: column; gap: 10px;">
+                    <!-- السطر الأول: اسم المنشأة (مساحة كبيرة) + رفع شعار المنشأة -->
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 320px; min-width: 240px;">
+                            <span style="color: #fde047; font-weight: 900; font-size: 0.88rem; white-space: nowrap;">🏢 اسم المنشأة:</span>
+                            <input type="text" class="wa-policy-company-name" placeholder="أدخل اسم المنشأة..." onchange="syncAdminWaPolicyFromUI(this)" style="flex: 1; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(250, 204, 21, 0.45); background: rgba(0, 0, 0, 0.4); color: #ffffff; font-weight: 800; font-size: 0.92rem;">
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <label style="height: 38px; background: rgba(250, 204, 21, 0.18); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.5); padding: 0 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
+                                <span>🖼️ رفع شعار المنشأة</span>
+                                <input type="file" accept="image/*" onchange="handleWaVoucherLogoUpload(this)" style="display: none;">
+                            </label>
+                            <img class="wa-policy-logo-preview" src="" alt="الشعار" style="display: none; height: 38px; width: auto; max-width: 60px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(250, 204, 21, 0.5); background: rgba(255,255,255,0.12); padding: 2px;">
+                            <button type="button" class="wa-policy-logo-clear-btn" onclick="clearWaVoucherLogoImage()" style="display: none; height: 38px; background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); padding: 0 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer;" title="حذف شعار المنشأة">🗑️</button>
+                        </div>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <label style="height: 36px; background: rgba(250, 204, 21, 0.18); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.5); padding: 0 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 0;">
-                            <span>🖼️ رفع شعار المنشأة</span>
-                            <input type="file" accept="image/*" onchange="handleWaVoucherLogoUpload(this)" style="display: none;">
-                        </label>
-                        <img class="wa-policy-logo-preview" src="" alt="الشعار" style="display: none; height: 36px; width: auto; max-width: 55px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(250, 204, 21, 0.5); background: rgba(255,255,255,0.12); padding: 2px;">
-                        <button type="button" class="wa-policy-logo-clear-btn" onclick="clearWaVoucherLogoImage()" style="display: none; height: 36px; background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); padding: 0 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer;" title="حذف شعار المنشأة">🗑️</button>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 220px;">
-                        <span style="color: #34d399; font-weight: 900; font-size: 0.85rem; white-space: nowrap;">💮 نص التوقيع/الختم:</span>
-                        <input type="text" class="wa-policy-stamp-text" placeholder="ختم مصادقة مالية إلكترونية" onchange="syncAdminWaPolicyFromUI(this)" style="flex: 1; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(52, 211, 153, 0.45); background: rgba(0, 0, 0, 0.4); color: #ffffff; font-weight: 800; font-size: 0.9rem;">
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                        <label style="height: 36px; background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.5); padding: 0 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; margin: 0;">
-                            <span>✍️ رفع التوقيع / الختم</span>
-                            <input type="file" accept="image/*" onchange="handleWaVoucherStampUpload(this)" style="display: none;">
-                        </label>
-                        <img class="wa-policy-stamp-preview" src="" alt="التوقيع" style="display: none; height: 36px; width: auto; max-width: 85px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(250, 204, 21, 0.5); background: #ffffff; padding: 2px;">
-                        <button type="button" class="wa-policy-stamp-clear-btn" onclick="clearWaVoucherStampImage()" style="display: none; height: 36px; background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); padding: 0 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer;" title="حذف التوقيع / الختم">🗑️</button>
-                        <button type="button" onclick="syncAdminWaPolicyFromUI(this)" style="height: 36px; background: linear-gradient(135deg, #eab308, #ca8a04); color: #04120e; border: none; padding: 0 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 900; cursor: pointer;">💾 حفظ الهوية والشعار والتوقيع</button>
+                    <!-- السطر الثاني: نص التوقيع/الختم + رفع التوقيع/الختم + زر حفظ صغير في الركن -->
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex: 1 1 280px; min-width: 220px;">
+                            <span style="color: #34d399; font-weight: 900; font-size: 0.88rem; white-space: nowrap;">💮 نص التوقيع/الختم:</span>
+                            <input type="text" class="wa-policy-stamp-text" placeholder="أدخل نص التوقيع أو الختم..." onchange="syncAdminWaPolicyFromUI(this)" style="flex: 1; height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(52, 211, 153, 0.45); background: rgba(0, 0, 0, 0.4); color: #ffffff; font-weight: 800; font-size: 0.92rem;">
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <label style="height: 38px; background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.5); padding: 0 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap;">
+                                <span>✍️ رفع التوقيع / الختم</span>
+                                <input type="file" accept="image/*" onchange="handleWaVoucherStampUpload(this)" style="display: none;">
+                            </label>
+                            <img class="wa-policy-stamp-preview" src="" alt="التوقيع" style="display: none; height: 38px; width: auto; max-width: 85px; object-fit: contain; border-radius: 6px; border: 1px solid rgba(250, 204, 21, 0.5); background: #ffffff; padding: 2px;">
+                            <button type="button" class="wa-policy-stamp-clear-btn" onclick="clearWaVoucherStampImage()" style="display: none; height: 38px; background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); padding: 0 8px; border-radius: 8px; font-size: 0.78rem; font-weight: 800; cursor: pointer;" title="حذف التوقيع / الختم">🗑️</button>
+                            <button type="button" onclick="syncAdminWaPolicyFromUI(this)" style="height: 36px; background: linear-gradient(135deg, #eab308, #ca8a04); color: #04120e; border: none; padding: 0 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 900; cursor: pointer; white-space: nowrap;" title="حفظ الهوية والشعار والتوقيع">💾 حفظ</button>
+                        </div>
                     </div>
                 </div>
 
@@ -781,7 +787,7 @@ try {
                 </div>
 
                 <div class="glass-panel" id="panel-whatsapp" style="margin: 0;">
-                    <div class="setting-title" style="border: none; margin-bottom: 10px;">💬 ربط الواتساب</div>
+                    <div class="setting-title" style="border: none; margin-bottom: 10px;">💬 ربط واتساب هذه المؤسسة</div>
                     <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0; line-height: 1.6;">إدارة جلسة الواتساب ومسح الـ QR لإرسال الفواتير والتنبيهات للعملاء مباشرة.</p>
                     <button class="action-btn" style="background: rgba(37,211,102,0.1); color: #25d366; border: 1px solid rgba(37,211,102,0.3); margin-top: 15px;" onclick="openWAModal()">📱 إعداد الواتساب</button>
                 </div>

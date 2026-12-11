@@ -1,7 +1,10 @@
 <?php
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 $channel = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['channel'] ?? 'fin_qr_default');
+$waPhone = preg_replace('/[^0-9]/', '', $_GET['wa'] ?? '');
 ?><!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -11,16 +14,20 @@ $channel = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['channel'] ?? 'fin_qr_defa
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:'Tajawal',sans-serif}
-body{background:#020617;color:#f8fafc;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px}
-.card{width:100%;max-width:430px;background:linear-gradient(155deg,#0f172a,#1e293b);border:2px solid rgba(34,211,238,0.45);border-radius:24px;padding:24px 20px;box-shadow:0 20px 50px rgba(0,0,0,0.75);text-align:center}
-.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,0.16);border:1.5px solid #10b981;color:#34d399;padding:6px 14px;border-radius:99px;font-weight:900;font-size:0.92rem;margin-bottom:14px}
-.dot{width:10px;height:10px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981}
-h1{font-size:1.45rem;font-weight:900;margin-bottom:6px;color:#fff}
-p.sub{color:#cbd5e1;font-size:0.95rem;font-weight:700;margin-bottom:22px;line-height:1.5}
-.btn{width:100%;border:none;border-radius:18px;padding:18px 16px;font-size:1.22rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;transition:transform 0.15s}
+body{background:radial-gradient(circle at top,#0f172a 0%,#020617 70%);color:#f8fafc;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px}
+.card{width:100%;max-width:420px;background:linear-gradient(160deg,rgba(15,23,42,0.96),rgba(30,41,59,0.92));border:1.8px solid rgba(56,189,248,0.38);border-radius:26px;padding:22px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.78),0 0 32px rgba(56,189,248,0.12);text-align:center;backdrop-filter:blur(14px)}
+.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,0.16);border:1.5px solid #10b981;color:#34d399;padding:5px 14px;border-radius:99px;font-weight:900;font-size:0.88rem;margin-bottom:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981}
+h1{font-size:1.38rem;font-weight:900;margin-bottom:6px;color:#fff;letter-spacing:-0.2px}
+p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-height:1.5}
+.btn{width:100%;border:none;border-radius:16px;padding:16px 16px;font-size:1.12rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px;transition:transform 0.15s,box-shadow 0.15s;position:relative}
 .btn:active{transform:scale(0.97)}
-.btn-gallery{background:linear-gradient(135deg,#06b6d4,#0284c7);color:#fff;box-shadow:0 10px 25px rgba(6,182,212,0.35)}
-.btn-cam{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 10px 25px rgba(16,185,129,0.3)}
+.btn-gallery{background:linear-gradient(135deg,#06b6d4,#0284c7);color:#fff;box-shadow:0 10px 24px rgba(6,182,212,0.32)}
+.btn-cam{background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 10px 24px rgba(139,92,246,0.34)}
+.btn-wa{background:linear-gradient(135deg,#25d366,#128c7e);color:#fff;box-shadow:0 10px 24px rgba(37,211,102,0.32);justify-content:space-between;padding:15px 16px}
+.wa-pill{font-size:0.74rem;font-weight:900;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.wa-pill-on{background:rgba(2,44,34,0.45);border:1px solid rgba(167,243,208,0.6);color:#d1fae5}
+.wa-pill-off{background:rgba(127,29,29,0.75);border:1px solid #fca5a5;color:#fee2e2}
 #status{margin-top:14px;padding:12px;border-radius:14px;font-weight:800;font-size:1rem;display:none}
 .ok{display:block!important;background:rgba(16,185,129,0.2);border:1.5px solid #34d399;color:#6ee7b7}
 .wait{display:block!important;background:rgba(56,189,248,0.18);border:1.5px solid #38bdf8;color:#bae6fd}
@@ -41,13 +48,27 @@ p.sub{color:#cbd5e1;font-size:0.95rem;font-weight:700;margin-bottom:22px;line-he
 
     <button type="button" class="btn btn-gallery" id="btn-gal" onclick="document.getElementById('inp-gallery').click()">🖼️ اختيار من الاستوديو</button>
     <button type="button" class="btn btn-cam" id="btn-cm" onclick="document.getElementById('inp-cam').click()">📷 تصوير الإشعار بالكاميرا</button>
-    <button type="button" class="btn" id="btn-disc" onclick="disconnectPhone()" style="background:rgba(239,68,68,0.18);border:1.8px solid #ef4444;color:#fca5a5;padding:12px;font-size:1.02rem;margin-bottom:4px;">🔌 إلغاء ربط الجوال</button>
+    <button type="button" class="btn btn-wa" id="btn-wa" onclick="openWhatsAppSession()">
+        <span>💬 الذهاب إلى واتساب الهاتف</span>
+        <span class="wa-pill <?php echo $waPhone ? 'wa-pill-on' : 'wa-pill-off'; ?>"><?php echo $waPhone ? '🟢 مربوط' : '🔴 غير مربوط'; ?></span>
+    </button>
+    <button type="button" class="btn" id="btn-disc" onclick="disconnectPhone()" style="background:rgba(239,68,68,0.16);border:1.6px solid rgba(239,68,68,0.75);color:#fca5a5;padding:12px;font-size:0.98rem;margin-bottom:2px;">🔌 إلغاء ربط الجوال</button>
 
     <div id="status"></div>
     <div class="preview-row" id="previews"></div>
 </div>
 <script>
 const CHANNEL = <?php echo json_encode($channel); ?>;
+const WA_PHONE = <?php echo json_encode($waPhone); ?>;
+function openWhatsAppSession(){
+    if (!WA_PHONE) {
+        const st = document.getElementById('status');
+        st.className = 'err';
+        st.textContent = '⚠️ واتساب المؤسسة غير مربوط حالياً على الكمبيوتر — استخدم الاستوديو أو الكاميرا، أو اربط واتساب المؤسسة أولاً.';
+        return;
+    }
+    window.location.href = 'https://wa.me/' + encodeURIComponent(WA_PHONE) + '?text=' + encodeURIComponent('#SESSION_' + CHANNEL);
+}
 let pingTimer = null;
 function markDisconnectedUI(){
     if (pingTimer) clearInterval(pingTimer);
@@ -55,6 +76,7 @@ function markDisconnectedUI(){
     document.querySelector('.badge').style.cssText = 'display:inline-flex;align-items:center;gap:8px;background:rgba(239,68,68,0.2);border:1.5px solid #ef4444;color:#fca5a5;padding:6px 14px;border-radius:99px;font-weight:900;font-size:0.92rem;margin-bottom:14px';
     document.getElementById('btn-gal').style.display = 'none';
     document.getElementById('btn-cm').style.display = 'none';
+    const bWa = document.getElementById('btn-wa'); if (bWa) bWa.style.display = 'none';
     document.getElementById('btn-disc').style.display = 'none';
     const st = document.getElementById('status');
     st.className = 'err';

@@ -1442,7 +1442,7 @@
                 defaultReceiptBankName: '',
                 voucherCompanyName: fallbackCompany,
                 voucherLogoImage: '',
-                voucherStampText: 'ختم مصادقة مالية إلكترونية',
+                voucherStampText: '',
                 voucherStampImage: '',
                 phoneVerification: 'phone_or_pin',
                 statementScope: 'all',
@@ -1458,7 +1458,7 @@
                         merged.voucherCompanyName = fallbackCompany;
                     }
                     if (!merged.voucherStampText) {
-                        merged.voucherStampText = 'ختم مصادقة مالية إلكترونية';
+                        merged.voucherStampText = '';
                     }
                     return merged;
                 }
@@ -1733,7 +1733,7 @@
             document.querySelectorAll('.wa-policy-logo-clear-btn').forEach(btn => {
                 btn.style.display = policy.voucherLogoImage ? 'inline-block' : 'none';
             });
-            document.querySelectorAll('.wa-policy-stamp-text').forEach(el => { el.value = policy.voucherStampText || 'ختم مصادقة مالية إلكترونية'; });
+            document.querySelectorAll('.wa-policy-stamp-text').forEach(el => { el.value = policy.voucherStampText || ''; });
             document.querySelectorAll('.wa-policy-stamp-preview').forEach(img => {
                 if (policy.voucherStampImage) {
                     img.src = policy.voucherStampImage;
@@ -1816,7 +1816,7 @@
                 defaultReceiptBankName: foundBank ? foundBank.name : '',
                 voucherCompanyName: compInput ? compInput.value.trim() : (curPolicy.voucherCompanyName || ''),
                 voucherLogoImage: domLogoImg,
-                voucherStampText: stampTextInput ? (stampTextInput.value.trim() || 'ختم مصادقة مالية إلكترونية') : (curPolicy.voucherStampText || 'ختم مصادقة مالية إلكترونية'),
+                voucherStampText: stampTextInput ? stampTextInput.value.trim() : (curPolicy.voucherStampText || ''),
                 voucherStampImage: domStampImg,
                 phoneVerification: drawerPanel.querySelector('.wa-policy-phone-verification')?.value || curPolicy.phoneVerification || 'phone_or_pin',
                 statementScope: drawerPanel.querySelector('.wa-policy-statement-scope')?.value || curPolicy.statementScope || 'all',

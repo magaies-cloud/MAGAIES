@@ -401,7 +401,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         <!-- Row 2: سهم الرجوع + الكل + تركيز + تزوير + ريفريش + علامة زائد -->
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0; flex-shrink:0; flex-wrap:nowrap;">
                             <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-                                <button type="button" onclick="FinancialOCR.closeReviewModal()" style="width:28px; height:27px; min-width:28px; border-radius:6px; background:rgba(239,68,68,0.22); border:1.2px solid #ef4444; color:#fecaca; font-size:0.92rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0;" title="الرجوع إلى الشاشة السابقة">↩</button>
+                                <button type="button" onclick="FinancialOCR.closeReviewModal()" style="height:27px; padding:0 9px; border-radius:6px; background:rgba(239,68,68,0.28); border:1.4px solid #ef4444; color:#fecaca; font-size:0.76rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;" title="الرجوع إلى الشاشة السابقة">↩ رجوع</button>
                                 <button type="button" id="btn-ocr-filter-all" onclick="FinancialOCR.setFocusMode(false)" style="height:27px; padding:0 7px; border-radius:6px; background:rgba(56,189,248,0.25); border:1.2px solid #38bdf8; color:#e0f2fe; font-size:0.70rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;" title="إظهار الشريط التوضيحي والتنبيهات">
                                     <span>الكل (<span id="ocr-count-all-pills">0</span>)</span>
                                 </button>
@@ -431,9 +431,29 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                             <span id="ocr-streaming-badge" style="background:#0284c7; color:#fff; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:900; font-family:'Consolas',monospace; box-shadow:0 0 8px rgba(56,189,248,0.5);">4 / 7</span>
                         </div>
 
+                        <!-- Smart Search & Review Filter Bar (بحث ذكي فوري + فلترة المراجعة) -->
+                        <div id="ocr-smart-search-bar" style="display:flex; align-items:center; gap:4px; margin-bottom:4px; flex-shrink:0; direction:rtl;">
+                            <div style="position:relative; flex:1; min-width:0;">
+                                <input type="text" id="ocr-batch-search-input" oninput="FinancialOCR.setBatchSearch(this.value)" placeholder="🔍 بحث فوري: مبلغ، رقم عملية، بنك، #..." style="width:100%; height:24px; background:rgba(2,6,23,0.85); border:1px solid rgba(56,189,248,0.4); border-radius:6px; color:#f8fafc; font-size:0.72rem; font-weight:800; padding:0 8px; outline:none; box-sizing:border-box;" />
+                            </div>
+                            <button type="button" id="btn-ocr-rev-all" onclick="FinancialOCR.setReviewFilter('all')" style="height:24px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.28); border:1px solid #38bdf8; color:#e0f2fe; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">الكل</button>
+                            <button type="button" id="btn-ocr-rev-pending" onclick="FinancialOCR.setReviewFilter('unreviewed')" style="height:24px; padding:0 6px; border-radius:5px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.2); color:#cbd5e1; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">غير مراجعة</button>
+                            <button type="button" id="btn-ocr-rev-done" onclick="FinancialOCR.setReviewFilter('reviewed')" style="height:24px; padding:0 6px; border-radius:5px; background:#02040a; border:1px solid rgba(250,204,21,0.55); color:#facc15; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">✓ مراجعة</button>
+                        </div>
+
+                        <!-- Smart Anomaly Detection & Financial Trend Strip (رصد الانحرافات وتحليل الدفعة) -->
+                        <div id="ocr-smart-analytics-bar" style="display:flex; align-items:center; justify-content:space-between; gap:6px; background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(2,6,23,0.95)); border:1px solid rgba(250,204,21,0.28); border-radius:6px; padding:3px 7px; margin-bottom:4px; font-size:0.67rem; font-weight:800; color:#cbd5e1; direction:rtl; flex-shrink:0; flex-wrap:wrap;">
+                            <span id="ocr-analytics-progress" style="color:#facc15;">✓ مراجعة: 0 / 0</span>
+                            <span id="ocr-analytics-stats" style="color:#7dd3fc;">المتوسط: 0 | الأعلى: 0</span>
+                            <span id="ocr-analytics-anomaly" style="color:#34d399;">🛡️ لا توجد انحرافات</span>
+                        </div>
+
                         <!-- Row 3: Gallery of Cards (معرض الشيكات والإشعارات الموسع - يتمدد ديناميكياً ويحتوي شريط تمرير داخلي) -->
                         <div id="ocr-batch-container" style="display:flex; flex-direction:column; flex:1 1 0; min-height:80px; overflow:hidden; background:rgba(10,15,30,0.6); border:1px solid rgba(255,255,255,0.1); border-radius:8px; padding:4px; margin-bottom:4px; box-sizing:border-box;">
                             <div id="ocr-batch-tabs" style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; align-content:start; width:100%; height:100%; overflow-y:auto; padding:3px; scrollbar-width:thin; box-sizing:border-box;">
+                            </div>
+                            <div id="ocr-card-hover-bar" style="min-height:19px; padding:2px 8px; margin-top:3px; border-top:1px solid rgba(56,189,248,0.22); font-size:0.70rem; font-weight:800; color:#7dd3fc; display:flex; align-items:center; justify-content:space-between; direction:rtl; flex-shrink:0;">
+                                <span id="ocr-card-hover-text">مرّر الماوس على أي بطاقة لعرض رقم العملية وتاريخها • كليك يمين لتمييز المراجعة ✓</span>
                             </div>
                         </div>
 
@@ -458,6 +478,10 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                             <div style="display:flex; align-items:center; gap:3px; color:#c084fc;" title="اشتباه تزوير أو تعديل رقمي أو عدم تطابق في تفقيط ومبالغ الشيك/الإشعار">
                                 <span style="width:8px; height:8px; border-radius:50%; background:#a855f7; box-shadow:0 0 6px #a855f7; display:inline-block;"></span>
                                 <span>🟣 بنفسجي: تزوير (%)</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:3px; color:#facc15;" title="البطاقة التي تم النقر عليها ومراجعتها (كليك يمين لإلغاء التمييز)">
+                                <span style="width:8px; height:8px; border-radius:50%; background:#02040a; border:1.5px solid #facc15; box-shadow:0 0 6px #facc15; display:inline-block;"></span>
+                                <span>✓ أسود/أصفر: تمت مراجعتها</span>
                             </div>
                         </div>
 

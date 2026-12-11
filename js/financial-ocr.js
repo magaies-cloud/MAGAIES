@@ -152,45 +152,29 @@
             const curToName = '';
             const mkSmartBox = (side, idVal, nameVal, bdr, ph) => `<div class="fin-sess-smart-wrap" style="position:relative;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><input type="hidden" id="fin-sess-${side}" value="${String(idVal).replace(/"/g,'&quot;')}"><div style="position:relative;display:flex;align-items:center;"><input type="text" id="fin-sess-${side}-txt" value="${String(nameVal).replace(/"/g,'&quot;')}" autocomplete="off" placeholder="${ph}" onfocus="FinancialOCR.renderSessSmartDD('${side}',this.value)" oninput="FinancialOCR.onSessSmartInput('${side}',this.value)" onkeydown="event.stopPropagation();FinancialOCR.navSessSmartDD(event,'${side}')" onkeyup="event.stopPropagation()" style="width:100%;box-sizing:border-box;padding:9px 12px 9px 30px;border-radius:10px;background:${isLight?'#fff':'#0b1120'};color:${txtMain};border:2px solid ${bdr};font-weight:900;font-size:0.88rem;font-family:Tajawal,sans-serif;outline:none;"><button type="button" onclick="event.stopPropagation();FinancialOCR.clearSessSmart('${side}')" title="مسح" style="position:absolute;left:6px;background:transparent;border:none;color:#94a3b8;font-weight:900;font-size:0.9rem;cursor:pointer;padding:2px 5px;">✕</button></div><div id="fin-sess-${side}-dd" class="fin-sess-smart-dd" style="display:none;position:absolute;top:calc(100% + 4px);right:0;left:0;max-height:200px;overflow-y:auto;background:${isLight?'#ffffff':'#0f172a'};border:2px solid ${bdr};border-radius:12px;box-shadow:0 16px 36px rgba(0,0,0,0.5);z-index:99999999;text-align:right;"></div></div>`;
             this._qrUrls = { studioQr: qrSrc, studioUrl: mobileUrl, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
-            modal.innerHTML = `<style>@media(max-width:700px){#fin-qr-stage-grid{grid-template-columns:1fr!important;}#fin-qr-sess-row{grid-template-columns:1fr!important;}}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="0"]{background:#b91c1c !important;border-color:#7f1d1d !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="1"]{background:#dcfce7 !important;border-color:#15803d !important;color:#052e16 !important;-webkit-text-fill-color:#052e16 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status b,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status span{color:#1c1917 !important;-webkit-text-fill-color:#1c1917 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"],html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"] *{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-mode-ribbon{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal .fin-sess-dd-item,html.light-theme #fin-mobile-qr-modal .fin-sess-dd-item span{color:#0f172a !important;-webkit-text-fill-color:#0f172a !important;}</style><div style="width:min(96vw,980px);max-height:calc(100vh - 20px);overflow:visible;background:${bgCard};border:3px solid ${bdrMain};border-radius:20px;padding:14px 20px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;margin-bottom:10px;border-bottom:2px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(148,163,184,0.22)'};flex-wrap:wrap;">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:right;">
-                        <span style="font-size:1.15rem;font-weight:900;color:${isLight?'#0c4a6e':'#38bdf8'};-webkit-text-fill-color:${isLight?'#0c4a6e':'#38bdf8'};">📱 مركز ربط الجوال والجلسات</span>
-                        <span style="font-size:0.78rem;font-weight:900;padding:4px 11px;border-radius:999px;background:${isLight?'#047857':'rgba(16,185,129,0.15)'};border:1.5px solid ${isLight?'#064e3b':'#10b981'};color:${isLight?'#ffffff':'#34d399'};-webkit-text-fill-color:${isLight?'#ffffff':'#34d399'};">📌 ${meta.label}</span>
-                        <span id="fin-qr-conn-pill" data-conn="0" style="font-size:0.82rem;font-weight:900;padding:5px 13px;border-radius:999px;background:${isLight?'#b91c1c':'rgba(239,68,68,0.2)'};border:1.5px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};">🔴 غير مرتبط بعد (امسح الباركود)</span>
+            modal.innerHTML = `<style>html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="0"]{background:#dc2626 !important;border-color:#991b1b !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="1"]{background:#16a34a !important;border-color:#15803d !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status b{color:#1c1917 !important;-webkit-text-fill-color:#1c1917 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"],html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"] *{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}</style><div style="width:min(94vw,440px);max-height:calc(100vh - 16px);overflow:hidden;background:${bgCard};border:2.5px solid ${bdrMain};border-radius:20px;padding:12px 16px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;margin-bottom:10px;border-bottom:1.5px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(148,163,184,0.18)'};">
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <span style="font-size:1.02rem;font-weight:900;color:${isLight?'#0c4a6e':'#38bdf8'};-webkit-text-fill-color:${isLight?'#0c4a6e':'#38bdf8'};">📱 ربط الجوال</span>
+                        <span id="fin-qr-conn-pill" data-conn="0" style="font-size:0.70rem;font-weight:900;padding:2px 8px;border-radius:999px;background:${isLight?'#dc2626':'rgba(239,68,68,0.22)'};border:1.5px solid ${isLight?'#991b1b':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};line-height:1.2;">🔴 غير مرتبط</span>
                     </div>
-                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none'" style="background:${isLight?'#b91c1c':'rgba(239,68,68,0.14)'};border:2px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#ef4444'};-webkit-text-fill-color:${isLight?'#ffffff':'#ef4444'};padding:5px 14px;border-radius:10px;font-weight:900;font-size:0.86rem;cursor:pointer;">✕ إغلاق</button>
+                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none'" style="width:28px;height:28px;border-radius:8px;background:${isLight?'#b91c1c':'rgba(239,68,68,0.14)'};border:1.5px solid ${isLight?'#7f1d1d':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};font-weight:900;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;" title="إغلاق">✕</button>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;">
-                    <button type="button" id="fin-qr-tab-studio" onclick="FinancialOCR.showRequestedQR('studio')" data-tooltip="📷 QR ربط استوديو الهاتف (بالكاميرا العادية وليست الواتساب): خاص بربط المحاسب لاستوديو هاتفه. افتح الكاميرا العادية لهاتفك وامسح الكود، فتظهر صفحة رفع سريعة فيها اختيار من الاستوديو أو تصوير بالكاميرا، وترسل الإشعارات فوراً للسند المفتوح ليقرأها الذكاء الاصطناعي دون واتساب." title="📷 QR ربط استوديو الهاتف — بالكاميرا العادية وليس الواتساب." style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#b45309,#92400e)':'rgba(245,158,11,0.16)'};border:2.2px solid ${isLight?'#451a03':'#f59e0b'};color:${isLight?'#ffffff':'#fde68a'};-webkit-text-fill-color:${isLight?'#ffffff':'#fde68a'};font-weight:900;font-size:0.86rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">📷 QR ربط استوديو الهاتف<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#fef3c7':'inherit'};-webkit-text-fill-color:${isLight?'#fef3c7':'inherit'};">بالكاميرا العادية وليست الواتساب</div></button>
-                    <button type="button" id="fin-qr-tab-session" onclick="FinancialOCR.showRequestedQR('session')" data-tooltip="💬 QR ربط واتساب الهاتف (بالكاميرا العادية وليست الواتساب): افتح الكاميرا العادية لهاتفك وامسح الكود، فيفتح واتسابك الخاص مباشرة على محادثة واتساب المؤسسة المربوط ومعه رمز الجلسة جاهز للإرسال. اضغط إرسال مرة واحدة، ثم أي إشعار تحوّله من واتسابك إلى واتساب المؤسسة يدخل فوراً لهذا السند المفتوح." title="💬 QR ربط واتساب الهاتف — بالكاميرا العادية وليس كاميرا الواتساب." style="padding:10px;border-radius:12px;background:${isLight?'linear-gradient(135deg,#6d28d9,#4c1d95)':'rgba(168,85,247,0.18)'};border:2.2px solid ${isLight?'#2e1065':'#a855f7'};color:${isLight?'#ffffff':'#f3e8ff'};-webkit-text-fill-color:${isLight?'#ffffff':'#f3e8ff'};font-weight:900;font-size:0.86rem;cursor:pointer;line-height:1.35;transition:all 0.2s;">💬 QR ربط واتساب الهاتف<div style="font-size:0.74rem;opacity:0.95;margin-top:2px;color:${isLight?'#ede9fe':'inherit'};-webkit-text-fill-color:${isLight?'#ede9fe':'inherit'};">بالكاميرا العادية وليس الواتساب</div></button>
-                </div>
-                <div id="fin-qr-dynamic-stage" style="display:none;margin-bottom:10px;padding:12px 16px;border-radius:16px;background:${subBg};border:2.5px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(56,189,248,0.65)'};">
-                    <div id="fin-qr-stage-grid" style="display:grid;grid-template-columns:minmax(0,1fr) 184px;gap:16px;align-items:center;">
-                        <div style="text-align:right;min-width:0;">
-                            <div id="fin-qr-mode-ribbon" style="display:inline-block;margin-bottom:7px;padding:4px 14px;border-radius:999px;font-weight:900;font-size:0.84rem;color:#fff;background:#0369a1;"></div>
-                            <div id="fin-qr-live-status" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:${isLight?'#fffbeb':'rgba(245,158,11,0.16)'};border:2px solid ${isLight?'#b45309':'#f59e0b'};color:${isLight?'#451a03':'#fde68a'};font-weight:900;font-size:0.86rem;line-height:1.45;"></div>
-                            <div id="fin-qr-session-controls" style="display:none;margin-bottom:8px;">
-                                <div id="fin-qr-sess-row" style="display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;">
-                                    ${mkSmartBox('from', curFrom, curFromName, isLight ? '#6d28d9' : '#a855f7', 'من حساب (اختياري)...')}
-                                    <button type="button" onclick="FinancialOCR.swapSessionAccounts()" title="تبديل" style="padding:7px 10px;border-radius:10px;background:${isLight?'#ede9fe':'rgba(168,85,247,0.22)'};border:1.8px solid ${isLight?'#6d28d9':'#a855f7'};color:${isLight?'#4c1d95':'#e9d5ff'};font-weight:900;cursor:pointer;">⇄</button>
-                                    ${mkSmartBox('to', curTo, curToName, isLight ? '#047857' : '#10b981', 'إلى حساب (اختياري)...')}
-                                </div>
-                            </div>
-                        </div>
-                        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;"><div style="background:#fff;padding:8px;border-radius:14px;border:2.5px solid ${isLight?'var(--lt-border, #0f172a)':'#cbd5e1'};box-shadow:0 8px 20px rgba(0,0,0,0.22);"><img id="fin-qr-main-img" src="" alt="QR" style="width:156px;height:156px;display:block;"></div><button type="button" onclick="FinancialOCR.refreshActiveQRCode()" style="margin-top:6px;padding:5px 14px;border-radius:8px;background:${isLight?'#0369a1':'rgba(56,189,248,0.18)'};border:1.8px solid ${isLight?'#0c4a6e':'#38bdf8'};color:${isLight?'#ffffff':'#7dd3fc'};-webkit-text-fill-color:${isLight?'#ffffff':'#7dd3fc'};font-weight:900;font-size:0.78rem;cursor:pointer;">🔄 تحديث الباركود</button></div>
+                <div id="fin-qr-dynamic-stage" style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:10px;padding:10px 12px;border-radius:16px;background:${subBg};border:1.5px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(56,189,248,0.32)'};">
+                    <div style="background:#ffffff;padding:10px;border-radius:16px;border:2px solid ${isLight?'var(--lt-border, #0f172a)':'rgba(226,232,240,0.9)'};box-shadow:0 10px 26px rgba(0,0,0,0.32);">
+                        <img id="fin-qr-main-img" src="${qrSrc.replace('size=200x200','size=260x260')}" alt="QR" style="width:210px;height:210px;display:block;border-radius:6px;">
                     </div>
+                    <div id="fin-qr-live-status" style="width:100%;padding:7px 10px;border-radius:10px;background:${isLight?'#fffbeb':'rgba(56,189,248,0.12)'};border:1.5px solid ${isLight?'#b45309':'rgba(56,189,248,0.45)'};color:${isLight?'#451a03':'#e0f2fe'};font-weight:800;font-size:0.80rem;line-height:1.42;">📱 افتح <b>كاميرا الهاتف العادية</b> وامسح الكود للربط المباشر.<br><span style="color:${isLight?'#92400e':'#fde047'};font-weight:900;">📶 شرط: أن يكون الموبايل والكمبيوتر على نفس شبكة الواي فاي.</span></div>
+                    <button type="button" onclick="FinancialOCR.refreshActiveQRCode()" style="padding:4px 12px;border-radius:999px;background:${isLight?'#0369a1':'rgba(56,189,248,0.16)'};border:1.5px solid ${isLight?'#0c4a6e':'#38bdf8'};color:${isLight?'#ffffff':'#7dd3fc'};-webkit-text-fill-color:${isLight?'#ffffff':'#7dd3fc'};font-weight:900;font-size:0.74rem;cursor:pointer;">🔄 تحديث الباركود</button>
                 </div>
-                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
-                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';FinancialOCR.pasteFromClipboardDirect();" style="background:${isLight?'linear-gradient(135deg,#047857,#065f46)':'rgba(16,185,129,0.2)'};border:2.2px solid ${isLight?'#022c22':'#10b981'};color:${isLight?'#ffffff':'#a7f3d0'};-webkit-text-fill-color:${isLight?'#ffffff':'#a7f3d0'};padding:9px 8px;border-radius:12px;font-weight:900;font-size:0.9rem;cursor:pointer;">📋 لصق</button>
-                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';FinancialOCR.triggerUploadAgain();" style="background:${isLight?'linear-gradient(135deg,#0369a1,#0c4a6e)':'rgba(56,189,248,0.2)'};border:2.2px solid ${isLight?'#082f49':'#0284c7'};color:${isLight?'#ffffff':'#e0f2fe'};-webkit-text-fill-color:${isLight?'#ffffff':'#e0f2fe'};padding:9px 8px;border-radius:12px;font-weight:900;font-size:0.9rem;cursor:pointer;">💻 اللابتوب</button>
-                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';if(typeof openWAModal==='function'){openWAModal();}else if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="background:${isLight?'linear-gradient(135deg,#15803d,#166534)':'rgba(37,211,102,0.2)'};border:2.2px solid ${isLight?'#14532d':'#16a34a'};color:${isLight?'#ffffff':'#86efac'};-webkit-text-fill-color:${isLight?'#ffffff':'#86efac'};padding:9px 8px;border-radius:12px;font-weight:900;font-size:0.9rem;cursor:pointer;">🟢 واتساب</button>
-                    <button type="button" id="fin-qr-disconnect-btn" onclick="FinancialOCR.disconnectMobileQRBridge();" style="background:${isLight?'linear-gradient(135deg,#b91c1c,#991b1b)':'rgba(239,68,68,0.2)'};border:2.2px solid ${isLight?'#450a0a':'#ef4444'};color:${isLight?'#ffffff':'#fca5a5'};-webkit-text-fill-color:${isLight?'#ffffff':'#fca5a5'};padding:9px 8px;border-radius:12px;font-weight:900;font-size:0.9rem;cursor:pointer;">🔌 إلغاء وتجديد</button>
+                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';FinancialOCR.pasteFromClipboardDirect();" style="background:${isLight?'linear-gradient(135deg,#047857,#065f46)':'rgba(16,185,129,0.2)'};border:1.8px solid ${isLight?'#022c22':'#10b981'};color:${isLight?'#ffffff':'#a7f3d0'};-webkit-text-fill-color:${isLight?'#ffffff':'#a7f3d0'};padding:8px;border-radius:10px;font-weight:900;font-size:0.88rem;cursor:pointer;">📋 لصق</button>
+                    <button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';FinancialOCR.triggerUploadAgain();" style="background:${isLight?'linear-gradient(135deg,#0369a1,#0c4a6e)':'rgba(56,189,248,0.2)'};border:1.8px solid ${isLight?'#082f49':'#0284c7'};color:${isLight?'#ffffff':'#e0f2fe'};-webkit-text-fill-color:${isLight?'#ffffff':'#e0f2fe'};padding:8px;border-radius:10px;font-weight:900;font-size:0.88rem;cursor:pointer;">💻 اللابتوب</button>
                 </div>
             </div>`;
             modal.style.display = 'flex';
             this.startMobileQRPoll();
-            if (this._lastQrMode) this.showRequestedQR(this._lastQrMode);
+            this.updateWaSessionQR();
         },
         refreshActiveQRCode() {
             this.disconnectMobileQRBridge();
@@ -314,17 +298,15 @@
                     }
                 } catch (_) {}
             }
-            if (waPhone) {
-                const sessUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent('#SESSION_' + ch)}`;
-                if (img) {
-                    img.style.display = 'block';
-                    img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(sessUrl);
-                }
-                if (st) st.innerHTML = `💬 <b>ربط واتساب الهاتف بهذه الشاشة فقط:</b> افتح الكاميرا العادية للهاتف وامسح الكود؛ سيفتح <b>تطبيق واتساب</b> على محادثة واتساب المؤسسة (<span dir="ltr">${waPhone}</span>) برسالة الجلسة — اضغط إرسال مرة واحدة، ثم حوّل أي إشعارات من واتسابك ليتم سحبها هنا فوراً!`;
-            } else {
-                // NEVER fall back to Studio QR here — Option 2 is strictly WhatsApp only!
-                if (img) { img.removeAttribute('src'); img.style.display = 'none'; }
-                if (st) st.innerHTML = `⚠️ <b>واتساب المؤسسة غير مربوط على هذا الخادم حالياً!</b> هذا الخيار خاص بـ <b>الواتساب فقط</b> ولا يفتح الاستوديو.<br><button type="button" onclick="document.getElementById('fin-mobile-qr-modal').style.display='none';if(typeof openWAModal==='function'){openWAModal();}" style="margin-top:8px;padding:7px 16px;border-radius:10px;background:#15803d;border:2px solid #14532d;color:#ffffff;-webkit-text-fill-color:#ffffff;font-weight:900;font-size:0.86rem;cursor:pointer;">🟢 اضغط هنا لربط واتساب المؤسسة الآن</button>`;
+            const baseStudioUrl = (this._qrUrls && this._qrUrls.studioUrl) || (window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch));
+            const unifiedUrl = waPhone ? (baseStudioUrl + (baseStudioUrl.includes('?') ? '&' : '?') + 'wa=' + encodeURIComponent(waPhone)) : baseStudioUrl;
+            if (img) {
+                img.style.display = 'block';
+                img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=6&data=' + encodeURIComponent(unifiedUrl);
+            }
+            if (st) {
+                const isLightSt = document.documentElement.classList.contains('light-theme');
+                st.innerHTML = `📱 افتح <b>كاميرا الهاتف العادية</b> وامسح الكود للربط المباشر.<br><span style="color:${isLightSt?'#92400e':'#fde047'};font-weight:900;">📶 شرط: أن يكون الموبايل والكمبيوتر على نفس شبكة الواي فاي.</span>`;
             }
         },
         togglePortalIconQR() {
@@ -368,21 +350,20 @@
                         const isLight = document.documentElement.classList.contains('light-theme');
                         if (d.mobileConnected) {
                             pill.setAttribute('data-conn', '1');
-                            pill.style.background = isLight ? '#dcfce7' : 'rgba(16,185,129,0.28)';
+                            pill.style.background = isLight ? '#16a34a' : 'rgba(16,185,129,0.28)';
                             pill.style.borderColor = isLight ? '#15803d' : '#22c55e';
-                            pill.style.color = isLight ? '#052e16' : '#86efac';
-                            pill.style.webkitTextFillColor = isLight ? '#052e16' : '#86efac';
-                            pill.style.boxShadow = '0 0 12px rgba(34,197,94,0.45)';
-                            const srcType = (d.studioConnected && d.waBound) ? 'استوديو الهاتف + جلسة الواتساب' : (d.waBound ? `جلسة الواتساب ${d.waBoundPhone ? '(' + d.waBoundPhone + ')' : ''}` : 'استوديو الهاتف');
-                            pill.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16a34a;box-shadow:0 0 8px #22c55e;margin-left:5px;vertical-align:middle;"></span>مرتبط الآن مع: ${srcType}`;
+                            pill.style.color = isLight ? '#ffffff' : '#86efac';
+                            pill.style.webkitTextFillColor = isLight ? '#ffffff' : '#86efac';
+                            pill.style.boxShadow = '0 0 10px rgba(34,197,94,0.45)';
+                            pill.textContent = '🟢 مرتبط';
                         } else {
                             pill.setAttribute('data-conn', '0');
-                            pill.style.background = isLight ? '#b91c1c' : 'rgba(239,68,68,0.2)';
-                            pill.style.borderColor = isLight ? '#7f1d1d' : '#ef4444';
+                            pill.style.background = isLight ? '#dc2626' : 'rgba(239,68,68,0.22)';
+                            pill.style.borderColor = isLight ? '#991b1b' : '#ef4444';
                             pill.style.color = isLight ? '#ffffff' : '#fca5a5';
                             pill.style.webkitTextFillColor = isLight ? '#ffffff' : '#fca5a5';
                             pill.style.boxShadow = 'none';
-                            pill.textContent = '🔴 غير مرتبط بعد (امسح الباركود)';
+                            pill.textContent = '🔴 غير مرتبط';
                         }
                     }
                     const st = document.getElementById('fin-qr-live-status');
@@ -4047,6 +4028,69 @@
         },
 
         // Render Batch Navigation Tabs / Pills
+        setBatchSearch(q) {
+            this.batchSearchQuery = (q || '').toString().trim().toLowerCase();
+            this.renderBatchTabs();
+        },
+
+        setReviewFilter(mode) {
+            this.batchReviewFilter = mode || 'all';
+            const btns = {
+                all: document.getElementById('btn-ocr-rev-all'),
+                unreviewed: document.getElementById('btn-ocr-rev-pending'),
+                reviewed: document.getElementById('btn-ocr-rev-done')
+            };
+            Object.entries(btns).forEach(([k, b]) => {
+                if (!b) return;
+                const active = (k === this.batchReviewFilter);
+                b.style.boxShadow = active ? '0 0 8px rgba(250,204,21,0.55)' : 'none';
+                b.style.opacity = active ? '1' : '0.68';
+                b.style.borderWidth = active ? '1.5px' : '1px';
+            });
+            this.renderBatchTabs();
+        },
+
+        updateSmartAnalytics(displayItems) {
+            const progEl = document.getElementById('ocr-analytics-progress');
+            const statsEl = document.getElementById('ocr-analytics-stats');
+            const anomEl = document.getElementById('ocr-analytics-anomaly');
+            if (!progEl && !statsEl && !anomEl) return;
+
+            const total = displayItems.length;
+            let revCount = 0, revSum = 0, finCount = 0, finSum = 0, maxAmt = 0;
+            const amtFreq = new Map();
+            const validAmts = [];
+            displayItems.forEach(it => {
+                const a = parseFloat(it?.data?.amount) || 0;
+                const nf = !!(it?.data?.is_non_financial || it?.data?.doc_type === 'non_financial');
+                if (it.reviewed || it?.data?._reviewed) { revCount++; if (!nf) revSum += a; }
+                if (!nf && a > 0) {
+                    finCount++; finSum += a; validAmts.push(a);
+                    if (a > maxAmt) maxAmt = a;
+                    const k = Math.round(a);
+                    amtFreq.set(k, (amtFreq.get(k) || 0) + 1);
+                }
+            });
+            const avgAmt = finCount > 0 ? Math.round(finSum / finCount) : 0;
+            const sameAmtClusters = [...amtFreq.values()].filter(v => v >= 2).length;
+            const outlierCount = (finCount >= 3 && avgAmt > 0) ? validAmts.filter(a => a >= avgAmt * 2.5).length : 0;
+
+            if (progEl) progEl.textContent = `✓ مراجعة: ${revCount}/${total} (${Math.round(revSum).toLocaleString('en-US')})`;
+            if (statsEl) statsEl.textContent = `المتوسط: ${avgAmt.toLocaleString('en-US')} | الأعلى: ${Math.round(maxAmt).toLocaleString('en-US')}`;
+            if (anomEl) {
+                const alerts = [];
+                if (sameAmtClusters > 0) alerts.push(`مبالغ متطابقة (${sameAmtClusters})`);
+                if (outlierCount > 0) alerts.push(`مبالغ شاذة (${outlierCount})`);
+                if (alerts.length > 0) {
+                    anomEl.textContent = `⚠️ رصد: ${alerts.join(' • ')}`;
+                    anomEl.style.color = '#fbbf24';
+                } else {
+                    anomEl.textContent = '🛡️ لا توجد انحرافات';
+                    anomEl.style.color = '#34d399';
+                }
+            }
+        },
+
         renderBatchTabs() {
             const container = document.getElementById('ocr-batch-container');
             const tabsList = document.getElementById('ocr-batch-tabs');
@@ -4238,10 +4282,21 @@
                 }
             }
 
+            this.updateSmartAnalytics(displayItems);
+
             if (tabsList) {
                 tabsList.innerHTML = '';
+                const q = (this.batchSearchQuery || '').trim();
+                const rFilter = this.batchReviewFilter || 'all';
 
                 displayItems.forEach((item, idx) => {
+                    const isRevItem = Boolean(item.reviewed || item.data?._reviewed);
+                    if (rFilter === 'reviewed' && !isRevItem) return;
+                    if (rFilter === 'unreviewed' && isRevItem) return;
+                    if (q) {
+                        const hay = `#${idx + 1} ${Math.round(parseFloat(item.data.amount) || 0)} ${(item.data.transaction_ref || item.data.cheque_number || '')} ${(item.data.bank_name || '')} ${(item.data.date || '')}`.toLowerCase();
+                        if (!hay.includes(q)) return;
+                    }
                     if (!item.data.bank_name || item.data.bank_name === 'غير محدد' || item.data.bank_name === 'غير متوفر') {
                         item.data.bank_name = (item.data.app_name && item.data.app_name.includes('فوري')) ? 'بنك فيصل الإسلامي' : 'بنك الخرطوم';
                     }
@@ -4383,27 +4438,41 @@
                     let cardBg = '';
                     let cardBorderColor = '';
                     let baseShadow = '';
+                    let statusStripeColor = '#10b981';
 
                     if (isDuplicate) {
                         cardBg = 'linear-gradient(135deg, rgba(185,28,28,0.55), rgba(127,29,29,0.72))';
                         cardBorderColor = '#fda4af';
+                        statusStripeColor = '#ef4444';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,228,230,0.22)';
                     } else if (isSuspicious) {
                         cardBg = 'linear-gradient(135deg, rgba(88,28,135,0.75), rgba(59,7,100,0.88))';
                         cardBorderColor = '#e9d5ff';
+                        statusStripeColor = '#a855f7';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.45)';
                     } else if (isGolden) {
                         cardBg = 'linear-gradient(135deg, rgba(180,83,9,0.58), rgba(120,53,15,0.78))';
                         cardBorderColor = '#fde68a';
+                        statusStripeColor = '#f59e0b';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.45)';
                     } else if (isCroppedOrMissingRef) {
                         cardBg = 'linear-gradient(135deg, rgba(8,145,178,0.65), rgba(14,116,144,0.82))';
                         cardBorderColor = '#a5f3fc';
+                        statusStripeColor = '#06b6d4';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.45)';
                     } else {
                         cardBg = 'linear-gradient(135deg, rgba(6,78,59,0.58), rgba(4,120,87,0.48))';
                         cardBorderColor = '#6ee7b7';
+                        statusStripeColor = '#10b981';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.38)';
+                    }
+
+                    // Visual Optics Reviewed State (تمييز بصري عالي التباين للبطاقة التي تمت مراجعتها: أسود أوبسيديان + خط أصفر ذهبي + شريط حالة جانبي)
+                    const isReviewed = Boolean(item.reviewed || item.data?._reviewed);
+                    if (isReviewed) {
+                        cardBg = 'linear-gradient(135deg, #02040a 0%, #0b1120 65%, #111827 100%)';
+                        cardBorderColor = '#facc15';
+                        baseShadow = '0 2px 10px rgba(0,0,0,0.85), inset 0 0 10px rgba(250,204,21,0.14)';
                     }
 
                     // Highlight Active/Selected Card: خطين أزرق وفي منتصفهما خط أصفر مشع/مضيء لتمييز فائق واستثنائي
@@ -4411,13 +4480,14 @@
                     let cardShadow = baseShadow;
                     if (isSelected) {
                         cardOutline = 'outline: 2px solid #ffffff; outline-offset: 0px;';
-                        cardShadow = `${baseShadow}, 0 0 0 2px rgba(255,255,255,0.85), 0 0 14px rgba(250,204,21,0.55)`;
+                        cardShadow = `${baseShadow}, 0 0 0 2px rgba(255,255,255,0.85), 0 0 16px rgba(250,204,21,0.75)`;
                     }
 
                     const card = document.createElement('div');
                     card.style.cssText = `
                         background: ${cardBg};
                         border: 1.6px solid ${cardBorderColor};
+                        ${isReviewed ? `border-right: 4px solid ${statusStripeColor};` : ''}
                         ${cardOutline}
                         border-radius: 7px;
                         padding: 2px 5px;
@@ -4429,15 +4499,20 @@
                         min-height: 36px;
                         max-height: 40px;
                         box-sizing: border-box;
-                        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+                        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
                         position: relative;
                         box-shadow: ${cardShadow};
                     `;
 
                     card.onmouseenter = () => {
                         card.style.transform = 'translateY(-1px) scale(1.01)';
-                        if (!isSelected) {
+                        if (!isSelected && !isReviewed) {
                             card.style.borderColor = isDuplicate ? '#fca5a5' : (isSuspicious ? '#d8b4fe' : (isGolden ? '#fde68a' : (isCroppedOrMissingRef ? '#67e8f9' : '#6ee7b7')));
+                        }
+                        const hTxt = document.getElementById('ocr-card-hover-text');
+                        if (hTxt) {
+                            hTxt.style.color = isReviewed ? '#facc15' : '#7dd3fc';
+                            hTxt.textContent = `${isReviewed ? '✓ تمت المراجعة | ' : ''}🔖 رقم العملية: ${refVal || '---'} • 📅 ${daysLbl} • #${idx + 1}`;
                         }
                     };
                     card.onmouseleave = () => {
@@ -4451,6 +4526,14 @@
                         this.syncCurrentItemFromForm();
                         this.selectBatchItem(idx);
                     };
+                    card.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const nextVal = !(item.reviewed || item.data?._reviewed);
+                        item.reviewed = nextVal;
+                        if (item.data) item.data._reviewed = nextVal;
+                        this.renderBatchTabs();
+                    });
 
                     const fiscalDateCheck = this.validateFiscalDate(item.data.date);
                     let fiscalBadgeHtml = '';
@@ -4485,19 +4568,23 @@
                         return isNaN(td.getTime()) ? 0 : Math.round((t0 - td) / 86400000);
                     })();
                     const daysLbl = cardDays === 0 ? 'اليوم' : (cardDays > 0 ? `منذ ${cardDays} يوم` : `مستقبلي`);
-                    card.className = 'ocr-batch-card';
-                    card.title = `🔖 رقم العملية: ${refVal || 'غير متوفر'} | 📅 ${daysLbl} | المبلغ: ${Math.round(amt).toLocaleString('en-US')} SDG`;
+                    card.className = isReviewed ? 'ocr-batch-card ocr-card-reviewed' : 'ocr-batch-card';
+                    card.title = `🔖 رقم العملية: ${refVal || 'غير متوفر'} | 📅 ${daysLbl} | المبلغ: ${Math.round(amt).toLocaleString('en-US')} SDG${isReviewed ? ' | ✓ تمت المراجعة (كليك يمين للإلغاء)' : ''}`;
+
+                    const idxBadgeHtml = isReviewed
+                        ? `<span style="font-size:0.70rem; font-weight:900; color:#facc15; background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.55); border-radius:4px; padding:1px 3px; font-family:'Bahnschrift','Segoe UI',sans-serif; line-height:1; flex-shrink:0; pointer-events:none; text-shadow:0 0 6px rgba(250,204,21,0.6);">✓#${idx + 1}</span>`
+                        : `<span style="font-size:0.72rem; font-weight:900; color:#7dd3fc; font-family:'Bahnschrift','Segoe UI',sans-serif; line-height:1; flex-shrink:0; pointer-events:none;">#${idx + 1}</span>`;
+                    const amtColor = isReviewed ? '#facc15' : '#fef08a';
 
                     card.innerHTML = `
-                        <div class="ocr-hover-ref-pill" style="position:absolute; top:-3px; left:50%; transform:translateX(-50%); background:rgba(2,6,23,0.96); border:1px solid #38bdf8; color:#7dd3fc; padding:1px 7px; border-radius:999px; font-size:0.68rem; font-weight:900; font-family:'Consolas','Bahnschrift',monospace; direction:ltr; white-space:nowrap; z-index:15; box-shadow:0 4px 10px rgba(0,0,0,0.8);">🔖 ${refVal || '---'} • ${daysLbl}</div>
-                        <span style="font-size:0.72rem; font-weight:900; color:#7dd3fc; font-family:'Bahnschrift','Segoe UI',sans-serif; line-height:1; flex-shrink:0; pointer-events:none;">#${idx + 1}</span>
+                        ${idxBadgeHtml}
                         <div style="display:flex; align-items:center; justify-content:center; flex:1; min-width:0; padding:0 3px; overflow:hidden;">
                             ${ isNonFinancial ? `
-                                <span style="color:#fef08a; font-size:0.70rem; font-weight:900; white-space:nowrap;">غير مالي 🚫</span>
+                                <span style="color:${amtColor}; font-size:0.70rem; font-weight:900; white-space:nowrap;">غير مالي 🚫</span>
                             ` : (isAmtZero ? `
-                                <span style="color:#fca5a5; font-size:1.10rem; font-weight:900; font-family:'Bahnschrift',sans-serif; line-height:1; white-space:nowrap;">0.00</span>
+                                <span style="color:${isReviewed ? '#facc15' : '#fca5a5'}; font-size:1.10rem; font-weight:900; font-family:'Bahnschrift',sans-serif; line-height:1; white-space:nowrap;">0.00</span>
                             ` : `
-                                <span class="ocr-card-amt-txt" style="color:#fef08a; font-size:${(() => { const l = Math.round(amt).toLocaleString('en-US').length; return l > 12 ? '0.88rem' : l > 9 ? '1.00rem' : l > 7 ? '1.12rem' : '1.22rem'; })()}; font-weight:900; font-family:'Inter','Bahnschrift','Segoe UI','Tajawal',sans-serif; font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-0.2px; text-shadow:0 1px 2px #000; white-space:nowrap;">
+                                <span class="ocr-card-amt-txt" style="color:${amtColor}; font-size:${(() => { const l = Math.round(amt).toLocaleString('en-US').length; return l > 12 ? '0.88rem' : l > 9 ? '1.00rem' : l > 7 ? '1.12rem' : '1.22rem'; })()}; font-weight:900; font-family:'Inter','Bahnschrift','Segoe UI','Tajawal',sans-serif; font-variant-numeric:tabular-nums; line-height:1; letter-spacing:-0.2px; text-shadow:${isReviewed ? '0 0 8px rgba(250,204,21,0.45), 0 1px 2px #000' : '0 1px 2px #000'}; white-space:nowrap;">
                                     ${Math.round(amt).toLocaleString('en-US')}
                                 </span>
                             `)}

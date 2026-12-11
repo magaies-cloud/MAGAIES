@@ -1568,7 +1568,7 @@
             defaultReceiptBankName: '',
             voucherCompanyName: fallbackCompany,
             voucherLogoImage: '',
-            voucherStampText: 'ختم مصادقة مالية إلكترونية',
+            voucherStampText: '',
             voucherStampImage: '',
             phoneVerification: 'phone_or_pin',
             statementScope: 'all',
@@ -1591,7 +1591,7 @@
                 merged.voucherCompanyName = fallbackCompany;
             }
             if (!merged.voucherStampText) {
-                merged.voucherStampText = 'ختم مصادقة مالية إلكترونية';
+                merged.voucherStampText = '';
             }
             return merged;
         } catch (e) {}
@@ -1613,7 +1613,7 @@
         document.querySelectorAll('.wa-policy-logo-clear-btn').forEach(btn => {
             btn.style.display = (policy.voucherLogoImage && String(policy.voucherLogoImage).length >= 100) ? 'inline-block' : 'none';
         });
-        document.querySelectorAll('.wa-policy-stamp-text').forEach(el => { el.value = policy.voucherStampText || 'ختم مصادقة مالية إلكترونية'; });
+        document.querySelectorAll('.wa-policy-stamp-text').forEach(el => { el.value = policy.voucherStampText || ''; });
         document.querySelectorAll('.wa-policy-stamp-preview').forEach(img => {
             if (policy.voucherStampImage && String(policy.voucherStampImage).length >= 150) {
                 img.src = policy.voucherStampImage;
@@ -1656,7 +1656,7 @@
         const policy = Object.assign({}, curPolicy, {
             voucherCompanyName: compInput ? compInput.value.trim() : (curPolicy.voucherCompanyName || ''),
             voucherLogoImage: domLogoImg,
-            voucherStampText: (stampTextInput ? stampTextInput.value.trim() : '') || 'ختم مصادقة مالية إلكترونية',
+            voucherStampText: stampTextInput ? stampTextInput.value.trim() : '',
             voucherStampImage: domStampImg
         }, extraPatch || {});
 
