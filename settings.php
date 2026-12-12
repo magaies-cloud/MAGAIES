@@ -386,11 +386,8 @@ try {
                         <input type="tel" class="form-input" id="cfg-phone" placeholder="+249..." dir="ltr" style="text-align: left;" oninput="this.value = this.value.replace(/[^0-9+\\- ]/g, '')">
                     </div>
                     <div class="form-group" style="margin: 0;">
-                        <label class="form-label">رقم الواتساب (WhatsApp المعتمد)</label>
-                        <div style="display:flex; gap:8px; align-items:center;">
-                            <input type="tel" class="form-input" id="cfg-whatsapp" placeholder="+249..." dir="ltr" style="text-align: left; flex:1;" oninput="this.value = this.value.replace(/[^0-9+\\- ]/g, '')">
-                            <button type="button" onclick="openWAModal()" style="padding:10px 14px; border-radius:10px; background:linear-gradient(135deg,#059669,#047857); border:1.5px solid #34d399; color:#fff; font-weight:900; font-size:0.86rem; cursor:pointer; white-space:nowrap;">📱 ربط بالباركود (QR)</button>
-                        </div>
+                        <label class="form-label">رقم الواتساب (WhatsApp المعتمد للعرض بالفواتير)</label>
+                        <input type="tel" class="form-input" id="cfg-whatsapp" placeholder="+249..." dir="ltr" style="text-align: left;" oninput="this.value = this.value.replace(/[^0-9+\\- ]/g, '')">
                     </div>
 
                     <!-- Row 5: Address & Location -->
@@ -799,12 +796,6 @@ try {
                     <div class="setting-title" style="border: none; margin-bottom: 10px;">🛡️ إدارة المستخدمين الشاملة</div>
                     <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0; line-height: 1.6;">إدارة حسابات الموظفين، تحديد نوع المستخدم (مدير نظام أو عادي)، وتخصيص ظهور كل شاشة وأزرارها وتقاريرها بدقة.</p>
                     <button class="action-btn btn-users" onclick="window.location.href='users-roles.php'" style="margin-top: 15px;">⚙️ فتح شاشة المستخدمين المستقلة</button>
-                </div>
-
-                <div class="glass-panel" id="panel-whatsapp" style="margin: 0;">
-                    <div class="setting-title" style="border: none; margin-bottom: 10px;">💬 ربط واتساب هذه المؤسسة</div>
-                    <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 0; line-height: 1.6;">إدارة جلسة الواتساب ومسح الـ QR لإرسال الفواتير والتنبيهات للعملاء مباشرة.</p>
-                    <button class="action-btn" style="background: rgba(37,211,102,0.1); color: #25d366; border: 1px solid rgba(37,211,102,0.3); margin-top: 15px;" onclick="openWAModal()">📱 إعداد الواتساب</button>
                 </div>
 
                 <div class="glass-panel" id="panel-audit" style="margin: 0;">
