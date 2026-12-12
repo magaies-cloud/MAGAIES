@@ -490,7 +490,8 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
     
     // Resolve userId dynamically if provided via GET, POST, or JSON body — strictly isolating SaaS vs Company sessions
     if ($action === 'wa-proxy') {
-        $queryParams['userId'] = 'default-saas-admin';
+        $waRole = strtolower(trim((string)($_GET['wa_role'] ?? $input['wa_role'] ?? 'otp')));
+        $queryParams['userId'] = ($waRole === 'bourse') ? 'saas-bourse-wa' : 'default-saas-admin';
     } else {
         if (empty($queryParams['userId'])) {
             if (!empty($_POST['userId'])) {
@@ -1766,7 +1767,8 @@ if ($action === 'wa-proxy') {
     $queryParams = $_GET;
     unset($queryParams['r'], $queryParams['a'], $queryParams['a2']);
     if (!isset($queryParams['userId'])) {
-        $queryParams['userId'] = 'default-saas-admin';
+        $waRole2 = strtolower(trim((string)($_GET['wa_role'] ?? $input['wa_role'] ?? 'otp')));
+        $queryParams['userId'] = ($waRole2 === 'bourse') ? 'saas-bourse-wa' : 'default-saas-admin';
     }
     $queryString = http_build_query($queryParams);
     

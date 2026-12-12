@@ -765,9 +765,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         <div id="notif-list" style="color:var(--text-secondary); display:flex; flex-direction:column; gap:10px;">لا توجد تنبيهات حالياً.</div>
                     </div>
                 </div>
-                <div id="wa-status-widget" onclick="openAdminWhatsAppModal()" style="display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; color:#d1d5db; cursor:pointer;">
+                <div id="wa-status-widget" onclick="openAdminWhatsAppModal('otp')" style="display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(56,189,248,0.35); padding: 6px 12px; border-radius: 8px; font-size: 0.84rem; color:#d1d5db; cursor:pointer;" title="رقم واتساب مستقل لرموز التحقق (OTP) والأمان فقط">
                     <span id="wa-status-indicator" style="width:10px; height:10px; border-radius:50%; background:#ef4444; display:inline-block; box-shadow:0 0 8px #ef4444;"></span>
-                    <span id="wa-status-text" style="font-weight:bold;">خادم الواتساب: فحص...</span>
+                    <span id="wa-status-text" style="font-weight:bold;">🔐 واتساب OTP: فحص...</span>
+                </div>
+                <div id="wa-bourse-status-widget" onclick="openAdminWhatsAppModal('bourse')" style="display:flex; align-items:center; gap:8px; background:rgba(16,185,129,0.1); border:1px solid rgba(52,211,153,0.45); padding: 6px 12px; border-radius: 8px; font-size: 0.84rem; color:#a7f3d0; cursor:pointer;" title="رقم واتساب مستقل تماماً لاستقبال عروض وطلبات البورصة">
+                    <span id="wa-bourse-indicator" style="width:10px; height:10px; border-radius:50%; background:#eab308; display:inline-block; box-shadow:0 0 8px #eab308;"></span>
+                    <span id="wa-bourse-text" style="font-weight:bold;">🏛️ واتساب البورصة: فحص...</span>
                 </div>
                 <div class="saas-zoom-bar" title="تكبير/تصغير كافة شاشات SaaS">
                     <span style="font-size:0.74rem;color:#fbbf24;font-weight:900;padding:0 3px;">🔍</span>
@@ -837,8 +841,11 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                         <span style="font-size:1.25rem;">🏛️</span>
                         <div>
-                            <div style="color:#fde047;font-weight:900;font-size:1rem;">شريط «بورصة السيطرة التجارية» (يظهر افتراضياً في كل الشركات)</div>
-                            <div style="color:#a7f3d0;font-size:0.82rem;">رقم واتساب البورصة والـ OTP الموحّد في SaaS: <b dir="ltr" id="sgov-bourse-wa-num">+201550886559</b></div>
+                            <div style="color:#fde047;font-weight:900;font-size:1rem;">شريط «بورصة السيطرة التجارية» — فصل كامل بين واتساب OTP وواتساب البورصة</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;font-size:0.82rem;align-items:center;">
+                                <span style="color:#7dd3fc;">🔐 واتساب OTP المستقل: <b dir="ltr" id="sgov-otp-wa-num">+201550886559</b> <button type="button" onclick="openAdminWhatsAppModal('otp')" style="margin-right:4px;padding:2px 8px;border-radius:6px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#e0f2fe;font-weight:900;font-size:0.75rem;cursor:pointer;">📲 ربط/تغيير</button></span>
+                                <span style="color:#6ee7b7;">🏛️ واتساب البورصة المستقل (العروض والطلبات): <b dir="ltr" id="sgov-bourse-wa-num">غير مربوط بعد</b> <button type="button" onclick="openAdminWhatsAppModal('bourse')" style="margin-right:4px;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.25);border:1px solid #34d399;color:#d1fae5;font-weight:900;font-size:0.75rem;cursor:pointer;">📲 ربط/تغيير</button></span>
+                            </div>
                         </div>
                     </div>
                     <label style="display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:10px;background:rgba(0,0,0,0.4);border:1.5px solid #34d399;color:#fff;font-weight:900;cursor:pointer;">
@@ -2427,11 +2434,11 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
     <div id="admin-wa-modal" class="modal-overlay" onclick="if(event.target===this) closeModal('admin-wa-modal')">
         <div class="glass-panel modal-content" style="max-width: 400px; text-align: center;">
             <div class="modal-header">
-                <h3 style="color:#25d366; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                <h3 id="admin-wa-modal-title" style="color:#25d366; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px;">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
                         <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
                     </svg>
-                    ربط واتساب الإدارة العامة
+                    <span id="admin-wa-modal-title-txt">🔐 ربط واتساب الـ OTP (التحقق فقط)</span>
                 </h3>
                 
             </div>
@@ -3047,49 +3054,79 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             }
         }
 
+        window._activeAdminWaRole = 'otp';
+        function adminWaProxyUrl(ep, roleOverride) {
+            const r = roleOverride || window._activeAdminWaRole || 'otp';
+            const base = apiUrl('saas', 'wa-proxy', ep);
+            return base + (base.includes('?') ? '&' : '?') + 'wa_role=' + encodeURIComponent(r);
+        }
+
         async function checkWhatsAppStatus(isRetry = false) {
             const indicator = document.getElementById('wa-status-indicator');
             const text = document.getElementById('wa-status-text');
             if(!indicator || !text) return;
             try {
-                const res = await fetch(apiUrl('saas', 'wa-proxy', 'status'), {
+                const res = await fetch(adminWaProxyUrl('status', 'otp'), {
                     headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN }
                 });
                 const data = await res.json();
-                
+                const otpLbl = document.getElementById('sgov-otp-wa-num');
                 if (data.status === 'CONNECTED' || data.status === 'AUTHENTICATED') {
                     indicator.style.background = '#10b981';
                     indicator.style.boxShadow = '0 0 8px #10b981';
-                    text.innerText = data.phoneNumber
-                        ? `خادم الواتساب: متصل (${data.phoneNumber}) ✅`
-                        : 'خادم الواتساب: نشط (متصل ✅)';
+                    text.innerText = data.phoneNumber ? `🔐 واتساب OTP: متصل (+${String(data.phoneNumber).replace(/^\+/,'')}) ✅` : '🔐 واتساب OTP: متصل ✅';
+                    if (otpLbl && data.phoneNumber) otpLbl.textContent = '+' + String(data.phoneNumber).replace(/^\+/,'');
                 } else if (data.status === 'RECONNECTING' || data.status === 'CONNECTING' || data.status === 'AUTHENTICATING') {
                     indicator.style.background = '#f59e0b';
                     indicator.style.boxShadow = '0 0 8px #f59e0b';
-                    text.innerText = 'خادم الواتساب: جاري الاتصال... 🔄';
+                    text.innerText = '🔐 واتساب OTP: جاري الاتصال... 🔄';
                 } else {
                     indicator.style.background = '#eab308';
                     indicator.style.boxShadow = '0 0 8px #eab308';
-                    text.innerText = 'خادم الواتساب: غير مرتبط (اضغط للربط 📲)';
+                    text.innerText = '🔐 واتساب OTP: غير مرتبط (اضغط للربط 📲)';
                 }
             } catch(e) {
                 if (!isRetry) {
                     indicator.style.background = '#f59e0b';
                     indicator.style.boxShadow = '0 0 8px #f59e0b';
-                    text.innerText = 'خادم الواتساب: جاري بدء الخدمة تلقائياً... ⏳';
-                    
-                    setTimeout(() => {
-                        checkWhatsAppStatus(true);
-                    }, 4000);
+                    text.innerText = '🔐 واتساب OTP: جاري البدء... ⏳';
+                    setTimeout(() => checkWhatsAppStatus(true), 4000);
                 } else {
                     indicator.style.background = '#ef4444';
                     indicator.style.boxShadow = '0 0 8px #ef4444';
-                    text.innerText = 'خادم الواتساب: متوقف ❌';
+                    text.innerText = '🔐 واتساب OTP: متوقف ❌';
                 }
             }
+            try {
+                const bInd = document.getElementById('wa-bourse-indicator');
+                const bTxt = document.getElementById('wa-bourse-text');
+                const bLbl = document.getElementById('sgov-bourse-wa-num');
+                const rB = await fetch(adminWaProxyUrl('status', 'bourse'), { headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN } });
+                const dB = await rB.json();
+                if (dB.status === 'CONNECTED' || dB.status === 'AUTHENTICATED') {
+                    if (bInd) { bInd.style.background = '#10b981'; bInd.style.boxShadow = '0 0 8px #10b981'; }
+                    const bPh = dB.phoneNumber ? '+' + String(dB.phoneNumber).replace(/^\+/,'') : '';
+                    if (bTxt) bTxt.innerText = bPh ? `🏛️ واتساب البورصة: متصل (${bPh}) ✅` : '🏛️ واتساب البورصة: متصل ✅';
+                    if (bLbl) bLbl.textContent = bPh || 'متصل ✅';
+                } else {
+                    if (bInd) { bInd.style.background = '#eab308'; bInd.style.boxShadow = '0 0 8px #eab308'; }
+                    if (bTxt) bTxt.innerText = '🏛️ واتساب البورصة: غير مرتبط (اضغط للربط 📲)';
+                    if (bLbl) bLbl.textContent = 'غير مربوط بعد — اضغط ربط';
+                }
+            } catch(_) {}
         }
 
-        async function openAdminWhatsAppModal() {
+        async function openAdminWhatsAppModal(role = 'otp') {
+            window._activeAdminWaRole = (role === 'bourse') ? 'bourse' : 'otp';
+            const ttl = document.getElementById('admin-wa-modal-title-txt');
+            const ins = document.getElementById('admin-wa-instruction-text');
+            if (window._activeAdminWaRole === 'bourse') {
+                if (ttl) ttl.textContent = '🏛️ ربط واتساب البورصة المستقل (العروض والطلبات)';
+                if (ins) ins.textContent = 'امسح هذا الباركود برقم الواتساب المخصص لاستقبال عروض وطلبات البورصة فقط (مفصول تماماً عن رقم الـ OTP).';
+            } else {
+                if (ttl) ttl.textContent = '🔐 ربط واتساب الـ OTP (رموز التحقق والأمان فقط)';
+                if (ins) ins.textContent = 'امسح هذا الباركود برقم الواتساب المخصص لإرسال رموز التحقق (OTP) وتنبيهات الإدارة العامة فقط (مفصول تماماً عن البورصة).';
+            }
             clearAdminWaTimers();
             document.getElementById('admin-wa-modal').style.display = 'flex';
             checkAdminWhatsAppConnection();
@@ -3116,7 +3153,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             }
             
             try {
-                const res = await fetch(apiUrl('saas', 'wa-proxy', 'status'), {
+                const res = await fetch(adminWaProxyUrl('status'), {
                     headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN }
                 });
                 let data;
@@ -3213,7 +3250,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             const spinner = document.getElementById('admin-wa-loading');
             const statusText = document.getElementById('admin-wa-status-text');
             try {
-                const res = await fetch(apiUrl('saas', 'wa-proxy', 'qr'), {
+                const res = await fetch(adminWaProxyUrl('qr'), {
                     headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN }
                 });
                 let data;
@@ -3346,13 +3383,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             }
 
             try {
-                await fetch(apiUrl('saas', 'wa-proxy', 'logout'), { 
+                await fetch(adminWaProxyUrl('logout'), { 
                     method: 'POST',
                     headers: { 
                         'Authorization': 'Bearer ' + SAAS_TOKEN,
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ userId: 'default-saas-admin' })
+                    body: JSON.stringify({ userId: (window._activeAdminWaRole === 'bourse') ? 'saas-bourse-wa' : 'default-saas-admin', wa_role: window._activeAdminWaRole || 'otp' })
                 });
                 checkWhatsAppStatus();
                 fetchAdminWhatsAppQR();
@@ -3371,7 +3408,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 statusText.style.color = '#f59e0b';
             }
             try {
-                await fetch(apiUrl('saas', 'wa-proxy', 'restart'), {
+                await fetch(adminWaProxyUrl('restart'), {
                     method: 'POST',
                     headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN }
                 });

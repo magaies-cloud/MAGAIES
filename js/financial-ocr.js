@@ -420,6 +420,10 @@
             }, isOpen ? 180 : 250);
         },
 
+        getEffectiveBatchCap() {
+            return { cap: 20, stressLeft: 0 };
+        },
+
         async _drainBridgeBatch() {
             if (this._bridgeStreamActive) return;
             this._bridgeStreamActive = true;
@@ -441,10 +445,11 @@
                     const workers = Array.from({ length: WORKER_COUNT }, async (_, wi) => {
                         if (wi > 0) await new Promise(r => setTimeout(r, wi * 300));
                         while (this._bridgeQueue && this._bridgeQueue.length) {
-                            if ((this.batchItems?.length || 0) >= 20) {
+                            const effCap = this.getEffectiveBatchCap(true, (this.batchItems?.length || 0) + this._bridgeQueue.length).cap;
+                            if ((this.batchItems?.length || 0) >= effCap) {
                                 const dropped = this._bridgeQueue.length;
                                 this._bridgeQueue = [];
-                                if (dropped > 0) this.showToast('⛔ وصلت الدفعة للحد الأقصى (20 إشعاراً) — تم إيقاف استقبال الزائد (' + dropped + ') لضمان صفر أخطاء.', 'warning');
+                                if (dropped > 0) this.showToast(`⚠️ لسلامة وسلاسة المعالجة: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة — تم قبول 20 وإيقاف الزائد (${dropped}).`, 'warning', 5500);
                                 break;
                             }
                             const f = this._bridgeQueue.shift();
@@ -452,7 +457,7 @@
                             try {
                                 const item = f.base64 ? f : await this.compressImage(f);
                                 const extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
-                                if ((this.batchItems?.length || 0) >= 20) break;
+                                if ((this.batchItems?.length || 0) >= effCap) break;
                                 this.batchItems.push({ id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), fileName: item.fileName, base64: item.base64, data: extracted, originalData: JSON.parse(JSON.stringify(extracted)), applied: false });
                                 updateTot();
                                 this.renderBatchTabs();
@@ -1263,24 +1268,26 @@
             if (text) text.textContent = `جاري استكمال مسح بقية المستندات في الخلفية (${currentCount} من ${totalCount})... ⚡`;
         },
 
-        // 3. Handle File Selected (Turbo Parallel Batch Engine - Strict 20-Receipt Max Cap)
+        // 3. Handle File Selected (Turbo Parallel Batch Engine - 5 Open Stress-Test Runs up to 500, then Auto-Lock to 20)
         async handleFileSelected(input) {
-            const MAX_BATCH_CAP = 20;
             let files = input.files ? Array.from(input.files) : [];
             try { input.value = ''; } catch (e) {} // Reset so selecting the same file again triggers onchange
             if (files.length === 0) return;
 
             const isModalAlreadyOpen = (document.getElementById('financial-ocr-review-modal')?.style.display === 'flex');
+            if (!isModalAlreadyOpen) this._stressRunConsumedThisBatch = false;
             const existingCount = (isModalAlreadyOpen && Array.isArray(this.batchItems)) ? this.batchItems.length : 0;
+            const capInfo = this.getEffectiveBatchCap(true, existingCount + files.length);
+            const MAX_BATCH_CAP = capInfo.cap;
             const remainingCap = Math.max(0, MAX_BATCH_CAP - existingCount);
             if (remainingCap <= 0) {
-                this.showToast('⛔ الحد الأقصى للدفعة 20 إشعاراً فقط — اعتمد الدفعة الحالية أولاً ثم ارفع الدفعة التالية.', 'warning');
+                this.showToast('⚠️ لسلامة وسلاسة المعالجة: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة الواحدة — اعتمد الدفعة الحالية أولاً ثم ارفع الدفعة التالية.', 'warning', 5500);
                 return;
             }
             if (files.length > remainingCap) {
                 const extra = files.length - remainingCap;
                 files = files.slice(0, remainingCap);
-                this.showToast(`⚠️ الحد الأقصى للدفعة 20 إشعاراً فقط — تم قبول أول ${files.length} إشعار وإيقاف ${extra} إشعار زائد لضمان صفر أخطاء.`, 'warning');
+                this.showToast(`⚠️ لسلامة وسلاسة المعالجة: يجب إرسال 20 إشعاراً فقط أو أقل في الدفعة — تم قبول أول ${files.length} وإيقاف ${extra} إشعار زائد.`, 'warning', 5500);
             }
 
             const total = files.length;
@@ -1441,7 +1448,7 @@
                 const isAuthIssue = !!(result.is_auth_error || response.status === 401 || response.status === 403);
                 const isQuotaIssue = !isAuthIssue && !!(result.is_quota_exceeded || response.status === 429 || response.status === 503 || (result.error && (result.error.includes('quota') || result.error.includes('exhausted') || result.error.includes('high demand'))));
                 if (!result.success && !isAuthIssue && retryCount < 3) {
-                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 2500) : 1000;
+                    const delayMs = isQuotaIssue ? ((retryCount + 1) * 5500) : 1200;
                     console.warn(`[OCR API Issue] Retrying in ${delayMs}ms (attempt ${retryCount + 1}/2)...`, result.error);
                     if (isQuotaIssue && retryCount === 0) {
                         this.showToast(`⏳ ضغط على واجهة الذكاء الاصطناعي... جاري إعادة المحاولة تلقائياً...`, 'warning');
@@ -1462,10 +1469,12 @@
 
                     // 2. AUTOMATIC RETRY IF AMOUNT IS ZERO OR TRANSACTION REF MISSED/TRUNCATED (e.g. 6 or 10 digits instead of 11 on Bankak / 12 on Fawry)
                     const parsedAmt = parseFloat(result.data.amount) || 0;
-                    const parsedRefClean = String(result.data.transaction_ref || result.data.cheque_number || '').replace(/\D/g, '');
+                    const rawRefStr = String(result.data.transaction_ref || result.data.cheque_number || '').trim();
+                    const isAlphaRef = /^[A-Za-z]{2,6}[0-9][A-Za-z0-9]{4,}$/.test(rawRefStr);
+                    const parsedRefClean = isAlphaRef ? rawRefStr : rawRefStr.replace(/\D/g, '');
                     const isChequeType = (result.data.doc_type === 'cheque');
                     const appLabel = `${result.data.app_name || ''} ${result.data.bank_name || ''}`;
-                    const minRefDigits = isChequeType ? 5 : (/أوكاش|اوكاش|ساهل|أمدرمان|النيل/i.test(appLabel) ? 16 : (/فوري|فيصل|fawry/i.test(appLabel) ? 12 : (/بنكك|الخرطوم|bankak/i.test(appLabel) ? 11 : 10)));
+                    const minRefDigits = isChequeType ? 5 : (isAlphaRef ? 8 : (/أوكاش|اوكاش|ساهل|أمدرمان|النيل/i.test(appLabel) ? 14 : (/فوري|فيصل|fawry/i.test(appLabel) ? 12 : (/بنكك|الخرطوم|bankak/i.test(appLabel) ? 11 : (/مصرفك|المزارع|masrafak/i.test(appLabel) ? 8 : 9)))));
                     const isMissingDate = (!result.data.date || !/^20\d{2}-\d{2}-\d{2}$/.test(String(result.data.date).trim()));
                     const isTransferMissingRef = (parsedAmt > 0 && (parsedRefClean.length < minRefDigits || isMissingDate) && (result.data.doc_type !== 'non_financial') && amountRetryCount < 1);
                     if ((parsedAmt <= 0 && amountRetryCount < 2) || isTransferMissingRef) {
@@ -3092,16 +3101,42 @@
             this.showToast(`🚨 تم استبعاد (${removedItems.length}) إشعار مكرر بنجاح! الدفعة الآن خالية تماماً من التكرار.`, 'success');
         },
 
-        // Dedicated Action: Purge All Items from the Batch (استبعاد الكل والبدء من جديد)
+        // Dedicated Action: Purge All Items with Elegant Custom Confirmation Modal
         purgeAllItems() {
             const count = (this.batchItems && this.batchItems.length) || 1;
-            if (!confirm(`هل ترغب في استبعاد وإلغاء كافة مستندات هذه الدفعة (${count} مستند) بالكامل والبدء من جديد؟`)) {
-                return;
-            }
-            this.batchItems = [];
-            this.currentBatchIndex = 0;
-            this.closeReviewModal();
-            this.showToast('🗑️ تم استبعاد وإلغاء الدفعة بالكامل', 'info');
+            const old = document.getElementById('ocr-elegant-purge-confirm');
+            if (old) old.remove();
+            const isLight = document.documentElement.classList.contains('light-theme') || document.body.classList.contains('light-theme');
+            const ov = document.createElement('div');
+            ov.id = 'ocr-elegant-purge-confirm';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            const cardBg = isLight ? 'linear-gradient(160deg,#fffdf8,#f5ead6)' : 'linear-gradient(160deg,#0f172a,#020617)';
+            const cardBdr = isLight ? '2.5px solid #dc2626' : '2px solid rgba(248,113,113,0.65)';
+            const titleCol = isLight ? '#7f1d1d' : '#fecaca';
+            const bodyCol = isLight ? '#1e293b' : '#cbd5e1';
+            ov.innerHTML = `<div style="width:100%;max-width:410px;background:${cardBg};border:${cardBdr};border-radius:20px;padding:22px 20px;box-shadow:0 24px 60px rgba(0,0,0,0.65);text-align:center;">
+                <div style="width:56px;height:56px;margin:0 auto 12px;border-radius:16px;background:linear-gradient(135deg,rgba(239,68,68,0.22),rgba(185,28,28,0.38));border:2px solid #f87171;display:flex;align-items:center;justify-content:center;font-size:1.7rem;">🗑️</div>
+                <h3 style="margin:0 0 8px;font-size:1.18rem;font-weight:900;color:${titleCol};">تأكيد حذف كافة الإشعارات</h3>
+                <p style="margin:0 0 18px;font-size:0.95rem;font-weight:800;color:${bodyCol};line-height:1.6;">هل ترغب في استبعاد وإلغاء كافة مستندات هذه الدفعة <span style="display:inline-block;padding:1px 9px;border-radius:99px;background:#dc2626;color:#fff;font-weight:900;margin:0 2px;">${count} مستند</span> والبدء من جديد؟</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <button type="button" id="ocr-purge-yes-btn" style="padding:11px 14px;border-radius:12px;border:1.5px solid #fca5a5;background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;font-family:inherit;font-size:0.95rem;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(220,38,38,0.4);">🗑️ نعم، حذف الكل</button>
+                    <button type="button" id="ocr-purge-no-btn" style="padding:11px 14px;border-radius:12px;border:1.5px solid ${isLight ? '#475569' : 'rgba(148,163,184,0.45)'};background:${isLight ? '#ffffff' : 'rgba(30,41,59,0.9)'};color:${isLight ? '#000000' : '#f1f5f9'};font-family:inherit;font-size:0.95rem;font-weight:900;cursor:pointer;">✕ تراجع</button>
+                </div>
+            </div>`;
+            const closeOv = () => { ov.remove(); document.removeEventListener('keydown', onEsc); };
+            const onEsc = (ev) => { if (ev.key === 'Escape') closeOv(); };
+            ov.onclick = (ev) => { if (ev.target === ov) closeOv(); };
+            document.addEventListener('keydown', onEsc);
+            document.body.appendChild(ov);
+            ov.querySelector('#ocr-purge-no-btn').onclick = closeOv;
+            ov.querySelector('#ocr-purge-yes-btn').onclick = () => {
+                closeOv();
+                this.batchItems = [];
+                this.currentBatchIndex = 0;
+                this._stressRunConsumedThisBatch = false;
+                this.closeReviewModal();
+                this.showToast('🗑️ تم استبعاد وإلغاء الدفعة بالكامل', 'info');
+            };
         },
 
         // Re-scan a specific item by its batch index (Instant Refresh for any notice/cheque card)
@@ -4363,7 +4398,8 @@
                         if (!hay.includes(q)) return;
                     }
                     if (!item.data.bank_name || item.data.bank_name === 'غير محدد' || item.data.bank_name === 'غير متوفر') {
-                        item.data.bank_name = (item.data.app_name && item.data.app_name.includes('فوري')) ? 'بنك فيصل الإسلامي' : 'بنك الخرطوم';
+                        const ap = String(item.data.app_name || '');
+                        item.data.bank_name = ap.includes('مصرفك') ? 'مصرف المزارع التجاري' : (ap.includes('فوري') ? 'بنك فيصل الإسلامي' : (ap.includes('أوكاش') || ap.includes('اوكاش') ? 'بنك أمدرمان الوطني' : (ap.includes('ساهل') ? 'بنك النيل' : 'بنك الخرطوم')));
                     }
                     const isSelected = (idx === this.currentBatchIndex);
                     const isCheque = (item.data.doc_type === 'cheque');
@@ -4382,6 +4418,9 @@
                     const isGolden = !isDuplicate && !isSuspicious && (isNonFinancial || isAmtZero || Boolean(item.data.scan_error));
                     const isRefMissing = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
                     const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || Boolean(item.data._manualCropped));
+                    const isMovementDetails = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef && Boolean(item.data.is_movement_details);
+                    const isPaperReceipt = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef && !isMovementDetails && Boolean(item.data.is_paper_receipt);
+                    const isPaperTilted = isPaperReceipt && Boolean(item.data.is_paper_tilted);
                     const isClean = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef;
 
                     // Status Indicator: Square hazard lamp / purple suspicion badge / golden warning button / cropped button / clean checkmark badge
@@ -4526,6 +4565,21 @@
                         cardBorderColor = '#a5f3fc';
                         statusStripeColor = '#06b6d4';
                         baseShadow = '0 2px 8px rgba(0,0,0,0.45)';
+                    } else if (isMovementDetails) {
+                        cardBg = 'linear-gradient(135deg, rgba(190,24,93,0.72), rgba(131,24,67,0.88))';
+                        cardBorderColor = '#f9a8d4';
+                        statusStripeColor = '#ec4899';
+                        baseShadow = '0 2px 8px rgba(190,24,93,0.45)';
+                    } else if (isPaperTilted) {
+                        cardBg = 'linear-gradient(135deg, rgba(154,52,18,0.88), rgba(124,45,18,0.96))';
+                        cardBorderColor = '#fdba74';
+                        statusStripeColor = '#ea580c';
+                        baseShadow = '0 2px 8px rgba(154,52,18,0.55)';
+                    } else if (isPaperReceipt) {
+                        cardBg = 'linear-gradient(135deg, rgba(234,88,12,0.52), rgba(249,115,22,0.62))';
+                        cardBorderColor = '#fed7aa';
+                        statusStripeColor = '#fb923c';
+                        baseShadow = '0 2px 8px rgba(234,88,12,0.40)';
                     } else {
                         cardBg = 'linear-gradient(135deg, rgba(6,78,59,0.58), rgba(4,120,87,0.48))';
                         cardBorderColor = '#6ee7b7';
@@ -4607,22 +4661,29 @@
                         hoverStatusText = `⚠️ ${item.data.rejection_reason || 'غير واضح / غير مالي'}`;
                     } else if (isCroppedOrMissingRef) {
                         hoverStatusText = item.data.is_cropped ? '✂️ صورة مقطوعة' : '🔢 ناقص رقم العملية';
+                    } else if (isMovementDetails) {
+                        hoverStatusText = '📋 تفاصيل حركة (سليمة ومارة)';
+                    } else if (isPaperTilted) {
+                        hoverStatusText = '📐 إشعار ورقي مائل/مقوس (سليم — دقق الأرقام)';
+                    } else if (isPaperReceipt) {
+                        hoverStatusText = '📄 إشعار ورقي مستقيم (سليم ومار)';
                     }
 
                     card.onmouseenter = () => {
                         card.style.transform = 'translateY(-1px) scale(1.01)';
                         if (!isSelected && !isReviewed) {
-                            card.style.borderColor = isDuplicate ? '#fca5a5' : (isSuspicious ? '#d8b4fe' : (isGolden ? '#fde68a' : (isCroppedOrMissingRef ? '#67e8f9' : '#6ee7b7')));
+                            card.style.borderColor = isDuplicate ? '#fca5a5' : (isSuspicious ? '#d8b4fe' : (isGolden ? '#fde68a' : (isCroppedOrMissingRef ? '#67e8f9' : (isMovementDetails ? '#f9a8d4' : (isPaperReceipt ? '#fdba74' : '#6ee7b7')))));
                         }
                         const hBar = document.getElementById('ocr-card-hover-bar');
                         const hTxt = document.getElementById('ocr-card-hover-text');
                         if (hBar) {
-                            hBar.style.background = isDuplicate ? 'linear-gradient(135deg,rgba(153,27,27,0.92),rgba(127,29,29,0.96))' : (isReviewed ? '#000000' : (isGolden ? 'rgba(146,64,14,0.88)' : (isCroppedOrMissingRef ? 'rgba(14,116,144,0.85)' : 'rgba(6,78,59,0.82)')));
-                            hBar.style.borderColor = isDuplicate ? '#f87171' : (isReviewed ? '#facc15' : (isGolden ? '#fbbf24' : (isCroppedOrMissingRef ? '#22d3ee' : '#34d399')));
+                            hBar.style.background = isDuplicate ? 'linear-gradient(135deg,rgba(153,27,27,0.92),rgba(127,29,29,0.96))' : (isReviewed ? '#000000' : (isGolden ? 'rgba(146,64,14,0.88)' : (isCroppedOrMissingRef ? 'rgba(14,116,144,0.85)' : (isMovementDetails ? 'rgba(157,23,77,0.9)' : (isPaperReceipt ? 'rgba(154,52,18,0.9)' : 'rgba(6,78,59,0.82)')))));
+                            hBar.style.borderColor = isDuplicate ? '#f87171' : (isReviewed ? '#facc15' : (isGolden ? '#fbbf24' : (isCroppedOrMissingRef ? '#22d3ee' : (isMovementDetails ? '#ec4899' : (isPaperReceipt ? '#fb923c' : '#34d399')))));
                         }
                         if (hTxt) {
                             hTxt.style.color = isDuplicate ? '#fecaca' : (isReviewed ? '#facc15' : '#ffffff');
-                            hTxt.textContent = `🔖 ${refVal || '---'} • 📅 ${daysLbl}${dateTag} • ${hoverStatusText}${isReviewed ? ' • ✓ تمت المراجعة' : ''}`;
+                            const diagNote = item.data?.ocr_diag ? ` • [${item.data.ocr_diag}]` : '';
+                            hTxt.textContent = `🔖 ${refVal || '---'} • 📅 ${daysLbl}${dateTag} • ${hoverStatusText}${diagNote}${isReviewed ? ' • ✓ تمت المراجعة' : ''}`;
                         }
                     };
                     card.onmouseleave = () => {

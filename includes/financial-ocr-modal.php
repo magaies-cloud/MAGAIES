@@ -495,6 +495,14 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                                 <span style="width:8px; height:8px; border-radius:50%; background:#a855f7; box-shadow:0 0 6px #a855f7; display:inline-block;"></span>
                                 <span>🟣 بنفسجي: تزوير (%)</span>
                             </div>
+                            <div style="display:flex; align-items:center; gap:3px; color:#f9a8d4;" title="شاشة تفاصيل حركة بنكية (سليمة ومارة ومميزة بصرياً عن إشعار التحويل المباشر)">
+                                <span style="width:8px; height:8px; border-radius:50%; background:#ec4899; box-shadow:0 0 6px #ec4899; display:inline-block;"></span>
+                                <span>🩷 فوشيا: 📋 تفاصيل حركة</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:3px; color:#fdba74;" title="إشعار بنكي ورقي مصور بالكاميرا: برتقالي فاتح للورقة المستقيمة، ونحاسي غامق للورقة المائلة أو المقوسة">
+                                <span style="width:8px; height:8px; border-radius:50%; background:linear-gradient(135deg,#fb923c 50%,#9a3412 50%); box-shadow:0 0 6px #ea580c; display:inline-block;"></span>
+                                <span>🟧 نحاسي: 📄 ورقي (فاتح مستقيم/غامق مائل)</span>
+                            </div>
                             <div style="display:flex; align-items:center; gap:3px; color:#facc15;" title="البطاقة التي تم النقر عليها ومراجعتها (كليك يمين لإلغاء التمييز)">
                                 <span style="width:8px; height:8px; border-radius:50%; background:#02040a; border:1.5px solid #facc15; box-shadow:0 0 6px #facc15; display:inline-block;"></span>
                                 <span>✓ أسود/أصفر: تمت مراجعتها</span>

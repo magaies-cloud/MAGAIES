@@ -676,8 +676,11 @@ class WhatsAppClient {
                                 // Direct Borsa commands + open global WhatsApp intake on SaaS/Bourse lines (natural offers/requests, "تم", privacy, reports — never hijacking statements/balances/PINs!)
                                 const isDirectBorsaCmd = /^(?:شرح|الشرح|مساعدة|مساعده|دليل|اشتراك|إشتراك|اشترك|الغاء\s*الاشتراك|إلغاء\s*الاشتراك|ايقاف\s*الاشتراك|إيقاف\s*الاشتراك|تم|خلاص\s*تم|تم\s*البيع|اتقفل|ع|ط|عرض|مطلوب|طلب|تواصل\s*#?\d+|بلاغ\s*#?\d+|حظر\s*#?\d+|اخفي\s+(?:رقمي|اسمي|الرقم|الاسم|الكل)|اظهر\s+(?:رقمي|اسمي|الرقم|الاسم|الكل))(?:\s|$)/iu.test(normBrokerTxt);
                                 const isNaturalMarketOffer = /(?:سيخ|حديد|أسمنت|اسمنت|طن|لينية|لينيه|مواسير|كمر|زنك|بلاط|سيراميك|خشب|بويات|سلك|صاج|بلك|طوب|رمل|مواد\s*بناء|سباكة|كهرباء|كيبل|للبيع|مطلوب|توريد|متوفر|شوال|جوال|كرتون|ربطة)/iu.test(normBrokerTxt);
-                                const isSaasBourseSession = /(?:saas|admin|otp|bourse|default|wa_tenant_12)/i.test(String(this.userId || '')) || String(this.phoneNumber || '').includes('201550886559');
-                                const hasExplicitBorsaCommand = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer);
+                                const hasDedicatedBourse = Boolean(sessions.get('saas-bourse-wa') && sessions.get('saas-bourse-wa').status === 'CONNECTED');
+                                const isDedicatedBourseSession = String(this.userId || '') === 'saas-bourse-wa';
+                                const isOtpOnlySession = String(this.userId || '') === 'default-saas-admin';
+                                const isSaasBourseSession = isDedicatedBourseSession || (!hasDedicatedBourse && (/(?:saas|admin|otp|bourse|default|wa_tenant_12)/i.test(String(this.userId || '')) || String(this.phoneNumber || '').includes('201550886559')));
+                                const hasExplicitBorsaCommand = (isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer));
                                 if (!isBotReplyTxt && !isBrokerImg && /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
