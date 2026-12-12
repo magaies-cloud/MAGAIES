@@ -1310,6 +1310,38 @@ window.InboundBankakManager = {
         } catch (e) {}
     },
 
+    onAwaitingTabClick: function(btnEl) {
+        this.filterTab('awaiting_approval', btnEl);
+        const pending = this.getPending3ColCandidates();
+        if (pending.length > 0 && window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') {
+            this.openPendingIn3ColReview();
+        }
+    },
+
+    getPending3ColCandidates: function() {
+        return (this.receipts || []).filter(r =>
+            r && r.status !== 'duplicate_rejected' &&
+            !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+        );
+    },
+
+    openPendingIn3ColReview: function() {
+        const pending = this.getPending3ColCandidates();
+        if (!pending.length) {
+            if (typeof showToast === 'function') showToast('✅ لا توجد إشعارات في الانتظار حالياً للمراجعة.', 'info');
+            return;
+        }
+        if (!window.FinancialOCR || typeof window.FinancialOCR.openInboundPendingBatch !== 'function') {
+            if (typeof showToast === 'function') showToast('⚠️ شاشة الفحص الثلاثية غير محمّلة في هذه الصفحة — افتحها من شاشة السندات أو ترحيل الحسابات.', 'warning');
+            return;
+        }
+        window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 20), {
+            tenantId: this.getActiveTenantId(),
+            uniformBankId: document.getElementById('drawer-target-bank-select')?.value || '',
+            uniformBankName: (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim()
+        });
+    },
+
     approveAllPendingReceipts: async function(btnEl) {
         const candidates = this.receipts.filter(r =>
             r.status !== 'duplicate_rejected' &&

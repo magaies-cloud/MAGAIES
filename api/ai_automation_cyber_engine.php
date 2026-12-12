@@ -707,7 +707,7 @@ try {
 
         case 'get_wa_receipt_policy':
             $tPolKey = 'tenant_' . $tenantId . '_erp_whatsapp_statement_policy_v1';
-            $pol = ['receiptApprovalMode' => 'per_account', 'masterMode' => 'per_account'];
+            $pol = ['receiptApprovalMode' => 'review_first_all', 'masterMode' => 'per_account'];
             try {
                 $stP = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
                 $stP->execute([$tPolKey]);

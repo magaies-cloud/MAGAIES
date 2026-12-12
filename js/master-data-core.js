@@ -1391,11 +1391,11 @@
         }
 
         function getEntityReceiptApprovalMode(obj) {
-            if (!obj) return 'auto_post';
+            if (!obj) return 'review_first';
             if (obj.receiptApprovalMode && ['auto_post', 'review_first'].includes(obj.receiptApprovalMode)) {
                 return obj.receiptApprovalMode;
             }
-            return 'auto_post';
+            return 'review_first';
         }
 
         function getActiveSystemBanksList() {
@@ -1437,7 +1437,7 @@
             } catch (e) {}
             const defaults = {
                 masterMode: 'per_account',
-                receiptApprovalMode: 'per_account',
+                receiptApprovalMode: 'review_first_all',
                 defaultReceiptBankId: '',
                 defaultReceiptBankName: '',
                 voucherCompanyName: fallbackCompany,
@@ -1718,7 +1718,7 @@
             populateWaReceiptBankDropdowns();
             const policy = getAdminWaPolicy();
             document.querySelectorAll('.wa-policy-master-mode').forEach(el => { el.value = policy.masterMode || 'per_account'; });
-            document.querySelectorAll('.wa-policy-receipt-approval-mode').forEach(el => { el.value = policy.receiptApprovalMode || 'per_account'; });
+            document.querySelectorAll('.wa-policy-receipt-approval-mode').forEach(el => { el.value = policy.receiptApprovalMode || 'review_first_all'; });
             document.querySelectorAll('.wa-policy-default-bank-id').forEach(el => { el.value = policy.defaultReceiptBankId || ''; });
             document.querySelectorAll('.wa-policy-company-name').forEach(el => { el.value = policy.voucherCompanyName || ''; });
             document.querySelectorAll('.wa-policy-logo-preview').forEach(img => {
@@ -1811,7 +1811,7 @@
 
             const policy = Object.assign({}, curPolicy, {
                 masterMode: drawerPanel.querySelector('.wa-policy-master-mode')?.value || curPolicy.masterMode || 'per_account',
-                receiptApprovalMode: drawerPanel.querySelector('.wa-policy-receipt-approval-mode')?.value || curPolicy.receiptApprovalMode || 'per_account',
+                receiptApprovalMode: drawerPanel.querySelector('.wa-policy-receipt-approval-mode')?.value || curPolicy.receiptApprovalMode || 'review_first_all',
                 defaultReceiptBankId: selectedBankId,
                 defaultReceiptBankName: foundBank ? foundBank.name : '',
                 voucherCompanyName: compInput ? compInput.value.trim() : (curPolicy.voucherCompanyName || ''),
@@ -2315,7 +2315,7 @@
             const rcptMode = getEntityReceiptApprovalMode(item);
             const policy = getAdminWaPolicy();
             const masterMode = policy.masterMode || 'per_account';
-            const policyRcptMode = policy.receiptApprovalMode || 'per_account';
+            const policyRcptMode = policy.receiptApprovalMode || 'review_first_all';
 
             const btnStyle = (targetMode) => {
                 const isActive = (mode === targetMode);
@@ -2595,7 +2595,7 @@
                 ? rawCustMode
                 : 'detailed';
             const allowStatementRequest = (statementAccessMode !== 'disabled');
-            const receiptApprovalMode = (document.getElementById('cust-receipt-approval-mode')?.value === 'review_first') ? 'review_first' : 'auto_post';
+            const receiptApprovalMode = (document.getElementById('cust-receipt-approval-mode')?.value === 'auto_post') ? 'auto_post' : 'review_first';
             const defaultBankId = (document.getElementById('cust-default-bank-id')?.value || '').trim();
             const foundDefaultBank = getActiveSystemBanksList().find(b => String(b.id) === String(defaultBankId));
             const defaultBankName = foundDefaultBank ? foundDefaultBank.name : '';
@@ -3124,7 +3124,7 @@
                 ? rawSupMode
                 : 'detailed';
             const allowStatementRequest = (statementAccessMode !== 'disabled');
-            const receiptApprovalMode = (document.getElementById('sup-receipt-approval-mode')?.value === 'review_first') ? 'review_first' : 'auto_post';
+            const receiptApprovalMode = (document.getElementById('sup-receipt-approval-mode')?.value === 'auto_post') ? 'auto_post' : 'review_first';
             const defaultBankId = (document.getElementById('sup-default-bank-id')?.value || '').trim();
             const foundDefaultBank = getActiveSystemBanksList().find(b => String(b.id) === String(defaultBankId));
             const defaultBankName = foundDefaultBank ? foundDefaultBank.name : '';

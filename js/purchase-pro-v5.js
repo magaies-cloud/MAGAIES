@@ -945,7 +945,7 @@ function addNewCustomer() {
         openingDebit, openingCredit, openingBalance: openingBal, opening_balance: openingBal,
         currentBalance: openingBal, balance: openingBal, balance_type: 'credit', balanceType: 'credit',
         creditLimit: credit, credit_limit: credit,
-        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'auto_post',
+        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'review_first',
         status: 'active', date: todayIso.split('T')[0], createdAt: todayIso
     };
     supps.push(newSuppRecord);

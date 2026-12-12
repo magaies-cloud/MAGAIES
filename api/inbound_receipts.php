@@ -759,12 +759,12 @@ switch ($action) {
                         $skipGenericSession = false;
                         try {
                             $prePol = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
-                            $gMode = $prePol['receiptApprovalMode'] ?? 'per_account';
+                            $gMode = $prePol['receiptApprovalMode'] ?? 'review_first_all';
                             if ($gMode !== 'review_first_all') {
                                 $preCust = resolveInboundCustomer($pdo, $activeTenantId, $custId, $custName, $custPhone, $notes);
                                 if (!empty($preCust['row'])) {
                                     $preObj = json_decode($preCust['row']['data'], true) ?: [];
-                                    if (($preObj['receiptApprovalMode'] ?? 'auto_post') === 'auto_post' || $gMode === 'auto_post_all') {
+                                    if (($preObj['receiptApprovalMode'] ?? 'review_first') === 'auto_post' || $gMode === 'auto_post_all') {
                                         $skipGenericSession = true;
                                     }
                                 }
@@ -3014,9 +3014,9 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $custObj['phone'] = $custPhone;
     }
 
-    // Determine effective Approval Mode (`auto_post` vs `review_first`)
-    $globalReceiptMode = $policy['receiptApprovalMode'] ?? 'per_account';
-    $custReceiptMode = $custObj['receiptApprovalMode'] ?? 'auto_post';
+    // Determine effective Approval Mode (`auto_post` vs `review_first`) — Default: STRICT MANUAL REVIEW FIRST
+    $globalReceiptMode = $policy['receiptApprovalMode'] ?? 'review_first_all';
+    $custReceiptMode = $custObj['receiptApprovalMode'] ?? 'review_first';
     if ($forcePost) {
         $effectiveApprovalMode = 'auto_post';
     } elseif (!empty($options['force_review'])) {
@@ -3026,7 +3026,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     } elseif ($globalReceiptMode === 'auto_post_all') {
         $effectiveApprovalMode = 'auto_post';
     } else {
-        $effectiveApprovalMode = ($custReceiptMode === 'review_first') ? 'review_first' : 'auto_post';
+        $effectiveApprovalMode = ($custReceiptMode === 'auto_post') ? 'auto_post' : 'review_first';
     }
     $shouldPostNow = ($effectiveApprovalMode === 'auto_post');
 
@@ -4187,7 +4187,7 @@ function loadWhatsAppStatementPolicy($pdo, $tenantId) {
         'masterMode' => 'per_account', // 'per_account' | 'force_detailed_all' | 'force_balance_only_all' | 'force_disabled_all'
         'phoneVerification' => 'phone_or_pin', // 'any_phone_with_code' | 'registered_if_set' | 'strict_registered_only' | 'phone_or_pin' | 'pin_always'
         'statementScope' => 'all', // 'all' | 'last_30_days' | 'last_20' | 'last_50' | 'current_month'
-        'receiptApprovalMode' => 'per_account', // 'per_account' | 'auto_post_all' | 'review_first_all'
+        'receiptApprovalMode' => 'review_first_all', // Default OFF (review_first_all) | 'per_account' | 'auto_post_all'
         'defaultReceiptBankId' => '', // Optional default receiving bank ID from `banks`
         'defaultReceiptBankName' => '',
         'voucherCompanyName' => '',

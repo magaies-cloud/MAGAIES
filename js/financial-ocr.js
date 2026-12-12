@@ -6055,6 +6055,8 @@
                 this.applyBatchToSinglePayment(cleanItems);
             } else if (target === 'multi') {
                 this.applyBatchToMultiPayment(cleanItems);
+            } else if (target === 'inbound_pending') {
+                await this.applyBatchToInboundPending(cleanItems);
             }
 
             this.closeReviewModal();
@@ -6126,10 +6128,93 @@
                 this.applyBatchToSinglePayment([currentItem]);
             } else if (target === 'multi') {
                 this.applyBatchToMultiPayment([currentItem]);
+            } else if (target === 'inbound_pending') {
+                this.applyBatchToInboundPending([currentItem]);
             }
 
             this.deleteCurrentItem();
             this.playSuccessSound();
+        },
+
+        // Open WhatsApp Inbound Pending Receipts directly inside the 3-Column Review Modal (Max 20/batch)
+        openInboundPendingBatch(pendingList, opts = {}) {
+            if (!Array.isArray(pendingList) || !pendingList.length) return;
+            const capped = pendingList.slice(0, 20);
+            this.activeContext = { target: 'inbound_pending', tenantId: opts.tenantId || '', uniformBankId: opts.uniformBankId || '', uniformBankName: opts.uniformBankName || '' };
+            this.batchItems = capped.map((r, idx) => {
+                const imgUrl = r.receipt_image ? (String(r.receipt_image).startsWith('http') || String(r.receipt_image).startsWith('data:') ? r.receipt_image : String(r.receipt_image).replace(/^\/+/, '')) : '';
+                const amt = parseFloat(r.amount) || 0;
+                const ref = String(r.transfer_no || '').trim();
+                const isDup = (r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate');
+                const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
+                const dObj = {
+                    inbound_receipt_id: Number(r.id),
+                    doc_type: 'bank_transfer',
+                    bank_name: r.bank_name || 'بنك الخرطوم',
+                    app_name: r.bank_name || '',
+                    bank_code: r.bank_code || opts.uniformBankId || '',
+                    transaction_ref: ref,
+                    amount: amt,
+                    currency: r.currency || 'SDG',
+                    date: r.receipt_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''),
+                    time: '',
+                    sender_name: r.customer_name || '',
+                    receiver_name: r.customer_name || '',
+                    receiver_phone: r.customer_phone || '',
+                    notes: r.notes || '',
+                    is_duplicate_in_db: isDup,
+                    is_cropped: (!ref && amt > 0),
+                    ref_missing: (!ref && amt > 0),
+                    tampering_score: fraudScore,
+                    is_suspicious: fraudScore >= 35,
+                    fraud_checked: fraudScore > 0
+                };
+                return { id: 'inb_' + r.id + '_' + idx, fileName: `إشعار واتساب #${r.id}`, base64: imgUrl, data: dObj, originalData: JSON.parse(JSON.stringify(dObj)), applied: false };
+            });
+            this.currentBatchIndex = 0;
+            const modal = document.getElementById('financial-ocr-review-modal');
+            if (modal) {
+                modal.style.display = 'flex';
+                modal.style.zIndex = '2147483640';
+            }
+            this.renderBatchTabs();
+            this.loadBatchItem(0);
+            this.showToast(`🔍 تم فتح (${capped.length}) إشعار من قائمة الانتظار في الشاشة الثلاثية — راجع ثم اعتمد للترحيل.`, 'info', 4500);
+        },
+
+        async applyBatchToInboundPending(items) {
+            const ids = items.map(it => Number(it.inbound_receipt_id)).filter(id => id > 0);
+            if (!ids.length) return;
+            const tId = this.activeContext?.tenantId || (window.InboundBankakManager && window.InboundBankakManager.getActiveTenantId ? window.InboundBankakManager.getActiveTenantId() : '');
+            const rowTargets = {};
+            for (const it of items) {
+                const rid = Number(it.inbound_receipt_id);
+                if (!rid) continue;
+                rowTargets[rid] = { bank_id: it.bank_code || this.activeContext?.uniformBankId || '', bank_name: it.bank_name || this.activeContext?.uniformBankName || '' };
+                try {
+                    await fetch('api/inbound_receipts.php?action=update_receipt&tenant_id=' + encodeURIComponent(tId), {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: rid, amount: parseFloat(it.amount) || 0, transfer_no: String(it.transaction_ref || '').trim(), bank_name: it.bank_name || '', receipt_date: it.date || '' })
+                    });
+                } catch (_) {}
+            }
+            const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'approve_batch', tenant_id: tId, ids, bank_id: this.activeContext?.uniformBankId || '', bank_name: this.activeContext?.uniformBankName || '', row_targets: rowTargets })
+            });
+            const data = await res.json();
+            if (data && data.success && window.InboundBankakManager) {
+                if (Array.isArray(data.results)) {
+                    data.results.forEach(postRes => {
+                        if (postRes && postRes.success && postRes.voucher_no) {
+                            const rObj = (window.InboundBankakManager.receipts || []).find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
+                            rObj.status = 'verified'; rObj.issue_reason = null; rObj.voucher_no = postRes.voucher_no;
+                            if (typeof window.InboundBankakManager.syncPostedReceiptToLocalErp === 'function') window.InboundBankakManager.syncPostedReceiptToLocalErp(rObj, postRes);
+                        }
+                    });
+                }
+                if (typeof window.InboundBankakManager.refreshReceipts === 'function') await window.InboundBankakManager.refreshReceipts();
+            }
         },
 
         // Purchase Invoice Handler (Creates N Separate Distinct Rows in Purchase Screen)

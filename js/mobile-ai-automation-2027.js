@@ -306,7 +306,7 @@
       pollWhatsAppTray(true)
     ]);
     if (polRes && polRes.success && polRes.policy) {
-      state.waPolicyMode = polRes.policy.receiptApprovalMode || 'per_account';
+      state.waPolicyMode = polRes.policy.receiptApprovalMode || 'review_first_all';
     }
     paintWhatsAppTrayBody();
   }

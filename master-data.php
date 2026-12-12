@@ -315,9 +315,9 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <div class="input-group" style="margin-bottom: 0;">
                                     <label style="color: #10b981; font-size: 0.8rem; font-weight: 800;">اعتماد الإشعارات</label>
                                     <select class="wa-policy-receipt-approval-mode" onchange="syncAdminWaPolicyFromUI(this)" style="font-weight: 800; font-size: 0.85rem; border-color: rgba(16,185,129,0.5);">
+                                        <option value="review_first_all" selected>مراجعة بالترحيل للكل (افتراضي - متوقف تلقائياً)</option>
                                         <option value="per_account">حسب كل حساب</option>
                                         <option value="auto_post_all">اعتماد فوري للكل</option>
-                                        <option value="review_first_all">مراجعة بالترحيل للكل</option>
                                     </select>
                                 </div>
                                 <div class="input-group" style="margin-bottom: 0;">
@@ -373,7 +373,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <input type="hidden" id="cust-id" value="">
                                 <input type="hidden" id="cust-allow-statement" value="1">
                                 <input type="hidden" id="cust-statement-mode" value="detailed">
-                                <input type="hidden" id="cust-receipt-approval-mode" value="auto_post">
+                                <input type="hidden" id="cust-receipt-approval-mode" value="review_first">
                                 <input type="hidden" id="cust-receipt-code-num" value="">
                                 <input type="hidden" id="cust-receipt-code-word" value="">
                                 <input type="hidden" id="cust-phone" value="">
@@ -627,9 +627,9 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <div class="input-group" style="margin-bottom: 0;">
                                     <label style="color: #10b981; font-size: 0.8rem; font-weight: 800;">اعتماد الإشعارات</label>
                                     <select class="wa-policy-receipt-approval-mode" onchange="syncAdminWaPolicyFromUI(this)" style="font-weight: 800; font-size: 0.85rem; border-color: rgba(16,185,129,0.5);">
+                                        <option value="review_first_all" selected>مراجعة بالترحيل للكل (افتراضي - متوقف تلقائياً)</option>
                                         <option value="per_account">حسب كل حساب</option>
                                         <option value="auto_post_all">اعتماد فوري للكل</option>
-                                        <option value="review_first_all">مراجعة بالترحيل للكل</option>
                                     </select>
                                 </div>
                                 <div class="input-group" style="margin-bottom: 0;">
@@ -685,7 +685,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <input type="hidden" id="sup-id" value="">
                                 <input type="hidden" id="sup-allow-statement" value="1">
                                 <input type="hidden" id="sup-statement-mode" value="detailed">
-                                <input type="hidden" id="sup-receipt-approval-mode" value="auto_post">
+                                <input type="hidden" id="sup-receipt-approval-mode" value="review_first">
                                 <input type="hidden" id="sup-receipt-code-num" value="">
                                 <input type="hidden" id="sup-receipt-code-word" value="">
                                 <input type="hidden" id="sup-phone" value="">

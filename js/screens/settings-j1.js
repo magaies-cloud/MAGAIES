@@ -1566,7 +1566,7 @@
         } catch (e) {}
         const defaults = {
             masterMode: 'per_account',
-            receiptApprovalMode: 'per_account',
+            receiptApprovalMode: 'review_first_all',
             defaultReceiptBankId: '',
             defaultReceiptBankName: '',
             voucherCompanyName: fallbackCompany,

@@ -9365,7 +9365,7 @@ window.saveQuickAddAccountModal = function() {
         currentBalance: 0, balance: 0, creditLimit: 0, credit_limit: 0,
         balance_type: type === 'supplier' ? 'credit' : 'debit',
         balanceType: type === 'supplier' ? 'credit' : 'debit',
-        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'auto_post',
+        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'review_first',
         status: 'active', date: nowIso.split('T')[0], createdAt: nowIso
     };
 

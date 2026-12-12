@@ -893,7 +893,7 @@ function addNewCustomer() {
         openingDebit, openingCredit, openingBalance, opening_balance: openingBalance,
         currentBalance: openingBalance, balance: openingBalance, balance_type: 'debit', balanceType: 'debit',
         creditLimit: credit, credit_limit: credit,
-        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'auto_post',
+        statementAccessMode: 'detailed', allowStatementRequest: true, receiptApprovalMode: 'review_first',
         status: 'active', bankAccounts: [], date: todayIso.split('T')[0], createdAt: todayIso, timestamp: todayIso
     };
     
