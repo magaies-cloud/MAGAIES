@@ -143,9 +143,11 @@
                 screens: [
                     { href: 'single-cash-payment.php', label: 'حركة مالية (صرف وقبض مفرد)', icon: 'fa-money-bill-transfer', color: '#f87171', border: '#ef4444', bg: 'rgba(248, 113, 113, 0.2)' },
                     { href: 'multi-cash-payment.php', label: 'حركة مالية مجمعة', icon: 'fa-money-bill-wave', color: '#fbbf24', border: '#f59e0b', bg: 'rgba(251, 191, 36, 0.2)' },
-                    { href: 'journal-voucher.php', label: 'قيد يومية', icon: 'fa-file-signature', color: '#a855f7', border: '#a855f7', bg: 'rgba(168, 85, 247, 0.2)' },
+                    { href: 'journal-voucher.php', label: 'قيود اليومية', icon: 'fa-file-signature', color: '#a855f7', border: '#a855f7', bg: 'rgba(168, 85, 247, 0.2)' },
                     { href: 'posting-accounts.php', label: 'ترحيل الحسابات', icon: 'fa-arrows-rotate', color: '#38bdf8', border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)' },
-                    { href: 'checks-cycle.php', label: 'دورة إدارة الشيكات', icon: 'fa-money-check-dollar', color: '#38bdf8', border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)' },
+                    { href: '#inbound-drawer', label: 'ترحيل الإشعارات', icon: 'fa-inbox', color: '#2dd4bf', border: '#14b8a6', bg: 'rgba(20, 184, 166, 0.22)' },
+                    { href: 'checks-cycle.php?tab=pending', label: 'ترحيل الشيكات', icon: 'fa-check-double', color: '#f59e0b', border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.22)' },
+                    { href: 'checks-cycle.php', label: 'دورة الشيكات', icon: 'fa-money-check-dollar', color: '#38bdf8', border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)' },
                     { href: 'vouchers-hub.php', label: 'بوابة المعاملات المالية الشاملة', icon: 'fa-vault', color: '#34d399', border: '#10b981', bg: 'rgba(16, 185, 129, 0.2)' }
                 ]
             },
@@ -269,8 +271,11 @@
                 if (visibleScreens.length === 0) {
                     popoverList.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:0.9rem;">🚫 لا تملك صلاحية للوصول إلى أي شاشة في هذا القسم.</div>';
                 } else {
-                    popoverList.innerHTML = visibleScreens.map(scr => `
-                        <a href="${scr.href}" onclick="window.location.href='${scr.href}'" class="screen-popover-item" style="--item-border-color: ${scr.border}; --item-glow-color: ${scr.bg}; border-bottom: 2.5px solid ${scr.border} !important; background: var(--surface, rgba(15, 23, 42, 0.95)) !important;">
+                    popoverList.innerHTML = visibleScreens.map(scr => {
+                        const isDrawer = scr.href === '#inbound-drawer';
+                        const clickAttr = isDrawer ? `onclick="event.preventDefault();closeCategoryDropdown();if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}"` : `onclick="window.location.href='${scr.href}'"`;
+                        return `
+                        <a href="${scr.href}" ${clickAttr} class="screen-popover-item" style="--item-border-color: ${scr.border}; --item-glow-color: ${scr.bg}; border-bottom: 2.5px solid ${scr.border} !important; background: var(--surface, rgba(15, 23, 42, 0.95)) !important;">
                             <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
                                 <span class="qa-icon" style="width: 32px; height: 32px; min-width: 32px; font-size: 0.88rem; border-radius: 8px; background: ${scr.bg}; border: 1px solid ${scr.border}; color: ${scr.color}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <i class="fa-solid ${scr.icon}"></i>
@@ -278,8 +283,9 @@
                                 <span class="screen-title" style="font-size: 0.86rem; font-weight: 800; color: var(--text-primary, #ffffff);">${scr.label}</span>
                             </div>
                             <i class="fa-solid fa-arrow-left screen-arrow" style="font-size: 0.8rem; color: ${scr.color}; opacity: 0.9;"></i>
-                        </a>
-                    `).join('');
+                        </a>`;
+                    }).join('');
+                    if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
                 }
             }
 
@@ -341,9 +347,17 @@
             { id: 'purchase', href: 'purchase.php', label: 'مشتريات', category: 'المبيعات والمشتريات', icon: 'fa-bag-shopping', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', border: '#fbbf24' },
             { id: 'item_register', href: 'item-register-report.php', label: 'سجل الأصناف', category: 'المخزون والمستودعات', icon: 'fa-file-lines', color: '#2dd4bf', bg: 'rgba(13, 148, 136, 0.22)', border: '#14b8a6' },
             { id: 'item_balances', href: 'item-balances-report.php', label: 'أرصدة الأصناف', category: 'المخزون والمستودعات', icon: 'fa-boxes-stacked', color: '#38bdf8', bg: 'rgba(2, 132, 199, 0.22)', border: '#0ea5e9' },
-            { id: 'stock_ledger', href: 'stock-ledger.php', label: 'الحركة الموحدة', category: 'المخزون والمستودعات', icon: 'fa-layer-group', color: '#818cf8', bg: 'rgba(99, 102, 241, 0.22)', border: '#6366f1' },
+            { id: 'stock_ledger', href: 'stock-ledger.php', label: 'سجل الحركة الموحدة', category: 'المخزون والمستودعات', icon: 'fa-layer-group', color: '#818cf8', bg: 'rgba(99, 102, 241, 0.22)', border: '#6366f1' },
+            { id: 'posting_accounts', href: 'posting-accounts.php', label: 'ترحيل الحسابات', category: 'المالية والحسابات', icon: 'fa-arrows-rotate', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.22)', border: '#0ea5e9' },
+            { id: 'inbound_receipts', href: '#inbound-drawer', label: 'ترحيل الإشعارات', category: 'المالية والحسابات', icon: 'fa-inbox', color: '#2dd4bf', bg: 'rgba(20, 184, 166, 0.22)', border: '#14b8a6', isDrawer: true },
+            { id: 'posting_checks', href: 'checks-cycle.php?tab=pending', label: 'ترحيل الشيكات', category: 'المالية والحسابات', icon: 'fa-check-double', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.22)', border: '#f59e0b' },
+            { id: 'journal_entries', href: 'journal-voucher.php', label: 'قيود اليومية', category: 'المالية والحسابات', icon: 'fa-file-signature', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.22)', border: '#a855f7' },
+            { id: 'single_cash', href: 'single-cash-payment.php', label: 'حركة مالية', category: 'المالية والحسابات', icon: 'fa-money-bill-transfer', color: '#f87171', bg: 'rgba(248, 113, 113, 0.22)', border: '#ef4444' },
+            { id: 'multi_cash', href: 'multi-cash-payment.php', label: 'حركة مالية مجمعة', category: 'المالية والحسابات', icon: 'fa-money-bill-wave', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.22)', border: '#f59e0b' },
+            { id: 'balances_hub', href: 'mainbalances-report.php', label: 'الأرصدة والحسابات', category: 'المالية والحسابات', icon: 'fa-scale-balanced', color: '#10b981', bg: 'rgba(16, 185, 129, 0.22)', border: '#10b981' },
+            { id: 'chart_of_accounts', href: 'posting-accounts.php?tab=tree', label: 'شجرة الحسابات', category: 'المالية والحسابات', icon: 'fa-sitemap', color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.22)', border: '#f59e0b' },
             { id: 'vouchers', href: 'vouchers-hub.php', label: 'المعاملات المالية', category: 'المالية والحسابات', icon: 'fa-money-bill-transfer', color: '#f87171', bg: 'rgba(248, 113, 113, 0.2)', border: '#ef4444' },
-            { id: 'checks', href: 'checks-cycle.php', label: 'شيكات', category: 'المالية والحسابات', icon: 'fa-money-check-dollar', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', border: '#f59e0b' },
+            { id: 'checks', href: 'checks-cycle.php', label: 'دورة الشيكات', category: 'المالية والحسابات', icon: 'fa-money-check-dollar', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', border: '#f59e0b' },
             { id: 'analytics', href: 'analytics.php', label: 'تقارير مالية', category: 'المالية والحسابات', icon: 'fa-chart-column', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.2)', border: '#c084fc' },
             { id: 'smart_reports', href: 'smart_reports_hub.php', label: 'التقرير الذكي', category: 'المالية والحسابات', icon: 'fa-brain', color: '#c084fc', bg: 'rgba(168, 85, 247, 0.2)', border: '#a855f7' },
             { id: 'master_data', href: 'master-data.php', label: 'البيانات الأساسية', category: 'البيانات الأساسية', icon: 'fa-database', color: '#60a5fa', bg: 'rgba(59, 130, 246, 0.2)', border: '#3b82f6' },
@@ -431,12 +445,12 @@
             if (custLbl) custLbl.textContent = `تخصيص (${activeItems.length})`;
             
             grid.innerHTML = activeItems.map(item => `
-                <a href="${item.href}" data-href="${item.href}" onclick="window.location.href='${item.href}'" ${item.isAudit ? 'oncontextmenu="if(window.openAuditTrackerModal){event.preventDefault(); window.openAuditTrackerModal();} return false;" title="فتح السجل الرقابي وتتبع العمليات (كليك يمين للبحث الفوري السريع Alt+T)"' : ''} class="qa-master-btn qa-ribbon-btn" style="--btn-border-color: ${item.border}; --btn-glow-color: ${item.bg}; border-bottom: 3.5px solid ${item.border} !important;">
+                <a href="${item.href}" data-href="${item.href}" ${item.isDrawer ? `onclick="event.preventDefault();if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}"` : `onclick="window.location.href='${item.href}'"`} ${item.isAudit ? 'oncontextmenu="if(window.openAuditTrackerModal){event.preventDefault(); window.openAuditTrackerModal();} return false;" title="فتح السجل الرقابي وتتبع العمليات (كليك يمين للبحث الفوري السريع Alt+T)"' : ''} class="qa-master-btn qa-ribbon-btn" style="--btn-border-color: ${item.border}; --btn-glow-color: ${item.bg}; border-bottom: 3.5px solid ${item.border} !important;">
                     <span class="btn-text">${item.label}</span>
                 </a>
             `).join('');
             
-            requestAnimationFrame(fitQARibbonText);
+            requestAnimationFrame(() => { fitQARibbonText(); if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges(); });
             renderScreensDropdown();
         }
         window.addEventListener('resize', () => requestAnimationFrame(fitQARibbonText), { passive: true });

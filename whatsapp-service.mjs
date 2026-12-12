@@ -1423,7 +1423,7 @@ class WhatsAppClient {
                 batchState.lastAckAt = nowAckMs;
                 // Single warm VIP welcome message per burst (no spam on multi-image forwards)
                 sock.sendMessage(remoteJid, {
-                    text: '🌹 أهلاً وسهلاً بكم، نشكركم على تعاملكم وثقتكم بنا.\nجارٍ الآن استلام الإشعارات والتدقيق والمطابقة الفورية، وسنوافيكم بالخلاصة الكاملة فور الانتهاء.'
+                    text: '🌹 أهلاً وسهلاً بكم، نشكركم على حسن تعاملكم وثقتكم بنا.\nجارٍ الآن استلام الإشعارات والتدقيق والمطابقة الفورية، وسنوافيكم بالخلاصة الكاملة فور الانتهاء.'
                 }, { quoted: msg }).catch(() => {});
             }
 
@@ -1458,16 +1458,8 @@ class WhatsAppClient {
         }
 
         batchState.isProcessing = true;
-        const rawBatch = batchState.items.splice(0, batchState.items.length);
-        const MAX_WA_RECEIPT_BATCH = 20;
-        const skippedExcessCount = rawBatch.length > MAX_WA_RECEIPT_BATCH ? (rawBatch.length - MAX_WA_RECEIPT_BATCH) : 0;
-        const currentBatch = rawBatch.slice(0, MAX_WA_RECEIPT_BATCH);
+        const currentBatch = batchState.items.splice(0, batchState.items.length);
         batchState.ackSent = false;
-        if (skippedExcessCount > 0 && currentBatch[0]?.sock) {
-            currentBatch[0].sock.sendMessage(remoteJid, {
-                text: `⚠️ لسلامة وسلاسة المعالجة ودقتها 100%: تم قبول أول *${MAX_WA_RECEIPT_BATCH}* إشعاراً فقط من هذه الدفعة وإيقاف الزائد (*${skippedExcessCount}*) — يرجى إرسال 20 إشعاراً أو أقل في كل دفعة.`
-            }).catch(() => {});
-        }
 
         // Propagate password/caption across all images in the batch whether written on first image, last image, or before/after
         let sharedBatchCaption = batchState.followUpPin || batchState.sharedPin || '';
@@ -1542,8 +1534,7 @@ class WhatsAppClient {
             }
         } catch (_) {}
 
-        // Parallel Gemini/Vision Pre-Extraction across the entire burst (6 concurrent workers, original image quality!)
-        // Database posting below stays strictly sequential for atomic duplicate-lock & balance accuracy (<25ms per receipt!).
+        // Silent background chunked OCR (10 at a time, 5 concurrent workers) so ANY batch size (25, 40, 60+) completes 100% accurately without customer limits
         const precomputedAiByIndex = new Array(currentBatch.length).fill(null);
         const ocrApiEndpoints = isWin
             ? [
@@ -1556,39 +1547,43 @@ class WhatsAppClient {
                 'https://c.elsajana.com/api/ocr-financial.php'
             ];
         if (!hasActiveDesktopSession && currentBatch.length > 0) {
-            const OCR_CONCURRENCY = Math.min(6, currentBatch.length);
-            let ocrCursor = 0;
-            const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async () => {
-                while (ocrCursor < currentBatch.length) {
-                    const idx = ocrCursor++;
-                    const it = currentBatch[idx];
-                    if (it && it.filePath && fs.existsSync(it.filePath)) {
-                        try {
-                            const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
-                            for (const oep of ocrApiEndpoints) {
-                                try {
-                                    const ores = await fetch(oep, {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                        signal: AbortSignal.timeout(18000)
-                                    });
-                                    if (ores.ok) {
-                                        const op = await ores.json();
-                                        if (op && op.success && op.data) {
-                                            precomputedAiByIndex[idx] = op.data;
-                                            break;
+            const CHUNK_SIZE = 10;
+            for (let chunkStart = 0; chunkStart < currentBatch.length; chunkStart += CHUNK_SIZE) {
+                const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, currentBatch.length);
+                let ocrCursor = chunkStart;
+                const OCR_CONCURRENCY = Math.min(5, chunkEnd - chunkStart);
+                const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async () => {
+                    while (ocrCursor < chunkEnd) {
+                        const idx = ocrCursor++;
+                        const it = currentBatch[idx];
+                        if (it && it.filePath && fs.existsSync(it.filePath)) {
+                            try {
+                                const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
+                                for (const oep of ocrApiEndpoints) {
+                                    try {
+                                        const ores = await fetch(oep, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
+                                            signal: AbortSignal.timeout(18000)
+                                        });
+                                        if (ores.ok) {
+                                            const op = await ores.json();
+                                            if (op && op.success && op.data) {
+                                                precomputedAiByIndex[idx] = op.data;
+                                                break;
+                                            }
                                         }
-                                    }
-                                } catch (_) {}
+                                    } catch (_) {}
+                                }
+                            } catch (ocrPreErr) {
+                                logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
                             }
-                        } catch (ocrPreErr) {
-                            logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
                         }
                     }
-                }
-            });
-            await Promise.all(ocrWorkers);
+                });
+                await Promise.all(ocrWorkers);
+            }
         }
 
         // Process & post each receipt strictly sequentially for guaranteed duplicate-lock & balance accuracy
@@ -1771,18 +1766,20 @@ class WhatsAppClient {
                 replyParts.push(`🔐 تم استلام ${cntTxt}، ويرجى إرسال *الباسورد السري* الخاص بحسابكم لتوجيهها واعتمادها فوراً.`);
             }
 
-            if (duplicateReceipts.length > 0) {
-                const dupHdr = duplicateReceipts.length === 1
-                    ? `❌ *تم رفض (1) إشعار مكرر* (مقيّد مسبقاً):`
-                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات مكررة* (مقيّدة مسبقاً):`;
-                replyParts.push(`${dupHdr}\n${fmtRowList(duplicateReceipts)}`);
-            }
-
             if (invalidReceipts.length > 0) {
                 const manualHdr = invalidReceipts.length === 1
                     ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي* (الصورة غير واضحة للقراءة الآلية — جارٍ مراجعته من الإدارة).`
                     : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي* (الصور غير واضحة للقراءة الآلية — جارٍ مراجعتها من الإدارة).`;
                 replyParts.push(manualHdr);
+            }
+
+            if (duplicateReceipts.length > 0) {
+                const dupTotal = duplicateReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                const dupTotTxt = dupTotal > 0 ? ` بإجمالي *${dupTotal.toLocaleString()} ج.س*` : '';
+                const dupHdr = duplicateReceipts.length === 1
+                    ? `❌ *تم رفض (1) إشعار بنكي*${dupTotTxt} وهو مكرر:`
+                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات بنكية*${dupTotTxt} وهي مكررة:`;
+                replyParts.push(`${dupHdr}\n${fmtRowList(duplicateReceipts)}`);
             }
 
             if (replyParts.length > 0) {

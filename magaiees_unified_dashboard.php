@@ -1246,6 +1246,7 @@ function switchToMobileEdition() {
         </div>
 
 <script src="js/screens/magaiees_unified_dashboard-j3.js?v=<?= @filemtime(__DIR__ . '/js/screens/magaiees_unified_dashboard-j3.js') ?: '2027' ?>"></script>
+<script defer src="js/global-notification-badges.js?v=<?= @filemtime(__DIR__ . '/js/global-notification-badges.js') ?: '2027' ?>"></script>
     
         <!-- Client Support Tickets FAB (Removed as per user request to integrate into AI menu) -->
 

@@ -268,6 +268,7 @@ $currentActiveTenant = !empty($GLOBAL_TENANT_ID) ? (string)$GLOBAL_TENANT_ID : '
 
 <script>window.INBOUND_ACTIVE_TENANT = '<?php echo addslashes($currentActiveTenant); ?>';</script>
 <script defer src="js/inbound-bankak-drawer-core.js?v=<?php echo file_exists(__DIR__ . '/../js/inbound-bankak-drawer-core.js') ? filemtime(__DIR__ . '/../js/inbound-bankak-drawer-core.js') : '20261117'; ?>"></script>
+<script defer src="js/global-notification-badges.js?v=<?php echo file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '20261213'; ?>"></script>
 <?php if (file_exists(__DIR__ . '/financial-ocr-modal.php')) { include_once __DIR__ . '/financial-ocr-modal.php'; } ?>
 <script>
 if (!window.FinancialOCR && !document.querySelector('script[src*="js/financial-ocr.js"]')) {
