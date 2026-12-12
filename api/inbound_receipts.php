@@ -712,21 +712,49 @@ switch ($action) {
                     $sessEntry = ['channel' => $chCap, 'ts' => time()];
                     $isDirectSenderBind = true;
                 }
+                $isChannelLiveNow = function($chId) use ($bridgeDirSess) {
+                    $chC = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$chId);
+                    if ($chC === '') return false;
+                    $bf = $bridgeDirSess . 'bridge_' . $chC . '.json';
+                    if (!is_file($bf)) return false;
+                    $bs = json_decode(@file_get_contents($bf), true);
+                    if (!is_array($bs) || !empty($bs['disconnected'])) return false;
+                    $lastPoll = intval($bs['laptopLastPollAt'] ?? 0);
+                    if ($lastPoll > 0) return (time() - $lastPoll) <= 25;
+                    return (time() - intval(@filemtime($bf))) <= 25;
+                };
+                $liveTenantSess = null;
+                if (is_file($activeSessFile)) {
+                    $candLive = json_decode(@file_get_contents($activeSessFile), true) ?: [];
+                    if (!empty($candLive['channel']) && $isChannelLiveNow($candLive['channel'])) {
+                        $liveTenantSess = $candLive;
+                    }
+                }
                 if (!$sessEntry && !empty($custPhone)) {
                     $mapFile = $bridgeDirSess . 'wa_sender_map_' . intval($activeTenantId) . '.json';
                     $sDigits = substr(preg_replace('/\D+/', '', $custPhone), -9);
                     if ($sDigits !== '' && is_file($mapFile)) {
                         $sMap = json_decode(@file_get_contents($mapFile), true) ?: [];
                         $m = $sMap[$sDigits] ?? null;
-                        if (is_array($m) && !empty($m['channel']) && (time() - intval($m['ts'] ?? 0) <= 43200)) {
-                            $sessEntry = $m;
-                            $isDirectSenderBind = true;
+                        if (is_array($m) && !empty($m['channel'])) {
+                            if ($isChannelLiveNow($m['channel'])) {
+                                $sessEntry = $m;
+                                $isDirectSenderBind = true;
+                            } elseif ($liveTenantSess) {
+                                // ترقية تلقائية دائمة لأحدث شاشة مفتوحة على الكمبيوتر بعد التحديث بدون الحاجة لإعادة إرسال كود الجلسة
+                                $m['channel'] = $liveTenantSess['channel'];
+                                $m['ts'] = time();
+                                $sMap[$sDigits] = $m;
+                                @file_put_contents($mapFile, json_encode($sMap, JSON_UNESCAPED_UNICODE));
+                                $sessEntry = $m;
+                                $isDirectSenderBind = true;
+                            }
                         }
                     }
                 }
-                if (!$sessEntry && is_file($activeSessFile)) {
-                    $candSess = json_decode(@file_get_contents($activeSessFile), true) ?: [];
-                    if (!empty($candSess['channel']) && (time() - intval($candSess['updated_at'] ?? 0) <= 3600)) {
+                if (!$sessEntry && $liveTenantSess) {
+                    $candSess = $liveTenantSess;
+                    if (!empty($candSess['channel'])) {
                         // لا تعترض العميل المفعّل له النزول المباشر في الجلسة العامة للمنشأة
                         $skipGenericSession = false;
                         try {

@@ -1457,8 +1457,16 @@ class WhatsAppClient {
         }
 
         batchState.isProcessing = true;
-        const currentBatch = batchState.items.splice(0, batchState.items.length);
+        const rawBatch = batchState.items.splice(0, batchState.items.length);
+        const MAX_WA_RECEIPT_BATCH = 20;
+        const skippedExcessCount = rawBatch.length > MAX_WA_RECEIPT_BATCH ? (rawBatch.length - MAX_WA_RECEIPT_BATCH) : 0;
+        const currentBatch = rawBatch.slice(0, MAX_WA_RECEIPT_BATCH);
         batchState.ackSent = false;
+        if (skippedExcessCount > 0 && currentBatch[0]?.sock) {
+            currentBatch[0].sock.sendMessage(remoteJid, {
+                text: `⚠️ لسلامة وسلاسة المعالجة ودقتها 100%: تم قبول أول *${MAX_WA_RECEIPT_BATCH}* إشعاراً فقط من هذه الدفعة وإيقاف الزائد (*${skippedExcessCount}*) — يرجى إرسال 20 إشعاراً أو أقل في كل دفعة.`
+            }).catch(() => {});
+        }
 
         // Propagate password/caption across all images in the batch whether written on first image, last image, or before/after
         let sharedBatchCaption = batchState.followUpPin || batchState.sharedPin || '';
@@ -1518,10 +1526,18 @@ class WhatsAppClient {
 
         let hasActiveDesktopSession = false;
         try {
-            const sessPath = path.join(__dirname, 'uploads', 'qr_bridge', `active_tenant_session_${tenantId}.json`);
+            const bridgeRoot = path.join(__dirname, 'uploads', 'qr_bridge');
+            const sessPath = path.join(bridgeRoot, `active_tenant_session_${tenantId}.json`);
             if (fs.existsSync(sessPath)) {
                 const sObj = JSON.parse(fs.readFileSync(sessPath, 'utf8') || '{}');
-                if (sObj && sObj.channel && (Math.floor(Date.now() / 1000) - Number(sObj.updated_at || 0)) <= 3600) hasActiveDesktopSession = true;
+                if (sObj && sObj.channel) {
+                    const bPath = path.join(bridgeRoot, `bridge_${String(sObj.channel).replace(/[^a-zA-Z0-9_-]/g, '')}.json`);
+                    if (fs.existsSync(bPath)) {
+                        const bObj = JSON.parse(fs.readFileSync(bPath, 'utf8') || '{}');
+                        const lp = Number(bObj.laptopLastPollAt || 0);
+                        if (!bObj.disconnected && lp > 0 && (Math.floor(Date.now() / 1000) - lp) <= 25) hasActiveDesktopSession = true;
+                    }
+                }
             }
         } catch (_) {}
 

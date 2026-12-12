@@ -215,8 +215,13 @@ if ($action === 'push_scan') {
 if ($action === 'poll') {
     $state = readBridgeState($stateFile);
     $nowMs = round(microtime(true) * 1000);
+    $nowSec = time();
+    if (empty($state['laptopLastPollAt']) || ($nowSec - (int)$state['laptopLastPollAt']) >= 4) {
+        $state['laptopLastPollAt'] = $nowSec;
+        writeBridgeState($stateFile, $state);
+    }
     $studioLive = (($nowMs - ($state['mobileConnectedAt'] ?? 0)) < 120000) && empty($state['waBoundAt']);
-    $waBound = !empty($state['waBoundAt']) && ((time() - (int)$state['waBoundAt']) < 43200);
+    $waBound = !empty($state['waBoundAt']) && empty($state['disconnected']);
     $waBoundPhone = $waBound ? (string)($state['waBoundPhone'] ?? '') : '';
 
     $unprocessed = [];
