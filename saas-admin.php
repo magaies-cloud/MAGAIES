@@ -8,7 +8,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 <head>
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -36,7 +36,15 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             --text-secondary: #a1a1aa;
             --glass-border: rgba(255, 255, 255, 0.08);
         }
-        body { background-color: var(--bg-color); color: var(--text-primary); font-family: 'Inter', 'Tajawal', sans-serif; margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; }
+        html { font-size: 15px; -webkit-text-size-adjust: 100%; }
+        body { background-color: #060913; color: #f8fafc; font-family: 'Cairo', 'Tajawal', 'Inter', sans-serif; margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+        .glass-panel { border-radius: 16px !important; padding: 22px 24px !important; margin-bottom: 18px !important; background: rgba(15, 23, 42, 0.86) !important; border: 1.5px solid rgba(148, 163, 184, 0.22) !important; box-shadow: 0 10px 28px rgba(0,0,0,0.35); }
+        .glass-panel h2, .glass-panel h3 { letter-spacing: 0 !important; line-height: 1.45 !important; }
+        .glass-panel p, .glass-panel label, .glass-panel span { line-height: 1.65; }
+        .glass-panel input[type="text"], .glass-panel input[type="number"], .glass-panel input[type="password"], .glass-panel select, .glass-panel textarea { font-family: 'Cairo', 'Tajawal', sans-serif; font-size: 0.95rem; line-height: 1.5; }
+        .tab-content { max-width: 1440px; margin: 0 auto; }
+        .nav-item .nav-label { font-size: 0.95rem; font-weight: 800; }
+        .section-inner-tab { font-size: 0.9rem !important; padding: 8px 14px !important; font-weight: 800 !important; }
         .ambient-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; overflow: hidden; z-index: -1; pointer-events: none; background: radial-gradient(circle at 50% 50%, #0c0812 0%, #000000 100%); }
         .orb { position: absolute; border-radius: 50%; filter: blur(40px); opacity: 0.15; animation: none; /* cpu-opt */ }
         .orb-1 { width: 500px; height: 500px; background: #f59e0b; top: -5%; right: -5%; }
@@ -738,7 +746,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <div class="nav-item" onclick="sidebarNav('tab-backup-saas', this)"><span class="nav-icon">&#x1F4BE;</span><span class="nav-label">النسخ الاحتياطي</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-health', this)"><span class="nav-icon">&#x1FA7A;</span><span class="nav-label">المراقبة والأمان</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-governance-matrix', this)" style="border-right:3px solid #38bdf8;"><span class="nav-icon">🎛️</span><span class="nav-label">حوكمة الشاشات (AI)</span></div>
-            <div class="nav-item" onclick="sidebarNav('tab-guardian-wa', this)" style="border-right:3px solid #10b981;"><span class="nav-icon">📲</span><span class="nav-label">واتساب درع السيادة</span></div>
+            <div class="nav-item" onclick="sidebarNav('tab-guardian-wa', this)" style="border-right:3px solid #10b981;"><span class="nav-icon">📲</span><span class="nav-label">واتساب</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-settings', this)"><span class="nav-icon">&#x2699;&#xFE0F;</span><span class="nav-label">الإعدادات</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('saas-archive-mount','saas');"><span class="nav-icon">&#x1F5C4;&#xFE0F;</span><span class="nav-label">الأرشيف</span></div>
         </div>
@@ -1612,7 +1620,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         <div class="section-inner-tab" onclick="switchSectionTab('settings-backdoor', 'settings', this)">🕵️‍♂️ الدعم الفني</div>
         <div class="section-inner-tab" onclick="switchSectionTab('settings-recovery', 'settings', this)">🛠️ مفتاح الاستعادة</div>
         <div class="section-inner-tab" onclick="switchSectionTab('tab-governance-matrix', 'settings', this)" style="border-color:#38bdf8;color:#38bdf8;">🎛️ التحكم في الشاشات (AI)</div>
-        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب درع السيادة</div>
+        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب</div>
     </div>
     <div class="glass-panel" style="padding: 30px;">
         <h3 style="color:var(--warning-color); margin-top:0; margin-bottom: 25px; display:flex; align-items:center; gap:8px;">💱 إعدادات الصرف والتسعير</h3>
@@ -1670,26 +1678,84 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
     </div>
 </div>
 
-<!-- TAB: SOVEREIGN SHIELD OWNER WHATSAPP NUMBERS (DEDICATED SIDEBAR TAB) -->
+<!-- TAB: UNIFIED SAAS WHATSAPP COMMAND HUB (1. OTP | 2. BOURSE + 6 OWNER NUMBERS | 3. SOVEREIGN SHIELD ALERTS) -->
 <div id="tab-guardian-wa" class="tab-content fade-in">
-    <!-- 🛡️ أرقام واتساب إشعارات الدرع السيادي (للمالك فقط — حتى 6 أرقام معتمدة) -->
-    <div class="glass-panel" style="padding: 26px; border: 2px solid rgba(16, 185, 129, 0.55); background: linear-gradient(145deg, rgba(6, 78, 59, 0.25), rgba(15, 23, 42, 0.85));">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-            <h3 style="color:#34d399; margin:0; font-size:1.25rem; font-weight:900;">🛡️ أرقام واتساب «درع السيادة» والتحقق الثنائي OTP (حتى 6 أرقام للمالك)</h3>
-            <button type="button" onclick="loadSaasGuardianWaNumbers()" style="padding:8px 16px; border-radius:9px; background:rgba(56,189,248,0.18); border:1.5px solid #38bdf8; color:#e0f2fe; font-weight:900; cursor:pointer;">↻ تحديث الأرقام</button>
+    <!-- القسم 1: ربط واتساب الـ OTP والتحقق -->
+    <div class="glass-panel" style="border: 2px solid rgba(56, 189, 248, 0.55) !important; background: linear-gradient(145deg, rgba(12, 74, 110, 0.28), rgba(15, 23, 42, 0.92)) !important;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+            <div>
+                <h3 style="color:#38bdf8; margin:0 0 6px; font-size:1.2rem; font-weight:900;">1️⃣ واتساب الـ OTP والتحقق (ربط رقم الـ OTP وكل ما يتعلق به)</h3>
+                <p style="margin:0; color:#cbd5e1; font-size:0.92rem;">الرقم المستقل المخصص لإرسال رموز التحقق <code>OTP</code> وتأكيدات الدخول والأمان: <strong dir="ltr" id="wa-hub-otp-num" style="color:#7dd3fc; font-size:1rem; padding:2px 10px; border-radius:8px; background:rgba(2,6,23,0.6); border:1px solid #38bdf8;">+201550886559</strong></p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" onclick="openAdminWhatsAppModal('otp')" style="padding:11px 18px; border-radius:10px; background:linear-gradient(135deg,#0284c7,#0369a1); border:1.5px solid #38bdf8; color:#fff; font-weight:900; font-size:0.95rem; cursor:pointer;">📱 ربط / تغيير رقم OTP (QR)</button>
+                <button type="button" onclick="logoutAdminWhatsApp('otp')" style="padding:11px 15px; border-radius:10px; background:rgba(220,38,38,0.2); border:1.5px solid #f87171; color:#fecaca; font-weight:900; font-size:0.9rem; cursor:pointer;">🔌 فصل</button>
+            </div>
         </div>
-        <p style="margin:0 0 16px; color:#cbd5e1; font-size:0.92rem; line-height:1.7;">أدخل حتى <strong>6 أرقام واتساب معتمدة للمالك</strong> — عند الدخول لـ «درع السيادة» أو عند رصد أي خلل أمني أو محاسبي، يُرسل رمز التحقق <code>OTP</code> والتنبيهات الفورية تلقائياً إلى <strong>كافة الأرقام المسجلة</strong>.</p>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-bottom:18px;">
-            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 1 (الرئيسي)</label><input type="text" id="saas-mgv-wa-1" dir="ltr" placeholder="249912300622" style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.55);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
-            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 2</label><input type="text" id="saas-mgv-wa-2" dir="ltr" placeholder="249912300105" style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.45);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
-            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 3</label><input type="text" id="saas-mgv-wa-3" dir="ltr" placeholder="249912306075" style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(52,211,153,0.45);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
-            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 4</label><input type="text" id="saas-mgv-wa-4" dir="ltr" placeholder="2499..." style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
-            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 5</label><input type="text" id="saas-mgv-wa-5" dir="ltr" placeholder="2499..." style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
-            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">📲 واتساب المالك 6</label><input type="text" id="saas-mgv-wa-6" dir="ltr" placeholder="2499..." style="width:100%;padding:12px;border-radius:10px;background:rgba(0,0,0,0.45);border:1.6px solid rgba(250,204,21,0.55);color:#fff;font-size:1.05rem;font-weight:900;text-align:center;"></div>
+    </div>
+
+    <!-- القسم 2: ربط واتساب البورصة + عكس العروض والطلبات لأرقام المالك الستة قبل النشر للعامة -->
+    <div class="glass-panel" style="border: 2px solid rgba(16, 185, 129, 0.6) !important; background: linear-gradient(145deg, rgba(6, 78, 59, 0.28), rgba(15, 23, 42, 0.92)) !important;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; padding-bottom:16px; border-bottom:1px dashed rgba(52,211,153,0.35); margin-bottom:16px;">
+            <div>
+                <h3 style="color:#34d399; margin:0 0 6px; font-size:1.2rem; font-weight:900;">2️⃣ واتساب البورصة (استقبال الطلبات والعروض وعكسها لأرقام المالك الـ 6 أولاً)</h3>
+                <p style="margin:0; color:#cbd5e1; font-size:0.92rem;">الرقم المستقل الذي يستقبل الطلبات والعروض من التجار: <strong dir="ltr" id="wa-hub-bourse-num" style="color:#6ee7b7; font-size:1rem; padding:2px 10px; border-radius:8px; background:rgba(2,6,23,0.6); border:1px solid #34d399;">غير مربوط بعد</strong></p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="button" onclick="openAdminWhatsAppModal('bourse')" style="padding:11px 18px; border-radius:10px; background:linear-gradient(135deg,#059669,#047857); border:1.5px solid #34d399; color:#fff; font-weight:900; font-size:0.95rem; cursor:pointer;">📱 ربط / تغيير رقم البورصة (QR)</button>
+                <button type="button" onclick="logoutAdminWhatsApp('bourse')" style="padding:11px 15px; border-radius:10px; background:rgba(220,38,38,0.2); border:1.5px solid #f87171; color:#fecaca; font-weight:900; font-size:0.9rem; cursor:pointer;">🔌 فصل</button>
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <span style="color:#fde047; font-weight:900; font-size:0.96rem;">👑 أرقام المالك الستة (تُعكس إليها الطلبات والعروض أولاً، وبعد مرور المهلة تنزل تلقائياً في البورصة للعامة):</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="color:#a7f3d0; font-weight:800; font-size:0.9rem;">⏱️ مهلة السبق (دقائق):</span>
+                <input type="number" id="wa-hub-bhold-min" min="0" max="60" value="5" oninput="var o=document.getElementById('sgov-bourse-hold-min');if(o)o.value=this.value;" style="width:74px;padding:8px;border-radius:9px;background:#0b1120;border:1.5px solid #fde047;color:#fde047;font-weight:900;text-align:center;">
+            </div>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 1</label><input type="text" id="wa-hub-bwa-1" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-1');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #34d399;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 2</label><input type="text" id="wa-hub-bwa-2" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-2');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #34d399;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 3</label><input type="text" id="wa-hub-bwa-3" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-3');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #34d399;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 4</label><input type="text" id="wa-hub-bwa-4" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-4');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #fde047;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 5</label><input type="text" id="wa-hub-bwa-5" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-5');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #fde047;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">👑 مالك البورصة 6</label><input type="text" id="wa-hub-bwa-6" dir="ltr" placeholder="249..." oninput="var o=document.getElementById('sgov-bourse-wa-6');if(o)o.value=this.value;" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid #fde047;color:#fff;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+        </div>
+        <button type="button" onclick="saveSaasBourseOwnerWa()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#059669,#047857);border:1.8px solid #34d399;color:#fff;font-size:1rem;font-weight:900;cursor:pointer;">💾 حفظ أرقام المالك الستة ومهلة النشر للبورصة</button>
+    </div>
+
+    <!-- القسم 3: تنبيهات واتساب درع السيادة (للمالك فقط — حتى 6 أرقام معتمدة) -->
+    <div class="glass-panel" style="border: 2px solid rgba(245, 158, 11, 0.55) !important; background: linear-gradient(145deg, rgba(120, 53, 15, 0.25), rgba(15, 23, 42, 0.92)) !important;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <h3 style="color:#fbbf24; margin:0; font-size:1.2rem; font-weight:900;">3️⃣ تنبيهات «واتساب درع السيادة» (حتى 6 أرقام للمالك)</h3>
+            <button type="button" onclick="loadSaasGuardianWaNumbers()" style="padding:9px 16px; border-radius:9px; background:rgba(56,189,248,0.18); border:1.5px solid #38bdf8; color:#e0f2fe; font-weight:900; cursor:pointer;">↻ تحديث الأرقام</button>
+        </div>
+        <p style="margin:0 0 16px; color:#cbd5e1; font-size:0.92rem;">أدخل حتى <strong>6 أرقام واتساب معتمدة للمالك</strong> — عند الدخول لـ «درع السيادة» أو عند رصد أي خلل أمني أو محاسبي، يُرسل رمز التحقق <code>OTP</code> والتنبيهات الفورية تلقائياً إلى <strong>كافة الأرقام المسجلة</strong>.</p>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:12px; margin-bottom:16px;">
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 1 (الرئيسي)</label><input type="text" id="saas-mgv-wa-1" dir="ltr" placeholder="249912300622" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(52,211,153,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 2</label><input type="text" id="saas-mgv-wa-2" dir="ltr" placeholder="249912300105" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(52,211,153,0.45);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#a7f3d0;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 3</label><input type="text" id="saas-mgv-wa-3" dir="ltr" placeholder="249912306075" style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(52,211,153,0.45);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 4</label><input type="text" id="saas-mgv-wa-4" dir="ltr" placeholder="2499..." style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 5</label><input type="text" id="saas-mgv-wa-5" dir="ltr" placeholder="2499..." style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
+            <div><label style="display:block;color:#fde047;font-weight:800;font-size:0.86rem;margin-bottom:5px;">🛡️ درع السيادة 6</label><input type="text" id="saas-mgv-wa-6" dir="ltr" placeholder="2499..." style="width:100%;padding:11px;border-radius:10px;background:#0b1120;border:1.5px solid rgba(250,204,21,0.55);color:#fff;font-size:1rem;font-weight:900;text-align:center;box-sizing:border-box;"></div>
         </div>
         <div id="saas-mgv-wa-status" style="display:none;margin-bottom:14px;padding:11px 15px;border-radius:10px;font-weight:900;font-size:0.92rem;"></div>
-        <button type="button" onclick="saveSaasGuardianWaNumbers()" style="width:100%;padding:15px;border-radius:12px;background:linear-gradient(135deg,#059669,#047857);border:1.8px solid #34d399;color:#fff;font-size:1.08rem;font-weight:900;cursor:pointer;">💾 حفظ أرقام واتساب «درع السيادة» للمالك (حتى 6 أرقام)</button>
+        <button type="button" onclick="saveSaasGuardianWaNumbers()" style="width:100%;padding:14px;border-radius:12px;background:linear-gradient(135deg,#d97706,#b45309);border:1.8px solid #fbbf24;color:#fff;font-size:1rem;font-weight:900;cursor:pointer;">💾 حفظ أرقام «واتساب درع السيادة» (حتى 6 أرقام)</button>
     </div>
+    <script>
+        (function syncWaHubInputs(){
+            const sync = () => {
+                for (let i=1; i<=6; i++) {
+                    const src = document.getElementById('sgov-bourse-wa-'+i), dst = document.getElementById('wa-hub-bwa-'+i);
+                    if (src && dst && document.activeElement !== dst) { dst.value = src.value; if (src.placeholder) dst.placeholder = src.placeholder; }
+                }
+                const sh = document.getElementById('sgov-bourse-hold-min'), dh = document.getElementById('wa-hub-bhold-min');
+                if (sh && dh && document.activeElement !== dh) dh.value = sh.value;
+            };
+            setTimeout(sync, 1200); setTimeout(sync, 3000);
+            window._syncWaHubInputs = sync;
+        })();
+    </script>
     <script>
         function getSaasAdminTokForMgv() {
             return (typeof SAAS_TOKEN !== 'undefined' && SAAS_TOKEN) || sessionStorage.getItem('saas_token') || (typeof adminToken !== 'undefined' && adminToken) || sessionStorage.getItem('saas_admin_token') || localStorage.getItem('saas_admin_token') || '';
@@ -1744,7 +1810,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         <div class="section-inner-tab" onclick="switchSectionTab('settings-backdoor', 'settings', this)">🕵️‍♂️ الدعم الفني</div>
         <div class="section-inner-tab" onclick="switchSectionTab('settings-recovery', 'settings', this)">🛠️ مفتاح الاستعادة</div>
         <div class="section-inner-tab" onclick="switchSectionTab('tab-governance-matrix', 'settings', this)" style="border-color:#38bdf8;color:#38bdf8;">🎛️ التحكم في الشاشات (AI)</div>
-        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب درع السيادة</div>
+        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب</div>
     </div>
     <div class="glass-panel" style="padding: 30px;">
         <h3 style="color:#3b82f6; margin-top:0; display:flex; align-items:center; gap:8px;">⏱️ إعدادات التفعيل</h3>
@@ -1777,7 +1843,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         <div class="section-inner-tab" onclick="switchSectionTab('settings-backdoor', 'settings', this)">🕵️‍♂️ الدعم الفني</div>
         <div class="section-inner-tab" onclick="switchSectionTab('settings-recovery', 'settings', this)">🛠️ مفتاح الاستعادة</div>
         <div class="section-inner-tab" onclick="switchSectionTab('tab-governance-matrix', 'settings', this)" style="border-color:#38bdf8;color:#38bdf8;">🎛️ التحكم في الشاشات (AI)</div>
-        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب درع السيادة</div>
+        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب</div>
     </div>
     <div class="glass-panel" style="padding: 30px;">
         <h3 style="color:#10b981; margin-top:0; display:flex; align-items:center; gap:8px;">🔒 الخروج التلقائي للأمان</h3>
@@ -1807,7 +1873,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         <div class="section-inner-tab" onclick="switchSectionTab('settings-backdoor', 'settings', this)">🕵️‍♂️ الدعم الفني</div>
         <div class="section-inner-tab" onclick="switchSectionTab('settings-recovery', 'settings', this)">🛠️ مفتاح الاستعادة</div>
         <div class="section-inner-tab" onclick="switchSectionTab('tab-governance-matrix', 'settings', this)" style="border-color:#38bdf8;color:#38bdf8;">🎛️ التحكم في الشاشات (AI)</div>
-        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب درع السيادة</div>
+        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب</div>
     </div>
     <div class="glass-panel" style="padding: 30px;">
         <h3 style="color:var(--danger-color); margin-top:0; display:flex; align-items:center; gap:8px;">🔑 رمز المشرف العام</h3>
@@ -1839,7 +1905,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         <div class="section-inner-tab active" onclick="switchSectionTab('settings-backdoor', 'settings', this)">🕵️‍♂️ الدعم الفني</div>
         <div class="section-inner-tab" onclick="switchSectionTab('settings-recovery', 'settings', this)">🛠️ مفتاح الاستعادة</div>
         <div class="section-inner-tab" onclick="switchSectionTab('tab-governance-matrix', 'settings', this)" style="border-color:#38bdf8;color:#38bdf8;">🎛️ التحكم في الشاشات (AI)</div>
-        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب درع السيادة</div>
+        <div class="section-inner-tab" onclick="switchSectionTab('tab-guardian-wa', 'settings', this)" style="border-color:#10b981;color:#34d399;">📲 واتساب</div>
     </div>
     <div class="glass-panel" style="padding: 30px;">
         <h3 style="color:#a855f7; margin-top:0; display:flex; align-items:center; gap:8px;">🕵️‍♂️ حساب الدعم الفني (Backdoor)</h3>
@@ -3075,7 +3141,9 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     indicator.style.background = '#10b981';
                     indicator.style.boxShadow = '0 0 8px #10b981';
                     text.innerText = data.phoneNumber ? `🔐 واتساب OTP: متصل (+${String(data.phoneNumber).replace(/^\+/,'')}) ✅` : '🔐 واتساب OTP: متصل ✅';
-                    if (otpLbl && data.phoneNumber) otpLbl.textContent = '+' + String(data.phoneNumber).replace(/^\+/,'');
+                    const otpPh = data.phoneNumber ? ('+' + String(data.phoneNumber).replace(/^\+/,'')) : '';
+                    if (otpLbl && otpPh) otpLbl.textContent = otpPh;
+                    const hOtp = document.getElementById('wa-hub-otp-num'); if (hOtp && otpPh) hOtp.textContent = otpPh;
                 } else if (data.status === 'RECONNECTING' || data.status === 'CONNECTING' || data.status === 'AUTHENTICATING') {
                     indicator.style.background = '#f59e0b';
                     indicator.style.boxShadow = '0 0 8px #f59e0b';
@@ -3108,10 +3176,12 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     const bPh = dB.phoneNumber ? '+' + String(dB.phoneNumber).replace(/^\+/,'') : '';
                     if (bTxt) bTxt.innerText = bPh ? `🏛️ واتساب البورصة: متصل (${bPh}) ✅` : '🏛️ واتساب البورصة: متصل ✅';
                     if (bLbl) bLbl.textContent = bPh || 'متصل ✅';
+                    const hB = document.getElementById('wa-hub-bourse-num'); if (hB) hB.textContent = bPh || 'متصل ✅';
                 } else {
                     if (bInd) { bInd.style.background = '#eab308'; bInd.style.boxShadow = '0 0 8px #eab308'; }
                     if (bTxt) bTxt.innerText = '🏛️ واتساب البورصة: غير مرتبط (اضغط للربط 📲)';
                     if (bLbl) bLbl.textContent = 'غير مربوط بعد — اضغط ربط';
+                    const hB = document.getElementById('wa-hub-bourse-num'); if (hB) hB.textContent = 'غير مربوط بعد — اضغط ربط';
                 }
             } catch(_) {}
         }
