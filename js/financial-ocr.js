@@ -6287,16 +6287,75 @@
         },
 
         // Open WhatsApp Inbound Pending Receipts directly inside the 3-Column Review Modal (Max 20/batch)
+        _resolveInboundCustomerByPhoneOrPin(r) {
+            const getTK = window.getTenantKey || (k => k);
+            let custs = [];
+            try { custs = JSON.parse(localStorage.getItem(getTK('erp_customers_v1')) || '[]'); } catch (_) {}
+            if (!Array.isArray(custs) || !custs.length) {
+                try {
+                    const accs = Array.isArray(window.ACCOUNTS) ? window.ACCOUNTS : [];
+                    custs = accs.filter(a => a && (a.type === 'customer' || String(a.id || '').startsWith('cust-')));
+                } catch (_) {}
+            }
+            const cleanDigits = s => String(s || '').replace(/\D+/g, '');
+            const tail9 = s => { const d = cleanDigits(s); return d.length >= 9 ? d.slice(-9) : d; };
+            const phoneT = tail9(r.customer_phone || '');
+            let matched = null, matchVia = '';
+            // 1) مطابقة تلقائية برقم الواتساب المسجل
+            if (phoneT.length >= 8) {
+                matched = custs.find(c => {
+                    if (!c || c.deleted) return false;
+                    const pool = [c.phone, c.whatsapp, c.mobile, c.phone2, c.altPhone, ...(Array.isArray(c.phones) ? c.phones : [])];
+                    return pool.some(p => { const pt = tail9(p); return pt.length >= 8 && pt === phoneT; });
+                });
+                if (matched) matchVia = 'phone';
+            }
+            // 2) إذا الرقم غير مسجل: مطابقة تلقائية بالباسورد السري أو الكود في الملاحظات/الرسالة
+            if (!matched) {
+                const hay = [r.notes, r.caption, r.whatsapp_caption, r.customer_name, r.sender_name].filter(Boolean).join(' ');
+                const tokens = Array.from(new Set((hay.match(/[A-Za-z0-9#]{2,18}/g) || []).map(x => x.replace(/^#/, '').toLowerCase())));
+                if (tokens.length) {
+                    matched = custs.find(c => {
+                        if (!c || c.deleted) return false;
+                        const pins = [c.secretPin, c.pin, c.whatsappPin, c.waPin, c.password, c.secretCode, c.code]
+                            .map(v => String(v || '').trim().replace(/^#/, '').toLowerCase())
+                            .filter(v => v.length >= 2);
+                        return pins.some(p => tokens.includes(p));
+                    });
+                    if (matched) matchVia = 'pin';
+                }
+            }
+            // 3) مطابقة بمعرف العميل المخزن مسبقاً من الخادم
+            if (!matched && r.customer_id) {
+                const cidClean = String(r.customer_id).replace(/^cust-/, '');
+                matched = custs.find(c => c && !c.deleted && (String(c.id) === String(r.customer_id) || String(c.id).replace(/^cust-/, '') === cidClean));
+                if (matched) matchVia = 'id';
+            }
+            const cleanFallbackName = String(r.customer_name || '').replace(/^[🏦🚚👥🗄️🏬💸👔👤]+\s*/, '').trim();
+            return {
+                id: matched ? String(matched.id) : String(r.customer_id || ''),
+                name: matched ? String(matched.name || cleanFallbackName) : cleanFallbackName,
+                via: matchVia
+            };
+        },
+
         openInboundPendingBatch(pendingList, opts = {}) {
             if (!Array.isArray(pendingList) || !pendingList.length) return;
             const capped = pendingList.slice(0, 20);
             this.activeContext = { target: 'inbound_pending', tenantId: opts.tenantId || '', uniformBankId: opts.uniformBankId || '', uniformBankName: opts.uniformBankName || '' };
+            let autoMatchedCount = 0;
             this.batchItems = capped.map((r, idx) => {
                 const imgUrl = r.receipt_image ? (String(r.receipt_image).startsWith('http') || String(r.receipt_image).startsWith('data:') ? r.receipt_image : String(r.receipt_image).replace(/^\/+/, '')) : '';
                 const amt = parseFloat(r.amount) || 0;
                 const ref = String(r.transfer_no || '').trim();
                 const isDup = (r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate');
                 const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
+                const resolvedCust = this._resolveInboundCustomerByPhoneOrPin(r);
+                if (resolvedCust.name) autoMatchedCount++;
+                const rawRecDt = String(r.receipt_date || r.transfer_date || '').trim();
+                const dtParts = rawRecDt.split(/\s+/);
+                const exactDate = (dtParts[0] && /^20\d{2}-\d{2}-\d{2}$/.test(dtParts[0])) ? dtParts[0] : '';
+                const exactTime = (dtParts[1] && /^\d{1,2}:\d{2}(:\d{2})?$/.test(dtParts[1])) ? dtParts[1] : '';
                 const dObj = {
                     inbound_receipt_id: Number(r.id),
                     doc_type: 'bank_transfer',
@@ -6306,10 +6365,13 @@
                     transaction_ref: ref,
                     amount: amt,
                     currency: r.currency || 'SDG',
-                    date: r.receipt_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''),
-                    time: '',
-                    sender_name: r.customer_name || '',
-                    receiver_name: r.customer_name || '',
+                    date: exactDate,
+                    time: exactTime,
+                    customer_id: resolvedCust.id,
+                    customer_name: resolvedCust.name,
+                    customer_match_via: resolvedCust.via,
+                    sender_name: resolvedCust.name || '',
+                    receiver_name: resolvedCust.name || '',
                     receiver_phone: r.customer_phone || '',
                     notes: r.notes || '',
                     is_duplicate_in_db: isDup,
@@ -6319,7 +6381,8 @@
                     is_suspicious: fraudScore >= 35,
                     fraud_checked: fraudScore > 0
                 };
-                return { id: 'inb_' + r.id + '_' + idx, fileName: `إشعار واتساب #${r.id}`, base64: imgUrl, data: dObj, originalData: JSON.parse(JSON.stringify(dObj)), applied: false };
+                const tabLbl = resolvedCust.name ? `${resolvedCust.name} (#${r.id})` : `إشعار واتساب #${r.id}`;
+                return { id: 'inb_' + r.id + '_' + idx, fileName: tabLbl, base64: imgUrl, data: dObj, originalData: JSON.parse(JSON.stringify(dObj)), applied: false };
             });
             this.currentBatchIndex = 0;
             const modal = document.getElementById('financial-ocr-review-modal');
@@ -6329,7 +6392,7 @@
             }
             this.renderBatchTabs();
             this.loadBatchItem(0);
-            this.showToast(`🔍 تم فتح (${capped.length}) إشعار من قائمة الانتظار في الشاشة الثلاثية — راجع ثم اعتمد للترحيل.`, 'info', 4500);
+            this.showToast(`🔍 تم فتح (${capped.length}) إشعار في الشاشة الثلاثية — تم التعرف التلقائي على العميل لـ (${autoMatchedCount}) إشعار.`, 'info', 4500);
         },
 
         async applyBatchToInboundPending(items) {
@@ -6341,10 +6404,11 @@
                 const rid = Number(it.inbound_receipt_id);
                 if (!rid) continue;
                 rowTargets[rid] = { bank_id: it.bank_code || this.activeContext?.uniformBankId || '', bank_name: it.bank_name || this.activeContext?.uniformBankName || '' };
+                const fullDt = (it.date || '') + (it.date && it.time ? (' ' + it.time) : '');
                 try {
                     await fetch('api/inbound_receipts.php?action=update_receipt&tenant_id=' + encodeURIComponent(tId), {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id: rid, amount: parseFloat(it.amount) || 0, transfer_no: String(it.transaction_ref || '').trim(), bank_name: it.bank_name || '', receipt_date: it.date || '' })
+                        body: JSON.stringify({ id: rid, amount: parseFloat(it.amount) || 0, transfer_no: String(it.transaction_ref || '').trim(), bank_name: it.bank_name || '', receipt_date: fullDt, customer_id: it.customer_id || '', customer_name: it.sender_name || it.customer_name || '' })
                     });
                 } catch (_) {}
             }

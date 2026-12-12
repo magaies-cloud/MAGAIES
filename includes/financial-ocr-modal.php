@@ -3,6 +3,8 @@
 // MAGAIEES ERP - Unified Financial OCR Scanner Modal & Overlay
 // واجهة واستوديو تدريب مسح إشعارات التحويل والشيكات بالذكاء الاصطناعي
 // =============================================================
+if (defined('MAGAIEES_FINANCIAL_OCR_MODAL_RENDERED')) return;
+define('MAGAIEES_FINANCIAL_OCR_MODAL_RENDERED', true);
 $db_ocr_props_json = '{}';
 try {
     if (!isset($pdo) || !$pdo) {

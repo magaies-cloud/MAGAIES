@@ -1421,17 +1421,17 @@ class WhatsAppClient {
             if (!batchState.ackSent && (!batchState.lastAckAt || (nowAckMs - batchState.lastAckAt) > 45000)) {
                 batchState.ackSent = true;
                 batchState.lastAckAt = nowAckMs;
-                // Single consolidated 0.3s reassurance ack per burst (prevents WhatsApp flood on 30-image bursts)
+                // Single warm VIP welcome message per burst (no spam on multi-image forwards)
                 sock.sendMessage(remoteJid, {
-                    text: '⏳ *تم استلام الإشعارات البنكية* — جاري التدقيق والمطابقة الفورية دفعة واحدة...'
+                    text: '🌹 أهلاً وسهلاً بكم، نشكركم على تعاملكم وثقتكم بنا.\nجارٍ الآن استلام الإشعارات والتدقيق والمطابقة الفورية، وسنوافيكم بالخلاصة الكاملة فور الانتهاء.'
                 }, { quoted: msg }).catch(() => {});
             }
 
             if (batchState.timer) {
                 clearTimeout(batchState.timer);
             }
-            // Wait slightly longer so all 30+ images in a multi-photo WhatsApp album coalesce into ONE fast batch
-            const flushDelayMs = (batchState.activeDownloads || 0) > 0 ? 1100 : 550;
+            // Wait ~3.2s after last image so multi-photo bursts coalesce into ONE single consolidated summary reply
+            const flushDelayMs = (batchState.activeDownloads || 0) > 0 ? 3800 : 3200;
             batchState.timer = setTimeout(() => {
                 this._flushInboundReceiptBatch(remoteJid).catch(err => {
                     logErr(this.userId, 'Batch flush error:', err.message);
@@ -1606,7 +1606,7 @@ class WhatsAppClient {
                     amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
                     transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
                     bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
-                    receipt_date: (preAi && preAi.date) ? String(preAi.date) : '',
+                    receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
                     caption: activeCaption,
                     source: 'whatsapp',
                     notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : 'إشعار تحويل وارد تلقائياً عبر محادثة واتساب'
@@ -1734,102 +1734,59 @@ class WhatsAppClient {
             return;
         }
 
-        // 2. Send consolidated confirmation reply to the customer
+        // 2. Send ONE single VIP consolidated summary reply to the customer
         try {
             const replyParts = [];
-            if (postedReceipts.length === 1) {
-                const p = postedReceipts[0];
-                const bName = p.bank_name || resolvedBankName;
-                const balLine = (p.new_balance_label || p.posting?.new_balance_label)
-                    ? `\n• *الرصيد الحالي:* ${p.new_balance_label || p.posting?.new_balance_label}`
-                    : '';
-                replyParts.push(
-                    `🏦 تم فحص الإشعار وتنزيله في حسابكم (${resolvedCustomerName}) بنجاح:\n` +
-                    `• المبلغ: ${Number(p.amount).toLocaleString()} SDG\n` +
-                    `• رقم العملية: ${p.transfer_no || '-'}\n` +
-                    `• إلى حساب: ${bName}\n` +
-                    `• رقم سند القبض: ${p.voucher_no}` +
-                    balLine
-                );
-            } else if (postedReceipts.length > 1) {
+            const fmtRowList = (arr) => arr.map((it, i) => {
+                const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
+                const rTxt = it.transfer_no ? `رقم العملية: *${it.transfer_no}*` : 'بدون رقم';
+                return `${i + 1}. ${rTxt} — المبلغ: *${aTxt}*`;
+            }).join('\n');
+
+            if (postedReceipts.length > 0) {
                 const totalAmt = postedReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
                 const lastPosted = postedReceipts[postedReceipts.length - 1];
                 const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
-                    ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}`
-                    : '';
-                const lines = postedReceipts.map((p, idx) =>
-                    `${idx + 1}. مبلغ *${Number(p.amount).toLocaleString()} SDG* | عملية *${p.transfer_no}* | سند *${p.voucher_no}*`
-                ).join('\n');
-                replyParts.push(
-                    `🏦 تم فحص وإضافة (*${postedReceipts.length}*) إشعارات بنكية وتنزيلها في حسابكم (*${resolvedCustomerName}*) إلى حساب *${resolvedBankName}* بنجاح:\n` +
-                    `${lines}\n` +
-                    `💰 *إجمالي المبلغ المضاف:* ${totalAmt.toLocaleString()} SDG` +
-                    lastBalLine
-                );
+                    ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
+                const hdrTxt = postedReceipts.length === 1
+                    ? `✅ *تم استلام واعتماد إشعار بنكي* لحساب (*${resolvedCustomerName}*) بإجمالي *${totalAmt.toLocaleString()} ج.س*:`
+                    : `✅ *تم استلام واعتماد عدد (${postedReceipts.length}) إشعارات بنكية* لحساب (*${resolvedCustomerName}*) بإجمالي *${totalAmt.toLocaleString()} ج.س*:`;
+                replyParts.push(`${hdrTxt}\n${fmtRowList(postedReceipts)}${lastBalLine}`);
             }
 
-            if (reviewHoldReceipts.length === 1) {
-                const r = reviewHoldReceipts[0];
-                const amtLine = Number(r.amount) > 0 ? `\n• المبلغ: ${Number(r.amount).toLocaleString()} SDG` : '';
-                const refLine = r.transfer_no ? `\n• رقم العملية: ${r.transfer_no}` : '';
-                replyParts.push(
-                    `⏳ تم استلام الإشعار البنكي لحساب (${resolvedCustomerName}) وهو الآن *قيد المراجعة* لدى الإدارة المالية ليتم اعتماده وترحيله للحساب:${amtLine}${refLine}`
-                );
-            } else if (reviewHoldReceipts.length > 1) {
-                const totalHold = reviewHoldReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const totTxt = totalHold > 0 ? ` بإجمالي *${totalHold.toLocaleString()} SDG*` : '';
-                replyParts.push(
-                    `⏳ تم استلام (*${reviewHoldReceipts.length}*) إشعارات بنكية لحساب (*${resolvedCustomerName}*)${totTxt} وهي الآن *قيد المراجعة* لدى الإدارة المالية ليتم اعتمادها وترحيلها للحساب.`
-                );
-            }
-
-            if (sessionReviewReceipts.length === 1) {
-                replyParts.push(
-                    `👁️ تم استلام الإشعار البنكي وهو الآن *قيد الفحص المباشر والمراجعة* على الشاشة لدى الإدارة المالية، وسيتم اعتماده وترحيله لحسابكم قريباً.`
-                );
-            } else if (sessionReviewReceipts.length > 1) {
-                replyParts.push(
-                    `👁️ تم استلام (*${sessionReviewReceipts.length}*) إشعارات بنكية وهي الآن *قيد الفحص المباشر والمراجعة* على الشاشة لدى الإدارة المالية، وسيتم اعتمادها وترحيلها لحسابكم قريباً.`
-                );
+            const pendingAll = [...reviewHoldReceipts, ...sessionReviewReceipts];
+            if (pendingAll.length > 0) {
+                const totalHold = pendingAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                const totTxt = totalHold > 0 ? ` بإجمالي *${totalHold.toLocaleString()} ج.س*` : '';
+                const cntHdr = pendingAll.length === 1
+                    ? `✅ *تم استلام إشعار بنكي*${totTxt}، وهو الآن قيد المراجعة لدى الإدارة ليتم اعتماده في حسابكم:`
+                    : `✅ *تم استلام عدد (${pendingAll.length}) إشعارات بنكية*${totTxt}، وهي الآن قيد المراجعة لدى الإدارة ليتم اعتمادها في حسابكم:`;
+                replyParts.push(`${cntHdr}\n${fmtRowList(pendingAll)}`);
             }
 
             if (invalidPinReceipts.length > 0) {
-                replyParts.push(
-                    `⚠️ الرقم السري (الباسورد) المدخل *غير صحيح*. يرجى التأكد وإرسال *الباسورد الخماسي الصحيح* (آخر رقمين من واتساب العميل + الرقم السري) ليتم توجيه الإشعار وترحيله لحسابكم فوراً.`
-                );
+                replyParts.push(`⚠️ الرقم السري (الباسورد) المدخل غير صحيح — يرجى إرسال *الباسورد الصحيح* لتوجيه الإشعارات إلى حسابكم فوراً.`);
             } else if (pinRequiredReceipts.length > 0) {
                 const cntTxt = pinRequiredReceipts.length > 1 ? `عدد (*${pinRequiredReceipts.length}*) إشعارات بنكية` : 'الإشعار البنكي';
-                replyParts.push(
-                    `🔐 تم استلام ${cntTxt} بنجاح، ولكن الرقم المرسل غير مسجل في الحسابات.\nيرجى الرد بكتابة *الباسورد الخماسي* للحساب (آخر رقمين من واتساب العميل + الرقم السري) ليتم توجيه الإشعار وترحيله فوراً.`
-                );
+                replyParts.push(`🔐 تم استلام ${cntTxt}، ويرجى إرسال *الباسورد السري* الخاص بحسابكم لتوجيهها واعتمادها فوراً.`);
             }
 
             if (duplicateReceipts.length > 0) {
-                const dupRefs = duplicateReceipts.map(d => d.transfer_no || `#${d.id}`).join('، ');
-                replyParts.push(`❌ الإشعار مرفوض ومكرر: تم استخدام رقم العملية (${dupRefs}) من قبل ولا يمكن قبوله.`);
+                const dupHdr = duplicateReceipts.length === 1
+                    ? `❌ *تم رفض (1) إشعار مكرر* (مقيّد مسبقاً):`
+                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات مكررة* (مقيّدة مسبقاً):`;
+                replyParts.push(`${dupHdr}\n${fmtRowList(duplicateReceipts)}`);
             }
 
             if (invalidReceipts.length > 0) {
-                const hasCroppedRef = invalidReceipts.some(r => r.issue_reason === 'cropped_missing_ref');
-                const hasNonFinancial = invalidReceipts.some(r => r.issue_reason === 'non_financial_image');
-                const hasZeroAmt = invalidReceipts.some(r => r.issue_reason === 'zero_amount');
-                const hasShortRef = invalidReceipts.some(r => {
-                    const digits = String(r.transfer_no || '').replace(/\D/g, '');
-                    return (digits.length > 0 && digits.length < 6) || r.issue_reason === 'invalid_transfer_no_under_6_digits';
-                });
-                if (hasNonFinancial) {
-                    replyParts.push(`❌ الصورة مرفوضة ولا يمكن قبولها — يرجى إرسال صورة إشعار تحويل بنكي معتمد فقط.`);
-                } else if (hasCroppedRef || hasShortRef) {
-                    replyParts.push(`❌ الإشعار مرفوض: رقم العملية غير ظاهر أو مقطوع في الصورة. يرجى إرسال صورة الإشعار كاملة وواضحة ليتم قبوله وترحيله فوراً.`);
-                } else if (hasZeroAmt) {
-                    replyParts.push(`❌ الإشعار مرفوض: المبلغ غير ظاهر أو مقطوع في الصورة. يرجى إرسال صورة الإشعار كاملة وواضحة ليتم قبوله وترحيله فوراً.`);
-                } else {
-                    replyParts.push(`❌ الإشعار مرفوض لعدم وضوح المبلغ أو رقم العملية في الصورة. يرجى إرسال صورة الإشعار كاملة وواضحة.`);
-                }
+                const manualHdr = invalidReceipts.length === 1
+                    ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي* (الصورة غير واضحة للقراءة الآلية — جارٍ مراجعته من الإدارة).`
+                    : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي* (الصور غير واضحة للقراءة الآلية — جارٍ مراجعتها من الإدارة).`;
+                replyParts.push(manualHdr);
             }
 
             if (replyParts.length > 0) {
-                replyParts.push('شكراً لتعاملكم معنا. ✨');
+                replyParts.push('نشكركم على تعاملكم وثقتكم بنا، ويسعدنا دائماً خدمتكم ✨');
                 await sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: firstItem.msg });
             }
         } catch (replyErr) {

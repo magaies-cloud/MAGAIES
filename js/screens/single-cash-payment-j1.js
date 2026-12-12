@@ -236,6 +236,9 @@
                     if (typeof calcEquiv === 'function') calcEquiv('local');
                 }
             }
+            if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.syncHeaderForeignTotal === 'function') {
+                window.MagaiesSettlementEngine.syncHeaderForeignTotal();
+            }
             if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
             
             const layoutEl = document.getElementById('payment-layout');

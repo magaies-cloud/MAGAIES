@@ -1849,23 +1849,49 @@ if ($rawText !== '') {
         $minExpectedRefLen = $isChequeDoc ? 5 : ($isAlphaInterbankRef ? 8 : ($isOcashSahil ? 14 : ($isFawryDoc ? 12 : ($isBankakDoc ? 11 : ($isMasrafakDoc ? 8 : 9)))));
         $isSuspiciousBankakPrefix = (!$isAlphaInterbankRef && $isBankakDoc && $curRefDigits !== '' && strlen($curRefDigits) >= 9 && !preg_match('/^(19|20|21|22|23|24)/', $curRefDigits));
         $isShortOrIncompleteRef = (!$isChequeDoc && $curRefDigits !== '' && (strlen($curRefDigits) < $minExpectedRefLen || $isSuspiciousBankakPrefix));
-        // Strict calendar validation: reject impossible dates like day 99 or month 13+ before escalation!
+        // Strict calendar + time validation (DD/MM/YYYY, DD-Mon-YYYY, YYYY-MM-DD + HH:MM:SS) — NEVER invent today's date!
         $validateIsoDate = function($ds) {
-            $s = trim((string)$ds);
-            if (!preg_match('/^(20\d{2})-(\d{2})-(\d{2})$/', $s, $dm)) return '';
-            $y = (int)$dm[1]; $m = (int)$dm[2]; $d = (int)$dm[3];
+            $s = trim(strtr((string)$ds, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']));
+            if ($s === '') return '';
+            $y = 0; $m = 0; $d = 0;
+            $months = ['jan'=>1,'feb'=>2,'mar'=>3,'apr'=>4,'may'=>5,'jun'=>6,'jul'=>7,'aug'=>8,'sep'=>9,'oct'=>10,'nov'=>11,'dec'=>12,'يناير'=>1,'فبراير'=>2,'مارس'=>3,'أبريل'=>4,'ابريل'=>4,'مايو'=>5,'يونيو'=>6,'يوليو'=>7,'أغسطس'=>8,'اغسطس'=>8,'سبتمبر'=>9,'أكتوبر'=>10,'اكتوبر'=>10,'نوفمبر'=>11,'ديسمبر'=>12];
+            if (preg_match('/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/', $s, $dm)) {
+                $y = (int)$dm[1]; $m = (int)$dm[2]; $d = (int)$dm[3];
+            } elseif (preg_match('/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/', $s, $dm)) {
+                $d = (int)$dm[1]; $m = (int)$dm[2]; $y = (int)$dm[3];
+                if ($m > 12 && $d <= 12) { $tmp = $d; $d = $m; $m = $tmp; }
+            } elseif (preg_match('/\b(\d{1,2})[-\s\/]+([A-Za-z\x{0600}-\x{06FF}]+)[-\s\/]+(20\d{2})\b/u', $s, $dm)) {
+                $d = (int)$dm[1]; $y = (int)$dm[3];
+                $mk = mb_strtolower(mb_substr($dm[2], 0, 3, 'UTF-8'), 'UTF-8');
+                $m = $months[mb_strtolower($dm[2], 'UTF-8')] ?? ($months[$mk] ?? 0);
+            }
             if ($y < 2020 || $y > ((int)date('Y') + 1) || !checkdate($m, $d, $y)) return '';
             return sprintf('%04d-%02d-%02d', $y, $m, $d);
         };
-        $parsedData['date'] = $validateIsoDate($parsedData['date'] ?? '');
-        $isMissingOrBadDate = ($parsedData['date'] === '');
+        $normalizeReceiptTime = function($ts, $fallbackDateStr = '') {
+            $raw = trim(strtr((string)$ts, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']));
+            if ($raw === '' && $fallbackDateStr !== '') {
+                $raw = trim(strtr((string)$fallbackDateStr, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']));
+            }
+            if (!preg_match('/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm|ص|م|صباحا|مساء|صباحاً|مساءً)?/u', $raw, $tm)) return '';
+            $hh = (int)$tm[1]; $mm = (int)$tm[2]; $ss = isset($tm[3]) && $tm[3] !== '' ? (int)$tm[3] : 0;
+            $ampm = mb_strtolower(trim((string)($tm[4] ?? '')), 'UTF-8');
+            if (in_array($ampm, ['pm', 'م', 'مساء', 'مساءً'], true) && $hh < 12) $hh += 12;
+            if (in_array($ampm, ['am', 'ص', 'صباحا', 'صباحاً'], true) && $hh === 12) $hh = 0;
+            if ($hh < 0 || $hh > 23 || $mm < 0 || $mm > 59 || $ss < 0 || $ss > 59) return '';
+            return sprintf('%02d:%02d:%02d', $hh, $mm, $ss);
+        };
+        $rawOrigDate = (string)($parsedData['date'] ?? '');
+        $parsedData['date'] = $validateIsoDate($rawOrigDate);
+        $parsedData['time'] = $normalizeReceiptTime($parsedData['time'] ?? '', $rawOrigDate);
+        $isMissingOrBadDate = ($parsedData['date'] === '' || $parsedData['time'] === '');
         $isWeakRead = ($amount <= 0 || $wasAmountContaminated || empty($parsedData['transaction_ref']) || $isShortOrIncompleteRef || $isMissingOrBadDate || !empty($parsedData['is_cropped']));
         if ($isWeakRead && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
             $escPayload = $payload;
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ: اعتمد حصراً صيغة اليوم/الشهر/السنة DD/MM/YYYY (مثال: 05/11/2026 = 2026-11-05 وممنوع قلبه إلى 2026-05-11). لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: استخرج تاريخ الإشعار الفعلي المكتوب داخل الصورة حصراً بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع استخدام تاريخ اليوم!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time (مثال: 14:25:38). لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
             // Always escalate with our strongest vision model first (`gemini-3.6-flash`), falling back to `3.5-flash-lite` only if rate-limited
@@ -1902,7 +1928,8 @@ if ($rawText !== '') {
                     $parsedData['is_cropped'] = !empty($esc['is_cropped']);
                     $escCleanDate = $validateIsoDate($esc['date'] ?? '');
                     if ($escCleanDate !== '') $parsedData['date'] = $escCleanDate;
-                    if (!empty($esc['time'])) $parsedData['time'] = $esc['time'];
+                    $escCleanTime = $normalizeReceiptTime($esc['time'] ?? '', (string)($esc['date'] ?? ''));
+                    if ($escCleanTime !== '') $parsedData['time'] = $escCleanTime;
                     foreach (['amount_in_words', 'sender_name', 'receiver_name', 'bank_name', 'app_name'] as $fk) {
                         if (!empty($esc[$fk]) && empty($parsedData[$fk])) $parsedData[$fk] = $esc[$fk];
                     }

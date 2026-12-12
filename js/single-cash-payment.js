@@ -1000,7 +1000,13 @@ function calcEquiv(source) {
 
     // دائماً: Box 1 (#amount-local) = المبلغ المحلي (SDG)، Box 2 (#amount-foreign) = القيمة الأجنبية (USD/AED)
     if (source === 'local' || source === 'rate') {
-        val2 = actualRateForForeign === 0 ? 0 : val1 / actualRateForForeign;
+        const eng = window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.getComputedTotals === 'function'
+            ? window.MagaiesSettlementEngine.getComputedTotals() : null;
+        if (eng && eng.hasCustomRates && eng.rows.length > 0) {
+            val2 = eng.totalForeign;
+        } else {
+            val2 = actualRateForForeign === 0 ? 0 : val1 / actualRateForForeign;
+        }
         setAnimatedValue(eqEl, val2);
     } else if (source === 'foreign') {
         val1 = val2 * actualRateForForeign;

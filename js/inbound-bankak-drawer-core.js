@@ -757,19 +757,20 @@ window.InboundBankakManager = {
 
     updateStats: function(stats) {
         if (!stats) return;
-        const badReasons = ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'];
-        const cleanReceipts = (this.receipts || []).filter(r => r.status !== 'duplicate_rejected' && !badReasons.includes(r.issue_reason));
+        const allReceipts = (this.receipts || []).filter(Boolean);
         const isPostedRec = (r) => (r.status === 'verified' || r.status === 'reconciled') && !!(r.voucher_no);
-        const verifiedList = cleanReceipts.filter(isPostedRec);
-        const awaitingList = cleanReceipts.filter(r => !isPostedRec(r));
+        const isDupRec = (r) => r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate';
+        const verifiedList = allReceipts.filter(isPostedRec);
+        const awaitingList = allReceipts.filter(r => !isPostedRec(r));
+        const dupList = allReceipts.filter(isDupRec);
         const verified = verifiedList.length;
         const awaiting = awaitingList.length;
         const pending = 0;
-        const total = cleanReceipts.length;
-        const dup = 0;
-        const sumAmt = (arr) => arr.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+        const total = allReceipts.length;
+        const dup = dupList.length;
+        const sumAmt = (arr) => arr.filter(r => !isDupRec(r)).reduce((a, r) => a + (Number(r.amount) || 0), 0);
         const fmtSum = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-        const allSum = sumAmt(cleanReceipts);
+        const allSum = sumAmt(allReceipts);
         const awaitingSum = sumAmt(awaitingList);
         const verifiedSum = sumAmt(verifiedList);
 
@@ -836,8 +837,8 @@ window.InboundBankakManager = {
         if (!container) return;
         this.syncHeaderBankFromRows();
 
-        const badReasons = ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'];
-        let filtered = (this.receipts || []).filter(r => r.status !== 'duplicate_rejected' && !badReasons.includes(r.issue_reason));
+        // إظهار كافة الإشعارات المرسلة من العميل (السليم + المقطوع + غير الواضح + المكرر + التزوير) دون إخفاء أي إشعار
+        let filtered = (this.receipts || []).filter(Boolean);
         const isPostedRec = (r) => (r.status === 'verified' || r.status === 'reconciled') && !!(r.voucher_no);
         if (this.activeFilter !== 'all') {
             if (this.activeFilter === 'verified') {
@@ -870,23 +871,51 @@ window.InboundBankakManager = {
         };
         const sep = 'border-left:1px solid rgba(148,163,184,0.25);';
         const rowsHtml = filtered.map((r, idx) => {
-            const isDup = r.status === 'duplicate_rejected', isVer = r.status === 'verified' || r.status === 'reconciled';
+            const isDup = r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate';
+            const isVer = r.status === 'verified' || r.status === 'reconciled';
             const isPosted = isVer && !!(r.voucher_no), amtNum = parseFloat(r.amount || 0);
+            const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
+            const refCleanDigits = String(r.transfer_no || '').replace(/\D+/g, '');
+            const notesRawAll = String(r.notes || '') + ' ' + String(r.issue_reason || '');
+            const isFraudSusp = !isDup && (fraudScore >= 35 || r.issue_reason === 'suspicious_forgery');
+            const isUnclear = !isDup && !isFraudSusp && (amtNum <= 0 || r.issue_reason === 'zero_amount' || r.issue_reason === 'non_financial_image' || r.issue_reason === 'blurry');
+            const isCropped = !isDup && !isFraudSusp && !isUnclear && (r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'invalid_transfer_no_under_6_digits' || refCleanDigits.length < 6);
+            const isFuchsiaMov = !isDup && !isFraudSusp && !isUnclear && !isCropped && /تفاصيل\s*الحركة|movement\s*details/i.test(notesRawAll);
+            const isCopperPaper = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isFuchsiaMov && /إيصال\s*ورقي|ورقي|paper/i.test(notesRawAll);
+            const isReviewed = !isDup && !isPosted && (r.reviewed === true || r.status === 'reviewed' || Number(this._reviewedReceiptIds?.[r.id] || 0) === 1);
+            // 8-state unified status box matching 3-Column Scanner colors exactly:
+            // أخضر: سليم | أزرق: مقطوع | أحمر: مكرر | ذهبي: غير واضح | بنفسجي: تزوير | فوشي: حركة | نحاسي: ورقي | أسود: تمت المراجعة
+            let stLbl = isPosted ? 'مرحّل' : 'سليم';
+            let stCss = 'background:linear-gradient(135deg,#059669,#10b981);border:1.1px solid #6ee7b7;color:#ffffff;';
+            let stTitle = isPosted ? 'إشعار سليم ومرحّل في الحسابات' : 'إشعار سليم ومارّ جاهز للترحيل';
+            if (isDup) {
+                stLbl = 'مكرر'; stCss = 'background:linear-gradient(135deg,#dc2626,#ef4444);border:1.1px solid #fca5a5;color:#ffffff;'; stTitle = 'إشعار مكرر — تم استخدام رقم العملية مسبقاً';
+            } else if (isFraudSusp) {
+                stLbl = 'تزوير'; stCss = 'background:linear-gradient(135deg,#7c3aed,#a855f7);border:1.1px solid #e9d5ff;color:#ffffff;'; stTitle = 'اشتباه تزوير وتلاعب في الصورة';
+            } else if (isUnclear) {
+                stLbl = 'غير واضح'; stCss = 'background:linear-gradient(135deg,#d97706,#f59e0b);border:1.1px solid #fde68a;color:#0f172a;'; stTitle = 'صورة غير واضحة أو المبلغ غير ظاهر — تحت التدقيق اليدوي';
+            } else if (isCropped) {
+                stLbl = 'مقطوع'; stCss = 'background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1.1px solid #7dd3fc;color:#ffffff;'; stTitle = 'سليم ومارّ لكنه مقطوع أو ناقص رقم العملية';
+            } else if (isFuchsiaMov) {
+                stLbl = 'حركة'; stCss = 'background:linear-gradient(135deg,#db2777,#ec4899);border:1.1px solid #fbcfe8;color:#ffffff;'; stTitle = 'إشعار تفاصيل حركة';
+            } else if (isCopperPaper) {
+                stLbl = 'ورقي'; stCss = 'background:linear-gradient(135deg,#c2410c,#ea580c);border:1.1px solid #fdba74;color:#ffffff;'; stTitle = 'إيصال ورقي';
+            } else if (isReviewed) {
+                stLbl = 'تمت المراجعة'; stCss = 'background:linear-gradient(135deg,#020617,#1e293b);border:1.2px solid #94a3b8;color:#ffffff;'; stTitle = 'تمت معاينة ومراجعة الإشعار';
+            }
             const editDraft = (this._editingRows && this._editingRows[Number(r.id)]) || null;
             const isUnlocked = !isPosted || !!editDraft;
             const canEditFrom = !!editDraft;
-            const rowBg = isDup ? 'rgba(127,29,29,0.22)' : (isPosted ? 'rgba(6,78,59,0.18)' : 'rgba(88,28,135,0.22)');
+            const rowBg = isDup ? 'rgba(127,29,29,0.24)' : (isFraudSusp ? 'rgba(88,28,135,0.28)' : (isUnclear ? 'rgba(120,53,15,0.24)' : (isCropped ? 'rgba(7,89,133,0.24)' : (isPosted ? 'rgba(6,78,59,0.18)' : 'rgba(6,78,59,0.12)'))));
             const isPrevActive = Number(this._previewingReceiptId || 0) === Number(r.id);
             const effRowBg = isPrevActive ? 'rgba(245,158,11,0.30)' : rowBg;
             const effRowOutline = isPrevActive ? 'outline:2px solid #fbbf24;outline-offset:-2px;' : '';
-            const numBg = isDup ? 'background:#dc2626;border:1.5px solid #f87171;'
-                : (isPosted ? 'background:#059669;border:1.5px solid #34d399;'
-                : 'background:#7c3aed;border:1.5px solid #c084fc;');
-            const numTitle = isDup ? 'مكرر' : (isPosted ? 'مرحّل' : 'انتظار');
+            const numBg = stCss;
+            const numTitle = stLbl;
             const fmtAmt = amtNum.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-            let dtShort = String(r.receipt_date || r.transfer_date || '').split(' ')[0] || '';
-            if (!dtShort && r.notes) { const dm = String(r.notes).match(/\b(20\d{2}[-/]\d{2}[-/]\d{2})\b/); if (dm) dtShort = dm[1].replace(/\//g, '-'); }
-            if (!dtShort) dtShort = String(r.created_at || '').split(' ')[0] || '';
+            let dtShort = String(r.receipt_date || r.transfer_date || '').trim();
+            if (!dtShort && r.notes) { const dm = String(r.notes).match(/\b(20\d{2}[-/]\d{2}[-/]\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)\b/); if (dm) dtShort = dm[1].replace(/\//g, '-'); }
+            if (!dtShort) dtShort = '—';
             const recAcc = editDraft && editDraft.newRecName ? { val: editDraft.newRecId, name: editDraft.newRecName } : resolveAcc(r.bank_code, r.bank_name);
             const curLbl = escapeHtml(recAcc.name || 'بنك الخرطوم');
             const phoneTxt = String((editDraft && editDraft.newCustPhone) || r.customer_phone || '').trim();
@@ -919,11 +948,11 @@ window.InboundBankakManager = {
                 <td data-hover-label="التعليق في الإشعار" data-hover-text="${tipComment}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;${sep}"><div style="color:#7dd3fc;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;font-size:${refFs};overflow:hidden;text-overflow:ellipsis;">${escapeHtml(refStr)}</div><div style="font-size:0.69rem;color:#cbd5e1;font-weight:800;font-variant-numeric:tabular-nums;">${escapeHtml(dtShort)}</div></td>
                 <td style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sep}"><strong style="color:#fde047;font-size:${amtFs};font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtAmt}</strong></td>
                 <td style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;">
-                    <button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية أقصى اليمين للمقارنة">👁</button>
+                    <button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية للمقارنة">👁</button>
+                    <span title="${stTitle}" style="${btnCss}min-width:44px;cursor:default;${stCss}">${stLbl}</span>
                     ${(!isPosted && !isDup) ? `<button type="button" onclick="InboundBankakManager.postToAccountsDirect(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.1px solid #6ee7b7;color:#fff;">ترحيل</button>` : ''}
                     ${isPosted ? ((editDraft && editDraft.dirty) ? `<button type="button" onclick="InboundBankakManager.confirmSaveEditedRow(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.2px solid #6ee7b7;color:#fff;">حفظ</button>` : `<button type="button" onclick="InboundBankakManager.unlockOrEditRow(${r.id})" style="${btnCss}background:linear-gradient(135deg,#fbbf24,#d97706);border:1.1px solid #fef08a;color:#0f172a;">تعديل</button>`) : ''}
                     <button type="button" onclick="InboundBankakManager.inspectInVoucher(${r.id})" style="${btnCss}background:rgba(59,130,246,0.22);border:1px solid #60a5fa;color:#dbeafe;">السند</button>
-                    <button type="button" onclick="InboundBankakManager.previewReceiptById(${r.id})" style="${btnCss}background:rgba(20,184,166,0.20);border:1px solid #2dd4bf;color:#ccfbf1;">صورة</button>
                     <button type="button" onclick="InboundBankakManager.checkForgeryOnDemand(${r.id}, this)" style="${btnCss}background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;">تزوير</button>
                     <button type="button" onclick="InboundBankakManager.rescanReceiptById(${r.id}, this)" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(250,204,21,0.18);border:1.1px solid #facc15;color:#fef08a;cursor:pointer;font-size:0.66rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="إعادة قراءة الإشعار (تحديث البيانات)">🔄</button>
                     <button type="button" onclick="InboundBankakManager.dismissReceipt(${r.id})" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.70rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="حذف">✕</button>
@@ -1088,8 +1117,16 @@ window.InboundBankakManager = {
         });
     },
 
+    _loadSidePreviewState: function() {
+        try { return JSON.parse(localStorage.getItem('magaies_inbound_side_preview_v2') || 'null') || {}; } catch (_) { return {}; }
+    },
+    _saveSidePreviewState: function(patch) {
+        const cur = Object.assign(this._loadSidePreviewState(), patch || {});
+        this._sidePreviewPos = cur;
+        try { localStorage.setItem('magaies_inbound_side_preview_v2', JSON.stringify(cur)); } catch (_) {}
+    },
     openSidePreviewById: function(receiptId) {
-        const list = (this.receipts || []).filter(r => r.status !== 'duplicate_rejected');
+        const list = (this.receipts || []).filter(Boolean);
         const idx = list.findIndex(x => Number(x.id) === Number(receiptId));
         const r = idx >= 0 ? list[idx] : null;
         if (!r || !r.receipt_image) {
@@ -1105,21 +1142,23 @@ window.InboundBankakManager = {
         const fmtAmt = parseFloat(r.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
         const prevId = idx > 0 ? list[idx - 1].id : null;
         const nextId = (idx >= 0 && idx < list.length - 1) ? list[idx + 1].id : null;
+        const st = this._loadSidePreviewState();
+        const initZoom = Number(st.zoom || this._sidePreviewZoom || 1);
+        const initW = Math.max(220, Math.min(window.innerWidth - 16, Number(st.width || 360)));
+        const initH = Math.max(220, Math.min(window.innerHeight - 16, Number(st.height || Math.min(680, window.innerHeight - 36))));
+        const posCss = (st.left !== null && st.left !== undefined && isFinite(st.left))
+            ? `left:${Math.max(4, Math.min(window.innerWidth - 160, Number(st.left)))}px; top:${Math.max(4, Math.min(window.innerHeight - 120, Number(st.top || 8)))}px;`
+            : (st.dock === 'left' ? 'left:8px; top:8px;' : 'right:8px; top:8px;');
         const panel = document.createElement('div');
         panel.id = pid;
-        const savedPos = this._sidePreviewPos || { dock: 'right', left: null, top: 8 };
-        const initZoom = Number(this._sidePreviewZoom || 1);
-        const posCss = (savedPos.left !== null && isFinite(savedPos.left))
-            ? `left:${Math.max(4, Math.min(window.innerWidth - 260, savedPos.left))}px; top:${Math.max(4, Math.min(window.innerHeight - 160, savedPos.top || 8))}px;`
-            : (savedPos.dock === 'left' ? 'left:8px; top:8px;' : 'right:8px; top:8px;');
-        panel.style.cssText = `position:fixed; ${posCss} width:fit-content; min-width:255px; max-width:min(460px, 52vw); max-height:calc(100vh - 16px); z-index:2147483646; background:#0b1222; border:2px solid #38bdf8; border-radius:11px; padding:6px 7px; display:flex; flex-direction:column; gap:5px; box-shadow:0 12px 34px rgba(0,0,0,0.86); font-family:Cairo,Tajawal,sans-serif; direction:rtl; box-sizing:border-box;`;
+        panel.style.cssText = `position:fixed; ${posCss} width:${initW}px; height:${initH}px; min-width:220px; min-height:200px; max-width:98vw; max-height:98vh; z-index:2147483646; background:#0b1222; border:2px solid #38bdf8; border-radius:11px; padding:6px 7px; display:flex; flex-direction:column; gap:5px; box-shadow:0 12px 34px rgba(0,0,0,0.86); font-family:Cairo,Tajawal,sans-serif; direction:rtl; box-sizing:border-box; overflow:hidden;`;
         panel.innerHTML = `
-            <div id="inbound-sp-drag-hdr" title="اسحب المربع لتحريكه يميناً أو يساراً" style="display:flex; flex-direction:column; gap:4px; border-bottom:1px solid rgba(56,189,248,0.26); padding-bottom:5px; flex-shrink:0; cursor:grab; user-select:none;">
+            <div id="inbound-sp-drag-hdr" title="اسحب المربع لتحريكه في أي مكان" style="display:flex; flex-direction:column; gap:4px; border-bottom:1px solid rgba(56,189,248,0.26); padding-bottom:5px; flex-shrink:0; cursor:grab; user-select:none;">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:5px;">
-                    <strong style="color:#f8fafc; font-size:0.80rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px;">✋ #${idx + 1} ${escapeHtml(rawCust)}</strong>
+                    <strong style="color:#f8fafc; font-size:0.80rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0;">✋ #${idx + 1} ${escapeHtml(rawCust)}</strong>
                     <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-                        <button type="button" onclick="InboundBankakManager.dockSidePreview('right')" title="نقل المربع أقصى اليمين" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يمين</button>
-                        <button type="button" onclick="InboundBankakManager.dockSidePreview('left')" title="نقل المربع أقصى اليسار" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يسار</button>
+                        <button type="button" onclick="InboundBankakManager.dockSidePreview('right')" title="يمين" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يمين</button>
+                        <button type="button" onclick="InboundBankakManager.dockSidePreview('left')" title="يسار" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يسار</button>
                         <button type="button" onclick="document.getElementById('${pid}').remove();InboundBankakManager._highlightPreviewRow(0)" style="width:22px; height:22px; border-radius:5px; background:rgba(239,68,68,0.28); border:1.1px solid #ef4444; color:#fecaca; font-weight:900; font-size:0.75rem; cursor:pointer; padding:0;">✕</button>
                     </div>
                 </div>
@@ -1127,32 +1166,31 @@ window.InboundBankakManager = {
                     <span style="color:#fde047; font-size:0.72rem; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${fmtAmt} | ${escapeHtml(r.transfer_no || '---')}</span>
                     <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
                         <button type="button" onclick="InboundBankakManager.zoomSidePreview(-0.18)" title="تصغير" style="width:22px; height:22px; padding:0; border-radius:5px; background:rgba(148,163,184,0.2); border:1px solid #94a3b8; color:#fff; font-weight:900; font-size:0.82rem; cursor:pointer;">−</button>
-                        <button type="button" id="inbound-sp-zoom-lbl" onclick="InboundBankakManager.zoomSidePreview(0)" title="إعادة الحجم الطبيعي" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(15,23,42,0.9); border:1px solid #475569; color:#7dd3fc; font-weight:900; font-size:0.68rem; cursor:pointer;">${Math.round(initZoom * 100)}%</button>
+                        <button type="button" id="inbound-sp-zoom-lbl" onclick="InboundBankakManager.zoomSidePreview(0)" title="حجم تلقائي" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(15,23,42,0.9); border:1px solid #475569; color:#7dd3fc; font-weight:900; font-size:0.68rem; cursor:pointer;">${Math.round(initZoom * 100)}%</button>
                         <button type="button" onclick="InboundBankakManager.zoomSidePreview(0.18)" title="تكبير" style="width:22px; height:22px; padding:0; border-radius:5px; background:rgba(16,185,129,0.24); border:1px solid #34d399; color:#d1fae5; font-weight:900; font-size:0.82rem; cursor:pointer;">+</button>
                         <button type="button" ${prevId ? `onclick="InboundBankakManager.openSidePreviewById(${prevId})"` : 'disabled'} title="السابق" style="height:22px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:${prevId ? 'pointer' : 'not-allowed'}; opacity:${prevId ? '1' : '0.4'};">◀</button>
                         <button type="button" ${nextId ? `onclick="InboundBankakManager.openSidePreviewById(${nextId})"` : 'disabled'} title="التالي" style="height:22px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.18); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:${nextId ? 'pointer' : 'not-allowed'}; opacity:${nextId ? '1' : '0.4'};">▶</button>
                     </div>
                 </div>
             </div>
-            <div id="inbound-sp-img-wrap" style="overflow:auto; background:#020617; border-radius:8px; padding:3px; display:flex; justify-content:center; align-items:flex-start; max-height:calc(100vh - 88px); scrollbar-width:thin;">
-                <img id="inbound-sp-img" src="${escapeHtml(imgUrl)}" onerror="if(this.src!=='${escapeHtml(cloudFallback)}'){this.src='${escapeHtml(cloudFallback)}';}" alt="Receipt" style="display:block; width:auto; height:auto; max-width:min(350px, 34vw); max-height:calc(100vh - 96px); border-radius:6px; object-fit:contain; transition:width 0.14s ease, max-width 0.14s ease;">
+            <div id="inbound-sp-img-wrap" style="flex:1; min-height:0; overflow:auto; background:#020617; border-radius:8px; padding:4px; display:flex; justify-content:center; align-items:flex-start; scrollbar-width:thin;">
+                <img id="inbound-sp-img" src="${escapeHtml(imgUrl)}" onerror="if(this.src!=='${escapeHtml(cloudFallback)}'){this.src='${escapeHtml(cloudFallback)}';}" alt="Receipt" style="display:block; width:${Math.round(initZoom * 100)}%; height:auto; max-width:none; border-radius:6px; object-fit:contain;">
             </div>
+            <div data-rs="e" style="position:absolute;top:10px;bottom:10px;right:0;width:7px;cursor:ew-resize;z-index:5;"></div>
+            <div data-rs="w" style="position:absolute;top:10px;bottom:10px;left:0;width:7px;cursor:ew-resize;z-index:5;"></div>
+            <div data-rs="s" style="position:absolute;left:10px;right:10px;bottom:0;height:7px;cursor:ns-resize;z-index:5;"></div>
+            <div data-rs="se" title="اسحب لتغيير العرض والطول بحرية" style="position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:6;background:linear-gradient(135deg,transparent 50%,#38bdf8 50%);border-radius:0 0 9px 0;opacity:0.75;"></div>
+            <div data-rs="sw" title="اسحب لتغيير العرض والطول بحرية" style="position:absolute;left:0;bottom:0;width:16px;height:16px;cursor:nesw-resize;z-index:6;background:linear-gradient(225deg,transparent 50%,#38bdf8 50%);border-radius:0 0 0 9px;opacity:0.75;"></div>
         `;
         document.body.appendChild(panel);
         const imgEl = panel.querySelector('#inbound-sp-img');
         if (imgEl) {
-            imgEl.onload = () => {
-                const maxH = Math.max(260, window.innerHeight - 98);
-                const ratio = (imgEl.naturalWidth && imgEl.naturalHeight) ? (imgEl.naturalWidth / imgEl.naturalHeight) : 0.56;
-                const fitW = Math.max(230, Math.min(Math.round(maxH * ratio), Math.round(window.innerWidth * 0.36)));
-                imgEl.dataset.baseW = String(fitW);
-                this._applySidePreviewZoom(initZoom);
-            };
-            imgEl.addEventListener('wheel', (ev) => {
-                ev.preventDefault();
-                this.zoomSidePreview(ev.deltaY < 0 ? 0.14 : -0.14);
-            }, { passive: false });
+            imgEl.addEventListener('wheel', (ev) => { ev.preventDefault(); this.zoomSidePreview(ev.deltaY < 0 ? 0.14 : -0.14); }, { passive: false });
         }
+        const saveBox = () => {
+            const rc = panel.getBoundingClientRect();
+            this._saveSidePreviewState({ width: Math.round(rc.width), height: Math.round(rc.height), left: Math.round(rc.left), top: Math.round(rc.top), dock: 'free', zoom: this._sidePreviewZoom || initZoom });
+        };
         const hdr = panel.querySelector('#inbound-sp-drag-hdr');
         if (hdr) {
             hdr.addEventListener('mousedown', (ev) => {
@@ -1160,22 +1198,39 @@ window.InboundBankakManager = {
                 ev.preventDefault();
                 hdr.style.cursor = 'grabbing';
                 const rect = panel.getBoundingClientRect();
-                panel.style.right = 'auto';
-                panel.style.left = rect.left + 'px';
-                panel.style.top = rect.top + 'px';
+                panel.style.right = 'auto'; panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px';
                 const dx = ev.clientX - rect.left, dy = ev.clientY - rect.top;
                 const onMove = (e) => {
-                    const nl = Math.max(4, Math.min(window.innerWidth - Math.min(rect.width, 220), e.clientX - dx));
-                    const nt = Math.max(4, Math.min(window.innerHeight - 70, e.clientY - dy));
-                    panel.style.left = nl + 'px';
-                    panel.style.top = nt + 'px';
-                    this._sidePreviewPos = { dock: 'free', left: nl, top: nt };
+                    panel.style.left = Math.max(4, Math.min(window.innerWidth - 120, e.clientX - dx)) + 'px';
+                    panel.style.top = Math.max(4, Math.min(window.innerHeight - 60, e.clientY - dy)) + 'px';
                 };
-                const onUp = () => { hdr.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+                const onUp = () => { hdr.style.cursor = 'grab'; window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); saveBox(); };
                 window.addEventListener('mousemove', onMove);
                 window.addEventListener('mouseup', onUp);
             });
         }
+        panel.querySelectorAll('[data-rs]').forEach(handle => {
+            handle.addEventListener('mousedown', (ev) => {
+                ev.preventDefault(); ev.stopPropagation();
+                const dir = handle.getAttribute('data-rs');
+                const r0 = panel.getBoundingClientRect();
+                panel.style.right = 'auto'; panel.style.left = r0.left + 'px'; panel.style.top = r0.top + 'px';
+                const sx = ev.clientX, sy = ev.clientY;
+                const onMove = (e) => {
+                    const dx = e.clientX - sx, dy = e.clientY - sy;
+                    if (dir.includes('e')) panel.style.width = Math.max(220, Math.min(window.innerWidth - r0.left - 6, r0.width + dx)) + 'px';
+                    if (dir.includes('w')) {
+                        const nw = Math.max(220, Math.min(r0.right - 6, r0.width - dx));
+                        panel.style.width = nw + 'px';
+                        panel.style.left = (r0.right - nw) + 'px';
+                    }
+                    if (dir.includes('s')) panel.style.height = Math.max(200, Math.min(window.innerHeight - r0.top - 6, r0.height + dy)) + 'px';
+                };
+                const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); saveBox(); };
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onUp);
+            });
+        });
     },
 
     dockSidePreview: function(side) {
@@ -1184,24 +1239,19 @@ window.InboundBankakManager = {
         panel.style.top = '8px';
         if (side === 'left') { panel.style.right = 'auto'; panel.style.left = '8px'; }
         else { panel.style.left = 'auto'; panel.style.right = '8px'; }
-        this._sidePreviewPos = { dock: side === 'left' ? 'left' : 'right', left: null, top: 8 };
+        const rc = panel.getBoundingClientRect();
+        this._saveSidePreviewState({ dock: side === 'left' ? 'left' : 'right', left: null, top: 8, width: Math.round(rc.width), height: Math.round(rc.height) });
     },
 
     _applySidePreviewZoom: function(z) {
-        const panel = document.getElementById('inbound-side-preview-panel');
         const imgEl = document.getElementById('inbound-sp-img');
         const lbl = document.getElementById('inbound-sp-zoom-lbl');
-        if (!panel || !imgEl) return;
-        const clamped = Math.max(0.65, Math.min(2.6, Number(z) || 1));
+        if (!imgEl) return;
+        const clamped = Math.max(0.5, Math.min(3.0, Number(z) || 1));
         this._sidePreviewZoom = clamped;
-        const baseW = Number(imgEl.dataset.baseW || 300);
-        const targetW = Math.round(baseW * clamped);
-        const maxPanelW = Math.min(window.innerWidth - 20, Math.max(255, targetW + 20));
-        panel.style.maxWidth = maxPanelW + 'px';
-        imgEl.style.maxWidth = 'none';
-        imgEl.style.maxHeight = clamped <= 1.05 ? 'calc(100vh - 96px)' : 'none';
-        imgEl.style.width = targetW + 'px';
+        imgEl.style.width = Math.round(clamped * 100) + '%';
         if (lbl) lbl.textContent = Math.round(clamped * 100) + '%';
+        this._saveSidePreviewState({ zoom: clamped });
     },
 
     zoomSidePreview: function(delta) {
@@ -1320,8 +1370,7 @@ window.InboundBankakManager = {
 
     getPending3ColCandidates: function() {
         return (this.receipts || []).filter(r =>
-            r && r.status !== 'duplicate_rejected' &&
-            !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+            r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
         );
     },
 
@@ -1331,15 +1380,23 @@ window.InboundBankakManager = {
             if (typeof showToast === 'function') showToast('✅ لا توجد إشعارات في الانتظار حالياً للمراجعة.', 'info');
             return;
         }
-        if (!window.FinancialOCR || typeof window.FinancialOCR.openInboundPendingBatch !== 'function') {
-            if (typeof showToast === 'function') showToast('⚠️ شاشة الفحص الثلاثية غير محمّلة في هذه الصفحة — افتحها من شاشة السندات أو ترحيل الحسابات.', 'warning');
+        const launch = () => {
+            window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 20), {
+                tenantId: this.getActiveTenantId(),
+                uniformBankId: document.getElementById('drawer-target-bank-select')?.value || '',
+                uniformBankName: (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim()
+            });
+        };
+        if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') {
+            launch();
             return;
         }
-        window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 20), {
-            tenantId: this.getActiveTenantId(),
-            uniformBankId: document.getElementById('drawer-target-bank-select')?.value || '',
-            uniformBankName: (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim()
-        });
+        const existing = document.querySelector('script[src*="js/financial-ocr.js"]');
+        const sc = existing || Object.assign(document.createElement('script'), { src: 'js/financial-ocr.js?v=' + Date.now() });
+        sc.addEventListener('load', () => {
+            if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') launch();
+        }, { once: true });
+        if (!existing) document.head.appendChild(sc);
     },
 
     approveAllPendingReceipts: async function(btnEl) {
@@ -1365,35 +1422,57 @@ window.InboundBankakManager = {
         if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳</span> <span>جاري ترحيل الكل...</span>'; }
         try {
             const tId = this.getActiveTenantId();
-            const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    action: 'approve_batch',
-                    tenant_id: tId,
-                    ids: candidates.map(c => Number(c.id)),
-                    bank_id: uniformBankId,
-                    bank_name: uniformBankName,
-                    row_targets: perRowTargets
-                })
-            });
-            const data = await res.json();
-            if (data && data.success) {
-                if (Array.isArray(data.results)) {
-                    data.results.forEach(postRes => {
-                        if (postRes && postRes.success && postRes.voucher_no) {
-                            const rObj = this.receipts.find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
-                            rObj.status = 'verified'; rObj.issue_reason = null; rObj.voucher_no = postRes.voucher_no;
-                            this.syncPostedReceiptToLocalErp(rObj, postRes);
-                        }
-                    });
+            const allIds = candidates.map(c => Number(c.id));
+            const chunkSize = 5;
+            let totalApproved = 0, totalSkipped = 0;
+            const errNotes = [];
+            for (let i = 0; i < allIds.length; i += chunkSize) {
+                const chunkIds = allIds.slice(i, i + chunkSize);
+                if (btnEl) btnEl.innerHTML = `<span>⏳</span> <span>ترحيل (${Math.min(i + chunkIds.length, allIds.length)}/${allIds.length})...</span>`;
+                const chunkTargets = {};
+                chunkIds.forEach(id => { if (perRowTargets[id]) chunkTargets[id] = perRowTargets[id]; });
+                const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'approve_batch',
+                        tenant_id: tId,
+                        ids: chunkIds,
+                        bank_id: uniformBankId,
+                        bank_name: uniformBankName,
+                        row_targets: chunkTargets
+                    })
+                });
+                const rawTxt = await res.text();
+                let data = null;
+                try {
+                    const jStart = rawTxt.indexOf('{');
+                    data = JSON.parse(jStart > 0 ? rawTxt.slice(jStart) : rawTxt);
+                } catch (_) {
+                    throw new Error('استجابة غير صالحة من الخادم (HTTP ' + res.status + ')');
                 }
-                await this.refreshReceipts();
-                if (typeof showToast === 'function') {
-                    const skippedMsg = (data.skipped_count > 0) ? ` (تعذر ترحيل ${data.skipped_count} لعدم وجود مبلغ)` : '';
-                    showToast(`✅ تم ترحيل (${data.approved_count || 0}) إشعار بنجاح${skippedMsg}`, 'success', 5000);
+                if (data && data.success) {
+                    totalApproved += Number(data.approved_count || 0);
+                    totalSkipped += Number(data.skipped_count || 0);
+                    if (Array.isArray(data.errors) && data.errors.length) errNotes.push(...data.errors);
+                    if (Array.isArray(data.results)) {
+                        data.results.forEach(postRes => {
+                            if (postRes && postRes.success && postRes.voucher_no) {
+                                const rObj = this.receipts.find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
+                                rObj.status = 'verified'; rObj.issue_reason = null; rObj.voucher_no = postRes.voucher_no;
+                                this.syncPostedReceiptToLocalErp(rObj, postRes);
+                            }
+                        });
+                    }
+                } else {
+                    errNotes.push(data?.error || 'تعذر ترحيل دفعة');
                 }
-            } else {
-                alert(data?.error || 'تعذر ترحيل الإشعارات');
+            }
+            await this.refreshReceipts();
+            if (typeof showToast === 'function') {
+                const skippedMsg = (totalSkipped > 0) ? ` (تجاوز ${totalSkipped} غير مكتمل)` : '';
+                showToast(`✅ تم ترحيل (${totalApproved}) إشعار بنجاح${skippedMsg}`, totalApproved > 0 ? 'success' : 'warning', 5000);
+            } else if (totalApproved === 0 && errNotes.length) {
+                alert(errNotes[0]);
             }
         } catch (e) {
             alert('خطأ أثناء الترحيل: ' + e.message);

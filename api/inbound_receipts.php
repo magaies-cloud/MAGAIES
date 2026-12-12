@@ -75,7 +75,7 @@ if (!file_exists($__inbStamp)) {
             bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)',
             bank_code VARCHAR(100) DEFAULT '170',
             transfer_no VARCHAR(100) NULL,
-            receipt_date VARCHAR(20) NULL,
+            receipt_date VARCHAR(30) NULL,
             amount DECIMAL(15,2) DEFAULT 0.00,
             currency VARCHAR(10) DEFAULT 'SDG',
             status ENUM('pending', 'verified', 'duplicate_rejected', 'reconciled') DEFAULT 'pending',
@@ -89,7 +89,8 @@ if (!file_exists($__inbStamp)) {
             INDEX idx_status (status),
             INDEX idx_transfer_no (transfer_no)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN receipt_date VARCHAR(20) NULL AFTER transfer_no"); } catch (Exception $eCol) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN receipt_date VARCHAR(30) NULL AFTER transfer_no"); } catch (Exception $eCol) {}
+        try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN receipt_date VARCHAR(30) NULL"); } catch (Exception $eCol) {}
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN bank_code VARCHAR(100) DEFAULT '170', MODIFY COLUMN bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)'"); } catch (Exception $eCol2) {}
         try { $pdo->exec("DELETE FROM inbound_bank_receipts WHERE status = 'duplicate_rejected' OR issue_reason IN ('non_financial_image','cropped_missing_ref','zero_amount','invalid_transfer_no_under_6_digits') OR amount <= 0 OR transfer_no IS NULL OR CHAR_LENGTH(TRIM(transfer_no)) < 6"); } catch (Exception $eDel) {}
         @file_put_contents($__inbStamp, (string)time());
@@ -1158,6 +1159,8 @@ switch ($action) {
         break;
 
     case 'approve_batch':
+        @set_time_limit(180);
+        @ignore_user_abort(true);
         try {
             $ids = $_POST['receipt_ids'] ?? $jsonData['receipt_ids'] ?? $_POST['ids'] ?? $jsonData['ids'] ?? [];
             if (is_string($ids)) {
@@ -1168,38 +1171,50 @@ switch ($action) {
             $targetBankName = trim($_POST['target_bank_name'] ?? $jsonData['target_bank_name'] ?? $_POST['bank_name'] ?? $jsonData['bank_name'] ?? '');
             $rowTargets = is_array($jsonData['row_targets'] ?? null) ? $jsonData['row_targets'] : [];
             if (!is_array($ids) || empty($ids)) {
-                echo json_encode(['success' => false, 'error' => 'قائمة الإشعارات مطلوبة للتمرير المجمع']);
+                echo json_encode(['success' => false, 'error' => 'قائمة الإشعارات مطلوبة للتمرير المجمع'], JSON_UNESCAPED_UNICODE);
                 exit;
             }
             $postedResults = [];
             $skippedCount = 0;
+            $errors = [];
             foreach ($ids as $rawId) {
                 $rid = (int)$rawId;
                 if ($rid <= 0) continue;
-                $rTarget = $rowTargets[(string)$rid] ?? $rowTargets[$rid] ?? [];
-                $rowBankId = trim((string)($rTarget['bank_id'] ?? '')) ?: $targetBankId;
-                $rowBankName = trim((string)($rTarget['bank_name'] ?? '')) ?: $targetBankName;
-                $res = postInboundReceiptToAccounts($pdo, $rid, [
-                    'force_post' => true,
-                    'target_bank_id' => $rowBankId,
-                    'target_bank_name' => $rowBankName,
-                    'notify_customer_whatsapp' => true
-                ]);
-                if (!empty($res['success'])) {
-                    $postedResults[] = $res;
-                } else {
+                try {
+                    $rTarget = $rowTargets[(string)$rid] ?? $rowTargets[$rid] ?? [];
+                    $rowBankId = trim((string)($rTarget['bank_id'] ?? '')) ?: $targetBankId;
+                    $rowBankName = trim((string)($rTarget['bank_name'] ?? '')) ?: $targetBankName;
+                    $res = postInboundReceiptToAccounts($pdo, $rid, [
+                        'force_post' => true,
+                        '_ocr_retried' => true,
+                        'target_bank_id' => $rowBankId,
+                        'target_bank_name' => $rowBankName,
+                        'notify_customer_whatsapp' => true
+                    ]);
+                    if (!empty($res['success'])) {
+                        $res['receipt_id'] = $res['receipt_id'] ?? $rid;
+                        $postedResults[] = $res;
+                    } else {
+                        $skippedCount++;
+                        $errors[] = '#' . $rid . ': ' . ($res['error'] ?? 'غير مكتمل');
+                    }
+                } catch (Throwable $rowErr) {
                     $skippedCount++;
+                    $errors[] = '#' . $rid . ': ' . $rowErr->getMessage();
                 }
             }
+            if (ob_get_level() > 0) @ob_clean();
             echo json_encode([
                 'success' => true,
                 'approved_count' => count($postedResults),
                 'skipped_count' => $skippedCount,
+                'errors' => array_slice($errors, 0, 5),
                 'results' => $postedResults,
                 'message' => '✅ تم ترحيل (' . count($postedResults) . ') إشعار في الحسابات بنجاح!'
-            ]);
-        } catch (Exception $e) {
-            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+            ], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            if (ob_get_level() > 0) @ob_clean();
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
         break;
 
@@ -3898,11 +3913,30 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     $isNonFinancial = (isset($d['is_financial_doc']) && $d['is_financial_doc'] === false) || !empty($d['is_non_financial']);
     $extractedAmount = floatval($d['amount'] ?? 0) ?: floatval($receipt['amount'] ?? 0);
     $extractedRef = trim($d['transaction_ref'] ?? '') ?: trim($receipt['transfer_no'] ?? '');
-    $extractedDate = trim($d['date'] ?? '') ?: trim((string)($receipt['receipt_date'] ?? ''));
-    if (!empty($extractedDate) && preg_match('/^(20\d{2})[-\/](\d{2})[-\/](\d{2})/', $extractedDate, $dm)) {
-        $extractedDate = $dm[1] . '-' . $dm[2] . '-' . $dm[3];
-    } else {
-        $extractedDate = '';
+    $rawOcrDate = trim((string)($d['date'] ?? '')) ?: trim((string)($receipt['receipt_date'] ?? ''));
+    $rawOcrTime = trim((string)($d['time'] ?? ''));
+    $extractedDate = '';
+    if ($rawOcrDate !== '') {
+        $normDt = strtr($rawOcrDate, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        if (preg_match('/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/', $normDt, $dm)) {
+            $y = (int)$dm[1]; $m = (int)$dm[2]; $dd = (int)$dm[3];
+            if (checkdate($m, $dd, $y)) $extractedDate = sprintf('%04d-%02d-%02d', $y, $m, $dd);
+        } elseif (preg_match('/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/', $normDt, $dm)) {
+            $dd = (int)$dm[1]; $m = (int)$dm[2]; $y = (int)$dm[3];
+            if ($m > 12 && $dd <= 12) { $tmp = $dd; $dd = $m; $m = $tmp; }
+            if (checkdate($m, $dd, $y)) $extractedDate = sprintf('%04d-%02d-%02d', $y, $m, $dd);
+        }
+        $tSrc = $rawOcrTime !== '' ? $rawOcrTime : $normDt;
+        $tSrc = strtr($tSrc, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        if ($extractedDate !== '' && preg_match('/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm|ص|م)?/u', $tSrc, $tm)) {
+            $hh = (int)$tm[1]; $mm = (int)$tm[2]; $ss = isset($tm[3]) && $tm[3] !== '' ? (int)$tm[3] : 0;
+            $ap = mb_strtolower(trim((string)($tm[4] ?? '')), 'UTF-8');
+            if (($ap === 'pm' || $ap === 'م') && $hh < 12) $hh += 12;
+            if (($ap === 'am' || $ap === 'ص') && $hh === 12) $hh = 0;
+            if ($hh >= 0 && $hh <= 23 && $mm >= 0 && $mm <= 59 && $ss >= 0 && $ss <= 59) {
+                $extractedDate .= sprintf(' %02d:%02d:%02d', $hh, $mm, $ss);
+            }
+        }
     }
     $extractedSender = trim($d['sender_name'] ?? '');
     $extractedBank = trim($d['bank_name'] ?? '') ?: trim($receipt['bank_name'] ?? 'بنك الخرطوم (بنكك)');
