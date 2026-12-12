@@ -1752,6 +1752,7 @@ $voucher_no = 'E-' . ($maxSeq + 1);
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
+    <script defer src="js/settlement-exrate-engine.js?v=<?php echo file_exists('js/settlement-exrate-engine.js') ? filemtime('js/settlement-exrate-engine.js') : 1; ?>"></script>
     <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
     <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 

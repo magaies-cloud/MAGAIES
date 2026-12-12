@@ -3435,7 +3435,8 @@ function renderAccountDropdown(type = 'from', filter = '') {
     const normalizedTerm = window.normalizeArabic ? window.normalizeArabic(term) : term;
     
     try {
-        let localMatches = (ACCOUNTS || []);
+        // «بنوكي» لا يُختار يدوياً من القائمة أبداً — يظهر تلقائياً فقط عند تعدد البنوك في الإشعارات
+        let localMatches = (ACCOUNTS || []).filter(c => c && String(c.id) !== 'bank-group');
         if (normalizedTerm) {
             const searchWords = normalizedTerm.split(/\s+/).filter(w => w.length > 0);
             
@@ -3532,7 +3533,7 @@ function hideAccountDropdownDelayed(type) {
                 document.getElementById(type + '-account-search').value = acc.name;
             }
         } else if (searchVal) {
-            const exactMatch = (ACCOUNTS || []).find(c => c.name === searchVal);
+            const exactMatch = (ACCOUNTS || []).find(c => c && String(c.id) !== 'bank-group' && c.name === searchVal);
             if (exactMatch) {
                 selectAccount(type, exactMatch.id, exactMatch.name);
             }
@@ -3612,6 +3613,53 @@ function selectAccount(type, id, name) {
 }
 
 window.selectAccount = selectAccount;
+
+// تفعيل «بنوكي» تلقائياً عند تعدد البنوك، وتثبيت البنك الواحد عند اتحاد البنك
+window.autoResolveMyBanksHeader = function(bankLabels) {
+    try {
+        const myBanks = (ACCOUNTS || []).filter(a => a && a.type === 'بنك' && a.id && String(a.id) !== 'bank-group');
+        if (!myBanks.length || !Array.isArray(bankLabels)) return;
+        const norm = s => (window.normalizeArabic ? window.normalizeArabic(String(s || '')) : String(s || '').toLowerCase()).trim();
+        const matchBank = (lbl) => {
+            const nl = norm(lbl);
+            if (!nl) return null;
+            const hints = [
+                ['بنكك', 'الخرطوم'], ['فوري', 'فيصل'], ['أوكاش', 'أمدرمان'], ['اوكاش', 'امدرمان'],
+                ['مصرفك', 'المزارع'], ['ساهل', 'النيل'], ['إنستا', 'الاهلي'], ['انستا', 'الاهلي']
+            ];
+            let found = myBanks.find(b => { const nb = norm(b.name); return nb && (nl.includes(nb) || nb.includes(nl)); });
+            if (found) return found;
+            for (const [k1, k2] of hints) {
+                if (nl.includes(norm(k1)) || nl.includes(norm(k2))) {
+                    found = myBanks.find(b => { const nb = norm(b.name); return nb.includes(norm(k1)) || nb.includes(norm(k2)); });
+                    if (found) return found;
+                }
+            }
+            return null;
+        };
+        const matched = new Map();
+        const distinctRaw = new Set();
+        bankLabels.forEach(lbl => {
+            const cleaned = norm(lbl);
+            if (!cleaned) return;
+            const mb = matchBank(lbl);
+            if (mb) matched.set(String(mb.id), mb);
+            else distinctRaw.add(cleaned);
+        });
+        const fromId = String(document.getElementById('from-account')?.value || '');
+        const toId = String(document.getElementById('to-account')?.value || '');
+        const side = (fromId === 'bank-group' || fromId.startsWith('bank-')) ? 'from' : 'to';
+        const totalDistinct = matched.size + distinctRaw.size;
+        if (totalDistinct >= 2) {
+            selectAccount(side, 'bank-group', 'بنوكي (مجموعة بنوك)');
+        } else if (matched.size === 1) {
+            const onlyBank = Array.from(matched.values())[0];
+            if (!toId || toId === 'bank-group' || toId.startsWith('bank-') || side === 'from') {
+                selectAccount(side, onlyBank.id, onlyBank.name);
+            }
+        }
+    } catch (_) {}
+};
 ;
 
 function updateLedgerButtons() {

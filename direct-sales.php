@@ -1707,6 +1707,7 @@ try {
     <!-- Financial OCR Modal & Script -->
     <?php include 'includes/financial-ocr-modal.php'; ?>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
+    <script defer src="js/settlement-exrate-engine.js?v=<?php echo file_exists('js/settlement-exrate-engine.js') ? filemtime('js/settlement-exrate-engine.js') : 1; ?>"></script>
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->
     <!-- LIGHTWEIGHT, ULTRA-SMOOTH SALES DELIVERY HUB (GDN) & UNIT EQUIVALENCE ENGINE   -->
     <!-- ══════════════════════════════════════════════════════════════════════════════ -->

@@ -3048,7 +3048,16 @@
             
             this.batchItems.splice(this.currentBatchIndex, 1);
             if (this.batchItems.length === 0) {
-                this.closeReviewModal();
+                // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
+            this.closeReviewModal();
                 this.showToast('تم إفراغ قائمة المستندات الممسوحة', 'info');
                 return;
             }
@@ -3089,7 +3098,16 @@
 
             this.batchItems = cleanItems;
             if (this.batchItems.length === 0) {
-                this.closeReviewModal();
+                // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
+            this.closeReviewModal();
                 this.showToast(`🚨 تم استبعاد كافة الإشعارات (${originalCount}) لأنها كانت جميعها مكررة!`, 'warning');
                 return;
             }
@@ -3134,7 +3152,16 @@
                 this.batchItems = [];
                 this.currentBatchIndex = 0;
                 this._stressRunConsumedThisBatch = false;
-                this.closeReviewModal();
+                // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
+            this.closeReviewModal();
                 this.showToast('🗑️ تم استبعاد وإلغاء الدفعة بالكامل', 'info');
             };
         },
@@ -4782,7 +4809,16 @@
             if (!this.batchItems || !this.batchItems[idx]) return;
             this.batchItems.splice(idx, 1);
             if (this.batchItems.length === 0) {
-                this.closeReviewModal();
+                // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
+            this.closeReviewModal();
                 this.showToast('تم إفراغ قائمة المستندات الممسوحة', 'info');
                 return;
             }
@@ -5923,7 +5959,16 @@
             this.showLoading(false);
             this.showStreamingIndicator(false, 0, 0);
             if (alsoCloseReview || document.getElementById('financial-ocr-review-modal')?.style.display !== 'flex') {
-                this.closeReviewModal();
+                // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
+            this.closeReviewModal();
             }
         },
 
@@ -6059,6 +6104,15 @@
                 await this.applyBatchToInboundPending(cleanItems);
             }
 
+            // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
+            try {
+                this._lastAppliedBatch = {
+                    items: JSON.parse(JSON.stringify(this.batchItems || [])),
+                    index: this.currentBatchIndex || 0,
+                    context: Object.assign({}, this.activeContext || {})
+                };
+            } catch (_) {}
+
             this.closeReviewModal();
             this.playSuccessSound();
             let toastMsg = `✅ تم حفظ واعتماد (${cleanItems.length}) سنداً سليماً بنجاح!`;
@@ -6134,6 +6188,102 @@
 
             this.deleteCurrentItem();
             this.playSuccessSound();
+        },
+
+        // Reopen the last reviewed batch directly in the 3-Column Modal
+        reopenLastBatch() {
+            const snap = this._lastAppliedBatch;
+            const list = (this.batchItems && this.batchItems.length) ? this.batchItems : (snap?.items || []);
+            if (!list.length) {
+                this.showToast('ℹ️ لا توجد دفعة إشعارات سابقة مفتوحة حالياً — امسح إشعاراً أولاً ثم يمكنك الرجوع إليه هنا.', 'info');
+                return;
+            }
+            if (!this.batchItems || !this.batchItems.length) {
+                this.batchItems = JSON.parse(JSON.stringify(list));
+                if (snap?.context) this.activeContext = Object.assign({}, snap.context);
+                this.currentBatchIndex = Math.min(snap?.index || 0, this.batchItems.length - 1);
+            }
+            const modal = document.getElementById('financial-ocr-review-modal');
+            if (modal) { modal.style.display = 'flex'; modal.style.zIndex = '2147483640'; }
+            this.renderBatchTabs();
+            this.loadBatchItem(this.currentBatchIndex || 0);
+            this.showToast('↩️ تم الرجوع إلى الشاشة الثلاثية بنجاح — يمكنك مراجعة أو تعديل أي إشعار.', 'info');
+        },
+
+        // Interactive Crop-and-Copy Text/Number Directly From the Receipt Image (نسخ من الصورة بالماوس)
+        startImageTextCopySelection() {
+            const col = document.getElementById('ocr-col-image');
+            const img = document.getElementById('ocr-preview-img');
+            if (!col || !img || !img.src) {
+                this.showToast('⚠️ لا توجد صورة إشعار معروضة حالياً.', 'warning');
+                return;
+            }
+            const oldOv = document.getElementById('ocr-crop-copy-overlay');
+            if (oldOv) { oldOv.remove(); return; }
+            const ov = document.createElement('div');
+            ov.id = 'ocr-crop-copy-overlay';
+            ov.style.cssText = 'position:absolute;inset:0;z-index:40;cursor:crosshair;background:rgba(2,6,23,0.22);user-select:none;';
+            const hint = document.createElement('div');
+            hint.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.95);border:1.5px solid #fbbf24;color:#fef08a;padding:6px 14px;border-radius:10px;font-size:0.84rem;font-weight:900;pointer-events:none;white-space:nowrap;';
+            hint.textContent = '✂️ اسحب بالماوس حول رقم العملية أو أي نص لنسخه فوراً (Esc للإلغاء)';
+            const box = document.createElement('div');
+            box.style.cssText = 'position:absolute;display:none;border:2px solid #34d399;background:rgba(16,185,129,0.2);box-shadow:0 0 12px rgba(16,185,129,0.7);pointer-events:none;';
+            ov.appendChild(hint); ov.appendChild(box); col.appendChild(ov);
+            let sx = 0, sy = 0, drawing = false;
+            const onKey = (e) => { if (e.key === 'Escape') cleanup(); };
+            const cleanup = () => { document.removeEventListener('keydown', onKey); ov.remove(); };
+            document.addEventListener('keydown', onKey);
+            ov.onmousedown = (e) => {
+                const r = ov.getBoundingClientRect();
+                sx = e.clientX - r.left; sy = e.clientY - r.top; drawing = true;
+                box.style.left = sx + 'px'; box.style.top = sy + 'px'; box.style.width = '0px'; box.style.height = '0px'; box.style.display = 'block';
+            };
+            ov.onmousemove = (e) => {
+                if (!drawing) return;
+                const r = ov.getBoundingClientRect();
+                const cx = e.clientX - r.left, cy = e.clientY - r.top;
+                box.style.left = Math.min(sx, cx) + 'px'; box.style.top = Math.min(sy, cy) + 'px';
+                box.style.width = Math.abs(cx - sx) + 'px'; box.style.height = Math.abs(cy - sy) + 'px';
+            };
+            ov.onmouseup = async (e) => {
+                if (!drawing) return; drawing = false;
+                const rOv = ov.getBoundingClientRect(), rImg = img.getBoundingClientRect();
+                const x1 = Math.min(sx, e.clientX - rOv.left) + rOv.left, y1 = Math.min(sy, e.clientY - rOv.top) + rOv.top;
+                const w = Math.abs((e.clientX - rOv.left) - sx), h = Math.abs((e.clientY - rOv.top) - sy);
+                cleanup();
+                if (w < 12 || h < 8 || !img.naturalWidth || !rImg.width) return;
+                const scaleX = img.naturalWidth / rImg.width, scaleY = img.naturalHeight / rImg.height;
+                const cx = Math.max(0, (x1 - rImg.left) * scaleX), cy = Math.max(0, (y1 - rImg.top) * scaleY);
+                const cw = Math.min(img.naturalWidth - cx, w * scaleX), ch = Math.min(img.naturalHeight - cy, h * scaleY);
+                if (cw < 8 || ch < 6) return;
+                const cv = document.createElement('canvas'); cv.width = Math.max(240, Math.round(cw * 2)); cv.height = Math.max(60, Math.round(ch * 2));
+                const ctx = cv.getContext('2d');
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+                ctx.drawImage(img, cx, cy, cw, ch, 0, 0, cv.width, cv.height);
+                const cropB64 = cv.toDataURL('image/jpeg', 0.94);
+                this.showToast('⏳ جاري قراءة ونسخ الجزء المحدد من الصورة...', 'info', 2500);
+                try {
+                    const res = await fetch('api/ocr-financial.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: cropB64, copy_snippet: true }) });
+                    const d = await res.json();
+                    const txt = String(d?.snippet_text || '').trim();
+                    if (!txt) { this.showToast('⚠️ لم يتم التقاط نص واضح في المربع المحدد — حاول تحديد مربع أوسع قليلاً.', 'warning'); return; }
+                    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+                    let bar = document.getElementById('ocr-copied-snippet-bar');
+                    if (bar) bar.remove();
+                    bar = document.createElement('div'); bar.id = 'ocr-copied-snippet-bar';
+                    bar.style.cssText = 'position:absolute;bottom:10px;left:10px;right:10px;z-index:35;background:rgba(2,6,23,0.95);border:1.8px solid #34d399;border-radius:10px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl;box-shadow:0 8px 25px rgba(0,0,0,0.7);';
+                    bar.innerHTML = `<span style="color:#a7f3d0;font-weight:900;font-size:0.86rem;">✅ تم النسخ: <b dir="ltr" style="color:#fde047;user-select:all;padding:2px 6px;background:rgba(255,255,255,0.08);border-radius:5px;">${txt.replace(/</g,'&lt;')}</b></span><div style="display:flex;gap:6px;"><button type="button" id="ocr-snip-paste-ref" style="padding:5px 10px;border-radius:7px;background:#059669;border:1px solid #34d399;color:#fff;font-weight:900;font-size:0.8rem;cursor:pointer;">📥 لصق في رقم العملية</button><button type="button" onclick="this.closest('#ocr-copied-snippet-bar').remove()" style="padding:5px 9px;border-radius:7px;background:#334155;border:none;color:#fff;font-weight:900;cursor:pointer;">✕</button></div>`;
+                    col.appendChild(bar);
+                    const pBtn = bar.querySelector('#ocr-snip-paste-ref');
+                    if (pBtn) pBtn.onclick = () => {
+                        const refEl = document.getElementById('ocr-field-ref');
+                        if (refEl) { refEl.value = txt; refEl.dispatchEvent(new Event('input', { bubbles: true })); }
+                        this.syncCurrentItemFromForm(); this.renderBatchTabs();
+                        bar.remove();
+                        this.showToast('✅ تم وضع الرقم المنسوخ في خانة رقم العملية!', 'success');
+                    };
+                } catch (_) { this.showToast('⚠️ تعذر استخراج النص من الجزء المحدد.', 'error'); }
+            };
         },
 
         // Open WhatsApp Inbound Pending Receipts directly inside the 3-Column Review Modal (Max 20/batch)
@@ -6318,8 +6468,14 @@
             if (typeof window.onPaymentAmountInput === 'function') {
                 window.onPaymentAmountInput();
             }
+            if (typeof window.autoResolveMyBanksHeader === 'function' && items.length > 0) {
+                window.autoResolveMyBanksHeader(items.map(d => d.bank_name || d.app_name || ''));
+            }
             if (typeof window.recalcPaymentSummary === 'function') {
                 window.recalcPaymentSummary();
+            }
+            if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.scanAndBind === 'function') {
+                setTimeout(() => window.MagaiesSettlementEngine.scanAndBind(), 60);
             }
 
             const summaryParts = [];
@@ -6430,8 +6586,14 @@
             if (typeof window.onPaymentAmountInput === 'function') {
                 window.onPaymentAmountInput();
             }
+            if (typeof window.autoResolveMyBanksHeader === 'function' && items.length > 0) {
+                window.autoResolveMyBanksHeader(items.map(d => d.bank_name || d.app_name || ''));
+            }
             if (typeof window.recalcPaymentSummary === 'function') {
                 window.recalcPaymentSummary();
+            }
+            if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.scanAndBind === 'function') {
+                setTimeout(() => window.MagaiesSettlementEngine.scanAndBind(), 60);
             }
 
             const summaryParts = [];
@@ -6537,8 +6699,14 @@
                 });
             }
 
+            if (typeof window.autoResolveMyBanksHeader === 'function' && items.length > 0) {
+                window.autoResolveMyBanksHeader(items.map(d => d.bank_name || d.app_name || ''));
+            }
             if (typeof window.recalcPaymentSummary === 'function') {
                 window.recalcPaymentSummary();
+            }
+            if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.scanAndBind === 'function') {
+                setTimeout(() => window.MagaiesSettlementEngine.scanAndBind(), 60);
             }
 
             this.showToast(`✅ تم تفريغ ${count} أسطر في السند بنجاح (الإجمالي: ${Math.round(totalAmount).toLocaleString('en-US')} ج.س)`, 'success');

@@ -52,6 +52,7 @@ if (!is_array($inputData)) {
     $inputData = [];
 }
 $fraudCheck = !empty($inputData['fraud_check']);
+$isCopySnippet = !empty($inputData['copy_snippet']);
 
 // =============================================================
 // Expert Reference Normalization, Filtering & Comparison Engine
@@ -536,7 +537,10 @@ $refExpertRules = "
    - 'التاريخ والزمن' أو 'التاريخ والوقت' أو 'رقم الموبايل' (أبداً ليس رقم العملية).
 3. إذا كانت صورة الإشعار مقطوعة من الأعلى ولم يظهر فيها حقل رقم العملية، اجعل transaction_ref نصاً فارغاً \"\" واجعل is_cropped: true، ولا تخمّن أبداً رقم الحساب أو البيبان كرقم عملية.";
 
-if ($fraudCheck) {
+if ($isCopySnippet) {
+    $systemPrompt = "اقرأ النص أو الرقم الموجود داخل هذا الجزء المقصوص من إشعار بنكي بدقة 100% حرفياً بدون أي شرح أو مقدمات، وأعده في JSON فقط: {\"snippet_text\":\"النص أو الرقم المقروء حرفياً\"}";
+    $maxOutputTokens = 256;
+} elseif ($fraudCheck) {
     $systemPrompt = "أنت خبير فحص المستندات المالية المصرفية بالرؤية الحاسوبية والتدقيق الجنائي الرقمي (Forensic Image & Document Tampering Inspection).
 دقق في صورة المستند المالي بعين الخبير الجنائي للبحث عن أي مؤشرات للتزوير أو التعديل ببرامج تحرير الصور (Photoshop / Mobile Editing) أو توليد الإشعارات الوهمية، مع التركيز الفائق والدقيق على رقم العملية المرجعي (Transaction Reference ID):
 " . $refExpertRules . "
@@ -1532,7 +1536,10 @@ if (!function_exists('runLocalReceiptOcrFallback')) {
         $isSuspicious = false;
         $tamperingReasons = '';
 
-        if ($fraudCheck) {
+        if ($isCopySnippet) {
+    $systemPrompt = "اقرأ النص أو الرقم الموجود داخل هذا الجزء المقصوص من إشعار بنكي بدقة 100% حرفياً بدون أي شرح أو مقدمات، وأعده في JSON فقط: {\"snippet_text\":\"النص أو الرقم المقروء حرفياً\"}";
+    $maxOutputTokens = 256;
+} elseif ($fraudCheck) {
             $reasons = [];
             $editingSignatures = ['Adobe Photoshop', 'GIMP', 'PicsArt', 'Canva', 'Snapseed', 'Lightroom', 'Paint.NET', 'PixelLab', 'PhotoScape'];
             foreach ($editingSignatures as $sig) {
@@ -1761,6 +1768,11 @@ if ($rawText !== '') {
     }
 
     $parsedData = json_decode($rawText, true);
+    if ($isCopySnippet) {
+        $snip = is_array($parsedData) ? trim((string)($parsedData['snippet_text'] ?? $parsedData['transaction_ref'] ?? $parsedData['text'] ?? '')) : trim($rawText);
+        echo json_encode(['success' => true, 'snippet_text' => $snip, 'model_used' => $usedModel], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if (json_last_error() === JSON_ERROR_NONE && is_array($parsedData)) {
         $amount = cleanFinancialAmount($parsedData['amount'] ?? null, $rawText);
         $parsedData['amount'] = $amount;
@@ -1837,7 +1849,16 @@ if ($rawText !== '') {
         $minExpectedRefLen = $isChequeDoc ? 5 : ($isAlphaInterbankRef ? 8 : ($isOcashSahil ? 14 : ($isFawryDoc ? 12 : ($isBankakDoc ? 11 : ($isMasrafakDoc ? 8 : 9)))));
         $isSuspiciousBankakPrefix = (!$isAlphaInterbankRef && $isBankakDoc && $curRefDigits !== '' && strlen($curRefDigits) >= 9 && !preg_match('/^(19|20|21|22|23|24)/', $curRefDigits));
         $isShortOrIncompleteRef = (!$isChequeDoc && $curRefDigits !== '' && (strlen($curRefDigits) < $minExpectedRefLen || $isSuspiciousBankakPrefix));
-        $isMissingOrBadDate = (empty($parsedData['date']) || !preg_match('/^20\d{2}-\d{2}-\d{2}$/', trim((string)$parsedData['date'])));
+        // Strict calendar validation: reject impossible dates like day 99 or month 13+ before escalation!
+        $validateIsoDate = function($ds) {
+            $s = trim((string)$ds);
+            if (!preg_match('/^(20\d{2})-(\d{2})-(\d{2})$/', $s, $dm)) return '';
+            $y = (int)$dm[1]; $m = (int)$dm[2]; $d = (int)$dm[3];
+            if ($y < 2020 || $y > ((int)date('Y') + 1) || !checkdate($m, $d, $y)) return '';
+            return sprintf('%04d-%02d-%02d', $y, $m, $d);
+        };
+        $parsedData['date'] = $validateIsoDate($parsedData['date'] ?? '');
+        $isMissingOrBadDate = ($parsedData['date'] === '');
         $isWeakRead = ($amount <= 0 || $wasAmountContaminated || empty($parsedData['transaction_ref']) || $isShortOrIncompleteRef || $isMissingOrBadDate || !empty($parsedData['is_cropped']));
         if ($isWeakRead && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
             $escPayload = $payload;
@@ -1879,7 +1900,8 @@ if ($rawText !== '') {
                     if ($amount > 0 && abs($escAmt - $amount) >= 0.5) $parsedData['amount_mismatch'] = true;
                     $amount = $escAmt; $parsedData['amount'] = $escAmt;
                     $parsedData['is_cropped'] = !empty($esc['is_cropped']);
-                    if (!empty($esc['date'])) $parsedData['date'] = $esc['date'];
+                    $escCleanDate = $validateIsoDate($esc['date'] ?? '');
+                    if ($escCleanDate !== '') $parsedData['date'] = $escCleanDate;
                     if (!empty($esc['time'])) $parsedData['time'] = $esc['time'];
                     foreach (['amount_in_words', 'sender_name', 'receiver_name', 'bank_name', 'app_name'] as $fk) {
                         if (!empty($esc[$fk]) && empty($parsedData[$fk])) $parsedData[$fk] = $esc[$fk];
