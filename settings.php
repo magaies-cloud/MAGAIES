@@ -268,6 +268,7 @@ try {
     <!-- Tabs Navigation -->
     <div class="tabs-nav">
         <button class="tab-btn active" onclick="switchTab('company', this)" data-i18n="settings.companyData">🏢 بيانات الشركة</button>
+        <button class="tab-btn" onclick="switchTab('whatsapp', this)" style="border-color: rgba(37,211,102,0.55); color: #34d399; font-weight: 900;">💬 واتساب المؤسسة (QR)</button>
         <button class="tab-btn" onclick="switchTab('finance', this)" data-i18n="settings.financeTax">💰 المالية والضرائب</button>
         <button class="tab-btn" onclick="switchTab('inventory', this)" data-i18n="settings.warehouses">📦 المخازن</button>
         <button class="tab-btn" onclick="switchTab('printing', this)" data-i18n="settings.printing">🖨️ إعدادات الطباعة</button>
@@ -386,7 +387,10 @@ try {
                     </div>
                     <div class="form-group" style="margin: 0;">
                         <label class="form-label">رقم الواتساب (WhatsApp المعتمد)</label>
-                        <input type="tel" class="form-input" id="cfg-whatsapp" placeholder="+249..." dir="ltr" style="text-align: left;" oninput="this.value = this.value.replace(/[^0-9+\\- ]/g, '')">
+                        <div style="display:flex; gap:8px; align-items:center;">
+                            <input type="tel" class="form-input" id="cfg-whatsapp" placeholder="+249..." dir="ltr" style="text-align: left; flex:1;" oninput="this.value = this.value.replace(/[^0-9+\\- ]/g, '')">
+                            <button type="button" onclick="openWAModal()" style="padding:10px 14px; border-radius:10px; background:linear-gradient(135deg,#059669,#047857); border:1.5px solid #34d399; color:#fff; font-weight:900; font-size:0.86rem; cursor:pointer; white-space:nowrap;">📱 ربط بالباركود (QR)</button>
+                        </div>
                     </div>
 
                     <!-- Row 5: Address & Location -->
@@ -410,6 +414,17 @@ try {
         </div>
 
         <!-- Tab: Finance -->
+        <div class="tab-content" id="tab-whatsapp">
+            <div class="glass-panel" style="border: 2px solid rgba(37,211,102,0.55); background: linear-gradient(145deg, rgba(6,78,59,0.28), rgba(15,23,42,0.92)); padding: 24px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+                    <div>
+                        <h3 style="margin:0 0 6px; color:#34d399; font-size:1.25rem; font-weight:900;">💬 ربط واتساب هذه المؤسسة المستقل (بالباركود QR)</h3>
+                        <p style="margin:0; color:#cbd5e1; font-size:0.94rem; line-height:1.7;">هذا الرقم مخصص <strong>لهذه المؤسسة وحدها</strong> (منفصل تماماً عن أرقام ساس المركزية للـ OTP والبورصة العامة). عند مسح الـ QR وربط رقم المؤسسة، يستقبل تلقائياً إشعارات العملاء (تنزل في «انتظار» للمراجعة) ويرد على طلبات كشف الحساب (<code>ك</code>) والرصيد (<code>ر</code>).</p>
+                    </div>
+                    <button type="button" class="action-btn" onclick="openWAModal()" style="background:linear-gradient(135deg,#059669,#047857); color:#fff; border:1.8px solid #34d399; padding:13px 22px; font-size:1rem; font-weight:900; border-radius:12px; cursor:pointer; white-space:nowrap;">📱 فتح باركود الربط (QR) وإعداد الواتساب</button>
+                </div>
+            </div>
+        </div>
         <div class="tab-content" id="tab-finance">
 
 
