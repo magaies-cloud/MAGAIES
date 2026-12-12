@@ -32,8 +32,26 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 .ok{display:block!important;background:rgba(16,185,129,0.2);border:1.5px solid #34d399;color:#6ee7b7}
 .wait{display:block!important;background:rgba(56,189,248,0.18);border:1.5px solid #38bdf8;color:#bae6fd}
 .err{display:block!important;background:rgba(239,68,68,0.2);border:1.5px solid #f87171;color:#fecaca}
-.preview-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
-.preview-row img{width:68px;height:68px;object-fit:cover;border-radius:10px;border:2px solid #22d3ee}
+.preview-hint{margin-top:12px;font-size:0.84rem;font-weight:800;color:#7dd3fc;display:none}
+.preview-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.pv-item{position:relative;width:74px;height:74px;border-radius:12px;overflow:hidden;border:2px solid #22d3ee;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.45);transition:transform .15s}
+.pv-item:active{transform:scale(0.94)}
+.pv-item img{width:100%;height:100%;object-fit:cover;display:block}
+.pv-num{position:absolute;top:3px;right:3px;background:rgba(2,6,23,0.82);color:#38bdf8;font-size:0.7rem;font-weight:900;padding:1px 6px;border-radius:99px;border:1px solid rgba(56,189,248,0.5)}
+#lb{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.96);display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 12px 18px;backdrop-filter:blur(8px)}
+#lb.open{display:flex}
+.lb-top{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lb-counter{background:rgba(56,189,248,0.16);border:1.5px solid #38bdf8;color:#e0f2fe;padding:6px 14px;border-radius:99px;font-weight:900;font-size:0.95rem}
+.lb-actions{display:flex;gap:8px}
+.lb-btn{border:1.5px solid rgba(148,163,184,0.45);background:rgba(30,41,59,0.9);color:#fff;border-radius:12px;padding:8px 13px;font-size:0.95rem;font-weight:900;cursor:pointer}
+.lb-btn-close{background:rgba(239,68,68,0.22);border-color:#f87171;color:#fecaca}
+.lb-stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:auto;margin:10px 0;-webkit-overflow-scrolling:touch}
+.lb-stage.is-zoomed{display:block;text-align:center}
+#lb-img{max-width:96vw;max-height:74vh;border-radius:12px;border:2px solid rgba(56,189,248,0.55);box-shadow:0 16px 40px rgba(0,0,0,0.8);object-fit:contain;transition:transform .2s;cursor:zoom-in}
+#lb-img.zoomed{max-width:none;max-height:none;width:175vw;cursor:zoom-out}
+.lb-nav{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lb-nav .lb-btn{flex:1;padding:12px;font-size:1.05rem;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8}
+.lb-nav .lb-btn:disabled{opacity:0.35;cursor:not-allowed}
 </style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
 </head>
@@ -55,7 +73,24 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
     <button type="button" class="btn" id="btn-disc" onclick="disconnectPhone()" style="background:rgba(239,68,68,0.16);border:1.6px solid rgba(239,68,68,0.75);color:#fca5a5;padding:12px;font-size:0.98rem;margin-bottom:2px;">🔌 إلغاء ربط الجوال</button>
 
     <div id="status"></div>
+    <div id="preview-hint" class="preview-hint">👆 اضغط على أي إشعار لتكبيره ومراجعته</div>
     <div class="preview-row" id="previews"></div>
+</div>
+<div id="lb" onclick="if(event.target===this)closeLightbox()">
+    <div class="lb-top">
+        <span class="lb-counter" id="lb-counter">إشعار 1 / 1</span>
+        <div class="lb-actions">
+            <button type="button" class="lb-btn" id="lb-zoom-btn" onclick="toggleLbZoom()">🔍 تكبير</button>
+            <button type="button" class="lb-btn lb-btn-close" onclick="closeLightbox()">✕ إغلاق</button>
+        </div>
+    </div>
+    <div class="lb-stage" id="lb-stage" onclick="if(event.target===this)closeLightbox()">
+        <img id="lb-img" alt="معاينة الإشعار" onclick="toggleLbZoom()">
+    </div>
+    <div class="lb-nav">
+        <button type="button" class="lb-btn" id="lb-prev" onclick="stepLb(-1)">▶ السابق</button>
+        <button type="button" class="lb-btn" id="lb-next" onclick="stepLb(1)">التالي ◀</button>
+    </div>
 </div>
 <script>
 const CHANNEL = <?php echo json_encode($channel); ?>;
@@ -129,14 +164,99 @@ function compressToBlob(file){
     });
 }
 
+let uploadedGallery = [];
+let lbIdx = 0;
+function renderGallery(){
+    const pv = document.getElementById('previews');
+    const hint = document.getElementById('preview-hint');
+    pv.innerHTML = '';
+    uploadedGallery.forEach((src, i) => {
+        if (!src) return;
+        const box = document.createElement('div');
+        box.className = 'pv-item';
+        box.onclick = () => openLightbox(i);
+        const im = document.createElement('img');
+        im.src = src;
+        im.alt = 'إشعار ' + (i + 1);
+        const badge = document.createElement('span');
+        badge.className = 'pv-num';
+        badge.textContent = i + 1;
+        box.appendChild(im);
+        box.appendChild(badge);
+        pv.appendChild(box);
+    });
+    if (hint) hint.style.display = uploadedGallery.filter(Boolean).length ? 'block' : 'none';
+}
+function openLightbox(index){
+    const valid = uploadedGallery.map((s,i)=>s?i:-1).filter(i=>i>=0);
+    if (!valid.length) return;
+    lbIdx = uploadedGallery[index] ? index : valid[0];
+    const img = document.getElementById('lb-img');
+    img.classList.remove('zoomed');
+    document.getElementById('lb-stage').classList.remove('is-zoomed');
+    document.getElementById('lb-zoom-btn').textContent = '🔍 تكبير';
+    updateLightbox();
+    document.getElementById('lb').classList.add('open');
+}
+function updateLightbox(){
+    const valid = uploadedGallery.map((s,i)=>s?i:-1).filter(i=>i>=0);
+    const pos = Math.max(0, valid.indexOf(lbIdx));
+    lbIdx = valid[pos] ?? 0;
+    document.getElementById('lb-img').src = uploadedGallery[lbIdx] || '';
+    document.getElementById('lb-counter').textContent = 'إشعار ' + (pos + 1) + ' من ' + valid.length;
+    document.getElementById('lb-prev').disabled = pos <= 0;
+    document.getElementById('lb-next').disabled = pos >= valid.length - 1;
+}
+function stepLb(dir){
+    const valid = uploadedGallery.map((s,i)=>s?i:-1).filter(i=>i>=0);
+    const pos = valid.indexOf(lbIdx);
+    const nextPos = pos + dir;
+    if (nextPos >= 0 && nextPos < valid.length) {
+        lbIdx = valid[nextPos];
+        const img = document.getElementById('lb-img');
+        img.classList.remove('zoomed');
+    document.getElementById('lb-stage').classList.remove('is-zoomed');
+        document.getElementById('lb-zoom-btn').textContent = '🔍 تكبير';
+        updateLightbox();
+    }
+}
+function toggleLbZoom(){
+    const img = document.getElementById('lb-img');
+    const zoomed = img.classList.toggle('zoomed');
+    document.getElementById('lb-stage').classList.toggle('is-zoomed', zoomed);
+    document.getElementById('lb-zoom-btn').textContent = zoomed ? '🔎 تصغير' : '🔍 تكبير';
+}
+function closeLightbox(){
+    document.getElementById('lb').classList.remove('open');
+    document.getElementById('lb-img').classList.remove('zoomed');
+    document.getElementById('lb-stage').classList.remove('is-zoomed');
+}
+(function(){
+    let sx = 0, sy = 0;
+    const stg = document.getElementById('lb-stage');
+    if (stg) {
+        stg.addEventListener('touchstart', e => { if (e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, {passive:true});
+        stg.addEventListener('touchend', e => {
+            if (!e.changedTouches.length || document.getElementById('lb-img').classList.contains('zoomed')) return;
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) stepLb(dx > 0 ? 1 : -1);
+        }, {passive:true});
+    }
+    document.addEventListener('keydown', e => {
+        if (!document.getElementById('lb').classList.contains('open')) return;
+        if (e.key === 'Escape') closeLightbox();
+        else if (e.key === 'ArrowLeft') stepLb(1);
+        else if (e.key === 'ArrowRight') stepLb(-1);
+    });
+})();
+
 async function sendFiles(fileList){
     if(!fileList || !fileList.length) return;
     const st = document.getElementById('status');
-    const pv = document.getElementById('previews');
     const filesArr = Array.from(fileList);
     st.className = 'wait';
     st.textContent = '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...';
-    pv.innerHTML = '';
+    const baseOffset = uploadedGallery.length;
     try {
         let done = 0, totalSent = 0, nextIdx = 0;
         const failed = [];
@@ -146,11 +266,8 @@ async function sendFiles(fileList){
                 const idx = nextIdx++;
                 try {
                     const item = await compressToBlob(filesArr[idx]);
-                    if (pv.children.length < 18) {
-                        const im = document.createElement('img');
-                        im.src = item.preview;
-                        pv.appendChild(im);
-                    }
+                    uploadedGallery[baseOffset + idx] = item.preview;
+                    renderGallery();
                     const fd = new FormData();
                     fd.append('images[]', item.blob, item.name);
                     const res = await fetch('api/qr_live_bridge.php?action=push_receipt&channel='+encodeURIComponent(CHANNEL), {

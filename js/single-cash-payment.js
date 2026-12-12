@@ -404,10 +404,10 @@ onDBReady(() => {
 
     ACCOUNTS = [];
     ACCOUNTS.push({ id: 'bank-group', code: 'بنوكي', name: 'بنوكي (مجموعة بنوك)', type: 'بنوكي', color: '#06b6d4', balances: { checks: 0, debt: 0, loan: 0 } });
-    localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
-    localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localBanks.forEach(b => ACCOUNTS.push({ id: `bank-${b.id}`, name: b.name || b.bankName, type: 'بنك', color: '#3b82f6', balances: { checks: 0, debt: parseFloat(b.currentBalance) || 0, loan: 0 } }));
     localSafes.forEach(s => ACCOUNTS.push({ id: `safe-${s.id}`, name: s.name || s.safeName, type: 'خزنة', color: '#8b5cf6', balances: { checks: 0, debt: parseFloat(s.currentBalance) || 0, loan: 0 } }));
+    localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
+    localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localExp.forEach(e => ACCOUNTS.push({ id: `exp-${e.id}`, name: e.name || e.accountName, type: 'عام', color: '#64748b', balances: { checks: 0, debt: parseFloat(e.currentBalance) || 0, loan: 0 } }));
 
     const dateInputEl = document.getElementById('hdr-date');
@@ -3413,10 +3413,10 @@ window.buildAccountsArray = function() {
 
     ACCOUNTS = [];
     ACCOUNTS.push({ id: 'bank-group', code: 'بنوكي', name: 'بنوكي (مجموعة بنوك)', type: 'بنوكي', color: '#06b6d4', balances: { checks: 0, debt: 0, loan: 0 } });
-    localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
-    localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localBanks.forEach(b => ACCOUNTS.push({ id: `bank-${b.id}`, name: b.name || b.bankName, type: 'بنك', color: '#3b82f6', balances: { checks: 0, debt: parseFloat(b.currentBalance) || 0, loan: 0 } }));
     localSafes.forEach(s => ACCOUNTS.push({ id: `safe-${s.id}`, name: s.name || s.safeName, type: 'خزنة', color: '#8b5cf6', balances: { checks: 0, debt: parseFloat(s.currentBalance) || 0, loan: 0 } }));
+    localCusts.forEach(c => ACCOUNTS.push({ id: `cust-${c.id}`, name: c.name || c.customerName, type: 'عميل', color: '#10b981', balances: { checks: 0, debt: parseFloat(c.currentBalance) || 0, loan: 0 } }));
+    localSups.forEach(s => ACCOUNTS.push({ id: `supp-${s.id}`, name: s.name || s.supplierName, type: 'مورد', color: '#f59e0b', balances: { checks: 0, debt: 0, loan: parseFloat(s.currentBalance) || 0 } }));
     localExp.forEach(e => ACCOUNTS.push({ id: `exp-${e.id}`, name: e.name || e.accountName, type: 'عام', color: '#64748b', balances: { checks: 0, debt: parseFloat(e.currentBalance) || 0, loan: 0 } }));
 };
 
@@ -3449,7 +3449,7 @@ function renderAccountDropdown(type = 'from', filter = '') {
             });
         }
 
-        const finalMatches = Array.from(new Map(localMatches.map(m => [String(m.id), m])).values()).slice(0, 50);
+        const finalMatches = Array.from(new Map(localMatches.map(m => [String(m.id), m])).values()).slice(0, 250);
 
         if (finalMatches.length === 0) {
             listEl.innerHTML = `<div class="custom-dropdown-empty">لا توجد حسابات مطابقة.<br><small style="color:#888;">(إجمالي الحسابات: ${(ACCOUNTS||[]).length})</small></div>`;
@@ -3500,7 +3500,11 @@ function renderAccountDropdown(type = 'from', filter = '') {
 }
 
 function showAccountDropdown(type) {
-    renderAccountDropdown(type, document.getElementById(type + '-account-search').value);
+    const inp = document.getElementById(type + '-account-search');
+    const hid = document.getElementById(type + '-account');
+    const curVal = inp ? inp.value.trim() : '';
+    const hasSelected = Boolean(hid && hid.value);
+    renderAccountDropdown(type, hasSelected ? '' : curVal);
     const listEl = document.getElementById(type + '-account-dropdown-list');
     if (listEl) {
         listEl.classList.add('show');
@@ -3553,6 +3557,16 @@ function selectAccount(type, id, name) {
     if (ddEl) { ddEl.classList.remove('show'); ddEl.style.display = 'none'; }
     updateLedgerButtons();
     if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(true);
+    if (id === 'bank-group') {
+        const btnBank = document.getElementById('toggle-bank');
+        const bankSec = document.getElementById('pay-bank-section');
+        if (btnBank && !btnBank.classList.contains('active')) btnBank.classList.add('active');
+        if (bankSec) bankSec.style.display = 'flex';
+        const trCont = document.getElementById('transfers-container');
+        if (trCont && trCont.querySelectorAll('.payment-row-item').length === 0 && typeof addTransferRow === 'function') {
+            addTransferRow('', '', 0);
+        }
+    }
     if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
     if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();
     requestAnimationFrame(() => { if (typeof updateBalances === 'function') updateBalances(false); });
@@ -4112,12 +4126,32 @@ window.SCP_GENERAL_SUDAN_BANKS = [
 window.buildScpMyCompanyBanksOptions = function(placeholderText, selectedVal = '') {
     const getTK = window.getTenantKey || ((k) => k);
     let banks = [];
-    try { banks = JSON.parse(localStorage.getItem(getTK('erp_banks_v1')) || localStorage.getItem('erp_banks_v1') || '[]') || []; } catch (_) {}
-    banks = (Array.isArray(banks) ? banks : []).filter(b => b && !b.deleted && !b.isInactive);
+    try {
+        const rawT = localStorage.getItem(getTK('erp_banks_v1'));
+        const parsedT = rawT ? JSON.parse(rawT) : [];
+        if (Array.isArray(parsedT) && parsedT.length > 0) banks = parsedT;
+    } catch (_) {}
+    if (banks.length === 0) {
+        try {
+            const parsedG = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]');
+            if (Array.isArray(parsedG) && parsedG.length > 0) banks = parsedG;
+        } catch (_) {}
+    }
+    if (banks.length === 0 && Array.isArray(ACCOUNTS) && ACCOUNTS.length > 0) {
+        banks = ACCOUNTS.filter(a => a && a.type === 'بنك' && a.id && a.id !== 'bank-group').map(a => ({ id: String(a.id).replace(/^bank-/, ''), name: a.name }));
+    }
+    if (banks.length === 0 && window.DB_STORE && typeof window.DB_STORE === 'object') {
+        banks = Object.values(window.DB_STORE).filter(a => a && !a.deleted && (a.type === 'bank' || String(a.id || '').startsWith('bank-')) && a.id !== 'bank-group');
+    }
+    const seen = new Map();
+    (Array.isArray(banks) ? banks : []).forEach(b => {
+        if (!b || b.deleted || b.isInactive) return;
+        const bid = String(b.id || '').startsWith('bank-') ? String(b.id) : ('bank-' + b.id);
+        if (!seen.has(bid)) seen.set(bid, b);
+    });
     const cleanSel = String(selectedVal || '').trim();
     let html = `<option value="">${placeholderText}</option>`;
-    banks.forEach(b => {
-        const bid = String(b.id || '').startsWith('bank-') ? String(b.id) : ('bank-' + b.id);
+    seen.forEach((b, bid) => {
         const lbl = (b.name || b.bankName || 'بنك') + (b.branch ? ' - ' + b.branch : '');
         const isSel = cleanSel && (cleanSel === bid || cleanSel === String(b.id) || cleanSel === lbl || cleanSel === (b.name || ''));
         html += `<option value="${bid}" ${isSel ? 'selected' : ''}>🏦 ${lbl}</option>`;
@@ -4162,7 +4196,7 @@ window.syncScpTransferAndChequeBankColumns = function() {
             if (rFrom) {
                 const prev = rFrom.value || '';
                 const wantMode = isFromGroup ? 'my' : 'sudan';
-                if (rFrom.dataset.bankMode !== wantMode) {
+                if (rFrom.dataset.bankMode !== wantMode || (wantMode === 'my' && rFrom.options.length <= 1)) {
                     rFrom.innerHTML = isFromGroup ? window.buildScpMyCompanyBanksOptions('اختر من بنوكي *', prev) : window.buildScpSudanBankOptions(isChq ? 'من بنك الساحب (اختياري)' : 'من بنك الصارف (اختياري)', prev);
                     rFrom.dataset.bankMode = wantMode;
                 }
@@ -4172,7 +4206,7 @@ window.syncScpTransferAndChequeBankColumns = function() {
             if (rTo) {
                 const prev = rTo.value || '';
                 const wantMode = isToGroup ? 'my' : 'sudan';
-                if (rTo.dataset.bankMode !== wantMode) {
+                if (rTo.dataset.bankMode !== wantMode || (wantMode === 'my' && rTo.options.length <= 1)) {
                     rTo.innerHTML = isToGroup ? window.buildScpMyCompanyBanksOptions('اختر إلى بنوكي *', prev) : window.buildScpSudanBankOptions(isChq ? 'إلى بنك المستفيد (اختياري)' : 'إلى بنك المستلم (اختياري)', prev);
                     rTo.dataset.bankMode = wantMode;
                 }

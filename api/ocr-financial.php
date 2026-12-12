@@ -520,10 +520,11 @@ if (!defined('MAGAIEES_OCR_LIBRARY_ONLY')) {
 $refExpertRules = "
 قواعد صارمة ودقيقة جداً لاستخراج رقم العملية (transaction_ref):
 1. المسميات المعتمدة لرقم العملية في الإشعارات البنكية:
-   - 'رقم العملية' أو 'العملية' أو 'رقم الإشعار' (في بنكك وبنك الخرطوم والإشعارات البيضاء، ويتكون عادةً من 9 إلى 14 رقماً يبدأ غالباً بـ 20 أو 21).
-   - 'الرقم المرجعي' أو 'رقم مرجعي' (في تطبيق فوري - بنك فيصل ويتكون من 12 رقماً، وفي تطبيق أوكاش - بنك أمدرمان ويتكون من 18 رقماً يبدأ بـ 1010).
-   - 'مرجع البنك' (في تطبيق ساهل - بنك النيل، ويتكون من 18 رقماً).
+   - 'رقم العملية' أو 'العملية' أو 'رقم الإشعار' (في بنكك وبنك الخرطوم والإشعارات البيضاء، ويتكون من 10 إلى 14 رقماً كاملين مثل 20081310935 يبدأ غالباً بـ 20 أو 21).
+   - 'الرقم المرجعي' أو 'رقم مرجعي' (في تطبيق فوري - بنك فيصل ويتكون من 12 رقماً كاملين، وفي تطبيق أوكاش - بنك أمدرمان ويتكون من 18 رقماً كاملين يبدأ بـ 1010).
+   - 'مرجع البنك' (في تطبيق ساهل - بنك النيل، ويتكون من 18 رقماً كاملين).
    - 'تسلسل العملية'، 'رقم المعاملة'، 'رقم التحويل'، 'رقم الإشعار'، 'رقم السند'، 'رقم المرجع'، 'Trx. ID'، 'Transaction ID'، 'Ref No'، 'Reference'.
+   - قاعدة حديدية لعدد الخانات ودقة كل رقم: انقل رقم العملية كاملاً من اليسار لليمين خانة بخانة دون حذف أو اختصار أو تخمين أي رقم أبداً (ممنوع نهائياً الاكتفاء بـ 6 أرقام أو جزء من الرقم). دقق بصرياً في التمييز بين الأرقام المتشابهة (3 مقابل 8، 0 مقابل 5 و 6 و 9، 1 مقابل 7 و 4). إذا كان الرقم مقسوماً على سطرين أو به مسافات ادمج كل أرقامه بالترتيب الكامل.
 2. الممنوعات القطعية (حقول يُمنع منعاً باتاً وضعها في transaction_ref تحت أي ظرف):
    - 'اسم الفاتورة' أو 'رقم الفاتورة' أو 'نوع العملية' (أبداً ليس رقم العملية).
    - 'من حساب' أو 'من الحساب' أو 'من' أو 'رقم المرسل' أو 'From Account' (أبداً ليس رقم العملية، بل يوضع في sender_account).
@@ -610,7 +611,7 @@ if ($fraudCheck) {
     $maxOutputTokens = 1500;
 }
 
-$systemPrompt .= "\n\nقواعد دقة المبلغ والصور الباهتة القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100% حتى في الصور الباهتة أو المائلة أو ضعيفة الإضاءة؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000، ولا تُرجع صفراً ما دام المبلغ قابلاً للقراءة بأي درجة. احذف فقط القروش (.00) بعد النقطة العشرية." . $customGuidelineText;
+$systemPrompt .= "\n\nقواعد دقة المبلغ والتاريخ والصور الباهتة القصوى: اقرأ كل أرقام وأصفار المبلغ بدقة 100% حتى في الصور الباهتة أو المائلة أو ضعيفة الإضاءة؛ فواصل الآلاف (مثل 5,000,000.00 أو 5,748,000) تُقرأ كملايين كاملة (5000000) ولا تُختصر أبداً إلى 500 أو 5000، ولا تُرجع صفراً ما دام المبلغ قابلاً للقراءة بأي درجة. احذف فقط القروش (.00) بعد النقطة العشرية. ودقق بصرياً في خانتي التاريخ والزمن (date و time) رقماً برقماً دون خلط بين الأرقام المتشابهة (1 مقابل 2 مثل 19 و 29، و 5 مقابل 8 مثل 05 و 08، و 3 مقابل 8) وحوّل التاريخ بدقة إلى صيغة YYYY-MM-DD (مثال: 29-Nov-2026 ← 2026-11-29، و 05-Nov-2026 ← 2026-11-05)." . $customGuidelineText;
 
 if (!empty($inputData['retry_amount'])) {
     $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%."
@@ -1632,7 +1633,7 @@ if ($hasStudioGeminiKey) {
             $isLiteModel = (strpos($tryModel, '-lite') !== false);
             $isProModel = (strpos($tryModel, '-pro') !== false);
             if (!$isLiteModel && !$isProModel) {
-                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 512 : 0];
+                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 1024 : 256];
             }
 
             $ch = curl_init($apiUrl);
@@ -1747,11 +1748,22 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
             $parsedData['transaction_ref'] = $normAiRef;
         }
 
-        // تصعيد تلقائي فقط عند نقص فعلي (مبلغ صفر أو رقم عملية مفقود أو حكم «مقطوع») — دون إعادة طلب مضاعفة عند نجاح lite بقراءة مكتملة
-        $isWeakRead = ($amount <= 0 || empty($parsedData['transaction_ref']) || !empty($parsedData['is_cropped']));
-        if ($isWeakRead && empty($needMaxReasoning) && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
+        // تصعيد تلقائي عند نقص فعلي: مبلغ صفر، رقم عملية مفقود، رقم عملية مبتور/ناقص الخانات (مثل 6 أو 10 أرقام بدلاً من 11 في بنكك أو 12 في فوري)، أو بادئة شاذة
+        $curRefDigits = preg_replace('/\D+/', '', (string)($parsedData['transaction_ref'] ?? ''));
+        $appHintStr = (string)($parsedData['app_name'] ?? '') . ' ' . (string)($parsedData['bank_name'] ?? '');
+        $isChequeDoc = (($parsedData['doc_type'] ?? '') === 'cheque');
+        $isBankakDoc = (mb_stripos($appHintStr, 'بنكك') !== false || mb_stripos($appHintStr, 'الخرطوم') !== false || stripos($appHintStr, 'bankak') !== false);
+        $isFawryDoc  = (mb_stripos($appHintStr, 'فوري') !== false || mb_stripos($appHintStr, 'فيصل') !== false || stripos($appHintStr, 'fawry') !== false);
+        $isOcashSahil = (mb_stripos($appHintStr, 'أوكاش') !== false || mb_stripos($appHintStr, 'اوكاش') !== false || mb_stripos($appHintStr, 'ساهل') !== false || mb_stripos($appHintStr, 'أمدرمان') !== false || mb_stripos($appHintStr, 'النيل') !== false);
+        $minExpectedRefLen = $isChequeDoc ? 5 : ($isOcashSahil ? 16 : ($isFawryDoc ? 12 : ($isBankakDoc ? 11 : 10)));
+        $isSuspiciousBankakPrefix = ($isBankakDoc && $curRefDigits !== '' && strlen($curRefDigits) >= 9 && !preg_match('/^(19|20|21|22|23|24)/', $curRefDigits));
+        $isShortOrIncompleteRef = (!$isChequeDoc && $curRefDigits !== '' && (strlen($curRefDigits) < $minExpectedRefLen || $isSuspiciousBankakPrefix));
+        $isMissingOrBadDate = (empty($parsedData['date']) || !preg_match('/^20\d{2}-\d{2}-\d{2}$/', trim((string)$parsedData['date'])));
+        $isWeakRead = ($amount <= 0 || empty($parsedData['transaction_ref']) || $isShortOrIncompleteRef || $isMissingOrBadDate || !empty($parsedData['is_cropped']));
+        if ($isWeakRead && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
             $escPayload = $payload;
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية ثانية: القراءة الأولى لم تكتمل. اقرأ المبلغ ورقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) كاملين بدقة 100% حتى لو كان الخط صغيراً أو باهتاً أو مقسوماً على سطرين. لا تضع is_cropped=true إلا إذا كان الإشعار نفسه مقصوصاً من حافة الصورة فعلاً.";
+            $shortHint = $isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط رقم العملية كاملاً.";
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} عدّ أرقام رقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً يبدأ عادة بـ 20 أو 21، فوري 12 رقماً، أوكاش/ساهل 18 رقماً) دون إسقاط الخانة الأولى أو الأخيرة ودون خلط بين 3 و 8 أو 0 و 5، ودقق أيضاً في أرقام اليوم والشهر والسنة في التاريخ (مثل التمييز الدقيق بين 29 و 19) والساعة والثانية. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             foreach (['gemini-3.1-pro-preview', 'gemini-3.6-flash'] as $escModel) {
                 $escPayloadTry = $escPayload;
@@ -1768,18 +1780,21 @@ if (isset($responseData['candidates'][0]['content']['parts'][0]['text'])) {
                 $escAmt = cleanFinancialAmount($esc['amount'] ?? null, $escTxt);
                 $escRef = normalizeBankRefDigits(trim((string)($esc['transaction_ref'] ?? '')));
                 if ($escRef !== '' && (($sAccD !== '' && $escRef === $sAccD) || ($rAccD !== '' && $escRef === $rAccD) || ($escAmt > 0 && $escRef === (string)round($escAmt)))) $escRef = '';
-                if ($escAmt > 0 && ($amount <= 0 || $escRef !== '' || empty($parsedData['transaction_ref']))) {
-                    if ($amount > 0 && abs($escAmt - $amount) >= 0.5) $parsedData['amount_mismatch'] = true; // القراءتان اختلفتا في المبلغ ← مراجعة
+                $escIsBetterRef = ($escRef !== '' && (empty($parsedData['transaction_ref']) || strlen($escRef) > strlen($curRefDigits) || $isShortOrIncompleteRef));
+                if ($escAmt > 0 && ($amount <= 0 || $escIsBetterRef || $isMissingOrBadDate)) {
+                    if ($amount > 0 && abs($escAmt - $amount) >= 0.5) $parsedData['amount_mismatch'] = true;
                     $amount = $escAmt; $parsedData['amount'] = $escAmt;
-                    if ($escRef !== '') $parsedData['transaction_ref'] = $escRef;
+                    if ($escIsBetterRef) { $parsedData['transaction_ref'] = $escRef; $curRefDigits = $escRef; }
                     $parsedData['is_cropped'] = !empty($esc['is_cropped']);
-                    foreach (['amount_in_words', 'date', 'sender_name', 'receiver_name', 'bank_name', 'app_name'] as $fk) {
+                    if (!empty($esc['date'])) $parsedData['date'] = $esc['date'];
+                    if (!empty($esc['time'])) $parsedData['time'] = $esc['time'];
+                    foreach (['amount_in_words', 'sender_name', 'receiver_name', 'bank_name', 'app_name'] as $fk) {
                         if (!empty($esc[$fk]) && empty($parsedData[$fk])) $parsedData[$fk] = $esc[$fk];
                     }
                     $parsedData['escalated_read'] = true;
                     $usedModel = $escModel . ' (تصعيد)';
                 }
-                break;
+                if (!empty($parsedData['transaction_ref']) && strlen(preg_replace('/\D+/', '', (string)$parsedData['transaction_ref'])) >= $minExpectedRefLen && $amount > 0) break;
             }
         }
 

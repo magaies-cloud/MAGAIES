@@ -974,7 +974,7 @@
         if (!e || e.ctrlKey || e.shiftKey) return;
         const raw = e.target;
         if (!raw || !raw.closest) return;
-        if (raw.closest('#erp-rc-explain-menu, #md-delayed-tip, #msg-smart-hover-tooltip, #gl-context-menu, #custom-num-menu, #num-context-menu')) return;
+        if (raw.closest('#erp-rc-explain-menu, #md-delayed-tip, #msg-smart-hover-tooltip, #gl-context-menu, #custom-num-menu, #num-context-menu, .ocr-batch-card, #ocr-batch-tabs, #ocr-field-props-menu')) return;
 
         // الحفاظ على نسخ/لصق المتصفح عند تضليل نص داخل حقل أو في الصفحة
         if ((raw.tagName === 'INPUT' || raw.tagName === 'TEXTAREA') && typeof raw.selectionStart === 'number' && raw.selectionStart !== raw.selectionEnd) {

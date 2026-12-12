@@ -1172,11 +1172,11 @@
                             edgeSharp = ((pw - 1) * (ph - 1)) > 0 ? (gradSum / ((pw - 1) * (ph - 1))) : 18;
                         } catch (_) {}
 
-                        // Dynamic 3-Tier Quality Scaling: Crisp Screenshot ↓(fast 1150px/0.86) | Normal Camera ↔(1440px/0.90) | Faint/Blurry/Dark ↑(1760px/0.94 + enhance)
+                        // Dynamic 3-Tier Quality Scaling: preserve full crispness on tall phone screenshots (1680px/0.90) so top-row Ref digits stay razor sharp
                         const isWeakImg = (spread < 125 || avgL < 75 || edgeSharp < 10.5 || nativeMax < 520);
                         const isCrispScreenshot = (!isWeakImg && spread >= 165 && avgL >= 115 && edgeSharp >= 13.5);
-                        const targetMaxDim = isWeakImg ? 1760 : (isCrispScreenshot ? 1150 : 1440);
-                        const targetQuality = isWeakImg ? 0.94 : (isCrispScreenshot ? 0.86 : 0.90);
+                        const targetMaxDim = isWeakImg ? 1850 : (isCrispScreenshot ? 1680 : 1640);
+                        const targetQuality = isWeakImg ? 0.94 : (isCrispScreenshot ? 0.90 : 0.92);
 
                         if (width > targetMaxDim || height > targetMaxDim) {
                             if (width > height) { height = Math.round((height * targetMaxDim) / width); width = targetMaxDim; }
@@ -1438,14 +1438,20 @@
                         result.data.amount = parseFloat(result.data.amount.replace(/[^0-9.]/g, '')) || 0;
                     }
 
-                    // 2. AUTOMATIC RETRY IF AMOUNT IS ZERO OR TRANSACTION REF MISSED ON VALID TRANSFER
+                    // 2. AUTOMATIC RETRY IF AMOUNT IS ZERO OR TRANSACTION REF MISSED/TRUNCATED (e.g. 6 or 10 digits instead of 11 on Bankak / 12 on Fawry)
                     const parsedAmt = parseFloat(result.data.amount) || 0;
                     const parsedRefClean = String(result.data.transaction_ref || result.data.cheque_number || '').replace(/\D/g, '');
-                    const isTransferMissingRef = (parsedAmt > 0 && parsedRefClean.length < 4 && (result.data.doc_type !== 'non_financial') && amountRetryCount < 1);
+                    const isChequeType = (result.data.doc_type === 'cheque');
+                    const appLabel = `${result.data.app_name || ''} ${result.data.bank_name || ''}`;
+                    const minRefDigits = isChequeType ? 5 : (/أوكاش|اوكاش|ساهل|أمدرمان|النيل/i.test(appLabel) ? 16 : (/فوري|فيصل|fawry/i.test(appLabel) ? 12 : (/بنكك|الخرطوم|bankak/i.test(appLabel) ? 11 : 10)));
+                    const isMissingDate = (!result.data.date || !/^20\d{2}-\d{2}-\d{2}$/.test(String(result.data.date).trim()));
+                    const isTransferMissingRef = (parsedAmt > 0 && (parsedRefClean.length < minRefDigits || isMissingDate) && (result.data.doc_type !== 'non_financial') && amountRetryCount < 1);
                     if ((parsedAmt <= 0 && amountRetryCount < 2) || isTransferMissingRef) {
-                        console.warn(`[OCR Auto-Recheck] ${parsedAmt <= 0 ? 'Amount was 0' : 'Missing ref on valid amount'}. Escalating OCR pass ${amountRetryCount + 1}...`);
+                        console.warn(`[OCR Auto-Recheck] ${parsedAmt <= 0 ? 'Amount was 0' : `Incomplete ref (${parsedRefClean.length} digits)`}. Escalating OCR pass ${amountRetryCount + 1}...`);
                         await new Promise(r => setTimeout(r, 900 * (amountRetryCount + 1)));
-                        return await this.requestOCRData(base64Data, retryCount, amountRetryCount + 1, true, fraudCheck);
+                        const retried = await this.requestOCRData(base64Data, retryCount, amountRetryCount + 1, true, fraudCheck);
+                        const retRef = String(retried?.transaction_ref || retried?.cheque_number || '').replace(/\D/g, '');
+                        if (retRef.length >= parsedRefClean.length || (parseFloat(retried?.amount) || 0) > parsedAmt) return retried;
                     }
 
                     // If after auto-retrying amount is still zero:
@@ -4607,11 +4613,13 @@
                     };
                     card.addEventListener('contextmenu', (e) => {
                         e.preventDefault();
+                        e.stopImmediatePropagation();
                         e.stopPropagation();
                         const nextVal = !(item.reviewed || item.data?._reviewed);
                         item.reviewed = nextVal;
                         if (item.data) item.data._reviewed = nextVal;
                         this.renderBatchTabs();
+                        this.showToast(nextVal ? `✓ تم تمييز الإشعار #${idx + 1} بلون المراجعة المميز` : `↺ تم إلغاء تمييز المراجعة للإشعار #${idx + 1}`, 'info', 1400);
                     });
 
                     const fiscalDateCheck = this.validateFiscalDate(item.data.date);
