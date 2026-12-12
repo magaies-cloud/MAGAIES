@@ -626,7 +626,8 @@ if ($fraudCheck) {
 $systemPrompt .= "\n\nقواعد دقة المبلغ والتاريخ والصور الباهتة القصوى:
 - قانون حديدي للمبلغ (amount): استخرج المبلغ حصراً من صف (المبلغ / إجمالي المبلغ / إجمالي التحويل / Amount / Total) فقط؛ يُمنع منعاً باتاً ونهائياً أخذ أي رقم من (من حساب / إلى حساب / BBAN / رقم العملية / رقم الموبايل) ووضعه في خانة المبلغ تحت أي ظرف.
 - اقرأ كل أرقام وأصفار المبلغ بدقة 100% حتى في الصور الباهتة أو المائلة؛ فواصل الآلاف (مثل 2,584,753.00 أو 5,000,000.00) تُقرأ كاملة ولا تُختصر أبداً، احذف فقط القروش (.00) بعد النقطة العشرية.
-- دقق بصرياً في خانتي التاريخ والزمن (date و time) رقماً برقماً دون إسقاط خانة العشرات ودون خلط بين الأرقام المتشابهة (16 مقابل 06، 19 مقابل 29، 05 مقابل 08، 3 مقابل 8) وحوّل التاريخ بدقة إلى صيغة YYYY-MM-DD (مثال: 16/04/2026 ← 2026-04-16، و 29-Nov-2026 ← 2026-11-29)." . $customGuidelineText;
+- دقق بصرياً في خانتي التاريخ والزمن (date و time) رقماً برقماً دون إسقاط خانة العشرات ودون خلط بين الأرقام المتشابهة (16 مقابل 06، 19 مقابل 29، 05 مقابل 08، 3 مقابل 8).
+- قانون حديدي للتاريخ (DD/MM/YYYY — اليوم ثم الشهر ثم السنة دائماً، وممنوع الصيغة الأمريكية MM/DD/YYYY): كافة الإشعارات السودانية والمصرية والعربية تكتب اليوم أولاً ثم الشهر ثم السنة! مثال إلزامي: 5/11/2026 أو 05/11/2026 أو 05-11-2026 تعني حصراً 5 نوفمبر ← 2026-11-05 (ممنوع منعاً باتاً قلبها إلى 2026-05-11)، و 16/04/2026 ← 2026-04-16، و 29-Nov-2026 ← 2026-11-29." . $customGuidelineText;
 
 if (!empty($inputData['retry_amount'])) {
     $systemPrompt .= "\n\n⚠️ تنبيه عالي الأهمية (إعادة فحص تلقائي للمبلغ أو رقم العملية): في المحاولة السابقة لم يكتمل المبلغ أو رقم العملية؛ دقق في كامل الصورة من الأعلى إلى الأسفل واستخرج المبلغ الحقيقي ورقم العملية (Trx. ID / Reference / رقم العملية) بدقة 100%."
@@ -1773,9 +1774,9 @@ if ($rawText !== '') {
         if ($aiRef === '') {
             $refDiag = 'ai_returned_empty_ref';
         } elseif ($normAiRef === '') {
-            // Preserve legitimate alphanumeric bank references (e.g. FT26..., TXN..., EBS...) with >=6 chars & >=4 digits
+            // Preserve legitimate alphanumeric bank references (e.g. FT26..., TXN..., EBS..., or digit+letter codes) with >=6 chars & >=4 digits
             $alphaClean = preg_replace('/[^A-Za-z0-9]/', '', $aiRef);
-            if (preg_match('/^[A-Za-z]{1,6}[0-9][A-Za-z0-9]{4,}$/', $alphaClean) && preg_match_all('/\d/', $alphaClean) >= 4) {
+            if (strlen($alphaClean) >= 6 && strlen($alphaClean) <= 32 && preg_match_all('/\d/', $alphaClean) >= 4 && !preg_match('/^(OUTOFF|INOFF|OFF|AUTO|TEMP|NULL|NONE)/i', $alphaClean)) {
                 $normAiRef = strtoupper($alphaClean);
             } else {
                 $refDiag = 'ref_filtered:' . mb_substr($aiRef, 0, 24);
@@ -1843,13 +1844,11 @@ if ($rawText !== '') {
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية (رقم العملية/المرجع/الإشعار/Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً يبدأ عادة بـ 20 أو 21، فوري 12 رقماً، أوكاش/ساهل 18 رقماً) دون إسقاط الخانة الأولى أو الأخيرة ودون خلط بين 3 و 8 أو 0 و 5، ودقق أيضاً في أرقام اليوم والشهر والسنة في التاريخ (مثل التمييز الدقيق بين 29 و 19 و 05 و 08) والساعة والثانية. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ: اعتمد حصراً صيغة اليوم/الشهر/السنة DD/MM/YYYY (مثال: 05/11/2026 = 2026-11-05 وممنوع قلبه إلى 2026-05-11). لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // Single fast escalation (avoid 3x24s=72s PHP/Nginx 30s server timeouts!)
-            $escModels = ($usedModel === 'gemini-3.6-flash')
-                ? ['gemini-3.5-flash-lite']
-                : ['gemini-3.6-flash'];
+            // Always escalate with our strongest vision model first (`gemini-3.6-flash`), falling back to `3.5-flash-lite` only if rate-limited
+            $escModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
