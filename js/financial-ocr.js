@@ -441,11 +441,18 @@
                     const workers = Array.from({ length: WORKER_COUNT }, async (_, wi) => {
                         if (wi > 0) await new Promise(r => setTimeout(r, wi * 300));
                         while (this._bridgeQueue && this._bridgeQueue.length) {
+                            if ((this.batchItems?.length || 0) >= 20) {
+                                const dropped = this._bridgeQueue.length;
+                                this._bridgeQueue = [];
+                                if (dropped > 0) this.showToast('⛔ وصلت الدفعة للحد الأقصى (20 إشعاراً) — تم إيقاف استقبال الزائد (' + dropped + ') لضمان صفر أخطاء.', 'warning');
+                                break;
+                            }
                             const f = this._bridgeQueue.shift();
                             if (!f) break;
                             try {
                                 const item = f.base64 ? f : await this.compressImage(f);
                                 const extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
+                                if ((this.batchItems?.length || 0) >= 20) break;
                                 this.batchItems.push({ id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), fileName: item.fileName, base64: item.base64, data: extracted, originalData: JSON.parse(JSON.stringify(extracted)), applied: false });
                                 updateTot();
                                 this.renderBatchTabs();
@@ -1256,11 +1263,25 @@
             if (text) text.textContent = `جاري استكمال مسح بقية المستندات في الخلفية (${currentCount} من ${totalCount})... ⚡`;
         },
 
-        // 3. Handle File Selected (Turbo Parallel Batch Engine - High-Speed 6-Worker Pool)
+        // 3. Handle File Selected (Turbo Parallel Batch Engine - Strict 20-Receipt Max Cap)
         async handleFileSelected(input) {
-            const files = input.files ? Array.from(input.files) : [];
+            const MAX_BATCH_CAP = 20;
+            let files = input.files ? Array.from(input.files) : [];
             try { input.value = ''; } catch (e) {} // Reset so selecting the same file again triggers onchange
             if (files.length === 0) return;
+
+            const isModalAlreadyOpen = (document.getElementById('financial-ocr-review-modal')?.style.display === 'flex');
+            const existingCount = (isModalAlreadyOpen && Array.isArray(this.batchItems)) ? this.batchItems.length : 0;
+            const remainingCap = Math.max(0, MAX_BATCH_CAP - existingCount);
+            if (remainingCap <= 0) {
+                this.showToast('⛔ الحد الأقصى للدفعة 20 إشعاراً فقط — اعتمد الدفعة الحالية أولاً ثم ارفع الدفعة التالية.', 'warning');
+                return;
+            }
+            if (files.length > remainingCap) {
+                const extra = files.length - remainingCap;
+                files = files.slice(0, remainingCap);
+                this.showToast(`⚠️ الحد الأقصى للدفعة 20 إشعاراً فقط — تم قبول أول ${files.length} إشعار وإيقاف ${extra} إشعار زائد لضمان صفر أخطاء.`, 'warning');
+            }
 
             const total = files.length;
             this.totalFilesCount = total;
@@ -1332,8 +1353,9 @@
                     let processedCount = firstResults.length;
                     const queue = remainingFiles.map((file, idx) => ({ file, globalIndex: initialBatchSize + idx }));
 
-                    const CONCURRENT_WORKERS = Math.min(3, remainingFiles.length);
-                    const runWorker = async () => {
+                    const CONCURRENT_WORKERS = Math.min(2, remainingFiles.length);
+                    const runWorker = async (workerIdx) => {
+                        if (workerIdx > 0) await new Promise(r => setTimeout(r, workerIdx * 400));
                         while (queue.length > 0) {
                             const task = queue.shift();
                             if (!task) break;
@@ -1366,7 +1388,7 @@
 
                     const workerPromises = [];
                     for (let w = 0; w < CONCURRENT_WORKERS; w++) {
-                        workerPromises.push(runWorker());
+                        workerPromises.push(runWorker(w));
                     }
 
                     Promise.all(workerPromises).then(() => {
@@ -3263,10 +3285,12 @@
                 const tamperingScore = parseInt(d.tampering_score) || 0;
                 const isSuspicious = !isDuplicate && !isNF && (Boolean(d.is_suspicious) || tamperingScore >= 35);
                 const isGolden = !isDuplicate && !isSuspicious && (isNF || isAmtZero || Boolean(d.scan_error));
+                const isRefMis = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
+                const isMissingRefCyan = !isDuplicate && !isSuspicious && !isGolden && !isNF && !d._manualCropped && isRefMis;
 
                 const attempts = item.autoRefreshAttempts || 0;
-                const maxAttempts = (d.is_api_error || d.is_quota_exceeded || d.scan_error) ? 3 : 2;
-                if (isGolden && attempts < maxAttempts && !item.isAutoRefreshing && !item.isConfirmedGolden) {
+                const maxAttempts = (d.is_api_error || d.is_quota_exceeded || d.scan_error) ? 3 : (isMissingRefCyan ? 1 : 2);
+                if ((isGolden && !item.isConfirmedGolden || isMissingRefCyan && !item.isConfirmedCropped) && attempts < maxAttempts && !item.isAutoRefreshing) {
                     candidates.push(idx);
                 }
             });
@@ -3331,7 +3355,7 @@
                 const tamperingScore = parseInt(extracted.tampering_score) || 0;
                 const isSuspicious = !isDuplicate && (Boolean(extracted.is_suspicious) || tamperingScore >= 35);
                 const isGolden = !isDuplicate && !isSuspicious && (amt <= 0 || Boolean(extracted.scan_error) || Boolean(extracted.is_non_financial));
-                const isCropped = !isDuplicate && !isSuspicious && !isGolden && (Boolean(extracted.is_cropped) || refVal.length < 6);
+                const isCropped = !isDuplicate && !isSuspicious && !isGolden && (refVal.length < 6 || Boolean(extracted._manualCropped));
 
                 if (this.currentBatchIndex === idx) {
                     this.lastExtractedData = extracted;
@@ -3344,7 +3368,8 @@
                     if (isDuplicate) {
                         this.showToast(`🚨 تم التدقيق التلقائي للمستند #${idx + 1}: رقم المعاملة مكرر مسجل مسبقاً!`, 'warning');
                     } else if (isCropped) {
-                        this.showToast(`✂️ تم التدقيق التلقائي للمستند #${idx + 1}: إشعار سليم ومار ولكن مقطوع في التصوير.`, 'info');
+                        item.isConfirmedCropped = true;
+                        this.showToast(`✂️ تم التدقيق التلقائي للمستند #${idx + 1}: إشعار سليم ومار ولكن رقم العملية غير ظاهر في الصورة.`, 'info');
                     } else {
                         // Clean green!
                         this.showToast(`✅ تم التدقيق التلقائي بنجاح للإشعار #${idx + 1}: سليم ومكتمل بمبلغ ${Math.round(amt).toLocaleString('en-US')} SDG!`, 'success');
@@ -4679,6 +4704,17 @@
                 requestAnimationFrame(() => this.fitOcrDynamicFields());
             }
             this.updateReconciliationStatus();
+        },
+
+        toggleBatchFullHeight() {
+            const col = document.getElementById('ocr-col-middle');
+            const btn = document.getElementById('btn-ocr-expand-batch');
+            if (!col) return;
+            const expanded = col.classList.toggle('ocr-batch-fullheight');
+            if (btn) {
+                btn.textContent = expanded ? '🗗' : '⛶';
+                btn.title = expanded ? 'إعادة حجم قائمة الإشعارات للوضع الطبيعي' : 'تكبير قائمة الإشعارات من أعلى الشاشة إلى أسفلها';
+            }
         },
 
         deleteItemByIndex(idx) {

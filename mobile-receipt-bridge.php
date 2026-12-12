@@ -32,6 +32,10 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 .ok{display:block!important;background:rgba(16,185,129,0.2);border:1.5px solid #34d399;color:#6ee7b7}
 .wait{display:block!important;background:rgba(56,189,248,0.18);border:1.5px solid #38bdf8;color:#bae6fd}
 .err{display:block!important;background:rgba(239,68,68,0.2);border:1.5px solid #f87171;color:#fecaca}
+.cap-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(15,23,42,0.85);border:1.5px solid rgba(56,189,248,0.45);border-radius:12px;padding:7px 12px;margin-bottom:12px;font-size:0.86rem;font-weight:900;color:#bae6fd}
+.cap-bar.full{background:rgba(185,28,28,0.28);border-color:#f87171;color:#fecaca}
+.cap-reset{border:1px solid #38bdf8;background:rgba(56,189,248,0.18);color:#e0f2fe;border-radius:8px;padding:3px 9px;font-size:0.78rem;font-weight:900;cursor:pointer;display:none}
+.btn:disabled{opacity:0.42;cursor:not-allowed;filter:grayscale(0.4)}
 .preview-hint{margin-top:12px;font-size:0.84rem;font-weight:800;color:#7dd3fc;display:none}
 .preview-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 .pv-item{position:relative;width:74px;height:74px;border-radius:12px;overflow:hidden;border:2px solid #22d3ee;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.45);transition:transform .15s}
@@ -40,14 +44,16 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 .pv-num{position:absolute;top:3px;right:3px;background:rgba(2,6,23,0.82);color:#38bdf8;font-size:0.7rem;font-weight:900;padding:1px 6px;border-radius:99px;border:1px solid rgba(56,189,248,0.5)}
 #lb{position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.96);display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 12px 18px;backdrop-filter:blur(8px)}
 #lb.open{display:flex}
-.lb-top{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.lb-counter{background:rgba(56,189,248,0.16);border:1.5px solid #38bdf8;color:#e0f2fe;padding:6px 14px;border-radius:99px;font-weight:900;font-size:0.95rem}
-.lb-actions{display:flex;gap:8px}
-.lb-btn{border:1.5px solid rgba(148,163,184,0.45);background:rgba(30,41,59,0.9);color:#fff;border-radius:12px;padding:8px 13px;font-size:0.95rem;font-weight:900;cursor:pointer}
+.lb-top{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-shrink:0}
+.lb-counter{background:rgba(56,189,248,0.16);border:1.5px solid #38bdf8;color:#e0f2fe;padding:5px 10px;border-radius:99px;font-weight:900;font-size:0.86rem;white-space:nowrap}
+.lb-actions{display:flex;align-items:center;gap:5px}
+.lb-btn{border:1.5px solid rgba(148,163,184,0.45);background:rgba(30,41,59,0.9);color:#fff;border-radius:10px;padding:6px 10px;font-size:0.88rem;font-weight:900;cursor:pointer;line-height:1}
+.lb-btn-arrow{background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8;padding:6px 11px;font-size:0.95rem}
+.lb-btn-arrow:disabled{opacity:0.32;cursor:not-allowed}
 .lb-btn-close{background:rgba(239,68,68,0.22);border-color:#f87171;color:#fecaca}
-.lb-stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:auto;margin:10px 0;-webkit-overflow-scrolling:touch}
+.lb-stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;overflow:auto;margin:6px 0 0;-webkit-overflow-scrolling:touch}
 .lb-stage.is-zoomed{display:block;text-align:center}
-#lb-img{max-width:96vw;max-height:74vh;border-radius:12px;border:2px solid rgba(56,189,248,0.55);box-shadow:0 16px 40px rgba(0,0,0,0.8);object-fit:contain;transition:transform .2s;cursor:zoom-in}
+#lb-img{max-width:97vw;max-height:89vh;border-radius:10px;border:2px solid rgba(56,189,248,0.55);box-shadow:0 16px 40px rgba(0,0,0,0.8);object-fit:contain;transition:transform .2s;cursor:zoom-in}
 #lb-img.zoomed{max-width:none;max-height:none;width:175vw;cursor:zoom-out}
 .lb-nav{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lb-nav .lb-btn{flex:1;padding:12px;font-size:1.05rem;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8}
@@ -60,6 +66,11 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
     <div class="badge"><span class="dot"></span> <span>متصل بشاشة الحركة المالية</span></div>
     <h1>📱 إرسال الإشعار للكمبيوتر</h1>
     <p class="sub">اختر صورة التحويل (بنكك / فوري / أوكاش) من الاستوديو أو صوّرها بالكاميرا ليتم فحصها وإدراجها فوراً في الكمبيوتر.</p>
+
+    <div class="cap-bar" id="cap-bar">
+        <span id="cap-text">📦 عداد الدفعة: 0 / 20 إشعار (الحد الأقصى 20)</span>
+        <button type="button" class="cap-reset" id="cap-reset-btn" onclick="resetMobileBatchCap()">🔄 دفعة جديدة</button>
+    </div>
 
     <input type="file" id="inp-gallery" accept="image/*" multiple style="display:none">
     <input type="file" id="inp-cam" accept="image/*" capture="environment" style="display:none">
@@ -78,18 +89,18 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 </div>
 <div id="lb" onclick="if(event.target===this)closeLightbox()">
     <div class="lb-top">
-        <span class="lb-counter" id="lb-counter">إشعار 1 / 1</span>
         <div class="lb-actions">
-            <button type="button" class="lb-btn" id="lb-zoom-btn" onclick="toggleLbZoom()">🔍 تكبير</button>
-            <button type="button" class="lb-btn lb-btn-close" onclick="closeLightbox()">✕ إغلاق</button>
+            <button type="button" class="lb-btn lb-btn-arrow" id="lb-prev" onclick="stepLb(-1)" title="السابق">▶</button>
+            <span class="lb-counter" id="lb-counter">1 / 1</span>
+            <button type="button" class="lb-btn lb-btn-arrow" id="lb-next" onclick="stepLb(1)" title="التالي">◀</button>
+        </div>
+        <div class="lb-actions">
+            <button type="button" class="lb-btn" id="lb-zoom-btn" onclick="toggleLbZoom()">🔍</button>
+            <button type="button" class="lb-btn lb-btn-close" onclick="closeLightbox()">✕</button>
         </div>
     </div>
     <div class="lb-stage" id="lb-stage" onclick="if(event.target===this)closeLightbox()">
         <img id="lb-img" alt="معاينة الإشعار" onclick="toggleLbZoom()">
-    </div>
-    <div class="lb-nav">
-        <button type="button" class="lb-btn" id="lb-prev" onclick="stepLb(-1)">▶ السابق</button>
-        <button type="button" class="lb-btn" id="lb-next" onclick="stepLb(1)">التالي ◀</button>
     </div>
 </div>
 <script>
@@ -164,8 +175,30 @@ function compressToBlob(file){
     });
 }
 
+const MAX_BATCH = 20;
 let uploadedGallery = [];
 let lbIdx = 0;
+function updateBatchCapUI(){
+    const cnt = uploadedGallery.filter(Boolean).length;
+    const bar = document.getElementById('cap-bar');
+    const txt = document.getElementById('cap-text');
+    const rst = document.getElementById('cap-reset-btn');
+    const isFull = cnt >= MAX_BATCH;
+    if (bar) bar.classList.toggle('full', isFull);
+    if (txt) txt.textContent = isFull
+        ? '⛔ اكتمل الحد الأقصى للدفعة (' + cnt + ' / ' + MAX_BATCH + ') — اعتمد على الكمبيوتر ثم اضغط دفعة جديدة'
+        : '📦 عداد الدفعة: ' + cnt + ' / ' + MAX_BATCH + ' إشعار (الحد الأقصى ' + MAX_BATCH + ')';
+    if (rst) rst.style.display = cnt > 0 ? 'inline-block' : 'none';
+    ['btn-gal','btn-cm'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = isFull; });
+}
+function resetMobileBatchCap(){
+    uploadedGallery = [];
+    renderGallery();
+    updateBatchCapUI();
+    const st = document.getElementById('status');
+    st.className = 'wait';
+    st.textContent = '🔄 تم تصفير عداد الدفعة — يمكنك الآن رفع حتى 20 إشعاراً جديداً.';
+}
 function renderGallery(){
     const pv = document.getElementById('previews');
     const hint = document.getElementById('preview-hint');
@@ -186,6 +219,7 @@ function renderGallery(){
         pv.appendChild(box);
     });
     if (hint) hint.style.display = uploadedGallery.filter(Boolean).length ? 'block' : 'none';
+    updateBatchCapUI();
 }
 function openLightbox(index){
     const valid = uploadedGallery.map((s,i)=>s?i:-1).filter(i=>i>=0);
@@ -253,9 +287,19 @@ function closeLightbox(){
 async function sendFiles(fileList){
     if(!fileList || !fileList.length) return;
     const st = document.getElementById('status');
-    const filesArr = Array.from(fileList);
+    const currentCount = uploadedGallery.filter(Boolean).length;
+    const remaining = MAX_BATCH - currentCount;
+    if (remaining <= 0) {
+        st.className = 'err';
+        st.textContent = '⛔ وصلت للحد الأقصى (20 إشعاراً في الدفعة) — اعتمد الدفعة على الكمبيوتر ثم اضغط (🔄 دفعة جديدة).';
+        updateBatchCapUI();
+        return;
+    }
+    const rawArr = Array.from(fileList);
+    const trimmedExtra = rawArr.length > remaining ? (rawArr.length - remaining) : 0;
+    const filesArr = rawArr.slice(0, remaining);
     st.className = 'wait';
-    st.textContent = '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...';
+    st.textContent = (trimmedExtra > 0 ? '⚠️ الحد الأقصى 20 إشعاراً — سيتم رفع أول ' + filesArr.length + ' فقط وإيقاف الزائد (' + trimmedExtra + ')... ' : '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...');
     const baseOffset = uploadedGallery.length;
     try {
         let done = 0, totalSent = 0, nextIdx = 0;
@@ -289,7 +333,8 @@ async function sendFiles(fileList){
         await Promise.all(Array.from({ length: concurrency }, worker));
         if (totalSent > 0 && !failed.length) {
             st.className = 'ok';
-            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار بسرعة فائقة! انظر الآن لشاشة الكمبيوتر.';
+            const totalNow = uploadedGallery.filter(Boolean).length;
+            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار (الإجمالي ' + totalNow + ' / ' + MAX_BATCH + ')' + (trimmedExtra > 0 ? ' — تم إيقاف ' + trimmedExtra + ' إشعار زائد عن حد الـ 20.' : '! انظر الآن لشاشة الكمبيوتر.');
         } else if (totalSent > 0) {
             st.className = 'ok';
             st.textContent = '✅ تم رفع ' + totalSent + ' من ' + filesArr.length + ' إشعار (تعذر: #' + failed.join(',') + ').';

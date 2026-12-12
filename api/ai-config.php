@@ -51,7 +51,7 @@ if (!function_exists('getGeminiModel')) {
 
 if (!function_exists('getGeminiFallbackModels')) {
     function getGeminiFallbackModels() {
-        // Verified fast high-accuracy Vision models (avoid stalling 3.5-flash & 503 latest)
-        return ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+        // Verified HTTP 200 fast high-accuracy Vision models (no dead 429 pro-preview or 15s-hanging flash-latest)
+        return ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
     }
 }

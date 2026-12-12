@@ -369,6 +369,15 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
         html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child button,
         html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child div { background: var(--lt-sub-1, #ffffff) !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; border: 1.5px solid var(--lt-border, #3a1402) !important; }
         html.light-theme #financial-ocr-review-modal #ocr-col-form > div > div:last-child span { color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
+        /* Full-Height Batch Receipts Expand Mode (تكبير قائمة الإشعارات من أعلى الشاشة إلى أسفلها) */
+        #ocr-col-middle.ocr-batch-fullheight { padding: 3px 5px !important; }
+        #ocr-col-middle.ocr-batch-fullheight #ocr-col-middle-summary-row,
+        #ocr-col-middle.ocr-batch-fullheight #ocr-col-middle-actions-row,
+        #ocr-col-middle.ocr-batch-fullheight #ocr-smart-analytics-bar,
+        #ocr-col-middle.ocr-batch-fullheight #ocr-color-legend-bar,
+        #ocr-col-middle.ocr-batch-fullheight #ocr-col-middle-footer-row { display: none !important; }
+        #ocr-col-middle.ocr-batch-fullheight #ocr-batch-container { margin-bottom: 0 !important; flex: 1 1 100% !important; height: 100% !important; border-color: #38bdf8 !important; }
+        #ocr-col-middle.ocr-batch-fullheight #btn-ocr-expand-batch { background: linear-gradient(135deg, #f59e0b, #d97706) !important; border-color: #fde68a !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; }
     </style>
     <!-- Three-Column Master Grid: زيادة اليمين 5% (1.78fr) وإنقاصها من اليسار (0.965fr) -->
     <div class="ocr-responsive-grid" style="width:100%; height:100%; min-height:0; display:grid; grid-template-columns: minmax(0, 1.78fr) minmax(0, 1.255fr) minmax(0, 0.965fr); gap:8px; overflow:hidden; overflow-x:auto; direction:rtl; box-sizing:border-box;">
@@ -382,7 +391,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                     <div style="display:flex; flex-direction:column; flex:1 1 0; min-height:0; overflow:hidden;">
                         
                         <!-- Row 1: إجمالي السندات والمبلغ والمطالب واضحة بالكامل في الشريط الأخضر بدون أي اختفاء -->
-                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; background:linear-gradient(135deg, rgba(6,78,59,0.85), rgba(15,23,42,0.96)); border:1.5px solid #10b981; border-radius:10px; padding:6px 10px; box-shadow:0 0 16px rgba(16,185,129,0.32); flex-shrink:0; box-sizing:border-box;">
+                        <div id="ocr-col-middle-summary-row" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; background:linear-gradient(135deg, rgba(6,78,59,0.85), rgba(15,23,42,0.96)); border:1.5px solid #10b981; border-radius:10px; padding:6px 10px; box-shadow:0 0 16px rgba(16,185,129,0.32); flex-shrink:0; box-sizing:border-box;">
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
                                 <span style="font-size:0.82rem; font-weight:900; color:#a7f3d0; white-space:nowrap; display:inline-flex; align-items:center; gap:3px;">
                                     <span>💰</span> <span id="ocr-batch-counter-badge">إجمالي (1 سند):</span>
@@ -401,7 +410,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         </div>
 
                         <!-- Row 2: سهم الرجوع + الكل + تركيز + تزوير + ريفريش + علامة زائد -->
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0; flex-shrink:0; flex-wrap:nowrap;">
+                        <div id="ocr-col-middle-actions-row" style="display:flex; align-items:center; justify-content:space-between; gap:4px; margin:4px 0; flex-shrink:0; flex-wrap:nowrap;">
                             <div style="display:flex; align-items:center; gap:4px; min-width:0;">
                                 <button type="button" onclick="FinancialOCR.closeReviewModal()" style="height:27px; padding:0 10px; border-radius:6px; background:linear-gradient(135deg,#dc2626,#991b1b) !important; border:1.5px solid #fecaca !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-size:0.78rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; box-shadow:0 2px 8px rgba(220,38,38,0.45);" title="خروج وإغلاق الشاشة">✕ خروج</button>
                                 <button type="button" id="btn-ocr-filter-all" onclick="FinancialOCR.setFocusMode(false)" style="height:27px; padding:0 7px; border-radius:6px; background:rgba(56,189,248,0.25); border:1.2px solid #38bdf8; color:#e0f2fe; font-size:0.70rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;" title="إظهار الشريط التوضيحي والتنبيهات">
@@ -444,6 +453,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                             <button type="button" id="btn-ocr-rev-all" onclick="FinancialOCR.setReviewFilter('all')" style="height:24px; padding:0 6px; border-radius:5px; background:rgba(56,189,248,0.28); border:1px solid #38bdf8; color:#e0f2fe; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">الكل</button>
                             <button type="button" id="btn-ocr-rev-pending" onclick="FinancialOCR.setReviewFilter('unreviewed')" style="height:24px; padding:0 6px; border-radius:5px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.2); color:#cbd5e1; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">غير مراجعة</button>
                             <button type="button" id="btn-ocr-rev-done" onclick="FinancialOCR.setReviewFilter('reviewed')" style="height:24px; padding:0 6px; border-radius:5px; background:#02040a; border:1px solid rgba(250,204,21,0.55); color:#facc15; font-size:0.68rem; font-weight:900; cursor:pointer; white-space:nowrap;">✓ مراجعة</button>
+                            <button type="button" id="btn-ocr-expand-batch" onclick="FinancialOCR.toggleBatchFullHeight()" style="width:28px; height:24px; min-width:28px; padding:0; border-radius:5px; background:linear-gradient(135deg,#0284c7,#0369a1); border:1.5px solid #38bdf8; color:#ffffff; font-size:0.92rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 0 8px rgba(56,189,248,0.45);" title="تكبير قائمة الإشعارات من أعلى الشاشة إلى أسفلها (وإعادتها)">⛶</button>
                         </div>
 
                         <!-- Smart Anomaly Detection & Financial Trend Strip (رصد الانحرافات وتحليل الدفعة) -->
@@ -553,7 +563,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                     </div>
 
                     <!-- Row 5: 4 أزرار متساوية المقاس تماماً ومختصرة وبخط صغير متناسق -->
-                    <div style="display:flex; flex-direction:column; flex-shrink:0; margin-top:auto; padding-top:4px; border-top:1px solid rgba(255,255,255,0.12); background:rgba(15,23,42,0.98); z-index:20;">
+                    <div id="ocr-col-middle-footer-row" style="display:flex; flex-direction:column; flex-shrink:0; margin-top:auto; padding-top:4px; border-top:1px solid rgba(255,255,255,0.12); background:rgba(15,23,42,0.98); z-index:20;">
                         <div style="display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; width:100%;">
                             <button type="button" id="btn-apply-financial-ocr" onclick="FinancialOCR.applyToActiveScreen()" style="width:100%; height:29px; background:linear-gradient(135deg, #059669, #047857); border:1px solid rgba(52,211,153,0.5); color:#fff; padding:0 4px; border-radius:6px; font-size:0.68rem; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:2px; white-space:nowrap; overflow:hidden;" title="حفظ واعتماد السندات السليمة">
                                 <span style="font-size:0.74rem;">💾</span> <span id="btn-apply-text">حفظ الكل</span>
@@ -600,11 +610,11 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                     </button>
                 </div>
 
-                <!-- Floating Controls: Top Right (Document Badge & Counter) -->
-                <div style="position:absolute; top:8px; right:8px; z-index:20; display:flex; align-items:center; gap:5px; background:rgba(15,23,42,0.88); border:1px solid rgba(255,255,255,0.2); backdrop-filter:blur(10px); padding:4px 10px; border-radius:6px; box-shadow:0 4px 15px rgba(0,0,0,0.6);">
-                    <span style="font-size:0.85rem;">📷</span>
-                    <span style="font-size:0.78rem; color:#f1f5f9; font-weight:800;">صورة الشيك/المستند</span>
-                    <span id="ocr-current-doc-index-badge" style="background:rgba(56,189,248,0.25); color:#7dd3fc; border:1px solid #38bdf8; padding:1px 6px; border-radius:8px; font-size:0.74rem; font-weight:900;">1 / 1</span>
+                <!-- Floating Controls: Top Right (Document Badge, Counter & Tiny Prev/Next Arrows) -->
+                <div style="position:absolute; top:6px; right:8px; z-index:20; display:flex; align-items:center; gap:4px; background:rgba(15,23,42,0.88); border:1px solid rgba(255,255,255,0.2); backdrop-filter:blur(10px); padding:3px 7px; border-radius:6px; box-shadow:0 4px 15px rgba(0,0,0,0.6);">
+                    <button type="button" onclick="FinancialOCR.prevItem()" style="width:22px; height:22px; padding:0; background:rgba(56,189,248,0.22); border:1px solid #38bdf8; color:#fff; font-size:0.78rem; font-weight:900; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; line-height:1;" title="الإشعار السابق">▶</button>
+                    <span id="ocr-current-doc-index-badge" style="background:rgba(56,189,248,0.25); color:#7dd3fc; border:1px solid #38bdf8; padding:1px 6px; border-radius:6px; font-size:0.73rem; font-weight:900; white-space:nowrap;">1 / 1</span>
+                    <button type="button" onclick="FinancialOCR.nextItem()" style="width:22px; height:22px; padding:0; background:rgba(56,189,248,0.22); border:1px solid #38bdf8; color:#fff; font-size:0.78rem; font-weight:900; border-radius:5px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; line-height:1;" title="الإشعار التالي">◀</button>
                 </div>
 
                 <!-- Floating AI Status Banner on Center Preview (يوضح للمحاسب بدقة تشخيص الذكاء الاصطناعي) -->
@@ -623,15 +633,8 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                 </div>
 
                 <!-- Main Top-to-Bottom Full Viewport Image Container with Interactive Mouse Wheel Zoom & Drag/Pan -->
-                <div id="ocr-preview-container" style="width:100%; height:100%; padding:42px 6px 44px 6px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; cursor:zoom-in; overflow:hidden; position:relative; user-select:none;" title="عجلة الماوس (الرولا) للتكبير والتصغير، انقر مرتين للتبديل، واسحب للتحريك">
+                <div id="ocr-preview-container" style="width:100%; height:100%; padding:38px 4px 4px 4px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; cursor:zoom-in; overflow:hidden; position:relative; user-select:none;" title="عجلة الماوس (الرولا) للتكبير والتصغير، انقر مرتين للتبديل، واسحب للتحريك">
                     <img id="ocr-preview-img" src="" alt="صورة المستند المالي" style="max-width:100%; max-height:100%; object-fit:contain; display:block; transform-origin:center center; transition:transform 0.05s ease-out; pointer-events:none; filter:drop-shadow(0 6px 20px rgba(0,0,0,0.6));">
-                </div>
-
-                <!-- Floating Controls: Bottom Center Navigation & Wheel Zoom Hint -->
-                <div style="position:absolute; bottom:8px; left:50%; transform:translateX(-50%); z-index:20; display:flex; align-items:center; gap:8px; background:rgba(15,23,42,0.92); backdrop-filter:blur(14px); border:1.5px solid rgba(56,189,248,0.45); padding:4px 14px; border-radius:30px; box-shadow:0 6px 25px rgba(0,0,0,0.85);">
-                    <button type="button" onclick="FinancialOCR.prevItem()" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:0.76rem; padding:3px 10px; border-radius:10px; cursor:pointer; font-weight:800;">‹ السابق</button>
-                    <span style="color:#7dd3fc; font-size:0.75rem; font-weight:800; white-space:nowrap;">💡 كبّر بالرولا وحرّك بالسحب أو ‹ ›</span>
-                    <button type="button" onclick="FinancialOCR.nextItem()" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:0.76rem; padding:3px 10px; border-radius:10px; cursor:pointer; font-weight:800;">التالي ›</button>
                 </div>
             </div>
 
