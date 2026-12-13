@@ -1423,7 +1423,14 @@ class WhatsAppClient {
                 batchState.lastAckAt = nowAckMs;
                 // Single warm VIP welcome message per burst (no spam on multi-image forwards)
                 sock.sendMessage(remoteJid, {
-                    text: '🌹 أهلاً وسهلاً بكم، نشكركم على حسن تعاملكم وثقتكم بنا.\nجارٍ الآن استلام الإشعارات والتدقيق والمطابقة الفورية، وسنوافيكم بالخلاصة الكاملة فور الانتهاء.'
+                    text: (() => {
+                        const greetings = [
+                            '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
+                            '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
+                        ];
+                        this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
+                        return greetings[this._greetToggleIdx];
+                    })()
                 }, { quoted: msg }).catch(() => {});
             }
 
@@ -1783,7 +1790,7 @@ class WhatsAppClient {
             }
 
             if (replyParts.length > 0) {
-                replyParts.push('نشكركم على تعاملكم وثقتكم بنا، ويسعدنا دائماً خدمتكم ✨');
+                replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
                 await sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: firstItem.msg });
             }
         } catch (replyErr) {

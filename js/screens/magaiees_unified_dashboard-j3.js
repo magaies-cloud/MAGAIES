@@ -272,9 +272,9 @@
                 } else {
                     popoverList.innerHTML = visibleScreens.map(scr => {
                         const isDrawer = scr.href === '#inbound-drawer';
-                        const clickAttr = isDrawer ? `onclick="event.preventDefault();closeCategoryDropdown();if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}"` : `onclick="window.location.href='${scr.href}'"`;
+                        const clickAttr = isDrawer ? `onclick="event.preventDefault();closeCategoryDropdown();if(window.openInboundReceiptsScreen){window.openInboundReceiptsScreen();}else if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}else{window.location.href='posting-accounts.php?open_platform=1';}"` : '';
                         return `
-                        <a href="${scr.href}" ${clickAttr} class="screen-popover-item" style="--item-border-color: ${scr.border}; --item-glow-color: ${scr.bg}; border-bottom: 2.5px solid ${scr.border} !important; background: var(--surface, rgba(15, 23, 42, 0.95)) !important;">
+                        <a href="${isDrawer ? 'posting-accounts.php?open_platform=1' : scr.href}" data-href="${scr.href}" ${isDrawer ? 'data-badge-key="inbound_receipts"' : (scr.href === 'posting-accounts.php' ? 'data-badge-key="posting_accounts"' : '')} ${clickAttr} class="screen-popover-item" style="--item-border-color: ${scr.border}; --item-glow-color: ${scr.bg}; border-bottom: 2.5px solid ${scr.border} !important; background: var(--surface, rgba(15, 23, 42, 0.95)) !important;">
                             <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
                                 <span class="qa-icon" style="width: 32px; height: 32px; min-width: 32px; font-size: 0.88rem; border-radius: 8px; background: ${scr.bg}; border: 1px solid ${scr.border}; color: ${scr.color}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <i class="fa-solid ${scr.icon}"></i>
@@ -442,11 +442,17 @@
             const custLbl = document.getElementById('qa-customizer-btn-label');
             if (custLbl) custLbl.textContent = `تخصيص (${activeItems.length})`;
             
-            grid.innerHTML = activeItems.map(item => `
-                <a href="${item.href}" data-href="${item.href}" ${item.isDrawer ? `onclick="event.preventDefault();if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}"` : `onclick="window.location.href='${item.href}'"`} ${item.isAudit ? 'oncontextmenu="if(window.openAuditTrackerModal){event.preventDefault(); window.openAuditTrackerModal();} return false;" title="فتح السجل الرقابي وتتبع العمليات (كليك يمين للبحث الفوري السريع Alt+T)"' : ''} class="qa-master-btn qa-ribbon-btn" style="--btn-border-color: ${item.border}; --btn-glow-color: ${item.bg}; border-bottom: 3.5px solid ${item.border} !important;">
+            const badgeKeyFor = (it) => it.id === 'posting_accounts' ? 'posting_accounts' : (it.id === 'inbound_receipts' || it.isDrawer ? 'inbound_receipts' : ((it.id === 'checks' || it.id === 'posting_checks') ? 'checks' : (it.id === 'alerts_mgr' ? 'alerts' : '')));
+            grid.innerHTML = activeItems.map(item => {
+                const isDrw = Boolean(item.isDrawer || item.href === '#inbound-drawer');
+                const bk = badgeKeyFor(item);
+                const realHref = isDrw ? 'posting-accounts.php?open_platform=1' : item.href;
+                const clk = isDrw ? `onclick="event.preventDefault();if(window.openInboundReceiptsScreen){window.openInboundReceiptsScreen();}else if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}else{window.location.href='posting-accounts.php?open_platform=1';}"` : '';
+                return `
+                <a href="${realHref}" data-href="${item.href}" ${bk ? `data-badge-key="${bk}"` : ''} ${clk} ${item.isAudit ? 'oncontextmenu="if(window.openAuditTrackerModal){event.preventDefault(); window.openAuditTrackerModal();} return false;" title="فتح السجل الرقابي وتتبع العمليات (كليك يمين للبحث الفوري السريع Alt+T)"' : ''} class="qa-master-btn qa-ribbon-btn" style="--btn-border-color: ${item.border}; --btn-glow-color: ${item.bg}; border-bottom: 3.5px solid ${item.border} !important;">
                     <span class="btn-text">${item.label}</span>
-                </a>
-            `).join('');
+                </a>`;
+            }).join('');
             
             requestAnimationFrame(() => { fitQARibbonText(); if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges(); });
             renderScreensDropdown();
@@ -495,8 +501,14 @@
                 return;
             }
 
-            listContainer.innerHTML = unselected.map(item => `
-                <a href="${item.href}" onclick="window.location.href='${item.href}'" class="screen-popover-item screen-dropdown-item" style="--item-border-color: ${item.border}; --item-glow-color: ${item.bg}; --item-color: ${item.color}; border-bottom: 2.5px solid ${item.border} !important;">
+            const ddBadgeKey = (it) => it.id === 'posting_accounts' ? 'posting_accounts' : (it.id === 'inbound_receipts' || it.isDrawer ? 'inbound_receipts' : ((it.id === 'checks' || it.id === 'posting_checks') ? 'checks' : (it.id === 'alerts_mgr' ? 'alerts' : '')));
+            listContainer.innerHTML = unselected.map(item => {
+                const isDrw = Boolean(item.isDrawer || item.href === '#inbound-drawer');
+                const bk = ddBadgeKey(item);
+                const realHref = isDrw ? 'posting-accounts.php?open_platform=1' : item.href;
+                const clk = isDrw ? `onclick="event.preventDefault();const m=document.getElementById('screens-dropdown-menu');if(m)m.style.display='none';if(window.openInboundReceiptsScreen){window.openInboundReceiptsScreen();}else if(window.InboundBankakManager){window.InboundBankakManager.openDrawer();}else{window.location.href='posting-accounts.php?open_platform=1';}"` : '';
+                return `
+                <a href="${realHref}" data-href="${item.href}" ${bk ? `data-badge-key="${bk}"` : ''} ${clk} class="screen-popover-item screen-dropdown-item" style="--item-border-color: ${item.border}; --item-glow-color: ${item.bg}; --item-color: ${item.color}; border-bottom: 2.5px solid ${item.border} !important;">
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
                         <span class="qa-icon" style="width: 28px; height: 28px; min-width: 28px; font-size: 0.8rem; border-radius: 8px; background: ${item.bg}; border: 1px solid ${item.border}; color: ${item.color}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                             <i class="fa-solid ${item.icon}"></i>
@@ -504,8 +516,9 @@
                         <span class="screen-title" style="font-size: 0.86rem; font-weight: 800; color: var(--text-primary, #ffffff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.label}</span>
                     </div>
                     <i class="fa-solid fa-arrow-left screen-arrow" style="font-size: 0.75rem; color: ${item.color}; opacity: 0.85;"></i>
-                </a>
-            `).join('');
+                </a>`;
+            }).join('');
+            if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
         }
 
         function positionScreensDropdown() {

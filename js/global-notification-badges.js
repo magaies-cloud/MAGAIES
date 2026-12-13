@@ -1,6 +1,27 @@
-// MAGAIEES ERP - Global Live Red Corner Notification Badges Engine (Every Screen, Ribbon & Dropdown)
+// MAGAIEES ERP - Global Live Notification Badges, 2-Stage Glowing Mail Lamp & Universal Drawer Opener
 (function () {
     if (window.MagaiesGlobalBadges) return;
+
+    let liveInboundPending = null;
+    let liveUnpostedAccounts = null;
+    let lastKnownInbound = null;
+    let freshGlowUntil = 0;
+    let freshTimer = null;
+
+    window.openInboundReceiptsScreen = function () {
+        if (window.InboundBankakManager && typeof window.InboundBankakManager.openDrawer === 'function') {
+            window.InboundBankakManager.openDrawer();
+            return true;
+        }
+        const ov = document.getElementById('inbound-bankak-drawer-overlay');
+        if (ov) {
+            if (ov.parentElement !== document.body) document.body.appendChild(ov);
+            ov.style.display = 'flex';
+            return true;
+        }
+        window.location.href = 'posting-accounts.php?open_platform=1';
+        return true;
+    };
 
     function injectCSS() {
         if (document.getElementById('mg-global-badges-css')) return;
@@ -8,15 +29,35 @@
         st.id = 'mg-global-badges-css';
         st.textContent = `
             .mg-has-corner-badge{position:relative !important;overflow:visible !important;}
-            .mg-corner-badge{position:absolute;top:-7px;left:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;font-family:'Inter','Cairo',sans-serif;font-size:0.70rem;font-weight:900;line-height:18px;text-align:center;border:1.5px solid #fecaca;box-shadow:0 2px 8px rgba(239,68,68,0.65);z-index:99;pointer-events:none;box-sizing:border-box;font-variant-numeric:tabular-nums;}
-            .screen-popover-item .mg-corner-badge{position:static;margin-right:auto;margin-left:8px;top:auto;left:auto;flex-shrink:0;}
-            @keyframes mgEnvGlow{0%,100%{box-shadow:0 0 12px rgba(245,158,11,0.55),0 0 26px rgba(239,68,68,0.45);transform:scale(1);}50%{box-shadow:0 0 22px rgba(251,191,36,0.95),0 0 42px rgba(239,68,68,0.85);transform:scale(1.06);}}
-            #mg-floating-envelope-alert{position:fixed;z-index:2147483000;width:54px;height:54px;border-radius:16px;background:linear-gradient(145deg,#0f172a,#1e293b);border:2px solid #fbbf24;color:#fde047;display:none;align-items:center;justify-content:center;cursor:pointer;user-select:none;animation:mgEnvGlow 1.7s ease-in-out infinite;transition:left .15s,right .15s,top .15s,bottom .15s;}
-            #mg-floating-envelope-alert .mg-env-ico{font-size:1.55rem;line-height:1;filter:drop-shadow(0 0 6px rgba(251,191,36,0.7));}
-            #mg-floating-envelope-alert .mg-env-cnt{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.74rem;font-weight:900;line-height:20px;text-align:center;border:1.6px solid #fecaca;box-shadow:0 2px 10px rgba(239,68,68,0.8);font-family:'Inter','Cairo',sans-serif;}
-            #mg-floating-envelope-alert .mg-env-corner{position:absolute;bottom:-6px;left:-6px;width:18px;height:18px;border-radius:50%;background:#0284c7;border:1.2px solid #7dd3fc;color:#fff;font-size:0.58rem;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+            .mg-corner-badge{position:absolute;top:-8px;left:-6px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:linear-gradient(145deg,#f43f5e 0%,#be123c 100%);color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;font-family:'Outfit','Inter','Cairo',sans-serif;font-size:0.72rem;font-weight:900;line-height:20px;letter-spacing:0.25px;text-align:center;border:1.5px solid rgba(255,255,255,0.75);box-shadow:0 4px 12px rgba(225,29,72,0.52),inset 0 1px 1px rgba(255,255,255,0.45),0 0 0 2px rgba(15,23,42,0.88);z-index:99;pointer-events:none;box-sizing:border-box;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;}
+            html.light-theme .mg-corner-badge{box-shadow:0 3px 9px rgba(190,18,60,0.36),inset 0 1px 1px rgba(255,255,255,0.5),0 0 0 2px #ffffff;}
+            .screen-popover-item .mg-corner-badge,.panoramic-flyout-item .mg-corner-badge{position:static;margin-right:auto;margin-left:8px;top:auto;left:auto;flex-shrink:0;min-width:24px;height:21px;box-shadow:0 2px 8px rgba(225,29,72,0.42),inset 0 1px 1px rgba(255,255,255,0.4);}
+            @keyframes mgEnvFreshBeacon{
+                0%,100%{box-shadow:0 0 18px rgba(16,185,129,0.95),0 0 38px rgba(251,191,36,0.95),0 0 58px rgba(239,68,68,0.75);border-color:#34d399;transform:scale(1);}
+                50%{box-shadow:0 0 32px rgba(251,191,36,1),0 0 64px rgba(16,185,129,1),0 0 84px rgba(239,68,68,0.9);border-color:#fde047;transform:scale(1.12);}
+            }
+            #mg-floating-envelope-alert{position:fixed;z-index:2147483625;width:54px;height:54px;border-radius:16px;background:linear-gradient(145deg,#0f172a,#1e293b);border:1.8px solid rgba(148,163,184,0.35);color:#94a3b8;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:box-shadow .35s,border-color .35s,transform .25s,opacity .3s,color .3s;}
+            #mg-floating-envelope-alert.mg-env-idle-off{background:rgba(15,23,42,0.72);border-color:rgba(148,163,184,0.28);color:#64748b;box-shadow:none;opacity:0.65;animation:none;transform:scale(1);}
+            #mg-floating-envelope-alert.mg-env-idle-off:hover{opacity:1;border-color:rgba(56,189,248,0.55);color:#cbd5e1;}
+            #mg-floating-envelope-alert.mg-env-fresh-glow{background:linear-gradient(145deg,#064e3b,#78350f);color:#fde047;opacity:1;animation:mgEnvFreshBeacon 0.95s ease-in-out infinite;}
+            #mg-floating-envelope-alert.mg-env-steady-lit{background:linear-gradient(145deg,#0f172a,#1e293b);border-color:#fbbf24;color:#fde047;opacity:1;box-shadow:0 0 14px rgba(251,191,36,0.58),0 0 24px rgba(56,189,248,0.25),inset 0 0 10px rgba(251,191,36,0.2);animation:none;transform:scale(1);}
+            #mg-floating-envelope-alert .mg-env-ico{display:flex;align-items:center;justify-content:center;line-height:1;}
+            #mg-floating-envelope-alert .mg-env-cnt{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.74rem;font-weight:900;line-height:20px;text-align:center;border:1.6px solid #fecaca;box-shadow:0 2px 10px rgba(239,68,68,0.8);font-family:'Inter','Cairo',sans-serif;display:none;}
         `;
         (document.head || document.documentElement).appendChild(st);
+    }
+
+    function getActiveTenantId() {
+        try {
+            if (window.ACTIVE_TENANT_ID) return String(window.ACTIVE_TENANT_ID);
+            if (window.CURRENT_TENANT_ID) return String(window.CURRENT_TENANT_ID);
+            if (window.InboundBankakManager && typeof window.InboundBankakManager.getTenantId === 'function') {
+                return String(window.InboundBankakManager.getTenantId() || '');
+            }
+            const m = document.cookie.match(/(?:^|;\s*)magaies_tenant_id=([^;]+)/);
+            if (m && m[1]) return decodeURIComponent(m[1]);
+        } catch (_) {}
+        return '';
     }
 
     function readTenantArr(baseKey) {
@@ -28,30 +69,63 @@
         } catch (_) { return []; }
     }
 
-    function computeCounts() {
-        // 1. الحسابات / السندات غير المرحّلة
-        const voucherKeys = [
-            'erp_single_payments_v1', 'erp_single_receipts_v1', 'erp_multi_payments_v1',
-            'erp_journal_vouchers_v1', 'erp_receipts_v1'
-        ];
-        const seenIds = new Set();
-        let unpostedAccounts = 0;
-        voucherKeys.forEach(k => {
-            readTenantArr(k).forEach(v => {
+    function countUnpostedFromMovementMap(movMap) {
+        let count = 0;
+        const seen = new Set();
+        Object.keys(movMap || {}).forEach(k => {
+            const arr = Array.isArray(movMap[k]) ? movMap[k] : [];
+            arr.forEach(v => {
                 if (!v || v.deleted || v.isDeleted || v.cancelled) return;
-                const uid = k + ':' + String(v.id || v.voucherNo || v.receiptNo || Math.random());
-                if (seenIds.has(uid)) return;
-                seenIds.add(uid);
+                const uid = k + ':' + String(v.id || v.voucherNo || v.invoiceNo || v.receiptNo || Math.random());
+                if (seen.has(uid)) return;
+                seen.add(uid);
                 const posted = (v.isPosted === true || v.isPosted === 1 || v.isPosted === '1' || v.posted === true || v.status === 'posted' || v.status === 'verified' || v.status === 'reconciled');
-                if (!posted) unpostedAccounts++;
+                if (!posted) count++;
             });
         });
+        return count;
+    }
 
-        // 2. الشيكات المستحقة أو غير المحصلة (مواعيدها حانت أو خلال 3 أيام / قيد الانتظار)
+    function computeLocalUnpostedAccounts() {
+        // إذا كنا في شاشة ترحيل الحسابات، نأخذ نفس العداد الحي مباشرة 100%
+        const paEl = document.getElementById('pa-kpi-unposted-count');
+        if (paEl && window.allTransactionsData && Array.isArray(window.allTransactionsData)) {
+            return window.allTransactionsData.filter(r => r && !r.isPosted).length;
+        }
+        if (liveUnpostedAccounts !== null) return liveUnpostedAccounts;
+        const keys = [
+            'erp_sales_invoices_v1', 'erp_purchase_invoices_v1',
+            'erp_single_receipts_v1', 'erp_receipts_v1',
+            'erp_single_payments_v1', 'erp_payments_v1',
+            'erp_journal_vouchers_v1', 'erp_bank_transfers_v1',
+            'erp_safe_transfers_v1', 'erp_purchase_returns_v1', 'erp_sales_returns_v1'
+        ];
+        const map = {};
+        keys.forEach(k => { map[k] = readTenantArr(k); });
+        return countUnpostedFromMovementMap(map);
+    }
+
+    function computeInboundPending() {
+        if (window.InboundBankakManager && Array.isArray(window.InboundBankakManager.receipts) && window.InboundBankakManager._hasFetchedOnce) {
+            return window.InboundBankakManager.receipts.filter(r =>
+                r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+            ).length;
+        }
+        if (liveInboundPending !== null) return liveInboundPending;
+        if (window.InboundBankakManager && Array.isArray(window.InboundBankakManager.receipts)) {
+            return window.InboundBankakManager.receipts.filter(r =>
+                r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+            ).length;
+        }
+        const bEl = document.getElementById('stat-awaiting-count') || document.getElementById('tab-awaiting-count');
+        return parseInt(bEl?.textContent || '0', 10) || 0;
+    }
+
+    function computeCounts() {
+        const unpostedAccounts = computeLocalUnpostedAccounts();
         const todayIso = new Date().toISOString().slice(0, 10);
         const soonDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-        let checksDue = 0;
-        let checksPending = 0;
+        let checksDue = 0, checksPending = 0;
         const checks = readTenantArr('erp_checks_v1').concat(readTenantArr('erp_cheques_v1'));
         checks.forEach(c => {
             if (!c || c.deleted || c.isDeleted) return;
@@ -62,19 +136,8 @@
             if (!due || due <= soonDate) checksDue++;
         });
         const checksBadge = checksDue > 0 ? checksDue : checksPending;
+        const inboundPending = computeInboundPending();
 
-        // 3. إشعارات الواتساب بانتظار الترحيل
-        let inboundPending = 0;
-        if (window.InboundBankakManager && Array.isArray(window.InboundBankakManager.receipts)) {
-            inboundPending = window.InboundBankakManager.receipts.filter(r =>
-                r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
-            ).length;
-        } else {
-            const bEl = document.getElementById('stat-awaiting-count') || document.getElementById('tab-awaiting-count') || document.getElementById('inbound-receipts-badge-count');
-            inboundPending = parseInt(bEl?.textContent || '0', 10) || 0;
-        }
-
-        // 4. التنبيهات النشطة
         let alertsCount = 0;
         readTenantArr('erp_alarms_v1').concat(readTenantArr('erp_alerts_v1')).forEach(a => {
             if (!a || a.deleted || a.dismissed || a.resolved || a.done) return;
@@ -115,44 +178,65 @@
         const c = computeCounts();
         window.MagaiesGlobalBadges.lastCounts = c;
 
-        // ترحيل الحسابات (تجنب تداخل رابط شجرة الحسابات)
+        // 1. ترحيل الحسابات (الحسابات المنتظرة الترحيل فقط — يستثني تماماً ترحيل الإشعارات وشجرة الحسابات)
         document.querySelectorAll('a[href*="posting-accounts.php"], [data-href*="posting-accounts.php"], [data-badge-key="posting_accounts"]').forEach(el => {
             const href = String(el.getAttribute('href') || el.getAttribute('data-href') || '');
             const lbl = String(el.textContent || '');
-            if (href.includes('tab=tree') || lbl.includes('شجرة') || lbl.includes('دليل')) return;
-            setElBadge(el, c.posting_accounts, `حسابات غير مرحّلة: ${c.posting_accounts}`);
+            const bk = String(el.getAttribute('data-badge-key') || '');
+            if (bk === 'inbound_receipts' || href.includes('open_platform=1') || href.includes('tab=tree') || lbl.includes('إشعارات') || lbl.includes('شجرة') || lbl.includes('دليل')) return;
+            setElBadge(el, c.posting_accounts, `حسابات بانتظار الترحيل: ${c.posting_accounts}`);
         });
 
-        // ترحيل الإشعارات
-        document.querySelectorAll('[data-badge-key="inbound_receipts"], a[href="#inbound-drawer"], [data-href="#inbound-drawer"], #btn-financial-wa-tray').forEach(el => {
+        // 2. ترحيل الإشعارات (إشعارات الانتظار فقط — متطابق 100% مع تبويب الانتظار)
+        document.querySelectorAll('[data-badge-key="inbound_receipts"], a[href="#inbound-drawer"], [data-href="#inbound-drawer"], a[href*="open_platform=1"], [data-href*="open_platform=1"], #btn-financial-wa-tray').forEach(el => {
             setElBadge(el, c.inbound_receipts, `إشعارات بانتظار الترحيل: ${c.inbound_receipts}`);
         });
 
-        // ترحيل ودورة الشيكات (مواعيدها حانت / قيد الانتظار)
+        // 3. ترحيل ودورة الشيكات
         document.querySelectorAll('a[href*="checks-cycle.php"], [data-href*="checks-cycle.php"], [data-badge-key="checks"]').forEach(el => {
             setElBadge(el, c.checks, `شيكات قيد الاستحقاق/الترحيل: ${c.checks}`);
         });
 
-        // التنبيهات
+        // 4. التنبيهات
         document.querySelectorAll('a[href*="alarm.php"], [data-href*="alarm.php"], [data-badge-key="alerts"]').forEach(el => {
             setElBadge(el, c.alerts, `تنبيهات ومواعيد نشطة: ${c.alerts}`);
         });
 
-        // زر قسم المعاملات المالية في الشاشة الرئيسية
+        // 5. زر قسم المعاملات المالية + زر الشاشات في الشاشة الرئيسية + أيقونة المالية في الشريط الجانبي
         const treasuryBtn = document.getElementById('btn-cat_treasury');
-        if (treasuryBtn) setElBadge(treasuryBtn, c.treasury_total, `إجمالي بانتظار الترحيل والمراجعة: ${c.treasury_total}`);
+        if (treasuryBtn) setElBadge(treasuryBtn, c.treasury_total, `بانتظار الترحيل: ${c.posting_accounts} حسابات + ${c.inbound_receipts} إشعارات`);
 
-        // ظرف الرسائل المتوهّج في ركن الشاشة (قابل للنقل بين الأركان الأربعة وحفظ الموقع)
+        const screensBtn = document.getElementById('screens-dropdown-btn');
+        if (screensBtn) {
+            const pendingSum = c.inbound_receipts + c.posting_accounts;
+            setElBadge(screensBtn, pendingSum, `إشعارات انتظار: ${c.inbound_receipts} | حسابات منتظرة الترحيل: ${c.posting_accounts}`);
+        }
+
+        const sbFinance = document.querySelector('.global-sidebar a[href*="vouchers-hub.php"], .global-sidebar a[href*="single-cash-payment.php"]');
+        if (sbFinance) {
+            const pendingSum = c.inbound_receipts + c.posting_accounts;
+            setElBadge(sbFinance, pendingSum, `إشعارات انتظار: ${c.inbound_receipts} | حسابات بانتظار الترحيل: ${c.posting_accounts}`);
+        }
+
+        // 6. اللمبة/الظرف المتوهج في الركن عند وصول إشعارات جديدة
         updateFloatingEnvelope(c.inbound_receipts);
     }
 
-    const ENV_CORNERS = ['bl', 'br', 'tr', 'tl'];
-    function applyEnvCorner(el, corner) {
-        el.style.top = el.style.bottom = el.style.left = el.style.right = 'auto';
-        if (corner === 'tr') { el.style.top = '18px'; el.style.right = '18px'; }
-        else if (corner === 'tl') { el.style.top = '18px'; el.style.left = '18px'; }
-        else if (corner === 'br') { el.style.bottom = '20px'; el.style.right = '18px'; }
-        else { el.style.bottom = '20px'; el.style.left = '18px'; }
+    function applyEnvCorner(el) {
+        const hasSb = document.body && (document.body.classList.contains('has-sidebar') || !!document.querySelector('.global-sidebar'));
+        el.style.top = 'auto';
+        el.style.left = 'auto';
+        el.style.bottom = '20px';
+        el.style.right = hasSb ? '74px' : '18px';
+    }
+
+    function triggerFreshLampGlow() {
+        freshGlowUntil = Date.now() + 25000; // يتوهج بقوة لمدة 25 ثانية عند الوصول ثم يعود منوراً بهدوء
+        if (freshTimer) clearTimeout(freshTimer);
+        freshTimer = setTimeout(() => {
+            freshTimer = null;
+            applyBadges();
+        }, 25200);
     }
 
     function updateFloatingEnvelope(pendingCount) {
@@ -161,35 +245,94 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'mg-floating-envelope-alert';
-            el.title = 'وصلت إشعارات بنكية جديدة — اضغط لفتح شاشة ترحيل الإشعارات (أو اضغط الزر الأزرق لنقل الظرف لركن آخر)';
-            el.innerHTML = `<span class="mg-env-ico">✉️</span><span class="mg-env-cnt">0</span><span class="mg-env-corner" title="نقل الظرف إلى ركن آخر (أعلى/أسفل، يمين/يسار)">⇄</span>`;
-            const savedCorner = localStorage.getItem('mg_env_corner_v1') || 'bl';
-            applyEnvCorner(el, savedCorner);
-            el.addEventListener('click', (ev) => {
-                if (ev.target.closest('.mg-env-corner')) {
-                    ev.stopPropagation();
-                    const cur = localStorage.getItem('mg_env_corner_v1') || 'bl';
-                    const next = ENV_CORNERS[(ENV_CORNERS.indexOf(cur) + 1) % ENV_CORNERS.length];
-                    localStorage.setItem('mg_env_corner_v1', next);
-                    applyEnvCorner(el, next);
-                    return;
-                }
-                if (window.InboundBankakManager && typeof window.InboundBankakManager.openDrawer === 'function') {
-                    window.InboundBankakManager.openDrawer();
-                } else {
-                    const ov = document.getElementById('inbound-bankak-drawer-overlay');
-                    if (ov) ov.style.display = 'flex';
-                }
+            el.title = 'بريد الإشعارات الواردة — اضغط لفتح ترحيل الإشعارات';
+            el.innerHTML = `<span class="mg-env-ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg></span><span class="mg-env-cnt">0</span>`;
+            applyEnvCorner(el);
+            el.addEventListener('click', () => {
+                freshGlowUntil = 0;
+                el.classList.remove('mg-env-fresh-glow');
+                if (lastKnownInbound > 0) el.classList.add('mg-env-steady-lit');
+                window.openInboundReceiptsScreen();
             });
             document.body.appendChild(el);
         }
-        const cntEl = el.querySelector('.mg-env-cnt');
-        if (pendingCount > 0) {
-            el.style.display = 'flex';
-            if (cntEl) cntEl.textContent = pendingCount > 99 ? '99+' : String(pendingCount);
-        } else {
-            el.style.display = 'none';
+        applyEnvCorner(el);
+
+        if (lastKnownInbound !== null && pendingCount > lastKnownInbound) {
+            triggerFreshLampGlow();
+        } else if (lastKnownInbound === null && pendingCount > 0) {
+            const seenSig = sessionStorage.getItem('mg_env_seen_cnt_v1');
+            if (seenSig !== String(pendingCount)) {
+                sessionStorage.setItem('mg_env_seen_cnt_v1', String(pendingCount));
+                triggerFreshLampGlow();
+            }
         }
+        lastKnownInbound = pendingCount;
+        if (pendingCount > 0) sessionStorage.setItem('mg_env_seen_cnt_v1', String(pendingCount));
+        else sessionStorage.removeItem('mg_env_seen_cnt_v1');
+
+        const cntEl = el.querySelector('.mg-env-cnt');
+        el.style.display = 'flex';
+        if (pendingCount > 0) {
+            if (cntEl) {
+                cntEl.textContent = pendingCount > 99 ? '99+' : String(pendingCount);
+                cntEl.style.display = 'inline-block';
+            }
+            const isFresh = Date.now() < freshGlowUntil;
+            el.classList.toggle('mg-env-fresh-glow', isFresh);
+            el.classList.toggle('mg-env-steady-lit', !isFresh);
+            el.classList.remove('mg-env-idle-off');
+        } else {
+            if (cntEl) cntEl.style.display = 'none';
+            el.classList.remove('mg-env-fresh-glow', 'mg-env-steady-lit');
+            el.classList.add('mg-env-idle-off');
+        }
+    }
+
+    let _inboundBusy = false;
+    async function pollInboundReceiptsLive() {
+        if (_inboundBusy || document.hidden) return;
+        _inboundBusy = true;
+        try {
+            const tId = getActiveTenantId();
+            const url = 'api/inbound_receipts.php?action=list' + (tId ? ('&tenant_id=' + encodeURIComponent(tId)) : '');
+            const res = await fetch(url, { credentials: 'same-origin' });
+            if (res.ok) {
+                const json = await res.json();
+                if (json && json.success && Array.isArray(json.data)) {
+                    const awaiting = json.data.filter(r =>
+                        r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+                    ).length;
+                    liveInboundPending = awaiting;
+                    applyBadges();
+                }
+            }
+        } catch (_) {}
+        finally { _inboundBusy = false; }
+    }
+
+    let _unpostedBusy = false;
+    async function pollUnpostedAccountsLive() {
+        if (_unpostedBusy || document.hidden) return;
+        _unpostedBusy = true;
+        try {
+            const res = await fetch('posting-accounts.php?api=fetch_all_movements', { credentials: 'same-origin' });
+            if (res.ok) {
+                const json = await res.json();
+                if (json && json.success && json.movements) {
+                    liveUnpostedAccounts = countUnpostedFromMovementMap(json.movements);
+                    applyBadges();
+                }
+            }
+        } catch (_) {}
+        finally { _unpostedBusy = false; }
+    }
+
+    function syncInboundCount(cnt) {
+        const n = Math.max(0, parseInt(cnt, 10) || 0);
+        if (window.InboundBankakManager) window.InboundBankakManager._hasFetchedOnce = true;
+        liveInboundPending = n;
+        applyBadges();
     }
 
     let _t = null;
@@ -198,12 +341,23 @@
         _t = setTimeout(() => { _t = null; applyBadges(); }, 180);
     }
 
-    window.MagaiesGlobalBadges = { computeCounts, applyBadges, lastCounts: {} };
+    window.MagaiesGlobalBadges = {
+        computeCounts,
+        applyBadges,
+        syncInboundCount,
+        pollInboundReceiptsLive,
+        pollUnpostedAccountsLive,
+        lastCounts: {}
+    };
 
     function boot() {
         applyBadges();
-        setInterval(applyBadges, 12000);
+        setTimeout(pollInboundReceiptsLive, 350);
+        setTimeout(pollUnpostedAccountsLive, 800);
+        setInterval(pollInboundReceiptsLive, 9000);
+        setInterval(pollUnpostedAccountsLive, 25000);
         window.addEventListener('storage', scheduleApply);
+        window.addEventListener('erpDataSynced', () => { pollUnpostedAccountsLive(); pollInboundReceiptsLive(); });
         const obs = new MutationObserver(scheduleApply);
         if (document.body) obs.observe(document.body, { childList: true, subtree: true });
     }

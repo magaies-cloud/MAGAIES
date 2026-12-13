@@ -8,9 +8,9 @@ html:not(#z1):not(#z2):not(#z3) body #pay-cash-section,
 html:not(#z1):not(#z2):not(#z3) body #transfers-container .transfer-row,
 html:not(#z1):not(#z2):not(#z3) body #cheques-container .cheque-row { height: auto !important; min-height: fit-content !important; overflow: visible !important; }
 
-/* 1. الوضع الطبيعي خارج التركيز: ارتفاع ثابت 50px + تباعد واضح بين العناوين والمدخلات لمنع أي تداخل */
+/* 1. الوضع الطبيعي خارج التركيز: ارتفاع ثابت 50px + صفر إزاحة جانبية لمنع السحب يميناً */
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):not(:focus) {
-  font-size: var(--dyn-fit-fs, 1.50rem) !important; font-weight: 900 !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.15 !important; padding: 0 8px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; text-align: center !important; font-variant-numeric: tabular-nums !important; transform: none !important; transition: font-size .14s ease, box-shadow .14s ease, border-color .14s ease !important;
+  font-size: var(--dyn-fit-fs, 1.54rem) !important; font-weight: 900 !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.15 !important; padding: 0 8px !important; margin: 0 !important; margin-right: 0 !important; margin-left: 0 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; text-align: center !important; font-variant-numeric: tabular-nums !important; transform: none !important; transition: font-size .14s ease, height .14s ease, box-shadow .14s ease, border-color .14s ease !important;
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note) {
   height: 50px !important; min-height: 50px !important; max-height: 50px !important; font-size: 0.84rem !important; font-weight: 800 !important; box-sizing: border-box !important; transform: none !important;
@@ -26,9 +26,9 @@ html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(input.bt-note-input,i
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-credit-section #pay-credit-amount:not(:focus) { width: 180px !important; max-width: 215px !important; flex: 0 1 180px !important; }
 
-/* 2. أثناء الكتابة (التركيز): ارتفاع ثابت 50px بدون قفز للأعلى وبدون transform مع خط واضح (2.05rem) */
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):focus {
-  font-size: var(--dyn-fit-focus-fs, 2.05rem) !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.1 !important; letter-spacing: .2px !important; position: relative !important; z-index: 6 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 10px !important; box-sizing: border-box !important; transform: none !important; box-shadow: 0 0 0 2px rgba(245,158,11,0.55) !important; caret-color: #fde047 !important;
+/* 2. أثناء الكتابة (التركيز): ثبات تام في محله بدون أي سحب يميناً (margin:0) مع تكبير بسيط ومريح يعود للطبيعي عند الخروج */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):focus {
+  font-size: var(--dyn-fit-focus-fs, 2.16rem) !important; height: 54px !important; min-height: 54px !important; max-height: 54px !important; line-height: 1.1 !important; letter-spacing: .2px !important; position: relative !important; z-index: 6 !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin: 0 !important; margin-right: 0 !important; margin-left: 0 !important; padding: 0 8px !important; box-sizing: border-box !important; transform: none !important; box-shadow: 0 0 0 2.5px rgba(245,158,11,0.65) !important; caret-color: #fde047 !important;
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #payment-panel :is(input,select):is(:focus,:hover) { transform: none !important; }
 html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input):focus { caret-color: #1d4ed8 !important; box-shadow: 0 0 0 2px rgba(217,119,6,0.55), 0 0 0 1000px #ffffff inset !important; }
@@ -191,11 +191,11 @@ html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-v
 html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):not(:focus) {
   font-size: var(--dyn-fit-fs, 1.56rem) !important; font-weight: 900 !important; height: 48px !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):not(:focus) {
-  font-size: var(--dyn-fit-fs, 1.38rem) !important; font-weight: 900 !important;
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,#pay-cash-ref,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):not(:focus) {
+  font-size: var(--dyn-fit-fs, 1.50rem) !important; font-weight: 900 !important; margin: 0 !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
-  font-size: var(--dyn-fit-focus-fs, 1.88rem) !important; font-weight: 900 !important;
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,#pay-cash-ref,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
+  font-size: var(--dyn-fit-focus-fs, 2.12rem) !important; font-weight: 900 !important; margin: 0 !important;
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#amount-local,#amount-foreign) {
   font-size: var(--dyn-fit-fs, 1.55rem) !important;

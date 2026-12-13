@@ -248,7 +248,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 </div>
 
 <!-- OCR Review & Confirmation Modal (Edge-to-Edge 100% Full Screen 3-Column Dashboard) -->
-<div id="financial-ocr-review-modal" style="display:none; position:fixed !important; inset:0 !important; top:0 !important; left:0 !important; right:0 !important; bottom:0 !important; width:100vw !important; height:100vh !important; max-width:100vw !important; max-height:100vh !important; background:#020617 !important; z-index:2147483647 !important; padding:6px 8px; margin:0 !important; font-family:'Tajawal',sans-serif; direction:rtl; box-sizing:border-box; overflow:hidden;">
+<div id="financial-ocr-review-modal" style="display:none; position:fixed; top:0; left:0; right:var(--sb-collapsed, 62px); bottom:0; width:calc(100vw - var(--sb-collapsed, 62px)); height:100vh; max-width:calc(100vw - var(--sb-collapsed, 62px)); max-height:100vh; background:#020617; z-index:2147483605; padding:6px 8px; margin:0; font-family:'Tajawal',sans-serif; direction:rtl; box-sizing:border-box; overflow:hidden;">
     
     <!-- Modern Expressive Fraud Disclaimer Modal (نافذة إخلاء مسؤولية كشف التزوير العصرية ذات الطابع البنفسجي الفاخر) -->
     <div id="financial-ocr-fraud-disclaimer-modal" style="display:none; position:fixed !important; inset:0 !important; top:0; left:0; width:100vw; height:100vh; background:rgba(2,6,23,0.85); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); z-index:9999999 !important; align-items:center; justify-content:center; padding:16px; font-family:'Tajawal',sans-serif; direction:rtl; box-sizing:border-box; animation:ocrModalFadeIn 0.25s ease-out;">

@@ -708,7 +708,7 @@
             /* ── Rock-Solid Sidebar & Zero Oscillation (Unified 240px Width) ── */
             :root { --sb-expanded: 240px !important; }
             .global-sidebar {
-                z-index: 1000000 !important;
+                z-index: 2147483630 !important;
                 backdrop-filter: none !important;
                 -webkit-backdrop-filter: none !important;
                 box-shadow: -3px 0 14px rgba(0, 0, 0, 0.35) !important;
@@ -805,7 +805,7 @@
                 width: max-content !important;
                 min-width: 215px !important;
                 max-width: min(310px, calc(100vw - 256px)) !important;
-                z-index: 2147483600 !important;
+                z-index: 2147483635 !important;
                 direction: rtl;
                 font-family: 'Tajawal', 'Cairo', sans-serif;
                 border-radius: 16px;

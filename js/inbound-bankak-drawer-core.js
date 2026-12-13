@@ -24,6 +24,11 @@ window.InboundBankakManager = {
     init: function() {
         this.syncMasterDataFromServer();
         this.refreshReceipts();
+        try {
+            if (new URLSearchParams(window.location.search).get('open_platform') === '1') {
+                setTimeout(() => { if (typeof this.openDrawer === 'function') this.openDrawer(); }, 180);
+            }
+        } catch (_) {}
         
         // Real-Time Ultra-Fast Polling every 2.5 seconds for live detection
         setInterval(() => {
@@ -774,11 +779,11 @@ window.InboundBankakManager = {
         const awaitingSum = sumAmt(awaitingList);
         const verifiedSum = sumAmt(verifiedList);
 
-        // Top bar badge
+        // Top bar badge (إشعارات الانتظار فقط)
         const badge = document.getElementById('inbound-receipts-badge-count');
         if (badge) {
-            badge.textContent = total;
-            badge.style.display = total > 0 ? 'inline-block' : 'none';
+            badge.textContent = awaiting;
+            badge.style.display = awaiting > 0 ? 'inline-block' : 'none';
             if (dup > 0) {
                 badge.style.background = '#ef4444';
             } else if (awaiting > 0) {
@@ -786,6 +791,9 @@ window.InboundBankakManager = {
             } else {
                 badge.style.background = '#10b981';
             }
+        }
+        if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.syncInboundCount === 'function') {
+            window.MagaiesGlobalBadges.syncInboundCount(awaiting);
         }
 
         // Header Drawer stats

@@ -146,12 +146,13 @@ if (!defined('INBOUND_RECEIPTS_LIB_ONLY') && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_
                 $ch = curl_init($cloudUrl);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($ch, CURLOPT_POST, true);
+                $syncSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
                 if (!empty($_POST)) {
                     curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($_POST));
-                    curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Forwarded-From-Local: 1']);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Forwarded-From-Local: 1', 'X-Local-Sync-Secret: ' . $syncSec]);
                 } else {
                     curl_setopt($ch, CURLOPT_POSTFIELDS, $__rawInbBody ?: json_encode($GLOBALS['jsonData'] ?? [], JSON_UNESCAPED_UNICODE));
-                    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'X-Forwarded-From-Local: 1']);
+                    curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'X-Forwarded-From-Local: 1', 'X-Local-Sync-Secret: ' . $syncSec]);
                 }
                 curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
                 curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
@@ -182,8 +183,10 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
 
     try {
         $cloudUrl = 'https://c.elsajana.com/api/inbound_receipts.php?action=list&tenant_id=' . (int)$activeTenantId . '&no_cloud_pull=1';
+        $syncSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
         $ch = curl_init($cloudUrl);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['X-Local-Sync-Secret: ' . $syncSec]);
         curl_setopt($ch, CURLOPT_ENCODING, '');
         curl_setopt($ch, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
@@ -328,10 +331,10 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
                 if ($newLocalId > 0 && $cStatus !== 'duplicate_rejected') {
                     if (((float)($cRow['amount'] ?? 0) <= 0 || strlen($cTransferClean) < 6) && $cImgRel !== '') {
                         $pendingOcrIds[] = $newLocalId;
-                    } elseif ((float)($cRow['amount'] ?? 0) > 0 && strlen($cTransferClean) >= 6) {
+                    } elseif (($cStatus === 'verified' || $cStatus === 'reconciled') && (float)($cRow['amount'] ?? 0) > 0 && strlen($cTransferClean) >= 6) {
                         $pendingPostQueue[] = [
                             'id' => $newLocalId,
-                            'force_post' => ($cStatus === 'verified' || $cStatus === 'reconciled' || $cStatus === 'pending'),
+                            'force_post' => true,
                             'bank_code' => (string)($cRow['bank_code'] ?? ''),
                             'bank_name' => (string)($cRow['bank_name'] ?? '')
                         ];
@@ -428,7 +431,7 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
                     curl_setopt_array($chPush, [
                         CURLOPT_RETURNTRANSFER => true,
                         CURLOPT_POST => true,
-                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Local-Sync-Secret: ' . $syncSec],
                         CURLOPT_POSTFIELDS => json_encode([
                             'action' => 'post_to_accounts',
                             'tenant_id' => (int)$activeTenantId,
@@ -3717,9 +3720,11 @@ function sendInboundWhatsAppNotification($tenantId, $phone, $message) {
                 curl_setopt($chCloud, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($chCloud, CURLOPT_POST, true);
                 curl_setopt($chCloud, CURLOPT_POSTFIELDS, $payload);
+                $syncSecW = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
                 curl_setopt($chCloud, CURLOPT_HTTPHEADER, [
                     'Content-Type: application/json',
-                    'Content-Length: ' . strlen($payload)
+                    'Content-Length: ' . strlen($payload),
+                    'X-Local-Sync-Secret: ' . $syncSecW
                 ]);
                 curl_setopt($chCloud, CURLOPT_CONNECTTIMEOUT, 2);
                 curl_setopt($chCloud, CURLOPT_TIMEOUT, 5);
