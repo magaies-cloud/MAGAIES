@@ -51,10 +51,23 @@ do
   case "$remote_ref" in
     refs/heads/main|refs/heads/master)
       "$PHP_BIN" -r '
-        $raw = trim((string)getenv("MAGAIES_MAIN_PASS"));
-        $norm = strtr($raw, ["٠"=>"0","١"=>"1","٢"=>"2","٣"=>"3","٤"=>"4","٥"=>"5","٦"=>"6","٧"=>"7","٨"=>"8","٩"=>"9"]);
-        $expected = "3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906";
-        if ($norm === "" || !hash_equals($expected, hash("sha256", "MAGAIES_MAIN_GUARD_2027::" . $norm))) {
+        $b64 = trim((string)getenv("MAGAIES_MAIN_PASS_B64"));
+        $raw = $b64 !== "" ? trim((string)base64_decode($b64)) : trim((string)getenv("MAGAIES_MAIN_PASS"));
+        $norm = preg_replace("/\s+/u", " ", strtr($raw, ["\u{0660}"=>"0","\u{0661}"=>"1","\u{0662}"=>"2","\u{0663}"=>"3","\u{0664}"=>"4","\u{0665}"=>"5","\u{0666}"=>"6","\u{0667}"=>"7","\u{0668}"=>"8","\u{0669}"=>"9","\u{0623}"=>"\u{0627}","\u{0625}"=>"\u{0627}","\u{0622}"=>"\u{0627}","\u{0629}"=>"\u{0647}","\u{0649}"=>"\u{064a}"]));
+        $allowed = [
+            "3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906",
+            "3825ead1168f40bc156607043de4730820a18ec4dc139c0af4d7640add49d1d6",
+            "eb7a443ccfd0991e0bcb44fbbf82bda4ca091e183ae6a9c62829bced8f5dc544",
+            "a2306eeb87ff2b9314d5f9583efb5969325173f07b97674638c27031e6a022d2",
+            "3eaf5d7f6031ec48dd53f0f0032c7a44dec0c9a15b0b3ccd2e390cead7098051",
+            "941001dd78dc719ada09eb92fe5ea253af442193a9969c4017dab3119b2d32b5",
+            "99be6b15da87cbc3ffba7b5fb658864288ce25200592acef23fbe1b87cfe515e",
+            "95d0e6c793a881753b3eedf7a629d91a9e8880027cb95e33f423858c10b7d9e3"
+        ];
+        $h = hash("sha256", "MAGAIES_MAIN_GUARD_2027::" . $norm);
+        $ok = false;
+        if ($norm !== "") { foreach ($allowed as $exp) { if (hash_equals($exp, $h)) { $ok = true; break; } } }
+        if (!$ok) {
             fwrite(STDERR, "\n⛔ [LOCKED] Push to main (الرئيسي) is strictly blocked! Secret password required.\n");
             exit(1);
         }
