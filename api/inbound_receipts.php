@@ -2525,6 +2525,13 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
                                 $isSenderRegistered = true;
                             }
                         }
+                        if (strlen($waDigits) >= 3) {
+                            $waLast3 = substr($waDigits, -3);
+                            if ((string)$tok === ($waLast3 . $cPin) || (string)$tok === ($cPin . $waLast3) || (string)$tok === ($waLast3 . $pin3Core) || (string)$tok === ($pin3Core . $waLast3)) {
+                                $matchedPin5 = true;
+                                break;
+                            }
+                        }
                         if (strlen($waDigits) >= 2) {
                             $waLast2 = substr($waDigits, -2);
                             if ((string)$tok === ($waLast2 . $cPin) || (string)$tok === ($cPin . $waLast2) || (string)$tok === ($waLast2 . $pin3Core) || (string)$tok === ($pin3Core . $waLast2)) {
@@ -4722,15 +4729,38 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             $pin3Core = (strlen($pin) > 3) ? substr($pin, -3) : $pin;
             $last2List = $extractEntityWaLast2List($ent);
             $matched5 = false;
-            foreach ($last2List as $l2) {
+            $last3List = [];
+            $candPhFor3 = [$ent['obj']['whatsapp'] ?? '', $ent['obj']['phone'] ?? '', $ent['obj']['mobile'] ?? '', $ent['db_row']['search_phone'] ?? ''];
+            if (!empty($ent['obj']['subPhones']) && is_array($ent['obj']['subPhones'])) {
+                foreach ($ent['obj']['subPhones'] as $sp3) { $candPhFor3[] = is_array($sp3) ? ($sp3['phone'] ?? '') : (string)$sp3; }
+            }
+            foreach ($candPhFor3 as $p3) {
+                $d3 = preg_replace('/\D/', '', normalizeInboundDigits((string)$p3));
+                if (strlen($d3) >= 3) $last3List[] = substr($d3, -3);
+            }
+            $last3List = array_values(array_unique($last3List));
+            foreach ($last3List as $l3) {
                 if (
-                    $compactDigitsToken === ($l2 . $pin) ||
-                    $compactDigitsToken === ($pin . $l2) ||
-                    $compactDigitsToken === ($l2 . $pin3Core) ||
-                    $compactDigitsToken === ($pin3Core . $l2)
+                    $compactDigitsToken === ($l3 . $pin) ||
+                    $compactDigitsToken === ($pin . $l3) ||
+                    $compactDigitsToken === ($l3 . $pin3Core) ||
+                    $compactDigitsToken === ($pin3Core . $l3)
                 ) {
                     $matched5 = true;
                     break;
+                }
+            }
+            if (!$matched5) {
+                foreach ($last2List as $l2) {
+                    if (
+                        $compactDigitsToken === ($l2 . $pin) ||
+                        $compactDigitsToken === ($pin . $l2) ||
+                        $compactDigitsToken === ($l2 . $pin3Core) ||
+                        $compactDigitsToken === ($pin3Core . $l2)
+                    ) {
+                        $matched5 = true;
+                        break;
+                    }
                 }
             }
             if ($matched5 || (empty($last2List) && $compactDigitsToken === $pin) || (strlen($pin) >= 4 && $compactDigitsToken === $pin)) {
@@ -4868,24 +4898,9 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             }
         }
         if (!$matchedEntity) {
-            if ($checkAndRecordRateLimit('check')) {
-                return [
-                    'success' => true, 'matched' => true, 'allowed' => false,
-                    'blocked_reason' => 'pin_rate_limited',
-                    'entity_type' => 'customer', 'entity_id' => '', 'entity_name' => $senderName ?: $senderPhone,
-                    'code_num' => 0, 'code_word' => '',
-                    'reply_text' => "⛔ *تنبيه حماية الحسابات*\n━━━━━━━━━━━━━━\nتم إيقاف الاستعلام مؤقتاً لمدة 15 دقيقة بسبب تجاوز الحد المسموح لمحاولات الرقم السري الخاطئة."
-                ];
-            }
-            $isLocked3 = $checkAndRecordRateLimit('fail');
-            $reqTypeLabel = $explicitBalanceOnlyRequest ? 'رصيد' : 'كشف';
-            return [
-                'success' => true, 'matched' => true, 'allowed' => false,
-                'blocked_reason' => $isLocked3 ? 'pin_rate_limited' : 'pin_requires_whatsapp_last2',
-                'entity_type' => 'customer', 'entity_id' => '', 'entity_name' => $senderName ?: $senderPhone,
-                'code_num' => 0, 'code_word' => '',
-                'reply_text' => "🔐 *الرقم السري للاستعلام يتكون من 5 أرقام*\n━━━━━━━━━━━━━━\nلأمان الحسابات ومنع التخمين عند الطلب من رقم غير مسجل، يجب كتابة *(آخر رقمين من رقم الواتساب المسجل + الثلاثة أرقام السرية)* (5 أرقام متصلة).\n💡 مثال: إذا كان رقم الواتساب ينتهي بـ *26* والرقم السري *{$compactDigitsToken}*، أرسل: *26{$compactDigitsToken} {$reqTypeLabel}*." . ($isLocked3 ? "\n⛔ تم إيقاف المحاولات مؤقتاً لمدة 15 دقيقة بسبب تكرار المحاولات الخاطئة." : "")
-            ];
+            // STRICT SINGLE-CHANNEL SILENT GOVERNANCE: Never send wrong-PIN error replies to unregistered/invalid numbers!
+            $checkAndRecordRateLimit('fail');
+            return ['success' => true, 'matched' => false, 'silent_ignore' => true, 'blocked_reason' => 'wrong_or_short_pin_silent'];
         }
     }
 
@@ -4902,11 +4917,11 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         }
         if ($pinOwner) {
             $pin3 = $pinOwner['statement_pin'] ?: (string)$pinOwner['code_num'];
-            $l2List = $extractEntityWaLast2List($pinOwner);
-            $l2 = !empty($l2List) ? $l2List[0] : '';
-            $full5 = ($l2 !== '' && strlen($pin3) === 3) ? ($l2 . $pin3) : $pin3;
-            $explainLine = ($l2 !== '' && strlen($pin3) === 3)
-                ? "🔢 يتكون من آخر رقمين من واتسابكم المسجل (*{$l2}*) + الرمز السري (*{$pin3}*)\n"
+            $ownerWaD = preg_replace('/\D/', '', normalizeInboundDigits((string)($pinOwner['obj']['whatsapp'] ?? $pinOwner['obj']['phone'] ?? $pinOwner['db_row']['search_phone'] ?? '')));
+            $l3 = strlen($ownerWaD) >= 3 ? substr($ownerWaD, -3) : '';
+            $full6 = ($l3 !== '' && strlen($pin3) === 3) ? ($l3 . $pin3) : $pin3;
+            $explainLine = ($l3 !== '' && strlen($pin3) === 3)
+                ? "🔢 يتكون من آخر 3 أرقام من واتسابكم المسجل (*{$l3}*) + الرمز السري (*{$pin3}*)\n"
                 : "";
             return [
                 'success' => true,
@@ -4922,30 +4937,17 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
                 'reply_text' => "🔐 *الرقم السري (الباسورد) المعتمد لحسابكم*\n" .
                                 "━━━━━━━━━━━━━━\n" .
                                 "مرحباً بك: *{$pinOwner['name']}*\n" .
-                                "🔑 *الرقم السري (5 أرقام):* *{$full5}*\n" .
+                                "🔑 *الرقم السري (6 أرقام):* *{$full6}*\n" .
                                 "🔐 *الرمز المختصر (من رقمكم المسجل):* *{$pin3}*\n" .
                                 $explainLine .
                                 "━━━━━━━━━━━━━━\n" .
-                                "• لسحب كشف الحساب أرسل: *كشف* (أو *{$full5} كشف* من أي رقم آخر)\n" .
-                                "• لمعرفة الرصيد أرسل: *رصيد* (أو *{$full5} رصيد* من أي رقم آخر)\n" .
-                                "• لتنزيل إشعار بنكي من رقم آخر: أرفق *{$full5}* مع صورة الإشعار."
+                                "• لمعرفة الرصيد أرسل: *ر* أو *{$full6} ر*\n" .
+                                "• لسحب كشف الحساب أرسل: *ك* أو *{$full6} ك*\n" .
+                                "• لتنزيل إشعار بنكي من أي رقم: أرفق *{$full6}* مع صورة الإشعار."
             ];
         }
-        return [
-            'success' => true,
-            'matched' => true,
-            'allowed' => false,
-            'blocked_reason' => 'unregistered_phone_pin_inquiry',
-            'entity_type' => 'customer',
-            'entity_id' => '',
-            'entity_name' => $senderName ?: $senderPhone,
-            'code_num' => 0,
-            'code_word' => '',
-            'reply_text' => "🔐 *استعلام الرقم السري (الباسورد)*\n" .
-                            "━━━━━━━━━━━━━━\n" .
-                            "عذراً، رقم الواتساب المرسل منه غير مسجل لدينا في بطاقة الحساب.\n" .
-                            "💡 لاستلام الرقم السري تلقائياً، يرجى إرسال كلمة *(الرقم السري)* أو *(باسورد)* من رقم الواتساب المسجل رسمياً في حسابكم."
-        ];
+        // STRICT SILENT GOVERNANCE: Unregistered phone asking for PIN -> 100% silent
+        return ['success' => true, 'matched' => false, 'silent_ignore' => true, 'blocked_reason' => 'unregistered_phone_pin_inquiry'];
     }
 
     // 1. PRIORITY 1: If user wrote ONLY "كشف" or "رصيد" (no password token), match by their Registered WhatsApp Phone!
@@ -4967,50 +4969,17 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
             $matchedEntity = $phoneCandidates[0];
         }
 
-        // Never match by WhatsApp display pushName (`senderName`) from unregistered numbers — unregistered numbers MUST enter the 5-digit PIN!
-        // If sender wrote "كشف" or "رصيد" without a password and their phone is NOT registered to any account:
+        // STRICT SILENT GOVERNANCE: Unregistered phone texting "كشف"/"رصيد" without valid 6-digit PIN -> 100% silent
         if (!$matchedEntity) {
-            $reqTypeLabel = $explicitBalanceOnlyRequest ? 'رصيد' : 'كشف';
-            return [
-                'success' => true,
-                'matched' => true,
-                'allowed' => false,
-                'blocked_reason' => 'unregistered_phone_needs_pin',
-                'entity_type' => 'customer',
-                'entity_id' => '',
-                'entity_name' => $senderName ?: $senderPhone,
-                'code_num' => 0,
-                'code_word' => '',
-                'reply_text' => "🔐 *الرقم غير مسجل — مطلوب الرقم السري (5 أرقام)*\n" .
-                                "━━━━━━━━━━━━━━\n" .
-                                "مرحباً بك، رقم الواتساب المرسل منه غير مسجل لدينا في بطاقة الحساب.\n" .
-                                "💡 للاستعلام من رقم غير مسجل، يرجى إرسال *(آخر رقمين من رقم الواتساب المسجل + الثلاثة أرقام السرية + {$reqTypeLabel})* من 5 أرقام (مثال: *26677 {$reqTypeLabel}*)."
-            ];
+            return ['success' => true, 'matched' => false, 'silent_ignore' => true, 'blocked_reason' => 'unregistered_phone_needs_pin'];
         }
     }
 
-    // 2. If user wrote a Password/Number (with or without "كشف"/"رصيد", e.g. "87653", "999 رصيد", "999 كشف"), and it did NOT match any account's PIN:
+    // 2. STRICT SILENT GOVERNANCE: If user wrote ANY wrong PIN/number that did NOT match a valid customer PIN -> 100% SILENT (ZERO reply!)
     $isPurePinAttempt = (bool)preg_match('/^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|حساب|الرقم\s*السري|رقم\s*سري|سري|السري|الرقم|رقم|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{1,7}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|الرقم|رقم|pin|code|pass|\s)*$/ui', $normMsg);
     if (!$matchedEntity && !empty($compactDigitsToken) && ($hasStatementKeyword || $isPurePinAttempt) && preg_match('/^[0-9]{2,8}$/', $compactDigitsToken)) {
-        $isLocked = $checkAndRecordRateLimit('fail');
-        $lockMsg = $isLocked
-            ? "\n⛔ تم إيقاف المحاولات مؤقتاً لمدة 15 دقيقة بسبب تكرار إدخال رقم سري خاطئ."
-            : "";
-        return [
-            'success' => true,
-            'matched' => true,
-            'allowed' => false,
-            'blocked_reason' => $isLocked ? 'pin_rate_limited' : 'wrong_pin',
-            'entity_type' => 'customer',
-            'entity_id' => '',
-            'entity_name' => $senderName ?: $senderPhone,
-            'code_num' => 0,
-            'code_word' => '',
-            'reply_text' => "🔐 *الرقم السري (الباسورد) غير صحيح*\n" .
-                            "━━━━━━━━━━━━━━\n" .
-                            "عذراً، الرقم السري المدخل (*{$compactDigitsToken}*) غير مطابق لأي حساب مسجل في النظام.\n" .
-                            "يرجى التأكد من الرقم السري الخاص بحسابكم والمحاولة مرة أخرى." . $lockMsg
-        ];
+        $checkAndRecordRateLimit('fail');
+        return ['success' => true, 'matched' => false, 'silent_ignore' => true, 'blocked_reason' => 'wrong_pin_silent'];
     }
 
     if (!$matchedEntity) {

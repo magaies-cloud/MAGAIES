@@ -2992,43 +2992,57 @@
 
     window.speakMdExplanationPanelText = async function (text, onEnd) {
         window.stopMdExplanationPanelAudio();
-        let clean = stripAllSalawatPrefixes(String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+        let clean = stripAllSalawatPrefixes(String(text || '').replace(/<[^>]*>/g, ' ').replace(/[*#`_~]+/g, ' ').replace(/\s+/g, ' ').trim());
         if (!clean) return;
-        if (clean.length > 520) clean = clean.slice(0, 520);
+        if (clean.length > 1650) clean = clean.slice(0, 1650);
 
-        const { firstBurst, restBurst } = splitInstantFirstBurst(clean);
+        // Split into smooth sentence chunks (<= 195 chars) so neural TTS never fails or cuts off after the title!
+        const rawSents = clean.split(/(?<=[\.\!\؟\?\n])\s+/).filter(Boolean);
+        const chunks = [];
+        let cur = '';
+        for (const s of rawSents) {
+            if (cur && (cur.length + s.length + 1) > 195) { chunks.push(cur.trim()); cur = s; }
+            else { cur = cur ? (cur + ' ' + s) : s; }
+            while (cur.length > 210) {
+                let cut = cur.lastIndexOf('،', 195);
+                if (cut < 70) cut = cur.lastIndexOf(' ', 195);
+                if (cut < 50) cut = 195;
+                chunks.push(cur.slice(0, cut).trim());
+                cur = cur.slice(cut).trim();
+            }
+        }
+        if (cur.trim()) chunks.push(cur.trim());
+        if (!chunks.length) return;
+
         const reqId = currentSpeechRequestId;
         try {
             const ctx = getAudioCtx();
             if (ctx.state === 'suspended') await ctx.resume();
-            const { buffer: audioBuffer, blobUrl, isGenuineNeural } = await fetchAndDecodeMaleBuffer(firstBurst, selectedMaleProfile);
+        } catch (_) {}
+
+        let prefetched = fetchAndDecodeMaleBuffer(chunks[0], selectedMaleProfile).catch(() => null);
+        const playIdx = async (idx) => {
             if (reqId !== currentSpeechRequestId) return;
-            const restPromise = restBurst ? fetchAndDecodeMaleBuffer(restBurst, selectedMaleProfile).catch(() => null) : null;
-            activeSpokenClean = cleanTextForMaleTts(firstBurst);
-            activeAudioBuffer = audioBuffer;
-            activeAudioBlobUrl = blobUrl || null;
-            activeAudioIsGenuine = isGenuineNeural;
-            activeAudioOnEnd = async () => {
-                if (reqId !== currentSpeechRequestId) return;
-                if (restPromise) {
-                    const nextData = await restPromise;
-                    if (nextData && nextData.buffer && reqId === currentSpeechRequestId) {
-                        activeSpokenClean = cleanTextForMaleTts(restBurst);
-                        activeAudioBuffer = nextData.buffer;
-                        activeAudioBlobUrl = nextData.blobUrl || null;
-                        activeAudioIsGenuine = nextData.isGenuineNeural;
-                        activeAudioOnEnd = onEnd || null;
-                        startBufferAtOffset(0);
-                        return;
-                    }
-                }
-                if (onEnd) onEnd();
-            };
-            startBufferAtOffset(0);
-        } catch (_err) {
+            if (idx >= chunks.length) { if (onEnd) onEnd(); return; }
+            const chunkTxt = chunks[idx];
+            const data = await prefetched;
             if (reqId !== currentSpeechRequestId) return;
-            speakWithBrowserMaleFallback(clean, onEnd, selectedMaleProfile, false, true);
-        }
+            prefetched = (idx + 1 < chunks.length)
+                ? fetchAndDecodeMaleBuffer(chunks[idx + 1], selectedMaleProfile).catch(() => null)
+                : null;
+            if (data && data.buffer) {
+                activeSpokenClean = cleanTextForMaleTts(chunkTxt);
+                activeAudioBuffer = data.buffer;
+                activeAudioBlobUrl = data.blobUrl || null;
+                activeAudioIsGenuine = data.isGenuineNeural;
+                activeAudioOnEnd = () => playIdx(idx + 1);
+                startBufferAtOffset(0);
+            } else {
+                // Guaranteed browser fallback for this chunk so narration NEVER stops mid-explanation!
+                speakWithBrowserMaleFallback(chunkTxt, () => playIdx(idx + 1), selectedMaleProfile, false, true);
+            }
+        };
+        playIdx(0);
     };
 
     window.explainMasterDataDomElement = function (el) {
@@ -6831,7 +6845,24 @@
         const q = (inp && inp.value || '').trim();
         if (!q) return;
         inp.value = '';
-        window.__askAiAboutExplainedField(null, q, { speak: true, forceRefresh: true });
+        const btn = document.getElementById('msg-tip-followup-btn');
+        window.__askAiAboutExplainedField(btn, q, { speak: true, forceRefresh: true });
+    };
+    window.__startProfessorVoiceQ = function (micBtn) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { alert('⚠️ المتصفح لا يدعم الإدخال الصوتي المباشر؛ يمكنك كتابة سؤالك في الخانة.'); return; }
+        if (window.stopMdExplanationPanelAudio) window.stopMdExplanationPanelAudio();
+        const rec = new SR();
+        rec.lang = 'ar-SA'; rec.interimResults = false; rec.maxAlternatives = 1;
+        if (micBtn) { micBtn.textContent = '🔴 استمع...'; micBtn.disabled = true; }
+        rec.onresult = (ev) => {
+            const spoken = String(ev.results?.[0]?.[0]?.transcript || '').trim();
+            const inp = document.getElementById('msg-tip-followup-input');
+            if (inp && spoken) { inp.value = spoken; window.__submitProfessorFollowUpQ(); }
+        };
+        rec.onerror = () => {};
+        rec.onend = () => { if (micBtn) { micBtn.textContent = '🎤'; micBtn.disabled = false; } };
+        try { rec.start(); } catch (_) { if (micBtn) { micBtn.textContent = '🎤'; micBtn.disabled = false; } }
     };
     function showGlobalSmartExplanationAt(e, forcedTarget, speakMode) {
         if (e && e.type === "contextmenu" && !speakMode) { if (typeof window.__openErpRightClickChoiceMenu === "function") return window.__openErpRightClickChoiceMenu(e); return; }
@@ -6950,9 +6981,10 @@
                     `</div>` +
                 `</div>` +
                 `<div id="msg-tip-desc-box" style="${descBoxCss}">${formattedHtml}</div>` +
-                `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;">` +
-                    `<input id="msg-tip-followup-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();window.__submitProfessorFollowUpQ();}" placeholder="💬 اسأل البروفيسور أي سؤال مباشر عن هذا العنصر (مثال: لو ضغطت هنا ماذا يحدث؟)..." style="flex:1;height:32px;padding:0 10px;border-radius:9px;background:${isLight ? '#fff' : '#020617'};color:${isLight ? '#140600' : '#f8fafc'};border:1.5px solid #a855f7;font-family:inherit;font-size:0.80rem;font-weight:800;outline:none;">` +
-                    `<button type="button" onclick="window.__submitProfessorFollowUpQ()" style="height:32px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:1.4px solid #c4b5fd;color:#fff;font-family:inherit;font-size:0.78rem;font-weight:900;cursor:pointer;white-space:nowrap;">🧠 اسأل البروفيسور</button>` +
+                `<div onclick="event.stopPropagation()" onmousedown="event.stopPropagation()" style="display:flex;align-items:center;gap:6px;margin-top:4px;">` +
+                    `<input id="msg-tip-followup-input" type="text" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()" onkeydown="event.stopPropagation();if(event.key==='Enter'){event.preventDefault();window.__submitProfessorFollowUpQ();}" placeholder="💬 اسأل البروفيسور بالكتابة أو بالمايك عن هذا العنصر..." style="flex:1;height:34px;padding:0 10px;border-radius:9px;background:${isLight ? '#fff' : '#020617'};color:${isLight ? '#140600' : '#f8fafc'};border:1.6px solid #a855f7;font-family:inherit;font-size:0.82rem;font-weight:800;outline:none;">` +
+                    `<button type="button" onclick="event.stopPropagation();window.__startProfessorVoiceQ(this)" title="اسأل البروفيسور بصوتك مباشرة" style="height:34px;min-width:36px;padding:0 8px;border-radius:9px;background:rgba(239,68,68,0.22);border:1.4px solid #f87171;color:#fecaca;font-size:0.9rem;cursor:pointer;">🎤</button>` +
+                    `<button type="button" id="msg-tip-followup-btn" onclick="event.stopPropagation();window.__submitProfessorFollowUpQ()" style="height:34px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:1.4px solid #c4b5fd;color:#fff;font-family:inherit;font-size:0.78rem;font-weight:900;cursor:pointer;white-space:nowrap;">🧠 اسأل البروفيسور</button>` +
                 `</div>` +
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding-top:4px;">` +
                     `<div style="display:inline-flex;align-items:center;gap:4px;">` +

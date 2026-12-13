@@ -1515,9 +1515,9 @@
         function getEntityFull5DigitPin(waOrPhone, rawPin) {
             const pin3 = normalizeDigitsToAscii(rawPin || '').replace(/[^0-9]/g, '');
             const waDigits = normalizeDigitsToAscii(waOrPhone || '').replace(/[^0-9]/g, '');
-            const last2 = waDigits.length >= 2 ? waDigits.slice(-2) : '';
-            const full5 = (pin3 && last2 && pin3.length === 3) ? (last2 + pin3) : pin3;
-            return { pin3, last2, full5 };
+            const last3 = waDigits.length >= 3 ? waDigits.slice(-3) : (waDigits.length >= 2 ? waDigits.slice(-2) : '');
+            const full6 = (pin3 && last3 && pin3.length === 3) ? (last3 + pin3) : pin3;
+            return { pin3, last2: last3, last3, full5: full6, full6 };
         }
         window.getEntityFull5DigitPin = getEntityFull5DigitPin;
 
@@ -1526,7 +1526,7 @@
             const rawPin = normalizeDigitsToAscii(pinEl ? pinEl.value : '').replace(/[^0-9]/g, '');
             if (pinEl && pinEl.value !== rawPin) pinEl.value = rawPin;
             if (!pinEl) return;
-            // Show the full 5-digit password in its natural place: [last 2 WhatsApp digits][3-digit secret] inside the same field
+            // Show the full 6-digit password in its natural place: [last 3 WhatsApp digits][3-digit secret] inside the same field
             let badge = document.getElementById(`${prefix}-pin-combined-preview`);
             if (!badge) {
                 const wrap = document.createElement('div');
@@ -1534,8 +1534,8 @@
                 pinEl.parentNode.insertBefore(wrap, pinEl);
                 badge = document.createElement('span');
                 badge.id = `${prefix}-pin-combined-preview`;
-                badge.title = 'آخر رقمين من رقم الواتساب (يُضافان تلقائياً قبل الرقم السري)';
-                badge.style.cssText = 'display:none;align-items:center;justify-content:center;padding:0 10px;border-radius:8px;background:linear-gradient(135deg,#4c1d95,#6d28d9);border:1.5px solid #fde047;color:#fde047;font-weight:900;font-size:1.2rem;letter-spacing:2px;flex-shrink:0;user-select:none;';
+                badge.title = 'آخر 3 أرقام من رقم الواتساب (تُضاف تلقائياً قبل الثلاثة أرقام السرية = 6 أرقام)';
+                badge.style.cssText = 'display:none;align-items:center;justify-content:center;padding:0 10px;border-radius:8px;background:linear-gradient(135deg,#4c1d95,#6d28d9);border:1.5px solid #fde047;color:#fde047;font-weight:900;font-size:1.15rem;letter-spacing:2px;flex-shrink:0;user-select:none;';
                 wrap.appendChild(badge);
                 pinEl.style.flex = '1';
                 pinEl.style.minWidth = '0';
@@ -1546,7 +1546,10 @@
             }
             const wa = document.getElementById(`${prefix}-whatsapp`)?.value || document.getElementById(`${prefix}-phone`)?.value || '';
             const waDigits = normalizeDigitsToAscii(String(wa)).replace(/[^0-9]/g, '');
-            if (waDigits.length >= 2) {
+            if (waDigits.length >= 3) {
+                badge.textContent = waDigits.slice(-3);
+                badge.style.display = 'inline-flex';
+            } else if (waDigits.length >= 2) {
                 badge.textContent = waDigits.slice(-2);
                 badge.style.display = 'inline-flex';
             } else {
@@ -1652,7 +1655,7 @@
             const fullPin = info.full5 || cleanPin;
             const roleTitle = isCust ? 'عميلنا العزيز' : 'موردنا العزيز';
             const pinExplain = (info.last2 && cleanPin.length === 3)
-                ? `🔐 الرقم السري للاستعلام (5 أرقام): *${fullPin}* (يتكون من آخر رقمين من واتسابكم *${info.last2}* + الرمز السري *${cleanPin}*)\n`
+                ? `🔐 الرقم السري للاستعلام (6 أرقام): *${fullPin}* (يتكون من آخر 3 أرقام من واتسابكم *${info.last3 || info.last2}* + الرمز السري *${cleanPin}*)\n• للرصيد أرسل: *${fullPin} ر* | لكشف الحساب أرسل: *${fullPin} ك*\n`
                 : (cleanPin ? `🔐 الباسورد السري الخاص بحسابكم: *${cleanPin}*\n` : '');
             return (
                 `📋 *بطاقة الخدمة الذاتية عبر الواتساب*\n` +
@@ -2952,7 +2955,7 @@
                     ? `<span style="color:#4ade80;">${pInfo.last2}</span><span>${cleanPin}</span>`
                     : (cleanPin || '-');
                 const pinTip = (pInfo.last2 && cleanPin.length === 3)
-                    ? `الرقم السري (5 أرقام): ${pInfo.full5} = آخر رقمين من الواتساب (${pInfo.last2}) + الثلاثة أرقام السرية (${cleanPin}) — اضغط للنسخ`
+                    ? `الرقم السري (6 أرقام): ${pInfo.full5} = آخر 3 أرقام من الواتساب (${pInfo.last2}) + الثلاثة أرقام السرية (${cleanPin}) — اضغط للنسخ`
                     : `الرقم السري: ${cleanPin || '-'} (أضف رقم الواتساب ليصبح 5 أرقام)`;
                 const pinBadge = `<span class="md-pin-badge" onclick="copyEntityWhatsAppCard('customer', '${c.id}')" title="${pinTip}">${pinLabelHtml}</span>`;
                 
@@ -3412,7 +3415,7 @@
                     ? `<span style="color:#4ade80;">${pInfo.last2}</span><span>${cleanPin}</span>`
                     : (cleanPin || '-');
                 const pinTip = (pInfo.last2 && cleanPin.length === 3)
-                    ? `الرقم السري (5 أرقام): ${pInfo.full5} = آخر رقمين من الواتساب (${pInfo.last2}) + الثلاثة أرقام السرية (${cleanPin}) — اضغط للنسخ`
+                    ? `الرقم السري (6 أرقام): ${pInfo.full5} = آخر 3 أرقام من الواتساب (${pInfo.last2}) + الثلاثة أرقام السرية (${cleanPin}) — اضغط للنسخ`
                     : `الرقم السري: ${cleanPin || '-'} (أضف رقم الواتساب ليصبح 5 أرقام)`;
                 const pinBadge = `<span class="md-pin-badge" onclick="copyEntityWhatsAppCard('supplier', '${s.id}')" title="${pinTip}">${pinLabelHtml}</span>`;
 

@@ -226,10 +226,25 @@ window.InboundBankakManager = {
         }
     },
 
+    _ensureSidebarAboveDrawer: function(overlay) {
+        if (overlay) {
+            overlay.style.setProperty('z-index', '9900', 'important');
+            overlay.style.setProperty('right', 'var(--sb-collapsed, 62px)', 'important');
+            overlay.style.setProperty('width', 'calc(100% - var(--sb-collapsed, 62px))', 'important');
+        }
+        document.querySelectorAll('.global-sidebar, #global-sidebar, aside.sidebar').forEach(sb => {
+            if (sb.parentElement !== document.body) document.body.appendChild(sb);
+            sb.style.setProperty('z-index', '2147483630', 'important');
+            sb.style.setProperty('visibility', 'visible', 'important');
+            sb.style.setProperty('opacity', '1', 'important');
+        });
+    },
+
     openDrawer: function() {
         const overlay = document.getElementById('inbound-bankak-drawer-overlay');
         if (!overlay) return;
         if (overlay.parentElement !== document.body) document.body.appendChild(overlay);
+        this._ensureSidebarAboveDrawer(overlay);
         overlay.style.display = 'flex';
         this._lastRenderedSig = '';
         this.refreshReceipts();
@@ -243,6 +258,7 @@ window.InboundBankakManager = {
             this.closeDrawer();
         } else {
             if (overlay.parentElement !== document.body) document.body.appendChild(overlay);
+            this._ensureSidebarAboveDrawer(overlay);
             overlay.style.display = 'flex';
             this._lastRenderedSig = '';
             this.refreshReceipts();

@@ -972,12 +972,13 @@ body.has-sidebar > *:not(.global-sidebar) {
 }
 /* تعميم ظهور الشريط الجانبي فوق كل الشاشات المنبثقة (ترحيل الإشعارات، الشاشة الثلاثية، وغيرها) بدون الحاجة للخروج */
 html.has-sidebar body :is(#inbound-bankak-drawer-overlay,#inbound-manual-upload-modal,#inbound-customer-alert-modal,#inbound-assign-customer-modal,#financial-ocr-loading,#financial-ocr-trainer-modal,#financial-ocr-zoom-modal,#financial-ocr-whatsapp-modal,#financial-ocr-key-modal,#financial-ocr-fraud-disclaimer-modal),
-body.has-sidebar :is(#inbound-bankak-drawer-overlay,#inbound-manual-upload-modal,#inbound-customer-alert-modal,#inbound-assign-customer-modal,#financial-ocr-loading,#financial-ocr-trainer-modal,#financial-ocr-zoom-modal,#financial-ocr-whatsapp-modal,#financial-ocr-key-modal,#financial-ocr-fraud-disclaimer-modal) {
+body.has-sidebar :is(#inbound-bankak-drawer-overlay,#inbound-manual-upload-modal,#inbound-customer-alert-modal,#inbound-assign-customer-modal,#financial-ocr-loading,#financial-ocr-trainer-modal,#financial-ocr-zoom-modal,#financial-ocr-whatsapp-modal,#financial-ocr-key-modal,#financial-ocr-fraud-disclaimer-modal),
+#inbound-bankak-drawer-overlay {
     right: var(--sb-collapsed, 62px) !important;
     left: 0 !important;
     width: calc(100% - var(--sb-collapsed, 62px)) !important;
     max-width: calc(100vw - var(--sb-collapsed, 62px)) !important;
-    z-index: 2147483600 !important;
+    z-index: 9900 !important;
 }
 html.has-sidebar body #financial-ocr-review-modal,
 body.has-sidebar #financial-ocr-review-modal {
@@ -985,7 +986,7 @@ body.has-sidebar #financial-ocr-review-modal {
     left: 0 !important;
     width: calc(100% - var(--sb-collapsed, 62px)) !important;
     max-width: calc(100vw - var(--sb-collapsed, 62px)) !important;
-    z-index: 2147483608 !important;
+    z-index: 9920 !important;
 }
 
 body.sidebar-open .global-sidebar,

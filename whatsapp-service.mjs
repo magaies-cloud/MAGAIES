@@ -1867,11 +1867,9 @@ class WhatsAppClient {
                 replyParts.push(`${hdrTxt}\n${fmtValidRows(validAll)}\n💰 *إجمالي الإشعارات الصحيحة:* ${fmtTotValid}${lastBalLine}`);
             }
 
+            // STRICT SILENT GOVERNANCE: Never reply "wrong password" or "send password" on wrong/unregistered PIN!
             if (invalidPinReceipts.length > 0) {
-                replyParts.push(`⚠️ الرقم السري (الباسورد) المدخل غير صحيح — يرجى إرسال *الباسورد الصحيح* لتوجيه الإشعارات إلى حسابكم فوراً.`);
-            } else if (pinRequiredReceipts.length > 0) {
-                const cntTxt = pinRequiredReceipts.length > 1 ? `عدد (*${pinRequiredReceipts.length}*) إشعارات بنكية` : 'الإشعار البنكي';
-                replyParts.push(`🔐 تم استلام ${cntTxt}، ويرجى إرسال *الباسورد السري* الخاص بحسابكم لتوجيهها واعتمادها فوراً.`);
+                log(this.userId, `🛡️ Silent Ignore: ${invalidPinReceipts.length} receipt(s) with invalid PIN — zero error reply sent.`);
             }
 
             if (invalidReceipts.length > 0) {

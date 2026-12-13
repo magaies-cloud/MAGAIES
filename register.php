@@ -998,18 +998,55 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                             تم إنشاء حساب شركتك بنجاح على الرابط المخصص الاحترافي:<br>
                             <span style="color: #38bdf8; font-weight: bold; word-break: break-all;">${targetSubdomainUrl}</span>
                         </div>
-                        <div id="reg-prov-card" style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 11px 15px; border-radius: 14px; font-weight: 800; font-size: 0.86rem; line-height: 1.55; margin-top: 6px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
-                            <div id="reg-prov-title" style="color:#fb923c;font-size:0.93rem;font-weight:900;margin-bottom:4px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
-                            <div style="color:#e2e8f0;font-weight:600;font-size:0.82rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية بمعيار (AES-256 &amp; TLS 1.3) لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
+                        <div id="reg-prov-card" style="color: #fbbf24; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(251, 191, 36, 0.45); padding: 12px 15px; border-radius: 14px; font-weight: 800; font-size: 0.86rem; line-height: 1.55; margin-top: 6px; box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16); text-align:center;">
+                            <style>.reg-sov-btn{padding:6px 13px;border-radius:999px;font-size:0.86rem;font-weight:900;font-family:inherit;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease;display:inline-flex;align-items:center;gap:5px}.reg-sov-btn:hover{transform:scale(1.16) translateY(-2px);filter:brightness(1.18)}</style>
+                            <div id="reg-prov-title" style="color:#fb923c;font-size:0.96rem;font-weight:900;margin-bottom:7px;">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</div>
+                            <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                                <button type="button" class="reg-sov-btn" style="background:rgba(16,185,129,0.2);border:1.8px solid #34d399;color:#6ee7b7;" onclick="window.toggleRegSovInfo('aes256')">🔒 AES-256</button>
+                                <button type="button" class="reg-sov-btn" style="background:rgba(56,189,248,0.2);border:1.8px solid #38bdf8;color:#7dd3fc;" onclick="window.toggleRegSovInfo('tls13')">🛡️ TLS 1.3</button>
+                                <button type="button" class="reg-sov-btn" style="background:rgba(245,158,11,0.2);border:1.8px solid #fbbf24;color:#fcd34d;" onclick="window.toggleRegSovInfo('zk')">🔐 Zero-Knowledge</button>
+                            </div>
+                            <div id="reg-sov-brief" style="display:none;margin:0 0 8px 0;padding:9px 12px;border-radius:11px;background:rgba(2,6,23,0.92);border:1.5px solid #38bdf8;color:#e2e8f0;text-align:right;font-size:0.81rem;line-height:1.6;"></div>
+                            <div style="color:#e2e8f0;font-weight:600;font-size:0.82rem;margin-bottom:6px;">يتم الآن عزل قاعدة بياناتك المالية وتوليد مفاتيح التشفير الفردية لمرة واحدة فقط لضمان تحصين حسابك بنسبة 100%.</div>
                             <div id="reg-prov-timer" style="display:block;width:100%;padding:6px 10px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(251,191,36,0.4);color:#fbbf24;font-weight:900;box-sizing:border-box;direction:rtl;">⏳ المتبقي لاكتمال التشفير وجهوزية الدخول: <span id="reg-prov-clock" style="font-family:monospace;font-size:1.02rem;letter-spacing:0.5px;">15:00</span> دقيقة</div>
                             <div style="width:100%;height:5px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden;margin-top:7px;">
                                 <div id="reg-prov-bar" style="width:8%;height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#10b981,#38bdf8);transition:width 0.8s ease;"></div>
                             </div>
                         </div>
                     `;
+                    window.toggleRegSovInfo = function(key) {
+                        const box = document.getElementById('reg-sov-brief');
+                        if (!box) return;
+                        if (box.dataset.k === key && box.style.display === 'block') { box.style.display = 'none'; box.dataset.k = ''; return; }
+                        const m = {
+                            aes256: { t: '🔒 تشفير AES-256 العسكري والمصرفي', c: '#34d399', b: 'معيار التشفير العالمي المعتمد لدى البنوك المركزية؛ يُشفّر فواتيرك وأرصدتك وكشوفاتك بمفتاح 256-بت مستحيل الكسر.' },
+                            tls13: { t: '🛡️ بروتوكول النقل الآمن TLS 1.3', c: '#38bdf8', b: 'أحدث طبقة حماية سحابية تمنع التنصّت أو تعديل البيانات أثناء انتقالها بين جهازك والخادم مع استجابة لحظية.' },
+                            zk: { t: '🔐 معمارية Zero-Knowledge والعزل 100%', c: '#fbbf24', b: 'خزينة رقمية ومفاتيح مستقلة لكل منشأة تمنع أي جهة أو شركة أخرى من الوصول لبياناتك أو الاطلاع عليها نهائياً.' }
+                        };
+                        const d = m[key] || m.aes256;
+                        box.style.borderColor = d.c;
+                        box.innerHTML = `<strong style="color:${d.c};">${d.t}:</strong> ${d.b}`;
+                        box.dataset.k = key;
+                        box.style.display = 'block';
+                    };
                     if (window._regProvInterval) clearInterval(window._regProvInterval);
                     showModal('success', 'تهانينا! 🎉', successMsg, true, () => {
-                        if (window._regProvInterval) clearInterval(window._regProvInterval);
+                        window.toggleRegSovInfo = function(key) {
+                        const box = document.getElementById('reg-sov-brief');
+                        if (!box) return;
+                        if (box.dataset.k === key && box.style.display === 'block') { box.style.display = 'none'; box.dataset.k = ''; return; }
+                        const m = {
+                            aes256: { t: '🔒 تشفير AES-256 العسكري والمصرفي', c: '#34d399', b: 'معيار التشفير العالمي المعتمد لدى البنوك المركزية؛ يُشفّر فواتيرك وأرصدتك وكشوفاتك بمفتاح 256-بت مستحيل الكسر.' },
+                            tls13: { t: '🛡️ بروتوكول النقل الآمن TLS 1.3', c: '#38bdf8', b: 'أحدث طبقة حماية سحابية تمنع التنصّت أو تعديل البيانات أثناء انتقالها بين جهازك والخادم مع استجابة لحظية.' },
+                            zk: { t: '🔐 معمارية Zero-Knowledge والعزل 100%', c: '#fbbf24', b: 'خزينة رقمية ومفاتيح مستقلة لكل منشأة تمنع أي جهة أو شركة أخرى من الوصول لبياناتك أو الاطلاع عليها نهائياً.' }
+                        };
+                        const d = m[key] || m.aes256;
+                        box.style.borderColor = d.c;
+                        box.innerHTML = `<strong style="color:${d.c};">${d.t}:</strong> ${d.b}`;
+                        box.dataset.k = key;
+                        box.style.display = 'block';
+                    };
+                    if (window._regProvInterval) clearInterval(window._regProvInterval);
                         const waitQ = regRemSecs > 0 ? ('&wait=' + regRemSecs) : '';
                         window.location.href = 'login.php?tenant=' + encodeURIComponent(subdomain) + waitQ;
                     });

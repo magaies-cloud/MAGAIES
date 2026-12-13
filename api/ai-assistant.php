@@ -193,7 +193,12 @@ if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($a
         }
         $payload = [
             "contents" => [["parts" => $parts]],
-            "generationConfig" => ["responseMimeType" => "application/json", "temperature" => 0.35, "maxOutputTokens" => 1024]
+            "generationConfig" => [
+                "responseMimeType" => "application/json",
+                "temperature" => 0.35,
+                "maxOutputTokens" => 1500,
+                "thinkingConfig" => ["thinkingBudget" => 0]
+            ]
         ];
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -202,8 +207,8 @@ if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($a
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
             CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_TIMEOUT => 9
+            CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 14
         ]);
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

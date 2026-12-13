@@ -734,12 +734,13 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 <!-- Sovereign Security Title (Amber-Orange -> Emerald at 00:00) -->
                 <h3 id="activation-title" style="color: #fb923c; margin: 0 0 8px 0; font-size: 1.04rem; font-weight: 900; line-height: 1.38; text-shadow: 0 0 16px rgba(251,146,60,0.25);">🛡️ جاري تفعيل بروتوكولات التشفير السيادي وشهادة الأمان</h3>
 
-                <!-- Sovereign Trust Badges -->
-                <div id="activation-badges" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 10px 0;">
-                    <span style="padding:2px 9px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.42);color:#34d399;font-size:0.72rem;font-weight:800;">🔒 AES-256</span>
-                    <span style="padding:2px 9px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.42);color:#38bdf8;font-size:0.72rem;font-weight:800;">🛡️ TLS 1.3</span>
-                    <span style="padding:2px 9px;border-radius:999px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.42);color:#fbbf24;font-size:0.72rem;font-weight:800;">🔐 Zero-Knowledge</span>
+                <!-- Sovereign Trust Badges (Interactive Hover-Zoom & Clickable Protocol Brief) -->
+                <div id="activation-badges" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px 0;">
+                    <button type="button" class="sov-proto-badge sov-b-aes" onclick="window.openSovProtoInfo('aes256')" title="اضغط لمعرفة تفاصيل تشفير AES-256">🔒 AES-256</button>
+                    <button type="button" class="sov-proto-badge sov-b-tls" onclick="window.openSovProtoInfo('tls13')" title="اضغط لمعرفة تفاصيل بروتوكول TLS 1.3">🛡️ TLS 1.3</button>
+                    <button type="button" class="sov-proto-badge sov-b-zk" onclick="window.openSovProtoInfo('zk')" title="اضغط لمعرفة تفاصيل العزل السيادي Zero-Knowledge">🔐 Zero-Knowledge</button>
                 </div>
+                <div id="sov-proto-brief-box" style="display:none;margin:0 0 10px 0;padding:11px 14px;border-radius:13px;background:rgba(2,6,23,0.92);border:1.5px solid #38bdf8;color:#f8fafc;text-align:right;font-size:0.83rem;line-height:1.65;box-shadow:0 10px 30px rgba(0,0,0,0.55);animation:sovFadeIn 0.2s ease;"></div>
 
                 <!-- Sovereign Description -->
                 <p id="activation-desc" style="color: rgba(241,245,249,0.92); font-size: 0.84rem; margin: 0 0 10px 0; line-height: 1.6; background: rgba(15,23,42,0.55); border: 1px solid rgba(56,189,248,0.22); border-radius: 12px; padding: 9px 13px; text-align: center;">
@@ -810,6 +811,18 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     0%, 100% { transform: scale(1); box-shadow: 0 0 22px rgba(245, 158, 11, 0.18), inset 0 0 12px rgba(251, 191, 36, 0.06); }
                     50% { transform: scale(1.02); box-shadow: 0 0 32px rgba(16, 185, 129, 0.25), inset 0 0 16px rgba(251, 191, 36, 0.12); }
                 }
+                @keyframes sovFadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+                .sov-proto-badge { padding:7px 15px; border-radius:999px; font-size:0.9rem; font-weight:900; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:transform 0.22s cubic-bezier(.22,1,.36,1), box-shadow 0.22s ease, filter 0.22s ease; letter-spacing:0.2px; }
+                .sov-proto-badge:hover { transform:scale(1.18) translateY(-2px); filter:brightness(1.18); z-index:4; }
+                .sov-proto-badge:active { transform:scale(1.06); }
+                .sov-b-aes { background:rgba(16,185,129,0.18); border:1.8px solid rgba(52,211,153,0.72); color:#6ee7b7; box-shadow:0 4px 14px rgba(16,185,129,0.22); }
+                .sov-b-aes:hover { box-shadow:0 8px 24px rgba(16,185,129,0.55); }
+                .sov-b-tls { background:rgba(56,189,248,0.18); border:1.8px solid rgba(56,189,248,0.72); color:#7dd3fc; box-shadow:0 4px 14px rgba(56,189,248,0.22); }
+                .sov-b-tls:hover { box-shadow:0 8px 24px rgba(56,189,248,0.55); }
+                .sov-b-zk { background:rgba(245,158,11,0.18); border:1.8px solid rgba(251,191,36,0.72); color:#fcd34d; box-shadow:0 4px 14px rgba(245,158,11,0.22); }
+                .sov-b-zk:hover { box-shadow:0 8px 24px rgba(245,158,11,0.55); }
+                .sov-b-done { background:#065f46; border:1.8px solid #34d399; color:#ffffff; box-shadow:0 4px 16px rgba(16,185,129,0.35); }
+                .sov-b-done:hover { box-shadow:0 8px 26px rgba(52,211,153,0.65); }
             </style>
         </div>
 
@@ -826,6 +839,22 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         let currentResetTarget = '';
         let resetTimerInterval = null;
         let activationTimerInterval = null;
+
+        window.openSovProtoInfo = function(key) {
+            const box = document.getElementById('sov-proto-brief-box');
+            if (!box) return;
+            if (box.dataset.activeKey === key && box.style.display === 'block') { box.style.display = 'none'; box.dataset.activeKey = ''; return; }
+            const map = {
+                aes256: { t: '🔒 بروتوكول التشفير العسكري والمصرفي AES-256', c: '#34d399', b: 'يُعد AES-256 أقوى معيار تشفير عالمي معتمد لدى البنوك المركزية والمؤسسات السيادية؛ يقوم بتحويل كافة فواتيرك وأرصدتك وكشوفات حساباتك وإشعارات الواتساب إلى شيفرة رياضية بمفتاح طوله 256-بت مستحيل الكسر حتى بأقوى الحواسيب الفائقة.' },
+                tls13: { t: '🛡️ بروتوكول النقل السحابي الآمن TLS 1.3', c: '#38bdf8', b: 'أحدث جيل عالمي لتأمين الاتصال اللحظي بين جهازك وخادم منظومة السيطرة؛ يغلق تماماً أي محاولة تنصّت أو اعتراض أو تعديل للبيانات أثناء إرسالها واستقبالها مع سرعة استجابة فائقة.' },
+                zk: { t: '🔐 معمارية Zero-Knowledge والعزل السيادي 100%', c: '#fbbf24', b: 'كل منشأة تعمل داخل خزينة رقمية ومفاتيح مستقلة تماماً بنسبة 100%؛ لا يمكن لأي منشأة أخرى أو طرف ثالث أو حتى مدير النظام الاطلاع على بياناتك المالية أو قراءة سجلات عملائك نهائياً.' }
+            };
+            const d = map[key] || map.aes256;
+            box.style.borderColor = d.c;
+            box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong style="color:${d.c};font-size:0.9rem;">${d.t}</strong><button type="button" onclick="this.closest('#sov-proto-brief-box').style.display='none'" style="background:none;border:none;color:#94a3b8;font-weight:900;cursor:pointer;font-size:0.9rem;">✖</button></div><div style="color:#e2e8f0;font-weight:700;">${d.b}</div>`;
+            box.dataset.activeKey = key;
+            box.style.display = 'block';
+        };
 
         function showActivationWaitModal(remainingSecs) {
             openResetModal('activation-wait');
@@ -854,7 +883,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     if (shieldDone) shieldDone.style.display = 'flex';
                     if (cardEl) { cardEl.style.borderColor = 'rgba(16,185,129,0.65)'; cardEl.style.boxShadow = '0 0 45px rgba(16,185,129,0.28)'; }
                     if (titleEl) { titleEl.innerText = '🛡️ اكتمل التشفير والتحصين السيادي 100% — منشأتك محمية بالكامل'; titleEl.style.color = '#ffffff'; titleEl.style.textShadow = '0 2px 10px rgba(0,0,0,0.45)'; }
-                    if (badgesEl) badgesEl.innerHTML = '<span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ AES-256 نشط</span><span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ TLS 1.3 موثّق</span><span style="padding:3px 10px;border-radius:999px;background:#065f46;border:1.5px solid #34d399;color:#ffffff;font-size:0.75rem;font-weight:900;">✅ عزل مطلق 100%</span>';
+                    if (badgesEl) badgesEl.innerHTML = '<button type="button" class="sov-proto-badge sov-b-done" onclick="window.openSovProtoInfo(\'aes256\')">✅ AES-256 نشط</button><button type="button" class="sov-proto-badge sov-b-done" onclick="window.openSovProtoInfo(\'tls13\')">✅ TLS 1.3 موثّق</button><button type="button" class="sov-proto-badge sov-b-done" onclick="window.openSovProtoInfo(\'zk\')">✅ عزل مطلق 100%</button>';
                     if (descEl) { descEl.innerText = 'تم قفل وتشفير قاعدة بيانات منشأتك بمفاتيح فردية مستقلة؛ سجلاتك المالية محصّنة بالكامل ولا يمكن لأي شخص أو جهة خارجية الوصول إليها نهائياً. يمكنك الآن تسجيل الدخول والبدء بأمان مطلق.'; descEl.style.color = '#ffffff'; descEl.style.fontWeight = '800'; descEl.style.borderColor = '#34d399'; descEl.style.background = 'rgba(6,78,59,0.88)'; }
                     timerEl.innerText = '✅ الحساب موثّق ومحصّن 100% — يمكنك تسجيل الدخول الآن';
                     timerEl.style.color = '#ffffff';

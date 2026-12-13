@@ -7,7 +7,7 @@ global $GLOBAL_TENANT_ID;
 $currentActiveTenant = !empty($GLOBAL_TENANT_ID) ? (string)$GLOBAL_TENANT_ID : '12';
 ?>
 <!-- Inbound Bankak Receipts Floating Drawer Overlay -->
-<div id="inbound-bankak-drawer-overlay" style="display:none; position:fixed; top:0; right:var(--sb-collapsed, 62px); bottom:0; left:0; width:calc(100% - var(--sb-collapsed, 62px)); height:100%; background:#060b16; z-index:2147483600; justify-content:center; align-items:center; padding:8px 12px; margin:0; box-sizing:border-box;">
+<div id="inbound-bankak-drawer-overlay" style="display:none; position:fixed; top:0; right:var(--sb-collapsed, 62px); bottom:0; left:0; width:calc(100% - var(--sb-collapsed, 62px)); height:100%; background:#060b16; z-index:9900; justify-content:center; align-items:center; padding:8px 12px; margin:0; box-sizing:border-box;">
     <div id="inbound-bankak-drawer-panel" style="width:100%; max-width:100%; height:100%; max-height:100%; background:linear-gradient(155deg, #0b1222 0%, #0f172a 55%, #060b16 100%); border:1.5px solid rgba(56,189,248,0.45); border-radius:10px; display:flex; flex-direction:column; color:#fff; font-family:'Cairo','Tajawal',sans-serif; direction:rtl; box-sizing:border-box; position:relative; overflow:hidden;">
         <div id="inbound-platform-drag-header" style="padding:8px 14px; border-bottom:1.5px solid rgba(148,163,184,0.24); background:linear-gradient(90deg, rgba(15,23,42,0.98), rgba(30,41,59,0.95)); display:flex; flex-direction:column; gap:7px; flex-shrink:0; user-select:none;">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">

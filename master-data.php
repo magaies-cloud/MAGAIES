@@ -416,9 +416,9 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                 <input type="text" id="cust-name" placeholder="اسم العميل أو الشركة">
                             </div>
 
-                            <div class="pro-field-card accent-purple" data-md-tip-title="🔐 الرقم السري للعميل (باسورد الواتساب)" data-md-tip="الرقم السري الخاص بالعميل (3 أرقام) يُضاف قبله آخر رقمين من رقم الواتساب ليصبح 5 أرقام عند طلب كشف الحساب أو الرصيد من رقم آخر غير مسجل.">
+                            <div class="pro-field-card accent-purple" data-md-tip-title="🔐 الرقم السري للعميل (باسورد الواتساب — 6 أرقام)" data-md-tip="الرقم السري الخاص بالعميل (3 أرقام) يُضاف قبله آخر 3 أرقام من رقم الواتساب ليصبح 6 أرقام متصلة عند إرسال الإشعارات أو طلب الرصيد (ر) أو كشف الحساب (ك) من أي رقم آخر.">
                                 <label class="pro-field-label">
-                                    <span>🔐 الرقم السري (آخر رقمين من الواتساب + 3 أرقام)</span>
+                                    <span>🔐 الرقم السري (آخر 3 أرقام من الواتساب + 3 أرقام = 6 أرقام)</span>
                                     <button type="button" onclick="generateRandomFormPin('cust')" data-md-tip-title="🎲 توليد رقم سري" data-md-tip="توليد رقم سري جديد تلقائياً لهذا العميل." class="pro-field-badge" style="background:rgba(168,85,247,0.32); color:#fff; border:1.8px solid rgba(168,85,247,0.75); cursor:pointer;">🎲 توليد</button>
                                 </label>
                                 <input type="text" id="cust-statement-pin" class="pro-num-input" maxlength="8" oninput="updateCombinedPinPreview('cust')" placeholder="677">
@@ -730,7 +730,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
 
                             <div class="pro-field-card accent-purple">
                                 <label class="pro-field-label">
-                                    <span>🔐 الرقم السري (آخر رقمين من الواتساب + 3 أرقام)</span>
+                                    <span>🔐 الرقم السري (آخر 3 أرقام من الواتساب + 3 أرقام = 6 أرقام)</span>
                                     <button type="button" onclick="generateRandomFormPin('sup')" class="pro-field-badge" style="background:rgba(168,85,247,0.32); color:#fff; border:1.8px solid rgba(168,85,247,0.75); cursor:pointer;">🎲 توليد</button>
                                 </label>
                                 <input type="text" id="sup-statement-pin" class="pro-num-input" maxlength="8" oninput="updateCombinedPinPreview('sup')" placeholder="677">
