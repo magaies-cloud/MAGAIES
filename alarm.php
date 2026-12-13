@@ -2607,7 +2607,9 @@ foreach ($rules as $r) {
                                 ⏰ التوقيت:
                                 <input type="time" id="wa-daily-exec-time" value="21:00" onchange="window.saveDailyExecConfig()" style="background:#020617; color:#fde047; border:1px solid #475569; border-radius:6px; padding:1px 5px; font-weight:900; font-size:0.78rem;">
                             </label>
-                            <button type="button" id="wa-ai-pattern-global-btn" onclick="window.toggleGlobalAiPatternBtn()" style="padding:5px 11px; border-radius:9px; background:rgba(148,163,184,0.16); border:1.4px solid rgba(148,163,184,0.5); color:#e2e8f0; font-size:0.76rem; font-weight:900; cursor:pointer;" title="تحكم عام بنمط الذكاء الاصطناعي الوقائي لجميع العملاء أو فردياً من بطاقة العميل">🤖 النمط الذكي: فردي (من بطاقة العميل)</button>
+                            <button type="button" id="wa-ai-pattern-global-btn" onclick="window.toggleGlobalAiOption('aiPatternGlobal')" style="padding:5px 10px; border-radius:9px; background:rgba(148,163,184,0.16); border:1.4px solid rgba(148,163,184,0.5); color:#e2e8f0; font-size:0.74rem; font-weight:900; cursor:pointer;">✂️ المقطوع: فردي</button>
+                            <button type="button" id="wa-ai-banklock-global-btn" onclick="window.toggleGlobalAiOption('aiBankLockGlobal')" style="padding:5px 10px; border-radius:9px; background:rgba(148,163,184,0.16); border:1.4px solid rgba(148,163,184,0.5); color:#e2e8f0; font-size:0.74rem; font-weight:900; cursor:pointer;">🔒 قفل الحساب: فردي</button>
+                            <button type="button" id="wa-ai-supmatch-global-btn" onclick="window.toggleGlobalAiOption('aiSupplierMatchGlobal')" style="padding:5px 10px; border-radius:9px; background:rgba(14,165,233,0.28); border:1.4px solid #38bdf8; color:#bae6fd; font-size:0.74rem; font-weight:900; cursor:pointer;">🚚 تحويلات الموردين: شغّال</button>
                             <button type="button" onclick="window.sendDailyExecSummaryNow(this)" style="padding:5px 12px; border-radius:9px; background:linear-gradient(135deg,#0284c7,#10b981); border:1.4px solid #7dd3fc; color:#ffffff; font-size:0.78rem; font-weight:900; cursor:pointer;">📤 إرسال التقرير اليومي الآن</button>
                         </div>
                     </div>
@@ -3496,23 +3498,26 @@ foreach ($rules as $r) {
     window.syncDailyExecControlsUI = function() {
         const tmEl = document.getElementById('wa-daily-exec-time');
         if (tmEl && window._mgrAlerts12.dailyReportTime) tmEl.value = window._mgrAlerts12.dailyReportTime;
-        const gBtn = document.getElementById('wa-ai-pattern-global-btn');
-        if (gBtn) {
-            const isOn = !!window._mgrAlerts12.aiPatternGlobal;
-            gBtn.textContent = isOn ? '🤖 النمط الذكي: شغّال للجميع' : '🤖 النمط الذكي: فردي (من بطاقة العميل)';
-            gBtn.style.background = isOn ? 'rgba(139,92,246,0.34)' : 'rgba(148,163,184,0.16)';
-            gBtn.style.borderColor = isOn ? '#a78bfa' : 'rgba(148,163,184,0.5)';
-            gBtn.style.color = isOn ? '#ede9fe' : '#e2e8f0';
-        }
+        const paint = (id, on, onTxt, offTxt, bg, bdr, col) => {
+            const b = document.getElementById(id); if (!b) return;
+            b.textContent = on ? onTxt : offTxt;
+            b.style.background = on ? bg : 'rgba(148,163,184,0.16)';
+            b.style.borderColor = on ? bdr : 'rgba(148,163,184,0.5)';
+            b.style.color = on ? col : '#e2e8f0';
+        };
+        paint('wa-ai-pattern-global-btn', !!window._mgrAlerts12.aiPatternGlobal, '✂️ المقطوع: شغّال للجميع', '✂️ المقطوع: فردي', 'rgba(139,92,246,0.34)', '#a78bfa', '#ede9fe');
+        paint('wa-ai-banklock-global-btn', !!window._mgrAlerts12.aiBankLockGlobal, '🔒 قفل الحساب: شغّال للجميع', '🔒 قفل الحساب: فردي', 'rgba(245,158,11,0.32)', '#fbbf24', '#fef3c7');
+        paint('wa-ai-supmatch-global-btn', window._mgrAlerts12.aiSupplierMatchGlobal !== false, '🚚 تحويلات الموردين: شغّال', '🚚 تحويلات الموردين: متوقف', 'rgba(14,165,233,0.32)', '#38bdf8', '#bae6fd');
     };
     window.saveDailyExecConfig = function() {
         const tm = document.getElementById('wa-daily-exec-time')?.value || '21:00';
         window._mgrAlerts12.dailyReportTime = tm;
         localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12));
-        fetch('api/inbound_receipts.php?action=save_manager_alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ dailyReportTime: tm, aiPatternGlobal: !!window._mgrAlerts12.aiPatternGlobal }) }).catch(()=>{});
+        fetch('api/inbound_receipts.php?action=save_manager_alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ dailyReportTime: tm, aiPatternGlobal: !!window._mgrAlerts12.aiPatternGlobal, aiBankLockGlobal: !!window._mgrAlerts12.aiBankLockGlobal, aiSupplierMatchGlobal: window._mgrAlerts12.aiSupplierMatchGlobal !== false }) }).catch(()=>{});
     };
-    window.toggleGlobalAiPatternBtn = function() {
-        window._mgrAlerts12.aiPatternGlobal = !window._mgrAlerts12.aiPatternGlobal;
+    window.toggleGlobalAiOption = function(key) {
+        const cur = key === 'aiSupplierMatchGlobal' ? (window._mgrAlerts12[key] !== false) : !!window._mgrAlerts12[key];
+        window._mgrAlerts12[key] = !cur;
         window.syncDailyExecControlsUI();
         window.saveDailyExecConfig();
     };
@@ -3544,6 +3549,8 @@ foreach ($rules as $r) {
                 window._mgrAlerts12.alertMap = d.alertMap || window._mgrAlerts12.alertMap;
                 if (d.dailyReportTime) window._mgrAlerts12.dailyReportTime = d.dailyReportTime;
                 window._mgrAlerts12.aiPatternGlobal = !!d.aiPatternGlobal;
+                window._mgrAlerts12.aiBankLockGlobal = !!d.aiBankLockGlobal;
+                window._mgrAlerts12.aiSupplierMatchGlobal = (d.aiSupplierMatchGlobal !== false);
                 localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12));
                 window.syncDailyExecControlsUI();
                 window.renderAllRuleCardsSlots12();

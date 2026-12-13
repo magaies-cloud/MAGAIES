@@ -587,7 +587,9 @@ switch ($action) {
             'recipients' => $mergedRecips,
             'alertMap' => (isset($saved['alertMap']) && is_array($saved['alertMap'])) ? $saved['alertMap'] : (object)[],
             'dailyReportTime' => $saved['dailyReportTime'] ?? '21:00',
-            'aiPatternGlobal' => !empty($saved['aiPatternGlobal'])
+            'aiPatternGlobal' => !empty($saved['aiPatternGlobal']),
+            'aiBankLockGlobal' => !empty($saved['aiBankLockGlobal']),
+            'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : true
         ]);
         break;
 
@@ -600,6 +602,8 @@ switch ($action) {
         }
         if (isset($jsonData['dailyReportTime'])) $existing['dailyReportTime'] = trim((string)$jsonData['dailyReportTime']);
         if (isset($jsonData['aiPatternGlobal'])) $existing['aiPatternGlobal'] = (bool)$jsonData['aiPatternGlobal'];
+        if (isset($jsonData['aiBankLockGlobal'])) $existing['aiBankLockGlobal'] = (bool)$jsonData['aiBankLockGlobal'];
+        if (isset($jsonData['aiSupplierMatchGlobal'])) $existing['aiSupplierMatchGlobal'] = (bool)$jsonData['aiSupplierMatchGlobal'];
         $existing['updated_at'] = date('c');
         @file_put_contents($cfgFile, json_encode($existing, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         echo json_encode(['success' => true, 'data' => $existing]);
@@ -4171,10 +4175,22 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     $receiverBankGuardWarn = '';
     if (strlen($extractedReceiverAcc) >= 6) {
         try {
+            $mCfgBk = [];
+            $mCfgBkFile = dirname(__DIR__) . '/uploads/receipts_inbox/manager_alerts_' . intval($receipt['tenant_id']) . '.json';
+            if (is_file($mCfgBkFile)) $mCfgBk = json_decode(@file_get_contents($mCfgBkFile), true) ?: [];
+            $bankLockOn = !empty($mCfgBk['aiBankLockGlobal']);
+            $supMatchOn = isset($mCfgBk['aiSupplierMatchGlobal']) ? (bool)$mCfgBk['aiSupplierMatchGlobal'] : true;
+            if (!empty($receipt['customer_id'])) {
+                $cStBk = $pdo->prepare("SELECT data FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR id = ?) LIMIT 1");
+                $cStBk->execute([$receipt['tenant_id'], $receipt['customer_id'], $receipt['customer_id']]);
+                $cObjBk = json_decode((string)($cStBk->fetchColumn() ?: '{}'), true) ?: [];
+                if (!empty($cObjBk['aiBankLockEnabled'])) $bankLockOn = true;
+                if (isset($cObjBk['aiSupplierMatchEnabled'])) $supMatchOn = (bool)$cObjBk['aiSupplierMatchEnabled'];
+            }
             $bkSt = $pdo->prepare("SELECT frontend_id, data FROM banks WHERE tenant_id = ? LIMIT 80");
             $bkSt->execute([$receipt['tenant_id']]);
             $bkRows = $bkSt->fetchAll(PDO::FETCH_ASSOC) ?: [];
-            $configuredAccs = 0; $matchedBankName = '';
+            $configuredAccs = 0; $matchedBankName = ''; $matchedSupName = '';
             $recTail6 = substr($extractedReceiverAcc, -6);
             foreach ($bkRows as $br) {
                 $bObj = json_decode($br['data'] ?? '{}', true) ?: [];
@@ -4187,10 +4203,33 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
                     }
                 }
             }
+            // Check registered Suppliers' bank accounts when customer transferred directly to a supplier!
+            if ($matchedBankName === '' && $supMatchOn) {
+                $spSt = $pdo->prepare("SELECT frontend_id, data FROM suppliers WHERE tenant_id = ? LIMIT 250");
+                $spSt->execute([$receipt['tenant_id']]);
+                foreach ($spSt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $sr) {
+                    $sObj = json_decode($sr['data'] ?? '{}', true) ?: [];
+                    $sAccList = [];
+                    if (!empty($sObj['accountNo'])) $sAccList[] = $sObj['accountNo'];
+                    if (!empty($sObj['bankAccounts']) && is_array($sObj['bankAccounts'])) {
+                        foreach ($sObj['bankAccounts'] as $sba) { if (!empty($sba['accountNo'])) $sAccList[] = $sba['accountNo']; }
+                    }
+                    foreach ($sAccList as $saRaw) {
+                        $saClean = preg_replace('/\D+/', '', (string)$saRaw);
+                        if (strlen($saClean) >= 6 && (substr($saClean, -6) === $recTail6 || strpos($saClean, $extractedReceiverAcc) !== false || strpos($extractedReceiverAcc, $saClean) !== false)) {
+                            $matchedSupName = trim((string)($sObj['name'] ?? ''));
+                            break 2;
+                        }
+                    }
+                }
+            }
             if ($matchedBankName !== '') {
                 $extractedBank = $matchedBankName;
-            } elseif ($configuredAccs > 0) {
-                $receiverBankGuardWarn = '⚠️ تنبيه حساب مستلم: الحساب (' . $extractedReceiverAcc . ') غير مطابق لحسابات المؤسسة المسجلة';
+            } elseif ($matchedSupName !== '') {
+                $extractedBank = $matchedSupName;
+                $receiverBankGuardWarn = '🚚 تحويل مباشر لحساب المورد: ' . $matchedSupName;
+            } elseif ($bankLockOn && $configuredAccs > 0) {
+                $receiverBankGuardWarn = '⚠️ تنبيه قفل الحساب: الحساب (' . $extractedReceiverAcc . ') غير مسجل ضمن بنوك أو موردي المؤسسة';
             }
         } catch (Throwable $eBk) {}
     }
