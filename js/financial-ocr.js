@@ -3042,11 +3042,37 @@
             this.renderBatchTabs();
         },
 
+        // Two-way mirror sync: deleting/rejecting items in 3-Column Screen immediately deletes them from Inbound Receipts Drawer & DB
+        async _syncDismissInboundItems(removedItems) {
+            const ids = (Array.isArray(removedItems) ? removedItems : [])
+                .map(it => Number(it?.data?.inbound_receipt_id || it?.inbound_receipt_id || 0))
+                .filter(id => id > 0);
+            if (!ids.length) return;
+            const tId = this.activeContext?.tenantId || (window.InboundBankakManager?.getActiveTenantId ? window.InboundBankakManager.getActiveTenantId() : '');
+            if (window.InboundBankakManager && Array.isArray(window.InboundBankakManager.receipts)) {
+                window.InboundBankakManager.receipts = window.InboundBankakManager.receipts.filter(r => !ids.includes(Number(r.id)));
+                if (typeof window.InboundBankakManager.updateStats === 'function') window.InboundBankakManager.updateStats({});
+                if (typeof window.InboundBankakManager.renderList === 'function') window.InboundBankakManager.renderList();
+            }
+            for (const rid of ids) {
+                try {
+                    await fetch('api/inbound_receipts.php?action=dismiss&tenant_id=' + encodeURIComponent(tId), {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'dismiss', tenant_id: tId, id: rid })
+                    });
+                } catch (_) {}
+            }
+            if (window.InboundBankakManager && typeof window.InboundBankakManager.refreshReceipts === 'function') {
+                window.InboundBankakManager.refreshReceipts().catch(() => {});
+            }
+            if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
+        },
+
         // Delete Current Scanned Document from the batch
         deleteCurrentItem() {
             if (!this.batchItems || this.batchItems.length === 0) return;
-            
-            this.batchItems.splice(this.currentBatchIndex, 1);
+            const removed = this.batchItems.splice(this.currentBatchIndex, 1);
+            this._syncDismissInboundItems(removed);
             if (this.batchItems.length === 0) {
                 // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
             try {
@@ -3097,6 +3123,7 @@
             }
 
             this.batchItems = cleanItems;
+            this._syncDismissInboundItems(removedItems);
             if (this.batchItems.length === 0) {
                 // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
             try {
@@ -3149,9 +3176,11 @@
             ov.querySelector('#ocr-purge-no-btn').onclick = closeOv;
             ov.querySelector('#ocr-purge-yes-btn').onclick = () => {
                 closeOv();
+                const allRemoved = (this.batchItems || []).slice();
                 this.batchItems = [];
                 this.currentBatchIndex = 0;
                 this._stressRunConsumedThisBatch = false;
+                this._syncDismissInboundItems(allRemoved);
                 // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
             try {
                 this._lastAppliedBatch = {
@@ -4807,7 +4836,8 @@
 
         deleteItemByIndex(idx) {
             if (!this.batchItems || !this.batchItems[idx]) return;
-            this.batchItems.splice(idx, 1);
+            const removed = this.batchItems.splice(idx, 1);
+            this._syncDismissInboundItems(removed);
             if (this.batchItems.length === 0) {
                 // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
             try {
@@ -6412,13 +6442,19 @@
                     });
                 } catch (_) {}
             }
-            const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'approve_batch', tenant_id: tId, ids, bank_id: this.activeContext?.uniformBankId || '', bank_name: this.activeContext?.uniformBankName || '', row_targets: rowTargets })
-            });
-            const data = await res.json();
-            if (data && data.success && window.InboundBankakManager) {
-                if (Array.isArray(data.results)) {
+            const chunkSize = 5;
+            for (let i = 0; i < ids.length; i += chunkSize) {
+                const chunkIds = ids.slice(i, i + chunkSize);
+                const chunkTargets = {};
+                chunkIds.forEach(cid => { if (rowTargets[cid]) chunkTargets[cid] = rowTargets[cid]; });
+                const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'approve_batch', tenant_id: tId, ids: chunkIds, bank_id: this.activeContext?.uniformBankId || '', bank_name: this.activeContext?.uniformBankName || '', row_targets: chunkTargets })
+                });
+                const rawTxt = await res.text();
+                let data = null;
+                try { const jS = rawTxt.indexOf('{'); data = JSON.parse(jS > 0 ? rawTxt.slice(jS) : rawTxt); } catch (_) {}
+                if (data && data.success && window.InboundBankakManager && Array.isArray(data.results)) {
                     data.results.forEach(postRes => {
                         if (postRes && postRes.success && postRes.voucher_no) {
                             const rObj = (window.InboundBankakManager.receipts || []).find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
@@ -6427,8 +6463,9 @@
                         }
                     });
                 }
-                if (typeof window.InboundBankakManager.refreshReceipts === 'function') await window.InboundBankakManager.refreshReceipts();
             }
+            if (window.InboundBankakManager && typeof window.InboundBankakManager.refreshReceipts === 'function') await window.InboundBankakManager.refreshReceipts();
+            if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
         },
 
         // Purchase Invoice Handler (Creates N Separate Distinct Rows in Purchase Screen)

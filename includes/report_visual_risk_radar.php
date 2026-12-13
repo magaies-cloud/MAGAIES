@@ -37,7 +37,7 @@
             <a href="visual-analytics.php" style="color:#38bdf8; text-decoration:none; font-size:0.83rem; font-weight:900;">📈 لوحة التحليل البصري الشامل ⬅</a>
             <a href="credit_concentration.php" style="color:#fb7185; text-decoration:none; font-size:0.83rem; font-weight:900;">🎯 لوحة تمركز مخاطر الائتمان ⬅</a>
             <a href="cashflow_forecast.php" style="color:#34d399; text-decoration:none; font-size:0.83rem; font-weight:900;">🔮 منظومة التنبؤ بالسيولة والمخاطر ⬅</a>
-            <a href="system-self-audit.php" style="color:#c084fc; text-decoration:none; font-size:0.83rem; font-weight:900;">🛡️ درع السيادة والفحص الذاتي ⬅</a>
+            <span style="color:#64748b; font-size:0.78rem; font-weight:800;">🛡️ الرقابة الذاتية نشطة بصمت في الخلفية</span>
         </div>
     </div>
 </div>

@@ -745,6 +745,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <div class="nav-item" onclick="sidebarNav('tab-ads', this)"><span class="nav-icon">&#x1F31F;</span><span class="nav-label">التسويق</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-backup-saas', this)"><span class="nav-icon">&#x1F4BE;</span><span class="nav-label">النسخ الاحتياطي</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-health', this)"><span class="nav-icon">&#x1FA7A;</span><span class="nav-label">المراقبة والأمان</span></div>
+            <div class="nav-item" onclick="sidebarNav('tab-sovereign-shield-hub', this); if(window.loadSaasSovereignShieldHub) window.loadSaasSovereignShieldHub();" style="border-right:3px solid #10b981;"><span class="nav-icon">🛡️</span><span class="nav-label">درع السيادة الشامل</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-governance-matrix', this)" style="border-right:3px solid #38bdf8;"><span class="nav-icon">🎛️</span><span class="nav-label">حوكمة الشاشات (AI)</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-guardian-wa', this)" style="border-right:3px solid #10b981;"><span class="nav-icon">📲</span><span class="nav-label">الواتساب والسوشيال ميديا</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-settings', this)"><span class="nav-icon">&#x2699;&#xFE0F;</span><span class="nav-label">الإعدادات</span></div>
@@ -1536,6 +1537,48 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 </div>
 
 <!-- TAB: UNIFIED SAAS WHATSAPP COMMAND HUB (1. OTP | 2. BOURSE + 6 OWNER NUMBERS | 3. SOVEREIGN SHIELD ALERTS) -->
+<!-- ══════════ TAB: درع السيادة الشامل (مدمج بالكامل في SaaS Admin ويعمل بصمت في نسخة العميل) ══════════ -->
+<div id="tab-sovereign-shield-hub" class="tab-content fade-in">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,rgba(6,78,59,0.55),rgba(15,23,42,0.92));border:1.8px solid #10b981;">
+        <div>
+            <h2 style="margin:0;color:#6ee7b7;font-size:1.3rem;font-weight:900;">🛡️ درع السيادة الشامل — المراقبة الخلفية الصامتة لكل المنشآت</h2>
+            <div style="color:#cbd5e1;font-size:0.88rem;font-weight:700;margin-top:4px;">يعمل بصمت كامل في خلفية نسخ العملاء دون ظهور أي أزرار لهم، ويرصد فوراً أخطاء الحسابات، التقفيلات، اليومية، وميزان المراجعة هنا في ساس.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" onclick="if(window.openMagaiesGuardianVault){window.openMagaiesGuardianVault();}else{var s=document.createElement('script');s.src='js/magaies-guardian-vault.js?v='+Date.now();s.onload=function(){if(window.openMagaiesGuardianVault)window.openMagaiesGuardianVault();};document.head.appendChild(s);}" style="padding:9px 15px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#4f46e5);border:1.5px solid #c4b5fd;color:#fff;font-weight:900;font-size:0.88rem;cursor:pointer;">🏛️ غرفة القيادة والسيطرة (الموافقات • المجلس • الرادار • الأرشيف)</button>
+            <button type="button" onclick="if(window.loadSaasSovereignShieldHub)window.loadSaasSovereignShieldHub(true)" style="padding:9px 15px;border-radius:10px;background:#059669;border:1.5px solid #34d399;color:#fff;font-weight:900;font-size:0.88rem;cursor:pointer;">🔄 تحديث الفحص الآن</button>
+            <button type="button" onclick="sidebarNav('tab-guardian-wa')" style="padding:9px 15px;border-radius:10px;background:rgba(245,158,11,0.22);border:1.5px solid #fbbf24;color:#fde047;font-weight:900;font-size:0.88rem;cursor:pointer;">📲 أرقام واتساب درع السيادة</button>
+        </div>
+    </div>
+    <div id="saas-sovereign-live-alerts" style="margin-bottom:14px;padding:14px 16px;border-radius:14px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(56,189,248,0.42);color:#e2e8f0;font-weight:800;font-size:0.9rem;">⏳ جاري جلب سجل أخطاء الحسابات والتقفيلات واليومية والميزان من درع السيادة...</div>
+    <div style="border-radius:14px;overflow:hidden;border:1.8px solid rgba(16,185,129,0.55);background:#020617;">
+        <iframe id="saas-sovereign-audit-frame" data-src="system-self-audit.php?embedded_saas=1" style="width:100%;height:78vh;min-height:620px;border:none;display:block;background:#020617;"></iframe>
+    </div>
+    <script>
+    window.loadSaasSovereignShieldHub = async function(forceReload) {
+        const frame = document.getElementById('saas-sovereign-audit-frame');
+        if (frame && (forceReload || !frame.src || frame.src === 'about:blank')) {
+            frame.src = (frame.getAttribute('data-src') || 'system-self-audit.php?embedded_saas=1') + '&_t=' + Date.now();
+        }
+        const box = document.getElementById('saas-sovereign-live-alerts');
+        if (!box) return;
+        try {
+            const res = await fetch('api/guardian_vault.php?action=status&_t=' + Date.now()).then(r => r.json()).catch(() => null);
+            const cnt = Number(res?.pending_count || res?.alerts_count || 0);
+            const items = Array.isArray(res?.alerts) ? res.alerts : (Array.isArray(res?.items) ? res.items : []);
+            if (cnt === 0 && !items.length) {
+                box.innerHTML = '<div style="color:#34d399;font-weight:900;">✅ لا توجد أخطاء محاسبية أو اختلالات في الحسابات أو اليومية أو الميزان حالياً — جميع المنشآت مستقرة 100%.</div>';
+            } else {
+                const rows = items.slice(0, 15).map((a, i) => '<div style="padding:8px 10px;border-radius:8px;background:rgba(127,29,29,0.28);border:1px solid rgba(248,113,113,0.45);margin-top:6px;color:#fecaca;">' + (i + 1) + '. <b>' + String(a.title || a.category || 'تنبيه محاسبي').replace(/</g,'&lt;') + '</b> — ' + String(a.message || a.details || '').replace(/</g,'&lt;') + '</div>').join('');
+                box.innerHTML = '<div style="color:#fde047;font-weight:900;">🚨 تم رصد (' + Math.max(cnt, items.length) + ') تنبيه/خلل من الرقابة الخلفية الصامتة (حسابات / تقفيلة / يومية / ميزان):</div>' + rows;
+            }
+        } catch (e) {
+            box.innerHTML = '<div style="color:#94a3b8;">🛡️ محرك الفحص الشامل 360° محمّل بالأسفل مباشرة.</div>';
+        }
+    };
+    </script>
+</div>
+
 <div id="tab-guardian-wa" class="tab-content fade-in">
     <!-- القسم 1: ربط واتساب الـ OTP والتحقق -->
     <div class="glass-panel" style="border: 2px solid rgba(56, 189, 248, 0.55) !important; background: linear-gradient(145deg, rgba(12, 74, 110, 0.28), rgba(15, 23, 42, 0.92)) !important;">

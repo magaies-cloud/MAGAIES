@@ -14,6 +14,8 @@
     }
 
     function ensureSidebarBadgeUnderMobile() {
+        // درع السيادة مخفي تماماً من واجهة العميل ويعمل بصمت في الخلفية لرصد الأخطاء وإظهارها حصراً في SaaS Admin
+        if (!/saas-admin\.php/i.test(window.location.pathname || '')) return;
         if (!isOwnerRoleAllowed()) return;
         const nav = document.querySelector('.global-sidebar .sidebar-nav');
         if (!nav || nav.querySelector('.mgv-sidebar-slot')) return;

@@ -632,15 +632,7 @@ table.pos-grid tbody td select {
         var clk = (it[0] === 'mobile-dashboard.php') ? "try{localStorage.setItem('magaiees_view_preference','mobile');document.cookie='magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax';}catch(e){}; window.location.href='mobile-dashboard.php?force_mobile=1';" : "window.location.href='"+it[0]+"';";
         nav+='<a href="'+it[0]+'" style="cursor:pointer" data-href="'+it[0]+'" onclick="'+clk+'" class="sidebar-item'+ac+'"><span class="sidebar-icon" style="color:'+it[2]+'">'+mk(it[3],it[2])+'</span><span class="sidebar-text">'+it[1]+'</span></a>';
     }
-    var __mgvIsOwnerRole = false;
-    try {
-        var __uObj = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}');
-        var __rLow = String(__uObj.role || __uObj.userRole || '').toLowerCase();
-        __mgvIsOwnerRole = (__rLow === 'admin' || __rLow === 'super_admin' || __rLow === 'owner' || __rLow === 'مدير' || __rLow === 'المالك' || !!localStorage.getItem('saas_admin_token'));
-    } catch(_e) {}
-    if (__mgvIsOwnerRole && !(window.__saasIsItemHidden && window.__saasIsItemHidden('system-self-audit.php', true))) {
-        nav+='<a href="#" data-href="system-self-audit.php" onclick="if(window.openMagaiesGuardianVault)window.openMagaiesGuardianVault();return false;" class="sidebar-item mgv-sidebar-slot magaiees-guardian-red-box" title="درع السيادة — غرفة القيادة والسيطرة (للمالك فقط)"><span class="sidebar-icon mgv-shield-icon" style="color:#10b981"><span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;">'+mk('shd','#10b981')+'<span class="mgv-num" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:inherit;font-weight:900;font-size:8.5px;line-height:1;padding-top:1px;color:currentColor;">0</span></span></span><span class="sidebar-text" style="font-family:inherit !important;font-weight:900 !important;letter-spacing:0;">درع السيادة</span></a>';
-    }
+    // درع السيادة يعمل بصمت كامل في الخلفية لنسخة العميل، وواجهته مدمجة حصراً داخل لوحة SaaS Admin
     // Live SaaS Direct-URL & Protocol Feature Guard
     try {
         if (window.__saasPolicyAppliesToMe && window.__saasPolicyAppliesToMe()) {
