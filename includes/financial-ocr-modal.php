@@ -122,7 +122,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
             <div style="position:absolute; inset:9px; border:3px dashed rgba(16,185,129,0.5); border-bottom-color:#10b981; border-radius:50%; animation:ocrSpinRingReverse 1.5s linear infinite;"></div>
             <!-- Center Glass Badge -->
             <div style="position:absolute; inset:18px; border-radius:50%; background:linear-gradient(135deg, rgba(15,23,42,0.96) 0%, rgba(30,41,59,0.92) 100%); border:2px solid rgba(56,189,248,0.5); box-shadow:inset 0 2px 10px rgba(0,0,0,0.8), 0 0 20px rgba(56,189,248,0.35); display:flex; align-items:center; justify-content:center;">
-                <img src="assets/logo.png?v=saytara_shield_v3" style="width:54px; height:54px; object-fit:contain; border-radius:50%; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.7)); animation:pulseScale 1.8s ease-in-out infinite;">
+                <img src="assets/logo.png?v=saytara_gold_v4" style="width:54px; height:54px; object-fit:contain; border-radius:50%; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.7)); animation:pulseScale 1.8s ease-in-out infinite;">
             </div>
         </div>
         
@@ -437,7 +437,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         <div id="ocr-streaming-indicator" style="display:none; align-items:center; justify-content:space-between; gap:8px; background:linear-gradient(135deg, rgba(14,165,233,0.2), rgba(2,132,199,0.3)); border:1.5px solid #38bdf8; border-radius:8px; padding:5px 10px; margin-bottom:6px; flex-shrink:0; box-shadow:0 0 15px rgba(56,189,248,0.35);">
                             <div style="display:flex; align-items:center; gap:6px;">
                                 <span style="display:inline-block; animation:pulseScale 1s ease-in-out infinite;">
-                                    <img src="assets/logo.png?v=saytara_shield_v3" style="width:16px; height:16px; object-fit:contain; border-radius:50%; vertical-align:middle;">
+                                    <img src="assets/logo.png?v=saytara_gold_v4" style="width:16px; height:16px; object-fit:contain; border-radius:50%; vertical-align:middle;">
                                 </span>
                                 <span id="ocr-streaming-text" style="font-size:0.83rem; font-weight:900; color:#e0f2fe;">جاري استكمال مسح بقية المستندات في الخلفية...</span>
                             </div>
@@ -603,7 +603,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
                         <span>🔄</span> تدوير
                     </button>
                     <button type="button" onclick="FinancialOCR.rescanCurrentItem(false)" style="background:linear-gradient(135deg, rgba(56,189,248,0.35), rgba(14,165,233,0.45)); border:1.5px solid #38bdf8; color:#e0f2fe; font-size:0.78rem; padding:4px 9px; border-radius:6px; cursor:pointer; font-weight:900; backdrop-filter:blur(10px); display:flex; align-items:center; gap:3px; box-shadow:0 0 12px rgba(56,189,248,0.4);" title="إعادة قراءة المستند بدون فحص جنائي">
-                        <span><img src="assets/logo.png?v=saytara_shield_v3" style="width:14px; height:14px; object-fit:contain; border-radius:50%; vertical-align:middle; display:inline-block;"></span> إعادة قراءة
+                        <span><img src="assets/logo.png?v=saytara_gold_v4" style="width:14px; height:14px; object-fit:contain; border-radius:50%; vertical-align:middle; display:inline-block;"></span> إعادة قراءة
                     </button>
                     <button type="button" id="btn-ocr-crop-copy" onclick="FinancialOCR.startImageTextCopySelection()" style="background:linear-gradient(135deg, rgba(245,158,11,0.38), rgba(217,119,6,0.52)); border:1.5px solid #fbbf24; color:#fef08a; font-size:0.78rem; padding:4px 9px; border-radius:6px; cursor:pointer; font-weight:900; backdrop-filter:blur(10px); display:flex; align-items:center; gap:3px; box-shadow:0 0 12px rgba(245,158,11,0.4);" title="حدّد بالماوس على أي رقم أو نص في الصورة لنسخه مباشرة (مثل رقم العملية أو التاريخ)">
                         <span>✂️</span> نسخ من الصورة
@@ -842,7 +842,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 
                     <!-- Quick Bank Presets -->
                     <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:rgba(0,0,0,0.25); padding:8px 12px; border-radius:10px;">
-                        <span style="font-size:0.8rem; color:#d8b4fe; font-weight:800;"><img src="assets/logo.png?v=saytara_shield_v3" style="width:14px; height:14px; object-fit:contain; border-radius:50%; vertical-align:middle; display:inline-block;"> اقتراحات بنكية جاهزة:</span>
+                        <span style="font-size:0.8rem; color:#d8b4fe; font-weight:800;"><img src="assets/logo.png?v=saytara_gold_v4" style="width:14px; height:14px; object-fit:contain; border-radius:50%; vertical-align:middle; display:inline-block;"> اقتراحات بنكية جاهزة:</span>
                         <button type="button" onclick="FinancialOCR.applyBankSuggestion('مصرف السلام', 'bank_transfer', 'إشعار تحويل مصرف السلام، شعار البنك أعلى الإشعار، كود المعاملة المرجعي يتكون من 10 أرقام، المبلغ بالجنيه السوداني SDG، اسم المستفيد ورقم حسابه.')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#cbd5e1; border-radius:15px; padding:3px 10px; font-size:0.8rem; cursor:pointer;">مصرف السلام</button>
                         <button type="button" onclick="FinancialOCR.applyBankSuggestion('بنك النيل للتجارة والتنمية', 'bank_transfer', 'إشعار تطبيق بنك النيل، كود المعاملة المرجعي، المبلغ، اسم المحول، وتاريخ التحويل.')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#cbd5e1; border-radius:15px; padding:3px 10px; font-size:0.8rem; cursor:pointer;">بنك النيل</button>
                         <button type="button" onclick="FinancialOCR.applyBankSuggestion('بنك العمال الوطني', 'cheque', 'شيك مصرفي بنك العمال الوطني، رقم الشيك في شريط MICR السفلي بين علامتي ⑈، اسم المستفيد بعد (ادفعوا لأمر)، المبلغ بالأرقام والحروف، تاريخ الاستحقاق.')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); color:#cbd5e1; border-radius:15px; padding:3px 10px; font-size:0.8rem; cursor:pointer;">شيك بنك العمال</button>

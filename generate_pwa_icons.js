@@ -2,104 +2,67 @@ const sharp = require('sharp');
 const fs = require('fs');
 const path = require('path');
 
-const uploadedSource = 'C:\\Users\\amar0\\.gemini\\antigravity\\brain\\54390b25-9264-4098-b278-a9c35db60b8b\\.user_uploaded\\media_1794484714237_21d2d829.png';
+const uploadedSource = 'C:\\Users\\amar0\\.gemini\\antigravity\\brain\\9a1ceb6b-3e3e-4b40-b390-89e3a79242df\\.user_uploaded\\media_1797196904502_5be32c47.webp';
 const assetsDir = path.resolve(__dirname, 'assets');
 
 async function extractCleanTransparentLogo() {
+    // Extract ONLY the pure Golden & Royal Blue 3D Shield Emblem (excluding text lines below y=508 & stray edge speckles)
     const { data, info } = await sharp(uploadedSource)
+        .extract({ left: 345, top: 118, width: 374, height: 386 })
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true });
 
     const w = info.width;
     const h = info.height;
-    const visited = new Uint8Array(w * h);
-    const isOuterBg = new Uint8Array(w * h);
 
-    // Sample corner color (top-left)
-    const bgR = data[0], bgG = data[1], bgB = data[2];
-
-    function colorDist(idx) {
-        const dr = data[idx] - bgR;
-        const dg = data[idx + 1] - bgG;
-        const db = data[idx + 2] - bgB;
-        return Math.sqrt(dr * dr + dg * dg + db * db);
-    }
-
-    // BFS flood-fill from all 4 border edges to only remove exterior background
-    // while keeping interior white strokes inside the shield 100% opaque white!
+    // Connected-component filter: keep ONLY the main shield segments (>= 500 px), zero stray dots/noise!
+    const vis = new Uint8Array(w * h);
+    const keep = new Uint8Array(w * h);
     const queue = new Int32Array(w * h);
-    let head = 0, tail = 0;
-
-    function pushIfBg(x, y) {
-        if (x < 0 || x >= w || y < 0 || y >= h) return;
-        const p = y * w + x;
-        if (visited[p]) return;
-        visited[p] = 1;
-        const idx = p * 4;
-        const dist = colorDist(idx);
-        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-        if (dist < 42 || lum > 222) {
-            isOuterBg[p] = 1;
-            queue[tail++] = p;
-        }
-    }
-
-    for (let x = 0; x < w; x++) {
-        pushIfBg(x, 0);
-        pushIfBg(x, h - 1);
-    }
-    for (let y = 0; y < h; y++) {
-        pushIfBg(0, y);
-        pushIfBg(w - 1, y);
-    }
-
-    while (head < tail) {
-        const p = queue[head++];
-        const x = p % w;
-        const y = (p - x) / w;
-        pushIfBg(x + 1, y);
-        pushIfBg(x - 1, y);
-        pushIfBg(x, y + 1);
-        pushIfBg(x, y - 1);
-    }
-
-    // Apply transparency to outer background + smooth 1px edge anti-aliasing
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
             const p = y * w + x;
-            const idx = p * 4;
-            if (isOuterBg[p]) {
-                data[idx + 3] = 0;
-            } else {
-                // Check if adjacent to outer background for soft anti-aliased edge
-                let bgNeighbors = 0;
-                if (x > 0 && isOuterBg[p - 1]) bgNeighbors++;
-                if (x < w - 1 && isOuterBg[p + 1]) bgNeighbors++;
-                if (y > 0 && isOuterBg[p - w]) bgNeighbors++;
-                if (y < h - 1 && isOuterBg[p + w]) bgNeighbors++;
-                if (bgNeighbors > 0) {
-                    const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
-                    if (lum > 180) {
-                        data[idx + 3] = Math.round(255 * Math.max(0.15, (235 - lum) / 75));
+            if (vis[p] || data[p * 4 + 3] <= 12) continue;
+            let head = 0, tail = 0;
+            vis[p] = 1;
+            queue[tail++] = p;
+            while (head < tail) {
+                const cur = queue[head++];
+                const cx = cur % w, cy = (cur - cx) / w;
+                const nbrs = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+                for (const [nx, ny] of nbrs) {
+                    if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                    const np = ny * w + nx;
+                    if (!vis[np] && data[np * 4 + 3] > 12) {
+                        vis[np] = 1;
+                        queue[tail++] = np;
                     }
                 }
+            }
+            if (tail >= 500) {
+                for (let k = 0; k < tail; k++) keep[queue[k]] = 1;
             }
         }
     }
 
-    // Trim transparent margins and resize cleanly into 512x512 with a subtle 4% margin
-    const rawPng = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
-        .png()
-        .toBuffer();
+    for (let p = 0; p < w * h; p++) {
+        if (!keep[p]) {
+            data[p * 4] = 0;
+            data[p * 4 + 1] = 0;
+            data[p * 4 + 2] = 0;
+            data[p * 4 + 3] = 0;
+        }
+    }
 
-    const trimmedPng = await sharp(rawPng)
+    const cleanBuf = await sharp(data, { raw: { width: w, height: h, channels: 4 } })
         .trim()
         .png()
         .toBuffer();
 
-    const resizedInner = await sharp(trimmedPng)
-        .resize(476, 476, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    const resizedInner = await sharp(cleanBuf)
+        .resize(478, 478, { fit: 'contain', kernel: sharp.kernel.lanczos3, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .sharpen({ sigma: 0.65 })
         .toBuffer();
 
     const final512 = await sharp({
@@ -111,7 +74,7 @@ async function extractCleanTransparentLogo() {
         }
     })
     .composite([{ input: resizedInner, gravity: 'center' }])
-    .png({ quality: 100 })
+    .png({ compressionLevel: 9 })
     .toBuffer();
 
     return final512;
@@ -131,19 +94,16 @@ async function generateIcons() {
         'assets/images/logo_final.png',
         'logo_transparent.png',
         'new logo.png',
-        'pwa_dist/assets/logo.png',
-        'magaiees_app/logo.png',
-        'magaiees_app/assets/assets/images/logo.png',
-        'magaiees_app/assets/assets/images/logo_final.png',
-        'web/logo.png'
+        'pwa_dist/assets/logo.png'
     ];
 
     for (const rel of primaryLogoFiles) {
         const full = path.resolve(__dirname, rel);
         const dir = path.dirname(full);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(full, logo512);
-        console.log('Updated logo:', rel);
+        if (fs.existsSync(dir)) {
+            fs.writeFileSync(full, logo512);
+            console.log('Updated logo:', rel);
+        }
     }
 
     // Helper: create icon of any size with optional background & padding

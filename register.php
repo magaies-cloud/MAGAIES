@@ -1122,7 +1122,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             const actionBtn = document.getElementById('modal-action-btn');
 
             if (type === 'success') {
-                icon.innerHTML = '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;"><img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:56px;height:56px;object-fit:contain;"><span style="font-size:0.86rem;font-weight:900;color:#38bdf8;letter-spacing:0.3px;text-shadow:0 0 12px rgba(56,189,248,0.45);">منظومة السيطرة السيادية</span></div>';
+                icon.innerHTML = '<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;"><img src="assets/logo.png?v=saytara_gold_v4" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:56px;height:56px;object-fit:contain;"><span style="font-size:0.86rem;font-weight:900;color:#38bdf8;letter-spacing:0.3px;text-shadow:0 0 12px rgba(56,189,248,0.45);">منظومة السيطرة السيادية</span></div>';
                 icon.className = 'custom-modal-icon success';
             } else {
                 icon.innerHTML = '⚠️';

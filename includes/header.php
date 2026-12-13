@@ -976,7 +976,7 @@ table.pos-grid tbody td select {
         <div style="display:grid; grid-template-columns:minmax(96px,1fr) minmax(80px,86px) minmax(146px,154px); align-items:center; gap:6px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
             <!-- 1. أيقونة السيطرة وكلمة السيطرة -->
             <a href="magaiees_unified_dashboard.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; height:29px; padding:0 8px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — AL-SAYTARA ERP">
-                <img src="assets/logo.png?v=saytara_shield_v3" alt="السيطرة" style="height:21px; width:auto; object-fit:contain; flex-shrink:0;">
+                <img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة" style="height:21px; width:auto; object-fit:contain; flex-shrink:0;">
                 <span style="color:#fef08a; font-weight:900; font-size:13px; letter-spacing:0.2px;">السيطرة</span>
             </a>
             <!-- 2. زر تغيير اللغة -->

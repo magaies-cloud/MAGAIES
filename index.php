@@ -1727,7 +1727,7 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
     <nav class="glass-panel" id="navbar">
         <a href="#" class="logo">
             <div class="logo-3d-cube" style="background:transparent !important; box-shadow:none !important; padding:0;">
-                <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:42px; height:42px; object-fit:contain; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.6));">
+                <img src="assets/logo.png?v=saytara_gold_v4" alt="شعار السيطرة" style="width:42px; height:42px; object-fit:contain; filter:drop-shadow(0 4px 10px rgba(0,0,0,0.6));">
             </div>
             <div>
                 السيطرة
@@ -1755,7 +1755,7 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
         <div class="hero-content">
             <div class="hero-badge">
                 <span class="hero-badge-dot"></span>
-                <span>منظومة السيطرة السيادية — الجيل القادم من أنظمة الـ ERP بالذكاء الاصطناعي</span>
+                <span>منظومة السيطرة — النظام المحاسبي المتكامل بالذكاء الاصطناعي</span>
             </div>
             <h1>
                 <span class="slogan-lead">رصدٌ دقيق لأصغر التفاصيل،</span>
@@ -1973,12 +1973,12 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
     <section class="partners">
         <p>🏆 يثق بمنظومة السيطرة نخبة الشركات والمصانع والمؤسسات المالية</p>
         <div class="marquee-wrapper" id="partners-marquee">
-            <a href="#" class="partner-logo"><img src="assets/logo_maqayis.png?v=saytara_shield_v3" alt="السيطرة" loading="lazy"> السيطرة</a>
+            <a href="#" class="partner-logo"><img src="assets/logo_maqayis.png?v=saytara_gold_v4" alt="السيطرة" loading="lazy"> السيطرة</a>
             <a href="#" class="partner-logo"><img src="assets/logo_alasaad.png" alt="مصنع الأسعد" loading="lazy"> مصنع الأسعد</a>
             <a href="#" class="partner-logo"><img src="assets/logo_omega.png" alt="أوميغا" loading="lazy"> أوميغا</a>
             <a href="#" class="partner-logo"><img src="assets/logo_bok.png" alt="بنك الخرطوم" loading="lazy"> بنك الخرطوم</a>
             <a href="#" class="partner-logo"><img src="assets/logo_fcb.png" alt="بنك المزارع" loading="lazy"> بنك المزارع</a>
-            <a href="#" class="partner-logo"><img src="assets/logo_maqayis.png?v=saytara_shield_v3" alt="السيطرة" loading="lazy"> السيطرة</a>
+            <a href="#" class="partner-logo"><img src="assets/logo_maqayis.png?v=saytara_gold_v4" alt="السيطرة" loading="lazy"> السيطرة</a>
             <a href="#" class="partner-logo"><img src="assets/logo_alasaad.png" alt="مصنع الأسعد" loading="lazy"> مصنع الأسعد</a>
             <a href="#" class="partner-logo"><img src="assets/logo_omega.png" alt="أوميغا" loading="lazy"> أوميغا</a>
             <a href="#" class="partner-logo"><img src="assets/logo_bok.png" alt="بنك الخرطوم" loading="lazy"> بنك الخرطوم</a>
@@ -2337,7 +2337,7 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
             <div class="footer-col">
                 <a href="#" class="logo" style="margin-bottom: 20px;">
                     <div class="logo-3d-cube" style="width:42px; height:42px; background:transparent !important; box-shadow:none !important; padding:0;">
-                        <img src="assets/logo.png?v=saytara_shield_v3" alt="شعار السيطرة" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 4px 10px rgba(56,189,248,0.45));">
+                        <img src="assets/logo.png?v=saytara_gold_v4" alt="شعار السيطرة" style="width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 4px 10px rgba(56,189,248,0.45));">
                     </div>
                     السيطرة
                 </a>

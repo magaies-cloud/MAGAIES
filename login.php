@@ -116,19 +116,19 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <link rel="preload" as="image" href="assets/user_bg_fast.jpg">
     <title>السيطرة 2026 - تسجيل الدخول</title>
     <!-- PWA & Favicon Configuration -->
-    <link rel="manifest" href="manifest.json?v=2026_m_v5">
+    <link rel="manifest" href="manifest.json?v=2026_m_v6">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="السيطرة ERP">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2026_m_v5">
-    <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=2026_m_v5">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=2026_m_v5">
-    <link rel="icon" type="image/png" sizes="256x256" href="assets/icon-256.png?v=2026_m_v5">
-    <link rel="icon" type="image/png" sizes="384x384" href="assets/icon-384.png?v=2026_m_v5">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=2026_m_v5">
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=2026_m_v5">
-    <link rel="shortcut icon" href="assets/favicon.ico?v=2026_m_v5">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2026_m_v6">
+    <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=2026_m_v6">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=2026_m_v6">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/icon-256.png?v=2026_m_v6">
+    <link rel="icon" type="image/png" sizes="384x384" href="assets/icon-384.png?v=2026_m_v6">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=2026_m_v6">
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=2026_m_v6">
+    <link rel="shortcut icon" href="assets/favicon.ico?v=2026_m_v6">
     <meta name="theme-color" content="#0F172A">
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
@@ -611,13 +611,16 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <div class="login-card">
         <!-- 🌟 شعار السيطرة والكتابة الواضحة الرسمية -->
         <div class="login-logo-badge">
-            <img src="assets/logo.png?v=saytara_shield_v3" alt="AL-SAYTARA Logo" loading="eager" style="width: 58px; max-width: 16vw; height: auto; filter: drop-shadow(0 6px 12px rgba(15, 41, 74, 0.24));">
+            <img src="assets/logo.png?v=saytara_gold_v4" alt="AL-SAYTARA Logo" loading="eager" style="width: 58px; max-width: 16vw; height: auto; filter: drop-shadow(0 6px 12px rgba(15, 41, 74, 0.24));">
         </div>
         <div class="title" style="background: linear-gradient(135deg, #0f294a 15%, #0369a1 62%, #0d9488 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 3px; font-weight: 900; font-size: 1.44rem; letter-spacing: 0.3px;">
             السيطرة ERP
         </div>
-        <p id="login-company-subtitle" style="color: #475569; font-size: 0.9rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '14px'; ?> 0; font-weight: 700;">
+        <p id="login-company-subtitle" style="color: #475569; font-size: 0.9rem; margin: 0 0 4px 0; font-weight: 700;">
             <?php echo htmlspecialchars($detectedCompanyName, ENT_QUOTES, 'UTF-8'); ?>
+        </p>
+        <p style="color: #92660a; font-size: 0.77rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '12px'; ?> 0; font-weight: 800; line-height: 1.55;">
+            النظام المحاسبي المتكامل — رصدٌ دقيق لأصغر التفاصيل، وسيطرةٌ كاملة على حسابات شركتك
         </p>
         <?php if ($detectedSubdomain !== ''): ?>
         <div style="margin: 0 auto 12px auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: rgba(3, 105, 161, 0.08); border: 1px solid rgba(3, 105, 161, 0.26); color: #0369a1; font-size: 0.78rem; font-weight: 800; direction: ltr;">
@@ -824,7 +827,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 <!-- Official Al-Saytara Sparkling Brand Header -->
                 <div style="margin-bottom: 6px; display:flex; align-items:center; justify-content:center; gap:12px;">
                     <div style="display:inline-flex;align-items:center;gap:10px;padding:5px 16px;border-radius:14px;background:rgba(15,23,42,0.82);border:1px solid rgba(56,189,248,0.45);box-shadow:0 6px 18px rgba(2,6,23,0.45);">
-                        <img src="assets/logo.png?v=saytara_shield_v3" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:46px;height:46px;object-fit:contain;">
+                        <img src="assets/logo.png?v=saytara_gold_v4" class="saytara-sparkle-logo" alt="شعار السيطرة" style="width:46px;height:46px;object-fit:contain;">
                         <div style="text-align:right;line-height:1.22;">
                             <div style="font-size:1.0rem;font-weight:900;color:#ffffff;">منظومة السيطرة السيادية</div>
                             <div style="font-size:0.68rem;font-weight:800;color:#38bdf8;letter-spacing:0.6px;">AL-SAYTARA SOVEREIGN</div>
