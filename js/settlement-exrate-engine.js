@@ -15,10 +15,13 @@
         st.textContent = `
             .mg-amt-exrate-wrap{display:flex;flex-direction:column;gap:2px;width:100%;min-width:0;position:relative;align-self:stretch;}
             .mg-amt-exrate-row{display:flex;align-items:stretch;gap:4px;width:100%;min-width:0;}
-            .mg-row-exrate-inp{-webkit-appearance:none;-moz-appearance:textfield;appearance:textfield;width:74px;min-width:64px;max-width:82px;padding:0 4px;border-radius:7px;background:rgba(15,23,42,0.92);border:1.4px solid rgba(251,191,36,0.45);color:#fbbf24;font-weight:900;font-size:0.92rem;text-align:center;outline:none;box-sizing:border-box;flex-shrink:0;font-family:'Tajawal','Cairo',sans-serif;}
+            .mg-exrate-cell{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;min-width:0;position:relative;}
+            .mg-row-exrate-inp{-webkit-appearance:none;-moz-appearance:textfield;appearance:textfield;width:100%;min-width:0;padding:0 4px;border-radius:7px;background:rgba(15,23,42,0.92);border:1.6px solid rgba(251,191,36,0.52);color:#fbbf24;font-weight:900;font-size:1.05rem;text-align:center;outline:none;box-sizing:border-box;flex-shrink:0;font-family:'Tajawal','Cairo',sans-serif;font-variant-numeric:tabular-nums;}
+            .mg-amt-exrate-row .mg-row-exrate-inp{width:74px;min-width:64px;max-width:82px;}
             .mg-row-exrate-inp::-webkit-outer-spin-button,.mg-row-exrate-inp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;display:none;}
             .mg-row-exrate-inp[data-custom-rate="1"]{border-color:#f59e0b;background:linear-gradient(135deg,#451a03,#78350f);color:#fde047;}
-            .mg-row-exrate-eq{display:none;font-size:0.84rem;font-weight:900;text-align:center;line-height:1.25;direction:ltr;white-space:nowrap;padding:1px 4px;letter-spacing:0.2px;}
+            .mg-row-exrate-eq{display:none;font-size:0.74rem;font-weight:900;text-align:center;line-height:1.2;direction:ltr;white-space:nowrap;padding:2px 2px 0;letter-spacing:0.1px;overflow:hidden;text-overflow:ellipsis;}
+            .mg-hdr-exrate{font-size:0.75rem;font-weight:900;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
             .payment-toggles{display:flex !important;gap:5px !important;flex-wrap:wrap;align-items:center;}
             .payment-toggles .pay-toggle-btn{font-size:0.86rem !important;padding:6px 11px !important;border-radius:16px !important;gap:4px !important;line-height:1.2 !important;white-space:nowrap;}
         `;
@@ -154,8 +157,28 @@
     }
 
     function syncRateHeight(amtEl, rateInp) {
-        const h = amtEl.style.height || (amtEl.offsetHeight > 20 ? (amtEl.offsetHeight + 'px') : '44px');
-        rateInp.style.height = h;
+        if (!amtEl || !rateInp) return;
+        if (rateInp.closest('.mg-exrate-cell')) {
+            rateInp.style.removeProperty('height');
+            return;
+        }
+        const rectH = Math.round(amtEl.getBoundingClientRect().height || 0);
+        if (rectH > 20) rateInp.style.height = rectH + 'px';
+    }
+
+    function ensureGridHeader(container) {
+        if (!container) return;
+        container.setAttribute('data-mg-has-exrate', '1');
+        const hdr = container.querySelector('.payment-row-headers');
+        if (!hdr || hdr.querySelector('.mg-hdr-exrate')) return;
+        const div = document.createElement('div');
+        div.className = 'mg-hdr-exrate';
+        div.textContent = 'الصرف';
+        const firstDiv = hdr.firstElementChild;
+        if (firstDiv && firstDiv.style && firstDiv.style.color) {
+            div.style.color = firstDiv.style.color;
+        }
+        hdr.insertBefore(div, hdr.firstChild);
     }
 
     function attachRateToInput(amtEl) {
@@ -166,12 +189,6 @@
         const parent = amtEl.parentElement;
         if (!parent) return;
 
-        const wrap = document.createElement('div');
-        wrap.className = 'mg-amt-exrate-wrap';
-
-        const row = document.createElement('div');
-        row.className = 'mg-amt-exrate-row';
-
         const rateInp = document.createElement('input');
         rateInp.type = 'text';
         rateInp.inputMode = 'decimal';
@@ -180,21 +197,42 @@
         rateInp.value = String(Math.round(getBaseRate() * 100) / 100);
         rateInp.placeholder = 'الصرف';
         rateInp.title = 'سعر الصرف الخاص بهذه الحركة (يرث السعر الرئيسي تلقائياً)';
-        syncRateHeight(amtEl, rateInp);
         rateInp._linkedAmtEl = amtEl;
 
         const badge = document.createElement('div');
         badge.className = 'mg-row-exrate-eq';
 
-        parent.insertBefore(wrap, amtEl);
-        amtEl.style.flex = '1';
-        amtEl.style.minWidth = '0';
-        // الترتيب من اليمين لليسار: سعر الصرف على اليمين ← ثم المبلغ ← ثم رقم التحويلة
-        row.appendChild(rateInp);
-        row.appendChild(amtEl);
-        wrap.appendChild(row);
-        wrap.appendChild(badge);
-        requestAnimationFrame(() => syncRateHeight(amtEl, rateInp));
+        const gridContainer = amtEl.closest('#transfers-container, #cheques-container, #bank-transfers-list, #cheques-list, #pay-cash-section');
+        const isGridRow = Boolean(
+            gridContainer && (
+                parent.classList.contains('pay-top-grid') ||
+                (parent.classList.contains('payment-row-item') && gridContainer.id === 'pay-cash-section')
+            )
+        );
+
+        if (isGridRow) {
+            // عمود «الصرف» مستقل تماماً قبل حقل المبلغ حتى يحافظ المبلغ على 100% من مساحته وارتفاعه الأصلي
+            const cell = document.createElement('div');
+            cell.className = 'mg-exrate-cell';
+            cell.appendChild(rateInp);
+            cell.appendChild(badge);
+            parent.insertBefore(cell, amtEl);
+            ensureGridHeader(gridContainer);
+        } else {
+            const wrap = document.createElement('div');
+            wrap.className = 'mg-amt-exrate-wrap';
+            const row = document.createElement('div');
+            row.className = 'mg-amt-exrate-row';
+            parent.insertBefore(wrap, amtEl);
+            amtEl.style.flex = '1';
+            amtEl.style.minWidth = '0';
+            row.appendChild(rateInp);
+            row.appendChild(amtEl);
+            wrap.appendChild(row);
+            wrap.appendChild(badge);
+            syncRateHeight(amtEl, rateInp);
+            requestAnimationFrame(() => syncRateHeight(amtEl, rateInp));
+        }
 
         const recalc = () => updateRowComputedBadge(amtEl, rateInp, badge);
         amtEl.addEventListener('input', recalc);
@@ -223,7 +261,7 @@
             if (inp.dataset.customRate !== '1') {
                 inp.value = String(base);
                 const amtEl = inp._linkedAmtEl;
-                const badge = inp.closest('.mg-amt-exrate-wrap')?.querySelector('.mg-row-exrate-eq');
+                const badge = inp.closest('.mg-exrate-cell, .mg-amt-exrate-wrap')?.querySelector('.mg-row-exrate-eq');
                 if (amtEl) updateRowComputedBadge(amtEl, inp, badge);
             }
         });

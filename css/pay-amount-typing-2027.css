@@ -12,10 +12,13 @@ html:not(#z1):not(#z2):not(#z3) body #cheques-container .cheque-row { height: au
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-amount,#pay-credit-amount,input.bt-amount-input,input.ch-amount-input,input.transfer-amount,input.cheque-amount,input.block-cash-amount,input.block-bank-amount,input.block-cheque-amount,input.block-sub-amount,input.block-total-amount,#pay-cash-ref,input.bt-ref-input,input.bt-no-input,input.ch-no-input,input.cheque-no-input,input.transfer-no-input,input.cheque-no,input.transfer-no,input.block-transfer-no-input,input.block-cheque-no-input):not(:focus) {
   font-size: var(--dyn-fit-fs, 1.50rem) !important; font-weight: 900 !important; height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.15 !important; padding: 0 8px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; box-sizing: border-box !important; text-align: center !important; font-variant-numeric: tabular-nums !important; transform: none !important; transition: font-size .14s ease, box-shadow .14s ease, border-color .14s ease !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select) {
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note) {
   height: 50px !important; min-height: 50px !important; max-height: 50px !important; font-size: 0.84rem !important; font-weight: 800 !important; box-sizing: border-box !important; transform: none !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select):is(:focus,:hover) {
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select,select.transfer-from-bank,select.transfer-to-bank,select.cheque-branch,select.cheque-to-bank) {
+  height: 50px !important; min-height: 50px !important; max-height: 50px !important; font-size: 0.74rem !important; font-weight: 800 !important; padding: 0 4px !important; box-sizing: border-box !important; transform: none !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#hdr-payment-account,#pay-cash-note,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select,select.transfer-from-bank,select.transfer-to-bank,select.cheque-branch,select.cheque-to-bank):is(:focus,:hover) {
   transform: none !important;
 }
 html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(input.bt-note-input,input.ch-date-input) {
@@ -202,4 +205,69 @@ html:root:not(.light-theme):not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purcha
 }
 html:root.light-theme:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
   font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; background: #fef9c3 !important; color: #1d4ed8 !important; -webkit-text-fill-color: #1d4ed8 !important; border: 3px solid #1d4ed8 !important; box-shadow: 0 0 0 4px rgba(29,78,216,0.3), 0 0 0 1000px #fef9c3 inset !important;
+}
+
+/* 6. عمود «الصرف» المستقل: يحافظ على 100% من عرض المبالغ والأرقام الأصلي ويأخذ عرضه من البنوك والملحوظة فقط بنفس ارتفاع 50px/48px */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section.scp-cash-3col[data-mg-has-exrate="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section.scp-cash-3col[data-mg-has-exrate="1"] .payment-row-item {
+  grid-template-columns: 76px 1.24fr 1.08fr 1.68fr !important; align-items: start !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"] .payment-row-item {
+  grid-template-columns: 76px 1.35fr 1.25fr 1.19fr 1.01fr !important; align-items: start !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"]:has(#pay-cash-amount:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"] .payment-row-item:has(#pay-cash-amount:focus) {
+  grid-template-columns: 76px minmax(var(--dyn-box-w, 210px), 1.72fr) 1.12fr 1.00fr 0.96fr !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"]:has(#pay-cash-ref:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #pay-cash-section:not(.scp-cash-3col)[data-mg-has-exrate="1"] .payment-row-item:has(#pay-cash-ref:focus) {
+  grid-template-columns: 76px 1.12fr 1.12fr minmax(var(--dyn-box-w, 210px), 1.72fr) 0.96fr !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container)[data-mg-has-exrate="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container)[data-mg-has-exrate="1"] .pay-top-grid {
+  grid-template-columns: 76px 1.19fr 1.19fr 1.15fr 1.12fr 30px !important; align-items: start !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body :is(#transfers-container,#cheques-container)[data-bank-cols="1"][data-mg-has-exrate="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body :is(#transfers-container,#cheques-container)[data-bank-cols="1"][data-mg-has-exrate="1"] .pay-top-grid {
+  grid-template-columns: 76px 1.30fr 1.30fr 1.25fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body :is(#transfers-container,#cheques-container)[data-bank-cols="0"][data-mg-has-exrate="1"] .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body :is(#transfers-container,#cheques-container)[data-bank-cols="0"][data-mg-has-exrate="1"] .pay-top-grid {
+  grid-template-columns: 76px 1.35fr 1.35fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"]:has(.bt-amount-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"] .pay-top-grid:has(.bt-amount-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #cheques-list[data-mg-has-exrate="1"]:has(.ch-amount-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #cheques-list[data-mg-has-exrate="1"] .pay-top-grid:has(.ch-amount-input:focus) {
+  grid-template-columns: 76px minmax(var(--dyn-box-w, 200px), 1.62fr) 1.06fr 1.04fr 1.00fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"]:has(.bt-ref-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"]:has(.bt-no-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"] .pay-top-grid:has(.bt-ref-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #bank-transfers-list[data-mg-has-exrate="1"] .pay-top-grid:has(.bt-no-input:focus),
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #cheques-list[data-mg-has-exrate="1"]:has(.ch-no-input:focus) .payment-row-headers,
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6) body #cheques-list[data-mg-has-exrate="1"] .pay-top-grid:has(.ch-no-input:focus) {
+  grid-template-columns: 76px 1.06fr minmax(var(--dyn-box-w, 200px), 1.62fr) 1.04fr 1.00fr 30px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#pay-cash-section,#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container)[data-mg-has-exrate="1"] input.mg-row-exrate-inp {
+  height: 50px !important; min-height: 50px !important; max-height: 50px !important; line-height: 1.15 !important; font-size: 1.05rem !important; font-weight: 900 !important; padding: 0 4px !important; margin: 0 !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(input.mg-row-exrate-inp,select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select) {
+  height: 48px !important; min-height: 48px !important; max-height: 48px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(select.bt-bank-select,select.bt-cp-bank-select,select.ch-bank-select,select.ch-cp-bank-select) {
+  font-size: 0.74rem !important; padding: 0 4px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#bank-transfers-list,#transfers-container,#cheques-list,#cheques-container)[data-mg-has-exrate="1"] .pay-top-grid > :is(.transfer-row-btn-box,.cheque-row-btn-box,:last-child) {
+  height: 50px !important; display: flex !important; align-items: center !important; justify-content: center !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body :is(#purchase-editor-view,#invoice-editor-view) :is(#bank-transfers-list,#cheques-list)[data-mg-has-exrate="1"] .pay-top-grid > :last-child {
+  height: 48px !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body input.mg-row-exrate-inp {
+  background: #ffffff !important; color: #92400e !important; -webkit-text-fill-color: #92400e !important; border: 2px solid #d97706 !important;
+}
+html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body input.mg-row-exrate-inp[data-custom-rate="1"] {
+  background: #fef3c7 !important; color: #78350f !important; -webkit-text-fill-color: #78350f !important; border-color: #b45309 !important;
 }
