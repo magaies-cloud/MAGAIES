@@ -5008,10 +5008,13 @@
 
             const dateInput = document.getElementById('ocr-field-date');
             if (dateInput) {
-                const isoVal = this._toIsoYMD(data.date || new Date().toISOString().split('T')[0]);
-                dateInput.value = this._toDisplayDMY(isoVal);
-                this.updateFiscalDateUI(isoVal);
-                this._updateDaysBadgeFromIso(isoVal);
+                const rawDt = String(data.date || '').trim();
+                const isoVal = rawDt ? this._toIsoYMD(rawDt) : '';
+                dateInput.value = isoVal ? this._toDisplayDMY(isoVal) : '';
+                if (isoVal) {
+                    this.updateFiscalDateUI(isoVal);
+                    this._updateDaysBadgeFromIso(isoVal);
+                }
             }
             const timeEl = document.getElementById('ocr-field-time');
             if (timeEl) {
@@ -6463,8 +6466,12 @@
                 modal.style.zIndex = '2147483640';
             }
             this.renderBatchTabs();
-            this.loadBatchItem(0);
+            this.selectBatchItem(0);
             this.showToast(`🔍 تم فتح (${capped.length}) إشعار في الشاشة الثلاثية — تم التعرف التلقائي على العميل لـ (${autoMatchedCount}) إشعار.`, 'info', 4500);
+        },
+
+        loadBatchItem(index) {
+            return this.selectBatchItem(index);
         },
 
         async applyBatchToInboundPending(items) {

@@ -1649,10 +1649,10 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
-    // Verified fast HTTP 200 high-accuracy Vision models FIRST (avoid 503 high-demand stalls on 3.6-flash)
+        : ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    // Maximum-accuracy Vision model FIRST (`gemini-3.6-flash` verified HTTP 200) to prevent clear receipts being misread as "غير واضح" or wrong date!
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'], $fallbackModels)));
+    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
         return !in_array($m, ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
     }));
@@ -1665,7 +1665,7 @@ if ($hasStudioGeminiKey) {
             $isLiteModel = (strpos($tryModel, '-lite') !== false);
             $isProModel = (strpos($tryModel, '-pro') !== false);
             if (!$isLiteModel && !$isProModel) {
-                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 512 : 128];
+                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 768 : 256];
             }
 
             $ch = curl_init($apiUrl);
@@ -1675,8 +1675,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 13 : 9,
-                CURLOPT_CONNECTTIMEOUT => 4
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 20 : 16,
+                CURLOPT_CONNECTTIMEOUT => 5
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1901,22 +1901,23 @@ if ($rawText !== '') {
         $parsedData['time'] = $normalizeReceiptTime($parsedData['time'] ?? '', $rawOrigDate);
         $isMissingOrBadDate = ($parsedData['date'] === '' || $parsedData['time'] === '');
         $isWeakRead = ($amount <= 0 || $wasAmountContaminated || empty($parsedData['transaction_ref']) || $isShortOrIncompleteRef || $isMissingOrBadDate || !empty($parsedData['is_cropped']));
-        if ($isWeakRead && !empty($apiKey) && ($parsedData['doc_type'] ?? '') !== 'non_financial') {
+        $liteFalseNonFin = (strpos((string)$usedModel, '-lite') !== false && (($parsedData['doc_type'] ?? '') === 'non_financial' || !empty($parsedData['is_non_financial'])));
+        if (($isWeakRead || $liteFalseNonFin) && !empty($apiKey) && (($parsedData['doc_type'] ?? '') !== 'non_financial' || $liteFalseNonFin)) {
             $escPayload = $payload;
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: استخرج تاريخ الإشعار الفعلي المكتوب داخل الصورة حصراً بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع استخدام تاريخ اليوم!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time (مثال: 14:25:38). لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
-            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: اقرأ التاريخ حرفياً كما هو مطبوع داخل صورة الإشعار فقط بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع نهائياً استبدال يوم الإشعار بتاريخ اليوم الحالي أو قلب اليوم والشهر، مثلاً 23/10 = 2026-10-23 وليس 12!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
+            $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // Escalate with fast healthy vision models first (`3.5-flash-lite` -> `3.1-flash-lite` -> `3.6-flash`)
-            $escModels = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+            // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.6-flash` with deep thinking!)
+            $escModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
                 $chE = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$escModel}:generateContent?key=" . trim((string)$apiKey));
                 curl_setopt_array($chE, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                    CURLOPT_POSTFIELDS => json_encode($escPayloadTry), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 4]);
+                    CURLOPT_POSTFIELDS => json_encode($escPayloadTry), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 5]);
                 $escResp = curl_exec($chE); $escCode = (int)curl_getinfo($chE, CURLINFO_HTTP_CODE); curl_close($chE);
                 if ($escResp === false || $escCode < 200 || $escCode >= 300) continue;
                 $escTxt = $extractGeminiTextPart(json_decode($escResp, true) ?: []);
@@ -1937,9 +1938,14 @@ if ($rawText !== '') {
                 if ($escRef !== '' && (($escSAcc !== '' && $escRef === $escSAcc) || ($escRAcc !== '' && $escRef === $escRAcc) || ($escAmt > 0 && $escRef === (string)round($escAmt)))) $escRef = '';
                 $escIsBetterRef = ($escRef !== '' && (empty($parsedData['transaction_ref']) || strlen($escRef) > strlen($curRefDigits) || $isShortOrIncompleteRef));
                 if ($escIsBetterRef) { $parsedData['transaction_ref'] = $escRef; $curRefDigits = $escRef; $refDiag = ''; }
-                if ($escAmt > 0 && ($amount <= 0 || $escIsBetterRef || $isMissingOrBadDate || $wasAmountContaminated)) {
+                if ($escAmt > 0 && ($amount <= 0 || $escIsBetterRef || $isMissingOrBadDate || $wasAmountContaminated || $liteFalseNonFin)) {
                     if ($amount > 0 && abs($escAmt - $amount) >= 0.5) $parsedData['amount_mismatch'] = true;
                     $amount = $escAmt; $parsedData['amount'] = $escAmt;
+                    $parsedData['is_non_financial'] = false;
+                    $parsedData['is_financial_doc'] = true;
+                    if (($parsedData['doc_type'] ?? '') === 'non_financial' || empty($parsedData['doc_type'])) {
+                        $parsedData['doc_type'] = (!empty($esc['doc_type']) && $esc['doc_type'] !== 'non_financial') ? $esc['doc_type'] : 'transfer';
+                    }
                     $parsedData['is_cropped'] = !empty($esc['is_cropped']);
                     $escCleanDate = $validateIsoDate($esc['date'] ?? '');
                     if ($escCleanDate !== '') $parsedData['date'] = $escCleanDate;

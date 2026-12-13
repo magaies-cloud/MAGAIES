@@ -20,11 +20,13 @@ function resolveAlarmItemStock(array $item): float {
     return 0.0;
 }
 
+require_once __DIR__ . '/alarm_engine_extended.php';
+
 function runAlertEngine($pdo) {
     global $GLOBAL_TENANT_ID;
     try {
-        // Refresh engine-computed live rule alerts across all 7 pillars
-        $engineKeys = [
+        // Refresh engine-computed live rule alerts across all pillars (core 21 + extended 67 + gov25 = 113/113)
+        $engineKeys = array_values(array_unique(array_merge([
             'sales_credit_limit_exceeded', 'credit_debt_concentration_risk',
             'fin_negative_cash_balance', 'fin_min_liquidity_threshold', 'fin_bounced_cheques', 'fin_overdue_checks', 'fin_duplicate_transfer_no',
             'master_selling_below_cost', 'sales_below_cost',
@@ -32,7 +34,7 @@ function runAlertEngine($pdo) {
             'pur_three_way_matching_mismatch', 'pur_price_hike_alert',
             'sec_missed_db_backup', 'sec_unbalanced_entries',
             'inv_ai_deadstock_capital_freeze', 'inv_ai_anomaly_fast_surge'
-        ];
+        ], getAllExtendedEngineRuleKeys())));
         $ph = implode(',', array_fill(0, count($engineKeys), '?'));
         $pdo->prepare("DELETE FROM alert_logs WHERE tenant_id = ? AND rule_key IN ($ph)")->execute(array_merge([$GLOBAL_TENANT_ID], $engineKeys));
         $insLog = $pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, ?, ?, ?, ?)");
@@ -409,6 +411,9 @@ function runAlertEngine($pdo) {
             }
         }
 
+        // 9. المحرك الموسّع (ربط الورديات + القواعد الـ 67 المتبقية + الـ 25 قاعدة الاستباقية للحوكمة الوقائية)
+        runExtendedAlertEngine($pdo, (int)$GLOBAL_TENANT_ID, $settings, $insLog);
+
     } catch (Exception $e) {
         error_log("Error running alert engine: " . $e->getMessage());
     }
@@ -423,6 +428,14 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
     $base = dirname(__DIR__) . '/uploads/receipts_inbox/';
     $cfgFile = is_file($base . $tid . '/manager_alerts_' . $tid . '.json') ? ($base . $tid . '/manager_alerts_' . $tid . '.json') : ($base . 'manager_alerts_' . $tid . '.json');
     $cfg = is_file($cfgFile) ? json_decode((string)@file_get_contents($cfgFile), true) : null;
+    if (!is_array($cfg)) {
+        try {
+            $stCfg = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, ?) LIMIT 1");
+            $stCfg->execute(['manager_alerts_' . $tid, 'erp_manager_alerts_' . $tid]);
+            $rawCfg = $stCfg->fetchColumn();
+            if (is_string($rawCfg) && $rawCfg !== '') $cfg = json_decode($rawCfg, true);
+        } catch (Throwable $ignore) {}
+    }
     if (!is_array($cfg) || empty($cfg['alertMap']) || empty($cfg['recipients'])) return;
     $phones = [];
     foreach ((array)$cfg['recipients'] as $r) {
@@ -458,7 +471,34 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
     foreach ($groups as $g) {
         $g['msg'] = "🚨 *تنبيه رقابي — نظام السيطرة*\n\n" . implode("\n", $g['lines']) . "\n\n📄 الشاشة: " . $g['screen'];
         $queue[] = $g;
-        if (count($queue) >= 40) break;
+        if (count($queue) >= 250) break;
+    }
+    // الإرسال الآلي للنشرة التنفيذية اليومية في وقتها المحدد (مرة واحدة يومياً للمؤشرين على daily_exec_report)
+    $dailySlots = array_map('intval', (array)($cfg['alertMap']['daily_exec_report'] ?? []));
+    $dailyTime = preg_match('/^\d{2}:\d{2}$/', (string)($cfg['dailyReportTime'] ?? '')) ? (string)$cfg['dailyReportTime'] : '21:00';
+    if (!empty($dailySlots) && date('H:i') >= $dailyTime) {
+        $todayIso = date('Y-m-d');
+        $dailyReady = [];
+        foreach ($dailySlots as $ds) {
+            if (!isset($phones[$ds])) continue;
+            $dh = md5($phones[$ds] . '|daily_exec_report|' . $todayIso);
+            if (!isset($sent[$dh])) $dailyReady[] = ['slot' => $ds, 'phone' => $phones[$ds], 'hash' => $dh];
+        }
+        if (!empty($dailyReady)) {
+            try {
+                $stD = $pdo->prepare("SELECT amount, status, voucher_no FROM inbound_bank_receipts WHERE tenant_id = ? AND (DATE(created_at) = ? OR LEFT(COALESCE(receipt_date,''),10) = ?) AND status <> 'duplicate_rejected'");
+                $stD->execute([$tid, $todayIso, $todayIso]);
+                $dRows = $stD->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $dTot = 0.0; $dPost = 0;
+                foreach ($dRows as $dr) { $dTot += (float)($dr['amount'] ?? 0); if (in_array($dr['status'] ?? '', ['verified','reconciled'], true) && !empty($dr['voucher_no'])) $dPost++; }
+                $stP = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS tot FROM inbound_bank_receipts WHERE tenant_id = ? AND NOT (status IN ('verified','reconciled') AND voucher_no IS NOT NULL AND voucher_no <> '') AND status <> 'duplicate_rejected'");
+                $stP->execute([$tid]); $pRow = $stP->fetch(PDO::FETCH_ASSOC) ?: ['cnt' => 0, 'tot' => 0];
+                $dMsg = "📊 *النشرة التنفيذية اليومية — {$todayIso}*\n━━━━━━━━━━━━━━\n💰 *إشعارات اليوم:* " . number_format($dTot, 0) . " ج.س (" . count($dRows) . " إشعار)\n✅ *المرحّل اليوم:* {$dPost} إشعار\n⏳ *المعلق للترحيل:* " . intval($pRow['cnt']) . " إشعار (" . number_format((float)$pRow['tot'], 0) . " ج.س)\n━━━━━━━━━━━━━━\n🛡️ نظام السيطرة ERP — تقرير آلي مجدول";
+                foreach ($dailyReady as $drItem) {
+                    $queue[] = ['phone' => $drItem['phone'], 'slot' => $drItem['slot'], 'rule' => 'daily_exec_report', 'screen' => 'alarm.php', 'msg' => $dMsg, 'hashes' => [$drItem['hash']]];
+                }
+            } catch (Throwable $ignore) {}
+        }
     }
     if (!$queue) return;
     if (defined('MAGAIES_ALERTS_DRY_RUN')) {
@@ -466,8 +506,12 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
         return;
     }
     $waUid = 'wa_tenant_' . $tid;
-    $logFile = dirname($cfgFile) . '/alert_wa_delivery_' . $tid . '.json';
+    $logDir = dirname($cfgFile);
+    if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
+    $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
     register_shutdown_function(function () use ($queue, $waUid, $sentFile, $failFile, $logFile) {
+        @ignore_user_abort(true);
+        @set_time_limit(180);
         if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
         $sent = is_file($sentFile) ? (json_decode((string)@file_get_contents($sentFile), true) ?: []) : [];
         $fail = is_file($failFile) ? (json_decode((string)@file_get_contents($failFile), true) ?: []) : [];
@@ -480,6 +524,7 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
                 else { $fail[$h] = [intval($fail[$h][0] ?? 0) + 1, intval($fail[$h][1] ?? time())]; }
             }
             $log[] = ['ts' => date('c'), 'slot' => $q['slot'], 'phone' => $q['phone'], 'rule' => $q['rule'], 'count' => count($q['hashes']), 'ok' => $ok, 'error' => $err];
+            if (count($queue) > 1) usleep(120000);
         }
         @file_put_contents($sentFile, json_encode($sent));
         @file_put_contents($failFile, json_encode($fail));

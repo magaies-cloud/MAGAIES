@@ -776,11 +776,88 @@ window.InboundBankakManager = {
         setTimeout(() => { if (div.parentElement) div.remove(); }, 12000);
     },
 
+    _buildLiveDuplicateMap: function() {
+        const map = {};
+        const normDigits = (v) => {
+            const s = String(v || '').trim();
+            if (!s || /^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a|---)/i.test(s)) return '';
+            const d = s.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/\D+/g, '');
+            if (d.length < 6) return '';
+            if (d.length === 14 && d[0] === '0' && /000[1-9]$/.test(d)) return '';
+            if (d.length === 21 && d.startsWith('02')) return '';
+            return d;
+        };
+        const refsMatch = (a, b) => {
+            if (!a || !b) return false;
+            if (a === b) return true;
+            const minL = Math.min(a.length, b.length);
+            if (minL < 6) return false;
+            if (a.length !== b.length) {
+                const sh = a.length < b.length ? a : b, lg = a.length < b.length ? b : a;
+                if (sh.length >= 6 && lg.endsWith(sh)) return true;
+                return minL >= 9 && a.slice(-8) === b.slice(-8);
+            }
+            if (a.length <= 8) return false;
+            return a.slice(-8) === b.slice(-8) || (a.slice(-6) === b.slice(-6) && a.slice(0, 2) === b.slice(0, 2));
+        };
+        // 1) Collect already-posted voucher transfer refs in tenant localStorage (receipts only)
+        const erpRefs = [];
+        try {
+            const getTK = window.getTenantKey || (k => k);
+            ['erp_receipts_v1', 'erp_single_receipts_v1'].forEach(k => {
+                const arr = JSON.parse(localStorage.getItem(getTK(k)) || '[]');
+                if (!Array.isArray(arr)) return;
+                arr.forEach(v => {
+                    if (!v || v.deleted) return;
+                    const vno = String(v.voucherNo || v.id || '').trim();
+                    const pushRef = (x) => { const nd = normDigits(x); if (nd) erpRefs.push({ digits: nd, vno }); };
+                    pushRef(v.transferNo || v.transfer_no || v.transactionRef);
+                    if (Array.isArray(v.transferLines)) v.transferLines.forEach(l => pushRef(l?.transferNo || l?.ref));
+                    if (Array.isArray(v.rows)) v.rows.forEach(l => pushRef(l?.transferNo || l?.ref));
+                });
+            });
+        } catch (_) {}
+        // 2) Sort oldest/posted first so original stays clean and every subsequent match turns RED مكرر
+        const list = (this.receipts || []).filter(Boolean).slice().sort((a, b) => {
+            const ap = (a.status === 'verified' || a.status === 'reconciled') && !!a.voucher_no ? 0 : 1;
+            const bp = (b.status === 'verified' || b.status === 'reconciled') && !!b.voucher_no ? 0 : 1;
+            if (ap !== bp) return ap - bp;
+            return (Number(a.id) || 0) - (Number(b.id) || 0);
+        });
+        const seen = [];
+        list.forEach(r => {
+            const rid = Number(r.id);
+            if (r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate') {
+                map[rid] = 'مكرر مسجل بقاعدة البيانات';
+                return;
+            }
+            const nd = normDigits(r.transfer_no);
+            if (!nd) return;
+            const isPosted = (r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no;
+            const ownVno = String(r.voucher_no || '').trim();
+            const dupInBatch = seen.find(s => refsMatch(nd, s.digits));
+            if (dupInBatch) {
+                map[rid] = `مكرر مع إشعار #${dupInBatch.id}${dupInBatch.vno ? ' (' + dupInBatch.vno + ')' : ''}`;
+                return;
+            }
+            if (!isPosted) {
+                const dupInErp = erpRefs.find(e => e.vno !== ownVno && refsMatch(nd, e.digits));
+                if (dupInErp) {
+                    map[rid] = `مكرر مع سند مرحّل (${dupInErp.vno})`;
+                    return;
+                }
+            }
+            seen.push({ id: rid, digits: nd, vno: ownVno });
+        });
+        return map;
+    },
+
     updateStats: function(stats) {
         if (!stats) return;
         const allReceipts = (this.receipts || []).filter(Boolean);
+        const liveDupMap = this._buildLiveDuplicateMap();
         const isPostedRec = (r) => (r.status === 'verified' || r.status === 'reconciled') && !!(r.voucher_no);
-        const isDupRec = (r) => r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate';
+        const isDupRec = (r) => r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate' || !!liveDupMap[Number(r.id)];
         const verifiedList = allReceipts.filter(isPostedRec);
         const awaitingList = allReceipts.filter(r => !isPostedRec(r));
         const dupList = allReceipts.filter(isDupRec);
@@ -894,8 +971,10 @@ window.InboundBankakManager = {
             return hit ? { val: hit.val, name: hit.name, lbl: `${hit.icon} ${hit.name}` } : { val: c || '', name: n || 'بنك الخرطوم', lbl: `🏦 ${n || 'بنك الخرطوم'}` };
         };
         const sep = 'border-left:1px solid rgba(148,163,184,0.25);';
+        const liveDupMap = this._buildLiveDuplicateMap();
         const rowsHtml = filtered.map((r, idx) => {
-            const isDup = r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate';
+            const dupReasonTxt = liveDupMap[Number(r.id)] || '';
+            const isDup = r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate' || !!dupReasonTxt;
             const isVer = r.status === 'verified' || r.status === 'reconciled';
             const isPosted = isVer && !!(r.voucher_no), amtNum = parseFloat(r.amount || 0);
             const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
@@ -917,7 +996,7 @@ window.InboundBankakManager = {
             let stCss = 'background:linear-gradient(135deg,#059669,#10b981);border:1.1px solid #6ee7b7;color:#ffffff;';
             let stTitle = isPosted ? 'إشعار سليم ومرحّل في الحسابات' : 'إشعار سليم ومكتمل جاهز للترحيل';
             if (isDup) {
-                stLbl = 'مكرر'; stCss = 'background:linear-gradient(135deg,#dc2626,#ef4444);border:1.1px solid #fca5a5;color:#ffffff;'; stTitle = 'إشعار مكرر — تم استخدام رقم العملية مسبقاً';
+                stLbl = 'مكرر'; stCss = 'background:linear-gradient(135deg,#dc2626,#ef4444);border:1.1px solid #fca5a5;color:#ffffff;'; stTitle = dupReasonTxt ? ('إشعار مكرر — ' + dupReasonTxt) : 'إشعار مكرر — تم استخدام رقم العملية مسبقاً';
             } else if (isFraudSusp) {
                 stLbl = 'تزوير'; stCss = 'background:linear-gradient(135deg,#7c3aed,#a855f7);border:1.1px solid #e9d5ff;color:#ffffff;'; stTitle = 'اشتباه تزوير وتلاعب في الصورة';
             } else if (isUnclear) {
@@ -1513,10 +1592,17 @@ window.InboundBankakManager = {
     },
 
     approveAllPendingReceipts: async function(btnEl) {
-        const candidates = this.receipts.filter(r =>
-            r.status !== 'duplicate_rejected' &&
-            !( (r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no )
-        );
+        const liveDupMap = this._buildLiveDuplicateMap();
+        const candidates = this.receipts.filter(r => {
+            if (!r) return false;
+            if (r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate' || !!liveDupMap[Number(r.id)]) return false;
+            if ((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no) return false;
+            const amt = parseFloat(r.amount || 0);
+            const refClean = String(r.transfer_no || '').replace(/[^A-Za-z0-9]+/g, '');
+            const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
+            if (amt <= 0 || refClean.length < 6 || fraudScore >= 35 || r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'zero_amount' || r.issue_reason === 'suspicious_forgery') return false;
+            return true;
+        });
         if (candidates.length === 0) {
             if (typeof showToast === 'function') showToast('✅ جميع الإشعارات السليمة مرحّلة بالفعل!', 'info');
             return;

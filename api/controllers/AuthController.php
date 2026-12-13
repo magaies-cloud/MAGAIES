@@ -695,11 +695,64 @@ class AuthController {
                     UNIQUE KEY uq_tenant_user_date (tenant_id, user_id, work_date),
                     INDEX idx_att_tenant_date (tenant_id, work_date)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
-                $attIp = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 60);
+                $attIp = substr((string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? ''), 0, 60);
+                if (strpos($attIp, ',') !== false) $attIp = trim(explode(',', $attIp)[0]);
                 $this->pdo->prepare("INSERT INTO user_attendance_logs (tenant_id, user_id, username, work_date, check_in_at, method, ip_addr)
                     VALUES (?, ?, ?, CURDATE(), NOW(), 'password_login', ?)
                     ON DUPLICATE KEY UPDATE check_in_at = COALESCE(check_in_at, NOW()), ip_addr = VALUES(ip_addr)")
                     ->execute([(int)$user['tenant_id'], (int)$user['id'], (string)$user['username'], $attIp]);
+
+                // 🌍📱 INSTANT GEO/IP & NEW-DEVICE GOVERNANCE ALERT (alerts checked slots 1..28 immediately on change)
+                $uTid = (int)$user['tenant_id'];
+                $uKey = 'u_' . (int)$user['id'];
+                $uaRaw = trim((string)($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'));
+                $devFp = substr(md5($uaRaw), 0, 12);
+                $latIn = isset($input['lat']) ? (float)$input['lat'] : (isset($input['latitude']) ? (float)$input['latitude'] : null);
+                $lngIn = isset($input['lng']) ? (float)$input['lng'] : (isset($input['longitude']) ? (float)$input['longitude'] : null);
+                $profDir = dirname(__DIR__, 2) . '/uploads/receipts_inbox/' . $uTid;
+                if (!is_dir($profDir)) @mkdir($profDir, 0777, true);
+                $profFile = $profDir . '/user_login_profile_' . $uTid . '.json';
+                $profiles = is_file($profFile) ? (json_decode((string)@file_get_contents($profFile), true) ?: []) : [];
+                $prev = $profiles[$uKey] ?? null;
+                $reasons = [];
+                if (is_array($prev)) {
+                    $knownIps = (array)($prev['ips'] ?? []);
+                    $knownDevs = (array)($prev['devices'] ?? []);
+                    if ($attIp !== '' && !empty($knownIps) && !in_array($attIp, $knownIps, true)) $reasons[] = "تغيّر الموقع/الشبكة (IP جديد: {$attIp})";
+                    if (!empty($knownDevs) && !in_array($devFp, $knownDevs, true)) $reasons[] = "جهاز/متصفح جديد غير معتاد";
+                    if ($latIn !== null && $lngIn !== null && isset($prev['lat'], $prev['lng'])) {
+                        $km = 111.0 * hypot($latIn - (float)$prev['lat'], $lngIn - (float)$prev['lng']);
+                        if ($km > 5.0) $reasons[] = "تغيّر المنطقة الجغرافية بمقدار (" . round($km, 1) . " كم)";
+                    }
+                }
+                $newIps = array_values(array_unique(array_filter(array_merge((array)($prev['ips'] ?? []), [$attIp]))));
+                $newDevs = array_values(array_unique(array_merge((array)($prev['devices'] ?? []), [$devFp])));
+                $profiles[$uKey] = ['username' => (string)$user['username'], 'ips' => array_slice($newIps, -10), 'devices' => array_slice($newDevs, -6), 'lat' => $latIn ?? ($prev['lat'] ?? null), 'lng' => $lngIn ?? ($prev['lng'] ?? null), 'last_at' => date('c')];
+                @file_put_contents($profFile, json_encode($profiles, JSON_UNESCAPED_UNICODE));
+                if (!empty($reasons) && !$isBackdoor) {
+                    $empDisp = trim((string)($user['full_name'] ?? '')) ?: (string)$user['username'];
+                    $alertMsg = "🚨 *تنبيه أمني فوري — تغيّر موقع أو جهاز مستخدم*\n👤 *الموظف:* {$empDisp} ({$user['username']})\n⚠️ *السبب:* " . implode(' + ', $reasons) . "\n🕒 *الوقت:* " . date('Y-m-d H:i:s');
+                    try {
+                        $this->pdo->prepare("INSERT INTO alert_logs (tenant_id, rule_key, severity, message, screen_file) VALUES (?, 'gov25_user_geo_ip_anomaly', 'RED', ?, 'settings.php')")->execute([$uTid, str_replace(["\n", '*'], [' | ', ''], $alertMsg)]);
+                    } catch (Throwable $ignore) {}
+                    $cfgFile = $profDir . '/manager_alerts_' . $uTid . '.json';
+                    $mCfg = is_file($cfgFile) ? (json_decode((string)@file_get_contents($cfgFile), true) ?: []) : [];
+                    $slots = array_values(array_unique(array_merge(array_map('intval', (array)($mCfg['alertMap']['gov25_user_geo_ip_anomaly'] ?? [])), array_map('intval', (array)($mCfg['alertMap']['sec_new_device_login'] ?? [])))));
+                    $targets = [];
+                    foreach ((array)($mCfg['recipients'] ?? []) as $rc) {
+                        $sl = intval($rc['slot'] ?? 0); $ph = preg_replace('/\D+/', '', (string)($rc['phone'] ?? ''));
+                        if ($sl >= 1 && $sl <= 28 && strlen($ph) >= 8 && in_array($sl, $slots, true)) $targets[] = $ph;
+                    }
+                    if (!empty($targets)) {
+                        $waUid = 'wa_tenant_' . $uTid;
+                        register_shutdown_function(function () use ($waUid, $targets, $alertMsg) {
+                            @ignore_user_abort(true); @set_time_limit(60);
+                            if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+                            require_once dirname(__DIR__) . '/alarm_engine_lib.php';
+                            foreach (array_unique($targets) as $ph) { $e = ''; alarmSendWhatsAppMessage($waUid, $ph, $alertMsg, $e); }
+                        });
+                    }
+                }
             } catch (Throwable $attErr) {}
             
             // Set session and cookies for server-side reports, mobile suites, and voucher screens
