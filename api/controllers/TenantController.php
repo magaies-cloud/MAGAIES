@@ -640,6 +640,45 @@ class TenantController {
             }
         }
 
+        if ($method === 'GET' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'sms-config') {
+            require_once __DIR__ . '/../services/SmsService.php';
+            jsonResponse(['success' => true, 'config' => SmsService::getAdminConfig($this->pdo)]);
+        }
+
+        if ($method === 'POST' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'sms-config') {
+            require_once __DIR__ . '/../services/SmsService.php';
+            $payload = json_decode(file_get_contents('php://input'), true);
+            if (!is_array($payload)) $payload = [];
+            try {
+                $saved = SmsService::saveConfig($this->pdo, $payload);
+                $this->logSaaSAction('إعدادات بوابة SMS OTP', 'تحديث بوابة الرسائل النصية: ' . ($saved['provider'] ?? 'datasoft') . ' | احتياطي: ' . ($saved['backup_provider'] ?? 'none') . ' | مفعّل: ' . (!empty($saved['enabled']) ? 'نعم' : 'لا'));
+                jsonResponse(['success' => true, 'config' => $saved]);
+            } catch (Exception $e) {
+                jsonResponse(['error' => 'Database error: ' . $e->getMessage()], 500);
+            }
+        }
+
+        if ($method === 'POST' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'sms-test') {
+            require_once __DIR__ . '/../services/SmsService.php';
+            $payload = json_decode(file_get_contents('php://input'), true);
+            if (!is_array($payload)) $payload = [];
+            $phone = trim((string)($payload['phone'] ?? ''));
+            if ($phone === '') {
+                jsonResponse(['success' => false, 'error' => 'يرجى إدخال رقم الهاتف المراد إرسال رسالة التجربة إليه.'], 400);
+            }
+            $override = isset($payload['config']) && is_array($payload['config']) ? $payload['config'] : null;
+            if (!empty($payload['test_provider']) && is_array($override)) {
+                $override['provider'] = (string)$payload['test_provider'];
+                $override['skip_backup'] = true;
+            } elseif (!empty($payload['test_provider'])) {
+                $override = ['provider' => (string)$payload['test_provider'], 'skip_backup' => true];
+            }
+            $testOtp = sprintf('%06d', random_int(100000, 999999));
+            $res = SmsService::sendOTP($this->pdo, $phone, $testOtp, 'اختبار بوابة SMS', $override, true);
+            $res['test_logs'] = SmsService::getTestLogs($this->pdo);
+            jsonResponse($res, !empty($res['success']) ? 200 : 400);
+        }
+
         if ($method === 'POST' && $action === 'settings' && isset($requestUri[$base_index + 3]) && $requestUri[$base_index + 3] === 'otp-toggle') {
             $input = json_decode(file_get_contents('php://input'), true);
             $enabled = isset($input['enabled']) ? (bool)$input['enabled'] : true;

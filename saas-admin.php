@@ -1589,6 +1589,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             </div>
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
                 <button type="button" onclick="openAdminWhatsAppModal('otp')" style="padding:11px 18px; border-radius:10px; background:linear-gradient(135deg,#0284c7,#0369a1); border:1.5px solid #38bdf8; color:#fff; font-weight:900; font-size:0.95rem; cursor:pointer;">📱 ربط / تغيير رقم OTP (QR)</button>
+                <button type="button" onclick="openSmsOtpPanel()" style="padding:11px 18px; border-radius:10px; background:linear-gradient(135deg,#d97706,#b45309); border:1.5px solid #fbbf24; color:#fff; font-weight:900; font-size:0.95rem; cursor:pointer;">📩 إعدادات SMS OTP (DataSoft + Traccar)</button>
                 <button type="button" onclick="logoutAdminWhatsApp('otp')" style="padding:11px 15px; border-radius:10px; background:rgba(220,38,38,0.2); border:1.5px solid #f87171; color:#fecaca; font-weight:900; font-size:0.9rem; cursor:pointer;">🔌 فصل</button>
             </div>
         </div>
@@ -1848,6 +1849,197 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <button type="button" id="settings-otp-toggle-btn" onclick="toggleRegistrationOtp(!window._regOtpEnabled)" style="padding:11px 22px; border-radius:12px; border:1.5px solid #10b981; background:rgba(16,185,129,0.22); color:#6ee7b7; font-weight:900; font-size:0.98rem; cursor:pointer; min-width:190px;">🟢 مفعّل (إلزامي)</button>
         </div>
         <button class="btn-primary" onclick="saveGlobalSettings()" style="width:100%; margin-top: 20px; padding: 16px; font-size: 1.1rem; border-radius: 14px;">💾 حفظ زمن التفعيل</button>
+    </div>
+
+    <!-- Dual-Provider SMS OTP Gateway Panel (DataSoft + Traccar Android + SMSGate + Twilio + Custom HTTP) -->
+    <div id="sms-otp-gateway-panel" class="glass-panel" style="padding: 28px; margin-top: 22px; border: 1.5px solid rgba(245, 158, 11, 0.45);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <div>
+                <h3 style="color:#fbbf24; margin:0 0 6px; display:flex; align-items:center; gap:8px; font-size:1.2rem;">📩 بوابة إرسال رموز التحقق عبر الرسائل القصيرة (SMS OTP)</h3>
+                <div style="font-size:0.9rem; color:#94a3b8;">نظام مرن مزدوج يدعم <strong>DataSoft Bulk SMS</strong> و<strong>Traccar SMS Gateway (أندرويد بشريحة SIM)</strong> معاً مع تبديل فوري أو تحويل احتياطي تلقائي.</div>
+            </div>
+            <span id="sms-status-pill" style="padding:6px 14px; border-radius:999px; font-weight:900; font-size:0.88rem; background:rgba(239,68,68,0.2); border:1px solid #f87171; color:#fecaca;">🔴 موقوف</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-bottom:18px; padding:14px; border-radius:12px; background:rgba(15,23,42,0.55); border:1px solid rgba(255,255,255,0.08);">
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:800; color:#f8fafc; margin:0;">
+                <input type="checkbox" id="sms-enabled" onchange="updateSmsGatewayUI()" style="width:19px; height:19px; accent-color:#f59e0b;">
+                <span>تفعيل خيار إرسال OTP عبر SMS في التسجيل واستعادة كلمة المرور</span>
+            </label>
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:700; color:#cbd5e1; margin:0;">
+                <input type="checkbox" id="sms-auto-failover" checked style="width:19px; height:19px; accent-color:#10b981;">
+                <span>استخدام SMS كبديل تلقائي عند تعذر الواتساب أو البريد</span>
+            </label>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:16px; margin-bottom:18px;">
+            <div class="form-group" style="margin:0;">
+                <label style="color:#fbbf24; font-weight:800;">⚡ البوابة الأساسية (Primary)</label>
+                <select id="sms-provider" onchange="updateSmsGatewayUI()" style="width:100%; padding:12px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(251,191,36,0.4); color:#fff; font-weight:700;">
+                    <option value="datasoft">🇸🇩 DataSoft Bulk SMS (datasoftsd.com)</option>
+                    <option value="traccar">📱 Traccar SMS Gateway (أندرويد بشريحة SIM — مجاني)</option>
+                    <option value="smsgate">📱 SMSGate / capcom6 (أندرويد بشريحة SIM)</option>
+                    <option value="twilio">☁️ Twilio Programmable SMS</option>
+                    <option value="custom_http">🌐 بوابة HTTP / REST مخصصة (Msegat / Taqnyat / محلي)</option>
+                    <option value="test_log">🧪 وضع الاختبار المحلي (سجل تجريبي بدون إرسال فعلي)</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+                <label style="color:#38bdf8; font-weight:800;">🔄 البوابة الاحتياطية التلقائية (Backup عند فشل الأساسية)</label>
+                <select id="sms-backup-provider" onchange="updateSmsGatewayUI()" style="width:100%; padding:12px; border-radius:10px; background:rgba(0,0,0,0.35); border:1px solid rgba(56,189,248,0.4); color:#fff; font-weight:700;">
+                    <option value="none">— بدون بوابة احتياطية —</option>
+                    <option value="traccar">📱 Traccar SMS Gateway (أندرويد بشريحة SIM)</option>
+                    <option value="datasoft">🇸🇩 DataSoft Bulk SMS (datasoftsd.com)</option>
+                    <option value="smsgate">📱 SMSGate / capcom6 (أندرويد)</option>
+                    <option value="twilio">☁️ Twilio SMS</option>
+                    <option value="custom_http">🌐 بوابة HTTP مخصصة</option>
+                    <option value="test_log">🧪 وضع الاختبار المحلي</option>
+                </select>
+            </div>
+        </div>
+
+        <div style="margin-bottom:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:0.86rem; color:#94a3b8;">💡 تُحفظ إعدادات كل بوابة بشكل مستقل؛ يمكنك تجهيز <strong>DataSoft</strong> و<strong>Traccar</strong> معاً والتبديل بينهما في أي لحظة.</span>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.86rem; color:#7dd3fc; cursor:pointer; margin:0;">
+                <input type="checkbox" id="sms-show-all-providers" onchange="updateSmsGatewayUI()" style="accent-color:#38bdf8;">
+                <span>إظهار إعدادات جميع البوابات</span>
+            </label>
+        </div>
+
+        <!-- 1. DataSoft Bulk SMS -->
+        <div id="sms-cfg-datasoft" class="sms-provider-box" style="padding:18px; border-radius:12px; background:rgba(245,158,11,0.08); border:1px solid rgba(251,191,36,0.35); margin-bottom:14px;">
+            <div style="font-weight:900; color:#fbbf24; margin-bottom:12px; font-size:1rem;">🇸🇩 إعدادات بوابة DataSoft Bulk SMS (datasoftsd.com)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">رابط الـ API</label>
+                    <input type="text" id="sms-datasoft-url" dir="ltr" value="https://www.datasoftsd.com/webacc.aspx" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">اسم المستخدم (user)</label>
+                    <input type="text" id="sms-datasoft-user" dir="ltr" placeholder="Magees" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">كلمة المرور (pwd)</label>
+                    <input type="password" id="sms-datasoft-pwd" dir="ltr" placeholder="••••••••" autocomplete="new-password" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">اسم المرسل (Sender — حتى 11 حرفاً)</label>
+                    <input type="text" id="sms-datasoft-sender" dir="ltr" maxlength="11" placeholder="Magaiees" value="Magaiees" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+            </div>
+            <div style="font-size:0.82rem; color:#94a3b8; margin-top:8px;">يتم تلقائياً تنسيق الأرقام لصيغة <code>2499xxxxxxxx</code> بدون <code>+</code> أو <code>00</code> وبترميز UTF-8 للرسائل العربية.</div>
+        </div>
+
+        <!-- 2. Traccar SMS Gateway (Android) -->
+        <div id="sms-cfg-traccar" class="sms-provider-box" style="display:none; padding:18px; border-radius:12px; background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.35); margin-bottom:14px;">
+            <div style="font-weight:900; color:#34d399; margin-bottom:12px; font-size:1rem;">📱 إعدادات Traccar SMS Gateway (هاتف أندرويد بشريحة SIM)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">رابط التطبيق (Gateway URL)</label>
+                    <input type="text" id="sms-traccar-url" dir="ltr" placeholder="https://www.traccar.org/sms/ أو http://192.168.1.50:8082" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">مفتاح الأمان (Authorization Token)</label>
+                    <input type="password" id="sms-traccar-token" dir="ltr" placeholder="المفتاح من تطبيق Traccar SMS Gateway" autocomplete="new-password" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+            </div>
+            <div style="font-size:0.82rem; color:#94a3b8; margin-top:8px;">ثبّت تطبيق <strong>Traccar SMS Gateway</strong> مجاناً على هاتف <strong>أندرويد</strong> (غير متوفر لآيفون بسبب قيود iOS) وانسخ الرابط والمفتاح هنا.</div>
+        </div>
+
+        <!-- 3. SMSGate (capcom6 Android) -->
+        <div id="sms-cfg-smsgate" class="sms-provider-box" style="display:none; padding:18px; border-radius:12px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.35); margin-bottom:14px;">
+            <div style="font-weight:900; color:#38bdf8; margin-bottom:12px; font-size:1rem;">📱 إعدادات SMSGate / capcom6 (أندرويد)</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">رابط API</label>
+                    <input type="text" id="sms-smsgate-url" dir="ltr" value="https://api.sms-gate.app/3rdparty/v1/message" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">اسم المستخدم (Username)</label>
+                    <input type="text" id="sms-smsgate-user" dir="ltr" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">كلمة المرور (Password)</label>
+                    <input type="password" id="sms-smsgate-pass" dir="ltr" autocomplete="new-password" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Twilio -->
+        <div id="sms-cfg-twilio" class="sms-provider-box" style="display:none; padding:18px; border-radius:12px; background:rgba(168,85,247,0.08); border:1px solid rgba(192,132,252,0.35); margin-bottom:14px;">
+            <div style="font-weight:900; color:#c084fc; margin-bottom:12px; font-size:1rem;">☁️ إعدادات Twilio Programmable SMS</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">Account SID</label>
+                    <input type="text" id="sms-twilio-sid" dir="ltr" placeholder="ACxxxxxxxx..." style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">Auth Token</label>
+                    <input type="password" id="sms-twilio-token" dir="ltr" autocomplete="new-password" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">رقم/اسم المرسل (From)</label>
+                    <input type="text" id="sms-twilio-from" dir="ltr" placeholder="+1xxxxxxxxxx" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Custom HTTP / REST -->
+        <div id="sms-cfg-custom_http" class="sms-provider-box" style="display:none; padding:18px; border-radius:12px; background:rgba(99,102,241,0.08); border:1px solid rgba(129,140,248,0.35); margin-bottom:14px;">
+            <div style="font-weight:900; color:#818cf8; margin-bottom:12px; font-size:1rem;">🌐 إعدادات بوابة HTTP / REST مخصصة</div>
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">رابط الـ Endpoint (يدعم <code>{{phone}}</code> و<code>{{phone_no_plus}}</code> و<code>{{message}}</code>)</label>
+                    <input type="text" id="sms-custom-url" dir="ltr" placeholder="https://gateway.example.com/send" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">الطريقة (Method)</label>
+                    <select id="sms-custom-method" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff;">
+                        <option value="POST">POST</option>
+                        <option value="GET">GET</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">نوع المحتوى</label>
+                    <select id="sms-custom-ctype" style="width:100%; padding:10px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff;">
+                        <option value="json">JSON</option>
+                        <option value="form">Form URL-Encoded</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">الترويسات (Headers — سطر لكل ترويسة أو JSON)</label>
+                    <textarea id="sms-custom-headers" dir="ltr" rows="3" placeholder="Authorization: Bearer YOUR_API_KEY" style="width:100%; padding:8px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box; font-family:monospace;"></textarea>
+                </div>
+                <div>
+                    <label style="font-size:0.85rem; color:#cbd5e1;">قالب الجسم (Body Template لطلبات POST)</label>
+                    <textarea id="sms-custom-body" dir="ltr" rows="3" style="width:100%; padding:8px; border-radius:8px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); color:#fff; box-sizing:border-box; font-family:monospace;">{"to":"{{phone}}","message":"{{message}}","sender":"{{sender}}","otp":"{{otp}}"}</textarea>
+                </div>
+            </div>
+        </div>
+
+        <button type="button" class="btn-primary" onclick="saveSmsOtpConfig()" style="width:100%; padding:14px; font-size:1.05rem; border-radius:12px; background:linear-gradient(135deg,#f59e0b,#d97706); border:none; font-weight:900; color:#fff; cursor:pointer;">💾 حفظ إعدادات بوابة SMS OTP</button>
+
+        <!-- Live Test Box -->
+        <div style="margin-top:18px; padding:16px; border-radius:12px; background:rgba(2,6,23,0.55); border:1px dashed rgba(251,191,36,0.4);">
+            <div style="font-weight:800; color:#e2e8f0; margin-bottom:10px;">🧪 اختبار فوري لإرسال رسالة SMS (OTP تجريبي)</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <input type="text" id="sms-test-phone" dir="ltr" placeholder="2499xxxxxxxx أو 09xxxxxxxx" style="flex:1.4; min-width:190px; padding:10px 12px; border-radius:9px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.16); color:#fff;">
+                <select id="sms-test-provider" style="flex:1; min-width:160px; padding:10px; border-radius:9px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.16); color:#fff;">
+                    <option value="">البوابة الأساسية المختارة</option>
+                    <option value="datasoft">اختبار DataSoft فقط</option>
+                    <option value="traccar">اختبار Traccar فقط</option>
+                    <option value="smsgate">اختبار SMSGate فقط</option>
+                    <option value="twilio">اختبار Twilio فقط</option>
+                    <option value="custom_http">اختبار HTTP مخصصة</option>
+                    <option value="test_log">اختبار محلي (Test Log)</option>
+                </select>
+                <button type="button" id="sms-test-btn" onclick="sendTestSmsOtp()" style="padding:10px 18px; border-radius:9px; background:linear-gradient(135deg,#10b981,#059669); border:none; color:#fff; font-weight:900; cursor:pointer;">📨 إرسال رسالة تجريبية</button>
+            </div>
+            <div id="sms-test-result" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; font-size:0.9rem; font-weight:700;"></div>
+            <div id="sms-test-logs-box" style="display:none; margin-top:10px; padding:10px; border-radius:8px; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.25); font-size:0.82rem; color:#cbd5e1; max-height:160px; overflow:auto;"></div>
+        </div>
     </div>
 </div>
 
@@ -5529,6 +5721,206 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     resetAutoLogout();
                 }
             } catch(e) {}
+            loadSmsOtpConfig();
+        }
+
+        function openSmsOtpPanel() {
+            switchSectionTab('settings-activation', 'settings', null);
+            loadSmsOtpConfig();
+            setTimeout(() => {
+                const el = document.getElementById('sms-otp-gateway-panel');
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
+        }
+
+        function updateSmsGatewayUI() {
+            const enabledEl = document.getElementById('sms-enabled');
+            const provEl = document.getElementById('sms-provider');
+            const backEl = document.getElementById('sms-backup-provider');
+            const showAllEl = document.getElementById('sms-show-all-providers');
+            const pill = document.getElementById('sms-status-pill');
+            if (!provEl) return;
+
+            const enabled = !!(enabledEl && enabledEl.checked);
+            const primary = provEl.value || 'datasoft';
+            const backup = (backEl && backEl.value) || 'none';
+            const showAll = !!(showAllEl && showAllEl.checked);
+
+            const names = { datasoft: 'DataSoft', traccar: 'Traccar', smsgate: 'SMSGate', twilio: 'Twilio', custom_http: 'HTTP مخصصة', test_log: 'اختبار محلي' };
+            if (pill) {
+                if (enabled) {
+                    const bTxt = (backup && backup !== 'none' && backup !== primary) ? (' + احتياطي: ' + (names[backup] || backup)) : '';
+                    pill.innerText = '🟢 مفعّل (' + (names[primary] || primary) + bTxt + ')';
+                    pill.style.background = 'rgba(16,185,129,0.22)';
+                    pill.style.borderColor = '#10b981';
+                    pill.style.color = '#6ee7b7';
+                } else {
+                    pill.innerText = '🔴 موقوف';
+                    pill.style.background = 'rgba(239,68,68,0.2)';
+                    pill.style.borderColor = '#f87171';
+                    pill.style.color = '#fecaca';
+                }
+            }
+
+            ['datasoft', 'traccar', 'smsgate', 'twilio', 'custom_http'].forEach(p => {
+                const box = document.getElementById('sms-cfg-' + p);
+                if (!box) return;
+                box.style.display = (showAll || primary === p || backup === p) ? 'block' : 'none';
+            });
+        }
+
+        function renderSmsTestLogs(logs) {
+            const box = document.getElementById('sms-test-logs-box');
+            if (!box) return;
+            if (!Array.isArray(logs) || !logs.length) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.style.display = 'block';
+            box.innerHTML = '<div style="font-weight:800; color:#7dd3fc; margin-bottom:6px;">📋 آخر رسائل وضع الاختبار المحلي (Test Log):</div>' +
+                logs.map(item => `<div style="padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06);"><span style="color:#94a3b8;" dir="ltr">[${item.time || ''}]</span> <strong dir="ltr" style="color:#fbbf24;">${item.phone || ''}</strong> — <span>${item.message || ''}</span></div>`).join('');
+        }
+
+        function collectSmsOtpPayload() {
+            return {
+                enabled: !!document.getElementById('sms-enabled')?.checked,
+                auto_failover: !!document.getElementById('sms-auto-failover')?.checked,
+                provider: document.getElementById('sms-provider')?.value || 'datasoft',
+                backup_provider: document.getElementById('sms-backup-provider')?.value || 'none',
+                datasoft_url: (document.getElementById('sms-datasoft-url')?.value || '').trim(),
+                datasoft_user: (document.getElementById('sms-datasoft-user')?.value || '').trim(),
+                datasoft_pwd: (document.getElementById('sms-datasoft-pwd')?.value || '').trim(),
+                datasoft_sender: (document.getElementById('sms-datasoft-sender')?.value || 'Magaiees').trim(),
+                sender_id: (document.getElementById('sms-datasoft-sender')?.value || 'Magaiees').trim(),
+                traccar_url: (document.getElementById('sms-traccar-url')?.value || '').trim(),
+                traccar_token: (document.getElementById('sms-traccar-token')?.value || '').trim(),
+                smsgate_url: (document.getElementById('sms-smsgate-url')?.value || '').trim(),
+                smsgate_username: (document.getElementById('sms-smsgate-user')?.value || '').trim(),
+                smsgate_password: (document.getElementById('sms-smsgate-pass')?.value || '').trim(),
+                twilio_sid: (document.getElementById('sms-twilio-sid')?.value || '').trim(),
+                twilio_token: (document.getElementById('sms-twilio-token')?.value || '').trim(),
+                twilio_from: (document.getElementById('sms-twilio-from')?.value || '').trim(),
+                custom_url: (document.getElementById('sms-custom-url')?.value || '').trim(),
+                custom_method: document.getElementById('sms-custom-method')?.value || 'POST',
+                custom_content_type: document.getElementById('sms-custom-ctype')?.value || 'json',
+                custom_headers: (document.getElementById('sms-custom-headers')?.value || '').trim(),
+                custom_body_template: (document.getElementById('sms-custom-body')?.value || '').trim(),
+                keep_secrets: true
+            };
+        }
+
+        async function loadSmsOtpConfig() {
+            try {
+                const res = await fetch(apiUrl('saas', 'settings', 'sms-config'), {
+                    headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN }
+                });
+                const data = await res.json();
+                if (!data || !data.config) return;
+                const c = data.config;
+                const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+                const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+                setChk('sms-enabled', c.enabled);
+                setChk('sms-auto-failover', c.auto_failover !== false);
+                setVal('sms-provider', c.provider || 'datasoft');
+                setVal('sms-backup-provider', c.backup_provider || 'none');
+                setVal('sms-datasoft-url', c.datasoft_url || 'https://www.datasoftsd.com/webacc.aspx');
+                setVal('sms-datasoft-user', c.datasoft_user || '');
+                setVal('sms-datasoft-pwd', c.datasoft_pwd || '');
+                setVal('sms-datasoft-sender', c.datasoft_sender || c.sender_id || 'Magaiees');
+                setVal('sms-traccar-url', c.traccar_url || '');
+                setVal('sms-traccar-token', c.traccar_token || '');
+                setVal('sms-smsgate-url', c.smsgate_url || 'https://api.sms-gate.app/3rdparty/v1/message');
+                setVal('sms-smsgate-user', c.smsgate_username || '');
+                setVal('sms-smsgate-pass', c.smsgate_password || '');
+                setVal('sms-twilio-sid', c.twilio_sid || '');
+                setVal('sms-twilio-token', c.twilio_token || '');
+                setVal('sms-twilio-from', c.twilio_from || '');
+                setVal('sms-custom-url', c.custom_url || '');
+                setVal('sms-custom-method', c.custom_method || 'POST');
+                setVal('sms-custom-ctype', c.custom_content_type || 'json');
+                setVal('sms-custom-headers', c.custom_headers || '');
+                setVal('sms-custom-body', c.custom_body_template || '{"to":"{{phone}}","message":"{{message}}","sender":"{{sender}}","otp":"{{otp}}"}');
+                updateSmsGatewayUI();
+                renderSmsTestLogs(c.test_logs || []);
+            } catch (e) {}
+        }
+
+        async function saveSmsOtpConfig() {
+            try {
+                const payload = collectSmsOtpPayload();
+                const res = await fetch(apiUrl('saas', 'settings', 'sms-config'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SAAS_TOKEN },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data && data.success) {
+                    if (data.config) {
+                        const pwdEl = document.getElementById('sms-datasoft-pwd');
+                        if (pwdEl && data.config.datasoft_pwd) pwdEl.value = data.config.datasoft_pwd;
+                    }
+                    updateSmsGatewayUI();
+                    const msg = '✅ تم حفظ إعدادات بوابة SMS OTP بنجاح!';
+                    if (window.showToast) window.showToast(msg, 'success');
+                    else alert(msg);
+                } else {
+                    alert((data && data.error) || 'تعذر حفظ إعدادات بوابة SMS');
+                }
+            } catch (e) {
+                alert('خطأ في الاتصال أثناء حفظ إعدادات SMS');
+            }
+        }
+
+        async function sendTestSmsOtp() {
+            const phone = (document.getElementById('sms-test-phone')?.value || '').trim();
+            const resBox = document.getElementById('sms-test-result');
+            const btn = document.getElementById('sms-test-btn');
+            if (!phone) {
+                alert('يرجى إدخال رقم هاتف للاختبار (مثال: 2499xxxxxxxx أو 09xxxxxxxx)');
+                return;
+            }
+            const origTxt = btn ? btn.innerText : '';
+            if (btn) { btn.disabled = true; btn.innerText = '⏳ جاري الإرسال...'; }
+            if (resBox) { resBox.style.display = 'none'; }
+            try {
+                const res = await fetch(apiUrl('saas', 'settings', 'sms-test'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SAAS_TOKEN },
+                    body: JSON.stringify({
+                        phone,
+                        test_provider: document.getElementById('sms-test-provider')?.value || '',
+                        config: collectSmsOtpPayload()
+                    })
+                });
+                const data = await res.json();
+                if (resBox) {
+                    resBox.style.display = 'block';
+                    if (data && data.success) {
+                        resBox.style.background = 'rgba(16,185,129,0.18)';
+                        resBox.style.border = '1px solid #10b981';
+                        resBox.style.color = '#6ee7b7';
+                        const extra = data.sms_backup_used ? ' (عبر البوابة الاحتياطية)' : '';
+                        resBox.innerText = '✅ تم إرسال رسالة SMS التجريبية بنجاح عبر [' + (data.provider || '') + ']' + extra + (data.gateway_response ? (' — رد البوابة: ' + data.gateway_response) : '');
+                    } else {
+                        resBox.style.background = 'rgba(239,68,68,0.18)';
+                        resBox.style.border = '1px solid #f87171';
+                        resBox.style.color = '#fecaca';
+                        resBox.innerText = '❌ ' + ((data && data.error) || 'فشل إرسال الرسالة التجريبية');
+                    }
+                }
+                if (data && data.test_logs) renderSmsTestLogs(data.test_logs);
+            } catch (e) {
+                if (resBox) {
+                    resBox.style.display = 'block';
+                    resBox.style.background = 'rgba(239,68,68,0.18)';
+                    resBox.style.border = '1px solid #f87171';
+                    resBox.style.color = '#fecaca';
+                    resBox.innerText = '❌ تعذر الاتصال بالسيرفر أثناء اختبار SMS';
+                }
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = origTxt || '📨 إرسال رسالة تجريبية'; }
+            }
         }
 
         async function loadBackdoorCredentials() {

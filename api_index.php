@@ -47,6 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . "/api/db.php";
 require_once __DIR__ . "/api/services/EmailService.php";
+require_once __DIR__ . "/api/services/SmsService.php";
 require_once __DIR__ . "/api/controllers/AuthController.php";
 if (file_exists(__DIR__ . "/api/cyber_defense_guard.php")) {
     require_once __DIR__ . "/api/cyber_defense_guard.php";
@@ -1180,9 +1181,18 @@ function startWhatsAppServiceIfNeeded($forceSpawn = false, $allowLocalFallback =
 
 function translateOtpErrorAr($rawErr, $channel = 'whatsapp') {
     $e = trim((string)$rawErr);
-    if ($e === '') return ($channel === 'email') ? 'تعذر إرسال رمز التحقق إلى البريد الإلكتروني حالياً، يرجى المحاولة بعد قليل.' : 'تعذر إرسال رمز التحقق عبر الواتساب حالياً، يرجى التحقق من رقم الواتساب أو اختيار البريد الإلكتروني.';
+    if ($e === '') {
+        if ($channel === 'sms') return 'تعذر إرسال رمز التحقق عبر الرسالة النصية (SMS) حالياً، يرجى التحقق من الرقم أو اختيار الواتساب/البريد الإلكتروني.';
+        return ($channel === 'email') ? 'تعذر إرسال رمز التحقق إلى البريد الإلكتروني حالياً، يرجى المحاولة بعد قليل.' : 'تعذر إرسال رمز التحقق عبر الواتساب حالياً، يرجى التحقق من رقم الواتساب أو اختيار البريد الإلكتروني.';
+    }
     if (preg_match('/[\x{0600}-\x{06FF}]/u', $e)) return $e;
     $low = strtolower($e);
+    if ($channel === 'sms') {
+        if (strpos($low, 'invalid') !== false || strpos($low, 'unauth') !== false || strpos($low, '401') !== false) return 'بيانات الربط مع بوابة الرسائل النصية (SMS) غير صحيحة؛ يرجى مراجعتها من لوحة الإدارة.';
+        if (strpos($low, 'rejected') !== false || strpos($low, 'balance') !== false || strpos($low, 'credit') !== false) return 'رصيد بوابة الرسائل النصية (SMS) غير كافٍ حالياً؛ يرجى اختيار الواتساب أو البريد الإلكتروني.';
+        if (strpos($low, 'timed out') !== false || strpos($low, 'timeout') !== false || strpos($low, 'connect') !== false || strpos($low, 'refused') !== false) return 'تعذر الاتصال ببوابة الرسائل النصية (SMS) حالياً؛ يرجى تجربة الواتساب أو البريد الإلكتروني.';
+        return 'تعذر إرسال رمز التحقق عبر رسالة SMS حالياً، يرجى التحقق من الرقم أو اختيار الواتساب/البريد الإلكتروني.';
+    }
     if (strpos($low, 'not registered') !== false || strpos($low, 'exists') !== false || strpos($low, 'jid') !== false) return 'رقم الهاتف المسجل غير مرتبط بحساب واتساب فعّال؛ يرجى اختيار الاستعادة عبر البريد الإلكتروني أو مراجعة الرقم.';
     if (strpos($low, 'not connected') !== false || strpos($low, 'disconnected') !== false || strpos($low, 'qr') !== false || strpos($low, 'session') !== false) return 'بوابة إرسال واتساب قيد إعادة الاتصال التلقائي حالياً؛ يرجى المحاولة بعد ثوانٍ أو اختيار الاستعادة عبر البريد الإلكتروني.';
     if (strpos($low, 'timed out') !== false || strpos($low, 'timeout') !== false || strpos($low, 'connect') !== false || strpos($low, 'refused') !== false) return 'تعذر الاتصال بخدمة الإرسال الفوري لحظياً؛ يرجى إعادة المحاولة أو استخدام البريد الإلكتروني.';
@@ -1365,7 +1375,7 @@ function findUserForPasswordReset($pdo, $identity) {
     return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-// Public: Registration Config (Live OTP On/Off Toggle controlled from SaaS Admin)
+// Public: Registration Config (Live OTP On/Off Toggle & SMS availability controlled from SaaS Admin)
 if ($resource === 'public' && $action === 'registration-config' && $method === 'GET') {
     $otpEnabled = true;
     try {
@@ -1375,7 +1385,13 @@ if ($resource === 'public' && $action === 'registration-config' && $method === '
             $otpEnabled = false;
         }
     } catch (\Throwable $e) {}
-    jsonResponse(['success' => true, 'otp_enabled' => $otpEnabled]);
+    $smsPublic = class_exists('SmsService') ? SmsService::getSafePublicConfig($pdo) : ['enabled' => false, 'provider' => 'datasoft'];
+    jsonResponse([
+        'success' => true,
+        'otp_enabled' => $otpEnabled,
+        'sms_otp_enabled' => !empty($smsPublic['enabled']),
+        'sms_provider' => $smsPublic['provider'] ?? 'datasoft'
+    ]);
 }
 
 // Public: Send OTP
@@ -1405,17 +1421,44 @@ if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
         saveSmtpConfigToDatabase($pdo, $input['smtp_config']);
     }
 
-    // 3-Tier Zero-Downtime Preventive OTP Governance: Verified Primary -> Verified Secondary -> Sovereign Self-Healing Auto-Fallback
+    // 3-Tier Zero-Downtime Preventive OTP Governance: Verified Primary -> Verified Secondary (SMS / WhatsApp / Email) -> Sovereign Self-Healing Auto-Fallback
     $safeEmailOtp = function() use ($email, $otp, $pdo) {
         try { return EmailService::sendOTP($email, $otp, $pdo); }
         catch (\Throwable $e) { return ['success' => false, 'error' => $e->getMessage()]; }
     };
+    $smsPublicCfg = class_exists('SmsService') ? SmsService::getSafePublicConfig($pdo) : ['enabled' => false, 'auto_failover' => false];
+    $safeSmsOtp = function() use ($pdo, $phone, $otp) {
+        if (!class_exists('SmsService') || empty($phone)) return ['success' => false, 'error' => 'SMS غير متاح'];
+        try { return SmsService::sendOTP($pdo, $phone, $otp, 'التسجيل'); }
+        catch (\Throwable $e) { return ['success' => false, 'error' => $e->getMessage()]; }
+    };
 
-    if ($channel === 'whatsapp') {
+    if ($channel === 'sms') {
+        $smsResult = $safeSmsOtp();
+        if (!empty($smsResult['success'])) {
+            jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsResult['provider'] ?? '', 'governance_tier' => 1, 'message' => 'تم إرسال رمز التحقق (OTP) عبر رسالة نصية (SMS) إلى هاتفك بنجاح!']);
+        }
+        if (!empty($phone)) {
+            $waResult = sendWhatsAppOTP($phone, $otp);
+            if (!empty($waResult['success'])) {
+                jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز التحقق إلى حساب الواتساب الخاص بك بنجاح!']);
+            }
+        }
+        $emailResult = $safeEmailOtp();
+        if (!empty($emailResult['success']) && !empty($emailResult['verified_delivery'])) {
+            jsonResponse(['success' => true, 'channel_used' => 'email', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز التحقق إلى بريدك الإلكتروني بنجاح!']);
+        }
+    } elseif ($channel === 'whatsapp') {
         if (!empty($phone)) {
             $waResult = sendWhatsAppOTP($phone, $otp);
             if (!empty($waResult['success'])) {
                 jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'governance_tier' => 1, 'message' => 'تم إرسال رمز التحقق (OTP) إلى حساب الواتساب الخاص بك بنجاح!']);
+            }
+        }
+        if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover']) && !empty($phone)) {
+            $smsFallback = $safeSmsOtp();
+            if (!empty($smsFallback['success'])) {
+                jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز التحقق عبر رسالة نصية (SMS) إلى هاتفك بنجاح!']);
             }
         }
         $emailResult = $safeEmailOtp();
@@ -1431,6 +1474,12 @@ if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
             $waResult = sendWhatsAppOTP($phone, $otp);
             if (!empty($waResult['success'])) {
                 jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز التحقق إلى حساب الواتساب الخاص بك بنجاح!']);
+            }
+            if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover'])) {
+                $smsFallback = $safeSmsOtp();
+                if (!empty($smsFallback['success'])) {
+                    jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز التحقق عبر رسالة نصية (SMS) إلى هاتفك بنجاح!']);
+                }
             }
         }
     }
@@ -1492,14 +1541,44 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             try { return EmailService::sendPasswordResetOTP($userEmail, $otp, $pdo); }
             catch (\Throwable $e) { return ['success' => false, 'error' => $e->getMessage()]; }
         };
+        $smsPublicCfg = class_exists('SmsService') ? SmsService::getSafePublicConfig($pdo) : ['enabled' => false, 'auto_failover' => false];
+        $safeResetSms = function() use ($pdo, $userPhone, $otp) {
+            if (!class_exists('SmsService') || empty($userPhone)) return ['success' => false, 'error' => 'لا يوجد رقم هاتف مسجل لهذا الحساب لإرسال SMS.'];
+            try { return SmsService::sendOTP($pdo, $userPhone, $otp, 'استعادة كلمة المرور'); }
+            catch (\Throwable $e) { return ['success' => false, 'error' => $e->getMessage()]; }
+        };
         $maskedWa = !empty($userPhone) ? (substr($userPhone, 0, 4) . '***' . substr($userPhone, -2)) : '';
         $maskedEm = !empty($userEmail) ? (substr($userEmail, 0, 3) . '***@' . (explode('@', $userEmail)[1] ?? '')) : '';
 
-        if ($channel === 'whatsapp') {
+        if ($channel === 'sms') {
+            $smsResult = $safeResetSms();
+            if (!empty($smsResult['success'])) {
+                jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsResult['provider'] ?? '', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
+            }
+            if (!empty($userPhone)) {
+                $waFallback = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
+                if (!empty($waFallback['success'])) {
+                    jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
+                }
+            }
+            if (!empty($userEmail)) {
+                $emFallback = $safeResetEmail();
+                if (!empty($emFallback['success'])) {
+                    jsonResponse(['success' => true, 'channel_used' => 'email', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة إلى بريدك الإلكتروني بنجاح!', 'target' => $maskedEm]);
+                }
+            }
+            jsonResponse(['success' => false, 'error' => translateOtpErrorAr($smsResult['error'] ?? '', 'sms')], 500);
+        } elseif ($channel === 'whatsapp') {
             if (!empty($userPhone)) {
                 $waResult = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
                 if (!empty($waResult['success'])) {
                     jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
+                }
+                if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover'])) {
+                    $smsFallback = $safeResetSms();
+                    if (!empty($smsFallback['success'])) {
+                        jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
+                    }
                 }
             }
             if (!empty($userEmail)) {
@@ -1514,11 +1593,17 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             if (!empty($result['success']) && !empty($result['verified_delivery'])) {
                 jsonResponse(['success' => true, 'channel_used' => 'email', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور إلى بريدك الإلكتروني بنجاح!', 'target' => $maskedEm]);
             }
-            // If email failed OR only went via unverified local mail(), also deliver via WhatsApp!
+            // If email failed OR only went via unverified local mail(), also deliver via WhatsApp or SMS!
             if (!empty($userPhone)) {
                 $waFallback = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
                 if (!empty($waFallback['success'])) {
                     jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
+                }
+                if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover'])) {
+                    $smsFallback = $safeResetSms();
+                    if (!empty($smsFallback['success'])) {
+                        jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
+                    }
                 }
             }
             if (!empty($result['success'])) {

@@ -433,6 +433,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             transform: translateY(-2px);
         }
         .channel-btn.whatsapp:hover { border-color: #22c55e; }
+        .channel-btn.sms:hover { border-color: #f59e0b; }
         .channel-btn.email:hover { border-color: #38bdf8; }
         .reset-modal-actions {
             display: flex;
@@ -625,6 +626,13 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     <div style="text-align: right;">
                         <strong style="display:block;">عبر الواتساب</strong>
                         <small style="color: rgba(255,255,255,0.7);">إرسال الرمز مباشرة إلى رقم الواتساب</small>
+                    </div>
+                </button>
+                <button type="button" id="reset-btn-sms" class="channel-btn sms" onclick="selectResetChannel('sms')" style="display:none;">
+                    <span style="font-size: 1.5rem;">📩</span>
+                    <div style="text-align: right;">
+                        <strong style="display:block;">عبر رسالة نصية (SMS)</strong>
+                        <small style="color: rgba(255,255,255,0.7);">إرسال الرمز عبر رسالة SMS إلى رقم هاتفك</small>
                     </div>
                 </button>
                 <button type="button" class="channel-btn email" onclick="selectResetChannel('email')">
@@ -954,6 +962,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 setTimeout(() => document.getElementById('reset-identity-val').focus(), 100);
             } else if (step === 'channel') {
                 document.getElementById('reset-step-channel').style.display = 'block';
+                (async () => {
+                    try {
+                        const cfgRes = await fetch('api_index.php?r=public&a=registration-config');
+                        const cfgData = await cfgRes.json();
+                        const smsBtn = document.getElementById('reset-btn-sms');
+                        if (smsBtn) smsBtn.style.display = (cfgData && cfgData.sms_otp_enabled === true) ? 'flex' : 'none';
+                    } catch (_) {}
+                })();
             } else if (step === 'otp') {
                 document.getElementById('reset-step-otp').style.display = 'block';
                 startResetOtpTimer(600);
