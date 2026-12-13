@@ -383,16 +383,30 @@
                     if (dot) { dot.style.background = d.mobileConnected ? '#22c55e' : '#f59e0b'; dot.style.boxShadow = d.mobileConnected ? '0 0 8px #22c55e' : 'none'; }
                     const recs = (Array.isArray(d.unprocessedReceipts) ? d.unprocessedReceipts : []).filter(r => r.receiptId && !this._qrProcessedIds[r.receiptId]);
                     if (!recs.length) return;
-                    recs.forEach(r => { this._qrProcessedIds[r.receiptId] = true; fetch('api/qr_live_bridge.php?action=ack_receipt&channel=' + encodeURIComponent(ch) + '&receiptId=' + encodeURIComponent(r.receiptId)).catch(() => {}); });
-                    const fetched = await Promise.all(recs.map(async (rec) => {
-                        try {
-                            const sep = rec.fileUrl.includes('?') ? '&' : '?';
-                            const imgRes = await fetch(rec.fileUrl + sep + '_t=' + Date.now());
-                            const blob = await imgRes.blob();
-                            return new File([blob], rec.fileName || 'mobile_receipt.jpg', { type: rec.mimeType || blob.type || 'image/jpeg' });
-                        } catch (_) { return null; }
-                    }));
-                    const files = fetched.filter(Boolean);
+                    recs.forEach(r => { this._qrProcessedIds[r.receiptId] = true; });
+                    // Download images in controlled waves of 6 so 50-100 receipts never saturate browser connections
+                    const files = [];
+                    const ackedIds = [];
+                    for (let wi = 0; wi < recs.length; wi += 6) {
+                        const chunk = recs.slice(wi, wi + 6);
+                        const part = await Promise.all(chunk.map(async (rec) => {
+                            try {
+                                const sep = rec.fileUrl.includes('?') ? '&' : '?';
+                                const imgRes = await fetch(rec.fileUrl + sep + '_t=' + Date.now());
+                                if (!imgRes.ok) return null;
+                                const blob = await imgRes.blob();
+                                ackedIds.push(rec.receiptId);
+                                return new File([blob], rec.fileName || 'mobile_receipt.jpg', { type: rec.mimeType || blob.type || 'image/jpeg' });
+                            } catch (_) { delete this._qrProcessedIds[rec.receiptId]; return null; }
+                        }));
+                        part.forEach(f => { if (f) files.push(f); });
+                    }
+                    if (ackedIds.length) {
+                        fetch('api/qr_live_bridge.php?action=ack_receipt&channel=' + encodeURIComponent(ch), {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ channel: ch, receiptIds: ackedIds })
+                        }).catch(() => {});
+                    }
                     if (files.length) {
                         const m = document.getElementById('fin-mobile-qr-modal');
                         if (m) m.style.display = 'none';
@@ -421,7 +435,7 @@
         },
 
         getEffectiveBatchCap() {
-            return { cap: 100, stressLeft: 0 };
+            return { cap: 250, stressLeft: 0 };
         },
 
         async _drainBridgeBatch() {
@@ -456,7 +470,12 @@
                             if (!f) break;
                             try {
                                 const item = f.base64 ? f : await this.compressImage(f);
-                                const extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
+                                let extracted = null;
+                                try {
+                                    extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
+                                } catch (ocrErr) {
+                                    extracted = { doc_type: 'bank_transfer', amount: 0, transaction_ref: '', bank_name: '', date: '', time: '', summary: 'تعذر الفحص مؤقتاً، اضغط 🔄 لإعادة القراءة', rejection_reason: '⚠️ تعذر الفحص المؤقت — اضغط 🔄 لإعادة المحاولة' };
+                                }
                                 if ((this.batchItems?.length || 0) >= effCap) break;
                                 this.batchItems.push({ id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), fileName: item.fileName, base64: item.base64, data: extracted, originalData: JSON.parse(JSON.stringify(extracted)), applied: false });
                                 updateTot();
@@ -1247,25 +1266,27 @@
             if (!ind) return;
 
             if (show) {
+                const rem = Math.max(0, Number(totalCount || 0) - Number(currentCount || 0));
                 ind.style.display = 'flex';
                 if (badge) badge.textContent = `${currentCount} / ${totalCount}`;
-                if (text) text.textContent = `جاري استكمال مسح بقية المستندات في الخلفية (${currentCount} من ${totalCount})... ⚡`;
+                if (text) text.textContent = `⏳ الطابور يعمل الآن: تم فحص ${currentCount} من ${totalCount} (متبقي ${rem})... ⚡`;
             } else {
                 if (badge) badge.textContent = `${totalCount} / ${totalCount}`;
-                if (text) text.innerHTML = `✅ اكتمل مسح جميع المستندات (${totalCount} من ${totalCount}) بنجاح!`;
+                if (text) text.innerHTML = `✅ اكتمل الطابور بالكامل (${totalCount} من ${totalCount}) — جاهز للاعتماد!`;
                 setTimeout(() => {
                     if (ind && !this.isStreamingInBackground) {
                         ind.style.display = 'none';
                     }
-                }, 4000);
+                }, 6000);
             }
         },
 
         updateStreamingProgress(currentCount, totalCount) {
+            const rem = Math.max(0, Number(totalCount || 0) - Number(currentCount || 0));
             const badge = document.getElementById('ocr-streaming-badge');
             const text = document.getElementById('ocr-streaming-text');
             if (badge) badge.textContent = `${currentCount} / ${totalCount}`;
-            if (text) text.textContent = `جاري استكمال مسح بقية المستندات في الخلفية (${currentCount} من ${totalCount})... ⚡`;
+            if (text) text.textContent = `⏳ الطابور يعمل الآن: تم فحص ${currentCount} من ${totalCount} (متبقي ${rem})... ⚡`;
         },
 
         // 3. Handle File Selected (Turbo Parallel Batch Engine - 5 Open Stress-Test Runs up to 500, then Auto-Lock to 20)

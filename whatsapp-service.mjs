@@ -596,7 +596,7 @@ class WhatsAppClient {
                             // Auto-ingest customer receipt image if incoming from client (or sent by owner in self-chat)
                             const unwrapped = unwrapWAMessage(msg);
                             const jid = msg.key.remoteJid || '';
-                            const isGroupOrBroadcast = jid.endsWith('@g.us') || jid === 'status@broadcast';
+                            const isGroupOrBroadcast = jid.endsWith('@g.us') || jid === 'status@broadcast' || jid.endsWith('@newsletter');
 
                             // ── Silent WhatsApp Group FX Rate Radar (Reads USD/SAR/AED/EGP silently, ZERO group replies) ──
                             if (unwrapped && jid.endsWith('@g.us') && !msg.key.fromMe) {
@@ -1280,7 +1280,7 @@ class WhatsAppClient {
     async _processIncomingWhatsAppReceipt(msg, sock, unwrapped) {
         try {
             const remoteJid = msg.key.remoteJid || '';
-            if (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) return;
+            if (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast') || remoteJid.includes('@newsletter')) return;
 
             const msgId = msg.key?.id || '';
             if (msgId && this.processedWaMsgIds.has(msgId)) {
@@ -1299,10 +1299,53 @@ class WhatsAppClient {
             const pushName = msg.pushName || ('عميل واتساب ' + senderPhone);
             const tenantId = this.tenantId;
 
-            log(this.userId, `📥 Incoming WhatsApp receipt image from ${pushName} (${senderPhone}), downloading...`);
-
             const unwrappedContent = unwrapped || unwrapWAMessage(msg) || msg.message;
             const caption = unwrappedContent?.imageMessage?.caption || unwrappedContent?.documentMessage?.caption || '';
+
+            // LAYER 1 PRIVACY SHIELD: Registered Customers Only (silent 100% ignore for non-registered personal contacts!)
+            const earlyPrePin = this.pendingRoutingPinByJid?.get(remoteJid)?.pin || '';
+            const pinHintForGate = (caption && caption.trim()) ? caption.trim() : earlyPrePin;
+            const ownNum9 = String(this.phoneNumber || '').replace(/\D+/g, '').slice(-9);
+            const senderNum9 = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
+            const isSelfOwner = !!(ownNum9 && senderNum9 && ownNum9 === senderNum9);
+            if (!isSelfOwner) {
+                if (!this._senderGateCache) this._senderGateCache = new Map();
+                const gateKey = `${tenantId}:${senderNum9}:${pinHintForGate ? 'P' : 'N'}`;
+                const cachedGate = this._senderGateCache.get(gateKey);
+                let senderAllowed = null;
+                if (cachedGate && (Date.now() - cachedGate.ts) < 45000 && !pinHintForGate) {
+                    senderAllowed = cachedGate.allowed;
+                } else {
+                    const isWinG = process.platform === 'win32';
+                    const gateEps = isWinG
+                        ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`]
+                        : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
+                    for (const gep of gateEps) {
+                        try {
+                            const gRes = await fetch(gep, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ phone: senderPhone, caption: pinHintForGate }),
+                                signal: AbortSignal.timeout(4500)
+                            });
+                            if (gRes.ok) {
+                                const gj = await gRes.json();
+                                if (gj && gj.success) {
+                                    senderAllowed = !!gj.allowed;
+                                    this._senderGateCache.set(gateKey, { allowed: senderAllowed, ts: Date.now() });
+                                    break;
+                                }
+                            }
+                        } catch (_) {}
+                    }
+                }
+                if (senderAllowed !== true) {
+                    log(this.userId, `🛡️ STRICT Single-Channel Fail-Closed Ignore: sender ${pushName} (${senderPhone}) not verified as active registered customer — zero reply, zero DB entry.`);
+                    return;
+                }
+            }
+
+            log(this.userId, `📥 Incoming WhatsApp image from registered sender ${pushName} (${senderPhone}), downloading...`);
 
             // Initialize batchState BEFORE media download so concurrent images in a multi-image burst are synchronized
             let batchState = this.inboundBatchQueues.get(remoteJid);
@@ -1415,24 +1458,8 @@ class WhatsAppClient {
                 caption: finalItemCaption
             });
 
-            // Clear any Borsa follow-up state when an actual bank receipt image arrives
+            // Clear any Borsa follow-up state when an image arrives; DO NOT send welcome reply before verifying it's a real bank receipt (prevents replying to صباح الخير / جمعة مباركة / personal photos!)
             if (this.pendingBrokerModeByJid) this.pendingBrokerModeByJid.delete(remoteJid);
-            const nowAckMs = Date.now();
-            if (!batchState.ackSent && (!batchState.lastAckAt || (nowAckMs - batchState.lastAckAt) > 45000)) {
-                batchState.ackSent = true;
-                batchState.lastAckAt = nowAckMs;
-                // Single warm VIP welcome message per burst (no spam on multi-image forwards)
-                sock.sendMessage(remoteJid, {
-                    text: (() => {
-                        const greetings = [
-                            '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
-                            '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
-                        ];
-                        this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
-                        return greetings[this._greetToggleIdx];
-                    })()
-                }, { quoted: msg }).catch(() => {});
-            }
 
             if (batchState.timer) {
                 clearTimeout(batchState.timer);
@@ -1582,6 +1609,18 @@ class WhatsAppClient {
                                                 const op = await ores.json();
                                                 if (op && op.success && op.data) {
                                                     precomputedAiByIndex[idx] = op.data;
+                                                    // LAYER 2 PRIVACY SHIELD: Send warm welcome ONLY when a multi-image batch (>= 4) has at least 1 confirmed real financial receipt (never for صباح الخير / جمعة مباركة!)
+                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial');
+                                                    if (isFinNow && currentBatch.length >= 4 && !batchState.ackSent) {
+                                                        batchState.ackSent = true;
+                                                        batchState.lastAckAt = Date.now();
+                                                        const greetings = [
+                                                            '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
+                                                            '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
+                                                        ];
+                                                        this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
+                                                        sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
+                                                    }
                                                     gotOk = true;
                                                     break;
                                                 }
@@ -1600,12 +1639,46 @@ class WhatsAppClient {
             }
         }
 
+        const batchTrackId = `wa_${tenantId}_${String(firstItem.senderPhone || remoteJid).replace(/\D/g, '').slice(-9)}_${Date.now()}`;
+        const emitQueueBeat = (processedCnt, statusStr = 'processing') => {
+            const validCnt = postedReceipts.length + reviewHoldReceipts.length + sessionReviewReceipts.length;
+            const totalSent = Math.max(0, currentBatch.length - nonFinancialIgnored.length);
+            if (totalSent <= 0) return;
+            const remCnt = statusStr === 'done' ? 0 : Math.max(0, totalSent - Math.max(0, processedCnt - nonFinancialIgnored.length));
+            const hbBody = JSON.stringify({
+                batch_id: batchTrackId,
+                customer_name: resolvedCustomerName || firstItem.pushName || 'عميل واتساب',
+                phone: firstItem.senderPhone || '',
+                total_sent: totalSent,
+                processed: Math.max(0, processedCnt - nonFinancialIgnored.length),
+                valid_count: validCnt,
+                duplicate_count: duplicateReceipts.length,
+                unclear_count: invalidReceipts.length,
+                remaining: remCnt,
+                status: statusStr
+            });
+            const ep0 = candidateEndpoints[0].replace('action=upload', 'action=queue_heartbeat');
+            fetch(ep0, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: hbBody, signal: AbortSignal.timeout(4000) }).catch(() => {});
+        };
+        const nonFinancialIgnored = [];
+        if (currentBatch.length >= 3) emitQueueBeat(0, 'processing');
+
         // Process & post each receipt strictly sequentially for guaranteed duplicate-lock & balance accuracy
         for (let itemIdx = 0; itemIdx < currentBatch.length; itemIdx++) {
             const item = currentBatch[itemIdx];
             try {
                 const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
                 const preAi = precomputedAiByIndex[itemIdx];
+                // LAYER 2 & 3 SILENT FINANCIAL FILTER: Skip greetings (صباح الخير / جمعة مباركة), personal photos, and unapproved non-bank images completely silently!
+                const approvedBankRe = /(بنكك|خرطوم|bankak|bok|أمدرمان|امدرمان|أوكاش|اوكاش|ocash|onb|المزارع|مصرفك|masrafak|fcb|النيل|ساهل|sahil|nile|فيصل|فوري|fawry|fib|إنستا|انستا|instapay|الراجحي|rajhi|البركة|baraka|التضامن|tadamon|الأهلي|الاهلي|مصر|cib|شيك|cheque|تحويل|إيداع|ايداع|transfer|receipt)/i;
+                const preBankBlob = `${preAi?.bank_name || ''} ${preAi?.app_name || ''} ${preAi?.summary || ''} ${preAi?.doc_type || ''}`;
+                const isUnrecognizedBlank = preAi && !(Number(preAi.amount) > 0) && !String(preAi.transaction_ref || '').trim() && !approvedBankRe.test(preBankBlob);
+                if (preAi && (preAi.is_financial_doc === false || preAi.doc_type === 'non_financial' || isUnrecognizedBlank)) {
+                    nonFinancialIgnored.push(item);
+                    log(this.userId, `🛡️ Silent Ignore: non-financial/greeting image #${itemIdx + 1} from ${item.pushName}`);
+                    try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
+                    continue;
+                }
                 const payload = {
                     action: 'upload',
                     tenant_id: item.tenantId,
@@ -1695,7 +1768,9 @@ class WhatsAppClient {
 
                 log(this.userId, `✅ Batch item processed (ID: ${data.id}, Status: ${data.status}, Mode: ${data.approval_mode || 'auto_post'}, Voucher: ${data.voucher_no || 'N/A'}, Ref: ${data.transfer_no || 'N/A'})`);
 
-                if (data.status === 'duplicate_rejected') {
+                if (data.issue_reason === 'non_financial_image') {
+                    nonFinancialIgnored.push(data);
+                } else if (data.status === 'duplicate_rejected') {
                     duplicateReceipts.push(data);
                 } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
                     invalidPinReceipts.push(data);
@@ -1714,8 +1789,13 @@ class WhatsAppClient {
                 }
             } catch (itemErr) {
                 logErr(this.userId, 'Failed processing batch item:', itemErr.message);
+                invalidReceipts.push({ amount: 0, transfer_no: '', issue_reason: 'processing_error' });
+            }
+            if (itemIdx === 0 || (itemIdx + 1) % 2 === 0 || itemIdx === currentBatch.length - 1) {
+                emitQueueBeat(itemIdx + 1, itemIdx === currentBatch.length - 1 ? 'done' : 'processing');
             }
         }
+        emitQueueBeat(currentBatch.length, 'done');
 
         // Save batch metadata so if sender sends the password a few seconds AFTER an unrouted batch finished, we can still route all of them
         this.lastBatchByJid.set(remoteJid, {
@@ -1757,7 +1837,7 @@ class WhatsAppClient {
                 return `${i + 1}. ${rTxt} — مبلغ الإشعار: *${aTxt}*`;
             }).join('\n');
 
-            const totalReceivedCnt = currentBatch.length;
+            const totalReceivedCnt = Math.max(0, currentBatch.length - nonFinancialIgnored.length);
             const pendingAll = [...reviewHoldReceipts, ...sessionReviewReceipts];
             const validAll = [...postedReceipts, ...pendingAll];
 
@@ -1921,7 +2001,7 @@ class WhatsAppClient {
     async _processIncomingWhatsAppStatementRequest(msg, sock, textMsg) {
         try {
             const remoteJid = msg.key.remoteJid || '';
-            if (!remoteJid || remoteJid === 'status@broadcast' || remoteJid.endsWith('@g.us')) {
+            if (!remoteJid || remoteJid === 'status@broadcast' || remoteJid.endsWith('@g.us') || remoteJid.endsWith('@newsletter')) {
                 return;
             }
 
@@ -1976,6 +2056,11 @@ class WhatsAppClient {
             }
 
             if (data && data.matched && data.reply_text) {
+                // LAYER 3 PRIVACY SHIELD: Never send "unregistered / send password" prompts to random personal contacts texting ordinary words like "رصيد"
+                if (data.unregistered_sender || data.requires_registration) {
+                    log(this.userId, `🛡️ Silent Ignore: unregistered personal text query from ${senderPhone}`);
+                    return;
+                }
                 // Send text response IMMEDIATELY (<100ms) for both 'رصيد' and 'كشف حساب' so there is zero delay
                 const sentMsg = await sock.sendMessage(remoteJid, { text: data.reply_text }, { quoted: msg });
                 if (sentMsg?.key?.id) {

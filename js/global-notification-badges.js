@@ -222,6 +222,50 @@
         updateFloatingEnvelope(c.inbound_receipts);
     }
 
+    let liveQueueBatches = [];
+    let liveQueueActiveRem = 0;
+
+    function toggleEnvelopeQueuePopover(forceClose = false) {
+        const pid = 'mg-env-queue-popover';
+        const existing = document.getElementById(pid);
+        if (existing) { existing.remove(); if (forceClose) return; if (!forceClose) return; }
+        if (forceClose) return;
+        const pop = document.createElement('div');
+        pop.id = pid;
+        pop.style.cssText = 'position:fixed;bottom:78px;right:14px;width:min(92vw,365px);max-height:66vh;overflow:auto;z-index:2147483646;background:#0b1222;border:2px solid #38bdf8;border-radius:14px;padding:11px 12px;color:#fff;font-family:Cairo,Tajawal,sans-serif;direction:rtl;box-shadow:0 16px 42px rgba(0,0,0,0.82);';
+        const pendingNow = computeInboundPending();
+        const rowsHtml = liveQueueBatches.length ? liveQueueBatches.slice(0, 8).map(b => {
+            const isAct = b.status === 'processing' && Number(b.remaining || 0) > 0;
+            const stBadge = isAct
+                ? `<span style="padding:1px 7px;border-radius:999px;background:rgba(245,158,11,0.28);border:1px solid #fbbf24;color:#fde68a;font-size:0.70rem;font-weight:900;">⏳ شغال (متبقي ${b.remaining})</span>`
+                : `<span style="padding:1px 7px;border-radius:999px;background:rgba(16,185,129,0.24);border:1px solid #34d399;color:#a7f3d0;font-size:0.70rem;font-weight:900;">✅ اكتمل</span>`;
+            const pct = b.total_sent > 0 ? Math.min(100, Math.round((Number(b.processed || 0) / Number(b.total_sent)) * 100)) : 100;
+            return `<div style="background:rgba(30,41,59,0.75);border:1px solid ${isAct ? '#fbbf24' : 'rgba(56,189,248,0.32)'};border-radius:10px;padding:7px 9px;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
+                    <strong style="font-size:0.84rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ${String(b.customer_name || 'عميل واتساب').replace(/</g,'&lt;')}</strong>
+                    ${stBadge}
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.74rem;font-weight:900;">
+                    <span style="color:#7dd3fc;">أرسل: ${b.total_sent}</span>
+                    <span style="color:#34d399;">نزل سليم: ${b.valid_count}</span>
+                    ${Number(b.duplicate_count || 0) > 0 ? `<span style="color:#fca5a5;">مكرر: ${b.duplicate_count}</span>` : ''}
+                    ${Number(b.unclear_count || 0) > 0 ? `<span style="color:#fde047;">تدقيق: ${b.unclear_count}</span>` : ''}
+                    ${isAct ? `<span style="color:#fb923c;">متبقي: ${b.remaining}</span>` : ''}
+                </div>
+                <div style="margin-top:5px;height:5px;border-radius:999px;background:rgba(15,23,42,0.9);overflow:hidden;"><div style="width:${pct}%;height:100%;background:${isAct ? 'linear-gradient(90deg,#f59e0b,#10b981)' : '#10b981'};"></div></div>
+            </div>`;
+        }).join('') : `<div style="text-align:center;padding:12px 6px;color:#94a3b8;font-size:0.80rem;font-weight:800;">لا توجد دفعات واتساب نشطة الآن — بانتظار الترحيل حالياً: <strong style="color:#fde047;">${pendingNow}</strong></div>`;
+        pop.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:7px;margin-bottom:8px;">
+            <strong style="font-size:0.88rem;color:#7dd3fc;">📬 رادار دفعات وطابور الإشعارات</strong>
+            <button type="button" id="mg-eq-close" style="background:none;border:none;color:#94a3b8;font-size:1rem;cursor:pointer;font-weight:900;">✕</button>
+        </div>
+        <div>${rowsHtml}</div>
+        <button type="button" id="mg-eq-open" style="width:100%;height:34px;margin-top:4px;border-radius:9px;background:linear-gradient(135deg,#0284c7,#10b981);border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:0.84rem;font-weight:900;cursor:pointer;">📥 فتح شاشة ترحيل الإشعارات (${pendingNow})</button>`;
+        document.body.appendChild(pop);
+        pop.querySelector('#mg-eq-close').onclick = () => pop.remove();
+        pop.querySelector('#mg-eq-open').onclick = () => { pop.remove(); window.openInboundReceiptsScreen(); };
+    }
+
     function applyEnvCorner(el) {
         const hasSb = document.body && (document.body.classList.contains('has-sidebar') || !!document.querySelector('.global-sidebar'));
         el.style.top = 'auto';
@@ -252,8 +296,10 @@
                 freshGlowUntil = 0;
                 el.classList.remove('mg-env-fresh-glow');
                 if (lastKnownInbound > 0) el.classList.add('mg-env-steady-lit');
-                window.openInboundReceiptsScreen();
+                if (liveQueueBatches.length > 0) toggleEnvelopeQueuePopover();
+                else window.openInboundReceiptsScreen();
             });
+            el.addEventListener('dblclick', () => { toggleEnvelopeQueuePopover(true); window.openInboundReceiptsScreen(); });
             document.body.appendChild(el);
         }
         applyEnvCorner(el);
@@ -273,12 +319,12 @@
 
         const cntEl = el.querySelector('.mg-env-cnt');
         el.style.display = 'flex';
-        if (pendingCount > 0) {
+        if (pendingCount > 0 || liveQueueActiveRem > 0) {
             if (cntEl) {
-                cntEl.textContent = pendingCount > 99 ? '99+' : String(pendingCount);
+                cntEl.textContent = liveQueueActiveRem > 0 ? `⏳${liveQueueActiveRem}` : (pendingCount > 99 ? '99+' : String(pendingCount));
                 cntEl.style.display = 'inline-block';
             }
-            const isFresh = Date.now() < freshGlowUntil;
+            const isFresh = (Date.now() < freshGlowUntil) || (liveQueueActiveRem > 0);
             el.classList.toggle('mg-env-fresh-glow', isFresh);
             el.classList.toggle('mg-env-steady-lit', !isFresh);
             el.classList.remove('mg-env-idle-off');
@@ -307,6 +353,18 @@
                     applyBadges();
                 }
             }
+            const qUrl = 'api/inbound_receipts.php?action=queue_status' + (tId ? ('&tenant_id=' + encodeURIComponent(tId)) : '');
+            fetch(qUrl, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(qj => {
+                if (qj && qj.success && Array.isArray(qj.batches)) {
+                    liveQueueBatches = qj.batches;
+                    liveQueueActiveRem = Number(qj.active_remaining || 0);
+                    applyBadges();
+                    if (document.getElementById('mg-env-queue-popover')) {
+                        toggleEnvelopeQueuePopover(true);
+                        toggleEnvelopeQueuePopover(false);
+                    }
+                }
+            }).catch(() => {});
         } catch (_) {}
         finally { _inboundBusy = false; }
     }

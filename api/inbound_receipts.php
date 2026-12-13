@@ -601,6 +601,131 @@ switch ($action) {
         echo json_encode(['success' => true, 'data' => $existing]);
         break;
 
+    case 'queue_heartbeat':
+        try {
+            $qDir = dirname(__DIR__) . '/uploads/qr_bridge';
+            if (!is_dir($qDir)) @mkdir($qDir, 0777, true);
+            $qFile = $qDir . '/wa_queue_live_' . intval($activeTenantId) . '.json';
+            $lockFp = @fopen($qFile . '.lock', 'c+');
+            if ($lockFp) @flock($lockFp, LOCK_EX);
+            try {
+                $qData = is_file($qFile) ? (json_decode(@file_get_contents($qFile), true) ?: []) : [];
+                if (!isset($qData['batches']) || !is_array($qData['batches'])) $qData['batches'] = [];
+                $nowTs = time();
+                $bid = trim((string)($jsonData['batch_id'] ?? $_POST['batch_id'] ?? ''));
+                if ($bid === '') $bid = 'b_' . $nowTs;
+                $entry = [
+                    'batch_id' => $bid,
+                    'customer_name' => trim((string)($jsonData['customer_name'] ?? $_POST['customer_name'] ?? 'عميل واتساب')),
+                    'phone' => trim((string)($jsonData['phone'] ?? $_POST['phone'] ?? '')),
+                    'total_sent' => max(0, intval($jsonData['total_sent'] ?? 0)),
+                    'processed' => max(0, intval($jsonData['processed'] ?? 0)),
+                    'valid_count' => max(0, intval($jsonData['valid_count'] ?? 0)),
+                    'duplicate_count' => max(0, intval($jsonData['duplicate_count'] ?? 0)),
+                    'unclear_count' => max(0, intval($jsonData['unclear_count'] ?? 0)),
+                    'remaining' => max(0, intval($jsonData['remaining'] ?? 0)),
+                    'status' => trim((string)($jsonData['status'] ?? 'processing')),
+                    'updated_at' => $nowTs
+                ];
+                $found = false;
+                foreach ($qData['batches'] as &$b) {
+                    if (($b['batch_id'] ?? '') === $bid) { $b = $entry; $found = true; break; }
+                }
+                unset($b);
+                if (!$found) array_unshift($qData['batches'], $entry);
+                // Prune batches older than 6 hours and keep latest 15
+                $qData['batches'] = array_values(array_filter($qData['batches'], function($b) use ($nowTs) {
+                    return ($nowTs - intval($b['updated_at'] ?? 0)) <= 21600;
+                }));
+                if (count($qData['batches']) > 15) $qData['batches'] = array_slice($qData['batches'], 0, 15);
+                @file_put_contents($qFile, json_encode($qData, JSON_UNESCAPED_UNICODE), LOCK_EX);
+            } finally {
+                if ($lockFp) { @flock($lockFp, LOCK_UN); @fclose($lockFp); }
+            }
+            echo json_encode(['success' => true]);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        }
+        break;
+
+    case 'queue_status':
+        $qFile = dirname(__DIR__) . '/uploads/qr_bridge/wa_queue_live_' . intval($activeTenantId) . '.json';
+        $qData = is_file($qFile) ? (json_decode(@file_get_contents($qFile), true) ?: []) : [];
+        $batches = (isset($qData['batches']) && is_array($qData['batches'])) ? $qData['batches'] : [];
+        $nowTs = time();
+        $activeRem = 0;
+        $batches = array_values(array_filter(array_map(function($b) use ($nowTs, &$activeRem) {
+            $age = $nowTs - intval($b['updated_at'] ?? 0);
+            if ($age > 21600) return null;
+            // If no heartbeat for 90s while marked processing, mark stalled/done so UI doesn't spin forever
+            if (($b['status'] ?? '') === 'processing' && $age > 90) { $b['status'] = 'done'; $b['remaining'] = 0; }
+            if (($b['status'] ?? '') === 'processing') $activeRem += intval($b['remaining'] ?? 0);
+            return $b;
+        }, $batches)));
+        echo json_encode(['success' => true, 'active_remaining' => $activeRem, 'batches' => $batches], JSON_UNESCAPED_UNICODE);
+        break;
+
+    case 'check_registered_sender':
+        $chkPhone = trim((string)($jsonData['phone'] ?? $_REQUEST['phone'] ?? ''));
+        $chkCaption = trim((string)($jsonData['caption'] ?? $_REQUEST['caption'] ?? ''));
+        $allowed = false;
+        $matchVia = '';
+        $matchedName = '';
+        $matchedId = '';
+        $cleanChkP = preg_replace('/\D+/', '', normalizeInboundDigits($chkPhone));
+        $last9Chk = strlen($cleanChkP) >= 9 ? substr($cleanChkP, -9) : $cleanChkP;
+        // 1. Check active desktop QR session bound to this tenant/sender
+        $bridgeDirChk = dirname(__DIR__) . '/uploads/qr_bridge/';
+        $actSessChk = $bridgeDirChk . 'active_tenant_session_' . intval($activeTenantId) . '.json';
+        if (is_file($actSessChk)) {
+            $asObj = json_decode(@file_get_contents($actSessChk), true) ?: [];
+            if (!empty($asObj['channel'])) {
+                $bfChk = $bridgeDirChk . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $asObj['channel']) . '.json';
+                if (is_file($bfChk)) {
+                    $bsChk = json_decode(@file_get_contents($bfChk), true) ?: [];
+                    $lpChk = intval($bsChk['laptopLastPollAt'] ?? 0);
+                    if (empty($bsChk['disconnected']) && $lpChk > 0 && (time() - $lpChk) <= 25) {
+                        $allowed = true;
+                        $matchVia = 'active_session';
+                    }
+                }
+            }
+        }
+        // 2. Check owner VIP phones in WhatsApp policy (so owner can forward receipts from own phone)
+        if (!$allowed && $last9Chk !== '') {
+            try {
+                $polChk = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+                $vipPhones = [];
+                if (!empty($polChk['owner_vip_phone'])) $vipPhones[] = $polChk['owner_vip_phone'];
+                if (!empty($polChk['owner_vip_phones']) && is_array($polChk['owner_vip_phones'])) $vipPhones = array_merge($vipPhones, $polChk['owner_vip_phones']);
+                foreach ($vipPhones as $vp) {
+                    $vp9 = substr(preg_replace('/\D+/', '', (string)$vp), -9);
+                    if ($vp9 !== '' && $vp9 === $last9Chk) { $allowed = true; $matchVia = 'owner_vip'; break; }
+                }
+            } catch (Throwable $e) {}
+        }
+        // 3. Check registered customer/supplier/delegate phone OR valid Secret PIN in caption
+        if (!$allowed && ($cleanChkP !== '' || $chkCaption !== '')) {
+            $resSender = resolveInboundCustomer($pdo, $activeTenantId, '', '', $chkPhone, $chkCaption);
+            if (!empty($resSender['row']) && !empty($resSender['id'])) {
+                $rParsed = json_decode($resSender['row']['data'] ?? '{}', true) ?: [];
+                if (empty($rParsed['disableWaReceipts']) && empty($rParsed['whatsappReceiptsDisabled']) && (($rParsed['receiptApprovalMode'] ?? '') !== 'disabled')) {
+                    $allowed = true;
+                    $matchVia = !empty($resSender['matched_by']) ? $resSender['matched_by'] : 'registered_customer';
+                    $matchedId = (string)$resSender['id'];
+                    $matchedName = (string)($resSender['name'] ?? '');
+                }
+            }
+        }
+        echo json_encode([
+            'success' => true,
+            'allowed' => $allowed,
+            'via' => $matchVia,
+            'customer_id' => $matchedId,
+            'customer_name' => $matchedName
+        ], JSON_UNESCAPED_UNICODE);
+        break;
+
     case 'upload':
     case 'save_inbound':
         try {
@@ -782,19 +907,26 @@ switch ($action) {
                 if (is_array($sessEntry) && !empty($sessEntry['channel'])) {
                     $chClean = preg_replace('/[^a-zA-Z0-9_-]/', '', $sessEntry['channel']);
                     $bFile = $bridgeDirSess . 'bridge_' . $chClean . '.json';
-                    $bState = is_file($bFile) ? (json_decode(@file_get_contents($bFile), true) ?: []) : ['channel' => $chClean, 'scans' => [], 'receipts' => []];
-                    if (!isset($bState['receipts']) || !is_array($bState['receipts'])) $bState['receipts'] = [];
-                    $bState['mobileConnectedAt'] = round(microtime(true) * 1000);
-                    $bState['receipts'][] = [
-                        'receiptId' => 'wasess_' . uniqid(),
-                        'fileUrl' => ltrim($imagePath, '/'),
-                        'fileName' => basename($imagePath),
-                        'mimeType' => 'image/jpeg',
-                        'processed' => false,
-                        'processedByLaptop' => false,
-                        'timestamp' => round(microtime(true) * 1000)
-                    ];
-                    @file_put_contents($bFile, json_encode($bState, JSON_UNESCAPED_UNICODE));
+                    $lockFp = @fopen($bFile . '.lock', 'c+');
+                    if ($lockFp) @flock($lockFp, LOCK_EX);
+                    try {
+                        $bState = is_file($bFile) ? (json_decode(@file_get_contents($bFile), true) ?: []) : ['channel' => $chClean, 'scans' => [], 'receipts' => []];
+                        if (!isset($bState['receipts']) || !is_array($bState['receipts'])) $bState['receipts'] = [];
+                        $bState['mobileConnectedAt'] = round(microtime(true) * 1000);
+                        $bState['receipts'][] = [
+                            'receiptId' => 'wasess_' . uniqid('', true),
+                            'fileUrl' => ltrim($imagePath, '/'),
+                            'fileName' => basename($imagePath),
+                            'mimeType' => 'image/jpeg',
+                            'processed' => false,
+                            'processedByLaptop' => false,
+                            'timestamp' => round(microtime(true) * 1000)
+                        ];
+                        if (count($bState['receipts']) > 500) $bState['receipts'] = array_slice($bState['receipts'], -500);
+                        @file_put_contents($bFile, json_encode($bState, JSON_UNESCAPED_UNICODE), LOCK_EX);
+                    } finally {
+                        if ($lockFp) { @flock($lockFp, LOCK_UN); @fclose($lockFp); }
+                    }
                     echo json_encode([
                         'success' => true,
                         'session_streamed' => true,

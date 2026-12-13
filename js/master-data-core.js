@@ -1392,7 +1392,8 @@
 
         function getEntityReceiptApprovalMode(obj) {
             if (!obj) return 'review_first';
-            if (obj.receiptApprovalMode && ['auto_post', 'review_first'].includes(obj.receiptApprovalMode)) {
+            if (obj.disableWaReceipts || obj.whatsappReceiptsDisabled) return 'disabled';
+            if (obj.receiptApprovalMode && ['auto_post', 'review_first', 'disabled'].includes(obj.receiptApprovalMode)) {
                 return obj.receiptApprovalMode;
             }
             return 'review_first';
@@ -2057,7 +2058,7 @@
 
         function setFormReceiptApprovalMode(prefix, mode, triggerSaveIfEditing = false) {
             if (triggerSaveIfEditing && !isSystemAdminForStatementControl(true)) return;
-            const normalizedMode = (mode === 'review_first') ? 'review_first' : 'auto_post';
+            const normalizedMode = (mode === 'disabled') ? 'disabled' : ((mode === 'review_first') ? 'review_first' : 'auto_post');
             const modeEl = document.getElementById(`${prefix}-receipt-approval-mode`);
             if (modeEl) modeEl.value = normalizedMode;
 
@@ -2073,10 +2074,16 @@
                     activeColor: '#fcd34d',
                     activeBorder: 'rgba(245, 158, 11, 0.85)',
                     activeShadow: '0 0 10px rgba(245, 158, 11, 0.3)'
+                },
+                'disabled': {
+                    activeBg: 'rgba(239, 68, 68, 0.32)',
+                    activeColor: '#fecaca',
+                    activeBorder: 'rgba(239, 68, 68, 0.9)',
+                    activeShadow: '0 0 10px rgba(239, 68, 68, 0.38)'
                 }
             };
 
-            ['auto_post', 'review_first'].forEach(m => {
+            ['auto_post', 'review_first', 'disabled'].forEach(m => {
                 const btn = document.getElementById(`${prefix}-rcpt-btn-${m}`);
                 if (!btn) return;
                 btn.classList.toggle('is-active-seg', m === normalizedMode);
@@ -2118,11 +2125,12 @@
             if (idx === -1) return;
 
             const currentMode = getEntityReceiptApprovalMode(list[idx]);
-            const nextMode = (targetMode && ['auto_post', 'review_first'].includes(targetMode))
+            const nextMode = (targetMode && ['auto_post', 'review_first', 'disabled'].includes(targetMode))
                 ? targetMode
                 : (currentMode === 'auto_post' ? 'review_first' : 'auto_post');
 
             list[idx].receiptApprovalMode = nextMode;
+            list[idx].disableWaReceipts = (nextMode === 'disabled');
             setMasterLocalData(storageKey, list);
 
             if (typeof syncToBackend === 'function') {
@@ -2595,7 +2603,9 @@
                 ? rawCustMode
                 : 'detailed';
             const allowStatementRequest = (statementAccessMode !== 'disabled');
-            const receiptApprovalMode = (document.getElementById('cust-receipt-approval-mode')?.value === 'auto_post') ? 'auto_post' : 'review_first';
+            const rawRcptMode = document.getElementById('cust-receipt-approval-mode')?.value || 'review_first';
+            const receiptApprovalMode = ['auto_post', 'review_first', 'disabled'].includes(rawRcptMode) ? rawRcptMode : 'review_first';
+            const disableWaReceipts = (receiptApprovalMode === 'disabled');
             const defaultBankId = (document.getElementById('cust-default-bank-id')?.value || '').trim();
             const foundDefaultBank = getActiveSystemBanksList().find(b => String(b.id) === String(defaultBankId));
             const defaultBankName = foundDefaultBank ? foundDefaultBank.name : '';
@@ -2682,6 +2692,7 @@
                 statementAccessMode,
                 allowStatementRequest,
                 receiptApprovalMode,
+                disableWaReceipts,
                 defaultBankId,
                 defaultBankName,
                 subPhones,
@@ -3124,7 +3135,9 @@
                 ? rawSupMode
                 : 'detailed';
             const allowStatementRequest = (statementAccessMode !== 'disabled');
-            const receiptApprovalMode = (document.getElementById('sup-receipt-approval-mode')?.value === 'auto_post') ? 'auto_post' : 'review_first';
+            const rawSupRcptMode = document.getElementById('sup-receipt-approval-mode')?.value || 'review_first';
+            const receiptApprovalMode = ['auto_post', 'review_first', 'disabled'].includes(rawSupRcptMode) ? rawSupRcptMode : 'review_first';
+            const disableWaReceipts = (receiptApprovalMode === 'disabled');
             const defaultBankId = (document.getElementById('sup-default-bank-id')?.value || '').trim();
             const foundDefaultBank = getActiveSystemBanksList().find(b => String(b.id) === String(defaultBankId));
             const defaultBankName = foundDefaultBank ? foundDefaultBank.name : '';
@@ -3195,6 +3208,7 @@
                 statementAccessMode,
                 allowStatementRequest,
                 receiptApprovalMode,
+                disableWaReceipts,
                 defaultBankId,
                 defaultBankName,
                 subPhones,

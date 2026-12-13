@@ -28,6 +28,16 @@ if ($channel === 'default_gate') {
 }
 $stateFile = $bridgeDir . '/bridge_' . $channel . '.json';
 
+function withBridgeLock($stateFile, callable $fn) {
+    $fp = @fopen($stateFile . '.lock', 'c+');
+    if ($fp) @flock($fp, LOCK_EX);
+    try {
+        return $fn();
+    } finally {
+        if ($fp) { @flock($fp, LOCK_UN); @fclose($fp); }
+    }
+}
+
 function readBridgeState($file) {
     if (!file_exists($file)) {
         return [
@@ -334,20 +344,34 @@ if ($action === 'push_receipt') {
 }
 
 if ($action === 'ack_receipt') {
-    $rid = (string)($input['receiptId'] ?? $_REQUEST['receiptId'] ?? '');
-    $state = readBridgeState($stateFile);
-    $foundLocal = false;
-    foreach ($state['receipts'] as &$r) {
-        if (($r['receiptId'] ?? '') === $rid) { $r['processedByLaptop'] = true; $foundLocal = true; break; }
+    $rawIds = $input['receiptIds'] ?? $_REQUEST['receiptIds'] ?? [];
+    if (is_string($rawIds)) $rawIds = array_filter(array_map('trim', explode(',', $rawIds)));
+    $singleRid = trim((string)($input['receiptId'] ?? $_REQUEST['receiptId'] ?? ''));
+    if ($singleRid !== '') $rawIds[] = $singleRid;
+    $idSet = array_fill_keys(array_unique(array_filter(array_map('strval', (array)$rawIds))), true);
+    $missingLocal = [];
+    if (!empty($idSet)) {
+        withBridgeLock($stateFile, function() use ($stateFile, $idSet, &$missingLocal) {
+            $state = readBridgeState($stateFile);
+            $matched = [];
+            foreach ($state['receipts'] as &$r) {
+                $idKey = (string)($r['receiptId'] ?? '');
+                if ($idKey !== '' && isset($idSet[$idKey])) {
+                    $r['processedByLaptop'] = true;
+                    $matched[$idKey] = true;
+                }
+            }
+            unset($r);
+            writeBridgeState($stateFile, $state);
+            foreach ($idSet as $k => $_) { if (!isset($matched[$k])) $missingLocal[] = $k; }
+        });
     }
-    unset($r);
-    writeBridgeState($stateFile, $state);
-    if (PHP_OS_FAMILY === 'Windows' && $rid !== '' && !$foundLocal) {
-        $chA = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=ack_receipt&channel=' . urlencode($channel) . '&receiptId=' . urlencode($rid));
-        curl_setopt_array($chA, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 2]);
+    if (PHP_OS_FAMILY === 'Windows' && !empty($missingLocal)) {
+        $chA = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=ack_receipt&channel=' . urlencode($channel) . '&receiptIds=' . urlencode(implode(',', $missingLocal)));
+        curl_setopt_array($chA, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 4]);
         @curl_exec($chA); curl_close($chA);
     }
-    echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => true, 'acked' => count($idSet)], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
