@@ -2186,6 +2186,70 @@ switch ($action) {
         echo json_encode(['success' => true, 'wa_phone' => $waPhone, 'session' => $sessMeta]);
         break;
 
+    case 'check_registered_sender':
+        try {
+            $sPhone = trim((string)($_GET['sender_phone'] ?? $_POST['sender_phone'] ?? $jsonData['sender_phone'] ?? ''));
+            $sCap = trim((string)($_GET['caption'] ?? $_POST['caption'] ?? $jsonData['caption'] ?? ''));
+            $normTail = substr(preg_replace('/\D+/', '', normalizeInboundDigits($sPhone)), -9);
+            $registered = false;
+            $matchedName = '';
+            $matchedId = '';
+            if (strlen($normTail) >= 8 || $sCap !== '') {
+                $custRows = fetchAndEnsureCustomerCodes($pdo, $activeTenantId);
+                $suppRows = fetchAndEnsureSupplierCodes($pdo, $activeTenantId, $custRows);
+                $allRows = array_merge($custRows, $suppRows);
+                $capTokens = [];
+                if ($sCap !== '') {
+                    preg_match_all('/[A-Za-z0-9]{2,16}/', normalizeInboundDigits($sCap), $tm);
+                    $capTokens = array_map('strtolower', $tm[0] ?? []);
+                }
+                foreach ($allRows as $row) {
+                    $obj = $row['_parsed'] ?? (json_decode($row['data'] ?? '', true) ?: []);
+                    if (empty($obj) || !empty($obj['deleted'])) continue;
+                    // 1) Check registered phone/whatsapp numbers
+                    if (strlen($normTail) >= 8) {
+                        $phones = [
+                            $obj['phone'] ?? '', $obj['whatsapp'] ?? '', $obj['mobile'] ?? '',
+                            $obj['phone2'] ?? '', $obj['altPhone'] ?? '', $obj['whatsappNumber'] ?? ''
+                        ];
+                        if (!empty($obj['phones']) && is_array($obj['phones'])) {
+                            foreach ($obj['phones'] as $ep) { $phones[] = is_array($ep) ? ($ep['number'] ?? '') : $ep; }
+                        }
+                        foreach ($phones as $ph) {
+                            $pTail = substr(preg_replace('/\D+/', '', normalizeInboundDigits((string)$ph)), -9);
+                            if (strlen($pTail) >= 8 && $pTail === $normTail) {
+                                $registered = true;
+                                $matchedName = trim((string)($obj['name'] ?? ''));
+                                $matchedId = (string)($obj['id'] ?? $row['frontend_id'] ?? $row['id'] ?? '');
+                                break 2;
+                            }
+                        }
+                    }
+                    // 2) Check valid registered secret PIN / code in caption
+                    if (!empty($capTokens)) {
+                        $pins = array_filter([
+                            strtolower(trim((string)($obj['statementPin'] ?? ''))),
+                            strtolower(trim((string)($obj['secretPin'] ?? ''))),
+                            strtolower(trim((string)($obj['receiptCodeNum'] ?? ''))),
+                            strtolower(trim((string)($obj['receiptCodeWord'] ?? '')))
+                        ], fn($v) => strlen($v) >= 3);
+                        foreach ($pins as $pin) {
+                            if (in_array($pin, $capTokens, true)) {
+                                $registered = true;
+                                $matchedName = trim((string)($obj['name'] ?? ''));
+                                $matchedId = (string)($obj['id'] ?? $row['frontend_id'] ?? $row['id'] ?? '');
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+            echo json_encode(['success' => true, 'registered' => $registered, 'customer_name' => $matchedName, 'customer_id' => $matchedId], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable $e) {
+            echo json_encode(['success' => true, 'registered' => false], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
     case 'whatsapp_statement_request':
         try {
             $msgText = trim((string)($_GET['message_text'] ?? $_POST['message_text'] ?? $jsonData['message_text'] ?? $_GET['message'] ?? $_POST['message'] ?? $jsonData['message'] ?? $_GET['text'] ?? $_POST['text'] ?? $jsonData['text'] ?? ''));
@@ -4676,14 +4740,15 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     // Check if the message explicitly contains statement/balance request keywords (including single-letter shortcuts 'ك'/'كاف' and 'ر'/'راء' with or without spaces) or is a direct PIN/Password
     $isShortKaf = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
     $isShortRaa = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
-    $isPinInquiryRequest = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(?:الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
+    $isDailyYawmiya = (bool)preg_match('/^[\s#:\-_.,\/()]*(\d{1,10}[\s#:\-_.,\/()]*)?(?:ي|ياء|الياء|حرف\s*ي|حرف\s*ياء|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم)([\s#:\-_.,\/()]*\d{1,10})?[\s#:\-_.,\/()]*$/ui', $normMsg);
+    $isPinInquiryRequest = (bool)preg_match('/^[\s#:\-_.,\/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,\/()؟?]*$/ui', $normMsg);
 
-    $hasStatementKeyword = $isShortKaf || $isShortRaa || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي)/ui', $normMsg);
-    $explicitDetailedRequest = $isShortKaf || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي)/ui', $normMsg);
+    $hasStatementKeyword = $isShortKaf || $isShortRaa || $isDailyYawmiya || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميتي)/ui', $normMsg);
+    $explicitDetailedRequest = $isShortKaf || $isDailyYawmiya || (bool)preg_match('/(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|يومية|اليومية|يوميتي)/ui', $normMsg);
     $explicitBalanceOnlyRequest = $isShortRaa || ((bool)preg_match('/(?:استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي\s*فقط|معرفة\s*الرصيد\s*فقط|رصيدي|الرصيد|رصيد|كم\s*رصيدي)/ui', $normMsg) && !$explicitDetailedRequest);
 
-    // Strip common prefixes AND suffixes (so "رصيد 532", "532 رصيد", "532رصيد", "532 ر", "532ر", "ر 532", "ر532", "532 كشف", "532كشف", "كشف 532", "532 ك", "532ك", "ك 532", "ك532", "باسورد 532" all isolate "532")
-    $kwPattern = '(?:طلب\s*كشف\s*الحساب|طلب\s*كشف\s*حساب|كشف\s*الحساب|كشف\s*حساب|طلب\s*كشف|استلام\s*الرصيد|استلام\s*رصيد|طلب\s*الرصيد|طلب\s*رصيد|معرفة\s*الرصيد\s*فقط|معرفة\s*الرصيد|كم\s*رصيدي|رصيدي\s*فقط|كشف|حسابي|حساب|رصيدي|الرصيد|رصيد|حرف\s*الكاف|حرف\s*كاف|حرف\s*ك|الكاف|كاف|ك|حرف\s*الراء|حرف\s*راء|حرف\s*ر|الراء|راء|ر|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|باسورد|الباسورد|باسوورد|الباسوورد|باص|الباص|سري|السري|الرقم|رقم|كود|الكود|رقم\s*الكود|رمز|الرمز|رمزي|عميل|العميل|مورد|المورد|password|pin|code|pass|#|:|\-|\s)';
+    // Strip common prefixes AND suffixes (so "رصيد 532", "532 رصيد", "532رصيد", "532 ر", "532ر", "ر 532", "ر532", "532 كشف", "532كشف", "كشف 532", "532 ك", "532ك", "ك 532", "ك532", "ي 532", "يومية 532", "باسورد 532" all isolate "532")
+    $kwPattern = '(?:طلب\s*كشف\s*الحساب|طلب\s*كشف\s*حساب|كشف\s*الحساب|كشف\s*حساب|طلب\s*كشف|استلام\s*الرصيد|استلام\s*رصيد|طلب\s*الرصيد|طلب\s*رصيد|معرفة\s*الرصيد\s*فقط|معرفة\s*الرصيد|كم\s*رصيدي|رصيدي\s*فقط|حركات\s*اليوم|حركة\s*اليوم|اليومية|يومية|اليوميه|يوميه|يوميتي|حرف\s*ياء|حرف\s*ي|الياء|ياء|ي|كشف|حسابي|حساب|رصيدي|الرصيد|رصيد|حرف\s*الكاف|حرف\s*كاف|حرف\s*ك|الكاف|كاف|ك|حرف\s*الراء|حرف\s*راء|حرف\s*ر|الراء|راء|ر|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|باسورد|الباسورد|باسوورد|الباسوورد|باص|الباص|سري|السري|الرقم|رقم|كود|الكود|رقم\s*الكود|رمز|الرمز|رمزي|عميل|العميل|مورد|المورد|password|pin|code|pass|#|:|\-|\s)';
     $cleanedToken = preg_replace('/^' . $kwPattern . '+|' . $kwPattern . '+$/ui', '', $normMsg);
     $cleanedToken = trim($cleanedToken, " \t\n\r\0\x0B#:-_.,/()");
     $compactDigitsToken = preg_replace('/[\s\-_.*#\/]+/', '', $cleanedToken);
@@ -5194,7 +5259,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         [
             'mode' => $renderMode,
             'effectiveAccessMode' => $effectiveMode,
-            'statementScope' => $policy['statementScope'] ?? 'all',
+            'statementScope' => $isDailyYawmiya ? 'today' : ($policy['statementScope'] ?? 'all'),
             'includeInvoiceItems' => isset($policy['includeInvoiceItems']) ? (bool)$policy['includeInvoiceItems'] : true,
             'statementPin' => $matchedEntity['statement_pin'] ?? '',
             'policy' => $policy,
@@ -6815,7 +6880,21 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     $hasBroughtForward = false;
     $scopeLabel = 'كامل الفترة';
 
-    if ($statementScope === 'last_30_days') {
+    if ($statementScope === 'today') {
+        $todayIso = date('Y-m-d');
+        $filtered = [];
+        foreach ($rows as $r) {
+            if (substr((string)($r['date'] ?? ''), 0, 10) === $todayIso) {
+                $filtered[] = $r;
+            } elseif (substr((string)($r['date'] ?? ''), 0, 10) < $todayIso) {
+                $broughtForwardNet = $r['running_net_debit'];
+                $broughtForwardNetUsd = $r['running_net_debit_usd'];
+                $hasBroughtForward = true;
+            }
+        }
+        $displayRows = $filtered;
+        $scopeLabel = 'اليومية المفصلة لليوم (' . $todayIso . ') — مبيعات ومشتريات وحركات مالية';
+    } elseif ($statementScope === 'last_30_days') {
         $cutoffDate = date('Y-m-d', strtotime('-30 days'));
         $filtered = [];
         foreach ($rows as $r) {

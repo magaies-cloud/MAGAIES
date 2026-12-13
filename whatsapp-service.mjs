@@ -682,7 +682,7 @@ class WhatsAppClient {
                                 const isOtpOnlySession = String(this.userId || '') === 'default-saas-admin';
                                 const isSaasBourseSession = isDedicatedBourseSession || (!hasDedicatedBourse && (/(?:saas|admin|otp|bourse|default|wa_tenant_12)/i.test(String(this.userId || '')) || String(this.phoneNumber || '').includes('201550886559')));
                                 const hasExplicitBorsaCommand = (isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer));
-                                if (!isBotReplyTxt && !isBrokerImg && /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                if (!isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
@@ -894,10 +894,11 @@ class WhatsAppClient {
                                 }).trim();
 
                                 const hasStmtOrBalanceKw = (
-                                    /(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي)/i.test(normalizedText) ||
-                                    /^[\s#:\-_.,/()]*(\d{1,10}[\s#:\-_.,/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()]*$/i.test(normalizedText)
+                                    /(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم)/i.test(normalizedText) ||
+                                    /^[\s#:\-_.,/()]*(\d{1,10}[\s#:\-_.,/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()]*$/i.test(normalizedText)
                                 );
-                                const hasPinInquiryKw = /^[\s#:\-_.,/()؟?]*(?:الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
+                                const isGuideHelpReq = /^[\s#:\-_.,/()؟?]*(?:الرموز|رموز|الاختصارات|اختصارات|أوامر|اوامر|دليل|مساعدة|مساعده|تعليمات)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
+                                const hasPinInquiryKw = /^[\s#:\-_.,/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
                                 const isPinOrCodeFormat = /^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|حساب|الرقم\s*السري|رقم\s*سري|سري|السري|الرقم|رقم|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{0,9}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|الرقم|رقم|pin|code|pass|\s)*$/i.test(normalizedText);
                                 const isMarketBrokerFast = (
                                     /^(?:ع|اسعار|أسعار|عروض|الاسعار|الأسعار|ط|طلبات|طلبيات|الطلبات|(?:عرض|عروض|طلب|مطلوب|دلالة|سمسار|بورصة|للبيع)[\s:：\-]*\S.*|(?:تواصل|شراء|توريد|صفقة|صفقه|كود)\s*#?\d{2,5})$/is.test(normalizedText) ||
@@ -922,6 +923,24 @@ class WhatsAppClient {
                                     }
 
                                     const isMarketBrokerCmd = isMarketBrokerFast;
+                                    if (isGuideHelpReq && !msg.key.fromMe && !jid.endsWith('@g.us')) {
+                                        const isRegGuide = await this._isRegisteredTenantSender(this.tenantId || tenantId || '1', senderPhone, '');
+                                        if (!isRegGuide) {
+                                            log(this.userId, `🛡️ Preventive Privacy Shield: Silent ignore of guide/help text from unregistered phone (${senderPhone})`);
+                                            continue;
+                                        }
+                                        const onDemandGuide =
+                                            '📌 *دليل الخدمات الذاتية الفورية:*\n' +
+                                            '• *ر* أو *رصيد* — لمعرفة رصيدك الحالي\n' +
+                                            '• *ك* أو *كشف حساب* — لطلب كشف حسابك بنفسك\n' +
+                                            '• *ي* أو *يومية* — لمعرفة اليومية المفصلة (مبيعات، مشتريات، وحركة مالية)\n' +
+                                            '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
+                                            '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
+                                            '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
+                                            'https://c.elsajana.com';
+                                        sock.sendMessage(jid, { text: onDemandGuide }, { quoted: msg }).catch(() => {});
+                                        continue;
+                                    }
                                     if (isMarketBrokerCmd && !hasStmtOrBalanceKw && !hasPinInquiryKw) {
                                         const brokerPayload = JSON.stringify({ text: normalizedText, pushName: msg.pushName || 'تاجر بالسوق', phone: jid.split('@')[0] });
                                         const hasLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
@@ -1486,6 +1505,37 @@ class WhatsAppClient {
         }
     }
 
+    async _isRegisteredTenantSender(tenantId, senderPhone, caption = '') {
+        try {
+            const tail = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
+            if (tail.length < 8 && !String(caption || '').trim()) return false;
+            if (!this._regSenderCache) this._regSenderCache = new Map();
+            const ck = `${tenantId}:${tail}:${String(caption || '').trim().slice(0, 24)}`;
+            const hit = this._regSenderCache.get(ck);
+            if (hit && (Date.now() - hit.ts) < (hit.val ? 60000 : 8000)) return hit.val;
+            const isWin = process.platform === 'win32';
+            const eps = isWin
+                ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`]
+                : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
+            for (const ep of eps) {
+                try {
+                    const r = await fetch(ep, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ sender_phone: senderPhone, caption }),
+                        signal: AbortSignal.timeout(4000)
+                    });
+                    if (r.ok) {
+                        const d = await r.json();
+                        const val = !!(d && d.registered);
+                        this._regSenderCache.set(ck, { val, ts: Date.now() });
+                        return val;
+                    }
+                } catch (_) {}
+            }
+        } catch (_) {}
+        return false;
+    }
+
     async _flushInboundReceiptBatch(remoteJid) {
         const batchState = this.inboundBatchQueues.get(remoteJid);
         if (!batchState || batchState.isProcessing || batchState.items.length === 0) return;
@@ -1537,6 +1587,9 @@ class WhatsAppClient {
         const firstItem = currentBatch[0];
         const sock = firstItem.sock;
         const tenantId = firstItem.tenantId;
+        const isGroupChat = String(remoteJid || '').endsWith('@g.us');
+        // PREVENTIVE PRIVACY GOVERNANCE: Verify if sender is registered in THIS tenant's DB (or provided valid registered PIN) BEFORE sending ANY welcome or summary reply!
+        const senderIsRegistered = !isGroupChat && await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption);
         const isWin = process.platform === 'win32';
         const candidateEndpoints = isWin
             ? [
@@ -1619,9 +1672,9 @@ class WhatsAppClient {
                                                 const op = await ores.json();
                                                 if (op && op.success && op.data) {
                                                     precomputedAiByIndex[idx] = op.data;
-                                                    // LAYER 2 PRIVACY SHIELD: Send warm welcome immediately once at least 1 image is confirmed as a real financial receipt (never for صباح الخير / جمعة مباركة!)
+                                                    // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a confirmed real financial/bank/paper receipt (ZERO replies to unregistered people, family groups, wedding cards, صباح الخير, جمعة مباركة!)
                                                     const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || String(op.data.transaction_ref || '').trim().length >= 5));
-                                                    if (isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
+                                                    if (senderIsRegistered && isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
                                                         batchState.ackSent = true;
                                                         batchState.lastAckAt = Date.now();
                                                         const greetings = [
@@ -1838,11 +1891,12 @@ class WhatsAppClient {
             batchState.sessionAgg = {
                 posted: [], pending: [], invalid: [], duplicates: [],
                 totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
-                resolvedCustomerName
+                resolvedCustomerName, senderRegistered: senderIsRegistered
             };
         }
         const agg = batchState.sessionAgg;
         agg.sock = sock;
+        if (senderIsRegistered) agg.senderRegistered = true;
         if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
         if (resolvedCustomerName) agg.resolvedCustomerName = resolvedCustomerName;
         agg.totalReceivedCnt += Math.max(0, currentBatch.length - nonFinancialIgnored.length);
@@ -1865,6 +1919,11 @@ class WhatsAppClient {
                 batchState.sessionAgg = null;
                 batchState.ackSent = false;
                 if (!finalAgg) return;
+                // PREVENTIVE PRIVACY SHIELD: Unregistered senders or groups receive 100% SILENCE (receipts stored silently in drawer if financial, ZERO WhatsApp reply!)
+                if (!finalAgg.senderRegistered || String(remoteJid || '').endsWith('@g.us')) {
+                    log(this.userId, `🛡️ Preventive Privacy Shield: Unregistered sender (${remoteJid}) — processed silently with ZERO WhatsApp reply.`);
+                    return;
+                }
                 try {
                     const replyParts = [];
                     const fmtValidRows = (arr) => arr.map((it, i) => {
@@ -1918,8 +1977,31 @@ class WhatsAppClient {
                         replyParts.push(`${dupHdr}\n${fmtRejRows(finalAgg.duplicates)}`);
                     }
                     if (replyParts.length > 0) {
-                        replyParts.push('──────────────────\n📌 *دليل الاختصارات السريع:*\n• لطلب *الرصيد الحالي* أرسل حرف: *(ر)*\n• لطلب *كشف الحساب* أرسل حرف: *(ك)*\n• لمتابعة *البورصة والعروض* أرسل كلمة: *(بورصة)*\nنشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
+                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
                         await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
+                        // الرسالة الثالثة المستقلة (دليل الرموز + الرابط الحي): تُرسل مع أول إشعار ثم لا تتكرر إلا مع أول إشعار بعد مرور 7 أيام كاملة (ولا تُرسل لغير المتفاعلين أبداً)
+                        const guideFile = path.join(UPLOADS_DIR, 'wa_guide_last_sent.json');
+                        let guideMap = {};
+                        try { if (fs.existsSync(guideFile)) guideMap = JSON.parse(fs.readFileSync(guideFile, 'utf8') || '{}') || {}; } catch (_) {}
+                        const gKey = `${this.userId || 't'}:${remoteJid}`;
+                        const lastSentMs = Number(guideMap[gKey] || 0);
+                        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+                        if (!lastSentMs || (Date.now() - lastSentMs) >= SEVEN_DAYS_MS) {
+                            guideMap[gKey] = Date.now();
+                            try { fs.writeFileSync(guideFile, JSON.stringify(guideMap)); } catch (_) {}
+                            const guideMsg =
+                                '📌 *دليل الخدمات الذاتية الفورية:*\n' +
+                                '• *ر* أو *رصيد* — لمعرفة رصيدك الحالي\n' +
+                                '• *ك* أو *كشف حساب* — لطلب كشف حسابك بنفسك\n' +
+                                '• *ي* أو *يومية* — لمعرفة اليومية المفصلة (مبيعات، مشتريات، وحركة مالية)\n' +
+                                '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
+                                '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
+                                '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
+                                'https://c.elsajana.com';
+                            setTimeout(() => {
+                                finalAgg.sock.sendMessage(remoteJid, { text: guideMsg }).catch(() => {});
+                            }, 1200);
+                        }
                     }
                 } catch (replyErr) {
                     logErr(this.userId, 'Failed to send final session summary to customer:', replyErr.message);
