@@ -585,7 +585,9 @@ switch ($action) {
             'success' => true,
             'tenant_id' => $activeTenantId,
             'recipients' => $mergedRecips,
-            'alertMap' => (isset($saved['alertMap']) && is_array($saved['alertMap'])) ? $saved['alertMap'] : (object)[]
+            'alertMap' => (isset($saved['alertMap']) && is_array($saved['alertMap'])) ? $saved['alertMap'] : (object)[],
+            'dailyReportTime' => $saved['dailyReportTime'] ?? '21:00',
+            'aiPatternGlobal' => !empty($saved['aiPatternGlobal'])
         ]);
         break;
 
@@ -596,9 +598,45 @@ switch ($action) {
         if (isset($jsonData['alertMap']) && is_array($jsonData['alertMap'])) {
             $existing['alertMap'] = array_merge($existing['alertMap'] ?? [], $jsonData['alertMap']);
         }
+        if (isset($jsonData['dailyReportTime'])) $existing['dailyReportTime'] = trim((string)$jsonData['dailyReportTime']);
+        if (isset($jsonData['aiPatternGlobal'])) $existing['aiPatternGlobal'] = (bool)$jsonData['aiPatternGlobal'];
         $existing['updated_at'] = date('c');
         @file_put_contents($cfgFile, json_encode($existing, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         echo json_encode(['success' => true, 'data' => $existing]);
+        break;
+
+    case 'daily_exec_summary':
+        $todayIso = date('Y-m-d');
+        $stDay = $pdo->prepare("SELECT amount, status, voucher_no, customer_name, bank_name, receipt_date, created_at FROM inbound_bank_receipts WHERE tenant_id = ? AND (DATE(created_at) = ? OR LEFT(COALESCE(receipt_date,''),10) = ?) AND status <> 'duplicate_rejected' ORDER BY id DESC");
+        $stDay->execute([$activeTenantId, $todayIso, $todayIso]);
+        $dayRows = $stDay->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $stPend = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS tot FROM inbound_bank_receipts WHERE tenant_id = ? AND NOT (status IN ('verified','reconciled') AND voucher_no IS NOT NULL AND voucher_no <> '') AND status <> 'duplicate_rejected'");
+        $stPend->execute([$activeTenantId]);
+        $pendRow = $stPend->fetch(PDO::FETCH_ASSOC) ?: ['cnt' => 0, 'tot' => 0];
+        $dayTotal = 0.0; $dayPosted = 0; $byCust = [];
+        foreach ($dayRows as $dr) {
+            $a = (float)($dr['amount'] ?? 0);
+            $dayTotal += $a;
+            if (in_array($dr['status'] ?? '', ['verified', 'reconciled'], true) && !empty($dr['voucher_no'])) $dayPosted++;
+            $cn = trim((string)($dr['customer_name'] ?? 'عميل')) ?: 'عميل';
+            $byCust[$cn] = ($byCust[$cn] ?? 0) + $a;
+        }
+        arsort($byCust);
+        $topLines = [];
+        $ti = 0;
+        foreach ($byCust as $cn => $ca) {
+            if (++$ti > 5) break;
+            $topLines[] = "{$ti}. {$cn}: *" . number_format($ca, 0) . " ج.س*";
+        }
+        $msgTxt = "📊 *النشرة التنفيذية اليومية — {$todayIso}*\n"
+            . "━━━━━━━━━━━━━━\n"
+            . "💰 *إجمالي إشعارات اليوم:* " . number_format($dayTotal, 0) . " ج.س (" . count($dayRows) . " إشعار)\n"
+            . "✅ *المرحّل منها اليوم:* {$dayPosted} إشعار\n"
+            . "⏳ *إجمالي المعلق بانتظار الترحيل:* " . intval($pendRow['cnt']) . " إشعار (" . number_format((float)$pendRow['tot'], 0) . " ج.س)\n"
+            . (!empty($topLines) ? ("\n🏆 *أبرز التحصيلات اليوم:*\n" . implode("\n", $topLines) . "\n") : '')
+            . "━━━━━━━━━━━━━━\n"
+            . "🛡️ نظام السيطرة ERP — تقرير آلي فوري";
+        echo json_encode(['success' => true, 'date' => $todayIso, 'today_count' => count($dayRows), 'today_total' => $dayTotal, 'pending_count' => intval($pendRow['cnt']), 'pending_total' => (float)$pendRow['tot'], 'message' => $msgTxt], JSON_UNESCAPED_UNICODE);
         break;
 
     case 'queue_heartbeat':
@@ -672,6 +710,7 @@ switch ($action) {
         $matchVia = '';
         $matchedName = '';
         $matchedId = '';
+        $aiPatternEnabled = false;
         $cleanChkP = preg_replace('/\D+/', '', normalizeInboundDigits($chkPhone));
         $last9Chk = strlen($cleanChkP) >= 9 ? substr($cleanChkP, -9) : $cleanChkP;
         // 1. Check active desktop QR session bound to this tenant/sender
@@ -714,6 +753,14 @@ switch ($action) {
                     $matchVia = !empty($resSender['matched_by']) ? $resSender['matched_by'] : 'registered_customer';
                     $matchedId = (string)$resSender['id'];
                     $matchedName = (string)($resSender['name'] ?? '');
+                    $aiPatternEnabled = !empty($rParsed['aiAutoPatternEnabled']);
+                    if (!$aiPatternEnabled) {
+                        $mgrCfgPath = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+                        if (is_file($mgrCfgPath)) {
+                            $mCfg = json_decode(@file_get_contents($mgrCfgPath), true) ?: [];
+                            if (!empty($mCfg['aiPatternGlobal'])) $aiPatternEnabled = true;
+                        }
+                    }
                 }
             }
         }
@@ -722,7 +769,8 @@ switch ($action) {
             'allowed' => $allowed,
             'via' => $matchVia,
             'customer_id' => $matchedId,
-            'customer_name' => $matchedName
+            'customer_name' => $matchedName,
+            'ai_pattern_enabled' => $aiPatternEnabled
         ], JSON_UNESCAPED_UNICODE);
         break;
 
@@ -4119,7 +4167,37 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     }
     $extractedSender = trim($d['sender_name'] ?? '');
     $extractedBank = trim($d['bank_name'] ?? '') ?: trim($receipt['bank_name'] ?? 'بنك الخرطوم (بنكك)');
+    $extractedReceiverAcc = preg_replace('/\D+/', '', trim((string)($d['receiver_account'] ?? '')));
+    $receiverBankGuardWarn = '';
+    if (strlen($extractedReceiverAcc) >= 6) {
+        try {
+            $bkSt = $pdo->prepare("SELECT frontend_id, data FROM banks WHERE tenant_id = ? LIMIT 80");
+            $bkSt->execute([$receipt['tenant_id']]);
+            $bkRows = $bkSt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $configuredAccs = 0; $matchedBankName = '';
+            $recTail6 = substr($extractedReceiverAcc, -6);
+            foreach ($bkRows as $br) {
+                $bObj = json_decode($br['data'] ?? '{}', true) ?: [];
+                $bAcc = preg_replace('/\D+/', '', (string)($bObj['accountNo'] ?? $bObj['account_no'] ?? $bObj['accountNumber'] ?? $bObj['iban'] ?? ''));
+                if (strlen($bAcc) >= 6) {
+                    $configuredAccs++;
+                    if (substr($bAcc, -6) === $recTail6 || strpos($bAcc, $extractedReceiverAcc) !== false || strpos($extractedReceiverAcc, $bAcc) !== false) {
+                        $matchedBankName = trim((string)($bObj['name'] ?? ''));
+                        break;
+                    }
+                }
+            }
+            if ($matchedBankName !== '') {
+                $extractedBank = $matchedBankName;
+            } elseif ($configuredAccs > 0) {
+                $receiverBankGuardWarn = '⚠️ تنبيه حساب مستلم: الحساب (' . $extractedReceiverAcc . ') غير مطابق لحسابات المؤسسة المسجلة';
+            }
+        } catch (Throwable $eBk) {}
+    }
     $summary = trim($d['summary'] ?? '');
+    if ($receiverBankGuardWarn !== '') {
+        $summary = ($summary !== '' ? ($summary . ' | ') : '') . $receiverBankGuardWarn;
+    }
 
     $tenantId = $receipt['tenant_id'];
 

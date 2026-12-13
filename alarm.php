@@ -2599,6 +2599,20 @@ foreach ($rules as $r) {
                     </div>
                 </div>
                 <div id="wa-tray-slots-strip"></div>
+                <div style="margin-top:6px; padding:10px 12px; border-radius:12px; background:rgba(15,23,42,0.85); border:1.5px solid rgba(56,189,248,0.45); display:flex; flex-direction:column; gap:8px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <div style="font-weight:900; color:#7dd3fc; font-size:0.92rem;">📊 التقرير التنفيذي اليومي (ملخص التحصيلات والمعلقات للمحددين أدناه):</div>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <label style="display:inline-flex; align-items:center; gap:5px; font-size:0.76rem; font-weight:900; color:#fde68a; background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45); padding:4px 9px; border-radius:9px;">
+                                ⏰ التوقيت:
+                                <input type="time" id="wa-daily-exec-time" value="21:00" onchange="window.saveDailyExecConfig()" style="background:#020617; color:#fde047; border:1px solid #475569; border-radius:6px; padding:1px 5px; font-weight:900; font-size:0.78rem;">
+                            </label>
+                            <button type="button" id="wa-ai-pattern-global-btn" onclick="window.toggleGlobalAiPatternBtn()" style="padding:5px 11px; border-radius:9px; background:rgba(148,163,184,0.16); border:1.4px solid rgba(148,163,184,0.5); color:#e2e8f0; font-size:0.76rem; font-weight:900; cursor:pointer;" title="تحكم عام بنمط الذكاء الاصطناعي الوقائي لجميع العملاء أو فردياً من بطاقة العميل">🤖 النمط الذكي: فردي (من بطاقة العميل)</button>
+                            <button type="button" onclick="window.sendDailyExecSummaryNow(this)" style="padding:5px 12px; border-radius:9px; background:linear-gradient(135deg,#0284c7,#10b981); border:1.4px solid #7dd3fc; color:#ffffff; font-size:0.78rem; font-weight:900; cursor:pointer;">📤 إرسال التقرير اليومي الآن</button>
+                        </div>
+                    </div>
+                    <div id="wa-daily-exec-slots-strip"></div>
+                </div>
                 <div id="wa-delivery-monitor" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 10px; border-radius:12px; background:rgba(2,6,23,0.7); border:1px dashed rgba(148,163,184,0.3); font-size:0.78rem; font-weight:800; color:#cbd5e1;">📡 مراقبة التسليم: جارٍ التحميل...</div>
                 <script>
                 (function(){
@@ -3473,6 +3487,45 @@ foreach ($rules as $r) {
                 <button type="button" onclick="shareAlertViaWhatsApp('${titleTxt}', 'alarm.php', '${rKey}')" class="px-3 py-1.5 bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 rounded-xl text-xs font-black border border-emerald-500/40 whitespace-nowrap" style="margin-top:8px;">📲 إرسال للمحددين</button>
             </div>`;
         });
+        const dailyStrip = document.getElementById('wa-daily-exec-slots-strip');
+        if (dailyStrip && typeof window.buildSlots12StripHtml === 'function') {
+            dailyStrip.innerHTML = window.buildSlots12StripHtml('daily_exec_report');
+        }
+    };
+
+    window.syncDailyExecControlsUI = function() {
+        const tmEl = document.getElementById('wa-daily-exec-time');
+        if (tmEl && window._mgrAlerts12.dailyReportTime) tmEl.value = window._mgrAlerts12.dailyReportTime;
+        const gBtn = document.getElementById('wa-ai-pattern-global-btn');
+        if (gBtn) {
+            const isOn = !!window._mgrAlerts12.aiPatternGlobal;
+            gBtn.textContent = isOn ? '🤖 النمط الذكي: شغّال للجميع' : '🤖 النمط الذكي: فردي (من بطاقة العميل)';
+            gBtn.style.background = isOn ? 'rgba(139,92,246,0.34)' : 'rgba(148,163,184,0.16)';
+            gBtn.style.borderColor = isOn ? '#a78bfa' : 'rgba(148,163,184,0.5)';
+            gBtn.style.color = isOn ? '#ede9fe' : '#e2e8f0';
+        }
+    };
+    window.saveDailyExecConfig = function() {
+        const tm = document.getElementById('wa-daily-exec-time')?.value || '21:00';
+        window._mgrAlerts12.dailyReportTime = tm;
+        localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12));
+        fetch('api/inbound_receipts.php?action=save_manager_alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ dailyReportTime: tm, aiPatternGlobal: !!window._mgrAlerts12.aiPatternGlobal }) }).catch(()=>{});
+    };
+    window.toggleGlobalAiPatternBtn = function() {
+        window._mgrAlerts12.aiPatternGlobal = !window._mgrAlerts12.aiPatternGlobal;
+        window.syncDailyExecControlsUI();
+        window.saveDailyExecConfig();
+    };
+    window.sendDailyExecSummaryNow = async function(btn) {
+        const orig = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ جاري تجهيز وإرسال التقرير...'; }
+        try {
+            const r = await fetch('api/inbound_receipts.php?action=daily_exec_summary');
+            const d = await r.json();
+            if (!d || !d.success || !d.message) { alert('⚠️ تعذر تجهيز التقرير اليومي.'); return; }
+            await window.dispatchAlertToSelectedSlots('daily_exec_report', d.message);
+        } catch (_) { alert('⚠️ تعذر الاتصال بالخادم لتجهيز التقرير.'); }
+        finally { if (btn) { btn.disabled = false; btn.innerHTML = orig || '📤 إرسال التقرير اليومي الآن'; } }
     };
 
     document.addEventListener('DOMContentLoaded', async function() {
@@ -3489,7 +3542,10 @@ foreach ($rules as $r) {
             if (d && d.success) {
                 window._mgrAlerts12.recipients = d.recipients || window._mgrAlerts12.recipients;
                 window._mgrAlerts12.alertMap = d.alertMap || window._mgrAlerts12.alertMap;
+                if (d.dailyReportTime) window._mgrAlerts12.dailyReportTime = d.dailyReportTime;
+                window._mgrAlerts12.aiPatternGlobal = !!d.aiPatternGlobal;
                 localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12));
+                window.syncDailyExecControlsUI();
                 window.renderAllRuleCardsSlots12();
                 renderLiveViolations(window._allHybridAlerts || []);
             }

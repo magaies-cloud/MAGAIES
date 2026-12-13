@@ -1313,8 +1313,10 @@ class WhatsAppClient {
                 const gateKey = `${tenantId}:${senderNum9}:${pinHintForGate ? 'P' : 'N'}`;
                 const cachedGate = this._senderGateCache.get(gateKey);
                 let senderAllowed = null;
+                let senderAiPattern = false;
                 if (cachedGate && (Date.now() - cachedGate.ts) < 45000 && !pinHintForGate) {
                     senderAllowed = cachedGate.allowed;
+                    senderAiPattern = !!cachedGate.aiPattern;
                 } else {
                     const isWinG = process.platform === 'win32';
                     const gateEps = isWinG
@@ -1332,7 +1334,8 @@ class WhatsAppClient {
                                 const gj = await gRes.json();
                                 if (gj && gj.success) {
                                     senderAllowed = !!gj.allowed;
-                                    this._senderGateCache.set(gateKey, { allowed: senderAllowed, ts: Date.now() });
+                                    senderAiPattern = !!gj.ai_pattern_enabled;
+                                    this._senderGateCache.set(gateKey, { allowed: senderAllowed, aiPattern: senderAiPattern, ts: Date.now() });
                                     break;
                                 }
                             }
@@ -1343,6 +1346,8 @@ class WhatsAppClient {
                     log(this.userId, `🛡️ STRICT Single-Channel Fail-Closed Ignore: sender ${pushName} (${senderPhone}) not verified as active registered customer — zero reply, zero DB entry.`);
                     return;
                 }
+                if (!this._senderAiPatternByJid) this._senderAiPatternByJid = new Map();
+                this._senderAiPatternByJid.set(remoteJid, senderAiPattern);
             }
 
             log(this.userId, `📥 Incoming WhatsApp image from registered sender ${pushName} (${senderPhone}), downloading...`);
@@ -1870,9 +1875,14 @@ class WhatsAppClient {
             }
 
             if (invalidReceipts.length > 0) {
-                const manualHdr = invalidReceipts.length === 1
-                    ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
-                    : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`;
+                const isAiPatOn = !!(this._senderAiPatternByJid && this._senderAiPatternByJid.get(remoteJid));
+                const manualHdr = isAiPatOn
+                    ? (invalidReceipts.length === 1
+                        ? `🔍 *يوجد (1) إشعار غير مكتمل/مقطوع* — يرجى إعادة إرسال صورة الإشعار كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لنتمكن من اعتماده فوراً.`
+                        : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات غير مكتملة/مقطوعة* — يرجى إعادة إرسال صورها كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لاعتمادها فوراً.`)
+                    : (invalidReceipts.length === 1
+                        ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
+                        : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`);
                 replyParts.push(manualHdr);
             }
 

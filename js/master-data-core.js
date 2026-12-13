@@ -2056,6 +2056,44 @@
             syncAdminWaPolicyFromUI(null, { voucherStampImage: '', _forceClearStamp: true });
         }
 
+        function setFormAiAutoPattern(prefix = 'cust', enabled = false, triggerSaveIfEditing = false) {
+            const isOn = !!enabled;
+            const hid = document.getElementById(`${prefix}-ai-auto-pattern`);
+            if (hid) hid.value = isOn ? '1' : '0';
+            const btn = document.getElementById(`${prefix}-ai-pattern-btn`);
+            if (btn) {
+                btn.classList.toggle('is-active-seg', isOn);
+                btn.textContent = isOn ? '🤖 ذكاء آلي: شغّال' : '🤖 ذكاء آلي: متوقف';
+                btn.style.background = isOn ? 'rgba(139, 92, 246, 0.34)' : 'rgba(148, 163, 184, 0.14)';
+                btn.style.color = isOn ? '#ede9fe' : '#cbd5e1';
+                btn.style.border = isOn ? '2px solid rgba(167, 139, 250, 0.92)' : '1.6px solid rgba(148, 163, 184, 0.5)';
+                btn.style.boxShadow = isOn ? '0 0 10px rgba(139, 92, 246, 0.4)' : 'none';
+            }
+            if (triggerSaveIfEditing) {
+                const currentId = (document.getElementById(`${prefix}-id`)?.value || '').trim();
+                if (currentId) {
+                    const storageKey = prefix === 'cust' ? 'erp_customers_v1' : 'erp_suppliers_v1';
+                    const syncAction = prefix === 'cust' ? 'save_customer' : 'save_supplier';
+                    try {
+                        const list = JSON.parse(localStorage.getItem(storageKey)) || [];
+                        const idx = list.findIndex(item => item && String(item.id) === String(currentId));
+                        if (idx !== -1) {
+                            list[idx].aiAutoPatternEnabled = isOn;
+                            setMasterLocalData(storageKey, list);
+                            if (typeof syncToBackend === 'function') syncToBackend(syncAction, list[idx]);
+                            if (typeof showToast === 'function') {
+                                showToast(isOn ? `🤖 تم تشغيل نمط الذكاء الاصطناعي الوقائي للعميل "${list[idx].name}"` : `⏸️ تم إيقاف نمط الذكاء الاصطناعي الوقائي للعميل "${list[idx].name}"`, isOn ? 'success' : 'info');
+                            }
+                        }
+                    } catch (_) {}
+                }
+            }
+        }
+        function toggleCustomerAiPatternBtn(prefix = 'cust') {
+            const cur = document.getElementById(`${prefix}-ai-auto-pattern`)?.value === '1';
+            setFormAiAutoPattern(prefix, !cur, true);
+        }
+
         function toggleCustomerWaReceiptsBtn(prefix = 'cust') {
             const cur = document.getElementById(`${prefix}-receipt-approval-mode`)?.value || 'review_first';
             const next = (cur === 'disabled') ? 'review_first' : 'disabled';
@@ -2624,6 +2662,7 @@
             const rawRcptMode = document.getElementById('cust-receipt-approval-mode')?.value || 'review_first';
             const receiptApprovalMode = ['auto_post', 'review_first', 'disabled'].includes(rawRcptMode) ? rawRcptMode : 'review_first';
             const disableWaReceipts = (receiptApprovalMode === 'disabled');
+            const aiAutoPatternEnabled = (document.getElementById('cust-ai-auto-pattern')?.value === '1');
             const defaultBankId = (document.getElementById('cust-default-bank-id')?.value || '').trim();
             const foundDefaultBank = getActiveSystemBanksList().find(b => String(b.id) === String(defaultBankId));
             const defaultBankName = foundDefaultBank ? foundDefaultBank.name : '';
@@ -2711,6 +2750,7 @@
                 allowStatementRequest,
                 receiptApprovalMode,
                 disableWaReceipts,
+                aiAutoPatternEnabled,
                 defaultBankId,
                 defaultBankName,
                 subPhones,
@@ -2988,6 +3028,7 @@
             updateCombinedPinPreview('cust');
             setFormStatementMode('cust', 'detailed', false);
             setFormReceiptApprovalMode('cust', 'auto_post', false);
+            setFormAiAutoPattern('cust', false, false);
             const defBankEl = document.getElementById('cust-default-bank-id');
             if (defBankEl) defBankEl.value = '';
             document.getElementById('cust-phone').value = '';
@@ -3065,6 +3106,7 @@
             document.getElementById('cust-security').value = cust.securityLevel || '1';
             document.getElementById('cust-status').value = cust.status || 'active';
             if (document.getElementById('cust-is-dual')) document.getElementById('cust-is-dual').checked = Boolean(cust.isDualPartner);
+            setFormAiAutoPattern('cust', Boolean(cust.aiAutoPatternEnabled), false);
             document.getElementById('cust-notes').value = cust.notes || '';
             
             const subPhonesContainer = document.getElementById('cust-sub-phones-container');
@@ -3227,6 +3269,7 @@
                 allowStatementRequest,
                 receiptApprovalMode,
                 disableWaReceipts,
+                aiAutoPatternEnabled,
                 defaultBankId,
                 defaultBankName,
                 subPhones,
