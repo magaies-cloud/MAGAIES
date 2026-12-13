@@ -6739,37 +6739,106 @@
             if (cur) box.scrollTop += (cur.getBoundingClientRect().top - box.getBoundingClientRect().top) - 34;
         }, 120);
     }
-    window.__askAiAboutExplainedField = async function (btn) {
+    window.__collectUniversalElementTelemetry = function (el, fallbackTitle) {
+        const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+        if (!el || el.nodeType !== 1) return { screen_title: clean(document.title), screen_path: location.pathname, title: clean(fallbackTitle) };
+        const parentModal = el.closest('[id*="modal"], [id*="drawer"], [id*="popover"], [role="dialog"], .modal, .section-block, .card, .pro-field-card, aside, nav, table');
+        const parentHead = parentModal ? clean(parentModal.querySelector('h1,h2,h3,h4,.section-title,strong')?.textContent || parentModal.id || '') : '';
+        const fieldCard = el.closest('.pro-field-card, .form-group, .input-group, td, th, tr');
+        const nearbyLabel = fieldCard ? clean(fieldCard.querySelector('label, .pro-field-label, th')?.textContent || '') : '';
+        let curVal = '';
+        try {
+            if (el.tagName === 'SELECT' && el.selectedIndex >= 0) curVal = clean(el.options[el.selectedIndex]?.text || '');
+            else if ((el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el.type !== 'password') curVal = clean(el.value || '');
+        } catch (_) {}
+        return {
+            screen_title: clean(document.title || location.pathname),
+            screen_path: location.pathname.split('/').pop() || location.pathname,
+            element_tag: el.tagName.toLowerCase(),
+            element_id: clean(el.id || ''),
+            element_title: clean(fallbackTitle || el.getAttribute('data-md-tip-title') || el.getAttribute('title') || ''),
+            element_text: clean(el.innerText || el.textContent || '').slice(0, 140),
+            tooltip_hint: clean(el.getAttribute('data-md-tip') || el.getAttribute('data-guide-desc') || el.getAttribute('title') || '').slice(0, 260),
+            placeholder: clean(el.getAttribute('placeholder') || ''),
+            current_value: curVal.slice(0, 80),
+            onclick_action: clean(el.getAttribute('onclick') || el.getAttribute('href') || '').slice(0, 110),
+            parent_container: parentHead.slice(0, 100),
+            nearby_label: nearbyLabel.slice(0, 100),
+            local_baseline: clean(window.__lastGlobalDblRightSpeech || '').slice(0, 500)
+        };
+    };
+
+    window.__askAiAboutExplainedField = async function (btn, customQuestion = '', opts = {}) {
         const box = document.getElementById('msg-tip-desc-box');
         if (!box) return;
         const t = window.__lastDblRightTargetEl, title = window.__lastGlobalDblRightTitle || '';
-        const val = (t && 'value' in t && t.type !== 'password') ? String(t.value || '').slice(0, 60) : '';
         const esc = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-        if (btn) { btn.disabled = true; btn.textContent = '⏳ يفكر...'; }
-        try {
-            const msg = `أنت البروفيسور المعلّم الأول لنظام السيطرة ERP، تشرح لمستخدم يجلس أمام الشاشة لأول مرة حتى يصل لدرجة خبير بروفيسور. اشرح العنصر «${title}» في شاشة «${document.title || location.pathname}»${val ? ' (القيمة الحالية: ' + val + ')' : ''} بالعربية الفصحى السلسة الواضحة جداً بدون رموز معقدة، مرتباً في 6 نقاط مركزة: 1) ما هذا الحقل أو الزر ببساطة تامة؟ 2) من أين تأتي إليه المعلومات؟ 3) يسمّع وين في الحسابات والمخازن والتقارير عند الحفظ؟ 4) ما أهم خصائصه وميزاته؟ 5) ما مخاطره والتحذير لو أخطأت فيه أو تركته فارغاً؟ 6) القاعدة الذهبية لاحترافه.`;
-            const res = await fetch('api/ai-assistant.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg, context: String(window.__lastGlobalDblRightSpeech || '').slice(0, 1800) }) });
-            const j = await res.json();
-            const reply = String((j && j.reply) || '').trim();
-            if (!reply) throw new Error('empty');
+        const tel = window.__collectUniversalElementTelemetry(t, title);
+        const cacheKey = `mg_llm_prof_v2:${tel.screen_path}:${tel.element_id || tel.element_title || tel.element_text.slice(0,30)}:${customQuestion.trim()}`;
+        const shouldSpeak = opts.speak !== false;
+        const applyReply = (reply, fromCache) => {
             box.querySelectorAll('.msg-tip-ai-answer').forEach(x => x.remove());
-            box.insertAdjacentHTML('afterbegin', `<div class="msg-tip-ai-answer" style="margin-bottom:8px;padding:10px 12px;border-radius:10px;border-right:4px solid #a855f7;background:rgba(168,85,247,0.14);"><b style="color:#a855f7;">🤖 شرح الذكاء الاصطناعي: </b>${esc(reply)}</div>`);
+            const badge = customQuestion ? '💬 إجابة البروفيسور المباشرة:' : (fromCache ? '🧠 شرح البروفيسور الذكي (فوري):' : '🧠 شرح البروفيسور اللغوي التفاعلي (ذكاء اصطناعي حي):');
+            const htmlLines = esc(reply).replace(/\n+/g, '<br>');
+            box.insertAdjacentHTML('afterbegin', `<div class="msg-tip-ai-answer" style="margin-bottom:9px;padding:11px 13px;border-radius:11px;border-right:4px solid #a855f7;background:rgba(168,85,247,0.16);line-height:1.8;"><div style="color:#c084fc;font-weight:950;margin-bottom:4px;">${badge}</div><div>${htmlLines}</div></div>`);
             box.scrollTop = 0;
+            window.__lastGlobalDblRightSpeech = reply;
             if (window.__msgTipSyncTimer) clearInterval(window.__msgTipSyncTimer);
             box.querySelectorAll('.msg-tip-part').forEach(el => el.classList.remove('msg-tip-live', 'msg-tip-dim'));
-            if (window.speakMdExplanationPanelText) window.speakMdExplanationPanelText(reply);
+            if (shouldSpeak && window.speakMdExplanationPanelText) window.speakMdExplanationPanelText(reply);
+        };
+        try {
+            const cachedRaw = sessionStorage.getItem(cacheKey);
+            if (cachedRaw && !opts.forceRefresh) {
+                const cObj = JSON.parse(cachedRaw);
+                if (cObj && cObj.reply && (Date.now() - (cObj.ts || 0)) < 1800000) {
+                    applyReply(cObj.reply, true);
+                    return;
+                }
+            }
+        } catch (_) {}
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ البروفيسور يحلّل...'; }
+        box.querySelectorAll('.msg-tip-ai-loading').forEach(x => x.remove());
+        box.insertAdjacentHTML('afterbegin', '<div class="msg-tip-ai-loading" style="margin-bottom:8px;padding:8px 12px;border-radius:10px;border-right:4px solid #38bdf8;background:rgba(56,189,248,0.14);font-size:0.84rem;color:#7dd3fc;">🧠 جاري توليد شرح البروفيسور التفاعلي الحي لهذا العنصر...</div>');
+        const reqToken = (window.__msgAiReqSeq = (window.__msgAiReqSeq || 0) + 1);
+        try {
+            const msg = customQuestion
+                ? `سؤال المستخدم المباشر عن العنصر «${title}»: ${customQuestion}`
+                : `اشرح العنصر «${title || tel.element_text || tel.element_id}» في شاشة «${tel.screen_title}» شرحاً علمياً مبسطاً وشاملاً لمستخدم مبتدئ حتى يفهمه 100% بدون أي خطأ.`;
+            const res = await fetch('api/ai-assistant.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'ui_professor_explain', message: msg, ui_telemetry: tel, context: tel.local_baseline })
+            });
+            const j = await res.json();
+            if (reqToken !== window.__msgAiReqSeq) return;
+            const reply = String((j && j.reply) || '').trim();
+            if (!reply) throw new Error('empty');
+            try { sessionStorage.setItem(cacheKey, JSON.stringify({ reply, ts: Date.now() })); } catch (_) {}
+            box.querySelectorAll('.msg-tip-ai-loading').forEach(x => x.remove());
+            applyReply(reply, false);
         } catch (_) {
-            box.insertAdjacentHTML('afterbegin', '<div class="msg-tip-ai-answer" style="margin-bottom:8px;padding:8px 12px;border-radius:10px;border-right:4px solid #ef4444;background:rgba(239,68,68,0.12);">⚠️ تعذر الوصول للذكاء الاصطناعي الآن؛ الشرح المحلي متاح بالأسفل.</div>');
+            box.querySelectorAll('.msg-tip-ai-loading').forEach(x => x.remove());
+            if (!opts.silentOnError) {
+                box.insertAdjacentHTML('afterbegin', '<div class="msg-tip-ai-answer" style="margin-bottom:8px;padding:8px 12px;border-radius:10px;border-right:4px solid #ef4444;background:rgba(239,68,68,0.12);">⚠️ تعذر الاتصال بالذكاء الاصطناعي الحي الآن؛ الشرح المحلي الكامل متاح بالأسفل.</div>');
+            }
         } finally {
-            if (btn) { btn.disabled = false; btn.textContent = '🤖 اسأل الذكاء'; }
+            if (btn) { btn.disabled = false; btn.textContent = '🤖 شرح حي'; }
         }
+    };
+    window.__submitProfessorFollowUpQ = function () {
+        const inp = document.getElementById('msg-tip-followup-input');
+        const q = (inp && inp.value || '').trim();
+        if (!q) return;
+        inp.value = '';
+        window.__askAiAboutExplainedField(null, q, { speak: true, forceRefresh: true });
     };
     function showGlobalSmartExplanationAt(e, forcedTarget, speakMode) {
         if (e && e.type === "contextmenu" && !speakMode) { if (typeof window.__openErpRightClickChoiceMenu === "function") return window.__openErpRightClickChoiceMenu(e); return; }
         const oldMiniTip = document.getElementById('md-delayed-tip'); if (oldMiniTip) oldMiniTip.style.display = 'none';
         const tipEl = document.getElementById('msg-smart-hover-tooltip');
         if (tipEl && tipEl.contains(e.target)) return;
-        let target = forcedTarget || (e.target && e.target.closest ? e.target.closest('button, a, input, select, textarea, .pro-field-card, .input-group, .h-form-group, .form-group, .spotlight-card, .kpi-card, .stat-card, .hub-action-card, .fin-metric-pill, .qa-master-btn, .cat-hub-btn, .msg-quartet-btn, .md-tab-btn, .sl-btn, .uiverse-switch, canvas, th, td, [role="button"], [role="tab"], [onclick], [data-md-tip], [data-guide-desc]') : null);
+        let target = forcedTarget || (e.target && e.target.closest ? e.target.closest('button, a, input, select, textarea, label, .pro-field-card, .input-group, .h-form-group, .form-group, .spotlight-card, .kpi-card, .stat-card, .hub-action-card, .fin-metric-pill, .qa-master-btn, .cat-hub-btn, .msg-quartet-btn, .md-tab-btn, .md-entity-seg-btn, .drawer-tab-btn, .sl-btn, .uiverse-switch, #mg-floating-envelope-alert, canvas, th, td, [role="button"], [role="tab"], [onclick], [data-md-tip], [data-guide-desc]') : null);
         if (!target && !forcedTarget && e.target && e.target.nodeType === 1 && e.target !== document.body && e.target !== document.documentElement && !(e.target.closest && e.target.closest('#msg-smart-hover-tooltip, #msg-live-coach-bar, #msg-universal-modal'))) {
             if (e.type === 'contextmenu') { target = e.target; var _genericRc = true; }
         }
@@ -6881,6 +6950,10 @@
                     `</div>` +
                 `</div>` +
                 `<div id="msg-tip-desc-box" style="${descBoxCss}">${formattedHtml}</div>` +
+                `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;">` +
+                    `<input id="msg-tip-followup-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();window.__submitProfessorFollowUpQ();}" placeholder="💬 اسأل البروفيسور أي سؤال مباشر عن هذا العنصر (مثال: لو ضغطت هنا ماذا يحدث؟)..." style="flex:1;height:32px;padding:0 10px;border-radius:9px;background:${isLight ? '#fff' : '#020617'};color:${isLight ? '#140600' : '#f8fafc'};border:1.5px solid #a855f7;font-family:inherit;font-size:0.80rem;font-weight:800;outline:none;">` +
+                    `<button type="button" onclick="window.__submitProfessorFollowUpQ()" style="height:32px;padding:0 12px;border-radius:9px;background:linear-gradient(135deg,#7c3aed,#2563eb);border:1.4px solid #c4b5fd;color:#fff;font-family:inherit;font-size:0.78rem;font-weight:900;cursor:pointer;white-space:nowrap;">🧠 اسأل البروفيسور</button>` +
+                `</div>` +
                 `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding-top:4px;">` +
                     `<div style="display:inline-flex;align-items:center;gap:4px;">` +
                         `<button type="button" id="msg-tip-play-pause-btn" onclick="window.togglePauseResumeAudio&&window.togglePauseResumeAudio()" class="msg-micro-pill-btn" style="background:linear-gradient(135deg,#0284c7,#2563eb)!important;color:#fff!important;border-color:#38bdf8!important;padding:0 10px;" title="تعليق / استئناف الصوت">⏯️ الصوت</button>` +
@@ -6911,8 +6984,20 @@
             tip.style.left = `${Math.max(16, Math.round((window.innerWidth - 580) / 2))}px`;
             tip.style.width = 'min(580px, 95vw)';
             unlockBrowserAudioEnginesSync();
-            if (speakMode !== 'text' && typeof window.speakMdExplanationPanelText === 'function') window.speakMdExplanationPanelText(adaptTextToDialect(fullSpeech, selectedMaleProfile));
-            startTipPartSync(_spParts.map(x => x.length + 8));
+            // Auto-enrich EVERY UI element (existing or future!) with Live Interactive LLM Professor Explanation!
+            const autoSpeakAi = (speakMode !== 'text');
+            if (typeof window.__askAiAboutExplainedField === 'function') {
+                window.__askAiAboutExplainedField(null, '', { speak: autoSpeakAi, silentOnError: true });
+            }
+            if (autoSpeakAi && typeof window.speakMdExplanationPanelText === 'function' && !sessionStorage.getItem(`mg_llm_prof_v2:${(location.pathname.split('/').pop()||location.pathname)}:${(target.id||info.title||'')}:`)) {
+                // Keep immediate voice responsive only if live AI fails; otherwise live AI speaks cleanly within ~1.2s
+                setTimeout(() => {
+                    if (!document.querySelector('#msg-tip-desc-box .msg-tip-ai-answer') && document.getElementById('msg-smart-hover-tooltip')?.style.display !== 'none') {
+                        window.speakMdExplanationPanelText(adaptTextToDialect(fullSpeech, selectedMaleProfile));
+                        startTipPartSync(_spParts.map(x => x.length + 8));
+                    }
+                }, 2600);
+            }
         }
     }
     window.showUnifiedDoubleRightClickCard = showGlobalSmartExplanationAt;

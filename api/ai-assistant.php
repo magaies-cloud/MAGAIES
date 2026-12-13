@@ -20,6 +20,8 @@ $inputData = json_decode(file_get_contents('php://input'), true);
 $userMessage = trim((string)($inputData['message'] ?? ''));
 $systemContext = trim((string)($inputData['context'] ?? ''));
 $screenContext = trim((string)($inputData['screen_context'] ?? ''));
+$aiMode = trim((string)($inputData['mode'] ?? ''));
+$uiTelemetry = is_array($inputData['ui_telemetry'] ?? null) ? $inputData['ui_telemetry'] : null;
 $imageBase64 = $inputData['image'] ?? null;
 
 if ($userMessage === '') {
@@ -163,37 +165,56 @@ $apiKey = getGeminiApiKey($clientKey);
 $model = getGeminiModel();
 
 if (function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($apiKey)) {
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/" . $model . ":generateContent?key=" . $apiKey;
-    $parts = [["text" => $systemPrompt . "\n\nسؤال المستخدم: " . $userMessage]];
-    if ($imageBase64) {
-        if (strpos($imageBase64, 'base64,') !== false) {
-            $partsArr = explode('base64,', $imageBase64);
-            $imageBase64 = $partsArr[1];
-        }
-        $parts[] = ["inline_data" => ["mime_type" => "image/jpeg", "data" => $imageBase64]];
-    }
-    $payload = [
-        "contents" => [["parts" => $parts]],
-        "generationConfig" => ["responseMimeType" => "application/json"]
-    ];
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_TIMEOUT => 8
-    ]);
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    $promptToSend = $systemPrompt . "\n\nسؤال المستخدم: " . $userMessage;
+    if ($aiMode === 'ui_professor_explain' && is_array($uiTelemetry)) {
+        $telJson = json_encode($uiTelemetry, JSON_UNESCAPED_UNICODE);
+        $promptToSend = "أنت البروفيسور العالمي للبرمجيات والمحاسبة والحوكمة والأتمتة وتوصيل المعلومة في نظام «السيطرة ERP (مقاييس)».
+مهمتك: شرح أي شاشة أو زر أو خانة أو تقرير أو نافذة منبثقة (حالية أو مضافة مستقبلاً) بأسلوب فائق الوضوح والبساطة كأنك تجلس بجانب مستخدم جديد تماماً وتجعله يفهمها 100% بلا أي تعقيد، مع دقة محاسبية ورقابية تامة.
+قواعد الإخراج الصارمة:
+1. أجب بصيغة JSON فقط: {\"reply\": \"...\", \"action\": null} بدون أي نص خارج JSON.
+2. اجعل حقل reply بالعربية الفصحى السلسة الصالحة للقراءة الصوتية المباشرة (بدون رموز نجمية ** أو ماركداون أو أكواد برمجية إنجليزية).
+3. استند مباشرة إلى بيانات العنصر الحية المرفقة (اسم الشاشة، القسم/النافذة الأب، نص الزر/الحقل، التلميح، القيمة الحالية، ومعرف الوظيفة) لتعطي شرحاً دقيقاً 100% لهذا العنصر بالذات وليس كلاماً عاماً.
+4. إن كان سؤال المستخدم شرحاً عاماً للعنصر، رتّب الإجابة بوضوح في 5 فقرات مرقمة قصيرة: (1) ما وظيفة هذا العنصر ببساطة تامة؟ (2) متى ولماذا أستخدمه؟ (3) أين يؤثر في الحسابات أو المخازن أو التقارير أو الواتساب؟ (4) مثال عملي واقعي بسيط بالأرقام. (5) تحذير الوقاية والقاعدة الذهبية لعدم الوقوع في الخطأ.
+5. إن كان المستخدم طرح سؤالاً محدداً للمتابعة، أجب على سؤاله مباشرة بدقة ووضوح في 3 إلى 5 جمل مركزة.
 
-    if ($response !== false && $httpCode >= 200 && $httpCode < 300) {
-        $responseData = json_decode($response, true);
-        if (!empty($responseData['candidates'][0]['content']['parts'][0]['text'])) {
-            $finalResult = parseAiJsonReply($responseData['candidates'][0]['content']['parts'][0]['text']);
+بيانات العنصر الحية من واجهة النظام (Live DOM Telemetry):
+{$telJson}
+
+طلب المستخدم:
+{$userMessage}";
+    }
+    $tryModels = array_values(array_unique(array_filter(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', $model, 'gemini-2.5-flash'])));
+    foreach ($tryModels as $mTry) {
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/" . $mTry . ":generateContent?key=" . $apiKey;
+        $parts = [["text" => $promptToSend]];
+        if ($imageBase64) {
+            $imgB64Clean = (strpos($imageBase64, 'base64,') !== false) ? explode('base64,', $imageBase64, 2)[1] : $imageBase64;
+            $parts[] = ["inline_data" => ["mime_type" => "image/jpeg", "data" => $imgB64Clean]];
+        }
+        $payload = [
+            "contents" => [["parts" => $parts]],
+            "generationConfig" => ["responseMimeType" => "application/json", "temperature" => 0.35, "maxOutputTokens" => 1024]
+        ];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT => 9
+        ]);
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($response !== false && $httpCode >= 200 && $httpCode < 300) {
+            $responseData = json_decode($response, true);
+            if (!empty($responseData['candidates'][0]['content']['parts'][0]['text'])) {
+                $finalResult = parseAiJsonReply($responseData['candidates'][0]['content']['parts'][0]['text']);
+                if (!empty($finalResult['reply'])) break;
+            }
         }
     }
 }
