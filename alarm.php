@@ -1474,14 +1474,28 @@ if (isset($_GET['wa_delivery_log'])) {
     requireAlarmAdminOrForbid($pdo, (int)$GLOBAL_TENANT_ID);
     header('Content-Type: application/json; charset=UTF-8');
     $tidL = intval($GLOBAL_TENANT_ID);
-    $lf = __DIR__ . '/uploads/receipts_inbox/' . $tidL . '/alert_wa_delivery_' . $tidL . '.json';
+    $lfTenant = __DIR__ . '/uploads/receipts_inbox/' . $tidL . '/alert_wa_delivery_' . $tidL . '.json';
+    $lfLegacy = __DIR__ . '/uploads/receipts_inbox/alert_wa_delivery_' . $tidL . '.json';
+    if (!empty($_GET['clear_failures'])) {
+        foreach ([$lfTenant, $lfLegacy] as $fDel) {
+            if (is_file($fDel)) {
+                $arr = json_decode((string)@file_get_contents($fDel), true) ?: [];
+                $arr = array_values(array_filter($arr, fn($x) => !empty($x['ok'])));
+                @file_put_contents($fDel, json_encode($arr, JSON_UNESCAPED_UNICODE));
+            }
+        }
+        $ff = __DIR__ . '/uploads/receipts_inbox/' . $tidL . '/alert_wa_fail_' . $tidL . '.json';
+        if (is_file($ff)) @file_put_contents($ff, '{}');
+    }
+    $lf = is_file($lfTenant) ? $lfTenant : $lfLegacy;
     $log = is_file($lf) ? (json_decode((string)@file_get_contents($lf), true) ?: []) : [];
-    $cut = time() - 86400; $ok = 0; $bad = 0; $fails = [];
+    $cut = time() - 86400; $ok = 0; $bad = 0; $fails = []; $lastSentAt = '';
     foreach ($log as $e) {
         if (strtotime((string)($e['ts'] ?? '')) < $cut) continue;
-        if (!empty($e['ok'])) $ok++; else { $bad++; $fails[] = $e; }
+        if (!empty($e['ok'])) { $ok++; $lastSentAt = (string)($e['ts'] ?? $lastSentAt); }
+        else { $bad++; $fails[] = $e; }
     }
-    echo json_encode(['success' => true, 'sent_24h' => $ok, 'failed_24h' => $bad, 'last_failures' => array_slice(array_reverse($fails), 0, 8)], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => true, 'sent_24h' => $ok, 'failed_24h' => $bad, 'last_sent_at' => $lastSentAt, 'last_failures' => array_slice(array_reverse($fails), 0, 8)], JSON_UNESCAPED_UNICODE);
     exit;
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
@@ -2621,20 +2635,29 @@ foreach ($rules as $r) {
                 <script>
                 (function(){
                     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-                    async function loadWaDelivery(){
+                    async function loadWaDelivery(clearFails){
                         const box = document.getElementById('wa-delivery-monitor'); if (!box) return;
                         try {
-                            const d = await (await fetch('alarm.php?wa_delivery_log=1', {cache:'no-store'})).json();
+                            const tok = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token') || '';
+                            const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+                            const url = 'alarm.php?wa_delivery_log=1' + (clearFails ? '&clear_failures=1' : '');
+                            const res = await fetch(url, { cache:'no-store', credentials:'same-origin', headers: hdrs });
+                            const d = await res.json();
                             if (!d || !d.success) { box.innerHTML = '📡 مراقبة التسليم: متاحة للمدير فقط'; return; }
                             const bad = d.failed_24h > 0;
                             box.style.borderColor = bad ? 'rgba(239,68,68,0.7)' : 'rgba(16,185,129,0.55)';
                             let html = `📡 <span>مراقبة تسليم التنبيهات (24 ساعة):</span> <span style="color:#34d399;">✅ وصلت ${d.sent_24h}</span> <span style="color:${bad?'#f87171':'#94a3b8'};">❌ فشلت ${d.failed_24h}</span>`;
-                            if (bad) html += '<div style="flex-basis:100%; color:#fca5a5; font-weight:700;">' + d.last_failures.map(f => `• ${esc((f.ts||'').slice(11,16))} رقم (${esc(f.slot)}) ${esc(f.phone)} — ${esc(f.error || 'فشل')} (إعادة محاولة تلقائية كل 15 دقيقة)`).join('<br>') + '</div>';
+                            html += `<button type="button" onclick="window.reloadWaDeliveryMonitor(false)" style="margin-right:auto; padding:2px 8px; border-radius:7px; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.45); color:#7dd3fc; font-size:0.72rem; font-weight:900; cursor:pointer;">🔄 تحديث</button>`;
+                            if (bad) {
+                                html += `<button type="button" onclick="window.reloadWaDeliveryMonitor(true)" style="padding:2px 8px; border-radius:7px; background:rgba(239,68,68,0.18); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; font-size:0.72rem; font-weight:900; cursor:pointer;">🧹 تصفير الإخفاقات</button>`;
+                                html += '<div style="flex-basis:100%; color:#fca5a5; font-weight:700;">' + d.last_failures.map(f => `• ${esc((f.ts||'').slice(11,16))} رقم (${esc(f.slot)}) ${esc(f.phone)} — ${esc(f.error || 'فشل')} (إعادة محاولة تلقائية كل 3 دقائق)`).join('<br>') + '</div>';
+                            }
                             box.innerHTML = html;
-                        } catch (_) { box.innerHTML = '📡 مراقبة التسليم: تعذر التحميل'; }
+                        } catch (_) { box.innerHTML = '📡 مراقبة التسليم: تعذر التحميل <button type="button" onclick="window.reloadWaDeliveryMonitor(false)" style="margin-right:8px; padding:2px 8px; border-radius:7px; background:rgba(56,189,248,0.2); border:1px solid #38bdf8; color:#fff; cursor:pointer;">إعادة المحاولة</button>'; }
                     }
-                    document.addEventListener('DOMContentLoaded', loadWaDelivery);
-                    setInterval(loadWaDelivery, 60000);
+                    window.reloadWaDeliveryMonitor = loadWaDelivery;
+                    document.addEventListener('DOMContentLoaded', () => loadWaDelivery(false));
+                    setInterval(() => loadWaDelivery(false), 60000);
                 })();
                 </script>
             </div>
@@ -2645,11 +2668,12 @@ foreach ($rules as $r) {
         <!-- Search & Quick Status Filter Bar -->
         <div class="flex flex-wrap items-center gap-3 w-full">
             <div class="relative flex-1 min-w-[260px]">
-                <input type="text" id="matrix-search" oninput="searchMatrix(this.value)" placeholder="🔍 ابحث في الـ 88 قاعدة رقابية (مثلاً: سعر التكلفة، المخزون السالب، الشيكات، المديونيات، تسليم المبيعات، استلام المشتريات، DLP)..." class="w-full bg-slate-900 border-2 border-slate-700 rounded-2xl px-5 py-3 text-sm font-bold text-slate-100 outline-none focus:border-rose-500 pr-12 shadow-lg">
+                <input type="text" id="matrix-search" oninput="searchMatrix(this.value)" placeholder="🔍 ابحث في الـ 118 قاعدة رقابية واستباقية (السيولة، المخزون، المبيعات، المشتريات، الإشعارات، حوكمة المستخدمين)..." class="w-full bg-slate-900 border-2 border-slate-700 rounded-2xl px-5 py-3 text-sm font-bold text-slate-100 outline-none focus:border-rose-500 pr-12 shadow-lg">
                 <i class="fa-solid fa-search absolute right-4 top-4 text-slate-400 text-base"></i>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="filterRuleCardsByState('ALL')" class="px-3.5 py-2.5 rounded-xl text-xs font-black bg-slate-800 text-white border border-slate-600">📋 كل القواعد (88)</button>
+                <button type="button" onclick="filterRuleCardsByState('ALL')" class="px-3.5 py-2.5 rounded-xl text-xs font-black bg-slate-800 text-white border border-slate-600">📋 كل القواعد (118)</button>
+                <button type="button" onclick="filterRuleCardsByState('GOV25')" class="px-3.5 py-2.5 rounded-xl text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-400/60">🌟 الاستباقية الجديدة (30)</button>
                 <button type="button" onclick="filterRuleCardsByState('ENABLED')" class="px-3.5 py-2.5 rounded-xl text-xs font-black bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">🟢 المفعّلة فقط</button>
                 <button type="button" onclick="filterRuleCardsByState('DISABLED')" class="px-3.5 py-2.5 rounded-xl text-xs font-black bg-slate-900 text-slate-400 border border-slate-700">⚫ المعطّلة فقط</button>
             </div>
@@ -3431,9 +3455,15 @@ foreach ($rules as $r) {
         document.querySelectorAll('.alert-detail-card').forEach(card => {
             const chk = card.querySelector('.ios-switch input[type="checkbox"]');
             const isEn = chk ? chk.checked : true;
+            const isGov25 = !!(chk && String(chk.id || '').indexOf('tcheck-gov25_') === 0);
             if (state === 'ALL') card.style.display = 'block';
+            else if (state === 'GOV25') card.style.display = isGov25 ? 'block' : 'none';
             else if (state === 'ENABLED') card.style.display = isEn ? 'block' : 'none';
             else if (state === 'DISABLED') card.style.display = !isEn ? 'block' : 'none';
+        });
+        document.querySelectorAll('.section-block').forEach(sec => {
+            const visibleCards = sec.querySelectorAll('.alert-detail-card[style*="display: block"], .alert-detail-card:not([style*="display: none"])').length;
+            sec.style.display = (state === 'ALL' || visibleCards > 0) ? 'block' : 'none';
         });
     }
 

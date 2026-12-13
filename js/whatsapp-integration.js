@@ -10,8 +10,8 @@ function initWhatsAppModal() {
     if (document.getElementById('wa-modal-overlay')) return;
 
     const modalHTML = `
-        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.78); backdrop-filter: blur(5px); padding: 28px 16px; align-items: center; justify-content: center;">
-            <div class="modal-card" style="width: 100%; max-width: 420px !important; height: auto !important; max-height: 80vh !important; overflow-y: auto !important; margin: auto !important; text-align: center; border: 3px solid #25D366 !important; border-radius: 18px !important; box-shadow: 0 24px 55px rgba(0,0,0,0.8) !important;">
+        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px); padding: 14px; align-items: center; justify-content: center;">
+            <div class="modal-card" style="width: min(620px, 95vw) !important; max-width: 620px !important; height: auto !important; max-height: 95vh !important; overflow-y: auto !important; margin: auto !important; text-align: center; border: 3px solid #25D366 !important; border-radius: 20px !important; box-shadow: 0 28px 65px rgba(0,0,0,0.85) !important;">
                 <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; padding: 10px 14px; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
                     <h3 style="color: #25D366; display:flex; align-items:center; gap:8px; justify-content:center; margin:0; font-size:1.1rem;">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
@@ -30,7 +30,7 @@ function initWhatsAppModal() {
                         <span id="wa-mirror-checks" style="display:inline-flex; gap:8px;"></span>
                     </div>
                     <p id="wa-status-text" style="margin-bottom: 8px; font-weight: bold; font-size: 0.92rem;">جاري التحقق من حالة الاتصال...</p>
-                    <div id="wa-qr-container" style="background: white; padding: 10px; border-radius: 12px; display: inline-block; min-width: 190px; min-height: 185px; margin-bottom: 8px; box-sizing: border-box; vertical-align: middle;">
+                    <div id="wa-qr-container" style="background: white; padding: 14px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; min-width: 268px; min-height: 268px; margin-bottom: 8px; box-sizing: border-box; vertical-align: middle;">
                     </div>
                     <p id="wa-instruction-text" style="font-size: 0.8rem; color: #94a3b8; margin: 4px 0;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
                     
@@ -262,7 +262,7 @@ function setWAContainerState(state, data = '') {
             break;
         case 'QR_CODE':
             html = `
-                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 220px; height: 220px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
+                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 256px; height: 256px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
             `;
             break;
         case 'AUTHENTICATING':

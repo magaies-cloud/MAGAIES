@@ -506,9 +506,11 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
         return;
     }
     $waUid = 'wa_tenant_' . $tid;
-    $logDir = dirname($cfgFile);
+    $logDir = $base . $tid;
     if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
+    $sentFile = $logDir . '/alert_wa_sent_' . $tid . '.json';
+    $failFile = $logDir . '/alert_wa_fail_' . $tid . '.json';
     register_shutdown_function(function () use ($queue, $waUid, $sentFile, $failFile, $logFile) {
         @ignore_user_abort(true);
         @set_time_limit(180);
@@ -533,7 +535,16 @@ function dispatchEngineAlertsToCheckedSlots($pdo) {
 }
 
 function alarmSendWhatsAppMessage(string $waUid, string $phone, string $msg, string &$err = ''): bool {
-    $payload = json_encode(['userId' => $waUid, 'phone' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE);
+    $digits = preg_replace('/\D+/', '', $phone);
+    if (strpos($digits, '00') === 0) $digits = substr($digits, 2);
+    if (strlen($digits) === 10 && $digits[0] === '0' && in_array($digits[1], ['9', '1'], true)) {
+        $digits = ($digits[1] === '9') ? ('249' . substr($digits, 1)) : ('249' . substr($digits, 1));
+    } elseif (strlen($digits) === 11 && strpos($digits, '01') === 0) {
+        $digits = '20' . substr($digits, 1);
+    } elseif (strlen($digits) === 10 && strpos($digits, '05') === 0) {
+        $digits = '966' . substr($digits, 1);
+    }
+    $payload = json_encode(['userId' => $waUid, 'phone' => $digits ?: $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE);
     $targets = [];
     if (PHP_OS_FAMILY === 'Windows') {
         $secret = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
@@ -541,14 +552,18 @@ function alarmSendWhatsAppMessage(string $waUid, string $phone, string $msg, str
     }
     $targets[] = ['http://127.0.0.1:3001/wa/send', []];
     foreach ($targets as [$url, $extra]) {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $extra),
-            CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 6, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false]);
-        $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
-        $dec = is_string($resp) ? json_decode($resp, true) : null;
-        if ($code === 200 && (!empty($dec['success']) || !empty($dec['ok']))) { $err = ''; return true; }
-        $err = $code === 0 ? 'خدمة الواتساب غير متاحة' : ('HTTP ' . $code . ': ' . mb_substr((string)($dec['error'] ?? $dec['message'] ?? 'فشل الإرسال'), 0, 120));
+        for ($try = 0; $try < 2; $try++) {
+            if ($try > 0) usleep(400000);
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $extra),
+                CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 12, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => false]);
+            $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+            $dec = is_string($resp) ? json_decode($resp, true) : null;
+            if ($code === 200 && (!empty($dec['success']) || !empty($dec['ok']))) { $err = ''; return true; }
+            $err = $code === 0 ? 'خدمة الواتساب غير متاحة' : ('HTTP ' . $code . ': ' . mb_substr((string)($dec['error'] ?? $dec['message'] ?? 'فشل الإرسال'), 0, 120));
+            if ($code >= 400 && $code < 500) break;
+        }
     }
     return false;
 }

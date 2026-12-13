@@ -752,7 +752,23 @@ switch ($action) {
                 }
             }
         }
-        // 2. Check owner VIP phones in WhatsApp policy (so owner can forward receipts from own phone)
+        // 2. Check owner VIP phones & registered Managers/Employees (slots 1..28) so staff forwarding receipts are never dropped
+        if (!$allowed && strlen($last9Chk) >= 8) {
+            $mgrChkFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+            if (is_file($mgrChkFile)) {
+                $mChk = json_decode((string)@file_get_contents($mgrChkFile), true) ?: [];
+                foreach ((array)($mChk['recipients'] ?? []) as $mr) {
+                    $mp = preg_replace('/\D+/', '', (string)($mr['phone'] ?? ''));
+                    if (strlen($mp) >= 8 && substr($mp, -9) === $last9Chk) {
+                        $allowed = true;
+                        $matchVia = 'manager_staff';
+                        $matchedName = trim((string)($mr['name'] ?? ($mr['role'] ?? 'إدارة المنشأة')));
+                        break;
+                    }
+                }
+            }
+        }
+        // 2b. Check owner VIP phones in WhatsApp policy (so owner can forward receipts from own phone)
         if (!$allowed && $last9Chk !== '') {
             try {
                 $polChk = loadWhatsAppStatementPolicy($pdo, $activeTenantId);

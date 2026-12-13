@@ -96,13 +96,14 @@ function runExtendedAlertEngine(PDO $pdo, int $tid, array $settings, PDOStatemen
 
     $now = time();
     $today = date('Y-m-d');
+    $usersById = []; $usersByName = [];
 
     // ── A. HR & SHIFT ATTENDANCE (linked directly to permissions-manager timeFrom/timeTo + user_attendance_logs) ──
     if ($has('hr_late_checkin') || $has('hr_unclosed_shift') || $has('audit_sod_conflict_alert')) {
         try {
             $uStmt = $pdo->prepare("SELECT id, username, full_name, role, data FROM users WHERE tenant_id = ? LIMIT 150");
             $uStmt->execute([$tid]);
-            $usersById = []; $usersByName = []; $sodViolators = [];
+            $sodViolators = [];
             while ($u = $uStmt->fetch(PDO::FETCH_ASSOC)) {
                 $ud = json_decode((string)($u['data'] ?? '{}'), true) ?: [];
                 $u['_extra'] = $ud;

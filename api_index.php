@@ -742,7 +742,23 @@ if ($resource === 'smtp_settings') {
 // ---------------------------------------------------------
 if ($resource === 'exchange-rate' && $method === 'GET') {
     $resolvedRate = 5999.0;
+    $resolvedMode = 'saas';
     try {
+        $tidEx = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
+        if ($tidEx > 0) {
+            $stT = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stT->execute(['tenant_rate_' . $tidEx]);
+            $rawT = $stT->fetchColumn();
+            if (is_string($rawT) && $rawT !== '') {
+                $decT = json_decode($rawT, true);
+                if (is_array($decT) && ($decT['exchangeMode'] ?? '') === 'manual') {
+                    $rT = (float)($decT['rateUSD'] ?? ($decT['current'] ?? ($decT['rate'] ?? 0)));
+                    if ($rT > 1) {
+                        jsonResponse(['rate' => $rT, 'current' => $rT, 'exchangeMode' => 'manual', 'visible' => true]);
+                    }
+                }
+            }
+        }
         $stmt_ex = $pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
         $rows = $stmt_ex ? $stmt_ex->fetchAll(PDO::FETCH_KEY_PAIR) : [];
         if (!empty($rows['exchange_rate'])) {
