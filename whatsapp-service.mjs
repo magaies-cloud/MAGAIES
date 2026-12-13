@@ -3523,13 +3523,31 @@ class WhatsAppClient {
             } catch (_) {}
         }
 
-        // 3. Send with 15-second timeout protection
-        const sendPromise = this.socket.sendMessage(targetJid, content);
-        const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000)
-        );
-        
-        const result = await Promise.race([sendPromise, timeoutPromise]);
+        // 3. Send with 15-second timeout protection + automatic fallback retry (canonical JID / fresh E2EE session)
+        const rawFallbackJid = String(phone || '').trim();
+        const trySendOnce = (jidToUse) => Promise.race([
+            this.socket.sendMessage(jidToUse, content),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000))
+        ]);
+        let result;
+        try {
+            result = await trySendOnce(targetJid);
+        } catch (firstErr) {
+            const retryJid = (rawFallbackJid && rawFallbackJid !== targetJid) ? rawFallbackJid : targetJid;
+            try {
+                this.assertedJids?.delete(retryJid);
+                if (typeof this.socket?.assertSessions === 'function') {
+                    await Promise.race([this.socket.assertSessions([retryJid], true), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+                }
+                result = await trySendOnce(retryJid);
+            } catch (secondErr) {
+                const msgLower = String(secondErr?.message || firstErr?.message || '').toLowerCase();
+                if (msgLower.includes('closed') || msgLower.includes('stream') || msgLower.includes('not open')) {
+                    try { this._setState('DISCONNECTED'); this._scheduleReconnect(); } catch (_) {}
+                }
+                throw secondErr;
+            }
+        }
         if (result?.key?.id && result?.message) {
             try {
                 this.messageCache.set(result.key.id, result.message);

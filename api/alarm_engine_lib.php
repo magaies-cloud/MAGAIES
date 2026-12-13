@@ -561,7 +561,8 @@ function alarmSendWhatsAppMessage(string $waUid, string $phone, string $msg, str
             $resp = @curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
             $dec = is_string($resp) ? json_decode($resp, true) : null;
             if ($code === 200 && (!empty($dec['success']) || !empty($dec['ok']))) { $err = ''; return true; }
-            $err = $code === 0 ? 'خدمة الواتساب غير متاحة' : ('HTTP ' . $code . ': ' . mb_substr((string)($dec['error'] ?? $dec['message'] ?? 'فشل الإرسال'), 0, 120));
+            $errDetail = !empty($dec['details']) ? (' — ' . (string)$dec['details']) : '';
+            $err = $code === 0 ? 'خدمة الواتساب غير متاحة' : ('HTTP ' . $code . ': ' . mb_substr((string)($dec['error'] ?? $dec['message'] ?? 'فشل الإرسال') . $errDetail, 0, 160));
             if ($code >= 400 && $code < 500) break;
         }
     }
