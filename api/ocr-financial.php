@@ -1640,10 +1640,10 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-    // Verified HTTP 200 fast high-accuracy Vision models (skip dead 429 pro-preview & hanging flash-latest)
+        : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+    // Verified fast HTTP 200 high-accuracy Vision models FIRST (avoid 503 high-demand stalls on 3.6-flash)
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
+    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
         return !in_array($m, ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
     }));
@@ -1656,7 +1656,7 @@ if ($hasStudioGeminiKey) {
             $isLiteModel = (strpos($tryModel, '-lite') !== false);
             $isProModel = (strpos($tryModel, '-pro') !== false);
             if (!$isLiteModel && !$isProModel) {
-                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 1024 : 256];
+                $tryPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => $needMaxReasoning ? 512 : 128];
             }
 
             $ch = curl_init($apiUrl);
@@ -1666,8 +1666,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 25 : 20,
-                CURLOPT_CONNECTTIMEOUT => 6
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 13 : 9,
+                CURLOPT_CONNECTTIMEOUT => 4
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1894,14 +1894,14 @@ if ($rawText !== '') {
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: استخرج تاريخ الإشعار الفعلي المكتوب داخل الصورة حصراً بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع استخدام تاريخ اليوم!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time (مثال: 14:25:38). لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 512];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // Always escalate with our strongest vision model first (`gemini-3.6-flash`), falling back to `3.5-flash-lite` only if rate-limited
-            $escModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+            // Escalate with fast healthy vision models first (`3.5-flash-lite` -> `3.1-flash-lite` -> `3.6-flash`)
+            $escModels = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
                 $chE = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$escModel}:generateContent?key=" . trim((string)$apiKey));
                 curl_setopt_array($chE, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-                    CURLOPT_POSTFIELDS => json_encode($escPayloadTry), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 5]);
+                    CURLOPT_POSTFIELDS => json_encode($escPayloadTry), CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 4]);
                 $escResp = curl_exec($chE); $escCode = (int)curl_getinfo($chE, CURLINFO_HTTP_CODE); curl_close($chE);
                 if ($escResp === false || $escCode < 200 || $escCode >= 300) continue;
                 $escTxt = $extractGeminiTextPart(json_decode($escResp, true) ?: []);
