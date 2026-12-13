@@ -1713,7 +1713,10 @@
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'F10') {
                     e.preventDefault();
-                    if (typeof postAllChecked === 'function' && document.querySelectorAll('.row-checkbox:checked').length > 0) postAllChecked();
+                    if (document.querySelectorAll('.row-checkbox:checked').length > 0) {
+                        if (typeof currentStatus !== 'undefined' && currentStatus === 'posted' && typeof unpostAllChecked === 'function') unpostAllChecked();
+                        else if (typeof postAllChecked === 'function') postAllChecked();
+                    }
                     else if (typeof selectedRowIndex === 'number' && selectedRowIndex >= 0 && typeof postSingleRow === 'function') postSingleRow(selectedRowIndex);
                 } else if (e.key === 'F4') {
                     e.preventDefault();

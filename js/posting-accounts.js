@@ -1484,6 +1484,11 @@ function updateStickyBar() {
     const checkedCount = document.querySelectorAll('.row-checkbox:checked').length;
     const bar = document.getElementById('sticky-bar');
     document.getElementById('selected-count').innerText = checkedCount;
+    const postBtn = document.getElementById('btn-sticky-post-batch');
+    const unpostBtn = document.getElementById('btn-sticky-unpost-batch');
+    const isPostedTab = (currentStatus === 'posted');
+    if (postBtn) postBtn.style.display = isPostedTab ? 'none' : '';
+    if (unpostBtn) unpostBtn.style.display = isPostedTab ? '' : 'none';
     if (checkedCount > 0) {
         bar.classList.add('show');
     } else {
@@ -1784,11 +1789,75 @@ async function postAllChecked() {
         
         if (successCount > 0) {
             showToast(`تم ترحيل ${successCount} عمليات بنجاح!`, 'success');
+            if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.pollUnpostedAccountsLive === 'function') {
+                window.MagaiesGlobalBadges.pollUnpostedAccountsLive();
+            }
         }
     } finally {
         setTimeout(() => { _paSaveInFlight = false; }, 350);
     }
 }
+
+async function unpostAllChecked() {
+    if (_paSaveInFlight) return;
+    if (!checkPostPermission()) {
+        showToast('عفواً، ليس لديك صلاحية إلغاء ترحيل المعاملات.', 'error');
+        return;
+    }
+    const checkboxes = document.querySelectorAll('.row-checkbox:checked');
+    if (checkboxes.length === 0) {
+        showToast('يرجى تحديد عملية مرحّلة واحدة على الأقل لإلغاء ترحيلها.', 'warning');
+        return;
+    }
+
+    const details = `
+        <div style="font-weight: bold; color: #f59e0b; display: flex; align-items: center; gap: 8px;">
+            <span>↩️</span> سيتم إلغاء ترحيل العمليات المحددة وإرجاعها فوراً إلى قائمة «المعلق» (بانتظار الترحيل).
+        </div>
+    `;
+
+    const confirmed = await showConfirmModal(
+        'تأكيد إلغاء الترحيل',
+        `هل أنت متأكد من إلغاء ترحيل ${checkboxes.length} عمليات وإرجاعها إلى المعلق؟`,
+        details,
+        'تأكيد إلغاء الترحيل ↩️',
+        true
+    );
+    if (!confirmed) return;
+
+    _paSaveInFlight = true;
+    try {
+        const indices = Array.from(checkboxes).map(cb => parseInt(cb.value)).sort((a, b) => b - a);
+        let successCount = 0;
+
+        for (const idx of indices) {
+            const item = filteredData[idx];
+            if (item && item.isPosted) {
+                const ok = await saveItemUnposted(item);
+                if (ok) {
+                    item.isPosted = false;
+                    const refId = item.id || item.invoiceNo || item.voucherNo;
+                    const matched = allTransactionsData.find(x => (x.id || x.invoiceNo || x.voucherNo) === refId && x._metaKey === item._metaKey);
+                    if (matched) matched.isPosted = false;
+                    successCount++;
+                }
+            }
+        }
+
+        resetSelection();
+        applyFiltersAndRender();
+
+        if (successCount > 0) {
+            showToast(`تم إلغاء ترحيل ${successCount} عمليات وإرجاعها للمعلق بنجاح!`, 'success');
+            if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.pollUnpostedAccountsLive === 'function') {
+                window.MagaiesGlobalBadges.pollUnpostedAccountsLive();
+            }
+        }
+    } finally {
+        setTimeout(() => { _paSaveInFlight = false; }, 350);
+    }
+}
+window.unpostAllChecked = unpostAllChecked;
 
 async function saveItemUnposted(item) {
     try {

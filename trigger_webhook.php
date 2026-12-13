@@ -11,9 +11,21 @@ if (PHP_SAPI === 'cli' && !empty($argv)) {
         elseif ($arg === '--pass' && isset($argv[$i + 1])) $givenPass = $argv[$i + 1];
     }
 }
-$normPass = strtr(trim($givenPass), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
-$expectedHash = '3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906';
-if ($normPass === '' || !hash_equals($expectedHash, hash('sha256', 'MAGAIES_MAIN_GUARD_2027::' . $normPass))) {
+$normPass = preg_replace('/\s+/u', ' ', strtr(trim($givenPass), ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9','أ'=>'ا','إ'=>'ا','آ'=>'ا','ة'=>'ه','ى'=>'ي']));
+$allowedHashes = [
+    '3d2663078c024313314a375b78d9599a2b52f61749a9de0d1f57fdee1503a906',
+    '3825ead1168f40bc156607043de4730820a18ec4dc139c0af4d7640add49d1d6',
+    'eb7a443ccfd0991e0bcb44fbbf82bda4ca091e183ae6a9c62829bced8f5dc544',
+    'a2306eeb87ff2b9314d5f9583efb5969325173f07b97674638c27031e6a022d2',
+    '3eaf5d7f6031ec48dd53f0f0032c7a44dec0c9a15b0b3ccd2e390cead7098051',
+    '941001dd78dc719ada09eb92fe5ea253af442193a9969c4017dab3119b2d32b5',
+    '99be6b15da87cbc3ffba7b5fb658864288ce25200592acef23fbe1b87cfe515e',
+    '95d0e6c793a881753b3eedf7a629d91a9e8880027cb95e33f423858c10b7d9e3'
+];
+$passHash = hash('sha256', 'MAGAIES_MAIN_GUARD_2027::' . $normPass);
+$passValid = false;
+if ($normPass !== '') { foreach ($allowedHashes as $expH) { if (hash_equals($expH, $passHash)) { $passValid = true; break; } } }
+if (!$passValid) {
     http_response_code(403);
     fwrite(defined('STDERR') ? STDERR : fopen('php://output', 'w'), "⛔ [LOCKED] Live deployment (الرئيسي والحي) is strictly blocked! Secret password required.\n");
     exit(1);

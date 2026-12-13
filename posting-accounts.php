@@ -264,8 +264,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         المحدد: <span class="selected-count" id="selected-count">0</span>
                     </div>
                     <div style="display:flex; gap:8px; align-items:center;">
-                        <button class="btn-post-batch pa-dna-btn pa-dna-save" onclick="postAllChecked()">
+                        <button id="btn-sticky-post-batch" class="btn-post-batch pa-dna-btn pa-dna-save" onclick="postAllChecked()">
                             <span>✔️</span> <span>ترحيل المحدد</span> <kbd class="pa-kbd">F10</kbd>
+                        </button>
+                        <button id="btn-sticky-unpost-batch" type="button" class="btn-post-batch pa-dna-btn" onclick="unpostAllChecked()" style="display:none; background:linear-gradient(135deg,#d97706,#b45309); border:1.5px solid #fde047; color:#ffffff;">
+                            <span>↩️</span> <span>إلغاء ترحيل المحدد</span> <kbd class="pa-kbd">F10</kbd>
                         </button>
                         <button type="button" class="pa-dna-btn pa-dna-delete" onclick="resetSelection()">
                             <span>✖</span> <span>إلغاء التحديد</span> <kbd class="pa-kbd">Esc</kbd>

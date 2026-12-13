@@ -19,8 +19,8 @@ if (!function_exists('getGeminiApiKey')) {
 
         $envKey = $_ENV['GEMINI_API_KEY'] ?? getenv('GEMINI_API_KEY');
         if (empty($envKey)) {
-            $envFile = __DIR__ . '/../.env';
-            if (file_exists($envFile)) {
+            foreach ([__DIR__ . '/../.env', __DIR__ . '/../../.env'] as $envFile) {
+                if (!file_exists($envFile)) continue;
                 $lines = @file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
                 foreach ($lines as $line) {
                     $line = trim($line);
@@ -28,9 +28,15 @@ if (!function_exists('getGeminiApiKey')) {
                         $envKey = trim(substr($line, strlen('GEMINI_API_KEY=')));
                         $_ENV['GEMINI_API_KEY'] = $envKey;
                         @putenv('GEMINI_API_KEY=' . $envKey);
-                        break;
+                        break 2;
                     }
                 }
+            }
+        }
+        if (empty($envKey) && file_exists(__DIR__ . '/config/secrets.local.php')) {
+            $locSec = @include __DIR__ . '/config/secrets.local.php';
+            if (is_array($locSec) && !empty($locSec['GEMINI_API_KEY'])) {
+                $envKey = trim((string)$locSec['GEMINI_API_KEY']);
             }
         }
         if (!empty($envKey) && isValidGeminiApiKeyFormat($envKey)) {
