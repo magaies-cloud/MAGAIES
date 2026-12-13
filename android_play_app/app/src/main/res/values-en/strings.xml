@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Al-Saytara ERP</string>
+    <string name="shortcut_login_short">Sign In</string>
+    <string name="shortcut_login_long">Sign In to Account</string>
+    <string name="shortcut_register_short">Register</string>
+    <string name="shortcut_register_long">Create New Company</string>
+    <string name="shortcut_dashboard_short">Dashboard</string>
+    <string name="shortcut_dashboard_long">Executive Dashboard</string>
+</resources>

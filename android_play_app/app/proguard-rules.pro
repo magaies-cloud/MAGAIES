@@ -1,0 +1,4 @@
+-keep class com.google.androidbrowserhelper.** { *; }
+-keep class com.elsajana.alsaytara.** { *; }
+-keep class androidx.browser.** { *; }
+-dontwarn com.google.androidbrowserhelper.**

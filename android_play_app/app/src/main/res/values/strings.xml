@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">السيطرة ERP</string>
+    <string name="shortcut_login_short">دخول</string>
+    <string name="shortcut_login_long">تسجيل الدخول</string>
+    <string name="shortcut_register_short">حساب جديد</string>
+    <string name="shortcut_register_long">إنشاء منشأة جديدة</string>
+    <string name="shortcut_dashboard_short">لوحة التحكم</string>
+    <string name="shortcut_dashboard_long">لوحة التحكم المالية</string>
+
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://elsajana.com\"
+            }
+        },
+        {
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://c.elsajana.com\"
+            }
+        },
+        {
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://www.elsajana.com\"
+            }
+        }]
+    </string>
+
+    <string-array name="additional_trusted_origins" translatable="false">
+        <item>https://c.elsajana.com</item>
+        <item>https://www.elsajana.com</item>
+    </string-array>
+</resources>
