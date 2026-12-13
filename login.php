@@ -45,7 +45,7 @@ $page_title = 'منظومة السيطرة السيادية - ' . $detectedCompa
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<style id="mg-anti-fouc-curtain">html{background:#060b16;}html.mg-fouc-wait body{opacity:0!important;}</style>
+<style id="mg-anti-fouc-curtain">html{background:#f4efe6;}html.mg-fouc-wait body{opacity:0!important;}</style>
 <script>(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(show);});window.addEventListener('load',show);setTimeout(show,220);})();</script>
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <script src="js/lang.js"></script>
@@ -155,10 +155,10 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             min-height: 100vh;
             min-height: 100dvh;
             height: auto !important;
-            background-color: #060b16 !important;
-            background: #060b16 url('assets/user_bg_fast.jpg') no-repeat center center fixed !important;
+            background-color: #f4efe6 !important;
+            background: #f4efe6 url('assets/user_bg_fast.jpg') no-repeat center center fixed !important;
             background-size: cover !important;
-            color: #ffffff !important;
+            color: #0f172a !important;
             overflow-x: hidden;
             overflow-y: auto !important;
             position: relative;
@@ -166,20 +166,21 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             margin: 0 !important;
         }
 
+        /* Executive Sovereign Pearl & Royal Sapphire-Gold Login Card */
         .login-card {
             width: 92vw;
-            max-width: 460px;
-            padding: 22px 28px 20px 28px !important;
+            max-width: 448px;
+            padding: 28px 30px 26px 30px !important;
             display: flex;
             flex-direction: column;
             gap: 0 !important;
             text-align: center;
-            border-radius: 24px;
-            border: 1.5px solid rgba(56, 189, 248, 0.32) !important;
-            box-shadow: 0 24px 55px rgba(0, 0, 0, 0.78),
-                        0 0 36px rgba(14, 165, 233, 0.14),
-                        inset 0 1px 1px rgba(255, 255, 255, 0.18) !important;
-            background: linear-gradient(165deg, rgba(15, 23, 42, 0.94) 0%, rgba(7, 11, 22, 0.97) 100%) !important;
+            border-radius: 26px;
+            border: 1.5px solid rgba(184, 134, 11, 0.28) !important;
+            box-shadow: 0 26px 64px rgba(15, 23, 42, 0.18),
+                        0 8px 24px rgba(184, 134, 11, 0.12),
+                        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+            background: linear-gradient(175deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.96) 58%, rgba(241, 245, 249, 0.97) 100%) !important;
             z-index: 10;
             position: relative;
             margin: auto !important;
@@ -194,7 +195,36 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             left: 0;
             right: 0;
             height: 4px;
-            background: linear-gradient(90deg, #38bdf8, #6366f1, #0ea5e9);
+            background: linear-gradient(90deg, #0f294a 0%, #0369a1 38%, #0d9488 68%, #c9972c 100%);
+        }
+
+        .login-logo-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 82px;
+            height: 82px;
+            border-radius: 22px;
+            margin: 0 auto 10px auto;
+            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+            border: 1.5px solid rgba(201, 151, 44, 0.36);
+            box-shadow: 0 10px 24px rgba(15, 41, 74, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        .login-divider {
+            height: 1px;
+            width: 100%;
+            margin: 2px 0 18px 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(201, 151, 44, 0.45) 30%, rgba(3, 105, 161, 0.35) 70%, transparent 100%);
+        }
+
+        .login-form-panel {
+            background: linear-gradient(180deg, rgba(241, 245, 249, 0.72) 0%, rgba(248, 250, 252, 0.9) 100%);
+            border: 1px solid rgba(15, 41, 74, 0.08);
+            border-radius: 18px;
+            padding: 18px 18px 14px 18px;
+            margin-bottom: 16px;
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.9);
         }
 
         .logo {
@@ -204,20 +234,31 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         .title {
             font-weight: 900;
             font-size: 1.5rem;
-            color: #38bdf8;
+            color: #0f294a;
         }
         .login-field-group,
         .input-group {
             text-align: right;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             background: transparent !important;
             background-color: transparent !important;
             border: none !important;
             box-shadow: none !important;
             padding: 0 !important;
         }
-        .login-field-group label,
-        .input-group label {
+        .login-field-group label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 7px;
+            color: #1e293b !important;
+            -webkit-text-fill-color: #1e293b !important;
+            font-size: 0.89rem;
+            font-weight: 800;
+            background: transparent !important;
+            border: none !important;
+        }
+        .reset-modal-card .input-group label {
             display: flex;
             align-items: center;
             gap: 8px;
@@ -237,118 +278,170 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         }
         .login-input-icon {
             position: absolute;
-            right: 15px;
-            color: #38bdf8;
-            font-size: 0.98rem;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #0369a1;
+            font-size: 0.96rem;
             pointer-events: none;
             z-index: 3;
+            transition: color 0.2s ease;
         }
-        .input-field,
+        .login-input-wrap:focus-within .login-input-icon {
+            color: #0d9488;
+        }
+        .login-card .input-field,
         #username,
         #password {
             width: 100%;
-            padding: 14px 44px 14px 16px;
-            border-radius: 14px;
-            border: 1.5px solid rgba(56, 189, 248, 0.32) !important;
-            background: #091020 !important;
-            background-color: #091020 !important;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            caret-color: #38bdf8 !important;
-            font-size: 1.02rem;
+            padding: 13px 42px 13px 16px;
+            border-radius: 13px;
+            border: 1.5px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            -webkit-text-fill-color: #0f172a !important;
+            caret-color: #0369a1 !important;
+            font-size: 1rem;
             font-weight: 700;
             outline: none;
-            transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+            transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
             box-sizing: border-box;
-            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
         }
         #password {
             padding-left: 46px;
+            padding-right: 42px;
         }
-        .input-field::placeholder,
+        .login-card .input-field:hover,
+        #username:hover,
+        #password:hover {
+            border-color: #94a3b8 !important;
+            background: #ffffff !important;
+        }
+        .login-card .input-field::placeholder,
         #username::placeholder,
         #password::placeholder {
             color: #94a3b8 !important;
             -webkit-text-fill-color: #94a3b8 !important;
             font-weight: 500;
         }
-        .input-field:focus,
+        .login-card .input-field:focus,
         #username:focus,
         #password:focus {
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22),
-                        inset 0 2px 6px rgba(0, 0, 0, 0.65) !important;
-            border-color: #38bdf8 !important;
-            background: #060b16 !important;
-            background-color: #060b16 !important;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
+            box-shadow: 0 0 0 4px rgba(3, 105, 161, 0.14),
+                        0 4px 12px rgba(15, 41, 74, 0.08) !important;
+            border-color: #0369a1 !important;
+            background: #ffffff !important;
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            -webkit-text-fill-color: #0f172a !important;
         }
-        input.input-field:-webkit-autofill,
-        input.input-field:-webkit-autofill:hover,
-        input.input-field:-webkit-autofill:focus,
-        input.input-field:-webkit-autofill:active,
+        .login-card input.input-field:-webkit-autofill,
+        .login-card input.input-field:-webkit-autofill:hover,
+        .login-card input.input-field:-webkit-autofill:focus,
+        .login-card input.input-field:-webkit-autofill:active,
         #username:-webkit-autofill,
         #password:-webkit-autofill {
-            -webkit-box-shadow: 0 0 0 1000px #091020 inset !important;
-            box-shadow: 0 0 0 1000px #091020 inset !important;
-            -webkit-text-fill-color: #ffffff !important;
-            color: #ffffff !important;
-            caret-color: #38bdf8 !important;
-            border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+            -webkit-box-shadow: 0 0 0 1000px #f0f9ff inset !important;
+            box-shadow: 0 0 0 1000px #f0f9ff inset !important;
+            -webkit-text-fill-color: #0f172a !important;
+            color: #0f172a !important;
+            caret-color: #0369a1 !important;
+            border: 1.5px solid #38bdf8 !important;
             transition: background-color 9999s ease-in-out 0s;
+        }
+        /* Keep dark inputs inside the dark password reset modal */
+        .reset-modal-card .input-field {
+            width: 100%;
+            padding: 13px 16px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(56, 189, 248, 0.32) !important;
+            background: #091020 !important;
+            background-color: #091020 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            caret-color: #38bdf8 !important;
+            font-size: 1rem;
+            font-weight: 700;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .reset-modal-card .input-field:focus {
+            border-color: #38bdf8 !important;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22) !important;
         }
         .toggle-pwd-btn {
             position: absolute;
-            left: 12px;
+            left: 10px;
             top: 50%;
             transform: translateY(-50%);
-            background: none;
+            background: transparent;
             border: none;
-            color: #94a3b8 !important;
+            color: #64748b !important;
             cursor: pointer;
-            font-size: 1.08rem;
-            transition: color 0.2s;
-            padding: 6px;
+            font-size: 1.05rem;
+            transition: color 0.2s, background-color 0.2s;
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
             display: flex;
             align-items: center;
             justify-content: center;
             z-index: 3;
         }
         .toggle-pwd-btn:hover {
-            color: #38bdf8 !important;
+            color: #0369a1 !important;
+            background: rgba(3, 105, 161, 0.08);
+        }
+        .reset-modal-card .toggle-pwd-btn {
+            color: #94a3b8 !important;
+        }
+        .login-forgot-link {
+            color: #0369a1;
+            text-decoration: none;
+            font-size: 0.84rem;
+            font-weight: 800;
+            transition: color 0.2s ease;
+        }
+        .login-forgot-link:hover {
+            color: #0f294a;
+            text-decoration: underline;
         }
         .btn-login {
             width: 100%;
-            padding: 15px;
+            padding: 14px 18px;
             border-radius: 14px;
-            background: linear-gradient(135deg, #38bdf8, #818cf8) !important;
-            box-shadow: 0 8px 25px rgba(56, 189, 248, 0.4) !important;
-            color: white !important;
-            font-size: 1.1rem;
+            background: linear-gradient(135deg, #0f294a 0%, #0369a1 52%, #0d9488 100%) !important;
+            box-shadow: 0 12px 26px rgba(15, 41, 74, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+            color: #ffffff !important;
+            font-size: 1.06rem;
             font-weight: 800;
-            border: none;
+            border: 1px solid rgba(201, 151, 44, 0.45) !important;
             cursor: pointer;
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            transition: filter 0.2s ease, box-shadow 0.2s ease;
         }
         .btn-login:hover {
-            box-shadow: 0 12px 30px rgba(56, 189, 248, 0.6) !important;
-            transform: translateY(-2px);
+            filter: brightness(1.08);
+            box-shadow: 0 16px 32px rgba(3, 105, 161, 0.36) !important;
         }
         .btn-login:active {
-            transform: translateY(1px) scale(0.98);
+            filter: brightness(0.97);
         }
         .device-info {
             font-size: 0.78rem;
-            color: rgba(255, 255, 255, 0.75) !important;
-            background: rgba(255, 255, 255, 0.08) !important;
-            border: 1px solid rgba(255, 255, 255, 0.12) !important;
-            padding: 8px 16px;
+            color: #475569 !important;
+            background: #f1f5f9 !important;
+            border: 1px solid #e2e8f0 !important;
+            padding: 7px 14px;
             border-radius: 20px;
-            margin-top: 15px;
-            /* gpu-opt */
-            /* gpu-opt */
+            margin-top: 14px;
             display: inline-block;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
         }
 
         /* Reset Password Modals */
@@ -498,7 +591,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <style>.saytara-sparkle-logo{animation:saytaraLogoSparkle 2.1s ease-in-out infinite !important;}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
 </head>
-<body class="magaiees-login-body" style="background-color: #060b16 !important; color: #ffffff !important;">
+<body class="magaiees-login-body" style="background-color: #f4efe6 !important; color: #0f172a !important;">
     <script>
         (function() {
             try {
@@ -517,48 +610,56 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     </script>
     <div class="login-card">
         <!-- 🌟 شعار السيطرة والكتابة الواضحة الرسمية -->
-        <div class="logo-container" style="margin-bottom: 4px;">
-            <img src="assets/logo.png?v=saytara_shield_v3" alt="AL-SAYTARA Logo" loading="eager" style="width: 64px; max-width: 18vw; height: auto; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65));">
+        <div class="login-logo-badge">
+            <img src="assets/logo.png?v=saytara_shield_v3" alt="AL-SAYTARA Logo" loading="eager" style="width: 58px; max-width: 16vw; height: auto; filter: drop-shadow(0 6px 12px rgba(15, 41, 74, 0.24));">
         </div>
-        <div class="title" style="background: linear-gradient(135deg, #ffffff 25%, #38bdf8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 2px; font-weight: 900; font-size: 1.32rem; letter-spacing: 0.4px;">
+        <div class="title" style="background: linear-gradient(135deg, #0f294a 15%, #0369a1 62%, #0d9488 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 3px; font-weight: 900; font-size: 1.44rem; letter-spacing: 0.3px;">
             السيطرة ERP
         </div>
-        <p id="login-company-subtitle" style="color: #cbd5e1; font-size: 0.88rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '6px' : '14px'; ?> 0; font-weight: 700;">
+        <p id="login-company-subtitle" style="color: #475569; font-size: 0.9rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '14px'; ?> 0; font-weight: 700;">
             <?php echo htmlspecialchars($detectedCompanyName, ENT_QUOTES, 'UTF-8'); ?>
         </p>
         <?php if ($detectedSubdomain !== ''): ?>
-        <div style="margin: 0 auto 12px auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); color: #38bdf8; font-size: 0.78rem; font-weight: 700; direction: ltr;">
+        <div style="margin: 0 auto 12px auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 999px; background: rgba(3, 105, 161, 0.08); border: 1px solid rgba(3, 105, 161, 0.26); color: #0369a1; font-size: 0.78rem; font-weight: 800; direction: ltr;">
             <span>🌐</span>
             <span><?php echo htmlspecialchars($detectedSubdomain . '.elsajana.com', ENT_QUOTES, 'UTF-8'); ?></span>
         </div>
         <?php endif; ?>
 
-        <!-- 👤 اسم المستخدم -->
-        <div class="login-field-group" style="text-align: right; margin-bottom: 12px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
-            <label for="username" style="display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #f8fafc !important; font-size: 0.9rem; font-weight: 800;">
-                <i class="fa-solid fa-user" style="color: #38bdf8; font-size: 0.85rem;"></i>
-                <span>اسم المستخدم</span>
-            </label>
-            <input type="text" class="input-field" id="username" placeholder="أدخل اسم المستخدم" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" style="width: 100%; padding: 11px 14px; font-size: 0.98rem; font-weight: 700; border-radius: 12px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
-        </div>
-        
-        <!-- 🔑 كلمة المرور -->
-        <div class="login-field-group" style="position: relative; text-align: right; margin-bottom: 8px; background: transparent !important; border: none !important; box-shadow: none !important; padding: 0 !important;">
-            <label for="password" style="display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #f8fafc !important; font-size: 0.9rem; font-weight: 800;">
-                <i class="fa-solid fa-lock" style="color: #38bdf8; font-size: 0.85rem;"></i>
-                <span>كلمة المرور</span>
-            </label>
-            <div style="position: relative; width: 100%;">
-                <input type="password" class="input-field" id="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" autocapitalize="none" autocorrect="off" style="width: 100%; padding: 11px 42px 11px 14px; font-size: 0.98rem; font-weight: 700; border-radius: 12px; background: #091020 !important; background-color: #091020 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; border: 1.5px solid rgba(56, 189, 248, 0.35) !important; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;">
-                <button type="button" class="toggle-pwd-btn" onclick="togglePassword()" title="إظهار/إخفاء كلمة المرور" id="toggle-pwd-icon" style="position: absolute; top: 50%; left: 12px; transform: translateY(-50%); font-size: 1.02rem; background: transparent !important; border: none !important; color: #94a3b8;">
-                    <i class="fa-regular fa-eye"></i>
-                </button>
-            </div>
-        </div>
+        <div class="login-divider"></div>
 
-        <!-- سطر نسيت كلمة المرور -->
-        <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 14px; padding: 0 4px;">
-            <a href="javascript:void(0)" onclick="openResetModal('identity')" style="color: #94a3b8; text-decoration: none; font-size: 0.84rem; font-weight: 700; transition: all 0.2s;" onmouseover="this.style.color='#38bdf8';" onmouseout="this.style.color='#94a3b8';">نسيت كلمة المرور؟</a>
+        <div class="login-form-panel">
+            <!-- 👤 اسم المستخدم -->
+            <div class="login-field-group" style="margin-bottom: 14px;">
+                <label for="username">
+                    <i class="fa-solid fa-user" style="color: #b8860b; font-size: 0.84rem;"></i>
+                    <span>اسم المستخدم</span>
+                </label>
+                <div class="login-input-wrap">
+                    <i class="fa-solid fa-user-shield login-input-icon"></i>
+                    <input type="text" class="input-field" id="username" placeholder="أدخل اسم المستخدم" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+                </div>
+            </div>
+
+            <!-- 🔑 كلمة المرور -->
+            <div class="login-field-group" style="position: relative; margin-bottom: 10px;">
+                <label for="password">
+                    <i class="fa-solid fa-lock" style="color: #b8860b; font-size: 0.84rem;"></i>
+                    <span>كلمة المرور</span>
+                </label>
+                <div class="login-input-wrap">
+                    <i class="fa-solid fa-key login-input-icon"></i>
+                    <input type="password" class="input-field" id="password" placeholder="أدخل كلمة المرور" autocomplete="current-password" autocapitalize="none" autocorrect="off">
+                    <button type="button" class="toggle-pwd-btn" onclick="togglePassword()" title="إظهار/إخفاء كلمة المرور" id="toggle-pwd-icon">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- سطر نسيت كلمة المرور -->
+            <div style="display: flex; justify-content: flex-end; align-items: center; padding: 2px 2px 0 2px;">
+                <a href="javascript:void(0)" class="login-forgot-link" onclick="openResetModal('identity')">نسيت كلمة المرور؟</a>
+            </div>
         </div>
         
         <script>
@@ -576,8 +677,8 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         </script>
 
         <!-- 🛡️ زر دخول آمن -->
-        <button class="btn-login" onclick="handleLogin()" style="width: 100%; padding: 12px; border-radius: 12px; background: linear-gradient(135deg, #0284c7 0%, #2563eb 55%, #4f46e5 100%); box-shadow: 0 10px 24px rgba(2, 132, 199, 0.45); color: #ffffff !important; font-size: 1.04rem; font-weight: 800; border: 1px solid rgba(125, 211, 252, 0.35); cursor: pointer; transition: all 0.25s; display: flex; align-items: center; justify-content: center; gap: 8px;">
-            <i class="fa-solid fa-shield-halved" style="font-size: 1.08rem; color: #7dd3fc;"></i>
+        <button class="btn-login" onclick="handleLogin()">
+            <i class="fa-solid fa-shield-halved" style="font-size: 1.08rem; color: #fbbf24;"></i>
             <span>تسجيل الدخول الآمن</span>
         </button>
         
