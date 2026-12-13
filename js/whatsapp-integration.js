@@ -10,31 +10,31 @@ function initWhatsAppModal() {
     if (document.getElementById('wa-modal-overlay')) return;
 
     const modalHTML = `
-        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px); padding: 14px; align-items: center; justify-content: center;">
-            <div class="modal-card" style="width: min(620px, 95vw) !important; max-width: 620px !important; height: auto !important; max-height: 95vh !important; overflow-y: auto !important; margin: auto !important; text-align: center; border: 3px solid #25D366 !important; border-radius: 20px !important; box-shadow: 0 28px 65px rgba(0,0,0,0.85) !important;">
-                <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; padding: 10px 14px; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
-                    <h3 style="color: #25D366; display:flex; align-items:center; gap:8px; justify-content:center; margin:0; font-size:1.1rem;">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
+        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px); padding: 10px; align-items: center; justify-content: center;">
+            <div class="modal-card" style="width: min(660px, 95vw) !important; min-width: min(580px, 94vw) !important; max-width: 660px !important; height: auto !important; max-height: none !important; overflow: hidden !important; margin: auto !important; text-align: center; border: 3px solid #25D366 !important; border-radius: 20px !important; box-shadow: 0 28px 65px rgba(0,0,0,0.85) !important;">
+                <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; padding: 8px 14px; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
+                    <h3 style="color: #25D366; display:flex; align-items:center; gap:8px; justify-content:center; margin:0; font-size:1.05rem;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
                         </svg>
-                        ربط واتساب هذه المؤسسة
+                        ربط واتساب هذه المؤسسة (4 قنوات)
                     </h3>
-                    <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:34px; height:34px; border-radius:10px; font-weight:900; font-size:1.1rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+                    <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:32px; height:32px; border-radius:10px; font-weight:900; font-size:1.05rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                 </div>
-                <div class="modal-body" style="color: #f1f5f9; padding: 10px 14px;">
-                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
-                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:6px 4px; border-radius:9px; font-size:0.78rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
+                <div class="modal-body" style="color: #f1f5f9; padding: 10px 16px; overflow: hidden !important;">
+                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:7px;">
+                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:7px 4px; border-radius:9px; font-size:0.84rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
                     </div>
-                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding:6px 8px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.76rem; color:#cbd5e1;">
+                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin-bottom:7px; padding:5px 10px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.8rem; color:#cbd5e1;">
                         <span style="font-weight:900; color:#38bdf8;">🔄 عكس إشعارات هذا الخط إلى:</span>
-                        <span id="wa-mirror-checks" style="display:inline-flex; gap:8px;"></span>
+                        <span id="wa-mirror-checks" style="display:inline-flex; gap:10px;"></span>
                     </div>
-                    <p id="wa-status-text" style="margin-bottom: 8px; font-weight: bold; font-size: 0.92rem;">جاري التحقق من حالة الاتصال...</p>
-                    <div id="wa-qr-container" style="background: white; padding: 14px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; min-width: 268px; min-height: 268px; margin-bottom: 8px; box-sizing: border-box; vertical-align: middle;">
+                    <p id="wa-status-text" style="margin: 4px 0 7px; font-weight: bold; font-size: 0.94rem;">جاري التحقق من حالة الاتصال...</p>
+                    <div id="wa-qr-container" style="background: white; padding: 10px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; min-width: 224px; min-height: 224px; margin-bottom: 6px; box-sizing: border-box; vertical-align: middle;">
                     </div>
-                    <p id="wa-instruction-text" style="font-size: 0.8rem; color: #94a3b8; margin: 4px 0;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
+                    <p id="wa-instruction-text" style="font-size: 0.82rem; color: #94a3b8; margin: 2px 0 4px;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
                     
-                    <div class="wa-help-section" style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 15px; text-align: center;">
+                    <div class="wa-help-section" style="margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; text-align: center;">
                         <button onclick="toggleWAInstructions()" style="background: transparent; border: none; color: #25d366; font-size: 0.85rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; outline: none;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
@@ -262,7 +262,7 @@ function setWAContainerState(state, data = '') {
             break;
         case 'QR_CODE':
             html = `
-                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 256px; height: 256px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
+                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 214px; height: 214px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
             `;
             break;
         case 'AUTHENTICATING':

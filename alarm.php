@@ -2638,8 +2638,8 @@ foreach ($rules as $r) {
                     async function loadWaDelivery(clearFails){
                         const box = document.getElementById('wa-delivery-monitor'); if (!box) return;
                         try {
-                            const tok = localStorage.getItem('token') || localStorage.getItem('authToken') || sessionStorage.getItem('token') || '';
-                            const hdrs = tok ? { 'Authorization': 'Bearer ' + tok } : {};
+                            const tok = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+                            const hdrs = tok ? { 'Authorization': 'Bearer ' + tok, 'X-Auth-Token': tok } : {};
                             const url = 'alarm.php?wa_delivery_log=1' + (clearFails ? '&clear_failures=1' : '');
                             const res = await fetch(url, { cache:'no-store', credentials:'same-origin', headers: hdrs });
                             const d = await res.json();
@@ -3435,16 +3435,28 @@ foreach ($rules as $r) {
         }
         const activeTid = resolveAlarmTenantId();
         const waUid = activeTid ? ('wa_tenant_' + activeTid) : '';
-        let sent = 0;
+        const tok = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+        const hdrs = { 'Content-Type': 'application/json' };
+        if (tok) { hdrs['Authorization'] = 'Bearer ' + tok; hdrs['X-Auth-Token'] = tok; }
+        const normPh = (p) => {
+            let d = String(p || '').replace(/\D+/g, '');
+            if (d.startsWith('00')) d = d.slice(2);
+            if (d.length === 10 && d.startsWith('09')) d = '249' + d.slice(1);
+            else if (d.length === 11 && d.startsWith('01')) d = '20' + d.slice(1);
+            else if (d.length === 10 && d.startsWith('05')) d = '966' + d.slice(1);
+            return d || p;
+        };
+        let sent = 0, lastErr = '';
         for (const t of targets) {
             try {
                 const ep = waUid ? (`api_index.php?r=wa-tenant&endpoint=send&userId=${encodeURIComponent(waUid)}`) : 'api_index.php?r=wa-tenant&endpoint=send';
-                const r = await fetch(ep, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ userId: waUid, phone: t.phone, message: text }) });
-                const d = await r.json();
-                if (d && (d.success || d.ok)) sent++;
-            } catch (_) {}
+                const r = await fetch(ep, { method:'POST', credentials:'same-origin', headers: hdrs, body: JSON.stringify({ userId: waUid, phone: normPh(t.phone), message: text }) });
+                const d = await r.json().catch(() => null);
+                if (r.ok && d && (d.success || d.ok)) sent++;
+                else lastErr = (d && (d.error || d.message)) || ('HTTP ' + r.status);
+            } catch (ex) { lastErr = ex?.message || 'network_error'; }
         }
-        alert(sent > 0 ? `✅ تم إرسال التنبيه مباشرة من واتساب المؤسسة إلى (${sent}) من المستلمين المحددين.` : '⚠️ تعذر الإرسال؛ تأكد من أن واتساب المؤسسة متصل بالباركود.');
+        alert(sent > 0 ? `✅ تم إرسال التنبيه مباشرة من واتساب المؤسسة إلى (${sent}) من المستلمين المحددين.` : (`⚠️ تعذر الإرسال (${lastErr || 'تأكد من اتصال الواتساب بالباركود'}).`));
     };
     function shareAlertViaWhatsApp(msg, screenFile, alertKey) {
         const text = `🚨 *تنبيه رقابي عاجل — نظام السيطرة ERP*\n\n${msg}\n\n📄 الشاشة المختصة: ${screenFile || 'alarm.php'}`;
