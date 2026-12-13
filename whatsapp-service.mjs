@@ -4051,7 +4051,7 @@ setInterval(() => {
     } catch (_) {}
 }, 45000);
 
-// 24/7 Alert Engine Scheduler: every 15 minutes evaluate all tenants' alert rules and send WhatsApp to checked slots (1-28)
+// 24/7 Alert Engine Scheduler: every 3 minutes evaluate all tenants' alert rules & daily summary and send WhatsApp to checked slots (1-28)
 // Runs on the 24/7 cloud server only (Windows laptop skips to avoid duplicate sends with the cloud hub)
 if (process.platform !== 'win32') {
     const runAlertsEngineCron = async () => {
@@ -4064,8 +4064,8 @@ if (process.platform !== 'win32') {
             });
         } catch (e) { console.warn('[ALERTS-CRON] error:', e.message); }
     };
-    setTimeout(runAlertsEngineCron, 60000);
-    setInterval(runAlertsEngineCron, 15 * 60 * 1000);
+    setTimeout(runAlertsEngineCron, 30000);
+    setInterval(runAlertsEngineCron, 3 * 60 * 1000);
 }
 
 // ── POST /wa/send (and aliases /wa/send-message, /send) ────────

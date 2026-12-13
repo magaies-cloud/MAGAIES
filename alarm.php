@@ -1406,6 +1406,8 @@ function ensureAlertTablesExist($pdo, $tenant_id) {
                 'unit' => 'تقرير',
             ]
         ];
+        require_once __DIR__ . '/api/alarm_engine_extended.php';
+        $allRules = array_merge($allRules, getExtendedGov25Rules());
 
         $stmt = $pdo->prepare("INSERT INTO alert_settings (tenant_id, rule_key, rule_name, description, alert_preview, category, screen_name, screen_file, warn_label, crit_label, is_enabled, warning_threshold, critical_threshold, unit) 
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) 
@@ -3399,12 +3401,12 @@ foreach ($rules as $r) {
         const cleanKey = String(alertKey || 'wa_receipts_tray').replace(/[^a-zA-Z0-9_-]/g, '_');
         const slots = (window._mgrAlerts12.alertMap && Array.isArray(window._mgrAlerts12.alertMap[cleanKey])) ? window._mgrAlerts12.alertMap[cleanKey] : [];
         if (!slots.length) {
-            alert('⚠️ يرجى أولاً وضع علامة صح ☑️ تحت رقم المدير (1–4) أو الموظف (5–12) الذي تريد إرسال هذا التنبيه إليه.');
+            alert('⚠️ يرجى أولاً وضع علامة صح ☑️ تحت رقم المدير (1–8) أو الموظف (9–28) الذي تريد إرسال هذا التنبيه إليه.');
             return;
         }
         const targets = (window._mgrAlerts12.recipients || []).filter(r => slots.includes(Number(r.slot)) && String(r.phone || '').replace(/\D/g, '').length >= 8);
         if (!targets.length) {
-            alert('⚠️ يرجى أولاً إدخال رقم واتساب للمدير أو الموظف المحدد بعلامة صح (1–12) في شاشة الإعدادات (تبويب 👔 إشعارات الإدارة 12 رقم).');
+            alert('⚠️ يرجى أولاً إدخال رقم واتساب للمدير أو الموظف المحدد بعلامة صح (1–28) في شاشة الإعدادات.');
             return;
         }
         const activeTid = resolveAlarmTenantId();
@@ -3460,7 +3462,7 @@ foreach ($rules as $r) {
         list.forEach((l, idx) => {
             const isRed = l.severity === 'RED';
             const bgCls = isRed ? 'bg-rose-950/40 border-rose-500/40 text-rose-200' : 'bg-amber-950/40 border-amber-500/40 text-amber-200';
-            const key = String(l.id || ('alert_' + idx)).replace(/'/g, '');
+            const key = String(l.rule_key || l.id || ('alert_' + idx)).replace(/'/g, '');
             const safeMsg = String(l.message || '').replace(/'/g, "\\'");
             const safeScreen = String(l.screen_file || '').replace(/'/g, "\\'");
             const linkBtn = l.screen_file ? `<a href="${l.screen_file}" title="فتح الشاشة التي حدثت فيها هذه الملاحظة لمعالجتها وتصحيحها فوراً" class="px-2.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 text-sky-300 rounded-xl text-[11px] font-black transition border border-sky-500/30 whitespace-nowrap flex items-center gap-1">معالجة ↗</a>` : '';
