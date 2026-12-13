@@ -640,7 +640,8 @@
                             mergedPol.voucherCompanyName = localPol.voucherCompanyName;
                             needsResync = true;
                         }
-                        localStorage.setItem('erp_whatsapp_statement_policy_v1', JSON.stringify(mergedPol));
+                        const _tPolK = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1';
+                        localStorage.setItem(_tPolK, JSON.stringify(mergedPol));
                         if (needsResync && typeof syncToBackend === 'function') {
                             syncToBackend('whatsapp_statement_policy', mergedPol);
                         }
@@ -1431,17 +1432,12 @@
         }
 
         function getAdminWaPolicy() {
-            let fallbackCompany = '';
-            try {
-                const sysCfg = JSON.parse(localStorage.getItem('erp_settings_v1') || '{}');
-                fallbackCompany = (sysCfg.companyName || sysCfg.company_name || '').trim();
-            } catch (e) {}
             const defaults = {
                 masterMode: 'per_account',
                 receiptApprovalMode: 'review_first_all',
                 defaultReceiptBankId: '',
                 defaultReceiptBankName: '',
-                voucherCompanyName: fallbackCompany,
+                voucherCompanyName: '',
                 voucherLogoImage: '',
                 voucherStampText: '',
                 voucherStampImage: '',
@@ -1452,16 +1448,10 @@
                 antiSpamCooldown: true
             };
             try {
-                const saved = JSON.parse(localStorage.getItem('erp_whatsapp_statement_policy_v1') || '{}');
+                const polKey = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1';
+                const saved = JSON.parse(localStorage.getItem(polKey) || '{}');
                 if (saved && typeof saved === 'object') {
-                    const merged = Object.assign({}, defaults, saved);
-                    if (!merged.voucherCompanyName && fallbackCompany) {
-                        merged.voucherCompanyName = fallbackCompany;
-                    }
-                    if (!merged.voucherStampText) {
-                        merged.voucherStampText = '';
-                    }
-                    return merged;
+                    return Object.assign({}, defaults, saved);
                 }
             } catch (e) {}
             return defaults;
@@ -1832,7 +1822,8 @@
             const syncPayload = Object.assign({}, policy);
             delete policy._forceClearStamp;
             delete policy._forceClearLogo;
-            localStorage.setItem('erp_whatsapp_statement_policy_v1', JSON.stringify(policy));
+            const _tPolK2 = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1';
+            localStorage.setItem(_tPolK2, JSON.stringify(policy));
             renderAdminWaPolicyUI();
             if (typeof syncToBackend === 'function') {
                 syncToBackend('whatsapp_statement_policy', syncPayload);

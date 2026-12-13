@@ -1557,19 +1557,12 @@
     }
 
     function getAdminWaPolicy() {
-        let fallbackCompany = '';
-        try {
-            const activeTenantId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user')||'{}').tenant_id) || '1';
-            const tk = window.getTenantKey ? window.getTenantKey('erp_settings_v1') : ('tenant_' + activeTenantId + '_erp_settings_v1');
-            const sysCfg = JSON.parse(localStorage.getItem(tk) || '{}');
-            fallbackCompany = (sysCfg.companyName || sysCfg.company_name || (window.SERVER_SETTINGS && window.SERVER_SETTINGS.companyName) || (window.SERVER_TENANT && window.SERVER_TENANT.company_name) || '').trim();
-        } catch (e) {}
         const defaults = {
             masterMode: 'per_account',
             receiptApprovalMode: 'review_first_all',
             defaultReceiptBankId: '',
             defaultReceiptBankName: '',
-            voucherCompanyName: fallbackCompany,
+            voucherCompanyName: '',
             voucherLogoImage: '',
             voucherStampText: '',
             voucherStampImage: '',
@@ -1580,8 +1573,10 @@
             antiSpamCooldown: true
         };
         try {
+            const activeTenantId = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (JSON.parse(localStorage.getItem('user')||'{}').tenant_id) || '1';
+            const polKey = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : ('tenant_' + activeTenantId + '_erp_whatsapp_statement_policy_v1');
             let localSaved = {};
-            try { localSaved = JSON.parse(localStorage.getItem('erp_whatsapp_statement_policy_v1') || '{}') || {}; } catch (e) {}
+            try { localSaved = JSON.parse(localStorage.getItem(polKey) || '{}') || {}; } catch (e) {}
             const srvSaved = (window.SERVER_WA_POLICY && typeof window.SERVER_WA_POLICY === 'object') ? window.SERVER_WA_POLICY : {};
             const merged = Object.assign({}, defaults, localSaved, srvSaved);
             if ((!srvSaved.voucherStampImage || String(srvSaved.voucherStampImage).length < 150) && localSaved.voucherStampImage && String(localSaved.voucherStampImage).length >= 150) {
@@ -1589,12 +1584,6 @@
             }
             if ((!srvSaved.voucherLogoImage || String(srvSaved.voucherLogoImage).length < 100) && localSaved.voucherLogoImage && String(localSaved.voucherLogoImage).length >= 100) {
                 merged.voucherLogoImage = localSaved.voucherLogoImage;
-            }
-            if (!merged.voucherCompanyName && fallbackCompany) {
-                merged.voucherCompanyName = fallbackCompany;
-            }
-            if (!merged.voucherStampText) {
-                merged.voucherStampText = '';
             }
             return merged;
         } catch (e) {}
@@ -1667,7 +1656,7 @@
         delete policy._forceClearStamp;
         delete policy._forceClearLogo;
         window.SERVER_WA_POLICY = Object.assign({}, policy);
-        try { localStorage.setItem('erp_whatsapp_statement_policy_v1', JSON.stringify(policy)); } catch (e) {}
+        try { const _pk = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1'; localStorage.setItem(_pk, JSON.stringify(policy)); } catch (e) {}
         renderWaVoucherBrandingUI();
 
         fetch('api/save_master_data.php', {

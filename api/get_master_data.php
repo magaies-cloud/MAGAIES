@@ -243,7 +243,7 @@ try {
         'statementScope' => 'all', // 'all' | 'last_20' | 'last_50' | 'current_month'
         'voucherCompanyName' => '',
         'voucherLogoImage' => '',
-        'voucherStampText' => 'ختم مصادقة مالية إلكترونية',
+        'voucherStampText' => '',
         'voucherStampImage' => '',
         'includeInvoiceItems' => true,
         'notifyAdminOnRequest' => true
@@ -265,19 +265,6 @@ try {
         }
         if (!empty($mergedPol['voucherLogoImage']) && strlen((string)$mergedPol['voucherLogoImage']) < 100) {
             $mergedPol['voucherLogoImage'] = '';
-        }
-        if (empty($mergedPol['voucherCompanyName'])) {
-            try {
-                $stmtSet = $pdo->prepare("SELECT data FROM settings WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
-                $stmtSet->execute([$tenant_id]);
-                $rawSet = $stmtSet->fetchColumn();
-                if ($rawSet) {
-                    $setDec = json_decode((string)$rawSet, true);
-                    if (is_array($setDec) && !empty($setDec['companyName'])) {
-                        $mergedPol['voucherCompanyName'] = trim((string)$setDec['companyName']);
-                    }
-                }
-            } catch (Exception $e) {}
         }
         $response['whatsapp_statement_policy'] = $mergedPol;
     } catch (Exception $e) {

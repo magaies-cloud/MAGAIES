@@ -1465,6 +1465,11 @@ class WhatsAppClient {
 
             // Clear any Borsa follow-up state when an image arrives; DO NOT send welcome reply before verifying it's a real bank receipt (prevents replying to صباح الخير / جمعة مباركة / personal photos!)
             if (this.pendingBrokerModeByJid) this.pendingBrokerModeByJid.delete(remoteJid);
+            // If a final summary timer from this same burst session is waiting, cancel it so ALL receipts (20/40/100+) merge into ONE single final summary!
+            if (batchState.summaryTimer) {
+                clearTimeout(batchState.summaryTimer);
+                batchState.summaryTimer = null;
+            }
 
             if (batchState.timer) {
                 clearTimeout(batchState.timer);
@@ -1498,7 +1503,7 @@ class WhatsAppClient {
 
         batchState.isProcessing = true;
         const currentBatch = batchState.items.splice(0, batchState.items.length);
-        batchState.ackSent = false;
+        // Keep batchState.ackSent true across the entire burst session until the SINGLE final summary is sent!
 
         // Propagate password/caption across all images in the batch whether written on first image, last image, or before/after
         let sharedBatchCaption = batchState.followUpPin || batchState.sharedPin || '';
@@ -1828,78 +1833,100 @@ class WhatsAppClient {
             return;
         }
 
-        // 2. Send ONE single VIP consolidated summary reply to the customer
-        try {
-            const replyParts = [];
-            const fmtValidRows = (arr) => arr.map((it, i) => {
-                const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
-                const rTxt = it.transfer_no ? `عملية: *${it.transfer_no}*` : 'بدون رقم';
-                return `${i + 1}. ${rTxt} — مبلغ: *${aTxt}*`;
-            }).join('\n');
-            const fmtRejRows = (arr) => arr.map((it, i) => {
-                const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
-                const rTxt = it.transfer_no ? `رقم العملية: *${it.transfer_no}*` : 'بدون رقم';
-                return `${i + 1}. ${rTxt} — مبلغ الإشعار: *${aTxt}*`;
-            }).join('\n');
-
-            const totalReceivedCnt = Math.max(0, currentBatch.length - nonFinancialIgnored.length);
-            const pendingAll = [...reviewHoldReceipts, ...sessionReviewReceipts];
-            const validAll = [...postedReceipts, ...pendingAll];
-
-            if (totalReceivedCnt > 0 && (validAll.length > 0 || invalidReceipts.length > 0 || duplicateReceipts.length > 0)) {
-                const isAllPosted = postedReceipts.length > 0 && pendingAll.length === 0 && invalidReceipts.length === 0;
-                replyParts.push(
-                    totalReceivedCnt === 1
-                        ? (isAllPosted ? `📩 *تم استلام (1) إشعار بنكي وتمت مراجعته.*` : `📩 *تم استلام (1) إشعار وهو قيد المراجعة.*`)
-                        : (isAllPosted ? `📩 *تم استلام عدد (${totalReceivedCnt}) إشعارات وتمت مراجعتها.*` : `📩 *تم استلام عدد (${totalReceivedCnt}) إشعاراً وهي قيد المراجعة.*`)
-                );
-            }
-
-            if (validAll.length > 0) {
-                const totalValidAmt = validAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const fmtTotValid = `${totalValidAmt.toLocaleString()} ج.س`;
-                const lastPosted = postedReceipts.length > 0 ? postedReceipts[postedReceipts.length - 1] : null;
-                const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
-                    ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
-                const hdrTxt = validAll.length === 1
-                    ? `✅ *تم استلام (1) إشعار صحيح بإجمالي ${fmtTotValid}:*`
-                    : `✅ *تم استلام عدد (${validAll.length}) إشعارات صحيحة بإجمالي ${fmtTotValid}:*`;
-                replyParts.push(`${hdrTxt}\n${fmtValidRows(validAll)}\n💰 *إجمالي الإشعارات الصحيحة:* ${fmtTotValid}${lastBalLine}`);
-            }
-
-            // STRICT SILENT GOVERNANCE: Never reply "wrong password" or "send password" on wrong/unregistered PIN!
-            if (invalidPinReceipts.length > 0) {
-                log(this.userId, `🛡️ Silent Ignore: ${invalidPinReceipts.length} receipt(s) with invalid PIN — zero error reply sent.`);
-            }
-
-            if (invalidReceipts.length > 0) {
-                const isAiPatOn = !!(this._senderAiPatternByJid && this._senderAiPatternByJid.get(remoteJid));
-                const manualHdr = isAiPatOn
-                    ? (invalidReceipts.length === 1
-                        ? `🔍 *يوجد (1) إشعار غير مكتمل/مقطوع* — يرجى إعادة إرسال صورة الإشعار كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لنتمكن من اعتماده فوراً.`
-                        : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات غير مكتملة/مقطوعة* — يرجى إعادة إرسال صورها كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لاعتمادها فوراً.`)
-                    : (invalidReceipts.length === 1
-                        ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
-                        : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`);
-                replyParts.push(manualHdr);
-            }
-
-            if (duplicateReceipts.length > 0) {
-                const dupTotal = duplicateReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const dupTotTxt = dupTotal > 0 ? ` بقيمة *${dupTotal.toLocaleString()} ج.س*` : '';
-                const dupHdr = duplicateReceipts.length === 1
-                    ? `❌ *تم رفض (1) إشعار${dupTotTxt} (مكرر):*`
-                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات${dupTotTxt} (مكررة):*`;
-                replyParts.push(`${dupHdr}\n${fmtRejRows(duplicateReceipts)}`);
-            }
-
-            if (replyParts.length > 0) {
-                replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
-                await sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: firstItem.msg });
-            }
-        } catch (replyErr) {
-            logErr(this.userId, 'Failed to send batch confirmation to customer:', replyErr.message);
+        // 2. Accumulate ALL results across the entire multi-image session (20/40/100+ receipts) and send ONE SINGLE final summary after all receipts finish + 12s quiet window!
+        if (!batchState.sessionAgg) {
+            batchState.sessionAgg = {
+                posted: [], pending: [], invalid: [], duplicates: [],
+                totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
+                resolvedCustomerName
+            };
         }
+        const agg = batchState.sessionAgg;
+        agg.sock = sock;
+        if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
+        if (resolvedCustomerName) agg.resolvedCustomerName = resolvedCustomerName;
+        agg.totalReceivedCnt += Math.max(0, currentBatch.length - nonFinancialIgnored.length);
+        agg.posted.push(...postedReceipts);
+        agg.pending.push(...reviewHoldReceipts, ...sessionReviewReceipts);
+        agg.invalid.push(...invalidReceipts);
+        agg.duplicates.push(...duplicateReceipts);
+        if (invalidPinReceipts.length > 0) {
+            log(this.userId, `🛡️ Silent Ignore: ${invalidPinReceipts.length} receipt(s) with invalid PIN — zero error reply sent.`);
+        }
+
+        const scheduleFinalSummary = () => {
+            if (batchState.summaryTimer) clearTimeout(batchState.summaryTimer);
+            const hasMoreIncoming = batchState.items.length > 0 || (batchState.activeDownloads || 0) > 0;
+            if (hasMoreIncoming) return;
+            batchState.summaryTimer = setTimeout(async () => {
+                batchState.summaryTimer = null;
+                if (batchState.isProcessing || batchState.items.length > 0 || (batchState.activeDownloads || 0) > 0) return;
+                const finalAgg = batchState.sessionAgg;
+                batchState.sessionAgg = null;
+                batchState.ackSent = false;
+                if (!finalAgg) return;
+                try {
+                    const replyParts = [];
+                    const fmtValidRows = (arr) => arr.map((it, i) => {
+                        const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
+                        const rTxt = it.transfer_no ? `عملية: *${it.transfer_no}*` : 'بدون رقم';
+                        return `${i + 1}. ${rTxt} — مبلغ: *${aTxt}*`;
+                    }).join('\n');
+                    const fmtRejRows = (arr) => arr.map((it, i) => {
+                        const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
+                        const rTxt = it.transfer_no ? `رقم العملية: *${it.transfer_no}*` : 'بدون رقم';
+                        return `${i + 1}. ${rTxt} — مبلغ الإشعار: *${aTxt}*`;
+                    }).join('\n');
+
+                    const validAll = [...finalAgg.posted, ...finalAgg.pending];
+                    if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0)) {
+                        const isAllPosted = finalAgg.posted.length > 0 && finalAgg.pending.length === 0 && finalAgg.invalid.length === 0;
+                        replyParts.push(
+                            finalAgg.totalReceivedCnt === 1
+                                ? (isAllPosted ? `📩 *تم استلام (1) إشعار بنكي وتمت مراجعته.*` : `📩 *تم استلام (1) إشعار وهو قيد المراجعة.*`)
+                                : (isAllPosted ? `📩 *تم استلام عدد (${finalAgg.totalReceivedCnt}) إشعارات وتمت مراجعتها.*` : `📩 *تم استلام عدد (${finalAgg.totalReceivedCnt}) إشعاراً وهي قيد المراجعة.*`)
+                        );
+                    }
+                    if (validAll.length > 0) {
+                        const totalValidAmt = validAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                        const fmtTotValid = `${totalValidAmt.toLocaleString()} ج.س`;
+                        const lastPosted = finalAgg.posted.length > 0 ? finalAgg.posted[finalAgg.posted.length - 1] : null;
+                        const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
+                            ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
+                        const hdrTxt = validAll.length === 1
+                            ? `✅ *تم استلام (1) إشعار صحيح بإجمالي ${fmtTotValid}:*`
+                            : `✅ *تم استلام عدد (${validAll.length}) إشعارات صحيحة بإجمالي ${fmtTotValid}:*`;
+                        replyParts.push(`${hdrTxt}\n${fmtValidRows(validAll)}\n💰 *إجمالي الإشعارات الصحيحة:* ${fmtTotValid}${lastBalLine}`);
+                    }
+                    if (finalAgg.invalid.length > 0) {
+                        const isAiPatOn = !!(this._senderAiPatternByJid && this._senderAiPatternByJid.get(remoteJid));
+                        const manualHdr = isAiPatOn
+                            ? (finalAgg.invalid.length === 1
+                                ? `🔍 *يوجد (1) إشعار غير مكتمل/مقطوع* — يرجى إعادة إرسال صورة الإشعار كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لنتمكن من اعتماده فوراً.`
+                                : `🔍 *يوجد عدد (${finalAgg.invalid.length}) إشعارات غير مكتملة/مقطوعة* — يرجى إعادة إرسال صورها كاملة وواضحة (رقم العملية والتاريخ والمبلغ) لاعتمادها فوراً.`)
+                            : (finalAgg.invalid.length === 1
+                                ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
+                                : `🔍 *يوجد عدد (${finalAgg.invalid.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`);
+                        replyParts.push(manualHdr);
+                    }
+                    if (finalAgg.duplicates.length > 0) {
+                        const dupTotal = finalAgg.duplicates.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                        const dupTotTxt = dupTotal > 0 ? ` بقيمة *${dupTotal.toLocaleString()} ج.س*` : '';
+                        const dupHdr = finalAgg.duplicates.length === 1
+                            ? `❌ *تم رفض (1) إشعار${dupTotTxt} (مكرر):*`
+                            : `❌ *تم رفض عدد (${finalAgg.duplicates.length}) إشعارات${dupTotTxt} (مكررة):*`;
+                        replyParts.push(`${dupHdr}\n${fmtRejRows(finalAgg.duplicates)}`);
+                    }
+                    if (replyParts.length > 0) {
+                        replyParts.push('──────────────────\n📌 *دليل الاختصارات السريع:*\n• لطلب *الرصيد الحالي* أرسل حرف: *(ر)*\n• لطلب *كشف الحساب* أرسل حرف: *(ك)*\n• لمتابعة *البورصة والعروض* أرسل كلمة: *(بورصة)*\nنشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
+                        await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
+                    }
+                } catch (replyErr) {
+                    logErr(this.userId, 'Failed to send final session summary to customer:', replyErr.message);
+                }
+            }, 12000);
+        };
+        scheduleFinalSummary();
 
         // 3. Send System Admin Notification
         const validAdminReceipts = [...postedReceipts, ...reviewHoldReceipts];

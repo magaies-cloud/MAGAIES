@@ -4557,12 +4557,6 @@ function loadWhatsAppStatementPolicy($pdo, $tenantId) {
                 }
             }
         }
-        if (empty($policy['voucherCompanyName'])) {
-            $tNameStmt = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ? LIMIT 1");
-            $tNameStmt->execute([(int)$tenantId]);
-            $tCompName = trim((string)$tNameStmt->fetchColumn());
-            if ($tCompName !== '') $policy['voucherCompanyName'] = $tCompName;
-        }
     } catch (Exception $e) {
         // Fallback to default policy
     }
@@ -6697,7 +6691,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
             }
         } catch (Exception $e) {}
     }
-    $stampText = trim((string)($pol['voucherStampText'] ?? '')) ?: 'ختم مصادقة مالية إلكترونية';
+    $stampText = trim((string)($pol['voucherStampText'] ?? ''));
     $companyLogo = trim((string)($pol['voucherLogoImage'] ?? ''));
     if ($companyLogo !== '' && strlen($companyLogo) < 100) {
         $companyLogo = '';
