@@ -849,15 +849,40 @@ switch ($action) {
                 }
             }
 
-            // Quick pre-check for transfer_no length (>= 6 digits) & duplicate if transfer_no is provided
+            // Quick pre-check for transfer_no length (>= 6 alphanumeric chars) & duplicate if transfer_no is provided
             $initialStatus = 'pending';
             $issueReason = null;
-            $cleanTnoDigits = preg_replace('/\D/', '', $transferNo);
-            if (!empty($transferNo) && strlen($cleanTnoDigits) < 6) {
+            $cleanTnoAlnum = preg_replace('/[^A-Za-z0-9]/', '', $transferNo);
+            $rawUpDate = trim((string)($jsonData['receipt_date'] ?? $jsonData['date'] ?? $_POST['receipt_date'] ?? ''));
+            $normalizedUpDate = null;
+            if ($rawUpDate !== '') {
+                $normUD = strtr($rawUpDate, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+                if (preg_match('/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/', $normUD, $dm) && checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1])) {
+                    $normalizedUpDate = sprintf('%04d-%02d-%02d', (int)$dm[1], (int)$dm[2], (int)$dm[3]);
+                } elseif (preg_match('/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/', $normUD, $dm)) {
+                    $dd = (int)$dm[1]; $mm = (int)$dm[2]; $yy = (int)$dm[3];
+                    if ($mm > 12 && $dd <= 12) { $tmp = $dd; $dd = $mm; $mm = $tmp; }
+                    if (checkdate($mm, $dd, $yy)) $normalizedUpDate = sprintf('%04d-%02d-%02d', $yy, $mm, $dd);
+                } elseif (preg_match('/(\d{1,2})\s+([^\d\s,]+)\s*,?\s*(20\d{2})/u', $normUD, $dm)) {
+                    $mMap = ['يناير'=>1,'كانون الثاني'=>1,'jan'=>1,'january'=>1,'فبراير'=>2,'شباط'=>2,'feb'=>2,'february'=>2,'مارس'=>3,'آذار'=>3,'mar'=>3,'march'=>3,'أبريل'=>4,'ابريل'=>4,'نيسان'=>4,'apr'=>4,'april'=>4,'مايو'=>5,'أيار'=>5,'may'=>5,'يونيو'=>6,'حزيران'=>6,'jun'=>6,'june'=>6,'يوليو'=>7,'تموز'=>7,'jul'=>7,'july'=>7,'أغسطس'=>8,'اغسطس'=>8,'آب'=>8,'aug'=>8,'august'=>8,'سبتمبر'=>9,'أيلول'=>9,'sep'=>9,'sept'=>9,'september'=>9,'أكتوبر'=>10,'اكتوبر'=>10,'تشرين الأول'=>10,'oct'=>10,'october'=>10,'نوفمبر'=>11,'تشرين الثاني'=>11,'nov'=>11,'november'=>11,'ديسمبر'=>12,'كانون الأول'=>12,'dec'=>12,'december'=>12];
+                    $mk = mb_strtolower(trim($dm[2]), 'UTF-8');
+                    if (isset($mMap[$mk]) && checkdate($mMap[$mk], (int)$dm[1], (int)$dm[3])) {
+                        $normalizedUpDate = sprintf('%04d-%02d-%02d', (int)$dm[3], $mMap[$mk], (int)$dm[1]);
+                    }
+                }
+                if ($normalizedUpDate !== null && preg_match('/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm|ص|م)?/u', $normUD, $tm)) {
+                    $hh = (int)$tm[1]; $mi = (int)$tm[2]; $ss = isset($tm[3]) && $tm[3] !== '' ? (int)$tm[3] : 0;
+                    $ap = mb_strtolower(trim((string)($tm[4] ?? '')), 'UTF-8');
+                    if (($ap === 'pm' || $ap === 'م') && $hh < 12) $hh += 12;
+                    if (($ap === 'am' || $ap === 'ص') && $hh === 12) $hh = 0;
+                    if ($hh >= 0 && $hh <= 23 && $mi >= 0 && $mi <= 59 && $ss >= 0 && $ss <= 59) $normalizedUpDate .= sprintf(' %02d:%02d:%02d', $hh, $mi, $ss);
+                }
+            }
+            if (!empty($transferNo) && strlen($cleanTnoAlnum) < 6) {
                 $initialStatus = 'pending';
                 $issueReason = 'invalid_transfer_no_under_6_digits';
-                $notes = '⚠️ رقم التحويل يجب ألا يقل عن 6 أرقام (' . $transferNo . ')';
-            } elseif (!empty($cleanTnoDigits) && strlen($cleanTnoDigits) >= 6) {
+                $notes = '⚠️ رقم التحويل يجب ألا يقل عن 6 أرقام/رموز (' . $transferNo . ')';
+            } elseif (!empty($cleanTnoAlnum) && strlen($cleanTnoAlnum) >= 6) {
                 $dupCheck = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo);
                 if ($dupCheck['is_duplicate']) {
                     $initialStatus = 'duplicate_rejected';
@@ -869,16 +894,16 @@ switch ($action) {
             }
 
             $stmt = $pdo->prepare("INSERT INTO inbound_bank_receipts 
-                (tenant_id, customer_id, customer_name, customer_phone, receipt_image, bank_name, bank_code, transfer_no, amount, currency, status, issue_reason, notes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+                (tenant_id, customer_id, customer_name, customer_phone, receipt_image, bank_name, bank_code, transfer_no, amount, currency, receipt_date, status, issue_reason, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
             $stmt->execute([
-                $activeTenantId, $custId, $custName, $custPhone, $imagePath, $bankName ?: 'بنك الخرطوم (بنكك)', $bankCode ?: '170', $transferNo, $amount, $currency, $initialStatus, $issueReason, $notes
+                $activeTenantId, $custId, $custName, $custPhone, $imagePath, $bankName ?: 'بنك الخرطوم (بنكك)', $bankCode ?: '170', $transferNo, $amount, $currency, $normalizedUpDate, $initialStatus, $issueReason, $notes
             ]);
             $newId = (int)$pdo->lastInsertId();
 
-            // Automatic Backend OCR (WITHOUT forgery check — fraud_check = false) if amount or transfer_no is missing and image exists
+            // Automatic Backend OCR (WITHOUT forgery check — fraud_check = false) if amount, transfer_no, or receipt_date is missing and image exists
             $postingResult = null;
-            if (($amount <= 0 || strlen($cleanTnoDigits) < 6) && !empty($imagePath)) {
+            if (($amount <= 0 || strlen($cleanTnoAlnum) < 6 || empty($normalizedUpDate)) && !empty($imagePath)) {
                 $ocrRes = performBackendReceiptOCR($pdo, $newId, false, [
                     'force_post' => $forcePostUpload,
                     'target_bank_id' => $targetBankId,
@@ -3211,15 +3236,20 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     }
 
     $today = '';
-    if (!empty($receipt['receipt_date']) && preg_match('/^20\d{2}-\d{2}-\d{2}/', trim((string)$receipt['receipt_date']), $mRd)) {
-        $today = $mRd[0];
-    } elseif (!empty($receipt['notes']) && preg_match('/\b(20\d{2}[-\/]\d{2}[-\/]\d{2})\b/', (string)$receipt['notes'], $mNt)) {
+    $nowTime = '';
+    $rawRecDateStr = trim((string)($receipt['receipt_date'] ?? ''));
+    if ($rawRecDateStr !== '' && preg_match('/^(20\d{2}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?/', $rawRecDateStr, $mRd)) {
+        $today = $mRd[1];
+        if (!empty($mRd[2])) $nowTime = $mRd[2];
+    } elseif (!empty($receipt['notes']) && preg_match('/\b(20\d{2}[-\/]\d{2}[-\/]\d{2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?\b/', (string)$receipt['notes'], $mNt)) {
         $today = str_replace('/', '-', $mNt[1]);
-    } elseif (!empty($receipt['created_at']) && preg_match('/^(20\d{2}-\d{2}-\d{2})/', (string)$receipt['created_at'], $mCr)) {
+        if (!empty($mNt[2])) $nowTime = $mNt[2];
+    } elseif (!empty($receipt['created_at']) && preg_match('/^(20\d{2}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?/', (string)$receipt['created_at'], $mCr)) {
         $today = $mCr[1];
+        if (!empty($mCr[2])) $nowTime = $mCr[2];
     }
     if (empty($today)) $today = date('Y-m-d');
-    $nowTime = date('H:i');
+    if (empty($nowTime)) $nowTime = date('H:i');
     $routingAuditSuffix = '';
     if (!empty($resolvedCust['matched_code'])) {
         $routingAuditSuffix .= ' [كود: ' . $resolvedCust['matched_code'] . ']';
@@ -3253,6 +3283,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         'customerName' => $custName,
         'date' => $today,
         'time' => $nowTime,
+        'receiptDate' => $today,
+        'receiptTime' => $nowTime,
         'description' => $voucherDesc,
         'statement' => $voucherDesc,
         'notes' => $voucherDesc,
@@ -3280,6 +3312,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 'amount' => $amtLocalVal,
                 'bankName' => $resolvedBankName,
                 'transferNo' => $transferNo,
+                'date' => $today,
+                'time' => $nowTime,
                 'statement' => 'إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix
             ]
         ],
@@ -3288,6 +3322,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 'amount' => $amtLocalVal,
                 'bankName' => $resolvedBankName,
                 'transferNo' => $transferNo,
+                'date' => $today,
+                'time' => $nowTime,
                 'statement' => 'إشعار وارد #' . $receiptId . ' - ' . $custName . $routingAuditSuffix
             ]
         ],
@@ -3930,6 +3966,12 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             $dd = (int)$dm[1]; $m = (int)$dm[2]; $y = (int)$dm[3];
             if ($m > 12 && $dd <= 12) { $tmp = $dd; $dd = $m; $m = $tmp; }
             if (checkdate($m, $dd, $y)) $extractedDate = sprintf('%04d-%02d-%02d', $y, $m, $dd);
+        } elseif (preg_match('/(\d{1,2})\s+([^\d\s,]+)\s*,?\s*(20\d{2})/u', $normDt, $dm)) {
+            $mMap = ['يناير'=>1,'jan'=>1,'january'=>1,'فبراير'=>2,'feb'=>2,'february'=>2,'مارس'=>3,'mar'=>3,'march'=>3,'أبريل'=>4,'ابريل'=>4,'apr'=>4,'april'=>4,'مايو'=>5,'may'=>5,'يونيو'=>6,'jun'=>6,'june'=>6,'يوليو'=>7,'jul'=>7,'july'=>7,'أغسطس'=>8,'اغسطس'=>8,'aug'=>8,'august'=>8,'سبتمبر'=>9,'sep'=>9,'sept'=>9,'september'=>9,'أكتوبر'=>10,'اكتوبر'=>10,'oct'=>10,'october'=>10,'نوفمبر'=>11,'nov'=>11,'november'=>11,'ديسمبر'=>12,'dec'=>12,'december'=>12];
+            $mk = mb_strtolower(trim($dm[2]), 'UTF-8');
+            if (isset($mMap[$mk]) && checkdate($mMap[$mk], (int)$dm[1], (int)$dm[3])) {
+                $extractedDate = sprintf('%04d-%02d-%02d', (int)$dm[3], $mMap[$mk], (int)$dm[1]);
+            }
         }
         $tSrc = $rawOcrTime !== '' ? $rawOcrTime : $normDt;
         $tSrc = strtr($tSrc, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
@@ -3978,8 +4020,8 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         ];
     }
 
-    // Validate All Receipt Conditions: Financial Document, Transfer Number >= 6 digits, Amount > 0, Not Duplicate
-    $cleanRefDigits = preg_replace('/\D/', '', $extractedRef);
+    // Validate All Receipt Conditions: Financial Document, Transfer Number >= 6 alphanumeric chars, Amount > 0, Not Duplicate
+    $cleanRefDigits = preg_replace('/[^A-Za-z0-9]/', '', $extractedRef);
     $isCroppedMissingRef = (!empty($d['is_cropped']) || !empty($d['ref_missing'])) && empty($cleanRefDigits) && $extractedAmount > 0;
     $status = 'verified';
     $issueReason = null;

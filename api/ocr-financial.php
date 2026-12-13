@@ -69,9 +69,14 @@ if (!function_exists('normalizeBankRefDigits')) {
         if (preg_match('/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a|غير)/i', $s)) {
             return '';
         }
-        // Reject 16-digit space-separated 4x4 bank account numbers ONLY (e.g. "0095 1356 0023 5001"), never 12-digit spaced Fawry/Bankak refs
-        if (preg_match('/^\d{4}\s+\d{4}\s+\d{4}\s+\d{4}$/', $s)) {
+        // Reject clock times (e.g. 14:42:15) or space-separated 4x4 bank account numbers
+        if (preg_match('/^\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM|ص|م))?$/iu', $s) || preg_match('/^\d{4}\s+\d{4}\s+\d{4}\s+\d{4}$/', $s)) {
             return '';
+        }
+        // Preserve legitimate alphanumeric bank references verbatim (e.g. FT260262MN2P, FT253270PVRG, TXN..., EBS...)
+        $alphaClean = preg_replace('/[^A-Za-z0-9]/', '', $s);
+        if (preg_match('/[A-Za-z]/', $alphaClean) && strlen($alphaClean) >= 6 && strlen($alphaClean) <= 32 && preg_match_all('/\d/', $alphaClean) >= 4 && !preg_match('/^(OUTOFF|INOFF|OFF|WA\d|AUTO|TEMP|NULL|NONE)/i', $alphaClean)) {
+            return strtoupper($alphaClean);
         }
         $digits = preg_replace('/\D/', '', $s);
         if (strlen($digits) < 6) {
@@ -111,8 +116,8 @@ if (!function_exists('areBankReferencesEqual')) {
             return false;
         }
 
-        // 2. One reference is a shorter suffix (6-10 digits) manually entered from a full reference
-        if ($lenA !== $lenB) {
+        // 2. One reference is a shorter numeric suffix (6-10 digits) manually entered from a full numeric reference
+        if ($lenA !== $lenB && ctype_digit($dA) && ctype_digit($dB)) {
             $shorter = ($lenA < $lenB) ? $dA : $dB;
             $longer  = ($lenA < $lenB) ? $dB : $dA;
             if (strlen($shorter) >= 6 && substr($longer, -strlen($shorter)) === $shorter) {
@@ -591,6 +596,9 @@ if ($isCopySnippet) {
 - تفاصيل الحركة (شاشة «تفاصيل حركة» أو كشف حركة بنكية بدلاً من إشعار تحويل مباشر، وتحتوي عادةً على «رقم البيان»): اجعل is_movement_details: true، واستخرج «رقم البيان» في transaction_ref، واحتفظ بصيغة الحساب كما هي حتى لو كانت مختصرة مثل XXX568 أو XXX562.
 - الإشعارات البنكية الورقية المصوّرة بالكاميرا (Physical Paper Receipt / Deposit Slip): استخرج جميع الحقول بدقة 100% حتى لو كانت الورقة مائلة أو مقوّسة أو مُدارة؛ واجعل is_paper_receipt: true لأي إشعار ورقي مصوّر (وليس لقطة شاشة)، واجعل is_paper_tilted: true إذا كانت الورقة مائلة أو مقوّسة بوضوح، وfalse إذا كانت الورقة مستقيمة.
 - دقق في حروف الأسماء العربية في خانة المستلم والتعليق (مثل «سامي» ولا تقلبها إلى «ساهي»).
+- **قواعد صارمة للرقم المرجعي والتاريخ**:
+  1. انقل الرقم المرجعي / رقم العملية حرفياً كما هو في الصورة بالضبط (شاملاً أي حروف إنجليزية وأرقام معاً مثل FT260262MN2P أو FT253270PVRG أو 20272843327) ولا تحذف الحروف أبداً ولا تخترع أو تخمّن أي رقم غير موجود (وممنوع قطعياً أخذ ساعة/زمن الإشعار مثل 14:42:15 أو 144215 كرقم عملية). إذا لم يوجد رقم مرجعي واضح في الصورة اجعل transaction_ref نصاً فارغاً \"\" و is_cropped: true.
+  2. استخرج التاريخ الفعلي المطبوع داخل الإشعار (date بصيغة YYYY-MM-DD) والزمن الفعلي (time بصيغة HH:MM:SS) من أي موضع في الصورة (أعلى أو أسفل التسمية أو تحت السطر أو بأسماء الأشهر العربية/الإنجليزية مثل «24 نوفمبر 2026» ← 2026-11-24)، حتى لو كان الإشعار قديماً قبل أيام أو أسابيع. ممنوع قطعياً اختراع أو وضع تاريخ اليوم الحالي بدلاً من تاريخ الإشعار؛ وإذا غاب التاريخ فعلاً في الصورة اجعله \"\".
 " . $refExpertRules . "
 
 أخرج حصراً كود JSON الصالح للتحليل مباشرة بدون أي نصوص تمهيدية:
@@ -1794,8 +1802,10 @@ if ($rawText !== '') {
                 $refDiag = 'ref_filtered:' . mb_substr($aiRef, 0, 24);
             }
         }
-        if ($normAiRef === '' || ($sAccD !== '' && $normAiRef === $sAccD) || ($rAccD !== '' && $normAiRef === $rAccD) || ($amount > 0 && $normAiRef === (string)round($amount))) {
-            if ($refDiag === '' && $normAiRef !== '') $refDiag = 'ref_matched_account_or_amount:' . $normAiRef;
+        $timeDigits = preg_replace('/\D/', '', (string)($parsedData['time'] ?? ''));
+        $isClockTimeRef = ($timeDigits !== '' && strlen($timeDigits) >= 6 && $normAiRef === substr($timeDigits, 0, 6));
+        if ($normAiRef === '' || $isClockTimeRef || ($sAccD !== '' && $normAiRef === $sAccD) || ($rAccD !== '' && $normAiRef === $rAccD) || ($amount > 0 && $normAiRef === (string)round($amount))) {
+            if ($refDiag === '' && $normAiRef !== '') $refDiag = ($isClockTimeRef ? 'ref_matched_clock_time:' : 'ref_matched_account_or_amount:') . $normAiRef;
             $parsedData['transaction_ref'] = '';
         } else {
             $parsedData['transaction_ref'] = $normAiRef;
@@ -1854,16 +1864,20 @@ if ($rawText !== '') {
             $s = trim(strtr((string)$ds, ['٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']));
             if ($s === '') return '';
             $y = 0; $m = 0; $d = 0;
-            $months = ['jan'=>1,'feb'=>2,'mar'=>3,'apr'=>4,'may'=>5,'jun'=>6,'jul'=>7,'aug'=>8,'sep'=>9,'oct'=>10,'nov'=>11,'dec'=>12,'يناير'=>1,'فبراير'=>2,'مارس'=>3,'أبريل'=>4,'ابريل'=>4,'مايو'=>5,'يونيو'=>6,'يوليو'=>7,'أغسطس'=>8,'اغسطس'=>8,'سبتمبر'=>9,'أكتوبر'=>10,'اكتوبر'=>10,'نوفمبر'=>11,'ديسمبر'=>12];
+            $months = ['jan'=>1,'feb'=>2,'mar'=>3,'apr'=>4,'may'=>5,'jun'=>6,'jul'=>7,'aug'=>8,'sep'=>9,'oct'=>10,'nov'=>11,'dec'=>12,'يناير'=>1,'كانون'=>1,'فبراير'=>2,'شباط'=>2,'مارس'=>3,'آذار'=>3,'اذار'=>3,'أبريل'=>4,'ابريل'=>4,'نيسان'=>4,'مايو'=>5,'أيار'=>5,'ايار'=>5,'يونيو'=>6,'يونية'=>6,'حزيران'=>6,'يوليو'=>7,'يولية'=>7,'تموز'=>7,'أغسطس'=>8,'اغسطس'=>8,'آب'=>8,'اب'=>8,'سبتمبر'=>9,'أيلول'=>9,'ايلول'=>9,'أكتوبر'=>10,'اكتوبر'=>10,'نوفمبر'=>11,'ديسمبر'=>12];
             if (preg_match('/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/', $s, $dm)) {
                 $y = (int)$dm[1]; $m = (int)$dm[2]; $d = (int)$dm[3];
             } elseif (preg_match('/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/', $s, $dm)) {
                 $d = (int)$dm[1]; $m = (int)$dm[2]; $y = (int)$dm[3];
                 if ($m > 12 && $d <= 12) { $tmp = $d; $d = $m; $m = $tmp; }
-            } elseif (preg_match('/\b(\d{1,2})[-\s\/]+([A-Za-z\x{0600}-\x{06FF}]+)[-\s\/]+(20\d{2})\b/u', $s, $dm)) {
+            } elseif (preg_match('/\b(\d{1,2})[-\s\/,]+([A-Za-z\x{0600}-\x{06FF}]+)[-\s\/,]+(20\d{2})\b/u', $s, $dm)) {
                 $d = (int)$dm[1]; $y = (int)$dm[3];
                 $mk = mb_strtolower(mb_substr($dm[2], 0, 3, 'UTF-8'), 'UTF-8');
                 $m = $months[mb_strtolower($dm[2], 'UTF-8')] ?? ($months[$mk] ?? 0);
+            } elseif (preg_match('/\b([A-Za-z\x{0600}-\x{06FF}]+)[-\s\/]+(\d{1,2})[-\s\/,]+(20\d{2})\b/u', $s, $dm)) {
+                $d = (int)$dm[2]; $y = (int)$dm[3];
+                $mk = mb_strtolower(mb_substr($dm[1], 0, 3, 'UTF-8'), 'UTF-8');
+                $m = $months[mb_strtolower($dm[1], 'UTF-8')] ?? ($months[$mk] ?? 0);
             }
             if ($y < 2020 || $y > ((int)date('Y') + 1) || !checkdate($m, $d, $y)) return '';
             return sprintf('%04d-%02d-%02d', $y, $m, $d);

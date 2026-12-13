@@ -421,7 +421,7 @@
         },
 
         getEffectiveBatchCap() {
-            return { cap: 20, stressLeft: 0 };
+            return { cap: 100, stressLeft: 0 };
         },
 
         async _drainBridgeBatch() {
@@ -449,7 +449,7 @@
                             if ((this.batchItems?.length || 0) >= effCap) {
                                 const dropped = this._bridgeQueue.length;
                                 this._bridgeQueue = [];
-                                if (dropped > 0) this.showToast(`⚠️ لسلامة وسلاسة المعالجة: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة — تم قبول 20 وإيقاف الزائد (${dropped}).`, 'warning', 5500);
+                                if (dropped > 0) this.showToast(`⚠️ الحد الأقصى للدفعة الواحدة هو ${effCap} إشعاراً — تم قبول ${effCap} وإيقاف الزائد (${dropped}).`, 'warning', 5500);
                                 break;
                             }
                             const f = this._bridgeQueue.shift();
@@ -1281,13 +1281,13 @@
             const MAX_BATCH_CAP = capInfo.cap;
             const remainingCap = Math.max(0, MAX_BATCH_CAP - existingCount);
             if (remainingCap <= 0) {
-                this.showToast('⚠️ لسلامة وسلاسة المعالجة: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة الواحدة — اعتمد الدفعة الحالية أولاً ثم ارفع الدفعة التالية.', 'warning', 5500);
+                this.showToast(`⚠️ الحد الأقصى للدفعة الواحدة هو ${MAX_BATCH_CAP} إشعاراً — اعتمد الدفعة الحالية أولاً ثم ارفع الدفعة التالية.`, 'warning', 5500);
                 return;
             }
             if (files.length > remainingCap) {
                 const extra = files.length - remainingCap;
                 files = files.slice(0, remainingCap);
-                this.showToast(`⚠️ لسلامة وسلاسة المعالجة: يجب إرسال 20 إشعاراً فقط أو أقل في الدفعة — تم قبول أول ${files.length} وإيقاف ${extra} إشعار زائد.`, 'warning', 5500);
+                this.showToast(`⚠️ الحد الأقصى للدفعة الواحدة هو ${MAX_BATCH_CAP} إشعاراً — تم قبول أول ${files.length} وإيقاف ${extra} إشعار زائد.`, 'warning', 5500);
             }
 
             const total = files.length;
@@ -1692,7 +1692,12 @@
                 .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
                 .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
             if (/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a|غير)/i.test(s)) return '';
+            if (/^\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM|ص|م))?$/i.test(s)) return '';
             if (/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/.test(s)) return '';
+            const alphaClean = s.replace(/[^A-Za-z0-9]/g, '');
+            if (/[A-Za-z]/.test(alphaClean) && alphaClean.length >= 6 && alphaClean.length <= 32 && (alphaClean.match(/\d/g) || []).length >= 4 && !/^(OUTOFF|INOFF|OFF|WA\d|AUTO|TEMP|NULL|NONE)/i.test(alphaClean)) {
+                return alphaClean.toUpperCase();
+            }
             const digits = s.replace(/\D/g, '');
             if (digits.length < 6) return '';
             if (digits.length === 14 && digits[0] === '0' && /000[1-9]$/.test(digits)) return '';
@@ -1706,6 +1711,7 @@
             const dB = this.normalizeBankRefDigits(refB);
             if (!dA || !dB) return false;
             if (dA === dB) return true;
+            if (!/^\d+$/.test(dA) || !/^\d+$/.test(dB)) return false;
             const lenA = dA.length, lenB = dB.length, minLen = Math.min(lenA, lenB);
             if (minLen < 6) return false;
             if (lenA !== lenB) {
@@ -1731,25 +1737,26 @@
             const rawClean = (ref || '').toString().trim()
                 .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
                 .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-            const cleanDigits = rawClean.replace(/\D/g, '');
+            const normRef = this.normalizeBankRefDigits(rawClean);
+            const cleanDigits = normRef || rawClean.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
             if (!rawClean || cleanDigits.length === 0) {
                 return {
                     valid: false,
                     isShort: true,
                     isDuplicate: false,
                     last6: '',
-                    message: 'رقم التحويلة / العملية مطلوب (يجب ألا يقل عن 6 أرقام).'
+                    message: 'رقم التحويلة / العملية مطلوب (يجب ألا يقل عن 6 أرقام/رموز).'
                 };
             }
 
-            // Rule 1: Length must not be less than 6 pure digits
+            // Rule 1: Length must not be less than 6 valid characters (numeric or alphanumeric bank ref)
             if (cleanDigits.length < 6) {
                 return {
                     valid: false,
                     isShort: true,
                     isDuplicate: false,
                     last6: cleanDigits,
-                    message: `⚠️ رقم العملية (${rawClean}) يتكون من ${cleanDigits.length} أرقام فقط! يجب ألا يقل عن 6 أرقام.`
+                    message: `⚠️ رقم العملية (${rawClean}) يتكون من ${cleanDigits.length} رموز فقط! يجب ألا يقل عن 6 أرقام/رموز.`
                 };
             }
 
@@ -1798,11 +1805,23 @@
             }
 
             // Rule 4: Check window.DB_ALL_TRANSFER_REFS & preloaded server voucher arrays
+            const isInboundReview = (this.activeContext && this.activeContext.target === 'inbound_pending');
+            const ownVoucherNo = String(curItemData?.voucher_no || '').trim();
+            const ownInboundId = Number(curItemData?.inbound_receipt_id || 0);
+            const isSelfInboundDraft = (obj) => {
+                if (!isInboundReview || !obj) return false;
+                const vn = String(obj.voucherNo || obj.voucher_no || obj.refNo || obj.id || '').trim();
+                if (ownVoucherNo && vn && vn === ownVoucherNo) return true;
+                if (ownInboundId > 0 && Number(obj.inbound_receipt_id || obj.inboundReceiptId || 0) === ownInboundId) return true;
+                if (obj.isPosted === false || obj.is_posted === 0 || obj.is_posted === false || String(obj.status || '').toLowerCase() === 'unposted' || String(obj.status || '').toLowerCase() === 'pending') return true;
+                return false;
+            };
             try {
                 if (Array.isArray(window.DB_ALL_TRANSFER_REFS)) {
                     const tblLabels = { single_payments: 'حركة مالية منفردة (صرف)', single_receipts: 'حركة مالية منفردة (قبض)', payments: 'سند صرف', receipts: 'سند قبض', sales: 'فاتورة مبيعات', purchases: 'فاتورة مشتريات' };
                     for (const row of window.DB_ALL_TRANSFER_REFS) {
-                        if (!row) continue;
+                        if (!row || isSelfInboundDraft(row)) continue;
+                        if (isInboundReview && !curItemData?.is_duplicate_in_db && ownVoucherNo === '' && String(row.voucherNo || '').startsWith('E-')) continue;
                         if (this.areBankRefsEqual(cleanDigits, row.ref || row.cleanRef)) {
                             const rSrc = row.source || row.typeLabel || tblLabels[row.table] || 'السند';
                             const rParts = [`في ${rSrc} رقم (${row.voucherNo || row.id || ''})`];
@@ -1832,7 +1851,8 @@
                     const srvArr = srcObj.arr;
                     if (!Array.isArray(srvArr)) continue;
                     for (const v of srvArr) {
-                        if (!v || v.deleted) continue;
+                        if (!v || v.deleted || isSelfInboundDraft(v)) continue;
+                        if (isInboundReview && !curItemData?.is_duplicate_in_db && String(v.voucherNo || '').startsWith('E-') && v.isPosted !== true) continue;
                         const vRefs = [];
                         if (v.transferNo) vRefs.push(v.transferNo);
                         if (v.mobileTransferNo) vRefs.push(v.mobileTransferNo);
@@ -1862,7 +1882,7 @@
                     }
                 }
 
-                if (typeof window.isBankReferenceUnique === 'function') {
+                if (!isInboundReview && typeof window.isBankReferenceUnique === 'function') {
                     const isUnique = window.isBankReferenceUnique(cleanDigits, 'bank');
                     if (!isUnique) {
                         return {
@@ -6371,7 +6391,7 @@
 
         openInboundPendingBatch(pendingList, opts = {}) {
             if (!Array.isArray(pendingList) || !pendingList.length) return;
-            const capped = pendingList.slice(0, 20);
+            const capped = pendingList.slice(0, 100);
             this.activeContext = { target: 'inbound_pending', tenantId: opts.tenantId || '', uniformBankId: opts.uniformBankId || '', uniformBankName: opts.uniformBankName || '' };
             let autoMatchedCount = 0;
             this.batchItems = capped.map((r, idx) => {
@@ -6388,6 +6408,7 @@
                 const exactTime = (dtParts[1] && /^\d{1,2}:\d{2}(:\d{2})?$/.test(dtParts[1])) ? dtParts[1] : '';
                 const dObj = {
                     inbound_receipt_id: Number(r.id),
+                    voucher_no: String(r.voucher_no || '').trim(),
                     doc_type: 'bank_transfer',
                     bank_name: r.bank_name || 'بنك الخرطوم',
                     app_name: r.bank_name || '',
@@ -6762,12 +6783,31 @@
                     });
                 }
 
+                // Apply actual receipt date to voucher date field (never leave today's date when receipt has its own date!)
+                const datedDocs = items.map(d => String(d.date || '').trim()).filter(s => /^20\d{2}-\d{2}-\d{2}$/.test(s));
+                if (datedDocs.length > 0) {
+                    const vDateEl = document.getElementById('voucher-date') || document.getElementById('receipt-date') || document.getElementById('payment-date');
+                    if (vDateEl) {
+                        vDateEl.value = datedDocs[0];
+                        vDateEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                }
                 transfers.forEach(doc => {
                     count++;
                     const amt = parseFloat(doc.amount) || 0;
                     totalAmount += amt;
+                    const docDt = String(doc.date || '').trim();
+                    const docTm = String(doc.time || '').trim();
+                    const dtStamp = (docDt && /^20\d{2}-\d{2}-\d{2}$/.test(docDt)) ? (docTm ? `${docDt} ${docTm}` : docDt) : '';
+                    let noteWithDt = String(doc.notes || '').trim();
+                    if (dtStamp && !noteWithDt.includes(docDt)) noteWithDt = noteWithDt ? `${noteWithDt} | تاريخ الإشعار: ${dtStamp}` : `تاريخ الإشعار: ${dtStamp}`;
                     if (typeof window.addTransferRow === 'function') {
-                        window.addTransferRow(doc.transaction_ref || '', doc.bank_name || '', amt, doc.notes || '');
+                        window.addTransferRow(doc.transaction_ref || '', doc.bank_name || '', amt, noteWithDt);
+                        const lastTr = document.querySelector('#transfers-container .transfer-row:last-child');
+                        if (lastTr && dtStamp) {
+                            lastTr.dataset.receiptDate = docDt;
+                            lastTr.dataset.receiptTime = docTm;
+                        }
                     }
                 });
             }

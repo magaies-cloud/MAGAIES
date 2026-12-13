@@ -883,19 +883,23 @@ window.InboundBankakManager = {
             const isVer = r.status === 'verified' || r.status === 'reconciled';
             const isPosted = isVer && !!(r.voucher_no), amtNum = parseFloat(r.amount || 0);
             const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
-            const refCleanDigits = String(r.transfer_no || '').replace(/\D+/g, '');
+            const refCleanAlnum = String(r.transfer_no || '').replace(/[^A-Za-z0-9]+/g, '');
             const notesRawAll = String(r.notes || '') + ' ' + String(r.issue_reason || '');
+            let dtShort = String(r.receipt_date || r.transfer_date || '').trim();
+            if (!dtShort && r.notes) { const dm = String(r.notes).match(/\b(20\d{2}[-/]\d{2}[-/]\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)\b/); if (dm) dtShort = dm[1].replace(/\//g, '-'); }
+            const isMissingDate = !dtShort;
+            if (!dtShort) dtShort = '—';
             const isFraudSusp = !isDup && (fraudScore >= 35 || r.issue_reason === 'suspicious_forgery');
             const isUnclear = !isDup && !isFraudSusp && (amtNum <= 0 || r.issue_reason === 'zero_amount' || r.issue_reason === 'non_financial_image' || r.issue_reason === 'blurry');
-            const isCropped = !isDup && !isFraudSusp && !isUnclear && (r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'invalid_transfer_no_under_6_digits' || refCleanDigits.length < 6);
-            const isFuchsiaMov = !isDup && !isFraudSusp && !isUnclear && !isCropped && /تفاصيل\s*الحركة|movement\s*details/i.test(notesRawAll);
-            const isCopperPaper = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isFuchsiaMov && /إيصال\s*ورقي|ورقي|paper/i.test(notesRawAll);
-            const isReviewed = !isDup && !isPosted && (r.reviewed === true || r.status === 'reviewed' || Number(this._reviewedReceiptIds?.[r.id] || 0) === 1);
-            // 8-state unified status box matching 3-Column Scanner colors exactly:
-            // أخضر: سليم | أزرق: مقطوع | أحمر: مكرر | ذهبي: غير واضح | بنفسجي: تزوير | فوشي: حركة | نحاسي: ورقي | أسود: تمت المراجعة
+            const isCropped = !isDup && !isFraudSusp && !isUnclear && (r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'invalid_transfer_no_under_6_digits' || refCleanAlnum.length < 6);
+            const isNoDateWarn = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isPosted && isMissingDate;
+            const isFuchsiaMov = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isNoDateWarn && /تفاصيل\s*الحركة|movement\s*details/i.test(notesRawAll);
+            const isCopperPaper = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isNoDateWarn && !isFuchsiaMov && /إيصال\s*ورقي|ورقي|paper/i.test(notesRawAll);
+            const isReviewed = !isDup && !isPosted && !isCropped && !isNoDateWarn && (r.reviewed === true || r.status === 'reviewed' || Number(this._reviewedReceiptIds?.[r.id] || 0) === 1);
+            // 9-state unified status box: never marks cropped/missing-ref or missing-date as سليم
             let stLbl = isPosted ? 'مرحّل' : 'سليم';
             let stCss = 'background:linear-gradient(135deg,#059669,#10b981);border:1.1px solid #6ee7b7;color:#ffffff;';
-            let stTitle = isPosted ? 'إشعار سليم ومرحّل في الحسابات' : 'إشعار سليم ومارّ جاهز للترحيل';
+            let stTitle = isPosted ? 'إشعار سليم ومرحّل في الحسابات' : 'إشعار سليم ومكتمل جاهز للترحيل';
             if (isDup) {
                 stLbl = 'مكرر'; stCss = 'background:linear-gradient(135deg,#dc2626,#ef4444);border:1.1px solid #fca5a5;color:#ffffff;'; stTitle = 'إشعار مكرر — تم استخدام رقم العملية مسبقاً';
             } else if (isFraudSusp) {
@@ -903,7 +907,9 @@ window.InboundBankakManager = {
             } else if (isUnclear) {
                 stLbl = 'غير واضح'; stCss = 'background:linear-gradient(135deg,#d97706,#f59e0b);border:1.1px solid #fde68a;color:#0f172a;'; stTitle = 'صورة غير واضحة أو المبلغ غير ظاهر — تحت التدقيق اليدوي';
             } else if (isCropped) {
-                stLbl = 'مقطوع'; stCss = 'background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1.1px solid #7dd3fc;color:#ffffff;'; stTitle = 'سليم ومارّ لكنه مقطوع أو ناقص رقم العملية';
+                stLbl = 'مقطوع'; stCss = 'background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1.1px solid #7dd3fc;color:#ffffff;'; stTitle = 'إشعار مقطوع أو ينقصه رقم العملية الصحيح';
+            } else if (isNoDateWarn) {
+                stLbl = 'بلا تاريخ'; stCss = 'background:linear-gradient(135deg,#b45309,#f59e0b);border:1.1px solid #fde68a;color:#ffffff;'; stTitle = 'ينقصه تاريخ الإشعار — اضغط 🔄 لإعادة القراءة أو دقّق الصورة';
             } else if (isFuchsiaMov) {
                 stLbl = 'حركة'; stCss = 'background:linear-gradient(135deg,#db2777,#ec4899);border:1.1px solid #fbcfe8;color:#ffffff;'; stTitle = 'إشعار تفاصيل حركة';
             } else if (isCopperPaper) {
@@ -921,9 +927,6 @@ window.InboundBankakManager = {
             const numBg = stCss;
             const numTitle = stLbl;
             const fmtAmt = amtNum.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-            let dtShort = String(r.receipt_date || r.transfer_date || '').trim();
-            if (!dtShort && r.notes) { const dm = String(r.notes).match(/\b(20\d{2}[-/]\d{2}[-/]\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)\b/); if (dm) dtShort = dm[1].replace(/\//g, '-'); }
-            if (!dtShort) dtShort = '—';
             const recAcc = editDraft && editDraft.newRecName ? { val: editDraft.newRecId, name: editDraft.newRecName } : resolveAcc(r.bank_code, r.bank_name);
             const curLbl = escapeHtml(recAcc.name || 'بنك الخرطوم');
             const phoneTxt = String((editDraft && editDraft.newCustPhone) || r.customer_phone || '').trim();
@@ -947,56 +950,138 @@ window.InboundBankakManager = {
             const receiverRaw = String(r.receiver_name || r.receiver_account || r.beneficiary_name || r.to_account_name || r.bank_name || recAcc.name || 'غير محدد في الإشعار').trim();
             const receiverBankExtra = (r.bank_name && !receiverRaw.includes(r.bank_name)) ? (' — ' + r.bank_name) : '';
             const tipReceiver = escapeHtml(receiverRaw + receiverBankExtra);
-            return `<tr data-row-id="${r.id}" data-orig-bg="${rowBg}" style="background:${effRowBg};border-bottom:1px solid rgba(148,163,184,0.22);${effRowOutline}" onmouseenter="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='rgba(56,189,248,0.13)'" onmouseleave="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='${rowBg}'">
-                <td style="padding:5px 4px;box-sizing:border-box;text-align:center;overflow:hidden;${sep}" title="${numTitle}"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 4px;border-radius:6px;color:#ffffff;font-weight:900;font-size:0.78rem;font-variant-numeric:tabular-nums;${numBg}">${idx + 1}</span></td>
-                <td class="inbound-name-cell" data-rc-account-id="${escapeHtml(rcCustId)}" data-rc-account-name="${cleanName}" data-rc-account-phone="${escapeHtml(phoneTxt)}" data-rc-account-type="customer" title="${cleanName} — كليك يمين للخيارات" style="padding:5px 5px;box-sizing:border-box;text-align:center;cursor:context-menu;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${sep}">
-                    <span style="font-family:'Cairo','Tajawal',sans-serif;font-weight:800;color:#ffffff;font-size:${nameFs};display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cleanName}</span>
-                </td>
-                <td data-hover-label="الحساب المرسل إليه في الإشعار" data-hover-text="${tipReceiver}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;overflow:hidden;${sep}"><div style="position:relative;width:100%;"><input type="text" class="inbound-row-rec-input" data-row-id="${r.id}" data-rc-account-id="${escapeHtml(recAcc.val)}" data-rc-account-name="${escapeHtml(recAcc.name)}" data-acc-val="${escapeHtml(recAcc.val)}" data-acc-name="${escapeHtml(recAcc.name)}" value="${curLbl}" data-cur-label="${curLbl}" autocomplete="off" ${isUnlocked ? `onclick="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" onfocus="this.select();InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" oninput="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, false)"` : 'readonly'} placeholder="اختر إلى حساب..." style="width:100%;height:26px;box-sizing:border-box;background:${isUnlocked ? '#0f172a' : 'rgba(100,116,139,0.42)'};color:${isUnlocked ? '#fde047' : '#cbd5e1'};border:${isUnlocked ? '1.4px solid rgba(245,158,11,0.68)' : '1px solid rgba(148,163,184,0.48)'};border-radius:7px;padding:0 5px 0 22px;font-family:'Cairo','Tajawal',sans-serif;font-size:${recFs};font-weight:${isUnlocked ? '900' : '700'};text-align:center;outline:none;cursor:${isUnlocked ? 'pointer' : 'not-allowed'};overflow:hidden;text-overflow:ellipsis;">${isUnlocked ? `<button type="button" class="inbound-acc-dd-arrow" tabindex="-1" onclick="event.stopPropagation();InboundBankakManager.toggleAccountSearchMenu(this.previousElementSibling, ${r.id})" title="فتح القائمة المنسدلة" style="position:absolute;left:2px;top:50%;transform:translateY(-50%);width:19px;height:20px;border:none;border-radius:5px;background:rgba(245,158,11,0.22);color:#fde047;font-size:0.72rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;">▾</button>` : `<span style="position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:0.70rem;color:#94a3b8;pointer-events:none;">🔒</span>`}</div></td>
-                <td data-hover-label="التعليق في الإشعار" data-hover-text="${tipComment}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;${sep}"><div style="color:#7dd3fc;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;font-size:${refFs};overflow:hidden;text-overflow:ellipsis;">${escapeHtml(refStr)}</div><div style="font-size:0.69rem;color:#cbd5e1;font-weight:800;font-variant-numeric:tabular-nums;">${escapeHtml(dtShort)}</div></td>
-                <td style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sep}"><strong style="color:#fde047;font-size:${amtFs};font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtAmt}</strong></td>
-                <td style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;">
-                    <button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية للمقارنة">👁</button>
-                    <span title="${stTitle}" style="${btnCss}min-width:44px;cursor:default;${stCss}">${stLbl}</span>
-                    ${(!isPosted && !isDup) ? `<button type="button" onclick="InboundBankakManager.postToAccountsDirect(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.1px solid #6ee7b7;color:#fff;">ترحيل</button>` : ''}
-                    ${isPosted ? ((editDraft && editDraft.dirty) ? `<button type="button" onclick="InboundBankakManager.confirmSaveEditedRow(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.2px solid #6ee7b7;color:#fff;">حفظ</button>` : `<button type="button" onclick="InboundBankakManager.unlockOrEditRow(${r.id})" style="${btnCss}background:linear-gradient(135deg,#fbbf24,#d97706);border:1.1px solid #fef08a;color:#0f172a;">تعديل</button>`) : ''}
-                    <button type="button" onclick="InboundBankakManager.inspectInVoucher(${r.id})" style="${btnCss}background:rgba(59,130,246,0.22);border:1px solid #60a5fa;color:#dbeafe;">السند</button>
-                    <button type="button" onclick="InboundBankakManager.checkForgeryOnDemand(${r.id}, this)" style="${btnCss}background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;">تزوير</button>
-                    <button type="button" onclick="InboundBankakManager.rescanReceiptById(${r.id}, this)" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(250,204,21,0.18);border:1.1px solid #facc15;color:#fef08a;cursor:pointer;font-size:0.66rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="إعادة قراءة الإشعار (تحديث البيانات)">🔄</button>
-                    <button type="button" onclick="InboundBankakManager.dismissReceipt(${r.id})" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.70rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="حذف">✕</button>
-                </div></td>
-            </tr>`;
+            const cellsMap = {
+                idx: `<td data-col="idx" style="padding:5px 4px;box-sizing:border-box;text-align:center;overflow:hidden;${sep}" title="${numTitle}"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;padding:0 4px;border-radius:6px;color:#ffffff;font-weight:900;font-size:0.78rem;font-variant-numeric:tabular-nums;${numBg}">${idx + 1}</span></td>`,
+                from: `<td data-col="from" class="inbound-name-cell" data-rc-account-id="${escapeHtml(rcCustId)}" data-rc-account-name="${cleanName}" data-rc-account-phone="${escapeHtml(phoneTxt)}" data-rc-account-type="customer" title="${cleanName} — كليك يمين للخيارات" style="padding:5px 5px;box-sizing:border-box;text-align:center;cursor:context-menu;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${sep}"><span style="font-family:'Cairo','Tajawal',sans-serif;font-weight:800;color:#ffffff;font-size:${nameFs};display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${cleanName}</span></td>`,
+                to: `<td data-col="to" data-hover-label="الحساب المرسل إليه في الإشعار" data-hover-text="${tipReceiver}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;overflow:hidden;${sep}"><div style="position:relative;width:100%;"><input type="text" class="inbound-row-rec-input" data-row-id="${r.id}" data-rc-account-id="${escapeHtml(recAcc.val)}" data-rc-account-name="${escapeHtml(recAcc.name)}" data-acc-val="${escapeHtml(recAcc.val)}" data-acc-name="${escapeHtml(recAcc.name)}" value="${curLbl}" data-cur-label="${curLbl}" autocomplete="off" ${isUnlocked ? `onclick="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" onfocus="this.select();InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" oninput="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, false)"` : 'readonly'} placeholder="اختر إلى حساب..." style="width:100%;height:26px;box-sizing:border-box;background:${isUnlocked ? '#0f172a' : 'rgba(100,116,139,0.42)'};color:${isUnlocked ? '#fde047' : '#cbd5e1'};border:${isUnlocked ? '1.4px solid rgba(245,158,11,0.68)' : '1px solid rgba(148,163,184,0.48)'};border-radius:7px;padding:0 5px 0 22px;font-family:'Cairo','Tajawal',sans-serif;font-size:${recFs};font-weight:${isUnlocked ? '900' : '700'};text-align:center;outline:none;cursor:${isUnlocked ? 'pointer' : 'not-allowed'};overflow:hidden;text-overflow:ellipsis;">${isUnlocked ? `<button type="button" class="inbound-acc-dd-arrow" tabindex="-1" onclick="event.stopPropagation();InboundBankakManager.toggleAccountSearchMenu(this.previousElementSibling, ${r.id})" title="فتح القائمة المنسدلة" style="position:absolute;left:2px;top:50%;transform:translateY(-50%);width:19px;height:20px;border:none;border-radius:5px;background:rgba(245,158,11,0.22);color:#fde047;font-size:0.72rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;">▾</button>` : `<span style="position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:0.70rem;color:#94a3b8;pointer-events:none;">🔒</span>`}</div></td>`,
+                ref: `<td data-col="ref" data-hover-label="التعليق في الإشعار" data-hover-text="${tipComment}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;${sep}"><div style="color:#7dd3fc;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;font-size:${refFs};overflow:hidden;text-overflow:ellipsis;">${escapeHtml(refStr)}</div><div style="font-size:0.69rem;color:${isMissingDate ? '#fbbf24' : '#cbd5e1'};font-weight:800;font-variant-numeric:tabular-nums;">${escapeHtml(dtShort)}</div></td>`,
+                amt: `<td data-col="amt" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sep}"><strong style="color:#fde047;font-size:${amtFs};font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtAmt}</strong></td>`,
+                act: `<td data-col="act" style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;"><button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية للمقارنة">👁</button><span title="${stTitle}" style="${btnCss}min-width:44px;cursor:default;${stCss}">${stLbl}</span>${(!isPosted && !isDup) ? `<button type="button" onclick="InboundBankakManager.postToAccountsDirect(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.1px solid #6ee7b7;color:#fff;">ترحيل</button>` : ''}${isPosted ? ((editDraft && editDraft.dirty) ? `<button type="button" onclick="InboundBankakManager.confirmSaveEditedRow(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.2px solid #6ee7b7;color:#fff;">حفظ</button>` : `<button type="button" onclick="InboundBankakManager.unlockOrEditRow(${r.id})" style="${btnCss}background:linear-gradient(135deg,#fbbf24,#d97706);border:1.1px solid #fef08a;color:#0f172a;">تعديل</button>`) : ''}<button type="button" onclick="InboundBankakManager.inspectInVoucher(${r.id})" style="${btnCss}background:rgba(59,130,246,0.22);border:1px solid #60a5fa;color:#dbeafe;">السند</button><button type="button" onclick="InboundBankakManager.checkForgeryOnDemand(${r.id}, this)" style="${btnCss}background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;">تزوير</button><button type="button" onclick="InboundBankakManager.rescanReceiptById(${r.id}, this)" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(250,204,21,0.18);border:1.1px solid #facc15;color:#fef08a;cursor:pointer;font-size:0.66rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="إعادة قراءة الإشعار (تحديث البيانات)">🔄</button><button type="button" onclick="InboundBankakManager.dismissReceipt(${r.id})" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.70rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="حذف">✕</button></div></td>`
+            };
+            const activeCols = this._getColConfig().filter(c => c.visible);
+            return `<tr data-row-id="${r.id}" data-orig-bg="${rowBg}" style="background:${effRowBg};border-bottom:1px solid rgba(148,163,184,0.22);${effRowOutline}" onmouseenter="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='rgba(56,189,248,0.13)'" onmouseleave="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='${rowBg}'">${activeCols.map(c => cellsMap[c.id] || '').join('')}</tr>`;
         }).join('');
         const filteredTotalAmt = filtered.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
         const fmtFilteredTotal = filteredTotalAmt.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
         const tabFootLbl = this.activeFilter === 'verified' ? 'إجمالي الإشعارات المرحّلة' : (this.activeFilter === 'awaiting_approval' ? 'إجمالي إشعارات الانتظار' : 'الإجمالي العام للإشعارات');
+        const visCols = this._getColConfig().filter(c => c.visible);
+        const totW = visCols.reduce((s, c) => s + (Number(c.width) || 10), 0) || 100;
+        const colgroupHtml = visCols.map(c => `<col style="width:${((Number(c.width) || 10) / totW * 100).toFixed(2)}%;">`).join('');
+        const thHtml = visCols.map((c, ci) => {
+            const isLast = ci === visCols.length - 1;
+            if (c.id === 'act') {
+                return `<th style="padding:6px 5px;text-align:center;${isLast ? '' : sep}"><div style="display:flex;align-items:center;justify-content:space-between;gap:4px;"><span style="flex:1;text-align:center;">خيارات الإجراء</span><button type="button" onclick="InboundBankakManager.deleteAllVisibleReceipts(this)" title="حذف جميع الإشعارات الظاهرة في هذا التبويب" style="height:22px;padding:0 7px;border-radius:6px;background:linear-gradient(135deg,#dc2626,#991b1b);border:1.2px solid #fca5a5;color:#ffffff;font-family:inherit;font-size:0.68rem;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0;">🗑️ حذف الكل</button></div></th>`;
+            }
+            return `<th style="padding:8px 5px;text-align:center;${isLast ? '' : sep}">${escapeHtml(c.label)}</th>`;
+        }).join('');
         container.innerHTML = `<div style="border:1.5px solid rgba(56,189,248,0.38);border-radius:10px;overflow-y:auto;overflow-x:hidden;background:rgba(2,6,23,0.78);width:100%;box-sizing:border-box;">
             <table style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;">
-                <colgroup>
-                    <col style="width:4%;">
-                    <col style="width:19.5%;">
-                    <col style="width:20.5%;">
-                    <col style="width:14.5%;">
-                    <col style="width:12%;">
-                    <col style="width:29.5%;">
-                </colgroup>
-                <thead><tr style="background:linear-gradient(90deg,#0f172a,#1e293b);border-bottom:2px solid #38bdf8;color:#7dd3fc;font-family:'Cairo','Tajawal',sans-serif;font-size:0.85rem;font-weight:900;position:sticky;top:0;z-index:5;">
-                    <th style="padding:8px 4px;text-align:center;${sep}">#</th>
-                    <th style="padding:8px 6px;text-align:center;${sep}">من حساب</th>
-                    <th style="padding:8px 6px;text-align:center;${sep}">إلى حساب</th>
-                    <th style="padding:8px 6px;text-align:center;${sep}">رقم العملية والتاريخ</th>
-                    <th style="padding:8px 6px;text-align:center;${sep}">المبلغ</th>
-                    <th style="padding:8px 6px;text-align:center;">خيارات الإجراء</th>
-                </tr></thead>
+                <colgroup>${colgroupHtml}</colgroup>
+                <thead><tr style="background:linear-gradient(90deg,#0f172a,#1e293b);border-bottom:2px solid #38bdf8;color:#7dd3fc;font-family:'Cairo','Tajawal',sans-serif;font-size:0.85rem;font-weight:900;position:sticky;top:0;z-index:5;">${thHtml}</tr></thead>
                 <tbody>${rowsHtml}</tbody>
                 <tfoot><tr style="background:linear-gradient(90deg,#0f172a,#1e293b);border-top:2px solid #38bdf8;color:#f8fafc;font-family:'Cairo','Tajawal',sans-serif;font-weight:900;position:sticky;bottom:0;z-index:5;">
-                    <td style="padding:9px 4px;text-align:center;color:#7dd3fc;font-size:0.95rem;${sep}">∑</td>
-                    <td colspan="3" style="padding:9px 10px;text-align:right;font-size:0.88rem;color:#e0f2fe;${sep}">${tabFootLbl} <span style="display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:rgba(56,189,248,0.22);border:1px solid rgba(125,211,252,0.45);color:#7dd3fc;font-size:0.80rem;font-variant-numeric:tabular-nums;">${filtered.length} إشعار</span></td>
-                    <td style="padding:9px 5px;text-align:center;direction:ltr;white-space:nowrap;${sep}"><strong style="color:#fde047;font-size:1.08rem;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtFilteredTotal}</strong></td>
-                    <td style="padding:9px 8px;text-align:center;font-size:0.82rem;color:#34d399;">التوتال النهائي (ج.س)</td>
+                    <td colspan="${Math.max(1, visCols.length - 1)}" style="padding:9px 10px;text-align:right;font-size:0.88rem;color:#e0f2fe;${sep}">∑ ${tabFootLbl} <span style="display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;background:rgba(56,189,248,0.22);border:1px solid rgba(125,211,252,0.45);color:#7dd3fc;font-size:0.80rem;font-variant-numeric:tabular-nums;">${filtered.length} إشعار</span> — <strong style="color:#fde047;font-size:1.05rem;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;direction:ltr;display:inline-block;">${fmtFilteredTotal}</strong> ج.س</td>
+                    <td style="padding:9px 8px;text-align:center;font-size:0.80rem;color:#34d399;">التوتال النهائي</td>
                 </tr></tfoot>
             </table>
         </div>`;
+    },
+
+    _defaultCols: function() {
+        return [
+            { id: 'idx', label: '#', width: 4, visible: true },
+            { id: 'from', label: 'من حساب', width: 19.5, visible: true },
+            { id: 'to', label: 'إلى حساب', width: 20.5, visible: true },
+            { id: 'ref', label: 'رقم العملية والتاريخ', width: 14.5, visible: true },
+            { id: 'amt', label: 'المبلغ', width: 12, visible: true },
+            { id: 'act', label: 'خيارات الإجراء', width: 29.5, visible: true }
+        ];
+    },
+    _getColConfig: function() {
+        const defs = this._defaultCols();
+        try {
+            const raw = localStorage.getItem('mg_inbound_cols_v1');
+            if (!raw) return defs;
+            const saved = JSON.parse(raw);
+            if (!Array.isArray(saved) || !saved.length) return defs;
+            const byId = Object.fromEntries(defs.map(d => [d.id, d]));
+            const out = [];
+            saved.forEach(s => { if (s && byId[s.id]) out.push({ id: s.id, label: byId[s.id].label, width: Math.max(4, Math.min(60, Number(s.width) || byId[s.id].width)), visible: s.visible !== false }); });
+            defs.forEach(d => { if (!out.some(x => x.id === d.id)) out.push(d); });
+            return out.some(x => x.visible) ? out : defs;
+        } catch (_) { return defs; }
+    },
+    openColumnCustomizerModal: function() {
+        const mid = 'inbound-col-customizer-modal';
+        if (document.getElementById(mid)) document.getElementById(mid).remove();
+        let cols = this._getColConfig().map(c => ({ ...c }));
+        const ov = document.createElement('div');
+        ov.id = mid;
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:12px;font-family:Cairo,Tajawal,sans-serif;direction:rtl;';
+        ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+        const renderBox = () => {
+            ov.innerHTML = `<div style="width:min(94vw,430px);background:#0f172a;border:2px solid #818cf8;border-radius:16px;padding:14px 16px;color:#fff;box-shadow:0 20px 50px rgba(0,0,0,0.8);">
+                <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:8px;margin-bottom:10px;">
+                    <strong style="font-size:1rem;color:#c7d2fe;">⚙️ تخصيص أعمدة ترحيل الإشعارات</strong>
+                    <button type="button" id="inb-cc-close" style="background:none;border:none;color:#94a3b8;font-size:1.15rem;cursor:pointer;font-weight:900;">✕</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto;">
+                    ${cols.map((c, i) => `<div style="display:flex;align-items:center;gap:6px;background:rgba(30,41,59,0.78);border:1px solid rgba(129,140,248,0.35);border-radius:9px;padding:6px 8px;">
+                        <input type="checkbox" data-vis="${i}" ${c.visible ? 'checked' : ''} style="width:16px;height:16px;cursor:pointer;">
+                        <span style="flex:1;font-size:0.84rem;font-weight:900;color:#f8fafc;">${escapeHtml(c.label)}</span>
+                        <input type="number" data-w="${i}" value="${c.width}" min="4" max="55" step="0.5" title="العرض %" style="width:58px;height:26px;background:#020617;color:#fde047;border:1px solid #475569;border-radius:6px;text-align:center;font-weight:900;font-size:0.82rem;">
+                        <span style="font-size:0.72rem;color:#94a3b8;">%</span>
+                        <button type="button" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} style="width:24px;height:24px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;font-size:0.72rem;">▲</button>
+                        <button type="button" data-mv="${i}:1" ${i === cols.length - 1 ? 'disabled' : ''} style="width:24px;height:24px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;font-size:0.72rem;">▼</button>
+                    </div>`).join('')}
+                </div>
+                <div style="display:flex;gap:8px;margin-top:12px;">
+                    <button type="button" id="inb-cc-save" style="flex:1.4;height:36px;border-radius:9px;background:linear-gradient(135deg,#059669,#10b981);border:1.5px solid #6ee7b7;color:#fff;font-family:inherit;font-weight:900;font-size:0.86rem;cursor:pointer;">💾 حفظ التخصيص نهائياً</button>
+                    <button type="button" id="inb-cc-reset" style="flex:0.8;height:36px;border-radius:9px;background:rgba(245,158,11,0.2);border:1.2px solid #f59e0b;color:#fde68a;font-family:inherit;font-weight:900;font-size:0.80rem;cursor:pointer;">↺ افتراضي</button>
+                </div>
+            </div>`;
+            ov.querySelector('#inb-cc-close').onclick = () => ov.remove();
+            ov.querySelectorAll('[data-vis]').forEach(el => { el.onchange = () => { cols[Number(el.dataset.vis)].visible = el.checked; }; });
+            ov.querySelectorAll('[data-w]').forEach(el => { el.oninput = () => { cols[Number(el.dataset.w)].width = Math.max(4, Math.min(55, parseFloat(el.value) || 10)); }; });
+            ov.querySelectorAll('[data-mv]').forEach(el => {
+                el.onclick = () => {
+                    const [idxStr, dirStr] = el.dataset.mv.split(':');
+                    const i = Number(idxStr), j = i + Number(dirStr);
+                    if (j >= 0 && j < cols.length) { const t = cols[i]; cols[i] = cols[j]; cols[j] = t; renderBox(); }
+                };
+            });
+            ov.querySelector('#inb-cc-reset').onclick = () => { localStorage.removeItem('mg_inbound_cols_v1'); ov.remove(); this.renderList(); if (typeof showToast === 'function') showToast('↺ تم استعادة المقاسات الافتراضية للأعمدة', 'info'); };
+            ov.querySelector('#inb-cc-save').onclick = () => { localStorage.setItem('mg_inbound_cols_v1', JSON.stringify(cols)); ov.remove(); this.renderList(); if (typeof showToast === 'function') showToast('✅ تم حفظ مقاسات وترتيب الأعمدة نهائياً', 'success'); };
+        };
+        document.body.appendChild(ov);
+        renderBox();
+    },
+    deleteAllVisibleReceipts: async function(btnEl) {
+        const list = (this.receipts || []).filter(r => {
+            const isPosted = (r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no;
+            if (this.activeFilter === 'verified') return isPosted;
+            if (this.activeFilter === 'awaiting_approval') return !isPosted;
+            return true;
+        });
+        if (!list.length) { if (typeof showToast === 'function') showToast('لا توجد إشعارات للحذف في هذا التبويب', 'info'); return; }
+        if (!confirm(`⚠️ هل أنت متأكد من حذف جميع الإشعارات الظاهرة (${list.length} إشعار) دفعة واحدة؟`)) return;
+        const orig = btnEl ? btnEl.innerHTML : '';
+        if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '⏳ جاري الحذف...'; }
+        try {
+            const tId = this.getActiveTenantId();
+            let done = 0;
+            for (const r of list) {
+                try {
+                    const res = await fetch(`api/inbound_receipts.php?action=delete&id=${r.id}&tenant_id=${encodeURIComponent(tId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: r.id, tenant_id: tId }) });
+                    const d = await res.json().catch(() => null);
+                    if (d && d.success) done++;
+                } catch (_) {}
+            }
+            await this.refreshReceipts();
+            if (typeof showToast === 'function') showToast(`🗑️ تم حذف (${done}) إشعار بنجاح`, 'success');
+        } finally {
+            if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig || '🗑️ حذف الكل'; }
+        }
     },
 
     showSmartHoverTip: function(cellEl) {
@@ -1167,6 +1252,7 @@ window.InboundBankakManager = {
                     <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
                         <button type="button" onclick="InboundBankakManager.dockSidePreview('right')" title="يمين" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يمين</button>
                         <button type="button" onclick="InboundBankakManager.dockSidePreview('left')" title="يسار" style="height:22px; padding:0 5px; border-radius:5px; background:rgba(56,189,248,0.16); border:1px solid #38bdf8; color:#e0f2fe; font-weight:900; font-size:0.68rem; cursor:pointer;">يسار</button>
+                        <button type="button" id="inbound-sp-save-btn" title="حفظ الموقع والمقاس والتكبير نهائياً" style="height:22px; padding:0 6px; border-radius:5px; background:linear-gradient(135deg,#059669,#10b981); border:1px solid #6ee7b7; color:#ffffff; font-weight:900; font-size:0.68rem; cursor:pointer;">💾 حفظ</button>
                         <button type="button" onclick="document.getElementById('${pid}').remove();InboundBankakManager._highlightPreviewRow(0)" style="width:22px; height:22px; border-radius:5px; background:rgba(239,68,68,0.28); border:1.1px solid #ef4444; color:#fecaca; font-weight:900; font-size:0.75rem; cursor:pointer; padding:0;">✕</button>
                     </div>
                 </div>
@@ -1195,10 +1281,13 @@ window.InboundBankakManager = {
         if (imgEl) {
             imgEl.addEventListener('wheel', (ev) => { ev.preventDefault(); this.zoomSidePreview(ev.deltaY < 0 ? 0.14 : -0.14); }, { passive: false });
         }
-        const saveBox = () => {
+        const saveBox = (notify = false) => {
             const rc = panel.getBoundingClientRect();
             this._saveSidePreviewState({ width: Math.round(rc.width), height: Math.round(rc.height), left: Math.round(rc.left), top: Math.round(rc.top), dock: 'free', zoom: this._sidePreviewZoom || initZoom });
+            if (notify && typeof showToast === 'function') showToast('✅ تم حفظ موقع ومقاس وتكبير شاشة المعاينة نهائياً', 'success');
         };
+        const spSaveBtn = panel.querySelector('#inbound-sp-save-btn');
+        if (spSaveBtn) spSaveBtn.onclick = () => saveBox(true);
         const hdr = panel.querySelector('#inbound-sp-drag-hdr');
         if (hdr) {
             hdr.addEventListener('mousedown', (ev) => {
@@ -1255,7 +1344,7 @@ window.InboundBankakManager = {
         const imgEl = document.getElementById('inbound-sp-img');
         const lbl = document.getElementById('inbound-sp-zoom-lbl');
         if (!imgEl) return;
-        const clamped = Math.max(0.5, Math.min(3.0, Number(z) || 1));
+        const clamped = Math.max(0.5, Math.min(4.0, Number(z) || 1));
         this._sidePreviewZoom = clamped;
         imgEl.style.width = Math.round(clamped * 100) + '%';
         if (lbl) lbl.textContent = Math.round(clamped * 100) + '%';
@@ -1389,7 +1478,7 @@ window.InboundBankakManager = {
             return;
         }
         const launch = () => {
-            window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 20), {
+            window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 100), {
                 tenantId: this.getActiveTenantId(),
                 uniformBankId: document.getElementById('drawer-target-bank-select')?.value || '',
                 uniformBankName: (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim()
@@ -1499,7 +1588,7 @@ window.InboundBankakManager = {
         if (awaitingOnly.length > 0) {
             candidates = awaitingOnly;
         } else {
-            candidates = candidates.slice(0, 20);
+            candidates = candidates.slice(0, 100);
         }
 
         if (candidates.length === 0) {

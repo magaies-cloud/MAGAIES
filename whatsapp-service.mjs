@@ -1746,31 +1746,40 @@ class WhatsAppClient {
         // 2. Send ONE single VIP consolidated summary reply to the customer
         try {
             const replyParts = [];
-            const fmtRowList = (arr) => arr.map((it, i) => {
+            const fmtValidRows = (arr) => arr.map((it, i) => {
+                const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
+                const rTxt = it.transfer_no ? `عملية: *${it.transfer_no}*` : 'بدون رقم';
+                return `${i + 1}. ${rTxt} — مبلغ: *${aTxt}*`;
+            }).join('\n');
+            const fmtRejRows = (arr) => arr.map((it, i) => {
                 const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
                 const rTxt = it.transfer_no ? `رقم العملية: *${it.transfer_no}*` : 'بدون رقم';
-                return `${i + 1}. ${rTxt} — المبلغ: *${aTxt}*`;
+                return `${i + 1}. ${rTxt} — مبلغ الإشعار: *${aTxt}*`;
             }).join('\n');
 
-            if (postedReceipts.length > 0) {
-                const totalAmt = postedReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const lastPosted = postedReceipts[postedReceipts.length - 1];
-                const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
-                    ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
-                const hdrTxt = postedReceipts.length === 1
-                    ? `✅ *تم استلام واعتماد إشعار بنكي* لحساب (*${resolvedCustomerName}*) بإجمالي *${totalAmt.toLocaleString()} ج.س*:`
-                    : `✅ *تم استلام واعتماد عدد (${postedReceipts.length}) إشعارات بنكية* لحساب (*${resolvedCustomerName}*) بإجمالي *${totalAmt.toLocaleString()} ج.س*:`;
-                replyParts.push(`${hdrTxt}\n${fmtRowList(postedReceipts)}${lastBalLine}`);
+            const totalReceivedCnt = currentBatch.length;
+            const pendingAll = [...reviewHoldReceipts, ...sessionReviewReceipts];
+            const validAll = [...postedReceipts, ...pendingAll];
+
+            if (totalReceivedCnt > 0 && (validAll.length > 0 || invalidReceipts.length > 0 || duplicateReceipts.length > 0)) {
+                const isAllPosted = postedReceipts.length > 0 && pendingAll.length === 0 && invalidReceipts.length === 0;
+                replyParts.push(
+                    totalReceivedCnt === 1
+                        ? (isAllPosted ? `📩 *تم استلام (1) إشعار بنكي وتمت مراجعته.*` : `📩 *تم استلام (1) إشعار وهو قيد المراجعة.*`)
+                        : (isAllPosted ? `📩 *تم استلام عدد (${totalReceivedCnt}) إشعارات وتمت مراجعتها.*` : `📩 *تم استلام عدد (${totalReceivedCnt}) إشعاراً وهي قيد المراجعة.*`)
+                );
             }
 
-            const pendingAll = [...reviewHoldReceipts, ...sessionReviewReceipts];
-            if (pendingAll.length > 0) {
-                const totalHold = pendingAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const totTxt = totalHold > 0 ? ` بإجمالي *${totalHold.toLocaleString()} ج.س*` : '';
-                const cntHdr = pendingAll.length === 1
-                    ? `✅ *تم استلام إشعار بنكي*${totTxt}، وهو الآن قيد المراجعة لدى الإدارة ليتم اعتماده في حسابكم:`
-                    : `✅ *تم استلام عدد (${pendingAll.length}) إشعارات بنكية*${totTxt}، وهي الآن قيد المراجعة لدى الإدارة ليتم اعتمادها في حسابكم:`;
-                replyParts.push(`${cntHdr}\n${fmtRowList(pendingAll)}`);
+            if (validAll.length > 0) {
+                const totalValidAmt = validAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                const fmtTotValid = `${totalValidAmt.toLocaleString()} ج.س`;
+                const lastPosted = postedReceipts.length > 0 ? postedReceipts[postedReceipts.length - 1] : null;
+                const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
+                    ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
+                const hdrTxt = validAll.length === 1
+                    ? `✅ *تم استلام (1) إشعار صحيح بإجمالي ${fmtTotValid}:*`
+                    : `✅ *تم استلام عدد (${validAll.length}) إشعارات صحيحة بإجمالي ${fmtTotValid}:*`;
+                replyParts.push(`${hdrTxt}\n${fmtValidRows(validAll)}\n💰 *إجمالي الإشعارات الصحيحة:* ${fmtTotValid}${lastBalLine}`);
             }
 
             if (invalidPinReceipts.length > 0) {
@@ -1782,18 +1791,18 @@ class WhatsAppClient {
 
             if (invalidReceipts.length > 0) {
                 const manualHdr = invalidReceipts.length === 1
-                    ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي* (الصورة غير واضحة للقراءة الآلية — جارٍ مراجعته من الإدارة).`
-                    : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي* (الصور غير واضحة للقراءة الآلية — جارٍ مراجعتها من الإدارة).`;
+                    ? `🔍 *يوجد (1) إشعار تحت التدقيق اليدوي (غير واضح).*`
+                    : `🔍 *يوجد عدد (${invalidReceipts.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`;
                 replyParts.push(manualHdr);
             }
 
             if (duplicateReceipts.length > 0) {
                 const dupTotal = duplicateReceipts.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                const dupTotTxt = dupTotal > 0 ? ` بإجمالي *${dupTotal.toLocaleString()} ج.س*` : '';
+                const dupTotTxt = dupTotal > 0 ? ` بقيمة *${dupTotal.toLocaleString()} ج.س*` : '';
                 const dupHdr = duplicateReceipts.length === 1
-                    ? `❌ *تم رفض (1) إشعار بنكي*${dupTotTxt} وهو مكرر:`
-                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات بنكية*${dupTotTxt} وهي مكررة:`;
-                replyParts.push(`${dupHdr}\n${fmtRowList(duplicateReceipts)}`);
+                    ? `❌ *تم رفض (1) إشعار${dupTotTxt} (مكرر):*`
+                    : `❌ *تم رفض عدد (${duplicateReceipts.length}) إشعارات${dupTotTxt} (مكررة):*`;
+                replyParts.push(`${dupHdr}\n${fmtRejRows(duplicateReceipts)}`);
             }
 
             if (replyParts.length > 0) {
