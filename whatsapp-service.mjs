@@ -1324,7 +1324,7 @@ class WhatsAppClient {
                         try {
                             const gRes = await fetch(gep, {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
                                 body: JSON.stringify({ phone: senderPhone, caption: pinHintForGate }),
                                 signal: AbortSignal.timeout(4500)
                             });
@@ -1609,9 +1609,9 @@ class WhatsAppClient {
                                                 const op = await ores.json();
                                                 if (op && op.success && op.data) {
                                                     precomputedAiByIndex[idx] = op.data;
-                                                    // LAYER 2 PRIVACY SHIELD: Send warm welcome ONLY when a multi-image batch (>= 4) has at least 1 confirmed real financial receipt (never for صباح الخير / جمعة مباركة!)
-                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial');
-                                                    if (isFinNow && currentBatch.length >= 4 && !batchState.ackSent) {
+                                                    // LAYER 2 PRIVACY SHIELD: Send warm welcome immediately once at least 1 image is confirmed as a real financial receipt (never for صباح الخير / جمعة مباركة!)
+                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || String(op.data.transaction_ref || '').trim().length >= 5));
+                                                    if (isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
                                                         batchState.ackSent = true;
                                                         batchState.lastAckAt = Date.now();
                                                         const greetings = [
@@ -1658,7 +1658,7 @@ class WhatsAppClient {
                 status: statusStr
             });
             const ep0 = candidateEndpoints[0].replace('action=upload', 'action=queue_heartbeat');
-            fetch(ep0, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: hbBody, signal: AbortSignal.timeout(4000) }).catch(() => {});
+            fetch(ep0, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, body: hbBody, signal: AbortSignal.timeout(4000) }).catch(() => {});
         };
         const nonFinancialIgnored = [];
         if (currentBatch.length >= 3) emitQueueBeat(0, 'processing');

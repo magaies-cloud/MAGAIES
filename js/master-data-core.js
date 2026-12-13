@@ -2056,6 +2056,12 @@
             syncAdminWaPolicyFromUI(null, { voucherStampImage: '', _forceClearStamp: true });
         }
 
+        function toggleCustomerWaReceiptsBtn(prefix = 'cust') {
+            const cur = document.getElementById(`${prefix}-receipt-approval-mode`)?.value || 'review_first';
+            const next = (cur === 'disabled') ? 'review_first' : 'disabled';
+            setFormReceiptApprovalMode(prefix, next, true);
+        }
+
         function setFormReceiptApprovalMode(prefix, mode, triggerSaveIfEditing = false) {
             if (triggerSaveIfEditing && !isSystemAdminForStatementControl(true)) return;
             const normalizedMode = (mode === 'disabled') ? 'disabled' : ((mode === 'review_first') ? 'review_first' : 'auto_post');
@@ -2086,6 +2092,16 @@
             ['auto_post', 'review_first', 'disabled'].forEach(m => {
                 const btn = document.getElementById(`${prefix}-rcpt-btn-${m}`);
                 if (!btn) return;
+                if (m === 'disabled') {
+                    const isOff = (normalizedMode === 'disabled');
+                    btn.classList.toggle('is-active-seg', isOff);
+                    btn.textContent = isOff ? '🔴 الترحيب: متوقف' : '🟢 الترحيب: شغّال';
+                    btn.style.background = isOff ? 'rgba(239, 68, 68, 0.34)' : 'rgba(16, 185, 129, 0.24)';
+                    btn.style.color = isOff ? '#fecaca' : '#6ee7b7';
+                    btn.style.border = isOff ? '2px solid rgba(239, 68, 68, 0.92)' : '1.8px solid rgba(16, 185, 129, 0.78)';
+                    btn.style.boxShadow = isOff ? '0 0 10px rgba(239, 68, 68, 0.42)' : '0 0 8px rgba(16, 185, 129, 0.25)';
+                    return;
+                }
                 btn.classList.toggle('is-active-seg', m === normalizedMode);
                 if (m === normalizedMode) {
                     const c = btnConfigs[m];
@@ -2150,10 +2166,12 @@
             }
 
             if (typeof showToast === 'function') {
-                if (nextMode === 'review_first') {
-                    showToast(`👁️ تم ضبط إشعارات "${list[idx].name}" على: (مراجعة وتمرير يدوي في شاشة الترحيل)`, 'info');
+                if (nextMode === 'disabled') {
+                    showToast(`🔴 تم إيقاف الرسائل الترحيبية والإشعارات الآلية عن "${list[idx].name}" نهائياً (صمت تام)`, 'warning');
+                } else if (nextMode === 'review_first') {
+                    showToast(`🟢 تم تشغيل الرسائل الترحيبية وإشعارات "${list[idx].name}" (وضع المراجعة)`, 'success');
                 } else {
-                    showToast(`⚡ تم ضبط إشعارات "${list[idx].name}" على: (اعتماد وترحيل فوري طوالي بالحساب)`, 'success');
+                    showToast(`⚡ تم تشغيل الرسائل الترحيبية وإشعارات "${list[idx].name}" (اعتماد فوري)`, 'success');
                 }
             }
         }
