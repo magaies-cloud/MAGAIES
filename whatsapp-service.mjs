@@ -204,7 +204,12 @@ class WhatsAppClient {
 
     get isTenantSession() {
         const uid = String(this.userId || '').trim();
-        return /^wa_tenant_\d+$/i.test(uid);
+        return /^wa_tenant_\d+(?:_[2-4])?$/i.test(uid);
+    }
+
+    get waSlot() {
+        const m = String(this.userId || '').trim().match(/^wa_tenant_\d+_([2-4])$/i);
+        return m ? parseInt(m[1], 10) : 1;
     }
 
     _isYieldedToSharedPhonePeer(rawText, senderPhone) {
@@ -251,7 +256,7 @@ class WhatsAppClient {
     }
 
     get tenantId() {
-        const m = String(this.userId || '').trim().match(/^wa_tenant_(\d+)$/i);
+        const m = String(this.userId || '').trim().match(/^wa_tenant_(\d+)(?:_[2-4])?$/i);
         return m ? m[1] : null;
     }
 
@@ -1369,6 +1374,11 @@ class WhatsAppClient {
                 this._senderAiPatternByJid.set(remoteJid, senderAiPattern);
             }
 
+            // Infinite-loop shield: ignore mirrored copies or ERP alerts echoed between sibling institutional WhatsApp slots (1..4)
+            if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
+                log(this.userId, `🛡️ Mirror-Loop Guard: ignored internal mirrored receipt/alert echo from ${senderPhone}.`);
+                return;
+            }
             log(this.userId, `📥 Incoming WhatsApp image from registered sender ${pushName} (${senderPhone}), downloading...`);
 
             // Initialize batchState BEFORE media download so concurrent images in a multi-image burst are synchronized
@@ -1745,6 +1755,8 @@ class WhatsAppClient {
                 const payload = {
                     action: 'upload',
                     tenant_id: item.tenantId,
+                    wa_slot: this.waSlot || 1,
+                    wa_channel_phone: String(this.phoneNumber || '').replace(/\D+/g, ''),
                     customer_name: item.pushName,
                     customer_phone: item.senderPhone,
                     receipt_image: item.relativePath,
@@ -1754,7 +1766,7 @@ class WhatsAppClient {
                     receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
                     caption: activeCaption,
                     source: 'whatsapp',
-                    notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : 'إشعار تحويل وارد تلقائياً عبر محادثة واتساب'
+                    notes: activeCaption ? `إشعار تحويل وارد من واتساب #${this.waSlot || 1} (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة #${this.waSlot || 1}`
                 };
 
                 let data = null;
@@ -3640,7 +3652,17 @@ class ClientManager {
     findActiveClient(preferredId) {
         const targetId = String(preferredId || '').trim() || 'default-saas-admin';
         const normalizedId = targetId === 'default' ? 'default-saas-admin' : targetId;
-        return this.get(normalizedId);
+        const primary = this.get(normalizedId);
+        // Same-tenant automatic failover across the 4 institutional WhatsApp slots (zero cross-tenant bleed)
+        const tm = normalizedId.match(/^wa_tenant_(\d+)$/i);
+        if (tm && primary && !primary.isConnected) {
+            const tid = tm[1];
+            for (const s of [2, 3, 4]) {
+                const sib = this.clients.get(`wa_tenant_${tid}_${s}`);
+                if (sib && sib.isConnected) return sib;
+            }
+        }
+        return primary;
     }
 
     async initClient(userId) {

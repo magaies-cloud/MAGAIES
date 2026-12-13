@@ -22,6 +22,13 @@ function initWhatsAppModal() {
                     <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:34px; height:34px; border-radius:10px; font-weight:900; font-size:1.1rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                 </div>
                 <div class="modal-body" style="color: #f1f5f9; padding: 10px 14px;">
+                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:6px 4px; border-radius:9px; font-size:0.78rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
+                    </div>
+                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding:6px 8px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.76rem; color:#cbd5e1;">
+                        <span style="font-weight:900; color:#38bdf8;">🔄 عكس إشعارات هذا الخط إلى:</span>
+                        <span id="wa-mirror-checks" style="display:inline-flex; gap:8px;"></span>
+                    </div>
                     <p id="wa-status-text" style="margin-bottom: 8px; font-weight: bold; font-size: 0.92rem;">جاري التحقق من حالة الاتصال...</p>
                     <div id="wa-qr-container" style="background: white; padding: 10px; border-radius: 12px; display: inline-block; min-width: 190px; min-height: 185px; margin-bottom: 8px; box-sizing: border-box; vertical-align: middle;">
                     </div>
@@ -195,6 +202,7 @@ window.toggleWAInstructions = function() {
 function openWAModal() {
     initWhatsAppModal();
     document.getElementById('wa-modal-overlay').classList.add('visible');
+    if (typeof window.loadWAMirrorConfig === 'function') window.loadWAMirrorConfig();
     checkWAStatus();
 }
 
@@ -221,6 +229,17 @@ function setWAContainerState(state, data = '') {
     if (!container) return;
 
     currentWAState = state;
+    if (state === 'CONNECTED' && data) {
+        const cleanPh = String(data).replace(/\D+/g, '');
+        const curSl = String(window._activeWASlot || 1);
+        if (cleanPh.length >= 8 && window._lastSavedWaSlotPhone !== (curSl + ':' + cleanPh)) {
+            window._lastSavedWaSlotPhone = curSl + ':' + cleanPh;
+            fetch('api/inbound_receipts.php?action=save_manager_alerts', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ waChannelPhones: { [curSl]: cleanPh } })
+            }).catch(() => {});
+        }
+    }
     let html = '';
     switch (state) {
         case 'LOADING':
@@ -640,9 +659,57 @@ function getWATenantOutboxKey() {
 }
 window.getWATenantOutboxKey = getWATenantOutboxKey;
 
-function getWAUserId() {
+window._activeWASlot = 1;
+window._waMirrorMatrix = { '1': [2,3,4], '2': [1,3,4], '3': [1,2,4], '4': [1,2,3] };
+
+window.renderWAMirrorChecks = function() {
+    const holder = document.getElementById('wa-mirror-checks');
+    if (!holder) return;
+    const cur = String(window._activeWASlot || 1);
+    const list = Array.isArray(window._waMirrorMatrix[cur]) ? window._waMirrorMatrix[cur] : [];
+    holder.innerHTML = [1,2,3,4].filter(s => String(s) !== cur).map(s => {
+        const chk = list.includes(s) ? 'checked' : '';
+        return `<label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-weight:900; color:#f8fafc;"><input type="checkbox" ${chk} onchange="window.toggleWAMirrorTarget(${cur}, ${s}, this.checked)" style="accent-color:#25D366; cursor:pointer;"> واتساب ${s}</label>`;
+    }).join('');
+};
+
+window.toggleWAMirrorTarget = function(srcSlot, dstSlot, isOn) {
+    const k = String(srcSlot);
+    const set = new Set(Array.isArray(window._waMirrorMatrix[k]) ? window._waMirrorMatrix[k] : []);
+    if (isOn) set.add(Number(dstSlot)); else set.delete(Number(dstSlot));
+    window._waMirrorMatrix[k] = Array.from(set).sort((a,b)=>a-b);
+    fetch('api/inbound_receipts.php?action=save_manager_alerts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ waMirrorMatrix: window._waMirrorMatrix })
+    }).catch(() => {});
+};
+
+window.selectWASlot = function(slotNum) {
+    window._activeWASlot = (slotNum >= 2 && slotNum <= 4) ? Number(slotNum) : 1;
+    document.querySelectorAll('.wa-slot-tab-btn').forEach(b => {
+        const active = Number(b.dataset.waSlot) === window._activeWASlot;
+        b.style.borderColor = active ? '#25D366' : 'rgba(148,163,184,0.3)';
+        b.style.background = active ? 'rgba(37,211,102,0.22)' : 'rgba(15,23,42,0.75)';
+        b.style.color = active ? '#4ade80' : '#cbd5e1';
+    });
+    window.renderWAMirrorChecks();
+    if (typeof checkWAStatus === 'function') checkWAStatus();
+};
+
+window.loadWAMirrorConfig = async function() {
+    try {
+        const r = await fetch('api/inbound_receipts.php?action=get_manager_alerts');
+        const d = await r.json();
+        if (d && d.waMirrorMatrix) window._waMirrorMatrix = d.waMirrorMatrix;
+    } catch (_) {}
+    window.renderWAMirrorChecks();
+};
+
+function getWAUserId(explicitSlot) {
     const tenantId = resolveCurrentWATenantId();
-    return tenantId ? ('wa_tenant_' + tenantId) : '';
+    if (!tenantId) return '';
+    const s = Number(explicitSlot || window._activeWASlot || 1);
+    return 'wa_tenant_' + tenantId + ((s >= 2 && s <= 4) ? ('_' + s) : '');
 }
 window.getWAUserId = getWAUserId;
 

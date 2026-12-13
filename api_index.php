@@ -501,15 +501,20 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
                 $queryParams['userId'] = $input['userId'];
             }
         }
-        if ($resource === 'wa-tenant' && (empty($queryParams['userId']) || in_array($queryParams['userId'], ['default', 'default-saas-admin'], true))) {
+        if ($resource === 'wa-tenant') {
             $resolvedWaTid = !empty($waAuthUser['tenant_id']) ? (int)$waAuthUser['tenant_id'] : (function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0);
             if ($resolvedWaTid <= 0 && isLocalLaptopEnvironment()) {
                 $resolvedWaTid = (int)($_GET['tenant_id'] ?? ($_POST['tenant_id'] ?? ($input['tenant_id'] ?? 0)));
             }
-            if ($resolvedWaTid <= 0) {
-                jsonResponse(['success' => false, 'error' => 'غير مصرح: لم يتم تحديد معرف الشركة لجلسة الواتساب'], 401);
+            $reqUid = trim((string)($queryParams['userId'] ?? ''));
+            $isAllowedSlot = ($resolvedWaTid > 0) && preg_match('/^wa_tenant_' . $resolvedWaTid . '(?:_[2-4])?$/i', $reqUid);
+            if (empty($reqUid) || in_array($reqUid, ['default', 'default-saas-admin'], true) || ($resolvedWaTid > 0 && !$isAllowedSlot)) {
+                if ($resolvedWaTid <= 0) {
+                    jsonResponse(['success' => false, 'error' => 'غير مصرح: لم يتم تحديد معرف الشركة لجلسة الواتساب'], 401);
+                }
+                $reqSlot = (int)($_GET['slot'] ?? ($_POST['slot'] ?? ($input['slot'] ?? 1)));
+                $queryParams['userId'] = 'wa_tenant_' . $resolvedWaTid . (($reqSlot >= 2 && $reqSlot <= 4) ? ('_' . $reqSlot) : '');
             }
-            $queryParams['userId'] = 'wa_tenant_' . $resolvedWaTid;
         }
     }
 

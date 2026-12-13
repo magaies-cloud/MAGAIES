@@ -598,7 +598,9 @@ switch ($action) {
             'dailyReportTime' => $saved['dailyReportTime'] ?? '21:00',
             'aiPatternGlobal' => !empty($saved['aiPatternGlobal']),
             'aiBankLockGlobal' => !empty($saved['aiBankLockGlobal']),
-            'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : true
+            'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : true,
+            'waMirrorMatrix' => (isset($saved['waMirrorMatrix']) && is_array($saved['waMirrorMatrix'])) ? $saved['waMirrorMatrix'] : ['1'=>[2,3,4],'2'=>[1,3,4],'3'=>[1,2,4],'4'=>[1,2,3]],
+            'waChannelPhones' => (isset($saved['waChannelPhones']) && is_array($saved['waChannelPhones'])) ? $saved['waChannelPhones'] : (object)[]
         ]);
         break;
 
@@ -613,6 +615,8 @@ switch ($action) {
         if (isset($jsonData['aiPatternGlobal'])) $existing['aiPatternGlobal'] = (bool)$jsonData['aiPatternGlobal'];
         if (isset($jsonData['aiBankLockGlobal'])) $existing['aiBankLockGlobal'] = (bool)$jsonData['aiBankLockGlobal'];
         if (isset($jsonData['aiSupplierMatchGlobal'])) $existing['aiSupplierMatchGlobal'] = (bool)$jsonData['aiSupplierMatchGlobal'];
+        if (isset($jsonData['waMirrorMatrix']) && is_array($jsonData['waMirrorMatrix'])) $existing['waMirrorMatrix'] = $jsonData['waMirrorMatrix'];
+        if (isset($jsonData['waChannelPhones']) && is_array($jsonData['waChannelPhones'])) $existing['waChannelPhones'] = array_merge($existing['waChannelPhones'] ?? [], $jsonData['waChannelPhones']);
         $existing['updated_at'] = date('c');
         $encodedCfg = json_encode($existing, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         @file_put_contents($cfgFile, $encodedCfg);
@@ -1177,7 +1181,17 @@ switch ($action) {
 
             $adminNotificationText = $postingResult['admin_notification'] ?? null;
 
-            // توجيه فوري لكل إشعار مالي وارد (سليم / معلق / مكرر / مقطوع / غير واضح / تزوير) لأرقام المدراء والموظفين المؤشّرين (1..28)
+            // توجيه فوري لكل إشعار مالي وارد (سليم / معلق / مكرر / مقطوع / غير واضح / تزوير) لأرقام المدراء والموظفين المؤشّرين (1..28) + عكس فوري لقنوات واتساب المؤسسة الأربعة (1..4)
+            $inWaSlot = max(1, min(4, intval($_POST['wa_slot'] ?? $jsonData['wa_slot'] ?? 1)));
+            $inWaChanPhone = preg_replace('/\D+/', '', (string)($_POST['wa_channel_phone'] ?? $jsonData['wa_channel_phone'] ?? ''));
+            if (strlen($inWaChanPhone) >= 8) {
+                $chCfgFile = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+                $chCfg = is_file($chCfgFile) ? (json_decode((string)@file_get_contents($chCfgFile), true) ?: []) : [];
+                if (($chCfg['waChannelPhones'][(string)$inWaSlot] ?? '') !== $inWaChanPhone) {
+                    $chCfg['waChannelPhones'][(string)$inWaSlot] = $inWaChanPhone;
+                    @file_put_contents($chCfgFile, json_encode($chCfg, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+                }
+            }
             if (($finalIssueReason ?? '') !== 'non_financial_image') {
                 notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
                     'customer_name' => $finalCustName,
@@ -1191,6 +1205,7 @@ switch ($action) {
                     'approval_mode' => $finalApprovalMode,
                     'issue_reason' => $finalIssueReason,
                     'receipt_image' => $imagePath,
+                    'wa_slot' => $inWaSlot,
                     'event' => 'inbound_upload'
                 ]);
             }
@@ -3925,6 +3940,20 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $extraKeys = [];
     if ($recStatus === 'duplicate_rejected' || $issue === 'duplicate') $extraKeys[] = 'fin_duplicate_transfer_no';
     $resolvedMap = resolveRegisteredManagerRecipients($pdo, $tid, $extraKeys);
+    $srcSlot = max(1, min(4, intval($info['wa_slot'] ?? 1)));
+    // إضافة أرقام قنوات واتساب المؤسسة الأربعة (1..4) المؤشّرة في مصفوفة العكس التبادلي (waMirrorMatrix)
+    $mCfgFile = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid . '/manager_alerts_' . $tid . '.json';
+    $mCfgData = is_file($mCfgFile) ? (json_decode((string)@file_get_contents($mCfgFile), true) ?: []) : [];
+    $mirrorTargets = (isset($mCfgData['waMirrorMatrix'][(string)$srcSlot]) && is_array($mCfgData['waMirrorMatrix'][(string)$srcSlot]))
+        ? array_map('intval', $mCfgData['waMirrorMatrix'][(string)$srcSlot]) : [];
+    $chanPhones = (isset($mCfgData['waChannelPhones']) && is_array($mCfgData['waChannelPhones'])) ? $mCfgData['waChannelPhones'] : [];
+    foreach ($mirrorTargets as $dstSlot) {
+        if ($dstSlot === $srcSlot || $dstSlot < 1 || $dstSlot > 4) continue;
+        $cPh = normalizePhoneNumber((string)($chanPhones[(string)$dstSlot] ?? ''));
+        if (strlen(preg_replace('/\D+/', '', $cPh)) >= 8 && !isset($resolvedMap[$cPh])) {
+            $resolvedMap[$cPh] = ['slot' => 100 + $dstSlot, 'role' => "واتساب المؤسسة #{$dstSlot}", 'phone' => $cPh];
+        }
+    }
     if (empty($resolvedMap)) return false;
     $targetPhones = array_keys($resolvedMap);
 
@@ -3957,14 +3986,14 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
         $statusLine = '📥 تم الاستلام في ترحيل الإشعارات';
     }
 
-    $fwdCaption = "📥 *إشعار تحويل وارد — نظام السيطرة*\n"
-        . "👤 *الحساب / المرسل:* {$custName}\n"
-        . ($senderPhone !== '' ? "📞 *هاتف المرسل:* {$senderPhone}\n" : "")
+    $fwdCaption = "📥 *إشعار تحويل وارد — واتساب المؤسسة #{$srcSlot}*\n"
+        . "👤 *العميل / المرسل:* {$custName}\n"
+        . ($senderPhone !== '' ? "📞 *رقم المرسل:* {$senderPhone}\n" : "")
         . "💰 *المبلغ:* " . number_format($amt) . " {$curr}\n"
         . "🔢 *رقم العملية:* {$tNo} ({$bName})\n"
         . "📌 *الحالة:* {$statusLine}";
 
-    $waUid = 'wa_tenant_' . $tid;
+    $waUid = 'wa_tenant_' . $tid . ($srcSlot > 1 ? ('_' . $srcSlot) : '');
     $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
     $logDir = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid;
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
