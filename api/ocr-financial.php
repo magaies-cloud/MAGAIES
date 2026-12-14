@@ -458,7 +458,9 @@ if (!function_exists('cleanFinancialAmount')) {
 
         $parseNumeric = function($raw) {
             $raw = trim($raw);
-            if (strpos($raw, '.') !== false && strpos($raw, ',') !== false) {
+            if (preg_match('/^(\d+)\.(\d{1,2})$/', $raw, $m)) {
+                $raw = $m[1] . '.' . $m[2];
+            } elseif (strpos($raw, '.') !== false && strpos($raw, ',') !== false) {
                 if (strrpos($raw, ',') > strrpos($raw, '.')) {
                     $raw = str_replace('.', '', $raw);
                     $raw = str_replace(',', '.', $raw);
@@ -590,7 +592,7 @@ if ($isCopySnippet) {
 - بنكك (Bankak - بنك الخرطوم): اسم البنك 'بنك الخرطوم'، والتطبيق 'بنكك' (معتمد 100% للتحويل الداخلي لحساب بنكك أو التحويل لبنك آخر أو لرقم موبايل/حساب آخر، وكذلك شاشات «تفاصيل المعاملة» و«تفاصيل الحركة»).
 - فوري (Fawry - بنك فيصل): اسم البنك 'بنك فيصل الإسلامي'، والتطبيق 'فوري'.
 - مصرفك (Masrafak - مصرف المزارع التجاري FCB): اسم البنك 'مصرف المزارع التجاري'، والتطبيق 'مصرفك' (معتمد 100% للتحويل الداخلي أو من بنك إلى بنك — يظهر عليه «نجاح / عملية بنجاح / تحويل من حساب إلى حساب» مع علامة صح، و«من حساب» قد يكون مختصراً مثل XXX568 أو XXX562 و«إلى حساب» و«اسم العميل» و«الرقم المرجعي / الكود المرجعي» مثل FT253270PVRG أو FT253303WYW6).
-- أوكاش (O-Cash - بنك أمدرمان الوطني): اسم البنك 'بنك أمدرمان الوطني'، والتطبيق 'أوكاش' (معتمد 100% للتحويل الداخلي أو لبنك آخر — ممنوع تماماً كتابة شعار التطبيق «لكل الناس» أو «أوكاش لكل الناس» في خانة receiver_name، بل خذ اسم المستلم حصراً من حقل «اسم العميل / المستفيد»).
+- أوكاش (O-Cash - بنك أمدرمان الوطني): اسم البنك 'بنك أمدرمان الوطني'، والتطبيق 'أوكاش' (معتمد 100% للتحويل الداخلي أو لبنك آخر — انقل رقم الحركة / الرقم المرجعي كاملاً بجميع خاناته 16-24 خانة دون اقتصاص، واقرأ خانتي اليوم كاملتين في التاريخ مثل 16/04/2026 = 2026-04-16 وليس 6/4/2026، ولا تخلط أبداً بين 1.00 (= 1 جنيه) وبين 100! وممنوع كتابة شعار التطبيق «لكل الناس» في خانة receiver_name).
 - ساهل (Sahil - بنك النيل): اسم البنك 'بنك النيل'، والتطبيق 'ساهل'.
 - إنستا باي (InstaPay - مصر): التطبيق 'إنستا باي' والعملة 'EGP' (تظهر كـ EGP أو ج.م بجانب المبلغ)، معتمد 100% — يظهر عليه علامة صح و«تم التحويل بنجاح» و«مبلغ التحويل» (يُوضع في amount)، وحقل «من» يحتوي عنوان IPA مثل azoonbe0@instapay (يُوضع في sender_account أو sender_name) واسم البنك المرسل مثل «البنك الأهلي المصري» أو «بنك مصر» أو «CIB» (يُوضع في bank_name)، وحقل «إلى» يحتوي اسم المستلم (يُوضع في receiver_name حتى لو مختصراً مثل مهدي م. م. ع.) و«رقم الهاتف» مثل 01559778232 (يُوضع في receiver_phone وممنوع وضعه في المبلغ أو رقم العملية)، و«الرقم المرجعي / رقم المرجع» (مثل 57357000605307، 12-16 رقماً) يُوضع كاملاً في transaction_ref، و«التعليق / الغرض» (مثل «معيشة») يُوضع في notes، ودقّق تحويل التاريخ العربي/الإنجليزي بدقة (مثل 20 أغسطس 2026 ← 2026-08-20 و 24 أغسطس 2026 ← 2026-08-24) والزمن (مثل 10:24).
 - تفاصيل الحركة (شاشة «تفاصيل حركة» أو كشف حركة بنكية بدلاً من إشعار تحويل مباشر، وتحتوي عادةً على «رقم البيان»): اجعل is_movement_details: true، واستخرج «رقم البيان» في transaction_ref، واحتفظ بصيغة الحساب كما هي حتى لو كانت مختصرة مثل XXX568 أو XXX562.
@@ -1649,12 +1651,12 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-    // Maximum-accuracy Vision model FIRST (`gemini-3.6-flash` verified HTTP 200) to prevent clear receipts being misread as "غير واضح" or wrong date!
+        : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+    // Maximum-accuracy Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`) so clear receipts never fall back to weak local OCR!
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
+    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
-        return !in_array($m, ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
+        return !in_array($m, ['gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
     }));
     $apiKeys = [trim((string)$apiKey)];
 
@@ -1907,11 +1909,11 @@ if ($rawText !== '') {
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: اقرأ التاريخ حرفياً كما هو مطبوع داخل صورة الإشعار فقط بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع نهائياً استبدال يوم الإشعار بتاريخ اليوم الحالي أو قلب اليوم والشهر، مثلاً 23/10 = 2026-10-23 وليس 12!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) مع الانتباه للكسور العشرية (1.00 تعني 1 جنيه فقط وليس 100 أبداً! و3,000,000.00 تعني 3000000)، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الحركة (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة دون اقتصاص أي رقم (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش بنك أمدرمان الوطني وساهل 16-24 رقماً بالكامل). وبخصوص التاريخ والزمن: اقرأ خانتي اليوم والشهر والسنة حرفياً كما هي مطبوعة بصيغة YYYY-MM-DD (مثلاً 16/04/2026 = 2026-04-16 وليس 2026-04-06 — ممنوع إسقاط خانة العشرات من اليوم أو استبدال اليوم بتاريخ اليوم الحالي!) واستخرج الزمن بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.6-flash` with deep thinking!)
-            $escModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+            // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`)
+            $escModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);

@@ -1773,14 +1773,15 @@ class WhatsAppClient {
             sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
         };
 
-        // Enterprise governed wave queue (10 per wave, up to 8 concurrent OCR workers + auto retry on 429/503) — ALWAYS runs pre-OCR so instant welcome fires on the 1st confirmed receipt even when desktop is open!
+        // Enterprise governed wave queue (10 per wave, 4 paced OCR workers with 3 retries to eliminate 429 burst drops on 15-25+ receipts!)
         if (currentBatch.length > 0) {
             const CHUNK_SIZE = 10;
             for (let chunkStart = 0; chunkStart < currentBatch.length; chunkStart += CHUNK_SIZE) {
                 const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, currentBatch.length);
                 let ocrCursor = chunkStart;
-                const OCR_CONCURRENCY = Math.min(8, chunkEnd - chunkStart);
-                const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async () => {
+                const OCR_CONCURRENCY = Math.min(4, chunkEnd - chunkStart);
+                const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
+                    if (wIdx > 0) await new Promise(r => setTimeout(r, wIdx * 220));
                     while (ocrCursor < chunkEnd) {
                         const idx = ocrCursor++;
                         const it = currentBatch[idx];
@@ -1788,15 +1789,15 @@ class WhatsAppClient {
                             try {
                                 const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
                                 let gotOk = false;
-                                for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
-                                    if (attempt > 0) await new Promise(r => setTimeout(r, 900 * attempt));
+                                for (let attempt = 0; attempt < 3 && !gotOk; attempt++) {
+                                    if (attempt > 0) await new Promise(r => setTimeout(r, 1100 * attempt));
                                     for (const oep of ocrApiEndpoints) {
                                         try {
                                             const ores = await fetch(oep, {
                                                 method: 'POST',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                                signal: AbortSignal.timeout(16000)
+                                                signal: AbortSignal.timeout(22000)
                                             });
                                             if (ores.ok) {
                                                 const op = await ores.json();
@@ -1980,6 +1981,9 @@ class WhatsAppClient {
                         reviewHoldReceipts.push(data);
                     } else if (data.voucher_no && Number(data.amount) > 0) {
                         postedReceipts.push(data);
+                    } else if (Number(data.amount) > 0 && String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 && data.issue_reason !== 'cropped_missing_ref') {
+                        // Valid complete bank receipt awaiting review/posting (never falsely label as incomplete/cropped!)
+                        reviewHoldReceipts.push(data);
                     } else {
                         invalidReceipts.push(data);
                     }

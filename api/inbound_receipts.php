@@ -1075,12 +1075,30 @@ switch ($action) {
                     } finally {
                         if ($lockFp) { @flock($lockFp, LOCK_UN); @fclose($lockFp); }
                     }
+                    $inWaSlotSess = max(1, min(4, intval($_POST['wa_slot'] ?? $jsonData['wa_slot'] ?? 1)));
+                    notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
+                        'customer_name' => $custName,
+                        'sender_phone' => $custPhone,
+                        'amount' => $amount,
+                        'currency' => $currency ?: 'SDG',
+                        'transfer_no' => $transferNo,
+                        'bank_name' => $bankName ?: 'بنك الخرطوم',
+                        'voucher_no' => '',
+                        'status' => 'session_review',
+                        'approval_mode' => 'review_first',
+                        'issue_reason' => 'session_review',
+                        'receipt_image' => $imagePath,
+                        'wa_slot' => $inWaSlotSess,
+                        'event' => 'inbound_session_stream'
+                    ]);
                     echo json_encode([
                         'success' => true,
                         'session_streamed' => true,
                         'status' => 'session_review',
                         'approval_mode' => 'session_review',
                         'issue_reason' => 'session_review',
+                        'amount' => $amount,
+                        'transfer_no' => $transferNo,
                         'message' => 'تم استلام الإشعار وهو الآن قيد الفحص المباشر على الشاشة لدى الإدارة المالية'
                     ]);
                     exit;
@@ -1240,12 +1258,7 @@ switch ($action) {
                 }
             }
 
-            // STRICT GOVERNANCE GATE 2 (WhatsApp): Reject & delete ANY non-financial image (even from registered senders — zero entry into program!)
-            $cleanFinalRefForGate = preg_replace('/[^A-Za-z0-9]/', '', (string)$transferNo);
-            if ($isWaUploadSource && $issueReason !== 'unregistered_sender_blocked' && $amount <= 0 && strlen($cleanFinalRefForGate) < 6) {
-                $issueReason = 'non_financial_image';
-            }
-
+            // STRICT GOVERNANCE GATE 2 (WhatsApp): Reject & delete ONLY confirmed non-financial images (NEVER drop a registered customer's real bank receipt on a transient OCR timeout/429!)
             if ($issueReason === 'non_financial_image' || $issueReason === 'unregistered_sender_blocked') {
                 logRejectedInboundReceiptAudit($pdo, $activeTenantId, [
                     'customer_name' => $custName,
@@ -4484,16 +4497,14 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     }
 
     if (!is_array($d)) {
-        $isWaAuto = stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false;
-        $fallbackReason = ($isWaAuto && floatval($receipt['amount'] ?? 0) <= 0 && strlen(preg_replace('/\D+/', '', (string)($receipt['transfer_no'] ?? ''))) < 6)
-            ? 'non_financial_image'
-            : 'zero_amount';
+        // Transient OCR timeout/429 on a registered customer's receipt: keep as 'zero_amount' for manual review / retry — NEVER silently delete real bank receipts on API timeout!
+        $fallbackReason = 'zero_amount';
         try {
             $pdo->prepare("UPDATE inbound_bank_receipts SET issue_reason = COALESCE(NULLIF(issue_reason, ''), ?) WHERE id = ?")->execute([$fallbackReason, $receiptId]);
         } catch (Exception $e) {}
         return [
             'success' => false,
-            'error' => 'تعذر قراءة المستند المالي: تأكد من وضوح صورة الإشعار',
+            'error' => 'تعذر قراءة المستند المالي مؤقتاً: سيتم الاحتفاظ به للمراجعة اليدوية',
             'data' => ['status' => 'pending', 'issue_reason' => $fallbackReason, 'amount' => floatval($receipt['amount'] ?? 0), 'transfer_no' => (string)($receipt['transfer_no'] ?? '')]
         ];
     }
