@@ -600,6 +600,7 @@ if ($isCopySnippet) {
 - إنستا باي (InstaPay - مصر): التطبيق 'إنستا باي' والعملة 'EGP' (تظهر كـ EGP أو ج.م بجانب المبلغ)، معتمد 100% — يظهر عليه علامة صح و«تم التحويل بنجاح» و«مبلغ التحويل» (يُوضع في amount)، وحقل «من» يحتوي عنوان IPA مثل azoonbe0@instapay (يُوضع في sender_account أو sender_name) واسم البنك المرسل مثل «البنك الأهلي المصري» أو «بنك مصر» أو «CIB» (يُوضع في bank_name)، وحقل «إلى» يحتوي اسم المستلم (يُوضع في receiver_name حتى لو مختصراً مثل مهدي م. م. ع.) و«رقم الهاتف» مثل 01559778232 (يُوضع في receiver_phone وممنوع وضعه في المبلغ أو رقم العملية)، و«الرقم المرجعي / رقم المرجع» (مثل 57357000605307، 12-16 رقماً) يُوضع كاملاً في transaction_ref، و«التعليق / الغرض» (مثل «معيشة») يُوضع في notes، ودقّق تحويل التاريخ العربي/الإنجليزي بدقة (مثل 20 أغسطس 2026 ← 2026-08-20 و 24 أغسطس 2026 ← 2026-08-24) والزمن (مثل 10:24).
 - تفاصيل الحركة (شاشة «تفاصيل حركة» أو كشف حركة بنكية بدلاً من إشعار تحويل مباشر، وتحتوي عادةً على «رقم البيان»): اجعل is_movement_details: true، واستخرج «رقم البيان» في transaction_ref، واحتفظ بصيغة الحساب كما هي حتى لو كانت مختصرة مثل XXX568 أو XXX562.
 - الإشعارات البنكية الورقية المصوّرة بالكاميرا (Physical Paper Receipt / Deposit Slip): استخرج جميع الحقول بدقة 100% حتى لو كانت الورقة مائلة أو مقوّسة أو مُدارة؛ واجعل is_paper_receipt: true لأي إشعار ورقي مصوّر (وليس لقطة شاشة)، واجعل is_paper_tilted: true إذا كانت الورقة مائلة أو مقوّسة بوضوح، وfalse إذا كانت الورقة مستقيمة.
+- **قاعدة المبلغ المطلقة (زيرو خطأ — ممنوع الخلط مع رقم الحساب)**: استخرج المبلغ (`amount`) حصرياً من الخانة المسمّاة «المبلغ / قيمة التحويل / Amount / SDG»، وممنوع قطعياً أخذ أي جزء من «رقم الحساب / من حساب / إلى حساب / رقم الهاتف / رقم العملية» كمبلغ (مثلاً إذا كان المبلغ `1.00` أو `1` جنيه ورقم الحساب ينتهي بـ `951` فالمبلغ هو `1` فقط وليس `951` ولا `100`!).
 - **درع رفض العمليات الفاشلة أو الخطأ من البنك (إلزامي 100%)**: افحص عنوان/أعلى وأيقونة وحالة كل إشعار (فوري بنك فيصل / بنكك / أوكاش / مصرفك / ساهل / إنستا باي) بدقة فائقة: إذا ظهر فيه أي علامة خطأ/كروس أحمر (✕ / ✖ / ❌) أو أي عبارة فشل أو خطأ مثل («خطأ»، «حدث خطأ»، «عملية غير ناجحة»، «غير ناجحة»، «فاشلة»، «فشل التحويل»، «فشل العملية»، «لم تكتمل»، «مرفوضة»، «ملغاة»، «رصيد غير كاف»، «Error»، «Transaction Failed»، «Unsuccessful»، «Failed»، «Rejected»، «Declined»، «Cancelled»)، اجعل فوراً `\"transaction_status\": \"failed\"` و `\"is_failed_transaction\": true` و `\"failure_reason\": \"عملية غير ناجحة / خطأ من البنك\"` (حتى لو ظهر مبلغ أو رقم عملية في الصورة!). ولا تجعل `transaction_status: \"success\"` إلا للإشعار الناجح والمكتمل فعلياً.
 - **الفرز الجنائي الصارم (غير مالي vs إشعار معتمد)**: إذا كانت الصورة بطاقة تهنئة أو دينية («صباح الخير»، «جمعة مباركة»، دعاء) أو صورة شخصية أو بضائع أو سيارة أو محادثة وليست إشعار تحويل بنكي أو شيك أو إيصال إيداع مصرفي معتمد (بنكك / أوكاش / مصرفك / ساهل / فوري / إنستا باي / الراجحي / شيك بنكي)، اجعل فوراً `\"is_financial_doc\": false` و `\"doc_type\": \"non_financial\"` و `\"amount\": 0` و `\"transaction_ref\": \"\"`.
 - دقق في حروف الأسماء العربية في خانة المستلم والتعليق (مثل «سامي» ولا تقلبها إلى «ساهي»).
@@ -1656,9 +1657,9 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    // Fast 3-bucket Gemini Vision rotation (max 3 distinct RPM/RPD buckets, fast 9s timeout so PHP-FPM NEVER stalls!)
-    $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    // SOVEREIGN OWNER LOCK (Mahdi): Exclusively gemini-3.1-pro-preview — ZERO model downgrade allowed!
+    $needMaxReasoning = true;
+    $modelsToTry = ['gemini-3.1-pro-preview'];
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1715,8 +1716,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. OFFLINE / NO-KEY FALLBACK ONLY: NEVER run heavy Tesseract/Node shell_exec on Gemini 429/503 bursts (prevents PHP-FPM 504 freeze!)
-if (($response === false || $httpCode >= 400) && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
+// 2. SOVEREIGN ZERO-DOWNGRADE LOCK: Never downgrade to local Tesseract when Gemini API key is configured!
+if (!$hasStudioGeminiKey && ($response === false || $httpCode >= 400)) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -1914,7 +1915,7 @@ if ($rawText !== '') {
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
             // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`)
-            $escModels = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+            $escModels = ['gemini-3.1-pro-preview'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
