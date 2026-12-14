@@ -41,6 +41,7 @@ function createTtlCache(defaultTtlMs = 300_000) {
 import pino from 'pino';
 import QRCode from 'qrcode';
 import fs from 'fs';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execSync, exec } from 'child_process';
@@ -1463,6 +1464,34 @@ class WhatsAppClient {
                 }
                 return;
             }
+
+            // Deterministic SHA-256 Sibling Forward Guard (prevents manual phone forwards between THIS tenant's 4 slots from triggering false duplicate/fraud alerts)
+            try {
+                const imgHash = crypto.createHash('sha256').update(buffer).digest('hex');
+                if (typeof manager !== 'undefined' && manager) {
+                    if (!manager._recentReceiptHashesByTenant) manager._recentReceiptHashesByTenant = new Map();
+                    const tKey = String(tenantId);
+                    let tMap = manager._recentReceiptHashesByTenant.get(tKey);
+                    if (!tMap) { tMap = new Map(); manager._recentReceiptHashesByTenant.set(tKey, tMap); }
+                    const nowMs = Date.now();
+                    for (const [h, meta] of tMap.entries()) { if (nowMs - meta.ts > 600000) tMap.delete(h); }
+                    let isFromOwnSiblingSlot = false;
+                    if (senderNum9 && manager.clients) {
+                        for (const c of manager.clients.values()) {
+                            if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey) {
+                                const cNum9 = String(c.phoneNumber || '').replace(/\D+/g, '').slice(-9);
+                                if (cNum9 && cNum9 === senderNum9) { isFromOwnSiblingSlot = true; break; }
+                            }
+                        }
+                    }
+                    const prevMeta = tMap.get(imgHash);
+                    if (prevMeta && prevMeta.uid !== this.userId && isFromOwnSiblingSlot) {
+                        log(this.userId, `🛡️ Sibling SHA-256 Forward Guard: ignored manual forward of identical receipt from sibling ${prevMeta.uid}.`);
+                        return;
+                    }
+                    tMap.set(imgHash, { uid: this.userId, ts: nowMs });
+                }
+            } catch (_) {}
 
             const targetDir = path.join(UPLOADS_DIR, 'receipts_inbox', tenantId);
             if (!fs.existsSync(targetDir)) {

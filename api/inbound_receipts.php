@@ -4050,47 +4050,70 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
         $statusLine = '📥 تم الاستلام في ترحيل الإشعارات';
     }
 
+    $hasVerifiedFinProof = ($amt > 0 || strlen(preg_replace('/\D+/', '', (string)$tNo)) >= 6 || $vNo !== '')
+        && !in_array($issue, ['non_financial_image', 'blurry', 'zero_amount'], true);
+    $privacyRedacted = ($absImg !== '' && !$hasVerifiedFinProof);
+    $mirrorImg = $hasVerifiedFinProof ? $absImg : '';
+
     $fwdCaption = "📥 *إشعار تحويل وارد — واتساب المؤسسة #{$srcSlot}*\n"
         . "👤 *العميل / المرسل:* {$custName}\n"
         . ($senderPhone !== '' ? "📞 *رقم المرسل:* {$senderPhone}\n" : "")
         . "💰 *المبلغ:* " . number_format($amt) . " {$curr}\n"
         . "🔢 *رقم العملية:* {$tNo} ({$bName})\n"
-        . "📌 *الحالة:* {$statusLine}";
+        . "📌 *الحالة:* {$statusLine}"
+        . ($privacyRedacted ? "\n🛡️ *حوكمة الخصوصية:* تم حجب الصورة تلقائياً لعدم التحقق المالي القاطع — راجع شاشة التدقيق." : "");
 
     $waUid = 'wa_tenant_' . $tid . ($srcSlot > 1 ? ('_' . $srcSlot) : '');
+    $failoverSlots = [];
+    for ($fs = 1; $fs <= 4; $fs++) {
+        if ($fs === $srcSlot) continue;
+        $fsPh = $resolveTenantSlotPhone($fs);
+        if ($fsPh !== '') $failoverSlots[] = ['uid' => 'wa_tenant_' . $tid . ($fs > 1 ? ('_' . $fs) : ''), 'phone9' => substr(preg_replace('/\D+/', '', $fsPh), -9)];
+    }
     $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
     $logDir = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid;
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
-    register_shutdown_function(function () use ($waUid, $targetPhones, $resolvedMap, $fwdCaption, $absImg, $isLocalEnv, $logFile, $logDir) {
+    $rateFile = $logDir . '/wa_mirror_rate_' . $tid . '.json';
+    register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir) {
         @ignore_user_abort(true);
         @set_time_limit(180);
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
             }
+            if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
             $logEntries = is_file($logFile) ? (json_decode((string)@file_get_contents($logFile), true) ?: []) : [];
-            $mime = ($absImg !== '' && function_exists('mime_content_type')) ? (@mime_content_type($absImg) ?: 'image/jpeg') : 'image/jpeg';
+            $nowTs = time();
+            $recentTs = is_file($rateFile) ? (json_decode((string)@file_get_contents($rateFile), true) ?: []) : [];
+            $recentTs = array_values(array_filter(array_map('intval', is_array($recentTs) ? $recentTs : []), function ($t) use ($nowTs) { return ($nowTs - $t) <= 60; }));
+            $mime = ($mirrorImg !== '' && function_exists('mime_content_type')) ? (@mime_content_type($mirrorImg) ?: 'image/jpeg') : 'image/jpeg';
             if (strpos($mime, 'image/') !== 0) $mime = 'image/jpeg';
-            foreach ($targetPhones as $destPhone) {
-                $ok = false; $err = '';
-                // 1. Always prefer local Baileys first (sends full receipt image + caption without leaking local traffic to cloud)
-                if ($absImg !== '' && class_exists('CURLFile')) {
-                    $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                    $postFields = ['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($absImg, $mime, basename($absImg))];
-                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 12]);
-                    $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
-                    $d1 = is_string($r1) ? json_decode($r1, true) : null;
-                    if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) $ok = true;
-                    else $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+            foreach ($targetPhones as $idxT => $destPhone) {
+                $ok = false; $err = ''; $usedUid = $waUid;
+                $destPhone9 = substr(preg_replace('/\D+/', '', (string)$destPhone), -9);
+                $burstMode = (count($recentTs) >= 8);
+                $sendImgPath = (!$burstMode && $mirrorImg !== '' && class_exists('CURLFile')) ? $mirrorImg : '';
+                $candidateUids = [$waUid];
+                foreach ($failoverSlots as $fMeta) {
+                    if ($fMeta['phone9'] !== $destPhone9) $candidateUids[] = $fMeta['uid'];
                 }
-                if (!$ok) {
+                foreach ($candidateUids as $tryUid) {
+                    if ($sendImgPath !== '') {
+                        $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                        $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
+                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 12]);
+                        $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+                        $d1 = is_string($r1) ? json_decode($r1, true) : null;
+                        if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
+                        $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+                    }
                     $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
-                    $pJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
+                    $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
                     curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 8]);
                     $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
                     $d2 = is_string($r2) ? json_decode($r2, true) : null;
-                    if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $err = ''; }
-                    else $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
+                    if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
+                    $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
                 }
                 if (!$ok && $isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
                     $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
@@ -4106,10 +4129,11 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     if ($cCode === 200 && (!empty($cDec['success']) || !empty($cDec['ok']))) { $ok = true; $err = ''; }
                     else $err = 'cloud HTTP ' . $cCode;
                 }
-                $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'rule' => 'wa_receipts_tray', 'count' => 1, 'ok' => $ok, 'error' => $err];
-                if (count($targetPhones) > 1) usleep(120000);
+                if ($ok) $recentTs[] = time();
+                $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'uid' => $usedUid, 'rule' => 'wa_receipts_tray', 'privacy_redacted' => $privacyRedacted, 'burst_mode' => $burstMode, 'count' => 1, 'ok' => $ok, 'error' => $err];
+                if ($idxT + 1 < count($targetPhones)) usleep($burstMode ? random_int(1800000, 2600000) : random_int(900000, 1600000));
             }
-            if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
+            @file_put_contents($rateFile, json_encode(array_slice($recentTs, -60)));
             @file_put_contents($logFile, json_encode(array_slice($logEntries, -300), JSON_UNESCAPED_UNICODE));
         } catch (Throwable $e) {}
     });
