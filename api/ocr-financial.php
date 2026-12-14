@@ -1651,12 +1651,12 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
-    // Maximum-accuracy Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`) so clear receipts never fall back to weak local OCR!
+        : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+    // Valid multi-bucket Gemini Vision models FIRST so 50+ receipt bursts auto-rotate across separate RPM/RPD quota buckets!
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite'], $fallbackModels)));
+    $modelsToTry = array_values(array_unique(array_merge(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-pro'], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
-        return !in_array($m, ['gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
+        return !in_array($m, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
     }));
     $apiKeys = [trim((string)$apiKey)];
 
@@ -1714,8 +1714,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini isn't configured or failed with a non-quota error (avoid 24s Tesseract stall on 429/503 bursts)
-if (($response === false || $httpCode >= 400) && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
+// 2. FALLBACK: If Gemini isn't configured OR all Gemini model buckets returned 429/error, run fast local OCR fallback so receipts never land with 0.00!
+if ($response === false || $httpCode >= 400) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -1913,7 +1913,7 @@ if ($rawText !== '') {
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
             // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`)
-            $escModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+            $escModels = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);

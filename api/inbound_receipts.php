@@ -9,6 +9,23 @@ header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../db_bridge.php';
 
+if (!function_exists('normalizePhoneNumber')) {
+    function normalizePhoneNumber($phone) {
+        $raw = trim((string)$phone);
+        if ($raw === '') return '';
+        if (stripos($raw, '@lid') !== false) return $raw;
+        $digits = preg_replace('/\D+/', '', function_exists('normalizeInboundDigits') ? normalizeInboundDigits($raw) : $raw);
+        if ($digits === '') return '';
+        if (strpos($digits, '00') === 0) $digits = substr($digits, 2);
+        if (strlen($digits) === 10 && $digits[0] === '0' && ($digits[1] === '9' || $digits[1] === '1')) {
+            $digits = '249' . substr($digits, 1);
+        } elseif (strlen($digits) === 9 && ($digits[0] === '9' || $digits[0] === '1')) {
+            $digits = '249' . $digits;
+        }
+        return $digits;
+    }
+}
+
 $pdo = getDBConnection();
 if (!$pdo) {
     echo json_encode(['success' => false, 'error' => 'تعذر الاتصال بقاعدة البيانات']);
@@ -560,7 +577,7 @@ switch ($action) {
                     syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir);
                 } catch (Throwable $e) {}
             });
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1328,21 +1345,23 @@ switch ($action) {
                 }
             }
             if (($finalIssueReason ?? '') !== 'non_financial_image') {
-                notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
-                    'customer_name' => $finalCustName,
-                    'sender_phone' => $custPhone,
-                    'amount' => $finalAmount,
-                    'currency' => $currency ?: 'SDG',
-                    'transfer_no' => $finalTransferNo,
-                    'bank_name' => $finalBankName,
-                    'voucher_no' => $finalVoucherNo,
-                    'status' => $finalRow['status'] ?? $initialStatus,
-                    'approval_mode' => $finalApprovalMode,
-                    'issue_reason' => $finalIssueReason,
-                    'receipt_image' => $imagePath,
-                    'wa_slot' => $inWaSlot,
-                    'event' => 'inbound_upload'
-                ]);
+                try {
+                    notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
+                        'customer_name' => $finalCustName,
+                        'sender_phone' => $custPhone,
+                        'amount' => $finalAmount,
+                        'currency' => $currency ?: 'SDG',
+                        'transfer_no' => $finalTransferNo,
+                        'bank_name' => $finalBankName,
+                        'voucher_no' => $finalVoucherNo,
+                        'status' => $finalRow['status'] ?? $initialStatus,
+                        'approval_mode' => $finalApprovalMode,
+                        'issue_reason' => $finalIssueReason,
+                        'receipt_image' => $imagePath,
+                        'wa_slot' => $inWaSlot,
+                        'event' => 'inbound_upload'
+                    ]);
+                } catch (Throwable $mErr) {}
             }
 
             echo json_encode([
@@ -1378,7 +1397,7 @@ switch ($action) {
                                 ? ('تم فحص إشعار البنك وتنزيله في حساب (' . $finalCustName . ') إلى (' . $finalBankName . ') بالسند رقم ' . $finalVoucherNo)
                                 : 'تم استلام وحفظ وفحص إشعار بنكك بنجاح')))
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1416,7 +1435,7 @@ switch ($action) {
                 ]);
             }
             echo json_encode($ocrRes);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1431,7 +1450,7 @@ switch ($action) {
             }
             $forgeryRes = performBackendReceiptOCR($pdo, $id, true);
             echo json_encode($forgeryRes);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1461,7 +1480,7 @@ switch ($action) {
                 'posted_items' => $postedItems,
                 'results' => $results
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1609,7 +1628,7 @@ switch ($action) {
                 }
             }
             echo json_encode(['success' => true]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1690,7 +1709,7 @@ switch ($action) {
             }
             $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'pending', issue_reason = 'manual_edit_pending', voucher_no = NULL WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTenantId]);
             echo json_encode(['success' => true, 'id' => $id, 'old_voucher_no' => $oldVoucherNo, 'status' => 'pending', 'issue_reason' => 'manual_edit_pending']);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1810,7 +1829,7 @@ switch ($action) {
                 'posting' => $postRes,
                 'message' => '🏦 تم تحديد البنك المستلم (' . ($postRes['bank_name'] ?? $targetBankName) . ') للإشعار بنجاح'
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1827,7 +1846,7 @@ switch ($action) {
 
             $result = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo, $excludeId);
             echo json_encode(array_merge(['success' => true], $result));
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1850,7 +1869,7 @@ switch ($action) {
             $stmt->execute([$newStatus, $issueReason, $voucherNo, $id, $activeTenantId]);
 
             echo json_encode(['success' => true, 'message' => 'تم تحديث حالة الإشعار بنجاح']);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -1947,7 +1966,7 @@ switch ($action) {
                 'deleted_voucher_no' => $oldVoucherNo,
                 'message' => 'تم حذف الإشعار وسنده المرتبط من الصندوق والحسابات'
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -2130,7 +2149,7 @@ switch ($action) {
                 'customer' => $postRes['customer'] ?? $targetCustObj,
                 'message' => '✅ تم توجيه الإشعار وتنزيله في حساب (' . $targetCustName . ') بنجاح' . $linkedPhoneMsg . $waNotifNote
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -2280,7 +2299,7 @@ switch ($action) {
                     ? ('⏳ تم توجيه (' . $updatedCount . ') إشعار بنكي لحساب (' . $targetCustName . ') وهو الآن قيد المراجعة.')
                     : ('✅ تم توجيه (' . $updatedCount . ') إشعار بنكي إلى حساب (' . $targetCustName . ') بنجاح!')
             ]);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
         break;
@@ -2685,6 +2704,8 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
             $normHint = normalizeInboundDigits($routingHint);
             // Strip out known system tags & OCR summaries first so we ONLY inspect user-written caption/notes
             $userHintOnly = preg_replace('/(?:⚠️|✅|تم الفحص التلقائي|رقم العملية|مسجل بالسند|تم التنزيل في الحسابات|تحويل بنك|تحويل من).*$/u', '', $normHint);
+            // Strip WhatsApp channel slot tags ("واتساب المؤسسة #2", "واتساب #2", "قناة 2") so slot numbers NEVER trigger false invalid_pin!
+            $userHintOnly = preg_replace('/(?:واتساب\s*المؤسسة|واتساب|قناة)\s*#?\s*[1-4]\b/u', 'واتساب', $userHintOnly);
             // Strip formatted currency amounts (e.g., "5,000,000.00 SDG", "700,000 جنيه") and decimal/comma numbers & dates
             $userHintOnly = preg_replace('/\b\d[\d,]*(\.\d+)?\s*(?:SDG|USD|جنيه|ج\.س)\b/iu', ' ', $userHintOnly);
             $userHintOnly = preg_replace('/\b\d{4}[-\/]\d{1,2}[-\/]\d{1,2}\b|\b\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}\b/u', ' ', $userHintOnly);

@@ -1592,7 +1592,8 @@ class WhatsAppClient {
                 tenantId,
                 filePath,
                 relativePath,
-                caption: finalItemCaption
+                caption: finalItemCaption,
+                senderVerified: true
             });
 
             // Clear any Borsa follow-up state when an image arrives; DO NOT send welcome reply before verifying it's a real bank receipt (prevents replying to صباح الخير / جمعة مباركة / personal photos!)
@@ -1702,8 +1703,8 @@ class WhatsAppClient {
         const sock = firstItem.sock;
         const tenantId = firstItem.tenantId;
         const isGroupChat = String(remoteJid || '').endsWith('@g.us');
-        // PREVENTIVE PRIVACY GOVERNANCE: Verify if sender is registered in THIS tenant's DB (or provided valid registered PIN) BEFORE sending ANY welcome or summary reply!
-        const senderIsRegistered = !isGroupChat && await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption);
+        // PREVENTIVE PRIVACY GOVERNANCE: Trust Layer-1 verified sender OR verify via DB before sending ANY welcome/summary reply!
+        const senderIsRegistered = !isGroupChat && (!!firstItem.senderVerified || await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption));
         const isWin = process.platform === 'win32';
         const candidateEndpoints = isWin
             ? [
@@ -1773,61 +1774,9 @@ class WhatsAppClient {
             sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
         };
 
-        // Enterprise governed wave queue (10 per wave, 4 paced OCR workers with 3 retries to eliminate 429 burst drops on 15-25+ receipts!)
-        if (currentBatch.length > 0) {
-            const CHUNK_SIZE = 10;
-            for (let chunkStart = 0; chunkStart < currentBatch.length; chunkStart += CHUNK_SIZE) {
-                const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, currentBatch.length);
-                let ocrCursor = chunkStart;
-                const OCR_CONCURRENCY = Math.min(4, chunkEnd - chunkStart);
-                const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
-                    if (wIdx > 0) await new Promise(r => setTimeout(r, wIdx * 220));
-                    while (ocrCursor < chunkEnd) {
-                        const idx = ocrCursor++;
-                        const it = currentBatch[idx];
-                        if (it && it.filePath && fs.existsSync(it.filePath)) {
-                            try {
-                                const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
-                                let gotOk = false;
-                                for (let attempt = 0; attempt < 3 && !gotOk; attempt++) {
-                                    if (attempt > 0) await new Promise(r => setTimeout(r, 1100 * attempt));
-                                    for (const oep of ocrApiEndpoints) {
-                                        try {
-                                            const ores = await fetch(oep, {
-                                                method: 'POST',
-                                                headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                                signal: AbortSignal.timeout(22000)
-                                            });
-                                            if (ores.ok) {
-                                                const op = await ores.json();
-                                                if (op && op.success && op.data) {
-                                                    precomputedAiByIndex[idx] = op.data;
-                                                    // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome IMMEDIATELY ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a CONFIRMED real bank/financial receipt (ZERO replies to unregistered people, nature/personal photos, wedding cards, صباح الخير, جمعة مباركة!)
-                                                    const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
-                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
-                                                    if (isFinNow && currentBatch.length >= 1) {
-                                                        sendInstantWelcomeIfEligible();
-                                                    }
-                                                    gotOk = true;
-                                                    break;
-                                                }
-                                                if (op && op.is_auth_error) { gotOk = true; break; }
-                                            }
-                                        } catch (_) {}
-                                    }
-                                }
-                            } catch (ocrPreErr) {
-                                logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
-                            }
-                        }
-                    }
-                });
-                await Promise.all(ocrWorkers);
-            }
-        }
-
+        // Streaming governed wave pipeline (5 per wave, 3 paced OCR workers -> immediate ERP upload & mirroring per wave so receipt #1 + welcome + red/green circles update in <5s even on 55-100 receipt bursts!)
         const batchTrackId = `wa_${tenantId}_${String(firstItem.senderPhone || remoteJid).replace(/\D/g, '').slice(-9)}_${Date.now()}`;
+        const nonFinancialIgnored = [];
         const emitQueueBeat = (processedCnt, statusStr = 'processing') => {
             const validCnt = postedReceipts.length + reviewHoldReceipts.length + sessionReviewReceipts.length;
             const totalSent = Math.max(0, currentBatch.length - nonFinancialIgnored.length);
@@ -1848,44 +1797,91 @@ class WhatsAppClient {
             const ep0 = candidateEndpoints[0].replace('action=upload', 'action=queue_heartbeat');
             fetch(ep0, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, body: hbBody, signal: AbortSignal.timeout(4000) }).catch(() => {});
         };
-        const nonFinancialIgnored = [];
         if (currentBatch.length >= 3) emitQueueBeat(0, 'processing');
 
-        // Process & post each receipt strictly sequentially for guaranteed duplicate-lock & balance accuracy
-        for (let itemIdx = 0; itemIdx < currentBatch.length; itemIdx++) {
-            const item = currentBatch[itemIdx];
-            try {
-                const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
-                const preAi = precomputedAiByIndex[itemIdx];
-                // LAYER 2 & 3 STRICT FINANCIAL FILTER: Silently drop ANY non-financial image (personal photo, greeting, product, meme) EVEN from registered senders!
-                const preRefDigits = String(preAi?.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
-                const isStrictNonFinancial = preAi && (
-                    preAi.is_financial_doc === false ||
-                    preAi.doc_type === 'non_financial' ||
-                    (!(Number(preAi.amount) > 0) && preRefDigits.length < 6)
-                );
-                if (isStrictNonFinancial) {
-                    nonFinancialIgnored.push(item);
-                    log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt image #${itemIdx + 1} from ${item.pushName}`);
-                    try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
-                    continue;
+        const WAVE_SIZE = 5;
+        let quotaHitCount = 0;
+        for (let waveStart = 0; waveStart < currentBatch.length; waveStart += WAVE_SIZE) {
+            const waveEnd = Math.min(waveStart + WAVE_SIZE, currentBatch.length);
+            let ocrCursor = waveStart;
+            const OCR_CONCURRENCY = Math.min(quotaHitCount >= 2 ? 2 : 3, waveEnd - waveStart);
+            const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
+                if (wIdx > 0) await new Promise(r => setTimeout(r, wIdx * 350));
+                while (ocrCursor < waveEnd) {
+                    const idx = ocrCursor++;
+                    const it = currentBatch[idx];
+                    if (it && it.filePath && fs.existsSync(it.filePath)) {
+                        try {
+                            const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
+                            let gotOk = false;
+                            for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
+                                if (attempt > 0) await new Promise(r => setTimeout(r, 2500));
+                                for (const oep of ocrApiEndpoints) {
+                                    try {
+                                        const ores = await fetch(oep, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
+                                            signal: AbortSignal.timeout(22000)
+                                        });
+                                        if (ores.ok) {
+                                            const op = await ores.json();
+                                            if (op && op.success && op.data) {
+                                                precomputedAiByIndex[idx] = op.data;
+                                                const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                                                const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
+                                                if (isFinNow) sendInstantWelcomeIfEligible();
+                                                gotOk = true;
+                                                break;
+                                            }
+                                            if (op && op.is_quota_exceeded) { quotaHitCount++; break; }
+                                            if (op && op.is_auth_error) { gotOk = true; break; }
+                                        }
+                                    } catch (_) {}
+                                }
+                            }
+                        } catch (ocrPreErr) {
+                            logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
+                        }
+                    }
                 }
-                const payload = {
-                    action: 'upload',
-                    tenant_id: item.tenantId,
-                    wa_slot: this.waSlot || 1,
-                    wa_channel_phone: String(this.phoneNumber || '').replace(/\D+/g, ''),
-                    customer_name: item.pushName,
-                    customer_phone: item.senderPhone,
-                    receipt_image: item.relativePath,
-                    amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
-                    transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
-                    bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
-                    receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
-                    caption: activeCaption,
-                    source: 'whatsapp',
-                    notes: activeCaption ? `إشعار تحويل وارد من واتساب #${this.waSlot || 1} (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة #${this.waSlot || 1}`
-                };
+            });
+            await Promise.all(ocrWorkers);
+
+            // Upload & mirror THIS wave immediately so receipts + welcome + red/green circles appear in real time!
+            for (let itemIdx = waveStart; itemIdx < waveEnd; itemIdx++) {
+                const item = currentBatch[itemIdx];
+                try {
+                    const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
+                    const preAi = precomputedAiByIndex[itemIdx];
+                    const preRefDigits = String(preAi?.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                    const isStrictNonFinancial = preAi && (
+                        preAi.is_financial_doc === false ||
+                        preAi.doc_type === 'non_financial' ||
+                        (!(Number(preAi.amount) > 0) && preRefDigits.length < 6)
+                    );
+                    if (isStrictNonFinancial) {
+                        nonFinancialIgnored.push(item);
+                        log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt image #${itemIdx + 1} from ${item.pushName}`);
+                        try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
+                        continue;
+                    }
+                    const payload = {
+                        action: 'upload',
+                        tenant_id: item.tenantId,
+                        wa_slot: this.waSlot || 1,
+                        wa_channel_phone: String(this.phoneNumber || '').replace(/\D+/g, ''),
+                        customer_name: item.pushName,
+                        customer_phone: item.senderPhone,
+                        receipt_image: item.relativePath,
+                        amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
+                        transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
+                        bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
+                        receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
+                        caption: activeCaption,
+                        source: 'whatsapp',
+                        notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة (قناة ${this.waSlot || 1})`
+                    };
 
                 let data = null;
                 let lastErr = null;
@@ -1952,6 +1948,10 @@ class WhatsAppClient {
                 if (data.bank_name) {
                     resolvedBankName = data.bank_name;
                 }
+                // Trigger instant welcome greeting if backend OCR confirmed a financial receipt (even if pre-OCR had hit transient 429!)
+                if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no) {
+                    sendInstantWelcomeIfEligible();
+                }
                 if (data.id) {
                     allProcessedIds.push(data.id);
                     if (!activeCaption) {
@@ -1994,6 +1994,7 @@ class WhatsAppClient {
             }
             if (itemIdx === 0 || (itemIdx + 1) % 2 === 0 || itemIdx === currentBatch.length - 1) {
                 emitQueueBeat(itemIdx + 1, itemIdx === currentBatch.length - 1 ? 'done' : 'processing');
+            }
             }
         }
         emitQueueBeat(currentBatch.length, 'done');
