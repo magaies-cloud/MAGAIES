@@ -3756,12 +3756,14 @@ class ClientManager {
         const targetId = String(preferredId || '').trim() || 'default-saas-admin';
         const normalizedId = targetId === 'default' ? 'default-saas-admin' : targetId;
         const primary = this.get(normalizedId);
-        // Same-tenant automatic failover across the 4 institutional WhatsApp slots (zero cross-tenant bleed)
-        const tm = normalizedId.match(/^wa_tenant_(\d+)$/i);
+        // Same-tenant automatic failover across all 4 institutional WhatsApp slots (zero cross-tenant bleed)
+        const tm = normalizedId.match(/^wa_tenant_(\d+)(?:_([2-4]))?$/i);
         if (tm && primary && !primary.isConnected) {
             const tid = tm[1];
-            for (const s of [2, 3, 4]) {
-                const sib = this.clients.get(`wa_tenant_${tid}_${s}`);
+            for (const s of [1, 2, 3, 4]) {
+                const candId = s === 1 ? `wa_tenant_${tid}` : `wa_tenant_${tid}_${s}`;
+                if (candId === normalizedId) continue;
+                const sib = this.clients.get(candId);
                 if (sib && sib.isConnected) return sib;
             }
         }

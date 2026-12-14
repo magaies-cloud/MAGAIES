@@ -10,32 +10,32 @@ function initWhatsAppModal() {
     if (document.getElementById('wa-modal-overlay')) return;
 
     const modalHTML = `
-        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px); padding: 10px; align-items: center; justify-content: center;">
-            <div class="modal-card" style="width: min(660px, 95vw) !important; min-width: min(580px, 94vw) !important; max-width: 660px !important; height: auto !important; max-height: none !important; overflow: hidden !important; margin: auto !important; text-align: center; border: 3px solid #25D366 !important; border-radius: 20px !important; box-shadow: 0 28px 65px rgba(0,0,0,0.85) !important;">
-                <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; padding: 8px 14px; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
-                    <h3 style="color: #25D366; display:flex; align-items:center; gap:8px; justify-content:center; margin:0; font-size:1.05rem;">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
+        <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px);">
+            <div class="modal-card" style="text-align: center;">
+                <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
+                    <h3 style="color: #25D366; display:flex; align-items:center; gap:7px; justify-content:center; margin:0; font-size:0.96rem;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
                             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
                         </svg>
                         ربط واتساب هذه المؤسسة (4 قنوات)
                     </h3>
-                    <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:32px; height:32px; border-radius:10px; font-weight:900; font-size:1.05rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+                    <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:28px; height:28px; border-radius:8px; font-weight:900; font-size:0.95rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
                 </div>
-                <div class="modal-body" style="color: #f1f5f9; padding: 10px 16px; overflow: hidden !important;">
-                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:7px;">
-                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:7px 4px; border-radius:9px; font-size:0.84rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
+                <div class="modal-body" style="color: #f1f5f9;">
+                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin-bottom:5px;">
+                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:5px 4px; border-radius:8px; font-size:0.78rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
                     </div>
-                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin-bottom:7px; padding:5px 10px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.8rem; color:#cbd5e1;">
+                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:5px; padding:4px 8px; border-radius:8px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.75rem; color:#cbd5e1;">
                         <span style="font-weight:900; color:#38bdf8;">🔄 عكس إشعارات هذا الخط إلى:</span>
-                        <span id="wa-mirror-checks" style="display:inline-flex; gap:10px;"></span>
+                        <span id="wa-mirror-checks" style="display:inline-flex; gap:8px;"></span>
                     </div>
-                    <p id="wa-status-text" style="margin: 4px 0 7px; font-weight: bold; font-size: 0.94rem;">جاري التحقق من حالة الاتصال...</p>
-                    <div id="wa-qr-container" style="background: white; padding: 10px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; min-width: 224px; min-height: 224px; margin-bottom: 6px; box-sizing: border-box; vertical-align: middle;">
+                    <p id="wa-status-text" style="margin: 2px 0 5px; font-weight: bold; font-size: 0.86rem;">جاري التحقق من حالة الاتصال...</p>
+                    <div id="wa-qr-container" style="background: white; padding: 8px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; min-width: 184px; min-height: 184px; max-width: 100%; overflow: hidden; margin-bottom: 4px; box-sizing: border-box; vertical-align: middle;">
                     </div>
-                    <p id="wa-instruction-text" style="font-size: 0.82rem; color: #94a3b8; margin: 2px 0 4px;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
+                    <p id="wa-instruction-text" style="font-size: 0.76rem; color: #94a3b8; margin: 2px 0 3px;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
                     
-                    <div class="wa-help-section" style="margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px; text-align: center;">
-                        <button onclick="toggleWAInstructions()" style="background: transparent; border: none; color: #25d366; font-size: 0.85rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; outline: none;">
+                    <div class="wa-help-section" style="margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 4px; text-align: center;">
+                        <button onclick="toggleWAInstructions()" style="background: transparent; border: none; color: #25d366; font-size: 0.8rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; outline: none;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
                                 <line x1="8" y1="21" x2="16" y2="21"></line>
@@ -63,10 +63,10 @@ function initWhatsAppModal() {
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer" style="display:flex; justify-content:center; flex-wrap:wrap; gap:8px; padding:10px 14px; border-top: 1.5px solid rgba(37, 211, 102, 0.2);">
-                    <button type="button" class="btn btn-primary" id="wa-logout-btn" style="background: #ef4444; border-color: #ef4444; display: none;" onclick="logoutWhatsApp()">إلغاء الربط</button>
-                    <button type="button" class="btn btn-ghost" id="wa-refresh-btn" onclick="checkWAStatus()">تحديث الحالة</button>
-                    <button type="button" class="btn" onclick="closeWAModal()" style="background:#334155; color:#fff; border:1.5px solid #64748b; padding:7px 16px; border-radius:8px; font-weight:900; cursor:pointer;">✖ إغلاق</button>
+                <div class="modal-footer" style="display:flex; justify-content:center; flex-wrap:wrap; gap:8px; border-top: 1.5px solid rgba(37, 211, 102, 0.2);">
+                    <button type="button" class="btn btn-primary" id="wa-logout-btn" style="background: #ef4444; border-color: #ef4444; padding:6px 14px; font-size:0.84rem; display: none;" onclick="logoutWhatsApp()">إلغاء الربط</button>
+                    <button type="button" class="btn btn-ghost" id="wa-refresh-btn" style="padding:6px 14px; font-size:0.84rem;" onclick="checkWAStatus()">تحديث الحالة</button>
+                    <button type="button" class="btn" onclick="closeWAModal()" style="background:#334155; color:#fff; border:1.5px solid #64748b; padding:6px 14px; border-radius:8px; font-size:0.84rem; font-weight:900; cursor:pointer;">✖ إغلاق</button>
                 </div>
             </div>
         </div>
@@ -105,9 +105,13 @@ function initWhatsAppModal() {
                     background: rgba(255, 255, 255, 0.3);
                 }
 
-                /* ── Compact Framed Bounds & Light Mode overrides for WhatsApp Modal ── */
-                html body #wa-modal-overlay { padding: 7vh 16px !important; align-items: center !important; justify-content: center !important; }
-                html body #wa-modal-overlay .modal-card { width: 92% !important; max-width: 390px !important; height: auto !important; min-height: 0 !important; max-height: 74vh !important; margin: auto !important; overflow-y: auto !important; border: 3px solid #25D366 !important; border-radius: 18px !important; }
+                /* ── Centered, Fully-Visible Responsive Bounds & Light Mode overrides for WhatsApp Modal ── */
+                html body #wa-modal-overlay { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; padding: 12px !important; box-sizing: border-box !important; align-items: center !important; justify-content: center !important; overflow: hidden !important; }
+                html body #wa-modal-overlay.visible { display: flex !important; }
+                html body #wa-modal-overlay .modal-card { width: min(500px, 94vw) !important; min-width: 0 !important; max-width: 500px !important; height: auto !important; min-height: 0 !important; max-height: calc(100dvh - 24px) !important; margin: auto !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; background: #0f172a !important; border: 2.5px solid #25D366 !important; border-radius: 16px !important; box-shadow: 0 24px 55px rgba(0,0,0,0.8) !important; }
+                html body #wa-modal-overlay .modal-header { flex-shrink: 0 !important; padding: 7px 14px !important; }
+                html body #wa-modal-overlay .modal-body { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; padding: 8px 14px !important; }
+                html body #wa-modal-overlay .modal-footer { flex-shrink: 0 !important; padding: 7px 14px !important; }
                 :root.light-theme #wa-modal-overlay .modal-card {
                     background: #ffffff !important;
                     border: 2px solid #25D366 !important;
@@ -203,6 +207,7 @@ function openWAModal() {
     initWhatsAppModal();
     document.getElementById('wa-modal-overlay').classList.add('visible');
     if (typeof window.loadWAMirrorConfig === 'function') window.loadWAMirrorConfig();
+    if (typeof window.refreshAllWASlotBadges === 'function') window.refreshAllWASlotBadges();
     checkWAStatus();
 }
 
@@ -244,8 +249,8 @@ function setWAContainerState(state, data = '') {
     switch (state) {
         case 'LOADING':
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b;">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="animation: rotate-sync 1.5s infinite linear; margin-bottom: 15px;">
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b;">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="animation: rotate-sync 1.5s infinite linear; margin-bottom: 10px;">
                         <line x1="12" y1="2" x2="12" y2="6"></line>
                         <line x1="12" y1="18" x2="12" y2="22"></line>
                         <line x1="4.93" y1="4.93" x2="7.76" y2="7.76"></line>
@@ -255,116 +260,118 @@ function setWAContainerState(state, data = '') {
                         <line x1="4.93" y1="19.07" x2="7.76" y2="16.24"></line>
                         <line x1="16.24" y1="7.76" x2="19.07" y2="4.93"></line>
                     </svg>
-                    <div style="font-weight: bold; font-size: 0.95rem; color: #1e293b;">جاري توليد رمز الـ QR...</div>
-                    <div style="font-size: 0.78rem; color: #64748b; margin-top: 5px;">امسح الرمز فور ظهوره لربط الواتساب</div>
+                    <div style="font-weight: bold; font-size: 0.9rem; color: #1e293b;">جاري توليد رمز الـ QR...</div>
+                    <div style="font-size: 0.74rem; color: #64748b; margin-top: 4px;">امسح الرمز فور ظهوره لربط الواتساب</div>
                 </div>
             `;
             break;
         case 'QR_CODE':
             html = `
-                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 214px; height: 214px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
+                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 176px; height: 176px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
             `;
             break;
         case 'AUTHENTICATING':
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b; text-align: center; padding: 10px;">
-                    <div class="wa-pulse-wrapper" style="position: relative; display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; margin-bottom: 18px;">
-                        <div style="position: absolute; width: 100px; height: 100px; border: 4px solid #25d366; border-radius: 50%; opacity: 0.4; animation: wa-pulse 1.8s infinite ease-in-out;"></div>
-                        <div style="position: absolute; width: 75px; height: 75px; border: 4px solid #25d366; border-radius: 50%; opacity: 0.7; animation: wa-pulse 1.8s infinite ease-in-out; animation-delay: 0.4s;"></div>
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="z-index: 2; animation: rotate-sync 2.5s infinite linear;">
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b; text-align: center; padding: 6px;">
+                    <div class="wa-pulse-wrapper" style="position: relative; display: flex; align-items: center; justify-content: center; width: 62px; height: 62px; margin-bottom: 10px;">
+                        <div style="position: absolute; width: 76px; height: 76px; border: 3px solid #25d366; border-radius: 50%; opacity: 0.4; animation: wa-pulse 1.8s infinite ease-in-out;"></div>
+                        <div style="position: absolute; width: 58px; height: 58px; border: 3px solid #25d366; border-radius: 50%; opacity: 0.7; animation: wa-pulse 1.8s infinite ease-in-out; animation-delay: 0.4s;"></div>
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="z-index: 2; animation: rotate-sync 2.5s infinite linear;">
                             <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
                         </svg>
                     </div>
-                    <div style="font-weight: 800; font-size: 1.1rem; color: #075e54; margin-bottom: 6px;">🔄 جاري ربط الجهازين...</div>
-                    <div style="font-size: 0.82rem; color: #475569; font-weight: 600; max-width: 290px; line-height: 1.4;">يرجى إبقاء الهاتفين مفتوحين لتكتمل المزامنة والربط بنجاح</div>
+                    <div style="font-weight: 800; font-size: 0.98rem; color: #075e54; margin-bottom: 4px;">🔄 جاري ربط الجهازين...</div>
+                    <div style="font-size: 0.76rem; color: #475569; font-weight: 600; max-width: 280px; line-height: 1.4;">يرجى إبقاء الهاتفين مفتوحين لتكتمل المزامنة والربط بنجاح</div>
                 </div>
             `;
             break;
         case 'CONNECTED':
             const formattedPhone = formatPhoneForDisplay(data);
             const phoneBadge = formattedPhone ? `
-                <div style="margin-top: 10px; background: rgba(37, 211, 102, 0.12); border: 1px solid rgba(37, 211, 102, 0.35); padding: 10px 18px; border-radius: 12px; display: inline-flex; align-items: center; gap: 10px; direction: ltr;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="#25D366"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.4-1.2-.6-2.4-.6-3.6 0-.6-.5-1-1-1H4c-.6 0-1 .5-1 1 0 9.4 7.6 17 17 17 .6 0 1-.5 1-1v-3.5c0-.6-.5-1-1-1z"/></svg>
-                    <span style="color: #25d366; font-family: 'Segoe UI', Tahoma, monospace; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.5px;">${formattedPhone}</span>
+                <div style="margin-top: 5px; background: rgba(37, 211, 102, 0.12); border: 1px solid rgba(37, 211, 102, 0.35); padding: 4px 12px; border-radius: 9px; display: inline-flex; align-items: center; gap: 6px; direction: ltr;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="#25D366"><path d="M20 15.5c-1.2 0-2.4-.2-3.6-.6-.3-.1-.7 0-1 .2l-2.2 2.2c-2.8-1.4-5.1-3.8-6.6-6.6l2.2-2.2c.3-.3.4-.7.2-1-.4-1.2-.6-2.4-.6-3.6 0-.6-.5-1-1-1H4c-.6 0-1 .5-1 1 0 9.4 7.6 17 17 17 .6 0 1-.5 1-1v-3.5c0-.6-.5-1-1-1z"/></svg>
+                    <span style="color: #15803d; font-family: 'Segoe UI', Tahoma, monospace; font-size: 0.95rem; font-weight: 800; letter-spacing: 0.4px;">${formattedPhone}</span>
                 </div>
             ` : '';
 
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 220px; color: #1e293b; text-align: center; padding: 10px;">
-                    <div style="position: relative; display: flex; align-items: center; justify-content: center; width: 75px; height: 75px; border-radius: 50%; background: linear-gradient(135deg, rgba(37, 211, 102, 0.2), rgba(18, 140, 126, 0.2)); border: 3px solid #25d366; margin-bottom: 12px; box-shadow: 0 0 25px rgba(37, 211, 102, 0.35); animation: wa-scale-up 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; color: #1e293b; text-align: center; padding: 6px;">
+                    <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
+                        <div style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, rgba(37, 211, 102, 0.2), rgba(18, 140, 126, 0.2)); border: 2.5px solid #25d366; box-shadow: 0 0 16px rgba(37, 211, 102, 0.3); animation: wa-scale-up 0.4s ease-out; flex-shrink:0;">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-weight: 800; font-size: 0.96rem; color: #15803d;">الواتساب مربوط ومفعل بنجاح</div>
+                            ${phoneBadge}
+                        </div>
                     </div>
-                    <div style="font-weight: 800; font-size: 1.15rem; color: #15803d; margin-bottom: 2px;">
-                        الواتساب مربوط بحسابك ومفعل بنجاح
-                    </div>
-                    ${phoneBadge}
-                    <div style="font-size: 0.82rem; color: #64748b; font-weight: 700; margin-top: 10px; line-height: 1.5; max-width: 320px;">
+                    <div style="font-size: 0.75rem; color: #64748b; font-weight: 700; margin-top: 6px; line-height: 1.45; max-width: 390px;">
                         أي إشعار تحويل يُرسل لهذا الواتساب <b style="color:#ef4444; font-weight:900; text-decoration:underline;">بعد الربط</b> يظهر تلقائياً في صينية الإشعارات، أو يمكنك نسخه من واتساب ويب ولصقه بـ <b>Ctrl+V</b>.
                     </div>
-                    <div id="wa-portal-icon-link-box" data-smart-help="رابط ورمز QR خاص بأيقونة السيطرة لمؤسستك؛ يمسحه العميل أو ينقر الرابط لتنزل له أيقونة السيطرة على هاتفه ويرسل منها الإشعارات مباشرة." style="width:100%; margin-top:8px; padding:7px 9px; border-radius:10px; background:rgba(16,185,129,0.1); border:1.5px dashed #10b981;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                            <span id="wa-portal-link-txt" style="font-size:0.74rem; color:#047857; font-weight:800; direction:ltr; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}</span>
-                            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('wa-portal-link-txt').textContent.trim()); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="background:#059669; color:#fff; border:none; border-radius:7px; padding:4px 8px; font-size:0.73rem; font-weight:900; cursor:pointer; white-space:nowrap;">📋 نسخ الرابط</button>
-                            <button type="button" onclick="const q=document.getElementById('wa-portal-qr-pop'); if(q) q.style.display=(q.style.display==='none'?'block':'none');" style="background:#0284c7; color:#fff; border:none; border-radius:7px; padding:4px 8px; font-size:0.73rem; font-weight:900; cursor:pointer; white-space:nowrap;">🔲 QR</button>
+                    <div id="wa-portal-icon-link-box" data-smart-help="رابط ورمز QR خاص بأيقونة السيطرة لمؤسستك؛ يمسحه العميل أو ينقر الرابط لتنزل له أيقونة السيطرة على هاتفه ويرسل منها الإشعارات مباشرة." style="width:100%; margin-top:6px; padding:5px 8px; border-radius:9px; background:rgba(16,185,129,0.1); border:1.5px dashed #10b981; box-sizing:border-box;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:5px;">
+                            <span id="wa-portal-link-txt" style="font-size:0.72rem; color:#047857; font-weight:800; direction:ltr; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0;">${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}</span>
+                            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('wa-portal-link-txt').textContent.trim()); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="background:#059669; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:0.72rem; font-weight:900; cursor:pointer; white-space:nowrap;">📋 نسخ الرابط</button>
+                            <button type="button" onclick="const q=document.getElementById('wa-portal-qr-pop'); if(q) q.style.display=(q.style.display==='none'?'block':'none');" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:0.72rem; font-weight:900; cursor:pointer; white-space:nowrap;">🔲 QR</button>
                         </div>
-                        <div id="wa-portal-qr-pop" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed #10b981; text-align:center;">
-                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=5&data=${encodeURIComponent(((location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)+'/send-receipt.php?t='+encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')))}" alt="Portal QR" style="width:140px; height:140px; border-radius:10px; background:#fff; padding:4px; border:1px solid #10b981;">
+                        <div id="wa-portal-qr-pop" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #10b981; text-align:center;">
+                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=5&data=${encodeURIComponent(((location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)+'/send-receipt.php?t='+encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')))}" alt="Portal QR" style="width:120px; height:120px; border-radius:8px; background:#fff; padding:4px; border:1px solid #10b981;">
                         </div>
                     </div>
-                    <div style="display:flex; flex-direction:column; gap:8px; width:100%; margin-top:12px;">
-                        <button type="button" onclick="closeWAModal(); if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="width:100%; padding:10px 14px; border-radius:10px; border:1.5px solid #0284c7; background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; font-weight:900; font-size:0.92rem; cursor:pointer;">📥 فتح صينية إشعارات الواتساب الواردة</button>
-                        <button type="button" onclick="closeWAModal(); if(window.FinancialOCR){FinancialOCR.openWhatsAppWebPopup();}else{window.open('https://web.whatsapp.com','_blank');}" style="width:100%; padding:9px 14px; border-radius:10px; border:1.5px solid #16a34a; background:rgba(37,211,102,0.15); color:#15803d; font-weight:900; font-size:0.88rem; cursor:pointer;">💬 فتح محادثات واتساب ويب ونسخ الإشعار</button>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; width:100%; margin-top:7px;">
+                        <button type="button" onclick="closeWAModal(); if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="width:100%; padding:7px 8px; border-radius:9px; border:1.5px solid #0284c7; background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; font-weight:900; font-size:0.78rem; cursor:pointer;">📥 صينية إشعارات الواتساب</button>
+                        <button type="button" onclick="closeWAModal(); if(window.FinancialOCR){FinancialOCR.openWhatsAppWebPopup();}else{window.open('https://web.whatsapp.com','_blank');}" style="width:100%; padding:7px 8px; border-radius:9px; border:1.5px solid #16a34a; background:rgba(37,211,102,0.15); color:#15803d; font-weight:900; font-size:0.78rem; cursor:pointer;">💬 فتح محادثات واتساب ويب</button>
                     </div>
                 </div>
             `;
             break;
         case 'CONFIRM_LOGOUT':
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b; text-align: center;">
-                    <div style="display: flex; align-items: center; justify-content: center; width: 70px; height: 70px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); border: 3px solid #ef4444; margin-bottom: 15px; animation: wa-scale-up 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-                        <svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b; text-align: center;">
+                    <div style="display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); border: 2.5px solid #ef4444; margin-bottom: 10px; animation: wa-scale-up 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                             <line x1="12" y1="9" x2="12" y2="13"></line>
                             <line x1="12" y1="17" x2="12.01" y2="17"></line>
                         </svg>
                     </div>
-                    <div style="font-weight: bold; font-size: 0.95rem; color: #1e293b; margin-bottom: 15px;">هل أنت متأكد من إلغاء ربط الرقم؟</div>
+                    <div style="font-weight: bold; font-size: 0.9rem; color: #1e293b; margin-bottom: 10px;">هل أنت متأكد من إلغاء ربط الرقم؟</div>
                     <div style="display: flex; gap: 10px; width: 100%; justify-content: center;">
-                        <button onclick="confirmAndExecuteLogout()" class="btn" style="background: #ef4444; color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; cursor: pointer; transition: background 0.2s;">نعم، إلغاء</button>
-                        <button onclick="cancelLogout()" class="btn" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 8px 16px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; cursor: pointer; transition: background 0.2s;">تراجع</button>
+                        <button onclick="confirmAndExecuteLogout()" class="btn" style="background: #ef4444; color: white; border: none; padding: 7px 14px; border-radius: 8px; font-weight: bold; font-size: 0.82rem; cursor: pointer; transition: background 0.2s;">نعم، إلغاء</button>
+                        <button onclick="cancelLogout()" class="btn" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 8px; font-weight: bold; font-size: 0.82rem; cursor: pointer; transition: background 0.2s;">تراجع</button>
                     </div>
                 </div>
             `;
             break;
         case 'LOGGED_OUT_SUCCESS':
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b; text-align: center;">
-                    <div style="display: flex; align-items: center; justify-content: center; width: 75px; height: 75px; border-radius: 50%; background: rgba(34, 197, 94, 0.1); border: 3px solid #22c55e; margin-bottom: 20px; animation: wa-scale-up 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b; text-align: center;">
+                    <div style="display: flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%; background: rgba(34, 197, 94, 0.1); border: 2.5px solid #22c55e; margin-bottom: 12px; animation: wa-scale-up 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
+                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="20 6 9 17 4 12"></polyline>
                         </svg>
                     </div>
-                    <div style="font-weight: bold; font-size: 1.1rem; color: #15803d; margin-bottom: 5px;">تم إلغاء الرقم بنجاح</div>
-                    <div style="font-size: 0.78rem; color: #64748b; font-weight: 500;">جاري إعداد رمز QR لربط رقم آخر...</div>
+                    <div style="font-weight: bold; font-size: 1rem; color: #15803d; margin-bottom: 4px;">تم إلغاء الرقم بنجاح</div>
+                    <div style="font-size: 0.75rem; color: #64748b; font-weight: 500;">جاري إعداد رمز QR لربط رقم آخر...</div>
                 </div>
             `;
             break;
         case 'ERROR':
         case 'QR_FAILED':
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b; text-align: center;">
-                    <div style="display: flex; align-items: center; justify-content: center; width: 75px; height: 75px; border-radius: 50%; background: rgba(245, 158, 11, 0.1); border: 3px solid #f59e0b; margin-bottom: 16px; animation: wa-scale-up 0.4s ease-out;">
-                        <svg width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b; text-align: center;">
+                    <div style="display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 50%; background: rgba(245, 158, 11, 0.1); border: 2.5px solid #f59e0b; margin-bottom: 10px; animation: wa-scale-up 0.4s ease-out;">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
                             <line x1="12" y1="9" x2="12" y2="13"></line>
                             <line x1="12" y1="17" x2="12.01" y2="17"></line>
                         </svg>
                     </div>
-                    <div style="font-weight: bold; font-size: 0.95rem; color: #92400e; margin-bottom: 6px;">تعذر توليد رمز QR حالياً</div>
-                    <div style="font-size: 0.78rem; color: #64748b; font-weight: 500; margin-bottom: 16px; max-width: 280px; line-height: 1.5;">خادم واتساب لم يستجب. يرجى المحاولة مرة أخرى بعد قليل.</div>
-                    <button onclick="checkWAStatus()" class="btn" style="background: linear-gradient(135deg, #25D366, #128C7E); color: white; border: none; padding: 10px 28px; border-radius: 10px; font-weight: bold; font-size: 0.9rem; cursor: pointer; box-shadow: 0 4px 12px rgba(37,211,102,0.3); transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">🔄 إعادة المحاولة</button>
+                    <div style="font-weight: bold; font-size: 0.9rem; color: #92400e; margin-bottom: 4px;">تعذر توليد رمز QR حالياً</div>
+                    <div style="font-size: 0.75rem; color: #64748b; font-weight: 500; margin-bottom: 10px; max-width: 280px; line-height: 1.4;">خادم واتساب لم يستجب. يرجى المحاولة مرة أخرى بعد قليل.</div>
+                    <button onclick="checkWAStatus()" class="btn" style="background: linear-gradient(135deg, #25D366, #128C7E); color: white; border: none; padding: 7px 22px; border-radius: 9px; font-weight: bold; font-size: 0.84rem; cursor: pointer; box-shadow: 0 4px 12px rgba(37,211,102,0.3); transition: transform 0.2s, box-shadow 0.2s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">🔄 إعادة المحاولة</button>
                 </div>
             `;
             break;
@@ -399,10 +406,10 @@ async function checkWAStatus(retryCount = 0) {
             const container = document.getElementById('wa-qr-container');
             if (container) {
                 container.innerHTML = `
-                    <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 220px; color: #1e293b; text-align: center; padding: 10px;">
-                        <div style="font-size: 3rem; margin-bottom: 10px;">☁️⚡</div>
-                        <div style="font-weight: 800; font-size: 1rem; color: #0284c7; margin-bottom: 6px;">الربط السحابي الدائم نشط (24/7)</div>
-                        <div style="font-size: 0.8rem; color: #475569; line-height: 1.5;">اللابتوب يعمل حالياً بدون إنترنت. ستُرسل رسائلك المعلقة تلقائياً بمجرد عودة الشبكة.</div>
+                    <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 176px; color: #1e293b; text-align: center; padding: 6px;">
+                        <div style="font-size: 2.3rem; margin-bottom: 6px;">☁️⚡</div>
+                        <div style="font-weight: 800; font-size: 0.94rem; color: #0284c7; margin-bottom: 4px;">الربط السحابي الدائم نشط (24/7)</div>
+                        <div style="font-size: 0.76rem; color: #475569; line-height: 1.45;">اللابتوب يعمل حالياً بدون إنترنت. ستُرسل رسائلك المعلقة تلقائياً بمجرد عودة الشبكة.</div>
                     </div>
                 `;
             }
@@ -696,6 +703,46 @@ window.selectWASlot = function(slotNum) {
     if (typeof checkWAStatus === 'function') checkWAStatus();
 };
 
+window.refreshAllWASlotBadges = async function() {
+    const tid = resolveCurrentWATenantId();
+    if (!tid) return;
+    await Promise.all([1, 2, 3, 4].map(async (s) => {
+        const btn = document.querySelector(`.wa-slot-tab-btn[data-wa-slot="${s}"]`);
+        if (!btn) return;
+        try {
+            const r = await fetch(`${WA_SERVER_URL}status&userId=${encodeURIComponent(getWAUserId(s))}`);
+            const d = await r.json();
+            const isConn = d && (d.status === 'CONNECTED' || d.status === 'AUTHENTICATED' || d.isConnected);
+            const isQr = d && (d.status === 'QR_READY' || Boolean(d.qrCode));
+            const icon = isConn ? '🟢' : (isQr ? '🟡' : '🔴');
+            btn.textContent = `${icon} واتساب ${s}${s === 1 ? ' ★' : ''}`;
+            btn.title = isConn ? `متصل: +${String(d.phoneNumber || '').replace(/\D+/g, '')}` : (isQr ? 'بانتظار مسح الباركود QR' : 'غير متصل');
+        } catch (_) {}
+    }));
+};
+
+async function resolveBestConnectedWAUserId() {
+    const activeSlot = Number(window._activeWASlot || 1);
+    const order = [activeSlot, 1, 2, 3, 4].filter((v, i, a) => a.indexOf(v) === i);
+    let lastStatus = null;
+    for (const s of order) {
+        const uid = getWAUserId(s);
+        if (!uid) continue;
+        try {
+            const res = await fetch(`${WA_SERVER_URL}status&userId=${encodeURIComponent(uid)}`);
+            const data = await res.json();
+            lastStatus = data;
+            if (data.status === 'OFFLINE_CLOUD') return { userId: uid, statusData: data };
+            if (data.status === 'CONNECTED' || data.status === 'AUTHENTICATED' || data.isConnected) {
+                return { userId: uid, statusData: data };
+            }
+        } catch (err) {
+            if (s === activeSlot && navigator.onLine === false) throw err;
+        }
+    }
+    return { userId: getWAUserId(), statusData: lastStatus || { status: 'DISCONNECTED' } };
+}
+
 window.loadWAMirrorConfig = async function() {
     try {
         const r = await fetch('api/inbound_receipts.php?action=get_manager_alerts');
@@ -756,15 +803,17 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
         return;
     }
     
-    // Check status first
+    // Check status first (with automatic failover across this tenant's 4 WhatsApp channels)
+    let resolvedSendUserId = getWAUserId();
     try {
-        const statusRes = await fetch(`${WA_SERVER_URL}status&userId=${getWAUserId()}`);
-        const statusData = await statusRes.json();
+        const best = await resolveBestConnectedWAUserId();
+        resolvedSendUserId = best.userId || resolvedSendUserId;
+        const statusData = best.statusData || {};
         if (statusData.status === 'OFFLINE_CLOUD') {
             queueFallback();
             return;
         }
-        if (statusData.status !== 'CONNECTED' && statusData.status !== 'AUTHENTICATED') {
+        if (statusData.status !== 'CONNECTED' && statusData.status !== 'AUTHENTICATED' && !statusData.isConnected) {
             alert('يجب ربط الواتساب أولاً قبل إرسال الفاتورة.');
             openWAModal();
             return;
@@ -783,7 +832,7 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
 
     try {
         const formData = new FormData();
-        formData.append('userId', getWAUserId());
+        formData.append('userId', resolvedSendUserId);
         formData.append('phone', phoneNumber);
         formData.append('message', message || '');
 
@@ -825,7 +874,7 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
             }
         }
 
-        const sendRes = await fetch(`${WA_SERVER_URL}send&userId=${getWAUserId()}`, {
+        const sendRes = await fetch(`${WA_SERVER_URL}send&userId=${encodeURIComponent(resolvedSendUserId)}`, {
             method: 'POST',
             body: formData
         });
