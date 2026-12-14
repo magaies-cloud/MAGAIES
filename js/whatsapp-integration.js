@@ -40,6 +40,7 @@ function initWhatsAppModal() {
                                     <span style="font-size:11.5px; font-weight:900; color:#fca5a5;">تم استلامها</span>
                                 </div>
                                 <span id="wa-mirror-sync-badge" style="font-size:11px; font-weight:900; color:#94a3b8;">⇄ تطابق العكس</span>
+                                <button type="button" onclick="fetch('api/inbound_receipts.php?action=reset_mirror_stats',{method:'POST'}).then(()=>window.loadWAMirrorConfig&&window.loadWAMirrorConfig())" title="تصفير عداد الدائرتين" style="background:rgba(148,163,184,0.16); border:1px solid rgba(148,163,184,0.4); color:#cbd5e1; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:900; cursor:pointer;">↺</button>
                                 <div style="display:inline-flex; align-items:center; gap:7px;" title="عدد الإشعارات التي تم عكسها وتسليمها للقنوات المؤشّرة">
                                     <span style="font-size:11.5px; font-weight:900; color:#86efac;">تم عكسها</span>
                                     <span id="wa-mirror-sent-circle" style="min-width:34px; height:34px; padding:0 7px; border-radius:999px; background:linear-gradient(135deg,#22c55e,#15803d); color:#fff; font-weight:900; font-size:13px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(34,197,94,0.55); border:2px solid #86efac;">0</span>

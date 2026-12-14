@@ -284,6 +284,7 @@
       if (r && r.success) {
         const list = Array.isArray(r.receipts) ? r.receipts : (Array.isArray(r.data) ? r.data : []);
         state.waReceipts = list;
+        if (r.mirror_stats) state.mirrorStats = r.mirror_stats;
         const pendingCnt = list.filter(x => x.status === 'pending' || x.status === 'verified').length;
         const b = document.getElementById('mgDockWaBadge');
         if (b) { b.textContent = pendingCnt > 0 ? String(pendingCnt) : ''; b.style.display = pendingCnt > 0 ? 'flex' : 'none'; }
@@ -317,8 +318,22 @@
     const pending = all.filter(x => x.status === 'pending' || x.status === 'verified');
     const reconciled = all.filter(x => x.status === 'reconciled');
     const shown = state.waFilter === 'pending' ? pending : (state.waFilter === 'reconciled' ? reconciled : all);
+    const mRec = Number(state.mirrorStats?.received || 0);
+    const mSent = Number(state.mirrorStats?.mirrored || 0);
+    const mMatch = mRec > 0 && mSent >= mRec;
 
     let html = `
+      <div class="mg-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#0f172a;border-color:rgba(148,163,184,.35)">
+        <div style="display:inline-flex;align-items:center;gap:6px">
+          <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fca5a5">${mRec}</span>
+          <span style="font-size:11.5px;font-weight:900;color:#fca5a5">تم استلامها</span>
+        </div>
+        <span style="font-size:11px;font-weight:900;color:${mMatch ? '#4ade80' : (mRec > mSent ? '#fbbf24' : '#94a3b8')}">${mMatch ? '✅ متطابق' : (mRec > mSent ? `⏳ ${mSent}/${mRec}` : '⇄ العكس')}</span>
+        <div style="display:inline-flex;align-items:center;gap:6px">
+          <span style="font-size:11.5px;font-weight:900;color:#86efac">تم عكسها</span>
+          <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #86efac">${mSent}</span>
+        </div>
+      </div>
       <div class="mg-card" style="background:linear-gradient(135deg,#064e3b,#0f172a);border-color:rgba(16,185,129,.45)">
         <div style="font-size:12px;font-weight:900;color:#6ee7b7;margin-bottom:6px">⚙️ سياسة معالجة إشعارات العملاء الواردة لواتساب المنشأة:</div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">

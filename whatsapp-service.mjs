@@ -1602,13 +1602,14 @@ class WhatsAppClient {
             for (const ep of eps) {
                 try {
                     const r = await fetch(ep, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ sender_phone: senderPhone, caption }),
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
+                        body: JSON.stringify({ phone: senderPhone, sender_phone: senderPhone, caption }),
                         signal: AbortSignal.timeout(4000)
                     });
                     if (r.ok) {
                         const d = await r.json();
-                        const val = !!(d && d.registered);
+                        const val = !!(d && (d.allowed || d.registered));
                         this._regSenderCache.set(ck, { val, ts: Date.now() });
                         return val;
                     }

@@ -534,10 +534,17 @@ switch ($action) {
             $vNoStmt->execute([$activeTenantId]);
             $activeVoucherNos = array_values(array_unique(array_filter($vNoStmt->fetchAll(PDO::FETCH_COLUMN))));
 
+            $mStatsFile = $uploadDir . 'mirror_stats_' . intval($activeTenantId) . '.json';
+            $mStatsData = is_file($mStatsFile) ? (json_decode((string)@file_get_contents($mStatsFile), true) ?: []) : [];
             echo json_encode([
                 'success' => true,
                 'data' => $rows,
                 'stats' => $stats,
+                'mirror_stats' => [
+                    'received' => intval($mStatsData['received'] ?? 0),
+                    'mirrored' => intval($mStatsData['mirrored'] ?? 0),
+                    'updated_at' => (string)($mStatsData['updated_at'] ?? '')
+                ],
                 'banks' => $availableBanks,
                 'policy' => $policy,
                 'active_voucher_nos' => $activeVoucherNos,
@@ -607,6 +614,12 @@ switch ($action) {
                 return ['received' => intval($sd['received'] ?? 0), 'mirrored' => intval($sd['mirrored'] ?? 0), 'updated_at' => (string)($sd['updated_at'] ?? '')];
             })()
         ]);
+        break;
+
+    case 'reset_mirror_stats':
+        $msFile = $uploadDir . 'mirror_stats_' . intval($activeTenantId) . '.json';
+        @file_put_contents($msFile, json_encode(['received' => 0, 'mirrored' => 0, 'updated_at' => date('c')], JSON_UNESCAPED_UNICODE));
+        echo json_encode(['success' => true, 'mirror_stats' => ['received' => 0, 'mirrored' => 0]]);
         break;
 
     case 'save_manager_alerts':
@@ -743,7 +756,7 @@ switch ($action) {
         break;
 
     case 'check_registered_sender':
-        $chkPhone = trim((string)($jsonData['phone'] ?? $_REQUEST['phone'] ?? ''));
+        $chkPhone = trim((string)($jsonData['phone'] ?? $jsonData['sender_phone'] ?? $_REQUEST['phone'] ?? $_REQUEST['sender_phone'] ?? ''));
         $chkCaption = trim((string)($jsonData['caption'] ?? $_REQUEST['caption'] ?? ''));
         $allowed = false;
         $matchVia = '';
@@ -782,6 +795,17 @@ switch ($action) {
                         $matchVia = 'manager_staff';
                         $matchedName = trim((string)($mr['name'] ?? ($mr['role'] ?? 'إدارة المنشأة')));
                         break;
+                    }
+                }
+                if (!$allowed) {
+                    foreach ((array)($mChk['waChannelPhones'] ?? []) as $cpRaw) {
+                        $cpD = preg_replace('/\D+/', '', (string)$cpRaw);
+                        if (strlen($cpD) >= 8 && substr($cpD, -9) === $last9Chk) {
+                            $allowed = true;
+                            $matchVia = 'tenant_channel_phone';
+                            $matchedName = 'قناة واتساب المؤسسة';
+                            break;
+                        }
                     }
                 }
             }
@@ -823,6 +847,7 @@ switch ($action) {
         echo json_encode([
             'success' => true,
             'allowed' => $allowed,
+            'registered' => $allowed,
             'via' => $matchVia,
             'customer_id' => $matchedId,
             'customer_name' => $matchedName,
@@ -4081,6 +4106,14 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
             $seenPhone9[$cPh9] = true;
         }
     }
+    $logDir = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid;
+    $statsFile = $logDir . '/mirror_stats_' . $tid . '.json';
+    if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
+    $curStats = is_file($statsFile) ? (json_decode((string)@file_get_contents($statsFile), true) ?: []) : [];
+    $curStats['received'] = intval($curStats['received'] ?? 0) + 1;
+    $curStats['mirrored'] = intval($curStats['mirrored'] ?? 0);
+    $curStats['updated_at'] = date('c');
+    @file_put_contents($statsFile, json_encode($curStats, JSON_UNESCAPED_UNICODE));
     if (empty($resolvedMap)) return false;
     $targetPhones = array_keys($resolvedMap);
 
@@ -4134,16 +4167,8 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
         if ($fsPh !== '') $failoverSlots[] = ['uid' => 'wa_tenant_' . $tid . ($fs > 1 ? ('_' . $fs) : ''), 'phone9' => substr(preg_replace('/\D+/', '', $fsPh), -9)];
     }
     $isLocalEnv = function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv();
-    $logDir = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid;
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
     $rateFile = $logDir . '/wa_mirror_rate_' . $tid . '.json';
-    $statsFile = $logDir . '/mirror_stats_' . $tid . '.json';
-    if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
-    $curStats = is_file($statsFile) ? (json_decode((string)@file_get_contents($statsFile), true) ?: []) : [];
-    $curStats['received'] = intval($curStats['received'] ?? 0) + 1;
-    $curStats['mirrored'] = intval($curStats['mirrored'] ?? 0);
-    $curStats['updated_at'] = date('c');
-    @file_put_contents($statsFile, json_encode($curStats, JSON_UNESCAPED_UNICODE));
     register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
         @ignore_user_abort(true);
         @set_time_limit(180);
