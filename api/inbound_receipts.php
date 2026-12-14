@@ -598,9 +598,14 @@ switch ($action) {
             'dailyReportTime' => $saved['dailyReportTime'] ?? '21:00',
             'aiPatternGlobal' => !empty($saved['aiPatternGlobal']),
             'aiBankLockGlobal' => !empty($saved['aiBankLockGlobal']),
-            'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : true,
+            'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : false,
             'waMirrorMatrix' => (isset($saved['waMirrorMatrix']) && is_array($saved['waMirrorMatrix'])) ? $saved['waMirrorMatrix'] : ['1'=>[2,3,4],'2'=>[1,3,4],'3'=>[1,2,4],'4'=>[1,2,3]],
-            'waChannelPhones' => (isset($saved['waChannelPhones']) && is_array($saved['waChannelPhones'])) ? $saved['waChannelPhones'] : (object)[]
+            'waChannelPhones' => (isset($saved['waChannelPhones']) && is_array($saved['waChannelPhones'])) ? $saved['waChannelPhones'] : (object)[],
+            'mirrorStats' => (function () use ($uploadDir, $activeTenantId) {
+                $sf = $uploadDir . 'mirror_stats_' . intval($activeTenantId) . '.json';
+                $sd = is_file($sf) ? (json_decode((string)@file_get_contents($sf), true) ?: []) : [];
+                return ['received' => intval($sd['received'] ?? 0), 'mirrored' => intval($sd['mirrored'] ?? 0), 'updated_at' => (string)($sd['updated_at'] ?? '')];
+            })()
         ]);
         break;
 
@@ -4132,7 +4137,14 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $logDir = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid;
     $logFile = $logDir . '/alert_wa_delivery_' . $tid . '.json';
     $rateFile = $logDir . '/wa_mirror_rate_' . $tid . '.json';
-    register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir) {
+    $statsFile = $logDir . '/mirror_stats_' . $tid . '.json';
+    if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
+    $curStats = is_file($statsFile) ? (json_decode((string)@file_get_contents($statsFile), true) ?: []) : [];
+    $curStats['received'] = intval($curStats['received'] ?? 0) + 1;
+    $curStats['mirrored'] = intval($curStats['mirrored'] ?? 0);
+    $curStats['updated_at'] = date('c');
+    @file_put_contents($statsFile, json_encode($curStats, JSON_UNESCAPED_UNICODE));
+    register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
         @ignore_user_abort(true);
         @set_time_limit(180);
         try {
@@ -4187,9 +4199,22 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     if ($cCode === 200 && (!empty($cDec['success']) || !empty($cDec['ok']))) { $ok = true; $err = ''; }
                     else $err = 'cloud HTTP ' . $cCode;
                 }
-                if ($ok) $recentTs[] = time();
+                if ($ok) {
+                    $recentTs[] = time();
+                }
                 $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'uid' => $usedUid, 'rule' => 'wa_receipts_tray', 'privacy_redacted' => $privacyRedacted, 'burst_mode' => $burstMode, 'count' => 1, 'ok' => $ok, 'error' => $err];
-                if ($idxT + 1 < count($targetPhones)) usleep($burstMode ? random_int(1800000, 2600000) : random_int(900000, 1600000));
+                if ($idxT + 1 < count($targetPhones)) usleep($burstMode ? random_int(1200000, 1800000) : random_int(400000, 800000));
+            }
+            $anyMirrorDelivered = false;
+            for ($li = max(0, count($logEntries) - count($targetPhones)); $li < count($logEntries); $li++) {
+                if (!empty($logEntries[$li]['ok'])) { $anyMirrorDelivered = true; break; }
+            }
+            if ($anyMirrorDelivered && isset($statsFile)) {
+                $stNow = is_file($statsFile) ? (json_decode((string)@file_get_contents($statsFile), true) ?: []) : [];
+                $stNow['received'] = max(intval($stNow['received'] ?? 0), 1);
+                $stNow['mirrored'] = min($stNow['received'], intval($stNow['mirrored'] ?? 0) + 1);
+                $stNow['updated_at'] = date('c');
+                @file_put_contents($statsFile, json_encode($stNow, JSON_UNESCAPED_UNICODE));
             }
             @file_put_contents($rateFile, json_encode(array_slice($recentTs, -60)));
             @file_put_contents($logFile, json_encode(array_slice($logEntries, -300), JSON_UNESCAPED_UNICODE));
@@ -4477,7 +4502,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             $mCfgBkFile = dirname(__DIR__) . '/uploads/receipts_inbox/manager_alerts_' . intval($receipt['tenant_id']) . '.json';
             if (is_file($mCfgBkFile)) $mCfgBk = json_decode(@file_get_contents($mCfgBkFile), true) ?: [];
             $bankLockOn = !empty($mCfgBk['aiBankLockGlobal']);
-            $supMatchOn = isset($mCfgBk['aiSupplierMatchGlobal']) ? (bool)$mCfgBk['aiSupplierMatchGlobal'] : true;
+            $supMatchOn = isset($mCfgBk['aiSupplierMatchGlobal']) ? (bool)$mCfgBk['aiSupplierMatchGlobal'] : false;
             if (!empty($receipt['customer_id'])) {
                 $cStBk = $pdo->prepare("SELECT data FROM customers WHERE tenant_id = ? AND (frontend_id = ? OR id = ?) LIMIT 1");
                 $cStBk->execute([$receipt['tenant_id'], $receipt['customer_id'], $receipt['customer_id']]);

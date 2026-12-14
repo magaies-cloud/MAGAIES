@@ -6245,11 +6245,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const _glResolvePartyName = (acctId, fallbackLbl) => {
             if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
             const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const _gk = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
             const lists = [
                 ...(Array.isArray(window.customersList) ? window.customersList : []),
                 ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
-                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
-                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+                ...(JSON.parse(localStorage.getItem(_gk('erp_customers_v1')) || '[]') || []),
+                ...(JSON.parse(localStorage.getItem(_gk('erp_suppliers_v1')) || '[]') || [])
             ];
             const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
             return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
@@ -6413,11 +6414,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const _glResolvePayParty = (acctId, fallbackLbl) => {
             if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
             const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const _gk = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
             const lists = [
                 ...(Array.isArray(window.customersList) ? window.customersList : []),
                 ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
-                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
-                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+                ...(JSON.parse(localStorage.getItem(_gk('erp_customers_v1')) || '[]') || []),
+                ...(JSON.parse(localStorage.getItem(_gk('erp_suppliers_v1')) || '[]') || [])
             ];
             const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
             return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
@@ -7719,7 +7721,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Bank Transfers
             if (bankAmt > 0 && inv.bankTransfers && inv.bankTransfers.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = JSON.parse(localStorage.getItem(typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_banks_v1') : 'erp_banks_v1') || '[]'); } catch(e) {}
                 inv.bankTransfers.forEach((bt, idx) => {
                     const btFc = parseFloat(bt.amount) || 0;
                     if (btFc <= 0) return;
@@ -7757,7 +7759,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Cheques
             if (chequeAmt > 0 && inv.cheques && inv.cheques.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = JSON.parse(localStorage.getItem(typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_banks_v1') : 'erp_banks_v1') || '[]'); } catch(e) {}
                 inv.cheques.forEach((ch, idx) => {
                     const chFc = parseFloat(ch.amount) || 0;
                     if (chFc <= 0) return;
@@ -7798,8 +7800,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     });
 
     // 6. Map source data for checkNo and transferNo extraction
-    const bankTransfersData = JSON.parse(localStorage.getItem('erp_bank_transfers_v1')) || [];
-    const checksData = JSON.parse(localStorage.getItem('erp_checks_v1')) || [];
+    const _gk6 = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
+    const bankTransfersData = JSON.parse(localStorage.getItem(_gk6('erp_bank_transfers_v1'))) || [];
+    const checksData = JSON.parse(localStorage.getItem(_gk6('erp_checks_v1'))) || [];
     const allData = [
         ...receipts, ...payments, ...multiReceipts, ...multiPayments, ...compReceipts, ...jvs, ...sales, ...purchases, ...bankTransfersData, ...checksData
     ];

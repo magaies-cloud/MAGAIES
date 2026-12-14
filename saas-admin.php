@@ -4024,6 +4024,21 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             return url;
         }
 
+        async function saasFetchRetry(url, opts = {}, retries = 2) {
+            let lastErr;
+            for (let i = 0; i <= retries; i++) {
+                try {
+                    const res = await fetch(url, opts);
+                    if (res.ok || res.status < 500) return res;
+                    lastErr = new Error('HTTP ' + res.status);
+                } catch (err) {
+                    lastErr = err;
+                }
+                if (i < retries) await new Promise(r => setTimeout(r, 600 * (i + 1)));
+            }
+            throw lastErr;
+        }
+
         let currentTenantsPage = 1;
         const tenantsPageSize = 50;
         let totalTenantsCount = 0;
@@ -4038,7 +4053,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             
             try {
                 const url = apiUrl('saas', 'tenants') + `&limit=${tenantsPageSize}&offset=${offset}&search=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}`;
-                const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN } });
+                const res = await saasFetchRetry(url, { headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN } }, 2);
                 const data = await res.json();
                 console.log('Tenants API response:', res.status, data);
 
@@ -4074,7 +4089,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     console.error('API error:', data);
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444;">❌ فشل الاتصال: ${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#ef4444;">❌ فشل الاتصال: ${e.message} <button type="button" onclick="loadTenants()" style="margin-right:8px;padding:3px 10px;border-radius:6px;border:1px solid #ef4444;background:rgba(239,68,68,0.15);color:#fff;cursor:pointer;font-weight:800;">🔄 إعادة المحاولة</button></td></tr>`;
                 console.error('Fetch error:', e);
             }
         }

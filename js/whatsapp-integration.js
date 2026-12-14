@@ -34,6 +34,17 @@ function initWhatsAppModal() {
                                 <span style="font-weight:900; color:#38bdf8;">🔄 عكس الإشعارات إلى:</span>
                                 <span id="wa-mirror-checks" style="display:inline-flex; gap:8px; flex-wrap:wrap;"></span>
                             </div>
+                            <div id="wa-mirror-live-circles" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 10px; border-radius:10px; background:rgba(15,23,42,0.85); border:1.5px solid rgba(148,163,184,0.28);">
+                                <div style="display:inline-flex; align-items:center; gap:7px;" title="عدد الإشعارات المالية التي تم استلامها">
+                                    <span id="wa-mirror-recv-circle" style="min-width:34px; height:34px; padding:0 7px; border-radius:999px; background:linear-gradient(135deg,#ef4444,#b91c1c); color:#fff; font-weight:900; font-size:13px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(239,68,68,0.55); border:2px solid #fca5a5;">0</span>
+                                    <span style="font-size:11.5px; font-weight:900; color:#fca5a5;">تم استلامها</span>
+                                </div>
+                                <span id="wa-mirror-sync-badge" style="font-size:11px; font-weight:900; color:#94a3b8;">⇄ تطابق العكس</span>
+                                <div style="display:inline-flex; align-items:center; gap:7px;" title="عدد الإشعارات التي تم عكسها وتسليمها للقنوات المؤشّرة">
+                                    <span style="font-size:11.5px; font-weight:900; color:#86efac;">تم عكسها</span>
+                                    <span id="wa-mirror-sent-circle" style="min-width:34px; height:34px; padding:0 7px; border-radius:999px; background:linear-gradient(135deg,#22c55e,#15803d); color:#fff; font-weight:900; font-size:13px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(34,197,94,0.55); border:2px solid #86efac;">0</span>
+                                </div>
+                            </div>
                             <div class="wa-help-section">
                                 <button type="button" onclick="toggleWAInstructions()">📖 تعليمات الربط (أندرويد وآيفون)</button>
                                 <div id="wa-instructions-panel" style="display:none;">
@@ -209,12 +220,22 @@ function openWAModal() {
     document.getElementById('wa-modal-overlay').classList.add('visible');
     if (typeof window.loadWAMirrorConfig === 'function') window.loadWAMirrorConfig();
     if (typeof window.refreshAllWASlotBadges === 'function') window.refreshAllWASlotBadges();
+    if (window._waMirrorPollTimer) clearInterval(window._waMirrorPollTimer);
+    window._waMirrorPollTimer = setInterval(() => {
+        if (document.getElementById('wa-modal-overlay')?.classList.contains('visible')) {
+            if (typeof window.loadWAMirrorConfig === 'function') window.loadWAMirrorConfig();
+        } else {
+            clearInterval(window._waMirrorPollTimer);
+            window._waMirrorPollTimer = null;
+        }
+    }, 4000);
     checkWAStatus();
 }
 
 function closeWAModal() {
     const modal = document.getElementById('wa-modal-overlay');
     if (modal) modal.classList.remove('visible');
+    if (window._waMirrorPollTimer) { clearInterval(window._waMirrorPollTimer); window._waMirrorPollTimer = null; }
 }
 
 function formatPhoneForDisplay(phone) {
@@ -741,9 +762,23 @@ window.logoutAllWAChannels = async function() {
 
 window.loadWAMirrorConfig = async function() {
     try {
-        const r = await fetch('api/inbound_receipts.php?action=get_manager_alerts');
+        const r = await fetch('api/inbound_receipts.php?action=get_manager_alerts&_t=' + Date.now());
         const d = await r.json();
         if (d && d.waMirrorMatrix) window._waMirrorMatrix = d.waMirrorMatrix;
+        if (d && d.mirrorStats) {
+            const rec = Number(d.mirrorStats.received || 0);
+            const mir = Number(d.mirrorStats.mirrored || 0);
+            const rEl = document.getElementById('wa-mirror-recv-circle');
+            const sEl = document.getElementById('wa-mirror-sent-circle');
+            const bEl = document.getElementById('wa-mirror-sync-badge');
+            if (rEl) rEl.textContent = String(rec);
+            if (sEl) sEl.textContent = String(mir);
+            if (bEl) {
+                if (rec > 0 && mir >= rec) { bEl.textContent = '✅ متطابق 100%'; bEl.style.color = '#4ade80'; }
+                else if (rec > mir) { bEl.textContent = `⏳ جاري العكس (${mir}/${rec})`; bEl.style.color = '#fbbf24'; }
+                else { bEl.textContent = '⇄ تطابق العكس'; bEl.style.color = '#94a3b8'; }
+            }
+        }
     } catch (_) {}
     window.renderWAMirrorChecks();
 };

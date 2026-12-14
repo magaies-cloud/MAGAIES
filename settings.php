@@ -239,7 +239,7 @@ try {
     <script>
         window.SERVER_TENANT = <?php echo json_encode($serverTenant, JSON_UNESCAPED_UNICODE); ?>;
         window.SERVER_SETTINGS = <?php echo json_encode($serverSettings, JSON_UNESCAPED_UNICODE); ?>;
-        window.SERVER_WA_POLICY = <?php $serverWaPolicy = null; try { if ($pdo) { $tPolKey = 'tenant_' . (int)($tenantId ?? ($GLOBAL_TENANT_ID ?? 1)) . '_erp_whatsapp_statement_policy_v1'; $stmtWaPol = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_whatsapp_statement_policy_v1') ORDER BY (setting_key = ?) DESC LIMIT 1"); $stmtWaPol->execute([$tPolKey, $tPolKey]); $rawWaPol = $stmtWaPol->fetchColumn(); if ($rawWaPol) $serverWaPolicy = json_decode($rawWaPol, true); } } catch (Throwable $e) {} echo json_encode($serverWaPolicy, JSON_UNESCAPED_UNICODE); ?>;
+        window.SERVER_WA_POLICY = <?php $serverWaPolicy = null; try { if ($pdo) { $curWaTid = (int)($tenantId ?? ($GLOBAL_TENANT_ID ?? 0)); $tPolKey = 'tenant_' . $curWaTid . '_erp_whatsapp_statement_policy_v1'; if ($curWaTid === 12) { $stmtWaPol = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_whatsapp_statement_policy_v1') ORDER BY (setting_key = ?) DESC LIMIT 1"); $stmtWaPol->execute([$tPolKey, $tPolKey]); } else { $stmtWaPol = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1"); $stmtWaPol->execute([$tPolKey]); } $rawWaPol = $stmtWaPol->fetchColumn(); if ($rawWaPol) $serverWaPolicy = json_decode($rawWaPol, true); } } catch (Throwable $e) {} echo json_encode($serverWaPolicy, JSON_UNESCAPED_UNICODE); ?>;
     </script>
 <link rel="stylesheet" href="css/screens/settings-s1.css?v=<?= @filemtime(__DIR__ . '/css/screens/settings-s1.css') ?: '2027' ?>">
 </head>

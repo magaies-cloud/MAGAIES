@@ -1152,14 +1152,17 @@ class WhatsAppClient {
             if (this.isTenantSession && this.tenantId && normOpened && typeof manager !== 'undefined' && manager?.clients) {
                 let dupPeer = null;
                 for (const c of manager.clients.values()) {
-                    if (c === this || !c.isTenantSession || String(c.tenantId) !== String(this.tenantId) || !c.isConnected) continue;
+                    if (c === this || !c.isTenantSession || !c.isConnected) continue;
                     const peerPh = String(c.phoneNumber || '').replace(/\D+/g, '');
                     if (peerPh && peerPh === normOpened) { dupPeer = c; break; }
                 }
                 if (dupPeer) {
-                    const dupSlotNum = dupPeer.channelSlot || 1;
-                    logErr(this.userId, `⛔ DUPLICATE PHONE REJECTED: ${normOpened} already bound to slot ${dupSlotNum} (${dupPeer.userId})`);
-                    this.duplicateError = `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل في قناة (واتساب ${dupSlotNum}) ولا يمكن تكرار نفس الرقم في قناتين.`;
+                    const sameTenant = String(dupPeer.tenantId) === String(this.tenantId);
+                    const dupSlotNum = dupPeer.waSlot || 1;
+                    logErr(this.userId, `⛔ GLOBAL DUPLICATE PHONE REJECTED: ${normOpened} already bound to ${dupPeer.userId}`);
+                    this.duplicateError = sameTenant
+                        ? `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل في قناة (واتساب ${dupSlotNum}) ولا يمكن تكرار نفس الرقم في قناتين.`
+                        : `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل بمنشأة أخرى (منشأة #${dupPeer.tenantId}) ولا يمكن ربط نفس رقم الواتساب الأساسي بمنشأتين.`;
                     this.phoneNumber = null;
                     this.qrCode = null;
                     this._stopQRTimeout();
@@ -1722,8 +1725,24 @@ class WhatsAppClient {
                 'http://127.0.0.1/api/ocr-financial.php',
                 'https://c.elsajana.com/api/ocr-financial.php'
             ];
-        // Enterprise governed wave queue (10 per wave, up to 8 concurrent OCR workers + auto retry on 429/503) — processes 50+ receipts in ~18s with minimal RAM
-        if (!hasActiveDesktopSession && currentBatch.length > 0) {
+        // Reset ackSent per new receipt batch so every new batch from a registered customer receives an instant welcome greeting on the first confirmed financial receipt
+        if (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 120000) {
+            batchState.ackSent = false;
+        }
+        const sendInstantWelcomeIfEligible = () => {
+            if (!senderIsRegistered || batchState.ackSent) return;
+            batchState.ackSent = true;
+            batchState.lastAckAt = Date.now();
+            const greetings = [
+                '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
+                '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
+            ];
+            this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
+            sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
+        };
+
+        // Enterprise governed wave queue (10 per wave, up to 8 concurrent OCR workers + auto retry on 429/503) — ALWAYS runs pre-OCR so instant welcome fires on the 1st confirmed receipt even when desktop is open!
+        if (currentBatch.length > 0) {
             const CHUNK_SIZE = 10;
             for (let chunkStart = 0; chunkStart < currentBatch.length; chunkStart += CHUNK_SIZE) {
                 const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, currentBatch.length);
@@ -1754,15 +1773,8 @@ class WhatsAppClient {
                                                     // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome IMMEDIATELY ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a CONFIRMED real bank/financial receipt (ZERO replies to unregistered people, nature/personal photos, wedding cards, صباح الخير, جمعة مباركة!)
                                                     const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
                                                     const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
-                                                    if (senderIsRegistered && isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
-                                                        batchState.ackSent = true;
-                                                        batchState.lastAckAt = Date.now();
-                                                        const greetings = [
-                                                            '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
-                                                            '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
-                                                        ];
-                                                        this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
-                                                        sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
+                                                    if (isFinNow && currentBatch.length >= 1) {
+                                                        sendInstantWelcomeIfEligible();
                                                     }
                                                     gotOk = true;
                                                     break;
@@ -1918,24 +1930,27 @@ class WhatsAppClient {
 
                 if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked') {
                     nonFinancialIgnored.push(data);
-                } else if (data.status === 'duplicate_rejected') {
-                    duplicateReceipts.push(data);
-                } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
-                    invalidPinReceipts.push(data);
-                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
-                } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
-                    // Strict Silent Governance: never reply with PIN/welcome prompt to unregistered senders
-                    nonFinancialIgnored.push(data);
-                    pinRequiredReceipts.push(data);
-                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
-                } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
-                    sessionReviewReceipts.push(data);
-                } else if (data.approval_mode === 'review_first' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval') {
-                    reviewHoldReceipts.push(data);
-                } else if (data.voucher_no && Number(data.amount) > 0) {
-                    postedReceipts.push(data);
                 } else {
-                    invalidReceipts.push(data);
+                    if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6) {
+                        sendInstantWelcomeIfEligible();
+                    }
+                    if (data.status === 'duplicate_rejected') {
+                        duplicateReceipts.push(data);
+                    } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
+                        invalidPinReceipts.push(data);
+                        if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
+                    } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
+                        // Strict Silent Governance: never reply with PIN/welcome prompt to unregistered senders
+                        nonFinancialIgnored.push(data);
+                    } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
+                        sessionReviewReceipts.push(data);
+                    } else if (data.approval_mode === 'review_first' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval') {
+                        reviewHoldReceipts.push(data);
+                    } else if (data.voucher_no && Number(data.amount) > 0) {
+                        postedReceipts.push(data);
+                    } else {
+                        invalidReceipts.push(data);
+                    }
                 }
             } catch (itemErr) {
                 logErr(this.userId, 'Failed processing batch item:', itemErr.message);
