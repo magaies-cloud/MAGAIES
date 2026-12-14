@@ -11,62 +11,45 @@ function initWhatsAppModal() {
 
     const modalHTML = `
         <div id="wa-modal-overlay" class="modal-overlay" onclick="if(event.target===this) closeWAModal()" style="z-index: 10000000; background: rgba(2,6,23,0.82); backdrop-filter: blur(6px);">
-            <div class="modal-card" style="text-align: center;">
-                <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; border-bottom: 1.5px solid rgba(37, 211, 102, 0.25);">
-                    <h3 style="color: #25D366; display:flex; align-items:center; gap:7px; justify-content:center; margin:0; font-size:0.96rem;">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#25d366" style="vertical-align: middle;">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
-                        </svg>
-                        ربط واتساب هذه المؤسسة (4 قنوات)
+            <div class="modal-card wa-modal-landscape">
+                <div class="modal-header wa-m-hdr">
+                    <h3 class="wa-m-title">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="#25d366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
+                        ربط واتساب هذه المؤسسة (4 قنوات مستقلة)
                     </h3>
-                    <button type="button" class="modal-close" onclick="closeWAModal()" style="background:rgba(239,68,68,0.18); border:1.5px solid #ef4444; color:#ef4444; width:28px; height:28px; border-radius:8px; font-weight:900; font-size:0.95rem; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">✕</button>
+                    <button type="button" class="modal-close wa-m-close" onclick="closeWAModal()">✕</button>
                 </div>
-                <div class="modal-body" style="color: #f1f5f9;">
-                    <div id="wa-multi-slot-bar" style="display:grid; grid-template-columns:repeat(4,1fr); gap:5px; margin-bottom:5px;">
-                        ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})" style="padding:5px 4px; border-radius:8px; font-size:0.78rem; font-weight:900; cursor:pointer; border:1.5px solid ${s===1?'#25D366':'rgba(148,163,184,0.3)'}; background:${s===1?'rgba(37,211,102,0.22)':'rgba(15,23,42,0.75)'}; color:${s===1?'#4ade80':'#cbd5e1'};">📱 واتساب ${s}${s===1?' ★':''}</button>`).join('')}
-                    </div>
-                    <div id="wa-mirror-matrix-box" style="display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:5px; padding:4px 8px; border-radius:8px; background:rgba(15,23,42,0.72); border:1px dashed rgba(56,189,248,0.35); font-size:0.75rem; color:#cbd5e1;">
-                        <span style="font-weight:900; color:#38bdf8;">🔄 عكس إشعارات هذا الخط إلى:</span>
-                        <span id="wa-mirror-checks" style="display:inline-flex; gap:8px;"></span>
-                    </div>
-                    <p id="wa-status-text" style="margin: 2px 0 5px; font-weight: bold; font-size: 0.86rem;">جاري التحقق من حالة الاتصال...</p>
-                    <div id="wa-qr-container" style="background: white; padding: 8px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; min-width: 184px; min-height: 184px; max-width: 100%; overflow: hidden; margin-bottom: 4px; box-sizing: border-box; vertical-align: middle;">
-                    </div>
-                    <p id="wa-instruction-text" style="font-size: 0.76rem; color: #94a3b8; margin: 2px 0 3px;">امسح هذا الرمز باستخدام تطبيق واتساب في هاتفك لربط حسابك بالنظام المحاسبي.</p>
-                    
-                    <div class="wa-help-section" style="margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 4px; text-align: center;">
-                        <button onclick="toggleWAInstructions()" style="background: transparent; border: none; color: #25d366; font-size: 0.8rem; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; outline: none;">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
-                                <line x1="8" y1="21" x2="16" y2="21"></line>
-                                <line x1="12" y1="17" x2="12" y2="21"></line>
-                                <path d="M17 17h.01"></path>
-                            </svg>
-                            📖 تعليمات ربط الأجهزة (أندرويد وآيفون)
-                        </button>
-                        <div id="wa-instructions-panel" style="display: none; text-align: right; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 12px; margin-top: 10px; font-size: 0.8rem; line-height: 1.6; animation: wa-scale-up 0.3s ease-out; max-height: 140px; overflow-y: auto;">
-                            <div style="font-weight: bold; color: #25d366; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
-                                📱 خطوات ربط رقم الواتساب بالشركة:
+                <div class="modal-body wa-m-body">
+                    <div class="wa-m-grid">
+                        <div class="wa-m-qr-col">
+                            <div id="wa-qr-container"></div>
+                        </div>
+                        <div class="wa-m-ctrl-col">
+                            <div id="wa-multi-slot-bar">
+                                ${[1,2,3,4].map(s => `<button type="button" class="wa-slot-tab-btn" data-wa-slot="${s}" onclick="window.selectWASlot(${s})">⚪ واتساب ${s}${s===1?' ★':''}</button>`).join('')}
                             </div>
-                            <div style="margin-bottom: 8px;">
-                                <strong>🍏 لمستخدمي آيفون (iPhone):</strong><br>
-                                افتح واتساب ← <b>الإعدادات</b> ← <b>الأجهزة المرتبطة</b> ← اضغط على <b>ربط جهاز</b>.
+                            <p id="wa-status-text">جاري التحقق من حالة الاتصال...</p>
+                            <p id="wa-instruction-text">امسح الباركود بكاميرا واتساب الهاتف لربط هذه القناة فقط (كل قناة معزولة تماماً).</p>
+                            <div id="wa-mirror-matrix-box" title="اختياري: نسخ الإشعارات البنكية الواردة لهذا الخط إلى قنوات أخرى من نفس المؤسسة">
+                                <span style="font-weight:900; color:#38bdf8;">🔄 عكس الإشعارات إلى:</span>
+                                <span id="wa-mirror-checks" style="display:inline-flex; gap:8px; flex-wrap:wrap;"></span>
                             </div>
-                            <div style="margin-bottom: 8px;">
-                                <strong>🤖 لمستخدمي أندرويد (Android):</strong><br>
-                                افتح واتساب ← اضغط على <b>النقاط الثلاث (⋮)</b> بأعلى اليسار ← <b>الأجهزة المرتبطة</b> ← اضغط على <b>ربط جهاز</b>.
-                            </div>
-                            <div style="color: #fbbf24; font-weight: 500; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 8px; margin-top: 8px;">
-                                ⚠️ <strong>ملاحظة هامة جداً:</strong><br>
-                                يجب إبقاء شاشة الهاتف وشاشة الكمبيوتر مفتوحتين دون إغلاق ومتابعة عملية المزامنة حتى اكتمال الربط بالكامل وظهور علامة النجاح.
+                            <div class="wa-help-section">
+                                <button type="button" onclick="toggleWAInstructions()">📖 تعليمات الربط (أندرويد وآيفون)</button>
+                                <div id="wa-instructions-panel" style="display:none;">
+                                    <div><b>🍏 آيفون:</b> واتساب ← الإعدادات ← الأجهزة المرتبطة ← ربط جهاز.</div>
+                                    <div><b>🤖 أندرويد:</b> واتساب ← النقاط الثلاث (⋮) ← الأجهزة المرتبطة ← ربط جهاز.</div>
+                                    <div style="color:#fbbf24;">⚠️ أبقِ الهاتف مفتوحاً حتى تظهر علامة النجاح.</div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer" style="display:flex; justify-content:center; flex-wrap:wrap; gap:8px; border-top: 1.5px solid rgba(37, 211, 102, 0.2);">
-                    <button type="button" class="btn btn-primary" id="wa-logout-btn" style="background: #ef4444; border-color: #ef4444; padding:6px 14px; font-size:0.84rem; display: none;" onclick="logoutWhatsApp()">إلغاء الربط</button>
-                    <button type="button" class="btn btn-ghost" id="wa-refresh-btn" style="padding:6px 14px; font-size:0.84rem;" onclick="checkWAStatus()">تحديث الحالة</button>
-                    <button type="button" class="btn" onclick="closeWAModal()" style="background:#334155; color:#fff; border:1.5px solid #64748b; padding:6px 14px; border-radius:8px; font-size:0.84rem; font-weight:900; cursor:pointer;">✖ إغلاق</button>
+                <div class="modal-footer wa-m-ftr">
+                    <button type="button" class="btn btn-primary" id="wa-logout-btn" style="background:#ef4444; border-color:#ef4444; color:#fff; display:none;" onclick="logoutWhatsApp()">🔌 إلغاء ربط القناة</button>
+                    <button type="button" class="btn" id="wa-logout-all-btn" style="background:rgba(239,68,68,0.16); color:#f87171; border:1.5px solid #ef4444;" onclick="window.logoutAllWAChannels()">🧹 إلغاء ربط الكل (1-4)</button>
+                    <button type="button" class="btn btn-ghost" id="wa-refresh-btn" onclick="checkWAStatus(); if(window.refreshAllWASlotBadges) window.refreshAllWASlotBadges();">🔄 تحديث الحالة</button>
+                    <button type="button" class="btn" id="wa-close-btn" onclick="closeWAModal()" style="background:#334155; color:#fff; border:1.5px solid #64748b;">✖ إغلاق</button>
                 </div>
             </div>
         </div>
@@ -105,13 +88,31 @@ function initWhatsAppModal() {
                     background: rgba(255, 255, 255, 0.3);
                 }
 
-                /* ── Centered, Fully-Visible Responsive Bounds & Light Mode overrides for WhatsApp Modal ── */
+                /* ── Zero-Scrollbar Landscape WhatsApp Modal (Immune to Global Font Scaling) ── */
                 html body #wa-modal-overlay { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; padding: 12px !important; box-sizing: border-box !important; align-items: center !important; justify-content: center !important; overflow: hidden !important; }
                 html body #wa-modal-overlay.visible { display: flex !important; }
-                html body #wa-modal-overlay .modal-card { width: min(500px, 94vw) !important; min-width: 0 !important; max-width: 500px !important; height: auto !important; min-height: 0 !important; max-height: calc(100dvh - 24px) !important; margin: auto !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; background: #0f172a !important; border: 2.5px solid #25D366 !important; border-radius: 16px !important; box-shadow: 0 24px 55px rgba(0,0,0,0.8) !important; }
-                html body #wa-modal-overlay .modal-header { flex-shrink: 0 !important; padding: 7px 14px !important; }
-                html body #wa-modal-overlay .modal-body { flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important; padding: 8px 14px !important; }
-                html body #wa-modal-overlay .modal-footer { flex-shrink: 0 !important; padding: 7px 14px !important; }
+                html body #wa-modal-overlay .modal-card.wa-modal-landscape { width: min(740px, 95vw) !important; min-width: 0 !important; max-width: 740px !important; height: auto !important; min-height: 0 !important; max-height: calc(100dvh - 20px) !important; margin: auto !important; display: flex !important; flex-direction: column !important; overflow: hidden !important; background: #0f172a !important; border: 2.5px solid #25D366 !important; border-radius: 16px !important; box-shadow: 0 24px 55px rgba(0,0,0,0.8) !important; }
+                html body #wa-modal-overlay .wa-m-hdr { display: flex !important; align-items: center !important; justify-content: space-between !important; padding: 8px 14px !important; border-bottom: 1.5px solid rgba(37,211,102,0.25) !important; flex-shrink: 0 !important; }
+                html body #wa-modal-overlay .wa-m-title { color: #25D366 !important; display: flex !important; align-items: center !important; gap: 7px !important; margin: 0 !important; font-size: 15px !important; font-weight: 900 !important; line-height: 1.2 !important; }
+                html body #wa-modal-overlay .wa-m-close { background: rgba(239,68,68,0.18) !important; border: 1.5px solid #ef4444 !important; color: #ef4444 !important; width: 28px !important; height: 28px !important; border-radius: 8px !important; font-weight: 900 !important; font-size: 14px !important; cursor: pointer !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; }
+                html body #wa-modal-overlay .wa-m-body { padding: 12px 14px !important; display: block !important; gap: 0 !important; overflow: hidden !important; color: #f1f5f9 !important; flex: 1 1 auto !important; }
+                html body #wa-modal-overlay .wa-m-grid { display: grid !important; grid-template-columns: 230px 1fr !important; gap: 14px !important; align-items: center !important; }
+                @media (max-width: 660px) { html body #wa-modal-overlay .wa-m-grid { grid-template-columns: 1fr !important; gap: 8px !important; } html body #wa-modal-overlay .wa-m-body { overflow-y: auto !important; } }
+                html body #wa-modal-overlay .wa-m-qr-col { display: flex !important; align-items: center !important; justify-content: center !important; }
+                html body #wa-modal-overlay #wa-qr-container { background: #ffffff !important; padding: 8px !important; border-radius: 12px !important; display: flex !important; align-items: center !important; justify-content: center !important; width: 224px !important; min-width: 224px !important; min-height: 214px !important; max-width: 100% !important; box-sizing: border-box !important; overflow: hidden !important; }
+                html body #wa-modal-overlay .wa-m-ctrl-col { display: flex !important; flex-direction: column !important; gap: 7px !important; text-align: right !important; min-width: 0 !important; }
+                html body #wa-modal-overlay #wa-multi-slot-bar { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; margin: 0 !important; }
+                html body #wa-modal-overlay .wa-slot-tab-btn { padding: 7px 6px !important; border-radius: 9px !important; font-size: 12.5px !important; font-weight: 900 !important; cursor: pointer !important; border: 1.5px solid rgba(148,163,184,0.35) !important; background: rgba(15,23,42,0.85) !important; color: #cbd5e1 !important; line-height: 1.25 !important; text-align: center !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+                html body #wa-modal-overlay .wa-slot-tab-btn.is-active-slot { border-color: #25D366 !important; background: rgba(37,211,102,0.22) !important; color: #4ade80 !important; }
+                html body #wa-modal-overlay #wa-status-text { margin: 0 !important; font-weight: 900 !important; font-size: 13.5px !important; line-height: 1.35 !important; padding: 6px 10px !important; border-radius: 8px !important; background: rgba(255,255,255,0.05) !important; }
+                html body #wa-modal-overlay #wa-instruction-text { margin: 0 !important; font-size: 12px !important; color: #94a3b8 !important; line-height: 1.4 !important; }
+                html body #wa-modal-overlay #wa-mirror-matrix-box { display: flex !important; align-items: center !important; flex-wrap: wrap !important; gap: 6px !important; padding: 5px 8px !important; border-radius: 8px !important; background: rgba(15,23,42,0.72) !important; border: 1px dashed rgba(56,189,248,0.35) !important; font-size: 12px !important; color: #cbd5e1 !important; margin: 0 !important; }
+                html body #wa-modal-overlay #wa-mirror-matrix-box label { font-size: 12px !important; margin: 0 !important; }
+                html body #wa-modal-overlay .wa-help-section { margin: 0 !important; padding-top: 4px !important; border-top: 1px solid rgba(255,255,255,0.08) !important; text-align: right !important; }
+                html body #wa-modal-overlay .wa-help-section button { background: transparent !important; border: none !important; color: #25d366 !important; font-size: 12px !important; font-weight: 900 !important; cursor: pointer !important; padding: 2px 0 !important; }
+                html body #wa-modal-overlay #wa-instructions-panel { margin-top: 5px !important; padding: 6px 9px !important; border-radius: 8px !important; background: rgba(255,255,255,0.04) !important; border: 1px solid rgba(255,255,255,0.1) !important; font-size: 11.5px !important; line-height: 1.45 !important; }
+                html body #wa-modal-overlay .wa-m-ftr { display: flex !important; justify-content: center !important; align-items: center !important; flex-wrap: wrap !important; gap: 8px !important; padding: 8px 14px !important; border-top: 1.5px solid rgba(37,211,102,0.2) !important; flex-shrink: 0 !important; }
+                html body #wa-modal-overlay .wa-m-ftr button { padding: 6px 13px !important; border-radius: 8px !important; font-size: 12.5px !important; font-weight: 900 !important; cursor: pointer !important; line-height: 1.2 !important; }
                 :root.light-theme #wa-modal-overlay .modal-card {
                     background: #ffffff !important;
                     border: 2px solid #25D366 !important;
@@ -267,7 +268,7 @@ function setWAContainerState(state, data = '') {
             break;
         case 'QR_CODE':
             html = `
-                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 176px; height: 176px; display: block; margin: 0 auto; animation: wa-scale-up 0.4s ease-out;" />
+                <img id="wa-qr-image" src="${data}" alt="QR Code" style="width: 196px; height: 196px; display: block; margin: 0 auto; animation: wa-scale-up 0.35s ease-out;" />
             `;
             break;
         case 'AUTHENTICATING':
@@ -295,35 +296,17 @@ function setWAContainerState(state, data = '') {
             ` : '';
 
             html = `
-                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; color: #1e293b; text-align: center; padding: 6px;">
-                    <div style="display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;">
-                        <div style="display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(135deg, rgba(37, 211, 102, 0.2), rgba(18, 140, 126, 0.2)); border: 2.5px solid #25d366; box-shadow: 0 0 16px rgba(37, 211, 102, 0.3); animation: wa-scale-up 0.4s ease-out; flex-shrink:0;">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="20 6 9 17 4 12"></polyline>
-                            </svg>
-                        </div>
-                        <div style="text-align:right;">
-                            <div style="font-weight: 800; font-size: 0.96rem; color: #15803d;">الواتساب مربوط ومفعل بنجاح</div>
-                            ${phoneBadge}
-                        </div>
+                <div class="wa-state-wrapper" style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; color: #1e293b; text-align: center; padding: 4px; gap: 6px;">
+                    <div style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(37, 211, 102, 0.16); border: 2.5px solid #25d366;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </div>
-                    <div style="font-size: 0.75rem; color: #64748b; font-weight: 700; margin-top: 6px; line-height: 1.45; max-width: 390px;">
-                        أي إشعار تحويل يُرسل لهذا الواتساب <b style="color:#ef4444; font-weight:900; text-decoration:underline;">بعد الربط</b> يظهر تلقائياً في صينية الإشعارات، أو يمكنك نسخه من واتساب ويب ولصقه بـ <b>Ctrl+V</b>.
+                    <div style="font-weight: 900; font-size: 13px; color: #15803d;">القناة مربوطة ومفعّلة</div>
+                    ${phoneBadge}
+                    <div style="display:flex; gap:5px; width:100%; margin-top:2px;">
+                        <button type="button" onclick="closeWAModal(); if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="flex:1; padding:6px 4px; border-radius:7px; border:1px solid #0284c7; background:#0284c7; color:#fff; font-weight:900; font-size:11px; cursor:pointer;">📥 الصينية</button>
+                        <button type="button" onclick="closeWAModal(); if(window.FinancialOCR){FinancialOCR.openWhatsAppWebPopup();}else{window.open('https://web.whatsapp.com','_blank');}" style="flex:1; padding:6px 4px; border-radius:7px; border:1px solid #16a34a; background:#16a34a; color:#fff; font-weight:900; font-size:11px; cursor:pointer;">💬 واتساب ويب</button>
                     </div>
-                    <div id="wa-portal-icon-link-box" data-smart-help="رابط ورمز QR خاص بأيقونة السيطرة لمؤسستك؛ يمسحه العميل أو ينقر الرابط لتنزل له أيقونة السيطرة على هاتفه ويرسل منها الإشعارات مباشرة." style="width:100%; margin-top:6px; padding:5px 8px; border-radius:9px; background:rgba(16,185,129,0.1); border:1.5px dashed #10b981; box-sizing:border-box;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:5px;">
-                            <span id="wa-portal-link-txt" style="font-size:0.72rem; color:#047857; font-weight:800; direction:ltr; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0;">${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}</span>
-                            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('wa-portal-link-txt').textContent.trim()); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="background:#059669; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:0.72rem; font-weight:900; cursor:pointer; white-space:nowrap;">📋 نسخ الرابط</button>
-                            <button type="button" onclick="const q=document.getElementById('wa-portal-qr-pop'); if(q) q.style.display=(q.style.display==='none'?'block':'none');" style="background:#0284c7; color:#fff; border:none; border-radius:6px; padding:3px 7px; font-size:0.72rem; font-weight:900; cursor:pointer; white-space:nowrap;">🔲 QR</button>
-                        </div>
-                        <div id="wa-portal-qr-pop" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed #10b981; text-align:center;">
-                            <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&margin=5&data=${encodeURIComponent(((location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)+'/send-receipt.php?t='+encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')))}" alt="Portal QR" style="width:120px; height:120px; border-radius:8px; background:#fff; padding:4px; border:1px solid #10b981;">
-                        </div>
-                    </div>
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; width:100%; margin-top:7px;">
-                        <button type="button" onclick="closeWAModal(); if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="width:100%; padding:7px 8px; border-radius:9px; border:1.5px solid #0284c7; background:linear-gradient(135deg,#0ea5e9,#0284c7); color:#fff; font-weight:900; font-size:0.78rem; cursor:pointer;">📥 صينية إشعارات الواتساب</button>
-                        <button type="button" onclick="closeWAModal(); if(window.FinancialOCR){FinancialOCR.openWhatsAppWebPopup();}else{window.open('https://web.whatsapp.com','_blank');}" style="width:100%; padding:7px 8px; border-radius:9px; border:1.5px solid #16a34a; background:rgba(37,211,102,0.15); color:#15803d; font-weight:900; font-size:0.78rem; cursor:pointer;">💬 فتح محادثات واتساب ويب</button>
-                    </div>
+                    <button type="button" onclick="navigator.clipboard.writeText('${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}'); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="width:100%; padding:5px 6px; border-radius:7px; border:1px dashed #10b981; background:rgba(16,185,129,0.1); color:#047857; font-weight:900; font-size:11px; cursor:pointer;">📋 نسخ رابط أيقونة السيطرة للعملاء</button>
                 </div>
             `;
             break;
@@ -456,6 +439,18 @@ async function checkWAStatus(retryCount = 0) {
                     checkWAStatus();
                 }
             }, 2000);
+        } else if (data.status === 'DUPLICATE_REJECTED') {
+            const msg = data.duplicateError || '⛔ هذا الرقم مربوط بالفعل بقناة أخرى ولا يمكن تكراره في قناتين.';
+            if (statusText) { statusText.textContent = msg; statusText.style.color = '#ef4444'; }
+            if (instructionText) { instructionText.style.display = 'block'; instructionText.textContent = 'كل قناة يجب أن ترتبط برقم واتساب مستقل مختلف.'; }
+            const c = document.getElementById('wa-qr-container');
+            if (c) {
+                c.innerHTML = `<div class="wa-state-wrapper" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;text-align:center;color:#991b1b;">
+                    <div style="font-size:28px;">⛔</div>
+                    <div style="font-weight:900;font-size:12px;line-height:1.45;">${msg}</div>
+                    <button type="button" onclick="fetchWAQRCode(0, true)" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:900;cursor:pointer;">🔄 توليد QR لرقم آخر</button>
+                </div>`;
+            }
         } else {
             // Not connected with phone number: fetch and display QR code for linking
             fetchWAQRCode();
@@ -478,7 +473,7 @@ async function checkWAStatus(retryCount = 0) {
     }
 }
 
-async function fetchWAQRCode(qrRetryCount = 0) {
+async function fetchWAQRCode(qrRetryCount = 0, forceNew = false) {
     if (isLoggingOut) return;
     const userId = getWAUserId();
     const instructionText = document.getElementById('wa-instruction-text');
@@ -495,7 +490,7 @@ async function fetchWAQRCode(qrRetryCount = 0) {
     }
 
     try {
-        const res = await fetch(`${WA_SERVER_URL}qr&userId=${userId}`);
+        const res = await fetch(`${WA_SERVER_URL}qr&userId=${userId}${forceNew ? '&force=1' : ''}`);
         const data = await res.json();
         if (isLoggingOut) return;
 
@@ -667,7 +662,7 @@ function getWATenantOutboxKey() {
 window.getWATenantOutboxKey = getWATenantOutboxKey;
 
 window._activeWASlot = 1;
-window._waMirrorMatrix = { '1': [2,3,4], '2': [1,3,4], '3': [1,2,4], '4': [1,2,3] };
+window._waMirrorMatrix = { '1': [], '2': [], '3': [], '4': [] };
 
 window.renderWAMirrorChecks = function() {
     const holder = document.getElementById('wa-mirror-checks');
@@ -694,10 +689,7 @@ window.toggleWAMirrorTarget = function(srcSlot, dstSlot, isOn) {
 window.selectWASlot = function(slotNum) {
     window._activeWASlot = (slotNum >= 2 && slotNum <= 4) ? Number(slotNum) : 1;
     document.querySelectorAll('.wa-slot-tab-btn').forEach(b => {
-        const active = Number(b.dataset.waSlot) === window._activeWASlot;
-        b.style.borderColor = active ? '#25D366' : 'rgba(148,163,184,0.3)';
-        b.style.background = active ? 'rgba(37,211,102,0.22)' : 'rgba(15,23,42,0.75)';
-        b.style.color = active ? '#4ade80' : '#cbd5e1';
+        b.classList.toggle('is-active-slot', Number(b.dataset.waSlot) === window._activeWASlot);
     });
     window.renderWAMirrorChecks();
     if (typeof checkWAStatus === 'function') checkWAStatus();
@@ -709,39 +701,43 @@ window.refreshAllWASlotBadges = async function() {
     await Promise.all([1, 2, 3, 4].map(async (s) => {
         const btn = document.querySelector(`.wa-slot-tab-btn[data-wa-slot="${s}"]`);
         if (!btn) return;
+        btn.classList.toggle('is-active-slot', s === Number(window._activeWASlot || 1));
         try {
             const r = await fetch(`${WA_SERVER_URL}status&userId=${encodeURIComponent(getWAUserId(s))}`);
             const d = await r.json();
             const isConn = d && (d.status === 'CONNECTED' || d.status === 'AUTHENTICATED' || d.isConnected);
             const isQr = d && (d.status === 'QR_READY' || Boolean(d.qrCode));
-            const icon = isConn ? '🟢' : (isQr ? '🟡' : '🔴');
-            btn.textContent = `${icon} واتساب ${s}${s === 1 ? ' ★' : ''}`;
-            btn.title = isConn ? `متصل: +${String(d.phoneNumber || '').replace(/\D+/g, '')}` : (isQr ? 'بانتظار مسح الباركود QR' : 'غير متصل');
+            const icon = isConn ? '🟢' : (isQr ? '🟡' : '⚪');
+            const ph = isConn && d.phoneNumber ? (' · ' + String(d.phoneNumber).replace(/\D+/g, '').slice(-4)) : '';
+            btn.textContent = `${icon} واتساب ${s}${s === 1 ? ' ★' : ''}${ph}`;
+            btn.title = isConn ? `متصل: +${String(d.phoneNumber || '').replace(/\D+/g, '')}` : (isQr ? 'بانتظار مسح الباركود QR' : 'غير مربوط');
         } catch (_) {}
     }));
 };
 
-async function resolveBestConnectedWAUserId() {
-    const activeSlot = Number(window._activeWASlot || 1);
-    const order = [activeSlot, 1, 2, 3, 4].filter((v, i, a) => a.indexOf(v) === i);
-    let lastStatus = null;
-    for (const s of order) {
+window.logoutAllWAChannels = async function() {
+    if (!confirm('هل تريد إلغاء ربط جميع قنوات الواتساب (1 إلى 4) لهذه المؤسسة نهائياً؟')) return;
+    isLoggingOut = true;
+    setWAContainerState('LOADING');
+    const st = document.getElementById('wa-status-text');
+    if (st) { st.textContent = '⏳ جاري إلغاء ربط القنوات الأربع...'; st.style.color = '#fbbf24'; }
+    await Promise.all([1, 2, 3, 4].map(async (s) => {
         const uid = getWAUserId(s);
-        if (!uid) continue;
+        if (!uid) return;
         try {
-            const res = await fetch(`${WA_SERVER_URL}status&userId=${encodeURIComponent(uid)}`);
-            const data = await res.json();
-            lastStatus = data;
-            if (data.status === 'OFFLINE_CLOUD') return { userId: uid, statusData: data };
-            if (data.status === 'CONNECTED' || data.status === 'AUTHENTICATED' || data.isConnected) {
-                return { userId: uid, statusData: data };
-            }
-        } catch (err) {
-            if (s === activeSlot && navigator.onLine === false) throw err;
-        }
-    }
-    return { userId: getWAUserId(), statusData: lastStatus || { status: 'DISCONNECTED' } };
-}
+            await fetch(`${WA_SERVER_URL}logout&userId=${encodeURIComponent(uid)}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid })
+            });
+        } catch (_) {}
+    }));
+    setWAContainerState('LOGGED_OUT_SUCCESS');
+    if (st) { st.textContent = '✅ تم إلغاء ربط جميع القنوات (1-4) بنجاح.'; st.style.color = '#34d399'; }
+    setTimeout(() => {
+        isLoggingOut = false;
+        if (window.refreshAllWASlotBadges) window.refreshAllWASlotBadges();
+        if (document.getElementById('wa-modal-overlay')?.classList.contains('visible')) fetchWAQRCode(0);
+    }, 1200);
+};
 
 window.loadWAMirrorConfig = async function() {
     try {
@@ -803,18 +799,17 @@ async function sendPDFViaWhatsApp(elementToPrint, phoneNumber, message) {
         return;
     }
     
-    // Check status first (with automatic failover across this tenant's 4 WhatsApp channels)
-    let resolvedSendUserId = getWAUserId();
+    // Check status strictly for the selected WhatsApp channel (no cross-channel bleed)
+    const resolvedSendUserId = getWAUserId();
     try {
-        const best = await resolveBestConnectedWAUserId();
-        resolvedSendUserId = best.userId || resolvedSendUserId;
-        const statusData = best.statusData || {};
+        const statusRes = await fetch(`${WA_SERVER_URL}status&userId=${encodeURIComponent(resolvedSendUserId)}`);
+        const statusData = await statusRes.json();
         if (statusData.status === 'OFFLINE_CLOUD') {
             queueFallback();
             return;
         }
         if (statusData.status !== 'CONNECTED' && statusData.status !== 'AUTHENTICATED' && !statusData.isConnected) {
-            alert('يجب ربط الواتساب أولاً قبل إرسال الفاتورة.');
+            alert('يجب ربط هذه القناة من الواتساب أولاً قبل الإرسال.');
             openWAModal();
             return;
         }

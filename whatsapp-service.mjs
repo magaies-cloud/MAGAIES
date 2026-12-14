@@ -1140,14 +1140,39 @@ class WhatsAppClient {
 
         // ── Connection opened ──
         if (connection === 'open') {
+            const openedPhone = this.socket?.user?.id ? this.socket.user.id.split(':')[0] : '';
+            const normOpened = String(openedPhone || '').replace(/\D+/g, '');
+            if (this.isTenantSession && this.tenantId && normOpened && typeof manager !== 'undefined' && manager?.clients) {
+                let dupPeer = null;
+                for (const c of manager.clients.values()) {
+                    if (c === this || !c.isTenantSession || String(c.tenantId) !== String(this.tenantId) || !c.isConnected) continue;
+                    const peerPh = String(c.phoneNumber || '').replace(/\D+/g, '');
+                    if (peerPh && peerPh === normOpened) { dupPeer = c; break; }
+                }
+                if (dupPeer) {
+                    const dupSlotNum = dupPeer.channelSlot || 1;
+                    logErr(this.userId, `⛔ DUPLICATE PHONE REJECTED: ${normOpened} already bound to slot ${dupSlotNum} (${dupPeer.userId})`);
+                    this.duplicateError = `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل في قناة (واتساب ${dupSlotNum}) ولا يمكن تكرار نفس الرقم في قناتين.`;
+                    this.phoneNumber = null;
+                    this.qrCode = null;
+                    this._stopQRTimeout();
+                    this._stopKeepAlive();
+                    this._setState('DUPLICATE_REJECTED');
+                    try { await this.socket?.logout().catch(() => {}); } catch (_) {}
+                    this._destroySocket();
+                    this._cleanAuthFolder();
+                    return;
+                }
+            }
+            this.duplicateError = null;
             log(this.userId, '✅ CONNECTED!');
             this._setState('CONNECTED');
             this.qrCode = null;
             this.reconnectAttempts = 0;  // Only reset on successful connection
             this._stopQRTimeout();
 
-            if (this.socket?.user?.id) {
-                this.phoneNumber = this.socket.user.id.split(':')[0];
+            if (openedPhone) {
+                this.phoneNumber = openedPhone;
                 log(this.userId, 'Phone:', this.phoneNumber);
             }
 
@@ -3725,6 +3750,7 @@ class WhatsAppClient {
             reconnectAttempts: this.reconnectAttempts,
             hasSocket: this.socket !== null,
             qrAvailable: this.qrCode !== null,
+            duplicateError: this.duplicateError || null,
         };
     }
 }
@@ -3755,19 +3781,8 @@ class ClientManager {
     findActiveClient(preferredId) {
         const targetId = String(preferredId || '').trim() || 'default-saas-admin';
         const normalizedId = targetId === 'default' ? 'default-saas-admin' : targetId;
-        const primary = this.get(normalizedId);
-        // Same-tenant automatic failover across all 4 institutional WhatsApp slots (zero cross-tenant bleed)
-        const tm = normalizedId.match(/^wa_tenant_(\d+)(?:_([2-4]))?$/i);
-        if (tm && primary && !primary.isConnected) {
-            const tid = tm[1];
-            for (const s of [1, 2, 3, 4]) {
-                const candId = s === 1 ? `wa_tenant_${tid}` : `wa_tenant_${tid}_${s}`;
-                if (candId === normalizedId) continue;
-                const sib = this.clients.get(candId);
-                if (sib && sib.isConnected) return sib;
-            }
-        }
-        return primary;
+        // Strict per-channel governance & isolation: NEVER bleed or substitute another channel
+        return this.get(normalizedId);
     }
 
     async initClient(userId) {
@@ -4117,8 +4132,9 @@ if (process.platform !== 'win32') setTimeout(() => {
 
 // ── GET /wa/status ─────────────────────────────────────────────
 app.get('/wa/status', (req, res) => {
-    const requestedId = req.query.userId || req.body?.userId;
-    const client = manager.findActiveClient(requestedId);
+    const requestedId = String(req.query.userId || req.body?.userId || '').trim() || 'default-saas-admin';
+    const normalizedId = requestedId === 'default' ? 'default-saas-admin' : requestedId;
+    const client = manager.get(normalizedId);
 
     // Auto-init on status check only if saved credentials exist or explicit init=1 requested
     if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED')) {
@@ -4137,9 +4153,11 @@ app.get('/wa/status', (req, res) => {
 
 // ── GET /wa/qr ─────────────────────────────────────────────────
 app.get('/wa/qr', (req, res) => {
-    const requestedId = req.query.userId || req.body?.userId;
-    const client = manager.findActiveClient(requestedId);
-    if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED')) {
+    const requestedId = String(req.query.userId || req.body?.userId || '').trim() || 'default-saas-admin';
+    const normalizedId = requestedId === 'default' ? 'default-saas-admin' : requestedId;
+    const client = manager.get(normalizedId);
+    if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED' || (client.status === 'DUPLICATE_REJECTED' && req.query.force === '1'))) {
+        client.duplicateError = null;
         client.reconnectAttempts = 0;
         client.lastInitTime = 0;
         client.init().catch(e => logErr(client.userId, 'qr auto-init failed:', e.message));
