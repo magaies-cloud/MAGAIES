@@ -616,7 +616,19 @@ switch ($action) {
         if (isset($jsonData['aiBankLockGlobal'])) $existing['aiBankLockGlobal'] = (bool)$jsonData['aiBankLockGlobal'];
         if (isset($jsonData['aiSupplierMatchGlobal'])) $existing['aiSupplierMatchGlobal'] = (bool)$jsonData['aiSupplierMatchGlobal'];
         if (isset($jsonData['waMirrorMatrix']) && is_array($jsonData['waMirrorMatrix'])) $existing['waMirrorMatrix'] = $jsonData['waMirrorMatrix'];
-        if (isset($jsonData['waChannelPhones']) && is_array($jsonData['waChannelPhones'])) $existing['waChannelPhones'] = array_merge($existing['waChannelPhones'] ?? [], $jsonData['waChannelPhones']);
+        if (isset($jsonData['waChannelPhones']) && is_array($jsonData['waChannelPhones'])) {
+            $cleanChPhones = [];
+            foreach (['1','2','3','4'] as $sk) {
+                $prevP = (isset($existing['waChannelPhones']['s' . $sk])) ? $existing['waChannelPhones']['s' . $sk] : (isset($existing['waChannelPhones'][$sk]) && count($existing['waChannelPhones']) <= 4 ? $existing['waChannelPhones'][$sk] : '');
+                if ($prevP !== '') $cleanChPhones['s' . $sk] = preg_replace('/\D+/', '', (string)$prevP);
+            }
+            foreach ($jsonData['waChannelPhones'] as $rk => $rv) {
+                $slotKey = preg_replace('/[^1-4]/', '', (string)$rk);
+                $phDigits = preg_replace('/\D+/', '', (string)$rv);
+                if ($slotKey !== '' && strlen($phDigits) >= 8) $cleanChPhones['s' . $slotKey] = $phDigits;
+            }
+            $existing['waChannelPhones'] = $cleanChPhones;
+        }
         $existing['updated_at'] = date('c');
         $encodedCfg = json_encode($existing, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
         @file_put_contents($cfgFile, $encodedCfg);
@@ -4043,8 +4055,8 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                 if (strlen($cand) >= 8) { $chanPhones[$k] = $cand; return normalizePhoneNumber($cand); }
             }
         }
-        // 3. Fallback to saved waChannelPhones only if neither live status nor local creds exist
-        $savedP = normalizePhoneNumber((string)($chanPhones[$k] ?? ''));
+        // 3. Fallback to saved clean waChannelPhones ('s1'..'s4') ONLY if live Baileys returned no response at all
+        $savedP = normalizePhoneNumber((string)($chanPhones['s' . $k] ?? ''));
         return (strlen(preg_replace('/\D+/', '', $savedP)) >= 8) ? $savedP : '';
     };
     $srcPhoneNorm = $resolveTenantSlotPhone($srcSlot);
