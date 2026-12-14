@@ -1151,18 +1151,49 @@ class WhatsAppClient {
             const normOpened = String(openedPhone || '').replace(/\D+/g, '');
             if (this.isTenantSession && this.tenantId && normOpened && typeof manager !== 'undefined' && manager?.clients) {
                 let dupPeer = null;
-                for (const c of manager.clients.values()) {
+                let dupPeerName = '';
+                for (const c of Array.from(manager.clients.values())) {
                     if (c === this || !c.isTenantSession || !c.isConnected) continue;
                     const peerPh = String(c.phoneNumber || '').replace(/\D+/g, '');
-                    if (peerPh && peerPh === normOpened) { dupPeer = c; break; }
+                    if (!peerPh || peerPh !== normOpened) continue;
+                    const sameTenant = String(c.tenantId) === String(this.tenantId);
+                    if (!sameTenant && c.tenantId) {
+                        // Auto-verify whether the peer tenant still exists in MySQL; if deleted (ghost session!), purge it cleanly!
+                        let peerExists = true;
+                        const isWinCk = process.platform === 'win32';
+                        const ckEps = isWinCk
+                            ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`]
+                            : [`http://127.0.0.1/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`];
+                        for (const cep of ckEps) {
+                            try {
+                                const cr = await fetch(cep, { headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(4000) });
+                                if (cr.ok) {
+                                    const cd = await cr.json();
+                                    if (cd && cd.success) {
+                                        peerExists = !!cd.exists;
+                                        dupPeerName = String(cd.company_name || '').trim();
+                                        break;
+                                    }
+                                }
+                            } catch (_) {}
+                        }
+                        if (!peerExists) {
+                            log(this.userId, `🧹 Purging deleted ghost tenant session ${c.userId} (tenant #${c.tenantId}) that was holding phone ${normOpened}`);
+                            try { c.shutdown(); c._deleteAuthFolder(); manager.clients.delete(c.userId); } catch (_) {}
+                            continue;
+                        }
+                    }
+                    dupPeer = c;
+                    break;
                 }
                 if (dupPeer) {
                     const sameTenant = String(dupPeer.tenantId) === String(this.tenantId);
                     const dupSlotNum = dupPeer.waSlot || 1;
+                    const peerLbl = dupPeerName ? `${dupPeerName} (#${dupPeer.tenantId})` : `منشأة #${dupPeer.tenantId}`;
                     logErr(this.userId, `⛔ GLOBAL DUPLICATE PHONE REJECTED: ${normOpened} already bound to ${dupPeer.userId}`);
                     this.duplicateError = sameTenant
                         ? `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل في قناة (واتساب ${dupSlotNum}) ولا يمكن تكرار نفس الرقم في قناتين.`
-                        : `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل بمنشأة أخرى (منشأة #${dupPeer.tenantId}) ولا يمكن ربط نفس رقم الواتساب الأساسي بمنشأتين.`;
+                        : `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل بمنشأة قائمة (${peerLbl}) ولا يمكن ربط نفس رقم الواتساب الأساسي بمنشأتين.`;
                     this.phoneNumber = null;
                     this.qrCode = null;
                     this._stopQRTimeout();

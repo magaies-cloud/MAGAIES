@@ -1029,11 +1029,32 @@ class TenantController {
                 $tenantToDelete = intval($requestUri[2]);
             }
             if ($tenantToDelete) {
+                $purgeDeletedTenantWa = function ($delTid) {
+                    $rootDir = dirname(__DIR__, 2);
+                    foreach (['', '_2', '_3', '_4'] as $suf) {
+                        $uid = 'wa_tenant_' . (int)$delTid . $suf;
+                        $ch = @curl_init('http://127.0.0.1:3001/wa/logout');
+                        if ($ch) {
+                            $pj = json_encode(['userId' => $uid]);
+                            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pj, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 3]);
+                            @curl_exec($ch); @curl_close($ch);
+                        }
+                        $authDir = $rootDir . '/baileys_auth_' . $uid;
+                        if (is_dir($authDir)) {
+                            foreach (@scandir($authDir) ?: [] as $f) {
+                                if ($f === '.' || $f === '..') continue;
+                                @unlink($authDir . '/' . $f);
+                            }
+                            @rmdir($authDir);
+                        }
+                    }
+                };
                 try {
                     foreach (['sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers', 'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments', 'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes', 'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts', 'financial_periods', 'users'] as $_delTbl) { try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$tenantToDelete]); } catch (\Throwable $_e) {} }
                     try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
                     $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
-                    $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته');
+                    $purgeDeletedTenantWa($tenantToDelete);
+                    $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب');
                     jsonResponse(['success' => true]);
                 } catch (PDOException $e) {
                     try {
@@ -1042,7 +1063,8 @@ class TenantController {
                     try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
                         $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-                        $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته (بعد تعطيل فحص المفاتيح الخارجية)');
+                        $purgeDeletedTenantWa($tenantToDelete);
+                        $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب (بعد تعطيل فحص المفاتيح الخارجية)');
                         jsonResponse(['success' => true]);
                     } catch (PDOException $e2) {
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");

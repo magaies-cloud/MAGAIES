@@ -616,6 +616,25 @@ switch ($action) {
         ]);
         break;
 
+    case 'check_tenant_exists':
+        $qTid = intval($jsonData['tenant_id'] ?? $_REQUEST['check_tid'] ?? $_REQUEST['tenant_id'] ?? 0);
+        $tRow = null;
+        if ($qTid > 0) {
+            try {
+                $stTe = $pdo->prepare("SELECT id, company_name, status FROM tenants WHERE id = ? LIMIT 1");
+                $stTe->execute([$qTid]);
+                $tRow = $stTe->fetch(PDO::FETCH_ASSOC) ?: null;
+            } catch (Throwable $ignore) {}
+        }
+        echo json_encode([
+            'success' => true,
+            'tenant_id' => $qTid,
+            'exists' => !empty($tRow),
+            'company_name' => (string)($tRow['company_name'] ?? ''),
+            'status' => (string)($tRow['status'] ?? '')
+        ], JSON_UNESCAPED_UNICODE);
+        break;
+
     case 'reset_mirror_stats':
         $msFile = $uploadDir . 'mirror_stats_' . intval($activeTenantId) . '.json';
         @file_put_contents($msFile, json_encode(['received' => 0, 'mirrored' => 0, 'updated_at' => date('c')], JSON_UNESCAPED_UNICODE));
