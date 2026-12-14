@@ -285,6 +285,14 @@
         const list = Array.isArray(r.receipts) ? r.receipts : (Array.isArray(r.data) ? r.data : []);
         state.waReceipts = list;
         if (r.mirror_stats) state.mirrorStats = r.mirror_stats;
+    try {
+      const qr = await apiFetch('api/inbound_receipts.php?action=queue_status');
+      if (qr && qr.success) {
+        state.queueActiveRem = Number(qr.active_remaining || 0);
+        const ab = (qr.batches || []).find(b => b.status === 'processing' && Number(b.remaining || 0) > 0) || (qr.batches || [])[0];
+        state.queueTotalSent = ab ? Number(ab.total_sent || 0) : 0;
+      }
+    } catch (_) {}
         const pendingCnt = list.filter(x => x.status === 'pending' || x.status === 'verified').length;
         const b = document.getElementById('mgDockWaBadge');
         if (b) { b.textContent = pendingCnt > 0 ? String(pendingCnt) : ''; b.style.display = pendingCnt > 0 ? 'flex' : 'none'; }
@@ -320,18 +328,22 @@
     const shown = state.waFilter === 'pending' ? pending : (state.waFilter === 'reconciled' ? reconciled : all);
     const mRec = Number(state.mirrorStats?.received || 0);
     const mSent = Number(state.mirrorStats?.mirrored || 0);
-    const mMatch = mRec > 0 && mSent >= mRec;
+    const qRem = Number(state.queueActiveRem || 0);
+    const qTot = Number(state.queueTotalSent || 0);
 
     let html = `
-      <div class="mg-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#0f172a;border-color:rgba(148,163,184,.35)">
-        <div style="display:inline-flex;align-items:center;gap:6px">
+      <div class="mg-card" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px;background:#0f172a;border-color:rgba(56,189,248,.45)">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
           <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fca5a5">${mRec}</span>
-          <span style="font-size:11.5px;font-weight:900;color:#fca5a5">تم استلامها</span>
+          <span style="font-size:10px;font-weight:900;color:#fca5a5">استلمنا ↗</span>
         </div>
-        <span style="font-size:11px;font-weight:900;color:${mMatch ? '#4ade80' : (mRec > mSent ? '#fbbf24' : '#94a3b8')}">${mMatch ? '✅ متطابق' : (mRec > mSent ? `⏳ ${mSent}/${mRec}` : '⇄ العكس')}</span>
-        <div style="display:inline-flex;align-items:center;gap:6px">
-          <span style="font-size:11.5px;font-weight:900;color:#86efac">تم عكسها</span>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+          <span style="min-width:44px;height:34px;padding:0 9px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:900;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7dd3fc">${qRem}</span>
+          <span style="font-size:10px;font-weight:900;color:#7dd3fc">متبقي ↘${qTot > 0 ? ' من ' + qTot : ''}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
           <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #86efac">${mSent}</span>
+          <span style="font-size:10px;font-weight:900;color:#86efac">عكسنا ↗</span>
         </div>
       </div>
       <div class="mg-card" style="background:linear-gradient(135deg,#064e3b,#0f172a);border-color:rgba(16,185,129,.45)">

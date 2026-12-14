@@ -1231,6 +1231,7 @@ class WhatsAppClient {
         if (connection === 'close') {
             const code   = lastDisconnect?.error?.output?.statusCode;
             const reason = lastDisconnect?.error?.message || 'Unknown';
+            const prevPhone = this.phoneNumber;
             logErr(this.userId, `Connection closed. Code: ${code}, Reason: ${reason}`);
 
             this.qrCode = null;
@@ -1241,6 +1242,7 @@ class WhatsAppClient {
             switch (code) {
                 case DisconnectReason.loggedOut:
                     log(this.userId, 'Disconnected with code 401 (Logged Out) — session invalidated. Cleaning auth and re-initializing for fresh QR.');
+                    this._notifySiblingChannelsOfDisconnect('تم تسجيل الخروج من الهاتف (401)', prevPhone);
                     this.phoneNumber = null;
                     this.reconnectAttempts = 0;
                     // Delete corrupted/old auth and re-initializing to generate fresh QR
@@ -1259,6 +1261,7 @@ class WhatsAppClient {
 
                 case DisconnectReason.multideviceMismatch:
                     log(this.userId, 'Multi-device mismatch — requires manual re-link.');
+                    this._notifySiblingChannelsOfDisconnect('تعارض الأجهزة المرتبطة — يحتاج إعادة ربط', prevPhone);
                     this._setState('DISCONNECTED');
                     this.reconnectAttempts = 0;
                     // Do NOT auto-reconnect — multi-device mismatch requires user action.
@@ -1266,6 +1269,7 @@ class WhatsAppClient {
 
                 case DisconnectReason.connectionReplaced:
                     log(this.userId, 'Connection replaced by another session. Going DISCONNECTED to prevent reconnection war.');
+                    this._notifySiblingChannelsOfDisconnect('تم استبدال الاتصال بجلسة أخرى', prevPhone);
                     this._setState('DISCONNECTED');
                     this.reconnectAttempts = 0;
                     break;
@@ -1278,6 +1282,9 @@ class WhatsAppClient {
                     // stop after 5 attempts to avoid infinite loop when WA servers reject
                     const credsPath = path.join(this.authFolder, 'creds.json');
                     const isFreshSession = !this.phoneNumber && (!fs.existsSync(credsPath) || fs.statSync(credsPath).size < 100);
+                    if (prevPhone && this.reconnectAttempts >= 3) {
+                        this._notifySiblingChannelsOfDisconnect('انقطاع الاتصال بالإنترنت/الواتساب لأكثر من 3 محاولات', prevPhone);
+                    }
                     if (isFreshSession && this.reconnectAttempts >= 5) {
                         log(this.userId, 'Fresh session failed 5 times — stopping. User can retry manually.');
                         this._setState('FAILED');
@@ -1288,6 +1295,41 @@ class WhatsAppClient {
                 }
         }
     }
+    }
+
+    _notifySiblingChannelsOfDisconnect(reasonAr, lostPhone) {
+        try {
+            if (!this.isTenantSession || !this.tenantId || !lostPhone || typeof manager === 'undefined' || !manager?.clients) return;
+            const now = Date.now();
+            if (this._lastDisconnectAlertAt && (now - this._lastDisconnectAlertAt) < 900000) return;
+            this._lastDisconnectAlertAt = now;
+            const tKey = String(this.tenantId);
+            const siblings = [];
+            for (const c of manager.clients.values()) {
+                if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey && c.status === 'CONNECTED' && c.sock && c.phoneNumber) {
+                    siblings.push(c);
+                }
+            }
+            if (siblings.length === 0) return;
+            const senderCli = siblings[0];
+            const cleanLost = String(lostPhone || '').replace(/\D+/g, '');
+            const alertTxt =
+                `🚨 *تنبيه انقطاع خط واتساب المؤسسة!*\n` +
+                `⚠️ الخط المنقطع: *واتساب #${this.waSlot || 1}* (${cleanLost})\n` +
+                `📌 السبب: ${reasonAr}\n` +
+                `🔧 يرجى فتح شاشة *ربط واتساب المؤسسة* وإعادة مسح الباركود فوراً لضمان استمرار استقبال الإشعارات.\n` +
+                `🌐 https://c.elsajana.com`;
+            const sentPhones = new Set();
+            for (const sib of siblings) {
+                const targetPh = String(sib.phoneNumber || '').replace(/\D+/g, '');
+                if (targetPh.length < 8 || sentPhones.has(targetPh)) continue;
+                sentPhones.add(targetPh);
+                senderCli.sock.sendMessage(`${targetPh}@s.whatsapp.net`, { text: alertTxt }).catch(() => {});
+            }
+            log(this.userId, `🚨 Disconnection alert sent via ${senderCli.userId} to ${sentPhones.size} sibling channel(s) of tenant #${tKey}.`);
+        } catch (e) {
+            logErr(this.userId, 'Sibling disconnect alert error:', e.message);
+        }
     }
 
     _deleteAuthFolder() {
@@ -1723,6 +1765,7 @@ class WhatsAppClient {
         const pinRequiredReceipts = [];
         const invalidPinReceipts = [];
         const duplicateReceipts = [];
+        const failedTxReceipts = [];
         const invalidReceipts = [];
         const allProcessedIds = [];
         const unroutedProcessedIds = [];
@@ -1758,8 +1801,8 @@ class WhatsAppClient {
                 'http://127.0.0.1/api/ocr-financial.php',
                 'https://c.elsajana.com/api/ocr-financial.php'
             ];
-        // Reset ackSent per new receipt batch so every new batch from a registered customer receives an instant welcome greeting on the first confirmed financial receipt
-        if (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 120000) {
+        // Keep ONE welcome greeting per active batch session (10-minute lock & never reset while burst/summary is still active!)
+        if (!batchState.summaryTimer && (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 600000)) {
             batchState.ackSent = false;
         }
         const sendInstantWelcomeIfEligible = () => {
@@ -1804,25 +1847,27 @@ class WhatsAppClient {
         for (let waveStart = 0; waveStart < currentBatch.length; waveStart += WAVE_SIZE) {
             const waveEnd = Math.min(waveStart + WAVE_SIZE, currentBatch.length);
             let ocrCursor = waveStart;
-            const OCR_CONCURRENCY = Math.min(quotaHitCount >= 2 ? 2 : 3, waveEnd - waveStart);
+            // Max 2 concurrent PHP-FPM OCR workers (1 when Gemini quota hit) so PHP-FPM ALWAYS stays responsive with ZERO 504 timeouts!
+            const OCR_CONCURRENCY = quotaHitCount >= 2 ? 1 : Math.min(2, waveEnd - waveStart);
             const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
-                if (wIdx > 0) await new Promise(r => setTimeout(r, wIdx * 350));
+                if (wIdx > 0) await new Promise(r => setTimeout(r, 450));
                 while (ocrCursor < waveEnd) {
                     const idx = ocrCursor++;
+                    if (quotaHitCount >= 4) break;
                     const it = currentBatch[idx];
                     if (it && it.filePath && fs.existsSync(it.filePath)) {
                         try {
                             const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
                             let gotOk = false;
                             for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
-                                if (attempt > 0) await new Promise(r => setTimeout(r, 2500));
+                                if (attempt > 0) await new Promise(r => setTimeout(r, 2000));
                                 for (const oep of ocrApiEndpoints) {
                                     try {
                                         const ores = await fetch(oep, {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
                                             body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                            signal: AbortSignal.timeout(22000)
+                                            signal: AbortSignal.timeout(15000)
                                         });
                                         if (ores.ok) {
                                             const op = await ores.json();
@@ -1834,7 +1879,7 @@ class WhatsAppClient {
                                                 gotOk = true;
                                                 break;
                                             }
-                                            if (op && op.is_quota_exceeded) { quotaHitCount++; break; }
+                                            if (op && op.is_quota_exceeded) { quotaHitCount++; gotOk = true; break; }
                                             if (op && op.is_auth_error) { gotOk = true; break; }
                                         }
                                     } catch (_) {}
@@ -1878,6 +1923,8 @@ class WhatsAppClient {
                         transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
                         bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
                         receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
+                        is_failed_transaction: !!(preAi && (preAi.is_failed_transaction || String(preAi.transaction_status || '').toLowerCase() === 'failed')),
+                        failure_reason: (preAi && preAi.failure_reason) ? String(preAi.failure_reason) : '',
                         caption: activeCaption,
                         source: 'whatsapp',
                         notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة (قناة ${this.waSlot || 1})`
@@ -1911,8 +1958,8 @@ class WhatsAppClient {
                     throw lastErr || new Error('All inbound_receipts endpoints failed');
                 }
 
-                // Immediate self-healing retry if upload returned pending with 0 amount and no terminal rejection reason
-                if (data.id && data.status === 'pending' && (!Number(data.amount) || Number(data.amount) <= 0) && !data.issue_reason) {
+                // Immediate self-healing retry ONLY if Gemini quota is healthy (never hammer PHP-FPM during 429 bursts!)
+                if (quotaHitCount < 2 && data.id && data.status === 'pending' && (!Number(data.amount) || Number(data.amount) <= 0) && !data.issue_reason) {
                     for (const ep of candidateEndpoints) {
                         try {
                             const scanUrl = ep.replace('action=upload', `action=scan_receipt&id=${data.id}`);
@@ -1948,8 +1995,8 @@ class WhatsAppClient {
                 if (data.bank_name) {
                     resolvedBankName = data.bank_name;
                 }
-                // Trigger instant welcome greeting if backend OCR confirmed a financial receipt (even if pre-OCR had hit transient 429!)
-                if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no) {
+                // Trigger instant welcome greeting once upload accepts a financial receipt (even if Gemini hit transient 429 during pre-OCR)
+                if (!data.rejected_deleted && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no || (data.id && data.issue_reason === 'zero_amount'))) {
                     sendInstantWelcomeIfEligible();
                 }
                 if (data.id) {
@@ -1967,7 +2014,9 @@ class WhatsAppClient {
                     if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6) {
                         sendInstantWelcomeIfEligible();
                     }
-                    if (data.status === 'duplicate_rejected') {
+                    if (data.status === 'rejected' || data.issue_reason === 'failed_bank_transaction') {
+                        failedTxReceipts.push(data);
+                    } else if (data.status === 'duplicate_rejected') {
                         duplicateReceipts.push(data);
                     } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
                         invalidPinReceipts.push(data);
@@ -2028,12 +2077,13 @@ class WhatsAppClient {
         // 2. Accumulate ALL results across the entire multi-image session (20/40/100+ receipts) and send ONE SINGLE final summary after all receipts finish + 12s quiet window!
         if (!batchState.sessionAgg) {
             batchState.sessionAgg = {
-                posted: [], pending: [], invalid: [], duplicates: [],
+                posted: [], pending: [], invalid: [], duplicates: [], failedTx: [],
                 totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
                 resolvedCustomerName, senderRegistered: senderIsRegistered
             };
         }
         const agg = batchState.sessionAgg;
+        if (!Array.isArray(agg.failedTx)) agg.failedTx = [];
         agg.sock = sock;
         if (senderIsRegistered) agg.senderRegistered = true;
         if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
@@ -2043,6 +2093,7 @@ class WhatsAppClient {
         agg.pending.push(...reviewHoldReceipts, ...sessionReviewReceipts);
         agg.invalid.push(...invalidReceipts);
         agg.duplicates.push(...duplicateReceipts);
+        agg.failedTx.push(...failedTxReceipts);
         if (invalidPinReceipts.length > 0) {
             log(this.userId, `🛡️ Silent Ignore: ${invalidPinReceipts.length} receipt(s) with invalid PIN — zero error reply sent.`);
         }
@@ -2077,7 +2128,8 @@ class WhatsAppClient {
                     }).join('\n');
 
                     const validAll = [...finalAgg.posted, ...finalAgg.pending];
-                    if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0)) {
+                    const failedList = Array.isArray(finalAgg.failedTx) ? finalAgg.failedTx : [];
+                    if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0 || failedList.length > 0)) {
                         const isAllPosted = finalAgg.posted.length > 0 && finalAgg.pending.length === 0 && finalAgg.invalid.length === 0;
                         replyParts.push(
                             finalAgg.totalReceivedCnt === 1
@@ -2115,8 +2167,14 @@ class WhatsAppClient {
                             : `❌ *تم رفض عدد (${finalAgg.duplicates.length}) إشعارات${dupTotTxt} (مكررة):*`;
                         replyParts.push(`${dupHdr}\n${fmtRejRows(finalAgg.duplicates)}`);
                     }
+                    if (failedList.length > 0) {
+                        const failHdr = failedList.length === 1
+                            ? `🚫 *تم رفض (1) إشعار لعملية فاشلة / خطأ من البنك (لم يكتمل التحويل):*`
+                            : `🚫 *تم رفض عدد (${failedList.length}) إشعارات لعمليات فاشلة / خطأ من البنك (لم يكتمل التحويل):*`;
+                        replyParts.push(`${failHdr}\n${fmtRejRows(failedList)}`);
+                    }
                     if (replyParts.length > 0) {
-                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
+                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨\n🌐 https://c.elsajana.com');
                         await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
                         // الرسالة الثالثة المستقلة (دليل الرموز + الرابط الحي): تُرسل مع أول إشعار ثم لا تتكرر إلا مع أول إشعار بعد مرور 7 أيام كاملة (ولا تُرسل لغير المتفاعلين أبداً)
                         const guideFile = path.join(UPLOADS_DIR, 'wa_guide_last_sent.json');
@@ -4704,6 +4762,22 @@ const server = app.listen(PORT, () => {
             manager.initClient('default-saas-admin').catch(e => logErr('default-saas-admin', 'startup auto-init failed:', e.message));
         }
         healer.start();
+        // 10-minute automated operational report ticker (hourly / 2h / 3h / 5h / daily / weekly / monthly manager alerts across connected tenants)
+        setInterval(() => {
+            try {
+                const tids = new Set();
+                for (const c of manager.clients.values()) {
+                    if (c && c.isTenantSession && c.tenantId && c.status === 'CONNECTED') tids.add(String(c.tenantId));
+                }
+                const isWin = process.platform === 'win32';
+                for (const tid of tids) {
+                    const url = isWin
+                        ? `http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=run_ops_alert_tick&tenant_id=${tid}`
+                        : `http://127.0.0.1/api/inbound_receipts.php?action=run_ops_alert_tick&tenant_id=${tid}`;
+                    fetch(url, { method: 'POST', headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(8000) }).catch(() => {});
+                }
+            } catch (_) {}
+        }, 600000);
     }
 });
 

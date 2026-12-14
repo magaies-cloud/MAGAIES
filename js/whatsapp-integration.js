@@ -34,15 +34,20 @@ function initWhatsAppModal() {
                                 <span style="font-weight:900; color:#38bdf8;">🔄 عكس الإشعارات إلى:</span>
                                 <span id="wa-mirror-checks" style="display:inline-flex; gap:8px; flex-wrap:wrap;"></span>
                             </div>
-                            <div id="wa-mirror-live-circles" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 10px; border-radius:10px; background:rgba(15,23,42,0.85); border:1.5px solid rgba(148,163,184,0.28);">
-                                <div style="display:inline-flex; align-items:center; gap:7px;" title="عدد الإشعارات المالية التي تم استلامها">
+                            <div id="wa-mirror-live-circles" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-radius:10px; background:rgba(15,23,42,0.88); border:1.5px solid rgba(56,189,248,0.42);">
+                                <div style="display:inline-flex; align-items:center; gap:6px;" title="عدد الإشعارات المالية التي تم استلامها (يزيد)">
                                     <span id="wa-mirror-recv-circle" style="min-width:34px; height:34px; padding:0 7px; border-radius:999px; background:linear-gradient(135deg,#ef4444,#b91c1c); color:#fff; font-weight:900; font-size:13px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(239,68,68,0.55); border:2px solid #fca5a5;">0</span>
-                                    <span style="font-size:11.5px; font-weight:900; color:#fca5a5;">تم استلامها</span>
+                                    <span style="font-size:11px; font-weight:900; color:#fca5a5;">استلمنا ↗</span>
                                 </div>
-                                <span id="wa-mirror-sync-badge" style="font-size:11px; font-weight:900; color:#94a3b8;">⇄ تطابق العكس</span>
-                                <button type="button" onclick="fetch('api/inbound_receipts.php?action=reset_mirror_stats',{method:'POST'}).then(()=>window.loadWAMirrorConfig&&window.loadWAMirrorConfig())" title="تصفير عداد الدائرتين" style="background:rgba(148,163,184,0.16); border:1px solid rgba(148,163,184,0.4); color:#cbd5e1; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:900; cursor:pointer;">↺</button>
-                                <div style="display:inline-flex; align-items:center; gap:7px;" title="عدد الإشعارات التي تم عكسها وتسليمها للقنوات المؤشّرة">
-                                    <span style="font-size:11.5px; font-weight:900; color:#86efac;">تم عكسها</span>
+                                <div style="display:inline-flex; flex-direction:column; align-items:center; gap:1px;" title="المتبقي في الطابور الجاري نزوله (ينقص حتى 0)">
+                                    <div style="display:inline-flex; align-items:center; gap:5px;">
+                                        <span id="wa-mirror-rem-circle" style="min-width:38px; height:30px; padding:0 8px; border-radius:999px; background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; font-weight:900; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; border:2px solid #7dd3fc;">0</span>
+                                        <button type="button" onclick="fetch('api/inbound_receipts.php?action=reset_mirror_stats',{method:'POST'}).then(()=>window.loadWAMirrorConfig&&window.loadWAMirrorConfig())" title="تصفير العداد" style="background:rgba(148,163,184,0.16); border:1px solid rgba(148,163,184,0.4); color:#cbd5e1; border-radius:6px; padding:2px 6px; font-size:11px; font-weight:900; cursor:pointer;">↺</button>
+                                    </div>
+                                    <span id="wa-mirror-sync-badge" style="font-size:10px; font-weight:900; color:#7dd3fc;">متبقي ↘</span>
+                                </div>
+                                <div style="display:inline-flex; align-items:center; gap:6px;" title="عدد الإشعارات التي تم عكسها للقنوات المؤشّرة (يزيد)">
+                                    <span style="font-size:11px; font-weight:900; color:#86efac;">عكسنا ↗</span>
                                     <span id="wa-mirror-sent-circle" style="min-width:34px; height:34px; padding:0 7px; border-radius:999px; background:linear-gradient(135deg,#22c55e,#15803d); color:#fff; font-weight:900; font-size:13px; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(34,197,94,0.55); border:2px solid #86efac;">0</span>
                                 </div>
                             </div>
@@ -771,13 +776,26 @@ window.loadWAMirrorConfig = async function() {
             const mir = Number(d.mirrorStats.mirrored || 0);
             const rEl = document.getElementById('wa-mirror-recv-circle');
             const sEl = document.getElementById('wa-mirror-sent-circle');
+            const remEl = document.getElementById('wa-mirror-rem-circle');
             const bEl = document.getElementById('wa-mirror-sync-badge');
             if (rEl) rEl.textContent = String(rec);
             if (sEl) sEl.textContent = String(mir);
+            let qRem = 0, qTot = 0;
+            try {
+                const qr = await fetch('api/inbound_receipts.php?action=queue_status&_t=' + Date.now());
+                const qd = await qr.json();
+                if (qd && qd.success) {
+                    qRem = Number(qd.active_remaining || 0);
+                    const ab = (qd.batches || []).find(b => b.status === 'processing' && Number(b.remaining || 0) > 0) || (qd.batches || [])[0];
+                    qTot = ab ? Number(ab.total_sent || 0) : 0;
+                }
+            } catch (_) {}
+            if (remEl) remEl.textContent = String(qRem);
             if (bEl) {
-                if (rec > 0 && mir >= rec) { bEl.textContent = '✅ متطابق 100%'; bEl.style.color = '#4ade80'; }
-                else if (rec > mir) { bEl.textContent = `⏳ جاري العكس (${mir}/${rec})`; bEl.style.color = '#fbbf24'; }
-                else { bEl.textContent = '⇄ تطابق العكس'; bEl.style.color = '#94a3b8'; }
+                if (qRem > 0) { bEl.textContent = `متبقي ↘ من ${qTot || qRem}`; bEl.style.color = '#fbbf24'; }
+                else if (rec > 0 && mir >= rec) { bEl.textContent = '✅ متطابق 100%'; bEl.style.color = '#4ade80'; }
+                else if (rec > mir) { bEl.textContent = `⏳ عكس (${mir}/${rec})`; bEl.style.color = '#fbbf24'; }
+                else { bEl.textContent = 'متبقي ↘ 0'; bEl.style.color = '#7dd3fc'; }
             }
         }
     } catch (_) {}

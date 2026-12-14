@@ -2631,6 +2631,13 @@ foreach ($rules as $r) {
                     </div>
                     <div id="wa-daily-exec-slots-strip"></div>
                 </div>
+                <div style="margin-top:6px; padding:10px 12px; border-radius:12px; background:rgba(15,23,42,0.88); border:1.5px solid rgba(168,85,247,0.48); display:flex; flex-direction:column; gap:8px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                        <div style="font-weight:900; color:#d8b4fe; font-size:0.92rem;">📅 جدول تقارير وتنبيهات المبيعات والمشتريات والتحويلات واليومية (فوري / بالساعة / يومي / أسبوعي / شهري):</div>
+                        <button type="button" onclick="window.sendOpsTradeSummaryNow('all', this)" style="padding:5px 12px; border-radius:9px; background:linear-gradient(135deg,#7c3aed,#2563eb); border:1.4px solid #c4b5fd; color:#fff; font-size:0.76rem; font-weight:900; cursor:pointer;">📤 إرسال ملخص شامل الآن</button>
+                    </div>
+                    <div id="wa-ops-cadence-grid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:8px;"></div>
+                </div>
                 <div id="wa-delivery-monitor" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 10px; border-radius:12px; background:rgba(2,6,23,0.7); border:1px dashed rgba(148,163,184,0.3); font-size:0.78rem; font-weight:800; color:#cbd5e1;">📡 مراقبة التسليم: جارٍ التحميل...</div>
                 <script>
                 (function(){
@@ -3537,6 +3544,65 @@ foreach ($rules as $r) {
         if (dailyStrip && typeof window.buildSlots12StripHtml === 'function') {
             dailyStrip.innerHTML = window.buildSlots12StripHtml('daily_exec_report');
         }
+        window.renderOpsCadenceGrid && window.renderOpsCadenceGrid();
+    };
+
+    window.renderOpsCadenceGrid = function() {
+        const g = document.getElementById('wa-ops-cadence-grid');
+        if (!g || typeof window.buildSlots12StripHtml !== 'function') return;
+        const sch = window._mgrAlerts12.opsAlertSchedule || {};
+        const defs = [
+            { k: 'sales_ops_alert', icon: '🛒', label: 'المبيعات والأذونات', defMode: 'daily', defTime: '21:00', domain: 'sales' },
+            { k: 'purchase_ops_alert', icon: '📦', label: 'المشتريات والتوريد', defMode: 'daily', defTime: '21:00', domain: 'purchase' },
+            { k: 'transfers_ops_alert', icon: '💳', label: 'التحويلات والحركة المالية', defMode: 'instant', defTime: '21:00', domain: 'transfers' },
+            { k: 'journal_ops_alert', icon: '📒', label: 'اليومية والقيود اليومية', defMode: 'daily', defTime: '21:00', domain: 'journal' }
+        ];
+        const opts = [
+            ['instant', '⚡ فوري (عملية بعملية)'],
+            ['every_5', '📦 كل 5 عمليات/فواتير'],
+            ['every_1h', '⏱️ كل ساعة'],
+            ['every_2h', '⏱️ كل ساعتين'],
+            ['every_3h', '⏱️ كل 3 ساعات'],
+            ['every_5h', '⏱️ كل 5 ساعات'],
+            ['daily', '📅 يومياً (في الساعة المحددة)'],
+            ['weekly', '🗓️ أسبوعياً (تقرير الأسبوع)'],
+            ['monthly', '📆 شهرياً (تقرير الشهر)']
+        ];
+        g.innerHTML = defs.map(d => {
+            const cur = sch[d.k] || { mode: d.defMode, time: d.defTime };
+            const optHtml = opts.map(([v, t]) => `<option value="${v}" ${cur.mode === v ? 'selected' : ''}>${t}</option>`).join('');
+            return `<div style="padding:8px 10px; border-radius:11px; background:rgba(2,6,23,0.75); border:1px solid rgba(148,163,184,0.3); display:flex; flex-direction:column; gap:6px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                    <span style="font-weight:900; color:#f8fafc; font-size:0.82rem;">${d.icon} ${d.label}</span>
+                    <button type="button" onclick="window.sendOpsTradeSummaryNow('${d.domain}', this)" style="padding:2px 8px; border-radius:7px; background:rgba(16,185,129,0.22); border:1px solid #34d399; color:#a7f3d0; font-size:0.70rem; font-weight:900; cursor:pointer;">📤 إرسال الآن</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                    <select onchange="window.saveOpsScheduleField('${d.k}','mode',this.value)" style="flex:1; min-width:140px; background:#0f172a; color:#fde047; border:1px solid #475569; border-radius:7px; padding:3px 6px; font-size:0.75rem; font-weight:900;">${optHtml}</select>
+                    <input type="time" value="${cur.time || d.defTime}" onchange="window.saveOpsScheduleField('${d.k}','time',this.value)" title="الساعة المحددة للإرسال" style="background:#0f172a; color:#7dd3fc; border:1px solid #475569; border-radius:7px; padding:2px 5px; font-size:0.74rem; font-weight:900;">
+                </div>
+                <div>${window.buildSlots12StripHtml(d.k)}</div>
+            </div>`;
+        }).join('');
+    };
+    window.saveOpsScheduleField = function(ruleKey, field, val) {
+        if (!window._mgrAlerts12.opsAlertSchedule) window._mgrAlerts12.opsAlertSchedule = {};
+        if (!window._mgrAlerts12.opsAlertSchedule[ruleKey]) window._mgrAlerts12.opsAlertSchedule[ruleKey] = { mode: 'daily', time: '21:00' };
+        window._mgrAlerts12.opsAlertSchedule[ruleKey][field] = val;
+        localStorage.setItem(getMgrAlertsKey(), JSON.stringify(window._mgrAlerts12));
+        fetch('api/inbound_receipts.php?action=save_manager_alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ opsAlertSchedule: window._mgrAlerts12.opsAlertSchedule }) }).catch(()=>{});
+    };
+    window.sendOpsTradeSummaryNow = async function(domain, btn) {
+        const orig = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳...'; }
+        try {
+            const ruleKey = domain === 'all' ? 'daily_exec_report' : (domain + '_ops_alert');
+            const mode = (window._mgrAlerts12.opsAlertSchedule?.[ruleKey]?.mode) || 'daily';
+            const r = await fetch(`api/inbound_receipts.php?action=ops_trade_summary&domain=${encodeURIComponent(domain)}&period=${encodeURIComponent(mode)}`);
+            const d = await r.json();
+            if (!d || !d.success || !d.message) { alert('⚠️ تعذر تجهيز التقرير.'); return; }
+            await window.dispatchAlertToSelectedSlots(ruleKey, d.message);
+        } catch (_) { alert('⚠️ تعذر الاتصال بالخادم.'); }
+        finally { if (btn) { btn.disabled = false; btn.innerHTML = orig; } }
     };
 
     window.syncDailyExecControlsUI = function() {
@@ -3592,6 +3658,7 @@ foreach ($rules as $r) {
                 window._mgrAlerts12.recipients = d.recipients || window._mgrAlerts12.recipients;
                 window._mgrAlerts12.alertMap = d.alertMap || window._mgrAlerts12.alertMap;
                 if (d.dailyReportTime) window._mgrAlerts12.dailyReportTime = d.dailyReportTime;
+                if (d.opsAlertSchedule && typeof d.opsAlertSchedule === 'object') window._mgrAlerts12.opsAlertSchedule = d.opsAlertSchedule;
                 window._mgrAlerts12.aiPatternGlobal = !!d.aiPatternGlobal;
                 window._mgrAlerts12.aiBankLockGlobal = !!d.aiBankLockGlobal;
                 window._mgrAlerts12.aiSupplierMatchGlobal = (d.aiSupplierMatchGlobal !== false);

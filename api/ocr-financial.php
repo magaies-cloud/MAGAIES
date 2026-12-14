@@ -557,6 +557,9 @@ if ($isCopySnippet) {
 قم بتفريغ البيانات بصيغة JSON التالية وبدون أي نصوص تمهيدية:
 {
   \"is_financial_doc\": true,
+  \"transaction_status\": \"success\" | \"failed\",
+  \"is_failed_transaction\": false,
+  \"failure_reason\": \"\",
   \"is_approved_template\": true,
   \"doc_type\": \"bank_transfer\" | \"cheque\" | \"deposit_slip\" | \"non_financial\",
   \"bank_name\": \"اسم البنك\",
@@ -597,6 +600,7 @@ if ($isCopySnippet) {
 - إنستا باي (InstaPay - مصر): التطبيق 'إنستا باي' والعملة 'EGP' (تظهر كـ EGP أو ج.م بجانب المبلغ)، معتمد 100% — يظهر عليه علامة صح و«تم التحويل بنجاح» و«مبلغ التحويل» (يُوضع في amount)، وحقل «من» يحتوي عنوان IPA مثل azoonbe0@instapay (يُوضع في sender_account أو sender_name) واسم البنك المرسل مثل «البنك الأهلي المصري» أو «بنك مصر» أو «CIB» (يُوضع في bank_name)، وحقل «إلى» يحتوي اسم المستلم (يُوضع في receiver_name حتى لو مختصراً مثل مهدي م. م. ع.) و«رقم الهاتف» مثل 01559778232 (يُوضع في receiver_phone وممنوع وضعه في المبلغ أو رقم العملية)، و«الرقم المرجعي / رقم المرجع» (مثل 57357000605307، 12-16 رقماً) يُوضع كاملاً في transaction_ref، و«التعليق / الغرض» (مثل «معيشة») يُوضع في notes، ودقّق تحويل التاريخ العربي/الإنجليزي بدقة (مثل 20 أغسطس 2026 ← 2026-08-20 و 24 أغسطس 2026 ← 2026-08-24) والزمن (مثل 10:24).
 - تفاصيل الحركة (شاشة «تفاصيل حركة» أو كشف حركة بنكية بدلاً من إشعار تحويل مباشر، وتحتوي عادةً على «رقم البيان»): اجعل is_movement_details: true، واستخرج «رقم البيان» في transaction_ref، واحتفظ بصيغة الحساب كما هي حتى لو كانت مختصرة مثل XXX568 أو XXX562.
 - الإشعارات البنكية الورقية المصوّرة بالكاميرا (Physical Paper Receipt / Deposit Slip): استخرج جميع الحقول بدقة 100% حتى لو كانت الورقة مائلة أو مقوّسة أو مُدارة؛ واجعل is_paper_receipt: true لأي إشعار ورقي مصوّر (وليس لقطة شاشة)، واجعل is_paper_tilted: true إذا كانت الورقة مائلة أو مقوّسة بوضوح، وfalse إذا كانت الورقة مستقيمة.
+- **درع رفض العمليات الفاشلة أو الخطأ من البنك (إلزامي 100%)**: افحص عنوان/أعلى وأيقونة وحالة كل إشعار (فوري بنك فيصل / بنكك / أوكاش / مصرفك / ساهل / إنستا باي) بدقة فائقة: إذا ظهر فيه أي علامة خطأ/كروس أحمر (✕ / ✖ / ❌) أو أي عبارة فشل أو خطأ مثل («خطأ»، «حدث خطأ»، «عملية غير ناجحة»، «غير ناجحة»، «فاشلة»، «فشل التحويل»، «فشل العملية»، «لم تكتمل»، «مرفوضة»، «ملغاة»، «رصيد غير كاف»، «Error»، «Transaction Failed»، «Unsuccessful»، «Failed»، «Rejected»، «Declined»، «Cancelled»)، اجعل فوراً `\"transaction_status\": \"failed\"` و `\"is_failed_transaction\": true` و `\"failure_reason\": \"عملية غير ناجحة / خطأ من البنك\"` (حتى لو ظهر مبلغ أو رقم عملية في الصورة!). ولا تجعل `transaction_status: \"success\"` إلا للإشعار الناجح والمكتمل فعلياً.
 - **الفرز الجنائي الصارم (غير مالي vs إشعار معتمد)**: إذا كانت الصورة بطاقة تهنئة أو دينية («صباح الخير»، «جمعة مباركة»، دعاء) أو صورة شخصية أو بضائع أو سيارة أو محادثة وليست إشعار تحويل بنكي أو شيك أو إيصال إيداع مصرفي معتمد (بنكك / أوكاش / مصرفك / ساهل / فوري / إنستا باي / الراجحي / شيك بنكي)، اجعل فوراً `\"is_financial_doc\": false` و `\"doc_type\": \"non_financial\"` و `\"amount\": 0` و `\"transaction_ref\": \"\"`.
 - دقق في حروف الأسماء العربية في خانة المستلم والتعليق (مثل «سامي» ولا تقلبها إلى «ساهي»).
 - **قواعد صارمة للرقم المرجعي والتاريخ**:
@@ -607,6 +611,9 @@ if ($isCopySnippet) {
 أخرج حصراً كود JSON الصالح للتحليل مباشرة بدون أي نصوص تمهيدية:
 {
   \"is_financial_doc\": true,
+  \"transaction_status\": \"success\" | \"failed\",
+  \"is_failed_transaction\": false,
+  \"failure_reason\": \"\",
   \"is_approved_template\": true,
   \"doc_type\": \"bank_transfer\" | \"cheque\" | \"deposit_slip\",
   \"bank_name\": \"اسم البنك\",
@@ -1649,15 +1656,9 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    $fallbackModels = function_exists('getGeminiFallbackModels')
-        ? getGeminiFallbackModels()
-        : ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
-    // Valid multi-bucket Gemini Vision models FIRST so 50+ receipt bursts auto-rotate across separate RPM/RPD quota buckets!
+    // Fast 3-bucket Gemini Vision rotation (max 3 distinct RPM/RPD buckets, fast 9s timeout so PHP-FPM NEVER stalls!)
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-pro'], $fallbackModels)));
-    $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
-        return !in_array($m, ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
-    }));
+    $modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1677,8 +1678,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 20 : 16,
-                CURLOPT_CONNECTTIMEOUT => 5
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 12 : 9,
+                CURLOPT_CONNECTTIMEOUT => 3
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1714,8 +1715,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. FALLBACK: If Gemini isn't configured OR all Gemini model buckets returned 429/error, run fast local OCR fallback so receipts never land with 0.00!
-if ($response === false || $httpCode >= 400) {
+// 2. OFFLINE / NO-KEY FALLBACK ONLY: NEVER run heavy Tesseract/Node shell_exec on Gemini 429/503 bursts (prevents PHP-FPM 504 freeze!)
+if (($response === false || $httpCode >= 400) && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -2025,6 +2026,17 @@ if ($rawText !== '') {
             if (empty($parsedData['rejection_reason'])) {
                 $parsedData['rejection_reason'] = 'صورة أو مستند غير مالي';
             }
+        }
+        $txStatusRaw = strtolower(trim((string)($parsedData['transaction_status'] ?? '')));
+        $txtFailScan = (string)($parsedData['failure_reason'] ?? '') . ' ' . (string)($parsedData['summary'] ?? '') . ' ' . (string)($parsedData['notes'] ?? '');
+        $isFailedTx = !empty($parsedData['is_failed_transaction'])
+            || in_array($txStatusRaw, ['failed', 'unsuccessful', 'rejected', 'declined', 'cancelled', 'canceled', 'error', 'reversed'], true)
+            || (bool)preg_match('/(?:عملية\s*غير\s*ناجحة|غير\s*ناجحة|عملية\s*فاشلة|فاشلة|فشل\s*التحويل|فشل\s*العملية|لم\s*تكتمل|مرفوضة|ملغاة|رصيد\s*غير\s*كاف|حدث\s*خطأ|خطأ\s*في\s*العملية|(?<![أ-ي])خطأ(?![أ-ي])|transaction\s*failed|unsuccessful|declined|payment\s*failed|\berror\b)/iu', $txtFailScan);
+        $parsedData['is_failed_transaction'] = $isFailedTx;
+        $parsedData['transaction_status'] = $isFailedTx ? 'failed' : 'success';
+        if ($isFailedTx) {
+            $parsedData['allow_save'] = false;
+            if (empty($parsedData['failure_reason'])) $parsedData['failure_reason'] = 'عملية غير ناجحة / خطأ من البنك';
         }
 
         // طبقة مطابقة المبلغ بالأرقام مع المبلغ بالحروف (التفقيط): تصحيح أخطاء الأصفار 500↔5000 ورفع تحذير عند أي اختلاف آخر

@@ -620,6 +620,7 @@ switch ($action) {
             'recipients' => $mergedRecips,
             'alertMap' => (isset($saved['alertMap']) && is_array($saved['alertMap'])) ? $saved['alertMap'] : (object)[],
             'dailyReportTime' => $saved['dailyReportTime'] ?? '21:00',
+            'opsAlertSchedule' => (isset($saved['opsAlertSchedule']) && is_array($saved['opsAlertSchedule'])) ? $saved['opsAlertSchedule'] : (object)[],
             'aiPatternGlobal' => !empty($saved['aiPatternGlobal']),
             'aiBankLockGlobal' => !empty($saved['aiBankLockGlobal']),
             'aiSupplierMatchGlobal' => isset($saved['aiSupplierMatchGlobal']) ? (bool)$saved['aiSupplierMatchGlobal'] : false,
@@ -666,6 +667,9 @@ switch ($action) {
             $existing['alertMap'] = empty($jsonData['alertMap']) ? [] : array_merge($existing['alertMap'] ?? [], $jsonData['alertMap']);
         }
         if (isset($jsonData['dailyReportTime'])) $existing['dailyReportTime'] = trim((string)$jsonData['dailyReportTime']);
+        if (isset($jsonData['opsAlertSchedule']) && is_array($jsonData['opsAlertSchedule'])) {
+            $existing['opsAlertSchedule'] = array_merge((is_array($existing['opsAlertSchedule'] ?? null) ? $existing['opsAlertSchedule'] : []), $jsonData['opsAlertSchedule']);
+        }
         if (isset($jsonData['aiPatternGlobal'])) $existing['aiPatternGlobal'] = (bool)$jsonData['aiPatternGlobal'];
         if (isset($jsonData['aiBankLockGlobal'])) $existing['aiBankLockGlobal'] = (bool)$jsonData['aiBankLockGlobal'];
         if (isset($jsonData['aiSupplierMatchGlobal'])) $existing['aiSupplierMatchGlobal'] = (bool)$jsonData['aiSupplierMatchGlobal'];
@@ -725,6 +729,110 @@ switch ($action) {
             . "━━━━━━━━━━━━━━\n"
             . "🛡️ نظام السيطرة ERP — تقرير آلي فوري";
         echo json_encode(['success' => true, 'date' => $todayIso, 'today_count' => count($dayRows), 'today_total' => $dayTotal, 'pending_count' => intval($pendRow['cnt']), 'pending_total' => (float)$pendRow['tot'], 'message' => $msgTxt], JSON_UNESCAPED_UNICODE);
+        break;
+
+    case 'ops_trade_summary':
+    case 'run_ops_alert_tick':
+        $isTick = ($action === 'run_ops_alert_tick');
+        $reqDomain = trim((string)($_REQUEST['domain'] ?? $jsonData['domain'] ?? 'all'));
+        $reqPeriod = trim((string)($_REQUEST['period'] ?? $jsonData['period'] ?? 'daily'));
+        $buildOpsSummary = function ($dom, $per) use ($pdo, $activeTenantId) {
+            $nowTs = time();
+            $sinceTs = strtotime(date('Y-m-d 00:00:00'));
+            $perLbl = 'اليوم (' . date('Y-m-d') . ')';
+            if ($per === 'every_1h') { $sinceTs = $nowTs - 3600; $perLbl = 'آخر ساعة'; }
+            elseif ($per === 'every_2h') { $sinceTs = $nowTs - 7200; $perLbl = 'آخر ساعتين'; }
+            elseif ($per === 'every_3h') { $sinceTs = $nowTs - 10800; $perLbl = 'آخر 3 ساعات'; }
+            elseif ($per === 'every_5h') { $sinceTs = $nowTs - 18000; $perLbl = 'آخر 5 ساعات'; }
+            elseif ($per === 'weekly') { $sinceTs = $nowTs - (7 * 86400); $perLbl = 'الأسبوع الأخير (7 أيام)'; }
+            elseif ($per === 'monthly') { $sinceTs = $nowTs - (30 * 86400); $perLbl = 'الشهر الأخير (30 يوماً)'; }
+            $sinceIso = date('Y-m-d H:i:s', $sinceTs);
+            $sinceDate = date('Y-m-d', $sinceTs);
+            $scanTable = function ($tbl) use ($pdo, $activeTenantId, $sinceTs, $sinceDate) {
+                $cnt = 0; $tot = 0.0;
+                try {
+                    $st = $pdo->prepare("SELECT data, created_at FROM `{$tbl}` WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) ORDER BY id DESC LIMIT 400");
+                    $st->execute([$activeTenantId]);
+                    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                        $obj = json_decode((string)($r['data'] ?? ''), true);
+                        if (!is_array($obj) || !empty($obj['deleted']) || !empty($obj['isDeleted'])) continue;
+                        $dStr = (string)($obj['date'] ?? $obj['invoiceDate'] ?? $obj['receiptDate'] ?? $r['created_at'] ?? '');
+                        $rowTs = strtotime($dStr) ?: strtotime((string)($r['created_at'] ?? ''));
+                        if ($rowTs < $sinceTs && substr($dStr, 0, 10) < $sinceDate) continue;
+                        $cnt++;
+                        $tot += (float)($obj['grandTotal'] ?? $obj['total'] ?? $obj['netTotal'] ?? $obj['amount'] ?? $obj['totalDebit'] ?? 0);
+                    }
+                } catch (Throwable $ignore) {}
+                return ['cnt' => $cnt, 'tot' => $tot];
+            };
+            $lines = ["📊 *تقرير عمليات المؤسسة — {$perLbl}*", "━━━━━━━━━━━━━━"];
+            if ($dom === 'all' || $dom === 'sales') {
+                $s = $scanTable('sales_invoices');
+                $lines[] = "🛒 *المبيعات:* {$s['cnt']} فاتورة — *" . number_format($s['tot'], 0) . " ج.س*";
+            }
+            if ($dom === 'all' || $dom === 'purchase') {
+                $p = $scanTable('purchase_invoices');
+                $lines[] = "📦 *المشتريات:* {$p['cnt']} فاتورة — *" . number_format($p['tot'], 0) . " ج.س*";
+            }
+            if ($dom === 'all' || $dom === 'transfers') {
+                $stTr = $pdo->prepare("SELECT COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS tot FROM inbound_bank_receipts WHERE tenant_id = ? AND created_at >= ? AND status NOT IN ('duplicate_rejected','rejected')");
+                $stTr->execute([$activeTenantId, $sinceIso]);
+                $tr = $stTr->fetch(PDO::FETCH_ASSOC) ?: ['cnt' => 0, 'tot' => 0];
+                $lines[] = "💳 *التحويلات والإشعارات:* " . intval($tr['cnt']) . " تحويل — *" . number_format((float)$tr['tot'], 0) . " ج.س*";
+            }
+            if ($dom === 'all' || $dom === 'journal') {
+                $j = $scanTable('journal_vouchers');
+                $rc = $scanTable('single_receipts');
+                $pm = $scanTable('single_payments');
+                $lines[] = "📒 *اليومية والقيود:* {$j['cnt']} قيد يومية (*" . number_format($j['tot'], 0) . "*) | قبض: {$rc['cnt']} (*" . number_format($rc['tot'], 0) . "*) | صرف: {$pm['cnt']} (*" . number_format($pm['tot'], 0) . "*)";
+            }
+            $lines[] = "━━━━━━━━━━━━━━";
+            $lines[] = "🛡️ نظام مقاييس الذكي — https://c.elsajana.com";
+            return implode("\n", $lines);
+        };
+        if (!$isTick) {
+            echo json_encode(['success' => true, 'domain' => $reqDomain, 'period' => $reqPeriod, 'message' => $buildOpsSummary($reqDomain, $reqPeriod)], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        // Scheduled tick: check each of the 4 operational rules + send WhatsApp to selected manager slots when interval/time is due
+        $cfgF = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+        $cfgD = is_file($cfgF) ? (json_decode((string)@file_get_contents($cfgF), true) ?: []) : [];
+        $schMap = is_array($cfgD['opsAlertSchedule'] ?? null) ? $cfgD['opsAlertSchedule'] : [];
+        $stateF = $uploadDir . 'ops_alert_tick_state_' . intval($activeTenantId) . '.json';
+        $stMap = is_file($stateF) ? (json_decode((string)@file_get_contents($stateF), true) ?: []) : [];
+        $nowTs = time(); $nowHm = date('H:i'); $todayStr = date('Y-m-d'); $sentRules = [];
+        foreach (['sales_ops_alert' => 'sales', 'purchase_ops_alert' => 'purchase', 'transfers_ops_alert' => 'transfers', 'journal_ops_alert' => 'journal'] as $rk => $dom) {
+            $cfg = $schMap[$rk] ?? null;
+            if (!is_array($cfg)) continue;
+            $mode = (string)($cfg['mode'] ?? '');
+            $tHm = (string)($cfg['time'] ?? '21:00');
+            $lastTs = intval($stMap[$rk] ?? 0);
+            $due = false;
+            if ($mode === 'every_1h' && ($nowTs - $lastTs) >= 3540) $due = true;
+            elseif ($mode === 'every_2h' && ($nowTs - $lastTs) >= 7140) $due = true;
+            elseif ($mode === 'every_3h' && ($nowTs - $lastTs) >= 10740) $due = true;
+            elseif ($mode === 'every_5h' && ($nowTs - $lastTs) >= 17940) $due = true;
+            elseif ($mode === 'daily' && $nowHm >= $tHm && date('Y-m-d', $lastTs) !== $todayStr) $due = true;
+            elseif ($mode === 'weekly' && date('N') == '5' && $nowHm >= $tHm && ($nowTs - $lastTs) >= 6 * 86400) $due = true;
+            elseif ($mode === 'monthly' && date('d') == '01' && $nowHm >= $tHm && ($nowTs - $lastTs) >= 27 * 86400) $due = true;
+            if (!$due) continue;
+            $recips = resolveRegisteredManagerRecipients($pdo, intval($activeTenantId), [$rk]);
+            if (empty($recips)) continue;
+            $msg = $buildOpsSummary($dom, $mode);
+            $waUid = 'wa_tenant_' . intval($activeTenantId);
+            foreach (array_keys($recips) as $ph) {
+                $chT = @curl_init('http://127.0.0.1:3001/wa/send');
+                if ($chT) {
+                    $pj = json_encode(['userId' => $waUid, 'phone' => $ph, 'message' => $msg], JSON_UNESCAPED_UNICODE);
+                    curl_setopt_array($chT, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pj, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4]);
+                    @curl_exec($chT); @curl_close($chT);
+                }
+            }
+            $stMap[$rk] = $nowTs;
+            $sentRules[] = $rk;
+        }
+        if (!empty($sentRules)) @file_put_contents($stateF, json_encode($stMap));
+        echo json_encode(['success' => true, 'sent' => $sentRules], JSON_UNESCAPED_UNICODE);
         break;
 
     case 'queue_heartbeat':
@@ -1193,7 +1301,13 @@ switch ($action) {
                     if ($hh >= 0 && $hh <= 23 && $mi >= 0 && $mi <= 59 && $ss >= 0 && $ss <= 59) $normalizedUpDate .= sprintf(' %02d:%02d:%02d', $hh, $mi, $ss);
                 }
             }
-            if (!empty($transferNo) && strlen($cleanTnoAlnum) < 6) {
+            $preFailedTx = !empty($jsonData['is_failed_transaction']) || !empty($_POST['is_failed_transaction']) || strtolower((string)($jsonData['transaction_status'] ?? '')) === 'failed';
+            $preFailureReason = trim((string)($jsonData['failure_reason'] ?? $_POST['failure_reason'] ?? ''));
+            if ($preFailedTx) {
+                $initialStatus = 'rejected';
+                $issueReason = 'failed_bank_transaction';
+                $notes = '❌ مرفوض تلقائياً: عملية غير ناجحة / فاشلة من البنك (' . ($preFailureReason ?: 'لم يكتمل التحويل') . ')';
+            } elseif (!empty($transferNo) && strlen($cleanTnoAlnum) < 6) {
                 $initialStatus = 'pending';
                 $issueReason = 'invalid_transfer_no_under_6_digits';
                 $notes = '⚠️ رقم التحويل يجب ألا يقل عن 6 أرقام/رموز (' . $transferNo . ')';
@@ -1306,8 +1420,8 @@ switch ($action) {
                 exit;
             }
 
-            // Automatic Account Posting ONLY when receipt has a verified real image (blocks forged imageless auto-posting)
-            if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
+            // Automatic Account Posting ONLY when receipt has a verified real image and is NOT a failed/rejected bank transaction
+            if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $issueReason !== 'failed_bank_transaction' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
                 $postingResult = postInboundReceiptToAccounts($pdo, $newId, [
                     'force_post' => $forcePostUpload,
                     'target_bank_id' => $targetBankId,
@@ -4181,7 +4295,9 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $imgRel = ltrim(str_replace('\\', '/', (string)($info['receipt_image'] ?? '')), '/');
     $absImg = ($imgRel !== '' && is_file(dirname(__DIR__) . '/' . $imgRel)) ? (dirname(__DIR__) . '/' . $imgRel) : '';
 
-    if ($recStatus === 'duplicate_rejected' || $issue === 'duplicate') {
+    if ($status === 'rejected' || $issueReason === 'failed_bank_transaction') {
+        $statusLine = '🚫 مرفوض — إشعار عملية فاشلة/غير ناجحة من البنك (لم يُضف للحساب)';
+    } elseif ($recStatus === 'duplicate_rejected' || $issue === 'duplicate') {
         $statusLine = '🔴 مكرر — تم رصد رقم عملية مكرر وموقوف للمراجعة';
     } elseif ($issue === 'suspicious_forgery') {
         $statusLine = '🟣 تحذير أمني — اشتباه تزوير/تلاعب في صورة الإشعار';
@@ -4224,7 +4340,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $rateFile = $logDir . '/wa_mirror_rate_' . $tid . '.json';
     register_shutdown_function(function () use ($waUid, $failoverSlots, $targetPhones, $resolvedMap, $fwdCaption, $mirrorImg, $privacyRedacted, $isLocalEnv, $logFile, $rateFile, $logDir, $statsFile) {
         @ignore_user_abort(true);
-        @set_time_limit(180);
+        @set_time_limit(20);
         try {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -4249,7 +4365,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     if ($sendImgPath !== '') {
                         $ch = curl_init('http://127.0.0.1:3001/wa/send');
                         $postFields = ['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($sendImgPath, $mime, basename($sendImgPath))];
-                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 12]);
+                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 5]);
                         $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
                         $d1 = is_string($r1) ? json_decode($r1, true) : null;
                         if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
@@ -4257,7 +4373,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     }
                     $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
                     $pJson = json_encode(['userId' => $tryUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
-                    curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 8]);
+                    curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 4]);
                     $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
                     $d2 = is_string($r2) ? json_decode($r2, true) : null;
                     if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $usedUid = $tryUid; $err = ''; break; }
@@ -4281,7 +4397,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     $recentTs[] = time();
                 }
                 $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'uid' => $usedUid, 'rule' => 'wa_receipts_tray', 'privacy_redacted' => $privacyRedacted, 'burst_mode' => $burstMode, 'count' => 1, 'ok' => $ok, 'error' => $err];
-                if ($idxT + 1 < count($targetPhones)) usleep($burstMode ? random_int(1200000, 1800000) : random_int(400000, 800000));
+                if ($idxT + 1 < count($targetPhones)) usleep(150000);
             }
             $anyMirrorDelivered = false;
             for ($li = max(0, count($logEntries) - count($targetPhones)); $li < count($logEntries); $li++) {
@@ -4684,10 +4800,16 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     $ocrSummaryNote = $summary ?: ('تم الفحص التلقائي بنجاح | رقم العملية: ' . $extractedRef);
     $notes = !empty($existingNotes) ? ($existingNotes . ' | ' . $ocrSummaryNote) : $ocrSummaryNote;
 
+    $isFailedBankTx = !empty($d['is_failed_transaction']) || strtolower(trim((string)($d['transaction_status'] ?? ''))) === 'failed';
     if ($isNonFinancial) {
         $status = 'pending';
         $issueReason = 'non_financial_image';
         $notes = (!empty($existingNotes) ? $existingNotes . ' | ' : '') . '⚠️ مرفوض: الصورة المرسلة ليست إشعار تحويل بنكي مالي معتمد';
+    } elseif ($isFailedBankTx) {
+        $status = 'rejected';
+        $issueReason = 'failed_bank_transaction';
+        $failRsn = trim((string)($d['failure_reason'] ?? '')) ?: 'عملية غير ناجحة / فاشلة من البنك';
+        $notes = (!empty($existingNotes) ? $existingNotes . ' | ' : '') . '❌ مرفوض تلقائياً: ' . $failRsn . ' — لم يكتمل التحويل البنكي';
     } elseif ($extractedAmount <= 0) {
         $status = 'pending';
         $issueReason = 'zero_amount';
