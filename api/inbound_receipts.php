@@ -4277,8 +4277,15 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     $statsFile = $logDir . '/mirror_stats_' . $tid . '.json';
     if (!is_dir($logDir)) @mkdir($logDir, 0777, true);
     $curStats = is_file($statsFile) ? (json_decode((string)@file_get_contents($statsFile), true) ?: []) : [];
-    $curStats['received'] = intval($curStats['received'] ?? 0) + 1;
-    $curStats['mirrored'] = intval($curStats['mirrored'] ?? 0);
+    // Auto-reset completed 100%-matched session counters when a fresh batch arrives after 10+ minutes of inactivity
+    $prevRec = intval($curStats['received'] ?? 0);
+    $prevMir = intval($curStats['mirrored'] ?? 0);
+    $prevUpd = !empty($curStats['updated_at']) ? strtotime((string)$curStats['updated_at']) : 0;
+    if ($prevRec > 0 && $prevMir >= $prevRec && $prevUpd > 0 && (time() - $prevUpd) > 600) {
+        $prevRec = 0; $prevMir = 0;
+    }
+    $curStats['received'] = $prevRec + 1;
+    $curStats['mirrored'] = $prevMir;
     $curStats['updated_at'] = date('c');
     @file_put_contents($statsFile, json_encode($curStats, JSON_UNESCAPED_UNICODE));
     if (empty($resolvedMap)) return false;

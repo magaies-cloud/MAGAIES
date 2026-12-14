@@ -1847,27 +1847,27 @@ class WhatsAppClient {
         for (let waveStart = 0; waveStart < currentBatch.length; waveStart += WAVE_SIZE) {
             const waveEnd = Math.min(waveStart + WAVE_SIZE, currentBatch.length);
             let ocrCursor = waveStart;
-            // Max 2 concurrent PHP-FPM OCR workers (1 when Gemini quota hit) so PHP-FPM ALWAYS stays responsive with ZERO 504 timeouts!
-            const OCR_CONCURRENCY = quotaHitCount >= 2 ? 1 : Math.min(2, waveEnd - waveStart);
+            // ZERO-ERROR PACED MODE: Never abandon a clear receipt on Gemini 429! Drop to 1 calm paced worker and back off patiently (6s..24s) until every receipt is read 100% accurately without ever saturating PHP-FPM!
+            const OCR_CONCURRENCY = quotaHitCount >= 1 ? 1 : Math.min(2, waveEnd - waveStart);
             const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
-                if (wIdx > 0) await new Promise(r => setTimeout(r, 450));
+                if (wIdx > 0) await new Promise(r => setTimeout(r, 600));
                 while (ocrCursor < waveEnd) {
                     const idx = ocrCursor++;
-                    if (quotaHitCount >= 4) break;
+                    if (quotaHitCount >= 1) await new Promise(r => setTimeout(r, 2200));
                     const it = currentBatch[idx];
                     if (it && it.filePath && fs.existsSync(it.filePath)) {
                         try {
                             const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
                             let gotOk = false;
-                            for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
-                                if (attempt > 0) await new Promise(r => setTimeout(r, 2000));
+                            for (let attempt = 0; attempt < 5 && !gotOk; attempt++) {
+                                if (attempt > 0) await new Promise(r => setTimeout(r, Math.min(24000, 6000 * attempt)));
                                 for (const oep of ocrApiEndpoints) {
                                     try {
                                         const ores = await fetch(oep, {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
                                             body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                            signal: AbortSignal.timeout(15000)
+                                            signal: AbortSignal.timeout(16000)
                                         });
                                         if (ores.ok) {
                                             const op = await ores.json();
@@ -1879,7 +1879,7 @@ class WhatsAppClient {
                                                 gotOk = true;
                                                 break;
                                             }
-                                            if (op && op.is_quota_exceeded) { quotaHitCount++; gotOk = true; break; }
+                                            if (op && op.is_quota_exceeded) { quotaHitCount++; break; }
                                             if (op && op.is_auth_error) { gotOk = true; break; }
                                         }
                                     } catch (_) {}

@@ -1159,7 +1159,33 @@ window.InboundBankakManager = {
             return true;
         });
         if (!list.length) { if (typeof showToast === 'function') showToast('لا توجد إشعارات للحذف في هذا التبويب', 'info'); return; }
-        if (!confirm(`⚠️ هل أنت متأكد من حذف جميع الإشعارات الظاهرة (${list.length} إشعار) دفعة واحدة؟`)) return;
+        const confirmed = await new Promise((resolve) => {
+            const isLight = document.documentElement.classList.contains('light-theme');
+            const ov = document.createElement('div');
+            ov.id = 'mg-elegant-del-confirm-ov';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            const cardBg = isLight ? 'linear-gradient(145deg,#ffffff,#fff5f5)' : 'linear-gradient(145deg,#0f172a,#1e1b2e)';
+            const txtMain = isLight ? '#0f172a' : '#f8fafc';
+            const txtSub = isLight ? '#475569' : '#cbd5e1';
+            ov.innerHTML = `<div style="width:min(92vw,410px);background:${cardBg};border:2px solid rgba(239,68,68,0.65);border-radius:18px;padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,0.65),0 0 28px rgba(239,68,68,0.22);text-align:center;">
+                <div style="width:56px;height:56px;margin:0 auto 12px;border-radius:999px;background:linear-gradient(135deg,rgba(239,68,68,0.22),rgba(185,28,28,0.35));border:2px solid #f87171;display:flex;align-items:center;justify-content:center;font-size:1.65rem;box-shadow:0 0 18px rgba(239,68,68,0.35);">🗑️</div>
+                <div style="font-size:1.08rem;font-weight:900;color:${txtMain};margin-bottom:8px;">تأكيد حذف الإشعارات الظاهرة</div>
+                <div style="font-size:0.88rem;font-weight:700;color:${txtSub};line-height:1.65;margin-bottom:14px;">هل أنت متأكد من حذف جميع الإشعارات المعروضة في هذا التبويب دفعة واحدة؟</div>
+                <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:rgba(239,68,68,0.16);border:1.5px solid rgba(248,113,113,0.6);color:#ef4444;font-weight:900;font-size:0.92rem;margin-bottom:18px;"><span>⚠️ العدد المحدد للحذف:</span><span style="background:#dc2626;color:#fff;padding:1px 10px;border-radius:999px;">${list.length} إشعار</span></div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <button type="button" id="mg-del-ok" style="height:40px;border-radius:11px;background:linear-gradient(135deg,#ef4444,#b91c1c);border:1.5px solid #fca5a5;color:#fff;font-family:inherit;font-size:0.92rem;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(220,38,38,0.42);">🗑️ نعم، احذف الكل</button>
+                    <button type="button" id="mg-del-cancel" style="height:40px;border-radius:11px;background:${isLight ? '#e2e8f0' : 'rgba(148,163,184,0.18)'};border:1.5px solid ${isLight ? '#94a3b8' : 'rgba(148,163,184,0.45)'};color:${txtMain};font-family:inherit;font-size:0.92rem;font-weight:900;cursor:pointer;">إلغاء وتراجع</button>
+                </div>
+            </div>`;
+            const close = (val) => { document.removeEventListener('keydown', onKey); ov.remove(); resolve(val); };
+            const onKey = (e) => { if (e.key === 'Escape') close(false); };
+            document.addEventListener('keydown', onKey);
+            ov.onclick = (e) => { if (e.target === ov) close(false); };
+            ov.querySelector('#mg-del-ok').onclick = () => close(true);
+            ov.querySelector('#mg-del-cancel').onclick = () => close(false);
+            document.body.appendChild(ov);
+        });
+        if (!confirmed) return;
         const orig = btnEl ? btnEl.innerHTML : '';
         if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '⏳ جاري الحذف...'; }
         try {
