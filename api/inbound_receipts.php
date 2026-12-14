@@ -3957,17 +3957,65 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
     if ($recStatus === 'duplicate_rejected' || $issue === 'duplicate') $extraKeys[] = 'fin_duplicate_transfer_no';
     $resolvedMap = resolveRegisteredManagerRecipients($pdo, $tid, $extraKeys);
     $srcSlot = max(1, min(4, intval($info['wa_slot'] ?? 1)));
-    // إضافة أرقام قنوات واتساب المؤسسة الأربعة (1..4) المؤشّرة في مصفوفة العكس التبادلي (waMirrorMatrix)
+    // إضافة أرقام قنوات واتساب المؤسسة الأربعة (1..4) المؤشّرة في مصفوفة العكس التبادلي (waMirrorMatrix) بحوكمة وعزل تام للمنشأة
     $mCfgFile = dirname(__DIR__) . '/uploads/receipts_inbox/' . $tid . '/manager_alerts_' . $tid . '.json';
     $mCfgData = is_file($mCfgFile) ? (json_decode((string)@file_get_contents($mCfgFile), true) ?: []) : [];
-    $mirrorTargets = (isset($mCfgData['waMirrorMatrix'][(string)$srcSlot]) && is_array($mCfgData['waMirrorMatrix'][(string)$srcSlot]))
-        ? array_map('intval', $mCfgData['waMirrorMatrix'][(string)$srcSlot]) : [];
+    if (empty($mCfgData)) {
+        try {
+            $gsM = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $gsM->execute(['manager_alerts_' . $tid]);
+            $gsVal = $gsM->fetchColumn();
+            if ($gsVal) $mCfgData = json_decode((string)$gsVal, true) ?: [];
+        } catch (Throwable $ignore) {}
+    }
+    $defaultMirrorMatrix = ['1'=>[2,3,4], '2'=>[1,3,4], '3'=>[1,2,4], '4'=>[1,2,3]];
+    $mirrorMatrix = (isset($mCfgData['waMirrorMatrix']) && is_array($mCfgData['waMirrorMatrix'])) ? $mCfgData['waMirrorMatrix'] : $defaultMirrorMatrix;
+    $mirrorTargets = (array_key_exists((string)$srcSlot, $mirrorMatrix) && is_array($mirrorMatrix[(string)$srcSlot]))
+        ? array_map('intval', $mirrorMatrix[(string)$srcSlot])
+        : $defaultMirrorMatrix[(string)$srcSlot];
     $chanPhones = (isset($mCfgData['waChannelPhones']) && is_array($mCfgData['waChannelPhones'])) ? $mCfgData['waChannelPhones'] : [];
+    $resolveTenantSlotPhone = function ($slotNum) use ($tid, &$chanPhones) {
+        $k = (string)$slotNum;
+        $slotUid = 'wa_tenant_' . $tid . ($slotNum > 1 ? ('_' . $slotNum) : '');
+        // 1. Live Baileys session status (highest accuracy — prevents sending to a stale/replaced phone number)
+        $chS = @curl_init('http://127.0.0.1:3001/wa/status?userId=' . urlencode($slotUid));
+        if ($chS) {
+            curl_setopt_array($chS, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
+            $resS = @curl_exec($chS); @curl_close($chS);
+            $jsS = is_string($resS) ? json_decode($resS, true) : null;
+            if (!empty($jsS['connected']) && !empty($jsS['phoneNumber'])) {
+                $cand = preg_replace('/\D+/', '', (string)$jsS['phoneNumber']);
+                if (strlen($cand) >= 8) { $chanPhones[$k] = $cand; return normalizePhoneNumber($cand); }
+            }
+        }
+        // 2. Active creds.json strictly for THIS tenant's slot
+        $credFile = dirname(__DIR__) . '/baileys_auth_' . $slotUid . '/creds.json';
+        if (is_file($credFile)) {
+            $cj = json_decode((string)@file_get_contents($credFile), true);
+            if (!empty($cj['me']['id'])) {
+                $cand = preg_replace('/\D+/', '', explode(':', explode('@', (string)$cj['me']['id'])[0])[0]);
+                if (strlen($cand) >= 8) { $chanPhones[$k] = $cand; return normalizePhoneNumber($cand); }
+            }
+        }
+        // 3. Fallback to saved waChannelPhones only if neither live status nor local creds exist
+        $savedP = normalizePhoneNumber((string)($chanPhones[$k] ?? ''));
+        return (strlen(preg_replace('/\D+/', '', $savedP)) >= 8) ? $savedP : '';
+    };
+    $srcPhoneNorm = $resolveTenantSlotPhone($srcSlot);
+    $srcPhone9 = substr(preg_replace('/\D+/', '', $srcPhoneNorm), -9);
+    $seenPhone9 = [];
+    foreach ($resolvedMap as $rPh => $rMeta) {
+        $d9 = substr(preg_replace('/\D+/', '', (string)$rPh), -9);
+        if ($d9 !== '' && $d9 === $srcPhone9) { unset($resolvedMap[$rPh]); continue; }
+        if ($d9 !== '') $seenPhone9[$d9] = true;
+    }
     foreach ($mirrorTargets as $dstSlot) {
         if ($dstSlot === $srcSlot || $dstSlot < 1 || $dstSlot > 4) continue;
-        $cPh = normalizePhoneNumber((string)($chanPhones[(string)$dstSlot] ?? ''));
-        if (strlen(preg_replace('/\D+/', '', $cPh)) >= 8 && !isset($resolvedMap[$cPh])) {
+        $cPh = $resolveTenantSlotPhone($dstSlot);
+        $cPh9 = substr(preg_replace('/\D+/', '', $cPh), -9);
+        if (strlen($cPh9) >= 8 && $cPh9 !== $srcPhone9 && empty($seenPhone9[$cPh9])) {
             $resolvedMap[$cPh] = ['slot' => 100 + $dstSlot, 'role' => "واتساب المؤسسة #{$dstSlot}", 'phone' => $cPh];
+            $seenPhone9[$cPh9] = true;
         }
     }
     if (empty($resolvedMap)) return false;
@@ -4025,7 +4073,26 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
             if (strpos($mime, 'image/') !== 0) $mime = 'image/jpeg';
             foreach ($targetPhones as $destPhone) {
                 $ok = false; $err = '';
-                if ($isLocalEnv) {
+                // 1. Always prefer local Baileys first (sends full receipt image + caption without leaking local traffic to cloud)
+                if ($absImg !== '' && class_exists('CURLFile')) {
+                    $ch = curl_init('http://127.0.0.1:3001/wa/send');
+                    $postFields = ['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($absImg, $mime, basename($absImg))];
+                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 12]);
+                    $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
+                    $d1 = is_string($r1) ? json_decode($r1, true) : null;
+                    if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) $ok = true;
+                    else $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
+                }
+                if (!$ok) {
+                    $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
+                    $pJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
+                    curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 8]);
+                    $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
+                    $d2 = is_string($r2) ? json_decode($r2, true) : null;
+                    if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $err = ''; }
+                    else $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
+                }
+                if (!$ok && $isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
                     $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
                     $chC = curl_init($cloudUrl);
                     $payloadJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
@@ -4036,28 +4103,8 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     ]);
                     $cResp = @curl_exec($chC); $cCode = (int)curl_getinfo($chC, CURLINFO_HTTP_CODE); @curl_close($chC);
                     $cDec = is_string($cResp) ? json_decode($cResp, true) : null;
-                    if ($cCode === 200 && (!empty($cDec['success']) || !empty($cDec['ok']))) $ok = true;
+                    if ($cCode === 200 && (!empty($cDec['success']) || !empty($cDec['ok']))) { $ok = true; $err = ''; }
                     else $err = 'cloud HTTP ' . $cCode;
-                }
-                if (!$ok) {
-                    if ($absImg !== '' && class_exists('CURLFile')) {
-                        $ch = curl_init('http://127.0.0.1:3001/wa/send');
-                        $postFields = ['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption, 'file' => new CURLFile($absImg, $mime, basename($absImg))];
-                        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $postFields, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 12]);
-                        $r1 = @curl_exec($ch); $c1 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); @curl_close($ch);
-                        $d1 = is_string($r1) ? json_decode($r1, true) : null;
-                        if ($c1 === 200 && (!empty($d1['success']) || !empty($d1['ok']))) $ok = true;
-                        else $err = 'img HTTP ' . $c1 . ' ' . mb_substr((string)($d1['error'] ?? ''), 0, 80);
-                    }
-                    if (!$ok) {
-                        $ch2 = curl_init('http://127.0.0.1:3001/wa/send');
-                        $pJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
-                        curl_setopt_array($ch2, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pJson, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Content-Length: ' . strlen($pJson)], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 8]);
-                        $r2 = @curl_exec($ch2); $c2 = (int)curl_getinfo($ch2, CURLINFO_HTTP_CODE); @curl_close($ch2);
-                        $d2 = is_string($r2) ? json_decode($r2, true) : null;
-                        if ($c2 === 200 && (!empty($d2['success']) || !empty($d2['ok']))) { $ok = true; $err = ''; }
-                        else $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
-                    }
                 }
                 $logEntries[] = ['ts' => date('c'), 'slot' => intval($resolvedMap[$destPhone]['slot'] ?? 0), 'phone' => $destPhone, 'rule' => 'wa_receipts_tray', 'count' => 1, 'ok' => $ok, 'error' => $err];
                 if (count($targetPhones) > 1) usleep(120000);

@@ -488,6 +488,7 @@ class WhatsAppClient {
             log(this.userId, `Using WhatsApp Web protocol version: ${version.join('.')}`);
 
             if (!this.msgRetryCounterCache) this.msgRetryCounterCache = createTtlCache(600_000);
+            if (!this.userDevicesCache) this.userDevicesCache = createTtlCache(300_000);
             if (!this.jidVerifyCache) this.jidVerifyCache = createTtlCache(600_000);
             if (!this.assertedJids) this.assertedJids = new Set();
             this.assertedJids.clear();
@@ -518,6 +519,7 @@ class WhatsAppClient {
                 printQRInTerminal: false,
                 logger: baileyLogger,
                 msgRetryCounterCache: this.msgRetryCounterCache,
+                userDevicesCache: this.userDevicesCache,
                 syncFullHistory: false,
                 shouldSyncHistoryMessage: () => false,       // Flush event buffer immediately (0ms instead of 20s wait)
                 markOnlineOnConnect: true,
@@ -848,7 +850,8 @@ class WhatsAppClient {
                             const isBotOwnVoucherImg = Boolean(
                                 (msg.key?.id && this.processedWaMsgIds.has(msg.key.id)) ||
                                 imgCaption.includes('منظومة السيطرة المحاسبية') ||
-                                imgCaption.includes('سَـنَـد رَصِـيـد')
+                                imgCaption.includes('سَـنَـد رَصِـيـد') ||
+                                /^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(imgCaption || '').trim())
                             );
                             if (isImg && !isGroupOrBroadcast && !isBotOwnVoucherImg) {
                                 // Cancel any pending statement-request timer if user sent PIN right before images
@@ -885,6 +888,10 @@ class WhatsAppClient {
                                     ''
                                 ).trim();
 
+                                // Layer 0 Mirror-Loop Guard (text-only echoes between sibling institutional WhatsApp slots 1..4)
+                                if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(textMsg)) {
+                                    continue;
+                                }
                                 // Avoid processing bot's own outgoing replies when msg.key.fromMe is true
                                 const isBotOwnReply = (
                                     textMsg.includes('━━━━') ||
@@ -1326,6 +1333,12 @@ class WhatsAppClient {
             const unwrappedContent = unwrapped || unwrapWAMessage(msg) || msg.message;
             const caption = unwrappedContent?.imageMessage?.caption || unwrappedContent?.documentMessage?.caption || '';
 
+            // Infinite-loop shield (Layer 0): immediately drop mirrored copies or ERP alerts echoed between sibling institutional WhatsApp slots (1..4)
+            if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
+                log(this.userId, `🛡️ Mirror-Loop Guard: ignored internal mirrored receipt/alert echo from ${senderPhone}.`);
+                return;
+            }
+
             // LAYER 1 PRIVACY SHIELD: Registered Customers Only (silent 100% ignore for non-registered personal contacts!)
             const earlyPrePin = this.pendingRoutingPinByJid?.get(remoteJid)?.pin || '';
             const pinHintForGate = (caption && caption.trim()) ? caption.trim() : earlyPrePin;
@@ -1374,11 +1387,6 @@ class WhatsAppClient {
                 this._senderAiPatternByJid.set(remoteJid, senderAiPattern);
             }
 
-            // Infinite-loop shield: ignore mirrored copies or ERP alerts echoed between sibling institutional WhatsApp slots (1..4)
-            if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
-                log(this.userId, `🛡️ Mirror-Loop Guard: ignored internal mirrored receipt/alert echo from ${senderPhone}.`);
-                return;
-            }
             log(this.userId, `📥 Incoming WhatsApp image from registered sender ${pushName} (${senderPhone}), downloading...`);
 
             // Initialize batchState BEFORE media download so concurrent images in a multi-image burst are synchronized
@@ -3491,7 +3499,18 @@ class WhatsAppClient {
         const plainTxt = String(content?.text || content?.caption || '');
         const isOtp = Boolean(opts.isOtp) || /(?:otp|كود\s*التحقق|رمز\s*التحقق|رمز\s*التفعيل|كود\s*الدخول|التحقق\s*السري|verification\s*code)/i.test(plainTxt);
 
-        // 1. Canonical JID verification via cached onWhatsApp() to prevent multi-device / wrong-JID decryption hangs
+        // 1. Canonical JID verification via cached onWhatsApp() + reverse LID lookup (prevents 400 bad-request on WhatsApp 2026 LID accounts)
+        let resolvedLidJid = '';
+        const origDigits = targetJid.replace(/@.*$/, '').replace(/\D+/g, '');
+        if (origDigits && this.lidToPhoneMap && this.lidToPhoneMap.size > 0) {
+            const tail9 = origDigits.slice(-9);
+            for (const [kLid, vPn] of this.lidToPhoneMap.entries()) {
+                if (String(vPn || '').replace(/\D+/g, '').slice(-9) === tail9 && String(kLid).includes('@lid')) {
+                    resolvedLidJid = String(kLid);
+                    break;
+                }
+            }
+        }
         if (targetJid.endsWith('@s.whatsapp.net') && typeof this.socket.onWhatsApp === 'function') {
             const digits = targetJid.replace(/@.*$/, '');
             const cachedJid = this.jidVerifyCache?.get(digits);
@@ -3501,13 +3520,23 @@ class WhatsAppClient {
                 try {
                     const resArr = await Promise.race([
                         this.socket.onWhatsApp(digits),
-                        new Promise(r => setTimeout(() => r(null), 2000))
+                        new Promise(r => setTimeout(() => r(null), 2500))
                     ]);
-                    if (Array.isArray(resArr) && resArr[0]?.exists && resArr[0]?.jid) {
-                        targetJid = resArr[0].jid;
-                        this.jidVerifyCache?.set(digits, targetJid, 600);
+                    if (Array.isArray(resArr) && resArr.length > 0) {
+                        if (resArr[0]?.exists === false) {
+                            throw new Error(`الرقم (${digits}) غير مسجل على واتساب`);
+                        }
+                        if (resArr[0]?.lid && String(resArr[0].lid).includes('@lid')) {
+                            resolvedLidJid = String(resArr[0].lid);
+                        }
+                        if (resArr[0]?.exists && resArr[0]?.jid) {
+                            targetJid = resArr[0].jid;
+                            this.jidVerifyCache?.set(digits, targetJid, 600);
+                        }
                     }
-                } catch (_) {}
+                } catch (owErr) {
+                    if (String(owErr?.message || '').includes('غير مسجل على واتساب')) throw owErr;
+                }
             }
         }
 
@@ -3523,7 +3552,7 @@ class WhatsAppClient {
             } catch (_) {}
         }
 
-        // 3. Send with 15-second timeout protection + automatic fallback retry (canonical JID / fresh E2EE session)
+        // 3. Send with 15-second timeout protection + 3-layer fallback for Baileys 6.7.x "bad-request" (USync bypass / LID fallback / fresh E2EE)
         const rawFallbackJid = String(phone || '').trim();
         const trySendOnce = (jidToUse) => Promise.race([
             this.socket.sendMessage(jidToUse, content),
@@ -3533,19 +3562,38 @@ class WhatsAppClient {
         try {
             result = await trySendOnce(targetJid);
         } catch (firstErr) {
-            const retryJid = (rawFallbackJid && rawFallbackJid !== targetJid) ? rawFallbackJid : targetJid;
-            try {
-                this.assertedJids?.delete(retryJid);
-                if (typeof this.socket?.assertSessions === 'function') {
-                    await Promise.race([this.socket.assertSessions([retryJid], true), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+            const errStr = String(firstErr?.message || '').toLowerCase();
+            // Layer A: On Baileys 6.7.x "bad-request", bypass broken USyncQuery by seeding userDevicesCache directly for sender & target
+            if (errStr.includes('bad-request') && this.userDevicesCache) {
+                try {
+                    const meUser = String(this.socket?.authState?.creds?.me?.id || this.phoneNumber || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    const dstUser = String(targetJid || rawFallbackJid).split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    if (meUser) this.userDevicesCache.set(meUser, [{ user: meUser, device: 0 }], 120);
+                    if (dstUser) this.userDevicesCache.set(dstUser, [{ user: dstUser, device: 0 }], 120);
+                } catch (_) {}
+            }
+            const candidates = Array.from(new Set([
+                ...(resolvedLidJid && resolvedLidJid !== targetJid ? [resolvedLidJid] : []),
+                rawFallbackJid,
+                targetJid
+            ].filter(Boolean)));
+            let lastErr = firstErr;
+            for (const retryJid of candidates) {
+                try {
+                    this.assertedJids?.delete(retryJid);
+                    result = await trySendOnce(retryJid);
+                    lastErr = null;
+                    break;
+                } catch (e2) {
+                    lastErr = e2;
                 }
-                result = await trySendOnce(retryJid);
-            } catch (secondErr) {
-                const msgLower = String(secondErr?.message || firstErr?.message || '').toLowerCase();
+            }
+            if (lastErr) {
+                const msgLower = String(lastErr?.message || '').toLowerCase();
                 if (msgLower.includes('closed') || msgLower.includes('stream') || msgLower.includes('not open')) {
                     try { this._setState('DISCONNECTED'); this._scheduleReconnect(); } catch (_) {}
                 }
-                throw secondErr;
+                throw lastErr;
             }
         }
         if (result?.key?.id && result?.message) {
