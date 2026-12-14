@@ -735,19 +735,20 @@ switch ($action) {
         $aiPatternEnabled = false;
         $cleanChkP = preg_replace('/\D+/', '', normalizeInboundDigits($chkPhone));
         $last9Chk = strlen($cleanChkP) >= 9 ? substr($cleanChkP, -9) : $cleanChkP;
-        // 1. Check active desktop QR session bound to this tenant/sender
+        // 1. Check active desktop QR session ONLY when the sender's phone explicitly matches the session's bound phone (strict zero-stranger governance!)
         $bridgeDirChk = dirname(__DIR__) . '/uploads/qr_bridge/';
         $actSessChk = $bridgeDirChk . 'active_tenant_session_' . intval($activeTenantId) . '.json';
-        if (is_file($actSessChk)) {
+        if (strlen($last9Chk) >= 8 && is_file($actSessChk)) {
             $asObj = json_decode(@file_get_contents($actSessChk), true) ?: [];
             if (!empty($asObj['channel'])) {
                 $bfChk = $bridgeDirChk . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $asObj['channel']) . '.json';
                 if (is_file($bfChk)) {
                     $bsChk = json_decode(@file_get_contents($bfChk), true) ?: [];
                     $lpChk = intval($bsChk['laptopLastPollAt'] ?? 0);
-                    if (empty($bsChk['disconnected']) && $lpChk > 0 && (time() - $lpChk) <= 25) {
+                    $boundPh9 = substr(preg_replace('/\D+/', '', (string)($bsChk['boundPhone'] ?? $bsChk['senderPhone'] ?? '')), -9);
+                    if (empty($bsChk['disconnected']) && $lpChk > 0 && (time() - $lpChk) <= 25 && strlen($boundPh9) >= 8 && $boundPh9 === $last9Chk) {
                         $allowed = true;
-                        $matchVia = 'active_session';
+                        $matchVia = 'active_session_bound_phone';
                     }
                 }
             }
@@ -1128,7 +1129,7 @@ switch ($action) {
                     'target_bank_name' => $bankName,
                     'ocr_raw_lines' => $jsonData['ocr_raw_lines'] ?? null
                 ]);
-                if (!empty($ocrRes['success']) && !empty($ocrRes['data'])) {
+                if (!empty($ocrRes['data'])) {
                     $initialStatus = $ocrRes['data']['status'] ?? $initialStatus;
                     $issueReason = $ocrRes['data']['issue_reason'] ?? $issueReason;
                     $amount = (float)($ocrRes['data']['amount'] ?? $amount);
@@ -1139,8 +1140,52 @@ switch ($action) {
                 }
             }
 
-            // ONLY purge non-financial images (wedding cards, greetings, personal photos); KEEP duplicate/cropped/unclear bank receipts in the drawer with their red/blue/gold status boxes!
-            if ($issueReason === 'non_financial_image') {
+            // STRICT GOVERNANCE GATE 1 (WhatsApp): Reject & delete ANY WhatsApp photo from an unregistered sender (zero DB entry, zero reply)
+            $isWaUploadSource = stripos((string)$source, 'whatsapp') !== false;
+            if ($isWaUploadSource && empty($custId)) {
+                $senderIsRegistered = false;
+                $upPh9 = substr(preg_replace('/\D+/', '', normalizeInboundDigits((string)$custPhone)), -9);
+                if (strlen($upPh9) >= 8) {
+                    $mFileG = $uploadDir . 'manager_alerts_' . intval($activeTenantId) . '.json';
+                    if (is_file($mFileG)) {
+                        $mCfgG = json_decode((string)@file_get_contents($mFileG), true) ?: [];
+                        foreach ((array)($mCfgG['recipients'] ?? []) as $mrG) {
+                            $mpG = preg_replace('/\D+/', '', (string)($mrG['phone'] ?? ''));
+                            if (strlen($mpG) >= 8 && substr($mpG, -9) === $upPh9) { $senderIsRegistered = true; break; }
+                        }
+                        if (!$senderIsRegistered) {
+                            foreach ((array)($mCfgG['waChannelPhones'] ?? []) as $cpG) {
+                                $cpDigits = preg_replace('/\D+/', '', (string)$cpG);
+                                if (strlen($cpDigits) >= 8 && substr($cpDigits, -9) === $upPh9) { $senderIsRegistered = true; break; }
+                            }
+                        }
+                    }
+                    if (!$senderIsRegistered) {
+                        $inChanPh9 = substr(preg_replace('/\D+/', '', (string)($_POST['wa_channel_phone'] ?? $jsonData['wa_channel_phone'] ?? '')), -9);
+                        if (strlen($inChanPh9) >= 8 && $inChanPh9 === $upPh9) $senderIsRegistered = true;
+                    }
+                    if (!$senderIsRegistered) {
+                        try {
+                            $polG = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
+                            foreach (array_merge([(string)($polG['owner_vip_phone'] ?? '')], (array)($polG['owner_vip_phones'] ?? [])) as $vpG) {
+                                $vp9 = substr(preg_replace('/\D+/', '', (string)$vpG), -9);
+                                if (strlen($vp9) >= 8 && $vp9 === $upPh9) { $senderIsRegistered = true; break; }
+                            }
+                        } catch (Throwable $ignore) {}
+                    }
+                }
+                if (!$senderIsRegistered) {
+                    $issueReason = 'unregistered_sender_blocked';
+                }
+            }
+
+            // STRICT GOVERNANCE GATE 2 (WhatsApp): Reject & delete ANY non-financial image (even from registered senders — zero entry into program!)
+            $cleanFinalRefForGate = preg_replace('/[^A-Za-z0-9]/', '', (string)$transferNo);
+            if ($isWaUploadSource && $issueReason !== 'unregistered_sender_blocked' && $amount <= 0 && strlen($cleanFinalRefForGate) < 6) {
+                $issueReason = 'non_financial_image';
+            }
+
+            if ($issueReason === 'non_financial_image' || $issueReason === 'unregistered_sender_blocked') {
                 logRejectedInboundReceiptAudit($pdo, $activeTenantId, [
                     'customer_name' => $custName,
                     'customer_phone' => $custPhone,
@@ -3983,7 +4028,8 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
             curl_setopt_array($chS, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
             $resS = @curl_exec($chS); @curl_close($chS);
             $jsS = is_string($resS) ? json_decode($resS, true) : null;
-            if (!empty($jsS['connected']) && !empty($jsS['phoneNumber'])) {
+            $stUp = strtoupper((string)($jsS['status'] ?? ''));
+            if ((!empty($jsS['connected']) || !empty($jsS['isConnected']) || $stUp === 'CONNECTED' || $stUp === 'AUTHENTICATED') && !empty($jsS['phoneNumber'])) {
                 $cand = preg_replace('/\D+/', '', (string)$jsS['phoneNumber']);
                 if (strlen($cand) >= 8) { $chanPhones[$k] = $cand; return normalizePhoneNumber($cand); }
             }
@@ -4357,14 +4403,27 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     }
 
     if (!is_array($d)) {
+        $isWaAuto = stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false;
+        $fallbackReason = ($isWaAuto && floatval($receipt['amount'] ?? 0) <= 0 && strlen(preg_replace('/\D+/', '', (string)($receipt['transfer_no'] ?? ''))) < 6)
+            ? 'non_financial_image'
+            : 'zero_amount';
         try {
-            $pdo->prepare("UPDATE inbound_bank_receipts SET issue_reason = COALESCE(NULLIF(issue_reason, ''), 'zero_amount') WHERE id = ?")->execute([$receiptId]);
+            $pdo->prepare("UPDATE inbound_bank_receipts SET issue_reason = COALESCE(NULLIF(issue_reason, ''), ?) WHERE id = ?")->execute([$fallbackReason, $receiptId]);
         } catch (Exception $e) {}
-        return ['success' => false, 'error' => 'تعذر قراءة المستند المالي: تأكد من وضوح صورة الإشعار'];
+        return [
+            'success' => false,
+            'error' => 'تعذر قراءة المستند المالي: تأكد من وضوح صورة الإشعار',
+            'data' => ['status' => 'pending', 'issue_reason' => $fallbackReason, 'amount' => floatval($receipt['amount'] ?? 0), 'transfer_no' => (string)($receipt['transfer_no'] ?? '')]
+        ];
     }
-    $isNonFinancial = (isset($d['is_financial_doc']) && $d['is_financial_doc'] === false) || !empty($d['is_non_financial']);
+    $rawOcrCheckText = mb_strtolower(trim((string)($d['raw_text'] ?? '') . ' ' . (string)($d['summary'] ?? '') . ' ' . (string)($d['bank_name'] ?? '') . ' ' . (string)($d['sender_name'] ?? '')), 'UTF-8');
+    $hasFinancialKeyword = (bool)preg_match('/(?:بنك|بنكك|فوري|أوكاش|اوكاش|كاشي|تحويل|عملية|معاملة|إيصال|ايصال|إشعار|اشعار|مرجع|حساب|المبلغ|مبلغ|سوداني|جنيه|ريال|دولار|bank|bok|fawry|ocash|transfer|transaction|receipt|amount|sdg|trx|ref|iban)/iu', $rawOcrCheckText);
     $extractedAmount = floatval($d['amount'] ?? 0) ?: floatval($receipt['amount'] ?? 0);
     $extractedRef = trim($d['transaction_ref'] ?? '') ?: trim($receipt['transfer_no'] ?? '');
+    $preCleanRef = preg_replace('/[^A-Za-z0-9]/', '', $extractedRef);
+    $isNonFinancial = (isset($d['is_financial_doc']) && $d['is_financial_doc'] === false)
+        || !empty($d['is_non_financial'])
+        || ($extractedAmount <= 0 && strlen($preCleanRef) < 6 && (stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false || !$hasFinancialKeyword));
     $rawOcrDate = trim((string)($d['date'] ?? '')) ?: trim((string)($receipt['receipt_date'] ?? ''));
     $rawOcrTime = trim((string)($d['time'] ?? ''));
     $extractedDate = '';

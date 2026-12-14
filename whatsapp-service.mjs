@@ -689,8 +689,11 @@ class WhatsAppClient {
                                 const isDedicatedBourseSession = String(this.userId || '') === 'saas-bourse-wa';
                                 const isOtpOnlySession = String(this.userId || '') === 'default-saas-admin';
                                 const isSaasBourseSession = isDedicatedBourseSession || (!hasDedicatedBourse && (/(?:saas|admin|otp|bourse|default|wa_tenant_12)/i.test(String(this.userId || '')) || String(this.phoneNumber || '').includes('201550886559')));
-                                const hasExplicitBorsaCommand = (isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer));
-                                if (!isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                // STRICT ZERO-TRUST GOVERNANCE: Regular tenant channels NEVER auto-reply to unregistered strangers for casual Borsa words ("ب", "تم", "عرض", "طلب", "مساعدة")
+                                const isExplicitTenantBorsaTag = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)(?:\s|$)/iu.test(normBrokerTxt);
+                                const allowBorsaOnThisChannel = isSaasBourseSession || isExplicitTenantBorsaTag;
+                                const hasExplicitBorsaCommand = !allowBorsaOnThisChannel ? false : ((isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer)));
+                                if (allowBorsaOnThisChannel && !isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
@@ -955,6 +958,10 @@ class WhatsAppClient {
                                         continue;
                                     }
                                     if (isMarketBrokerCmd && !hasStmtOrBalanceKw && !hasPinInquiryKw) {
+                                        if (this.isTenantSession && this.tenantId && !/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)/iu.test(normalizedText)) {
+                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, senderPhone, '');
+                                            if (!isRegBrk) continue;
+                                        }
                                         const brokerPayload = JSON.stringify({ text: normalizedText, pushName: msg.pushName || 'تاجر بالسوق', phone: jid.split('@')[0] });
                                         const hasLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
                                         const primaryBrokerUrl = hasLocalBroker
@@ -1160,7 +1167,7 @@ class WhatsAppClient {
                     this._setState('DUPLICATE_REJECTED');
                     try { await this.socket?.logout().catch(() => {}); } catch (_) {}
                     this._destroySocket();
-                    this._cleanAuthFolder();
+                    this._deleteAuthFolder();
                     return;
                 }
             }
@@ -1744,8 +1751,9 @@ class WhatsAppClient {
                                                 const op = await ores.json();
                                                 if (op && op.success && op.data) {
                                                     precomputedAiByIndex[idx] = op.data;
-                                                    // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a confirmed real financial/bank/paper receipt (ZERO replies to unregistered people, family groups, wedding cards, صباح الخير, جمعة مباركة!)
-                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || String(op.data.transaction_ref || '').trim().length >= 5));
+                                                    // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome IMMEDIATELY ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a CONFIRMED real bank/financial receipt (ZERO replies to unregistered people, nature/personal photos, wedding cards, صباح الخير, جمعة مباركة!)
+                                                    const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
                                                     if (senderIsRegistered && isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
                                                         batchState.ackSent = true;
                                                         batchState.lastAckAt = Date.now();
@@ -1804,13 +1812,16 @@ class WhatsAppClient {
             try {
                 const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
                 const preAi = precomputedAiByIndex[itemIdx];
-                // LAYER 2 & 3 SILENT FINANCIAL FILTER: Skip greetings (صباح الخير / جمعة مباركة), personal photos, and unapproved non-bank images completely silently!
-                const approvedBankRe = /(بنكك|خرطوم|bankak|bok|أمدرمان|امدرمان|أوكاش|اوكاش|ocash|onb|المزارع|مصرفك|masrafak|fcb|النيل|ساهل|sahil|nile|فيصل|فوري|fawry|fib|إنستا|انستا|instapay|الراجحي|rajhi|البركة|baraka|التضامن|tadamon|الأهلي|الاهلي|مصر|cib|شيك|cheque|تحويل|إيداع|ايداع|transfer|receipt)/i;
-                const preBankBlob = `${preAi?.bank_name || ''} ${preAi?.app_name || ''} ${preAi?.summary || ''} ${preAi?.doc_type || ''}`;
-                const isUnrecognizedBlank = preAi && !(Number(preAi.amount) > 0) && !String(preAi.transaction_ref || '').trim() && !approvedBankRe.test(preBankBlob);
-                if (preAi && (preAi.is_financial_doc === false || preAi.doc_type === 'non_financial' || isUnrecognizedBlank)) {
+                // LAYER 2 & 3 STRICT FINANCIAL FILTER: Silently drop ANY non-financial image (personal photo, greeting, product, meme) EVEN from registered senders!
+                const preRefDigits = String(preAi?.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                const isStrictNonFinancial = preAi && (
+                    preAi.is_financial_doc === false ||
+                    preAi.doc_type === 'non_financial' ||
+                    (!(Number(preAi.amount) > 0) && preRefDigits.length < 6)
+                );
+                if (isStrictNonFinancial) {
                     nonFinancialIgnored.push(item);
-                    log(this.userId, `🛡️ Silent Ignore: non-financial/greeting image #${itemIdx + 1} from ${item.pushName}`);
+                    log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt image #${itemIdx + 1} from ${item.pushName}`);
                     try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
                     continue;
                 }
@@ -1905,7 +1916,7 @@ class WhatsAppClient {
 
                 log(this.userId, `✅ Batch item processed (ID: ${data.id}, Status: ${data.status}, Mode: ${data.approval_mode || 'auto_post'}, Voucher: ${data.voucher_no || 'N/A'}, Ref: ${data.transfer_no || 'N/A'})`);
 
-                if (data.issue_reason === 'non_financial_image') {
+                if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked') {
                     nonFinancialIgnored.push(data);
                 } else if (data.status === 'duplicate_rejected') {
                     duplicateReceipts.push(data);
@@ -1913,6 +1924,8 @@ class WhatsAppClient {
                     invalidPinReceipts.push(data);
                     if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
                 } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
+                    // Strict Silent Governance: never reply with PIN/welcome prompt to unregistered senders
+                    nonFinancialIgnored.push(data);
                     pinRequiredReceipts.push(data);
                     if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
                 } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
