@@ -3543,6 +3543,8 @@ class WhatsAppClient {
         if (targetJid.endsWith('@s.whatsapp.net') && typeof this.socket.onWhatsApp === 'function') {
             const digits = targetJid.replace(/@.*$/, '');
             const cachedJid = this.jidVerifyCache?.get(digits);
+            const cachedLid = this.jidVerifyCache?.get('lid:' + digits);
+            if (cachedLid && !resolvedLidJid) resolvedLidJid = cachedLid;
             if (cachedJid) {
                 targetJid = cachedJid;
             } else {
@@ -3557,6 +3559,7 @@ class WhatsAppClient {
                         }
                         if (resArr[0]?.lid && String(resArr[0].lid).includes('@lid')) {
                             resolvedLidJid = String(resArr[0].lid);
+                            this.jidVerifyCache?.set('lid:' + digits, resolvedLidJid, 600);
                         }
                         if (resArr[0]?.exists && resArr[0]?.jid) {
                             targetJid = resArr[0].jid;
@@ -3592,19 +3595,23 @@ class WhatsAppClient {
             result = await trySendOnce(targetJid);
         } catch (firstErr) {
             const errStr = String(firstErr?.message || '').toLowerCase();
-            // Layer A: On Baileys 6.7.x "bad-request", bypass broken USyncQuery by seeding userDevicesCache directly for sender & target
+            // Layer A: On Baileys 6.7.x "bad-request", bypass broken USyncQuery by seeding EMPTY [] (additional companion devices) into userDevicesCache!
+            // CRITICAL: NEVER seed [{ user, device: 0 }] because Baileys messages-send.js ALREADY adds primary { user } & { user: meUser }; seeding device:0 duplicates JIDs in assertSessions -> 400 bad-request!
             if (errStr.includes('bad-request') && this.userDevicesCache) {
                 try {
                     const meUser = String(this.socket?.authState?.creds?.me?.id || this.phoneNumber || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    const meLidUser = String(this.socket?.authState?.creds?.me?.lid || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
                     const dstUser = String(targetJid || rawFallbackJid).split(':')[0].split('@')[0].replace(/\D+/g, '');
-                    if (meUser) this.userDevicesCache.set(meUser, [{ user: meUser, device: 0 }], 120);
-                    if (dstUser) this.userDevicesCache.set(dstUser, [{ user: dstUser, device: 0 }], 120);
+                    const dstLidUser = String(resolvedLidJid || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    for (const uKey of new Set([meUser, meLidUser, dstUser, dstLidUser].filter(Boolean))) {
+                        this.userDevicesCache.set(uKey, [], 300);
+                    }
                 } catch (_) {}
             }
             const candidates = Array.from(new Set([
+                targetJid,
                 ...(resolvedLidJid && resolvedLidJid !== targetJid ? [resolvedLidJid] : []),
-                rawFallbackJid,
-                targetJid
+                rawFallbackJid
             ].filter(Boolean)));
             let lastErr = firstErr;
             for (const retryJid of candidates) {
@@ -3618,6 +3625,7 @@ class WhatsAppClient {
                 }
             }
             if (lastErr) {
+                logErr(this.userId, `sendMessage failed [target=${targetJid}, lid=${resolvedLidJid || 'none'}]:`, lastErr?.message || lastErr);
                 const msgLower = String(lastErr?.message || '').toLowerCase();
                 if (msgLower.includes('closed') || msgLower.includes('stream') || msgLower.includes('not open')) {
                     try { this._setState('DISCONNECTED'); this._scheduleReconnect(); } catch (_) {}
@@ -4275,7 +4283,8 @@ app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, re
         res.json({ success: true, message: 'Sent successfully!' });
     } catch (err) {
         logErr(userId, 'send error:', err.message);
-        res.status(500).json({ success: false, error: 'Failed to send', details: err.message });
+        const errStage = /assertSessions|getUSyncDevices|executeUSyncQuery|relayMessage|onWhatsApp/.exec(String(err?.stack || ''))?.[0] || '';
+        res.status(500).json({ success: false, error: 'Failed to send', details: errStage ? `${err.message} [${errStage}]` : err.message });
     }
 });
 
