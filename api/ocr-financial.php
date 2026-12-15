@@ -735,7 +735,7 @@ if (!function_exists('runLocalReceiptOcrFallback')) {
             @mkdir($sharedOcrDir, 0777, true);
         }
         $workDir = (is_dir($sharedOcrDir) && is_writable($sharedOcrDir)) ? $sharedOcrDir : sys_get_temp_dir();
-        $cacheFile = $workDir . DIRECTORY_SEPARATOR . 'magaiees_winocr_v3_' . $imgHash . '.json';
+        $cacheFile = $workDir . DIRECTORY_SEPARATOR . 'magaiees_winocr_v4_' . $imgHash . '.json';
 
         $arItems = [];
         $enItems = [];
@@ -1682,8 +1682,26 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 
 if ($hasStudioGeminiKey) {
     // SOVEREIGN PRIMARY MODEL: Always try gemini-4-hydrogen FIRST; ONLY fail over to Gemini 3.8/3.6 Flash when 429/503 quota hits so receipts NEVER fail with 0.00!
+    // Uses a 45s per-model 429 cooldown stamp so subsequent receipts skip quota-exhausted models in 0ms instead of stalling 20+ seconds.
     $needMaxReasoning = true;
-    $modelsToTry = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    $allOrderedModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    $coolingModels = [];
+    $modelsToTry = [];
+    $cooldownDir = sys_get_temp_dir();
+    foreach ($allOrderedModels as $cm) {
+        $stampPath = $cooldownDir . DIRECTORY_SEPARATOR . 'magaies_g429_' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $cm) . '.stamp';
+        $stMtime = @filemtime($stampPath);
+        if ($stMtime && (time() - $stMtime) < 45) {
+            $coolingModels[] = $cm;
+        } else {
+            $modelsToTry[] = $cm;
+        }
+    }
+    if (empty($modelsToTry)) {
+        $modelsToTry = $allOrderedModels;
+    } else {
+        $modelsToTry = array_merge($modelsToTry, $coolingModels);
+    }
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1732,6 +1750,7 @@ if ($hasStudioGeminiKey) {
 
             if ($tryHttpCode === 429 || strpos($lastErrorMsg, 'quota') !== false || strpos($lastErrorMsg, 'Resource has been exhausted') !== false) {
                 $hadQuotaIssue = true;
+                @file_put_contents(sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'magaies_g429_' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $tryModel) . '.stamp', (string)time());
             }
             if ($tryHttpCode === 401 || $tryHttpCode === 403) {
                 break 2;

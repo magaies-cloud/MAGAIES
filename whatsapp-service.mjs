@@ -1870,7 +1870,7 @@ class WhatsAppClient {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
                                             body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify, opencv_metrics: cvMetrics }),
-                                            signal: AbortSignal.timeout(24000)
+                                            signal: AbortSignal.timeout(38000)
                                         });
                                         if (ores.ok) {
                                             const op = await ores.json();

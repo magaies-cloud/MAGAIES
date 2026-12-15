@@ -1563,6 +1563,7 @@ switch ($action) {
             $prevAmtVal = (float)($preRow['amount'] ?? 0);
             $ocrRes = performBackendReceiptOCR($pdo, $id, false, [
                 'force_post' => $hadPostedV,
+                'is_refresh' => true,
                 'target_bank_id' => $preRow['bank_code'] ?? '',
                 'target_bank_name' => $preRow['bank_name'] ?? '',
                 'ocr_raw_lines' => $jsonData['ocr_raw_lines'] ?? null
@@ -4594,6 +4595,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             'tenant_id' => (int)($receipt['tenant_id'] ?? $activeTenantId ?? 0),
             'doc_hint' => 'transfer',
             'fraud_check' => (bool)$fraudCheck,
+            'is_refresh' => !empty($postOptions['is_refresh']),
             'ocr_raw_lines' => $postOptions['ocr_raw_lines'] ?? null
         ]);
 
@@ -4606,6 +4608,9 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         }
         $candidateUrls[] = 'http://127.0.0.1/ELSAJANA2/magaies/api/ocr-financial.php';
         $candidateUrls[] = 'http://127.0.0.1/api/ocr-financial.php';
+        if (!stristr(PHP_OS, 'WIN')) {
+            $candidateUrls[] = 'https://c.elsajana.com/api/ocr-financial.php';
+        }
         $candidateUrls = array_values(array_unique($candidateUrls));
 
         $ocrRaw = '';
@@ -4618,7 +4623,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             curl_setopt($ch, CURLOPT_POSTFIELDS, $ocrPayload);
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
             curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 18);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 38);
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
             curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
             $resp = curl_exec($ch);
@@ -4642,7 +4647,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             $retryPayload = json_encode(array_merge(json_decode($ocrPayload, true) ?: [], ['retry_amount' => true, 'is_refresh' => true]));
             $ch = curl_init($ocrUrlUsed);
             curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $retryPayload,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 20,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 35,
                 CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0]);
             $resp2 = curl_exec($ch); $code2 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
             $p2 = ($code2 === 200 && !empty($resp2)) ? json_decode($resp2, true) : null;
