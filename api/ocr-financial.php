@@ -395,10 +395,10 @@ if (strlen($imageBase64) > 8 * 1024 * 1024) {
     exit;
 }
 
-// Clean base64 header if present
+// Clean base64 header if present (supports images and PDF for Gemini Vision)
 $mimeType = 'image/jpeg';
 if (strpos($imageBase64, 'data:') === 0) {
-    if (preg_match('/^data:(image\/[a-zA-Z0-9\+\-\.]+);base64,/', $imageBase64, $m)) {
+    if (preg_match('/^data:((?:image\/[a-zA-Z0-9\+\-\.]+)|application\/pdf);base64,/', $imageBase64, $m)) {
         $mimeType = $m[1];
     }
     $partsArr = explode('base64,', $imageBase64);
@@ -1649,10 +1649,10 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     $fallbackModels = function_exists('getGeminiFallbackModels')
         ? getGeminiFallbackModels()
-        : ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-    // Maximum-accuracy Vision model FIRST (`gemini-3.6-flash` verified HTTP 200) to prevent clear receipts being misread as "غير واضح" or wrong date!
+        : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    // Maximum-accuracy FREE-tier Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash`) to prevent clear receipts being misread as "غير واضح" or wrong date!
     $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
+    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
     $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
         return !in_array($m, ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
     }));
@@ -1713,7 +1713,7 @@ if ($hasStudioGeminiKey) {
 }
 
 // 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini isn't configured or failed with a non-quota error (avoid 24s Tesseract stall on 429/503 bursts)
-if (($response === false || $httpCode >= 400) && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
+if (($response === false || $httpCode >= 400) && strpos($mimeType, 'image/') === 0 && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -1910,8 +1910,8 @@ if ($rawText !== '') {
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: اقرأ التاريخ حرفياً كما هو مطبوع داخل صورة الإشعار فقط بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع نهائياً استبدال يوم الإشعار بتاريخ اليوم الحالي أو قلب اليوم والشهر، مثلاً 23/10 = 2026-10-23 وليس 12!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.6-flash` with deep thinking!)
-            $escModels = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+            // ALWAYS escalate with our strongest FREE-tier reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` with deep thinking!)
+            $escModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
@@ -1961,14 +1961,117 @@ if ($rawText !== '') {
             }
         }
 
-        // Cross-check with local spatial OCR if AI missed transaction_ref or amount
-        if ((empty($parsedData['transaction_ref']) || $parsedData['amount'] <= 0) && $localOcrData !== null) {
-            if (empty($parsedData['transaction_ref']) && !empty($localOcrData['transaction_ref'])) {
-                $parsedData['transaction_ref'] = $localOcrData['transaction_ref'];
+        // FREE Dual-Engine Consensus Verification: Pair Gemini Flash with Local Spatial OCR (Windows OCR / Tesseract + Sharp)
+        // Recovers missing ref/amount/date, confirms high-confidence consensus, and runs a FREE Flash tie-breaker on any numerical conflict!
+        $dualOcrWarnings = [];
+        $isImageMime = (strpos($mimeType, 'image/') === 0);
+        $hasPrecomputedLocal = !empty($inputData['ocr_raw_lines']) && is_array($inputData['ocr_raw_lines']);
+        $aiConfScore = isset($parsedData['confidence_score']) ? (int)$parsedData['confidence_score'] : 95;
+        $shouldRunDualVerify = $isImageMime
+            && (($parsedData['doc_type'] ?? '') !== 'non_financial')
+            && ($parsedData['is_financial_doc'] ?? true) !== false
+            && (
+                $hasPrecomputedLocal
+                || !empty($inputData['enable_dual_verify'])
+                || empty($parsedData['transaction_ref'])
+                || $parsedData['amount'] <= 0
+                || $isShortOrIncompleteRef
+                || $isMissingOrBadDate
+                || !empty($parsedData['escalated_read'])
+                || !empty($parsedData['is_paper_receipt'])
+                || !empty($parsedData['is_cropped'])
+                || $aiConfScore < 94
+            );
+        if ($localOcrData === null && $shouldRunDualVerify && function_exists('runLocalReceiptOcrFallback')) {
+            $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, false, $inputData['ocr_raw_lines'] ?? null);
+        }
+
+        if ($localOcrData !== null && (($parsedData['doc_type'] ?? '') !== 'non_financial')) {
+            $locAmt = (float)($localOcrData['amount'] ?? 0);
+            $locRef = normalizeBankRefDigits($localOcrData['transaction_ref'] ?? '');
+            $locDate = $validateIsoDate($localOcrData['date'] ?? '');
+            $locTime = $normalizeReceiptTime($localOcrData['time'] ?? '', (string)($localOcrData['date'] ?? ''));
+
+            // 1. Recover any missing core fields from local spatial OCR
+            if (empty($parsedData['transaction_ref']) && $locRef !== '' && !$isAmountContaminated($locAmt, $sAccD, $rAccD, '', $phoneD)) {
+                if (($sAccD === '' || $locRef !== $sAccD) && ($rAccD === '' || $locRef !== $rAccD)) {
+                    $parsedData['transaction_ref'] = $locRef;
+                    $parsedData['dual_ocr_recovered_ref'] = true;
+                }
             }
-            if ($parsedData['amount'] <= 0 && ($localOcrData['amount'] ?? 0) > 0) {
-                $parsedData['amount'] = $localOcrData['amount'];
-                $amount = $localOcrData['amount'];
+            if ($parsedData['amount'] <= 0 && $locAmt > 0 && !$isAmountContaminated($locAmt, $sAccD, $rAccD, $parsedData['transaction_ref'] ?? '', $phoneD)) {
+                $parsedData['amount'] = $locAmt;
+                $amount = $locAmt;
+                $parsedData['dual_ocr_recovered_amount'] = true;
+            }
+            if (empty($parsedData['date']) && $locDate !== '') {
+                $parsedData['date'] = $locDate;
+            }
+            if (empty($parsedData['time']) && $locTime !== '') {
+                $parsedData['time'] = $locTime;
+            }
+
+            // 2. Consensus check on Amount & Reference (0$ dual-engine validation)
+            $aiAmtNow = (float)($parsedData['amount'] ?? 0);
+            $aiRefNow = trim((string)($parsedData['transaction_ref'] ?? ''));
+            $amtAgreed = ($aiAmtNow > 0 && $locAmt > 0 && abs($aiAmtNow - $locAmt) < 0.5);
+            $refAgreed = ($aiRefNow !== '' && $locRef !== '' && areBankReferencesEqual($aiRefNow, $locRef));
+
+            if ($amtAgreed) {
+                $parsedData['dual_ocr_verified'] = true;
+                $parsedData['dual_ocr_status'] = $refAgreed ? 'full_consensus' : 'amount_consensus';
+                $parsedData['confidence_score'] = max($aiConfScore, $refAgreed ? 99 : 97);
+            } elseif ($aiAmtNow > 0 && $locAmt > 0 && abs($aiAmtNow - $locAmt) >= 0.5 && !$isAmountContaminated($locAmt, $sAccD, $rAccD, $aiRefNow, $phoneD) && !empty($apiKey)) {
+                // Free Flash Tie-Breaker: Ask Gemini Flash with deep thinking to inspect the exact discrepancy between Gemini & Local OCR
+                $tbPayload = $payload;
+                $tbPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ تدقيق تحكيمي ثنائي المحركات (Dual-Engine Tie-Breaker): القراءة الأولى أعطت المبلغ (" . number_format($aiAmtNow, 2, '.', '') . ") بينما محرك القراءة المحلي أعطى (" . number_format($locAmt, 2, '.', '') . "). دقق بصرياً في صف المبلغ (المبلغ / Amount) رقماً برقماً وعدّ الأصفار بدقة 100% واختر المبلغ الحقيقي المطبوع في الصورة حصراً دون تخمين.";
+                $tbPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
+                $tbPayload['generationConfig']['maxOutputTokens'] = 2048;
+                $tbResolved = false;
+                foreach (['gemini-3.8-flash', 'gemini-3.6-flash'] as $tbModel) {
+                    $chTb = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$tbModel}:generateContent?key=" . trim((string)$apiKey));
+                    curl_setopt_array($chTb, [
+                        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_POSTFIELDS => json_encode($tbPayload),
+                        CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 18, CURLOPT_CONNECTTIMEOUT => 5
+                    ]);
+                    $tbResp = curl_exec($chTb);
+                    $tbCode = (int)curl_getinfo($chTb, CURLINFO_HTTP_CODE);
+                    curl_close($chTb);
+                    if ($tbResp === false || $tbCode < 200 || $tbCode >= 300) continue;
+                    $tbTxt = preg_replace(['/^```(?:json)?\s*/', '/\s*```$/'], '', $extractGeminiTextPart(json_decode($tbResp, true) ?: []));
+                    $tbData = json_decode($tbTxt, true);
+                    if (!is_array($tbData)) continue;
+                    $tbAmt = cleanFinancialAmount($tbData['amount'] ?? null, $tbTxt);
+                    if ($tbAmt > 0 && !$isAmountContaminated($tbAmt, $sAccD, $rAccD, $aiRefNow, $phoneD)) {
+                        if (abs($tbAmt - $aiAmtNow) < 0.5 || abs($tbAmt - $locAmt) < 0.5) {
+                            $amount = $tbAmt;
+                            $parsedData['amount'] = $tbAmt;
+                            $parsedData['dual_ocr_verified'] = true;
+                            $parsedData['dual_ocr_status'] = (abs($tbAmt - $locAmt) < 0.5) ? 'tiebreaker_confirmed_local' : 'tiebreaker_confirmed_ai';
+                            $usedModel = $tbModel . ' + LocalOCR';
+                            $tbResolved = true;
+                        } else {
+                            // 3-way conflict -> hold safely for manual accountant review
+                            $parsedData['amount_mismatch'] = true;
+                            $parsedData['dual_ocr_status'] = 'conflict_review';
+                            $dualOcrWarnings[] = 'تعارض بين محركي القراءة في المبلغ (' . number_format($aiAmtNow) . ' مقابل ' . number_format($locAmt) . ') — حُوّل للمراجعة اليدوية';
+                            $tbResolved = true;
+                        }
+                        $tbRef = normalizeBankRefDigits($tbData['transaction_ref'] ?? '');
+                        if ($tbRef !== '' && (empty($parsedData['transaction_ref']) || strlen($tbRef) > strlen($aiRefNow))) {
+                            $parsedData['transaction_ref'] = $tbRef;
+                        }
+                        break;
+                    }
+                }
+                if (!$tbResolved) {
+                    $parsedData['dual_ocr_status'] = 'local_diff_unverified';
+                }
+            }
+            if ($refAgreed) {
+                $parsedData['dual_ref_verified'] = true;
             }
         }
 
@@ -2079,7 +2182,7 @@ if ($rawText !== '') {
             $govWarnings[] = 'رقم عملية بنكك أقصر من المعتاد (' . strlen($refDigitsOnly) . ' أرقام)';
         }
         $parsedData['governance_layers'] = 18;
-        $parsedData['governance_warnings'] = array_merge($amountWordsWarnings, $govWarnings);
+        $parsedData['governance_warnings'] = array_merge($amountWordsWarnings, $govWarnings, $dualOcrWarnings ?? []);
 
         $isRefMissing = empty($parsedData['transaction_ref']);
         $hasFullCoreData = (($parsedData['amount'] ?? 0) > 0 && !$isRefMissing);

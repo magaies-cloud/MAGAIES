@@ -1656,7 +1656,8 @@ class WhatsAppClient {
                         const it = currentBatch[idx];
                         if (it && it.filePath && fs.existsSync(it.filePath)) {
                             try {
-                                const b64 = 'data:image/jpeg;base64,' + fs.readFileSync(it.filePath).toString('base64');
+                                const b64 = await enhanceReceiptImageForOcr(it.filePath);
+                                const useDualVerify = currentBatch.length <= 5;
                                 let gotOk = false;
                                 for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
                                     if (attempt > 0) await new Promise(r => setTimeout(r, 900 * attempt));
@@ -1665,8 +1666,8 @@ class WhatsAppClient {
                                             const ores = await fetch(oep, {
                                                 method: 'POST',
                                                 headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false }),
-                                                signal: AbortSignal.timeout(16000)
+                                                body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify }),
+                                                signal: AbortSignal.timeout(24000)
                                             });
                                             if (ores.ok) {
                                                 const op = await ores.json();
@@ -1752,6 +1753,7 @@ class WhatsAppClient {
                     transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
                     bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
                     receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
+                    force_review: Boolean(preAi && preAi.amount_mismatch),
                     caption: activeCaption,
                     source: 'whatsapp',
                     notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : 'إشعار تحويل وارد تلقائياً عبر محادثة واتساب'
@@ -4347,6 +4349,35 @@ app.post('/wa/healer/toggle', (req, res) => {
     log('🤖 HEALER', `Toggled: ${healer.enabled ? 'ENABLED' : 'DISABLED'}`);
     res.json({ success: true, enabled: healer.enabled });
 });
+
+let _sharpModPromise = null;
+async function enhanceReceiptImageForOcr(filePath) {
+    const rawBuf = fs.readFileSync(filePath);
+    try {
+        if (!_sharpModPromise) {
+            _sharpModPromise = import('sharp').then(m => m.default || m).catch(() => null);
+        }
+        const sharpFn = await _sharpModPromise;
+        if (!sharpFn) return 'data:image/jpeg;base64,' + rawBuf.toString('base64');
+        const meta = await sharpFn(rawBuf).metadata();
+        const origW = meta.width || 0;
+        let pipeline = sharpFn(rawBuf).rotate();
+        // Upscale low-res screenshots for clearer digits; cap huge camera photos for fast transfer
+        if (origW > 0 && origW < 1050) {
+            pipeline = pipeline.resize({ width: Math.min(origW * 2, 1450), withoutEnlargement: false });
+        } else if (origW > 2200) {
+            pipeline = pipeline.resize({ width: 2000, withoutEnlargement: true });
+        }
+        const enhancedBuf = await pipeline
+            .normalize()
+            .sharpen({ sigma: 1.1 })
+            .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+            .toBuffer();
+        return 'data:image/jpeg;base64,' + (enhancedBuf && enhancedBuf.length > 0 ? enhancedBuf : rawBuf).toString('base64');
+    } catch (_) {
+        return 'data:image/jpeg;base64,' + rawBuf.toString('base64');
+    }
+}
 
 // ── POST /wa/ocr (Isolated Non-Blocking Child-Process Receipt OCR) ──────
 let _ocrLock = Promise.resolve();

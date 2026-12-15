@@ -1151,9 +1151,11 @@ switch ($action) {
             }
 
             // Automatic Account Posting ONLY when receipt has a verified real image (blocks forged imageless auto-posting)
+            $forceReviewUpload = !$forcePostUpload && (!empty($_POST['force_review']) || !empty($jsonData['force_review']) || !empty($jsonData['amount_mismatch']));
             if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
                 $postingResult = postInboundReceiptToAccounts($pdo, $newId, [
                     'force_post' => $forcePostUpload,
+                    'force_review' => $forceReviewUpload,
                     'target_bank_id' => $targetBankId,
                     'target_bank_name' => $bankName
                 ]);

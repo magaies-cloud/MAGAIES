@@ -51,13 +51,13 @@ if (!function_exists('getGeminiApiKey')) {
 
 if (!function_exists('getGeminiModel')) {
     function getGeminiModel() {
-        return 'gemini-3.6-flash';
+        return 'gemini-3.8-flash';
     }
 }
 
 if (!function_exists('getGeminiFallbackModels')) {
     function getGeminiFallbackModels() {
-        // Maximum-accuracy Vision model FIRST (`gemini-3.6-flash` verified HTTP 200), falling back to lite models only on 429/503
-        return ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+        // Maximum-accuracy FREE-tier Vision model FIRST (`gemini-3.8-flash`), seamlessly falling back to `3.6-flash` and lite models on 429/503
+        return ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
     }
 }
