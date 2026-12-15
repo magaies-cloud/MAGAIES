@@ -1860,7 +1860,7 @@ class WhatsAppClient {
                             const enhanced = await enhanceReceiptImageForOcr(it.filePath);
                             const b64 = enhanced.dataUrl;
                             const cvMetrics = enhanced.metrics || null;
-                            const useDualVerify = (currentBatch.length <= 5) || Boolean(cvMetrics?.is_blurry || cvMetrics?.is_tilted);
+                            const useDualVerify = Boolean(cvMetrics?.is_blurry || cvMetrics?.is_tilted);
                             let gotOk = false;
                             for (let attempt = 0; attempt < 5 && !gotOk; attempt++) {
                                 if (attempt > 0) await new Promise(r => setTimeout(r, Math.min(24000, 6000 * attempt)));

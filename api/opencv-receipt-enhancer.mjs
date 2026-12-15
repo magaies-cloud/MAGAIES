@@ -114,19 +114,32 @@ function detectSkewAngleDeg(cv, grayMat) {
 }
 
 /**
- * Measures sharpness using variance of Laplacian (higher = sharper; < 110 = blurry/faint).
+ * Measures sharpness using variance of Laplacian on active edge pixels so flat-color digital screenshots
+ * (like Bankak's solid green screen) are NOT falsely flagged as blurry.
  */
 function measureLaplacianSharpness(cv, grayMat) {
     const lap = new cv.Mat();
+    const absLap = new cv.Mat();
+    const mask = new cv.Mat();
     const mean = new cv.Mat();
     const stddev = new cv.Mat();
     try {
         cv.Laplacian(grayMat, lap, cv.CV_64F);
-        cv.meanStdDev(lap, mean, stddev);
+        cv.convertScaleAbs(lap, absLap);
+        // Evaluate sharpness over non-flat regions (gradient > 12) so solid green/white backgrounds don't dilute the score
+        cv.threshold(absLap, mask, 12, 255, cv.THRESH_BINARY);
+        const activeCount = cv.countNonZero(mask);
+        if (activeCount >= 200) {
+            cv.meanStdDev(lap, mean, stddev, mask);
+        } else {
+            cv.meanStdDev(lap, mean, stddev);
+        }
         const sd = stddev.doubleAt(0, 0);
         return Number((sd * sd).toFixed(1));
     } finally {
         lap.delete();
+        absLap.delete();
+        mask.delete();
         mean.delete();
         stddev.delete();
     }
@@ -165,14 +178,14 @@ export async function enhanceReceiptWithOpenCV(input) {
     const t0 = Date.now();
     const rawBuf = Buffer.isBuffer(input) ? input : fs.readFileSync(input);
 
-    // Stage 1: Fast EXIF orientation & sane resolution window via Sharp
+    // Stage 1: Fast EXIF orientation & sane resolution window via Sharp (don't bloat crisp 580-1000px screenshots!)
     const meta = await sharp(rawBuf).metadata();
     const origW = meta.width || 0;
     let prepPipe = sharp(rawBuf).rotate();
-    if (origW > 0 && origW < 1050) {
-        prepPipe = prepPipe.resize({ width: Math.min(origW * 2, 1450), withoutEnlargement: false });
-    } else if (origW > 2000) {
-        prepPipe = prepPipe.resize({ width: 1850, withoutEnlargement: true });
+    if (origW > 0 && origW < 520) {
+        prepPipe = prepPipe.resize({ width: Math.min(origW * 2, 1000), withoutEnlargement: false });
+    } else if (origW > 1800) {
+        prepPipe = prepPipe.resize({ width: 1650, withoutEnlargement: true });
     }
 
     const { data: rawRgba, info } = await prepPipe
@@ -236,8 +249,9 @@ export async function enhanceReceiptWithOpenCV(input) {
         }
 
         // Stage 3: CIE-Lab CLAHE on L-channel ONLY (enhances shadowed/faint ink while keeping bank logo colors intact!)
-        const isLowContrastOrDark = lumStats.stdLum < 52 || lumStats.meanLum < 115 || blurScoreBefore < 140;
-        const claheClip = isLowContrastOrDark ? 2.4 : 1.5;
+        const isTrulyBlurry = blurScoreBefore < 220;
+        const isLowContrastOrDark = lumStats.stdLum < 38 || lumStats.meanLum < 95 || isTrulyBlurry;
+        const claheClip = isLowContrastOrDark ? 2.1 : 1.3;
 
         const lab = track(new cv.Mat());
         cv.cvtColor(workingRgb, lab, cv.COLOR_RGB2Lab);
@@ -292,7 +306,7 @@ export async function enhanceReceiptWithOpenCV(input) {
                 height: sharpenedRgb.rows,
                 blur_score_before: blurScoreBefore,
                 blur_score_after: blurScoreAfter,
-                is_blurry: blurScoreBefore < 110,
+                is_blurry: isTrulyBlurry,
                 skew_corrected_deg: skewDeg,
                 is_tilted: Math.abs(skewDeg) >= 1.2,
                 mean_luminance: lumStats.meanLum,
@@ -310,7 +324,8 @@ export async function enhanceReceiptWithOpenCV(input) {
 
 /**
  * Shadow-resistant OpenCV binary PNG preprocessor specifically for Tesseract OCR (`api/node-ocr.mjs`).
- * Replaces fixed thresholding with Deskew + CLAHE + Adaptive Gaussian Thresholding.
+ * Automatically detects colored/dark-background white-text receipts (like Bankak's green screen)
+ * and inverts them so Tesseract ALWAYS receives solid BLACK text on a pure WHITE background!
  */
 export async function buildOpenCvOcrBinaryBuffer(imagePath, targetW = 1400) {
     const { data: rawRgba, info } = await sharp(imagePath)
@@ -338,20 +353,38 @@ export async function buildOpenCvOcrBinaryBuffer(imagePath, targetW = 1400) {
             gray = deskewed;
         }
 
-        // Gentle denoise + CLAHE + Adaptive Gaussian Threshold (handles dark/shadowed paper receipts cleanly)
-        const claheOut = track(new cv.Mat());
-        const clahe = new cv.CLAHE(2.2, new cv.Size(8, 8));
-        try {
-            clahe.apply(gray, claheOut);
-        } finally {
-            clahe.delete();
-        }
-
-        const denoised = track(new cv.Mat());
-        cv.GaussianBlur(claheOut, denoised, new cv.Size(3, 3), 0);
+        // Detect white-text-on-colored/dark-background screenshots (e.g. Bankak green theme meanLum ~100-145, dark mode <120)
+        // by sampling the dominant background brightness across the image
+        const lum = estimateBackgroundVariance(cv, gray);
+        const isDarkOrColoredBg = lum.meanLum < 168;
 
         const binary = track(new cv.Mat());
-        cv.adaptiveThreshold(denoised, binary, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 31, 11);
+        if (isDarkOrColoredBg) {
+            // White text on dark/green background: invert so white text becomes solid DARK ink on bright background, then Otsu/binary threshold!
+            const inverted = track(new cv.Mat());
+            cv.bitwise_not(gray, inverted);
+            const claheOut = track(new cv.Mat());
+            const clahe = new cv.CLAHE(2.0, new cv.Size(8, 8));
+            try {
+                clahe.apply(inverted, claheOut);
+            } finally {
+                clahe.delete();
+            }
+            // Threshold bright background to pure white (255) and dark text strokes to solid black (0)
+            cv.threshold(claheOut, binary, 0, 255, cv.THRESH_BINARY | cv.THRESH_OTSU);
+        } else {
+            // Classic dark-text-on-white paper or white-theme screenshot: CLAHE + Adaptive Gaussian Threshold
+            const claheOut = track(new cv.Mat());
+            const clahe = new cv.CLAHE(2.0, new cv.Size(8, 8));
+            try {
+                clahe.apply(gray, claheOut);
+            } finally {
+                clahe.delete();
+            }
+            const denoised = track(new cv.Mat());
+            cv.GaussianBlur(claheOut, denoised, new cv.Size(3, 3), 0);
+            cv.adaptiveThreshold(denoised, binary, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 31, 11);
+        }
 
         const outRaw = Buffer.from(binary.data);
         return await sharp(outRaw, {

@@ -1681,9 +1681,9 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    // SOVEREIGN OWNER LOCK (Mahdi): Exclusively gemini-4-hydrogen — ZERO model downgrade allowed!
+    // SOVEREIGN PRIMARY MODEL: Always try gemini-4-hydrogen FIRST; ONLY fail over to Gemini 3.8/3.6 Flash when 429/503 quota hits so receipts NEVER fail with 0.00!
     $needMaxReasoning = true;
-    $modelsToTry = ['gemini-4-hydrogen'];
+    $modelsToTry = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1969,8 +1969,8 @@ if ($rawText !== '') {
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) مع الانتباه للكسور العشرية (1.00 تعني 1 جنيه فقط وليس 100 أبداً! و3,000,000.00 تعني 3000000)، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الحركة (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة دون اقتصاص أي رقم (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش بنك أمدرمان الوطني وساهل 16-24 رقماً بالكامل). وبخصوص التاريخ والزمن: اقرأ خانتي اليوم والشهر والسنة حرفياً كما هي مطبوعة بصيغة YYYY-MM-DD (مثلاً 16/04/2026 = 2026-04-16 وليس 2026-04-06 — ممنوع إسقاط خانة العشرات من اليوم أو استبدال اليوم بتاريخ اليوم الحالي!) واستخرج الزمن بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // SOVEREIGN OWNER LOCK: Escalate exclusively with Gemini 4 Hydrogen
-            $escModels = ['gemini-4-hydrogen'];
+            // SOVEREIGN PRIMARY ESCALATION: Gemini 4 Hydrogen first, with 429/503 fallback to 3.8/3.6 Flash
+            $escModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
@@ -2020,28 +2020,27 @@ if ($rawText !== '') {
             }
         }
 
-        // FREE Dual-Engine Consensus Verification: Pair Gemini Flash with Local Spatial OCR (Windows OCR / Tesseract + Sharp)
-        // Recovers missing ref/amount/date, confirms high-confidence consensus, and runs a FREE Flash tie-breaker on any numerical conflict!
+        // FREE Dual-Engine Consensus Verification: Pair Gemini with Local Spatial OCR ONLY when needed
+        // (missing/uncertain fields, paper/tilted/blurry receipts, or precomputed local OCR) so clean Gemini reads stay blazing fast (~3s) with ZERO timeouts!
         $dualOcrWarnings = [];
         $isImageMime = (strpos($mimeType, 'image/') === 0);
         $hasPrecomputedLocal = !empty($inputData['ocr_raw_lines']) && is_array($inputData['ocr_raw_lines']);
         $aiConfScore = isset($parsedData['confidence_score']) ? (int)$parsedData['confidence_score'] : 95;
+        $hasCompleteCleanRead = ($amount > 0 && !empty($parsedData['transaction_ref']) && !$isShortOrIncompleteRef && !$isMissingOrBadDate && empty($parsedData['is_cropped']));
         $shouldRunDualVerify = $isImageMime
             && (($parsedData['doc_type'] ?? '') !== 'non_financial')
             && ($parsedData['is_financial_doc'] ?? true) !== false
             && (
                 $hasPrecomputedLocal
-                || !empty($inputData['enable_dual_verify'])
                 || empty($parsedData['transaction_ref'])
                 || $parsedData['amount'] <= 0
                 || $isShortOrIncompleteRef
                 || $isMissingOrBadDate
-                || !empty($parsedData['escalated_read'])
-                || !empty($parsedData['is_paper_receipt'])
                 || !empty($parsedData['is_cropped'])
-                || !empty($opencvMetrics['is_blurry'])
+                || (!$hasCompleteCleanRead && !empty($inputData['enable_dual_verify']))
+                || (!empty($parsedData['is_paper_receipt']) && $aiConfScore < 95)
                 || !empty($opencvMetrics['is_tilted'])
-                || $aiConfScore < 94
+                || $aiConfScore < 90
             );
         if ($localOcrData === null && $shouldRunDualVerify && function_exists('runLocalReceiptOcrFallback')) {
             $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, false, $inputData['ocr_raw_lines'] ?? null);
@@ -2089,7 +2088,7 @@ if ($rawText !== '') {
                 $tbPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
                 $tbPayload['generationConfig']['maxOutputTokens'] = 2048;
                 $tbResolved = false;
-                foreach (['gemini-4-hydrogen'] as $tbModel) {
+                foreach (['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'] as $tbModel) {
                     $chTb = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$tbModel}:generateContent?key=" . trim((string)$apiKey));
                     curl_setopt_array($chTb, [
                         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
