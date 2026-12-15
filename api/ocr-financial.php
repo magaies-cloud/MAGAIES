@@ -406,8 +406,32 @@ if (strpos($imageBase64, 'data:') === 0) {
 }
 require_once __DIR__ . '/ai-config.php';
 
+$ocrPdo = null;
+$ocrTenantId = (int)($inputData['tenant_id'] ?? ($_REQUEST['tenant_id'] ?? ($_SERVER['HTTP_X_TENANT_ID'] ?? 0)));
+try {
+    if (!function_exists('getDBConnection') && file_exists(__DIR__ . '/../db_bridge.php')) {
+        require_once __DIR__ . '/../db_bridge.php';
+    }
+    if (function_exists('getDBConnection')) $ocrPdo = getDBConnection();
+    if ($ocrTenantId <= 0 && $ocrPdo && function_exists('resolveCurrentTenantId')) {
+        $ocrTenantId = (int)resolveCurrentTenantId($ocrPdo);
+    }
+} catch (Throwable $eTid) {}
+
 $clientKey = trim($inputData['api_key'] ?? '');
-$apiKey = getGeminiApiKey($clientKey);
+$aiAccess = resolveTenantGeminiKeyAndQuota($ocrPdo, $ocrTenantId, $clientKey);
+if (!empty($aiAccess['blocked'])) {
+    echo json_encode([
+        'success' => false,
+        'quota_exhausted' => true,
+        'error' => $aiAccess['error'] ?? 'انتهى رصيد قراءة الإشعارات المخصص للمؤسسة',
+        'quota' => $aiAccess['quota'] ?? null
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$apiKey = (string)($aiAccess['api_key'] ?? '');
+$ocrKeySource = (string)($aiAccess['source'] ?? 'saas_master_key');
+$chargeSaasQuota = !empty($aiAccess['charge_saas_quota']);
 $model = getGeminiModel();
 
 $serverGuidelinesFile = __DIR__ . '/financial_ocr_guidelines.txt';
@@ -1657,9 +1681,9 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    // SOVEREIGN OWNER LOCK (Mahdi): Exclusively gemini-3.1-pro-preview — ZERO model downgrade allowed!
+    // SOVEREIGN OWNER LOCK (Mahdi): Exclusively gemini-4-hydrogen — ZERO model downgrade allowed!
     $needMaxReasoning = true;
-    $modelsToTry = ['gemini-3.1-pro-preview'];
+    $modelsToTry = ['gemini-4-hydrogen'];
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1679,7 +1703,7 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 12 : 9,
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 18 : 12,
                 CURLOPT_CONNECTTIMEOUT => 3
             ]);
 
@@ -1914,8 +1938,8 @@ if ($rawText !== '') {
             $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) مع الانتباه للكسور العشرية (1.00 تعني 1 جنيه فقط وليس 100 أبداً! و3,000,000.00 تعني 3000000)، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الحركة (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة دون اقتصاص أي رقم (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش بنك أمدرمان الوطني وساهل 16-24 رقماً بالكامل). وبخصوص التاريخ والزمن: اقرأ خانتي اليوم والشهر والسنة حرفياً كما هي مطبوعة بصيغة YYYY-MM-DD (مثلاً 16/04/2026 = 2026-04-16 وليس 2026-04-06 — ممنوع إسقاط خانة العشرات من اليوم أو استبدال اليوم بتاريخ اليوم الحالي!) واستخرج الزمن بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // ALWAYS escalate with our strongest reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-2.5-flash`)
-            $escModels = ['gemini-3.1-pro-preview'];
+            // SOVEREIGN OWNER LOCK: Escalate exclusively with Gemini 4 Hydrogen
+            $escModels = ['gemini-4-hydrogen'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
@@ -2109,6 +2133,10 @@ if ($rawText !== '') {
         $parsedData['is_movement_details'] = !empty($parsedData['is_movement_details']);
         $parsedData['is_paper_receipt'] = !empty($parsedData['is_paper_receipt']);
         $parsedData['is_paper_tilted'] = $parsedData['is_paper_receipt'] && !empty($parsedData['is_paper_tilted']);
+        if ($chargeSaasQuota && $ocrPdo && $ocrTenantId > 0) {
+            incrementTenantOcrUsage($ocrPdo, $ocrTenantId, 1);
+        }
+        $parsedData['ocr_key_source'] = $ocrKeySource;
         $parsedData['ocr_model_used'] = $usedModel;
         $parsedData['ocr_diag'] = trim(implode(' | ', array_filter([
             $refDiag ?? '',

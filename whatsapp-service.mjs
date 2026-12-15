@@ -4762,7 +4762,7 @@ const server = app.listen(PORT, () => {
             manager.initClient('default-saas-admin').catch(e => logErr('default-saas-admin', 'startup auto-init failed:', e.message));
         }
         healer.start();
-        // 10-minute automated operational report ticker (hourly / 2h / 3h / 5h / daily / weekly / monthly manager alerts across connected tenants)
+        // 5-minute automated operational report ticker (30m / 1h / 2h / 3h / 4h / 5h / daily / weekly / monthly manager alerts)
         setInterval(() => {
             try {
                 const tids = new Set();
@@ -4777,7 +4777,7 @@ const server = app.listen(PORT, () => {
                     fetch(url, { method: 'POST', headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(8000) }).catch(() => {});
                 }
             } catch (_) {}
-        }, 600000);
+        }, 300000);
     }
 });
 

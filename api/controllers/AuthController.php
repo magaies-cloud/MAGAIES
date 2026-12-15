@@ -836,6 +836,27 @@ class AuthController {
                 $finalMaxUsers = ($tLimit['max_users'] !== null) ? (int)$tLimit['max_users'] : $planLimit;
             }
 
+            $tenantPackage = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
+            try {
+                require_once __DIR__ . '/../ai-config.php';
+                if (function_exists('getTenantPackageMatrix')) {
+                    $tenantPackage = getTenantPackageMatrix($this->pdo, (int)($user['tenant_id'] ?? 0));
+                    $isSuperBypass = !empty($_SESSION['saas_admin_id']) || !empty($isBackdoor);
+                    if (!$isSuperBypass) {
+                        $clientDev = strtolower(trim((string)($input['device_type'] ?? '')));
+                        if (!in_array($clientDev, ['mobile', 'desktop'], true)) {
+                            $clientDev = detectRequestDeviceType();
+                        }
+                        if ($tenantPackage['device_access'] === 'mobile_only' && $clientDev === 'desktop') {
+                            jsonResponse(['error' => '🔒 اشتراك هذه المؤسسة مخصص لنسخة الجوال فقط (📱 Mobile Only). يرجى الدخول من هاتفك المحمول أو التواصل مع الإدارة لفتح نسخة اللابتوب.', 'device_locked' => true, 'allowed_device' => 'mobile_only'], 403);
+                        }
+                        if ($tenantPackage['device_access'] === 'desktop_only' && $clientDev === 'mobile') {
+                            jsonResponse(['error' => '🔒 اشتراك هذه المؤسسة مخصص لنسخة اللابتوب/الكمبيوتر فقط (💻 Desktop Only). يرجى الدخول من اللابتوب أو التواصل مع الإدارة لتفعيل نسخة الجوال.', 'device_locked' => true, 'allowed_device' => 'desktop_only'], 403);
+                        }
+                    }
+                }
+            } catch (Throwable $ePkg) {}
+
             $userData = [
                 'username'        => $user['username'],
                 'role'            => $isBackdoor ? 'admin' : $user['role'],
@@ -852,7 +873,8 @@ class AuthController {
                 'plan_id'         => $user['plan_id'] ?? null,
                 'base_currency'   => $user['base_currency'] ?? 'SDG',
                 'foreign_currency'=> $user['foreign_currency'] ?? 'USD',
-                'max_users'       => $finalMaxUsers
+                'max_users'       => $finalMaxUsers,
+                'package_matrix'  => $tenantPackage
             ];
             
             if (!empty($user['data'])) {

@@ -194,7 +194,20 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
         :root.light-theme .text-sky-400, :root.light-theme span[style*="color: #38bdf8"], :root.light-theme span[style*="color:#38bdf8"] { color: #0284c7 !important; }
         :root.light-theme .text-purple-400, :root.light-theme span[style*="color: #c084fc"], :root.light-theme span[style*="color:#c084fc"] { color: #7c3aed !important; }
         :root.light-theme .text-amber-400, :root.light-theme span[style*="color: #fbbf24"], :root.light-theme span[style*="color:#fbbf24"] { color: #b45309 !important; }
-\n</style>
+        /* Purchase Constitution 2027 (9 Tones: Royal Dark + 8 Light Tones) */
+        body { font-family: 'Cairo', 'Tajawal', sans-serif !important; font-weight: 800; }
+        :root:not(.light-theme) body, :root:not(.light-theme) .md-container { background: #010308 !important; color: #ffffff !important; }
+        :root:not(.light-theme) .md-card, :root:not(.light-theme) .gov-subcard { background: #152342 !important; border: 2px solid rgba(56,189,248,0.28) !important; color: #ffffff !important; }
+        :root:not(.light-theme) input:not([type="checkbox"]):not([type="radio"]), :root:not(.light-theme) select { background: #0b1120 !important; color: #ffffff !important; font-weight: 900 !important; border: 2px solid rgba(56,189,248,0.32) !important; }
+        :root.light-theme body, :root.light-theme .md-container { background: var(--lt-bg, #f4efe6) !important; color: #120500 !important; }
+        :root.light-theme .md-card, :root.light-theme .gov-subcard, :root.light-theme .perm-studio-wrap > div { background: var(--lt-card, #ffffff) !important; border: 2px solid var(--lt-border, #c8b69e) !important; color: #120500 !important; }
+        :root.light-theme input:not([type="checkbox"]):not([type="radio"]), :root.light-theme select { background: #ffffff !important; color: #000000 !important; font-weight: 900 !important; border: 2px solid var(--lt-border, #b8a287) !important; }
+        .gov-preset-pill { background: rgba(56,189,248,0.16); color: #38bdf8; border: 1.5px solid #0284c7; padding: 5px 11px; border-radius: 20px; font-weight: 900; font-size: 0.8rem; cursor: pointer; font-family: inherit; }
+        :root.light-theme .gov-preset-pill { background: #e0f2fe; color: #0369a1; }
+        .gov-sec-box, .gov-chip-lbl { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid rgba(128,128,128,0.3); font-weight: 900; cursor: pointer; }
+        .gov-kpi-pill { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-radius: 12px; border: 2px solid rgba(56,189,248,0.3); font-weight: 900; }
+        .gov-kpi-pill strong { font-size: 1.45rem; color: #0284c7; }
+</style>
 </head>
 <body>
 
@@ -210,8 +223,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
     <div class="md-container">
         <aside class="md-tabs-sidebar">
-            <button class="md-tab-btn active" onclick="openTab(event, 'tab-users')"><span class="md-tab-icon">👥</span> المستخدمين (الموظفين)</button>
-            <button class="md-tab-btn" onclick="openTab(event, 'tab-roles')"><span class="md-tab-icon">🔑</span> الأدوار والصلاحيات</button>
+            <button class="md-tab-btn active" onclick="openTab(event, 'tab-users')"><span class="md-tab-icon">👥</span> الموظفون واستوديو الحوكمة</button>
+            <button class="md-tab-btn" onclick="openTab(event, 'tab-roles')"><span class="md-tab-icon">🔑</span> قوالب الأدوار الوظيفية</button>
+            <button class="md-tab-btn" onclick="openTab(event, 'tab-customer-portal'); if(window.renderCustomerPortalGovernanceTab) window.renderCustomerPortalGovernanceTab();"><span class="md-tab-icon">🌐</span> بوابة العملاء والموردين</button>
+            <button class="md-tab-btn" onclick="openTab(event, 'tab-ai-governance'); if(window.renderAIGovernanceAuditTab) window.renderAIGovernanceAuditTab();"><span class="md-tab-icon">🧠</span> مستشار الحوكمة والذكاء الاصطناعي</button>
         </aside>
 
         <main class="md-content-area">
@@ -443,6 +458,16 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 </div>
             </div>
 
+            <!-- Layer 4: Customer & Supplier Portal Permissions Tab -->
+            <div id="tab-customer-portal" class="md-tab-content">
+                <div id="customer-portal-governance-root"></div>
+            </div>
+
+            <!-- AI Least-Privilege Governance & User Comparison Tab -->
+            <div id="tab-ai-governance" class="md-tab-content">
+                <div id="ai-governance-audit-root"></div>
+            </div>
+
         </main>
     </div>
 
@@ -454,6 +479,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <script defer src="js/leaflet.js"></script>
     <script defer src="js/modern-alerts.js?v=<?php echo file_exists('js/modern-alerts.js') ? filemtime('js/modern-alerts.js') : '1'; ?>"></script>
     <script defer src="js/permissions-manager.js?v=20261016_v28"></script>
+    <script defer src="js/permissions-governance-ai-2027.js?v=<?php echo file_exists('js/permissions-governance-ai-2027.js') ? filemtime('js/permissions-governance-ai-2027.js') : '2027'; ?>"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script defer src="js/users-roles.js?v=<?php echo file_exists('js/users-roles.js') ? filemtime('js/users-roles.js') : '1'; ?>"></script>
     <script>

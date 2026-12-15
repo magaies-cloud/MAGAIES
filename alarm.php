@@ -2633,8 +2633,8 @@ foreach ($rules as $r) {
                 </div>
                 <div style="margin-top:6px; padding:10px 12px; border-radius:12px; background:rgba(15,23,42,0.88); border:1.5px solid rgba(168,85,247,0.48); display:flex; flex-direction:column; gap:8px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                        <div style="font-weight:900; color:#d8b4fe; font-size:0.92rem;">📅 جدول تقارير وتنبيهات المبيعات والمشتريات والتحويلات واليومية (فوري / بالساعة / يومي / أسبوعي / شهري):</div>
-                        <button type="button" onclick="window.sendOpsTradeSummaryNow('all', this)" style="padding:5px 12px; border-radius:9px; background:linear-gradient(135deg,#7c3aed,#2563eb); border:1.4px solid #c4b5fd; color:#fff; font-size:0.76rem; font-weight:900; cursor:pointer;">📤 إرسال ملخص شامل الآن</button>
+                        <div style="font-weight:900; color:#d8b4fe; font-size:0.92rem;">👑 تقرير المدير البعيد الشامل وجدولة التنبيهات (مبيعات، مشتريات، تحويلات، يومية وتدفق مالي، وبضائع):</div>
+                        <button type="button" onclick="window.sendOpsTradeSummaryNow('all', this)" style="padding:5px 12px; border-radius:9px; background:linear-gradient(135deg,#7c3aed,#2563eb); border:1.4px solid #c4b5fd; color:#fff; font-size:0.76rem; font-weight:900; cursor:pointer;">👑 إرسال تقرير المدير البعيد الآن</button>
                     </div>
                     <div id="wa-ops-cadence-grid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:8px;"></div>
                 </div>
@@ -3552,17 +3552,21 @@ foreach ($rules as $r) {
         if (!g || typeof window.buildSlots12StripHtml !== 'function') return;
         const sch = window._mgrAlerts12.opsAlertSchedule || {};
         const defs = [
-            { k: 'sales_ops_alert', icon: '🛒', label: 'المبيعات والأذونات', defMode: 'daily', defTime: '21:00', domain: 'sales' },
-            { k: 'purchase_ops_alert', icon: '📦', label: 'المشتريات والتوريد', defMode: 'daily', defTime: '21:00', domain: 'purchase' },
-            { k: 'transfers_ops_alert', icon: '💳', label: 'التحويلات والحركة المالية', defMode: 'instant', defTime: '21:00', domain: 'transfers' },
-            { k: 'journal_ops_alert', icon: '📒', label: 'اليومية والقيود اليومية', defMode: 'daily', defTime: '21:00', domain: 'journal' }
+            { k: 'sales_ops_alert', icon: '🛒', label: 'تقرير المبيعات والأذونات', defMode: 'daily', defTime: '21:00', domain: 'sales' },
+            { k: 'purchase_ops_alert', icon: '📦', label: 'تقرير المشتريات والتوريد', defMode: 'daily', defTime: '21:00', domain: 'purchase' },
+            { k: 'transfers_ops_alert', icon: '💳', label: 'تقرير التحويلات والحركة المالية', defMode: 'instant', defTime: '21:00', domain: 'transfers' },
+            { k: 'journal_ops_alert', icon: '📒', label: 'تقرير اليومية والتدفق النقدي', defMode: 'daily', defTime: '21:00', domain: 'journal' },
+            { k: 'inventory_ops_alert', icon: '🏬', label: 'تقرير البضائع والمخازن والنواقص', defMode: 'daily', defTime: '21:00', domain: 'inventory' },
+            { k: 'ceo_closing_ops_alert', icon: '👑', label: 'كشف الإغلاق التنفيذي الشامل (للمدير البعيد)', defMode: 'daily', defTime: '21:00', domain: 'all' }
         ];
         const opts = [
             ['instant', '⚡ فوري (عملية بعملية)'],
             ['every_5', '📦 كل 5 عمليات/فواتير'],
+            ['every_30m', '⏱️ كل نصف ساعة'],
             ['every_1h', '⏱️ كل ساعة'],
             ['every_2h', '⏱️ كل ساعتين'],
             ['every_3h', '⏱️ كل 3 ساعات'],
+            ['every_4h', '⏱️ كل 4 ساعات'],
             ['every_5h', '⏱️ كل 5 ساعات'],
             ['daily', '📅 يومياً (في الساعة المحددة)'],
             ['weekly', '🗓️ أسبوعياً (تقرير الأسبوع)'],
@@ -3670,6 +3674,7 @@ foreach ($rules as $r) {
         } catch (_) {}
     });
     </script>
+    <script defer src="js/resort-alerts-invoices-2027.js?v=<?php echo file_exists('js/resort-alerts-invoices-2027.js') ? filemtime('js/resort-alerts-invoices-2027.js') : '2027'; ?>"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
 </body>
 </html>

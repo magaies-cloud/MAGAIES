@@ -521,6 +521,10 @@ async function saveUser() {
             USERS[userIndex].toolsPermissions = studioPerms.toolsPermissions;
             USERS[userIndex].financialLimits = studioPerms.financialLimits;
             USERS[userIndex].dataMasking = studioPerms.dataMasking;
+            if (studioPerms.warehouseMatrix) USERS[userIndex].warehouseMatrix = studioPerms.warehouseMatrix;
+            if (studioPerms.accountSecrecy) USERS[userIndex].accountSecrecy = studioPerms.accountSecrecy;
+            if (studioPerms.jitGrants) USERS[userIndex].jitGrants = studioPerms.jitGrants;
+            if (studioPerms.governanceScore !== undefined) USERS[userIndex].governanceScore = studioPerms.governanceScore;
             if (studioPerms.managerPin) USERS[userIndex].managerPin = studioPerms.managerPin;
         }
     } else {
@@ -563,6 +567,10 @@ async function saveUser() {
             masterDataPermissions: studioPerms.masterDataPermissions,
             alertsPermissions: studioPerms.alertsPermissions,
             toolsPermissions: studioPerms.toolsPermissions,
+            warehouseMatrix: studioPerms.warehouseMatrix || { preventNegativeDefault: true, items: {} },
+            accountSecrecy: studioPerms.accountSecrecy || {},
+            jitGrants: studioPerms.jitGrants || [],
+            governanceScore: studioPerms.governanceScore || 100,
             financialLimits: studioPerms.financialLimits,
             dataMasking: studioPerms.dataMasking,
             managerPin: studioPerms.managerPin || '',
@@ -586,6 +594,10 @@ async function saveUser() {
             currentActive.toolsPermissions = studioPerms.toolsPermissions;
             currentActive.financialLimits = studioPerms.financialLimits;
             currentActive.dataMasking = studioPerms.dataMasking;
+            if (studioPerms.warehouseMatrix) currentActive.warehouseMatrix = studioPerms.warehouseMatrix;
+            if (studioPerms.accountSecrecy) currentActive.accountSecrecy = studioPerms.accountSecrecy;
+            if (studioPerms.jitGrants) currentActive.jitGrants = studioPerms.jitGrants;
+            if (studioPerms.governanceScore !== undefined) currentActive.governanceScore = studioPerms.governanceScore;
             if (studioPerms.managerPin) currentActive.managerPin = studioPerms.managerPin;
             localStorage.setItem('user', JSON.stringify(currentActive));
         }

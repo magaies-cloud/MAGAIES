@@ -32,13 +32,24 @@ if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
 }
 $saasEffectivePolicy = null;
 $tenantFactoryResetTs = '';
+$tenantPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
+$isSaasSuperBypass = false;
 try {
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) { @session_start(); }
+    $isSaasSuperBypass = !empty($_SESSION['saas_admin_id']);
     $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
     if ($govTid <= 0) {
         $govTid = (int)($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
     }
     if (isset($pdo) && $pdo && $govTid > 0) {
+        try {
+            if (!function_exists('getTenantPackageMatrix') && file_exists(__DIR__ . '/../api/ai-config.php')) {
+                require_once __DIR__ . '/../api/ai-config.php';
+            }
+            if (function_exists('getTenantPackageMatrix')) {
+                $tenantPkgMatrix = getTenantPackageMatrix($pdo, $govTid);
+            }
+        } catch (Throwable $ePmH) {}
         try {
             $stRst = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
             $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
@@ -402,6 +413,8 @@ table.pos-grid tbody td select {
 <script defer src="js/bban_auto_helper.js"></script>
 <script defer src="js/master-banks-helper.js?v=20260924_v1"></script>
 <script defer src="js/permissions-manager.js?v=<?= file_exists(__DIR__ . '/../js/permissions-manager.js') ? filemtime(__DIR__ . '/../js/permissions-manager.js') : '20261016_v28' ?>"></script>
+<script defer src="js/permissions-governance-ai-2027.js?v=<?= file_exists(__DIR__ . '/../js/permissions-governance-ai-2027.js') ? filemtime(__DIR__ . '/../js/permissions-governance-ai-2027.js') : '2027' ?>"></script>
+<script defer src="js/resort-alerts-invoices-2027.js?v=<?= file_exists(__DIR__ . '/../js/resort-alerts-invoices-2027.js') ? filemtime(__DIR__ . '/../js/resort-alerts-invoices-2027.js') : '2027' ?>"></script>
 <script defer src="js/audit-tracker.js?v=20260927"></script>
 <script>
     // ═══════════════════════════════════════════════════════════════════
@@ -974,8 +987,8 @@ table.pos-grid tbody td select {
     <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0 0 318px !important; width:318px !important; min-width:318px !important; max-width:318px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:5px 6px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
         <!-- الصف الأول: السيطرة | نصفها قرآن ونصفها إذاعة -->
         <div style="display:grid; grid-template-columns:1fr 1.18fr; align-items:center; gap:5px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
-            <!-- 1. أيقونة السيطرة وكلمة السيطرة -->
-            <a href="magaiees_unified_dashboard.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; height:29px; padding:0 6px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — AL-SAYTARA ERP">
+            <!-- 1. أيقونة السيطرة وكلمة السيطرة — تفتح عقود وباقات السيطرة والترقية الفورية -->
+            <a href="alsaytara-packages.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; height:29px; padding:0 6px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — عرض عقود وباقات المؤسسة والترقية الذكية">
                 <img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة" style="height:21px; width:auto; object-fit:contain; flex-shrink:0;">
                 <span style="color:#fef08a; font-weight:900; font-size:13px; letter-spacing:0.2px;">السيطرة</span>
             </a>
@@ -1203,7 +1216,7 @@ table.pos-grid tbody td select {
         endif;
         ?>
         <style id="hdr-royal-6pod-css">
-.hdr-royal-6pod{width:318px !important;min-width:318px !important;max-width:318px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:5px 6px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:1.12fr 0.94fr 0.94fr !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
+.hdr-royal-6pod{width:318px !important;min-width:318px !important;max-width:318px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:5px 6px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
 .hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:30px !important;max-height:32px !important;padding:2px 5px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;}
 .hdr-6pod-btn:hover:not(:disabled){border-color:#ffffff !important;}
 .hdr-6pod-btn:disabled{opacity:0.36 !important;filter:grayscale(0.8) !important;cursor:not-allowed !important;pointer-events:none !important;}
@@ -1258,10 +1271,11 @@ table.pos-grid tbody td select {
                 <span class="hdr-6pod-lbl">خروج</span>
             </button>
         </div>
-        <!-- زر الحوار والروبوت الذكي العائم في الركن أسفل اليسار -->
+        <!-- زر الحوار والروبوت الذكي العائم في الركن أسفل اليسار (يُنقل خارج الترويسة لـ body حتى لا يظهر مطلقاً في منطقة الـ 6 أيقونات) -->
         <button id="header-live-mic-btn" type="button" class="mg-floating-robot-chat" onclick="if(typeof window.toggleDirectLiveVoiceMic==='function'){window.toggleDirectLiveVoiceMic();}else{var s=document.createElement('script');s.src='js/global-professor-ai-chat.js?v=20261126';s.onload=function(){if(window.toggleDirectLiveVoiceMic)window.toggleDirectLiveVoiceMic();};document.body.appendChild(s);}" title="🤖🎙️ الحوار الصوتي والروبوت الذكي مع البروفيسور">
             <span style="font-size:18px;line-height:1;">🤖</span><span>حوار ذكي</span>
         </button>
+        <script>(function(){var m=function(){var b=document.getElementById('header-live-mic-btn');if(b&&document.body&&b.parentElement!==document.body){document.body.appendChild(b);}};if(document.body)m();else document.addEventListener('DOMContentLoaded',m);})();</script>
         <script>(function(){try{var g=function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/);return localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';};window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';location.reload();};var lg=g();if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=<?= @filemtime(__DIR__ . "/../js/lang-6pack.js") ?: "2027_v5_oxford" ?>';(document.head||document.documentElement).appendChild(s);}}catch(e){}})();</script>
         <div id="magaies-quartet-header-slot" style="display:flex; align-items:center;"></div>
         <script>
@@ -2403,6 +2417,55 @@ try {
                 setTimeout(resyncAllMainScreens, 50);
             });
             window.addEventListener('load', () => setTimeout(resyncAllMainScreens, 100));
+        })();
+        // 3-Tier Modular Package Matrix & Device Access Lock (Mobile / Desktop)
+        window.MAGAIES_TENANT_PACKAGE = <?= json_encode($tenantPkgMatrix, JSON_UNESCAPED_UNICODE) ?>;
+        (function(){
+            const pkg = window.MAGAIES_TENANT_PACKAGE || {};
+            const isSuper = <?= $isSaasSuperBypass ? 'true' : 'false' ?>;
+            if (isSuper) return;
+            const path = (location.pathname || '').toLowerCase();
+            const isMobileUa = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|mobi/i.test(navigator.userAgent || '');
+            const isSmallTouch = (window.innerWidth <= 820 && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+            const isMobileDev = isMobileUa || isSmallTouch;
+            let lockTitle = '', lockMsg = '';
+            if (pkg.device_access === 'mobile_only' && !isMobileDev) {
+                lockTitle = '📱 نسخة الجوال فقط';
+                lockMsg = 'اشتراك هذه المؤسسة مخصص لنسخة الجوال فقط. يرجى الدخول من هاتفك المحمول أو التواصل مع الإدارة لترقية الباقة وفتح نسخة اللابتوب.';
+            } else if (pkg.device_access === 'desktop_only' && isMobileDev) {
+                lockTitle = '💻 نسخة اللابتوب فقط';
+                lockMsg = 'اشتراك هذه المؤسسة مخصص لنسخة اللابتوب والكمبيوتر فقط. يرجى الدخول من اللابتوب أو التواصل مع الإدارة لتفعيل نسخة الجوال.';
+            }
+            const rLvl = Number(pkg.reports_level || 3), oLvl = Number(pkg.ops_level || 3), aLvl = Number(pkg.alerts_level || 3);
+            if (!lockTitle) {
+                if (rLvl < 3 && /(balance-sheet|income-statement|financial-statements|ai-financial|profit-loss|executive)/.test(path)) {
+                    lockTitle = '📊 التقارير — المستوى الثالث';
+                    lockMsg = 'هذه الشاشة ضمن باقة التقارير (المستوى 3 — الميزانية والتحليل الشامل). يرجى ترقية مستوى التقارير من إدارة النظام.';
+                } else if (rLvl < 2 && /(smart_inventory_report|ledger|trial-balance|aging|cash-flow|tax-report)/.test(path)) {
+                    lockTitle = '📊 التقارير — المستوى الثاني';
+                    lockMsg = 'هذه الشاشة ضمن باقة التقارير (المستوى 2 — المتقدم). يرجى ترقية مستوى التقارير من إدارة النظام.';
+                } else if (oLvl < 3 && /(balances_modern_hub|auto-reconcil|ai_goods_advisor)/.test(path)) {
+                    lockTitle = '⚙️ العمليات — المستوى الثالث';
+                    lockMsg = 'هذه الشاشة ضمن باقة العمليات (المستوى 3 — الأتمتة والمقاصة الكاملة). يرجى ترقية مستوى العمليات من إدارة النظام.';
+                } else if (oLvl < 2 && /(smart-logistics|bank-reconciliation|checks-cycle|sales-delivery|purchase-receipt)/.test(path)) {
+                    lockTitle = '⚙️ العمليات — المستوى الثاني';
+                    lockMsg = 'هذه الشاشة ضمن باقة العمليات (المستوى 2 — اللوجستيات والمطابقة البنكية). يرجى ترقية مستوى العمليات من إدارة النظام.';
+                } else if (Number(pkg.reports_ai ?? 1) === 0 && /(ai-financial|ai_report|ai_goods_advisor)/.test(path)) {
+                    lockTitle = '🤖 الذكاء الاصطناعي للتقارير غير مفعل';
+                    lockMsg = 'باقتك الحالية لا تشمل الذكاء الاصطناعي للتقارير. يرجى تفعيله من إدارة النظام.';
+                }
+            }
+            if (lockTitle) {
+                const renderLock = () => {
+                    if (document.getElementById('magaies-pkg-lock-overlay')) return;
+                    const ov = document.createElement('div');
+                    ov.id = 'magaies-pkg-lock-overlay';
+                    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.97);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+                    ov.innerHTML = `<div style="max-width:480px;width:100%;background:linear-gradient(145deg,#0f172a,#1e293b);border:2px solid #38bdf8;border-radius:20px;padding:28px;text-align:center;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.75);"><div style="font-size:2.4rem;margin-bottom:10px;">🔒</div><h2 style="margin:0 0 10px;font-size:1.35rem;font-weight:900;color:#7dd3fc;">${lockTitle}</h2><p style="margin:0 0 22px;font-size:0.98rem;line-height:1.75;color:#cbd5e1;">${lockMsg}</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><a href="alsaytara-packages.php" style="padding:10px 18px;border-radius:10px;border:1.5px solid #10b981;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;text-decoration:none;">⚡ ترقية وفتح الآن</a><button type="button" onclick="history.length>1?history.back():(location.href='magaiees_unified_dashboard.php')" style="padding:10px 18px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.15);color:#7dd3fc;font-weight:900;cursor:pointer;">↩️ رجوع</button><button type="button" onclick="location.href='login.php?logout=1'" style="padding:10px 18px;border-radius:10px;border:1px solid #f43f5e;background:rgba(244,63,94,0.18);color:#fda4af;font-weight:900;cursor:pointer;">🚪 تسجيل خروج</button></div></div>`;
+                    document.body.appendChild(ov);
+                };
+                if (document.body) renderLock(); else document.addEventListener('DOMContentLoaded', renderLock);
+            }
         })();
 </script>
 <script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>" defer></script>

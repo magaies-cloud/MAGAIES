@@ -740,9 +740,11 @@ switch ($action) {
             $nowTs = time();
             $sinceTs = strtotime(date('Y-m-d 00:00:00'));
             $perLbl = 'اليوم (' . date('Y-m-d') . ')';
-            if ($per === 'every_1h') { $sinceTs = $nowTs - 3600; $perLbl = 'آخر ساعة'; }
+            if ($per === 'every_30m') { $sinceTs = $nowTs - 1800; $perLbl = 'آخر نصف ساعة'; }
+            elseif ($per === 'every_1h') { $sinceTs = $nowTs - 3600; $perLbl = 'آخر ساعة'; }
             elseif ($per === 'every_2h') { $sinceTs = $nowTs - 7200; $perLbl = 'آخر ساعتين'; }
             elseif ($per === 'every_3h') { $sinceTs = $nowTs - 10800; $perLbl = 'آخر 3 ساعات'; }
+            elseif ($per === 'every_4h') { $sinceTs = $nowTs - 14400; $perLbl = 'آخر 4 ساعات'; }
             elseif ($per === 'every_5h') { $sinceTs = $nowTs - 18000; $perLbl = 'آخر 5 ساعات'; }
             elseif ($per === 'weekly') { $sinceTs = $nowTs - (7 * 86400); $perLbl = 'الأسبوع الأخير (7 أيام)'; }
             elseif ($per === 'monthly') { $sinceTs = $nowTs - (30 * 86400); $perLbl = 'الشهر الأخير (30 يوماً)'; }
@@ -783,8 +785,34 @@ switch ($action) {
             if ($dom === 'all' || $dom === 'journal') {
                 $j = $scanTable('journal_vouchers');
                 $rc = $scanTable('single_receipts');
+                $rcM = $scanTable('receipts');
                 $pm = $scanTable('single_payments');
-                $lines[] = "📒 *اليومية والقيود:* {$j['cnt']} قيد يومية (*" . number_format($j['tot'], 0) . "*) | قبض: {$rc['cnt']} (*" . number_format($rc['tot'], 0) . "*) | صرف: {$pm['cnt']} (*" . number_format($pm['tot'], 0) . "*)";
+                $pmM = $scanTable('payments');
+                $inTot = $rc['tot'] + $rcM['tot'];
+                $inCnt = $rc['cnt'] + $rcM['cnt'];
+                $outTot = $pm['tot'] + $pmM['tot'];
+                $outCnt = $pm['cnt'] + $pmM['cnt'];
+                $netFlow = $inTot - $outTot;
+                $lines[] = "📒 *اليومية والتدفق المالي (الداخل والخارج):*";
+                $lines[] = "   • 🟢 السدادات/الداخل: {$inCnt} سند — *" . number_format($inTot, 0) . " ج.س*";
+                $lines[] = "   • 🔴 الصرف/الخارج: {$outCnt} سند — *" . number_format($outTot, 0) . " ج.س*";
+                $lines[] = "   • ⚖️ صافي التدفق: *" . ($netFlow >= 0 ? '+' : '') . number_format($netFlow, 0) . " ج.س* | قيود يومية: {$j['cnt']}";
+            }
+            if ($dom === 'all' || $dom === 'inventory') {
+                $lowStock = 0; $totalItems = 0;
+                try {
+                    $stIt = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1500");
+                    $stIt->execute([$activeTenantId]);
+                    foreach ($stIt->fetchAll(PDO::FETCH_ASSOC) as $ir) {
+                        $io = json_decode((string)($ir['data'] ?? ''), true);
+                        if (!is_array($io) || !empty($io['deleted'])) continue;
+                        $totalItems++;
+                        $q = (float)($io['quantity'] ?? $io['stock'] ?? $io['balance'] ?? 0);
+                        $minQ = (float)($io['minStock'] ?? $io['reorderLevel'] ?? 5);
+                        if ($q <= $minQ) $lowStock++;
+                    }
+                } catch (Throwable $ignore) {}
+                $lines[] = "🏬 *البضائع والمخازن:* إجمالي الأصناف {$totalItems} | ⚠️ أصناف قاربت النفاد: *{$lowStock}*";
             }
             $lines[] = "━━━━━━━━━━━━━━";
             $lines[] = "🛡️ نظام مقاييس الذكي — https://c.elsajana.com";
@@ -801,16 +829,18 @@ switch ($action) {
         $stateF = $uploadDir . 'ops_alert_tick_state_' . intval($activeTenantId) . '.json';
         $stMap = is_file($stateF) ? (json_decode((string)@file_get_contents($stateF), true) ?: []) : [];
         $nowTs = time(); $nowHm = date('H:i'); $todayStr = date('Y-m-d'); $sentRules = [];
-        foreach (['sales_ops_alert' => 'sales', 'purchase_ops_alert' => 'purchase', 'transfers_ops_alert' => 'transfers', 'journal_ops_alert' => 'journal'] as $rk => $dom) {
+        foreach (['sales_ops_alert' => 'sales', 'purchase_ops_alert' => 'purchase', 'transfers_ops_alert' => 'transfers', 'journal_ops_alert' => 'journal', 'inventory_ops_alert' => 'inventory', 'ceo_closing_ops_alert' => 'all'] as $rk => $dom) {
             $cfg = $schMap[$rk] ?? null;
             if (!is_array($cfg)) continue;
             $mode = (string)($cfg['mode'] ?? '');
             $tHm = (string)($cfg['time'] ?? '21:00');
             $lastTs = intval($stMap[$rk] ?? 0);
             $due = false;
-            if ($mode === 'every_1h' && ($nowTs - $lastTs) >= 3540) $due = true;
+            if ($mode === 'every_30m' && ($nowTs - $lastTs) >= 1740) $due = true;
+            elseif ($mode === 'every_1h' && ($nowTs - $lastTs) >= 3540) $due = true;
             elseif ($mode === 'every_2h' && ($nowTs - $lastTs) >= 7140) $due = true;
             elseif ($mode === 'every_3h' && ($nowTs - $lastTs) >= 10740) $due = true;
+            elseif ($mode === 'every_4h' && ($nowTs - $lastTs) >= 14340) $due = true;
             elseif ($mode === 'every_5h' && ($nowTs - $lastTs) >= 17940) $due = true;
             elseif ($mode === 'daily' && $nowHm >= $tHm && date('Y-m-d', $lastTs) !== $todayStr) $due = true;
             elseif ($mode === 'weekly' && date('N') == '5' && $nowHm >= $tHm && ($nowTs - $lastTs) >= 6 * 86400) $due = true;
@@ -4552,7 +4582,10 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         @require_once __DIR__ . '/ocr-financial.php';
     }
     $d = null;
-    $hasValidGeminiKey = (function_exists('getGeminiApiKey') && function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat(getGeminiApiKey()) && strpos(trim((string)getGeminiApiKey()), 'AIza') === 0);
+    $tidForAi = (int)($receipt['tenant_id'] ?? $activeTenantId ?? 0);
+    $aiCheck = function_exists('resolveTenantGeminiKeyAndQuota') ? resolveTenantGeminiKeyAndQuota($pdo ?? null, $tidForAi) : ['blocked' => false, 'api_key' => (function_exists('getGeminiApiKey') ? getGeminiApiKey() : '')];
+    $resolvedAiKey = trim((string)($aiCheck['api_key'] ?? ''));
+    $hasValidGeminiKey = (empty($aiCheck['blocked']) && function_exists('isValidGeminiApiKeyFormat') && isValidGeminiApiKeyFormat($resolvedAiKey) && strpos($resolvedAiKey, 'AIza') === 0);
     if ($hasValidGeminiKey) {
         $ocrPayload = json_encode([
             'image' => $base64,

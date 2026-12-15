@@ -1274,6 +1274,171 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         </tbody>
                     </table>
                 </div>
+
+                <!-- Master Global Contract & Proportional Pricing Governance Studio -->
+                <div style="margin-top:22px; padding:20px; border-radius:16px; border:2px solid rgba(251,191,36,0.55); background:linear-gradient(135deg,rgba(15,23,42,0.94),rgba(30,41,59,0.88));">
+                    <div class="flex-between" style="flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                        <div>
+                            <h4 style="margin:0;color:#fbbf24;font-weight:900;font-size:1.1rem;">👑 استوديو العقد المركزي والحوكمة السعرية النسبية (يتحدث فوراً في جميع المنشآت)</h4>
+                            <p style="margin:4px 0 0;font-size:0.83rem;color:#cbd5e1;">غيّر السعر المرجعي لباقة «السيطرة ألترا (100%)» حسب السوق (سوداني / يمني / خليجي / عالمي)، فتُحسب كل الباقات والإضافات والدورات الخمس تلقائياً بالملي</p>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <a href="alsaytara-packages.php?saas_preview=1" target="_blank" class="btn-primary" style="background:#0284c7;padding:7px 14px;font-size:0.84rem;text-decoration:none;">👁️ معاينة شاشة العقود بالأسعار</a>
+                            <button class="btn-primary" style="background:#059669;padding:7px 16px;font-size:0.84rem;" onclick="saveSaasMasterContract()">💾 حفظ وتعميم على كل المنشآت</button>
+                        </div>
+                    </div>
+                    <div style="margin-bottom:12px;padding:10px 14px;border-radius:10px;background:rgba(244,63,94,0.12);border:1.5px solid rgba(244,63,94,0.45);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:900;color:#fda4af;margin:0;">
+                            <input type="checkbox" id="mc-hide-prices" style="width:18px;height:18px;accent-color:#e11d48;">
+                            <span>🙈 وضع الدراسة السرية: إخفاء جميع الأسعار عن المنشآت (تظهر لهم الخصائص و«اطلب عرض سعر» بينما تظل الأسعار ظاهرة لك هنا في الـ SaaS)</span>
+                        </label>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">
+                        <div><label style="font-size:0.78rem;color:#fde68a;">👑 سعر ألترا الشهري المرجعي ($ = 100%)</label><input type="number" id="mc-ultra-usd" value="300" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1.5px solid #fbbf24;font-weight:900;"></div>
+                        <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة لايت % <span id="mc-pv-lite" style="color:#38bdf8;"></span></label><input type="number" id="mc-r-lite" value="8" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;font-weight:800;"></div>
+                        <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة السيطرة % <span id="mc-pv-core" style="color:#38bdf8;"></span></label><input type="number" id="mc-r-core" value="16" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;font-weight:800;"></div>
+                        <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة سمارت ⭐ % <span id="mc-pv-smart" style="color:#34d399;"></span></label><input type="number" id="mc-r-smart" value="32" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #10b981;font-weight:800;"></div>
+                        <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة برو % <span id="mc-pv-pro" style="color:#c084fc;"></span></label><input type="number" id="mc-r-pro" value="58" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #8b5cf6;font-weight:800;"></div>
+                        <div><label style="font-size:0.78rem;color:#94a3b8;">العملة الافتراضية</label><select id="mc-def-cur" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;font-weight:800;"><option value="USD">USD $</option><option value="SAR">SAR ر.س</option><option value="SDG">SDG ج.س</option><option value="EGP">EGP ج.م</option><option value="AED">AED د.إ</option><option value="OMR">OMR ر.ع</option></select></div>
+                    </div>
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.84rem;color:#e2e8f0;align-items:center;">
+                        <strong style="color:#fbbf24;">دورات التعاقد المتاحة للمشتركين:</strong>
+                        <label><input type="checkbox" id="mc-cyc-monthly" checked> شهري (1×)</label>
+                        <label><input type="checkbox" id="mc-cyc-semiannual" checked> نصف سنوي (5.4×)</label>
+                        <label><input type="checkbox" id="mc-cyc-annual" checked> سنوي (9.6×)</label>
+                        <label><input type="checkbox" id="mc-cyc-five_years" checked> ترخيص 5 سنوات (33×)</label>
+                        <label><input type="checkbox" id="mc-cyc-perpetual" checked> 👑 عقد دائم دفعة واحدة (36× = <span id="mc-pv-perp" style="color:#fbbf24;font-weight:900;">$10,800</span>)</label>
+                        <span style="margin-right:auto;display:flex;gap:6px;">
+                            <button type="button" class="btn-primary" style="padding:4px 10px;font-size:0.76rem;background:#334155;" onclick="document.getElementById('mc-ultra-usd').value=90;previewMasterRatios();">🌍 سوق ناشئ ($90)</button>
+                            <button type="button" class="btn-primary" style="padding:4px 10px;font-size:0.76rem;background:#334155;" onclick="document.getElementById('mc-ultra-usd').value=300;previewMasterRatios();">🌐 سوق عالمي ($300)</button>
+                        </span>
+                    </div>
+                    <hr style="border-color:rgba(148,163,184,0.2);margin:14px 0;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">
+                        <div style="padding:12px;border-radius:12px;background:rgba(2,132,199,0.12);border:1px solid rgba(56,189,248,0.35);">
+                            <strong style="color:#38bdf8;font-size:0.88rem;">🏢 1) تعيين باقة مباشرة لأي منشأة (فري ⬅ ألترا)</strong>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                                <input type="number" id="mc-assign-tid" placeholder="رقم المنشأة ID" style="width:95px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;">
+                                <select id="mc-assign-tier" style="flex:1;padding:6px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1px solid #334155;font-weight:800;"><option value="free">السيطرة فري</option><option value="lite">السيطرة لايت</option><option value="core">السيطرة</option><option value="smart" selected>السيطرة سمارت ⭐</option><option value="pro">السيطرة برو</option><option value="ultra">السيطرة ألترا 👑</option></select>
+                                <button type="button" class="btn-primary" style="background:#0284c7;padding:6px 12px;font-size:0.8rem;" onclick="assignDirectTierToTenant()">⚡ تفعيل</button>
+                            </div>
+                        </div>
+                        <div style="padding:12px;border-radius:12px;background:rgba(168,85,247,0.12);border:1px solid rgba(192,132,252,0.35);">
+                            <strong style="color:#e879f9;font-size:0.88rem;">🧩 2) إضافة / حذف ميزة داخل أي باقة (تتحدث للجميع)</strong>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                                <select id="mc-ov-feat" style="flex:1;min-width:130px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;"><option value="ai_whatsapp_ocr">قراءة الإشعارات OCR + واتساب</option><option value="ent_admin_office">المكتب الإداري والجوازات والوثائق</option><option value="ent_projects_cc">إدارة المشاريع ومراكز الكلفة</option><option value="ent_fixed_assets">إدارة الأصول الثابتة والإهلاك</option><option value="ent_installments">نظام التقسيط وجدولة الأقساط</option><option value="expiry_batch">تواريخ الصلاحية والتشغيلات</option><option value="serial_numbers">الأرقام التسلسلية والضمان</option><option value="customer_portal">بوابة العملاء والموردين</option><option value="ai_cfo_guardian">الحارس الأمين + CFO AI</option></select>
+                                <select id="mc-ov-tier" style="padding:6px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1px solid #334155;"><option value="free">فري</option><option value="lite" selected>لايت</option><option value="core">السيطرة</option><option value="smart">سمارت</option><option value="pro">برو</option><option value="ultra">ألترا</option></select>
+                                <select id="mc-ov-val" style="padding:6px;border-radius:8px;background:#0b1120;color:#34d399;border:1px solid #334155;"><option value="ok">✅ مشمول</option><option value="ave">➕ إضافة</option><option value="no">🔒 حذف</option></select>
+                                <button type="button" class="btn-primary" style="background:#9333ea;padding:6px 12px;font-size:0.8rem;" onclick="saveTierFeatureOverride()">💾 تطبيق</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(16,185,129,0.09);border:1.5px solid rgba(52,211,153,0.4);">
+                        <div class="flex-between" style="flex-wrap:wrap;gap:8px;">
+                            <strong style="color:#34d399;font-size:0.9rem;">🤖 3) رادار الذكاء الاصطناعي الصامت: تحليل حوجة المنشآت ومنح ميزة تجريبية محفّزة من باقة أعلى (لايت ⬅ تجربة ميزة سمارت/برو)</strong>
+                            <button type="button" class="btn-primary" style="background:#059669;padding:6px 14px;font-size:0.82rem;" onclick="runSilentAiPromoRadar()">🔍 تحليل المنشآت واقتراح العروض الذكية</button>
+                        </div>
+                        <div id="saas-ai-promo-radar-box" style="margin-top:8px;font-size:0.84rem;color:#cbd5e1;">اضغط «تحليل المنشآت» ليقوم الذكاء الاصطناعي بفحص استهلاك كل مشترك بصمت واقتراح ميزة تجريبية محفزة للترقية...</div>
+                    </div>
+                </div>
+
+                <!-- Zero-Touch Upgrade Auto-Provisioning Queue -->
+                <div style="margin-top:24px; padding:18px; border-radius:14px; border:1.5px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.06);">
+                    <div class="flex-between" style="margin-bottom:12px;">
+                        <h4 style="margin:0;color:#34d399;font-weight:900;">⚡ صندوق طلبات ترقية عقود «السيطرة» (اعتماد وتفعيل برمجي فوري بضغطة زر)</h4>
+                        <button class="btn-primary" style="padding:6px 14px;font-size:0.85rem;" onclick="loadSaasUpgradeQueue()">🔄 تحديث الطلبات</button>
+                    </div>
+                    <div id="saas-upgrade-queue-box" style="font-size:0.9rem;color:#cbd5e1;">اضغط «تحديث الطلبات» لعرض طلبات الترقية الواردة من المشتركين...</div>
+                </div>
+                <script>
+                async function loadSaasUpgradeQueue() {
+                    const box = document.getElementById('saas-upgrade-queue-box'); if (!box) return;
+                    const r = await fetch('api/permissions-ai-governance.php?action=list_upgrade_requests').then(x=>x.json()).catch(()=>null);
+                    const list = (r && r.requests) || [];
+                    if (!list.length) { box.innerHTML = '✅ لا توجد طلبات ترقية معلقة حالياً.'; return; }
+                    box.innerHTML = list.map(q => `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.25);margin-bottom:8px;">
+                        <div><strong>🏢 ${q.company_name || 'منشأة #' + q.tenant_id}</strong> ➔ <span style="color:#fbbf24;font-weight:900;">${q.target_tier}</span> (${q.device_access || 'both'}) — <strong>${q.total_amount} ${q.currency}</strong> <span style="font-size:0.75rem;opacity:0.7;">[SHA256: ${(q.contract_hash||'').slice(0,10)}]</span></div>
+                        ${q.status === 'pending' ? `<button class="btn-primary" style="background:#059669;padding:5px 12px;font-size:0.82rem;" onclick="approveSaasUpgradeReq(${q.id})">✅ اعتماد وتفعيل فوري</button>` : `<span style="color:#34d399;font-weight:900;">✅ معتمد ومفعّل</span>`}
+                    </div>`).join('');
+                }
+                async function approveSaasUpgradeReq(reqId) {
+                    const r = await fetch('api/permissions-ai-governance.php?action=approve_upgrade_request', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ request_id: reqId }) }).then(x=>x.json()).catch(()=>null);
+                    if (r && r.success) { alert('✅ تم تفعيل الباقة وحدود الأجهزة والمستخدمين والـ OCR تلقائياً للمشترك!'); loadSaasUpgradeQueue(); if (typeof loadTenants === 'function') loadTenants(); }
+                }
+                function previewMasterRatios() {
+                    const u = Number(document.getElementById('mc-ultra-usd')?.value || 300);
+                    ['lite','core','smart','pro'].forEach(k => {
+                        const pct = Number(document.getElementById('mc-r-' + k)?.value || 0);
+                        const el = document.getElementById('mc-pv-' + k);
+                        if (el) el.textContent = '($' + Math.round(u * pct / 100) + ')';
+                    });
+                    const perp = document.getElementById('mc-pv-perp');
+                    if (perp) perp.textContent = '$' + Math.round(u * 36).toLocaleString();
+                }
+                async function loadSaasMasterContract() {
+                    const r = await fetch('api/permissions-ai-governance.php?action=get_master_contract').then(x=>x.json()).catch(()=>null);
+                    const c = r && r.master_contract; if (!c) return;
+                    if (document.getElementById('mc-ultra-usd')) document.getElementById('mc-ultra-usd').value = c.ultra_anchor_usd ?? 300;
+                    ['lite','core','smart','pro'].forEach(k => { if (document.getElementById('mc-r-' + k) && c.ratios) document.getElementById('mc-r-' + k).value = c.ratios[k] ?? 0; });
+                    if (document.getElementById('mc-def-cur')) document.getElementById('mc-def-cur').value = c.default_currency || 'USD';
+                    if (document.getElementById('mc-hide-prices')) document.getElementById('mc-hide-prices').checked = !!c.hide_prices_from_tenants;
+                    ['monthly','semiannual','annual','five_years','perpetual'].forEach(ck => {
+                        const cb = document.getElementById('mc-cyc-' + ck);
+                        if (cb && c.cycles && c.cycles[ck]) cb.checked = c.cycles[ck].enabled !== false;
+                    });
+                    previewMasterRatios();
+                }
+                async function saveSaasMasterContract() {
+                    const payload = {
+                        ultra_anchor_usd: Number(document.getElementById('mc-ultra-usd')?.value || 300),
+                        default_currency: document.getElementById('mc-def-cur')?.value || 'USD',
+                        hide_prices_from_tenants: !!document.getElementById('mc-hide-prices')?.checked,
+                        ratios: {
+                            free: 0,
+                            lite: Number(document.getElementById('mc-r-lite')?.value || 8),
+                            core: Number(document.getElementById('mc-r-core')?.value || 16),
+                            smart: Number(document.getElementById('mc-r-smart')?.value || 32),
+                            pro: Number(document.getElementById('mc-r-pro')?.value || 58),
+                            ultra: 100
+                        },
+                        cycles: {}
+                    };
+                    const mults = { monthly: 1.0, semiannual: 5.4, annual: 9.6, five_years: 33.0, perpetual: 36.0 };
+                    Object.keys(mults).forEach(ck => { payload.cycles[ck] = { enabled: !!document.getElementById('mc-cyc-' + ck)?.checked, mult: mults[ck] }; });
+                    const r = await fetch('api/permissions-ai-governance.php?action=save_master_contract', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ master_contract: payload }) }).then(x=>x.json()).catch(()=>null);
+                    if (r && r.success) alert('✅ تم حفظ تسعيرة ونسب العقد المركزي وتعميمها فوراً على جميع المنشآت!');
+                }
+                async function assignDirectTierToTenant() {
+                    const tid = Number(document.getElementById('mc-assign-tid')?.value || 0);
+                    const tier = document.getElementById('mc-assign-tier')?.value || 'smart';
+                    if (!tid) return alert('أدخل رقم المنشأة (ID) أولاً');
+                    const r = await fetch('api/permissions-ai-governance.php?action=assign_tenant_tier', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ target_tenant_id: tid, target_tier: tier }) }).then(x=>x.json()).catch(()=>null);
+                    if (r && r.success) { alert('✅ تم تفعيل باقة (' + tier + ') للمنشأة #' + tid + ' فوراً!'); if (typeof loadTenants === 'function') loadTenants(); }
+                }
+                async function saveTierFeatureOverride() {
+                    const feature_id = document.getElementById('mc-ov-feat')?.value;
+                    const tier_id = document.getElementById('mc-ov-tier')?.value;
+                    const state_val = document.getElementById('mc-ov-val')?.value;
+                    const r = await fetch('api/permissions-ai-governance.php?action=save_feature_override', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ feature_id, tier_id, state_val }) }).then(x=>x.json()).catch(()=>null);
+                    if (r && r.success) alert('✅ تم تحديث محتوى الباقة وتعميم الميزة على جميع شاشات العقود فوراً!');
+                }
+                async function runSilentAiPromoRadar() {
+                    const box = document.getElementById('saas-ai-promo-radar-box'); if (!box) return;
+                    box.innerHTML = '⏳ جاري التشخيص الصامت لحوجة المنشآت...';
+                    const r = await fetch('api/permissions-ai-governance.php?action=ai_analyze_tenants_promos').then(x=>x.json()).catch(()=>null);
+                    const list = (r && r.insights) || [];
+                    if (!list.length) { box.innerHTML = '✅ جميع المنشآت الحالية في أعلى باقة أو مكتفية.'; return; }
+                    box.innerHTML = list.map(i => `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.82);border:1px solid rgba(192,132,252,0.35);margin-top:6px;">
+                        <div><strong>🏢 #${i.tenant_id} ${i.company_name}</strong> <span style="color:#38bdf8;">[${i.current_tier}]</span> — ${i.reason}<br><span style="color:#fde047;">💡 العرض المقترح: فتح (${i.feature_title}) مجاناً 7 أيام + خصم ${i.discount_pct}% للترقية</span></div>
+                        <button type="button" class="btn-primary" style="background:#9333ea;padding:5px 12px;font-size:0.8rem;" onclick="grantAiPromoTrial(${i.tenant_id},'${i.feature_id}','${i.feature_title.replace(/'/g,'')}','${i.target_tier}',${i.discount_pct})">🎁 منح التجربة والعرض (7 أيام)</button>
+                    </div>`).join('');
+                }
+                async function grantAiPromoTrial(tid, fId, fTitle, tTier, disc) {
+                    const r = await fetch('api/permissions-ai-governance.php?action=grant_tenant_promo_trial', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ target_tenant_id: tid, feature_id: fId, feature_title: fTitle, target_tier: tTier, days: 7, discount_pct: disc }) }).then(x=>x.json()).catch(()=>null);
+                    if (r && r.success) alert('🎁 تم فتح الميزة التجريبية وإرسال بطاقة العرض التحفيزي إلى شاشة عقود المنشأة #' + tid + ' فوراً!');
+                }
+                document.addEventListener('DOMContentLoaded', () => { setTimeout(loadSaasMasterContract, 400); });
+                </script>
             </div>
         </div>
 
@@ -2553,6 +2718,27 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 <select id="edit-status"><option value="active">نشط</option><option value="suspended">موقوف</option></select>
             </div>
             <div class="form-group"><label>تاريخ النهاية</label><input type="text" id="edit-valid-until" placeholder="اختر التاريخ والوقت..."></div>
+            <div class="form-group" style="background: rgba(56,189,248,0.08); padding: 12px; border-radius: 10px; border: 1px solid rgba(56,189,248,0.3); margin-top: 12px;">
+                <label style="color:#38bdf8; font-weight:800; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+                    <span>🛡️ سقف وحدات وصلاحيات المنشأة (SaaS Governance Layer 1)</span>
+                    <select id="edit-tenant-device-access" style="width:auto; padding:4px 10px; font-size:0.82rem; border-radius:6px; background:#0f172a; color:#38bdf8; border:1px solid #38bdf8;">
+                        <option value="both">💻+📱 لابتوب وجوال</option>
+                        <option value="desktop_only">💻 لابتوب فقط</option>
+                        <option value="mobile_only">📱 جوال فقط</option>
+                    </select>
+                </label>
+                <div id="edit-tenant-modules-grid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:6px; font-size:0.85rem;">
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="dashboard" checked style="width:auto;"> 📊 لوحة القيادة</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="sales" checked style="width:auto;"> 🛒 المبيعات وPOS</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="purchase" checked style="width:auto;"> 📦 المشتريات والموردون</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="inventory" checked style="width:auto;"> 🏭 المستودعات واللوجستيات</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="accounting" checked style="width:auto;"> ⚖️ المحاسبة والسندات</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="reports" checked style="width:auto;"> 📑 التقارير المالية</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="whatsapp_ocr" checked style="width:auto;"> 💬 واتساب وOCR الذكي</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="ai_governance" checked style="width:auto;"> 🧠 الذكاء الاصطناعي والحوكمة</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;grid-column:1/-1;color:#34d399;font-weight:700;"><input type="checkbox" class="saas-mod-cb" value="customer_portal" checked style="width:auto;"> 🌐 بوابة صلاحيات العملاء والموردين الخارجية</label>
+                </div>
+            </div>
             <div class="form-group" style="background: rgba(16,185,129,0.1); padding: 10px; border-radius: 8px; border-right: 3px solid #10b981; margin-top: 15px;">
                 <label style="color:#10b981;">💰 تسجيل دفعة مالية (اختياري)</label>
                 <div style="display:flex; gap:10px;">
@@ -4893,6 +5079,86 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         </div>
                     </div>
                 </div>
+
+                <!-- Dual-Mode AI OCR Quota & Private Gemini Key -->
+                <div class="tenant-info-card" style="grid-column: 1 / -1; border: 1.5px solid rgba(168,85,247,0.45); background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(49,17,84,0.35));">
+                    <h4>🤖 الذكاء الاصطناعي وباقة الإشعارات (Gemini 3.1 Pro — خياران)</h4>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;">
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">نظام التشغيل والمحاسبة:</span>
+                            <select id="inline-edit-ai-mode" class="glass-input">
+                                <option value="hybrid" ${(tenant.ai_mode || 'hybrid') === 'hybrid' ? 'selected' : ''} style="color:#000;">🔀 الخياران معاً (مفتاح الشركة وإلا رصيد الساس)</option>
+                                <option value="saas_quota" ${tenant.ai_mode === 'saas_quota' ? 'selected' : ''} style="color:#000;">⚡ باقة الساس فقط (المفتاح الرئيسي بعدّاد رصيد)</option>
+                                <option value="own_key" ${tenant.ai_mode === 'own_key' ? 'selected' : ''} style="color:#000;">🔑 مفتاح خاص بالمؤسسة فقط (محاسبة مستقلة)</option>
+                            </select>
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">باقة الإشعارات المسموحة (-1 = مفتوح ∞):</span>
+                            <input type="number" id="inline-edit-ocr-limit" class="glass-input" value="${tenant.ocr_quota_limit !== undefined ? tenant.ocr_quota_limit : -1}" dir="ltr">
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">الإشعارات المستهلكة من الباقة:</span>
+                            <input type="number" id="inline-edit-ocr-used" class="glass-input" value="${tenant.ocr_quota_used || 0}" min="0" dir="ltr">
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">🔑 مفتاح Gemini API خاص بهذه الشركة (اختياري):</span>
+                            <input type="text" id="inline-edit-gemini-key" class="glass-input" value="${(tenant.gemini_api_key || '').replace(/"/g, '&quot;')}" placeholder="AIzaSy... (اتركه فارغاً لاستخدام مفتاحك الرئيسي)" dir="ltr">
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px;">
+                        <span style="font-size:0.85rem; color:#c4b5fd; font-weight:800;">شحن سريع للباقة:</span>
+                        <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.8rem; border-color:#10b981; color:#6ee7b7;" onclick="quickAdjustOcrQuota(500)">+500 إشعار</button>
+                        <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.8rem; border-color:#38bdf8; color:#7dd3fc;" onclick="quickAdjustOcrQuota(1000)">+1,000 إشعار</button>
+                        <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.8rem; border-color:#a855f7; color:#d8b4fe;" onclick="quickAdjustOcrQuota(5000)">+5,000 إشعار</button>
+                        <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.8rem; border-color:#f59e0b; color:#fde68a;" onclick="document.getElementById('inline-edit-ocr-limit').value=-1;">∞ مفتوح</button>
+                        <button type="button" class="btn-outline" style="padding:4px 10px; font-size:0.8rem; border-color:#f43f5e; color:#fda4af;" onclick="document.getElementById('inline-edit-ocr-used').value=0;">🔄 تصفير المستهلك</button>
+                        <span style="margin-right:auto; font-size:0.85rem; font-weight:900; color:${(Number(tenant.ocr_quota_limit ?? -1) >= 0 && Number(tenant.ocr_quota_used || 0) >= Number(tenant.ocr_quota_limit)) ? '#fda4af' : '#6ee7b7'};">
+                            ${Number(tenant.ocr_quota_limit ?? -1) < 0 ? ('المستهلك: ' + Number(tenant.ocr_quota_used || 0).toLocaleString('en-US') + ' | الرصيد: مفتوح ∞') : ('المتبقي: ' + Math.max(0, Number(tenant.ocr_quota_limit) - Number(tenant.ocr_quota_used || 0)).toLocaleString('en-US') + ' من ' + Number(tenant.ocr_quota_limit).toLocaleString('en-US'))}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 3-Tier Modular Package Matrix & Device Access Lock (Mobile / Desktop) -->
+                <div class="tenant-info-card" style="grid-column: 1 / -1; border: 1.5px solid rgba(56,189,248,0.45); background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(14,116,144,0.22));">
+                    <h4>🎛️ مصفوفة الباقات الثلاثية وقفل الأجهزة (جوال / لابتوب)</h4>
+                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px;">
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">🔐 الجهاز المسموح بالدخول:</span>
+                            <select id="inline-edit-device-access" class="glass-input" style="font-weight:800;">
+                                <option value="both" ${(tenant.device_access || 'both') === 'both' ? 'selected' : ''} style="color:#000;">📱💻 اللابتوب + الجوال معاً</option>
+                                <option value="mobile_only" ${tenant.device_access === 'mobile_only' ? 'selected' : ''} style="color:#000;">📱 الجوال فقط (إغلاق اللابتوب)</option>
+                                <option value="desktop_only" ${tenant.device_access === 'desktop_only' ? 'selected' : ''} style="color:#000;">💻 اللابتوب فقط (إغلاق الجوال)</option>
+                            </select>
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">📊 التقارير (3 مستويات):</span>
+                            <select id="inline-edit-reports-level" class="glass-input">
+                                <option value="1" ${Number(tenant.reports_level || 3) === 1 ? 'selected' : ''} style="color:#000;">المستوى 1 — أساسي (يومية ومبيعات وأرصدة)</option>
+                                <option value="2" ${Number(tenant.reports_level || 3) === 2 ? 'selected' : ''} style="color:#000;">المستوى 2 — متقدم (مالية ومخازن وكشوفات)</option>
+                                <option value="3" ${Number(tenant.reports_level || 3) === 3 ? 'selected' : ''} style="color:#000;">المستوى 3 — شامل (ميزانية وتحليل تنفيذي)</option>
+                            </select>
+                            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;color:#7dd3fc;cursor:pointer;"><input type="checkbox" id="inline-edit-reports-ai" ${Number(tenant.reports_ai ?? 1) ? 'checked' : ''}> 🤖 تفعيل الذكاء الاصطناعي للتقارير</label>
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">⚙️ العمليات والمطابقة (3 مستويات):</span>
+                            <select id="inline-edit-ops-level" class="glass-input">
+                                <option value="1" ${Number(tenant.ops_level || 3) === 1 ? 'selected' : ''} style="color:#000;">المستوى 1 — أساسي (فواتير وسندات يومية)</option>
+                                <option value="2" ${Number(tenant.ops_level || 3) === 2 ? 'selected' : ''} style="color:#000;">المستوى 2 — متقدم (مخازن ولوجستيات ومطابقة)</option>
+                                <option value="3" ${Number(tenant.ops_level || 3) === 3 ? 'selected' : ''} style="color:#000;">المستوى 3 — كامل (أتمتة ومقاصة وترحيل آلي)</option>
+                            </select>
+                            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;color:#6ee7b7;cursor:pointer;"><input type="checkbox" id="inline-edit-ops-ai" ${Number(tenant.ops_ai ?? 1) ? 'checked' : ''}> 🤖 تفعيل الذكاء الاصطناعي للعمليات</label>
+                        </div>
+                        <div class="tenant-edit-row" style="margin:0;">
+                            <span class="tenant-info-label">🔔 التنبيهات والحارس الأمين (3 مستويات):</span>
+                            <select id="inline-edit-alerts-level" class="glass-input">
+                                <option value="1" ${Number(tenant.alerts_level || 3) === 1 ? 'selected' : ''} style="color:#000;">المستوى 1 — أساسي (نواقص وشيكات وحد ائتمان)</option>
+                                <option value="2" ${Number(tenant.alerts_level || 3) === 2 ? 'selected' : ''} style="color:#000;">المستوى 2 — رقابي + تقارير المدير البعيد واتساب</option>
+                                <option value="3" ${Number(tenant.alerts_level || 3) === 3 ? 'selected' : ''} style="color:#000;">المستوى 3 — الحارس الأمين الكامل (40 مؤشراً)</option>
+                            </select>
+                            <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;color:#fde68a;cursor:pointer;"><input type="checkbox" id="inline-edit-alerts-ai" ${Number(tenant.alerts_ai ?? 1) ? 'checked' : ''}> 🤖 تفعيل الذكاء الاصطناعي للتنبيهات</label>
+                        </div>
+                    </div>
+                </div>
             `;
             
             // 3. Switch Views
@@ -5523,6 +5789,10 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 }
                 document.getElementById('edit-tenant-payment-amount').value = '';
                 document.getElementById('edit-tenant-payment-desc').value = '';
+                const devSel = document.getElementById('edit-tenant-device-access');
+                if (devSel) devSel.value = t.device_access || 'both';
+                const allowedMods = Array.isArray(t.allowed_modules) ? t.allowed_modules : ['dashboard', 'sales', 'purchase', 'inventory', 'accounting', 'reports', 'whatsapp_ocr', 'ai_governance', 'customer_portal'];
+                document.querySelectorAll('.saas-mod-cb').forEach(cb => { cb.checked = allowedMods.includes(cb.value); });
                 document.getElementById('edit-modal').style.display = 'flex';
             }
         }
@@ -5550,11 +5820,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             const planId = document.getElementById('edit-tenant-plan').value;
             const paymentAmount = document.getElementById('edit-tenant-payment-amount').value;
             const paymentDesc = document.getElementById('edit-tenant-payment-desc').value;
+            const deviceAccess = document.getElementById('edit-tenant-device-access') ? document.getElementById('edit-tenant-device-access').value : 'both';
+            const allowedModules = Array.from(document.querySelectorAll('.saas-mod-cb:checked')).map(cb => cb.value);
 
             try {
                 const res = await fetch(apiUrl('saas', 'tenants', 'update'), {
                     method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SAAS_TOKEN },
-                    body: JSON.stringify({ id, status, valid_until, max_users: maxUsers, max_storage: maxStorage, plan_id: planId, payment_amount: paymentAmount, payment_desc: paymentDesc })
+                    body: JSON.stringify({ id, status, valid_until, max_users: maxUsers, max_storage: maxStorage, plan_id: planId, payment_amount: paymentAmount, payment_desc: paymentDesc, device_access: deviceAccess, allowed_modules: allowedModules })
                 });
                 const data = await res.json();
                 if(data.success) { closeModal('edit-modal'); loadTenants(); }
@@ -5570,6 +5842,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             }
         }
 
+        function quickAdjustOcrQuota(addCount) {
+            const el = document.getElementById('inline-edit-ocr-limit');
+            if (!el) return;
+            const cur = parseInt(el.value, 10);
+            el.value = (isNaN(cur) || cur < 0) ? addCount : (cur + addCount);
+        }
+
         async function saveInlineTenantDetails(tenantId) {
             const btn = document.querySelector(`button[onclick="saveInlineTenantDetails(${tenantId})"]`);
             const oldText = btn.innerHTML;
@@ -5580,6 +5859,17 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             let valid_until = document.getElementById('inline-edit-valid-until').value;
             const status = document.getElementById('inline-edit-status').value;
             const maxUsers = document.getElementById('inline-edit-max-users').value;
+            const aiMode = document.getElementById('inline-edit-ai-mode')?.value || 'hybrid';
+            const ocrQuotaLimit = parseInt(document.getElementById('inline-edit-ocr-limit')?.value ?? '-1', 10);
+            const ocrQuotaUsed = Math.max(0, parseInt(document.getElementById('inline-edit-ocr-used')?.value ?? '0', 10) || 0);
+            const geminiApiKey = (document.getElementById('inline-edit-gemini-key')?.value || '').trim();
+            const deviceAccess = document.getElementById('inline-edit-device-access')?.value || 'both';
+            const reportsLevel = parseInt(document.getElementById('inline-edit-reports-level')?.value || '3', 10);
+            const reportsAi = document.getElementById('inline-edit-reports-ai')?.checked ? 1 : 0;
+            const opsLevel = parseInt(document.getElementById('inline-edit-ops-level')?.value || '3', 10);
+            const opsAi = document.getElementById('inline-edit-ops-ai')?.checked ? 1 : 0;
+            const alertsLevel = parseInt(document.getElementById('inline-edit-alerts-level')?.value || '3', 10);
+            const alertsAi = document.getElementById('inline-edit-alerts-ai')?.checked ? 1 : 0;
             
             if(valid_until) {
                 // Ensure format YYYY-MM-DD HH:MM:SS
@@ -5594,12 +5884,23 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         status: status, 
                         valid_until: valid_until, 
                         max_users: maxUsers, 
-                        plan_id: planId 
+                        plan_id: planId,
+                        ai_mode: aiMode,
+                        ocr_quota_limit: isNaN(ocrQuotaLimit) ? -1 : ocrQuotaLimit,
+                        ocr_quota_used: ocrQuotaUsed,
+                        gemini_api_key: geminiApiKey,
+                        device_access: deviceAccess,
+                        reports_level: reportsLevel,
+                        reports_ai: reportsAi,
+                        ops_level: opsLevel,
+                        ops_ai: opsAi,
+                        alerts_level: alertsLevel,
+                        alerts_ai: alertsAi
                     })
                 });
                 const data = await res.json();
                 if(data.success) { 
-                    showToast('تم حفظ التعديلات بنجاح!', 'success');
+                    showToast('تم حفظ التعديلات ومصفوفة الباقات وقفل الأجهزة بنجاح!', 'success');
                     
                     // Update local array so UI updates instantly
                     const idx = allTenants.findIndex(t => t.id == tenantId);
@@ -5608,6 +5909,17 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         allTenants[idx].valid_until = valid_until;
                         allTenants[idx].max_users = maxUsers;
                         allTenants[idx].plan_id = planId;
+                        allTenants[idx].ai_mode = aiMode;
+                        allTenants[idx].ocr_quota_limit = isNaN(ocrQuotaLimit) ? -1 : ocrQuotaLimit;
+                        allTenants[idx].ocr_quota_used = ocrQuotaUsed;
+                        allTenants[idx].gemini_api_key = geminiApiKey;
+                        allTenants[idx].device_access = deviceAccess;
+                        allTenants[idx].reports_level = reportsLevel;
+                        allTenants[idx].reports_ai = reportsAi;
+                        allTenants[idx].ops_level = opsLevel;
+                        allTenants[idx].ops_ai = opsAi;
+                        allTenants[idx].alerts_level = alertsLevel;
+                        allTenants[idx].alerts_ai = alertsAi;
                     }
                     // Refresh view
                     openTenantDetails(tenantId);
