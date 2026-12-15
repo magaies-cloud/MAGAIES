@@ -1577,18 +1577,49 @@
 
         pendingMockData: null,
 
-        // Open API Key Setup Modal
-        openKeyModal(mockData = null) {
+        // Open API Key Setup Modal (Per-Tenant Private Key + Live SaaS Quota Balance)
+        async openKeyModal(mockData = null) {
             this.pendingMockData = mockData;
             const modal = document.getElementById('financial-ocr-key-modal');
             const keyInput = document.getElementById('gemini-api-key-input');
-            if (keyInput) {
-                keyInput.value = localStorage.getItem('gemini_api_key') || '';
-            }
+            if (keyInput) keyInput.value = '';
             if (modal) {
                 modal.style.display = 'flex';
                 modal.style.opacity = '1';
             }
+            try {
+                const res = await fetch('api/save-gemini-key.php?action=get', { credentials: 'same-origin' });
+                const info = await res.json();
+                if (info && info.success && modal) {
+                    let banner = document.getElementById('tenant-ai-quota-banner');
+                    if (!banner) {
+                        banner = document.createElement('div');
+                        banner.id = 'tenant-ai-quota-banner';
+                        banner.style.cssText = 'margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(168,85,247,0.45);color:#e2e8f0;font-size:0.85rem;line-height:1.6;';
+                        if (keyInput && keyInput.parentNode) keyInput.parentNode.insertBefore(banner, keyInput);
+                    }
+                    const modeLbl = info.ai_mode === 'own_key' ? '🔑 مفتاح خاص بالمؤسسة' : (info.ai_mode === 'saas_quota' ? '⚡ باقة الإدارة (رصيد الساس)' : '🔀 مزدوج (مفتاحك الخاص أو باقة الساس)');
+                    const lim = Number(info.ocr_quota_limit ?? -1);
+                    const used = Number(info.ocr_quota_used || 0);
+                    const qTxt = lim < 0 ? `مفتوح ∞ (المستهلك: ${used})` : `المتبقي ${Math.max(0, lim - used)} من ${lim} إشعار`;
+                    const ownTxt = info.has_own_key
+                        ? `<div style="color:#6ee7b7;">✅ لديك مفتاح خاص مفعل: <code dir="ltr">${info.own_key_masked}</code> <button type="button" onclick="window.FinancialOCR && window.FinancialOCR.clearTenantOwnKey()" style="margin-right:8px;padding:2px 8px;border-radius:6px;border:1px solid #f43f5e;background:rgba(244,63,94,0.15);color:#fda4af;cursor:pointer;font-size:0.75rem;">🗑️ إزالة المفتاح الخاص</button></div>`
+                        : `<div style="color:#cbd5e1;">ℹ️ لا يوجد مفتاح خاص حالياً — المؤسسة تعمل على باقة الإدارة الرئيسية.</div>`;
+                    banner.innerHTML = `<div><strong>نظام الذكاء الاصطناعي:</strong> ${modeLbl}</div><div><strong>رصيد باقة الإشعارات:</strong> <span style="color:#38bdf8;font-weight:900;">${qTxt}</span></div>${ownTxt}`;
+                }
+            } catch (_) {}
+        },
+
+        async clearTenantOwnKey() {
+            try {
+                const res = await fetch('api/save-gemini-key.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'clear' }) });
+                const d = await res.json();
+                if (d && d.success) {
+                    try { localStorage.removeItem('gemini_api_key'); } catch (_) {}
+                    this.showToast('✅ ' + (d.message || 'تمت إزالة المفتاح الخاص والعودة لباقة النظام'), 'success');
+                    this.openKeyModal(this.pendingMockData);
+                }
+            } catch (_) {}
         },
 
         closeKeyModal() {

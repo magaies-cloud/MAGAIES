@@ -501,15 +501,20 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
                 $queryParams['userId'] = $input['userId'];
             }
         }
-        if ($resource === 'wa-tenant' && (empty($queryParams['userId']) || in_array($queryParams['userId'], ['default', 'default-saas-admin'], true))) {
+        if ($resource === 'wa-tenant') {
             $resolvedWaTid = !empty($waAuthUser['tenant_id']) ? (int)$waAuthUser['tenant_id'] : (function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0);
             if ($resolvedWaTid <= 0 && isLocalLaptopEnvironment()) {
                 $resolvedWaTid = (int)($_GET['tenant_id'] ?? ($_POST['tenant_id'] ?? ($input['tenant_id'] ?? 0)));
             }
-            if ($resolvedWaTid <= 0) {
-                jsonResponse(['success' => false, 'error' => 'غير مصرح: لم يتم تحديد معرف الشركة لجلسة الواتساب'], 401);
+            $reqUid = trim((string)($queryParams['userId'] ?? ''));
+            $isAllowedSlot = ($resolvedWaTid > 0) && preg_match('/^wa_tenant_' . $resolvedWaTid . '(?:_[2-4])?$/i', $reqUid);
+            if (empty($reqUid) || in_array($reqUid, ['default', 'default-saas-admin'], true) || ($resolvedWaTid > 0 && !$isAllowedSlot)) {
+                if ($resolvedWaTid <= 0) {
+                    jsonResponse(['success' => false, 'error' => 'غير مصرح: لم يتم تحديد معرف الشركة لجلسة الواتساب'], 401);
+                }
+                $reqSlot = (int)($_GET['slot'] ?? ($_POST['slot'] ?? ($input['slot'] ?? 1)));
+                $queryParams['userId'] = 'wa_tenant_' . $resolvedWaTid . (($reqSlot >= 2 && $reqSlot <= 4) ? ('_' . $reqSlot) : '');
             }
-            $queryParams['userId'] = 'wa_tenant_' . $resolvedWaTid;
         }
     }
 
@@ -737,7 +742,23 @@ if ($resource === 'smtp_settings') {
 // ---------------------------------------------------------
 if ($resource === 'exchange-rate' && $method === 'GET') {
     $resolvedRate = 5999.0;
+    $resolvedMode = 'saas';
     try {
+        $tidEx = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $input) : 0;
+        if ($tidEx > 0) {
+            $stT = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stT->execute(['tenant_rate_' . $tidEx]);
+            $rawT = $stT->fetchColumn();
+            if (is_string($rawT) && $rawT !== '') {
+                $decT = json_decode($rawT, true);
+                if (is_array($decT) && ($decT['exchangeMode'] ?? '') === 'manual') {
+                    $rT = (float)($decT['rateUSD'] ?? ($decT['current'] ?? ($decT['rate'] ?? 0)));
+                    if ($rT > 1) {
+                        jsonResponse(['rate' => $rT, 'current' => $rT, 'exchangeMode' => 'manual', 'visible' => true]);
+                    }
+                }
+            }
+        }
         $stmt_ex = $pdo->query("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN ('exchange_rate', 'erp_rate_usd', 'erp_currency_rates_v1')");
         $rows = $stmt_ex ? $stmt_ex->fetchAll(PDO::FETCH_KEY_PAIR) : [];
         if (!empty($rows['exchange_rate'])) {

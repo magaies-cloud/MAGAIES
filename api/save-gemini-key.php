@@ -47,18 +47,62 @@ if (!$isAdminAuth) {
     exit;
 }
 
-$input = json_decode(file_get_contents('php://input'), true);
-$apiKey = trim($input['api_key'] ?? '');
+$input = json_decode(file_get_contents('php://input'), true) ?: [];
+require_once __DIR__ . '/ai-config.php';
+$action = trim((string)($input['action'] ?? ($_GET['action'] ?? 'save')));
+$isSuperAdmin = !empty($_SESSION['saas_admin_id']);
+$scope = trim((string)($input['scope'] ?? 'tenant'));
 
-if (empty($apiKey)) {
-    echo json_encode(['success' => false, 'error' => 'يرجى إدخال مفتاح Gemini API صالح']);
+if ($action === 'get' || $_SERVER['REQUEST_METHOD'] === 'GET') {
+    $cfg = getTenantAiConfig($pdo, $resolvedTid);
+    $ownKey = trim((string)($cfg['gemini_api_key'] ?? ''));
+    $masked = $ownKey !== '' ? (substr($ownKey, 0, 8) . '••••••••' . substr($ownKey, -4)) : '';
+    $limit = (int)$cfg['ocr_quota_limit'];
+    $used = (int)$cfg['ocr_quota_used'];
+    echo json_encode([
+        'success' => true,
+        'tenant_id' => $resolvedTid,
+        'ai_mode' => $cfg['ai_mode'],
+        'has_own_key' => isValidGeminiApiKeyFormat($ownKey),
+        'own_key_masked' => $masked,
+        'ocr_quota_limit' => $limit,
+        'ocr_quota_used' => $used,
+        'ocr_quota_remaining' => ($limit >= 0 ? max(0, $limit - $used) : -1),
+        'master_key_ready' => isValidGeminiApiKeyFormat(getGeminiApiKey(''))
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// Strict alphanumeric, dot, and dash/underscore validation to prevent .env injection attacks
-if (!preg_match('/^[a-zA-Z0-9_\-\.]{20,120}$/', $apiKey)) {
-    echo json_encode(['success' => false, 'error' => 'تنسيق مفتاح API غير صالح (يجب أن يتكون من 20-120 حرفاً ورقماً بدون مسافات أو أسطر جديدة)']);
+if ($action === 'clear') {
+    if ($pdo && $resolvedTid > 0 && ensureTenantAiQuotaTable($pdo)) {
+        $pdo->prepare("INSERT INTO tenant_ai_quotas (tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used) VALUES (?, 'hybrid', '', -1, 0) ON DUPLICATE KEY UPDATE gemini_api_key = '', ai_mode = IF(ai_mode='own_key','hybrid',ai_mode)")->execute([$resolvedTid]);
+    }
+    echo json_encode(['success' => true, 'message' => 'تم إزالة المفتاح الخاص للمؤسسة والعودة لباقة النظام الرئيسية'], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+$apiKey = trim($input['api_key'] ?? '');
+if (empty($apiKey)) {
+    echo json_encode(['success' => false, 'error' => 'يرجى إدخال مفتاح Gemini API صالح'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if (!preg_match('/^[a-zA-Z0-9_\-\.]{20,120}$/', $apiKey)) {
+    echo json_encode(['success' => false, 'error' => 'تنسيق مفتاح API غير صالح (يجب أن يتكون من 20-120 حرفاً ورقماً بدون مسافات)'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// Per-tenant isolated key storage (default): never overwrites master .env of other tenants!
+if ($scope !== 'master' || !$isSuperAdmin) {
+    if ($pdo && $resolvedTid > 0 && ensureTenantAiQuotaTable($pdo)) {
+        $pdo->prepare("INSERT INTO tenant_ai_quotas (tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used) VALUES (?, 'hybrid', ?, -1, 0) ON DUPLICATE KEY UPDATE gemini_api_key = VALUES(gemini_api_key), ai_mode = IF(ai_mode='saas_quota','hybrid',ai_mode)")->execute([$resolvedTid, $apiKey]);
+        echo json_encode([
+            'success' => true,
+            'scope' => 'tenant',
+            'tenant_id' => $resolvedTid,
+            'message' => 'تم حفظ وتفعيل مفتاح Gemini API الخاص بمؤسستكم بنجاح (معزول تماماً عن باقي الشركات)'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 }
 
 $envPath = __DIR__ . '/../.env';

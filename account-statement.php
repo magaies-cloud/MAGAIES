@@ -529,11 +529,14 @@
 
         let accountsData = [];
 
+        const _asTK = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : (window.CURRENT_TENANT_ID ? ('tenant_' + window.CURRENT_TENANT_ID + '_' + k) : k));
+        const _asRead = (k, def = '[]') => { try { return JSON.parse(localStorage.getItem(_asTK(k)) || def); } catch(e) { return JSON.parse(def); } };
+
         function loadAccountsFromDB() {
             accountsData = [{ id: 'all_accounts', name: '🌟 جميع الحسابات (شامل)', group: 'عام' }];
             
             // 1. العملاء
-            let customers = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]')).filter(x => !x.deleted);
+            let customers = (_asRead('erp_customers_v1') || []).filter(x => !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 customers = window.MagaieesPermissions.filterEntitiesByClearance(customers);
             }
@@ -542,7 +545,7 @@
             });
 
             // 2. الموردين (بيانات حقيقية فقط بدون موردين وهميين)
-            let suppliers = (JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]')).filter(x => x && !x.deleted);
+            let suppliers = (_asRead('erp_suppliers_v1') || []).filter(x => x && !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 suppliers = window.MagaieesPermissions.filterEntitiesByClearance(suppliers);
             }
@@ -551,7 +554,7 @@
             });
 
             // 3. البنوك
-            let banks = (JSON.parse(localStorage.getItem('erp_banks_v1') || '[]')).filter(x => !x.deleted);
+            let banks = (_asRead('erp_banks_v1') || []).filter(x => !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 banks = window.MagaieesPermissions.filterEntitiesByClearance(banks);
             }
@@ -560,7 +563,7 @@
             });
 
             // 4. الخزن
-            let safes = (JSON.parse(localStorage.getItem('erp_safes_v1') || '[]')).filter(x => !x.deleted);
+            let safes = (_asRead('erp_safes_v1') || []).filter(x => !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 safes = window.MagaieesPermissions.filterEntitiesByClearance(safes);
             }
@@ -569,7 +572,7 @@
             });
 
             // 5. الحسابات والمصروفات
-            let generalAccounts = (JSON.parse(localStorage.getItem('erp_accounts_v1') || '[]')).filter(x => !x.deleted);
+            let generalAccounts = (_asRead('erp_accounts_v1') || []).filter(x => !x.deleted);
             if (window.MagaieesPermissions && typeof window.MagaieesPermissions.filterEntitiesByClearance === 'function') {
                 generalAccounts = window.MagaieesPermissions.filterEntitiesByClearance(generalAccounts);
             }
@@ -579,7 +582,7 @@
 
             // 6. الموظفين والرواتب
             const empSeen = new Set();
-            [...(JSON.parse(localStorage.getItem('erp_users_v1') || '[]')), ...(JSON.parse(localStorage.getItem('erp_employees_v1') || '[]'))].filter(x => x && !x.deleted && x.id).forEach(e => {
+            [...(_asRead('erp_users_v1') || []), ...(_asRead('erp_employees_v1') || [])].filter(x => x && !x.deleted && x.id).forEach(e => {
                 if (empSeen.has(String(e.id))) return;
                 empSeen.add(String(e.id));
                 accountsData.push({ id: e.id, name: e.name || e.fullName || e.username || 'موظف', phone: e.phone || '', group: 'الموظفين والرواتب' });
@@ -694,13 +697,13 @@
     function getAccountName(id) {
         if(!window.allAccountsCache) {
             let accs = [];
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_accounts_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_customers_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_suppliers_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_banks_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_safes_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_users_v1'))||[]); }catch(e){}
-            try { accs = accs.concat(JSON.parse(localStorage.getItem('erp_employees_v1'))||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_accounts_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_customers_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_suppliers_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_banks_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_safes_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_users_v1')||[]); }catch(e){}
+            try { accs = accs.concat(_asRead('erp_employees_v1')||[]); }catch(e){}
             window.allAccountsCache = accs;
         }
         const found = window.allAccountsCache.find(a => a && String(a.id) === String(id));
@@ -711,7 +714,7 @@
         if (accountId === 'all_accounts') {
             transactions = [];
             let runAll = 0;
-            const glAll = (JSON.parse(localStorage.getItem('erp_gl_v1') || '[]')).filter(x => x && !x.deleted).sort((a,b) => String(a.date||'').localeCompare(String(b.date||'')));
+            const glAll = (_asRead('erp_gl_v1') || []).filter(x => x && !x.deleted).sort((a,b) => String(a.date||'').localeCompare(String(b.date||'')));
             glAll.forEach(t => {
                 const dr = parseFloat(t.debit) || 0, cr = parseFloat(t.credit) || 0;
                 runAll += (dr - cr);
@@ -728,20 +731,20 @@
         
         let vouchers = [];
         try {
-            vouchers = JSON.parse(localStorage.getItem('erp_journal_vouchers_v1')) || [];
+            vouchers = _asRead('erp_journal_vouchers_v1') || [];
         } catch(e) {}
         
         vouchers.sort((a, b) => new Date(a.date) - new Date(b.date));
         
         let runningBalance = 0;
-        const allMaster = [...(JSON.parse(localStorage.getItem('erp_customers_v1')||'[]')), ...(JSON.parse(localStorage.getItem('erp_suppliers_v1')||'[]')), ...(JSON.parse(localStorage.getItem('erp_banks_v1')||'[]')), ...(JSON.parse(localStorage.getItem('erp_safes_v1')||'[]'))];
+        const allMaster = [...(_asRead('erp_customers_v1')||[]), ...(_asRead('erp_suppliers_v1')||[]), ...(_asRead('erp_banks_v1')||[]), ...(_asRead('erp_safes_v1')||[])];
         const cleanAcc = String(accountId).replace(/^(cust|supp|bank|safe|exp)-/i, '');
         const activeMaster = allMaster.filter(x => x && !x.deleted);
         const mEnt = activeMaster.find(x => String(x.id) === String(accountId) || String(x.id) === cleanAcc)
             || activeMaster.filter(x => x.name === accountId).sort((a, b) => Math.abs(parseFloat(b.openingBalance ?? b.openingDebit ?? b.balance ?? 0) || 0) - Math.abs(parseFloat(a.openingBalance ?? a.openingDebit ?? a.balance ?? 0) || 0))[0];
         if (mEnt) {
             const rawOp = parseFloat(mEnt.openingBalance ?? mEnt.opening_balance ?? ((parseFloat(mEnt.openingDebit || 0) - parseFloat(mEnt.openingCredit || 0)) || 0)) || 0;
-            const isSup = (JSON.parse(localStorage.getItem('erp_suppliers_v1')||'[]')).some(s => s && !s.deleted && (String(s.id) === String(mEnt.id) || String(s.id) === cleanAcc));
+            const isSup = (_asRead('erp_suppliers_v1')||[]).some(s => s && !s.deleted && (String(s.id) === String(mEnt.id) || String(s.id) === cleanAcc));
             const opDr = isSup ? (rawOp < 0 ? Math.abs(rawOp) : 0) : (rawOp >= 0 ? rawOp : 0);
             const opCr = isSup ? (rawOp >= 0 ? rawOp : 0) : (rawOp < 0 ? Math.abs(rawOp) : 0);
             if (opDr > 0 || opCr > 0) {
@@ -2047,12 +2050,12 @@ input:checked + .slider:before { transform: translateX(20px); }
         
         if (accSelect && accSelect.value) {
             try {
-                const customers = JSON.parse(localStorage.getItem('erp_customers_v1')) || [];
+                const customers = _asRead('erp_customers_v1') || [];
                 const cust = customers.find(c => String(c.id) === String(accSelect.value));
                 if (cust) phone = cust.whatsapp || cust.phone || phone;
             } catch(e) {}
             try {
-                const suppliers = JSON.parse(localStorage.getItem('erp_suppliers_v1')) || [];
+                const suppliers = _asRead('erp_suppliers_v1') || [];
                 const sup = suppliers.find(s => String(s.id) === String(accSelect.value));
                 if (sup) phone = sup.whatsapp || sup.phone || phone;
             } catch(e) {}
@@ -2075,7 +2078,7 @@ input:checked + .slider:before { transform: translateX(20px); }
             await sendPDFViaWhatsApp(printContainer, targetPhone, message);
         } else {
             try {
-                const userId = typeof getWAUserId === 'function' ? getWAUserId() : (window.getWAUserId ? window.getWAUserId() : (localStorage.getItem('erp_wa_user_id') || 'wa_tenant_12'));
+                const userId = typeof getWAUserId === 'function' ? getWAUserId() : (window.getWAUserId ? window.getWAUserId() : (window.CURRENT_TENANT_ID ? ('wa_tenant_' + window.CURRENT_TENANT_ID) : ''));
                 const fd = new FormData();
                 fd.append('userId', userId);
                 fd.append('phone', targetPhone);

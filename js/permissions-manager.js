@@ -869,12 +869,28 @@
         { id: 'acc_manage', title: 'إدارة الخزن والبنوك وشجرة الحسابات', icon: 'fa-building-columns' }
     ];
 
-    // D. Alerts Configuration Rights
+    // D. Alerts & Invoice Preventive Barriers Configuration Rights (18 Atomic Governance Rights)
     const ALERTS_RIGHTS = [
-        { id: 'alert_inv', title: 'ضبط وتفعيل تنبيهات المخازن والنواقص', icon: 'fa-boxes-stacked' },
-        { id: 'alert_pur', title: 'ضبط وتفعيل تنبيهات المشتريات والموردين', icon: 'fa-bag-shopping' },
-        { id: 'alert_fin', title: 'ضبط وتفعيل تنبيهات المالية والائتمان والسيولة', icon: 'fa-coins' },
-        { id: 'alert_thresholds', title: 'صلاحية تعديل الحدود التحذيرية والحرجة (Warning/Critical Thresholds)', icon: 'fa-sliders' }
+        { id: 'alert_view_silent', title: '1. استعراض التنبيهات الصامت دون صلاحية تعديل الإعدادات', icon: 'fa-eye' },
+        { id: 'alert_thresholds', title: '2. تعديل العتبات الرقمية والنسب والأيام للتنبيهات', icon: 'fa-sliders' },
+        { id: 'alert_login_brief', title: '3. استلام نافذة موجز التنبيهات التلقائي فور تسجيل الدخول', icon: 'fa-bell' },
+        { id: 'alert_whatsapp_ urgent', title: '4. تلقي وإرسال التنبيهات العاجلة وتذكيرات التحصيل عبر واتساب', icon: 'fa-brands fa-whatsapp' },
+        { id: 'alert_acct_nature', title: '5. تنبيهات انقلاب طبيعة الحسابات (أصول دائنة / خصوم وحقوق ملكية مدينة)', icon: 'fa-scale-unbalanced' },
+        { id: 'alert_credit_early', title: '6. تنبيهات ما قبل نفاد الحد الائتماني للعملاء والموردين (10%)', icon: 'fa-credit-card' },
+        { id: 'alert_unposted_vouch', title: '7. تنبيهات السندات والفواتير المعلقة غير المرحلة المتجاوزة للمدة', icon: 'fa-clock-rotate-left' },
+        { id: 'alert_forgotten_disc', title: '8. تنبيهات خصومات الموردين المستحقة وإشعارات الخصم غير المحسومة', icon: 'fa-tags' },
+        { id: 'alert_collection_due', title: '9. تنبيهات جدولة متابعة التحصيل وتأخر السداد والفواتير الآجلة', icon: 'fa-hand-holding-dollar' },
+        { id: 'alert_inv', title: '10. تنبيهات المخازن والنواقص وتجاوز الحد الأعلى على مستوى الشركة والمستودع', icon: 'fa-boxes-stacked' },
+        { id: 'alert_deadstock_exp', title: '11. تنبيهات البضاعة الراكدة وقرب انتهاء تواريخ الصلاحية والدفعات', icon: 'fa-hourglass-half' },
+        { id: 'alert_margin_cost_jump', title: '12. تنبيهات انخفاض هامش الربح وقفزة سعر الشراء فوق الكلفة', icon: 'fa-chart-line' },
+        { id: 'alert_pur', title: '13. تنبيهات المشتريات والموردين واستحقاقات الأقساط', icon: 'fa-bag-shopping' },
+        { id: 'alert_fin', title: '14. تنبيهات المالية والسيولة والشيكات وكشف الخزائن', icon: 'fa-coins' },
+        { id: 'alert_hr_docs', title: '15. تنبيهات عقود الموظفين والإجازات ونهاية الخدمة والوثائق', icon: 'fa-id-card' },
+        { id: 'inv_barrier_print_save', title: '16. حوكمة الفواتير: الالتزام بمنع الطباعة قبل الحفظ ومنع التاريخ المستقبلي', icon: 'fa-print' },
+        { id: 'inv_barrier_below_cost', title: '17. حوكمة الفواتير: تلوين ومنع البيع بأقل من الكلفة أو بسعر صفر', icon: 'fa-shield-halved' },
+        { id: 'inv_override_barriers', title: '18. صلاحية استثنائية لتجاوز حواجز الفواتير وتعديل العتبات الحرجة', icon: 'fa-key' },
+        { id: 'admin_office_docs_wa', title: '19. المكتب الإداري: إدارة الوثائق والجوازات والصادر والوارد وإرسال واتساب', icon: 'fa-folder-open' },
+        { id: 'admin_circulars_leave', title: '20. المكتب الإداري: نشر التعاميم الإدارية واعتماد فحص العهد قبل الإجازة', icon: 'fa-bullhorn' }
     ];
 
     // E. Tools & Sharia Rights

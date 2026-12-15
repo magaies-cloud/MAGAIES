@@ -62,7 +62,13 @@
 
     function readTenantArr(baseKey) {
         try {
-            const k = (typeof window.getTenantKey === 'function') ? window.getTenantKey(baseKey) : baseKey;
+            let k = '';
+            if (typeof window.getTenantKey === 'function') k = window.getTenantKey(baseKey);
+            else {
+                const tid = getActiveTenantId();
+                if (!tid) return [];
+                k = `t_${tid}_${baseKey}`;
+            }
             const raw = localStorage.getItem(k);
             const arr = raw ? JSON.parse(raw) : [];
             return Array.isArray(arr) ? arr : [];
@@ -75,12 +81,14 @@
         Object.keys(movMap || {}).forEach(k => {
             const arr = Array.isArray(movMap[k]) ? movMap[k] : [];
             arr.forEach(v => {
-                if (!v || v.deleted || v.isDeleted || v.cancelled) return;
+                if (!v || v.deleted || v.isDeleted || v.cancelled || v.canceled) return;
                 const uid = k + ':' + String(v.id || v.voucherNo || v.invoiceNo || v.receiptNo || Math.random());
                 if (seen.has(uid)) return;
                 seen.add(uid);
-                const posted = (v.isPosted === true || v.isPosted === 1 || v.isPosted === '1' || v.posted === true || v.status === 'posted' || v.status === 'verified' || v.status === 'reconciled');
-                if (!posted) count++;
+                const st = String(v.status || v.postingStatus || '').toLowerCase();
+                const isExplicitUnposted = (v.isPosted === false || v.isPosted === 0 || v.isPosted === '0' || v.is_posted === false || v.is_posted === 0 || v.is_posted === '0' || v.posted === false || st === 'unposted' || st === 'draft' || st === 'pending_posting');
+                const isExplicitPosted = (v.isPosted === true || v.isPosted === 1 || v.isPosted === '1' || v.is_posted === true || v.is_posted === 1 || v.is_posted === '1' || v.posted === true || ['posted', 'verified', 'reconciled', 'completed', 'approved', 'paid', 'settled'].includes(st));
+                if (isExplicitUnposted && !isExplicitPosted) count++;
             });
         });
         return count;
@@ -234,6 +242,25 @@
         pop.id = pid;
         pop.style.cssText = 'position:fixed;bottom:78px;right:14px;width:min(92vw,365px);max-height:66vh;overflow:auto;z-index:2147483646;background:#0b1222;border:2px solid #38bdf8;border-radius:14px;padding:11px 12px;color:#fff;font-family:Cairo,Tajawal,sans-serif;direction:rtl;box-shadow:0 16px 42px rgba(0,0,0,0.82);';
         const pendingNow = computeInboundPending();
+        const mRecNow = Number((window._mgLiveMirrorStats && window._mgLiveMirrorStats.received) || 0);
+        const mSentNow = Number((window._mgLiveMirrorStats && window._mgLiveMirrorStats.mirrored) || 0);
+        const actBatch = (liveQueueBatches || []).find(b => b.status === 'processing' && Number(b.remaining || 0) > 0) || (liveQueueBatches || [])[0] || null;
+        const centerRem = liveQueueActiveRem > 0 ? liveQueueActiveRem : (actBatch ? Number(actBatch.remaining || 0) : 0);
+        const centerTot = actBatch ? Number(actBatch.total_sent || 0) : 0;
+        const balanceBarHtml = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;margin-bottom:8px;border-radius:12px;background:rgba(15,23,42,0.95);border:1.5px solid rgba(56,189,248,0.45);">
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="الإشعارات التي استُلمت ونزلت (يزيد)">
+                <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fca5a5;">${mRecNow}</span>
+                <span style="font-size:10px;font-weight:900;color:#fca5a5;">استلمنا ↗</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="المتبقي في الطابور الجاري نزوله (ينقص حتى 0)">
+                <span style="min-width:44px;height:34px;padding:0 9px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:900;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7dd3fc;">${centerRem}</span>
+                <span style="font-size:10px;font-weight:900;color:#7dd3fc;">متبقي ↘${centerTot > 0 ? ' من ' + centerTot : ''}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="الإشعارات التي انعكست للقنوات (يزيد)">
+                <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #86efac;">${mSentNow}</span>
+                <span style="font-size:10px;font-weight:900;color:#86efac;">عكسنا ↗</span>
+            </div>
+        </div>`;
         const rowsHtml = liveQueueBatches.length ? liveQueueBatches.slice(0, 8).map(b => {
             const isAct = b.status === 'processing' && Number(b.remaining || 0) > 0;
             const stBadge = isAct
@@ -256,9 +283,10 @@
             </div>`;
         }).join('') : `<div style="text-align:center;padding:12px 6px;color:#94a3b8;font-size:0.80rem;font-weight:800;">لا توجد دفعات واتساب نشطة الآن — بانتظار الترحيل حالياً: <strong style="color:#fde047;">${pendingNow}</strong></div>`;
         pop.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:7px;margin-bottom:8px;">
-            <strong style="font-size:0.88rem;color:#7dd3fc;">📬 رادار دفعات وطابور الإشعارات</strong>
+            <strong style="font-size:0.88rem;color:#7dd3fc;">📬 ميزان ورادار دفعات الإشعارات</strong>
             <button type="button" id="mg-eq-close" style="background:none;border:none;color:#94a3b8;font-size:1rem;cursor:pointer;font-weight:900;">✕</button>
         </div>
+        ${balanceBarHtml}
         <div>${rowsHtml}</div>
         <button type="button" id="mg-eq-open" style="width:100%;height:34px;margin-top:4px;border-radius:9px;background:linear-gradient(135deg,#0284c7,#10b981);border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:0.84rem;font-weight:900;cursor:pointer;">📥 فتح شاشة ترحيل الإشعارات (${pendingNow})</button>`;
         document.body.appendChild(pop);
@@ -296,7 +324,7 @@
                 freshGlowUntil = 0;
                 el.classList.remove('mg-env-fresh-glow');
                 if (lastKnownInbound > 0) el.classList.add('mg-env-steady-lit');
-                if (liveQueueBatches.length > 0) toggleEnvelopeQueuePopover();
+                if (liveQueueBatches.length > 0 || (window._mgLiveMirrorStats && Number(window._mgLiveMirrorStats.received || 0) > 0)) toggleEnvelopeQueuePopover();
                 else window.openInboundReceiptsScreen();
             });
             el.addEventListener('dblclick', () => { toggleEnvelopeQueuePopover(true); window.openInboundReceiptsScreen(); });
@@ -346,6 +374,7 @@
             if (res.ok) {
                 const json = await res.json();
                 if (json && json.success && Array.isArray(json.data)) {
+                    if (json.mirror_stats) window._mgLiveMirrorStats = json.mirror_stats;
                     const awaiting = json.data.filter(r =>
                         r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
                     ).length;

@@ -1874,7 +1874,7 @@ $page_title = 'دفتر الأستاذ (SGL) - Launcher';
 <script src="js/localforage.min.js"></script>
 <script src="js/app.js?v=<?= file_exists(__DIR__ . '/js/app.js') ? filemtime(__DIR__ . '/js/app.js') : time() ?>"></script>
 <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on demand via MagaiesLazy -->
-<script defer src="js/whatsapp-integration.js?v=20261029_fast"></script>
+<script defer src="js/whatsapp-integration.js?v=<?php echo filemtime('js/whatsapp-integration.js'); ?>"></script>
 <script defer src="js/erp-whatsapp-suite.js?v=20261029_fast"></script>
 <script src="js/general-ledger.js?v=<?= file_exists(__DIR__ . '/js/general-ledger.js') ? filemtime(__DIR__ . '/js/general-ledger.js') : time() ?>"></script>
 <script>
@@ -1936,8 +1936,9 @@ function renderGLCreditProfileAndConcentration() {
     const concEl = document.getElementById('gl-v2-concentration-box');
     if (!profEl || !concEl) return;
 
-    const custs = (JSON.parse(localStorage.getItem('erp_customers_v1') || '[]')).filter(c => !c.deleted);
-    const checks = (JSON.parse(localStorage.getItem('erp_checks_v1') || '[]')).filter(c => !c.deleted);
+    const _tkGL = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
+    const custs = (JSON.parse(localStorage.getItem(_tkGL('erp_customers_v1')) || '[]')).filter(c => !c.deleted);
+    const checks = (JSON.parse(localStorage.getItem(_tkGL('erp_checks_v1')) || '[]')).filter(c => !c.deleted);
     const usdRate = parseFloat(window.SYSTEM_USD_RATE || localStorage.getItem('erp_usd_rate') || 600);
 
     let totalMarketDebt = 0;

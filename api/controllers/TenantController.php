@@ -141,6 +141,26 @@ class TenantController {
                 $stmt = $this->pdo->prepare($sql);
                 $stmt->execute($params);
                 $tenants = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                // Load per-tenant AI key & OCR credit quota + 3-tier package matrix & device lock
+                require_once __DIR__ . '/../ai-config.php';
+                $aiQuotaMap = [];
+                $pkgMatrixMap = [];
+                if (ensureTenantAiQuotaTable($this->pdo)) {
+                    try {
+                        $stAi = $this->pdo->query("SELECT tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used FROM tenant_ai_quotas");
+                        foreach ($stAi->fetchAll(PDO::FETCH_ASSOC) as $aq) {
+                            $aiQuotaMap[(int)$aq['tenant_id']] = $aq;
+                        }
+                    } catch (Throwable $eAq) {}
+                }
+                if (ensureTenantPackageMatrixTable($this->pdo)) {
+                    try {
+                        $stPm = $this->pdo->query("SELECT tenant_id, device_access, reports_level, reports_ai, ops_level, ops_ai, alerts_level, alerts_ai FROM tenant_package_matrix");
+                        foreach ($stPm->fetchAll(PDO::FETCH_ASSOC) as $pm) {
+                            $pkgMatrixMap[(int)$pm['tenant_id']] = $pm;
+                        }
+                    } catch (Throwable $ePm) {}
+                }
             } catch (PDOException $e) {
                 jsonResponse(['error' => 'DB Error in tenants GET: ' . $e->getMessage()], 500);
                 exit;
@@ -226,6 +246,20 @@ class TenantController {
                 $scoreSub = ($tenant['status'] === 'active' && $remDays > 7) ? 20 : (($tenant['status'] === 'active' && $remDays > 0) ? 10 : 0);
                 $tenant['health_score'] = min(100, $scoreRec + $scoreOps + $scoreUsr + $scoreSub);
                 $tenant['renewal_risk'] = ($remDays <= 7 || $tier === 'stagnant') ? 'high' : ($tier === 'moderate' ? 'medium' : 'low');
+                $aqRow = $aiQuotaMap[$tidInt] ?? null;
+                $tenant['ai_mode'] = $aqRow['ai_mode'] ?? 'hybrid';
+                $tenant['gemini_api_key'] = $aqRow['gemini_api_key'] ?? '';
+                $tenant['ocr_quota_limit'] = isset($aqRow['ocr_quota_limit']) ? (int)$aqRow['ocr_quota_limit'] : -1;
+                $tenant['ocr_quota_used'] = isset($aqRow['ocr_quota_used']) ? (int)$aqRow['ocr_quota_used'] : 0;
+                $pmRow = $pkgMatrixMap[$tidInt] ?? null;
+                $tenant['device_access'] = $pmRow['device_access'] ?? 'both';
+                $tenant['reports_level'] = isset($pmRow['reports_level']) ? (int)$pmRow['reports_level'] : 3;
+                $tenant['reports_ai'] = isset($pmRow['reports_ai']) ? (int)$pmRow['reports_ai'] : 1;
+                $tenant['ops_level'] = isset($pmRow['ops_level']) ? (int)$pmRow['ops_level'] : 3;
+                $tenant['ops_ai'] = isset($pmRow['ops_ai']) ? (int)$pmRow['ops_ai'] : 1;
+                $tenant['alerts_level'] = isset($pmRow['alerts_level']) ? (int)$pmRow['alerts_level'] : 3;
+                $tenant['alerts_ai'] = isset($pmRow['alerts_ai']) ? (int)$pmRow['alerts_ai'] : 1;
+                $tenant['allowed_modules'] = (!empty($pmRow['allowed_modules']) && is_array(json_decode($pmRow['allowed_modules'], true))) ? json_decode($pmRow['allowed_modules'], true) : ['dashboard', 'sales', 'purchase', 'inventory', 'accounting', 'reports', 'whatsapp_ocr', 'ai_governance', 'customer_portal'];
                 $actSummary[$tier]++;
             }
             unset($tenant);
@@ -263,6 +297,22 @@ class TenantController {
                 }
             }
             $this->logSaaSAction('تعديل خطة المشترك', 'تعديل الباقة والحدود للمشترك معرّف ' . $tenantId . ' للحالة ' . $newStatus);
+
+            if (array_key_exists('ai_mode', $input) || array_key_exists('gemini_api_key', $input) || array_key_exists('ocr_quota_limit', $input) || array_key_exists('ocr_quota_used', $input)) {
+                require_once __DIR__ . '/../ai-config.php';
+                if (ensureTenantAiQuotaTable($this->pdo)) {
+                    $curAi = getTenantAiConfig($this->pdo, $tenantId);
+                    $aiMode = in_array(($input['ai_mode'] ?? $curAi['ai_mode']), ['saas_quota', 'own_key', 'hybrid'], true) ? ($input['ai_mode'] ?? $curAi['ai_mode']) : 'hybrid';
+                    $aiKey = array_key_exists('gemini_api_key', $input) ? trim((string)$input['gemini_api_key']) : $curAi['gemini_api_key'];
+                    $aiLimit = array_key_exists('ocr_quota_limit', $input) && $input['ocr_quota_limit'] !== '' ? (int)$input['ocr_quota_limit'] : (int)$curAi['ocr_quota_limit'];
+                    $aiUsed = array_key_exists('ocr_quota_used', $input) && $input['ocr_quota_used'] !== '' ? max(0, (int)$input['ocr_quota_used']) : (int)$curAi['ocr_quota_used'];
+                    $this->pdo->prepare("INSERT INTO tenant_ai_quotas (tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE ai_mode = VALUES(ai_mode), gemini_api_key = VALUES(gemini_api_key), ocr_quota_limit = VALUES(ocr_quota_limit), ocr_quota_used = VALUES(ocr_quota_used)")->execute([$tenantId, $aiMode, $aiKey, $aiLimit, $aiUsed]);
+                }
+            }
+            if (array_key_exists('device_access', $input) || array_key_exists('reports_level', $input) || array_key_exists('ops_level', $input) || array_key_exists('alerts_level', $input) || array_key_exists('allowed_modules', $input)) {
+                require_once __DIR__ . '/../ai-config.php';
+                saveTenantPackageMatrix($this->pdo, $tenantId, $input);
+            }
 
             $paymentAmount = isset($input['payment_amount']) && $input['payment_amount'] !== '' ? floatval($input['payment_amount']) : 0;
             $paymentDesc = $input['payment_desc'] ?? '';
@@ -1029,20 +1079,62 @@ class TenantController {
                 $tenantToDelete = intval($requestUri[2]);
             }
             if ($tenantToDelete) {
+                $purgeDeletedTenantWa = function ($delTid) {
+                    $rootDir = dirname(__DIR__, 2);
+                    foreach (['', '_2', '_3', '_4'] as $suf) {
+                        $uid = 'wa_tenant_' . (int)$delTid . $suf;
+                        $ch = @curl_init('http://127.0.0.1:3001/wa/logout');
+                        if ($ch) {
+                            $pj = json_encode(['userId' => $uid]);
+                            curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $pj, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 3]);
+                            @curl_exec($ch); @curl_close($ch);
+                        }
+                        $authDir = $rootDir . '/baileys_auth_' . $uid;
+                        if (is_dir($authDir)) {
+                            foreach (@scandir($authDir) ?: [] as $f) {
+                                if ($f === '.' || $f === '..') continue;
+                                @unlink($authDir . '/' . $f);
+                            }
+                            @rmdir($authDir);
+                        }
+                    }
+                };
                 try {
                     foreach (['sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers', 'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments', 'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes', 'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts', 'financial_periods', 'users'] as $_delTbl) { try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$tenantToDelete]); } catch (\Throwable $_e) {} }
                     try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
                     $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
-                    $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته');
+                    $purgeDeletedTenantWa($tenantToDelete);
+                    $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب');
                     jsonResponse(['success' => true]);
-                } catch (PDOException $e) {
+                    // Load per-tenant AI key & OCR credit quota + 3-tier package matrix & device lock
+                require_once __DIR__ . '/../ai-config.php';
+                $aiQuotaMap = [];
+                $pkgMatrixMap = [];
+                if (ensureTenantAiQuotaTable($this->pdo)) {
+                    try {
+                        $stAi = $this->pdo->query("SELECT tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used FROM tenant_ai_quotas");
+                        foreach ($stAi->fetchAll(PDO::FETCH_ASSOC) as $aq) {
+                            $aiQuotaMap[(int)$aq['tenant_id']] = $aq;
+                        }
+                    } catch (Throwable $eAq) {}
+                }
+                if (ensureTenantPackageMatrixTable($this->pdo)) {
+                    try {
+                        $stPm = $this->pdo->query("SELECT tenant_id, device_access, reports_level, reports_ai, ops_level, ops_ai, alerts_level, alerts_ai FROM tenant_package_matrix");
+                        foreach ($stPm->fetchAll(PDO::FETCH_ASSOC) as $pm) {
+                            $pkgMatrixMap[(int)$pm['tenant_id']] = $pm;
+                        }
+                    } catch (Throwable $ePm) {}
+                }
+            } catch (PDOException $e) {
                     try {
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=0;");
                         foreach (['sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers', 'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments', 'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes', 'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts', 'financial_periods', 'users'] as $_delTbl) { try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$tenantToDelete]); } catch (\Throwable $_e) {} }
                     try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
                         $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-                        $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته (بعد تعطيل فحص المفاتيح الخارجية)');
+                        $purgeDeletedTenantWa($tenantToDelete);
+                        $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب (بعد تعطيل فحص المفاتيح الخارجية)');
                         jsonResponse(['success' => true]);
                     } catch (PDOException $e2) {
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");

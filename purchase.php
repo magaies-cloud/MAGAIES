@@ -966,7 +966,7 @@ try {
     </script>
     <script defer src="js/localforage.min.js"></script>
     <!-- STRICT 2G LAZY RULE: html2pdf loads strictly on explicit PDF export click -->
-    <script defer src="js/whatsapp-integration.js?v=20261029_fast"></script>
+    <script defer src="js/whatsapp-integration.js?v=<?php echo filemtime('js/whatsapp-integration.js'); ?>"></script>
     <script defer src="js/erp-whatsapp-suite.js?v=20261029_fast"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script defer src="js/print-engine.js"></script>

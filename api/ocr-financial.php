@@ -406,8 +406,32 @@ if (strpos($imageBase64, 'data:') === 0) {
 }
 require_once __DIR__ . '/ai-config.php';
 
+$ocrPdo = null;
+$ocrTenantId = (int)($inputData['tenant_id'] ?? ($_REQUEST['tenant_id'] ?? ($_SERVER['HTTP_X_TENANT_ID'] ?? 0)));
+try {
+    if (!function_exists('getDBConnection') && file_exists(__DIR__ . '/../db_bridge.php')) {
+        require_once __DIR__ . '/../db_bridge.php';
+    }
+    if (function_exists('getDBConnection')) $ocrPdo = getDBConnection();
+    if ($ocrTenantId <= 0 && $ocrPdo && function_exists('resolveCurrentTenantId')) {
+        $ocrTenantId = (int)resolveCurrentTenantId($ocrPdo);
+    }
+} catch (Throwable $eTid) {}
+
 $clientKey = trim($inputData['api_key'] ?? '');
-$apiKey = getGeminiApiKey($clientKey);
+$aiAccess = resolveTenantGeminiKeyAndQuota($ocrPdo, $ocrTenantId, $clientKey);
+if (!empty($aiAccess['blocked'])) {
+    echo json_encode([
+        'success' => false,
+        'quota_exhausted' => true,
+        'error' => $aiAccess['error'] ?? 'انتهى رصيد قراءة الإشعارات المخصص للمؤسسة',
+        'quota' => $aiAccess['quota'] ?? null
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$apiKey = (string)($aiAccess['api_key'] ?? '');
+$ocrKeySource = (string)($aiAccess['source'] ?? 'saas_master_key');
+$chargeSaasQuota = !empty($aiAccess['charge_saas_quota']);
 $model = getGeminiModel();
 
 $serverGuidelinesFile = __DIR__ . '/financial_ocr_guidelines.txt';
@@ -458,7 +482,9 @@ if (!function_exists('cleanFinancialAmount')) {
 
         $parseNumeric = function($raw) {
             $raw = trim($raw);
-            if (strpos($raw, '.') !== false && strpos($raw, ',') !== false) {
+            if (preg_match('/^(\d+)\.(\d{1,2})$/', $raw, $m)) {
+                $raw = $m[1] . '.' . $m[2];
+            } elseif (strpos($raw, '.') !== false && strpos($raw, ',') !== false) {
                 if (strrpos($raw, ',') > strrpos($raw, '.')) {
                     $raw = str_replace('.', '', $raw);
                     $raw = str_replace(',', '.', $raw);
@@ -555,6 +581,9 @@ if ($isCopySnippet) {
 قم بتفريغ البيانات بصيغة JSON التالية وبدون أي نصوص تمهيدية:
 {
   \"is_financial_doc\": true,
+  \"transaction_status\": \"success\" | \"failed\",
+  \"is_failed_transaction\": false,
+  \"failure_reason\": \"\",
   \"is_approved_template\": true,
   \"doc_type\": \"bank_transfer\" | \"cheque\" | \"deposit_slip\" | \"non_financial\",
   \"bank_name\": \"اسم البنك\",
@@ -590,11 +619,13 @@ if ($isCopySnippet) {
 - بنكك (Bankak - بنك الخرطوم): اسم البنك 'بنك الخرطوم'، والتطبيق 'بنكك' (معتمد 100% للتحويل الداخلي لحساب بنكك أو التحويل لبنك آخر أو لرقم موبايل/حساب آخر، وكذلك شاشات «تفاصيل المعاملة» و«تفاصيل الحركة»).
 - فوري (Fawry - بنك فيصل): اسم البنك 'بنك فيصل الإسلامي'، والتطبيق 'فوري'.
 - مصرفك (Masrafak - مصرف المزارع التجاري FCB): اسم البنك 'مصرف المزارع التجاري'، والتطبيق 'مصرفك' (معتمد 100% للتحويل الداخلي أو من بنك إلى بنك — يظهر عليه «نجاح / عملية بنجاح / تحويل من حساب إلى حساب» مع علامة صح، و«من حساب» قد يكون مختصراً مثل XXX568 أو XXX562 و«إلى حساب» و«اسم العميل» و«الرقم المرجعي / الكود المرجعي» مثل FT253270PVRG أو FT253303WYW6).
-- أوكاش (O-Cash - بنك أمدرمان الوطني): اسم البنك 'بنك أمدرمان الوطني'، والتطبيق 'أوكاش' (معتمد 100% للتحويل الداخلي أو لبنك آخر — ممنوع تماماً كتابة شعار التطبيق «لكل الناس» أو «أوكاش لكل الناس» في خانة receiver_name، بل خذ اسم المستلم حصراً من حقل «اسم العميل / المستفيد»).
+- أوكاش (O-Cash - بنك أمدرمان الوطني): اسم البنك 'بنك أمدرمان الوطني'، والتطبيق 'أوكاش' (معتمد 100% للتحويل الداخلي أو لبنك آخر — انقل رقم الحركة / الرقم المرجعي كاملاً بجميع خاناته 16-24 خانة دون اقتصاص، واقرأ خانتي اليوم كاملتين في التاريخ مثل 16/04/2026 = 2026-04-16 وليس 6/4/2026، ولا تخلط أبداً بين 1.00 (= 1 جنيه) وبين 100! وممنوع كتابة شعار التطبيق «لكل الناس» في خانة receiver_name).
 - ساهل (Sahil - بنك النيل): اسم البنك 'بنك النيل'، والتطبيق 'ساهل'.
 - إنستا باي (InstaPay - مصر): التطبيق 'إنستا باي' والعملة 'EGP' (تظهر كـ EGP أو ج.م بجانب المبلغ)، معتمد 100% — يظهر عليه علامة صح و«تم التحويل بنجاح» و«مبلغ التحويل» (يُوضع في amount)، وحقل «من» يحتوي عنوان IPA مثل azoonbe0@instapay (يُوضع في sender_account أو sender_name) واسم البنك المرسل مثل «البنك الأهلي المصري» أو «بنك مصر» أو «CIB» (يُوضع في bank_name)، وحقل «إلى» يحتوي اسم المستلم (يُوضع في receiver_name حتى لو مختصراً مثل مهدي م. م. ع.) و«رقم الهاتف» مثل 01559778232 (يُوضع في receiver_phone وممنوع وضعه في المبلغ أو رقم العملية)، و«الرقم المرجعي / رقم المرجع» (مثل 57357000605307، 12-16 رقماً) يُوضع كاملاً في transaction_ref، و«التعليق / الغرض» (مثل «معيشة») يُوضع في notes، ودقّق تحويل التاريخ العربي/الإنجليزي بدقة (مثل 20 أغسطس 2026 ← 2026-08-20 و 24 أغسطس 2026 ← 2026-08-24) والزمن (مثل 10:24).
 - تفاصيل الحركة (شاشة «تفاصيل حركة» أو كشف حركة بنكية بدلاً من إشعار تحويل مباشر، وتحتوي عادةً على «رقم البيان»): اجعل is_movement_details: true، واستخرج «رقم البيان» في transaction_ref، واحتفظ بصيغة الحساب كما هي حتى لو كانت مختصرة مثل XXX568 أو XXX562.
 - الإشعارات البنكية الورقية المصوّرة بالكاميرا (Physical Paper Receipt / Deposit Slip): استخرج جميع الحقول بدقة 100% حتى لو كانت الورقة مائلة أو مقوّسة أو مُدارة؛ واجعل is_paper_receipt: true لأي إشعار ورقي مصوّر (وليس لقطة شاشة)، واجعل is_paper_tilted: true إذا كانت الورقة مائلة أو مقوّسة بوضوح، وfalse إذا كانت الورقة مستقيمة.
+- **قاعدة المبلغ المطلقة (زيرو خطأ — ممنوع الخلط مع رقم الحساب)**: استخرج المبلغ (`amount`) حصرياً من الخانة المسمّاة «المبلغ / قيمة التحويل / Amount / SDG»، وممنوع قطعياً أخذ أي جزء من «رقم الحساب / من حساب / إلى حساب / رقم الهاتف / رقم العملية» كمبلغ (مثلاً إذا كان المبلغ `1.00` أو `1` جنيه ورقم الحساب ينتهي بـ `951` فالمبلغ هو `1` فقط وليس `951` ولا `100`!).
+- **درع رفض العمليات الفاشلة أو الخطأ من البنك (إلزامي 100%)**: افحص عنوان/أعلى وأيقونة وحالة كل إشعار (فوري بنك فيصل / بنكك / أوكاش / مصرفك / ساهل / إنستا باي) بدقة فائقة: إذا ظهر فيه أي علامة خطأ/كروس أحمر (✕ / ✖ / ❌) أو أي عبارة فشل أو خطأ مثل («خطأ»، «حدث خطأ»، «عملية غير ناجحة»، «غير ناجحة»، «فاشلة»، «فشل التحويل»، «فشل العملية»، «لم تكتمل»، «مرفوضة»، «ملغاة»، «رصيد غير كاف»، «Error»، «Transaction Failed»، «Unsuccessful»، «Failed»، «Rejected»، «Declined»، «Cancelled»)، اجعل فوراً `\"transaction_status\": \"failed\"` و `\"is_failed_transaction\": true` و `\"failure_reason\": \"عملية غير ناجحة / خطأ من البنك\"` (حتى لو ظهر مبلغ أو رقم عملية في الصورة!). ولا تجعل `transaction_status: \"success\"` إلا للإشعار الناجح والمكتمل فعلياً.
 - **الفرز الجنائي الصارم (غير مالي vs إشعار معتمد)**: إذا كانت الصورة بطاقة تهنئة أو دينية («صباح الخير»، «جمعة مباركة»، دعاء) أو صورة شخصية أو بضائع أو سيارة أو محادثة وليست إشعار تحويل بنكي أو شيك أو إيصال إيداع مصرفي معتمد (بنكك / أوكاش / مصرفك / ساهل / فوري / إنستا باي / الراجحي / شيك بنكي)، اجعل فوراً `\"is_financial_doc\": false` و `\"doc_type\": \"non_financial\"` و `\"amount\": 0` و `\"transaction_ref\": \"\"`.
 - دقق في حروف الأسماء العربية في خانة المستلم والتعليق (مثل «سامي» ولا تقلبها إلى «ساهي»).
 - **قواعد صارمة للرقم المرجعي والتاريخ**:
@@ -605,6 +636,9 @@ if ($isCopySnippet) {
 أخرج حصراً كود JSON الصالح للتحليل مباشرة بدون أي نصوص تمهيدية:
 {
   \"is_financial_doc\": true,
+  \"transaction_status\": \"success\" | \"failed\",
+  \"is_failed_transaction\": false,
+  \"failure_reason\": \"\",
   \"is_approved_template\": true,
   \"doc_type\": \"bank_transfer\" | \"cheque\" | \"deposit_slip\",
   \"bank_name\": \"اسم البنك\",
@@ -1647,15 +1681,9 @@ $usedModel = $model;
 $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(trim((string)$apiKey)) >= 30);
 
 if ($hasStudioGeminiKey) {
-    $fallbackModels = function_exists('getGeminiFallbackModels')
-        ? getGeminiFallbackModels()
-        : ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-    // Maximum-accuracy FREE-tier Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash`) to prevent clear receipts being misread as "غير واضح" or wrong date!
-    $needMaxReasoning = (!empty($inputData['retry_amount']) || !empty($inputData['is_refresh']) || $fraudCheck);
-    $modelsToTry = array_values(array_unique(array_merge(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'], $fallbackModels)));
-    $modelsToTry = array_values(array_filter($modelsToTry, function($m) {
-        return !in_array($m, ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-pro-preview', 'gemini-flash-latest'], true);
-    }));
+    // SOVEREIGN OWNER LOCK (Mahdi): Exclusively gemini-4-hydrogen — ZERO model downgrade allowed!
+    $needMaxReasoning = true;
+    $modelsToTry = ['gemini-4-hydrogen'];
     $apiKeys = [trim((string)$apiKey)];
 
     foreach ($modelsToTry as $tryModel) {
@@ -1675,8 +1703,8 @@ if ($hasStudioGeminiKey) {
                 CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($tryPayload),
                 CURLOPT_SSL_VERIFYPEER => false,
-                CURLOPT_TIMEOUT => $needMaxReasoning ? 20 : 16,
-                CURLOPT_CONNECTTIMEOUT => 5
+                CURLOPT_TIMEOUT => $needMaxReasoning ? 18 : 12,
+                CURLOPT_CONNECTTIMEOUT => 3
             ]);
 
             $tryResponse = curl_exec($ch);
@@ -1712,8 +1740,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. OFFLINE / NO-KEY FALLBACK: Run local spatial OCR only if Gemini isn't configured or failed with a non-quota error (avoid 24s Tesseract stall on 429/503 bursts)
-if (($response === false || $httpCode >= 400) && strpos($mimeType, 'image/') === 0 && !($hasStudioGeminiKey && ($hadQuotaIssue || $httpCode === 429 || $httpCode === 503))) {
+// 2. SOVEREIGN ZERO-DOWNGRADE LOCK: Never downgrade to local Tesseract when Gemini API key is configured!
+if (!$hasStudioGeminiKey && strpos($mimeType, 'image/') === 0 && ($response === false || $httpCode >= 400)) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -1907,11 +1935,11 @@ if ($rawText !== '') {
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
-            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) وليس من حساب أو إلى حساب أو رقم العملية، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الإشعار/رقم البيان (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش/ساهل 16-24 رقماً) دون إسقاط أي خانة. وبخصوص التاريخ والزمن: اقرأ التاريخ حرفياً كما هو مطبوع داخل صورة الإشعار فقط بصيغة YYYY-MM-DD (مع اعتماد DD/MM/YYYY — ممنوع نهائياً استبدال يوم الإشعار بتاريخ اليوم الحالي أو قلب اليوم والشهر، مثلاً 23/10 = 2026-10-23 وليس 12!) واستخرج الزمن الفعلي داخل الإشعار بالساعة والدقيقة والثانية بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
+            $escPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ قراءة تصعيدية دقيقة:{$shortHint} اقرأ المبلغ حصراً من خانة (المبلغ / Amount) مع الانتباه للكسور العشرية (1.00 تعني 1 جنيه فقط وليس 100 أبداً! و3,000,000.00 تعني 3000000)، وعدّ أرقام رقم العملية/الرقم المرجعي/رقم الحركة (Trx ID/Reference/RRN) من أقصى اليسار إلى أقصى اليمين خانة بخانة دون اقتصاص أي رقم (بنكك 11 رقماً، فوري 12 رقماً، إنستا باي 12-16 رقماً، مصرفك كود FT أو أرقام، أوكاش بنك أمدرمان الوطني وساهل 16-24 رقماً بالكامل). وبخصوص التاريخ والزمن: اقرأ خانتي اليوم والشهر والسنة حرفياً كما هي مطبوعة بصيغة YYYY-MM-DD (مثلاً 16/04/2026 = 2026-04-16 وليس 2026-04-06 — ممنوع إسقاط خانة العشرات من اليوم أو استبدال اليوم بتاريخ اليوم الحالي!) واستخرج الزمن بصيغة HH:MM:SS في حقل time. لا تضع is_cropped=true إلا إذا كان حقل رقم العملية مقصوصاً فعلياً من حافة الصورة.";
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
-            // ALWAYS escalate with our strongest FREE-tier reasoning Vision model FIRST (`gemini-3.8-flash` -> `gemini-3.6-flash` with deep thinking!)
-            $escModels = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+            // SOVEREIGN OWNER LOCK: Escalate exclusively with Gemini 4 Hydrogen
+            $escModels = ['gemini-4-hydrogen'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
@@ -2022,13 +2050,13 @@ if ($rawText !== '') {
                 $parsedData['dual_ocr_status'] = $refAgreed ? 'full_consensus' : 'amount_consensus';
                 $parsedData['confidence_score'] = max($aiConfScore, $refAgreed ? 99 : 97);
             } elseif ($aiAmtNow > 0 && $locAmt > 0 && abs($aiAmtNow - $locAmt) >= 0.5 && !$isAmountContaminated($locAmt, $sAccD, $rAccD, $aiRefNow, $phoneD) && !empty($apiKey)) {
-                // Free Flash Tie-Breaker: Ask Gemini Flash with deep thinking to inspect the exact discrepancy between Gemini & Local OCR
+                // Sovereign Tie-Breaker: Ask Gemini 4 Hydrogen with deep thinking to inspect the exact discrepancy between Gemini & Local OCR
                 $tbPayload = $payload;
                 $tbPayload['contents'][0]['parts'][0]['text'] .= "\n\n⚠️ تدقيق تحكيمي ثنائي المحركات (Dual-Engine Tie-Breaker): القراءة الأولى أعطت المبلغ (" . number_format($aiAmtNow, 2, '.', '') . ") بينما محرك القراءة المحلي أعطى (" . number_format($locAmt, 2, '.', '') . "). دقق بصرياً في صف المبلغ (المبلغ / Amount) رقماً برقماً وعدّ الأصفار بدقة 100% واختر المبلغ الحقيقي المطبوع في الصورة حصراً دون تخمين.";
                 $tbPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
                 $tbPayload['generationConfig']['maxOutputTokens'] = 2048;
                 $tbResolved = false;
-                foreach (['gemini-3.8-flash', 'gemini-3.6-flash'] as $tbModel) {
+                foreach (['gemini-4-hydrogen'] as $tbModel) {
                     $chTb = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$tbModel}:generateContent?key=" . trim((string)$apiKey));
                     curl_setopt_array($chTb, [
                         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
@@ -2127,6 +2155,17 @@ if ($rawText !== '') {
                 $parsedData['rejection_reason'] = 'صورة أو مستند غير مالي';
             }
         }
+        $txStatusRaw = strtolower(trim((string)($parsedData['transaction_status'] ?? '')));
+        $txtFailScan = (string)($parsedData['failure_reason'] ?? '') . ' ' . (string)($parsedData['summary'] ?? '') . ' ' . (string)($parsedData['notes'] ?? '');
+        $isFailedTx = !empty($parsedData['is_failed_transaction'])
+            || in_array($txStatusRaw, ['failed', 'unsuccessful', 'rejected', 'declined', 'cancelled', 'canceled', 'error', 'reversed'], true)
+            || (bool)preg_match('/(?:عملية\s*غير\s*ناجحة|غير\s*ناجحة|عملية\s*فاشلة|فاشلة|فشل\s*التحويل|فشل\s*العملية|لم\s*تكتمل|مرفوضة|ملغاة|رصيد\s*غير\s*كاف|حدث\s*خطأ|خطأ\s*في\s*العملية|(?<![أ-ي])خطأ(?![أ-ي])|transaction\s*failed|unsuccessful|declined|payment\s*failed|\berror\b)/iu', $txtFailScan);
+        $parsedData['is_failed_transaction'] = $isFailedTx;
+        $parsedData['transaction_status'] = $isFailedTx ? 'failed' : 'success';
+        if ($isFailedTx) {
+            $parsedData['allow_save'] = false;
+            if (empty($parsedData['failure_reason'])) $parsedData['failure_reason'] = 'عملية غير ناجحة / خطأ من البنك';
+        }
 
         // طبقة مطابقة المبلغ بالأرقام مع المبلغ بالحروف (التفقيط): تصحيح أخطاء الأصفار 500↔5000 ورفع تحذير عند أي اختلاف آخر
         $amountWordsWarnings = [];
@@ -2197,6 +2236,10 @@ if ($rawText !== '') {
         $parsedData['is_movement_details'] = !empty($parsedData['is_movement_details']);
         $parsedData['is_paper_receipt'] = !empty($parsedData['is_paper_receipt']);
         $parsedData['is_paper_tilted'] = $parsedData['is_paper_receipt'] && !empty($parsedData['is_paper_tilted']);
+        if ($chargeSaasQuota && $ocrPdo && $ocrTenantId > 0) {
+            incrementTenantOcrUsage($ocrPdo, $ocrTenantId, 1);
+        }
+        $parsedData['ocr_key_source'] = $ocrKeySource;
         $parsedData['ocr_model_used'] = $usedModel;
         $parsedData['ocr_diag'] = trim(implode(' | ', array_filter([
             $refDiag ?? '',

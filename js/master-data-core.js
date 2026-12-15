@@ -622,9 +622,11 @@
                         if (srvPol.voucherLogoImage && String(srvPol.voucherLogoImage).length < 100) {
                             srvPol.voucherLogoImage = '';
                         }
+                        const _tPolK = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1';
+                        try { if (_tPolK !== 'erp_whatsapp_statement_policy_v1') localStorage.removeItem('erp_whatsapp_statement_policy_v1'); } catch (_) {}
                         let localPol = {};
                         try {
-                            localPol = JSON.parse(localStorage.getItem('erp_whatsapp_statement_policy_v1') || '{}') || {};
+                            localPol = JSON.parse(localStorage.getItem(_tPolK) || '{}') || {};
                         } catch (e) {}
                         let needsResync = false;
                         const mergedPol = Object.assign({}, localPol, srvPol);
@@ -640,7 +642,6 @@
                             mergedPol.voucherCompanyName = localPol.voucherCompanyName;
                             needsResync = true;
                         }
-                        const _tPolK = window.getTenantKey ? window.getTenantKey('erp_whatsapp_statement_policy_v1') : 'erp_whatsapp_statement_policy_v1';
                         localStorage.setItem(_tPolK, JSON.stringify(mergedPol));
                         if (needsResync && typeof syncToBackend === 'function') {
                             syncToBackend('whatsapp_statement_policy', mergedPol);
@@ -3035,8 +3036,8 @@
             if (pinEl) pinEl.value = getNextUniqueStatementPin('');
             updateCombinedPinPreview('cust');
             setFormStatementMode('cust', 'detailed', false);
-            setFormReceiptApprovalMode('cust', 'auto_post', false);
-            setFormAiAutoPattern('cust', false, false, { bankLock: false, supplierMatch: true });
+            setFormReceiptApprovalMode('cust', 'review_first', false);
+            setFormAiAutoPattern('cust', true, false, { bankLock: false, supplierMatch: false });
             const defBankEl = document.getElementById('cust-default-bank-id');
             if (defBankEl) defBankEl.value = '';
             document.getElementById('cust-phone').value = '';
@@ -3459,7 +3460,7 @@
             if (pinEl) pinEl.value = getNextUniqueStatementPin('');
             updateCombinedPinPreview('sup');
             setFormStatementMode('sup', 'detailed', false);
-            setFormReceiptApprovalMode('sup', 'auto_post', false);
+            setFormReceiptApprovalMode('sup', 'review_first', false);
             const defBankEl = document.getElementById('sup-default-bank-id');
             if (defBankEl) defBankEl.value = '';
             document.getElementById('sup-phone').value = '';

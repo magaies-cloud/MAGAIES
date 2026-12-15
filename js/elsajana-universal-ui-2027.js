@@ -49,7 +49,7 @@
     };
 
     const applyUnifiedSystemTone = (toneId, notify = false) => {
-        const t = TONES.find(x => x.id === toneId) || (['dark_midnight', 'midnight_obsidian', 'dark', 'pure_oled', 'mocha_brown', 'slate_twilight'].includes(toneId) ? TONES[0] : TONES[4]);
+        const t = TONES.find(x => x.id === toneId) || ((!toneId || ['dark_midnight', 'midnight_obsidian', 'dark', 'pure_oled', 'mocha_brown', 'slate_twilight'].includes(toneId)) ? TONES[0] : TONES[4]);
         const targetTheme = t.themeKey || (t.isDark ? 'midnight_obsidian' : 'warm_cream');
         document.documentElement.setAttribute('data-light-tone', t.id);
         document.documentElement.setAttribute('data-theme', targetTheme);

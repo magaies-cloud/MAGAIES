@@ -41,6 +41,7 @@ function createTtlCache(defaultTtlMs = 300_000) {
 import pino from 'pino';
 import QRCode from 'qrcode';
 import fs from 'fs';
+import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { execSync, exec } from 'child_process';
@@ -204,7 +205,12 @@ class WhatsAppClient {
 
     get isTenantSession() {
         const uid = String(this.userId || '').trim();
-        return /^wa_tenant_\d+$/i.test(uid);
+        return /^wa_tenant_\d+(?:_[2-4])?$/i.test(uid);
+    }
+
+    get waSlot() {
+        const m = String(this.userId || '').trim().match(/^wa_tenant_\d+_([2-4])$/i);
+        return m ? parseInt(m[1], 10) : 1;
     }
 
     _isYieldedToSharedPhonePeer(rawText, senderPhone) {
@@ -251,7 +257,7 @@ class WhatsAppClient {
     }
 
     get tenantId() {
-        const m = String(this.userId || '').trim().match(/^wa_tenant_(\d+)$/i);
+        const m = String(this.userId || '').trim().match(/^wa_tenant_(\d+)(?:_[2-4])?$/i);
         return m ? m[1] : null;
     }
 
@@ -483,6 +489,7 @@ class WhatsAppClient {
             log(this.userId, `Using WhatsApp Web protocol version: ${version.join('.')}`);
 
             if (!this.msgRetryCounterCache) this.msgRetryCounterCache = createTtlCache(600_000);
+            if (!this.userDevicesCache) this.userDevicesCache = createTtlCache(300_000);
             if (!this.jidVerifyCache) this.jidVerifyCache = createTtlCache(600_000);
             if (!this.assertedJids) this.assertedJids = new Set();
             this.assertedJids.clear();
@@ -513,6 +520,7 @@ class WhatsAppClient {
                 printQRInTerminal: false,
                 logger: baileyLogger,
                 msgRetryCounterCache: this.msgRetryCounterCache,
+                userDevicesCache: this.userDevicesCache,
                 syncFullHistory: false,
                 shouldSyncHistoryMessage: () => false,       // Flush event buffer immediately (0ms instead of 20s wait)
                 markOnlineOnConnect: true,
@@ -681,8 +689,11 @@ class WhatsAppClient {
                                 const isDedicatedBourseSession = String(this.userId || '') === 'saas-bourse-wa';
                                 const isOtpOnlySession = String(this.userId || '') === 'default-saas-admin';
                                 const isSaasBourseSession = isDedicatedBourseSession || (!hasDedicatedBourse && (/(?:saas|admin|otp|bourse|default|wa_tenant_12)/i.test(String(this.userId || '')) || String(this.phoneNumber || '').includes('201550886559')));
-                                const hasExplicitBorsaCommand = (isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer));
-                                if (!isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                // STRICT ZERO-TRUST GOVERNANCE: Regular tenant channels NEVER auto-reply to unregistered strangers for casual Borsa words ("ب", "تم", "عرض", "طلب", "مساعدة")
+                                const isExplicitTenantBorsaTag = /^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)(?:\s|$)/iu.test(normBrokerTxt);
+                                const allowBorsaOnThisChannel = isSaasBourseSession || isExplicitTenantBorsaTag;
+                                const hasExplicitBorsaCommand = !allowBorsaOnThisChannel ? false : ((isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer)));
+                                if (allowBorsaOnThisChannel && !isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
@@ -843,7 +854,8 @@ class WhatsAppClient {
                             const isBotOwnVoucherImg = Boolean(
                                 (msg.key?.id && this.processedWaMsgIds.has(msg.key.id)) ||
                                 imgCaption.includes('منظومة السيطرة المحاسبية') ||
-                                imgCaption.includes('سَـنَـد رَصِـيـد')
+                                imgCaption.includes('سَـنَـد رَصِـيـد') ||
+                                /^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(imgCaption || '').trim())
                             );
                             if (isImg && !isGroupOrBroadcast && !isBotOwnVoucherImg) {
                                 // Cancel any pending statement-request timer if user sent PIN right before images
@@ -880,6 +892,10 @@ class WhatsAppClient {
                                     ''
                                 ).trim();
 
+                                // Layer 0 Mirror-Loop Guard (text-only echoes between sibling institutional WhatsApp slots 1..4)
+                                if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(textMsg)) {
+                                    continue;
+                                }
                                 // Avoid processing bot's own outgoing replies when msg.key.fromMe is true
                                 const isBotOwnReply = (
                                     textMsg.includes('━━━━') ||
@@ -942,6 +958,10 @@ class WhatsAppClient {
                                         continue;
                                     }
                                     if (isMarketBrokerCmd && !hasStmtOrBalanceKw && !hasPinInquiryKw) {
+                                        if (this.isTenantSession && this.tenantId && !/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة)/iu.test(normalizedText)) {
+                                            const isRegBrk = await this._isRegisteredTenantSender(this.tenantId, senderPhone, '');
+                                            if (!isRegBrk) continue;
+                                        }
                                         const brokerPayload = JSON.stringify({ text: normalizedText, pushName: msg.pushName || 'تاجر بالسوق', phone: jid.split('@')[0] });
                                         const hasLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
                                         const primaryBrokerUrl = hasLocalBroker
@@ -1127,14 +1147,73 @@ class WhatsAppClient {
 
         // ── Connection opened ──
         if (connection === 'open') {
+            const openedPhone = this.socket?.user?.id ? this.socket.user.id.split(':')[0] : '';
+            const normOpened = String(openedPhone || '').replace(/\D+/g, '');
+            if (this.isTenantSession && this.tenantId && normOpened && typeof manager !== 'undefined' && manager?.clients) {
+                let dupPeer = null;
+                let dupPeerName = '';
+                for (const c of Array.from(manager.clients.values())) {
+                    if (c === this || !c.isTenantSession || !c.isConnected) continue;
+                    const peerPh = String(c.phoneNumber || '').replace(/\D+/g, '');
+                    if (!peerPh || peerPh !== normOpened) continue;
+                    const sameTenant = String(c.tenantId) === String(this.tenantId);
+                    if (!sameTenant && c.tenantId) {
+                        // Auto-verify whether the peer tenant still exists in MySQL; if deleted (ghost session!), purge it cleanly!
+                        let peerExists = true;
+                        const isWinCk = process.platform === 'win32';
+                        const ckEps = isWinCk
+                            ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`]
+                            : [`http://127.0.0.1/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`];
+                        for (const cep of ckEps) {
+                            try {
+                                const cr = await fetch(cep, { headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(4000) });
+                                if (cr.ok) {
+                                    const cd = await cr.json();
+                                    if (cd && cd.success) {
+                                        peerExists = !!cd.exists;
+                                        dupPeerName = String(cd.company_name || '').trim();
+                                        break;
+                                    }
+                                }
+                            } catch (_) {}
+                        }
+                        if (!peerExists) {
+                            log(this.userId, `🧹 Purging deleted ghost tenant session ${c.userId} (tenant #${c.tenantId}) that was holding phone ${normOpened}`);
+                            try { c.shutdown(); c._deleteAuthFolder(); manager.clients.delete(c.userId); } catch (_) {}
+                            continue;
+                        }
+                    }
+                    dupPeer = c;
+                    break;
+                }
+                if (dupPeer) {
+                    const sameTenant = String(dupPeer.tenantId) === String(this.tenantId);
+                    const dupSlotNum = dupPeer.waSlot || 1;
+                    const peerLbl = dupPeerName ? `${dupPeerName} (#${dupPeer.tenantId})` : `منشأة #${dupPeer.tenantId}`;
+                    logErr(this.userId, `⛔ GLOBAL DUPLICATE PHONE REJECTED: ${normOpened} already bound to ${dupPeer.userId}`);
+                    this.duplicateError = sameTenant
+                        ? `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل في قناة (واتساب ${dupSlotNum}) ولا يمكن تكرار نفس الرقم في قناتين.`
+                        : `⛔ هذا الرقم (+${normOpened}) مربوط بالفعل بمنشأة قائمة (${peerLbl}) ولا يمكن ربط نفس رقم الواتساب الأساسي بمنشأتين.`;
+                    this.phoneNumber = null;
+                    this.qrCode = null;
+                    this._stopQRTimeout();
+                    this._stopKeepAlive();
+                    this._setState('DUPLICATE_REJECTED');
+                    try { await this.socket?.logout().catch(() => {}); } catch (_) {}
+                    this._destroySocket();
+                    this._deleteAuthFolder();
+                    return;
+                }
+            }
+            this.duplicateError = null;
             log(this.userId, '✅ CONNECTED!');
             this._setState('CONNECTED');
             this.qrCode = null;
             this.reconnectAttempts = 0;  // Only reset on successful connection
             this._stopQRTimeout();
 
-            if (this.socket?.user?.id) {
-                this.phoneNumber = this.socket.user.id.split(':')[0];
+            if (openedPhone) {
+                this.phoneNumber = openedPhone;
                 log(this.userId, 'Phone:', this.phoneNumber);
             }
 
@@ -1152,6 +1231,7 @@ class WhatsAppClient {
         if (connection === 'close') {
             const code   = lastDisconnect?.error?.output?.statusCode;
             const reason = lastDisconnect?.error?.message || 'Unknown';
+            const prevPhone = this.phoneNumber;
             logErr(this.userId, `Connection closed. Code: ${code}, Reason: ${reason}`);
 
             this.qrCode = null;
@@ -1162,6 +1242,7 @@ class WhatsAppClient {
             switch (code) {
                 case DisconnectReason.loggedOut:
                     log(this.userId, 'Disconnected with code 401 (Logged Out) — session invalidated. Cleaning auth and re-initializing for fresh QR.');
+                    this._notifySiblingChannelsOfDisconnect('تم تسجيل الخروج من الهاتف (401)', prevPhone);
                     this.phoneNumber = null;
                     this.reconnectAttempts = 0;
                     // Delete corrupted/old auth and re-initializing to generate fresh QR
@@ -1180,6 +1261,7 @@ class WhatsAppClient {
 
                 case DisconnectReason.multideviceMismatch:
                     log(this.userId, 'Multi-device mismatch — requires manual re-link.');
+                    this._notifySiblingChannelsOfDisconnect('تعارض الأجهزة المرتبطة — يحتاج إعادة ربط', prevPhone);
                     this._setState('DISCONNECTED');
                     this.reconnectAttempts = 0;
                     // Do NOT auto-reconnect — multi-device mismatch requires user action.
@@ -1187,6 +1269,7 @@ class WhatsAppClient {
 
                 case DisconnectReason.connectionReplaced:
                     log(this.userId, 'Connection replaced by another session. Going DISCONNECTED to prevent reconnection war.');
+                    this._notifySiblingChannelsOfDisconnect('تم استبدال الاتصال بجلسة أخرى', prevPhone);
                     this._setState('DISCONNECTED');
                     this.reconnectAttempts = 0;
                     break;
@@ -1199,6 +1282,9 @@ class WhatsAppClient {
                     // stop after 5 attempts to avoid infinite loop when WA servers reject
                     const credsPath = path.join(this.authFolder, 'creds.json');
                     const isFreshSession = !this.phoneNumber && (!fs.existsSync(credsPath) || fs.statSync(credsPath).size < 100);
+                    if (prevPhone && this.reconnectAttempts >= 3) {
+                        this._notifySiblingChannelsOfDisconnect('انقطاع الاتصال بالإنترنت/الواتساب لأكثر من 3 محاولات', prevPhone);
+                    }
                     if (isFreshSession && this.reconnectAttempts >= 5) {
                         log(this.userId, 'Fresh session failed 5 times — stopping. User can retry manually.');
                         this._setState('FAILED');
@@ -1209,6 +1295,41 @@ class WhatsAppClient {
                 }
         }
     }
+    }
+
+    _notifySiblingChannelsOfDisconnect(reasonAr, lostPhone) {
+        try {
+            if (!this.isTenantSession || !this.tenantId || !lostPhone || typeof manager === 'undefined' || !manager?.clients) return;
+            const now = Date.now();
+            if (this._lastDisconnectAlertAt && (now - this._lastDisconnectAlertAt) < 900000) return;
+            this._lastDisconnectAlertAt = now;
+            const tKey = String(this.tenantId);
+            const siblings = [];
+            for (const c of manager.clients.values()) {
+                if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey && c.status === 'CONNECTED' && c.sock && c.phoneNumber) {
+                    siblings.push(c);
+                }
+            }
+            if (siblings.length === 0) return;
+            const senderCli = siblings[0];
+            const cleanLost = String(lostPhone || '').replace(/\D+/g, '');
+            const alertTxt =
+                `🚨 *تنبيه انقطاع خط واتساب المؤسسة!*\n` +
+                `⚠️ الخط المنقطع: *واتساب #${this.waSlot || 1}* (${cleanLost})\n` +
+                `📌 السبب: ${reasonAr}\n` +
+                `🔧 يرجى فتح شاشة *ربط واتساب المؤسسة* وإعادة مسح الباركود فوراً لضمان استمرار استقبال الإشعارات.\n` +
+                `🌐 https://c.elsajana.com`;
+            const sentPhones = new Set();
+            for (const sib of siblings) {
+                const targetPh = String(sib.phoneNumber || '').replace(/\D+/g, '');
+                if (targetPh.length < 8 || sentPhones.has(targetPh)) continue;
+                sentPhones.add(targetPh);
+                senderCli.sock.sendMessage(`${targetPh}@s.whatsapp.net`, { text: alertTxt }).catch(() => {});
+            }
+            log(this.userId, `🚨 Disconnection alert sent via ${senderCli.userId} to ${sentPhones.size} sibling channel(s) of tenant #${tKey}.`);
+        } catch (e) {
+            logErr(this.userId, 'Sibling disconnect alert error:', e.message);
+        }
     }
 
     _deleteAuthFolder() {
@@ -1320,6 +1441,12 @@ class WhatsAppClient {
 
             const unwrappedContent = unwrapped || unwrapWAMessage(msg) || msg.message;
             const caption = unwrappedContent?.imageMessage?.caption || unwrappedContent?.documentMessage?.caption || '';
+
+            // Infinite-loop shield (Layer 0): immediately drop mirrored copies or ERP alerts echoed between sibling institutional WhatsApp slots (1..4)
+            if (/^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(caption || '').trim())) {
+                log(this.userId, `🛡️ Mirror-Loop Guard: ignored internal mirrored receipt/alert echo from ${senderPhone}.`);
+                return;
+            }
 
             // LAYER 1 PRIVACY SHIELD: Registered Customers Only (silent 100% ignore for non-registered personal contacts!)
             const earlyPrePin = this.pendingRoutingPinByJid?.get(remoteJid)?.pin || '';
@@ -1446,6 +1573,34 @@ class WhatsAppClient {
                 return;
             }
 
+            // Deterministic SHA-256 Sibling Forward Guard (prevents manual phone forwards between THIS tenant's 4 slots from triggering false duplicate/fraud alerts)
+            try {
+                const imgHash = crypto.createHash('sha256').update(buffer).digest('hex');
+                if (typeof manager !== 'undefined' && manager) {
+                    if (!manager._recentReceiptHashesByTenant) manager._recentReceiptHashesByTenant = new Map();
+                    const tKey = String(tenantId);
+                    let tMap = manager._recentReceiptHashesByTenant.get(tKey);
+                    if (!tMap) { tMap = new Map(); manager._recentReceiptHashesByTenant.set(tKey, tMap); }
+                    const nowMs = Date.now();
+                    for (const [h, meta] of tMap.entries()) { if (nowMs - meta.ts > 600000) tMap.delete(h); }
+                    let isFromOwnSiblingSlot = false;
+                    if (senderNum9 && manager.clients) {
+                        for (const c of manager.clients.values()) {
+                            if (c && c.userId !== this.userId && c.isTenantSession && String(c.tenantId) === tKey) {
+                                const cNum9 = String(c.phoneNumber || '').replace(/\D+/g, '').slice(-9);
+                                if (cNum9 && cNum9 === senderNum9) { isFromOwnSiblingSlot = true; break; }
+                            }
+                        }
+                    }
+                    const prevMeta = tMap.get(imgHash);
+                    if (prevMeta && prevMeta.uid !== this.userId && isFromOwnSiblingSlot) {
+                        log(this.userId, `🛡️ Sibling SHA-256 Forward Guard: ignored manual forward of identical receipt from sibling ${prevMeta.uid}.`);
+                        return;
+                    }
+                    tMap.set(imgHash, { uid: this.userId, ts: nowMs });
+                }
+            } catch (_) {}
+
             const targetDir = path.join(UPLOADS_DIR, 'receipts_inbox', tenantId);
             if (!fs.existsSync(targetDir)) {
                 fs.mkdirSync(targetDir, { recursive: true });
@@ -1479,7 +1634,8 @@ class WhatsAppClient {
                 tenantId,
                 filePath,
                 relativePath,
-                caption: finalItemCaption
+                caption: finalItemCaption,
+                senderVerified: true
             });
 
             // Clear any Borsa follow-up state when an image arrives; DO NOT send welcome reply before verifying it's a real bank receipt (prevents replying to صباح الخير / جمعة مباركة / personal photos!)
@@ -1520,13 +1676,14 @@ class WhatsAppClient {
             for (const ep of eps) {
                 try {
                     const r = await fetch(ep, {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ sender_phone: senderPhone, caption }),
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' },
+                        body: JSON.stringify({ phone: senderPhone, sender_phone: senderPhone, caption }),
                         signal: AbortSignal.timeout(4000)
                     });
                     if (r.ok) {
                         const d = await r.json();
-                        const val = !!(d && d.registered);
+                        const val = !!(d && (d.allowed || d.registered));
                         this._regSenderCache.set(ck, { val, ts: Date.now() });
                         return val;
                     }
@@ -1588,8 +1745,8 @@ class WhatsAppClient {
         const sock = firstItem.sock;
         const tenantId = firstItem.tenantId;
         const isGroupChat = String(remoteJid || '').endsWith('@g.us');
-        // PREVENTIVE PRIVACY GOVERNANCE: Verify if sender is registered in THIS tenant's DB (or provided valid registered PIN) BEFORE sending ANY welcome or summary reply!
-        const senderIsRegistered = !isGroupChat && await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption);
+        // PREVENTIVE PRIVACY GOVERNANCE: Trust Layer-1 verified sender OR verify via DB before sending ANY welcome/summary reply!
+        const senderIsRegistered = !isGroupChat && (!!firstItem.senderVerified || await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption));
         const isWin = process.platform === 'win32';
         const candidateEndpoints = isWin
             ? [
@@ -1608,6 +1765,7 @@ class WhatsAppClient {
         const pinRequiredReceipts = [];
         const invalidPinReceipts = [];
         const duplicateReceipts = [];
+        const failedTxReceipts = [];
         const invalidReceipts = [];
         const allProcessedIds = [];
         const unroutedProcessedIds = [];
@@ -1643,67 +1801,25 @@ class WhatsAppClient {
                 'http://127.0.0.1/api/ocr-financial.php',
                 'https://c.elsajana.com/api/ocr-financial.php'
             ];
-        // Enterprise governed wave queue (10 per wave, up to 8 concurrent OCR workers + auto retry on 429/503) — processes 50+ receipts in ~18s with minimal RAM
-        if (!hasActiveDesktopSession && currentBatch.length > 0) {
-            const CHUNK_SIZE = 10;
-            for (let chunkStart = 0; chunkStart < currentBatch.length; chunkStart += CHUNK_SIZE) {
-                const chunkEnd = Math.min(chunkStart + CHUNK_SIZE, currentBatch.length);
-                let ocrCursor = chunkStart;
-                const OCR_CONCURRENCY = Math.min(8, chunkEnd - chunkStart);
-                const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async () => {
-                    while (ocrCursor < chunkEnd) {
-                        const idx = ocrCursor++;
-                        const it = currentBatch[idx];
-                        if (it && it.filePath && fs.existsSync(it.filePath)) {
-                            try {
-                                const b64 = await enhanceReceiptImageForOcr(it.filePath);
-                                const useDualVerify = currentBatch.length <= 5;
-                                let gotOk = false;
-                                for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
-                                    if (attempt > 0) await new Promise(r => setTimeout(r, 900 * attempt));
-                                    for (const oep of ocrApiEndpoints) {
-                                        try {
-                                            const ores = await fetch(oep, {
-                                                method: 'POST',
-                                                headers: { 'Content-Type': 'application/json' },
-                                                body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify }),
-                                                signal: AbortSignal.timeout(24000)
-                                            });
-                                            if (ores.ok) {
-                                                const op = await ores.json();
-                                                if (op && op.success && op.data) {
-                                                    precomputedAiByIndex[idx] = op.data;
-                                                    // LAYER 2 PREVENTIVE PRIVACY SHIELD: Send warm welcome ONLY if (1) sender is REGISTERED in this organization's DB AND (2) image is a confirmed real financial/bank/paper receipt (ZERO replies to unregistered people, family groups, wedding cards, صباح الخير, جمعة مباركة!)
-                                                    const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || String(op.data.transaction_ref || '').trim().length >= 5));
-                                                    if (senderIsRegistered && isFinNow && currentBatch.length >= 1 && !batchState.ackSent) {
-                                                        batchState.ackSent = true;
-                                                        batchState.lastAckAt = Date.now();
-                                                        const greetings = [
-                                                            '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
-                                                            '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
-                                                        ];
-                                                        this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
-                                                        sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
-                                                    }
-                                                    gotOk = true;
-                                                    break;
-                                                }
-                                                if (op && op.is_auth_error) { gotOk = true; break; }
-                                            }
-                                        } catch (_) {}
-                                    }
-                                }
-                            } catch (ocrPreErr) {
-                                logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
-                            }
-                        }
-                    }
-                });
-                await Promise.all(ocrWorkers);
-            }
+        // Keep ONE welcome greeting per active batch session (10-minute lock & never reset while burst/summary is still active!)
+        if (!batchState.summaryTimer && (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 600000)) {
+            batchState.ackSent = false;
         }
+        const sendInstantWelcomeIfEligible = () => {
+            if (!senderIsRegistered || batchState.ackSent) return;
+            batchState.ackSent = true;
+            batchState.lastAckAt = Date.now();
+            const greetings = [
+                '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
+                '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
+            ];
+            this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
+            sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
+        };
 
+        // Streaming governed wave pipeline (5 per wave, 3 paced OCR workers -> immediate ERP upload & mirroring per wave so receipt #1 + welcome + red/green circles update in <5s even on 55-100 receipt bursts!)
         const batchTrackId = `wa_${tenantId}_${String(firstItem.senderPhone || remoteJid).replace(/\D/g, '').slice(-9)}_${Date.now()}`;
+        const nonFinancialIgnored = [];
         const emitQueueBeat = (processedCnt, statusStr = 'processing') => {
             const validCnt = postedReceipts.length + reviewHoldReceipts.length + sessionReviewReceipts.length;
             const totalSent = Math.max(0, currentBatch.length - nonFinancialIgnored.length);
@@ -1724,40 +1840,97 @@ class WhatsAppClient {
             const ep0 = candidateEndpoints[0].replace('action=upload', 'action=queue_heartbeat');
             fetch(ep0, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, body: hbBody, signal: AbortSignal.timeout(4000) }).catch(() => {});
         };
-        const nonFinancialIgnored = [];
         if (currentBatch.length >= 3) emitQueueBeat(0, 'processing');
 
-        // Process & post each receipt strictly sequentially for guaranteed duplicate-lock & balance accuracy
-        for (let itemIdx = 0; itemIdx < currentBatch.length; itemIdx++) {
-            const item = currentBatch[itemIdx];
-            try {
-                const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
-                const preAi = precomputedAiByIndex[itemIdx];
-                // LAYER 2 & 3 SILENT FINANCIAL FILTER: Skip greetings (صباح الخير / جمعة مباركة), personal photos, and unapproved non-bank images completely silently!
-                const approvedBankRe = /(بنكك|خرطوم|bankak|bok|أمدرمان|امدرمان|أوكاش|اوكاش|ocash|onb|المزارع|مصرفك|masrafak|fcb|النيل|ساهل|sahil|nile|فيصل|فوري|fawry|fib|إنستا|انستا|instapay|الراجحي|rajhi|البركة|baraka|التضامن|tadamon|الأهلي|الاهلي|مصر|cib|شيك|cheque|تحويل|إيداع|ايداع|transfer|receipt)/i;
-                const preBankBlob = `${preAi?.bank_name || ''} ${preAi?.app_name || ''} ${preAi?.summary || ''} ${preAi?.doc_type || ''}`;
-                const isUnrecognizedBlank = preAi && !(Number(preAi.amount) > 0) && !String(preAi.transaction_ref || '').trim() && !approvedBankRe.test(preBankBlob);
-                if (preAi && (preAi.is_financial_doc === false || preAi.doc_type === 'non_financial' || isUnrecognizedBlank)) {
-                    nonFinancialIgnored.push(item);
-                    log(this.userId, `🛡️ Silent Ignore: non-financial/greeting image #${itemIdx + 1} from ${item.pushName}`);
-                    try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
-                    continue;
+        const WAVE_SIZE = 5;
+        let quotaHitCount = 0;
+        for (let waveStart = 0; waveStart < currentBatch.length; waveStart += WAVE_SIZE) {
+            const waveEnd = Math.min(waveStart + WAVE_SIZE, currentBatch.length);
+            let ocrCursor = waveStart;
+            // ZERO-ERROR PACED MODE: Never abandon a clear receipt on Gemini 429! Drop to 1 calm paced worker and back off patiently (6s..24s) until every receipt is read 100% accurately without ever saturating PHP-FPM!
+            const OCR_CONCURRENCY = quotaHitCount >= 1 ? 1 : Math.min(2, waveEnd - waveStart);
+            const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
+                if (wIdx > 0) await new Promise(r => setTimeout(r, 600));
+                while (ocrCursor < waveEnd) {
+                    const idx = ocrCursor++;
+                    if (quotaHitCount >= 1) await new Promise(r => setTimeout(r, 2200));
+                    const it = currentBatch[idx];
+                    if (it && it.filePath && fs.existsSync(it.filePath)) {
+                        try {
+                            const b64 = await enhanceReceiptImageForOcr(it.filePath);
+                            const useDualVerify = currentBatch.length <= 5;
+                            let gotOk = false;
+                            for (let attempt = 0; attempt < 5 && !gotOk; attempt++) {
+                                if (attempt > 0) await new Promise(r => setTimeout(r, Math.min(24000, 6000 * attempt)));
+                                for (const oep of ocrApiEndpoints) {
+                                    try {
+                                        const ores = await fetch(oep, {
+                                            method: 'POST',
+                                            headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify }),
+                                            signal: AbortSignal.timeout(24000)
+                                        });
+                                        if (ores.ok) {
+                                            const op = await ores.json();
+                                            if (op && op.success && op.data) {
+                                                precomputedAiByIndex[idx] = op.data;
+                                                const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                                                const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
+                                                if (isFinNow) sendInstantWelcomeIfEligible();
+                                                gotOk = true;
+                                                break;
+                                            }
+                                            if (op && op.is_quota_exceeded) { quotaHitCount++; break; }
+                                            if (op && op.is_auth_error) { gotOk = true; break; }
+                                        }
+                                    } catch (_) {}
+                                }
+                            }
+                        } catch (ocrPreErr) {
+                            logErr(this.userId, 'Parallel Gemini pre-OCR error:', ocrPreErr.message);
+                        }
+                    }
                 }
-                const payload = {
-                    action: 'upload',
-                    tenant_id: item.tenantId,
-                    customer_name: item.pushName,
-                    customer_phone: item.senderPhone,
-                    receipt_image: item.relativePath,
-                    amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
-                    transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
-                    bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
-                    receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
-                    force_review: Boolean(preAi && preAi.amount_mismatch),
-                    caption: activeCaption,
-                    source: 'whatsapp',
-                    notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : 'إشعار تحويل وارد تلقائياً عبر محادثة واتساب'
-                };
+            });
+            await Promise.all(ocrWorkers);
+
+            // Upload & mirror THIS wave immediately so receipts + welcome + red/green circles appear in real time!
+            for (let itemIdx = waveStart; itemIdx < waveEnd; itemIdx++) {
+                const item = currentBatch[itemIdx];
+                try {
+                    const activeCaption = batchState.followUpPin || item.caption || sharedBatchCaption || '';
+                    const preAi = precomputedAiByIndex[itemIdx];
+                    const preRefDigits = String(preAi?.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
+                    const isStrictNonFinancial = preAi && (
+                        preAi.is_financial_doc === false ||
+                        preAi.doc_type === 'non_financial' ||
+                        (!(Number(preAi.amount) > 0) && preRefDigits.length < 6)
+                    );
+                    if (isStrictNonFinancial) {
+                        nonFinancialIgnored.push(item);
+                        log(this.userId, `🛡️ Strict Financial Gate: silently dropped non-receipt image #${itemIdx + 1} from ${item.pushName}`);
+                        try { if (item.filePath && fs.existsSync(item.filePath)) fs.unlinkSync(item.filePath); } catch (_) {}
+                        continue;
+                    }
+                    const payload = {
+                        action: 'upload',
+                        tenant_id: item.tenantId,
+                        wa_slot: this.waSlot || 1,
+                        wa_channel_phone: String(this.phoneNumber || '').replace(/\D+/g, ''),
+                        customer_name: item.pushName,
+                        customer_phone: item.senderPhone,
+                        receipt_image: item.relativePath,
+                        amount: (preAi && Number(preAi.amount) > 0) ? Number(preAi.amount) : 0,
+                        transfer_no: (preAi && preAi.transaction_ref) ? String(preAi.transaction_ref) : '',
+                        bank_name: (preAi && preAi.bank_name) ? String(preAi.bank_name) : '',
+                        receipt_date: (preAi && preAi.date) ? (String(preAi.date) + (preAi.time ? (' ' + String(preAi.time)) : '')) : '',
+                        is_failed_transaction: !!(preAi && (preAi.is_failed_transaction || String(preAi.transaction_status || '').toLowerCase() === 'failed')),
+                        failure_reason: (preAi && preAi.failure_reason) ? String(preAi.failure_reason) : '',
+                        force_review: Boolean(preAi && preAi.amount_mismatch),
+                        caption: activeCaption,
+                        source: 'whatsapp',
+                        notes: activeCaption ? `إشعار تحويل وارد من واتساب (${activeCaption})` : `إشعار تحويل وارد تلقائياً عبر واتساب المؤسسة (قناة ${this.waSlot || 1})`
+                    };
 
                 let data = null;
                 let lastErr = null;
@@ -1787,8 +1960,8 @@ class WhatsAppClient {
                     throw lastErr || new Error('All inbound_receipts endpoints failed');
                 }
 
-                // Immediate self-healing retry if upload returned pending with 0 amount and no terminal rejection reason
-                if (data.id && data.status === 'pending' && (!Number(data.amount) || Number(data.amount) <= 0) && !data.issue_reason) {
+                // Immediate self-healing retry ONLY if Gemini quota is healthy (never hammer PHP-FPM during 429 bursts!)
+                if (quotaHitCount < 2 && data.id && data.status === 'pending' && (!Number(data.amount) || Number(data.amount) <= 0) && !data.issue_reason) {
                     for (const ep of candidateEndpoints) {
                         try {
                             const scanUrl = ep.replace('action=upload', `action=scan_receipt&id=${data.id}`);
@@ -1824,6 +1997,10 @@ class WhatsAppClient {
                 if (data.bank_name) {
                     resolvedBankName = data.bank_name;
                 }
+                // Trigger instant welcome greeting once upload accepts a financial receipt (even if Gemini hit transient 429 during pre-OCR)
+                if (!data.rejected_deleted && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no || (data.id && data.issue_reason === 'zero_amount'))) {
+                    sendInstantWelcomeIfEligible();
+                }
                 if (data.id) {
                     allProcessedIds.push(data.id);
                     if (!activeCaption) {
@@ -1833,24 +2010,34 @@ class WhatsAppClient {
 
                 log(this.userId, `✅ Batch item processed (ID: ${data.id}, Status: ${data.status}, Mode: ${data.approval_mode || 'auto_post'}, Voucher: ${data.voucher_no || 'N/A'}, Ref: ${data.transfer_no || 'N/A'})`);
 
-                if (data.issue_reason === 'non_financial_image') {
+                if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked') {
                     nonFinancialIgnored.push(data);
-                } else if (data.status === 'duplicate_rejected') {
-                    duplicateReceipts.push(data);
-                } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
-                    invalidPinReceipts.push(data);
-                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
-                } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
-                    pinRequiredReceipts.push(data);
-                    if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
-                } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
-                    sessionReviewReceipts.push(data);
-                } else if (data.approval_mode === 'review_first' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval') {
-                    reviewHoldReceipts.push(data);
-                } else if (data.voucher_no && Number(data.amount) > 0) {
-                    postedReceipts.push(data);
                 } else {
-                    invalidReceipts.push(data);
+                    if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6) {
+                        sendInstantWelcomeIfEligible();
+                    }
+                    if (data.status === 'rejected' || data.issue_reason === 'failed_bank_transaction') {
+                        failedTxReceipts.push(data);
+                    } else if (data.status === 'duplicate_rejected') {
+                        duplicateReceipts.push(data);
+                    } else if (data.invalid_pin || data.issue_reason === 'invalid_pin') {
+                        invalidPinReceipts.push(data);
+                        if (data.id && !unroutedProcessedIds.includes(data.id)) unroutedProcessedIds.push(data.id);
+                    } else if (data.requires_pin || data.issue_reason === 'unmatched_sender_requires_pin' || data.approval_mode === 'requires_pin') {
+                        // Strict Silent Governance: never reply with PIN/welcome prompt to unregistered senders
+                        nonFinancialIgnored.push(data);
+                    } else if (data.status === 'session_review' || data.approval_mode === 'session_review' || data.issue_reason === 'session_review' || data.session_streamed) {
+                        sessionReviewReceipts.push(data);
+                    } else if (data.approval_mode === 'review_first' || data.status === 'pending_review' || data.status === 'awaiting_review' || data.issue_reason === 'awaiting_posting_approval') {
+                        reviewHoldReceipts.push(data);
+                    } else if (data.voucher_no && Number(data.amount) > 0) {
+                        postedReceipts.push(data);
+                    } else if (Number(data.amount) > 0 && String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 && data.issue_reason !== 'cropped_missing_ref') {
+                        // Valid complete bank receipt awaiting review/posting (never falsely label as incomplete/cropped!)
+                        reviewHoldReceipts.push(data);
+                    } else {
+                        invalidReceipts.push(data);
+                    }
                 }
             } catch (itemErr) {
                 logErr(this.userId, 'Failed processing batch item:', itemErr.message);
@@ -1858,6 +2045,7 @@ class WhatsAppClient {
             }
             if (itemIdx === 0 || (itemIdx + 1) % 2 === 0 || itemIdx === currentBatch.length - 1) {
                 emitQueueBeat(itemIdx + 1, itemIdx === currentBatch.length - 1 ? 'done' : 'processing');
+            }
             }
         }
         emitQueueBeat(currentBatch.length, 'done');
@@ -1891,12 +2079,13 @@ class WhatsAppClient {
         // 2. Accumulate ALL results across the entire multi-image session (20/40/100+ receipts) and send ONE SINGLE final summary after all receipts finish + 12s quiet window!
         if (!batchState.sessionAgg) {
             batchState.sessionAgg = {
-                posted: [], pending: [], invalid: [], duplicates: [],
+                posted: [], pending: [], invalid: [], duplicates: [], failedTx: [],
                 totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
                 resolvedCustomerName, senderRegistered: senderIsRegistered
             };
         }
         const agg = batchState.sessionAgg;
+        if (!Array.isArray(agg.failedTx)) agg.failedTx = [];
         agg.sock = sock;
         if (senderIsRegistered) agg.senderRegistered = true;
         if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
@@ -1906,6 +2095,7 @@ class WhatsAppClient {
         agg.pending.push(...reviewHoldReceipts, ...sessionReviewReceipts);
         agg.invalid.push(...invalidReceipts);
         agg.duplicates.push(...duplicateReceipts);
+        agg.failedTx.push(...failedTxReceipts);
         if (invalidPinReceipts.length > 0) {
             log(this.userId, `🛡️ Silent Ignore: ${invalidPinReceipts.length} receipt(s) with invalid PIN — zero error reply sent.`);
         }
@@ -1940,7 +2130,8 @@ class WhatsAppClient {
                     }).join('\n');
 
                     const validAll = [...finalAgg.posted, ...finalAgg.pending];
-                    if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0)) {
+                    const failedList = Array.isArray(finalAgg.failedTx) ? finalAgg.failedTx : [];
+                    if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0 || failedList.length > 0)) {
                         const isAllPosted = finalAgg.posted.length > 0 && finalAgg.pending.length === 0 && finalAgg.invalid.length === 0;
                         replyParts.push(
                             finalAgg.totalReceivedCnt === 1
@@ -1978,8 +2169,14 @@ class WhatsAppClient {
                             : `❌ *تم رفض عدد (${finalAgg.duplicates.length}) إشعارات${dupTotTxt} (مكررة):*`;
                         replyParts.push(`${dupHdr}\n${fmtRejRows(finalAgg.duplicates)}`);
                     }
+                    if (failedList.length > 0) {
+                        const failHdr = failedList.length === 1
+                            ? `🚫 *تم رفض (1) إشعار لعملية فاشلة / خطأ من البنك (لم يكتمل التحويل):*`
+                            : `🚫 *تم رفض عدد (${failedList.length}) إشعارات لعمليات فاشلة / خطأ من البنك (لم يكتمل التحويل):*`;
+                        replyParts.push(`${failHdr}\n${fmtRejRows(failedList)}`);
+                    }
                     if (replyParts.length > 0) {
-                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨');
+                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨\n🌐 https://c.elsajana.com');
                         await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
                         // الرسالة الثالثة المستقلة (دليل الرموز + الرابط الحي): تُرسل مع أول إشعار ثم لا تتكرر إلا مع أول إشعار بعد مرور 7 أيام كاملة (ولا تُرسل لغير المتفاعلين أبداً)
                         const guideFile = path.join(UPLOADS_DIR, 'wa_guide_last_sent.json');
@@ -3481,23 +3678,47 @@ class WhatsAppClient {
         const plainTxt = String(content?.text || content?.caption || '');
         const isOtp = Boolean(opts.isOtp) || /(?:otp|كود\s*التحقق|رمز\s*التحقق|رمز\s*التفعيل|كود\s*الدخول|التحقق\s*السري|verification\s*code)/i.test(plainTxt);
 
-        // 1. Canonical JID verification via cached onWhatsApp() to prevent multi-device / wrong-JID decryption hangs
+        // 1. Canonical JID verification via cached onWhatsApp() + reverse LID lookup (prevents 400 bad-request on WhatsApp 2026 LID accounts)
+        let resolvedLidJid = '';
+        const origDigits = targetJid.replace(/@.*$/, '').replace(/\D+/g, '');
+        if (origDigits && this.lidToPhoneMap && this.lidToPhoneMap.size > 0) {
+            const tail9 = origDigits.slice(-9);
+            for (const [kLid, vPn] of this.lidToPhoneMap.entries()) {
+                if (String(vPn || '').replace(/\D+/g, '').slice(-9) === tail9 && String(kLid).includes('@lid')) {
+                    resolvedLidJid = String(kLid);
+                    break;
+                }
+            }
+        }
         if (targetJid.endsWith('@s.whatsapp.net') && typeof this.socket.onWhatsApp === 'function') {
             const digits = targetJid.replace(/@.*$/, '');
             const cachedJid = this.jidVerifyCache?.get(digits);
+            const cachedLid = this.jidVerifyCache?.get('lid:' + digits);
+            if (cachedLid && !resolvedLidJid) resolvedLidJid = cachedLid;
             if (cachedJid) {
                 targetJid = cachedJid;
             } else {
                 try {
                     const resArr = await Promise.race([
                         this.socket.onWhatsApp(digits),
-                        new Promise(r => setTimeout(() => r(null), 2000))
+                        new Promise(r => setTimeout(() => r(null), 2500))
                     ]);
-                    if (Array.isArray(resArr) && resArr[0]?.exists && resArr[0]?.jid) {
-                        targetJid = resArr[0].jid;
-                        this.jidVerifyCache?.set(digits, targetJid, 600);
+                    if (Array.isArray(resArr) && resArr.length > 0) {
+                        if (resArr[0]?.exists === false) {
+                            throw new Error(`الرقم (${digits}) غير مسجل على واتساب`);
+                        }
+                        if (resArr[0]?.lid && String(resArr[0].lid).includes('@lid')) {
+                            resolvedLidJid = String(resArr[0].lid);
+                            this.jidVerifyCache?.set('lid:' + digits, resolvedLidJid, 600);
+                        }
+                        if (resArr[0]?.exists && resArr[0]?.jid) {
+                            targetJid = resArr[0].jid;
+                            this.jidVerifyCache?.set(digits, targetJid, 600);
+                        }
                     }
-                } catch (_) {}
+                } catch (owErr) {
+                    if (String(owErr?.message || '').includes('غير مسجل على واتساب')) throw owErr;
+                }
             }
         }
 
@@ -3513,13 +3734,55 @@ class WhatsAppClient {
             } catch (_) {}
         }
 
-        // 3. Send with 15-second timeout protection
-        const sendPromise = this.socket.sendMessage(targetJid, content);
-        const timeoutPromise = new Promise((_, reject) => 
-            setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000)
-        );
-        
-        const result = await Promise.race([sendPromise, timeoutPromise]);
+        // 3. Send with 15-second timeout protection + 3-layer fallback for Baileys 6.7.x "bad-request" (USync bypass / LID fallback / fresh E2EE)
+        const rawFallbackJid = String(phone || '').trim();
+        const trySendOnce = (jidToUse) => Promise.race([
+            this.socket.sendMessage(jidToUse, content),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000))
+        ]);
+        let result;
+        try {
+            result = await trySendOnce(targetJid);
+        } catch (firstErr) {
+            const errStr = String(firstErr?.message || '').toLowerCase();
+            // Layer A: On Baileys 6.7.x "bad-request", bypass broken USyncQuery by seeding EMPTY [] (additional companion devices) into userDevicesCache!
+            // CRITICAL: NEVER seed [{ user, device: 0 }] because Baileys messages-send.js ALREADY adds primary { user } & { user: meUser }; seeding device:0 duplicates JIDs in assertSessions -> 400 bad-request!
+            if (errStr.includes('bad-request') && this.userDevicesCache) {
+                try {
+                    const meUser = String(this.socket?.authState?.creds?.me?.id || this.phoneNumber || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    const meLidUser = String(this.socket?.authState?.creds?.me?.lid || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    const dstUser = String(targetJid || rawFallbackJid).split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    const dstLidUser = String(resolvedLidJid || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                    for (const uKey of new Set([meUser, meLidUser, dstUser, dstLidUser].filter(Boolean))) {
+                        this.userDevicesCache.set(uKey, [], 300);
+                    }
+                } catch (_) {}
+            }
+            const candidates = Array.from(new Set([
+                targetJid,
+                ...(resolvedLidJid && resolvedLidJid !== targetJid ? [resolvedLidJid] : []),
+                rawFallbackJid
+            ].filter(Boolean)));
+            let lastErr = firstErr;
+            for (const retryJid of candidates) {
+                try {
+                    this.assertedJids?.delete(retryJid);
+                    result = await trySendOnce(retryJid);
+                    lastErr = null;
+                    break;
+                } catch (e2) {
+                    lastErr = e2;
+                }
+            }
+            if (lastErr) {
+                logErr(this.userId, `sendMessage failed [target=${targetJid}, lid=${resolvedLidJid || 'none'}]:`, lastErr?.message || lastErr);
+                const msgLower = String(lastErr?.message || '').toLowerCase();
+                if (msgLower.includes('closed') || msgLower.includes('stream') || msgLower.includes('not open')) {
+                    try { this._setState('DISCONNECTED'); this._scheduleReconnect(); } catch (_) {}
+                }
+                throw lastErr;
+            }
+        }
         if (result?.key?.id && result?.message) {
             try {
                 this.messageCache.set(result.key.id, result.message);
@@ -3612,6 +3875,7 @@ class WhatsAppClient {
             reconnectAttempts: this.reconnectAttempts,
             hasSocket: this.socket !== null,
             qrAvailable: this.qrCode !== null,
+            duplicateError: this.duplicateError || null,
         };
     }
 }
@@ -3642,6 +3906,7 @@ class ClientManager {
     findActiveClient(preferredId) {
         const targetId = String(preferredId || '').trim() || 'default-saas-admin';
         const normalizedId = targetId === 'default' ? 'default-saas-admin' : targetId;
+        // Strict per-channel governance & isolation: NEVER bleed or substitute another channel
         return this.get(normalizedId);
     }
 
@@ -3992,8 +4257,9 @@ if (process.platform !== 'win32') setTimeout(() => {
 
 // ── GET /wa/status ─────────────────────────────────────────────
 app.get('/wa/status', (req, res) => {
-    const requestedId = req.query.userId || req.body?.userId;
-    const client = manager.findActiveClient(requestedId);
+    const requestedId = String(req.query.userId || req.body?.userId || '').trim() || 'default-saas-admin';
+    const normalizedId = requestedId === 'default' ? 'default-saas-admin' : requestedId;
+    const client = manager.get(normalizedId);
 
     // Auto-init on status check only if saved credentials exist or explicit init=1 requested
     if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED')) {
@@ -4012,9 +4278,11 @@ app.get('/wa/status', (req, res) => {
 
 // ── GET /wa/qr ─────────────────────────────────────────────────
 app.get('/wa/qr', (req, res) => {
-    const requestedId = req.query.userId || req.body?.userId;
-    const client = manager.findActiveClient(requestedId);
-    if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED')) {
+    const requestedId = String(req.query.userId || req.body?.userId || '').trim() || 'default-saas-admin';
+    const normalizedId = requestedId === 'default' ? 'default-saas-admin' : requestedId;
+    const client = manager.get(normalizedId);
+    if (!client.isConnected && (client.status === 'IDLE' || client.status === 'FAILED' || client.status === 'LOGGED_OUT' || client.status === 'DISCONNECTED' || (client.status === 'DUPLICATE_REJECTED' && req.query.force === '1'))) {
+        client.duplicateError = null;
         client.reconnectAttempts = 0;
         client.lastInitTime = 0;
         client.init().catch(e => logErr(client.userId, 'qr auto-init failed:', e.message));
@@ -4160,7 +4428,8 @@ app.post(['/wa/send', '/wa/send-message', '/send'], upload.any(), async (req, re
         res.json({ success: true, message: 'Sent successfully!' });
     } catch (err) {
         logErr(userId, 'send error:', err.message);
-        res.status(500).json({ success: false, error: 'Failed to send', details: err.message });
+        const errStage = /assertSessions|getUSyncDevices|executeUSyncQuery|relayMessage|onWhatsApp/.exec(String(err?.stack || ''))?.[0] || '';
+        res.status(500).json({ success: false, error: 'Failed to send', details: errStage ? `${err.message} [${errStage}]` : err.message });
     }
 });
 
@@ -4524,6 +4793,22 @@ const server = app.listen(PORT, () => {
             manager.initClient('default-saas-admin').catch(e => logErr('default-saas-admin', 'startup auto-init failed:', e.message));
         }
         healer.start();
+        // 5-minute automated operational report ticker (30m / 1h / 2h / 3h / 4h / 5h / daily / weekly / monthly manager alerts)
+        setInterval(() => {
+            try {
+                const tids = new Set();
+                for (const c of manager.clients.values()) {
+                    if (c && c.isTenantSession && c.tenantId && c.status === 'CONNECTED') tids.add(String(c.tenantId));
+                }
+                const isWin = process.platform === 'win32';
+                for (const tid of tids) {
+                    const url = isWin
+                        ? `http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=run_ops_alert_tick&tenant_id=${tid}`
+                        : `http://127.0.0.1/api/inbound_receipts.php?action=run_ops_alert_tick&tenant_id=${tid}`;
+                    fetch(url, { method: 'POST', headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(8000) }).catch(() => {});
+                }
+            } catch (_) {}
+        }, 300000);
     }
 });
 

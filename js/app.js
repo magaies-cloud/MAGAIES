@@ -4094,10 +4094,17 @@ window.openGlobalExchangeRateModal = function(callback) {
             }
         });
 
+        const _checkRateEditPerm = () => {
+            try {
+                const u = JSON.parse(localStorage.getItem('user') || '{}') || {};
+                const r = String(u.role || '').toLowerCase();
+                if (['admin', 'owner', 'super_admin', 'superadmin', 'manager'].includes(r) || u.userType === 'admin' || String(u.username || '').toLowerCase() === 'admin' || Number(u.securityLevel || 0) >= 8) return true;
+            } catch (_) {}
+            return (typeof window.hasPermission === 'function') ? window.hasPermission('settings', 'edit') : true;
+        };
+
         document.getElementById('btn-gem-save').onclick = () => {
-            const hasPerm = (typeof window.hasPermission === 'function' ? window.hasPermission('settings', 'edit') : true) || 
-                            (JSON.parse(localStorage.getItem('user')||'{}').securityLevel >= 8);
-            
+            const hasPerm = _checkRateEditPerm();
             if (!hasPerm) {
                 alert('لا تملك الصلاحيات لتعديل السعر المركزي.');
                 return;
@@ -4145,24 +4152,43 @@ window.openGlobalExchangeRateModal = function(callback) {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'save_currency_rate', rate: newRate })
                 }).catch(() => {});
-                if (localStorage.getItem('authToken')) {
-                    fetch(_base + 'api_index.php/tenant-exchange-rate', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': 'Bearer ' + localStorage.getItem('authToken')
-                        },
-                        body: JSON.stringify({
-                            payload: {
-                                exchangeMode: source,
-                                rateUSD: newRate,
-                                current: newRate,
-                                rate: newRate
-                            }
-                        })
-                    }).catch(() => {});
-                }
+                const _tok = localStorage.getItem('authToken') || localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+                const _hdrs = { 'Content-Type': 'application/json' };
+                if (_tok) _hdrs['Authorization'] = 'Bearer ' + _tok;
+                fetch(_base + 'api_index.php/tenant-exchange-rate', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: _hdrs,
+                    body: JSON.stringify({
+                        payload: {
+                            exchangeMode: source,
+                            rateUSD: newRate,
+                            current: newRate,
+                            rate: newRate
+                        }
+                    })
+                }).catch(() => {});
             } catch(e){}
+
+            // ⚡ تحديث فوري لشريط العملة وكافة حقول سعر الصرف في الشاشة الحالية بدون إعادة تحميل
+            try {
+                sessionStorage.setItem('magaies_exrate_cache_ts', String(Date.now()));
+                if (typeof updateExchangeRateUI === 'function') {
+                    updateExchangeRateUI({ rate: newRate, current: newRate, visible: true, exchangeMode: source });
+                }
+                ['hdr-exchange-rate', 'exchange-rate', 'exchangeRateInput', 'usd-rate-input'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) {
+                        el.value = newRate;
+                        el.dispatchEvent(new Event('input', { bubbles: true }));
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+                document.querySelectorAll('#header-exchange-rate-val, .header-usd-rate, .usd-rate-value, [data-usd-rate-display]').forEach(el => {
+                    el.textContent = Number(newRate).toLocaleString('en-US', { maximumFractionDigits: 2 });
+                });
+                window.dispatchEvent(new CustomEvent('magaies-exchange-rate-changed', { detail: { rate: newRate, source } }));
+            } catch (_) {}
 
             // Save to History Log
             const historyKey = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_exchange_rate_history') : 'erp_exchange_rate_history';
@@ -4210,8 +4236,14 @@ window.openGlobalExchangeRateModal = function(callback) {
     document.getElementById('gem-source').value = mode;
     
     // Check Permission
-    const hasPerm = (typeof window.hasPermission === 'function' ? window.hasPermission('settings', 'edit') : true) || 
-                    (JSON.parse(localStorage.getItem('user')||'{}').securityLevel >= 8);
+    const hasPerm = (() => {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || '{}') || {};
+            const r = String(u.role || '').toLowerCase();
+            if (['admin', 'owner', 'super_admin', 'superadmin', 'manager'].includes(r) || u.userType === 'admin' || String(u.username || '').toLowerCase() === 'admin' || Number(u.securityLevel || 0) >= 8) return true;
+        } catch (_) {}
+        return (typeof window.hasPermission === 'function') ? window.hasPermission('settings', 'edit') : true;
+    })();
     
     if (!hasPerm) {
         rateInput.readOnly = true;
@@ -4451,6 +4483,17 @@ function updateExchangeRateUI(data) {
 window.fetchGlobalExchangeRateShared = function(force = false) {
     try {
         const now = Date.now();
+        // احترام السعر اليدوي الصريح للمؤسسة — ممنوع استبداله بسعر ساس المركزي عند إعادة تحميل الصفحة
+        try {
+            const tkM = typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
+            const sM = JSON.parse(localStorage.getItem(tkM) || localStorage.getItem('erp_settings_v1') || '{}') || {};
+            const manVal = parseFloat(localStorage.getItem('erp_manual_rate_usd') || sM.rateUSD || sM.exchangeRate || '0');
+            if (sM.exchangeMode === 'manual' && sM._userExplicitManual && manVal > 1) {
+                window.SYSTEM_USD_RATE = manVal;
+                window._cachedGlobalRate = manVal;
+                return Promise.resolve({ rate: manVal, current: manVal, visible: true, exchangeMode: 'manual' });
+            }
+        } catch (_) {}
         const ts = Number(sessionStorage.getItem('magaies_exrate_cache_ts') || 0);
         const phpRate = (window.SYSTEM_USD_RATE && parseFloat(window.SYSTEM_USD_RATE) > 1) ? parseFloat(window.SYSTEM_USD_RATE) : 0;
         const cachedRate = phpRate || parseFloat(localStorage.getItem('erp_cached_global_rate') || '0');
@@ -4461,9 +4504,9 @@ window.fetchGlobalExchangeRateShared = function(force = false) {
             return Promise.resolve({ rate: cachedRate, visible: true });
         }
         if (window._exRateInFlight && !force) return window._exRateInFlight;
-        const tok = localStorage.getItem('authToken') || '';
-        const url = tok ? 'api_index.php/exchange-rate' : ('api/mirror_sync.php?action=get_currency_rate&_t=' + now);
-        const opts = tok ? { headers: { 'Authorization': 'Bearer ' + tok } } : {};
+        const tok = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+        const url = tok ? 'api_index.php/tenant-exchange-rate' : 'api_index.php/exchange-rate';
+        const opts = tok ? { credentials: 'same-origin', headers: { 'Authorization': 'Bearer ' + tok } } : { credentials: 'same-origin' };
         window._exRateInFlight = fetch(url, opts).then(r => r.json()).then(d => {
             const rVal = d && d.rate ? parseFloat(d.rate) : 0;
             if (rVal > 1) {
@@ -6202,11 +6245,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const _glResolvePartyName = (acctId, fallbackLbl) => {
             if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
             const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const _gk = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
             const lists = [
                 ...(Array.isArray(window.customersList) ? window.customersList : []),
                 ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
-                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
-                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+                ...(JSON.parse(localStorage.getItem(_gk('erp_customers_v1')) || '[]') || []),
+                ...(JSON.parse(localStorage.getItem(_gk('erp_suppliers_v1')) || '[]') || [])
             ];
             const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
             return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
@@ -6370,11 +6414,12 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         const _glResolvePayParty = (acctId, fallbackLbl) => {
             if (fallbackLbl && !/^(?:cust|supp|safe|bank)-/i.test(String(fallbackLbl).trim())) return String(fallbackLbl).trim();
             const cleanId = String(acctId || '').replace(/^(?:cust|supp|safe|bank)-/i, '').trim();
+            const _gk = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
             const lists = [
                 ...(Array.isArray(window.customersList) ? window.customersList : []),
                 ...(Array.isArray(window.suppliersList) ? window.suppliersList : []),
-                ...(JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || []),
-                ...(JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [])
+                ...(JSON.parse(localStorage.getItem(_gk('erp_customers_v1')) || '[]') || []),
+                ...(JSON.parse(localStorage.getItem(_gk('erp_suppliers_v1')) || '[]') || [])
             ];
             const hit = lists.find(x => x && (String(x.id) === cleanId || String(x.id) === String(acctId)));
             return (hit && hit.name) ? String(hit.name).trim() : (fallbackLbl || String(acctId || ''));
@@ -7676,7 +7721,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Bank Transfers
             if (bankAmt > 0 && inv.bankTransfers && inv.bankTransfers.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = JSON.parse(localStorage.getItem(typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_banks_v1') : 'erp_banks_v1') || '[]'); } catch(e) {}
                 inv.bankTransfers.forEach((bt, idx) => {
                     const btFc = parseFloat(bt.amount) || 0;
                     if (btFc <= 0) return;
@@ -7714,7 +7759,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             // Cheques
             if (chequeAmt > 0 && inv.cheques && inv.cheques.length > 0) {
                 let allBanks = [];
-                try { allBanks = JSON.parse(localStorage.getItem('erp_banks_v1') || '[]'); } catch(e) {}
+                try { allBanks = JSON.parse(localStorage.getItem(typeof window.getTenantKey === 'function' ? window.getTenantKey('erp_banks_v1') : 'erp_banks_v1') || '[]'); } catch(e) {}
                 inv.cheques.forEach((ch, idx) => {
                     const chFc = parseFloat(ch.amount) || 0;
                     if (chFc <= 0) return;
@@ -7755,8 +7800,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
     });
 
     // 6. Map source data for checkNo and transferNo extraction
-    const bankTransfersData = JSON.parse(localStorage.getItem('erp_bank_transfers_v1')) || [];
-    const checksData = JSON.parse(localStorage.getItem('erp_checks_v1')) || [];
+    const _gk6 = (k) => (typeof window.getTenantKey === 'function' ? window.getTenantKey(k) : k);
+    const bankTransfersData = JSON.parse(localStorage.getItem(_gk6('erp_bank_transfers_v1'))) || [];
+    const checksData = JSON.parse(localStorage.getItem(_gk6('erp_checks_v1'))) || [];
     const allData = [
         ...receipts, ...payments, ...multiReceipts, ...multiPayments, ...compReceipts, ...jvs, ...sales, ...purchases, ...bankTransfersData, ...checksData
     ];

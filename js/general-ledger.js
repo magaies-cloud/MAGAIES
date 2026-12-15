@@ -1247,7 +1247,7 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
                 let rawCustId = String(r.customer_id || '').replace(/^cust-/, '').trim();
                 const custName = String(r.customer_name || 'عميل بنكك').trim();
                 if (!rawCustId && custName) {
-                    const custsList = JSON.parse(localStorage.getItem(getTenantKey('erp_customers_v1')) || localStorage.getItem('erp_customers_v1') || '[]');
+                    const custsList = JSON.parse(localStorage.getItem(getTenantKey('erp_customers_v1')) || '[]');
                     const foundCust = Array.isArray(custsList) ? custsList.find(c => c && c.name && c.name.trim() === custName) : null;
                     if (foundCust && foundCust.id) rawCustId = String(foundCust.id).replace(/^cust-/, '');
                 }

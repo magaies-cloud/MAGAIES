@@ -32,13 +32,24 @@ if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
 }
 $saasEffectivePolicy = null;
 $tenantFactoryResetTs = '';
+$tenantPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
+$isSaasSuperBypass = false;
 try {
     if (session_status() === PHP_SESSION_NONE && !headers_sent()) { @session_start(); }
+    $isSaasSuperBypass = !empty($_SESSION['saas_admin_id']);
     $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
     if ($govTid <= 0) {
         $govTid = (int)($_SESSION['tenant_id'] ?? ($_SESSION['user']['tenant_id'] ?? ($_COOKIE['currentTenantId'] ?? 0)));
     }
     if (isset($pdo) && $pdo && $govTid > 0) {
+        try {
+            if (!function_exists('getTenantPackageMatrix') && file_exists(__DIR__ . '/../api/ai-config.php')) {
+                require_once __DIR__ . '/../api/ai-config.php';
+            }
+            if (function_exists('getTenantPackageMatrix')) {
+                $tenantPkgMatrix = getTenantPackageMatrix($pdo, $govTid);
+            }
+        } catch (Throwable $ePmH) {}
         try {
             $stRst = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
             $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
@@ -402,6 +413,8 @@ table.pos-grid tbody td select {
 <script defer src="js/bban_auto_helper.js"></script>
 <script defer src="js/master-banks-helper.js?v=20260924_v1"></script>
 <script defer src="js/permissions-manager.js?v=<?= file_exists(__DIR__ . '/../js/permissions-manager.js') ? filemtime(__DIR__ . '/../js/permissions-manager.js') : '20261016_v28' ?>"></script>
+<script defer src="js/permissions-governance-ai-2027.js?v=<?= file_exists(__DIR__ . '/../js/permissions-governance-ai-2027.js') ? filemtime(__DIR__ . '/../js/permissions-governance-ai-2027.js') : '2027' ?>"></script>
+<script defer src="js/resort-alerts-invoices-2027.js?v=<?= file_exists(__DIR__ . '/../js/resort-alerts-invoices-2027.js') ? filemtime(__DIR__ . '/../js/resort-alerts-invoices-2027.js') : '2027' ?>"></script>
 <script defer src="js/audit-tracker.js?v=20260927"></script>
 <script>
     // ═══════════════════════════════════════════════════════════════════
@@ -465,7 +478,7 @@ table.pos-grid tbody td select {
     (function initMaster7ThemeEarly() {
         var getCk = function(n) { var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
         var savedTone = getCk("magaies_light_tone") || localStorage.getItem("magaies_light_tone") || localStorage.getItem("pur_light_tone_palette") || "";
-        var rawTheme = getCk("magaies_active_theme") || localStorage.getItem("magaies_active_theme") || localStorage.getItem("magaiees_global_theme") || localStorage.getItem("ui_theme") || "warm_cream";
+        var rawTheme = getCk("magaies_active_theme") || localStorage.getItem("magaies_active_theme") || localStorage.getItem("magaiees_global_theme") || localStorage.getItem("ui_theme") || "midnight_obsidian";
         var aliasMap = {
             "dark_midnight": "midnight_obsidian", "dark_mocha": "mocha_brown", "dark_oled": "pure_oled", "dark_slate": "slate_twilight",
             "ivory_default": "warm_cream", "royal_bronze": "warm_cream", "platinum_gray": "exec_gray", "crystal_silver": "ultra_white",
@@ -477,11 +490,11 @@ table.pos-grid tbody td select {
             "sepia-brown": "mocha_brown", "desert-mocha": "mocha_brown", "brown": "mocha_brown",
             "obsidian-charcoal": "pure_oled", "midnight": "pure_oled", "black": "pure_oled", "dark": "pure_oled",
             "twilight-indigo": "slate_twilight", "emerald-forest": "slate_twilight", "forest": "slate_twilight",
-            "theme-imperial": "warm_cream"
+            "theme-imperial": "midnight_obsidian"
         };
         var activeKey = (savedTone && aliasMap[savedTone]) ? aliasMap[savedTone] : (aliasMap[rawTheme] || rawTheme);
         var valid7 = ['warm_cream', 'ultra_white', 'exec_gray', 'midnight_obsidian', 'mocha_brown', 'pure_oled', 'slate_twilight'];
-        if (!valid7.includes(activeKey)) activeKey = 'warm_cream';
+        if (!valid7.includes(activeKey)) activeKey = 'midnight_obsidian';
 
         var isLight = ['warm_cream', 'ultra_white', 'exec_gray'].includes(activeKey);
         var validTones = ['dark_midnight', 'pure_oled', 'mocha_brown', 'slate_twilight', 'ivory_default', 'royal_bronze', 'platinum_gray', 'crystal_silver', 'sage_pearl', 'sky_alabaster', 'rose_blossom', 'warm_mocha_dark', 'deep_slate_dark'];
@@ -970,49 +983,35 @@ table.pos-grid tbody td select {
         elseif (strpos($page_title, 'Audit') !== false || strpos($page_title, 'الصندوق') !== false) $dynamic_icon = '🔒';
     }
     ?>
-    <!-- 1. الركن الأيمن الملكي الفاخر (مهذب بالكامل: نظام إدارة الشركات + سعر صرف الدولار البارز + التاريخ والوقت فقط) -->
-    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0.98 1 368px !important; min-width:344px !important; max-width:465px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:6px 8px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
-        <!-- الصف الأول والثاني متساويان في الارتفاع والعرض بنظام شبكي محوكم حسب المساحات الفعلية -->
-        <div style="display:grid; grid-template-columns:minmax(96px,1fr) minmax(80px,86px) minmax(146px,154px); align-items:center; gap:6px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
-            <!-- 1. أيقونة السيطرة وكلمة السيطرة -->
-            <a href="magaiees_unified_dashboard.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; height:29px; padding:0 8px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — AL-SAYTARA ERP">
+    <!-- 1. الركن الأيمن المتناظر (نفس عرض الركن الأيسر 318px تماماً لتتوسط الآية القرآنية الشاشة 100%) -->
+    <div class="header-compact-right-cluster header-flagship-identity-suite" style="display:flex; flex-direction:column; justify-content:space-between; gap:4px; flex:0 0 318px !important; width:318px !important; min-width:318px !important; max-width:318px !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; background:linear-gradient(135deg, rgba(2, 6, 23, 0.96) 0%, rgba(15, 23, 42, 0.95) 55%, rgba(6, 78, 59, 0.55) 100%); border:1.5px solid rgba(251, 191, 36, 0.85); border-radius:13px; padding:5px 6px; box-shadow:0 7px 21px rgba(0, 0, 0, 0.8), 0 0 16px rgba(251, 191, 36, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22); position:relative; overflow:hidden;">
+        <!-- الصف الأول: السيطرة | نصفها قرآن ونصفها إذاعة -->
+        <div style="display:grid; grid-template-columns:1fr 1.18fr; align-items:center; gap:5px; white-space:nowrap; height:31px; border-bottom:1px solid rgba(251, 191, 36, 0.24); padding-bottom:2px; overflow:visible;">
+            <!-- 1. أيقونة السيطرة وكلمة السيطرة — تفتح عقود وباقات السيطرة والترقية الفورية -->
+            <a href="alsaytara-packages.php" class="header-magaiees-emblem-badge" style="width:100%; display:inline-flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; height:29px; padding:0 6px; border-radius:8px; background:linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.99)); border:1.5px solid rgba(251, 191, 36, 0.82); box-shadow:0 2px 8px rgba(0, 0, 0, 0.65); box-sizing:border-box; overflow:hidden;" title="السيطرة — عرض عقود وباقات المؤسسة والترقية الذكية">
                 <img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة" style="height:21px; width:auto; object-fit:contain; flex-shrink:0;">
                 <span style="color:#fef08a; font-weight:900; font-size:13px; letter-spacing:0.2px;">السيطرة</span>
             </a>
-            <!-- 2. زر تغيير اللغة -->
-            <div style="position:relative;width:100%;height:29px;display:inline-flex;align-items:center;">
-                <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" onclick="event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');" title="تغيير اللغة (العربية / English / 中文)" style="width:100%;height:29px;padding:0 6px;border-radius:8px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #38bdf8;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;font-size:12px;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:1;box-sizing:border-box;">🌐 <span id="hdr-mini-lang-code"><script>document.write(({ar:'عربي',en:'EN',zh:'中文'})[localStorage.getItem('erp_lang')||'ar']||'عربي')</script></span></button>
-                <div id="header-ext-lang-pop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:48px;right:116px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:10px;padding:5px;gap:4px;flex-direction:column;min-width:132px;box-shadow:0 14px 32px rgba(0,0,0,0.85);">
-                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('ar',true);}else{localStorage.setItem('erp_lang','ar');document.cookie='erp_lang=ar;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#065f46;border:1px solid #34d399;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇸🇦 العربية</button>
-                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('en',true);}else{localStorage.setItem('erp_lang','en');document.cookie='erp_lang=en;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#1e3a8a;border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇬🇧 English</button>
-                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('zh',true);}else{localStorage.setItem('erp_lang','zh');document.cookie='erp_lang=zh;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇨🇳 中文</button>
-                </div>
+            <!-- 2. نصفها قرآن ونصفها إذاعة بالتساوي (فوق مواقيت الصلاة بنفس المقاس تماماً) -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; width:100%; height:29px; box-sizing:border-box;">
+                <button id="header-king-fahd-mushaf-btn" type="button" onclick="window.openKingFahdMushafModal && window.openKingFahdMushafModal();" title="فتح القرآن المجيد — مصحف الملك فهد" style="width:100% !important; height:29px !important; min-width:0 !important; padding:0 3px !important; border-radius:8px !important; background:radial-gradient(circle at 50% 50%,#065f46 0%,#022c22 100%) !important; border:1.5px solid #fbbf24 !important; box-shadow:inset 0 0 0 1px rgba(254,240,138,0.38), 0 2px 6px rgba(0,0,0,0.45) !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; font-family:'Amiri','Cairo',serif !important; font-size:11.5px !important; font-weight:900 !important; line-height:1 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important; cursor:pointer !important; box-sizing:border-box !important;">
+                    <svg width="11" height="13" viewBox="0 0 20 24" fill="none" style="flex-shrink:0;"><rect x="1.5" y="1.5" width="17" height="21" rx="2.5" fill="#064e3b" stroke="#fde047" stroke-width="1.8"/><circle cx="10" cy="12" r="2.6" fill="#fde047"/></svg>
+                    <span>القرآن</span>
+                </button>
+                <button id="header-media-btn" type="button" onclick="window.toggleHeaderMediaPopover && window.toggleHeaderMediaPopover(event);" title="📻 البث الإذاعي الصوتي المباشر (12 إذاعة صوتية)" style="position:relative; width:100% !important; height:29px !important; min-width:0 !important; padding:0 3px !important; border-radius:8px !important; background:linear-gradient(135deg,#0f172a,#065f46) !important; border:1.5px solid #34d399 !important; box-shadow:0 2px 6px rgba(0,0,0,0.45) !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; font-family:'Cairo',sans-serif !important; font-size:11.5px !important; font-weight:900 !important; line-height:1 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:3px !important; cursor:pointer !important; box-sizing:border-box !important;">
+                    <span id="header-media-icon">📻</span><span id="header-media-label">إذاعة</span>
+                    <span id="header-media-dot" class="header-tv-status-dot" style="display:none;position:absolute;top:2px;left:2px;"></span>
+                </button>
             </div>
-            <script>document.addEventListener('click',function(){var p=document.getElementById('header-ext-lang-pop');if(p&&p.style.display==='flex')p.style.display='none';});</script>
-            <!-- 3. اسم الشاشة الحالية (نفس عرض وارتفاع عمود الصلاة بالأسفل تماماً) -->
-            <?php $clean_screen_title = !empty($page_title) ? trim(preg_replace('/\s*[-—|].*$/u', '', $page_title)) : 'لوحة التحكم'; ?>
-            <span class="header-page-title m7-solid-badge-guard" title="<?php echo htmlspecialchars($page_title ?: 'لوحة التحكم'); ?>" style="width:100%; min-width:0; height:29px; font-size:12px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 6px; border-radius:8px; display:inline-flex !important; align-items:center; justify-content:center; gap:4px; line-height:1; overflow:hidden; box-sizing:border-box;"><span class="header-page-title-icon" style="font-size:11.5px;flex-shrink:0;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_screen_title); ?></span></span>
         </div>
 
-        <!-- الصف الثاني: مطابق تماماً لمقاسات وأعمدة الصف الأول (سعر الصرف | غلاف القرآن المزخرف | ميقات الصلاة والساعة) -->
-        <div class="header-enterprise-meta-pod" style="display:grid !important; grid-template-columns:minmax(96px,1fr) minmax(80px,86px) minmax(146px,154px) !important; align-items:center !important; gap:6px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
-            <!-- 1. بطاقة سعر الصرف المختصرة (مطابقة لعمود السيطرة أعلاها) -->
-            <div id="global-exchange-rate-box" class="enterprise-fx-pill" style="width:100% !important; min-width:0 !important; justify-content:center; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 7px !important; border-radius:8px !important; background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; cursor:pointer; box-sizing:border-box !important; overflow:hidden;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
-                <span class="fx-pill-inner" style="font-size:11.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:5px;">
-                    <span style="color:#fde047; font-family:'Outfit',sans-serif; font-weight:900;">$</span>
-                    <span id="global-exchange-rate-trend" style="display:none;"></span>
-                    <span id="global-exchange-rate-val" style="font-size:12.5px !important; font-weight:900 !important; color:#ffffff !important; font-family:'Outfit',sans-serif;"><?php echo number_format((float)$systemUsdRate, 0); ?></span>
-                    <span style="font-size:10.5px; color:#fef08a; font-weight:900;">ج.س</span>
-                </span>
-            </div>
+        <!-- الصف الثاني: اسم الصفحة (تحت السيطرة) | مواقيت الصلاة (تحت القرآن والإذاعة) -->
+        <div class="header-enterprise-meta-pod" style="display:grid !important; grid-template-columns:1fr 1.18fr !important; align-items:center !important; gap:5px !important; padding:0 !important; background:transparent !important; border:none !important; box-shadow:none !important; white-space:nowrap; width:100% !important; height:30px !important;">
+            <!-- 1. اسم الشاشة الحالية (مباشرة تحت السيطرة) -->
+            <?php $clean_screen_title = !empty($page_title) ? trim(preg_replace('/\s*[-—|].*$/u', '', $page_title)) : 'لوحة التحكم'; ?>
+            <span class="header-page-title m7-solid-badge-guard" title="<?php echo htmlspecialchars($page_title ?: 'لوحة التحكم'); ?>" style="width:100%; min-width:0; height:29px; font-size:11.5px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 5px; border-radius:8px; display:inline-flex !important; align-items:center; justify-content:center; gap:4px; line-height:1; overflow:hidden; box-sizing:border-box;"><span class="header-page-title-icon" style="font-size:11px;flex-shrink:0;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_screen_title); ?></span></span>
 
-            <!-- 2. زر غلاف المصحف القرآني المزخرف (مطابق لعمود اللغة أعلاه) -->
-            <button id="header-king-fahd-mushaf-btn" type="button" onclick="window.openKingFahdMushafModal && window.openKingFahdMushafModal();" title="فتح القرآن المجيد — مصحف الملك فهد بالتمرير المتصل للأعلى" style="width:100% !important; height:29px !important; min-width:0 !important; padding:0 6px !important; border-radius:8px !important; background:radial-gradient(circle at 50% 50%,#065f46 0%,#022c22 100%) !important; border:1.6px solid #fbbf24 !important; box-shadow:inset 0 0 0 1px rgba(254,240,138,0.42), 0 2px 6px rgba(0,0,0,0.5) !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; font-family:'Amiri','Cairo',serif !important; font-size:13px !important; font-weight:900 !important; line-height:1 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:5px !important; cursor:pointer !important; box-sizing:border-box !important;">
-                <svg width="13" height="15" viewBox="0 0 20 24" fill="none" style="flex-shrink:0;"><rect x="1.5" y="1.5" width="17" height="21" rx="2.5" fill="#064e3b" stroke="#fde047" stroke-width="1.8"/><rect x="4" y="4" width="12" height="16" rx="1.2" stroke="#fbbf24" stroke-width="1"/><circle cx="10" cy="12" r="2.6" fill="#fde047"/></svg>
-                <span>القرآن</span>
-            </button>
-
-            <!-- 3. كبسولة ميقات الصلاة والعداد التنازلي الحي (مضيقة ومضبوطة على قد المحتوى تماماً) -->
+            <!-- 2. كبسولة ميقات الصلاة والعداد التنازلي الحي (مباشرة تحت القرآن والإذاعة) -->
             <button id="khartoum-next-prayer-pill" type="button" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 6px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important; font-family:inherit !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، وخيارات تنبيه الأذان">
                 <span id="khartoum-prayer-lbl" class="m7-solid-badge-guard" style="display:inline-flex !important; align-items:center !important; gap:3.5px !important; min-width:0; white-space:nowrap;">
                     <span id="khartoum-prayer-name" class="m7-solid-badge-guard" style="font-size:11.5px !important; font-weight:900 !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; line-height:1;">المغرب</span>
@@ -1162,7 +1161,7 @@ table.pos-grid tbody td select {
     }
         #dashboard-athkar-container { animation: none !important; transform: translateZ(0); contain: layout paint; }
     </style>
-    <div id="dashboard-athkar-container" class="islamic-ticker-container" style="display:flex !important; flex:1.35 1 340px !important; min-width:240px !important; max-width:none !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; margin:0 !important; padding:0 !important; border-radius:14px !important; background:radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important; border:2px solid #fbbf24 !important; align-items:center !important; justify-content:center !important; overflow:hidden !important; position:relative !important; animation: quranMihrabBorderGlow 3.5s ease-in-out infinite alternate !important;" title="آيات قرآنية وأذكار مباركة — مرر الماوس لإيقاف الحركة مؤقتاً للقراءة">
+    <div id="dashboard-athkar-container" class="islamic-ticker-container" style="display:flex !important; flex:1 1 auto !important; min-width:220px !important; max-width:none !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; margin:0 !important; padding:0 !important; border-radius:14px !important; background:radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important; border:2px solid #fbbf24 !important; align-items:center !important; justify-content:center !important; overflow:hidden !important; position:relative !important; animation: quranMihrabBorderGlow 3.5s ease-in-out infinite alternate !important;" title="آيات قرآنية وأذكار مباركة — مرر الماوس لإيقاف الحركة مؤقتاً للقراءة">
         <!-- إطار زخرفي ذهبي داخلي فائق الجمال -->
         <div style="position:absolute; inset:3px; border:1px solid rgba(254, 240, 138, 0.32); border-radius:10px; pointer-events:none; z-index:2; box-shadow:inset 0 0 12px rgba(251, 191, 36, 0.12);"></div>
         <!-- تدرج جانبي ناعم لبروز النص في المنتصف بوضوح فائق -->
@@ -1217,45 +1216,66 @@ table.pos-grid tbody td select {
         endif;
         ?>
         <style id="hdr-royal-6pod-css">
-.hdr-royal-6pod{width:318px !important;min-width:304px !important;max-width:324px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:4px 5px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
-.hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:31px !important;max-height:33px !important;padding:2px 6px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:space-between !important;gap:4px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;}
-.hdr-6pod-btn:hover{border-color:#ffffff !important;}
-.hdr-6pod-ico{width:20px !important;height:20px !important;min-width:20px !important;border-radius:5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;font-size:12.5px !important;line-height:1 !important;background:rgba(0,0,0,0.28) !important;border:1px solid rgba(255,255,255,0.28) !important;flex-shrink:0 !important;}
-.hdr-6pod-lbl{flex:1 1 auto !important;text-align:center !important;font-size:12.5px !important;font-weight:900 !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;line-height:1 !important;text-shadow:0 1px 3px rgba(0,0,0,0.9) !important;}
+.hdr-royal-6pod{width:318px !important;min-width:318px !important;max-width:318px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:5px 6px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
+.hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:30px !important;max-height:32px !important;padding:2px 5px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;}
+.hdr-6pod-btn:hover:not(:disabled){border-color:#ffffff !important;}
+.hdr-6pod-btn:disabled{opacity:0.36 !important;filter:grayscale(0.8) !important;cursor:not-allowed !important;pointer-events:none !important;}
+.hdr-6pod-ico{width:18px !important;height:18px !important;min-width:18px !important;border-radius:5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;font-size:11.5px !important;line-height:1 !important;background:rgba(0,0,0,0.28) !important;border:1px solid rgba(255,255,255,0.28) !important;flex-shrink:0 !important;}
+.hdr-6pod-lbl{flex:1 1 auto !important;text-align:center !important;font-size:11.5px !important;font-weight:900 !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;line-height:1 !important;text-shadow:0 1px 3px rgba(0,0,0,0.9) !important;}
 .hdr-6pod-guide{background:linear-gradient(135deg,#062238 0%,#0369a1 55%,#1d4ed8 100%) !important;border:1.5px solid #38bdf8 !important;}
-.hdr-6pod-quran{background:linear-gradient(135deg,#064e3b 0%,#0f766e 55%,#0d9488 100%) !important;border:1.5px solid #fde047 !important;}
-.hdr-6pod-mic{background:linear-gradient(135deg,#450a0a 0%,#b91c1c 55%,#7e22ce 100%) !important;border:1.5px solid #fbbf24 !important;}
 .hdr-6pod-themes{background:linear-gradient(135deg,#3b0764 0%,#7e22ce 50%,#be185d 100%) !important;border:1.5px solid #f472b6 !important;}
 .hdr-6pod-back{background:linear-gradient(135deg,#2b1202 0%,#6b2e05 55%,#92400e 100%) !important;border:1.5px solid #fbbf24 !important;}
 .hdr-6pod-logout{background:linear-gradient(135deg,#450a0a 0%,#991b1b 55%,#dc2626 100%) !important;border:1.5px solid #f87171 !important;}
+#header-live-mic-btn.mg-floating-robot-chat{position:fixed !important;bottom:20px !important;left:18px !important;z-index:2147483640 !important;height:46px !important;padding:0 14px !important;border-radius:999px !important;background:linear-gradient(135deg,#450a0a 0%,#991b1b 45%,#6d28d9 100%) !important;border:2px solid #fbbf24 !important;color:#fff !important;-webkit-text-fill-color:#fff !important;font-family:'Cairo',sans-serif !important;font-size:12.5px !important;font-weight:900 !important;display:inline-flex !important;align-items:center !important;gap:7px !important;cursor:pointer !important;box-shadow:0 10px 28px rgba(0,0,0,0.68),0 0 18px rgba(251,191,36,0.38) !important;transition:transform 0.18s ease !important;}
+#header-live-mic-btn.mg-floating-robot-chat:hover{transform:scale(1.06) !important;border-color:#fff !important;}
 </style>
+        <?php $is_home_root_screen = $is_dashboard_page || ($current_page_name === 'index.php'); ?>
         <div id="magaiees-royal-6pod" class="hdr-royal-6pod">
-            <button id="header-smart-guide-btn" type="button" class="hdr-6pod-btn hdr-6pod-guide" onclick="window.loadMagaiesSmartGuide&&window.loadMagaiesSmartGuide(function(){if(window.openSmartGuide)window.openSmartGuide();})" title="🎓 المرشد الذكي التفاعلي 360° (شرح صوتي وكتابي لكل شاشة — F1)">
+            <!-- الصف 1 عمود 1: اللغة -->
+            <div style="position:relative;width:100%;height:100%;display:inline-flex;align-items:center;">
+                <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" class="hdr-6pod-btn" onclick="event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');" title="تغيير اللغة (العربية / English / 中文)" style="background:linear-gradient(135deg,#0f172a,#1e3a8a) !important;border:1.5px solid #38bdf8 !important;color:#fef08a !important;-webkit-text-fill-color:#fef08a !important;font-size:11.5px !important;font-weight:900 !important;">🌐 <span id="hdr-mini-lang-code"><script>document.write(({ar:'عربي',en:'EN',zh:'中文'})[localStorage.getItem('erp_lang')||'ar']||'عربي')</script></span></button>
+                <div id="header-ext-lang-pop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:52px;left:200px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:10px;padding:5px;gap:4px;flex-direction:column;min-width:132px;box-shadow:0 14px 32px rgba(0,0,0,0.85);">
+                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('ar',true);}else{localStorage.setItem('erp_lang','ar');document.cookie='erp_lang=ar;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#065f46;border:1px solid #34d399;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇸🇦 العربية</button>
+                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('en',true);}else{localStorage.setItem('erp_lang','en');document.cookie='erp_lang=en;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#1e3a8a;border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇬🇧 English</button>
+                    <button type="button" onclick="if(window.setMagaiesSystemLang){window.setMagaiesSystemLang('zh',true);}else{localStorage.setItem('erp_lang','zh');document.cookie='erp_lang=zh;path=/;max-age=31536000';location.reload();}" style="padding:5px 9px;border-radius:7px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;text-align:right;">🇨🇳 中文</button>
+                </div>
+            </div>
+            <script>document.addEventListener('click',function(){var p=document.getElementById('header-ext-lang-pop');if(p&&p.style.display==='flex')p.style.display='none';});</script>
+            <!-- الصف 1 عمود 2: المرشد -->
+            <button id="header-smart-guide-btn" type="button" class="hdr-6pod-btn hdr-6pod-guide" onclick="window.loadMagaiesSmartGuide&&window.loadMagaiesSmartGuide(function(){if(window.openSmartGuide)window.openSmartGuide();})" title="🎓 المرشد الذكي التفاعلي 360° (F1)">
                 <span class="hdr-6pod-ico">🎓</span>
                 <span class="hdr-6pod-lbl">المرشد</span>
             </button>
-            <button id="header-media-btn" type="button" class="hdr-6pod-btn hdr-6pod-quran" onclick="toggleHeaderMediaPopover(event)" title="📻 البث الإذاعي الصوتي المباشر (12 إذاعة صوتية: القرآن، الحرمين، الحديث، الجزيرة، BBC)">
-                <span id="header-media-icon" class="hdr-6pod-ico">📻</span>
-                <span id="header-media-label" class="hdr-6pod-lbl">الإذاعة</span>
-                <span id="header-media-dot" class="header-tv-status-dot" style="display:none;position:absolute;top:3px;left:3px;"></span>
+            <!-- الصف 1 عمود 3: الرجوع (معطّل بالشاشة الرئيسية وشغّال بالشاشات الداخلية) -->
+            <button id="magaiees-master-back-btn" type="button" class="hdr-6pod-btn hdr-6pod-back" <?php echo $is_home_root_screen ? 'disabled aria-disabled="true"' : ''; ?> onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="<?php echo $is_home_root_screen ? 'أنت في الشاشة الرئيسية (يعمل داخل الشاشات الفرعية)' : '↩️ الرجوع للشاشة السابقة'; ?>">
+                <span class="hdr-6pod-ico">↩️</span>
+                <span class="hdr-6pod-lbl">رجوع</span>
             </button>
-            <button id="header-live-mic-btn" type="button" class="hdr-6pod-btn hdr-6pod-mic" onclick="if(typeof window.toggleDirectLiveVoiceMic==='function'){window.toggleDirectLiveVoiceMic();}else{var s=document.createElement('script');s.src='js/global-professor-ai-chat.js?v=20261126';s.onload=function(){if(window.toggleDirectLiveVoiceMic)window.toggleDirectLiveVoiceMic();};document.body.appendChild(s);}" title="🎙️ مايك الحوار الصوتي المباشر مع البروفيسور">
-                <span class="hdr-6pod-ico">🎙️</span>
-                <span class="hdr-6pod-lbl">الحوار</span>
-            </button>
+            <!-- الصف 2 عمود 1: سعر الصرف الدولار (تحت اللغة مباشرة) -->
+            <div id="global-exchange-rate-box" class="enterprise-fx-pill hdr-6pod-btn" style="background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; padding:0 4px !important;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
+                <span class="fx-pill-inner" style="font-size:10.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;">
+                    <span style="color:#fde047; font-family:'Outfit',sans-serif; font-weight:900;">$</span>
+                    <span id="global-exchange-rate-trend" style="display:none;"></span>
+                    <span id="global-exchange-rate-val" style="font-size:11.5px !important; font-weight:900 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Outfit',sans-serif;"><?php echo number_format((float)$systemUsdRate, 0); ?></span>
+                    <span style="font-size:9.5px; color:#fef08a; font-weight:900;">ج.س</span>
+                </span>
+            </div>
+            <!-- الصف 2 عمود 2: السمات (تحت المرشد مباشرة) -->
             <button id="magaiees-master-themes-btn" type="button" class="hdr-6pod-btn hdr-6pod-themes" onclick="if(typeof window.openUniversalErpTonePopover==='function'){window.openUniversalErpTonePopover(this);}else{openMaster7ThemesModal();}" title="🎨 السمات ونغمات النظام المعتمدة والموحدة">
                 <span class="hdr-6pod-ico">🎨</span>
                 <span class="hdr-6pod-lbl">السمات</span>
             </button>
-            <button id="magaiees-master-back-btn" type="button" class="hdr-6pod-btn hdr-6pod-back" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="↩️ الرجوع للخلف (الشاشة السابقة)">
-                <span class="hdr-6pod-ico">↩️</span>
-                <span class="hdr-6pod-lbl">الرجوع</span>
-            </button>
+            <!-- الصف 2 عمود 3: خروج (تحت الرجوع مباشرة) -->
             <button id="magaiees-master-logout-btn" type="button" class="hdr-6pod-btn hdr-6pod-logout" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="🚪 تسجيل الخروج والدخول بحساب أو شركة أخرى">
                 <span class="hdr-6pod-ico">🚪</span>
                 <span class="hdr-6pod-lbl">خروج</span>
             </button>
         </div>
+        <!-- زر الحوار والروبوت الذكي العائم في الركن أسفل اليسار (يُنقل خارج الترويسة لـ body حتى لا يظهر مطلقاً في منطقة الـ 6 أيقونات) -->
+        <button id="header-live-mic-btn" type="button" class="mg-floating-robot-chat" onclick="if(typeof window.toggleDirectLiveVoiceMic==='function'){window.toggleDirectLiveVoiceMic();}else{var s=document.createElement('script');s.src='js/global-professor-ai-chat.js?v=20261126';s.onload=function(){if(window.toggleDirectLiveVoiceMic)window.toggleDirectLiveVoiceMic();};document.body.appendChild(s);}" title="🤖🎙️ الحوار الصوتي والروبوت الذكي مع البروفيسور">
+            <span style="font-size:18px;line-height:1;">🤖</span><span>حوار ذكي</span>
+        </button>
+        <script>(function(){var m=function(){var b=document.getElementById('header-live-mic-btn');if(b&&document.body&&b.parentElement!==document.body){document.body.appendChild(b);}};if(document.body)m();else document.addEventListener('DOMContentLoaded',m);})();</script>
         <script>(function(){try{var g=function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/);return localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';};window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';location.reload();};var lg=g();if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=<?= @filemtime(__DIR__ . "/../js/lang-6pack.js") ?: "2027_v5_oxford" ?>';(document.head||document.documentElement).appendChild(s);}}catch(e){}})();</script>
         <div id="magaies-quartet-header-slot" style="display:flex; align-items:center;"></div>
         <script>
@@ -1271,10 +1291,7 @@ table.pos-grid tbody td select {
             }
         }
         
-        // Theme initialization and toggle logic
-        if (localStorage.getItem('erp_theme') === 'light') {
-            document.documentElement.classList.add('light-theme');
-        }
+        // Theme toggle logic (strictly obeys user-selected Master 7 theme without flipping dark -> light on refresh)
         function toggleTheme() {
             var isCurrentlyLight = document.documentElement.classList.contains('light-theme');
             var nextTheme = isCurrentlyLight ? 'midnight_obsidian' : 'warm_cream';
@@ -2400,6 +2417,55 @@ try {
                 setTimeout(resyncAllMainScreens, 50);
             });
             window.addEventListener('load', () => setTimeout(resyncAllMainScreens, 100));
+        })();
+        // 3-Tier Modular Package Matrix & Device Access Lock (Mobile / Desktop)
+        window.MAGAIES_TENANT_PACKAGE = <?= json_encode($tenantPkgMatrix, JSON_UNESCAPED_UNICODE) ?>;
+        (function(){
+            const pkg = window.MAGAIES_TENANT_PACKAGE || {};
+            const isSuper = <?= $isSaasSuperBypass ? 'true' : 'false' ?>;
+            if (isSuper) return;
+            const path = (location.pathname || '').toLowerCase();
+            const isMobileUa = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile|mobi/i.test(navigator.userAgent || '');
+            const isSmallTouch = (window.innerWidth <= 820 && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+            const isMobileDev = isMobileUa || isSmallTouch;
+            let lockTitle = '', lockMsg = '';
+            if (pkg.device_access === 'mobile_only' && !isMobileDev) {
+                lockTitle = '📱 نسخة الجوال فقط';
+                lockMsg = 'اشتراك هذه المؤسسة مخصص لنسخة الجوال فقط. يرجى الدخول من هاتفك المحمول أو التواصل مع الإدارة لترقية الباقة وفتح نسخة اللابتوب.';
+            } else if (pkg.device_access === 'desktop_only' && isMobileDev) {
+                lockTitle = '💻 نسخة اللابتوب فقط';
+                lockMsg = 'اشتراك هذه المؤسسة مخصص لنسخة اللابتوب والكمبيوتر فقط. يرجى الدخول من اللابتوب أو التواصل مع الإدارة لتفعيل نسخة الجوال.';
+            }
+            const rLvl = Number(pkg.reports_level || 3), oLvl = Number(pkg.ops_level || 3), aLvl = Number(pkg.alerts_level || 3);
+            if (!lockTitle) {
+                if (rLvl < 3 && /(balance-sheet|income-statement|financial-statements|ai-financial|profit-loss|executive)/.test(path)) {
+                    lockTitle = '📊 التقارير — المستوى الثالث';
+                    lockMsg = 'هذه الشاشة ضمن باقة التقارير (المستوى 3 — الميزانية والتحليل الشامل). يرجى ترقية مستوى التقارير من إدارة النظام.';
+                } else if (rLvl < 2 && /(smart_inventory_report|ledger|trial-balance|aging|cash-flow|tax-report)/.test(path)) {
+                    lockTitle = '📊 التقارير — المستوى الثاني';
+                    lockMsg = 'هذه الشاشة ضمن باقة التقارير (المستوى 2 — المتقدم). يرجى ترقية مستوى التقارير من إدارة النظام.';
+                } else if (oLvl < 3 && /(balances_modern_hub|auto-reconcil|ai_goods_advisor)/.test(path)) {
+                    lockTitle = '⚙️ العمليات — المستوى الثالث';
+                    lockMsg = 'هذه الشاشة ضمن باقة العمليات (المستوى 3 — الأتمتة والمقاصة الكاملة). يرجى ترقية مستوى العمليات من إدارة النظام.';
+                } else if (oLvl < 2 && /(smart-logistics|bank-reconciliation|checks-cycle|sales-delivery|purchase-receipt)/.test(path)) {
+                    lockTitle = '⚙️ العمليات — المستوى الثاني';
+                    lockMsg = 'هذه الشاشة ضمن باقة العمليات (المستوى 2 — اللوجستيات والمطابقة البنكية). يرجى ترقية مستوى العمليات من إدارة النظام.';
+                } else if (Number(pkg.reports_ai ?? 1) === 0 && /(ai-financial|ai_report|ai_goods_advisor)/.test(path)) {
+                    lockTitle = '🤖 الذكاء الاصطناعي للتقارير غير مفعل';
+                    lockMsg = 'باقتك الحالية لا تشمل الذكاء الاصطناعي للتقارير. يرجى تفعيله من إدارة النظام.';
+                }
+            }
+            if (lockTitle) {
+                const renderLock = () => {
+                    if (document.getElementById('magaies-pkg-lock-overlay')) return;
+                    const ov = document.createElement('div');
+                    ov.id = 'magaies-pkg-lock-overlay';
+                    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.97);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:20px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+                    ov.innerHTML = `<div style="max-width:480px;width:100%;background:linear-gradient(145deg,#0f172a,#1e293b);border:2px solid #38bdf8;border-radius:20px;padding:28px;text-align:center;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.75);"><div style="font-size:2.4rem;margin-bottom:10px;">🔒</div><h2 style="margin:0 0 10px;font-size:1.35rem;font-weight:900;color:#7dd3fc;">${lockTitle}</h2><p style="margin:0 0 22px;font-size:0.98rem;line-height:1.75;color:#cbd5e1;">${lockMsg}</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;"><a href="alsaytara-packages.php" style="padding:10px 18px;border-radius:10px;border:1.5px solid #10b981;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:900;text-decoration:none;">⚡ ترقية وفتح الآن</a><button type="button" onclick="history.length>1?history.back():(location.href='magaiees_unified_dashboard.php')" style="padding:10px 18px;border-radius:10px;border:1px solid #38bdf8;background:rgba(56,189,248,0.15);color:#7dd3fc;font-weight:900;cursor:pointer;">↩️ رجوع</button><button type="button" onclick="location.href='login.php?logout=1'" style="padding:10px 18px;border-radius:10px;border:1px solid #f43f5e;background:rgba(244,63,94,0.18);color:#fda4af;font-weight:900;cursor:pointer;">🚪 تسجيل خروج</button></div></div>`;
+                    document.body.appendChild(ov);
+                };
+                if (document.body) renderLock(); else document.addEventListener('DOMContentLoaded', renderLock);
+            }
         })();
 </script>
 <script src="js/coa-global-bridge.js?v=<?= @filemtime(__DIR__ . '/../js/coa-global-bridge.js') ?: '2027.1' ?>" defer></script>
