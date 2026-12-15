@@ -949,6 +949,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         let currentResetIdentity = '';
         let currentResetChannel = 'email';
         let currentResetTarget = '';
+        let currentResetAvailability = { has_phone: true, has_email: true };
         let resetTimerInterval = null;
         let activationTimerInterval = null;
 
@@ -1066,12 +1067,17 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 setTimeout(() => document.getElementById('reset-identity-val').focus(), 100);
             } else if (step === 'channel') {
                 document.getElementById('reset-step-channel').style.display = 'block';
+                const waBtn = document.querySelector('#reset-step-channel .channel-btn.whatsapp');
+                const emBtn = document.querySelector('#reset-step-channel .channel-btn.email');
+                const smsBtn = document.getElementById('reset-btn-sms');
+                if (waBtn) waBtn.style.display = currentResetAvailability.has_phone ? 'flex' : 'none';
+                if (emBtn) emBtn.style.display = currentResetAvailability.has_email ? 'flex' : 'none';
+                if (smsBtn) smsBtn.style.display = 'none';
                 (async () => {
                     try {
                         const cfgRes = await fetch('api_index.php?r=public&a=registration-config');
                         const cfgData = await cfgRes.json();
-                        const smsBtn = document.getElementById('reset-btn-sms');
-                        if (smsBtn) smsBtn.style.display = (cfgData && cfgData.sms_otp_enabled === true) ? 'flex' : 'none';
+                        if (smsBtn) smsBtn.style.display = (currentResetAvailability.has_phone && cfgData && cfgData.sms_otp_enabled === true) ? 'flex' : 'none';
                     } catch (_) {}
                 })();
             } else if (step === 'otp') {
@@ -1134,8 +1140,55 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 alert('يرجى إدخال البيانات المطلوبة للحساب');
                 return;
             }
-            currentResetIdentity = val;
-            openResetModal('channel');
+            const nextBtn = document.querySelector('#reset-step-identity .btn-reset-submit');
+            const origText = nextBtn ? nextBtn.innerText : '';
+            if (nextBtn) { nextBtn.disabled = true; nextBtn.innerText = 'جاري التحقق...'; }
+            try {
+                const origin = window.location.origin;
+                const path = window.location.pathname;
+                let dir = path.substring(0, path.lastIndexOf('/'));
+                if (dir.endsWith('/')) dir = dir.slice(0, -1);
+                const baseDirUrl = origin + (dir ? dir : '') + '/';
+                let data = null;
+                let ok = false;
+                try {
+                    const res = await fetch(baseDirUrl + 'api_index.php?r=public&a=check-reset-identity', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ identity: val })
+                    });
+                    data = await res.json().catch(() => ({}));
+                    if (res.ok && data && data.success && data.exists) ok = true;
+                } catch (_) {}
+                if (!ok && window.location.hostname.endsWith('elsajana.com') && (!data || !data.error)) {
+                    try {
+                        const cloudRes = await fetch('https://c.elsajana.com/api_index.php?r=public&a=check-reset-identity', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ identity: val })
+                        });
+                        const cloudData = await cloudRes.json().catch(() => ({}));
+                        if (cloudRes.ok && cloudData && cloudData.success && cloudData.exists) {
+                            data = cloudData;
+                            ok = true;
+                        } else if (cloudData && cloudData.error) {
+                            data = cloudData;
+                        }
+                    } catch (_) {}
+                }
+                if (!ok) {
+                    alert((data && data.error) || 'عذراً، هذا الحساب غير مسجل في المنظومة — يرجى التأكد من اسم المستخدم أو رقم الهاتف أو البريد الإلكتروني.');
+                    return;
+                }
+                currentResetIdentity = val;
+                currentResetAvailability = {
+                    has_phone: data.has_phone !== false,
+                    has_email: data.has_email !== false
+                };
+                openResetModal('channel');
+            } finally {
+                if (nextBtn) { nextBtn.disabled = false; nextBtn.innerText = origText || 'التالي ⬅️'; }
+            }
         }
 
         async function selectResetChannel(channel) {

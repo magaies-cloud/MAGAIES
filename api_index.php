@@ -1361,34 +1361,55 @@ function mg_otp_enforce_send_rate_limit(PDO $pdo, string $scope, string $targetK
 }
 
 function findUserForPasswordReset($pdo, $identity) {
-    $identity = trim((string)$identity);
-    if ($identity === '') return null;
+    $identity = strtr(trim((string)$identity), [
+        '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+        '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9'
+    ]);
+    if ($identity === '' || strtolower($identity) === 'null') return null;
+
     $cleanIdentity = strtolower($identity);
-    $cleanPhone = normalizePhoneNumber($identity);
-    $digitsOnly = preg_replace('/\D+/', '', $cleanPhone ?: $identity);
+    // Only treat identity as a phone candidate when it contains NO letters, NO '@', and at least 7 digits
+    $isPhoneCandidate = (strpos($identity, '@') === false) && !preg_match('/[A-Za-z\x{0600}-\x{06FF}]/u', $identity);
+    $cleanPhone = $isPhoneCandidate ? normalizePhoneNumber($identity) : '';
+    $digitsOnly = $isPhoneCandidate ? preg_replace('/\D+/', '', $cleanPhone ?: $identity) : '';
+    if (strlen($digitsOnly) < 7) {
+        $cleanPhone = '';
+        $digitsOnly = '';
+    }
     $last9 = (strlen($digitsOnly) >= 9) ? substr($digitsOnly, -9) : '';
 
-    $sql = "SELECT u.id, u.username, u.role, u.data,
-                   COALESCE(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.email'))), ''), t.owner_email) AS email,
-                   COALESCE(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone'))), ''), t.owner_phone) AS phone
-            FROM users u
-            JOIN tenants t ON u.tenant_id = t.id
-            WHERE LOWER(TRIM(u.username)) = ?
-               OR LOWER(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.username')), ''))) = ?
-               OR LOWER(TRIM(t.owner_email)) = ?
-               OR LOWER(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.email')), ''))) = ?
-               OR t.owner_phone = ?
-               OR t.owner_phone = ?
-               OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), '') = ?
-               OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), '') = ?";
-    $params = [$cleanIdentity, $cleanIdentity, $cleanIdentity, $cleanIdentity, $identity, $cleanPhone, $identity, $cleanPhone];
-    if ($last9 !== '') {
-        $sql .= " OR RIGHT(REPLACE(REPLACE(REPLACE(t.owner_phone, '+', ''), ' ', ''), '-', ''), 9) = ?
-                  OR RIGHT(REPLACE(REPLACE(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), ''), '+', ''), ' ', ''), '-', ''), 9) = ?";
+    $whereParts = [
+        "NULLIF(LOWER(TRIM(u.username)), '') = ?",
+        "NULLIF(LOWER(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.username')), ''))), '') = ?",
+        "NULLIF(LOWER(TRIM(t.owner_email)), '') = ?",
+        "NULLIF(LOWER(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.email')), ''))), '') = ?"
+    ];
+    $params = [$cleanIdentity, $cleanIdentity, $cleanIdentity, $cleanIdentity];
+
+    if ($cleanPhone !== '') {
+        $whereParts[] = "NULLIF(TRIM(t.owner_phone), '') = ?";
+        $whereParts[] = "NULLIF(TRIM(t.owner_phone), '') = ?";
+        $whereParts[] = "NULLIF(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), '')), '') = ?";
+        $whereParts[] = "NULLIF(TRIM(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), '')), '') = ?";
+        $params[] = $identity;
+        $params[] = $cleanPhone;
+        $params[] = $identity;
+        $params[] = $cleanPhone;
+    }
+    if (strlen($last9) === 9) {
+        $whereParts[] = "(CHAR_LENGTH(REPLACE(REPLACE(REPLACE(COALESCE(t.owner_phone, ''), '+', ''), ' ', ''), '-', '')) >= 9 AND RIGHT(REPLACE(REPLACE(REPLACE(COALESCE(t.owner_phone, ''), '+', ''), ' ', ''), '-', ''), 9) = ?)";
+        $whereParts[] = "(CHAR_LENGTH(REPLACE(REPLACE(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), ''), '+', ''), ' ', ''), '-', '')) >= 9 AND RIGHT(REPLACE(REPLACE(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone')), ''), '+', ''), ' ', ''), '-', ''), 9) = ?)";
         $params[] = $last9;
         $params[] = $last9;
     }
-    $sql .= " ORDER BY (LOWER(TRIM(u.username)) = ?) DESC, (u.role = 'admin' OR u.role = 'مدير النظام') DESC, u.id ASC LIMIT 1";
+
+    $sql = "SELECT u.id, u.username, u.role, u.data,
+                   COALESCE(NULLIF(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.email'))), ''), 'null'), t.owner_email) AS email,
+                   COALESCE(NULLIF(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(u.data, '$.phone'))), ''), 'null'), t.owner_phone) AS phone
+            FROM users u
+            JOIN tenants t ON u.tenant_id = t.id
+            WHERE " . implode("\n               OR ", $whereParts) . "
+            ORDER BY (LOWER(TRIM(u.username)) = ?) DESC, (u.role = 'admin' OR u.role = 'مدير النظام') DESC, u.id ASC LIMIT 1";
     $params[] = $cleanIdentity;
 
     $stmt = $pdo->prepare($sql);
@@ -1520,6 +1541,39 @@ if ($resource === 'public' && $action === 'send-otp' && $method === 'POST') {
     ]);
 }
 
+// Public: Password Reset - Check Identity Exists Before Channel Selection
+if ($resource === 'public' && $action === 'check-reset-identity' && $method === 'POST') {
+    try {
+        $identity = strtr(trim((string)($input['identity'] ?? '')), [
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9'
+        ]);
+        if ($identity === '') {
+            jsonResponse(['success' => false, 'exists' => false, 'error' => 'يرجى إدخال اسم المستخدم أو البريد الإلكتروني أو رقم الهاتف'], 400);
+        }
+        $user = findUserForPasswordReset($pdo, $identity);
+        if (!$user) {
+            jsonResponse(['success' => false, 'exists' => false, 'error' => 'عذراً، هذا الحساب غير مسجل في المنظومة — يرجى التأكد من اسم المستخدم أو رقم الهاتف أو البريد الإلكتروني.'], 404);
+        }
+        $uEmail = trim((string)($user['email'] ?? ''));
+        $uPhone = normalizePhoneNumber(trim((string)($user['phone'] ?? '')));
+        if ($uEmail === 'null') $uEmail = '';
+        if ($uPhone === 'null') $uPhone = '';
+        if ($uEmail === '' && $uPhone === '') {
+            jsonResponse(['success' => false, 'exists' => true, 'has_phone' => false, 'has_email' => false, 'error' => 'هذا الحساب لا يمتلك رقم هاتف أو بريداً إلكترونياً مسجلاً لاستعادة كلمة المرور.'], 400);
+        }
+        jsonResponse([
+            'success' => true,
+            'exists' => true,
+            'has_phone' => ($uPhone !== ''),
+            'has_email' => ($uEmail !== '')
+        ]);
+    } catch (\Throwable $e) {
+        error_log('Check Reset Identity Error: ' . $e->getMessage());
+        jsonResponse(['success' => false, 'error' => 'حدث خطأ أثناء التحقق من الحساب'], 500);
+    }
+}
+
 // Public: Password Reset - Request OTP
 if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'POST') {
     try {
@@ -1572,15 +1626,16 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
         $maskedEm = !empty($userEmail) ? (substr($userEmail, 0, 3) . '***@' . (explode('@', $userEmail)[1] ?? '')) : '';
 
         if ($channel === 'sms') {
+            if (empty($userPhone)) {
+                jsonResponse(['success' => false, 'error' => 'لا يوجد رقم هاتف مسجل لهذا الحساب لاستلام رسالة نصية (SMS). يرجى اختيار البريد الإلكتروني أو التواصل مع الإدارة.'], 400);
+            }
             $smsResult = $safeResetSms();
             if (!empty($smsResult['success'])) {
                 jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsResult['provider'] ?? '', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
             }
-            if (!empty($userPhone)) {
-                $waFallback = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
-                if (!empty($waFallback['success'])) {
-                    jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
-                }
+            $waFallback = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
+            if (!empty($waFallback['success'])) {
+                jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
             }
             if (!empty($userEmail)) {
                 $emFallback = $safeResetEmail();
@@ -1590,16 +1645,17 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             }
             jsonResponse(['success' => false, 'error' => translateOtpErrorAr($smsResult['error'] ?? '', 'sms')], 500);
         } elseif ($channel === 'whatsapp') {
-            if (!empty($userPhone)) {
-                $waResult = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
-                if (!empty($waResult['success'])) {
-                    jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
-                }
-                if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover'])) {
-                    $smsFallback = $safeResetSms();
-                    if (!empty($smsFallback['success'])) {
-                        jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
-                    }
+            if (empty($userPhone)) {
+                jsonResponse(['success' => false, 'error' => 'لا يوجد رقم واتساب/هاتف مسجل لهذا الحساب. يرجى اختيار البريد الإلكتروني أو التواصل مع الإدارة.'], 400);
+            }
+            $waResult = sendWhatsAppOTP($userPhone, $otp, 'استعادة كلمة المرور');
+            if (!empty($waResult['success'])) {
+                jsonResponse(['success' => true, 'channel_used' => 'whatsapp', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور إلى حساب الواتساب الخاص بك بنجاح!', 'target' => $maskedWa]);
+            }
+            if (!empty($smsPublicCfg['enabled']) && !empty($smsPublicCfg['auto_failover'])) {
+                $smsFallback = $safeResetSms();
+                if (!empty($smsFallback['success'])) {
+                    jsonResponse(['success' => true, 'channel_used' => 'sms', 'sms_provider' => $smsFallback['provider'] ?? '', 'auto_failover' => true, 'governance_tier' => 2, 'message' => 'تم التحويل التلقائي وإرسال رمز الاستعادة عبر رسالة نصية (SMS) بنجاح!', 'target' => $maskedWa]);
                 }
             }
             if (!empty($userEmail)) {
@@ -1610,7 +1666,10 @@ if ($resource === 'public' && $action === 'request-reset-otp' && $method === 'PO
             }
             jsonResponse(['success' => false, 'error' => translateOtpErrorAr($waResult['error'] ?? '', 'whatsapp')], 500);
         } else {
-            $result = !empty($userEmail) ? $safeResetEmail() : ['success' => false];
+            if (empty($userEmail)) {
+                jsonResponse(['success' => false, 'error' => 'لا يوجد بريد إلكتروني مسجل لهذا الحساب. يرجى اختيار الواتساب أو الرسالة النصية (SMS).'], 400);
+            }
+            $result = $safeResetEmail();
             if (!empty($result['success']) && !empty($result['verified_delivery'])) {
                 jsonResponse(['success' => true, 'channel_used' => 'email', 'governance_tier' => 1, 'message' => 'تم إرسال رمز استعادة كلمة المرور إلى بريدك الإلكتروني بنجاح!', 'target' => $maskedEm]);
             }
