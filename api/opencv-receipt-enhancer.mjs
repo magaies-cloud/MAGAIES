@@ -12,14 +12,32 @@
  */
 
 import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createRequire } from 'module';
 import sharp from 'sharp';
+
+const __cvFilename = fileURLToPath(import.meta.url);
+const __cvDirname = path.dirname(__cvFilename);
+const __cvRootDir = path.resolve(__cvDirname, '..');
 
 let _cvPromise = null;
 
 export async function loadOpenCV() {
     if (!_cvPromise) {
         _cvPromise = (async () => {
-            const mod = await import('@techstark/opencv-js');
+            let mod = null;
+            try {
+                mod = await import('@techstark/opencv-js');
+            } catch (e) {
+                const altPkg = path.join(__cvRootDir, 'uploads', '.ocr_engine', 'node_modules', '@techstark', 'opencv-js', 'package.json');
+                if (fs.existsSync(altPkg)) {
+                    const reqAlt = createRequire(altPkg);
+                    mod = reqAlt('@techstark/opencv-js');
+                } else {
+                    throw e;
+                }
+            }
             const cv = mod.default || mod;
             if (cv && typeof cv.Mat === 'function') {
                 return cv;
