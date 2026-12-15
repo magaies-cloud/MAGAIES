@@ -35,34 +35,63 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
         .pkg-table-wrap { overflow-x: auto; border-radius: 14px; border: 2px solid rgba(56,189,248,0.32); }
         :root.light-theme .pkg-table-wrap { border-color: var(--lt-border, #b8a287); }
         .pkg-matrix { width: 100%; border-collapse: collapse; min-width: 980px; }
-        .pkg-matrix th, .pkg-matrix td { padding: 10px 8px; text-align: center; border-bottom: 1px solid rgba(148,163,184,0.22); border-left: 1px solid rgba(148,163,184,0.14); font-size: 0.88rem; font-weight: 800; }
-        .pkg-matrix thead th { position: sticky; top: 0; z-index: 5; background: #0b1120; color: #fff; padding: 14px 8px; font-weight: 900; }
+        .pkg-matrix th, .pkg-matrix td { padding: 12px 10px; text-align: center; vertical-align: middle; border-bottom: 1px solid rgba(148,163,184,0.22); border-left: 1px solid rgba(148,163,184,0.14); font-size: 0.96rem; font-weight: 800; line-height: 1.5; color: #ffffff; }
+        :root.light-theme .pkg-matrix th, :root.light-theme .pkg-matrix td { color: #120500; }
+        .pkg-matrix thead th { position: sticky; top: 0; z-index: 5; background: #0b1120; color: #ffffff; padding: 15px 10px; font-weight: 900; vertical-align: middle; }
         :root.light-theme .pkg-matrix thead th { background: #efe7da; color: #120500; border-bottom: 2px solid var(--lt-border, #b8a287); }
-        .pkg-matrix td.feat-col { text-align: right; min-width: 280px; padding-right: 14px; }
-        .pkg-sec-row td { background: linear-gradient(90deg, rgba(2,132,199,0.26), rgba(15,23,42,0.85)) !important; color: #7dd3fc !important; text-align: right !important; font-size: 1rem !important; font-weight: 900 !important; padding: 11px 16px !important; }
+        .pkg-matrix td.feat-col { text-align: right; min-width: 300px; padding-right: 16px; font-size: 0.97rem; font-weight: 800; color: #ffffff; }
+        :root.light-theme .pkg-matrix td.feat-col { color: #120500; }
+        .pkg-sec-row td { background: linear-gradient(90deg, rgba(56,189,248,0.20), rgba(15,23,42,0.90)) !important; color: #e0f2fe !important; text-align: right !important; font-size: 1.04rem !important; font-weight: 900 !important; padding: 12px 16px !important; letter-spacing: 0.1px; }
         :root.light-theme .pkg-sec-row td { background: linear-gradient(90deg, #dbeafe, #f1f5f9) !important; color: #0c4a6e !important; }
-        .pkg-tier-col-active { background: rgba(14,165,233,0.13) !important; box-shadow: inset 0 0 0 1.5px rgba(56,189,248,0.4); }
-        .cell-ok { color: #10b981; font-weight: 900; }
-        .cell-no { opacity: 0.35; font-weight: 700; }
-        .cell-ave { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px; background: rgba(245,158,11,0.16); border: 1.5px solid #d97706; color: #fbbf24; cursor: pointer; font-weight: 900; font-size: 0.8rem; }
-        :root.light-theme .cell-ave { background: #fef3c7; color: #92400e; }
-        .pkg-counter-box { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 8px; border: 1.5px solid rgba(56,189,248,0.4); }
+        .pkg-tier-col-active { background: rgba(125,211,252,0.12) !important; box-shadow: inset 0 0 0 1.5px rgba(125,211,252,0.45); }
+        .pkg-tier-title { font-size: 1.04rem; font-weight: 900; color: #ffffff; text-align: center; }
+        .pkg-tier-title.is-gold { color: #fcd34d; }
+        .pkg-tier-title.is-sky { color: #7dd3fc; }
+        :root.light-theme .pkg-tier-title { color: #120500; }
+        :root.light-theme .pkg-tier-title.is-gold { color: #b45309; }
+        :root.light-theme .pkg-tier-title.is-sky { color: #0369a1; }
+        .pkg-val-pill { display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.9rem; color: #ffffff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); white-space: nowrap; }
+        .pkg-val-pill.is-gold { color: #fde68a; background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); }
+        .pkg-val-pill.is-sky { color: #bae6fd; background: rgba(56,189,248,0.12); border-color: rgba(125,211,252,0.4); }
+        :root.light-theme .pkg-val-pill { color: #120500; background: #f8fafc; border-color: #cbd5e1; }
+        :root.light-theme .pkg-val-pill.is-gold { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+        :root.light-theme .pkg-val-pill.is-sky { color: #075985; background: #e0f2fe; border-color: #38bdf8; }
+        .cell-ok { color: #ffffff; font-weight: 900; font-size: 0.93rem; }
+        :root.light-theme .cell-ok { color: #065f46; }
+        .cell-no { color: rgba(255,255,255,0.42); font-weight: 700; font-size: 0.9rem; }
+        :root.light-theme .cell-no { color: rgba(18,5,0,0.4); }
+        .cell-ave { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 10px; border-radius: 8px; background: rgba(251,191,36,0.14); border: 1.5px solid #fcd34d; color: #fde68a; cursor: pointer; font-weight: 900; font-size: 0.86rem; white-space: nowrap; }
+        :root.light-theme .cell-ave { background: #fef3c7; color: #92400e; border-color: #d97706; }
+        .pkg-counter-box { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 8px; border: 1.5px solid rgba(125,211,252,0.4); }
         :root.light-theme .pkg-counter-box { background: #f8fafc; }
-        .pkg-cnt-btn { width: 26px; height: 26px; border-radius: 6px; border: none; background: #0284c7; color: #fff; font-weight: 900; cursor: pointer; }
-        .pkg-sticky-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9990; background: rgba(11,17,32,0.97); backdrop-filter: blur(12px); border-top: 2.5px solid #fbbf24; padding: 10px 16px; box-shadow: 0 -10px 30px rgba(0,0,0,0.55); }
+        .pkg-cnt-btn { width: 28px; height: 28px; border-radius: 6px; border: none; background: #0284c7; color: #fff; font-weight: 900; cursor: pointer; }
+        .pkg-sticky-footer { position: fixed; bottom: 0; left: 0; right: 0; z-index: 9990; background: rgba(11,17,32,0.97); backdrop-filter: blur(12px); border-top: 2.5px solid #fcd34d; padding: 10px 16px; box-shadow: 0 -10px 30px rgba(0,0,0,0.55); }
         :root.light-theme .pkg-sticky-footer { background: rgba(255,255,255,0.98); color: #120500; border-top-color: #d97706; }
-        .pkg-footer-inner { max-width: 1580px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
-        .pkg-tier-chip { padding: 6px 11px; border-radius: 10px; border: 1.5px solid rgba(148,163,184,0.35); cursor: pointer; text-align: center; min-width: 112px; transition: 0.15s; }
-        .pkg-tier-chip.selected { border-color: #fbbf24; background: rgba(251,191,36,0.16); transform: translateY(-2px); }
-        .pkg-cta-btn { border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; cursor: pointer; font-family: inherit; font-size: 0.92rem; display: inline-flex; align-items: center; gap: 6px; }
+        .pkg-footer-inner { max-width: 1580px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+        #pkg-footer-tier-chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; justify-content: center; }
+        .pkg-tier-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 7px 14px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.05); cursor: pointer; text-align: center; min-width: 118px; transition: 0.15s; white-space: nowrap; }
+        .pkg-tier-chip.selected { border-color: #fcd34d; background: rgba(251,191,36,0.18); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(251,191,36,0.22); }
+        :root.light-theme .pkg-tier-chip { background: #f8fafc; border-color: #cbd5e1; color: #120500; }
+        .pkg-tier-chip-name { font-size: 0.86rem; font-weight: 900; color: #ffffff; text-align: center; }
+        .pkg-tier-chip-name.is-gold { color: #fcd34d; }
+        .pkg-tier-chip-name.is-sky { color: #7dd3fc; }
+        :root.light-theme .pkg-tier-chip-name { color: #120500; }
+        :root.light-theme .pkg-tier-chip-name.is-gold { color: #b45309; }
+        :root.light-theme .pkg-tier-chip-name.is-sky { color: #0369a1; }
+        .pkg-tier-chip-price { font-size: 0.94rem; font-weight: 900; color: #ffffff; text-align: center; }
+        :root.light-theme .pkg-tier-chip-price { color: #120500; }
+        .pkg-saas-toggle-btn { margin-right: 6px; padding: 2px 8px; border-radius: 7px; border: 1px solid rgba(125,211,252,0.5); background: rgba(56,189,248,0.16); color: #e0f2fe; font-size: 0.76rem; font-weight: 900; cursor: pointer; font-family: inherit; }
+        .pkg-saas-toggle-btn.is-open { background: rgba(16,185,129,0.24); border-color: #34d399; color: #ffffff; }
+        .pkg-saas-toggle-btn.is-locked { background: rgba(244,63,94,0.22); border-color: #fda4af; color: #ffe4e6; }
+        .pkg-cta-btn { border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; cursor: pointer; font-family: inherit; font-size: 0.94rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
         @media print { .pkg-sticky-footer, .no-print, header, .global-sidebar { display: none !important; } body { background: #fff !important; color: #000 !important; padding: 0 !important; } .pkg-card { border: 1px solid #999 !important; box-shadow: none !important; background: #fff !important; color: #000 !important; } }
     </style>
 </head>
 <body>
-    <?php $header_theme_class = 'header-theme-settings'; ?>
-    <?php include 'includes/header.php'; ?>
+    <?php if (empty($_GET['saas_embed'])) { $header_theme_class = 'header-theme-settings'; include 'includes/header.php'; } ?>
 
     <div class="pkg-shell">
+        <div id="pkg-saas-tenant-control-bar" style="display:none; margin-bottom:14px; padding:12px 16px; border-radius:14px; border:2px solid #fcd34d; background:linear-gradient(135deg, rgba(251,191,36,0.14), rgba(15,23,42,0.92));"></div>
         <!-- 1. Active Organization Contract Card -->
         <div class="pkg-card" style="border-color: #fbbf24;">
             <div class="pkg-controls-bar">

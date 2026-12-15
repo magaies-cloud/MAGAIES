@@ -165,13 +165,20 @@
     const DEV_MULT = { mobile_only: 0.65, desktop_only: 0.80, both: 1.0 };
     const DEV_LABELS = { mobile_only: '📱 الجوال فقط (-35%)', desktop_only: '💻 اللابتوب فقط (-20%)', both: '📱💻 جوال + لابتوب' };
 
+    function getSaasManagedTid() {
+        const sp = new URLSearchParams(window.location.search);
+        const s = sp.get('saas_tenant_id');
+        return (s && Number(s) > 0) ? String(Number(s)) : '';
+    }
     function getTid() {
+        const st = getSaasManagedTid();
+        if (st) return st;
         try { const u = JSON.parse(localStorage.getItem('user') || '{}'); if (u && u.tenant_id) return String(u.tenant_id); } catch (e) {}
         return String(localStorage.getItem('currentTenantId') || '');
     }
 
     function isPricesHiddenForTenant() {
-        const isSaasPreview = window.location.search.includes('saas_preview=1');
+        const isSaasPreview = window.location.search.includes('saas_preview=1') || !!getSaasManagedTid();
         return !!(masterCfg && masterCfg.hide_prices_from_tenants && !isSaasPreview);
     }
 
@@ -337,21 +344,25 @@
         if (!activeTiers.some(t => t.id === state.selectedTierId)) state.selectedTierId = 'smart';
         const colSpanCount = activeTiers.length + 2;
 
-        let thead = `<thead><tr><th style="text-align:right;padding-right:16px;">الخصائص الفعلية المفعّلة في «السيطرة» (100% مطابقة برمجية)</th><th>الإفرادي<br>(Ave.)</th>`;
+        let thead = `<thead><tr><th style="text-align:right;padding-right:16px;">الخصائص الفعلية المفعّلة في «السيطرة» (100% مطابقة برمجية)</th><th style="color:#fcd34d;">الإفرادي<br>(Ave.)</th>`;
         activeTiers.forEach(t => {
             const isCur = t.id === state.currentTierId;
             const isSel = t.id === state.selectedTierId;
             const dMult = state.deviceEdition === 'mobile_only' ? 1.0 : (DEV_MULT[state.deviceEdition] || 1);
             const basePeriod = t.monthlyUsd * dMult * mult;
             const pctTxt = state.deviceEdition === 'mobile_only' ? ((masterCfg.mobile_ratios||{})[t.id]||0) : ((masterCfg.ratios||{})[t.id]||0);
-            thead += `<th class="${isSel ? 'pkg-tier-col-active' : ''}" onclick="window.selectTargetTier('${t.id}')" style="cursor:pointer;border-top:4px solid ${t.color};">
-                <div style="font-size:1rem;font-weight:900;color:${t.color};">${t.name}</div>
-                <div style="font-size:0.74rem;opacity:0.85;margin:2px 0;">${isCur ? '✅ باقتك الحالية' : t.badge} ${(!isPricesHiddenForTenant() && pctTxt > 0) ? '(' + pctTxt + '%)' : ''}</div>
-                <div style="font-size:1.05rem;font-weight:900;margin-top:4px;">${t.monthlyUsd === 0 ? 'مجاناً' : (isPricesHiddenForTenant() ? '💬 اطلب عرض سعر' : fmtMoney(basePeriod) + ' <span style="font-size:0.7rem;">' + cycleLbl + '</span>')}</div>
+            const titleTone = t.id === 'ultra' ? 'is-gold' : (t.id === 'smart' ? 'is-sky' : '');
+            const topAccent = t.id === 'ultra' ? '#fcd34d' : (t.id === 'smart' ? '#7dd3fc' : 'rgba(255,255,255,0.45)');
+            thead += `<th class="${isSel ? 'pkg-tier-col-active' : ''}" onclick="window.selectTargetTier('${t.id}')" style="cursor:pointer;border-top:4px solid ${topAccent};">
+                <div class="pkg-tier-title ${titleTone}">${t.name}</div>
+                <div style="font-size:0.8rem;opacity:0.9;margin:3px 0;color:${isCur ? '#fcd34d' : 'inherit'};">${isCur ? '✅ باقتك الحالية' : t.badge} ${(!isPricesHiddenForTenant() && pctTxt > 0) ? '(' + pctTxt + '%)' : ''}</div>
+                <div style="font-size:1.06rem;font-weight:900;margin-top:4px;color:${t.id === 'ultra' ? '#fcd34d' : 'inherit'};">${t.monthlyUsd === 0 ? 'مجاناً' : (isPricesHiddenForTenant() ? '💬 اطلب عرض سعر' : fmtMoney(basePeriod) + ' <span style="font-size:0.75rem;opacity:0.85;">' + cycleLbl + '</span>')}</div>
             </th>`;
         });
         thead += `</tr></thead><tbody>`;
 
+        const saasTid = getSaasManagedTid();
+        const tenantOv = (state.contractData && state.contractData.tenant_feature_overrides) || {};
         let body = '';
         activeSecs.forEach(sec => {
             const matchedRows = sec.rows.filter(r => !q || r.name.toLowerCase().includes(q) || sec.title.toLowerCase().includes(q));
@@ -359,22 +370,27 @@
             body += `<tr class="pkg-sec-row"><td colspan="${colSpanCount}">${sec.title}</td></tr>`;
             matchedRows.forEach(r => {
                 const ovMap = (masterCfg && masterCfg.feature_overrides && masterCfg.feature_overrides[r.id]) || null;
+                const tCustom = tenantOv[r.id] || '';
                 const activeTrials = ((state.contractData && state.contractData.contract && state.contractData.contract.active_promo_trials) || []);
                 const hasTrial = activeTrials.some(pt => pt.feature_id === r.id);
                 const addonPriceDisp = r.priceUsd > 0 ? fmtMoney(r.priceUsd * scaleRatio * mult) : '—';
-                body += `<tr><td class="feat-col">${r.name} ${hasTrial ? '<span style="background:#9333ea;color:#fff;padding:2px 8px;border-radius:99px;font-size:0.72rem;margin-right:6px;">🎁 مفعّلة لك للتجربة</span>' : ''}</td><td style="color:#fbbf24;font-weight:900;">${addonPriceDisp}</td>`;
+                const saasBtn = saasTid ? `<button type="button" class="pkg-saas-toggle-btn ${tCustom === 'open' ? 'is-open' : (tCustom === 'locked' ? 'is-locked' : '')}" onclick="window.toggleSaasTenantFeature('${r.id}','${tCustom === 'open' ? 'locked' : (tCustom === 'locked' ? 'default' : 'open')}')">${tCustom === 'open' ? '🔓 مفتوحة للشركة' : (tCustom === 'locked' ? '🔒 مقفولة للشركة' : '⚙️ تخصيص للشركة')}</button>` : '';
+                body += `<tr><td class="feat-col">${r.name} ${saasBtn} ${hasTrial ? '<span style="background:#7c3aed;color:#fff;padding:2px 8px;border-radius:99px;font-size:0.75rem;margin-right:6px;">🎁 مفعّلة لك للتجربة</span>' : ''}</td><td style="color:#fcd34d;font-weight:900;">${addonPriceDisp}</td>`;
                 activeTiers.forEach((t, idx) => {
                     const v = (ovMap && ovMap[t.id]) ? ovMap[t.id] : r.vals[idx];
                     const isSel = t.id === state.selectedTierId;
                     let cell = '';
-                    if (hasTrial && t.id === state.currentTierId && v !== 'ok') cell = '<span class="cell-ok" style="color:#e879f9;">🎁 تجربة نشطة</span>';
+                    if (tCustom === 'open' && t.id === state.currentTierId) cell = '<span class="pkg-val-pill is-gold">🔓 مفعّلة للشركة</span>';
+                    else if (tCustom === 'locked' && t.id === state.currentTierId) cell = '<span class="cell-no">🔒 مقفولة من SaaS</span>';
+                    else if (hasTrial && t.id === state.currentTierId && v !== 'ok') cell = '<span class="pkg-val-pill is-gold">🎁 تجربة نشطة</span>';
                     else if (v === 'ok') cell = '<span class="cell-ok">✅ مشمول</span>';
                     else if (v === 'no') cell = '<span class="cell-no">🔒 —</span>';
                     else if (v === 'ave') {
                         const checked = state.selectedAddons.has(r.id);
-                        cell = `<label class="cell-ave" title="إضافة مفردة اختيارية (Ave.)"><input type="checkbox" ${checked ? 'checked' : ''} onchange="window.togglePkgAddon('${r.id}', this.checked)" style="accent-color:#d97706;"> + إضافة</label>`;
+                        cell = `<label class="cell-ave" title="إضافة مفردة اختيارية (Ave.)"><input type="checkbox" ${checked ? 'checked' : ''} onchange="window.togglePkgAddon('${r.id}', this.checked)" style="accent-color:#f59e0b;"> + إضافة</label>`;
                     } else {
-                        cell = `<span style="font-weight:900;color:${t.color};">${v}</span>`;
+                        const pillTone = t.id === 'ultra' ? 'is-gold' : (t.id === 'smart' ? 'is-sky' : '');
+                        cell = `<span class="pkg-val-pill ${pillTone}">${v}</span>`;
                     }
                     body += `<td class="${isSel ? 'pkg-tier-col-active' : ''}">${cell}</td>`;
                 });
@@ -414,15 +430,32 @@
         chipsBox.innerHTML = activeTiers.map(t => {
             const totals = calcTierTotalUsd(t);
             const isSel = t.id === state.selectedTierId;
+            const tone = t.id === 'ultra' ? 'is-gold' : (t.id === 'smart' ? 'is-sky' : '');
             return `<div class="pkg-tier-chip ${isSel ? 'selected' : ''}" onclick="window.selectTargetTier('${t.id}')">
-                <div style="font-size:0.76rem;font-weight:900;color:${t.color};">${t.name}</div>
-                <div style="font-size:0.88rem;font-weight:900;">${totals.grand === 0 ? 'مجاناً' : fmtMoney(totals.grand)}</div>
+                <div class="pkg-tier-chip-name ${tone}">${t.name}</div>
+                <div class="pkg-tier-chip-price">${totals.grand === 0 ? 'مجاناً' : fmtMoney(totals.grand)}</div>
             </div>`;
         }).join('');
 
         const selTier = activeTiers.find(t => t.id === state.selectedTierId) || activeTiers[2] || activeTiers[0];
         const selTotals = calcTierTotalUsd(selTier);
-        totBox.innerHTML = `المختار: <span style="color:#38bdf8;">${selTier.name}</span> (${DEV_LABELS[state.deviceEdition]}) = ${fmtMoney(selTotals.grand)} <span style="font-size:0.78rem;opacity:0.85;">(${state.selectedAddons.size} إضافات)</span>`;
+        totBox.innerHTML = `المختار: <span style="color:#7dd3fc;">${selTier.name}</span> (${DEV_LABELS[state.deviceEdition]}) = <span style="color:#fcd34d;">${fmtMoney(selTotals.grand)}</span> <span style="font-size:0.8rem;color:#ffffff;opacity:0.9;">(${state.selectedAddons.size} إضافات)</span>`;
+
+        const saasBar = document.getElementById('pkg-saas-tenant-control-bar');
+        const saasTid = getSaasManagedTid();
+        if (saasBar && saasTid) {
+            const cName = (state.contractData && state.contractData.contract && state.contractData.contract.company_name) || ('منشأة #' + saasTid);
+            saasBar.style.display = 'flex';
+            saasBar.style.justifyContent = 'space-between';
+            saasBar.style.alignItems = 'center';
+            saasBar.style.flexWrap = 'wrap';
+            saasBar.style.gap = '10px';
+            saasBar.innerHTML = `<div style="font-weight:900;color:#ffffff;font-size:0.98rem;">🏢 وضع تحكم الـ SaaS المباشر للمنشأة: <span style="color:#fcd34d;">${cName} (#${saasTid})</span> — اضغط زر «⚙️ تخصيص للشركة» أمام أي ميزة لفتحها أو قفلها لهذه الشركة فقط</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <select id="saas-direct-tier-sel" class="pkg-input" style="padding:6px 10px;font-size:0.88rem;">${TIERS.map(t => `<option value="${t.id}" ${t.id === state.currentTierId ? 'selected' : ''}>${t.name}</option>`).join('')}</select>
+                    <button type="button" class="pkg-cta-btn" style="background:#059669;color:#fff;padding:7px 14px;font-size:0.86rem;" onclick="window.applySaasDirectTier()">✅ حفظ باقة الشركة</button>
+                </div>`;
+        }
     }
 
     window.setPkgDeviceEdition = function(mode) {
@@ -508,6 +541,34 @@
         const addonsTxt = state.selectedAddons.size > 0 ? Array.from(state.selectedAddons).join(', ') : 'بدون إضافات مفردة';
         const msg = encodeURIComponent(`مرحباً إدارة منظومة السيطرة 👑\nأرغب في الترقية للمنشأة: ${companyName}\nالباقة المختارة: ${selTier.name} (${state.billingCycle === 'annual' ? 'سنوي -20%' : 'شهري'})\nالإضافات: ${addonsTxt}\nالإجمالي المقدر: ${fmtMoney(totals.grand)}`);
         window.open(`https://wa.me/96894700105?text=${msg}`, '_blank');
+    };
+
+    window.toggleSaasTenantFeature = async function(featureId, mode) {
+        const tid = Number(getSaasManagedTid() || 0);
+        if (!tid) return;
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=save_tenant_feature_override', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_tenant_id: tid, feature_id: featureId, mode })
+            }).then(x => x.json());
+            if (r && r.success) {
+                if (state.contractData) state.contractData.tenant_feature_overrides = r.tenant_feature_overrides || {};
+                window.renderPackagesMatrixTable();
+            }
+        } catch (e) {}
+    };
+
+    window.applySaasDirectTier = async function() {
+        const tid = Number(getSaasManagedTid() || 0);
+        const tier = document.getElementById('saas-direct-tier-sel')?.value || 'smart';
+        if (!tid) return;
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=assign_tenant_tier', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_tenant_id: tid, target_tier: tier })
+            }).then(x => x.json());
+            if (r && r.success) { alert('✅ تم تحديث باقة الشركة #' + tid + ' فوراً!'); loadLiveContract(); }
+        } catch (e) {}
     };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadLiveContract);

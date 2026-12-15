@@ -314,7 +314,15 @@ if ($action === 'tenant_contract') {
             $info['verified_files'][] = $bn;
         }
     }
-    echo json_encode(['success' => true, 'tenant_id' => $tenantId, 'master_contract' => $masterContract, 'contract' => $info, 'matrix' => $matrix, 'ai' => ['ocr_quota_limit' => $aiCfg['ocr_quota_limit'], 'ocr_quota_used' => $aiCfg['ocr_quota_used'], 'ai_mode' => $aiCfg['ai_mode']]], JSON_UNESCAPED_UNICODE);
+    $tenantOverrides = [];
+    if ($pdo && $tenantId > 0) {
+        try {
+            $stOv = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $stOv->execute(['alsaytara_tenant_ov_' . $tenantId]);
+            if ($rvOv = $stOv->fetchColumn()) { $dOv = json_decode($rvOv, true); if (is_array($dOv)) $tenantOverrides = $dOv; }
+        } catch (Throwable $e) {}
+    }
+    echo json_encode(['success' => true, 'tenant_id' => $tenantId, 'master_contract' => $masterContract, 'tenant_feature_overrides' => $tenantOverrides, 'contract' => $info, 'matrix' => $matrix, 'ai' => ['ocr_quota_limit' => $aiCfg['ocr_quota_limit'], 'ocr_quota_used' => $aiCfg['ocr_quota_used'], 'ai_mode' => $aiCfg['ai_mode']]], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -489,6 +497,25 @@ if ($action === 'grant_tenant_promo_trial' && $pdo) {
     $st->execute([$tid, $fId, $fTitle, $tTier, $disc, $msg, $exp]);
     if ($fId === 'ai_whatsapp_ocr') { saveTenantPackageMatrix($pdo, $tid, ['ops_ai' => 1]); }
     echo json_encode(['success' => true, 'expires_at' => $exp], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'save_tenant_feature_override' && $pdo) {
+    $tid = (int)($input['target_tenant_id'] ?? $tenantId);
+    $featId = trim((string)($input['feature_id'] ?? ''));
+    $mode = in_array(($input['mode'] ?? 'default'), ['open', 'locked', 'default'], true) ? $input['mode'] : 'default';
+    if ($tid <= 0 || $featId === '') { echo json_encode(['success' => false, 'error' => 'بيانات غير صالحة'], JSON_UNESCAPED_UNICODE); exit; }
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS global_settings (setting_key VARCHAR(120) PRIMARY KEY, setting_value LONGTEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $key = 'alsaytara_tenant_ov_' . $tid;
+        $cur = [];
+        $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+        $st->execute([$key]);
+        if ($rv = $st->fetchColumn()) { $d = json_decode($rv, true); if (is_array($d)) $cur = $d; }
+        if ($mode === 'default') unset($cur[$featId]); else $cur[$featId] = $mode;
+        $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$key, json_encode($cur, JSON_UNESCAPED_UNICODE)]);
+        echo json_encode(['success' => true, 'tenant_id' => $tid, 'tenant_feature_overrides' => $cur], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) { echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); }
     exit;
 }
 

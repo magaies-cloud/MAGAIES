@@ -1342,6 +1342,24 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     </div>
                 </div>
 
+                <!-- Embedded Interactive Al-Saytara 2027 Per-Company Packages & Feature Control Matrix -->
+                <div style="margin-top:24px; padding:18px; border-radius:14px; border:2px solid rgba(252,211,77,0.55); background:rgba(15,23,42,0.82);">
+                    <div class="flex-between" style="flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+                        <div>
+                            <h4 style="margin:0;color:#fcd34d;font-weight:900;font-size:1.08rem;">👑 لوحة عقود وباقات «السيطرة 2027» داخل SaaS (تحكم وفتح الميزات لكل شركة على حدة)</h4>
+                            <p style="margin:4px 0 0;font-size:0.85rem;color:#ffffff;opacity:0.9;">اختر أي شركة لعرض نفس شاشة الباقات الكاملة وتعيين باقتها أو فتح/قفل أي ميزة (مثل المستشار الذكي أو OCR أو الوحدات المؤسسية) لتلك الشركة تحديداً</p>
+                        </div>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                            <select id="saas-pkg-tenant-picker" style="min-width:220px;padding:8px 12px;border-radius:10px;background:#0b1120;color:#ffffff;border:1.5px solid #fcd34d;font-weight:800;font-family:inherit;" onchange="openSaasTenantPackagesFrame()">
+                                <option value="">— اختر شركة لإدارة باقاتها وميزاتها —</option>
+                            </select>
+                            <button type="button" class="btn-primary" style="background:#0284c7;padding:8px 14px;font-size:0.86rem;" onclick="openSaasTenantPackagesFrame()">🔄 تحميل شاشة الشركة</button>
+                            <button type="button" class="btn-primary" style="background:#d97706;padding:8px 14px;font-size:0.86rem;" onclick="openSaasTenantPackagesNewTab()">↗️ فتح بملء الشاشة</button>
+                        </div>
+                    </div>
+                    <iframe id="saas-alsaytara-packages-frame" src="alsaytara-packages.php?saas_preview=1&saas_embed=1" style="width:100%;height:780px;border:1.5px solid rgba(125,211,252,0.35);border-radius:12px;background:#010308;"></iframe>
+                </div>
+
                 <!-- Zero-Touch Upgrade Auto-Provisioning Queue -->
                 <div style="margin-top:24px; padding:18px; border-radius:14px; border:1.5px solid rgba(16,185,129,0.45); background:rgba(16,185,129,0.06);">
                     <div class="flex-between" style="margin-bottom:12px;">
@@ -1437,7 +1455,31 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     const r = await fetch('api/permissions-ai-governance.php?action=grant_tenant_promo_trial', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ target_tenant_id: tid, feature_id: fId, feature_title: fTitle, target_tier: tTier, days: 7, discount_pct: disc }) }).then(x=>x.json()).catch(()=>null);
                     if (r && r.success) alert('🎁 تم فتح الميزة التجريبية وإرسال بطاقة العرض التحفيزي إلى شاشة عقود المنشأة #' + tid + ' فوراً!');
                 }
-                document.addEventListener('DOMContentLoaded', () => { setTimeout(loadSaasMasterContract, 400); });
+                async function populateSaasPkgTenantPicker() {
+                    const sel = document.getElementById('saas-pkg-tenant-picker'); if (!sel) return;
+                    try {
+                        let list = (typeof allTenants !== 'undefined' && Array.isArray(allTenants) && allTenants.length) ? allTenants : [];
+                        if (!list.length && typeof apiUrl === 'function') {
+                            const hdrs = (typeof SAAS_TOKEN !== 'undefined' && SAAS_TOKEN) ? { 'Authorization': 'Bearer ' + SAAS_TOKEN } : {};
+                            const r = await fetch(apiUrl('saas', 'tenants') + '&limit=200&offset=0', { headers: hdrs }).then(x=>x.json()).catch(()=>null);
+                            list = (r && (r.data || r.tenants)) || [];
+                        }
+                        if (!list.length) return;
+                        const prev = sel.value;
+                        sel.innerHTML = '<option value="">🌐 العرض العام لكل الباقات (بدون تحديد شركة)</option>' + list.map(t => `<option value="${t.id}">🏢 #${t.id} — ${t.company_name || t.subdomain || ('منشأة ' + t.id)}</option>`).join('');
+                        if (prev) sel.value = prev;
+                    } catch (e) {}
+                }
+                function openSaasTenantPackagesFrame() {
+                    const tid = document.getElementById('saas-pkg-tenant-picker')?.value || '';
+                    const fr = document.getElementById('saas-alsaytara-packages-frame');
+                    if (fr) fr.src = 'alsaytara-packages.php?saas_preview=1&saas_embed=1' + (tid ? '&saas_tenant_id=' + encodeURIComponent(tid) : '');
+                }
+                function openSaasTenantPackagesNewTab() {
+                    const tid = document.getElementById('saas-pkg-tenant-picker')?.value || '';
+                    window.open('alsaytara-packages.php?saas_preview=1' + (tid ? '&saas_tenant_id=' + encodeURIComponent(tid) : ''), '_blank');
+                }
+                document.addEventListener('DOMContentLoaded', () => { setTimeout(() => { loadSaasMasterContract(); populateSaasPkgTenantPicker(); }, 400); });
                 </script>
             </div>
         </div>
