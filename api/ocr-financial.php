@@ -1927,11 +1927,42 @@ if ($rawText !== '') {
         $rawOrigDate = (string)($parsedData['date'] ?? '');
         $parsedData['date'] = $validateIsoDate($rawOrigDate);
         $parsedData['time'] = $normalizeReceiptTime($parsedData['time'] ?? '', $rawOrigDate);
+        $opencvMetrics = (isset($inputData['opencv_metrics']) && is_array($inputData['opencv_metrics'])) ? $inputData['opencv_metrics'] : null;
         $isMissingOrBadDate = ($parsedData['date'] === '' || $parsedData['time'] === '');
         $isWeakRead = ($amount <= 0 || $wasAmountContaminated || empty($parsedData['transaction_ref']) || $isShortOrIncompleteRef || $isMissingOrBadDate || !empty($parsedData['is_cropped']));
         $liteFalseNonFin = (strpos((string)$usedModel, '-lite') !== false && (($parsedData['doc_type'] ?? '') === 'non_financial' || !empty($parsedData['is_non_financial'])));
         if (($isWeakRead || $liteFalseNonFin) && !empty($apiKey) && (($parsedData['doc_type'] ?? '') !== 'non_financial' || $liteFalseNonFin)) {
             $escPayload = $payload;
+            // If direct ERP upload wasn't yet OpenCV-enhanced, run warm OpenCV Deskew + Lab-CLAHE + Unsharp Mask before escalation!
+            if (strpos($mimeType, 'image/') === 0 && empty($opencvMetrics['opencv_applied'])) {
+                $chCv = @curl_init('http://127.0.0.1:3001/wa/enhance-opencv');
+                if ($chCv) {
+                    curl_setopt_array($chCv, [
+                        CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
+                        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+                        CURLOPT_POSTFIELDS => json_encode(['imageBase64' => $imageBase64]),
+                        CURLOPT_TIMEOUT => 4, CURLOPT_CONNECTTIMEOUT => 1
+                    ]);
+                    $cvResp = @curl_exec($chCv);
+                    $cvHttp = (int)@curl_getinfo($chCv, CURLINFO_HTTP_CODE);
+                    @curl_close($chCv);
+                    if ($cvResp && $cvHttp === 200) {
+                        $cvJson = json_decode($cvResp, true);
+                        if (!empty($cvJson['success']) && !empty($cvJson['image'])) {
+                            $cvB64 = preg_replace('/^data:image\/[a-zA-Z0-9\+\-\.]+;base64,/', '', (string)$cvJson['image']);
+                            if ($cvB64 !== '') {
+                                $escPayload['contents'][0]['parts'][1]['inline_data']['mime_type'] = 'image/jpeg';
+                                $escPayload['contents'][0]['parts'][1]['inline_data']['data'] = $cvB64;
+                                $imageBase64 = $cvB64;
+                                $mimeType = 'image/jpeg';
+                                if (!empty($cvJson['metrics']) && is_array($cvJson['metrics'])) {
+                                    $opencvMetrics = $cvJson['metrics'];
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             $shortHint = $wasAmountContaminated
                 ? " ⚠️ تحذير خطير: القراءة السابقة أخذت رقم حساب أو رقم عملية بالخطأ كمبلغ! اقرأ المبلغ حصراً من خانة (المبلغ / Amount) فقط!"
                 : ($isShortOrIncompleteRef ? " القراءة السابقة أعطت رقماً ناقصاً أو مشبوهاً ({$curRefDigits} بطول " . strlen($curRefDigits) . " خانات بينما المطلوب {$minExpectedRefLen} خانة على الأقل)!" : " القراءة السابقة لم تلتقط كامل البيانات.");
@@ -2008,6 +2039,8 @@ if ($rawText !== '') {
                 || !empty($parsedData['escalated_read'])
                 || !empty($parsedData['is_paper_receipt'])
                 || !empty($parsedData['is_cropped'])
+                || !empty($opencvMetrics['is_blurry'])
+                || !empty($opencvMetrics['is_tilted'])
                 || $aiConfScore < 94
             );
         if ($localOcrData === null && $shouldRunDualVerify && function_exists('runLocalReceiptOcrFallback')) {
@@ -2235,7 +2268,11 @@ if ($rawText !== '') {
 
         $parsedData['is_movement_details'] = !empty($parsedData['is_movement_details']);
         $parsedData['is_paper_receipt'] = !empty($parsedData['is_paper_receipt']);
-        $parsedData['is_paper_tilted'] = $parsedData['is_paper_receipt'] && !empty($parsedData['is_paper_tilted']);
+        $parsedData['is_paper_tilted'] = ($parsedData['is_paper_receipt'] && !empty($parsedData['is_paper_tilted'])) || !empty($opencvMetrics['is_tilted']);
+        $parsedData['opencv_enhanced'] = !empty($opencvMetrics['opencv_applied']);
+        if (!empty($opencvMetrics)) {
+            $parsedData['opencv_metrics'] = $opencvMetrics;
+        }
         if ($chargeSaasQuota && $ocrPdo && $ocrTenantId > 0) {
             incrementTenantOcrUsage($ocrPdo, $ocrTenantId, 1);
         }

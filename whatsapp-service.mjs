@@ -1857,8 +1857,10 @@ class WhatsAppClient {
                     const it = currentBatch[idx];
                     if (it && it.filePath && fs.existsSync(it.filePath)) {
                         try {
-                            const b64 = await enhanceReceiptImageForOcr(it.filePath);
-                            const useDualVerify = currentBatch.length <= 5;
+                            const enhanced = await enhanceReceiptImageForOcr(it.filePath);
+                            const b64 = enhanced.dataUrl;
+                            const cvMetrics = enhanced.metrics || null;
+                            const useDualVerify = (currentBatch.length <= 5) || Boolean(cvMetrics?.is_blurry || cvMetrics?.is_tilted);
                             let gotOk = false;
                             for (let attempt = 0; attempt < 5 && !gotOk; attempt++) {
                                 if (attempt > 0) await new Promise(r => setTimeout(r, Math.min(24000, 6000 * attempt)));
@@ -1867,7 +1869,7 @@ class WhatsAppClient {
                                         const ores = await fetch(oep, {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json' },
-                                            body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify }),
+                                            body: JSON.stringify({ image: b64, tenant_id: it.tenantId, doc_hint: 'transfer', fraud_check: false, enable_dual_verify: useDualVerify, opencv_metrics: cvMetrics }),
                                             signal: AbortSignal.timeout(24000)
                                         });
                                         if (ores.ok) {
@@ -4619,19 +4621,33 @@ app.post('/wa/healer/toggle', (req, res) => {
     res.json({ success: true, enabled: healer.enabled });
 });
 
+let _openCvEnhancerPromise = null;
 let _sharpModPromise = null;
-async function enhanceReceiptImageForOcr(filePath) {
-    const rawBuf = fs.readFileSync(filePath);
+async function enhanceReceiptImageForOcr(fileOrBuf) {
+    const rawBuf = Buffer.isBuffer(fileOrBuf) ? fileOrBuf : fs.readFileSync(fileOrBuf);
+    // 1. Primary: OpenCV 4.x Computer Vision Preprocessor (Deskew + CIE-Lab CLAHE + Adaptive Unsharp Mask + Blur/Tilt Diagnostics)
+    try {
+        if (!_openCvEnhancerPromise) {
+            _openCvEnhancerPromise = import('./api/opencv-receipt-enhancer.mjs').catch(() => null);
+        }
+        const cvMod = await _openCvEnhancerPromise;
+        if (cvMod && typeof cvMod.enhanceReceiptWithOpenCV === 'function') {
+            const res = await cvMod.enhanceReceiptWithOpenCV(rawBuf);
+            if (res && res.dataUrl) return res;
+        }
+    } catch (cvErr) {
+        log('OPENCV', 'OpenCV fallback to Sharp:', cvErr?.message || cvErr);
+    }
+    // 2. Fallback: Sharp enhancement
     try {
         if (!_sharpModPromise) {
             _sharpModPromise = import('sharp').then(m => m.default || m).catch(() => null);
         }
         const sharpFn = await _sharpModPromise;
-        if (!sharpFn) return 'data:image/jpeg;base64,' + rawBuf.toString('base64');
+        if (!sharpFn) return { dataUrl: 'data:image/jpeg;base64,' + rawBuf.toString('base64'), metrics: { opencv_applied: false } };
         const meta = await sharpFn(rawBuf).metadata();
         const origW = meta.width || 0;
         let pipeline = sharpFn(rawBuf).rotate();
-        // Upscale low-res screenshots for clearer digits; cap huge camera photos for fast transfer
         if (origW > 0 && origW < 1050) {
             pipeline = pipeline.resize({ width: Math.min(origW * 2, 1450), withoutEnlargement: false });
         } else if (origW > 2200) {
@@ -4642,9 +4658,12 @@ async function enhanceReceiptImageForOcr(filePath) {
             .sharpen({ sigma: 1.1 })
             .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
             .toBuffer();
-        return 'data:image/jpeg;base64,' + (enhancedBuf && enhancedBuf.length > 0 ? enhancedBuf : rawBuf).toString('base64');
+        return {
+            dataUrl: 'data:image/jpeg;base64,' + (enhancedBuf && enhancedBuf.length > 0 ? enhancedBuf : rawBuf).toString('base64'),
+            metrics: { opencv_applied: false, fallback: 'sharp' }
+        };
     } catch (_) {
-        return 'data:image/jpeg;base64,' + rawBuf.toString('base64');
+        return { dataUrl: 'data:image/jpeg;base64,' + rawBuf.toString('base64'), metrics: { opencv_applied: false } };
     }
 }
 
@@ -4730,6 +4749,28 @@ app.post('/wa/ocr', async (req, res) => {
     } catch (err) {
         const status = err.message === 'Image file not found' ? 400 : 500;
         res.status(status).json({ success: false, error: err.message });
+    }
+});
+
+// ── POST /wa/enhance-opencv (Warm OpenCV 4.x Receipt Deskew + CLAHE + Unsharp Endpoint) ──
+app.post('/wa/enhance-opencv', async (req, res) => {
+    try {
+        const { imagePath, imageBase64 } = req.body || {};
+        let inputBuf = null;
+        if (imageBase64) {
+            const cleanB64 = String(imageBase64).replace(/^data:image\/[a-zA-Z0-9+\-.]+;base64,/, '');
+            inputBuf = Buffer.from(cleanB64, 'base64');
+        } else if (imagePath) {
+            const resolved = path.isAbsolute(imagePath) ? imagePath : path.join(__dirname, imagePath);
+            if (fs.existsSync(resolved)) inputBuf = fs.readFileSync(resolved);
+        }
+        if (!inputBuf || inputBuf.length === 0) {
+            return res.status(400).json({ success: false, error: 'Image required' });
+        }
+        const enhanced = await enhanceReceiptImageForOcr(inputBuf);
+        res.json({ success: true, image: enhanced.dataUrl, metrics: enhanced.metrics || {} });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
