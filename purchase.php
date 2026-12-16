@@ -1394,6 +1394,7 @@ try {
     <script defer src="js/settlement-exrate-engine.js?v=<?php echo file_exists('js/settlement-exrate-engine.js') ? filemtime('js/settlement-exrate-engine.js') : 1; ?>"></script>
 <!-- PURCHASE DESIGN CONSTITUTION 2027 — HUB VIEW -->
     <script defer src="js/bundles/purchase-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/purchase-screens.bundle.js') ?: '2027' ?>"></script>
+    <script defer src="js/unified-grid-studio-2027.js?v=<?= @filemtime(__DIR__ . '/js/unified-grid-studio-2027.js') ?: '2027' ?>"></script>
     <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 </body>
 </html>

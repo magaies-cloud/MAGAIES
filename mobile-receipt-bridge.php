@@ -76,7 +76,7 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
     <p class="sub">اختر صورة التحويل (بنكك / فوري / أوكاش) من الاستوديو أو صوّرها بالكاميرا ليتم فحصها وإدراجها فوراً في الكمبيوتر.</p>
 
     <div class="cap-bar" id="cap-bar">
-        <span id="cap-text">📦 عداد الدفعة: 0 / 20 إشعار (الحد الأقصى 20)</span>
+        <span id="cap-text">📦 عداد الدفعة: 0 إشعار (مفتوح بلا حد)</span>
         <button type="button" class="cap-reset" id="cap-reset-btn" onclick="resetMobileBatchCap()">🔄 دفعة جديدة</button>
     </div>
 
@@ -216,24 +216,20 @@ function compressToBlob(file){
     });
 }
 
-function getMobileBatchCap(){ return { cap: 20, left: 0 }; }
+function getMobileBatchCap(){ return { cap: 9999, left: 0 }; }
 let uploadedGallery = [];
 let lbIdx = 0;
 function updateBatchCapUI(){
     const cnt = uploadedGallery.filter(Boolean).length;
-    const info = getMobileBatchCap(false, cnt);
-    const maxCap = info.cap;
     const bar = document.getElementById('cap-bar');
     const txt = document.getElementById('cap-text');
     const rst = document.getElementById('cap-reset-btn');
-    const isFull = cnt >= maxCap;
-    if (bar) bar.classList.toggle('full', isFull);
+    if (bar) bar.classList.remove('full');
     if (txt) {
-        if (isFull) txt.textContent = '⚠️ لسلامة وسلاسة المعالجة: اكتمل حد الـ 20 إشعاراً — اعتمد الدفعة ثم اضغط (دفعة جديدة)';
-        else txt.textContent = '📦 حد الدفعة: ' + cnt + ' / 20 (أرسل 20 إشعاراً أو أقل لسلامة وسلاسة المعالجة)';
+        txt.textContent = cnt > 0 ? ('📦 عداد الدفعة: ' + cnt + ' إشعار (مفتوح بلا حد)') : '📦 عداد الدفعة: 0 إشعار (مفتوح بلا حد)';
     }
     if (rst) rst.style.display = cnt > 0 ? 'inline-block' : 'none';
-    ['btn-gal','btn-cm'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = isFull; });
+    ['btn-gal','btn-cm'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = false; });
 }
 function resetMobileBatchCap(){
     uploadedGallery = [];
@@ -241,7 +237,7 @@ function resetMobileBatchCap(){
     updateBatchCapUI();
     const st = document.getElementById('status');
     st.className = 'wait';
-    st.textContent = '🔄 تم تصفير العداد — الحد الأقصى الآن 20 إشعاراً للدفعة.';
+    st.textContent = '🔄 تم تصفير العداد — جاهز لدفعة جديدة مفتوحة بلا حد.';
 }
 updateBatchCapUI();
 function renderGallery(){
@@ -332,26 +328,14 @@ function closeLightbox(){
 async function sendFiles(fileList){
     if(!fileList || !fileList.length) return;
     const st = document.getElementById('status');
-    const currentCount = uploadedGallery.filter(Boolean).length;
-    const rawArr = Array.from(fileList);
-    const capInfo = getMobileBatchCap(true, currentCount + rawArr.length);
-    const maxCap = capInfo.cap;
-    const remaining = maxCap - currentCount;
-    if (remaining <= 0) {
-        st.className = 'err';
-        st.textContent = '⚠️ لسلامة وسلاسة المعالجة ودقتها 100%: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة الواحدة — اعتمد الدفعة الحالية على الكمبيوتر ثم اضغط (🔄 دفعة جديدة).';
-        updateBatchCapUI();
-        return;
-    }
-    const trimmedExtra = rawArr.length > remaining ? (rawArr.length - remaining) : 0;
-    const filesArr = rawArr.slice(0, remaining);
+    const filesArr = Array.from(fileList);
     st.className = 'wait';
-    st.textContent = (trimmedExtra > 0 ? '⚠️ الحد الأقصى ' + maxCap + ' إشعاراً — سيتم رفع أول ' + filesArr.length + ' فقط وإيقاف الزائد (' + trimmedExtra + ')... ' : '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...');
+    st.textContent = '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...';
     const baseOffset = uploadedGallery.length;
     try {
         let done = 0, totalSent = 0, nextIdx = 0;
         const failed = [];
-        const concurrency = Math.min(4, filesArr.length);
+        const concurrency = Math.min(3, filesArr.length);
         const worker = async () => {
             while (nextIdx < filesArr.length) {
                 const idx = nextIdx++;
@@ -381,7 +365,7 @@ async function sendFiles(fileList){
         if (totalSent > 0 && !failed.length) {
             st.className = 'ok';
             const totalNow = uploadedGallery.filter(Boolean).length;
-            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار (' + totalNow + ' / ' + maxCap + ')' + (trimmedExtra > 0 ? ' — لسلامة وسلاسة المعالجة يُرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة، وتم إيقاف ' + trimmedExtra + ' إشعار زائد.' : '! انظر الآن لشاشة الكمبيوتر.');
+            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار (الإجمالي: ' + totalNow + ')! انظر الآن لشاشة الكمبيوتر.';
         } else if (totalSent > 0) {
             st.className = 'ok';
             st.textContent = '✅ تم رفع ' + totalSent + ' من ' + filesArr.length + ' إشعار (تعذر: #' + failed.join(',') + ').';

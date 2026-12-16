@@ -832,14 +832,19 @@
     // 2. SPECIALIZED GRANULAR CONTROLS (DASHBOARD, POSTING, MASTER DATA, ALERTS, TOOLS)
     // ═════════════════════════════════════════════════════════════════════
 
-    // A. Dashboard Widgets
+    // A. Dashboard Widgets & Executive KPIs (تحكم كامل في كل مؤشر وتقرير بلوحة التحكم)
     const DASHBOARD_COMPONENTS = [
-        { id: 'kpi_sales', title: 'مؤشر إجمالي المبيعات (Sales KPI Card)', icon: 'fa-cash-register', selector: '#kpi-sales' },
-        { id: 'kpi_liquidity', title: 'مؤشر السيولة المطمئنة والخزائن والبنوك (Liquidity KPI)', icon: 'fa-coins', selector: '#kpi-liquidity, #kpi-vault-liquidity, #exec-calm-pulse-badge' },
-        { id: 'kpi_profit', title: 'مؤشر الأرباح التقديرية للشهر (Monthly Profit KPI)', icon: 'fa-chart-line', selector: '#kpi-monthly-profit' },
-        { id: 'kpi_inventory', title: 'مؤشر إجمالي الأصناف والمخزون (Inventory KPI)', icon: 'fa-boxes-stacked', selector: '#kpi-inventory' },
-        { id: 'kpi_alerts', title: 'مؤشر نواقص المخزون والتنبيهات (Low Stock KPI)', icon: 'fa-triangle-exclamation', selector: '#kpi-alerts, #low-stock-list' },
-        { id: 'charts', title: 'الرسوم البيانية والتحليل المالي اليومي', icon: 'fa-chart-area', selector: '.charts-grid, .chart-card' },
+        { id: 'kpi_sales', title: '📈 بطاقة ومؤشر المبيعات (Sales KPI)', icon: 'fa-cash-register', selector: '#strip-sal-amt, #kpi-sales' },
+        { id: 'kpi_purchases', title: '🛒 بطاقة ومؤشر المشتريات (Purchases KPI)', icon: 'fa-bag-shopping', selector: '#strip-pur-amt' },
+        { id: 'kpi_liquidity', title: '💎 بطاقة السيولة وصافي السيولة والخزن والبنوك (Liquidity)', icon: 'fa-coins', selector: '#strip-liq-amt, #main-liquidity, #exec-calm-pulse-badge, #kpi-liquidity, #kpi-vault-liquidity' },
+        { id: 'kpi_profit', title: '🏆 بطاقة صافي الأرباح (Net Profit KPI)', icon: 'fa-chart-line', selector: '#strip-prf-card, #strip-prf-amt, #kpi-monthly-profit' },
+        { id: 'kpi_expenses', title: '📉 بطاقة المصروفات التشغيلية (Expenses KPI)', icon: 'fa-file-invoice-dollar', selector: '#strip-exp-amt' },
+        { id: 'kpi_market_val', title: '🏛️ بطاقة القيمة السوقية والمخزون (Market Value & Inventory)', icon: 'fa-boxes-stacked', selector: '#stock-mkt-val, #kpi-inventory' },
+        { id: 'kpi_receipts_payments', title: '📥 المقبوضات و📤 المدفوعات (Receipts & Payments)', icon: 'fa-money-bill-transfer', selector: '#strip-in-amt, #strip-out-amt' },
+        { id: 'kpi_debts_ap_ar', title: '👥 ديون العملاء و🚚 مستحقات الموردين (AR / AP Debts)', icon: 'fa-scale-balanced', selector: '#strip-ar-amt, #strip-ap-amt' },
+        { id: 'dash_smart_layout', title: '🧭 التخطيط الذكي ووضع البوصلة العالمية والوضع الكلاسيكي', icon: 'fa-compass', selector: '#sec-global-ai-innovations, #prof-ux-revert-btn, #prof-zen-btn' },
+        { id: 'charts', title: '📊 التحليل البياني البصري والرسوم البيانية', icon: 'fa-chart-area', selector: '.charts-grid, .chart-card, [onclick*="openChartCardModal"]' },
+        { id: 'kpi_alerts', title: '📡 رادار المخاطر والتدقيق الحي والتنبيهات', icon: 'fa-triangle-exclamation', selector: '#sec-ops-audit, #sec-flow, #kpi-alerts, #low-stock-list' },
         { id: 'quick_actions', title: 'شريط الأزرار السريعة المخصصة الـ 7', icon: 'fa-wand-magic-sparkles', selector: '#qa-single-row-grid' },
         { id: 'category_hubs', title: 'قوائم ومراكز الاختصاص المنبثقة', icon: 'fa-layer-group', selector: '#category-hubs-container' },
         { id: 'athkar', title: 'شريط وبطاقة الأذكار اليومية', icon: 'fa-kaaba', selector: '#dashboard-athkar-container' }
@@ -3257,8 +3262,7 @@
             if (!allowed) {
                 try {
                     document.querySelectorAll(comp.selector).forEach(el => {
-                        // Hide element or parent card
-                        const card = el.closest('.glass-panel, .spotlight-card, .chart-card') || el;
+                        const card = el.closest('.exec-jewel-btn, .glass-panel, .spotlight-card, .chart-card') || el;
                         card.style.display = 'none';
                     });
                 } catch(e) {}

@@ -31,7 +31,7 @@
     let masterCfg = {
         ultra_anchor_usd: 300,
         ratios: { free: 0, lite: 8, core: 16, smart: 32, pro: 58, ultra: 100 },
-        mobile_ratios: { free: 0, lite: 5, smart: 12, ultra: 25 },
+        mobile_ratios: { free: 0, lite: 5, smart: 12, pro: 18, ultra: 25 },
         cycles: CYCLE_META
     };
     function applyMasterRatiosToTiers() {
@@ -54,28 +54,40 @@
     function getCycleLabel() {
         return (CYCLE_META[state.billingCycle] && CYCLE_META[state.billingCycle].lbl) || '/شهر';
     }
-    // 4 Simplified Mobile-Only Tiers (Free -> Lite -> Smart -> Ultra)
+    // 5 Mobile-Only Tiers (Free -> Lite -> Smart -> Pro -> Ultra)
     const MOBILE_TIERS = [
         { id: 'free', name: 'جوال فري', en: 'Mobile Free', monthlyUsd: 0, badge: 'مجاني للأبد', color: '#64748b' },
-        { id: 'lite', name: 'جوال لايت', en: 'Mobile Lite', monthlyUsd: 12, badge: 'للمناديب والمحلات', color: '#0ea5e9' },
-        { id: 'smart', name: 'جوال سمارت', en: 'Mobile Smart ⭐', monthlyUsd: 29, badge: 'الأكثر طلباً', color: '#10b981' },
-        { id: 'ultra', name: 'جوال ألترا', en: 'Mobile Ultra 👑', monthlyUsd: 69, badge: 'قيادة المدير + AI', color: '#f59e0b' }
+        { id: 'lite', name: 'جوال لايت', en: 'Mobile Lite', monthlyUsd: 15, badge: 'للمناديب والمحلات', color: '#0ea5e9' },
+        { id: 'smart', name: 'جوال سمارت', en: 'Mobile Smart ⭐', monthlyUsd: 36, badge: 'الأكثر طلباً', color: '#10b981' },
+        { id: 'pro', name: 'جوال برو', en: 'Mobile Pro', monthlyUsd: 54, badge: 'للتوزيع والفروع', color: '#8b5cf6' },
+        { id: 'ultra', name: 'جوال ألترا', en: 'Mobile Ultra 👑', monthlyUsd: 75, badge: 'قيادة المدير + AI', color: '#f59e0b' }
     ];
 
-    const MOBILE_SECTIONS = [
-        {
-            title: '📱 خصائص مسار تطبيق الجوال المبسط (100% شاشات جوال مفعّلة فعلياً في النظام)',
-            rows: [
-                { id: 'mob_dash', reqFile: 'mobile-dashboard.php', name: '📊 لوحة قيادة الجوال السريعة وبطاقات المؤشرات (mobile-dashboard)', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok'] },
-                { id: 'mob_sales_vouch', reqFile: 'mobile-voucher.php', name: '🧾 فواتير المبيعات النقدية والآجلة وسندات القبض والصرف من الجوال (mobile-voucher)', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok'] },
-                { id: 'mob_qr_cam', reqFile: 'mobile-qr-gun.php', name: '📷 مسدس الباركود والـ QR بالجوال + مزامنة الكاميرا الفورية (mobile-qr-gun)', priceUsd: 6, vals: ['no', 'ok', 'ok', 'ok'] },
-                { id: 'mob_ocr_bridge', reqFile: 'mobile-receipt-bridge.php', name: '🤖 جسر الإيصالات وقراءة إشعارات التحويل البنكي OCR عبر واتساب (mobile-receipt-bridge)', priceUsd: 10, vals: ['20 إشعار', 'ave', 'ok', 'ok'] },
-                { id: 'mob_fintech', reqFile: 'mobile-fintech-cards.php', name: '💳 بطاقات الفينتك الذكية وإرسال الإيصالات الفورية للعملاء PDF/واتساب (send-receipt)', priceUsd: 8, vals: ['no', 'ave', 'ok', 'ok'] },
-                { id: 'mob_global_suite', reqFile: 'mobile_erp_global_suite.php', name: '🌐 حزمة الجوال الميدانية الشاملة والجرد والمناقلة وبوابة العملاء', priceUsd: 12, vals: ['no', 'no', 'ok', 'ok'] },
-                { id: 'mob_ai_guard', reqFile: 'alerts_manager.php', name: '👑 الحارس الأمين (40 مؤشراً) + المستشار المالي التنبؤي AI + اعتماد التصعيدات من الجوال', priceUsd: 18, vals: ['no', 'no', 'ave', 'ok'] }
-            ]
-        }
-    ];
+    const MOBILE_NATIVE_SECTION = {
+        title: '📱 0. أدوات الجوال الميدانية الفائقة والعمل أوفلاين (حصرية ومضاعفة القوة على الجوال)',
+        rows: [
+            { id: 'mob_dash', reqFile: 'mobile-dashboard.php', name: '📊 لوحة القيادة السريعة للجوال والعمل أوفلاين 2G مع مزامنة دلتا (mobile-dashboard)', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok', 'ok'] },
+            { id: 'mob_sales_vouch', reqFile: 'mobile-voucher.php', name: '🧾 الفواتير النقدية والآجلة وسندات القبض والصرف الفورية من الجوال (mobile-voucher)', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok', 'ok'] },
+            { id: 'mob_qr_cam', reqFile: 'mobile-qr-gun.php', name: '📷 مسدس الباركود والـ QR بكاميرا الجوال + مزامنة اللابتوب الفورية (mobile-qr-gun)', priceUsd: 6, vals: ['no', 'ok', 'ok', 'ok', 'ok'] },
+            { id: 'mob_ocr_bridge', reqFile: 'mobile-receipt-bridge.php', name: '🤖 جسر الإيصالات المفتوح بلا حد + قراءة إشعارات التحويل البنكي OCR عبر واتساب', priceUsd: 10, vals: ['20 إشعار', 'ave', 'ok', 'ok', 'ok'] },
+            { id: 'mob_fintech', reqFile: 'mobile-fintech-cards.php', name: '💳 بطاقات الفينتك الذكية + إرسال الإيصالات وكشوف الحساب PDF/واتساب', priceUsd: 8, vals: ['no', 'ave', 'ok', 'ok', 'ok'] }
+        ]
+    };
+    function buildFullMobileSections() {
+        const mapped = MATRIX_SECTIONS.map(sec => ({
+            title: sec.title.replace('(متوفرة فعلياً)', '(مطابقة للديسكتوب على الجوال)'),
+            rows: sec.rows
+                .filter(r => r.id !== 'device_unlock')
+                .map(r => ({
+                    id: 'mob_' + r.id,
+                    reqFile: r.reqFile,
+                    name: r.name,
+                    priceUsd: r.priceUsd,
+                    vals: [r.vals[0], r.vals[1], r.vals[3], r.vals[4], r.vals[5]]
+                }))
+        }));
+        return [MOBILE_NATIVE_SECTION, ...mapped];
+    }
     const MATRIX_SECTIONS = [
         {
             title: '1. الركائز الثلاث السيادية (عادي + ذكاء اصطناعي) وقفل الأجهزة',
@@ -86,7 +98,7 @@
                 { id: 'ai_ops', name: '🤖 الذكاء الاصطناعي للعمليات (قارئ الإشعارات OCR البنكي عبر واتساب، رادار الأسعار الثلاثي، الصلاحيات الصوتية)', priceUsd: 20, vals: ['no', 'ave', 'ave', 'ok', 'ok', 'ok'] },
                 { id: 'ai_reports', name: '🤖 الذكاء الاصطناعي للتقارير (المستشار المالي والتجاري والتنفيذي ومستشار البضائع والعقل الموحد)', priceUsd: 25, vals: ['no', 'no', 'ave', 'ave', 'ok', 'ok'] },
                 { id: 'ai_alerts', name: '🤖 الذكاء الاصطناعي للتنبيهات (كشف الإشعارات المزورة، الطيار الآلي والتجميد السلوكي للشذوذ، توقع التعثر)', priceUsd: 30, vals: ['no', 'no', 'no', 'ave', 'ave', 'ok'] },
-                { id: 'device_unlock', name: '📱💻 بيئة الأجهزة (لابتوب + حزمة الجوال الشاملة Mobile Suite)', priceUsd: 10, vals: ['جهاز واحد', 'ave', 'ok', 'ok', 'ok', 'ok'] }
+                { id: 'device_unlock', name: '📱💻 بيئة الأجهزة (لابتوب + حزمة الجوال الشاملة Mobile Suite)', priceUsd: 10, vals: ['جهاز واحد', 'جوال أو لابتوب', 'ok', 'ok', 'ok', 'ok'] }
             ]
         },
         {
@@ -106,7 +118,7 @@
             rows: [
                 { id: 'inv_warehouses_def', name: '🏬 عدد المستودعات المشمولة افتراضياً في الباقة', priceUsd: 5, vals: ['Def. 1', 'Def. 2', 'Def. 5', 'Def. 10', 'Def. 15', 'مفتوح ∞'] },
                 { id: 'sales_purch_core', reqFile: 'sales.php', name: 'شاشات المبيعات والمشتريات الموحدة 2027، البيع المباشر POS، المرتجعات، الحجوزات، وأذونات التسليم والاستلام', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'] },
-                { id: 'inv_ops_barcode', reqFile: 'barcode-printer.php', name: 'المناقلة بين المستودعات، التسوية الجردية، الجرد الفعلي، دفاتر الأصناف، وطباعة الباركود واللصاقات', priceUsd: 10, vals: ['no', 'ave', 'ok', 'ok', 'ok', 'ok'] },
+                { id: 'inv_ops_barcode', reqFile: 'barcode-printer.php', name: 'المناقلة بين المستودعات، التسوية الجردية، الجرد الفعلي، دفاتر الأصناف، وطباعة الباركود واللصاقات', priceUsd: 10, vals: ['no', 'ok', 'ok', 'ok', 'ok', 'ok'] },
                 { id: 'smart_logistics', reqFile: 'smart-logistics.php', name: '🚚 بوابة التسليم والاستلام الذكية (Smart Logistics) وإدارة سلسلة الإمداد (Supply Chain Pro)', priceUsd: 15, vals: ['no', 'no', 'ave', 'ok', 'ok', 'ok'] },
                 { id: 'inv_20_suite', reqFile: 'inv_rep14_gmroii.php', name: '📦 موسوعة تقارير المخزون الذكية الـ 20 (حدود الطلب، الراكد، الدوران، ABC، GMROII، الفاقد، ومحاكاة المخزون)', priceUsd: 18, vals: ['no', 'no', 'no', 'ave', 'ok', 'ok'] }
             ]
@@ -115,7 +127,7 @@
             title: '4. العملاء، الموردون، الائتمان، والتقارير التحليلية والبورصة (متوفرة فعلياً)',
             rows: [
                 { id: 'crm_statements', reqFile: 'aging-report.php', name: 'كشف الحساب الفوري، دفتر الذمم، محفظة العملاء، أعمار الديون، والمستحقات المجمعة', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'] },
-                { id: 'credit_radar', reqFile: 'credit_limits_dashboard.php', name: 'لوحة الحدود الائتمانية، تركّز الائتمان، التعرّض الائتماني، ربحية العملاء، وتقييم وموثوقية الموردين', priceUsd: 12, vals: ['no', 'no', 'ave', 'ok', 'ok', 'ok'] },
+                { id: 'credit_radar', reqFile: 'aging-report.php', name: 'لوحة الحدود الائتمانية، تركّز الائتمان، التعرّض الائتماني، ربحية العملاء، وتقييم وموثوقية الموردين', priceUsd: 12, vals: ['no', 'no', 'ave', 'ok', 'ok', 'ok'] },
                 { id: 'predictive_analytics', reqFile: 'sales_forecasting.php', name: 'التنبؤ بالمبيعات، تحليل تسرب وتفاعل العملاء (Churn)، الاتجاهات الموسمية، وانحراف الأسعار والصحة المالية', priceUsd: 18, vals: ['no', 'no', 'no', 'ave', 'ok', 'ok'] },
                 { id: 'bourse_control', reqFile: 'bourse-control.php', name: '🏛️ بورصة السيطرة وتوقعات أسعار السوق والحديد (Bourse Control & Steel Market Forecast)', priceUsd: 20, vals: ['no', 'no', 'no', 'ave', 'ave', 'ok'] }
             ]
@@ -123,8 +135,8 @@
         {
             title: '5. حزمة الجوال الميداني، واتساب، وحوكمة الصلاحيات 2027 (متوفرة فعلياً)',
             rows: [
-                { id: 'mobile_field_suite', name: '📱 حزمة الجوال العالمية (سندات الجوال، مسدس الباركود QR، مزامنة الكاميرا، جسر الإيصالات، وبطاقات الفينتك)', priceUsd: 12, vals: ['no', 'ave', 'ok', 'ok', 'ok', 'ok'] },
-                { id: 'gov_wh_neg', name: '🛡️ عزل المستودعات ومنع الإخراج بالسالب لكل مخزن + سرية الحسابات + رادار فصل المهام (SoD) + سجل التدقيق', priceUsd: 10, vals: ['no', 'ave', 'ok', 'ok', 'ok', 'ok'] },
+                { id: 'mobile_field_suite', name: '📱 حزمة الجوال العالمية (سندات الجوال، مسدس الباركود QR، مزامنة الكاميرا، جسر الإيصالات، وبطاقات الفينتك)', priceUsd: 12, vals: ['no', 'ok', 'ok', 'ok', 'ok', 'ok'] },
+                { id: 'gov_wh_neg', name: '🛡️ عزل المستودعات ومنع الإخراج بالسالب لكل مخزن + سرية الحسابات + رادار فصل المهام (SoD) + سجل التدقيق', priceUsd: 10, vals: ['no', 'ok', 'ok', 'ok', 'ok', 'ok'] },
                 { id: 'gov_2fa_jit', name: '🔐 منع التعديل بأثر رجعي + التوثيق الثنائي (2FA) + الصلاحيات المؤقتة (JIT) + مركز الحوكمة والتدقيق الذاتي', priceUsd: 15, vals: ['no', 'no', 'no', 'ave', 'ok', 'ok'] },
                 { id: 'customer_portal', name: '🌐 بوابة صلاحيات العملاء والموردين (كشف حساب، فواتير PDF، طلب شراء، رفع إشعار سداد OCR)', priceUsd: 18, vals: ['no', 'no', 'ave', 'ave', 'ok', 'ok'] }
             ]
@@ -152,13 +164,77 @@
         { id: 'workflow_setup', label: '📋 أيام تجهيز الدورة المستندية والترحيل (مرة واحدة)', unitUsd: 200, recurring: false }
     ];
 
+    const DETAILED_SCREEN_SECTIONS = [
+        {
+            title: '🛒 1. شاشات المشتريات والموردين (مفصّلة شاشةً بشاشة)',
+            rows: [
+                { id: 'det_pur_inv', name: 'فواتير المشتريات الموحدة 2027 (نقدي وآجل وعملات متعددة)', priceUsd: 0, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_pur_rec', name: 'أذونات استلام المشتريات وفحص البضاعة الواردة (purchase-receipt)', priceUsd: 6, vals: ['no','ok','ok','ok','ok','ok'] },
+                { id: 'det_pur_ret', name: 'مرتجعات المشتريات وإشعارات الخصم للموردين', priceUsd: 5, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_pur_pro', name: 'أوامر الشراء والفواتير المبدئية والضريبية وتوزيع تكاليف الشحن والجمارك', priceUsd: 8, vals: ['no','ave','ok','ok','ok','ok'] },
+                { id: 'det_pur_rad', name: 'رادار أسعار المشتريات (اللمبة الثلاثية + تنبيه صعود وهبوط السعر AI)', priceUsd: 10, vals: ['no','ave','ave','ok','ok','ok'] }
+            ]
+        },
+        {
+            title: '💰 2. شاشات المبيعات والعملاء والتسليم (مفصّلة شاشةً بشاشة)',
+            rows: [
+                { id: 'det_sal_inv', name: 'فواتير المبيعات الموحدة 2027 + البيع المباشر الكاشير (POS)', priceUsd: 0, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_sal_ret', name: 'مرتجعات المبيعات والفواتير المبدئية وعروض الأسعار', priceUsd: 5, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_sal_del', name: 'أذونات التسليم، الحجوزات، وصرف البضاعة المعلقة للعملاء (Smart Logistics)', priceUsd: 10, vals: ['no','ave','ok','ok','ok','ok'] },
+                { id: 'det_sal_inst', name: 'نظام تقسيط المبيعات وجدولة الأقساط الآلية', priceUsd: 12, vals: ['no','no','ave','ok','ok','ok'] },
+                { id: 'det_sal_port', name: 'بوابة العملاء والموردين الذاتية (كشف حساب + فواتير PDF + رفع إشعار سداد)', priceUsd: 15, vals: ['no','no','ave','ave','ok','ok'] }
+            ]
+        },
+        {
+            title: '🏭 3. شاشات المخازن والمستودعات والجرد (مفصّلة شاشةً بشاشة)',
+            rows: [
+                { id: 'det_wh_tri', name: 'الأرصدة الثلاثية الذكية لكل مخزن (فعلي / متاح / معلق) وبطاقة الصنف', priceUsd: 0, vals: ['1 مخزن','2 مخزن','5 مخازن','10 مخازن','15 مخزن','مفتوح ∞'] },
+                { id: 'det_wh_trn', name: 'المناقلة بين المستودعات، الجرد الفعلي، التسوية الجردية، وطباعة الباركود', priceUsd: 8, vals: ['no','ok','ok','ok','ok','ok'] },
+                { id: 'det_wh_exp', name: 'تتبع تواريخ الصلاحية والدفعات (Batch/Expiry) والأرقام التسلسلية والضمان (IMEI)', priceUsd: 12, vals: ['no','ave','ave','ok','ok','ok'] }
+            ]
+        },
+        {
+            title: '🏦 4. شاشات المحاسبة والخزينة والبنوك والوحدات المؤسسية',
+            rows: [
+                { id: 'det_acc_vch', name: 'سندات القبض والصرف (فردي ومجمع وشامل) وحركة الصناديق والبنوك', priceUsd: 0, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_acc_chk', name: 'التحويلات بين الصناديق والبنوك ودورة الشيكات وكاشف الشيكات', priceUsd: 10, vals: ['no','ave','ok','ok','ok','ok'] },
+                { id: 'det_acc_ocr', name: 'الشاشة الثلاثية وقارئ إشعارات التحويل البنكي بالذكاء الاصطناعي (OCR + واتساب)', priceUsd: 15, vals: ['20 إشعار','100 إشعار','250 إشعار','1000 إشعار','3500 إشعار','مفتوح ∞'] },
+                { id: 'det_acc_rec', name: 'المطابقة البنكية بالذكاء الاصطناعي + دليل الحسابات والأستاذ العام والميزانية', priceUsd: 12, vals: ['أساسي','أساسي','متقدم','ok','ok','ok'] },
+                { id: 'det_acc_ent', name: 'الرواتب والأجور + المشاريع ومراكز الكلفة + الأصول الثابتة والإهلاك + المكتب الإداري', priceUsd: 18, vals: ['no','no','ave','ave','ok','ok'] }
+            ]
+        },
+        {
+            title: '📈 5. التقارير التفصيلية والتحليلية والذكاء الاصطناعي (اختر التقارير المطلوبة)',
+            rows: [
+                { id: 'det_rep_day', name: 'تقارير المبيعات والمشتريات اليومية، الأرباح والخسائر، وميزان المراجعة', priceUsd: 0, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_rep_crm', name: 'كشف الحساب الفوري، دفتر الذمم، أعمار الديون، وتقارير ربحية العملاء والموردين', priceUsd: 8, vals: ['أساسي','ok','ok','ok','ok','ok'] },
+                { id: 'det_rep_inv20', name: 'موسوعة تقارير المخزون الـ 20 (الراكد، الدوران، ABC، GMROII، الفاقد، المحاكاة)', priceUsd: 15, vals: ['no','no','ave','ave','ok','ok'] },
+                { id: 'det_rep_cf', name: 'التدفقات النقدية، توقعات السيولة، نقطة التعادل، الجرد السنوي وتقرير الزكاة', priceUsd: 12, vals: ['no','no','no','ave','ok','ok'] },
+                { id: 'det_rep_ai', name: 'التنبؤ بالمبيعات AI، تحليل تسرب العملاء، المستشار المالي، وبورصة السيطرة للحديد', priceUsd: 20, vals: ['no','no','no','ave','ok','ok'] }
+            ]
+        },
+        {
+            title: '🔔 6. التنبيهات الذكية والحارس الأمين (مرتّبة حسب كل مستوى وباقة)',
+            rows: [
+                { id: 'det_alr_min', name: 'تنبيهات حد الطلب ونفاذ المخزون وتنبيهات انتهاء الصلاحية الأساسية', priceUsd: 0, vals: ['ok','ok','ok','ok','ok','ok'] },
+                { id: 'det_alr_due', name: 'تنبيهات استحقاق الشيكات والفواتير الآجلة وتجاوز الحد الائتماني للعميل', priceUsd: 6, vals: ['no','ok','ok','ok','ok','ok'] },
+                { id: 'det_alr_prc', name: 'تنبيهات البيع بأقل من التكلفة وانحراف أسعار الشراء والخصومات الاستثنائية', priceUsd: 8, vals: ['no','ave','ok','ok','ok','ok'] },
+                { id: 'det_alr_wa', name: 'تنبيهات واتساب الفورية للمدراء والموظفين + عكس الإشعارات والترابط التبادلي للهواتف', priceUsd: 12, vals: ['no','ave','ave','ok','ok','ok'] },
+                { id: 'det_alr_sod', name: 'تنبيهات منع الإخراج بالسالب، فصل المهام (SoD)، منع التعديل بأثر رجعي و2FA', priceUsd: 14, vals: ['no','no','ok','ok','ok','ok'] },
+                { id: 'det_alr_g40', name: '👑 الحارس الأمين الكامل (40 مؤشراً) + كشف التزوير في صور الإشعارات + التجميد السلوكي AI', priceUsd: 25, vals: ['no','no','no','ave','ave','ok'] }
+            ]
+        }
+    ];
+
     let state = {
         billingCycle: 'monthly',
         currency: 'USD',
         deviceEdition: 'both', // mobile_only (0.65x) | desktop_only (0.80x) | both (1.00x)
+        matrixViewMode: 'summary', // summary | detailed
         selectedTierId: 'smart',
         currentTierId: 'smart',
         selectedAddons: new Set(),
+        customSelectedFeatures: new Set(['det_pur_inv','det_sal_inv','det_wh_tri','det_acc_vch','det_rep_day','det_alr_min']),
         counters: { extra_warehouses: 0, extra_users: 0, extra_ocr: 0, training_remote: 0, training_onsite: 0, workflow_setup: 0 },
         contractData: null
     };
@@ -194,7 +270,14 @@
     }
     function getActiveSectionsList() {
         const verified = (state.contractData && state.contractData.contract && Array.isArray(state.contractData.contract.verified_files)) ? state.contractData.contract.verified_files : null;
-        const rawSecs = state.deviceEdition === 'mobile_only' ? MOBILE_SECTIONS : MATRIX_SECTIONS;
+        let rawSecs;
+        if (state.matrixViewMode === 'detailed') {
+            rawSecs = state.deviceEdition === 'mobile_only'
+                ? DETAILED_SCREEN_SECTIONS.map(sec => ({ title: sec.title, rows: sec.rows.map(r => ({ id: 'mob_' + r.id, reqFile: r.reqFile, name: r.name, priceUsd: r.priceUsd, vals: [r.vals[0], r.vals[1], r.vals[3], r.vals[4], r.vals[5]] })) }))
+                : DETAILED_SCREEN_SECTIONS;
+        } else {
+            rawSecs = state.deviceEdition === 'mobile_only' ? buildFullMobileSections() : MATRIX_SECTIONS;
+        }
         if (!verified || verified.length === 0) return rawSecs;
         return rawSecs.map(sec => ({
             title: sec.title,
@@ -309,6 +392,7 @@
         window.renderPackagesMatrixTable();
         renderCountersGrid();
         renderSla9TiersTable();
+        loadGrowthGuardian();
         renderStickyFooter();
     }
 
@@ -338,6 +422,28 @@
         const cycleLbl = getCycleLabel();
         const mult = getCycleMult();
         const scaleRatio = (Number(masterCfg.ultra_anchor_usd || 300) / 300);
+
+        if (state.matrixViewMode === 'custom') {
+            let customMonthly = 0;
+            const dMult = DEV_MULT[state.deviceEdition] || 1;
+            let thead = `<thead><tr><th style="text-align:right;padding-right:12px;">🛠️ اختر الشاشات والتقارير والتنبيهات المطلوبة لمنشأتك (التسعير ديناميكي من مرجع ألترا)</th><th>السعر للفترة</th><th>اختيارك</th></tr></thead><tbody>`;
+            let body = '';
+            DETAILED_SCREEN_SECTIONS.forEach(sec => {
+                const matched = sec.rows.filter(r => !q || r.name.toLowerCase().includes(q) || sec.title.toLowerCase().includes(q));
+                if (!matched.length) return;
+                body += `<tr class="pkg-sec-row"><td colspan="3">${sec.title}</td></tr>`;
+                matched.forEach(r => {
+                    const checked = state.customSelectedFeatures.has(r.id);
+                    const unitMonthly = r.priceUsd * scaleRatio * dMult;
+                    if (checked) customMonthly += unitMonthly;
+                    const priceStr = r.priceUsd > 0 ? fmtMoney(unitMonthly * mult) : '✅ أساسي مجاناً';
+                    body += `<tr><td class="feat-col">${r.name}</td><td style="color:#fcd34d;font-weight:900;">${priceStr}</td><td><label class="cell-ave" style="${checked ? 'background:rgba(16,185,129,0.22);border-color:#34d399;color:#ffffff;' : ''}"><input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleCustomFeature('${r.id}', this.checked)" style="accent-color:#10b981;"> ${checked ? '✅ مختار' : '+ أضف'}</label></td></tr>`;
+                });
+            });
+            state._customMonthlyUsd = customMonthly;
+            tbl.innerHTML = thead + body + '</tbody>';
+            return;
+        }
 
         const activeTiers = getActiveTiersList();
         const activeSecs = getActiveSectionsList();
@@ -426,6 +532,19 @@
         const totBox = document.getElementById('pkg-selected-total-display');
         if (!chipsBox || !totBox) return;
 
+        if (state.matrixViewMode === 'custom') {
+            const mult = getCycleMult();
+            const scaleRatio = (Number(masterCfg.ultra_anchor_usd || 300) / 300);
+            const dMult = DEV_MULT[state.deviceEdition] || 1;
+            let recUsd = 0, oneTime = 0;
+            DETAILED_SCREEN_SECTIONS.forEach(s => s.rows.forEach(r => { if (state.customSelectedFeatures.has(r.id)) recUsd += r.priceUsd * scaleRatio * dMult; }));
+            COUNTERS.forEach(c => { const qty = state.counters[c.id] || 0; if (qty > 0) { if (c.recurring) recUsd += qty * (c.unitUsd * scaleRatio); else oneTime += qty * (c.unitUsd * scaleRatio); } });
+            const grand = (recUsd * mult) + oneTime;
+            chipsBox.innerHTML = `<div class="pkg-tier-chip selected"><div class="pkg-tier-chip-name is-gold">🛠️ باقتك الخاصة (تفصيل)</div><div class="pkg-tier-chip-price">${fmtMoney(grand)}</div></div>`;
+            totBox.innerHTML = `باقتك الخاصة: <span style="color:#34d399;">${state.customSelectedFeatures.size} ميزة مختارة</span> (${DEV_LABELS[state.deviceEdition]}) = <span style="color:#fcd34d;">${fmtMoney(grand)}</span>`;
+            return;
+        }
+
         const activeTiers = getActiveTiersList();
         chipsBox.innerHTML = activeTiers.map(t => {
             const totals = calcTierTotalUsd(t);
@@ -458,10 +577,20 @@
         }
     }
 
+    window.setPkgMatrixViewMode = function(mode) {
+        state.matrixViewMode = (mode === 'detailed' || mode === 'custom') ? mode : 'summary';
+        ['summary', 'detailed', 'custom'].forEach(m => document.getElementById('btn-view-' + m)?.classList.toggle('active', m === state.matrixViewMode));
+        window.renderPackagesMatrixTable(); renderStickyFooter();
+    };
+    window.toggleCustomFeature = function(fid, checked) {
+        if (checked) state.customSelectedFeatures.add(fid); else state.customSelectedFeatures.delete(fid);
+        window.renderPackagesMatrixTable(); renderStickyFooter();
+    };
+
     window.setPkgDeviceEdition = function(mode) {
         state.deviceEdition = mode;
         ['mobile_only', 'desktop_only', 'both'].forEach(m => document.getElementById('btn-dev-' + m)?.classList.toggle('active', m === mode));
-        window.renderPackagesMatrixTable(); renderStickyFooter();
+        window.renderPackagesMatrixTable(); renderGrowthGuardianUI(); renderStickyFooter();
     };
 
     window.selectTargetTier = function(tierId) { state.selectedTierId = tierId; window.renderPackagesMatrixTable(); renderStickyFooter(); };
@@ -513,7 +642,8 @@
     };
 
     window.submitInstantUpgradeRequest = async function() {
-        const selTier = TIERS.find(t => t.id === state.selectedTierId) || TIERS[3];
+        const activeTiers = getActiveTiersList();
+        const selTier = activeTiers.find(t => t.id === state.selectedTierId) || activeTiers[activeTiers.length - 1];
         const totals = calcTierTotalUsd(selTier);
         const cur = CURRENCIES[state.currency] || CURRENCIES.USD;
         const convertedTotal = Number((totals.grand * cur.rate).toFixed(cur.dec));
@@ -535,7 +665,8 @@
     };
 
     window.sendUpgradeViaWhatsApp = function() {
-        const selTier = TIERS.find(t => t.id === state.selectedTierId) || TIERS[3];
+        const activeTiers = getActiveTiersList();
+        const selTier = activeTiers.find(t => t.id === state.selectedTierId) || activeTiers[activeTiers.length - 1];
         const totals = calcTierTotalUsd(selTier);
         const companyName = (state.contractData && state.contractData.contract && state.contractData.contract.company_name) || 'مشترك السيطرة';
         const addonsTxt = state.selectedAddons.size > 0 ? Array.from(state.selectedAddons).join(', ') : 'بدون إضافات مفردة';
@@ -571,6 +702,168 @@
         } catch (e) {}
     };
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadLiveContract);
-    else loadLiveContract();
+    const GROWTH_PILLARS = [
+        { k: 'sales', lbl: 'فواتير المبيعات وPOS', link: 'sales.php', tip: 'ابدأ بإصدار أول فاتورة مبيعات وربطها بالمخزن والعميل لتفعيل التحليلات اللحظية.' },
+        { k: 'purchases', lbl: 'المشتريات ورادار الأسعار', link: 'purchase.php', tip: 'سجّل فواتير المشتريات لتفعيل رادار تغيّر الأسعار الثلاثي وتكلفة المخزون.' },
+        { k: 'vouchers', lbl: 'سندات القبض والصرف', link: 'vouchers-hub.php', tip: 'استخدم السندات اليومية لضبط الصندوق والبنوك وكشوف الحساب آلياً.' },
+        { k: 'ocr_wa', lbl: 'قارئ الإشعارات OCR وواتساب', link: 'single-cash-receipt.php', tip: 'اربط الواتساب أو جسر الجوال لترحيل إشعارات التحويل البنكي بالذكاء الاصطناعي.' },
+        { k: 'stock_ledger', lbl: 'حركة المخزون (فعلي/متاح/معلق)', link: 'warehouse-inventory.php', tip: 'فعّل أذونات الاستلام والصرف لضبط الفعلي والمتاح والمعلق بدقة 100%.' },
+        { k: 'warehouses', lbl: 'إدارة المستودعات المتعددة', link: 'warehouses.php', tip: 'عرّف مخازنك وفروعك لتفعيل المناقلات وعزل صلاحيات أمناء المخازن.' },
+        { k: 'customers', lbl: 'ملفات العملاء والائتمان', link: 'customers.php', tip: 'أضف العملاء والحدود الائتمانية لتفعيل أعمار الديون والتنبيهات الوقائية.' },
+        { k: 'users', lbl: 'المستخدمون وحوكمة الصلاحيات', link: 'users-roles.php', tip: 'أنشئ أدوار الموظفين وفعل فصل المهام (SoD) وسجل التدقيق الذاتي.' }
+    ];
+    let growthData = null;
+
+    async function loadGrowthGuardian() {
+        const isSaasOwnerView = window.location.search.includes('saas_preview=1') || !!getSaasManagedTid();
+        const card = document.getElementById('alsaytara-growth-guardian-card');
+        if (!isSaasOwnerView) { if (card) card.style.display = 'none'; return; }
+        if (card) card.style.display = 'block';
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=adoption_guardian&tenant_id=' + encodeURIComponent(getTid()));
+            growthData = await r.json();
+            const pol = (growthData && growthData.policy) || {};
+            if (document.getElementById('gp-coach-pct') && pol.coach_threshold) document.getElementById('gp-coach-pct').value = pol.coach_threshold;
+            if (document.getElementById('gp-upsell-pct') && pol.upsell_threshold) document.getElementById('gp-upsell-pct').value = pol.upsell_threshold;
+            if (document.getElementById('gp-auto-vid')) document.getElementById('gp-auto-vid').checked = !!pol.auto_videos;
+            if (document.getElementById('gp-auto-trial')) document.getElementById('gp-auto-trial').checked = !!pol.auto_trial_unlock;
+        } catch (e) {}
+        renderGrowthGuardianUI();
+    }
+
+    function renderGrowthGuardianUI() {
+        const body = document.getElementById('pkg-growth-guardian-body');
+        const badge = document.getElementById('pkg-growth-pct-badge');
+        if (!body) return;
+        const pct = Number((growthData && growthData.adoption_pct) || 0);
+        const metrics = (growthData && growthData.metrics) || {};
+        const coachTh = Number(document.getElementById('gp-coach-pct')?.value || 80);
+        const upsellTh = Number(document.getElementById('gp-upsell-pct')?.value || 90);
+        const activeList = getActiveTiersList();
+        const curIdx = Math.max(0, activeList.findIndex(t => t.id === state.currentTierId));
+        const curTier = activeList[curIdx] || activeList[0];
+        const nextTier = activeList[Math.min(activeList.length - 1, curIdx + 1)];
+        const isAtTop = curTier.id === nextTier.id;
+        const stageTxt = pct >= upsellTh ? '🚀 جاهز للترقية التلقائية للباقة التالية' : (pct >= coachTh ? '📈 مرحلة الإتقان (80%–89%)' : '🎓 مرحلة التدريب الذكي والفيديوهات');
+        if (badge) badge.textContent = `نضج «${curTier.name}»: ${pct}% — ${stageTxt}`;
+
+        const unused = GROWTH_PILLARS.filter(p => Number(metrics[p.k] || 0) <= 0);
+        const used = GROWTH_PILLARS.filter(p => Number(metrics[p.k] || 0) > 0);
+        const unusedHtml = unused.length === 0
+            ? '<div style="color:#34d399;font-weight:900;">✅ ممتاز! المنشأة تستغل 100% من ركائز باقتها الحالية ومؤهلة فوراً لعروض الباقة الأعلى.</div>'
+            : unused.map(p => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(0,0,0,0.22);margin-bottom:6px;flex-wrap:wrap;">
+                <div><strong>⚠️ ${p.lbl}</strong><div style="font-size:0.78rem;opacity:0.85;">${p.tip}</div></div>
+                <div style="display:flex;gap:5px;">
+                    <a href="${p.link}" class="pkg-pill-btn" style="padding:4px 9px;font-size:0.76rem;text-decoration:none;">🚀 افتح</a>
+                    <button type="button" class="pkg-pill-btn" style="padding:4px 9px;font-size:0.76rem;border-color:#fbbf24;" onclick="window.sendGrowthCoachWA('${p.lbl}','${p.tip}')">🎬 أرسل شرحاً</button>
+                </div>
+            </div>`).join('');
+
+        const milestones = [40, 50, 70, 90, 100].map(m => `<span class="pkg-val-pill ${pct >= m ? 'is-gold' : ''}" style="font-size:0.78rem;">${pct >= m ? '✅' : '⏳'} ${m}%</span>`).join(' ');
+        const nextOfferHtml = isAtTop
+            ? `<div style="font-weight:900;color:#fcd34d;">👑 المنشأة على قمة باقات «السيطرة ألترا» — كل الوحدات والذكاء الاصطناعي مفتوحة بالكامل.</div>`
+            : `<div style="font-weight:900;margin-bottom:8px;">الباقة الحالية: <span style="color:#7dd3fc;">${curTier.name}</span> ← الباقة التالية: <span style="color:#fcd34d;">${nextTier.name}</span> (${DEV_LABELS[state.deviceEdition]})</div>
+               <div style="font-size:0.84rem;opacity:0.9;margin-bottom:10px;">${pct >= upsellTh ? '🎉 وصلت المنشأة لعتبة التطوير (' + pct + '% ≥ ' + upsellTh + '%) — يُنصح بفتح ميزات من «' + nextTier.name + '» للتجربة المجانية مع فيديو تعريفي لتحقيق الترقية التلقائية.' : '🎯 فور وصول المنشأة إلى ' + upsellTh + '% (حالياً ' + pct + '%) سيُطلق الحارس الأمين عروضاً وتجارب مجانية من «' + nextTier.name + '» تلقائياً.'}</div>
+               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                   <button type="button" class="pkg-cta-btn" style="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;padding:7px 14px;font-size:0.84rem;" onclick="window.triggerAutoNextTierTrial('${nextTier.id}','${nextTier.name}')">🎁 فتح تجربة 7 أيام من «${nextTier.name}»</button>
+                   <button type="button" class="pkg-cta-btn" style="background:#16a34a;color:#fff;padding:7px 14px;font-size:0.84rem;" onclick="window.sendGrowthCoachWA('عرض ترقية ${nextTier.name}','وصلت كفاءتك إلى ${pct}% في ${curTier.name} — تفضل عرض التجربة الذكية لباقة ${nextTier.name}')">📲 إرسال عرض التطوير واتساب</button>
+               </div>`;
+
+        body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+            <div class="pkg-stat-box">
+                <div class="pkg-stat-lbl">📊 مؤشر نضج الباقة (بيانات حية من النظام)</div>
+                <div style="display:flex;align-items:center;gap:10px;margin:8px 0;">
+                    <strong style="font-size:1.7rem;color:#34d399;">${pct}%</strong>
+                    <div style="flex:1;height:12px;border-radius:99px;background:rgba(148,163,184,0.25);overflow:hidden;"><div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#0284c7,#10b981,#f59e0b);"></div></div>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">${milestones}</div>
+                <div style="font-size:0.82rem;opacity:0.85;">الركائز المفعّلة فعلياً: <strong>${used.length} من ${GROWTH_PILLARS.length}</strong> (${used.map(u=>u.lbl).join(' • ') || 'بداية جديدة'})</div>
+            </div>
+            <div class="pkg-stat-box">
+                <div class="pkg-stat-lbl" style="margin-bottom:8px;">🎬 الميزات غير المستغلة + خطة الفيديوهات والشروحات (${unused.length})</div>
+                ${unusedHtml}
+            </div>
+            <div class="pkg-stat-box">
+                <div class="pkg-stat-lbl" style="margin-bottom:8px;">🚀 محرك الترقية التدريجي الذكي (عند ≥ ${upsellTh}%)</div>
+                ${nextOfferHtml}
+            </div>
+        </div>`;
+    }
+
+    window.saveGrowthGuardianPolicy = async function() {
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=save_growth_policy', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    coach_threshold: Number(document.getElementById('gp-coach-pct')?.value || 80),
+                    upsell_threshold: Number(document.getElementById('gp-upsell-pct')?.value || 90),
+                    auto_videos: document.getElementById('gp-auto-vid')?.checked ? 1 : 0,
+                    auto_trial_unlock: document.getElementById('gp-auto-trial')?.checked ? 1 : 0,
+                    apply_all_tracks: 1
+                })
+            }).then(x => x.json());
+            if (r && r.success) { alert('✅ تم حفظ سياسة «الحارس الأمين للتطوير» وتعميمها على كافة الباقات ومسار الجوال!'); renderGrowthGuardianUI(); }
+        } catch (e) { alert('تعذر حفظ السياسة.'); }
+    };
+
+    window.triggerAutoNextTierTrial = async function(targetTierId, targetTierName) {
+        const tid = Number(getTid() || 0);
+        if (!tid) return alert('حدد منشأة فعالة أولاً.');
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=grant_promo_trial', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target_tenant_id: tid, feature_id: 'growth_' + targetTierId, feature_title: 'تجربة التطوير الذكية — ' + targetTierName, target_tier: targetTierId === 'lite' ? 'core' : targetTierId, days: 7, discount_pct: 20, promo_message: 'هدية الحارس الأمين للتطوير بعد بلوغ كفاءة الاستخدام — جرّب ' + targetTierName + ' مجاناً 7 أيام!' })
+            }).then(x => x.json());
+            if (r && r.success) { alert(`🎁 تم فتح تجربة 7 أيام مجانية من «${targetTierName}» (مع خصم ترقية 20%) بنجاح!`); loadLiveContract(); }
+            else alert(r?.error || 'تعذر تفعيل التجربة حالياً.');
+        } catch (e) { alert('تعذر الاتصال بالخادم.'); }
+    };
+
+    window.sendGrowthCoachWA = function(title, tip) {
+        const cName = (state.contractData && state.contractData.contract && state.contractData.contract.company_name) || 'عميل السيطرة';
+        const msg = encodeURIComponent(`🛡️ الحارس الأمين للتطوير — منظومة السيطرة\nمرحباً ${cName}،\n🎬 خطة تطوير الأداء: *${title}*\n💡 ${tip}\nتواصل معنا للحصول على الفيديو التدريبي القصير وتفعيل الميزة فوراً.`);
+        window.open(`https://wa.me/96894700105?text=${msg}`, '_blank');
+    };
+
+    window.signInternationalContract = async function() {
+        const signer = String(document.getElementById('intl-signer-name')?.value || '').trim();
+        const role = String(document.getElementById('intl-signer-role')?.value || 'المدير المفوّض').trim();
+        const agree = !!document.getElementById('intl-agree-chk')?.checked;
+        if (!signer) return alert('يرجى كتابة اسم المفوّض بالتوقيع أولاً.');
+        if (!agree) return alert('يرجى التأشير على الموافقة القانونية على بنود العقد الدولي.');
+        const activeTiers = getActiveTiersList();
+        const selTier = activeTiers.find(t => t.id === state.selectedTierId) || activeTiers[0];
+        const totals = calcTierTotalUsd(selTier);
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=sign_international_contract', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tenant_id: getTid(), signer_name: signer, signer_role: role,
+                    tier_id: selTier.id, tier_name: selTier.name, device_edition: state.deviceEdition,
+                    billing_cycle: state.billingCycle, total_display: fmtMoney(totals.grand)
+                })
+            }).then(x => x.json());
+            if (r && r.success && r.certificate) {
+                renderSignedContractBadge(r.certificate);
+                alert(`✅ تم توثيق العقد الدولي إلكترونياً بنجاح!\nالبصمة الرقمية: ${r.certificate.contract_hash}`);
+            } else alert(r?.error || 'تعذر توثيق العقد.');
+        } catch (e) { alert('تعذر الاتصال بالخادم.'); }
+    };
+
+    function renderSignedContractBadge(cert) {
+        const el = document.getElementById('intl-contract-cert-box');
+        if (!el || !cert) return;
+        el.style.display = 'block';
+        el.innerHTML = `✅ <strong>عقد موثّق إلكترونياً ومختوم قانونياً:</strong> المفوّض <strong>${cert.signer_name}</strong> (${cert.signer_role}) | الباقة: <strong>${cert.tier_name}</strong> (${cert.total_display}) | التاريخ: <strong>${cert.signed_at}</strong> | IP: <code>${cert.signer_ip}</code> | بصمة SHA-256: <code style="color:#fcd34d;">${cert.contract_hash}</code>`;
+    }
+
+    async function loadSignedContractCert() {
+        try {
+            const r = await fetch('api/permissions-ai-governance.php?action=get_signed_contract&tenant_id=' + encodeURIComponent(getTid())).then(x => x.json());
+            if (r && r.success && r.certificate) renderSignedContractBadge(r.certificate);
+        } catch (e) {}
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { loadLiveContract(); loadSignedContractCert(); });
+    else { loadLiveContract(); loadSignedContractCert(); }
 })(window);

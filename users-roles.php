@@ -233,6 +233,8 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             
             <!-- Users Tab -->
             <div id="tab-users" class="md-tab-content active">
+                <div id="rpm-resort-permissions-root"></div>
+                <div id="rpm-legacy-users-wrap" style="display:none;">
                 <div class="md-card">
                     <div class="md-card-header">
                         <h3 class="md-card-title">👥 قائمة المستخدمين</h3>
@@ -359,6 +361,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                         </table>
                     </div>
                 </div>
+                </div>
             </div>
 
             <!-- Roles Tab -->
@@ -478,10 +481,11 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <script defer src="js/localforage.min.js"></script>
     <script defer src="js/leaflet.js"></script>
     <script defer src="js/modern-alerts.js?v=<?php echo file_exists('js/modern-alerts.js') ? filemtime('js/modern-alerts.js') : '1'; ?>"></script>
-    <script defer src="js/permissions-manager.js?v=20261016_v28"></script>
+    <script defer src="js/permissions-manager.js?v=<?php echo file_exists('js/permissions-manager.js') ? filemtime('js/permissions-manager.js') : '2027'; ?>"></script>
     <script defer src="js/permissions-governance-ai-2027.js?v=<?php echo file_exists('js/permissions-governance-ai-2027.js') ? filemtime('js/permissions-governance-ai-2027.js') : '2027'; ?>"></script>
     <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
     <script defer src="js/users-roles.js?v=<?php echo file_exists('js/users-roles.js') ? filemtime('js/users-roles.js') : '1'; ?>"></script>
+    <script defer src="js/resort-permissions-matrix-2027.js?v=<?php echo file_exists('js/resort-permissions-matrix-2027.js') ? filemtime('js/resort-permissions-matrix-2027.js') : '2027'; ?>"></script>
     <script>
         // Simple Tab Switcher for this page
         function openTab(evt, tabId) {

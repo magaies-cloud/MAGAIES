@@ -198,7 +198,7 @@ if ($pdo && in_array($action, ['list_events', 'submit_event', 'resolve_event', '
 $defaultMasterContract = [
     'ultra_anchor_usd' => 300,
     'ratios' => ['free' => 0, 'lite' => 8, 'core' => 16, 'smart' => 32, 'pro' => 58, 'ultra' => 100],
-    'mobile_ratios' => ['free' => 0, 'lite' => 5, 'smart' => 12, 'ultra' => 25],
+    'mobile_ratios' => ['free' => 0, 'lite' => 5, 'smart' => 12, 'pro' => 18, 'ultra' => 25],
     'cycles' => [
         'monthly'     => ['enabled' => true, 'mult' => 1.0,  'label' => 'شهري'],
         'semiannual'  => ['enabled' => true, 'mult' => 5.4,  'label' => 'نصف سنوي (-10%)'],
@@ -516,6 +516,162 @@ if ($action === 'save_tenant_feature_override' && $pdo) {
         $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([$key, json_encode($cur, JSON_UNESCAPED_UNICODE)]);
         echo json_encode(['success' => true, 'tenant_id' => $tid, 'tenant_feature_overrides' => $cur], JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) { echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); }
+    exit;
+}
+
+if ($action === 'adoption_guardian' && $pdo) {
+    $tid = (int)($_GET['tenant_id'] ?? $input['tenant_id'] ?? $tenantId);
+    $cntTbl = function(string $tbl) use ($pdo, $tid): int {
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM `$tbl` WHERE tenant_id = ?");
+            $st->execute([$tid]);
+            return (int)$st->fetchColumn();
+        } catch (Throwable $e) { return 0; }
+    };
+    $metrics = [
+        'sales' => $cntTbl('invoices'),
+        'purchases' => $cntTbl('purchases'),
+        'vouchers' => $cntTbl('receipts') + $cntTbl('single_receipts'),
+        'ocr_wa' => $cntTbl('inbound_bank_receipts'),
+        'stock_ledger' => $cntTbl('stock_movements'),
+        'warehouses' => $cntTbl('warehouses'),
+        'customers' => $cntTbl('customers'),
+        'users' => $cntTbl('users')
+    ];
+    $activePillars = 0;
+    foreach ($metrics as $v) { if ($v > 0) $activePillars++; }
+    $adoptionPct = (int)round(($activePillars / max(1, count($metrics))) * 100);
+    $policy = ['coach_threshold' => 80, 'upsell_threshold' => 90, 'auto_videos' => 1, 'auto_trial_unlock' => 1, 'apply_all_tracks' => 1];
+    try {
+        $stP = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = 'alsaytara_growth_policy' LIMIT 1");
+        $stP->execute();
+        if ($rvP = $stP->fetchColumn()) { $dp = json_decode($rvP, true); if (is_array($dp)) $policy = array_merge($policy, $dp); }
+    } catch (Throwable $e) {}
+    echo json_encode(['success' => true, 'tenant_id' => $tid, 'adoption_pct' => $adoptionPct, 'active_pillars' => $activePillars, 'total_pillars' => count($metrics), 'metrics' => $metrics, 'policy' => $policy], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'save_growth_policy' && $pdo) {
+    $policy = [
+        'coach_threshold' => max(20, min(95, (int)($input['coach_threshold'] ?? 80))),
+        'upsell_threshold' => max(50, min(100, (int)($input['upsell_threshold'] ?? 90))),
+        'auto_videos' => !empty($input['auto_videos']) ? 1 : 0,
+        'auto_trial_unlock' => !empty($input['auto_trial_unlock']) ? 1 : 0,
+        'apply_all_tracks' => !empty($input['apply_all_tracks']) ? 1 : 0
+    ];
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS global_settings (setting_key VARCHAR(120) PRIMARY KEY, setting_value LONGTEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('alsaytara_growth_policy', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute([json_encode($policy, JSON_UNESCAPED_UNICODE)]);
+        echo json_encode(['success' => true, 'policy' => $policy], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) { echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); }
+    exit;
+}
+
+if ($action === 'sign_international_contract' && $pdo) {
+    $tid = (int)($input['tenant_id'] ?? $tenantId);
+    $signer = trim((string)($input['signer_name'] ?? ''));
+    $role = trim((string)($input['signer_role'] ?? 'المدير المفوّض'));
+    if ($signer === '') { echo json_encode(['success' => false, 'error' => 'اسم المفوّض مطلوب'], JSON_UNESCAPED_UNICODE); exit; }
+    $cert = [
+        'tenant_id' => $tid, 'signer_name' => $signer, 'signer_role' => $role,
+        'tier_id' => (string)($input['tier_id'] ?? 'smart'), 'tier_name' => (string)($input['tier_name'] ?? ''),
+        'device_edition' => (string)($input['device_edition'] ?? 'both'), 'billing_cycle' => (string)($input['billing_cycle'] ?? 'monthly'),
+        'total_display' => (string)($input['total_display'] ?? ''), 'signed_at' => date('Y-m-d H:i:s'),
+        'signer_ip' => (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'),
+        'clauses' => ['DPA_100_OWNERSHIP', 'UPTIME_SLA_99_95', 'PRORATION_GRACE_7D', 'SOFT_LIMIT_48H']
+    ];
+    $cert['contract_hash'] = strtoupper(substr(hash('sha256', json_encode($cert, JSON_UNESCAPED_UNICODE)), 0, 24));
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS global_settings (setting_key VARCHAR(120) PRIMARY KEY, setting_value LONGTEXT) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")->execute(['alsaytara_signed_contract_' . $tid, json_encode($cert, JSON_UNESCAPED_UNICODE)]);
+        echo json_encode(['success' => true, 'certificate' => $cert], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) { echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); }
+    exit;
+}
+
+if ($action === 'get_signed_contract' && $pdo) {
+    $tid = (int)($_GET['tenant_id'] ?? $tenantId);
+    $cert = null;
+    try {
+        $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+        $st->execute(['alsaytara_signed_contract_' . $tid]);
+        if ($rv = $st->fetchColumn()) { $cert = json_decode($rv, true); }
+    } catch (Throwable $e) {}
+    echo json_encode(['success' => true, 'certificate' => $cert], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'log_behavior_telemetry' && $pdo) {
+    $tid = (int)($input['tenant_id'] ?? $tenantId);
+    $scr = substr(preg_replace('/[^a-zA-Z0-9_\-\.]/', '', (string)($input['screen_name'] ?? 'index.php')), 0, 80);
+    $dev = ($input['device_type'] ?? 'desktop') === 'mobile' ? 'mobile' : 'desktop';
+    $role = substr(trim((string)($input['user_role'] ?? 'user')), 0, 40);
+    $sec = max(0, min(600, (int)($input['delta_seconds'] ?? 0)));
+    $vis = max(0, min(5, (int)($input['visits'] ?? 0)));
+    $errs = max(0, min(50, (int)($input['error_count'] ?? 0)));
+    $lErr = substr(trim((string)($input['last_error'] ?? '')), 0, 160);
+    if ($tid <= 0 || $scr === '') { echo json_encode(['success' => false]); exit; }
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS saas_tenant_behavior_telemetry (
+            id INT AUTO_INCREMENT PRIMARY KEY, tenant_id INT NOT NULL, screen_name VARCHAR(80) NOT NULL,
+            device_type VARCHAR(16) NOT NULL DEFAULT 'desktop', user_role VARCHAR(40) NOT NULL DEFAULT 'user',
+            total_seconds INT NOT NULL DEFAULT 0, visits INT NOT NULL DEFAULT 0, error_count INT NOT NULL DEFAULT 0,
+            last_error VARCHAR(180) DEFAULT '', last_seen DATETIME NOT NULL,
+            UNIQUE KEY uq_t_scr_dev (tenant_id, screen_name, device_type)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $pdo->prepare("INSERT INTO saas_tenant_behavior_telemetry (tenant_id, screen_name, device_type, user_role, total_seconds, visits, error_count, last_error, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
+            ON DUPLICATE KEY UPDATE total_seconds = total_seconds + VALUES(total_seconds), visits = visits + VALUES(visits),
+            error_count = error_count + VALUES(error_count), user_role = VALUES(user_role),
+            last_error = IF(VALUES(last_error) <> '', VALUES(last_error), last_error), last_seen = NOW()")
+            ->execute([$tid, $scr, $dev, $role, $sec, $vis, $errs, $lErr]);
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) { echo json_encode(['success' => false]); }
+    exit;
+}
+
+if ($action === 'saas_all_tenants_growth_radar' && $pdo) {
+    $out = [];
+    try {
+        $tenants = $pdo->query("SELECT id, company_name, status, max_users, phone, valid_until FROM tenants ORDER BY id DESC LIMIT 120")->fetchAll(PDO::FETCH_ASSOC);
+        $cntMap = function(string $tbl) use ($pdo): array {
+            $m = [];
+            try { foreach ($pdo->query("SELECT tenant_id, COUNT(*) c FROM `$tbl` GROUP BY tenant_id")->fetchAll(PDO::FETCH_ASSOC) as $r) $m[(int)$r['tenant_id']] = (int)$r['c']; } catch (Throwable $e) {}
+            return $m;
+        };
+        $cInv = $cntMap('invoices'); $cPur = $cntMap('purchases'); $cRec = $cntMap('receipts'); $cOcr = $cntMap('inbound_bank_receipts');
+        $cStk = $cntMap('stock_movements'); $cWh = $cntMap('warehouses'); $cCus = $cntMap('customers'); $cUsr = $cntMap('users');
+        $beh = [];
+        try {
+            foreach ($pdo->query("SELECT tenant_id, screen_name, device_type, total_seconds, visits, error_count, last_error, last_seen FROM saas_tenant_behavior_telemetry")->fetchAll(PDO::FETCH_ASSOC) as $b) {
+                $t = (int)$b['tenant_id'];
+                if (!isset($beh[$t])) $beh[$t] = ['sec' => 0, 'mob_sec' => 0, 'err' => 0, 'last_err' => '', 'last_seen' => '', 'top_scr' => '', 'top_vis' => -1];
+                $beh[$t]['sec'] += (int)$b['total_seconds'];
+                if ($b['device_type'] === 'mobile') $beh[$t]['mob_sec'] += (int)$b['total_seconds'];
+                $beh[$t]['err'] += (int)$b['error_count'];
+                if (!empty($b['last_error'])) $beh[$t]['last_err'] = $b['last_error'];
+                if ($b['last_seen'] > $beh[$t]['last_seen']) $beh[$t]['last_seen'] = $b['last_seen'];
+                if ((int)$b['visits'] > $beh[$t]['top_vis']) { $beh[$t]['top_vis'] = (int)$b['visits']; $beh[$t]['top_scr'] = $b['screen_name']; }
+            }
+        } catch (Throwable $e) {}
+        foreach ($tenants as $t) {
+            $tid = (int)$t['id'];
+            $pillars = ['المبيعات' => $cInv[$tid]??0, 'المشتريات' => $cPur[$tid]??0, 'السندات' => $cRec[$tid]??0, 'OCR/واتساب' => $cOcr[$tid]??0, 'المخزون' => $cStk[$tid]??0, 'المستودعات' => $cWh[$tid]??0, 'العملاء' => $cCus[$tid]??0, 'المستخدمون' => $cUsr[$tid]??0];
+            $used = 0; $unused = [];
+            foreach ($pillars as $pk => $pv) { if ($pv > 0) $used++; else $unused[] = $pk; }
+            $pct = (int)round(($used / count($pillars)) * 100);
+            $tb = $beh[$tid] ?? ['sec'=>0,'mob_sec'=>0,'err'=>0,'last_err'=>'','last_seen'=>'','top_scr'=>'—'];
+            $risk = ($pct < 40 || $tb['err'] >= 5) ? 'مرتفع' : ($pct < 75 ? 'متوسط' : 'منخفض');
+            $out[] = [
+                'id' => $tid, 'company_name' => $t['company_name'] ?: ('منشأة #' . $tid), 'status' => $t['status'] ?: 'active',
+                'phone' => $t['phone'] ?: '', 'max_users' => (int)($t['max_users'] ?? 0), 'adoption_pct' => $pct,
+                'unused_pillars' => $unused, 'hours_total' => round($tb['sec'] / 3600, 2), 'hours_mobile' => round($tb['mob_sec'] / 3600, 2),
+                'top_screen' => $tb['top_scr'] ?: '—', 'error_count' => $tb['err'], 'last_error' => $tb['last_err'],
+                'last_seen' => $tb['last_seen'], 'churn_risk' => $risk
+            ];
+        }
+    } catch (Throwable $e) {}
+    echo json_encode(['success' => true, 'tenants' => $out], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

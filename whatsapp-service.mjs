@@ -75,7 +75,7 @@ const WATCHDOG_INTERVAL_MS   = 60_000;   // 60s health check
 const INIT_COOLDOWN_MS       = 3_000;    // min gap between init attempts
 const QR_TIMEOUT_MS          = 120_000;  // 2min — give up if QR not scanned
 const BACKOFF_BASE_MS        = 2_000;    // (unused — flat delay used instead)
-const HEALER_INTERVAL_MS     = 180_000;  // 3min — auto-healer cycle
+const HEALER_INTERVAL_MS     = 60_000;   // 1min — fast auto-healer & cross-phone watchdog cycle
 const HEALER_MAX_LOG         = 50;       // keep last 50 healer actions
 const BACKOFF_MAX_MS         = 60_000;   // (unused — flat delay used instead)
 
@@ -3939,6 +3939,9 @@ class AutoHealer {
         this.timer      = null;
         this.actionLog  = [];  // { time, action, userId, details }
         this.stats      = { checks: 0, fixes: 0, lastCheck: null, startedAt: new Date().toISOString() };
+        this.knownPhones = new Map();     // userId -> last known phone digits
+        this.downSince   = new Map();     // userId -> first detected down timestamp
+        this.alertedDown = new Map();     // userId -> last outage alert timestamp
     }
 
     _log(userId, action, details = '') {
@@ -3955,7 +3958,7 @@ class AutoHealer {
 
     start() {
         if (this.timer) return;
-        log('🤖 HEALER', '🟢 Auto-healer started (cycle: every 3 min)');
+        log('🤖 HEALER', '🟢 Auto-healer + Cross-Phone Watchdog started (cycle: every 1 min)');
         // Run first check after 30s, then every HEALER_INTERVAL_MS
         this._initialTimer = setTimeout(() => this._runCycle(), 30_000);
         this.timer = setInterval(() => this._runCycle(), HEALER_INTERVAL_MS);
@@ -3983,6 +3986,79 @@ class AutoHealer {
                 await this._healClient(client);
             } catch (e) {
                 logErr('🤖 HEALER', `Error healing ${userId}:`, e.message);
+            }
+        }
+        try {
+            await this._checkCrossPhoneHealthMesh();
+        } catch (e) {
+            logErr('🤖 HEALER', 'Cross-phone mesh check error:', e.message);
+        }
+    }
+
+    _parseTenantSlot(uid) {
+        const m = /^wa_tenant_(\d+)(?:_(\d+))?$/.exec(String(uid || ''));
+        return m ? { tenantId: m[1], slot: m[2] ? Number(m[2]) : 1 } : null;
+    }
+
+    _getClientPhone(client) {
+        const direct = String(client.phoneNumber || '').replace(/\D+/g, '');
+        if (direct.length >= 8) { this.knownPhones.set(client.userId, direct); return direct; }
+        if (this.knownPhones.has(client.userId)) return this.knownPhones.get(client.userId);
+        try {
+            const cp = path.join(client.authFolder, 'creds.json');
+            if (fs.existsSync(cp)) {
+                const j = JSON.parse(fs.readFileSync(cp, 'utf8'));
+                const ph = String(j?.me?.id || '').split(':')[0].split('@')[0].replace(/\D+/g, '');
+                if (ph.length >= 8) { this.knownPhones.set(client.userId, ph); return ph; }
+            }
+        } catch (_) {}
+        return '';
+    }
+
+    async _checkCrossPhoneHealthMesh() {
+        const byTenant = new Map();
+        for (const [uid, client] of this.manager.clients) {
+            const meta = this._parseTenantSlot(uid);
+            if (!meta) continue;
+            const phone = this._getClientPhone(client);
+            if (!byTenant.has(meta.tenantId)) byTenant.set(meta.tenantId, []);
+            byTenant.get(meta.tenantId).push({ uid, slot: meta.slot, client, phone, healthy: client.status === 'CONNECTED' && !!client.socket });
+        }
+        const now = Date.now();
+        for (const [tid, nodes] of byTenant) {
+            const healthyNodes = nodes.filter(n => n.healthy && n.phone);
+            if (!healthyNodes.length) continue;
+            const relay = healthyNodes[0].client;
+            for (const n of nodes) {
+                if (n.healthy) {
+                    if (this.alertedDown.has(n.uid)) {
+                        this.alertedDown.delete(n.uid);
+                        this.downSince.delete(n.uid);
+                        const okMsg = `✅ *عودة الخدمة — واتساب المؤسسة #${n.slot}*\nعاد الرقم (${n.phone}) للاتصال بنجاح واكتمل الترابط بين القنوات.`;
+                        for (const peer of healthyNodes) {
+                            if (peer.phone) await relay.sendMessage(peer.phone, okMsg).catch(() => {});
+                        }
+                        this._log(n.uid, 'MESH_RECOVERED', `Slot #${n.slot} (${n.phone}) back online; peers notified`);
+                    } else {
+                        this.downSince.delete(n.uid);
+                    }
+                    continue;
+                }
+                if (!n.phone) continue; // Never linked before — skip
+                if (!this.downSince.has(n.uid)) this.downSince.set(n.uid, now);
+                const downAge = now - this.downSince.get(n.uid);
+                const urgent = n.client.status === 'LOGGED_OUT' || n.client.status === 'FAILED';
+                if (!urgent && downAge < 60_000) continue;
+                const lastAlert = this.alertedDown.get(n.uid) || 0;
+                if (now - lastAlert < 20 * 60_000) continue; // 20-min anti-spam cooldown
+                this.alertedDown.set(n.uid, now);
+                const selfMsg = `🚨 *تنبيه عاجل لرقمك — خرجت عن الخدمة!*\n\nانقطع ارتباط *واتساب المؤسسة #${n.slot}* (${n.phone}) بمنظومة السيطرة الآن (${n.client.status}).\n🔄 القنوات السليمة (${healthyNodes.length}) تعمل كاحتياطي تلقائي حالياً.\n⚡ *للعودة خلال 5 ثوانٍ:* افتح شاشة الواتساب في النظام وأعد مسح QR.`;
+                const peerMsg = `⚠️ *تنبيه الترابط الجذري للهواتف (السيطرة)*\n\n🔴 خرج الهاتف *واتساب المؤسسة #${n.slot}* (${n.phone}) عن الخدمة الآن (${n.client.status}).\n✅ بقية القنوات السليمة (${healthyNodes.length}) مستمرة كاحتياطي تلقائي.\n📩 تم إشعار الرقم المتعطل ليعيد الربط فوراً.`;
+                await relay.sendMessage(n.phone, selfMsg).catch(() => {});
+                for (const peer of healthyNodes) {
+                    if (peer.phone && peer.phone !== n.phone) await relay.sendMessage(peer.phone, peerMsg).catch(() => {});
+                }
+                this._log(n.uid, 'MESH_OUTAGE_ALERT', `Slot #${n.slot} (${n.phone}) ${n.client.status} → alerted self + ${healthyNodes.length} active peer(s) via #${healthyNodes[0].slot}`);
             }
         }
     }
