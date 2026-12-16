@@ -152,12 +152,21 @@ if (!imagePath || !fs.existsSync(imagePath)) {
         };
 
         const Tesseract = await loadTesseract();
-        const threshPng = await sharp(imagePath)
-            .resize({ width: targetW, withoutEnlargement: false })
-            .grayscale()
-            .threshold(145)
-            .png()
-            .toBuffer();
+        let threshPng = null;
+        try {
+            const cvEnh = await import('./opencv-receipt-enhancer.mjs');
+            if (typeof cvEnh.buildOpenCvOcrBinaryBuffer === 'function') {
+                threshPng = await cvEnh.buildOpenCvOcrBinaryBuffer(imagePath, targetW);
+            }
+        } catch (_) {}
+        if (!threshPng) {
+            threshPng = await sharp(imagePath)
+                .resize({ width: targetW, withoutEnlargement: false })
+                .grayscale()
+                .threshold(145)
+                .png()
+                .toBuffer();
+        }
 
         const hasUncompressedTrainedData = fs.existsSync(path.join(rootDir, 'ara.traineddata'));
         const workerOpts = { cachePath: rootDir, gzip: !hasUncompressedTrainedData, logger: () => {} };

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="login"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_login_short"
+        android:shortcutLongLabel="@string/shortcut_login_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.elsajana.alsaytara"
+            android:targetClass="com.elsajana.alsaytara.LauncherActivity"
+            android:data="https://elsajana.com/login.php" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="register"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_register_short"
+        android:shortcutLongLabel="@string/shortcut_register_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.elsajana.alsaytara"
+            android:targetClass="com.elsajana.alsaytara.LauncherActivity"
+            android:data="https://elsajana.com/register.php" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="dashboard"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_dashboard_short"
+        android:shortcutLongLabel="@string/shortcut_dashboard_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.elsajana.alsaytara"
+            android:targetClass="com.elsajana.alsaytara.LauncherActivity"
+            android:data="https://elsajana.com/mobile-dashboard.php" />
+    </shortcut>
+</shortcuts>

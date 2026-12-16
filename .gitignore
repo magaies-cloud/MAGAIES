@@ -132,3 +132,14 @@ service-account*.json
 *.ovpn
 *.crt
 *.csr
+
+# ── Android Google Play Build Artifacts & Keystores ──
+android_play_app/.gradle/
+android_play_app/build/
+android_play_app/app/build/
+android_play_app/local.properties
+android_play_app/keystore.properties
+*.jks
+*.keystore
+*.aab
+*.apk

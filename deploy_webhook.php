@@ -59,8 +59,11 @@ $commands = [
     'mkdir -p /var/www/magaees/uploads/.ocr_engine /var/www/magaees/uploads/ocr_cache 2>/dev/null || true',
     'chmod 777 /var/www/magaees/uploads/.ocr_engine /var/www/magaees/uploads/ocr_cache 2>/dev/null || true',
     'if [ ! -d "/var/www/magaees/node_modules/tesseract.js" ] && [ ! -d "/var/www/magaees/uploads/.ocr_engine/node_modules/tesseract.js" ]; then npm install --prefix /var/www/magaees/uploads/.ocr_engine tesseract.js@7.0.0 --no-package-lock --cache /tmp/.npm-cache --no-audit --no-fund 2>&1 || true; fi',
+    'if [ ! -d "/var/www/magaees/node_modules/@techstark/opencv-js" ] && [ ! -d "/var/www/magaees/uploads/.ocr_engine/node_modules/@techstark/opencv-js" ]; then npm install --prefix /var/www/magaees/uploads/.ocr_engine @techstark/opencv-js --no-package-lock --cache /tmp/.npm-cache --no-audit --no-fund 2>&1 || true; fi',
+    'rm -f /var/www/magaees/uploads/ocr_cache/magaiees_winocr_v3_*.json 2>/dev/null || true',
     'if echo "$CHANGED_FILES" | grep -q "migrate_ui_preferences.php" && [ -f /var/www/magaees/api/migrate_ui_preferences.php ]; then php /var/www/magaees/api/migrate_ui_preferences.php 2>&1 || true; fi',
     'if echo "$CHANGED_FILES" | grep -qE "(whatsapp-service\.mjs|api_index\.php|server\.js|deploy_webhook\.php)"; then (sudo -n pkill -9 -f "[w]hatsapp-service" 2>/dev/null || true; pkill -9 -f "[w]hatsapp-service" 2>/dev/null || true; sudo -n fuser -k -9 3001/tcp 2>/dev/null || true; pkill -f "[n]ode.*server\.js" 2>/dev/null || true; rm -f /var/www/magaees/whatsapp_starting.lock 2>/dev/null || true; sleep 1; curl -sLk -m 10 "https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=status&userId=default-saas-admin&local_only=1" >/dev/null 2>&1 || true; curl -sLk -m 10 "https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=status&userId=wa_tenant_12&local_only=1" >/dev/null 2>&1 || true); fi',
+    'if [ -f /var/www/magaees/api/heal_zero_amount_receipts.php ]; then php /var/www/magaees/api/heal_zero_amount_receipts.php 2>&1 || true; fi',
 ];
 
 $result = shell_exec(implode(' && ', $commands) . ' 2>&1');
