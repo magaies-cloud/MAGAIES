@@ -5,6 +5,31 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 $channel = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['channel'] ?? 'fin_qr_default');
 $waPhone = preg_replace('/[^0-9]/', '', $_GET['wa'] ?? '');
+$tidBridge = (int)($_GET['t'] ?? $_COOKIE['currentTenantId'] ?? $_COOKIE['mg_tenant_id'] ?? 0);
+if ($waPhone === '') {
+    try {
+        if (file_exists(__DIR__ . '/db_bridge.php')) {
+            require_once __DIR__ . '/db_bridge.php';
+            $pdoB = function_exists('getDBConnection') ? getDBConnection() : null;
+            if ($pdoB && $tidBridge > 0) {
+                $stW = $pdoB->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stW->execute(['tenant_' . $tidBridge . '_wa_channel_phones']);
+                if ($rvW = $stW->fetchColumn()) {
+                    $mapW = json_decode((string)$rvW, true) ?: [];
+                    foreach ($mapW as $phV) { $d = preg_replace('/\D+/', '', (string)$phV); if (strlen($d) >= 8) { $waPhone = $d; break; } }
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+}
+if ($waPhone === '') {
+    $candDirs = $tidBridge > 0 ? glob(__DIR__ . '/baileys_auth_wa_tenant_' . $tidBridge . '*/creds.json') : glob(__DIR__ . '/baileys_auth_wa_tenant_*/creds.json');
+    foreach (($candDirs ?: []) as $cf) {
+        $cj = @json_decode((string)@file_get_contents($cf), true);
+        $mePh = preg_replace('/\D+/', '', explode('@', explode(':', (string)($cj['me']['id'] ?? ''))[0])[0]);
+        if (strlen($mePh) >= 8) { $waPhone = $mePh; break; }
+    }
+}
 ?><!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -122,38 +147,33 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 const CHANNEL = <?php echo json_encode($channel); ?>;
 const WA_PHONE = <?php echo json_encode($waPhone); ?>;
 function openWhatsAppSession(){
-    if (!WA_PHONE) {
-        const st = document.getElementById('status');
-        st.className = 'err';
-        st.textContent = '⚠️ واتساب المؤسسة غير مربوط حالياً على الكمبيوتر — استخدم الاستوديو أو الكاميرا، أو اربط واتساب المؤسسة أولاً.';
-        return;
-    }
     const pk = document.getElementById('wa-picker');
     if (pk) pk.classList.toggle('open');
 }
 function launchWhatsAppVariant(mode){
-    const ph = encodeURIComponent(WA_PHONE);
+    const ph = encodeURIComponent(WA_PHONE || '');
     const txt = encodeURIComponent('#SESSION_' + CHANNEL);
-    const fallbackUrl = 'https://wa.me/' + ph + '?text=' + txt;
+    const phoneParam = ph ? ('phone=' + ph + '&') : '';
+    const fallbackUrl = ph ? ('https://wa.me/' + ph + '?text=' + txt) : ('https://api.whatsapp.com/send?text=' + txt);
     const isAndroid = /Android/i.test(navigator.userAgent || '');
     if (mode === 'copy') {
         const msg = '#SESSION_' + CHANNEL;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(()=>{});
         const st = document.getElementById('status');
         st.className = 'ok';
-        st.textContent = '📋 تم نسخ كود الجلسة (' + msg + ') — الصقه في أي نسخة واتساب من الـ 4 وأرسله للرقم ' + WA_PHONE;
+        st.textContent = '📋 تم نسخ كود الجلسة (' + msg + ')' + (WA_PHONE ? (' — الصقه وأرسله للرقم ' + WA_PHONE) : ' — الصقه في محادثة واتساب المؤسسة.');
         return;
     }
     if (mode === 'standard') {
         window.location.href = isAndroid
-            ? ('intent://send?phone=' + ph + '&text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
-            : ('whatsapp://send?phone=' + ph + '&text=' + txt);
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            : ('whatsapp://send?' + phoneParam + 'text=' + txt);
     } else if (mode === 'business') {
         window.location.href = isAndroid
-            ? ('intent://send?phone=' + ph + '&text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
             : fallbackUrl;
     } else {
-        window.location.href = 'whatsapp://send?phone=' + ph + '&text=' + txt;
+        window.location.href = 'whatsapp://send?' + phoneParam + 'text=' + txt;
     }
 }
 let pingTimer = null;

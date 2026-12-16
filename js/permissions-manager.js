@@ -2040,12 +2040,7 @@
             entLevel = parseInt(entity.security_level, 10);
         }
 
-        // Standard Benchmark: Bank of Khartoum default clearance is level 6
-        const entName = String(entity.name || entity.bankName || entity.customerName || entity.supplierName || entity.safeName || '');
-        if ((!entLevel || entLevel === 1) && (entName.includes('الخرطوم') || entName.includes('BOK') || entName.includes('بنكك') || entity.id === 'bank-bok' || entity.code === '170')) {
-            entLevel = 6;
-        }
-
+        // Respect explicit saved clearance level (1..10) on every bank/safe/account without hidden overrides
         if (isNaN(entLevel) || entLevel < 1) entLevel = 1;
 
         const userLevel = getUserSecurityLevel(u);
@@ -2061,7 +2056,7 @@
         let rawList = [];
         try {
             const tenantKey = (typeof window.getTenantKey === 'function') ? window.getTenantKey(storageKey) : storageKey;
-            rawList = JSON.parse(localStorage.getItem(tenantKey) || localStorage.getItem(storageKey) || '[]');
+            rawList = JSON.parse(localStorage.getItem(tenantKey) || '[]');
             if (!Array.isArray(rawList)) rawList = [];
         } catch(e) {
             rawList = [];

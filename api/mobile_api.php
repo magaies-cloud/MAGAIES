@@ -323,17 +323,22 @@ try {
                 }
             } catch (Exception $e) {}
 
-            // 1. Units (وحدات القياس الحقيقية)
-            $units = ['طن', 'سيخة', 'كيلو', 'شوال', 'كرتونة', 'حبة', 'قطعة', 'متر', 'لتر', 'شيلة', 'طرد', 'برميل'];
+            // 1. Units (وحدات القياس الحقيقية — صفرية تماماً للمنشآت الجديدة)
+            $units = ((int)$tenant_id === 12) ? ['طن', 'سيخة', 'كيلو', 'شوال', 'كرتونة', 'حبة', 'قطعة', 'متر', 'لتر', 'شيلة', 'طرد', 'برميل'] : [];
             try {
                 $tUnitsKey = 'tenant_' . intval($tenant_id) . '_erp_global_units_v1';
-                $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_global_units_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
-                $stmtUnits->execute([$tUnitsKey, $tUnitsKey]);
+                if ((int)$tenant_id === 12) {
+                    $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_global_units_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
+                    $stmtUnits->execute([$tUnitsKey, $tUnitsKey]);
+                } else {
+                    $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                    $stmtUnits->execute([$tUnitsKey]);
+                }
                 $uVal = $stmtUnits->fetchColumn();
                 if ($uVal) {
                     $decodedUnits = json_decode($uVal, true);
-                    if (is_array($decodedUnits) && count($decodedUnits) > 0) {
-                        $units = array_values(array_unique(array_merge($units, $decodedUnits)));
+                    if (is_array($decodedUnits)) {
+                        $units = ((int)$tenant_id === 12) ? array_values(array_unique(array_merge($units, $decodedUnits))) : array_values(array_unique(array_filter($decodedUnits)));
                     }
                 }
             } catch (Exception $e) {}

@@ -2538,16 +2538,19 @@ fetch('api/get_grid_config.php?grid_id=' + SL_REG_PREFS_KEY).then(r => r.json())
 }).catch(() => {});
 window.slRowEditDoc = function(invNo, st) {
     if (!loadSlDocument(invNo)) return;
-    if (st === 'done' || st === 'partial' || slCurrentDoc?._slStatus === 'done' || slCurrentDoc?._slStatus === 'partial') {
+    const isSpDoc = !!(slCurrentDoc?.isSplit || String(invNo).includes('/'));
+    const parentTarget = isSpDoc ? String(slCurrentDoc?.parentInvoiceNo || slCurrentDoc?.rootInvoiceNo || String(invNo).split('/')[0]) : invNo;
+    if (isSpDoc || st === 'done' || st === 'partial' || slCurrentDoc?._slStatus === 'done' || slCurrentDoc?._slStatus === 'partial') {
         window.openSlModernConfirm(
-            `تعديل إذن الاستلام — فاتورة #${invNo}`,
-            `سيتم فتح الإذن لتعديل الكميات أو المستودعات أو بيانات السائق ثم إعادة اعتماده.`,
+            `تعديل الإذن / التقسيم — فاتورة #${invNo}`,
+            `سيتم عكس الحركة الحالية وإرجاع أصل الإذن (#${parentTarget}) مفتوحاً لتعديل الكميات أو التقسيم أو المستودعات ثم إعادة اعتماده.`,
             'فتح للتعديل',
             'warn',
-            () => { undoSlTransaction(true); openSlSplitInspectModal(invNo); }
+            () => { undoSlTransaction(true); if (typeof window.unlockSlSplitModalControls === 'function') window.unlockSlSplitModalControls(); openSlSplitInspectModal(parentTarget); }
         );
         return;
     }
+    if (typeof window.unlockSlSplitModalControls === 'function') window.unlockSlSplitModalControls();
     openSlSplitInspectModal(invNo);
 };
 window.slRowOpenOrigInv = function(invNo) {
@@ -2739,6 +2742,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 window.openSlSplitInspectModal = function(invNo) {
+    if (typeof window.unlockSlSplitModalControls === 'function') window.unlockSlSplitModalControls();
     if (invNo && !loadSlDocument(invNo)) return;
     const recTitle = document.getElementById('sl-lbl-rec-no-title');
     if (recTitle) recTitle.textContent = 'رقم التقسيم';
@@ -2783,6 +2787,80 @@ function undoSlTransaction(skipConfirm = false) {
     }
 
     invalidateSlStoreCache();
+    // Handle Split Child Reversal: un-split all sibling parts, reverse any received/delivered sibling stock, and restore Parent Invoice to Pending!
+    if (slCurrentDoc && (slCurrentDoc.isSplit || String(invNo).includes('/'))) {
+        const parentNo = String(slCurrentDoc.parentInvoiceNo || slCurrentDoc.rootInvoiceNo || invNo.split('/')[0]);
+        const mainKey = isSales ? 'erp_sales_invoices_v1' : 'erp_purchase_invoices_v1';
+        const allKeys = isSales
+            ? Array.from(new Set([_slTenantKey('erp_sales_invoices_v1'), 'erp_sales_invoices_v1', _slTenantKey('erp_sales_v1'), 'erp_sales_v1', _slTenantKey('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1']))
+            : Array.from(new Set([_slTenantKey('erp_purchase_invoices_v1'), 'erp_purchase_invoices_v1', _slTenantKey('erp_purchases_v1'), 'erp_purchases_v1', _slTenantKey('erp_purchases_v5'), 'erp_purchases_v5', _slTenantKey('magaies_local_purchase_invoices_v1'), 'magaies_local_purchase_invoices_v1']));
+        const masterArr = JSON.parse(localStorage.getItem(_slTenantKey(mainKey)) || localStorage.getItem(mainKey) || '[]');
+        const siblings = masterArr.filter(x => x && !x.isGRN && (x.isSplit || String(x.invoiceNo || x.id || '').startsWith(parentNo + '/')) && (String(x.parentInvoiceNo || x.rootInvoiceNo || '').split('/')[0] === parentNo || String(x.invoiceNo || x.id || '').split('/')[0] === parentNo));
+        const childNos = Array.from(new Set(siblings.map(s => String(s.invoiceNo || s.id || '')).filter(n => n && n !== parentNo)));
+        if (!childNos.length && invNo !== parentNo) childNos.push(invNo);
+        let inventory = JSON.parse(localStorage.getItem('erp_inventory_v1') || '[]');
+        let erpItems = JSON.parse(localStorage.getItem('erp_items_v1') || '[]');
+        if (isSales) {
+            const gdns = (JSON.parse(localStorage.getItem(_slTenantKey('erp_delivery_notes_v1')) || localStorage.getItem('erp_delivery_notes_v1') || '[]') || []).filter(n => n && !n.deleted && childNos.includes(String(n.invoiceNo || n.relatedInvoice || '')));
+            gdns.forEach(n => (n.items || []).forEach(ln => {
+                const q = ln.customBaseQty !== undefined ? (parseFloat(ln.customBaseQty) || 0) : (parseFloat(ln.qty ?? ln.quantity ?? 0) || 0);
+                const meta = resolveSlItemMeta(ln), whId = ln.warehouseId || '';
+                const ent = inventory.find(x => x && String(x.id || x.itemId) === String(meta.itemId) && String(x.warehouseId || x.warehouse) === String(whId));
+                if (ent) ent.qty = +((parseFloat(ent.qty || 0) || 0) + q).toFixed(4);
+                const mi = erpItems.findIndex(x => x && String(x.id) === String(meta.itemId));
+                if (mi !== -1 && erpItems[mi].stock) { erpItems[mi].stock[whId] = +((parseFloat(erpItems[mi].stock[whId] || 0) || 0) + q).toFixed(4); }
+            }));
+            [_slTenantKey('erp_delivery_notes_v1'), 'erp_delivery_notes_v1'].forEach(dk => {
+                try { const dn = (JSON.parse(localStorage.getItem(dk) || '[]') || []).filter(n => n && !childNos.includes(String(n.invoiceNo || n.relatedInvoice || ''))); localStorage.setItem(dk, JSON.stringify(dn)); } catch (_) {}
+            });
+        } else {
+            const grns = masterArr.filter(p => p && p.isGRN && !p.deleted && childNos.includes(String(p.originalInvoiceId || p.parentInvoiceNo || '')));
+            grns.forEach(g => (g.items || []).forEach(gi => {
+                const rq = parseFloat(gi.customBaseQty || gi.quantity || gi.qty || 0) || 0, whId = gi.warehouseId;
+                const ent = inventory.find(x => x && String(x.itemId || x.id) === String(gi.itemId) && String(x.warehouseId || x.warehouse) === String(whId));
+                if (ent) ent.qty = Math.max(0, (parseFloat(ent.qty || 0) || 0) - rq);
+                const mi = erpItems.findIndex(x => x && String(x.id) === String(gi.itemId));
+                if (mi !== -1 && erpItems[mi].stock && erpItems[mi].stock[whId] !== undefined) { erpItems[mi].stock[whId] = Math.max(0, (parseFloat(erpItems[mi].stock[whId]) || 0) - rq); }
+            }));
+            if (grns.length) window._slSyncVoidGrns(grns.map(g => g.id), childNos[0], false);
+        }
+        localStorage.setItem('erp_inventory_v1', JSON.stringify(inventory));
+        localStorage.setItem('erp_items_v1', JSON.stringify(erpItems));
+        const restoreParent = (p) => {
+            p.wasSplit = false; p.isSplit = false;
+            delete p.splitChildren; delete p.splitAt; delete p.grnNo; delete p.deliveryNo;
+            if (isSales) { p.status = 'pending_delivery'; p.deliveryStatus = 'pending_delivery'; p.isDelivered = false; }
+            else { p.status = 'pending_receipt'; p.receiptStatus = 'pending_receipt'; p.isReceived = false; p.warehouseId = 'PENDING_RECEIPT'; p.warehouse = '⏳ قيد الاستلام'; }
+            (p.items || p.lines || p.rows || []).forEach(ln => { if (ln && typeof ln === 'object') { delete ln.receivedQty; delete ln.deliveredQty; delete ln.remainingQty; if (!isSales) ln.warehouseId = 'PENDING_RECEIPT'; } });
+        };
+        allKeys.forEach(sk => {
+            try {
+                const arr = JSON.parse(localStorage.getItem(sk) || '[]');
+                if (!Array.isArray(arr)) return;
+                const cleaned = arr.filter(x => {
+                    if (!x) return false;
+                    const xid = String(x.invoiceNo || x.id || '');
+                    if (childNos.includes(xid)) return false;
+                    if (x.isGRN && childNos.includes(String(x.originalInvoiceId || x.parentInvoiceNo || ''))) return false;
+                    return true;
+                });
+                cleaned.forEach(x => { if (x && !x.isGRN && String(x.invoiceNo || x.id) === parentNo) restoreParent(x); });
+                const ser = JSON.stringify(cleaned);
+                localStorage.setItem(sk, ser);
+                if (typeof localforage !== 'undefined') localforage.setItem(sk, ser).catch(() => {});
+            } catch (_) {}
+        });
+        const tokU = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
+        const hdrU = { 'Content-Type': 'application/json' }; if (tokU) { hdrU['Authorization'] = 'Bearer ' + tokU; hdrU['X-Auth-Token'] = tokU; }
+        fetch('api/mirror_sync.php?action=unsplit_invoice', { method: 'POST', headers: hdrU, keepalive: true, body: JSON.stringify({ isSales, parentNo, childNos }) })
+            .then(() => { try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'unsplit', docNo: parentNo, timestamp: Date.now() }); bc.close(); } catch (_) {} }).catch(() => {});
+        invalidateSlStoreCache();
+        if (typeof window.unlockSlSplitModalControls === 'function') window.unlockSlSplitModalControls();
+        setSlRegistryFilter('pending');
+        loadSlDocument(parentNo);
+        showSlToast(`↩️ تم عكس التقسيم وإرجاع الإذن الأصلي (#${parentNo}) لقائمة قيد ${isSales ? 'التسليم' : 'الاستلام'} وعكس المخزون بنجاح`, 'warning', 4500);
+        return;
+    }
     if (isSales) {
         const allSales = JSON.parse(localStorage.getItem(_slTenantKey('erp_sales_invoices_v1')) || localStorage.getItem('erp_sales_invoices_v1') || '[]');
         const idx = allSales.findIndex(i => i && String(i.invoiceNo || i.id) === invNo);
@@ -4077,7 +4155,9 @@ window.saveSlSplitParts = async function(execPart = 0) {
         return showSlToast('⚠️ حدد كمية القسم الأول ليتكون القسم الثاني (المتبقي) قبل حفظ التقسيم، أو اضغط حفظ واستلام القسم الأول لاستلام الإذن كاملاً', 'warning', 4500);
     }
     if (!p1Items.length) return showSlToast('⚠️ يجب أن تكون كمية القسم الأول أكبر من صفر', 'warning');
-    const storeKeys = isSales ? [_slTenantKey('erp_sales_invoices_v1'), 'erp_sales_invoices_v1', _slTenantKey('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1'] : [_slTenantKey('erp_purchase_invoices_v1'), 'erp_purchase_invoices_v1', 'erp_purchases_v5', 'magaies_local_purchase_invoices_v1'];
+    const storeKeys = isSales
+        ? [_slTenantKey('erp_sales_invoices_v1'), 'erp_sales_invoices_v1', _slTenantKey('erp_sales_v1'), 'erp_sales_v1', _slTenantKey('magaies_local_sales_invoices_v1'), 'magaies_local_sales_invoices_v1']
+        : [_slTenantKey('erp_purchase_invoices_v1'), 'erp_purchase_invoices_v1', _slTenantKey('erp_purchases_v1'), 'erp_purchases_v1', _slTenantKey('erp_purchases_v5'), 'erp_purchases_v5', _slTenantKey('magaies_local_purchase_invoices_v1'), 'magaies_local_purchase_invoices_v1'];
     const mainKey = isSales ? 'erp_sales_invoices_v1' : 'erp_purchase_invoices_v1';
     let allArr = JSON.parse(localStorage.getItem(mainKey) || localStorage.getItem(_slTenantKey(mainKey)) || '[]');
     const origIdx = allArr.findIndex(x => x && String(x.invoiceNo || x.id) === invNo);
@@ -4100,7 +4180,9 @@ window.saveSlSplitParts = async function(execPart = 0) {
             if (ix !== -1) arr[ix] = archivedParent; else if (sk.includes(mainKey)) arr.unshift(archivedParent);
             const filtered = arr.filter(x => x && String(x.invoiceNo || x.id) !== part1No && String(x.invoiceNo || x.id) !== part2No);
             filtered.unshift(child2); filtered.unshift(child1);
-            localStorage.setItem(sk, JSON.stringify(filtered));
+            const serF = JSON.stringify(filtered);
+            localStorage.setItem(sk, serF);
+            if (typeof localforage !== 'undefined') localforage.setItem(sk, serF).catch(() => {});
         } catch (_) {}
     });
     const slTok = localStorage.getItem('magaies_auth_token') || localStorage.getItem('auth_token') || localStorage.getItem('saas_token') || localStorage.getItem('authToken') || '';
@@ -4112,18 +4194,18 @@ window.saveSlSplitParts = async function(execPart = 0) {
         .then(() => { try { const bc = new BroadcastChannel('erp_live_sync'); bc.postMessage({ type: 'ledger_rebuilt', module: 'split', docNo: part1No, timestamp: Date.now() }); bc.close(); } catch (_) {} });
     invalidateSlStoreCache();
     const snap = { invNo, part1No, part2No, isSales, partyName: resolveSlPartyName(baseDoc, slCurrentMode), rootBase: rootNo, baseSeq: maxSeq, noteId: `${part1No} + ${part2No}`, rows: snapRows };
-    if (execPart === 1 || execPart === 2) {
+    const effExecPart = (execPart === 2) ? 2 : 1;
+    if (effExecPart === 1 || effExecPart === 2) {
         await syncChain;
-        const targetChild = execPart === 1 ? child1 : child2;
+        const targetChild = effExecPart === 1 ? child1 : child2;
         window.unlockSlSplitModalControls();
         loadSlDocument(targetChild.invoiceNo);
         document.querySelectorAll('.sl-row-wh-select').forEach((sel, i) => { const tw = targetChild.items[i]?._targetWhId; if (tw && tw !== 'PENDING_RECEIPT') sel.value = tw; });
         fillAllSlQuantities(1);
         executeSlTransaction();
         snap.invNo = String(slCurrentDoc?.invoiceNo || targetChild.invoiceNo);
-        window.lockSlSplitModalAfterSave(snap);
         setSlRegistryFilter('partial');
-        showSlToast(`✅ تم حفظ التقسيم (${part1No} و ${part2No}) وتنفيذ القسم (${execPart}) فوراً وبقاء القسم الآخر في (الجزئي)!`, 'success', 4800);
+        showSlToast(`✅ تم حفظ التقسيم (${part1No} و ${part2No}) وإضافة القسم (${effExecPart}) للمخزن وتحديث الفواتير فوراً وبقاء المتبقي في (الجزئي)!`, 'success', 4800);
         return true;
     }
     setSlRegistryFilter('partial');
