@@ -34,9 +34,9 @@ try {
         WHERE status != 'duplicate_rejected'
           AND (amount <= 0 OR issue_reason IN ('zero_amount', 'blurry'))
           AND receipt_image IS NOT NULL AND receipt_image != ''
-          AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+          AND created_at >= DATE_SUB(NOW(), INTERVAL 72 HOUR)
         ORDER BY id DESC
-        LIMIT 15");
+        LIMIT 8");
     $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
     if (empty($rows)) {
         echo "HEAL_OK: 0 stuck zero_amount receipts in last 7d\n";
