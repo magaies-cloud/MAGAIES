@@ -548,7 +548,7 @@ function alarmSendWhatsAppMessage(string $waUid, string $phone, string $msg, str
     $targets = [];
     if (PHP_OS_FAMILY === 'Windows') {
         $secret = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
-        $targets[] = ['https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1', ['X-Local-Sync-Secret: ' . $secret]];
+        $targets[] = ['https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1', ['X-Local-Sync-Secret: ' . $secret]];
     }
     $targets[] = ['http://127.0.0.1:3001/wa/send', []];
     foreach ($targets as [$url, $extra]) {

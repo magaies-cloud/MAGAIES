@@ -333,7 +333,7 @@ function setWAContainerState(state, data = '') {
                         <button type="button" onclick="closeWAModal(); if(window.InboundBankakManager){InboundBankakManager.toggleDrawer();}" style="flex:1; padding:6px 4px; border-radius:7px; border:1px solid #0284c7; background:#0284c7; color:#fff; font-weight:900; font-size:11px; cursor:pointer;">📥 الصينية</button>
                         <button type="button" onclick="closeWAModal(); if(window.FinancialOCR){FinancialOCR.openWhatsAppWebPopup();}else{window.open('https://web.whatsapp.com','_blank');}" style="flex:1; padding:6px 4px; border-radius:7px; border:1px solid #16a34a; background:#16a34a; color:#fff; font-weight:900; font-size:11px; cursor:pointer;">💬 واتساب ويب</button>
                     </div>
-                    <button type="button" onclick="navigator.clipboard.writeText('${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://c.elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}'); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="width:100%; padding:5px 6px; border-radius:7px; border:1px dashed #10b981; background:rgba(16,185,129,0.1); color:#047857; font-weight:900; font-size:11px; cursor:pointer;">📋 نسخ رابط أيقونة السيطرة للعملاء</button>
+                    <button type="button" onclick="navigator.clipboard.writeText('${(location.hostname==='localhost'||location.hostname==='127.0.0.1'?'https://elsajana.com':location.origin)}/send-receipt.php?t=${encodeURIComponent((window.SERVER_TENANT&&window.SERVER_TENANT.id)||'12')}'); if(window.showToast) showToast('✅ تم نسخ رابط أيقونة السيطرة','success');" style="width:100%; padding:5px 6px; border-radius:7px; border:1px dashed #10b981; background:rgba(16,185,129,0.1); color:#047857; font-weight:900; font-size:11px; cursor:pointer;">📋 نسخ رابط أيقونة السيطرة للعملاء</button>
                 </div>
             `;
             break;
@@ -411,7 +411,7 @@ async function checkWAStatus(retryCount = 0) {
             }
             if (instructionText) {
                 instructionText.style.display = 'block';
-                instructionText.textContent = 'خادم الواتساب السحابي (c.elsajana.com) مستمر في استقبال الإشعارات والرد التلقائي على الأرصدة، وأي رسالة ترسلها من اللابتوب الآن ستُحفظ وتُرسل تلقائياً فور عودة الإنترنت.';
+                instructionText.textContent = 'خادم الواتساب السحابي (elsajana.com) مستمر في استقبال الإشعارات والرد التلقائي على الأرصدة، وأي رسالة ترسلها من اللابتوب الآن ستُحفظ وتُرسل تلقائياً فور عودة الإنترنت.';
             }
             const container = document.getElementById('wa-qr-container');
             if (container) {

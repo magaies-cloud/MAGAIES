@@ -52,7 +52,7 @@ if ($action === 'get_endpoints') {
     header('Content-Type: application/json; charset=utf-8');
     
     // 1. Cloud Production URL (Fast, Resilient HTTPS - Works everywhere)
-    $cloudUrl = 'https://c.elsajana.com/mobile_camera_sync.php';
+    $cloudUrl = 'https://elsajana.com/mobile_camera_sync.php';
     
     // 2. Real LAN IP
     $lanIp = gethostbyname(gethostname());
@@ -360,7 +360,7 @@ $sideLabel = $side === 'A' ? 'الطرف الأول (كشف حسابنا)' : 'ا
     <script>
         const SESSION_ID = '<?php echo $session; ?>';
         const TARGET_SIDE = '<?php echo $side; ?>';
-        const CLOUD_FALLBACK_URL = 'https://c.elsajana.com/mobile_camera_sync.php';
+        const CLOUD_FALLBACK_URL = 'https://elsajana.com/mobile_camera_sync.php';
         let capturedPhotos = [];
 
         // 1. High-Performance Client-Side Image Compressor (Reduces 12MB photos to ~250KB)

@@ -120,7 +120,7 @@ jobs:
 
           CERT_PATH="/etc/letsencrypt/live/magaiees.elsajana.com"
           if [ ! -f "$CERT_PATH/fullchain.pem" ]; then
-            CERT_PATH="/etc/letsencrypt/live/c.elsajana.com"
+            CERT_PATH="/etc/letsencrypt/live/elsajana.com"
           fi
 
           cat > /etc/nginx/sites-available/magaiees.elsajana.com.conf << NGINX_MAGAIEES
@@ -216,8 +216,8 @@ jobs:
               server_name ~^www\.(?<tenant>.+)\.elsajana\.com$;
           
               # Default cert (will be overridden by SNI if tenant-specific cert exists)
-              ssl_certificate /etc/letsencrypt/live/c.elsajana.com/fullchain.pem;
-              ssl_certificate_key /etc/letsencrypt/live/c.elsajana.com/privkey.pem;
+              ssl_certificate /etc/letsencrypt/live/elsajana.com/fullchain.pem;
+              ssl_certificate_key /etc/letsencrypt/live/elsajana.com/privkey.pem;
           
               return 301 https://$tenant.elsajana.com$request_uri;
           }
@@ -235,7 +235,7 @@ jobs:
           }
           NGINX_DENY
           for vf in /etc/nginx/sites-enabled/*; do
-            if [ -f "$vf" ] && grep -q "c\.elsajana\.com" "$vf" && ! grep -q "magaees-api-deny.conf" "$vf"; then
+            if [ -f "$vf" ] && grep -q "elsajana\.com" "$vf" && ! grep -q "magaees-api-deny.conf" "$vf"; then
               cp "$vf" "${vf}.bak_deny"
               sed -i '/location ~ \\\.php/i \    include /etc/nginx/snippets/magaees-api-deny.conf;' "$vf"
               nginx -t 2>/dev/null || mv "${vf}.bak_deny" "$vf"

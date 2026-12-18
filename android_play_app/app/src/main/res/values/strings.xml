@@ -20,20 +20,12 @@
             \"relation\": [\"delegate_permission/common.handle_all_urls\"],
             \"target\": {
                 \"namespace\": \"web\",
-                \"site\": \"https://c.elsajana.com\"
-            }
-        },
-        {
-            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
-            \"target\": {
-                \"namespace\": \"web\",
                 \"site\": \"https://www.elsajana.com\"
             }
         }]
     </string>
 
     <string-array name="additional_trusted_origins" translatable="false">
-        <item>https://c.elsajana.com</item>
         <item>https://www.elsajana.com</item>
     </string-array>
 </resources>

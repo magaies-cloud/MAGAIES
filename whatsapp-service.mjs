@@ -669,7 +669,7 @@ class WhatsAppClient {
                                             ? String(this.phoneNumber).replace(/\D/g, '')
                                             : (this._resolveSenderPhone(msg, sock) || jid.split('@')[0].replace(/:.*$/, '')).replace(/\D/g, '');
                                         const hasWinIntBrk = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
-                                        const intUrl = (hasWinIntBrk ? 'http://127.0.0.1/ELSAJANA2/magaies' : 'https://c.elsajana.com') + `/api/market_broker_ticker.php?action=add_internal&tenant_id=${intTid}`;
+                                        const intUrl = (hasWinIntBrk ? 'http://127.0.0.1/ELSAJANA2/magaies' : 'https://elsajana.com') + `/api/market_broker_ticker.php?action=add_internal&tenant_id=${intTid}`;
                                         fetch(intUrl, {
                                             method: 'POST',
                                             headers: { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' },
@@ -713,7 +713,7 @@ class WhatsAppClient {
                                 const hasWinLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
                                 const primaryBrokerUrl = hasWinLocalBroker
                                     ? 'http://127.0.0.1/ELSAJANA2/magaies/api/market_broker_ticker.php?action=add'
-                                    : 'https://c.elsajana.com/api/market_broker_ticker.php?action=add';
+                                    : 'https://elsajana.com/api/market_broker_ticker.php?action=add';
                                 const brokerHeaders = { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
 
                                 const hasOfferKwAnywhere = /^(?:عرض\s*بورصة|#\s*بورصة\s+عرض)/iu.test(normBrokerTxt);
@@ -754,7 +754,7 @@ class WhatsAppClient {
                                                         phone: senderNum
                                                     });
                                                     if (hasWinLocalBroker) {
-                                                        fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=add', { method: 'POST', headers: brokerHeaders, body: payload }).catch(() => {});
+                                                        fetch('https://elsajana.com/api/market_broker_ticker.php?action=add', { method: 'POST', headers: brokerHeaders, body: payload }).catch(() => {});
                                                     }
                                                     fetch(primaryBrokerUrl, { method: 'POST', headers: brokerHeaders, body: payload })
                                                         .then(r => r.json())
@@ -793,7 +793,7 @@ class WhatsAppClient {
                                                 phone: senderNum
                                             });
                                             if (hasWinLocalBroker) {
-                                                fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=add', {
+                                                fetch('https://elsajana.com/api/market_broker_ticker.php?action=add', {
                                                     method: 'POST',
                                                     headers: brokerHeaders,
                                                     body: brokerPayload
@@ -953,7 +953,7 @@ class WhatsAppClient {
                                             '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
                                             '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
                                             '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
-                                            'https://c.elsajana.com';
+                                            'https://elsajana.com';
                                         sock.sendMessage(jid, { text: onDemandGuide }, { quoted: msg }).catch(() => {});
                                         continue;
                                     }
@@ -966,10 +966,10 @@ class WhatsAppClient {
                                         const hasLocalBroker = fs.existsSync('C:/xampp/htdocs/ELSAJANA2/magaies/api/market_broker_ticker.php');
                                         const primaryBrokerUrl = hasLocalBroker
                                             ? 'http://127.0.0.1/ELSAJANA2/magaies/api/market_broker_ticker.php?action=add'
-                                            : 'https://c.elsajana.com/api/market_broker_ticker.php?action=add';
+                                            : 'https://elsajana.com/api/market_broker_ticker.php?action=add';
                                         const fastBrokerHeaders = { 'Content-Type': 'application/json', 'User-Agent': 'MagaieesBrokerInternal/1.0' };
                                         if (hasLocalBroker) {
-                                            fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=add', {
+                                            fetch('https://elsajana.com/api/market_broker_ticker.php?action=add', {
                                                 method: 'POST',
                                                 headers: fastBrokerHeaders,
                                                 body: brokerPayload
@@ -1163,7 +1163,7 @@ class WhatsAppClient {
                         const isWinCk = process.platform === 'win32';
                         const ckEps = isWinCk
                             ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`]
-                            : [`http://127.0.0.1/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`];
+                            : [`http://127.0.0.1/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`, `https://elsajana.com/api/inbound_receipts.php?action=check_tenant_exists&check_tid=${c.tenantId}&tenant_id=${this.tenantId}`];
                         for (const cep of ckEps) {
                             try {
                                 const cr = await fetch(cep, { headers: { 'X-Local-Sync-Secret': process.env.SAAS_ADMIN_TOKEN || 'SUPER_ADMIN_SECRET_2026' }, signal: AbortSignal.timeout(4000) });
@@ -1318,7 +1318,7 @@ class WhatsAppClient {
                 `⚠️ الخط المنقطع: *واتساب #${this.waSlot || 1}* (${cleanLost})\n` +
                 `📌 السبب: ${reasonAr}\n` +
                 `🔧 يرجى فتح شاشة *ربط واتساب المؤسسة* وإعادة مسح الباركود فوراً لضمان استمرار استقبال الإشعارات.\n` +
-                `🌐 https://c.elsajana.com`;
+                `🌐 https://elsajana.com`;
             const sentPhones = new Set();
             for (const sib of siblings) {
                 const targetPh = String(sib.phoneNumber || '').replace(/\D+/g, '');
@@ -1467,7 +1467,7 @@ class WhatsAppClient {
                     const isWinG = process.platform === 'win32';
                     const gateEps = isWinG
                         ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`]
-                        : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
+                        : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
                     for (const gep of gateEps) {
                         try {
                             const gRes = await fetch(gep, {
@@ -1672,7 +1672,7 @@ class WhatsAppClient {
             const isWin = process.platform === 'win32';
             const eps = isWin
                 ? [`http://127.0.0.1/ELSAJANA2/magaies/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`]
-                : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://c.elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
+                : [`http://127.0.0.1/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`, `https://elsajana.com/api/inbound_receipts.php?action=check_registered_sender&tenant_id=${tenantId}`];
             for (const ep of eps) {
                 try {
                     const r = await fetch(ep, {
@@ -1756,7 +1756,7 @@ class WhatsAppClient {
             ]
             : [
                 `http://127.0.0.1/api/inbound_receipts.php?action=upload&tenant_id=${tenantId}`,
-                `https://c.elsajana.com/api/inbound_receipts.php?action=upload&tenant_id=${tenantId}`
+                `https://elsajana.com/api/inbound_receipts.php?action=upload&tenant_id=${tenantId}`
             ];
 
         const postedReceipts = [];
@@ -1799,7 +1799,7 @@ class WhatsAppClient {
             ]
             : [
                 'http://127.0.0.1/api/ocr-financial.php',
-                'https://c.elsajana.com/api/ocr-financial.php'
+                'https://elsajana.com/api/ocr-financial.php'
             ];
         // Keep ONE welcome greeting per active batch session (10-minute lock & never reset while burst/summary is still active!)
         if (!batchState.summaryTimer && (!batchState.lastAckAt || (Date.now() - batchState.lastAckAt) > 600000)) {
@@ -2178,7 +2178,7 @@ class WhatsAppClient {
                         replyParts.push(`${failHdr}\n${fmtRejRows(failedList)}`);
                     }
                     if (replyParts.length > 0) {
-                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨\n🌐 https://c.elsajana.com');
+                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨\n🌐 https://elsajana.com');
                         await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
                         // الرسالة الثالثة المستقلة (دليل الرموز + الرابط الحي): تُرسل مع أول إشعار ثم لا تتكرر إلا مع أول إشعار بعد مرور 7 أيام كاملة (ولا تُرسل لغير المتفاعلين أبداً)
                         const guideFile = path.join(UPLOADS_DIR, 'wa_guide_last_sent.json');
@@ -2198,7 +2198,7 @@ class WhatsAppClient {
                                 '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
                                 '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
                                 '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
-                                'https://c.elsajana.com';
+                                'https://elsajana.com';
                             setTimeout(() => {
                                 finalAgg.sock.sendMessage(remoteJid, { text: guideMsg }).catch(() => {});
                             }, 1200);
@@ -2271,7 +2271,7 @@ class WhatsAppClient {
             ]
             : [
                 `http://127.0.0.1/api/inbound_receipts.php?action=assign_batch_by_code&tenant_id=${tenantId}`,
-                `https://c.elsajana.com/api/inbound_receipts.php?action=assign_batch_by_code&tenant_id=${tenantId}`
+                `https://elsajana.com/api/inbound_receipts.php?action=assign_batch_by_code&tenant_id=${tenantId}`
             ];
 
         let rejectedData = null;
@@ -2337,7 +2337,7 @@ class WhatsAppClient {
                 ]
                 : [
                     `http://127.0.0.1/api/inbound_receipts.php?action=whatsapp_statement_request&tenant_id=${tenantId}`,
-                    `https://c.elsajana.com/api/inbound_receipts.php?action=whatsapp_statement_request&tenant_id=${tenantId}`
+                    `https://elsajana.com/api/inbound_receipts.php?action=whatsapp_statement_request&tenant_id=${tenantId}`
                 ];
 
             const payload = {
@@ -4886,7 +4886,7 @@ const server = app.listen(PORT, () => {
     // Auto-discover and connect saved WhatsApp sessions ONLY on Linux cloud hub (prevents 440 conflict from Windows laptop)
     const allowStartupConnect = (process.platform !== 'win32') || (process.env.WA_FORCE_LOCAL_CONNECT === '1');
     if (!allowStartupConnect) {
-        log('STARTUP', '☁️ Running on Windows local laptop — skipping local Baileys auto-connect so 24/7 Cloud Hub (c.elsajana.com) retains exclusive connection.');
+        log('STARTUP', '☁️ Running on Windows local laptop — skipping local Baileys auto-connect so 24/7 Cloud Hub (elsajana.com) retains exclusive connection.');
     } else {
         let discoveredSaasAdmin = false;
         try {

@@ -1162,7 +1162,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 } catch (_) {}
                 if (!ok && window.location.hostname.endsWith('elsajana.com') && (!data || !data.error)) {
                     try {
-                        const cloudRes = await fetch('https://c.elsajana.com/api_index.php?r=public&a=check-reset-identity', {
+                        const cloudRes = await fetch('https://elsajana.com/api_index.php?r=public&a=check-reset-identity', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ identity: val })
@@ -1228,7 +1228,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 const isElsajanaResetHost = window.location.hostname.endsWith('elsajana.com');
                 if (!success && isElsajanaResetHost && (!data || !data.error)) {
                     try {
-                        const cloudUrl = 'https://c.elsajana.com/api_index.php?r=public&a=request-reset-otp';
+                        const cloudUrl = 'https://elsajana.com/api_index.php?r=public&a=request-reset-otp';
                         const cloudController = new AbortController();
                         const cloudTimeout = setTimeout(() => cloudController.abort(), 25000);
                         const cloudRes = await fetch(cloudUrl, {
@@ -1354,7 +1354,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 const isElsajanaResetHost = window.location.hostname.endsWith('elsajana.com');
                 if (!success && isElsajanaResetHost && (!data || !data.error)) {
                     try {
-                        const cloudUrl = 'https://c.elsajana.com/api_index.php?r=public&a=verify-reset-otp';
+                        const cloudUrl = 'https://elsajana.com/api_index.php?r=public&a=verify-reset-otp';
                         const ctrl2 = new AbortController();
                         const tid2 = setTimeout(() => ctrl2.abort(), 8000);
                         const cRes = await fetch(cloudUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl2.signal });
@@ -1433,7 +1433,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 const isElsajanaResetHost = window.location.hostname.endsWith('elsajana.com');
                 if (!success && isElsajanaResetHost && (!data || !data.error)) {
                     try {
-                        const cloudUrl = 'https://c.elsajana.com/api_index.php?r=public&a=reset-password';
+                        const cloudUrl = 'https://elsajana.com/api_index.php?r=public&a=reset-password';
                         const ctrl2 = new AbortController();
                         const tid2 = setTimeout(() => ctrl2.abort(), 8000);
                         const cRes = await fetch(cloudUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl2.signal });
@@ -1830,7 +1830,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     const cloudController = new AbortController();
                     const cloudTimeoutId = setTimeout(() => cloudController.abort(), 3000);
 
-                    const cloudUrl = 'https://c.elsajana.com/api_index.php/auth/login';
+                    const cloudUrl = 'https://elsajana.com/api_index.php/auth/login';
                     const cloudRes = await fetch(cloudUrl, {
                         method: 'POST',
                         headers: headers,

@@ -210,7 +210,7 @@ if (is_string($action) && preg_match('/^(save_|delete_|update_|post_|reverse_)/'
     } catch (Throwable $__gSoft) {}
 }
 
-// Mirror mutating POST operations from Local Laptop to 24/7 Cloud Server (https://c.elsajana.com)
+// Mirror mutating POST operations from Local Laptop to 24/7 Cloud Server (https://elsajana.com)
 $__mirrorHost = strtolower($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? '');
 $__isLocalMirrorEnv = (strpos($__mirrorHost, 'elsajana.com') === false) && (strpos($__mirrorHost, 'localhost') !== false || strpos($__mirrorHost, '127.0.0.1') !== false || strpos($__mirrorHost, '192.168.') === 0 || (bool)stristr(PHP_OS, 'WIN'));
 if ($__isLocalMirrorEnv && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && empty($_SERVER['HTTP_X_FORWARDED_FROM_LOCAL'])) {
@@ -237,7 +237,7 @@ if ($__isLocalMirrorEnv && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && e
                 if (strpos($qs, 'tenant_id=') === false && $tenantId) {
                     $qs = ($qs ? $qs . '&' : '') . 'tenant_id=' . (int)$tenantId;
                 }
-                $cloudUrl = 'https://c.elsajana.com/api/mirror_sync.php' . ($qs ? '?' . $qs : '');
+                $cloudUrl = 'https://elsajana.com/api/mirror_sync.php' . ($qs ? '?' . $qs : '');
                 $ch = curl_init($cloudUrl);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($ch, CURLOPT_POST, true);
@@ -4554,7 +4554,7 @@ try {
                     $erpKey = 'erp_' . $t . '_v1';
                     foreach ($batches as $batch) {
                         $payload = json_encode([$erpKey => $batch], JSON_UNESCAPED_UNICODE);
-                        $ch = curl_init('https://c.elsajana.com/api_index.php/sync/push');
+                        $ch = curl_init('https://elsajana.com/api_index.php/sync/push');
                         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                         curl_setopt($ch, CURLOPT_POST, true);
                         curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
@@ -4593,7 +4593,7 @@ try {
                     'global_settings' => $gsMap,
                     'inbound_bank_receipts' => $inbRows
                 ], JSON_UNESCAPED_UNICODE);
-                $chAux = curl_init('https://c.elsajana.com/api/mirror_sync.php?action=receive_cloud_aux_sync&tenant_id=' . (int)$tenantId);
+                $chAux = curl_init('https://elsajana.com/api/mirror_sync.php?action=receive_cloud_aux_sync&tenant_id=' . (int)$tenantId);
                 curl_setopt($chAux, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($chAux, CURLOPT_POST, true);
                 curl_setopt($chAux, CURLOPT_POSTFIELDS, $auxPayload);

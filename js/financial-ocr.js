@@ -137,7 +137,7 @@
                 modal._bgDown = false;
             };
             const activeTid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || (document.cookie.match(/(?:^|;\s*)(?:currentTenantId|mg_tenant_id)=([^;]+)/)?.[1] || '');
-            const portalUrl = ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'https://c.elsajana.com' : location.origin) + '/send-receipt.php' + (activeTid ? ('?t=' + encodeURIComponent(activeTid)) : '');
+            const portalUrl = ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') ? 'https://elsajana.com' : location.origin) + '/send-receipt.php' + (activeTid ? ('?t=' + encodeURIComponent(activeTid)) : '');
             const portalQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(portalUrl);
             const meta = this.getScreenSessionMeta();
             const isLight = document.documentElement.classList.contains('light-theme');
@@ -318,7 +318,7 @@
         copyCustomerPortalIconLink() {
             const el = document.getElementById('fin-portal-icon-url');
             const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
-            const url = el ? el.textContent.trim() : ('https://c.elsajana.com/send-receipt.php' + (tid ? ('?t=' + encodeURIComponent(tid)) : ''));
+            const url = el ? el.textContent.trim() : ('https://elsajana.com/send-receipt.php' + (tid ? ('?t=' + encodeURIComponent(tid)) : ''));
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
             if (typeof this.showToast === 'function') this.showToast('✅ تم نسخ رابط أيقونة السيطرة! أرسله لأي شخص لتنزل له الأيقونة فوراً.', 'success');
         },

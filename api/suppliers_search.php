@@ -7,7 +7,6 @@ if (!empty($origin)) {
     $exact_allowed = [
         'https://elsajana.com',
         'https://www.elsajana.com',
-        'https://c.elsajana.com',
         'http://localhost:8080',
         'http://localhost:3000',
         'http://127.0.0.1:8080',

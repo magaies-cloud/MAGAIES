@@ -2827,7 +2827,7 @@
                         } catch (_) {}
                         compName = compName || 'مؤسستنا التجارية';
                         const portalBase = (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || /^192\.168\./.test(location.hostname))
-                            ? `https://c.elsajana.com/send-receipt.php`
+                            ? `https://elsajana.com/send-receipt.php`
                             : `${location.origin}${location.pathname.replace(/\/[^/]*$/, '')}/send-receipt.php`;
                         const iconLink = `${portalBase}?t=${encodeURIComponent(tid)}&name=${encodeURIComponent(name)}&phone=${encodeURIComponent(whatsapp)}`;
                         const msg1 = `🌟 *مرحباً بك (${name}) في مؤسسة الرصد والسيطرة الرقمية*\nتم تفعيل حسابكم بنجاح ضمن منظومة الرصد المالي الذكي لضمان دقة وسرعة توثيق كافة تعاملاتكم المالية لحظياً.`;

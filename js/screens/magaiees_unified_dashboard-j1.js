@@ -533,7 +533,7 @@
                         const reqs = [fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now()).then(r => r.json())];
                         if ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && (!window._lastCloudBrokerPull || (Date.now() - window._lastCloudBrokerPull > 10000))) {
                             window._lastCloudBrokerPull = Date.now();
-                            reqs.push(fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=list&_t=' + Date.now(), { signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined }).then(r => r.json()));
+                            reqs.push(fetch('https://elsajana.com/api/market_broker_ticker.php?action=list&_t=' + Date.now(), { signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined }).then(r => r.json()));
                         }
                         const settled = await Promise.allSettled(reqs);
                         const mergedMap = new Map();
@@ -1032,7 +1032,7 @@
                         body: JSON.stringify(payload)
                     }).then(r => r.json()).catch(() => null);
                     if (/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
-                        fetch('https://c.elsajana.com/api/market_broker_ticker.php?action=add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => {});
+                        fetch('https://elsajana.com/api/market_broker_ticker.php?action=add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => {});
                     }
                     if (out?.item?.id) window._justAddedBrokerId = out.item.id;
                     document.getElementById('brk-text').value = '';

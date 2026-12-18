@@ -72,7 +72,7 @@ $payload = json_encode(['ref' => 'refs/heads/main', 'head_commit' => ['message' 
 $secret = 'magaees_deploy_2026_secure';
 $signature = 'sha256=' . hash_hmac('sha256', $payload, $secret);
 
-$url = 'https://c.elsajana.com/deploy_webhook.php';
+$url = 'https://elsajana.com/deploy_webhook.php';
 echo "Triggering: $url\n";
 $ch = curl_init($url);
 curl_setopt_array($ch, [

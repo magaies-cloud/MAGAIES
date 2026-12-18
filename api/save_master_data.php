@@ -19,7 +19,7 @@ if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && $__isLocalMasterEnv &
     register_shutdown_function(function() use ($rawBodyMaster, &$tenant_id, $__earlyTid, &$pdo) {
         try {
             $fwdTid = (!empty($tenant_id) && (int)$tenant_id >= 1) ? (int)$tenant_id : (int)$__earlyTid;
-            // ONLY mirror to c.elsajana.com when operating on Tenant 12 (Company C)
+            // ONLY mirror to elsajana.com when operating on Tenant 12 (Company C)
             if ($fwdTid !== 12) return;
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
@@ -29,7 +29,7 @@ if (getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1' && $__isLocalMasterEnv &
             $fwdSecret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
             $fwdB64 = rtrim(strtr(base64_encode(json_encode(['t' => $fwdTid, 'u' => 1, 'exp' => time() + 300])), '+/', '-_'), '=');
             $fwdTok = 'MGD1.' . $fwdB64 . '.' . hash_hmac('sha256', $fwdB64, $fwdSecret);
-            $ch = curl_init('https://c.elsajana.com/api/save_master_data.php?tenant_id=' . $fwdTid);
+            $ch = curl_init('https://elsajana.com/api/save_master_data.php?tenant_id=' . $fwdTid);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, $rawBodyMaster);

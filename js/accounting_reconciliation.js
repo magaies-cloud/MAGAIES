@@ -2833,7 +2833,7 @@
     window.RECON_PHONE_CAM_URL = null;
     window.RECON_SELECTED_LINK_TYPE = 'cloud';
     window.RECON_CAMERA_ENDPOINTS = null;
-    window.RECON_POLL_BASE_URL = 'https://c.elsajana.com/mobile_camera_sync.php';
+    window.RECON_POLL_BASE_URL = 'https://elsajana.com/mobile_camera_sync.php';
 
     async function fetchReconCameraEndpoints() {
         try {
@@ -2890,8 +2890,8 @@
 
         switch (type) {
             case 'cloud':
-                baseTargetUrl = 'https://c.elsajana.com/mobile_camera_sync.php';
-                pollTargetUrl = 'https://c.elsajana.com/mobile_camera_sync.php';
+                baseTargetUrl = 'https://elsajana.com/mobile_camera_sync.php';
+                pollTargetUrl = 'https://elsajana.com/mobile_camera_sync.php';
                 break;
             case 'wifi':
                 const lanIp = ep.lan_ip || '192.168.1.101';
@@ -2908,8 +2908,8 @@
                     baseTargetUrl = ep.tunnel_url;
                     pollTargetUrl = 'mobile_camera_sync.php';
                 } else {
-                    baseTargetUrl = 'https://c.elsajana.com/mobile_camera_sync.php';
-                    pollTargetUrl = 'https://c.elsajana.com/mobile_camera_sync.php';
+                    baseTargetUrl = 'https://elsajana.com/mobile_camera_sync.php';
+                    pollTargetUrl = 'https://elsajana.com/mobile_camera_sync.php';
                 }
                 break;
         }
@@ -3009,7 +3009,7 @@
             // Dual-poll: If primary poll returned no photos and primary is not Cloud, check Cloud as automatic fallback!
             if ((!res || !res.success || !res.count) && !pollBase.includes('elsajana.com')) {
                 try {
-                    const cloudPoll = await fetch(`https://c.elsajana.com/mobile_camera_sync.php?action=poll&session=${encodeURIComponent(sessionId)}&_t=${Date.now()}`);
+                    const cloudPoll = await fetch(`https://elsajana.com/mobile_camera_sync.php?action=poll&session=${encodeURIComponent(sessionId)}&_t=${Date.now()}`);
                     if (cloudPoll.ok) {
                         const cloudRes = await cloudPoll.json();
                         if (cloudRes && cloudRes.success && cloudRes.count > 0) {

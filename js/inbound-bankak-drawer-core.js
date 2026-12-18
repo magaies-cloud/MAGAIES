@@ -1351,7 +1351,7 @@ window.InboundBankakManager = {
         const pid = 'inbound-side-preview-panel';
         if (document.getElementById(pid)) document.getElementById(pid).remove();
         const imgUrl = r.receipt_image;
-        const cloudFallback = imgUrl.startsWith('http') ? imgUrl : ('https://c.elsajana.com/' + String(imgUrl).replace(/^\/+/, ''));
+        const cloudFallback = imgUrl.startsWith('http') ? imgUrl : ('https://elsajana.com/' + String(imgUrl).replace(/^\/+/, ''));
         const rawCust = String(r.customer_name || 'غير محدد').replace(/^[🏦🚚👥🗄️🏬💸👔👤]+\s*/, '').replace(/\s*[-•|]\s*تحويل.*$/i, '').trim() || 'غير محدد';
         const fmtAmt = parseFloat(r.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
         const prevId = idx > 0 ? list[idx - 1].id : null;
@@ -1514,7 +1514,7 @@ window.InboundBankakManager = {
         if (!imgUrl) return;
         const modalId = 'inbound-receipt-img-preview-modal';
         if (document.getElementById(modalId)) document.getElementById(modalId).remove();
-        const cloudFallback = imgUrl.startsWith('http') ? imgUrl : ('https://c.elsajana.com/' + String(imgUrl).replace(/^\/+/, ''));
+        const cloudFallback = imgUrl.startsWith('http') ? imgUrl : ('https://elsajana.com/' + String(imgUrl).replace(/^\/+/, ''));
         const div = document.createElement('div');
         div.id = modalId;
         div.style.cssText = 'position:fixed; inset:0; background:rgba(2,6,23,0.90); z-index:2147483647; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; font-family:Cairo,Tajawal,sans-serif; direction:rtl;';

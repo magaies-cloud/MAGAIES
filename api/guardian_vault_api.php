@@ -131,7 +131,7 @@ function dispatchSovereignWhatsAppAlert(array $waList, string $msg, int $tid = 0
                 }
                 // Cloud bridge fallback when running on local laptop
                 if ($isLocal) {
-                    $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($sessUid) . '&local_only=1';
+                    $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($sessUid) . '&local_only=1';
                     $chC = curl_init($cloudUrl);
                     curl_setopt_array($chC, [
                         CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 2, CURLOPT_TIMEOUT => 6,

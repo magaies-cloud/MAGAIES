@@ -2110,11 +2110,11 @@ JSON.parse = function(val) {
                     console.warn("Cloud Sync Pull: using local offline cache.");
                 }
 
-                // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local dev never auto-pulls production data from c.elsajana.com
+                // 🛡️ SOVEREIGN SANDBOX ISOLATION: Local dev never auto-pulls production data from elsajana.com
                 if (false && isLocal && navigator.onLine && (!currentTid || currentTid === '12')) {
                     const ctrl = null, tId = null;
                     const cloudHeaders = {};
-                    fetch('https://c.elsajana.com/api_index.php/sync/pull', { headers: cloudHeaders })
+                    fetch('https://elsajana.com/api_index.php/sync/pull', { headers: cloudHeaders })
                         .then(r => r.ok ? r.json() : null).catch(() => {});
                 }
             }).catch(err => {
@@ -3865,7 +3865,7 @@ document.addEventListener("DOMContentLoaded", function() {
     
     // Fetch tenant-specific exchange rate on startup for multi-user sync
     if (localStorage.getItem('authToken')) {
-        const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://c.elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
+        const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
         fetch(_base + 'api_index.php/tenant-exchange-rate', {
             headers: { 'Authorization': `Bearer ${localStorage.getItem('authToken')}` }
         }).then(r => r.json()).then(data => {
@@ -4050,7 +4050,7 @@ window.openGlobalExchangeRateModal = function(callback) {
                 }
 
                 // Fetch from SaaS
-                const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://c.elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
+                const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
                 const token = localStorage.getItem('authToken');
                 if (token) {
                     const btn = document.getElementById('btn-gem-save');
@@ -4146,7 +4146,7 @@ window.openGlobalExchangeRateModal = function(callback) {
                 localStorage.setItem('erp_currency_rates_v1', JSON.stringify(crObj));
             } catch(e){}
             try {
-                const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://c.elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
+                const _base = (() => { const o = window.location.origin; if (o === 'https://elsajana.com' || o === 'https://www.elsajana.com') return 'https://elsajana.com/'; let d = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/')); if (d.endsWith('/')) d = d.slice(0,-1); return o + (d||'') + '/'; })();
                 fetch(_base + 'api/mirror_sync.php?action=save_currency_rate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },

@@ -1,6 +1,6 @@
 /**
  * Instant Deployment for Mobile Suite
- * Deploys changes directly to https://c.elsajana.com/mobile-suite.php in ~5 seconds
+ * Deploys changes directly to https://elsajana.com/mobile-suite.php in ~5 seconds
  * Bypasses long GitHub Actions CI/CD pipelines
  */
 const { execSync } = require('child_process');
@@ -32,7 +32,7 @@ try {
     console.log('[2/2] Triggering instant live server sync...');
     execSync(`php "${path.join(repoDir, 'trigger_webhook.php')}"`, { stdio: 'inherit' });
 
-    console.log('\n🚀 DEPLOYED INSTANTLY to: https://c.elsajana.com/mobile-suite.php');
+    console.log('\n🚀 DEPLOYED INSTANTLY to: https://elsajana.com/mobile-suite.php');
 } catch (err) {
     console.error('Deployment error:', err.message);
     process.exit(1);

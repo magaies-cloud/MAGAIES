@@ -160,7 +160,7 @@ if (!defined('INBOUND_RECEIPTS_LIB_ONLY') && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_
                 if (strpos($qs, 'tenant_id=') === false) {
                     $qs = ($qs ? $qs . '&' : '') . 'tenant_id=' . (int)$activeTenantId;
                 }
-                $cloudUrl = 'https://c.elsajana.com/api/inbound_receipts.php?' . $qs;
+                $cloudUrl = 'https://elsajana.com/api/inbound_receipts.php?' . $qs;
                 $ch = curl_init($cloudUrl);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($ch, CURLOPT_POST, true);
@@ -185,7 +185,7 @@ if (!defined('INBOUND_RECEIPTS_LIB_ONLY') && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_
 }
 
 /**
- * Pulls new or updated inbound Bankak receipts from the 24/7 Cloud Server (https://c.elsajana.com)
+ * Pulls new or updated inbound Bankak receipts from the 24/7 Cloud Server (https://elsajana.com)
  * into the Local Laptop's MySQL database and posts any verified receipts to local accounts.
  */
 function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
@@ -200,7 +200,7 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
     @file_put_contents($stampFile, (string)time());
 
     try {
-        $cloudUrl = 'https://c.elsajana.com/api/inbound_receipts.php?action=list&tenant_id=' . (int)$activeTenantId . '&no_cloud_pull=1';
+        $cloudUrl = 'https://elsajana.com/api/inbound_receipts.php?action=list&tenant_id=' . (int)$activeTenantId . '&no_cloud_pull=1';
         $syncSec = defined('SAAS_ADMIN_TOKEN') ? SAAS_ADMIN_TOKEN : (getenv('SAAS_ADMIN_TOKEN') ?: 'SUPER_ADMIN_SECRET_2026');
         $ch = curl_init($cloudUrl);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -296,7 +296,7 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
                 if ($cImgRel !== '' && $cImgBase !== '') {
                     $localImgPath = $uploadDir . $cImgBase;
                     if (!file_exists($localImgPath)) {
-                        $imgUrl = 'https://c.elsajana.com/' . ltrim($cImgRel, '/');
+                        $imgUrl = 'https://elsajana.com/' . ltrim($cImgRel, '/');
                         $chImg = curl_init($imgUrl);
                         curl_setopt($chImg, CURLOPT_RETURNTRANSFER, true);
                         curl_setopt($chImg, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
@@ -444,7 +444,7 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
         // Push any locally verified receipts back to Cloud so Cloud balance & WhatsApp statements stay 100% synchronized
         if (!empty($pushVerifiedToCloudQueue)) {
             foreach (array_slice($pushVerifiedToCloudQueue, 0, 4) as $pv) {
-                $chPush = @curl_init('https://c.elsajana.com/api/inbound_receipts.php?action=post_to_accounts&tenant_id=' . (int)$activeTenantId . '&no_cloud_pull=1');
+                $chPush = @curl_init('https://elsajana.com/api/inbound_receipts.php?action=post_to_accounts&tenant_id=' . (int)$activeTenantId . '&no_cloud_pull=1');
                 if ($chPush) {
                     curl_setopt_array($chPush, [
                         CURLOPT_RETURNTRANSFER => true,
@@ -815,7 +815,7 @@ switch ($action) {
                 $lines[] = "🏬 *البضائع والمخازن:* إجمالي الأصناف {$totalItems} | ⚠️ أصناف قاربت النفاد: *{$lowStock}*";
             }
             $lines[] = "━━━━━━━━━━━━━━";
-            $lines[] = "🛡️ نظام مقاييس الذكي — https://c.elsajana.com";
+            $lines[] = "🛡️ نظام مقاييس الذكي — https://elsajana.com";
             return implode("\n", $lines);
         };
         if (!$isTick) {
@@ -2509,7 +2509,7 @@ switch ($action) {
             }
         }
         if ($waPhone === '' && PHP_OS_FAMILY === 'Windows') {
-            $chSync = curl_init('https://c.elsajana.com/api/inbound_receipts.php?action=bind_wa_session&tenant_id=' . intval($activeTenantId));
+            $chSync = curl_init('https://elsajana.com/api/inbound_receipts.php?action=bind_wa_session&tenant_id=' . intval($activeTenantId));
             curl_setopt_array($chSync, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode(array_merge($jsonData ?: [], ['channel' => $chSess])), CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Local-Sync-Secret: ' . $__internalSecretInb], CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 3]);
             $remBind = @curl_exec($chSync); curl_close($chSync);
             if ($waPhone === '' && $remBind) { $rbJ = json_decode($remBind, true); if (!empty($rbJ['wa_phone'])) $waPhone = preg_replace('/\D+/', '', (string)$rbJ['wa_phone']); }
@@ -4420,7 +4420,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
                     $err = 'txt HTTP ' . $c2 . ' ' . mb_substr((string)($d2['error'] ?? 'service_unavailable'), 0, 80);
                 }
                 if (!$ok && $isLocalEnv && getenv('MAGAIEES_ALLOW_LOCAL_CLOUD_MIRROR') === '1') {
-                    $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
+                    $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($waUid) . '&local_only=1';
                     $chC = curl_init($cloudUrl);
                     $payloadJson = json_encode(['userId' => $waUid, 'phone' => $destPhone, 'message' => $fwdCaption], JSON_UNESCAPED_UNICODE);
                     curl_setopt_array($chC, [
@@ -4477,9 +4477,9 @@ function sendInboundWhatsAppNotification($tenantId, $phone, $message) {
             if (function_exists('finishClientResponseEarly')) {
                 finishClientResponseEarly();
             }
-            // When running on the local laptop, send via the 24/7 Cloud WhatsApp Hub (https://c.elsajana.com) first
+            // When running on the local laptop, send via the 24/7 Cloud WhatsApp Hub (https://elsajana.com) first
             if (function_exists('isLocalInboundLaptopEnv') && isLocalInboundLaptopEnv()) {
-                $cloudUrl = 'https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($userId) . '&local_only=1';
+                $cloudUrl = 'https://elsajana.com/api_index.php?r=wa-tenant&endpoint=send&userId=' . urlencode($userId) . '&local_only=1';
                 $chCloud = curl_init($cloudUrl);
                 curl_setopt($chCloud, CURLOPT_RETURNTRANSFER, true);
                 curl_setopt($chCloud, CURLOPT_POST, true);
@@ -4609,7 +4609,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         $candidateUrls[] = 'http://127.0.0.1/ELSAJANA2/magaies/api/ocr-financial.php';
         $candidateUrls[] = 'http://127.0.0.1/api/ocr-financial.php';
         if (!stristr(PHP_OS, 'WIN')) {
-            $candidateUrls[] = 'https://c.elsajana.com/api/ocr-financial.php';
+            $candidateUrls[] = 'https://elsajana.com/api/ocr-financial.php';
         }
         $candidateUrls = array_values(array_unique($candidateUrls));
 

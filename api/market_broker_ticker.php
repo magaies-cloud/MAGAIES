@@ -1438,7 +1438,7 @@ if ($action === 'add' || (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST')) {
                 $imgFn = 'bourse_' . $dealCode . '_' . time() . '.jpg';
                 if (@file_put_contents($imgDir . '/' . $imgFn, $binImg)) {
                     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-                    $hostH = $_SERVER['HTTP_HOST'] ?? 'c.elsajana.com';
+                    $hostH = $_SERVER['HTTP_HOST'] ?? 'elsajana.com';
                     $savedImgUrl = "{$scheme}://{$hostH}/uploads/bourse_media/{$imgFn}";
                     $newItem['image_url'] = $savedImgUrl;
                 }

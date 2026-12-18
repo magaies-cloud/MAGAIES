@@ -11,7 +11,6 @@ if (!empty($origin)) {
     $exact_allowed = [
         'https://elsajana.com',
         'https://www.elsajana.com',
-        'https://c.elsajana.com',
         'http://localhost',
         'http://127.0.0.1',
         'http://localhost:8080',
@@ -167,7 +166,7 @@ function generateToken() {
 }
 
 // -------------------------------------------------------
-// Utility: Detect if running on Local Shop Laptop vs Cloud Server (c.elsajana.com)
+// Utility: Detect if running on Local Shop Laptop vs Cloud Server (elsajana.com)
 // -------------------------------------------------------
 function isLocalLaptopEnvironment() {
     if (!stristr(PHP_OS, 'WIN')) {
@@ -181,7 +180,7 @@ function isLocalLaptopEnvironment() {
 }
 
 // -------------------------------------------------------
-// Utility: Proxy WhatsApp Requests from Local Laptop to 24/7 Cloud Hub (https://c.elsajana.com)
+// Utility: Proxy WhatsApp Requests from Local Laptop to 24/7 Cloud Hub (https://elsajana.com)
 // -------------------------------------------------------
 function migrateLocalBaileysSessionToCloud($sessionUserId = 'wa_tenant_12') {
     $safeUid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$sessionUserId) ?: 'wa_tenant_12';
@@ -250,7 +249,7 @@ function migrateLocalBaileysSessionToCloud($sessionUserId = 'wa_tenant_12') {
             'files' => $chunkFiles
         ]);
 
-        $ch = curl_init('https://c.elsajana.com/api_index.php?r=wa-tenant&endpoint=import-session&local_only=1&userId=' . urlencode($safeUid));
+        $ch = curl_init('https://elsajana.com/api_index.php?r=wa-tenant&endpoint=import-session&local_only=1&userId=' . urlencode($safeUid));
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -307,7 +306,7 @@ function proxyWhatsAppRequestToCloud($endpoint, $queryParams, $method, $rawInput
     $cloudQuery['r'] = ($cloudQuery['userId'] ?? '') === 'default-saas-admin' ? 'wa' : 'wa-tenant';
     $cloudQuery['endpoint'] = $endpoint;
     $cloudQuery['local_only'] = '1'; // Instruct cloud server to execute on its own local 127.0.0.1:3001
-    $cloudUrl = 'https://c.elsajana.com/api_index.php?' . http_build_query($cloudQuery);
+    $cloudUrl = 'https://elsajana.com/api_index.php?' . http_build_query($cloudQuery);
 
     $ch = curl_init($cloudUrl);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -522,7 +521,7 @@ if ($resource === 'wa-tenant' || $resource === 'wa' || $action === 'wa-proxy') {
         purgeLocalBaileysSessions($queryParams['userId'] ?? 'default-saas-admin');
     }
 
-    // 24/7 Cloud-First WhatsApp Hub: When running on the local laptop, route WhatsApp through https://c.elsajana.com
+    // 24/7 Cloud-First WhatsApp Hub: When running on the local laptop, route WhatsApp through https://elsajana.com
     // so the session stays permanently alive on the cloud server 24/7 even when the laptop is turned off!
     // If the cloud hub is unreachable, crashed, or waiting for a new QR scan after logout, seamlessly fall back to local 127.0.0.1:3001
     if (isLocalLaptopEnvironment() && empty($_GET['local_only'])) {
@@ -3237,7 +3236,7 @@ if ($resource === 'sync') {
                             while (ob_get_level() > 0) @ob_end_flush();
                             @flush();
                         }
-                        $chMirror = curl_init('https://c.elsajana.com/api_index.php/sync/push');
+                        $chMirror = curl_init('https://elsajana.com/api_index.php/sync/push');
                         curl_setopt($chMirror, CURLOPT_RETURNTRANSFER, true);
                         curl_setopt($chMirror, CURLOPT_POST, true);
                         curl_setopt($chMirror, CURLOPT_POSTFIELDS, $rawInput);

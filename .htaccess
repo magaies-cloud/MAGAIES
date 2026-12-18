@@ -1,5 +1,5 @@
 # ============================================
-# PERMANENT FIX: Redirect www.c.elsajana.com -> c.elsajana.com
+# PERMANENT FIX: Redirect www.elsajana.com -> elsajana.com
 # This rule is committed to Git so it survives every deploy.
 # ============================================
 AddDefaultCharset UTF-8
@@ -15,9 +15,9 @@ RewriteRule ^index\.html$ index.php [L,QSA]
 RewriteRule ^mobile-suite\.html$ mobile-suite.php [L,QSA]
 RewriteRule ^mobile_erp_global_suite\.html$ mobile-suite.php [L,QSA]
 RewriteRule ^mobile-voucher\.html$ mobile-voucher.php [L,QSA]
-# Force redirect www.c.elsajana.com to c.elsajana.com (fixes SSL cert mismatch)
-RewriteCond %{HTTP_HOST} ^www\.c\.elsajana\.com$ [NC]
-RewriteRule ^(.*)$ https://c.elsajana.com/$1 [R=301,L]
+# Force redirect www.elsajana.com (and legacy subdomain) to primary https://elsajana.com
+RewriteCond %{HTTP_HOST} ^(www\.|c\.|www\.c\.)elsajana\.com$ [NC]
+RewriteRule ^(.*)$ https://elsajana.com/$1 [R=301,L]
 
 # ============================================
 

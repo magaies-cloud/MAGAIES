@@ -21,7 +21,7 @@ const MIME = {
 const keepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 50 });
 
 const net = require('net');
-const CLOUD_HOST = 'c.elsajana.com';
+const CLOUD_HOST = 'elsajana.com';
 
 let _cachedLocalMySql = null;
 let _cachedLocalMySqlAt = 0;

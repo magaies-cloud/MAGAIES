@@ -162,7 +162,7 @@ if ($action === 'connect') {
 if ($action === 'proxy_img') {
     $u = ltrim((string)($_GET['u'] ?? ''), '/');
     if ($u === '' || strpos($u, '..') !== false || !preg_match('#^uploads/#', $u)) { http_response_code(400); exit; }
-    $chImg = curl_init('https://c.elsajana.com/' . $u);
+    $chImg = curl_init('https://elsajana.com/' . $u);
     curl_setopt_array($chImg, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 12]);
     $bin = curl_exec($chImg);
     $ct = curl_getinfo($chImg, CURLINFO_CONTENT_TYPE) ?: 'image/jpeg';
@@ -180,7 +180,7 @@ if ($action === 'disconnect') {
     $state['waBoundAt'] = 0;
     writeBridgeState($stateFile, $state);
     if (PHP_OS_FAMILY === 'Windows') {
-        $chD = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=disconnect&channel=' . urlencode($channel));
+        $chD = curl_init('https://elsajana.com/api/qr_live_bridge.php?action=disconnect&channel=' . urlencode($channel));
         curl_setopt_array($chD, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 3]);
         @curl_exec($chD); curl_close($chD);
     }
@@ -245,7 +245,7 @@ if ($action === 'poll') {
 
     // Poll Cloud Hub for WhatsApp-session receipts & waBound state (every ~2s even while local Studio is connected, or immediately when not)
     if (PHP_OS_FAMILY === 'Windows' && empty($unprocessedReceipts) && (!$studioLive || (time() % 2 === 0))) {
-        $chR = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=poll&channel=' . urlencode($channel));
+        $chR = curl_init('https://elsajana.com/api/qr_live_bridge.php?action=poll&channel=' . urlencode($channel));
         curl_setopt_array($chR, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
         $rawR = @curl_exec($chR);
         curl_close($chR);
@@ -367,7 +367,7 @@ if ($action === 'ack_receipt') {
         });
     }
     if (PHP_OS_FAMILY === 'Windows' && !empty($missingLocal)) {
-        $chA = curl_init('https://c.elsajana.com/api/qr_live_bridge.php?action=ack_receipt&channel=' . urlencode($channel) . '&receiptIds=' . urlencode(implode(',', $missingLocal)));
+        $chA = curl_init('https://elsajana.com/api/qr_live_bridge.php?action=ack_receipt&channel=' . urlencode($channel) . '&receiptIds=' . urlencode(implode(',', $missingLocal)));
         curl_setopt_array($chA, [CURLOPT_RETURNTRANSFER => true, CURLOPT_SSL_VERIFYPEER => false, CURLOPT_TIMEOUT => 4]);
         @curl_exec($chA); curl_close($chA);
     }
