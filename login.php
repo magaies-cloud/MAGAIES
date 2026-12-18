@@ -1594,7 +1594,18 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                     else if (isTablet) resumeTarget = 'mobile-dashboard.php?device=tablet';
                     else resumeTarget = 'mobile-dashboard.php';
                 }
-                window.location.replace(resumeTarget);
+                const isResumeStandalonePwa = (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: minimal-ui)').matches)) || window.navigator.standalone === true;
+                const isResumeCloud = window.location.hostname.endsWith('elsajana.com');
+                if (!isResumeStandalonePwa && isResumeCloud && savedSubdomain && window.location.hostname !== savedSubdomain + '.elsajana.com') {
+                    const resumeSubUrl = `https://${savedSubdomain}.elsajana.com/login.php?sso_token=${encodeURIComponent(savedAuthToken)}&sso_user=${encodeURIComponent(localStorage.getItem('user') || '')}&redirect=${encodeURIComponent(resumeTarget)}`;
+                    const rCtrl = new AbortController();
+                    const rTimer = setTimeout(() => rCtrl.abort(), 3500);
+                    fetch(`https://${savedSubdomain}.elsajana.com/manifest.json`, { mode: 'no-cors', cache: 'no-store', signal: rCtrl.signal })
+                        .then(() => { clearTimeout(rTimer); window.location.replace(resumeSubUrl); })
+                        .catch(() => { clearTimeout(rTimer); window.location.replace(resumeTarget); });
+                } else {
+                    window.location.replace(resumeTarget);
+                }
             }
         })();
 
@@ -2347,10 +2358,10 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
                 } catch(e) {}
             }
 
-            // Lightning-fast instant transition (verify subdomain SSL before cross-subdomain redirect)
+            // Lightning-fast instant transition (verify subdomain SSL before cross-subdomain redirect; 3.5s tolerance avoids false 900ms TLS fallback)
             if (subdomainTargetUrl) {
                 const sslCtrl = new AbortController();
-                const sslTimer = setTimeout(() => sslCtrl.abort(), 900);
+                const sslTimer = setTimeout(() => sslCtrl.abort(), 3500);
                 fetch(`https://${userSubdomain}.elsajana.com/manifest.json`, { mode: 'no-cors', cache: 'no-store', signal: sslCtrl.signal })
                     .then(() => {
                         clearTimeout(sslTimer);
