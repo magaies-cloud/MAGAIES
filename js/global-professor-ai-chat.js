@@ -70,7 +70,11 @@
         }
         isSpeakingReply = true;
         updateMicUiState('speaking');
-        const clean = String(text).replace(/[*#_`~]/g, '').replace(/ج\.س/g, ' جنيه ').replace(/\$/g, ' دولار ').slice(0, 600).trim();
+        const clean = String(text).replace(/[*#_`~]/g, '').replace(/باشمهندس/g, 'باش مُهَنْدِس').replace(/ج\.س/g, ' جنيه ').replace(/\$/g, ' دولار ').slice(0, 600).trim();
+        if (typeof window.speakMdExplanationPanelText === 'function') {
+            window.speakMdExplanationPanelText(clean, finish);
+            return;
+        }
         const chunks = clean.split(/(?<=[.؟!؛])\s+/).map(s => s.trim()).filter(Boolean);
         if (!chunks.length) { finish(); return; }
         const urls = chunks.map(c => 'api/tts_male.php?dialect=' + encodeURIComponent(voiceDialect) + '&text=' + encodeURIComponent(c));
