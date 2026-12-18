@@ -6039,7 +6039,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         }
 
         async function deleteTenant(id) {
-            if(!confirm('هل أنت متأكد من الحذف النهائي؟')) return;
+            if(!confirm('⚠️ تحذير نهائي:\nسيتم حذف الشركة وجميع بياناتها ومستخدميها وجلسات الواتساب وإلغاء ومسح نطاقها الفرعي (Subdomain + Nginx + SSL + DNS) تلقائياً.\n\nهل أنت متأكد من المتابعة؟')) return;
             try {
                 const url = apiUrl('saas', 'tenants', id);
                 const res = await fetch(url, { 
@@ -6047,8 +6047,16 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN } 
                 });
                 const data = await res.json();
-                if(data.success) { alert('تم الحذف'); loadTenants(); }
-                else alert(data.error || 'فشل حذف المشترك');
+                if(data.success) {
+                    const dep = data.deprovision || {};
+                    const subMsg = dep.fqdn
+                        ? `\n\n🌐 النطاق الفرعي (${dep.fqdn}):\n• إيقاف فوري (HTTP 410): ✅ تم\n• حذف DNS (Cloudflare): ${dep.dns_cleaned ? '✅ تم فوراً' : '⏳ مجدول للتنظيف التلقائي'}\n• حذف Nginx + SSL: ${(dep.nginx_cleaned && dep.ssl_cleaned) ? '✅ تم فوراً' : '⏳ مجدول تلقائياً عبر cron الخادم'}`
+                        : '';
+                    alert('✅ تم حذف الشركة وجميع بياناتها بنجاح' + subMsg);
+                    loadTenants();
+                } else {
+                    alert(data.error || 'فشل حذف المشترك');
+                }
             } catch(e) { alert('فشل الاتصال'); }
         }
 

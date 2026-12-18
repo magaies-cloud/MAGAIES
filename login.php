@@ -2,6 +2,14 @@
 if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 if (!headers_sent()) { header('Content-Type: text/html; charset=UTF-8'); }
 
+if (file_exists(__DIR__ . '/api/tenant_subdomain_guard.php')) {
+    require_once __DIR__ . '/api/tenant_subdomain_guard.php';
+    $__loginHostSub = magaiesExtractTenantSubdomainFromHost();
+    if ($__loginHostSub !== '' && in_array($__loginHostSub, magaiesGetRetiredSubdomains(), true)) {
+        magaiesEnforceActiveSubdomain(null);
+    }
+}
+
 $detectedSubdomain = strtolower(trim((string)($_GET['tenant'] ?? $_GET['subdomain'] ?? '')));
 if ($detectedSubdomain === '') {
     $rawHost = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
@@ -26,6 +34,9 @@ if ($detectedSubdomain !== '') {
             require_once __DIR__ . '/db_bridge.php';
         }
         $loginPdo = function_exists('getDBConnection') ? getDBConnection() : null;
+        if ($loginPdo && function_exists('magaiesEnforceActiveSubdomain')) {
+            magaiesEnforceActiveSubdomain($loginPdo);
+        }
         if ($loginPdo) {
             $stTenant = $loginPdo->prepare("SELECT id, company_name, subdomain FROM tenants WHERE LOWER(TRIM(subdomain)) = ? LIMIT 1");
             $stTenant->execute([$detectedSubdomain]);

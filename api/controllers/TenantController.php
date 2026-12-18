@@ -1079,6 +1079,21 @@ class TenantController {
                 $tenantToDelete = intval($requestUri[2]);
             }
             if ($tenantToDelete) {
+                if (file_exists(__DIR__ . '/../tenant_subdomain_guard.php')) {
+                    require_once __DIR__ . '/../tenant_subdomain_guard.php';
+                }
+                $delSubdomain = '';
+                $delCompanyName = '';
+                try {
+                    $stInfo = $this->pdo->prepare("SELECT subdomain, company_name FROM tenants WHERE id = ? LIMIT 1");
+                    $stInfo->execute([$tenantToDelete]);
+                    $tInfoRow = $stInfo->fetch(PDO::FETCH_ASSOC);
+                    if ($tInfoRow) {
+                        $delSubdomain = strtolower(trim((string)($tInfoRow['subdomain'] ?? '')));
+                        $delCompanyName = trim((string)($tInfoRow['company_name'] ?? ''));
+                    }
+                } catch (\Throwable $_eInfo) {}
+
                 $purgeDeletedTenantWa = function ($delTid) {
                     $rootDir = dirname(__DIR__, 2);
                     foreach (['', '_2', '_3', '_4'] as $suf) {
@@ -1099,47 +1114,56 @@ class TenantController {
                         }
                     }
                 };
+                $allDelTables = [
+                    'sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers',
+                    'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments',
+                    'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes',
+                    'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts',
+                    'financial_periods', 'partners', 'employees', 'payroll', 'categories', 'roles',
+                    'saas_payments', 'saas_tickets', 'tenant_ai_quotas', 'tenant_package_matrix',
+                    'saas_governance_policies', 'users'
+                ];
+                $purgeTenantRows = function ($delTid) use ($allDelTables) {
+                    foreach ($allDelTables as $_delTbl) {
+                        try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$delTid]); } catch (\Throwable $_e) {}
+                    }
+                    try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$delTid . '_%', 'tenant_rate_' . (int)$delTid]); } catch (\Throwable $_e2) {}
+                    try { $this->pdo->prepare("DELETE FROM user_settings WHERE user_id LIKE ?")->execute(['t' . (int)$delTid . '_%']); } catch (\Throwable $_e3) {}
+                    $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$delTid]);
+                };
+
+                $deletedOk = false;
+                $fkBypassed = false;
                 try {
-                    foreach (['sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers', 'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments', 'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes', 'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts', 'financial_periods', 'users'] as $_delTbl) { try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$tenantToDelete]); } catch (\Throwable $_e) {} }
-                    try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
-                    $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
-                    $purgeDeletedTenantWa($tenantToDelete);
-                    $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب');
-                    jsonResponse(['success' => true]);
-                    // Load per-tenant AI key & OCR credit quota + 3-tier package matrix & device lock
-                require_once __DIR__ . '/../ai-config.php';
-                $aiQuotaMap = [];
-                $pkgMatrixMap = [];
-                if (ensureTenantAiQuotaTable($this->pdo)) {
-                    try {
-                        $stAi = $this->pdo->query("SELECT tenant_id, ai_mode, gemini_api_key, ocr_quota_limit, ocr_quota_used FROM tenant_ai_quotas");
-                        foreach ($stAi->fetchAll(PDO::FETCH_ASSOC) as $aq) {
-                            $aiQuotaMap[(int)$aq['tenant_id']] = $aq;
-                        }
-                    } catch (Throwable $eAq) {}
-                }
-                if (ensureTenantPackageMatrixTable($this->pdo)) {
-                    try {
-                        $stPm = $this->pdo->query("SELECT tenant_id, device_access, reports_level, reports_ai, ops_level, ops_ai, alerts_level, alerts_ai FROM tenant_package_matrix");
-                        foreach ($stPm->fetchAll(PDO::FETCH_ASSOC) as $pm) {
-                            $pkgMatrixMap[(int)$pm['tenant_id']] = $pm;
-                        }
-                    } catch (Throwable $ePm) {}
-                }
-            } catch (PDOException $e) {
+                    $purgeTenantRows($tenantToDelete);
+                    $deletedOk = true;
+                } catch (PDOException $e) {
                     try {
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=0;");
-                        foreach (['sales_invoices', 'purchase_invoices', 'direct_purchases', 'items', 'customers', 'suppliers', 'warehouses', 'banks', 'safes', 'accounts', 'receipts', 'payments', 'single_receipts', 'single_payments', 'journal_vouchers', 'gl_entries', 'delivery_notes', 'reserved_sales', 'inventory', 'checks', 'settings', 'audit_logs', 'inbound_bank_receipts', 'financial_periods', 'users'] as $_delTbl) { try { $this->pdo->prepare("DELETE FROM `$_delTbl` WHERE tenant_id = ?")->execute([$tenantToDelete]); } catch (\Throwable $_e) {} }
-                    try { $this->pdo->prepare("DELETE FROM global_settings WHERE setting_key LIKE ? OR setting_key LIKE ?")->execute(['tenant_' . (int)$tenantToDelete . '_%', 'tenant_rate_' . (int)$tenantToDelete]); } catch (\Throwable $_e2) {}
-                        $this->pdo->prepare("DELETE FROM tenants WHERE id = ?")->execute([$tenantToDelete]);
+                        $purgeTenantRows($tenantToDelete);
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-                        $purgeDeletedTenantWa($tenantToDelete);
-                        $this->logSaaSAction('حذف مشترك', 'حذف المشترك معرّف ' . $tenantToDelete . ' مع جميع مستخدميه وبياناته وجلسات الواتساب (بعد تعطيل فحص المفاتيح الخارجية)');
-                        jsonResponse(['success' => true]);
+                        $deletedOk = true;
+                        $fkBypassed = true;
                     } catch (PDOException $e2) {
                         $this->pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-                        jsonResponse(['error' => 'لا يمكن حذف الشركة حالياً']);
+                        jsonResponse(['error' => 'لا يمكن حذف الشركة حالياً'], 500);
                     }
+                }
+
+                if ($deletedOk) {
+                    $purgeDeletedTenantWa($tenantToDelete);
+                    $deprovReport = function_exists('magaiesDeprovisionTenantSubdomain')
+                        ? magaiesDeprovisionTenantSubdomain($this->pdo, $delSubdomain, $tenantToDelete, $delCompanyName)
+                        : ['subdomain' => $delSubdomain, 'app_blocked' => true];
+                    $subLabel = $delSubdomain !== '' ? (" | النطاق الفرعي: {$delSubdomain}.elsajana.com (تم الإيقاف والتنظيف التلقائي)") : '';
+                    $fkNote = $fkBypassed ? ' (بعد تعطيل فحص المفاتيح الخارجية)' : '';
+                    $this->logSaaSAction('حذف مشترك وتصفية نطاقه', 'حذف المشترك معرّف ' . $tenantToDelete . ($delCompanyName !== '' ? " ({$delCompanyName})" : '') . $subLabel . $fkNote);
+                    jsonResponse([
+                        'success' => true,
+                        'deleted_tenant_id' => $tenantToDelete,
+                        'deleted_subdomain' => $delSubdomain,
+                        'deprovision' => $deprovReport
+                    ]);
                 }
             }
             jsonResponse(['error' => 'معرّف المستأجر مطلوب'], 400);

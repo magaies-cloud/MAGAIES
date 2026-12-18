@@ -5,6 +5,20 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, post-chec
 header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
 
+if (file_exists(__DIR__ . '/api/tenant_subdomain_guard.php')) {
+    require_once __DIR__ . '/api/tenant_subdomain_guard.php';
+    $__idxHostSub = magaiesExtractTenantSubdomainFromHost();
+    if ($__idxHostSub !== '') {
+        if (!defined('ALLOW_OFFLINE_DB_FALLBACK')) { define('ALLOW_OFFLINE_DB_FALLBACK', true); }
+        $__idxPdo = null;
+        if (!in_array($__idxHostSub, magaiesGetRetiredSubdomains(), true) && file_exists(__DIR__ . '/db_bridge.php')) {
+            require_once __DIR__ . '/db_bridge.php';
+            $__idxPdo = function_exists('getDBConnection') ? getDBConnection() : null;
+        }
+        magaiesEnforceActiveSubdomain($__idxPdo);
+    }
+}
+
 $qs = !empty($_SERVER['QUERY_STRING']) ? ('?' . $_SERVER['QUERY_STRING']) : '';
 
 if (isset($_GET['logout']) || isset($_GET['login']) || isset($_GET['force_login'])) {
@@ -38,7 +52,7 @@ if ($reqSubdomain === '') {
     }
 }
 
-if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['c', 'www', 'app', 'portal'], true) && !isset($_GET['landing'])) {
+if ($reqSubdomain !== '' && !in_array($reqSubdomain, ['www', 'app', 'portal'], true) && !isset($_GET['landing'])) {
     header("Location: login.php{$qs}");
     exit;
 }
