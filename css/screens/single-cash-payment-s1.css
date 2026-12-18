@@ -1,4 +1,4 @@
-html{font-size:14.5px}
+html{font-size:calc(16px * var(--magaiees-font-scale, 1))}
 @keyframes gl-fadeIn{from { opacity: 0; } to { opacity: 1; }}
 @keyframes gl-slideUp{from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); }}
 @keyframes gl-slideFromLeft{from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: translateX(0); }}

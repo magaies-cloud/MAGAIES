@@ -12773,8 +12773,10 @@
                 return window.applyAndPersistC15ProportionalScale(s, !skipSave);
             };
 
-            // تطبيق فوري للمقاس المحفوظ فور فتح الشاشة (0ms) دون العودة للحجم الافتراضي
-            window.applyAndPersistC15ProportionalScale(window.getSavedC15ProportionalScale(), false);
+            // تطبيق فوري للمقاس المحفوظ فور فتح الشاشة (0ms) مع احترام مقاس الإعدادات الموحد (magaies_screen_zoom_step_v1)
+            const _grnStep = parseInt(localStorage.getItem('magaies_screen_zoom_step_v1') || '0', 10) || 0;
+            const _grnInitScale = _grnStep !== 0 ? (Math.round((1 + (_grnStep * 0.02)) * 1000) / 1000) : window.getSavedC15ProportionalScale();
+            window.applyAndPersistC15ProportionalScale(_grnInitScale, false);
 
             // 2. حقن الفواصل الراقية المستنسخة من "شاشة المشتريات (ما بعد الدساتير)" + توحيد الخطوط + قفل لون خانة الكتابة
             const injectC15PurchaseSeparatorsAndUnifiedFonts = () => {};

@@ -93,6 +93,7 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 .lb-nav .lb-btn:disabled{opacity:0.35;cursor:not-allowed}
 </style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
+    <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
 <div class="card">

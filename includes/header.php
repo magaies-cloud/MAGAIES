@@ -32,6 +32,7 @@ if (!isset($systemUsdRate) || (float)$systemUsdRate <= 1) {
 }
 $saasEffectivePolicy = null;
 $tenantFactoryResetTs = '';
+$serverDisplaySettingsCfg = null;
 $tenantPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
 $isSaasSuperBypass = false;
 try {
@@ -63,6 +64,27 @@ try {
             $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
             $tenantFactoryResetTs = (string)($stRst->fetchColumn() ?: '');
         } catch (Throwable $eRst) {}
+        try {
+            $hdrUid = trim((string)($_SESSION['user']['id'] ?? ($_SESSION['user_id'] ?? ($_SESSION['username'] ?? 'default_user'))));
+            if ($hdrUid === '') $hdrUid = 'default_user';
+            $uScoped = 't' . $govTid . '_' . $hdrUid;
+            $dScoped = 't' . $govTid . '_default_user';
+            $stDisp = $pdo->prepare("SELECT user_id, setting_value FROM user_settings WHERE setting_key = 'magaiees_display_settings_v1' AND user_id IN (?, ?)");
+            $stDisp->execute([$dScoped, $uScoped]);
+            $bestDisp = null;
+            $bestTs = -1;
+            foreach ($stDisp->fetchAll(PDO::FETCH_ASSOC) as $dr) {
+                $dec = json_decode((string)$dr['setting_value'], true);
+                if (is_array($dec)) {
+                    $ts = (int)($dec['updatedAt'] ?? 0);
+                    if ($bestDisp === null || $ts >= $bestTs) {
+                        $bestDisp = $dec;
+                        $bestTs = $ts;
+                    }
+                }
+            }
+            if ($bestDisp !== null) $serverDisplaySettingsCfg = $bestDisp;
+        } catch (Throwable $eDisp) {}
         $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
         $stGov->execute([$govTid]);
         $govRows = [];
@@ -580,12 +602,12 @@ table.pos-grid tbody td select {
 (function(){
     try {
         var CLEAN_FLAG = 'magaies_natural_screen_fix_20261115_v7';
-        var ZOOM_KEYS = ['magaies_global_master_scale_v1','elsajana_global_screen_scale_v15','magaies_erp_global_proportional_scale_v15','elsajana_grn_zoom_scale','magaies_sl_fc1_scale_6_8','magaies_global_font_px','magaies_telescopic_zoom_scale','gl_c1_proportional_zoom','erp_global_6_8_zoom_scale','sales_c1_prop_zoom','pur_c1_prop_zoom','erp_split_zoom_scale_v1','erp_global_laptop_zoom_scale_v1','erp_pa_c15_zoom_scale','magaies_gate_table_scale_v2','erp_gate_table_scale_v1','magaiees_font_scale','magaies_font_scale','magaiees_typography_hierarchy_v1','magaies_ergo_global_mode','magaies_ergo_vboost_px'];
+        var ZOOM_KEYS = ['magaies_global_master_scale_v1','elsajana_global_screen_scale_v15','magaies_erp_global_proportional_scale_v15','elsajana_grn_zoom_scale','magaies_sl_fc1_scale_6_8','magaies_global_font_px','magaies_telescopic_zoom_scale','gl_c1_proportional_zoom','erp_global_6_8_zoom_scale','sales_c1_prop_zoom','pur_c1_prop_zoom','erp_split_zoom_scale_v1','erp_global_laptop_zoom_scale_v1','erp_pa_c15_zoom_scale','magaies_gate_table_scale_v2','erp_gate_table_scale_v1'];
         if (localStorage.getItem(CLEAN_FLAG) !== '1') {
             ZOOM_KEYS.forEach(function(k){ localStorage.removeItem(k); });
             for (var i = localStorage.length - 1; i >= 0; i--) {
                 var lk = localStorage.key(i) || '';
-                if (lk.indexOf('magaies_ergo_page_') === 0 || /(_zoom_scale|_prop_zoom|_screen_scale|viewport_profile)/i.test(lk)) localStorage.removeItem(lk);
+                if (/(_zoom_scale|_prop_zoom|_screen_scale|viewport_profile)/i.test(lk)) localStorage.removeItem(lk);
             }
             localStorage.setItem(CLEAN_FLAG, '1');
             if ('caches' in window) { caches.keys().then(function(ks){ ks.forEach(function(c){ caches.delete(c); }); }).catch(function(){}); }
@@ -594,16 +616,10 @@ table.pos-grid tbody td select {
         var root = document.documentElement;
         root.style.removeProperty('zoom');
         root.style.removeProperty('--mg-natural-comp-zoom');
-        root.style.fontSize = '';
-        root.removeAttribute('data-magaiees-scaled');
         root.style.setProperty('--global-master-scale', '1');
-        root.style.setProperty('--magaiees-font-scale', '1');
         var chkZoom = function(){
             if (window.__calibrateTrueNatural100Screen) { window.__calibrateTrueNatural100Screen(); return; }
             if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return;
-            var iw = window.innerWidth || 1366, sw = (window.screen && window.screen.availWidth) || iw;
-            var isMax = Math.abs(window.screenX || 0) <= 30 && (!window.outerWidth || window.outerWidth >= sw * 0.88);
-            var zPct = isMax ? Math.round((sw / Math.max(iw, 200)) * 100) : 100;
             var hud = document.getElementById('mg-chrome-zoom-guide-banner');
             if (hud) { hud.style.display = 'none'; }
         };
@@ -613,7 +629,36 @@ table.pos-grid tbody td select {
 })();
 </script>
 <link id="magaiees-google-fonts-pack" rel="stylesheet" href="css/local-fonts.css?v=2027">
-<script>(function(){try{var f=localStorage.getItem('magaiees_font_family')||'default',s=parseInt(localStorage.getItem('magaiees_font_scale')||'100',10)||100,w=localStorage.getItem('magaiees_font_weight')||'auto',r=document.documentElement,fm={'default':"'Tajawal','Cairo',sans-serif",'ibm_plex':"'IBM Plex Sans Arabic','Inter',sans-serif",'readex_pro':"'Readex Pro','Inter',sans-serif",'almarai':"'Almarai','Inter',sans-serif"};if(f&&f!=='default'&&fm[f]){r.setAttribute('data-magaiees-font',f);r.style.setProperty('--magaiees-active-font',fm[f]);}else{r.removeAttribute('data-magaiees-font');r.style.removeProperty('--magaiees-active-font');}if(w&&w!=='auto'){r.setAttribute('data-mg-master-weight',w);r.style.setProperty('--mg-master-weight',w);}else{r.removeAttribute('data-mg-master-weight');r.style.removeProperty('--mg-master-weight');}r.style.setProperty('--magaiees-font-scale',(s/100).toFixed(3));if(s!==100){r.setAttribute('data-magaiees-scaled','true');r.style.fontSize=(16*(s/100)).toFixed(2)+'px';}else{r.removeAttribute('data-magaiees-scaled');r.style.fontSize='';}var h=JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1')||'{}'),lvls=['sidebar','flyout','titles','modals','details','tables','mobile'];for(var i=0;i<lvls.length;i++){var k=lvls[i],c=h[k]||{};var ls=parseInt(c.scale||100,10)||100,lw=c.weight||'auto',lf=c.font||'inherit';if(ls!==100||lw!=='auto'||lf!=='inherit'){r.setAttribute('data-mg-lvl-'+k,'1');r.style.setProperty('--mg-lvl-'+k+'-scale',(ls/100).toFixed(3));if(lw!=='auto'){r.style.setProperty('--mg-lvl-'+k+'-weight',lw);r.style.setProperty('--mg-lvl-'+k+'-weight-sub',lw);}else{r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-weight-sub');}if(lf!=='inherit'&&fm[lf])r.style.setProperty('--mg-lvl-'+k+'-font',fm[lf]);else r.style.removeProperty('--mg-lvl-'+k+'-font');}else{r.removeAttribute('data-mg-lvl-'+k);r.style.removeProperty('--mg-lvl-'+k+'-scale');r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-font');}}}catch(e){}})();</script>
+<script>
+window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCfg, JSON_UNESCAPED_UNICODE) ?>;
+(function(){try{
+    var srv = window.__MAGAIES_SERVER_DISPLAY_CFG__;
+    if (srv && typeof srv === 'object') {
+        var lTs = parseInt(localStorage.getItem('magaiees_display_settings_updated_at') || '0', 10) || 0;
+        var rTs = parseInt(srv.updatedAt || '0', 10) || 0;
+        if (lTs === 0 || (rTs > 0 && rTs > lTs)) {
+            if (srv.font) { localStorage.setItem('magaiees_font_family', String(srv.font)); localStorage.setItem('magaies_mobile_font_family', String(srv.font)); }
+            if (srv.scale) localStorage.setItem('magaiees_font_scale', String(srv.scale));
+            if (srv.weight) localStorage.setItem('magaiees_font_weight', String(srv.weight));
+            if (srv.preset) localStorage.setItem('magaiees_typography_preset', String(srv.preset)); else localStorage.removeItem('magaiees_typography_preset');
+            if (srv.hierarchy && typeof srv.hierarchy === 'object') localStorage.setItem('magaiees_typography_hierarchy_v1', JSON.stringify(srv.hierarchy));
+            if (typeof srv.screenZoomStep !== 'undefined') localStorage.setItem('magaies_screen_zoom_step_v1', String(srv.screenZoomStep));
+            if (srv.ergoMode) localStorage.setItem('magaies_ergo_global_mode', String(srv.ergoMode));
+            if (typeof srv.ergoVBoost !== 'undefined') localStorage.setItem('magaies_ergo_vboost_px', String(srv.ergoVBoost));
+            localStorage.setItem('magaiees_display_settings_updated_at', String(rTs || Date.now()));
+        }
+    }
+    var f=localStorage.getItem('magaiees_font_family')||'default',s=parseInt(localStorage.getItem('magaiees_font_scale')||'100',10)||100,w=localStorage.getItem('magaiees_font_weight')||'auto',r=document.documentElement,fm={'default':"'Tajawal','Cairo',sans-serif",'ibm_plex':"'IBM Plex Sans Arabic','Inter',sans-serif",'readex_pro':"'Readex Pro','Inter',sans-serif",'almarai':"'Almarai','Inter',sans-serif"};
+    s = Math.min(150, Math.max(80, s));
+    if(f&&f!=='default'&&fm[f]){r.setAttribute('data-magaiees-font',f);r.style.setProperty('--magaiees-active-font',fm[f]);}else{r.removeAttribute('data-magaiees-font');r.style.removeProperty('--magaiees-active-font');}
+    if(w&&w!=='auto'){r.setAttribute('data-mg-master-weight',w);r.style.setProperty('--mg-master-weight',w);}else{r.removeAttribute('data-mg-master-weight');r.style.removeProperty('--mg-master-weight');}
+    r.style.setProperty('--magaiees-font-scale',(s/100).toFixed(3));
+    if(s!==100){r.setAttribute('data-magaiees-scaled','true');r.style.fontSize=(16*(s/100)).toFixed(2)+'px';}else{r.removeAttribute('data-magaiees-scaled');r.style.fontSize='';}
+    var h=JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1')||'{}'),lvls=['sidebar','flyout','titles','modals','details','tables','mobile'];
+    for(var i=0;i<lvls.length;i++){var k=lvls[i],c=h[k]||{};var ls=Math.min(150,Math.max(75,parseInt(c.scale||100,10)||100)),lw=c.weight||'auto',lf=c.font||'inherit';if(ls!==100||lw!=='auto'||lf!=='inherit'){r.setAttribute('data-mg-lvl-'+k,'1');r.style.setProperty('--mg-lvl-'+k+'-scale',(ls/100).toFixed(3));if(lw!=='auto'){r.style.setProperty('--mg-lvl-'+k+'-weight',lw);r.style.setProperty('--mg-lvl-'+k+'-weight-sub',lw==='800'?'700':lw);}else{r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-weight-sub');}if(lf!=='inherit'&&fm[lf])r.style.setProperty('--mg-lvl-'+k+'-font',fm[lf]);else r.style.removeProperty('--mg-lvl-'+k+'-font');}else{r.removeAttribute('data-mg-lvl-'+k);r.style.removeProperty('--mg-lvl-'+k+'-scale');r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-font');}}
+    if(!window.MagaieesTypography && !document.querySelector('script[src*="js/lang.js"]')){var _ls=document.createElement('script');_ls.src='js/lang.js?v=<?= @filemtime(__DIR__ . "/../js/lang.js") ?: "2027" ?>';_ls.defer=true;(document.head||document.documentElement).appendChild(_ls);}
+}catch(e){}})();
+</script>
 <link rel="stylesheet" href="css/theme.css?v=<?= file_exists(__DIR__ . '/../css/theme.css') ? filemtime(__DIR__ . '/../css/theme.css') : '12' ?>">
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
@@ -2079,38 +2124,21 @@ try {
                 if (!document.getElementById('magaies-sovereign-edge-to-edge-css')) {
                     var sovStyle = document.createElement('style');
                     sovStyle.id = 'magaies-sovereign-edge-to-edge-css';
-                    var rootSel = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, main.md-content-area, #sl-main-wrapper, .main-container, .page-container, .dashboard-container, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, body.has-sidebar > main, body.has-sidebar > .container';
+                    var rootSel = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, main.md-content-area, .main-container, .page-container, .page-wrapper, .dashboard-container, .alarm-master-wrapper, .audit-page-wrap, .backup-container, .barcode-container, .bs-wrap, .cashflow-container, .checks-wrapper, .crs-wrap, .dr-wrap, .goods-ai-shell, .money-ai-shell, .guardian-shell, .jobs-wrapper, .jv-master-wrap, .md-container, .next-gen-master-wrapper, .price-variance-wrapper, .profitability-container, .sa-wrap, .seasonal-master-wrapper, .split-layout-wrapper, .steel-master-wrapper, .tools-master-wrapper, .transfer-container, .ub-page-container, .verify-wrap, .view-container, .workspace, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, body.has-sidebar > main, body.has-sidebar > .container';
                     sovStyle.textContent =
-                        ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: var(--magaies-100w-px, 100%); --erp-ergo-max-w: var(--magaies-100w-px, 100%); --erp-ergo-wide-w: var(--magaies-100w-px, 100%); --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
+                        ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: 100%; --erp-ergo-max-w: 100%; --erp-ergo-wide-w: 100%; --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
                         '#dash-fc1-smart-ai-command-bar, #curtain-drawer, #desktop-sync-shield-btn, #header-mobile-quick-btn, #magaiees-top-mobile-btn, .msg-quartet-shield, .msg-quartet-mobile { display: none !important; }\n' +
-                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: clip !important; overflow-y: auto !important; height: auto !important; }\n' +
+                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: auto !important; overflow-y: auto !important; height: auto !important; }\n' +
                         'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: visible !important; overflow-y: visible !important; overscroll-behavior-y: auto !important; }\n' +
                         'html.has-sidebar body:not(.no-sidebar), body.has-sidebar:not(.no-sidebar), html.has-sidebar body.sidebar-open:not(.no-sidebar), body.has-sidebar.sidebar-open:not(.no-sidebar) { margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; margin-inline-start: var(--sb-collapsed, 62px) !important; margin-inline-end: 0 !important; padding-inline: 0 !important; width: auto !important; min-width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: none !important; transition: none !important; }\n' +
-                        rootSel + ' { box-sizing: border-box !important; width: var(--magaies-100w-px, 100%) !important; min-width: var(--magaies-100w-px, 0) !important; max-width: var(--magaies-100w-px, 100%) !important; margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important; padding-left: 0 !important; padding-right: 0 !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
+                        rootSel + ' { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: var(--erp-ergo-max-w, 100%) !important; margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
                         'html[data-ergo-resolved="desktop_comfort"] #purchase-editor-view, html[data-ergo-resolved="portrait_tall"] #purchase-editor-view { min-height: calc(100dvh - 38px) !important; height: auto !important; }\n' +
                         'html[data-ergo-resolved="desktop_comfort"] #items-grid-wrapper, html[data-ergo-resolved="desktop_comfort"] .table-responsive, html[data-ergo-resolved="desktop_comfort"] .master-pane, html[data-ergo-resolved="desktop_comfort"] #print-container { min-height: var(--erp-ergo-grid-min-h, 58dvh) !important; }\n' +
                         'html[data-ergo-resolved="portrait_tall"] #items-grid-wrapper, html[data-ergo-resolved="portrait_tall"] .table-responsive, html[data-ergo-resolved="portrait_tall"] .master-pane, html[data-ergo-resolved="portrait_tall"] #print-container { min-height: var(--erp-ergo-grid-min-h, 70dvh) !important; }\n' +
-                        'html[data-ergo-resolved="desktop_comfort"] tr td, html[data-ergo-resolved="desktop_comfort"] .account-block, html[data-ergo-resolved="desktop_comfort"] .section-block-card { padding-top: calc(10px + var(--erp-ergo-vpad, 0px)); padding-bottom: calc(10px + var(--erp-ergo-vpad, 0px)); }\n' +
+                        'html[data-ergo-resolved="desktop_comfort"] tr td, html[data-ergo-resolved="desktop_comfort"] .account-block, html[data-ergo-resolved="desktop_comfort"] .section-block-card { padding-top: calc(6px + var(--erp-ergo-vpad, 0px)); padding-bottom: calc(6px + var(--erp-ergo-vpad, 0px)); }\n' +
                         '#purchase-editor-view, #purchase-hub-view, #new-unified-dashboard-design { width: 100% !important; max-width: 100% !important; margin-inline: auto !important; }\n' +
                         '@media screen and (max-height: 500px) and (orientation: landscape) { body.landscape-clean-100dvh header.premium-header { display: none !important; height: 0 !important; } body.landscape-clean-100dvh .dash-main { min-height: 100dvh !important; padding-top: 2px !important; } }\n';
                     (document.body || document.head).appendChild(sovStyle);
-                    try {
-                        var _isMob = window.matchMedia && window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches;
-                        if (!_isMob) {
-                            var _sbW = (document.documentElement.classList.contains('has-sidebar') || (document.body && document.body.classList.contains('has-sidebar') && !document.body.classList.contains('no-sidebar'))) ? 62 : 0;
-                            var _avail = (window.screen && window.screen.availWidth) ? window.screen.availWidth : 1366;
-                            var _baseW = Math.min((window.outerWidth && window.outerWidth > 300) ? window.outerWidth : _avail, _avail);
-                            var _ck = 'magaies_exact_100w_v17_' + _avail + '_' + _sbW;
-                            var _w100 = 0;
-                            if (Math.abs((window.innerWidth || _baseW) - _baseW) <= 24) {
-                                _w100 = Math.max(960, Math.floor((document.documentElement.clientWidth || window.innerWidth) - _sbW));
-                                localStorage.setItem(_ck, String(_w100));
-                            } else {
-                                _w100 = parseInt(localStorage.getItem(_ck) || '0', 10) || Math.max(960, Math.floor(_baseW - 17 - _sbW));
-                            }
-                            document.documentElement.style.setProperty('--magaies-100w-px', _w100 + 'px');
-                        }
-                    } catch (_) {}
                 }
 
                 var MASTER_SCALE_KEY = 'magaies_global_master_scale_v1';
@@ -2120,6 +2148,7 @@ try {
                 var slFc1Key = 'magaies_sl_fc1_scale_6_8';
                 var GLOBAL_FONT_KEY = 'magaies_global_font_px';
                 var viewportBc = ('BroadcastChannel' in window) ? new BroadcastChannel('magaies_global_viewport_font_singleton_v1') : null;
+                var ALL_SCREEN_ROOTS_SEL = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .audit-page-wrap, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > main, body > .container, .dash-main, #purchase-editor-view, .dashboard-container, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .main-container, .page-container, main';
 
                 window.applyGlobalSovereignMasterScale = function(s, skipSave) {
                     var val = parseFloat(s);
@@ -2146,31 +2175,29 @@ try {
                         else document.body.removeAttribute('data-zoomed-high');
                     }
 
-                    // إذا كانت الشاشة تحتوي على محركها الخاص (مثل master-data.php) يتم استدعاؤه بتناغم
-                    if (typeof window.setMdProportionalZoom === 'function' && !window.__inMdZoomSync) {
-                        window.__inMdZoomSync = true;
-                        try { window.setMdProportionalZoom(val, 0, true); } catch (e) {}
-                        window.__inMdZoomSync = false;
-                        return;
-                    }
-
-                    var mainEl = document.querySelector('#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, .dash-main, #purchase-editor-view, #sl-main-wrapper, .dashboard-container, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .main-container, .page-container, main');
+                    var mainEl = document.querySelector(ALL_SCREEN_ROOTS_SEL);
                     if (mainEl) {
                         mainEl.style.boxSizing = 'border-box';
                         mainEl.style.transformOrigin = 'top center';
                         mainEl.style.marginInline = 'auto';
                         mainEl.style.marginLeft = 'auto';
                         mainEl.style.marginRight = 'auto';
-                        if (val < 0.995) {
+                        mainEl.style.width = '';
+                        mainEl.style.maxWidth = '';
+                        var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
+                        if (Math.abs(val - 1) < 0.01) {
+                            mainEl.style.transform = '';
+                            mainEl.style.zoom = '';
+                            mainEl.style.marginBottom = '';
+                        } else if (supportsZoom) {
+                            mainEl.style.transform = '';
+                            mainEl.style.marginBottom = '';
+                            mainEl.style.zoom = String(val);
+                        } else {
                             mainEl.style.zoom = '';
                             mainEl.style.transform = 'scale(' + val + ')';
-                            mainEl.style.width = 'var(--erp-ergo-max-w, calc(100% - 28px))';
-                            mainEl.style.maxWidth = 'var(--erp-ergo-max-w, calc(100% - 28px))';
-                        } else {
-                            mainEl.style.transform = '';
-                            mainEl.style.zoom = Math.abs(val - 1) < 0.01 ? '' : String(val);
-                            mainEl.style.width = 'var(--erp-ergo-max-w, calc(100% - 28px))';
-                            mainEl.style.maxWidth = 'var(--erp-ergo-max-w, calc(100% - 28px))';
+                            var mh = mainEl.offsetHeight || window.innerHeight;
+                            mainEl.style.marginBottom = val < 1 ? Math.round((val - 1) * mh) + 'px' : '';
                         }
                     }
                     if (!skipSave && document.body) {
@@ -2198,15 +2225,26 @@ try {
                     var rng = document.getElementById('cfg-screen-step-range');
                     if (rng && String(rng.value) !== String(st)) rng.value = String(st);
                     if (badge) badge.textContent = (st > 0 ? ('+' + st + ' تكبير') : (st < 0 ? (st + ' تصغير') : '0 (الوضع الطبيعي 100%)')) + ' — ' + Math.round(scaleVal * 100) + '%';
-                    if (!skipToast && typeof window.showToast === 'function') window.showToast('🖥️ تم ضبط إعدادات الشاشة: ' + (st > 0 ? '+' + st : st) + ' (' + Math.round(scaleVal * 100) + '%)', 'success', 1800);
+                    if (window.MagaieesDisplaySync && typeof window.MagaieesDisplaySync.scheduleCloudSave === 'function') {
+                        window.MagaieesDisplaySync.scheduleCloudSave(!skipToast);
+                    }
+                    if (!skipToast && typeof window.showToast === 'function') window.showToast('🖥️ تم ضبط وحفظ مقاس الشاشة: ' + (st > 0 ? '+' + st : st) + ' (' + Math.round(scaleVal * 100) + '%)', 'success', 1800);
                 };
+
+                if (viewportBc) {
+                    viewportBc.onmessage = function(ev) {
+                        if (ev && ev.data && ev.data.type === 'SCALE_SYNC' && typeof ev.data.scale === 'number') {
+                            window.applyGlobalSovereignMasterScale(ev.data.scale, true);
+                        }
+                    };
+                }
 
                 try {
                     if (!localStorage.getItem('magaies_ophthalmic_gold_v31_clean')) {
-                        [MASTER_SCALE_KEY, c15Key, mdScaleKey, grnScaleKey, slFc1Key, GLOBAL_FONT_KEY, 'magaies_screen_zoom_step_v1', 'magaies_dim_global', 'magaies_ergo_global_mode', 'magaies_ergo_vboost_px', 'magaiees_font_scale', 'magaies_font_scale', 'magaiees_typography_hierarchy_v1', 'magaies_telescopic_zoom_scale'].forEach(function(k) { localStorage.removeItem(k); });
-                        Object.keys(localStorage).forEach(function(k) { if (k.indexOf('magaies_dim_page_') === 0 || k.indexOf('magaies_ergo_page_') === 0 || /(_zoom_scale|_prop_zoom|_screen_scale|erp_zoom)/i.test(k)) localStorage.removeItem(k); });
+                        [MASTER_SCALE_KEY, c15Key, mdScaleKey, grnScaleKey, slFc1Key, GLOBAL_FONT_KEY, 'magaies_dim_global', 'magaies_telescopic_zoom_scale'].forEach(function(k) { localStorage.removeItem(k); });
+                        Object.keys(localStorage).forEach(function(k) { if (k.indexOf('magaies_dim_page_') === 0 || /(_zoom_scale|_prop_zoom|_screen_scale|erp_zoom)/i.test(k)) localStorage.removeItem(k); });
                         localStorage.setItem('magaies_ophthalmic_gold_v31_clean', '1');
-                        document.documentElement.style.removeProperty('font-size'); document.documentElement.style.zoom = '';
+                        document.documentElement.style.zoom = '';
                         if (document.body) { document.body.style.zoom = ''; document.body.style.transform = ''; }
                         if ('caches' in window) caches.keys().then(function(ks) { ks.forEach(function(n) { caches.delete(n); }); });
                         if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); });

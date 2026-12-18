@@ -101,35 +101,28 @@
             if (mainEl) mainEl.style.zoom = '';
             if (rootEl) {
                 rootEl.style.boxSizing = 'border-box';
-                rootEl.style.paddingLeft = '0px';
-                rootEl.style.paddingRight = '0px';
                 rootEl.style.marginInline = 'auto';
                 rootEl.style.marginLeft = 'auto';
                 rootEl.style.marginRight = 'auto';
                 rootEl.style.left = '0px';
                 rootEl.style.right = '0px';
                 rootEl.style.transformOrigin = 'top center';
+                rootEl.style.width = '';
+                rootEl.style.maxWidth = '';
+                var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
                 if (Math.abs(currentZoom - 1) < 0.01) {
                     rootEl.style.zoom = '';
                     rootEl.style.transform = '';
-                    rootEl.style.width = 'calc(100% - 24px)';
-                    rootEl.style.maxWidth = 'calc(100% - 24px)';
-                    rootEl.style.margin = '0 auto';
                     rootEl.style.marginBottom = '';
+                } else if (supportsZoom) {
+                    rootEl.style.transform = '';
+                    rootEl.style.marginBottom = '';
+                    rootEl.style.zoom = String(currentZoom);
                 } else {
                     rootEl.style.zoom = '';
-                    rootEl.style.width = 'calc(100% - 24px)';
-                    rootEl.style.maxWidth = 'calc(100% - 24px)';
-                    rootEl.style.transformOrigin = 'top center';
                     rootEl.style.transform = 'scale(' + currentZoom + ')';
-                    rootEl.style.margin = '0 auto';
-                    if (currentZoom < 1) {
-                        var h = rootEl.offsetHeight || window.innerHeight;
-                        rootEl.style.marginBottom = Math.round((currentZoom - 1) * h) + 'px';
-                    } else {
-                        var hGrow = rootEl.offsetHeight || window.innerHeight;
-                        rootEl.style.marginBottom = Math.round((currentZoom - 1) * hGrow * 0.85) + 'px';
-                    }
+                    var h = rootEl.offsetHeight || window.innerHeight;
+                    rootEl.style.marginBottom = currentZoom < 1 ? Math.round((currentZoom - 1) * h) + 'px' : '';
                 }
             }
             if (typeof window.verifyMdLaserCenterSymmetry === 'function') {

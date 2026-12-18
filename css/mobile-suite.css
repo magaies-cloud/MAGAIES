@@ -4188,24 +4188,29 @@
    - Option 3: readex_pro ("Readex Pro" - 300, 400, 500, 600, 700)
    - Scaling: 90% (مدمج), 100% (قياسي), 110% (مريح للنظر), 125% (كبير لضعاف النظر)
    ═══════════════════════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+/* Local fonts served via css/local-fonts.css (Almarai, IBM Plex Sans Arabic, Readex Pro, Tajawal) */
 
 :root {
   --mobile-font-scale: 1;
 }
 
-/* ── 1. Font Family Selection (IBM Plex Sans Arabic & Readex Pro) ── */
+/* ── 1. Font Family Selection (IBM Plex Sans Arabic, Readex Pro & Almarai) ── */
 html[data-mobile-font="ibm_plex"] {
   --mobile-active-font: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
 }
 html[data-mobile-font="readex_pro"] {
   --mobile-active-font: 'Readex Pro', 'Inter', sans-serif;
 }
+html[data-mobile-font="almarai"] {
+  --mobile-active-font: 'Almarai', 'Inter', sans-serif;
+}
 
 html[data-mobile-font="ibm_plex"] body,
 html[data-mobile-font="readex_pro"] body,
+html[data-mobile-font="almarai"] body,
 html[data-mobile-font="ibm_plex"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i),
-html[data-mobile-font="readex_pro"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i) {
+html[data-mobile-font="readex_pro"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i),
+html[data-mobile-font="almarai"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i) {
   font-family: var(--mobile-active-font) !important;
   -webkit-font-smoothing: antialiased !important;
   -moz-osx-font-smoothing: grayscale !important;
@@ -4213,14 +4218,20 @@ html[data-mobile-font="readex_pro"] body :not(.fa):not(.fas):not(.far):not(.fab)
   letter-spacing: 0.1px;
 }
 
-/* ── 2. Dynamic Mobile Font Scaling (90%, 100%, 110%, 125%) ── */
+/* ── 2. Dynamic Mobile Font Scaling (Full 75% - 150% Range + Master/Mobile Weight) ── */
 html[data-mobile-scale-pct] {
   font-size: calc(16px * var(--mobile-font-scale, 1)) !important;
 }
-html[data-mobile-scale-pct="90"] { font-size: 14.4px !important; }
-html[data-mobile-scale-pct="100"] { font-size: 16px !important; }
-html[data-mobile-scale-pct="110"] { font-size: 17.6px !important; }
-html[data-mobile-scale-pct="125"] { font-size: 20px !important; }
+html[data-mg-master-weight] body,
+html[data-mg-master-weight] body label,
+html[data-mg-master-weight] body p,
+html[data-mg-master-weight] body td,
+html[data-mg-master-weight] body th,
+html[data-mg-master-weight] body input,
+html[data-mg-master-weight] body select,
+html[data-mg-master-weight] body button {
+  font-weight: var(--mg-master-weight) !important;
+}
 
 /* ── 3. STRICT ANTI-WRAP FOR FINANCIAL NUMBERS (منع انكسار الأرقام المالية نهائياً إلى سطرين) ── */
 .font-mono,
@@ -4283,31 +4294,40 @@ nav.app-bottom-nav .dock-tab-label {
   font-size: clamp(9.5px, 2.6vw, 11.5px) !important;
 }
 
-/* ── 5. LOW-RES SCREENS & NO-GLASSES WEIGHT DISTRIBUTION (منع الأوزان الثقيلة 800/900 في التسميات والفرعيات) ── */
-html[data-mobile-font="ibm_plex"] body label,
-html[data-mobile-font="readex_pro"] body label,
-html[data-mobile-font="ibm_plex"] body .text-slate-300,
-html[data-mobile-font="readex_pro"] body .text-slate-300,
-html[data-mobile-font="ibm_plex"] body .text-slate-400,
-html[data-mobile-font="readex_pro"] body .text-slate-400 {
+/* ── 5. LOW-RES SCREENS & NO-GLASSES WEIGHT DISTRIBUTION (respects user weight override) ── */
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body label,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body label,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body label,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body .text-slate-300,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body .text-slate-300,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body .text-slate-300,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body .text-slate-400,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body .text-slate-400,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body .text-slate-400 {
   font-weight: 500 !important;
   line-height: 1.55 !important;
   letter-spacing: 0.12px !important;
 }
 
-html[data-mobile-font="ibm_plex"] body h1,
-html[data-mobile-font="ibm_plex"] body h2,
-html[data-mobile-font="ibm_plex"] body h3,
-html[data-mobile-font="ibm_plex"] body h4,
-html[data-mobile-font="readex_pro"] body h1,
-html[data-mobile-font="readex_pro"] body h2,
-html[data-mobile-font="readex_pro"] body h3,
-html[data-mobile-font="readex_pro"] body h4,
-html[data-mobile-font="ibm_plex"] body #operationsGrid .op-btn > span,
-html[data-mobile-font="readex_pro"] body #operationsGrid .op-btn > span,
-html[data-mobile-font="ibm_plex"] body nav.app-bottom-nav .dock-tab-label,
-html[data-mobile-font="readex_pro"] body nav.app-bottom-nav .dock-tab-label {
-  font-weight: 600 !important;
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body h1,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body h2,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body h3,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body h4,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body h1,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body h2,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body h3,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body h4,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body h1,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body h2,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body h3,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body h4,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body #operationsGrid .op-btn > span,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body #operationsGrid .op-btn > span,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body #operationsGrid .op-btn > span,
+html[data-mobile-font="ibm_plex"]:not([data-mg-master-weight]) body nav.app-bottom-nav .dock-tab-label,
+html[data-mobile-font="readex_pro"]:not([data-mg-master-weight]) body nav.app-bottom-nav .dock-tab-label,
+html[data-mobile-font="almarai"]:not([data-mg-master-weight]) body nav.app-bottom-nav .dock-tab-label {
+  font-weight: 700 !important;
 }
 
 /* ── 6. NIGHT MODE RETINA COMFORT (#F1F5F9 Primary & #CBD5E1 Secondary) & GREEN SAVE BUTTON CLARITY ── */

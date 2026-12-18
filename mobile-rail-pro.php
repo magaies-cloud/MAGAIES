@@ -18,7 +18,7 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 :root{--bg:#060d1c;--rail:#0b152a;--card:#0f1d38;--card2:#142547;--bdr:#2a4068;--txt:#f8fafc;--mut:#94a3b8;--acc:#38bdf8;--ok:#10b981;--warn:#f59e0b;--err:#ef4444;--bw:1.8px}
 html[data-mode="light"]{--bg:#F2E7D0;--rail:#FFFDF7;--card:#FFFFFF;--card2:#F8EFE0;--bdr:#1E293B;--txt:#090400;--mut:#2B1707;--acc:#0369a1;--ok:#047857;--warn:#b45309;--err:#b91c1c;--bw:3px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;max-width:100vw;overflow:hidden;font-family:Cairo,Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:900;font-size:15px}
+html,body{height:100%;max-width:100vw;overflow:hidden;font-family:var(--magaiees-active-font, Cairo, Tajawal, system-ui, sans-serif);background:var(--bg);color:var(--txt);font-weight:900;font-size:calc(15px * var(--magaiees-font-scale, 1))}
 .app{display:flex;height:100dvh;width:100%}
 /* Right Vertical Smart Rail (School #3: Sidebar OS — Unified Bold Typography) */
 .rail{width:78px;flex-shrink:0;background:var(--rail);border-left:var(--bw) solid var(--bdr);display:flex;flex-direction:column;align-items:center;padding:10px 5px;gap:8px;overflow-y:auto;scrollbar-width:none}
@@ -57,6 +57,7 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:Cairo,Tajawal,
 .inp{width:100%;padding:9px 12px;border-radius:12px;border:var(--bw) solid var(--bdr);background:var(--card2);color:var(--txt);font-size:13px;font-weight:900;outline:none}
 </style>
 <script>(function(){var m=localStorage.getItem('mg_v3_mode')||(localStorage.getItem('ui_theme')==='light'?'light':'dark');document.documentElement.setAttribute('data-mode',m);})();</script>
+    <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
 <div class="app">

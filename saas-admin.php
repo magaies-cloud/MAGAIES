@@ -36,7 +36,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             --text-secondary: #a1a1aa;
             --glass-border: rgba(255, 255, 255, 0.08);
         }
-        html { font-size: 15px; -webkit-text-size-adjust: 100%; }
+        html { font-size: calc(15px * var(--magaiees-font-scale, 1)); -webkit-text-size-adjust: 100%; }
         body { background-color: #060913; color: #f8fafc; font-family: 'Cairo', 'Tajawal', 'Inter', sans-serif; margin: 0; padding: 0; min-height: 100vh; overflow-x: hidden; line-height: 1.7; -webkit-font-smoothing: antialiased; }
         .glass-panel { border-radius: 16px !important; padding: 22px 24px !important; margin-bottom: 18px !important; background: rgba(15, 23, 42, 0.86) !important; border: 1.5px solid rgba(148, 163, 184, 0.22) !important; box-shadow: 0 10px 28px rgba(0,0,0,0.35); }
         .glass-panel h2, .glass-panel h3 { letter-spacing: 0 !important; line-height: 1.45 !important; }
@@ -708,6 +708,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 </style>
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v3">
+    <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
     <div id="global-search-overlay" onclick="if(event.target===this) toggleGlobalSearch()">

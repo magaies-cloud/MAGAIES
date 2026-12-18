@@ -347,26 +347,29 @@
             html:not(.light-theme) #mcp-proportional-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
             html:not(.light-theme) #mcp-proportional-root select, html:not(.light-theme) #mcp-proportional-root textarea { background-color: #000000 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; border: 1.8px solid rgba(255,255,255,0.28) !important; font-weight: 900 !important; }
 
-            /* Unified Screen Geometry & Harmonious Proportions across ALL Main Screens (with wider allowance for multi-column/15-col screens) */
+            /* Unified Screen Geometry & Harmonious Proportions across ALL Main Screens (respects 7 Screen Ergonomics Profiles) */
             #pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, .vouchers-container, .settings-container, .dashboard-container, .hub-container, .analytics-container, .eng-container, .main-container, .page-container {
-                width: var(--erp-ergo-max-w, calc(100% - 20px)) !important;
-                max-width: var(--erp-ergo-max-w, calc(100% - 20px)) !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: var(--erp-ergo-max-w, 100%) !important;
                 margin-left: auto !important;
                 margin-right: auto !important;
                 box-sizing: border-box !important;
             }
-            /* Multi-column / dense 15-column screens automatically receive full clean horizontal room */
+            /* Multi-column / dense 15-column screens automatically receive wider ergonomic room */
             #mcp-proportional-root, #pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #mb-proportional-root, #gl-proportional-root {
-                width: var(--erp-ergo-wide-w, var(--erp-ergo-max-w, calc(100% - 16px))) !important;
-                max-width: var(--erp-ergo-wide-w, var(--erp-ergo-max-w, calc(100% - 16px))) !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: var(--erp-ergo-wide-w, var(--erp-ergo-max-w, 100%)) !important;
             }
             .modal-overlay .modal-card, .md-child-modal, .pa-c1-modal-box, .scp-fc1-modal-card, .mcp-fc1-modal-card, .mg-c14-modal-card {
-                font-family: var(--global-master-font-family, 'Cairo', 'Tajawal', sans-serif) !important;
-                font-size: var(--global-master-font-px, 15.5px);
+                font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, 'Cairo', 'Tajawal', sans-serif)) !important;
+                font-size: calc(1rem * var(--mg-lvl-modals-scale, 1));
                 box-sizing: border-box !important;
             }
             /* ربط الشريط الجانبي والنافذة المنبثقة الجانبية وبطاقات إجماليات دفتر الأستاذ بلون السمة المختارة تلقائياً */
             :root.light-theme .global-sidebar,
+            :root.light-theme #magaiees-panoramic-flyout,
             :root.light-theme #magaies-panoramic-flyout,
             :root.light-theme .panoramic-flyout-panel,
             :root.light-theme #panoramic-flyout-overlay .flyout-card {
@@ -375,6 +378,7 @@
                 color: var(--lt-ink, #0F172A) !important;
             }
             :root.light-theme .global-sidebar *,
+            :root.light-theme #magaiees-panoramic-flyout *:not(.badge),
             :root.light-theme #magaies-panoramic-flyout *:not(.badge) {
                 color: var(--lt-ink, #0F172A) !important;
                 text-shadow: none !important;
@@ -388,6 +392,7 @@
                 box-shadow: 0 4px 12px rgba(0,0,0,0.08) !important;
             }
             html:not(.light-theme) .global-sidebar,
+            html:not(.light-theme) #magaiees-panoramic-flyout,
             html:not(.light-theme) #magaies-panoramic-flyout,
             html:not(.light-theme) .panoramic-flyout-panel {
                 background: linear-gradient(160deg, var(--dk-card-1, #1b3159) 0%, var(--dk-canvas, #010308) 100%) !important;
@@ -521,7 +526,16 @@
         if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => runStrictDaylightGuardScan(), { timeout: 600 });
         else setTimeout(() => runStrictDaylightGuardScan(), 120);
         applyScreenErgonomics();
-        const pinOphthLast = () => { const ophthLk = document.getElementById('magaies-ophthalmic-ergo-css'); if (ophthLk && document.body) document.body.appendChild(ophthLk); };
+        const pinOphthLast = () => {
+            const ophthLk = document.getElementById('magaies-ophthalmic-ergo-css');
+            if (ophthLk && document.body) document.body.appendChild(ophthLk);
+            if (window.MagaieesTypography && typeof window.MagaieesTypography.repinStyle === 'function') {
+                window.MagaieesTypography.repinStyle();
+            } else {
+                const uniTypo = document.getElementById('magaiees-typography-universal-style');
+                if (uniTypo && document.body) document.body.appendChild(uniTypo);
+            }
+        };
         pinOphthLast();
         setTimeout(pinOphthLast, 450);
     });
@@ -548,37 +562,39 @@
     const applyScreenErgonomics = (notify = false) => {
         const pgVal = localStorage.getItem(pageErgoKey()) || '';
         const glbVal = localStorage.getItem('magaies_ergo_global_mode') || 'auto';
-        try { localStorage.removeItem('magaies_ergo_vboost_px'); } catch (_) {}
+        const vb = Math.max(0, Math.min(24, parseInt(localStorage.getItem('magaies_ergo_vboost_px') || '0', 10) || 0));
         const chosen = pgVal || glbVal || 'auto';
         const resolved = chosen === 'auto' ? detectHardwareMode() : chosen;
         const root = document.documentElement;
         root.setAttribute('data-ergo-mode', chosen);
         root.setAttribute('data-ergo-resolved', resolved);
-        const computeExact100WidthPx = () => {
-            if (window.matchMedia && window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches) return '100%';
-            const sbW = (root.classList.contains('has-sidebar') || (document.body && document.body.classList.contains('has-sidebar') && !document.body.classList.contains('no-sidebar'))) ? 62 : 0;
-            const avail = (window.screen && window.screen.availWidth) ? window.screen.availWidth : 1366;
-            const outerW = (window.outerWidth && window.outerWidth > 300) ? window.outerWidth : avail;
-            const baseWinW = Math.min(outerW, avail);
-            const cacheKey = 'magaies_exact_100w_v17_' + avail + '_' + sbW;
-            const isAt100 = Math.abs((window.innerWidth || baseWinW) - baseWinW) <= 24;
-            if (isAt100) {
-                const exactW = Math.max(960, Math.floor((document.documentElement.clientWidth || window.innerWidth) - sbW));
-                try { localStorage.setItem(cacheKey, String(exactW)); } catch (_) {}
-                return exactW + 'px';
-            }
-            let cached = 0;
-            try { cached = parseInt(localStorage.getItem(cacheKey) || '0', 10) || 0; } catch (_) {}
-            if (cached >= 960 && cached <= avail) return cached + 'px';
-            return Math.max(960, Math.floor(baseWinW - 17 - sbW)) + 'px';
+
+        const isTouchMob = window.matchMedia && window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches;
+        const PROFILE_SPECS = {
+            laptop:          { maxW: '1480px', wideW: '1560px', gridH: '50dvh', ctrlH: '36px', btnH: '32px' },
+            desktop_comfort: { maxW: '1640px', wideW: '1760px', gridH: '60dvh', ctrlH: '38px', btnH: '34px' },
+            tablet_touch:    { maxW: '100%',   wideW: '100%',   gridH: '54dvh', ctrlH: '44px', btnH: '42px' },
+            portrait_tall:   { maxW: '100%',   wideW: '100%',   gridH: '72dvh', ctrlH: '40px', btnH: '38px' },
+            uhd_4k:          { maxW: '1820px', wideW: '1960px', gridH: '64dvh', ctrlH: '40px', btnH: '36px' },
+            ultrawide_full:  { maxW: '100%',   wideW: '100%',   gridH: '56dvh', ctrlH: '36px', btnH: '32px' }
         };
-        const unifiedW = computeExact100WidthPx();
-        root.style.setProperty('--magaies-100w-px', unifiedW);
-        root.style.setProperty('--ophth-unified-w', unifiedW);
-        root.style.setProperty('--erp-ergo-max-w', unifiedW);
-        root.style.setProperty('--erp-ergo-wide-w', unifiedW);
+        const spec = isTouchMob ? { maxW: '100%', wideW: '100%', gridH: 'auto', ctrlH: '44px', btnH: '44px' } : (PROFILE_SPECS[resolved] || PROFILE_SPECS.laptop);
+
+        root.style.setProperty('--magaies-100w-px', spec.maxW);
+        root.style.setProperty('--ophth-unified-w', spec.maxW);
+        root.style.setProperty('--erp-ergo-max-w', spec.maxW);
+        root.style.setProperty('--erp-ergo-wide-w', spec.wideW);
+        root.style.setProperty('--erp-ergo-grid-min-h', spec.gridH);
+        root.style.setProperty('--erp-ergo-vpad', vb + 'px');
+        if (resolved === 'tablet_touch' || isTouchMob) {
+            root.style.setProperty('--ophth-ctrl-h', spec.ctrlH);
+            root.style.setProperty('--ophth-btn-h', spec.btnH);
+        } else {
+            root.style.removeProperty('--ophth-ctrl-h');
+            root.style.removeProperty('--ophth-btn-h');
+        }
+
         root.removeAttribute('data-zoom-locked');
-        if (document.body) document.body.removeAttribute('data-zoomed-high');
         document.querySelectorAll('#mcp-proportional-root, #dmr-proportional-root, .sgl-master-container, .report-master-container, .pos-wrapper').forEach(el => {
             if (el && el.style) { el.style.width = ''; el.style.maxWidth = ''; }
         });
@@ -586,15 +602,24 @@
         const namesShort = { desktop_comfort: 'مكتبي متوازن', portrait_tall: 'طولي', laptop: 'لابتوب', tablet_touch: 'تابلت/لمس', uhd_4k: 'شاشة 4K', ultrawide_full: 'عريض كامل' };
         if (lbl) lbl.textContent = (pgVal ? '📌 ' : '') + (chosen === 'auto' ? ('تلقائي • ' + (namesShort[resolved] || 'متوازن')) : (namesShort[resolved] || 'مقاس الشاشة'));
         if (typeof window.renderSettingsErgoStudio === 'function') window.renderSettingsErgoStudio();
-        if (notify && typeof window.showToast === 'function') window.showToast('🖥️ تم توحيد أبعاد ومقاسات كافة الشاشات تلقائياً', 'success', 2000);
+        if (notify && typeof window.showToast === 'function') window.showToast('🖥️ تم تفعيل وحفظ مقاس الشاشة: ' + (namesShort[resolved] || resolved), 'success', 2000);
     };
 
     const setErgoProfile = (mode, scope = 'global') => {
         if (scope === 'page') { if (mode === 'clear_page') localStorage.removeItem(pageErgoKey()); else localStorage.setItem(pageErgoKey(), mode); }
         else { localStorage.setItem('magaies_ergo_global_mode', mode); localStorage.removeItem(pageErgoKey()); }
         applyScreenErgonomics(true);
+        if (scope !== 'page' && window.MagaieesDisplaySync && typeof window.MagaieesDisplaySync.scheduleCloudSave === 'function') {
+            window.MagaieesDisplaySync.scheduleCloudSave(true);
+        }
     };
-    const setErgoVerticalBoost = (px) => { localStorage.setItem('magaies_ergo_vboost_px', String(parseInt(px, 10) || 0)); applyScreenErgonomics(false); };
+    const setErgoVerticalBoost = (px) => {
+        localStorage.setItem('magaies_ergo_vboost_px', String(Math.max(0, Math.min(24, parseInt(px, 10) || 0))));
+        applyScreenErgonomics(false);
+        if (window.MagaieesDisplaySync && typeof window.MagaieesDisplaySync.scheduleCloudSave === 'function') {
+            window.MagaieesDisplaySync.scheduleCloudSave(false);
+        }
+    };
     const openErgoPopover = (anchorEl) => {
         let pop = document.getElementById('els-ergo-screen-popover');
         if (!pop) {

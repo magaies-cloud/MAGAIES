@@ -707,37 +707,37 @@
         document.documentElement.style.setProperty('--elsajana-global-scale', String(salesSovZoom));
 
         var rootEl = document.getElementById('sales-proportional-root') || document.querySelector('.dash-main');
-        var hdrEl = rootEl ? rootEl.querySelector('header.premium-header, header.magical-glass-header') : null;
         if (rootEl) {
             rootEl.style.boxSizing = 'border-box';
             rootEl.style.transformOrigin = 'top center';
             rootEl.style.marginInline = 'auto';
             rootEl.style.marginLeft = 'auto';
             rootEl.style.marginRight = 'auto';
-            rootEl.style.width = 'calc(100% - 24px)';
-            rootEl.style.maxWidth = 'calc(100% - 24px)';
+            rootEl.style.width = '';
+            rootEl.style.maxWidth = '';
             rootEl.style.transform = '';
             rootEl.style.marginBottom = '';
-            if (hdrEl) {
-                hdrEl.style.transform = 'none';
-            }
             ['invoice-editor-view', 'sales-hub-view', 'split-invoice-view'].forEach(function(vid) {
                 var vEl = document.getElementById(vid);
                 if (!vEl) return;
-                vEl.style.transformOrigin = 'top center';
-                if (Math.abs(salesSovZoom - 1) < 0.01) {
-                    vEl.style.transform = '';
-                    vEl.style.marginBottom = '';
-                } else {
-                    vEl.style.transform = 'scale(' + salesSovZoom + ')';
-                    var vh = vEl.offsetHeight || (window.innerHeight * 0.8);
-                    vEl.style.marginBottom = Math.round((salesSovZoom - 1) * vh * (salesSovZoom > 1 ? 0.85 : 1)) + 'px';
-                }
+                vEl.style.transform = '';
+                vEl.style.marginBottom = '';
+                vEl.style.zoom = '';
             });
+            var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
+            if (Math.abs(salesSovZoom - 1) < 0.01) {
+                rootEl.style.zoom = '';
+            } else if (supportsZoom) {
+                rootEl.style.zoom = String(salesSovZoom);
+            } else {
+                rootEl.style.transform = 'scale(' + salesSovZoom + ')';
+            }
         }
 
-        window.verifySalesLaserCenterSymmetry();
-        setTimeout(window.verifySalesLaserCenterSymmetry, 15);
+        if (typeof window.verifySalesLaserCenterSymmetry === 'function') {
+            window.verifySalesLaserCenterSymmetry();
+            setTimeout(window.verifySalesLaserCenterSymmetry, 15);
+        }
 
         var pctText = Math.round(salesSovZoom * 100) + '% (' + salesSovZoom.toFixed(2).replace(/\.00$/, '') + 'x)';
         var b1 = document.getElementById('sales-fc1-zoom-badge');
@@ -759,6 +759,10 @@
             window.setSalesFc1ProportionalZoom(val, 0, !!skipSave);
         }
     };
+    try {
+        var _dsSavedStep = parseInt(localStorage.getItem('magaies_screen_zoom_step_v1') || '0', 10) || 0;
+        if (_dsSavedStep !== 0) window.setSalesFc1ProportionalZoom(Math.round((1 + (_dsSavedStep * 0.02)) * 1000) / 1000, 0, true);
+    } catch (_) {}
 
     // ربط (Ctrl + رولة الماوس) واللمس بإصبعين (Pinch-to-Zoom) للتكبير والتصغير التلسكوبي حتى 10 أضعاف (10x / 1000%)
     window.addEventListener('wheel', function(ev) {

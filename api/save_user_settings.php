@@ -34,7 +34,12 @@ try {
     ");
     $stmt->execute([$scopedUserId, $settingKey, $settingValue]);
 
-    echo json_encode(['status' => 'success', 'message' => 'Settings saved successfully.']);
+    $defaultScopedUserId = 't' . $tenantId . '_default_user';
+    if (!empty($data['sync_tenant_default']) && $scopedUserId !== $defaultScopedUserId) {
+        $stmt->execute([$defaultScopedUserId, $settingKey, $settingValue]);
+    }
+
+    echo json_encode(['status' => 'success', 'message' => 'Settings saved successfully.'], JSON_UNESCAPED_UNICODE);
 } catch (PDOException $e) {
     error_log("Error saving user settings: " . $e->getMessage());
     echo json_encode(['status' => 'error', 'message' => 'Database error.']);

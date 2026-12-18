@@ -18,7 +18,7 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 :root{--bg:#030712;--surf:#0f172a;--surf2:#1e293b;--bdr:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#10b981;--bw:1.6px}
 html[data-mode="light"]{--bg:#EEF3F9;--surf:#FFFFFF;--surf2:#F1F5F9;--bdr:#0F172A;--txt:#020617;--mut:#1E293B;--acc:#047857;--bw:3px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:Cairo,Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--txt);font-weight:900;font-size:15px;padding-bottom:86px}
+html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:var(--magaiees-active-font, Cairo, Tajawal, system-ui, sans-serif);background:var(--bg);color:var(--txt);font-weight:900;font-size:calc(15px * var(--magaiees-font-scale, 1));padding-bottom:86px}
 .hdr{position:sticky;top:0;z-index:30;padding:12px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
 .brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:900;cursor:pointer}
 .brand img{width:30px;height:30px}
@@ -51,6 +51,7 @@ html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,
 .sw-opt{padding:12px;border-radius:15px;border:var(--bw) solid var(--bdr);background:var(--surf2);color:var(--txt);text-decoration:none;display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:900}
 </style>
 <script>(function(){var m=localStorage.getItem('mg_v4_mode')||(localStorage.getItem('ui_theme')==='light'?'light':'dark');document.documentElement.setAttribute('data-mode',m);})();</script>
+    <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
 <header class="hdr">

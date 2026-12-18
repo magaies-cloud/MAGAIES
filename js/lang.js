@@ -17,10 +17,10 @@
         try {
             var CLEAN_V = 'magaies_natural_screen_fix_20261115_v4';
             if (localStorage.getItem(CLEAN_V) !== '1') {
-                ['magaies_global_master_scale_v1','elsajana_global_screen_scale_v15','magaies_erp_global_proportional_scale_v15','elsajana_grn_zoom_scale','magaies_sl_fc1_scale_6_8','magaies_global_font_px','magaies_telescopic_zoom_scale','gl_c1_proportional_zoom','erp_global_6_8_zoom_scale','sales_c1_prop_zoom','pur_c1_prop_zoom','erp_split_zoom_scale_v1','erp_global_laptop_zoom_scale_v1','erp_pa_c15_zoom_scale','magaies_gate_table_scale_v2','erp_gate_table_scale_v1','magaiees_font_scale','magaies_font_scale','magaiees_typography_hierarchy_v1','magaies_ergo_global_mode','magaies_ergo_vboost_px'].forEach(function(k){ localStorage.removeItem(k); });
+                ['magaies_global_master_scale_v1','elsajana_global_screen_scale_v15','magaies_erp_global_proportional_scale_v15','elsajana_grn_zoom_scale','magaies_sl_fc1_scale_6_8','magaies_global_font_px','magaies_telescopic_zoom_scale','gl_c1_proportional_zoom','erp_global_6_8_zoom_scale','sales_c1_prop_zoom','pur_c1_prop_zoom','erp_split_zoom_scale_v1','erp_global_laptop_zoom_scale_v1','erp_pa_c15_zoom_scale','magaies_gate_table_scale_v2','erp_gate_table_scale_v1'].forEach(function(k){ localStorage.removeItem(k); });
                 for (var i = localStorage.length - 1; i >= 0; i--) {
                     var lk = localStorage.key(i) || '';
-                    if (lk.indexOf('magaies_ergo_page_') === 0 || /(_zoom_scale|_prop_zoom|_screen_scale|viewport_profile)/i.test(lk)) localStorage.removeItem(lk);
+                    if (/(_zoom_scale|_prop_zoom|_screen_scale|viewport_profile)/i.test(lk)) localStorage.removeItem(lk);
                 }
                 localStorage.setItem(CLEAN_V, '1');
             }
@@ -28,8 +28,6 @@
                 var root = document.documentElement;
                 root.style.removeProperty('zoom');
                 root.style.removeProperty('--mg-natural-comp-zoom');
-                root.style.fontSize = '';
-                root.removeAttribute('data-magaiees-scaled');
                 if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return;
                 var iw = window.innerWidth || 1366, sw = (window.screen && window.screen.availWidth) || (window.screen && window.screen.width) || iw;
                 var isMax = Math.abs(window.screenX || 0) <= 30 && (!window.outerWidth || window.outerWidth >= sw * 0.88);
@@ -1010,43 +1008,322 @@
         'almarai': "'Almarai', 'Inter', sans-serif"
     };
 
+    const DISPLAY_SYNC_TS_KEY = 'magaiees_display_settings_updated_at';
+    const SCREEN_ZOOM_STEP_KEY = 'magaies_screen_zoom_step_v1';
+    const ERGO_MODE_KEY = 'magaies_ergo_global_mode';
+    const ERGO_VBOOST_KEY = 'magaies_ergo_vboost_px';
+    const UNIVERSAL_ROOT_SELECTOR = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .audit-page-wrap, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > main, body > .container, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, .hub-container, .vouchers-container, .main-container, .page-container, .dashboard-container, .analytics-container, .eng-container, .settings-container, .alarm-master-wrapper, .checks-wrapper, .jv-master-wrap';
+
+    function getUniversalTypographyCSS() {
+        return `
+            html[data-magaiees-font="ibm_plex"] { --magaiees-active-font: 'IBM Plex Sans Arabic', 'Inter', sans-serif; --ophth-font: 'IBM Plex Sans Arabic', 'Inter', sans-serif; }
+            html[data-magaiees-font="readex_pro"] { --magaiees-active-font: 'Readex Pro', 'Inter', sans-serif; --ophth-font: 'Readex Pro', 'Inter', sans-serif; }
+            html[data-magaiees-font="almarai"] { --magaiees-active-font: 'Almarai', 'Inter', sans-serif; --ophth-font: 'Almarai', 'Inter', sans-serif; }
+            html[data-magaiees-font="ibm_plex"] body, html[data-magaiees-font="readex_pro"] body, html[data-magaiees-font="almarai"] body,
+            html[data-magaiees-font="ibm_plex"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample),
+            html[data-magaiees-font="readex_pro"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample),
+            html[data-magaiees-font="almarai"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample) {
+                font-family: var(--magaiees-active-font) !important;
+                -webkit-font-smoothing: antialiased !important;
+                -moz-osx-font-smoothing: grayscale !important;
+            }
+
+            /* Linear Master Root Font Scale (1rem = 16px * scale; NO quadratic double-scaling!) */
+            html[data-magaiees-scaled="true"] {
+                font-size: calc(16px * var(--magaiees-font-scale, 1)) !important;
+            }
+            html[data-magaiees-scaled="true"] body {
+                font-size: 1rem !important;
+            }
+            /* Elastic heights when scaled so Arabic glyphs never clip inside fixed boxes */
+            html[data-magaiees-scaled="true"] .global-sidebar .sidebar-item,
+            html[data-mg-lvl-sidebar="1"] .global-sidebar .sidebar-item {
+                height: auto !important;
+                min-height: calc(42px * var(--mg-lvl-sidebar-scale, 1)) !important;
+                max-height: none !important;
+                padding-top: 6px !important;
+                padding-bottom: 6px !important;
+            }
+            html[data-magaiees-scaled="true"] #exec-sticky-command-bar,
+            html[data-magaiees-scaled="true"] #exec-sticky-command-bar.is-pinned-fixed {
+                height: auto !important;
+                min-height: 44px !important;
+                max-height: none !important;
+                flex-wrap: wrap !important;
+            }
+            html[data-magaiees-scaled="true"] #grid-foot .pur-compact-tot-card .tot-toggle-btn,
+            html[data-magaiees-scaled="true"] #toggles-area .tot-toggle-btn,
+            html[data-magaiees-scaled="true"] #toggles-area #btn-landed-cost-mode,
+            html[data-mg-lvl-details="1"] #toggles-area .tot-toggle-btn {
+                height: auto !important;
+                min-height: 34px !important;
+                max-height: none !important;
+                line-height: 1.35 !important;
+                padding-top: 5px !important;
+                padding-bottom: 5px !important;
+            }
+            html[data-magaiees-scaled="true"] #purchase-editor-view #form-fields-card input.v-input:not([type="hidden"]),
+            html[data-magaiees-scaled="true"] #purchase-editor-view #form-fields-card select.v-input,
+            html[data-magaiees-scaled="true"] #sales-editor-view #form-fields-card input.v-input:not([type="hidden"]),
+            html[data-magaiees-scaled="true"] #sales-editor-view #form-fields-card select.v-input,
+            html[data-magaiees-scaled="true"] #invoice-editor-view #form-fields-card input.v-input:not([type="hidden"]),
+            html[data-magaiees-scaled="true"] #invoice-editor-view #form-fields-card select.v-input,
+            html[data-magaiees-scaled="true"] #pos-grid tbody td input.g-input,
+            html[data-magaiees-scaled="true"] #pos-grid tbody td select.g-select,
+            html[data-mg-lvl-details="1"] #pos-grid tbody td input.g-input,
+            html[data-mg-lvl-details="1"] #pos-grid tbody td select.g-select {
+                height: auto !important;
+                min-height: calc(36px * var(--mg-lvl-details-scale, 1)) !important;
+                max-height: none !important;
+            }
+            html[data-magaiees-scaled="true"] #invoice-info-box #inv-number,
+            html[data-magaiees-scaled="true"] #invoice-info-box #hdr-date {
+                font-size: calc(0.97rem * var(--mg-lvl-tables-scale, 1)) !important;
+                width: auto !important;
+                max-width: none !important;
+                height: auto !important;
+                min-height: 34px !important;
+            }
+            html[data-magaiees-scaled="true"] #customer-financial-card .fin-val {
+                font-size: calc(0.88rem * var(--mg-lvl-tables-scale, 1)) !important;
+            }
+
+            /* Global Master Weight */
+            html[data-mg-master-weight] body,
+            html[data-mg-master-weight] body p,
+            html[data-mg-master-weight] body label,
+            html[data-mg-master-weight] body td,
+            html[data-mg-master-weight] body th,
+            html[data-mg-master-weight] body input,
+            html[data-mg-master-weight] body select,
+            html[data-mg-master-weight] body textarea,
+            html[data-mg-master-weight] body button,
+            html[data-mg-master-weight] body span:not(.badge) {
+                font-weight: var(--mg-master-weight) !important;
+            }
+
+            /* Level 1: Sidebar */
+            html[data-mg-lvl-sidebar="1"] body .global-sidebar .sidebar-item,
+            html[data-mg-lvl-sidebar="1"] body .global-sidebar .sidebar-text {
+                font-size: calc(0.95rem * var(--mg-lvl-sidebar-scale, 1)) !important;
+                font-weight: var(--mg-lvl-sidebar-weight, var(--mg-master-weight, 700)) !important;
+                font-family: var(--mg-lvl-sidebar-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-sidebar="1"] body .global-sidebar .sidebar-logo-text {
+                font-size: calc(1.05rem * var(--mg-lvl-sidebar-scale, 1)) !important;
+                font-weight: var(--mg-lvl-sidebar-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-sidebar-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 2: Panoramic Flyout (supports both #magaiees-panoramic-flyout and #magaies-panoramic-flyout) */
+            html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-header-title,
+            html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-header-title,
+            html[data-mg-lvl-flyout="1"] .panoramic-flyout-panel .pf-header-title {
+                font-size: calc(0.96rem * var(--mg-lvl-flyout-scale, 1)) !important;
+                font-weight: var(--mg-lvl-flyout-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-title,
+            html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-card-title,
+            html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .flyout-item,
+            html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .flyout-item,
+            html[data-mg-lvl-flyout="1"] .panoramic-flyout-panel .flyout-link {
+                font-size: calc(0.92rem * var(--mg-lvl-flyout-scale, 1)) !important;
+                font-weight: var(--mg-lvl-flyout-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-sub,
+            html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-card-sub {
+                font-size: calc(0.76rem * var(--mg-lvl-flyout-scale, 1)) !important;
+                font-weight: var(--mg-lvl-flyout-weight-sub, var(--mg-master-weight, 700)) !important;
+                font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 3: Titles & Tabs */
+            html[data-mg-lvl-titles="1"] body h1,
+            html[data-mg-lvl-titles="1"] body .page-title,
+            html[data-mg-lvl-titles="1"] body .magical-glass-header h1,
+            html[data-mg-lvl-titles="1"] body .magical-glass-header h2,
+            html[data-mg-lvl-titles="1"].inner-report-page h1 {
+                font-size: calc(1.42rem * var(--mg-lvl-titles-scale, 1)) !important;
+                font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-titles="1"] body h2,
+            html[data-mg-lvl-titles="1"] body h3,
+            html[data-mg-lvl-titles="1"] body h4,
+            html[data-mg-lvl-titles="1"] body .md-card-title,
+            html[data-mg-lvl-titles="1"] body .setting-title,
+            html[data-mg-lvl-titles="1"] body .panel-title,
+            html[data-mg-lvl-titles="1"] body .section-title,
+            html[data-mg-lvl-titles="1"] body .card-title,
+            html[data-mg-lvl-titles="1"].inner-report-page h2,
+            html[data-mg-lvl-titles="1"].inner-report-page h3 {
+                font-size: calc(1.16rem * var(--mg-lvl-titles-scale, 1)) !important;
+                font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-titles="1"] body .md-tab-btn,
+            html[data-mg-lvl-titles="1"] body .tab-btn,
+            html[data-mg-lvl-titles="1"] body .sub-tab-btn,
+            html[data-mg-lvl-titles="1"] body .nav-tab {
+                font-size: calc(0.96rem * var(--mg-lvl-titles-scale, 1)) !important;
+                font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 4: Modals & Popups */
+            html[data-mg-lvl-modals="1"] body .modal-title,
+            html[data-mg-lvl-modals="1"] body .modal-header h2,
+            html[data-mg-lvl-modals="1"] body .modal-header h3,
+            html[data-mg-lvl-modals="1"] body [id*="Modal"] h3,
+            html[data-mg-lvl-modals="1"] body [id*="modal"] h3,
+            html[data-mg-lvl-modals="1"] body .mg-modal-title,
+            html[data-mg-lvl-modals="1"] body .swal2-title {
+                font-size: calc(1.22rem * var(--mg-lvl-modals-scale, 1)) !important;
+                font-weight: var(--mg-lvl-modals-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-modals="1"] body .modal-card,
+            html[data-mg-lvl-modals="1"] body .modal-content,
+            html[data-mg-lvl-modals="1"] body .modal-box,
+            html[data-mg-lvl-modals="1"] body .modal-body,
+            html[data-mg-lvl-modals="1"] body .md-child-modal,
+            html[data-mg-lvl-modals="1"] body .pa-c1-modal-box,
+            html[data-mg-lvl-modals="1"] body .scp-fc1-modal-card,
+            html[data-mg-lvl-modals="1"] body .mcp-fc1-modal-card,
+            html[data-mg-lvl-modals="1"] body .dmr-modal-box,
+            html[data-mg-lvl-modals="1"] body [role="dialog"],
+            html[data-mg-lvl-modals="1"] body .swal2-popup,
+            html[data-mg-lvl-modals="1"] body .modal-body label,
+            html[data-mg-lvl-modals="1"] body .modal-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            html[data-mg-lvl-modals="1"] body .modal-body select,
+            html[data-mg-lvl-modals="1"] body .modal-body button,
+            html[data-mg-lvl-modals="1"] body [id*="Modal"] label,
+            html[data-mg-lvl-modals="1"] body [id*="Modal"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            html[data-mg-lvl-modals="1"] body [id*="Modal"] select,
+            html[data-mg-lvl-modals="1"] body .swal2-html-container {
+                font-size: calc(0.96rem * var(--mg-lvl-modals-scale, 1)) !important;
+                font-weight: var(--mg-lvl-modals-weight, var(--mg-master-weight, 600)) !important;
+                font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 5: Inner Details, Form Labels, Inputs & Buttons (high specificity to beat invoice/report overrides) */
+            html[data-mg-lvl-details="1"] body label,
+            html[data-mg-lvl-details="1"] body .form-label,
+            html[data-mg-lvl-details="1"] body .field-label,
+            html[data-mg-lvl-details="1"] body .filter-label,
+            html[data-mg-lvl-details="1"] body .h-label,
+            html[data-mg-lvl-details="1"] body .input-group label,
+            html[data-mg-lvl-details="1"] body .form-group label,
+            html[data-mg-lvl-details="1"] body .pos-wrapper label,
+            html[data-mg-lvl-details="1"] body .report-master-container label,
+            html[data-mg-lvl-details="1"] body .sgl-master-container label,
+            html[data-mg-lvl-details="1"] body #purchase-row1-bar .h-label,
+            html[data-mg-lvl-details="1"] body #purchase-row2-bar .h-label,
+            html[data-mg-lvl-details="1"] body #sales-row1-bar .h-label,
+            html[data-mg-lvl-details="1"] body #sales-row2-bar .h-label,
+            html[data-mg-lvl-details="1"] body #mb-proportional-root .report-header .filter-group label {
+                font-size: calc(0.92rem * var(--mg-lvl-details-scale, 1)) !important;
+                font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
+                font-family: var(--mg-lvl-details-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-details="1"] body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+            html[data-mg-lvl-details="1"] body select,
+            html[data-mg-lvl-details="1"] body textarea,
+            html[data-mg-lvl-details="1"] body .form-control,
+            html[data-mg-lvl-details="1"] body .ctrl-input,
+            html[data-mg-lvl-details="1"] body .v-input,
+            html[data-mg-lvl-details="1"] body p,
+            html[data-mg-lvl-details="1"] body .btn,
+            html[data-mg-lvl-details="1"] body .action-btn,
+            html[data-mg-lvl-details="1"] body .filter-btn,
+            html[data-mg-lvl-details="1"] body .btn-add,
+            html[data-mg-lvl-details="1"] body #purchase-row1-bar .ctrl-input,
+            html[data-mg-lvl-details="1"] body #purchase-row2-bar .ctrl-input,
+            html[data-mg-lvl-details="1"] body #sales-row1-bar .ctrl-input,
+            html[data-mg-lvl-details="1"] body #sales-row2-bar .ctrl-input,
+            html[data-mg-lvl-details="1"] body #hdr-customer-search,
+            html[data-mg-lvl-details="1"] body #hdr-currency,
+            html[data-mg-lvl-details="1"] body #hdr-warehouse,
+            html[data-mg-lvl-details="1"] body #pos-grid tbody td input:not([type="checkbox"]):not([type="radio"]),
+            html[data-mg-lvl-details="1"] body #pos-grid tbody td select,
+            html[data-mg-lvl-details="1"] body #mb-proportional-root .report-header select.filter-input,
+            html[data-mg-lvl-details="1"] body #mb-proportional-root .report-header input.filter-input {
+                font-size: calc(0.96rem * var(--mg-lvl-details-scale, 1)) !important;
+                font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
+                font-family: var(--mg-lvl-details-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 6: Accounting Tables, Financial Statements & Numerals */
+            html[data-mg-lvl-tables="1"] body table th,
+            html[data-mg-lvl-tables="1"] body table thead th,
+            html[data-mg-lvl-tables="1"] body thead td,
+            html[data-mg-lvl-tables="1"] body .pro-table th,
+            html[data-mg-lvl-tables="1"] body .data-table th,
+            html[data-mg-lvl-tables="1"] body .pos-grid thead th,
+            html[data-mg-lvl-tables="1"].inner-report-page table thead th {
+                font-size: calc(0.94rem * var(--mg-lvl-tables-scale, 1)) !important;
+                font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-tables="1"] body table tbody td,
+            html[data-mg-lvl-tables="1"] body .pro-table td,
+            html[data-mg-lvl-tables="1"] body .data-table td,
+            html[data-mg-lvl-tables="1"] body .pos-grid tbody td,
+            html[data-mg-lvl-tables="1"] body .num,
+            html[data-mg-lvl-tables="1"] body [data-num],
+            html[data-mg-lvl-tables="1"] body td.amount,
+            html[data-mg-lvl-tables="1"] body td.balance,
+            html[data-mg-lvl-tables="1"] body td.total,
+            html[data-mg-lvl-tables="1"] body #customer-financial-card .fin-val,
+            html[data-mg-lvl-tables="1"] body #invoice-info-box #inv-number,
+            html[data-mg-lvl-tables="1"].inner-report-page table tbody td {
+                font-size: calc(0.96rem * var(--mg-lvl-tables-scale, 1)) !important;
+                font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 600)) !important;
+                font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important;
+            }
+            html[data-mg-lvl-tables="1"] body table tfoot td,
+            html[data-mg-lvl-tables="1"] body table tfoot th,
+            html[data-mg-lvl-tables="1"] body .total-row td {
+                font-size: calc(1.02rem * var(--mg-lvl-tables-scale, 1)) !important;
+                font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 800)) !important;
+                font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important;
+            }
+
+            /* Level 7: Mobile & Responsive Viewports */
+            @media (max-width: 900px) {
+                html[data-mg-lvl-mobile="1"] { font-size: calc(16px * var(--magaiees-font-scale, 1) * var(--mg-lvl-mobile-scale, 1)) !important; }
+                html[data-mg-lvl-mobile="1"] body { font-weight: var(--mg-lvl-mobile-weight, var(--mg-master-weight, inherit)) !important; font-family: var(--mg-lvl-mobile-font, var(--magaiees-active-font, inherit)) !important; }
+            }
+            html[data-mobile-scale-pct][data-mg-lvl-mobile="1"] { font-size: calc(16px * var(--magaiees-font-scale, 1) * var(--mg-lvl-mobile-scale, 1)) !important; }
+            html[data-mobile-scale-pct][data-mg-lvl-mobile="1"] body { font-weight: var(--mg-lvl-mobile-weight, var(--mg-master-weight, inherit)) !important; font-family: var(--mg-lvl-mobile-font, var(--magaiees-active-font, inherit)) !important; }
+        `;
+    }
+
     function ensureGoogleFontsAndFallbackCSS() {
         const inject = () => {
             if (!document.head) return;
-            if (!document.getElementById('magaiees-typography-universal-style')) {
-                const st = document.createElement('style');
+            if (!document.querySelector('link[href*="local-fonts.css"]')) {
+                const _bp = (location.pathname || '').indexOf('/pwa_dist/') !== -1 ? '../' : '';
+                const lf = document.createElement('link');
+                lf.id = 'magaiees-local-fonts-auto';
+                lf.rel = 'stylesheet';
+                lf.href = _bp + 'css/local-fonts.css?v=2027';
+                document.head.appendChild(lf);
+            }
+            let st = document.getElementById('magaiees-typography-universal-style');
+            if (!st) {
+                st = document.createElement('style');
                 st.id = 'magaiees-typography-universal-style';
-                st.textContent = `
-                    html[data-magaiees-font="ibm_plex"] { --magaiees-active-font: 'IBM Plex Sans Arabic', 'Inter', sans-serif; }
-                    html[data-magaiees-font="readex_pro"] { --magaiees-active-font: 'Readex Pro', 'Inter', sans-serif; }
-                    html[data-magaiees-font="almarai"] { --magaiees-active-font: 'Almarai', 'Inter', sans-serif; }
-                    html[data-magaiees-font="ibm_plex"] body, html[data-magaiees-font="readex_pro"] body, html[data-magaiees-font="almarai"] body,
-                    html[data-magaiees-font="ibm_plex"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample),
-                    html[data-magaiees-font="readex_pro"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample),
-                    html[data-magaiees-font="almarai"] body :not(.fa):not(.fas):not(.far):not(.fab):not(.fa-solid):not(.fa-regular):not(.fa-brands):not([class*="fa-"]):not(.material-icons):not(i):not(.font-preview-sample) {
-                        font-family: var(--magaiees-active-font) !important;
-                        -webkit-font-smoothing: antialiased !important;
-                        -moz-osx-font-smoothing: grayscale !important;
-                    }
-                    html[data-magaiees-scaled="true"] { font-size: calc(16px * var(--magaiees-font-scale, 1)) !important; }
-                    html[data-mg-master-weight] body, html[data-mg-master-weight] body td, html[data-mg-master-weight] body p, html[data-mg-master-weight] body span:not(.badge) { font-weight: var(--mg-master-weight) !important; }
-                    html[data-mg-lvl-sidebar="1"] .global-sidebar .sidebar-text { font-size: calc(0.95rem * var(--mg-lvl-sidebar-scale, 1)) !important; font-weight: var(--mg-lvl-sidebar-weight, 700) !important; font-family: var(--mg-lvl-sidebar-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-sidebar="1"] .global-sidebar .sidebar-logo-text { font-size: calc(1.05rem * var(--mg-lvl-sidebar-scale, 1)) !important; font-weight: var(--mg-lvl-sidebar-weight, 800) !important; font-family: var(--mg-lvl-sidebar-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-header-title { font-size: calc(0.92rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-title { font-size: calc(0.85rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-sub { font-size: calc(0.72rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight-sub, 700) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-titles="1"] body h1, html[data-mg-lvl-titles="1"] body .page-title, html[data-mg-lvl-titles="1"] body .magical-glass-header h1, html[data-mg-lvl-titles="1"] body .magical-glass-header h2 { font-size: calc(1.45rem * var(--mg-lvl-titles-scale, 1)) !important; font-weight: var(--mg-lvl-titles-weight, 800) !important; font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-titles="1"] body h2, html[data-mg-lvl-titles="1"] body h3, html[data-mg-lvl-titles="1"] body .md-card-title, html[data-mg-lvl-titles="1"] body .setting-title, html[data-mg-lvl-titles="1"] body .panel-title, html[data-mg-lvl-titles="1"] body .section-title, html[data-mg-lvl-titles="1"] body .card-title { font-size: calc(1.2rem * var(--mg-lvl-titles-scale, 1)) !important; font-weight: var(--mg-lvl-titles-weight, 800) !important; font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-titles="1"] body .md-tab-btn, html[data-mg-lvl-titles="1"] body .tab-btn, html[data-mg-lvl-titles="1"] body .sub-tab-btn { font-size: calc(0.95rem * var(--mg-lvl-titles-scale, 1)) !important; font-weight: var(--mg-lvl-titles-weight, 800) !important; font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-modals="1"] body .modal-title, html[data-mg-lvl-modals="1"] body .modal-header h2, html[data-mg-lvl-modals="1"] body .modal-header h3, html[data-mg-lvl-modals="1"] body [id*="Modal"] h3, html[data-mg-lvl-modals="1"] body [id*="modal"] h3, html[data-mg-lvl-modals="1"] body .swal2-title { font-size: calc(1.22rem * var(--mg-lvl-modals-scale, 1)) !important; font-weight: var(--mg-lvl-modals-weight, 800) !important; font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-modals="1"] body .modal-content, html[data-mg-lvl-modals="1"] body .modal-body, html[data-mg-lvl-modals="1"] body .modal-body label, html[data-mg-lvl-modals="1"] body .modal-body input, html[data-mg-lvl-modals="1"] body .modal-body select, html[data-mg-lvl-modals="1"] body .modal-body button, html[data-mg-lvl-modals="1"] body [id*="Modal"] label, html[data-mg-lvl-modals="1"] body [id*="Modal"] input, html[data-mg-lvl-modals="1"] body [id*="Modal"] select { font-size: calc(0.95rem * var(--mg-lvl-modals-scale, 1)) !important; font-weight: var(--mg-lvl-modals-weight, 600) !important; font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-details="1"] body label, html[data-mg-lvl-details="1"] body .input-group label, html[data-mg-lvl-details="1"] body .form-group label, html[data-mg-lvl-details="1"] body .field-label { font-size: calc(0.9rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: var(--mg-lvl-details-weight, 700) !important; font-family: var(--mg-lvl-details-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-details="1"] body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), html[data-mg-lvl-details="1"] body select, html[data-mg-lvl-details="1"] body textarea, html[data-mg-lvl-details="1"] body .form-control, html[data-mg-lvl-details="1"] body p, html[data-mg-lvl-details="1"] body .btn, html[data-mg-lvl-details="1"] body .action-btn, html[data-mg-lvl-details="1"] body .btn-add { font-size: calc(0.95rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: var(--mg-lvl-details-weight, 600) !important; font-family: var(--mg-lvl-details-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-tables="1"] body table th, html[data-mg-lvl-tables="1"] body thead td, html[data-mg-lvl-tables="1"] body .pro-table th, html[data-mg-lvl-tables="1"] body .data-table th { font-size: calc(0.94rem * var(--mg-lvl-tables-scale, 1)) !important; font-weight: var(--mg-lvl-tables-weight, 800) !important; font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-tables="1"] body table tbody td, html[data-mg-lvl-tables="1"] body .pro-table td, html[data-mg-lvl-tables="1"] body .data-table td, html[data-mg-lvl-tables="1"] body .num, html[data-mg-lvl-tables="1"] body [data-num] { font-size: calc(0.95rem * var(--mg-lvl-tables-scale, 1)) !important; font-weight: var(--mg-lvl-tables-weight, 600) !important; font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important; }
-                    html[data-mg-lvl-tables="1"] body table tfoot td, html[data-mg-lvl-tables="1"] body table tfoot th, html[data-mg-lvl-tables="1"] body .total-row td { font-size: calc(1.02rem * var(--mg-lvl-tables-scale, 1)) !important; font-weight: var(--mg-lvl-tables-weight, 800) !important; font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, inherit)) !important; }
-                `;
-                document.head.appendChild(st);
+                st.textContent = getUniversalTypographyCSS();
+            }
+            // Pin at the very end of body (or head if body not ready) so user settings always win over ophthalmic-ergonomics-2027.css
+            const host = document.body || document.head;
+            if (host && st.parentNode !== host) {
+                host.appendChild(st);
+            } else if (host && host.lastElementChild !== st) {
+                host.appendChild(st);
             }
         };
         if (document.head) inject();
@@ -1100,7 +1377,7 @@
         try {
             localStorage.setItem(HIERARCHY_KEY_STORAGE, JSON.stringify(h));
             if (h.mobile && h.mobile.scale) {
-                const effMob = Math.min(130, Math.max(85, Math.round((getSavedScale() * h.mobile.scale) / 100)));
+                const effMob = Math.min(150, Math.max(75, Math.round((getSavedScale() * h.mobile.scale) / 100)));
                 localStorage.setItem('magaies_mobile_font_scale_pct', String(effMob));
             }
         } catch (e) {}
@@ -1224,13 +1501,18 @@
             }
         });
 
-        // 2. Update Master Scale Slider & Labels
+        // 2. Update Master Scale Slider & Labels + sync #cfg-font-size dropdown
         const slider = document.getElementById('magaiees-font-scale-slider');
         if (slider && parseInt(slider.value, 10) !== currentScale) slider.value = currentScale;
         const badgeVal = document.getElementById('magaiees-font-scale-val');
         if (badgeVal) badgeVal.textContent = currentScale + '%';
         const pxLabel = document.getElementById('magaiees-font-scale-px');
         if (pxLabel) pxLabel.textContent = (16 * (currentScale / 100)).toFixed(1) + 'px';
+        const cfgFsSel = document.getElementById('cfg-font-size');
+        if (cfgFsSel) {
+            const closest = currentScale <= 94 ? '14' : (currentScale <= 107 ? '16' : (currentScale <= 122 ? '18' : '20'));
+            if (cfgFsSel.value !== closest) cfgFsSel.value = closest;
+        }
 
         // 3. Update Master Weight Buttons
         document.querySelectorAll('[data-mg-master-weight-btn]').forEach(btn => {
@@ -1344,6 +1626,214 @@
         }
     };
 
+    // ─── Unified Multi-Device & Multi-Tab Display Settings Sync (DB + BroadcastChannel + Fallback Screen Zoom) ───
+    const displayBc = ('BroadcastChannel' in window) ? new BroadcastChannel('magaiees_display_sync_v1') : null;
+    let _cloudSaveTimer = null;
+
+    function resolveSyncUserId() {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}') || {};
+            const id = String(u.id || u.username || u.email || 'default_user').trim();
+            return id || 'default_user';
+        } catch (_) { return 'default_user'; }
+    }
+
+    function isSyncAdminUser() {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('erp_current_user') || '{}') || {};
+            return u.role === 'admin' || u.userType === 'admin' || !u.id || location.pathname.indexOf('settings.php') !== -1;
+        } catch (_) { return true; }
+    }
+
+    function applyFallbackScreenZoomAndErgo() {
+        try {
+            // 1. Ergonomics Profile widths (if elsajana-universal-ui-2027.js hasn't already applied them)
+            const root = document.documentElement;
+            const mode = localStorage.getItem(ERGO_MODE_KEY) || 'auto';
+            const vb = Math.max(0, Math.min(24, parseInt(localStorage.getItem(ERGO_VBOOST_KEY) || '0', 10) || 0));
+            const w = window.innerWidth || 1366, h = Math.max(window.innerHeight || 768, 320);
+            const resolved = mode === 'auto'
+                ? (h > w * 1.02 ? 'portrait_tall' : (w >= 2200 ? 'uhd_4k' : (w <= 1100 ? 'tablet_touch' : (w >= 1600 || (w / h) >= 1.82 ? 'desktop_comfort' : 'laptop'))))
+                : mode;
+            const maxWMap = { laptop: '1480px', desktop_comfort: '1640px', tablet_touch: '100%', portrait_tall: '100%', uhd_4k: '1820px', ultrawide_full: '100%' };
+            const wideWMap = { laptop: '1560px', desktop_comfort: '1760px', tablet_touch: '100%', portrait_tall: '100%', uhd_4k: '1960px', ultrawide_full: '100%' };
+            if (!window.MagaiesScreenErgonomics) {
+                root.setAttribute('data-ergo-mode', mode);
+                root.setAttribute('data-ergo-resolved', resolved);
+                root.style.setProperty('--erp-ergo-max-w', maxWMap[resolved] || '100%');
+                root.style.setProperty('--erp-ergo-wide-w', wideWMap[resolved] || '100%');
+                root.style.setProperty('--erp-ergo-vpad', vb + 'px');
+            }
+            // 2. Screen Zoom Step (-15..+10 => 70%..120%) for screens without header.php
+            if (typeof window.applyGlobalSovereignMasterScale !== 'function') {
+                window.applyGlobalSovereignMasterScale = function(s) {
+                    const val = parseFloat(s);
+                    if (isNaN(val) || val < 0.25 || val > 10.0) return;
+                    const rounded = Math.round(val * 100) / 100;
+                    root.style.setProperty('--global-master-scale', String(rounded));
+                    const mainEl = document.querySelector(UNIVERSAL_ROOT_SELECTOR);
+                    if (!mainEl) return;
+                    mainEl.style.boxSizing = 'border-box';
+                    mainEl.style.marginInline = 'auto';
+                    if (Math.abs(rounded - 1) < 0.01) {
+                        mainEl.style.zoom = '';
+                        mainEl.style.transform = '';
+                        mainEl.style.marginBottom = '';
+                    } else if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9')) {
+                        mainEl.style.transform = '';
+                        mainEl.style.marginBottom = '';
+                        mainEl.style.zoom = String(rounded);
+                    } else {
+                        mainEl.style.zoom = '';
+                        mainEl.style.transformOrigin = 'top center';
+                        mainEl.style.transform = 'scale(' + rounded + ')';
+                        const mh = mainEl.offsetHeight || window.innerHeight;
+                        mainEl.style.marginBottom = rounded < 1 ? Math.round((rounded - 1) * mh) + 'px' : '';
+                    }
+                };
+            }
+            if (typeof window.setMagaiesScreenZoomStep !== 'function') {
+                window.setMagaiesScreenZoomStep = function(stepInt, skipToast) {
+                    const st = Math.max(-15, Math.min(10, parseInt(stepInt, 10) || 0));
+                    try { localStorage.setItem(SCREEN_ZOOM_STEP_KEY, String(st)); } catch (_) {}
+                    const scaleVal = Math.round((1 + (st * 0.02)) * 1000) / 1000;
+                    window.applyGlobalSovereignMasterScale(scaleVal, false);
+                    if (window.MagaieesDisplaySync) window.MagaieesDisplaySync.scheduleCloudSave(!skipToast);
+                };
+            }
+            const step = Math.max(-15, Math.min(10, parseInt(localStorage.getItem(SCREEN_ZOOM_STEP_KEY) || '0', 10) || 0));
+            const sc = Math.round((1 + (step * 0.02)) * 1000) / 1000;
+            if (document.body) window.applyGlobalSovereignMasterScale(sc, true);
+        } catch (_) {}
+    }
+
+    function collectDisplaySnapshot() {
+        const ts = parseInt(localStorage.getItem(DISPLAY_SYNC_TS_KEY) || '0', 10) || Date.now();
+        return {
+            font: getSavedFont(),
+            scale: getSavedScale(),
+            weight: getSavedWeight(),
+            preset: localStorage.getItem(PRESET_KEY_STORAGE) || '',
+            hierarchy: getSavedHierarchy(),
+            screenZoomStep: Math.max(-15, Math.min(10, parseInt(localStorage.getItem(SCREEN_ZOOM_STEP_KEY) || '0', 10) || 0)),
+            ergoMode: localStorage.getItem(ERGO_MODE_KEY) || 'auto',
+            ergoVBoost: Math.max(0, Math.min(24, parseInt(localStorage.getItem(ERGO_VBOOST_KEY) || '0', 10) || 0)),
+            updatedAt: ts
+        };
+    }
+
+    function applyDisplaySnapshot(snap, fromRemote) {
+        if (!snap || typeof snap !== 'object') return false;
+        const localTs = parseInt(localStorage.getItem(DISPLAY_SYNC_TS_KEY) || '0', 10) || 0;
+        const remoteTs = parseInt(snap.updatedAt || '0', 10) || 0;
+        if (fromRemote && localTs > 0 && remoteTs > 0 && remoteTs <= localTs) return false;
+        try {
+            const f = VALID_FONTS.includes(snap.font) ? snap.font : 'default';
+            const sc = Math.min(150, Math.max(80, parseInt(snap.scale, 10) || 100));
+            const wt = VALID_WEIGHTS.includes(String(snap.weight)) ? String(snap.weight) : 'auto';
+            const h = getDefaultHierarchy();
+            if (snap.hierarchy && typeof snap.hierarchy === 'object') {
+                LEVELS.forEach(k => {
+                    if (snap.hierarchy[k]) {
+                        const lsc = parseInt(snap.hierarchy[k].scale, 10);
+                        h[k].scale = isNaN(lsc) ? 100 : Math.min(150, Math.max(75, lsc));
+                        h[k].weight = VALID_WEIGHTS.includes(String(snap.hierarchy[k].weight)) ? String(snap.hierarchy[k].weight) : 'auto';
+                        h[k].font = VALID_LEVEL_FONTS.includes(String(snap.hierarchy[k].font)) ? String(snap.hierarchy[k].font) : 'inherit';
+                    }
+                });
+            }
+            const step = Math.max(-15, Math.min(10, parseInt(snap.screenZoomStep, 10) || 0));
+            const ergoMode = String(snap.ergoMode || 'auto');
+            const ergoVB = Math.max(0, Math.min(24, parseInt(snap.ergoVBoost, 10) || 0));
+
+            localStorage.setItem(FONT_KEY_STORAGE, f);
+            localStorage.setItem('magaies_mobile_font_family', f);
+            localStorage.setItem(SCALE_KEY_STORAGE, String(sc));
+            const effMob = Math.min(150, Math.max(75, Math.round((sc * h.mobile.scale) / 100)));
+            localStorage.setItem('magaies_mobile_font_scale_pct', String(effMob));
+            localStorage.setItem(WEIGHT_KEY_STORAGE, wt);
+            if (snap.preset) localStorage.setItem(PRESET_KEY_STORAGE, String(snap.preset));
+            else localStorage.removeItem(PRESET_KEY_STORAGE);
+            localStorage.setItem(HIERARCHY_KEY_STORAGE, JSON.stringify(h));
+            localStorage.setItem(SCREEN_ZOOM_STEP_KEY, String(step));
+            localStorage.setItem(ERGO_MODE_KEY, ergoMode);
+            localStorage.setItem(ERGO_VBOOST_KEY, String(ergoVB));
+            localStorage.setItem(DISPLAY_SYNC_TS_KEY, String(remoteTs || Date.now()));
+
+            applyToDOM(f, sc, wt, h);
+            syncUIControls();
+            if (window.MagaiesScreenErgonomics && typeof window.MagaiesScreenErgonomics.applyScreenErgonomics === 'function') {
+                window.MagaiesScreenErgonomics.applyScreenErgonomics(false);
+            } else {
+                applyFallbackScreenZoomAndErgo();
+            }
+            if (typeof window.applyGlobalSovereignMasterScale === 'function') {
+                window.applyGlobalSovereignMasterScale(Math.round((1 + (step * 0.02)) * 1000) / 1000, true);
+            }
+            if (typeof window.renderSettingsErgoStudio === 'function') window.renderSettingsErgoStudio();
+            return true;
+        } catch (_) { return false; }
+    }
+
+    function scheduleCloudSave(immediate) {
+        const now = Date.now();
+        try { localStorage.setItem(DISPLAY_SYNC_TS_KEY, String(now)); } catch (_) {}
+        const snap = collectDisplaySnapshot();
+        snap.updatedAt = now;
+        try { if (displayBc) displayBc.postMessage({ type: 'DISPLAY_SYNC', snapshot: snap }); } catch (_) {}
+        if (_cloudSaveTimer) clearTimeout(_cloudSaveTimer);
+        const doSave = () => {
+            _cloudSaveTimer = null;
+            try {
+                const payload = {
+                    user_id: resolveSyncUserId(),
+                    setting_key: 'magaiees_display_settings_v1',
+                    setting_value: snap,
+                    sync_tenant_default: isSyncAdminUser()
+                };
+                const _bp = (location.pathname || '').indexOf('/pwa_dist/') !== -1 ? '../' : '';
+                fetch(_bp + 'api/save_user_settings.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    keepalive: true
+                }).catch(() => {});
+            } catch (_) {}
+        };
+        if (immediate) doSave();
+        else _cloudSaveTimer = setTimeout(doSave, 450);
+    }
+
+    function hydrateFromServer(force) {
+        try {
+            if (window.__MAGAIES_SERVER_DISPLAY_CFG__ && typeof window.__MAGAIES_SERVER_DISPLAY_CFG__ === 'object') {
+                applyDisplaySnapshot(window.__MAGAIES_SERVER_DISPLAY_CFG__, true);
+                return;
+            }
+            const sessFlag = 'magaiees_display_hydrated_v1';
+            if (!force && sessionStorage.getItem(sessFlag) === '1') return;
+            sessionStorage.setItem(sessFlag, '1');
+            const uid = resolveSyncUserId();
+            const _bp = (location.pathname || '').indexOf('/pwa_dist/') !== -1 ? '../' : '';
+            fetch(_bp + 'api/get_user_settings.php?user_id=' + encodeURIComponent(uid), { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(res => {
+                    if (res && res.status === 'success' && res.data && res.data.magaiees_display_settings_v1) {
+                        applyDisplaySnapshot(res.data.magaiees_display_settings_v1, true);
+                    }
+                })
+                .catch(() => {});
+        } catch (_) {}
+    }
+
+    window.MagaieesDisplaySync = {
+        collectSnapshot: collectDisplaySnapshot,
+        applySnapshot: applyDisplaySnapshot,
+        scheduleCloudSave: scheduleCloudSave,
+        hydrateFromServer: hydrateFromServer,
+        UNIVERSAL_ROOT_SELECTOR: UNIVERSAL_ROOT_SELECTOR
+    };
+
     window.MagaieesTypography = {
         setFont: function(fontKey, silent) {
             const valid = VALID_FONTS.includes(fontKey) ? fontKey : 'default';
@@ -1353,6 +1843,7 @@
             } catch (e) {}
             applyToDOM(valid, getSavedScale(), getSavedWeight(), getSavedHierarchy());
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 const names = {
                     'default': 'الخط الافتراضي (Tajawal / Cairo)',
@@ -1360,19 +1851,22 @@
                     'readex_pro': 'خط Readex Pro الطبي المريح للعين',
                     'almarai': 'خط Almarai (المراعي) فائق الوضوح'
                 };
-                window.showToast('تم تفعيل ' + (names[valid] || valid) + ' وتعميمه على كافة الشاشات', 'success');
+                window.showToast('تم تفعيل ' + (names[valid] || valid) + ' وتعميمه وحفظه على كافة الشاشات', 'success');
             }
         },
         setScale: function(scalePct, silent) {
             const pct = Math.min(150, Math.max(80, parseInt(scalePct, 10) || 100));
+            const h = getSavedHierarchy();
             try {
                 localStorage.setItem(SCALE_KEY_STORAGE, String(pct));
-                localStorage.setItem('magaies_mobile_font_scale_pct', String(Math.min(130, Math.max(85, pct))));
+                const effMob = Math.min(150, Math.max(75, Math.round((pct * ((h.mobile && h.mobile.scale) || 100)) / 100)));
+                localStorage.setItem('magaies_mobile_font_scale_pct', String(effMob));
             } catch (e) {}
-            applyToDOM(getSavedFont(), pct, getSavedWeight(), getSavedHierarchy());
+            applyToDOM(getSavedFont(), pct, getSavedWeight(), h);
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
-                window.showToast('تم ضبط مقياس الخط العام على ' + pct + '% في كافة الشاشات', 'info');
+                window.showToast('تم ضبط مقياس الخط العام على ' + pct + '% وحفظه في كافة الشاشات', 'info');
             }
         },
         stepScale: function(delta) {
@@ -1384,6 +1878,7 @@
             try { localStorage.setItem(WEIGHT_KEY_STORAGE, w); } catch (e) {}
             applyToDOM(getSavedFont(), getSavedScale(), w, getSavedHierarchy());
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 const wLabels = { 'auto': 'تلقائي ذكي', '400': 'عادي (Regular)', '500': 'متوسط مريح (Medium)', '600': 'شبه تخين (Semi-Bold)', '700': 'تخين (Bold)', '800': 'تخين جداً (Extra-Bold)' };
                 window.showToast('تم ضبط سماكة الخط العام: ' + (wLabels[w] || w), 'success');
@@ -1396,6 +1891,7 @@
             saveHierarchy(h);
             applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), h);
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 window.showToast('تم تحديث مقاس المستوى إلى ' + h[levelKey].scale + '%', 'info');
             }
@@ -1413,6 +1909,7 @@
             saveHierarchy(h);
             applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), h);
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 const wLabels = { 'auto': 'تلقائي', '400': 'عادي', '500': 'متوسط مريح', '600': 'شبه تخين', '700': 'تخين (Bold)', '800': 'تخين جداً' };
                 window.showToast('تم ضبط سماكة المستوى: ' + (wLabels[h[levelKey].weight] || h[levelKey].weight), 'success');
@@ -1425,6 +1922,7 @@
             saveHierarchy(h);
             applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), h);
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 window.showToast('تم تخصيص نوع الخط لهذا المستوى بنجاح', 'success');
             }
@@ -1436,6 +1934,7 @@
             saveHierarchy(h);
             applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), h);
             syncUIControls();
+            scheduleCloudSave(!silent);
             if (!silent && typeof window.showToast === 'function') {
                 window.showToast('تمت إعادة ضبط هذا المستوى إلى الوضع القياسي (100%)', 'info');
             }
@@ -1448,14 +1947,16 @@
                 localStorage.setItem(FONT_KEY_STORAGE, p.font);
                 localStorage.setItem('magaies_mobile_font_family', p.font);
                 localStorage.setItem(SCALE_KEY_STORAGE, String(p.scale));
-                localStorage.setItem('magaies_mobile_font_scale_pct', String(Math.min(130, Math.max(85, p.scale))));
+                const mobS = (p.levels && p.levels.mobile && p.levels.mobile.scale) || 100;
+                localStorage.setItem('magaies_mobile_font_scale_pct', String(Math.min(150, Math.max(75, Math.round((p.scale * mobS) / 100)))));
                 localStorage.setItem(WEIGHT_KEY_STORAGE, p.weight);
                 saveHierarchy(p.levels);
             } catch (e) {}
             applyToDOM(p.font, p.scale, p.weight, p.levels);
             syncUIControls();
+            scheduleCloudSave(true);
             if (typeof window.showToast === 'function') {
-                window.showToast('🩺 تم تطبيق: ' + p.title, 'success');
+                window.showToast('🩺 تم تطبيق وحفظ: ' + p.title, 'success');
             }
         },
         resetDefaults: function() {
@@ -1471,6 +1972,7 @@
             } catch (e) {}
             applyToDOM('default', 100, 'auto', defH);
             syncUIControls();
+            scheduleCloudSave(true);
             if (typeof window.showToast === 'function') {
                 window.showToast('تمت إعادة ضبط جميع الخطوط والمستويات السبعة إلى الوضع الافتراضي الأصلي (100%)', 'success');
             }
@@ -1478,22 +1980,46 @@
         getState: function() {
             return { font: getSavedFont(), scale: getSavedScale(), weight: getSavedWeight(), hierarchy: getSavedHierarchy() };
         },
-        syncUI: syncUIControls
+        syncUI: syncUIControls,
+        repinStyle: ensureGoogleFontsAndFallbackCSS
     };
 
     ensureGoogleFontsAndFallbackCSS();
+    hydrateFromServer(false);
     applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), getSavedHierarchy());
 
     document.addEventListener('DOMContentLoaded', function() {
         ensureGoogleFontsAndFallbackCSS();
         applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), getSavedHierarchy());
+        applyFallbackScreenZoomAndErgo();
         syncUIControls();
+        setTimeout(ensureGoogleFontsAndFallbackCSS, 550);
     });
 
+    if (displayBc) {
+        displayBc.onmessage = function(ev) {
+            if (ev && ev.data && ev.data.type === 'DISPLAY_SYNC' && ev.data.snapshot) {
+                applyDisplaySnapshot(ev.data.snapshot, false);
+            }
+        };
+    }
+
     window.addEventListener('storage', function(ev) {
-        if ([FONT_KEY_STORAGE, SCALE_KEY_STORAGE, WEIGHT_KEY_STORAGE, HIERARCHY_KEY_STORAGE].includes(ev.key)) {
+        if ([FONT_KEY_STORAGE, SCALE_KEY_STORAGE, WEIGHT_KEY_STORAGE, HIERARCHY_KEY_STORAGE, PRESET_KEY_STORAGE].includes(ev.key)) {
             applyToDOM(getSavedFont(), getSavedScale(), getSavedWeight(), getSavedHierarchy());
             syncUIControls();
+        }
+        if ([SCREEN_ZOOM_STEP_KEY, ERGO_MODE_KEY, ERGO_VBOOST_KEY].includes(ev.key)) {
+            if (window.MagaiesScreenErgonomics && typeof window.MagaiesScreenErgonomics.applyScreenErgonomics === 'function') {
+                window.MagaiesScreenErgonomics.applyScreenErgonomics(false);
+            } else {
+                applyFallbackScreenZoomAndErgo();
+            }
+            if (typeof window.applyGlobalSovereignMasterScale === 'function') {
+                const st = Math.max(-15, Math.min(10, parseInt(localStorage.getItem(SCREEN_ZOOM_STEP_KEY) || '0', 10) || 0));
+                window.applyGlobalSovereignMasterScale(Math.round((1 + (st * 0.02)) * 1000) / 1000, true);
+            }
+            if (typeof window.renderSettingsErgoStudio === 'function') window.renderSettingsErgoStudio();
         }
     });
     if (!window.__MG_VOICE_FIELD_FILTER_LOADED__) {

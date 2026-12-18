@@ -2125,33 +2125,19 @@ html[data-theme] body.magaiees-login-body .login-card input.input-field:focus {
    - Option 3: readex_pro ("Readex Pro" - 300, 400, 500, 600, 700)
    - Option 4: almarai ("Almarai" - 300, 400, 700, 800)
    ═══════════════════════════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+/* Local fonts served via css/local-fonts.css (0ms offline-ready, no blocking @import) */
 
 :root {
     --magaiees-font-scale: 1;
 }
 
-/* ── Dynamic Root REM & Proportional Scaling (Font Scaling 80% - 140%) ── */
+/* ── Dynamic Root REM Linear Scaling (Font Scaling 80% - 150%, NO quadratic double-scaling) ── */
 html[data-magaiees-scaled="true"] {
     font-size: calc(16px * var(--magaiees-font-scale, 1)) !important;
 }
 
 html[data-magaiees-scaled="true"] body {
-    font-size: calc(1rem * var(--magaiees-font-scale, 1));
-}
-
-html[data-magaiees-scaled="true"] table td,
-html[data-magaiees-scaled="true"] table th,
-html[data-magaiees-scaled="true"] .sidebar-text,
-html[data-magaiees-scaled="true"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-html[data-magaiees-scaled="true"] select,
-html[data-magaiees-scaled="true"] textarea,
-html[data-magaiees-scaled="true"] label,
-html[data-magaiees-scaled="true"] .tab-btn,
-html[data-magaiees-scaled="true"] .sub-tab-btn,
-html[data-magaiees-scaled="true"] .btn,
-html[data-magaiees-scaled="true"] .action-btn {
-    font-size: calc(0.95rem * var(--magaiees-font-scale, 1)) !important;
+    font-size: 1rem;
 }
 
 /* ── Font Option Definitions & Optical Weight Mapping ── */
@@ -2384,9 +2370,12 @@ html[data-mg-lvl-sidebar="1"] .global-sidebar .sidebar-text { font-size: calc(0.
 html[data-mg-lvl-sidebar="1"] .global-sidebar .sidebar-logo-text { font-size: calc(1.05rem * var(--mg-lvl-sidebar-scale, 1)) !important; font-weight: var(--mg-lvl-sidebar-weight, 800) !important; font-family: var(--mg-lvl-sidebar-font, var(--magaiees-active-font, inherit)) !important; }
 
 /* Level 2: Flyout & Sub-menus (الشريط المنبثق البانورامي والقوائم الفرعية) */
-html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-header-title { font-size: calc(0.92rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
-html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-title { font-size: calc(0.85rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
-html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-sub { font-size: calc(0.72rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight-sub, 700) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
+html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-header-title,
+html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-header-title { font-size: calc(0.96rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
+html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-title,
+html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-card-title { font-size: calc(0.92rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight, 800) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
+html[data-mg-lvl-flyout="1"] #magaiees-panoramic-flyout .pf-card-sub,
+html[data-mg-lvl-flyout="1"] #magaies-panoramic-flyout .pf-card-sub { font-size: calc(0.76rem * var(--mg-lvl-flyout-scale, 1)) !important; font-weight: var(--mg-lvl-flyout-weight-sub, 700) !important; font-family: var(--mg-lvl-flyout-font, var(--magaiees-active-font, inherit)) !important; }
 
 /* Level 3: Main Screen Titles & Section Headers (عناوين الشاشات والأقسام كالمخازن والموردين واللوحة الرئيسية) */
 html[data-mg-lvl-titles="1"] body h1, html[data-mg-lvl-titles="1"] body .page-title, html[data-mg-lvl-titles="1"] body .magical-glass-header h1, html[data-mg-lvl-titles="1"] body .magical-glass-header h2 { font-size: calc(1.45rem * var(--mg-lvl-titles-scale, 1)) !important; font-weight: var(--mg-lvl-titles-weight, 800) !important; font-family: var(--mg-lvl-titles-font, var(--magaiees-active-font, inherit)) !important; }

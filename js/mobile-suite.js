@@ -15034,15 +15034,33 @@ async function commitOpSales(andPay = false) {
 
   function getSavedScalePct() {
     try {
-      let pct = parseInt(localStorage.getItem(SCALE_PCT_KEY) || localStorage.getItem('magaiees_font_scale') || '0', 10);
-      if (!pct || isNaN(pct)) {
-        const legacy = parseInt(localStorage.getItem(LEGACY_SCALE_KEY) || '2', 10);
-        const map = { 1: 90, 2: 100, 3: 110, 4: 125 };
-        pct = map[legacy] || 100;
+      const h = JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1') || '{}');
+      const mobScale = (h && h.mobile && parseInt(h.mobile.scale, 10)) || 100;
+      const gScale = parseInt(localStorage.getItem('magaiees_font_scale') || '0', 10);
+      let pct = 0;
+      if (gScale > 0) {
+        pct = Math.round((gScale * mobScale) / 100);
+      } else {
+        pct = parseInt(localStorage.getItem(SCALE_PCT_KEY) || '0', 10);
+        if (!pct || isNaN(pct)) {
+          const legacy = parseInt(localStorage.getItem(LEGACY_SCALE_KEY) || '2', 10);
+          const map = { 1: 90, 2: 100, 3: 110, 4: 125 };
+          pct = map[legacy] || 100;
+        }
       }
-      return Math.min(135, Math.max(85, pct));
+      return Math.min(150, Math.max(75, pct));
     } catch (e) {
       return 100;
+    }
+  }
+
+  function getSavedMobileWeight() {
+    try {
+      const h = JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1') || '{}');
+      const mw = (h && h.mobile && h.mobile.weight && h.mobile.weight !== 'auto') ? String(h.mobile.weight) : '';
+      return mw || localStorage.getItem('magaiees_font_weight') || 'auto';
+    } catch (e) {
+      return 'auto';
     }
   }
 
@@ -15066,8 +15084,18 @@ async function commitOpSales(andPay = false) {
       root.setAttribute('data-magaiees-font', fontKey);
     }
 
-    // 2. Font Scale Percentage
-    const pct = Math.min(125, Math.max(90, parseInt(scalePct, 10) || 100));
+    // 2. Weight (Level 7 mobile weight or master weight)
+    const wt = getSavedMobileWeight();
+    if (wt && wt !== 'auto') {
+      root.setAttribute('data-mg-master-weight', wt);
+      root.style.setProperty('--mg-master-weight', wt);
+    } else {
+      root.removeAttribute('data-mg-master-weight');
+      root.style.removeProperty('--mg-master-weight');
+    }
+
+    // 3. Font Scale Percentage (full 75%–150% range matching settings.php?tab=fonts)
+    const pct = Math.min(150, Math.max(75, parseInt(scalePct, 10) || 100));
     const ratio = (pct / 100).toFixed(3);
     const lvl = pctToLegacyLevel(pct);
 
@@ -15131,18 +15159,21 @@ async function commitOpSales(andPay = false) {
         const names = {
           'default': 'الخط الافتراضي (الحالي)',
           'ibm_plex': 'خط IBM Plex Sans Arabic (وضوح الأرقام والشاشات الضعيفة)',
-          'readex_pro': 'خط Readex Pro (طبي مريح للعين وبدون نظارة)'
+          'readex_pro': 'خط Readex Pro (طبي مريح للعين وبدون نظارة)',
+          'almarai': 'خط Almarai (المراعي) فائق الوضوح'
         };
         showFloatingToast('🔤 تم تفعيل: ' + (names[valid] || valid));
       }
     },
     setScalePct(scalePct, silent) {
-      const pct = Math.min(125, Math.max(90, parseInt(scalePct, 10) || 100));
+      const pct = Math.min(150, Math.max(75, parseInt(scalePct, 10) || 100));
       const lvl = pctToLegacyLevel(pct);
       try {
         localStorage.setItem(SCALE_PCT_KEY, String(pct));
         localStorage.setItem(LEGACY_SCALE_KEY, String(lvl));
         localStorage.setItem('magaiees_font_scale', String(pct));
+        const h = JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1') || '{}');
+        if (h && h.mobile) { h.mobile.scale = 100; localStorage.setItem('magaiees_typography_hierarchy_v1', JSON.stringify(h)); }
       } catch (e) {}
       applyMobileTypography(getSavedFont(), pct);
       syncMobileTypographyUI();
@@ -15194,10 +15225,51 @@ async function commitOpSales(andPay = false) {
     window.MobileTypographyStudio.setScalePct(next, false);
   };
 
-  // Initialize immediately
+  // Initialize immediately + hydrate display settings from DB & live cross-tab sync
   applyMobileTypography(getSavedFont(), getSavedScalePct());
+  function hydrateMobileDisplayFromDB() {
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}') || {};
+      const uid = String(u.id || u.username || 'default_user').trim() || 'default_user';
+      const apiBase = location.pathname.includes('/pwa_dist/') ? '../api/' : 'api/';
+      fetch(apiBase + 'get_user_settings.php?user_id=' + encodeURIComponent(uid), { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(res => {
+          const snap = res && res.status === 'success' && res.data && res.data.magaiees_display_settings_v1;
+          if (!snap || typeof snap !== 'object') return;
+          const lTs = parseInt(localStorage.getItem('magaiees_display_settings_updated_at') || '0', 10) || 0;
+          const rTs = parseInt(snap.updatedAt || '0', 10) || 0;
+          if (lTs > 0 && rTs > 0 && rTs <= lTs) return;
+          if (snap.font) { localStorage.setItem('magaiees_font_family', String(snap.font)); localStorage.setItem(FONT_KEY, String(snap.font)); }
+          if (snap.scale) localStorage.setItem('magaiees_font_scale', String(snap.scale));
+          if (snap.weight) localStorage.setItem('magaiees_font_weight', String(snap.weight));
+          if (snap.hierarchy) localStorage.setItem('magaiees_typography_hierarchy_v1', JSON.stringify(snap.hierarchy));
+          localStorage.setItem('magaiees_display_settings_updated_at', String(rTs || Date.now()));
+          applyMobileTypography(getSavedFont(), getSavedScalePct());
+          syncMobileTypographyUI();
+        }).catch(() => {});
+    } catch (_) {}
+  }
+  window.addEventListener('storage', (ev) => {
+    if (['magaiees_font_family', 'magaiees_font_scale', 'magaiees_font_weight', 'magaiees_typography_hierarchy_v1', FONT_KEY, SCALE_PCT_KEY].includes(ev.key)) {
+      applyMobileTypography(getSavedFont(), getSavedScalePct());
+      syncMobileTypographyUI();
+    }
+  });
+  if ('BroadcastChannel' in window) {
+    try {
+      const mBc = new BroadcastChannel('magaiees_display_sync_v1');
+      mBc.onmessage = (ev) => {
+        if (ev && ev.data && ev.data.type === 'DISPLAY_SYNC') {
+          applyMobileTypography(getSavedFont(), getSavedScalePct());
+          syncMobileTypographyUI();
+        }
+      };
+    } catch (_) {}
+  }
   document.addEventListener('DOMContentLoaded', () => {
     applyMobileTypography(getSavedFont(), getSavedScalePct());
     syncMobileTypographyUI();
+    hydrateMobileDisplayFromDB();
   });
 })();

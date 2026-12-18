@@ -1499,7 +1499,9 @@
                 }).catch(e => console.error('SMTP sync error:', e));
             } catch(e) {}
 
-            if (cfg.fontSize) {
+            if (window.MagaieesDisplaySync && typeof window.MagaieesDisplaySync.scheduleCloudSave === 'function') {
+                window.MagaieesDisplaySync.scheduleCloudSave(true);
+            } else if (cfg.fontSize && !window.MagaieesTypography) {
                 document.documentElement.style.fontSize = cfg.fontSize + 'px';
             }
 

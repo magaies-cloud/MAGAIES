@@ -23,9 +23,9 @@
     --global-master-font-px: 16px;
   }
 
-  /* 1. Cross-Browser Ophthalmic Rendering (Exact 16px = 1rem W3C/Tailwind Baseline) */
+  /* 1. Cross-Browser Ophthalmic Rendering (Exact 16px * user font scale = 1rem W3C/Tailwind Baseline) */
   html {
-    font-size: 16px !important;
+    font-size: calc(16px * var(--magaiees-font-scale, 1)) !important;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
@@ -113,9 +113,9 @@
   html body .hub-container,
   html body .checks-wrapper,
   html body .jv-master-wrap {
-    width: var(--magaies-100w-px, 100%) !important;
-    min-width: var(--magaies-100w-px, 0) !important;
-    max-width: var(--magaies-100w-px, 100%) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: var(--erp-ergo-max-w, 100%) !important;
     margin-top: 0 !important;
     margin-bottom: 12px !important;
     margin-left: auto !important;
@@ -339,15 +339,15 @@
   html body #invoice-info-box #hdr-date::-webkit-datetime-edit-month-field,
   html body #invoice-info-box #hdr-date::-webkit-datetime-edit-year-field,
   html body #invoice-info-box #hdr-date::-webkit-datetime-edit-text {
-    font-size: 15.5px !important;
-    font-weight: 900 !important;
-    font-family: 'Outfit', 'Cairo', 'Tajawal', sans-serif !important;
+    font-size: calc(0.96875rem * var(--mg-lvl-tables-scale, 1)) !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 900)) !important;
+    font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, 'Outfit', 'Cairo', 'Tajawal', sans-serif)) !important;
     line-height: 1.2 !important;
   }
   html body #customer-financial-card .fin-val {
-    font-size: 14px !important;
-    font-weight: 800 !important;
-    font-family: 'Outfit', 'Cairo', 'Tajawal', sans-serif !important;
+    font-size: calc(0.875rem * var(--mg-lvl-tables-scale, 1)) !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 800)) !important;
+    font-family: var(--mg-lvl-tables-font, var(--magaiees-active-font, 'Outfit', 'Cairo', 'Tajawal', sans-serif)) !important;
     line-height: 1.2 !important;
   }
   html body #invoice-editor-view #form-fields-card input.v-input:not([type="hidden"]),
@@ -613,8 +613,8 @@
   }
 
   html body #invoice-info-box #inv-number {
-    font-size: 15.5px !important;
-    font-weight: 900 !important;
+    font-size: calc(0.96875rem * var(--mg-lvl-tables-scale, 1)) !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 900)) !important;
     line-height: 1.15 !important;
     width: auto !important;
     min-width: 0 !important;
@@ -825,10 +825,10 @@
   }
 
   html body #invoice-info-box #hdr-date {
-    width: 132px !important;
+    width: auto !important;
     min-width: 128px !important;
-    max-width: 138px !important;
-    font-size: 15.5px !important;
+    max-width: none !important;
+    font-size: calc(0.96875rem * var(--mg-lvl-tables-scale, 1)) !important;
   }
 
   html body #purchase-editor-view #purchase-row0-bar,
@@ -879,21 +879,21 @@
   html body #hdr-warehouse,
   html body #hdr-description,
   html body #hdr-cost-center {
-    height: var(--ophth-hdr-ctrl-h) !important;
+    height: auto !important;
     min-height: var(--ophth-hdr-ctrl-h) !important;
-    max-height: 52px !important;
-    font-family: var(--ophth-font) !important;
-    font-size: 1.02rem !important;
+    max-height: none !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(1.02rem * var(--mg-lvl-details-scale, 1)) !important;
     line-height: 1.42 !important;
-    font-weight: 700 !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
     padding-top: 6px !important;
     padding-bottom: 6px !important;
     border-radius: 9px !important;
   }
 
   html body #hdr-customer-search {
-    font-size: 1.10rem !important;
-    font-weight: 800 !important;
+    font-size: calc(1.10rem * var(--mg-lvl-details-scale, 1)) !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 800)) !important;
     padding-right: 12px !important;
     padding-left: 84px !important;
   }
@@ -902,9 +902,9 @@
   html body #purchase-row2-bar .h-label,
   html body #sales-row1-bar .h-label,
   html body #sales-row2-bar .h-label {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.96rem !important;
-    font-weight: 700 !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.96rem * var(--mg-lvl-details-scale, 1)) !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
     line-height: 1.35 !important;
   }
 
@@ -957,29 +957,29 @@
     border-radius: var(--ophth-radius);
   }
 
-  /* 5. Scientifically Calibrated Typography Hierarchy (Zero Retinal Halation!) */
+  /* 5. Scientifically Calibrated Typography Hierarchy (Full 7-Level Variable Harmony!) */
   html body h1, html body .page-title, html.inner-report-page h1 {
-    font-family: var(--ophth-font) !important;
-    font-size: clamp(1.32rem, 1.22rem + 0.30vw, 1.52rem) !important;
+    font-family: var(--mg-lvl-titles-font, var(--ophth-font)) !important;
+    font-size: calc(clamp(1.32rem, 1.22rem + 0.30vw, 1.52rem) * var(--mg-lvl-titles-scale, 1)) !important;
     line-height: var(--ophth-lh-head) !important;
-    font-weight: 800 !important;
+    font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 800)) !important;
     letter-spacing: 0 !important;
   }
 
   html body h2, html body .section-title, html body .modal-title,
   html body .modal-header h2, html body .modal-header h3, html.inner-report-page h2 {
-    font-family: var(--ophth-font) !important;
-    font-size: clamp(1.14rem, 1.06rem + 0.20vw, 1.28rem) !important;
+    font-family: var(--mg-lvl-titles-font, var(--ophth-font)) !important;
+    font-size: calc(clamp(1.14rem, 1.06rem + 0.20vw, 1.28rem) * var(--mg-lvl-titles-scale, 1)) !important;
     line-height: 1.40 !important;
-    font-weight: 800 !important;
+    font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 800)) !important;
   }
 
   html body h3, html body h4, html body .card-title, html body .panel-title,
   html.inner-report-page h3, html.inner-report-page h4 {
-    font-family: var(--ophth-font) !important;
-    font-size: clamp(1.02rem, 0.98rem + 0.12vw, 1.12rem) !important;
+    font-family: var(--mg-lvl-titles-font, var(--ophth-font)) !important;
+    font-size: calc(clamp(1.02rem, 0.98rem + 0.12vw, 1.12rem) * var(--mg-lvl-titles-scale, 1)) !important;
     line-height: 1.46 !important;
-    font-weight: 700 !important;
+    font-weight: var(--mg-lvl-titles-weight, var(--mg-master-weight, 700)) !important;
   }
 
   html body label, html body .form-label, html body .field-label, html body .filter-label,
@@ -990,17 +990,17 @@
   html body .jv-master-wrap label,
   html body #mb-proportional-root#mb-proportional-root .report-header .filter-row:first-child .filter-group label,
   html body .kpi-title {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.92rem !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.92rem * var(--mg-lvl-details-scale, 1)) !important;
     line-height: 1.42 !important;
-    font-weight: 700 !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
   }
 
   html body .kpi-desc {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.84rem !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.84rem * var(--mg-lvl-details-scale, 1)) !important;
     line-height: 1.40 !important;
-    font-weight: 600 !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 600)) !important;
   }
 
   /* Surgical Button Proportions (Standard Buttons = 40px; Inline Table & Icon Buttons stay Sleek!) */
@@ -1008,10 +1008,10 @@
   html body .btn:not(.btn-xs):not(.btn-sm),
   html body .tab-btn, html body .action-tab, html body .filter-btn,
   html body .toolbar-btn, html body .nav-tab {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.94rem;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.94rem * var(--mg-lvl-details-scale, 1));
     line-height: 1.38;
-    font-weight: 700;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700));
     min-height: var(--ophth-btn-h);
     padding-top: 6px;
     padding-bottom: 6px;
@@ -1019,9 +1019,9 @@
   }
 
   html body td button, html body .dmr-btn, html body .btn-sm, html body .action-btn {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.86rem !important;
-    font-weight: 700 !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.86rem * var(--mg-lvl-details-scale, 1)) !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
     min-height: 32px !important;
     line-height: 1.3 !important;
   }
@@ -1032,10 +1032,10 @@
   html body textarea,
   html body #mb-proportional-root#mb-proportional-root .report-header .filter-row:first-child select.filter-input,
   html body #mb-proportional-root#mb-proportional-root .report-header .filter-row:first-child input.filter-input {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.98rem !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.98rem * var(--mg-lvl-details-scale, 1)) !important;
     line-height: 1.44 !important;
-    font-weight: 700 !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
     min-height: var(--ophth-ctrl-h) !important;
     max-height: none;
     box-sizing: border-box;
@@ -1045,10 +1045,11 @@
   html body #pos-grid tbody td select,
   html body .pos-grid tbody td input:not([type="checkbox"]):not([type="radio"]),
   html body .pos-grid tbody td select {
-    height: 40px !important;
-    min-height: 40px !important;
-    font-size: 0.98rem !important;
-    font-weight: 700 !important;
+    height: auto !important;
+    min-height: calc(36px * var(--mg-lvl-details-scale, 1)) !important;
+    font-family: var(--mg-lvl-details-font, var(--ophth-font)) !important;
+    font-size: calc(0.98rem * var(--mg-lvl-details-scale, 1)) !important;
+    font-weight: var(--mg-lvl-details-weight, var(--mg-master-weight, 700)) !important;
   }
 
   input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
@@ -1058,7 +1059,7 @@
 
   /* 6. Tables — Clear SemiBold 600 Text + Bold 700 Headers + Soft Eye-Tracking Hover */
   html body table {
-    font-family: var(--ophth-font) !important;
+    font-family: var(--mg-lvl-tables-font, var(--ophth-font)) !important;
     border-collapse: separate;
     border-spacing: 0;
   }
@@ -1066,10 +1067,10 @@
   html body table thead th,
   html body .pos-grid thead th,
   html.inner-report-page table thead th {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.93rem !important;
+    font-family: var(--mg-lvl-tables-font, var(--ophth-font)) !important;
+    font-size: calc(0.93rem * var(--mg-lvl-tables-scale, 1)) !important;
     line-height: 1.42 !important;
-    font-weight: 800 !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 800)) !important;
     padding: 10px var(--ophth-row-px) !important;
     vertical-align: middle !important;
   }
@@ -1078,11 +1079,11 @@
   html body table tfoot td,
   html body .pos-grid tbody td,
   html.inner-report-page table tbody td {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.96rem !important;
+    font-family: var(--mg-lvl-tables-font, var(--ophth-font)) !important;
+    font-size: calc(0.96rem * var(--mg-lvl-tables-scale, 1)) !important;
     line-height: var(--ophth-lh-cell) !important;
-    font-weight: 600 !important;
-    padding: var(--ophth-row-py) var(--ophth-row-px) !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 600)) !important;
+    padding: calc(var(--ophth-row-py) + var(--erp-ergo-vpad, 0px)) var(--ophth-row-px) !important;
     vertical-align: middle !important;
   }
 
@@ -1107,13 +1108,13 @@
   input[inputmode="decimal"]:not(.pur-pay-input),
   td.num, td.amount, td.balance, td.total, td[data-col-id="total"],
   td[data-col-id="price"], td[data-col-id="qty"], td[data-col-id="debit"], td[data-col-id="credit"] {
-    font-weight: 800 !important;
-    font-size: 1.02rem !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 800)) !important;
+    font-size: calc(1.02rem * var(--mg-lvl-tables-scale, 1)) !important;
   }
 
   .kpi-val, .kpi-value, .kpi-stat-val, .stat-value, .metric-value, .summary-val, .grand-total {
-    font-weight: 900 !important;
-    font-size: clamp(1.24rem, 1.14rem + 0.32vw, 1.52rem) !important;
+    font-weight: var(--mg-lvl-tables-weight, var(--mg-master-weight, 900)) !important;
+    font-size: calc(clamp(1.24rem, 1.14rem + 0.32vw, 1.52rem) * var(--mg-lvl-tables-scale, 1)) !important;
     line-height: 1.30 !important;
   }
 
@@ -1123,8 +1124,8 @@
   html body .mcp-fc1-modal-card, html body .mcp-fc2-modal-card, html body .mg-c14-modal-card,
   html body .dmr-modal-box, html body .custom-modal-content, html body .popup-card, html body .popup-box,
   html body [role="dialog"], html body [role="alertdialog"], html body .swal2-popup {
-    font-family: var(--ophth-font) !important;
-    font-size: 1rem !important;
+    font-family: var(--mg-lvl-modals-font, var(--ophth-font)) !important;
+    font-size: calc(1rem * var(--mg-lvl-modals-scale, 1)) !important;
     line-height: var(--ophth-lh-body) !important;
     max-width: min(92vw, 1020px);
     max-height: 90vh;
@@ -1171,6 +1172,7 @@
   }
 
   .global-sidebar,
+  #magaiees-panoramic-flyout,
   #magaies-panoramic-flyout,
   .panoramic-flyout-panel,
   #panoramic-flyout-overlay .flyout-card {
@@ -1178,11 +1180,11 @@
   }
 
   .global-sidebar .sidebar-item {
-    height: 42px !important;
-    min-height: 42px !important;
-    max-height: 42px !important;
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
+    height: auto !important;
+    min-height: calc(42px * var(--mg-lvl-sidebar-scale, 1)) !important;
+    max-height: none !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
     gap: 10px !important;
     line-height: 1.38 !important;
     box-sizing: border-box !important;
@@ -1195,6 +1197,7 @@
     transform: none !important;
   }
 
+  #magaiees-panoramic-flyout,
   #magaies-panoramic-flyout,
   .panoramic-flyout-panel {
     border-radius: 15px !important;
@@ -1204,6 +1207,8 @@
     overflow-y: auto;
   }
 
+  #magaiees-panoramic-flyout .flyout-item,
+  #magaiees-panoramic-flyout .pf-bento-card,
   #magaies-panoramic-flyout .flyout-item,
   #magaies-panoramic-flyout .pf-bento-card,
   .panoramic-flyout-panel a,
@@ -1217,9 +1222,9 @@
 
   .global-sidebar .sidebar-item,
   .global-sidebar .sidebar-text {
-    font-family: var(--ophth-font) !important;
-    font-size: 0.94rem !important;
-    font-weight: 700 !important;
+    font-family: var(--mg-lvl-sidebar-font, var(--ophth-font)) !important;
+    font-size: calc(0.94rem * var(--mg-lvl-sidebar-scale, 1)) !important;
+    font-weight: var(--mg-lvl-sidebar-weight, var(--mg-master-weight, 700)) !important;
     letter-spacing: 0 !important;
   }
 
@@ -1229,9 +1234,9 @@
   #magaiees-panoramic-flyout .pf-card-title,
   #magaiees-panoramic-flyout .pf-header-title,
   .panoramic-flyout-panel .flyout-link {
-    font-family: var(--ophth-font) !important;
-    font-size: 1.04rem !important;
-    font-weight: 700 !important;
+    font-family: var(--mg-lvl-flyout-font, var(--ophth-font)) !important;
+    font-size: calc(0.96rem * var(--mg-lvl-flyout-scale, 1)) !important;
+    font-weight: var(--mg-lvl-flyout-weight, var(--mg-master-weight, 700)) !important;
     letter-spacing: 0 !important;
   }
 
@@ -1292,7 +1297,7 @@
 
   /* 11. MAIN SCREEN VISUAL PARITY & PROPORTIONAL RATIO HARMONY 2027 */
   @media (min-width: 769px) {
-    html { font-size: 16px !important; }
+    html { font-size: calc(16px * var(--magaiees-font-scale, 1)) !important; }
     body { font-family: var(--ophth-font) !important; font-size: 1rem; line-height: 1.5; }
     h1, .page-title { font-size: 1.35rem; font-weight: 800; line-height: 1.35; }
     h2, .section-title, .card-title { font-size: 1.08rem; font-weight: 800; line-height: 1.35; }

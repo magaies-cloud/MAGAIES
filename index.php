@@ -1699,6 +1699,7 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
     </style>
     <style id="landing-smooth-motion-css">button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
+    <script src="js/lang.js?v=2027"></script>
 </head>
 <?php $__isMobUa = (bool)preg_match('/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i', (string)($_SERVER['HTTP_USER_AGENT'] ?? '')); ?>
 <body class="<?= $__isMobUa ? 'mg-mobile-view' : '' ?>">
