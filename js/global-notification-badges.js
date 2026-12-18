@@ -369,18 +369,34 @@
         _inboundBusy = true;
         try {
             const tId = getActiveTenantId();
-            const url = 'api/inbound_receipts.php?action=list' + (tId ? ('&tenant_id=' + encodeURIComponent(tId)) : '');
-            const res = await fetch(url, { credentials: 'same-origin' });
-            if (res.ok) {
-                const json = await res.json();
-                if (json && json.success && Array.isArray(json.data)) {
-                    if (json.mirror_stats) window._mgLiveMirrorStats = json.mirror_stats;
-                    const awaiting = json.data.filter(r =>
-                        r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
-                    ).length;
-                    liveInboundPending = awaiting;
-                    applyBadges();
+            let json = null;
+            if (typeof window.__mgFetchInboundListShared === 'function') {
+                json = await window.__mgFetchInboundListShared(tId, false);
+            } else {
+                const c = window.__mgInboundListCache || (window.__mgInboundListCache = { ts: 0, json: null, promise: null, tid: '' });
+                const keyTid = String(tId || (window.SERVER_TENANT && window.SERVER_TENANT.id) || window.INBOUND_ACTIVE_TENANT || c.tid || '').trim();
+                if (c.promise && (!keyTid || !c.tid || c.tid === keyTid)) {
+                    json = await c.promise;
+                } else if (c.ts && (Date.now() - c.ts) < 8000 && (!keyTid || !c.tid || c.tid === keyTid)) {
+                    json = c.json;
+                } else {
+                    c.tid = keyTid;
+                    const url = 'api/inbound_receipts.php?action=list' + (keyTid ? ('&tenant_id=' + encodeURIComponent(keyTid)) : '');
+                    c.promise = fetch(url, { credentials: 'same-origin' })
+                        .then(r => r.ok ? r.json() : null)
+                        .then(j => { c.ts = Date.now(); c.json = j; return j; })
+                        .catch(() => { c.ts = Date.now(); return null; })
+                        .finally(() => { c.promise = null; });
+                    json = await c.promise;
                 }
+            }
+            if (json && json.success && Array.isArray(json.data)) {
+                if (json.mirror_stats) window._mgLiveMirrorStats = json.mirror_stats;
+                const awaiting = json.data.filter(r =>
+                    r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+                ).length;
+                liveInboundPending = awaiting;
+                applyBadges();
             }
             const qUrl = 'api/inbound_receipts.php?action=queue_status' + (tId ? ('&tenant_id=' + encodeURIComponent(tId)) : '');
             fetch(qUrl, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(qj => {

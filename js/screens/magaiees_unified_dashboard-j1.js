@@ -41,13 +41,26 @@
                     document.getElementById('res-bundles').innerText = ((tons * 135) / 15).toFixed(1) + ' شيلة';
                 }
 
+                function resolveLiveDashUsdRate() {
+                    const sysR = parseFloat(window.SYSTEM_USD_RATE || window._cachedGlobalRate || 0) || 0;
+                    const lsR = parseFloat(localStorage.getItem('erp_rate_usd') || '0') || 0;
+                    const inpEl = document.getElementById('cur-usd');
+                    const inpR = inpEl ? (parseFloat(inpEl.value) || 0) : 0;
+                    if (sysR > 1) return sysR;
+                    if (lsR > 1) return lsR;
+                    if (inpR > 1 && inpR !== 600) return inpR;
+                    return 5999;
+                }
+
                 function updateFromCurtain() {
-                    const liq = parseFloat(document.getElementById('cur-liq').value) || 0;
-                    const usd = parseFloat(document.getElementById('cur-usd').value) || 600;
-                    const ar = parseFloat(document.getElementById('cur-ar').value) || 0;
-                    const ap = parseFloat(document.getElementById('cur-ap').value) || 0;
-                    const tons = parseFloat(document.getElementById('cur-tons').value) || 0;
-                    const rebar = parseFloat(document.getElementById('cur-rebar').value) || 420000;
+                    const liq = parseFloat(document.getElementById('cur-liq')?.value) || 0;
+                    const usd = resolveLiveDashUsdRate();
+                    const curUsdEl = document.getElementById('cur-usd');
+                    if (curUsdEl && (!curUsdEl.value || parseFloat(curUsdEl.value) === 600)) curUsdEl.value = usd;
+                    const ar = parseFloat(document.getElementById('cur-ar')?.value) || 0;
+                    const ap = parseFloat(document.getElementById('cur-ap')?.value) || 0;
+                    const tons = parseFloat(document.getElementById('cur-tons')?.value) || 0;
+                    const rebar = parseFloat(document.getElementById('cur-rebar')?.value) || 420000;
 
                     localStorage.setItem('magaiees_state_v1', JSON.stringify({ liq, usd, ar, ap, tons, rebar }));
 
@@ -55,14 +68,14 @@
                     const unit = displayUSD ? '$' : 'ج.س';
                     window._fmtDualHero = function(sdgVal, unitColor = 'text-emerald-400') {
                         const s = Math.round(sdgVal).toLocaleString();
-                        const u = Math.round(sdgVal / (usd || 600)).toLocaleString();
+                        const u = Math.round(sdgVal / (usd || 1)).toLocaleString();
                         return displayUSD
                             ? `$${u} <span class="text-base font-bold ${unitColor}">دولار</span> <span style="font-size:15px;font-weight:900;color:#fde68a;">(≈ ${s} ج.س)</span>`
                             : `${s} <span class="text-base font-bold ${unitColor}">ج.س</span> <span style="font-size:15px;font-weight:900;color:#fde68a;">(≈ $${u} دولار)</span>`;
                     };
                     window._fmtDualSub = function(sdgVal, prefix = '', unitColor = 'text-sky-400') {
                         const s = Math.round(sdgVal).toLocaleString();
-                        const u = Math.round(sdgVal / (usd || 600)).toLocaleString();
+                        const u = Math.round(sdgVal / (usd || 1)).toLocaleString();
                         return displayUSD
                             ? `${prefix}$${u} <span class="text-xs font-bold ${unitColor}">$</span> <small style="font-size:11px;font-weight:800;color:#fde68a;">(${s} ج.س)</small>`
                             : `${prefix}${s} <span class="text-xs font-bold ${unitColor}">ج.س</span> <small style="font-size:11px;font-weight:800;color:#fde68a;">($${u})</small>`;
@@ -234,53 +247,21 @@
                     btn.style.cssText = 'background:linear-gradient(180deg,' + (bgMap[activeCls] || '#059669') + ' 0%,#0f172a 140%)!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1.5px solid #38bdf8!important;border-bottom:3px solid #38bdf8!important;box-shadow:0 6px 16px rgba(2,132,199,0.45),inset 0 1px 1px rgba(255,255,255,0.35)!important;';
                 }
 
-                // Zoom-Proof Rock-Solid Top Pinning for #exec-sticky-command-bar (100% stable at 25%–500% zoom)
-                (function _ensureCleanStickyBar() {
+                // Keep #exec-sticky-command-bar static in its original place (does NOT drop down on scroll)
+                (function _keepCommandBarStaticInPlace() {
                     const ph = document.getElementById('exec-sticky-command-placeholder');
                     const bar = document.getElementById('exec-sticky-command-bar');
-                    if (!bar || !ph) return;
-                    const syncPin = () => {
-                        const pinned = bar.classList.contains('is-pinned-fixed');
-                        const refEl = pinned ? ph : bar;
-                        const refRect = refEl.getBoundingClientRect();
-                        if (refRect.top <= 4) {
-                            if (!pinned) {
-                                ph.style.height = bar.offsetHeight + 'px';
-                                ph.style.display = 'block';
-                                bar.classList.add('is-pinned-fixed');
-                                if (bar.parentNode !== document.body) document.body.appendChild(bar);
-                            }
-                            const pRect = ph.getBoundingClientRect();
-                            ph.style.height = Math.max(46, bar.offsetHeight) + 'px';
-                            bar.style.setProperty('position', 'fixed', 'important');
-                            bar.style.setProperty('top', '4px', 'important');
-                            bar.style.setProperty('left', Math.round(pRect.left) + 'px', 'important');
-                            bar.style.setProperty('width', Math.round(pRect.width) + 'px', 'important');
-                            bar.style.setProperty('max-width', Math.round(pRect.width) + 'px', 'important');
-                            bar.style.setProperty('z-index', '999950', 'important');
-                        } else if (pinned) {
-                            bar.classList.remove('is-pinned-fixed');
-                            if (ph.parentNode && bar.parentNode !== ph.parentNode) ph.parentNode.insertBefore(bar, ph.nextSibling);
-                            bar.style.removeProperty('position');
-                            bar.style.removeProperty('top');
-                            bar.style.removeProperty('left');
-                            bar.style.removeProperty('max-width');
-                            bar.style.setProperty('width', '100%', 'important');
-                            ph.style.display = 'none';
-                        }
-                    };
-                    window.addEventListener('scroll', syncPin, { passive: true, capture: true });
-                    document.addEventListener('scroll', syncPin, { passive: true, capture: true });
-                    window.addEventListener('resize', syncPin, { passive: true });
-                    if (window.visualViewport) {
-                        window.visualViewport.addEventListener('resize', syncPin, { passive: true });
-                        window.visualViewport.addEventListener('scroll', syncPin, { passive: true });
+                    if (!bar) return;
+                    bar.classList.remove('is-pinned-fixed');
+                    if (ph && ph.parentNode && bar.parentNode !== ph.parentNode) {
+                        ph.parentNode.insertBefore(bar, ph.nextSibling);
                     }
-                    if (typeof ResizeObserver !== 'undefined') {
-                        new ResizeObserver(syncPin).observe(ph);
-                        new ResizeObserver(syncPin).observe(bar);
-                    }
-                    setTimeout(syncPin, 60);
+                    bar.style.setProperty('position', 'relative', 'important');
+                    bar.style.removeProperty('top');
+                    bar.style.removeProperty('left');
+                    bar.style.removeProperty('max-width');
+                    bar.style.setProperty('width', '100%', 'important');
+                    if (ph) ph.style.display = 'none';
                 })();
                 window._hiddenBrokerIds = JSON.parse(localStorage.getItem('magaiees_hidden_broker_ids') || '[]');
                 function toggleMarketBrokerTicker(show) {
@@ -531,10 +512,7 @@
                     window._brokerFetchInFlight = true;
                     try {
                         const reqs = [fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now()).then(r => r.json())];
-                        if ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && (!window._lastCloudBrokerPull || (Date.now() - window._lastCloudBrokerPull > 10000))) {
-                            window._lastCloudBrokerPull = Date.now();
-                            reqs.push(fetch('https://elsajana.com/api/market_broker_ticker.php?action=list&_t=' + Date.now(), { signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined }).then(r => r.json()));
-                        }
+                        // Avoid duplicate cross-origin cloud ticker fetch on localhost boot unless explicitly forced offline/empty
                         const settled = await Promise.allSettled(reqs);
                         const mergedMap = new Map();
                         if (!window._brokerPrefsSynced && settled[0]?.status === 'fulfilled' && settled[0].value?.prefs) {
@@ -1057,7 +1035,9 @@
                     ];
                     window._execSumPeriodIdx = (typeof targetIdx === 'number') ? targetIdx : ((window._execSumPeriodIdx + 1) % periods.length);
                     const p = periods[window._execSumPeriodIdx] || periods[0];
-                    const usd = parseFloat(document.getElementById('cur-usd')?.value) || parseFloat(window.SYSTEM_USD_RATE) || 600;
+                    const usd = resolveLiveDashUsdRate();
+                    const hdrUsdEl = document.getElementById('hdr-usd');
+                    if (hdrUsdEl && usd > 1) hdrUsdEl.innerText = Math.round(usd).toLocaleString();
                     const factor = displayUSD ? usd : 1;
                     const unit = displayUSD ? '$' : 'ج.س';
                     const uTag = `<small class="exec-unit-tag">${unit}</small>`;
@@ -1136,17 +1116,24 @@
                     const prfLbl = document.getElementById('strip-prf-lbl');
                     const prfAmt = document.getElementById('strip-prf-amt');
                     if (prfLbl && prfAmt) {
+                        const isLightNow = document.documentElement.classList.contains('light-theme');
                         if (prfVal >= 0) {
                             prfLbl.innerText = 'الأرباح:';
                             prfAmt.className = 'exec-jewel-val text-emerald-400';
-                            prfAmt.style.cssText = 'color:#4ade80!important;-webkit-text-fill-color:#4ade80!important;';
+                            prfAmt.style.cssText = isLightNow ? '' : 'color:#4ade80!important;-webkit-text-fill-color:#4ade80!important;';
                             prfAmt.innerHTML = (prfVal > 0 ? '+' : '') + m(prfVal);
                         } else {
                             prfLbl.innerText = 'الخسائر:';
                             prfAmt.className = 'exec-jewel-val text-rose-400';
-                            prfAmt.style.cssText = 'color:#fb7185!important;-webkit-text-fill-color:#fb7185!important;';
+                            prfAmt.style.cssText = isLightNow ? '' : 'color:#fb7185!important;-webkit-text-fill-color:#fb7185!important;';
                             prfAmt.innerHTML = '-' + m(Math.abs(prfVal));
                         }
+                    }
+                    const turnBadge = document.getElementById('dash-profit-turnover-badge');
+                    if (turnBadge) {
+                        const turnRatio = (liveStockVal > 0 && liveSalSum > 0) ? Math.min(99, (liveSalSum / liveStockVal)).toFixed(1) : '0.0';
+                        const statusTxt = liveSalSum <= 0 && livePurSum <= 0 ? 'بداية نظيفة' : (prfVal >= 0 ? 'ربح آمن' : 'تنبيه هامش');
+                        turnBadge.textContent = `🛡️ ${statusTxt} • دوران ${turnRatio}x`;
                     }
                     setHtml('strip-exp-amt', m(liveExpSum));
                     setHtml('stock-mkt-val', liveStockVal >= 1000000 ? `${(((liveStockVal / factor) / 1000000).toFixed(1))}M ${uTag}` : m(liveStockVal));

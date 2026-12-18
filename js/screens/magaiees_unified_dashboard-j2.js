@@ -430,9 +430,13 @@
                 }
             });
 
-            // Fetch live database alerts from alarm.php
-            fetch('alarm.php?action=get_live_alerts_json')
-            .then(r => r.json())
+            // Fetch live database alerts from alarm.php (deduplicated with 15s cache to prevent double boot scans)
+            const nowAlertsTs = Date.now();
+            if (!window._dashLiveAlertsPromise || (nowAlertsTs - (window._dashLiveAlertsTs || 0)) > 15000) {
+                window._dashLiveAlertsTs = nowAlertsTs;
+                window._dashLiveAlertsPromise = fetch('alarm.php?action=get_live_alerts_json').then(r => r.json()).catch(() => ({ success: false, alerts: [] }));
+            }
+            window._dashLiveAlertsPromise
             .then(data => {
                 if (data.success && data.alerts && data.alerts.length > 0) {
                     data.alerts.forEach(a => {

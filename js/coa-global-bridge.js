@@ -114,8 +114,25 @@
         try {
             const cur = getTree();
             if (cur && cur.length >= 20) return;
-            fetch('api/get_master_data.php?types=accounts', { credentials: 'same-origin' })
-                .then(r => r.ok ? r.json() : null)
+            const sharedReq = (typeof window.__mgFetchMasterDataShared === 'function')
+                ? window.__mgFetchMasterDataShared(false)
+                : (() => {
+                    const c = window.__mgMasterDataCache || (window.__mgMasterDataCache = { ts: 0, json: null, promise: null });
+                    if (c.promise) return c.promise;
+                    if (c.ts && (Date.now() - c.ts) < 30000) return Promise.resolve(c.json);
+                    const hdrs = {};
+                    const tok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || localStorage.getItem('token') || '';
+                    const tid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || localStorage.getItem('currentTenantId') || '';
+                    if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+                    if (tid) hdrs['X-Tenant-Id'] = String(tid);
+                    c.promise = fetch('api/get_master_data.php', { headers: hdrs, credentials: 'same-origin' })
+                        .then(r => (r && r.ok) ? r.json() : null)
+                        .then(j => { c.ts = Date.now(); c.json = j; return j; })
+                        .catch(() => { c.ts = Date.now(); return null; })
+                        .finally(() => { c.promise = null; });
+                    return c.promise;
+                })();
+            Promise.resolve(sharedReq)
                 .then(j => {
                     const list = j && j.data && Array.isArray(j.data.accounts) ? j.data.accounts : (Array.isArray(j && j.accounts) ? j.accounts : null);
                     if (list && list.length > 0) {

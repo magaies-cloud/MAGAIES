@@ -899,9 +899,16 @@
                 const h = (window.location.hostname || '').toLowerCase();
                 if (navigator.onLine !== false && (h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.'))) {
                     const nowTs = Date.now();
-                    if (!this._lastCloudDbMirrorTs || (nowTs - this._lastCloudDbMirrorTs) > 60000) {
+                    const lastGlobal = window._mgLastCloudDbMirrorTs || this._lastCloudDbMirrorTs || 0;
+                    if (!lastGlobal || (nowTs - lastGlobal) > 60000) {
+                        window._mgLastCloudDbMirrorTs = nowTs;
                         this._lastCloudDbMirrorTs = nowTs;
-                        fetch('api/mirror_sync.php?action=push_all_local_to_cloud', { method: 'POST' }).catch(() => {});
+                        const runMirror = () => fetch('api/mirror_sync.php?action=push_all_local_to_cloud', { method: 'POST' }).catch(() => {});
+                        if (document.readyState !== 'complete') {
+                            window.addEventListener('load', () => setTimeout(runMirror, 2500), { once: true });
+                        } else {
+                            setTimeout(runMirror, 1500);
+                        }
                     }
                 }
             } catch (e) {}

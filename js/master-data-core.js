@@ -417,7 +417,7 @@
                         localforage.removeItem('erp_master_offline_queue_v1').catch(() => {});
                     }
                     updateMasterSyncStatusBadge('ok');
-                    await loadMasterDataFromBackend();
+                    await loadMasterDataFromBackend(true);
                 }
             } catch (e) {} finally {
                 __mdFlushingQueue = false;
@@ -429,7 +429,7 @@
         // البند 1 من الدستور السادس: اقتناص شرارة الإنترنت فور قدومها (Split-Second Flash Sync)
         window.addEventListener('online', async () => {
             await flushMasterOfflineSyncQueue();
-            await loadMasterDataFromBackend();
+            await loadMasterDataFromBackend(true);
         });
         const __mdNetConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         if (__mdNetConn && typeof __mdNetConn.addEventListener === 'function') {
@@ -461,7 +461,7 @@
             const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
             const isSlow2G = Boolean(conn && (conn.saveData || /2g/i.test(conn.effectiveType || '')));
             if (!isSlow2G && document.visibilityState === 'visible' && !window.__mdFormDirty && !document.querySelector('input:focus, select:focus, textarea:focus')) {
-                loadMasterDataFromBackend();
+                loadMasterDataFromBackend(true);
             }
         }, 25000);
 
@@ -532,7 +532,7 @@
         }
         window.syncMasterDataToBackend = syncToBackend;
 
-        async function loadMasterDataFromBackend() {
+        async function loadMasterDataFromBackend(force = false) {
             if (__mdLoadingFromBackend) return;
             // Ensure any pending offline sparks are flushed first before pulling server state
             if (navigator.onLine && !__mdFlushingQueue) {
@@ -545,24 +545,30 @@
             const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const timeoutId = controller ? setTimeout(() => controller.abort(), 7000) : null;
             try {
-                const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
-                let tenantId = localStorage.getItem('currentTenantId') || '';
-                if (!tenantId) {
-                    try {
-                        const u = JSON.parse(localStorage.getItem('user') || '{}');
-                        if (u && u.tenant_id) tenantId = u.tenant_id;
-                    } catch(e) {}
-                }
-                const headers = {};
-                if (token) headers['Authorization'] = 'Bearer ' + token;
-                if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
+                let json = null;
+                if (typeof window.__mgFetchMasterDataShared === 'function') {
+                    json = await window.__mgFetchMasterDataShared(force);
+                    if (timeoutId) clearTimeout(timeoutId);
+                } else {
+                    const token = localStorage.getItem('authToken') || localStorage.getItem('token') || '';
+                    let tenantId = localStorage.getItem('currentTenantId') || '';
+                    if (!tenantId) {
+                        try {
+                            const u = JSON.parse(localStorage.getItem('user') || '{}');
+                            if (u && u.tenant_id) tenantId = u.tenant_id;
+                        } catch(e) {}
+                    }
+                    const headers = {};
+                    if (token) headers['Authorization'] = 'Bearer ' + token;
+                    if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
 
-                const res = await fetch('api/get_master_data.php', {
-                    headers,
-                    signal: controller ? controller.signal : undefined
-                });
-                if (timeoutId) clearTimeout(timeoutId);
-                const json = await res.json();
+                    const res = await fetch('api/get_master_data.php', {
+                        headers,
+                        signal: controller ? controller.signal : undefined
+                    });
+                    if (timeoutId) clearTimeout(timeoutId);
+                    json = (res && res.ok) ? await res.json() : null;
+                }
                 if (json && json.success && json.data) {
                     const d = json.data;
                     let pendingQ = [];

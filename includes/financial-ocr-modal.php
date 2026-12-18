@@ -66,17 +66,17 @@ html.light-theme #ocr-ad-badge-0,html.light-theme #ocr-ad-orbit-name-1{color:#7d
 html.light-theme #ocr-ad-badge-1{color:#e9d5ff !important;-webkit-text-fill-color:#e9d5ff !important}
 html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-webkit-text-fill-color:#fca5a5 !important}
 </style>
-<div id="financial-ocr-loading" style="display:none; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 30%, rgba(15,23,42,0.98) 0%, rgba(2,6,23,0.99) 100%); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); z-index:9999999; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:'Tajawal',sans-serif; direction:rtl; padding:15px; overflow-y:auto; overflow-x:hidden; user-select:none; box-sizing:border-box;">
+<div id="financial-ocr-loading" style="display:none; position:fixed; inset:0; background:radial-gradient(ellipse at 50% 30%, rgba(15,23,42,0.98) 0%, rgba(2,6,23,0.99) 100%); z-index:9999999; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:'Tajawal',sans-serif; direction:rtl; padding:15px; overflow-y:auto; overflow-x:hidden; user-select:none; box-sizing:border-box;">
     <button type="button" id="btn-ocr-loading-exit-top" onclick="FinancialOCR.cancelAndExitLoading()" title="خروج وإلغاء الفحص فوراً" style="position:fixed; top:16px; left:18px; z-index:10000005; display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:10px; background:linear-gradient(135deg,#dc2626,#991b1b) !important; border:2px solid #fecaca !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Tajawal',sans-serif; font-size:0.92rem; font-weight:900; cursor:pointer; box-shadow:0 4px 16px rgba(220,38,38,0.55);">✕ خروج</button>
 
-    <!-- Background Ambient Glows & Mesh (إيماءات ضوئية خلفية) -->
-    <div style="position:absolute; top:-10%; right:-10%; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%); filter:blur(40px); pointer-events:none;"></div>
-    <div style="position:absolute; bottom:-10%; left:-10%; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%); filter:blur(40px); pointer-events:none;"></div>
+    <!-- Background Ambient Glows & Mesh (إيماءات ضوئية خلفية بدون فلاتر blur ثقيلة) -->
+    <div style="position:absolute; top:-10%; right:-10%; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,0.14) 0%, transparent 70%); pointer-events:none;"></div>
+    <div style="position:absolute; bottom:-10%; left:-10%; width:480px; height:480px; border-radius:50%; background:radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%); pointer-events:none;"></div>
 
     <!-- Floating Animated Circles (دوائر متحركة عصرية طافية في أرجاء الشاشة مع شعارات الشركاء) -->
     <!-- Circle 1: Top-Right Orbiting Bubble with Enlarged Circular Logo -->
     <div class="ocr-ad-float-circle ocr-ad-float-1" style="position:absolute; top:7%; right:5%; display:flex; flex-direction:column; align-items:center; animation:ocrAdFloatSine1 5s ease-in-out infinite alternate; pointer-events:none; z-index:10;">
-        <div style="position:relative; width:95px; height:95px; border-radius:50%; background:rgba(15,23,42,0.88); border:2.5px solid rgba(56,189,248,0.7); box-shadow:0 0 35px rgba(56,189,248,0.4); display:flex; align-items:center; justify-content:center; backdrop-filter:blur(12px);">
+        <div style="position:relative; width:95px; height:95px; border-radius:50%; background:rgba(15,23,42,0.92); border:2.5px solid rgba(56,189,248,0.7); box-shadow:0 0 28px rgba(56,189,248,0.35); display:flex; align-items:center; justify-content:center;">
             <div style="position:absolute; inset:-5px; border:2px dashed rgba(56,189,248,0.55); border-radius:50%; animation:ocrSpinRing 14s linear infinite;"></div>
             <div style="width:64px; height:64px; border-radius:50%; background:#ffffff; padding:3px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.5); overflow:hidden;">
                 <img id="ocr-ad-orbit-img-1" src="assets/logo_alasaad.png" style="width:100%; height:100%; object-fit:contain; border-radius:50%;">
@@ -87,7 +87,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 
     <!-- Circle 2: Bottom-Left Orbiting Bubble with Enlarged Circular Logo -->
     <div class="ocr-ad-float-circle ocr-ad-float-2" style="position:absolute; bottom:7%; left:5%; display:flex; flex-direction:column; align-items:center; animation:ocrAdFloatSine2 5.5s ease-in-out infinite alternate; pointer-events:none; z-index:10;">
-        <div style="position:relative; width:95px; height:95px; border-radius:50%; background:rgba(15,23,42,0.88); border:2.5px solid rgba(16,185,129,0.7); box-shadow:0 0 35px rgba(16,185,129,0.4); display:flex; align-items:center; justify-content:center; backdrop-filter:blur(12px);">
+        <div style="position:relative; width:95px; height:95px; border-radius:50%; background:rgba(15,23,42,0.92); border:2.5px solid rgba(16,185,129,0.7); box-shadow:0 0 28px rgba(16,185,129,0.35); display:flex; align-items:center; justify-content:center;">
             <div style="position:absolute; inset:-5px; border:2px dashed rgba(16,185,129,0.55); border-radius:50%; animation:ocrSpinRingReverse 16s linear infinite;"></div>
             <div style="width:64px; height:64px; border-radius:50%; background:#ffffff; padding:3px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.5); overflow:hidden;">
                 <img id="ocr-ad-orbit-img-2" src="assets/logo_omega.png" style="width:100%; height:100%; object-fit:contain; border-radius:50%;">
@@ -98,13 +98,13 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 
     <!-- Floating Animated Rectangles & Pills (مستطيلات متحركة عصرية طافية في أرجاء الشاشة) -->
     <!-- Rectangle 1: Top-Left Floating Capsule -->
-    <div class="ocr-ad-float-rect ocr-ad-rect-1" style="position:absolute; top:8%; left:5%; background:linear-gradient(135deg, rgba(14,165,233,0.18), rgba(15,23,42,0.92)); border:1.2px solid rgba(56,189,248,0.45); border-radius:30px; padding:6px 16px; display:flex; align-items:center; gap:8px; backdrop-filter:blur(12px); box-shadow:0 8px 25px rgba(0,0,0,0.6); animation:ocrAdFloatSine3 4.5s ease-in-out infinite alternate; z-index:10; pointer-events:none;">
+    <div class="ocr-ad-float-rect ocr-ad-rect-1" style="position:absolute; top:8%; left:5%; background:linear-gradient(135deg, rgba(14,165,233,0.18), rgba(15,23,42,0.94)); border:1.2px solid rgba(56,189,248,0.45); border-radius:30px; padding:6px 16px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 20px rgba(0,0,0,0.55); animation:ocrAdFloatSine3 4.5s ease-in-out infinite alternate; z-index:10; pointer-events:none;">
         <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#38bdf8; box-shadow:0 0 12px #38bdf8; animation:pulseScale 1.2s infinite alternate;"></span>
         <span style="font-size:0.82rem; font-weight:900; color:#e0f2fe;">إعلانات وشركاء السيطرة المعتمدين ✨</span>
     </div>
 
     <!-- Rectangle 2: Bottom-Right Floating Glass Badge -->
-    <div class="ocr-ad-float-rect ocr-ad-rect-2" style="position:absolute; bottom:8%; right:5%; background:linear-gradient(135deg, rgba(168,85,247,0.18), rgba(15,23,42,0.92)); border:1.2px solid rgba(192,132,252,0.45); border-radius:14px; padding:7px 16px; display:flex; align-items:center; gap:8px; backdrop-filter:blur(12px); box-shadow:0 8px 25px rgba(0,0,0,0.6); animation:ocrAdFloatSine4 5s ease-in-out infinite alternate; z-index:10; pointer-events:none;">
+    <div class="ocr-ad-float-rect ocr-ad-rect-2" style="position:absolute; bottom:8%; right:5%; background:linear-gradient(135deg, rgba(168,85,247,0.18), rgba(15,23,42,0.94)); border:1.2px solid rgba(192,132,252,0.45); border-radius:14px; padding:7px 16px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 20px rgba(0,0,0,0.55); animation:ocrAdFloatSine4 5s ease-in-out infinite alternate; z-index:10; pointer-events:none;">
         <span style="font-size:1.1rem;">⚡</span>
         <span style="font-size:0.82rem; font-weight:900; color:#f5d0fe;">رؤية حاسوبية فائقة السرعة (Ultra-Fast)</span>
     </div>
@@ -115,7 +115,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
         <!-- Magnified MAGAIEES Logo Circle (دائرة شعار السيطرة المكبرة والفخمة مع هالة ضوئية وحلقات نيون مزدوجة) -->
         <div style="position:relative; width:106px; height:106px; margin-bottom:10px; display:flex; align-items:center; justify-content:center;">
             <!-- Outer Glow Aura -->
-            <div style="position:absolute; inset:-8px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,0.32) 0%, rgba(16,185,129,0.18) 50%, transparent 70%); filter:blur(10px); animation:pulseScale 2s infinite ease-in-out; pointer-events:none;"></div>
+            <div style="position:absolute; inset:-8px; border-radius:50%; background:radial-gradient(circle, rgba(56,189,248,0.32) 0%, rgba(16,185,129,0.18) 50%, transparent 70%); animation:pulseScale 2s infinite ease-in-out; pointer-events:none;"></div>
             <!-- Outer Neon Ring -->
             <div style="position:absolute; inset:0; border:4px solid rgba(56,189,248,0.22); border-top-color:#38bdf8; border-right-color:#0ea5e9; border-radius:50%; animation:ocrSpinRing 1s linear infinite;"></div>
             <!-- Inner Counter-Spinning Ring -->
@@ -647,7 +647,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 
                 <!-- Main Top-to-Bottom Full Viewport Image Container with Interactive Mouse Wheel Zoom & Drag/Pan -->
                 <div id="ocr-preview-container" style="width:100%; height:100%; padding:38px 4px 4px 4px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; cursor:zoom-in; overflow:hidden; position:relative; user-select:none;" title="عجلة الماوس (الرولا) للتكبير والتصغير، انقر مرتين للتبديل، واسحب للتحريك">
-                    <img id="ocr-preview-img" src="" alt="صورة المستند المالي" style="max-width:100%; max-height:100%; object-fit:contain; display:block; transform-origin:center center; transition:transform 0.05s ease-out; pointer-events:none; filter:drop-shadow(0 6px 20px rgba(0,0,0,0.6));">
+                    <img id="ocr-preview-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="صورة المستند المالي" style="max-width:100%; max-height:100%; object-fit:contain; display:block; transform-origin:center center; transition:transform 0.05s ease-out; pointer-events:none; box-shadow:0 6px 20px rgba(0,0,0,0.5);">
                 </div>
             </div>
 
@@ -1072,7 +1072,7 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
 
     <!-- Viewport Container for Panning & Zooming -->
     <div id="ocr-zoom-viewport" style="flex:1; width:100%; height:100%; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:grab;">
-        <img id="ocr-zoom-img" src="" alt="معاينة المستند المالي المكبر" style="max-width:90%; max-height:90%; object-fit:contain; transform-origin:center center; transition:transform 0.05s ease-out; pointer-events:auto; filter:drop-shadow(0 15px 35px rgba(0,0,0,0.8));">
+        <img id="ocr-zoom-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="معاينة المستند المالي المكبر" style="max-width:90%; max-height:90%; object-fit:contain; transform-origin:center center; transition:transform 0.05s ease-out; pointer-events:auto; box-shadow:0 15px 35px rgba(0,0,0,0.65);">
     </div>
 
     <!-- Bottom Verification Helper Bar -->

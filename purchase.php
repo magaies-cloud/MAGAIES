@@ -280,7 +280,7 @@ try {
                 <!-- Right Side: Dual Filters Category + Value -->
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: 1; min-width: 300px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="font-size: 1.1rem; filter: drop-shadow(0 0 5px rgba(56,189,248,0.5));">🔍</span>
+                        <span style="font-size: 1.1rem;">🔍</span>
                         <span style="font-size: 0.9rem; font-weight: 800; color: #38bdf8; text-shadow: 0 0 8px rgba(56,189,248,0.2);">تصفية الفواتير:</span>
                     </div>
                     

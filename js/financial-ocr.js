@@ -6324,7 +6324,7 @@
         startImageTextCopySelection() {
             const col = document.getElementById('ocr-col-image');
             const img = document.getElementById('ocr-preview-img');
-            if (!col || !img || !img.src) {
+            if (!col || !img || !img.src || img.src.startsWith('data:image/gif;base64,R0lGODlhAQAB')) {
                 this.showToast('⚠️ لا توجد صورة إشعار معروضة حالياً.', 'warning');
                 return;
             }

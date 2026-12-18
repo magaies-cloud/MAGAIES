@@ -549,11 +549,26 @@ window.InboundBankakManager = {
 
     _isBatchScanning: false,
 
-    refreshReceipts: function(isSilent = false) {
+    refreshReceipts: function(isSilent = false, force = false) {
         const tId = this.getActiveTenantId();
-        fetch('api/inbound_receipts.php?action=list&tenant_id=' + encodeURIComponent(tId))
-            .then(res => res.json())
+        window.__mgFetchInboundListShared = window.__mgFetchInboundListShared || function(tidArg, forceArg = false) {
+            const c = window.__mgInboundListCache || (window.__mgInboundListCache = { ts: 0, json: null, promise: null, tid: '' });
+            const keyTid = String(tidArg || (window.SERVER_TENANT && window.SERVER_TENANT.id) || window.INBOUND_ACTIVE_TENANT || c.tid || '').trim();
+            if (!forceArg && c.promise && (!keyTid || !c.tid || c.tid === keyTid)) return c.promise;
+            if (!forceArg && c.ts && (Date.now() - c.ts) < 8000 && (!keyTid || !c.tid || c.tid === keyTid)) return Promise.resolve(c.json);
+            c.tid = keyTid;
+            const url = 'api/inbound_receipts.php?action=list' + (keyTid ? ('&tenant_id=' + encodeURIComponent(keyTid)) : '');
+            c.promise = fetch(url, { credentials: 'same-origin' })
+                .then(r => r.ok ? r.json() : null)
+                .then(j => { c.ts = Date.now(); c.json = j; return j; })
+                .catch(() => { c.ts = Date.now(); return null; })
+                .finally(() => { c.promise = null; });
+            return c.promise;
+        };
+        const sharedFetch = window.__mgFetchInboundListShared(tId, force);
+        return Promise.resolve(sharedFetch)
             .then(res => {
+                if (!res) return;
                 if (res.success && Array.isArray(res.data)) {
                     if (Array.isArray(res.banks) && res.banks.length > 0) {
                         this.banks = res.banks;
@@ -1866,17 +1881,38 @@ window.InboundBankakManager = {
     syncMasterDataFromServer: async function() {
         try {
             const tId = this.getActiveTenantId();
-            const res = await fetch('api/get_master_data.php?tenant_id=' + encodeURIComponent(tId) + '&_t=' + Date.now());
-            const data = await res.json();
-            if (data && data.status === 'success') {
-                const getTenantKey = window.getTenantKey || ((k) => k);
-                if (Array.isArray(data.customers)) {
-                    localStorage.setItem(getTenantKey('erp_customers_v1'), JSON.stringify(data.customers));
-                    localStorage.setItem('erp_customers_v1', JSON.stringify(data.customers));
+            let data = null;
+            if (typeof window.__mgFetchMasterDataShared === 'function') {
+                data = await window.__mgFetchMasterDataShared(false);
+            } else {
+                const c = window.__mgMasterDataCache || (window.__mgMasterDataCache = { ts: 0, json: null, promise: null });
+                if (c.promise) {
+                    data = await c.promise;
+                } else if (c.ts && (Date.now() - c.ts) < 30000) {
+                    data = c.json;
+                } else {
+                    const hdrs = {};
+                    const tok = localStorage.getItem('authToken') || localStorage.getItem('erp_token') || localStorage.getItem('token') || '';
+                    if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
+                    if (tId) hdrs['X-Tenant-Id'] = String(tId);
+                    c.promise = fetch('api/get_master_data.php', { headers: hdrs, credentials: 'same-origin' })
+                        .then(r => (r && r.ok) ? r.json() : null)
+                        .then(j => { c.ts = Date.now(); c.json = j; return j; })
+                        .catch(() => { c.ts = Date.now(); return null; })
+                        .finally(() => { c.promise = null; });
+                    data = await c.promise;
                 }
-                if (Array.isArray(data.suppliers)) {
-                    localStorage.setItem(getTenantKey('erp_suppliers_v1'), JSON.stringify(data.suppliers));
-                    localStorage.setItem('erp_suppliers_v1', JSON.stringify(data.suppliers));
+            }
+            const payload = (data && data.data) ? data.data : data;
+            if (data && (data.status === 'success' || data.success) && payload) {
+                const getTenantKey = window.getTenantKey || ((k) => k);
+                if (Array.isArray(payload.customers)) {
+                    localStorage.setItem(getTenantKey('erp_customers_v1'), JSON.stringify(payload.customers));
+                    localStorage.setItem('erp_customers_v1', JSON.stringify(payload.customers));
+                }
+                if (Array.isArray(payload.suppliers)) {
+                    localStorage.setItem(getTenantKey('erp_suppliers_v1'), JSON.stringify(payload.suppliers));
+                    localStorage.setItem('erp_suppliers_v1', JSON.stringify(payload.suppliers));
                 }
                 if (typeof window.buildAccountsArray === 'function') {
                     try { window.buildAccountsArray(); } catch (e) {}

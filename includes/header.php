@@ -305,6 +305,8 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
             var gBox = document.getElementById('global-exchange-rate-box');
             if (gVal) gVal.innerText = r.toLocaleString('en-US', {maximumFractionDigits: 2});
             if (gBox) gBox.style.display = 'block';
+            var hUsd = document.getElementById('hdr-usd');
+            if (hUsd) hUsd.innerText = Math.round(r).toLocaleString('en-US');
             ['hdr-exchange-rate', 'exchange-rate'].forEach(function(id) {
                 var el = document.getElementById(id);
                 if (!el) return;

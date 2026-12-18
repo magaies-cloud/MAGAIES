@@ -603,10 +603,13 @@ function initSalesApp() {
             loadHubTransactions();
         }
 
-        // Background sync latest items & units from MySQL once per page load
+        // Background sync latest items & units from MySQL once per page load (shares app.js master data cache)
         if (!window._masterDataFetchedOnce) {
             window._masterDataFetchedOnce = true;
-            fetch('api/get_master_data.php').then(r => r.json()).then(res => {
+            const _mdPromise = (typeof window.__mgFetchMasterDataShared === 'function')
+                ? window.__mgFetchMasterDataShared(false)
+                : fetch('api/get_master_data.php', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null);
+            Promise.resolve(_mdPromise).then(res => {
                 if (res && res.success && res.data) {
                     if (Array.isArray(res.data.units) && res.data.units.length > 0) {
                         localStorage.setItem('erp_global_units_v1', JSON.stringify(res.data.units));
