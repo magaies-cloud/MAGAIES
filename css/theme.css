@@ -735,7 +735,7 @@ html[data-theme="pure_oled"] #mobileVoucherApp {
   color: var(--lt-ink, #000000) !important;
   -webkit-text-fill-color: var(--lt-ink, #000000) !important;
   font-weight: 900 !important;
-  font-size: 17px !important;
+  font-size: calc(1.0625rem * var(--mg-lvl-sidebar-scale, 1)) !important;
 }
 :root.light-theme .sidebar-item.active .sidebar-text {
   color: var(--lt-border, #1d4ed8) !important;
@@ -829,8 +829,8 @@ html[data-theme="pure_oled"] #mobileVoucherApp {
   --font-size-sm:     13px;
   --font-size-lg:     18px;
 
-  /* Sidebar dimensions */
-  --sb-collapsed:     64px;
+  /* Sidebar dimensions (strictly unified at 62px across sidebar + body offset = 0px seam gap) */
+  --sb-collapsed:     62px;
   --sb-expanded:      252px;
   --sb-bg:            rgba(2, 5, 16, 0.98);
   --sb-border:        rgba(34, 211, 238, 0.15);
@@ -1462,62 +1462,62 @@ button,
 .report-card,
 .numpad-btn,
 .quick-action-btn {
-    font-size: 16px !important;
+    font-size: calc(1rem * var(--mg-lvl-details-scale, 1)) !important;
 }
 
 /* 2. Specific button size overrides */
 .btn-primary, .btn-secondary {
-    font-size: 1.3rem !important; /* was 1.2rem */
+    font-size: calc(1.3rem * var(--mg-lvl-details-scale, 1)) !important; /* was 1.2rem */
 }
 .numpad-btn {
-    font-size: 2.0rem !important; /* was 1.8rem */
+    font-size: calc(2.0rem * var(--mg-lvl-details-scale, 1)) !important; /* was 1.8rem */
 }
 .theme-btn {
-    font-size: 13px !important; /* was 11px */
+    font-size: calc(0.8125rem * var(--mg-lvl-details-scale, 1)) !important; /* 13px at 100% */
 }
 .action-card {
-    font-size: 0.92rem !important; /* was 0.8rem */
+    font-size: calc(0.92rem * var(--mg-lvl-details-scale, 1)) !important; /* was 0.8rem */
 }
 
-/* 3. Enlarge all fonts in inner report pages by 4px (4 degrees) */
+/* 3. Enlarge all fonts in inner report pages by 4px (4 degrees) — rem-based so tab=fonts 80%-150% & 7-level hierarchy scale cleanly */
 html.inner-report-page body {
-    font-size: 19px !important; /* was 15px */
+    font-size: calc(1.1875rem * var(--mg-lvl-details-scale, 1)) !important; /* 19px at 100% */
 }
 html.inner-report-page td {
-    font-size: 17px !important; /* was 13px */
+    font-size: calc(1.0625rem * var(--mg-lvl-tables-scale, 1)) !important; /* 17px at 100% */
 }
 html.inner-report-page th {
-    font-size: 17px !important; /* was 13px */
+    font-size: calc(1.0625rem * var(--mg-lvl-tables-scale, 1)) !important; /* 17px at 100% */
 }
 html.inner-report-page p {
-    font-size: 19px !important; /* was 15px */
+    font-size: calc(1.1875rem * var(--mg-lvl-details-scale, 1)) !important; /* 19px at 100% */
 }
 html.inner-report-page label {
-    font-size: 17px !important; /* was 13px */
+    font-size: calc(1.0625rem * var(--mg-lvl-details-scale, 1)) !important; /* 17px at 100% */
 }
 html.inner-report-page input,
 html.inner-report-page select,
 html.inner-report-page textarea {
-    font-size: 18px !important; /* was 14px */
+    font-size: calc(1.125rem * var(--mg-lvl-details-scale, 1)) !important; /* 18px at 100% */
 }
-html.inner-report-page h1 { font-size: 30px !important; }
-html.inner-report-page h2 { font-size: 24px !important; }
-html.inner-report-page h3 { font-size: 20px !important; }
-html.inner-report-page h4 { font-size: 18px !important; }
+html.inner-report-page h1 { font-size: calc(1.875rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 30px at 100% */
+html.inner-report-page h2 { font-size: calc(1.5rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 24px at 100% */
+html.inner-report-page h3 { font-size: calc(1.25rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 20px at 100% */
+html.inner-report-page h4 { font-size: calc(1.125rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 18px at 100% */
 
 /* Scale metrics cards inside report pages */
 html.inner-report-page .kpi-val,
 html.inner-report-page .metric-value {
-    font-size: 32px !important;
+    font-size: calc(2rem * var(--mg-lvl-tables-scale, 1)) !important; /* 32px at 100% */
 }
 
 /* Scale badges inside report pages */
 html.inner-report-page .badge-percent,
 html.inner-report-page .badge-negative {
-    font-size: 16px !important; /* was 12px */
+    font-size: calc(1rem * var(--mg-lvl-details-scale, 1)) !important; /* 16px at 100% */
 }
 html.inner-report-page .badge-category {
-    font-size: 15px !important; /* was 11px */
+    font-size: calc(0.9375rem * var(--mg-lvl-details-scale, 1)) !important; /* 15px at 100% */
 }
 
 /* Buttons inside the inner report page get +4px instead of +2px */
@@ -1531,48 +1531,48 @@ html.inner-report-page .btn-filter,
 html.inner-report-page .btn-reset,
 html.inner-report-page .curr-btn,
 html.inner-report-page .quick-action-btn {
-    font-size: 18px !important; /* standard button default 14px + 4px */
+    font-size: calc(1.125rem * var(--mg-lvl-details-scale, 1)) !important; /* 18px at 100% */
 }
 
 /* 4. Enlarge all fonts in inventory hub page (inventory-report.php) and general report portals (analytics.php) by 2px (2 degrees) */
 html.inventory-hub-page body, html.hub-report-page body {
-    font-size: 17px !important; /* was 15px */
+    font-size: calc(1.0625rem * var(--mg-lvl-details-scale, 1)) !important; /* 17px at 100% */
 }
 html.inventory-hub-page td, html.hub-report-page td {
-    font-size: 15px !important; /* was 13px */
+    font-size: calc(0.9375rem * var(--mg-lvl-tables-scale, 1)) !important; /* 15px at 100% */
 }
 html.inventory-hub-page th, html.hub-report-page th {
-    font-size: 15px !important; /* was 13px */
+    font-size: calc(0.9375rem * var(--mg-lvl-tables-scale, 1)) !important; /* 15px at 100% */
 }
 html.inventory-hub-page p, html.hub-report-page p {
-    font-size: 17px !important; /* was 15px */
+    font-size: calc(1.0625rem * var(--mg-lvl-details-scale, 1)) !important; /* 17px at 100% */
 }
 html.inventory-hub-page label, html.hub-report-page label {
-    font-size: 15px !important; /* was 13px */
+    font-size: calc(0.9375rem * var(--mg-lvl-details-scale, 1)) !important; /* 15px at 100% */
 }
 html.inventory-hub-page input, html.hub-report-page input,
 html.inventory-hub-page select, html.hub-report-page select,
 html.inventory-hub-page textarea, html.hub-report-page textarea {
-    font-size: 16px !important; /* was 14px */
+    font-size: calc(1rem * var(--mg-lvl-details-scale, 1)) !important; /* 16px at 100% */
 }
-html.inventory-hub-page h1, html.hub-report-page h1 { font-size: 28px !important; }
-html.inventory-hub-page h2, html.hub-report-page h2 { font-size: 22px !important; }
-html.inventory-hub-page h3, html.hub-report-page h3 { font-size: 18px !important; }
-html.inventory-hub-page h4, html.hub-report-page h4 { font-size: 16px !important; }
+html.inventory-hub-page h1, html.hub-report-page h1 { font-size: calc(1.75rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 28px at 100% */
+html.inventory-hub-page h2, html.hub-report-page h2 { font-size: calc(1.375rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 22px at 100% */
+html.inventory-hub-page h3, html.hub-report-page h3 { font-size: calc(1.125rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 18px at 100% */
+html.inventory-hub-page h4, html.hub-report-page h4 { font-size: calc(1rem * var(--mg-lvl-titles-scale, 1)) !important; } /* 16px at 100% */
 
 /* Scale metrics cards inside inventory hub page */
 html.inventory-hub-page .kpi-val, html.hub-report-page .kpi-val,
 html.inventory-hub-page .metric-value, html.hub-report-page .metric-value {
-    font-size: 30px !important;
+    font-size: calc(1.875rem * var(--mg-lvl-tables-scale, 1)) !important; /* 30px at 100% */
 }
 
 /* Scale badges inside inventory hub page */
 html.inventory-hub-page .badge-percent, html.hub-report-page .badge-percent,
 html.inventory-hub-page .badge-negative, html.hub-report-page .badge-negative {
-    font-size: 14px !important; /* was 12px */
+    font-size: calc(0.875rem * var(--mg-lvl-details-scale, 1)) !important; /* 14px at 100% */
 }
 html.inventory-hub-page .badge-category, html.hub-report-page .badge-category {
-    font-size: 13px !important; /* was 11px */
+    font-size: calc(0.8125rem * var(--mg-lvl-details-scale, 1)) !important; /* 13px at 100% */
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════════

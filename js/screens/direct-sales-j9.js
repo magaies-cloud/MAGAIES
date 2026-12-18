@@ -709,12 +709,10 @@
         var rootEl = document.getElementById('sales-proportional-root') || document.querySelector('.dash-main');
         if (rootEl) {
             rootEl.style.boxSizing = 'border-box';
-            rootEl.style.transformOrigin = 'top center';
-            rootEl.style.marginInline = 'auto';
-            rootEl.style.marginLeft = 'auto';
-            rootEl.style.marginRight = 'auto';
-            rootEl.style.width = '';
-            rootEl.style.maxWidth = '';
+            rootEl.style.minWidth = '0';
+            rootEl.style.marginInline = '0';
+            rootEl.style.marginLeft = '0';
+            rootEl.style.marginRight = '0';
             rootEl.style.transform = '';
             rootEl.style.marginBottom = '';
             ['invoice-editor-view', 'sales-hub-view', 'split-invoice-view'].forEach(function(vid) {
@@ -726,10 +724,20 @@
             });
             var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
             if (Math.abs(salesSovZoom - 1) < 0.01) {
+                rootEl.style.width = '100%';
+                rootEl.style.maxWidth = '100%';
+                rootEl.style.transformOrigin = 'top center';
                 rootEl.style.zoom = '';
             } else if (supportsZoom) {
+                rootEl.style.width = '100%';
+                rootEl.style.maxWidth = '100%';
+                rootEl.style.transformOrigin = 'top center';
                 rootEl.style.zoom = String(salesSovZoom);
             } else {
+                rootEl.style.zoom = '';
+                rootEl.style.width = (100 / salesSovZoom).toFixed(4) + '%';
+                rootEl.style.maxWidth = 'none';
+                rootEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
                 rootEl.style.transform = 'scale(' + salesSovZoom + ')';
             }
         }

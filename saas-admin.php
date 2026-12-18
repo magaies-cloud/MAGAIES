@@ -42,7 +42,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         .glass-panel h2, .glass-panel h3 { letter-spacing: 0 !important; line-height: 1.45 !important; }
         .glass-panel p, .glass-panel label, .glass-panel span { line-height: 1.65; }
         .glass-panel input[type="text"], .glass-panel input[type="number"], .glass-panel input[type="password"], .glass-panel select, .glass-panel textarea { font-family: 'Cairo', 'Tajawal', sans-serif; font-size: 0.95rem; line-height: 1.5; }
-        .tab-content { max-width: 1440px; margin: 0 auto; }
+        .tab-content { width: 100%; max-width: 100%; margin: 0; }
         .nav-item .nav-label { font-size: 0.95rem; font-weight: 800; }
         .section-inner-tab { font-size: 0.9rem !important; padding: 8px 14px !important; font-weight: 800 !important; }
         .ambient-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; overflow: hidden; z-index: -1; pointer-events: none; background: radial-gradient(circle at 50% 50%, #0c0812 0%, #000000 100%); }

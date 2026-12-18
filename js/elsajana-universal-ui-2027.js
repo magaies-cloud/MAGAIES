@@ -347,20 +347,21 @@
             html:not(.light-theme) #mcp-proportional-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
             html:not(.light-theme) #mcp-proportional-root select, html:not(.light-theme) #mcp-proportional-root textarea { background-color: #000000 !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; border: 1.8px solid rgba(255,255,255,0.28) !important; font-weight: 900 !important; }
 
-            /* Unified Screen Geometry & Harmonious Proportions across ALL Main Screens (respects 7 Screen Ergonomics Profiles) */
-            #pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, .vouchers-container, .settings-container, .dashboard-container, .hub-container, .analytics-container, .eng-container, .main-container, .page-container {
+            /* Unified Screen Geometry & Harmonious Proportions across ALL Main Screens (100% Edge-to-Edge Zero Empty Margins) */
+            #pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, .vouchers-container, .settings-container, .dashboard-container, .dashboard-wrapper, .hub-container, .analytics-container, .eng-container, .main-container, .page-container, .report-container, .transfer-container, .audit-container, .alarm-main, .md-content-area, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap, .bs-wrap, .crs-wrap, .dr-wrap, .sa-wrap {
                 width: 100% !important;
                 min-width: 0 !important;
-                max-width: var(--erp-ergo-max-w, 100%) !important;
-                margin-left: auto !important;
-                margin-right: auto !important;
+                max-width: 100% !important;
+                margin-left: 0 !important;
+                margin-right: 0 !important;
+                margin-inline: 0 !important;
                 box-sizing: border-box !important;
             }
-            /* Multi-column / dense 15-column screens automatically receive wider ergonomic room */
+            /* Multi-column / dense 15-column screens always receive full 100% edge-to-edge width */
             #mcp-proportional-root, #pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #mb-proportional-root, #gl-proportional-root {
                 width: 100% !important;
                 min-width: 0 !important;
-                max-width: var(--erp-ergo-wide-w, var(--erp-ergo-max-w, 100%)) !important;
+                max-width: 100% !important;
             }
             .modal-overlay .modal-card, .md-child-modal, .pa-c1-modal-box, .scp-fc1-modal-card, .mcp-fc1-modal-card, .mg-c14-modal-card {
                 font-family: var(--mg-lvl-modals-font, var(--magaiees-active-font, 'Cairo', 'Tajawal', sans-serif)) !important;
@@ -542,13 +543,13 @@
 
     // ── OPHTHALMIC & MULTI-DISPLAY ERGONOMICS ENGINE (7 Complete Profiles) ──
     const ERGO_PROFILES = [
-        { id: 'auto',            icon: '🤖', name: 'تلقائي ذكي (موصى به)',             desc: 'يتعرف تلقائياً على نوع شاشتك ويوازن العرض والارتفاع بدقة' },
-        { id: 'laptop',          icon: '💻', name: 'مقاس اللابتوب المتوازن (1480px)',  desc: 'زاوية نظر بؤرية مريحة بدون أي تمطيط على شاشات اللابتوب' },
-        { id: 'desktop_comfort', icon: '🖥️', name: 'كمبيوتر مكتبي مريح (+ارتفاع)',     desc: 'يعالج ضيق الارتفاع الرأسي ويمنع مطّ العرض على الشاشات المكتبية' },
-        { id: 'tablet_touch',    icon: '📲', name: 'تابلت وشاشات لمس الكاشير (POS)',   desc: 'مسافات لمس مريحة وعرض متكامل بدون تمرير جانبي' },
-        { id: 'portrait_tall',   icon: '📱', name: 'شاشة طولية (Portrait Vertical)',   desc: 'أقصى ارتفاع رأسي للجداول المحاسبية والتقارير الطويلة' },
-        { id: 'uhd_4k',          icon: '📺', name: 'شاشة كبيرة جداً / 4K (1820px)',   desc: 'اتزان بصري فخم للشاشات العملاقة وعروض الإدارة' },
-        { id: 'ultrawide_full',  icon: '↔️', name: 'ملء العرض الكامل (100% عريض)',     desc: 'امتداد أفقي كامل من الحافة للحافة بدون قيود' }
+        { id: 'auto',            icon: '🤖', name: 'تلقائي ذكي (موصى به)',             desc: 'امتداد كامل 100% بدون هوامش مع موازنة تلقائية للارتفاع والحواف حسب الشاشة' },
+        { id: 'laptop',          icon: '💻', name: 'مقاس اللابتوب المتوازن (100% مدمج)', desc: 'عرض كامل بدون هوامش مع حواف مدمجة (8px) لإظهار أكبر عدد من الأعمدة' },
+        { id: 'desktop_comfort', icon: '🖥️', name: 'كمبيوتر مكتبي مريح (+ارتفاع)',     desc: 'عرض كامل 100% بدون هوامش جانبية مع ارتفاع مريح للجداول والبطاقات' },
+        { id: 'tablet_touch',    icon: '📲', name: 'تابلت وشاشات لمس الكاشير (POS)',   desc: 'مسافات لمس مريحة (44px) وعرض متكامل 100% بدون تمرير جانبي' },
+        { id: 'portrait_tall',   icon: '📱', name: 'شاشة طولية (Portrait Vertical)',   desc: 'أقصى ارتفاع رأسي (74dvh) للجداول المحاسبية والتقارير الطويلة بعرض كامل' },
+        { id: 'uhd_4k',          icon: '📺', name: 'شاشة كبيرة جداً / 4K (100% واسع)', desc: 'امتداد كامل بدون فراغات جانبية مع تنفس بصري رحب للحقول والجداول' },
+        { id: 'ultrawide_full',  icon: '↔️', name: 'ملء العرض الأقصى (حواف 4px)',      desc: 'أقصى استغلال أفقي من الحافة للحافة بـ 4px حواف فقط لكثافة بيانات فائقة' }
     ];
     const pageErgoKey = () => 'magaies_ergo_page_' + (location.pathname.split('/').pop() || 'index.php');
     const detectHardwareMode = () => {
@@ -570,23 +571,27 @@
         root.setAttribute('data-ergo-resolved', resolved);
 
         const isTouchMob = window.matchMedia && window.matchMedia('(max-width: 768px) and (pointer: coarse)').matches;
+        // All 7 ergonomics profiles keep 100% edge-to-edge width (ZERO empty side margins at every zoom 70%-120%)
+        // while differentiating horizontal edge padding, vertical grid height, spacing rhythm, and touch targets.
         const PROFILE_SPECS = {
-            laptop:          { maxW: '1480px', wideW: '1560px', gridH: '50dvh', ctrlH: '36px', btnH: '32px' },
-            desktop_comfort: { maxW: '1640px', wideW: '1760px', gridH: '60dvh', ctrlH: '38px', btnH: '34px' },
-            tablet_touch:    { maxW: '100%',   wideW: '100%',   gridH: '54dvh', ctrlH: '44px', btnH: '42px' },
-            portrait_tall:   { maxW: '100%',   wideW: '100%',   gridH: '72dvh', ctrlH: '40px', btnH: '38px' },
-            uhd_4k:          { maxW: '1820px', wideW: '1960px', gridH: '64dvh', ctrlH: '40px', btnH: '36px' },
-            ultrawide_full:  { maxW: '100%',   wideW: '100%',   gridH: '56dvh', ctrlH: '36px', btnH: '32px' }
+            laptop:          { maxW: '100%', wideW: '100%', padX: '8px',  gap: '5px', gridH: '52dvh', ctrlH: '34px', btnH: '31px' },
+            desktop_comfort: { maxW: '100%', wideW: '100%', padX: '12px', gap: '7px', gridH: '62dvh', ctrlH: '38px', btnH: '34px' },
+            tablet_touch:    { maxW: '100%', wideW: '100%', padX: '10px', gap: '7px', gridH: '56dvh', ctrlH: '44px', btnH: '42px' },
+            portrait_tall:   { maxW: '100%', wideW: '100%', padX: '8px',  gap: '6px', gridH: '74dvh', ctrlH: '40px', btnH: '38px' },
+            uhd_4k:          { maxW: '100%', wideW: '100%', padX: '16px', gap: '8px', gridH: '66dvh', ctrlH: '40px', btnH: '36px' },
+            ultrawide_full:  { maxW: '100%', wideW: '100%', padX: '4px',  gap: '4px', gridH: '58dvh', ctrlH: '36px', btnH: '32px' }
         };
-        const spec = isTouchMob ? { maxW: '100%', wideW: '100%', gridH: 'auto', ctrlH: '44px', btnH: '44px' } : (PROFILE_SPECS[resolved] || PROFILE_SPECS.laptop);
+        const spec = isTouchMob ? { maxW: '100%', wideW: '100%', padX: '8px', gap: '8px', gridH: 'auto', ctrlH: '44px', btnH: '44px' } : (PROFILE_SPECS[resolved] || PROFILE_SPECS.laptop);
 
-        root.style.setProperty('--magaies-100w-px', spec.maxW);
-        root.style.setProperty('--ophth-unified-w', spec.maxW);
-        root.style.setProperty('--erp-ergo-max-w', spec.maxW);
-        root.style.setProperty('--erp-ergo-wide-w', spec.wideW);
+        root.style.setProperty('--magaies-100w-px', '100%');
+        root.style.setProperty('--ophth-unified-w', '100%');
+        root.style.setProperty('--erp-ergo-max-w', '100%');
+        root.style.setProperty('--erp-ergo-wide-w', '100%');
+        root.style.setProperty('--erp-ergo-pad-x', spec.padX);
+        root.style.setProperty('--erp-ergo-gap', spec.gap);
         root.style.setProperty('--erp-ergo-grid-min-h', spec.gridH);
         root.style.setProperty('--erp-ergo-vpad', vb + 'px');
-        if (resolved === 'tablet_touch' || isTouchMob) {
+        if (resolved === 'tablet_touch' || resolved === 'desktop_comfort' || resolved === 'uhd_4k' || resolved === 'portrait_tall' || isTouchMob) {
             root.style.setProperty('--ophth-ctrl-h', spec.ctrlH);
             root.style.setProperty('--ophth-btn-h', spec.btnH);
         } else {
@@ -595,8 +600,8 @@
         }
 
         root.removeAttribute('data-zoom-locked');
-        document.querySelectorAll('#mcp-proportional-root, #dmr-proportional-root, .sgl-master-container, .report-master-container, .pos-wrapper').forEach(el => {
-            if (el && el.style) { el.style.width = ''; el.style.maxWidth = ''; }
+        document.querySelectorAll('#mcp-proportional-root, #dmr-proportional-root, .sgl-master-container, .report-master-container, .pos-wrapper, .settings-container, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap').forEach(el => {
+            if (el && el.style) { el.style.width = '100%'; el.style.maxWidth = '100%'; }
         });
         const lbl = document.getElementById('magaies-ergo-hdr-lbl');
         const namesShort = { desktop_comfort: 'مكتبي متوازن', portrait_tall: 'طولي', laptop: 'لابتوب', tablet_touch: 'تابلت/لمس', uhd_4k: 'شاشة 4K', ultrawide_full: 'عريض كامل' };

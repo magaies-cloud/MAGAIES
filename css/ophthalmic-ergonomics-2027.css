@@ -10,10 +10,12 @@
     --ophth-lh-body: 1.58;
     --ophth-lh-head: 1.36;
     --ophth-lh-cell: 1.48;
-    /* True 0px Flush Edge-to-Edge Frame (Touches Sidebar on Right & Screen Edge on Left at 100% & 150%) */
+    /* True 0px Flush Edge-to-Edge Frame (Touches Sidebar on Right & Screen Edge on Left at ALL Zooms 70%-120%) */
     --ophth-unified-w: 100%;
     --erp-ergo-max-w: 100%;
     --erp-ergo-wide-w: 100%;
+    --erp-ergo-pad-x: 10px;
+    --erp-ergo-gap: 5px;
     --ophth-row-py: 3px;
     --ophth-row-px: 10px;
     --ophth-ctrl-h: 32px;
@@ -32,7 +34,6 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     font-kerning: normal;
-    scrollbar-gutter: stable;
   }
 
   html body,
@@ -92,6 +93,20 @@
   html body > .workspace,
   html body > main,
   html body > .container,
+  html body > .br-wrap,
+  html body > .bc-wrap,
+  html body > .ent-wrap,
+  html body > .pkg-shell,
+  html body > .sc-wrap,
+  html body > .gov-wrap,
+  html body > .md-content-area,
+  html body > .dashboard-wrapper,
+  html body > .audit-container,
+  html body > .alarm-main,
+  html body > .statement-container,
+  html body > .report-wrapper,
+  html body > .content-wrapper,
+  html body > .main-wrapper,
   html body .dash-main#pur-proportional-root,
   html body .dash-main#sales-proportional-root,
   html body .dash-main#grn-proportional-root,
@@ -112,24 +127,40 @@
   html body .pos-wrapper,
   html body .hub-container,
   html body .checks-wrapper,
-  html body .jv-master-wrap {
+  html body .jv-master-wrap,
+  html body .br-wrap,
+  html body .bc-wrap,
+  html body .ent-wrap,
+  html body .pkg-shell,
+  html body .sc-wrap,
+  html body .gov-wrap,
+  html body .dashboard-wrapper,
+  html body .transfer-container,
+  html body .report-container,
+  html body .dashboard-container,
+  html body .bs-wrap,
+  html body .crs-wrap,
+  html body .dr-wrap,
+  html body .sa-wrap {
     width: 100% !important;
     min-width: 0 !important;
-    max-width: var(--erp-ergo-max-w, 100%) !important;
+    max-width: 100% !important;
+    min-height: 100dvh !important;
     margin-top: 0 !important;
-    margin-bottom: 12px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-    margin-inline: auto !important;
-    padding: 4px 14px 10px 14px !important;
-    border-radius: 0 0 12px 12px !important;
+    margin-bottom: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    margin-inline: 0 !important;
+    padding: 6px var(--erp-ergo-pad-x, 10px) 14px var(--erp-ergo-pad-x, 10px) !important;
+    border-radius: 0 !important;
     transform-origin: top center !important;
-    border: 4px solid #38bdf8 !important;
+    border: 2px solid rgba(56, 189, 248, 0.72) !important;
+    border-top: 0 !important;
     background: #02050d !important;
     box-shadow: none !important;
     display: flex;
     flex-direction: column;
-    gap: 5px !important;
+    gap: var(--erp-ergo-gap, 5px) !important;
     box-sizing: border-box !important;
   }
 
@@ -1152,7 +1183,7 @@
   html.has-sidebar body.sidebar-open:not(.no-sidebar),
   body.has-sidebar.sidebar-open:not(.no-sidebar) {
     margin-right: var(--sb-collapsed, 62px) !important;
-    margin-inline-start: var(--sb-collapsed, 62px) !important;
+    margin-left: 0 !important;
     width: auto !important;
     min-width: calc(100% - var(--sb-collapsed, 62px)) !important;
     max-width: none !important;

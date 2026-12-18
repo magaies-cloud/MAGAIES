@@ -942,10 +942,11 @@ try {
         <!-- Tab: Screen Settings (إعدادات الشاشة مستقلة) -->
         <div class="tab-content" id="tab-screen">
             <style>
-                .ergo-prof-card{position:relative;padding:14px 16px;border-radius:14px;background:rgba(15,23,42,0.78);border:1.8px solid rgba(148,163,184,0.28);color:#cbd5e1;font-weight:900;cursor:pointer;text-align:right;transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
+                #settings-ergo-cards-grid{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;align-items:stretch;}
+                .ergo-prof-card{position:relative;flex:1 1 245px;min-width:225px;padding:14px 16px;border-radius:14px;background:rgba(15,23,42,0.78);border:1.8px solid rgba(148,163,184,0.28);color:#cbd5e1;font-weight:900;cursor:pointer;text-align:right;display:flex;flex-direction:column;justify-content:space-between;transition: transform 0.2s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;}
                 .ergo-prof-card:hover{transform:translateY(-2px);border-color:#38bdf8;background:rgba(30,41,59,0.95);box-shadow:0 6px 18px rgba(56,189,248,0.2);}
                 .ergo-prof-card.is-active{background:linear-gradient(135deg,rgba(14,165,233,0.28),rgba(16,185,129,0.22))!important;border:2.5px solid #38bdf8!important;color:#ffffff!important;box-shadow:0 0 22px rgba(56,189,248,0.42),inset 0 0 12px rgba(56,189,248,0.18)!important;}
-                .ergo-prof-card .ergo-act-pill{display:none;background:#10b981;color:#022c22;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:900;}
+                .ergo-prof-card .ergo-act-pill{display:none;background:#10b981;color:#022c22;padding:2px 9px;border-radius:999px;font-size:0.72rem;font-weight:900;flex-shrink:0;}
                 .ergo-prof-card.is-active .ergo-act-pill{display:inline-block;}
                 .ergo-vb-chip{padding:7px 13px;border-radius:9px;background:rgba(15,23,42,0.8);border:1.5px solid rgba(148,163,184,0.3);color:#cbd5e1;font-weight:900;font-size:0.82rem;cursor:pointer;transition: transform 0.18s, opacity 0.18s, background-color 0.18s, border-color 0.18s, color 0.18s;}
                 .ergo-vb-chip:hover{border-color:#38bdf8;color:#fff;}
@@ -954,10 +955,13 @@ try {
             <div class="glass-panel" style="margin-bottom: 18px; padding: 20px; border-radius: 20px; background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(2, 6, 23, 0.98)); border: 2px solid #38bdf8;">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
                     <div>
-                        <h3 style="margin:0;color:#38bdf8;font-size:1.24rem;font-weight:900;">🖥️ تصغير وتكبير الشاشة</h3>
-                        <p style="margin:4px 0 0;color:#cbd5e1;font-size:0.85rem;font-weight:700;">تحكم سلس لتصغير أو تكبير الشاشة من المنتصف بتناسق تام وموحد عبر كافة شاشات البرنامج والنوافذ المنبثقة.</p>
+                        <h3 style="margin:0;color:#38bdf8;font-size:1.24rem;font-weight:900;">🖥️ تصغير وتكبير الشاشة (بملء العرض 100% بدون هوامش فارغة)</h3>
+                        <p style="margin:4px 0 0;color:#cbd5e1;font-size:0.85rem;font-weight:700;">تحكم سلس لتصغير أو تكبير الشاشة من 70% حتى 120% مع الحفاظ التام على ملء العرض من الحافة للحافة بدون أي فراغات جانبية.</p>
                     </div>
-                    <span id="cfg-screen-step-badge" style="background:rgba(56,189,248,0.18);color:#fde047;border:1.5px solid #38bdf8;padding:6px 14px;border-radius:999px;font-weight:900;font-size:0.88rem;">0 (الوضع الطبيعي 100%)</span>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <span id="cfg-screen-step-badge" style="background:rgba(56,189,248,0.18);color:#fde047;border:1.5px solid #38bdf8;padding:6px 14px;border-radius:999px;font-weight:900;font-size:0.88rem;">0 (الوضع الطبيعي 100%)</span>
+                        <span id="cfg-screen-geometry-hud" style="background:rgba(16,185,129,0.16);color:#6ee7b7;border:1.5px solid rgba(16,185,129,0.55);padding:6px 12px;border-radius:999px;font-weight:800;font-size:0.8rem;">📐 العرض: 100% • الهوامش الفارغة: 0px</span>
+                    </div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <button type="button" onclick="window.setMagaiesScreenZoomStep((parseInt(localStorage.getItem('magaies_screen_zoom_step_v1')||'0',10)||0)-1)" style="padding:8px 16px;border-radius:10px;background:#e11d48;color:#fff;border:none;font-weight:900;cursor:pointer;">➖ تصغير درجة</button>
@@ -969,19 +973,19 @@ try {
             <div class="glass-panel" style="margin-bottom: 20px; padding: 22px; border-radius: 20px; background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(8, 25, 48, 0.96)); border: 2px solid rgba(56, 189, 248, 0.45);">
                 <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.1);">
                     <div>
-                        <h3 style="margin:0;color:#38bdf8;font-size:1.25rem;font-weight:900;">📐 استوديو مقاسات الشاشات الموحد وراحة العين (يشمل كافة الأجهزة والشاشات)</h3>
-                        <p style="margin:4px 0 0;color:#cbd5e1;font-size:0.86rem;font-weight:700;">انقر على أي خيار ليضيء ويتفعل فوراً على جميع شاشات البرنامج من الألف إلى الياء بنفس المقاس والتناسق.</p>
+                        <h3 style="margin:0;color:#38bdf8;font-size:1.25rem;font-weight:900;">📐 استوديو مقاسات الشاشات والحواف الموحد (عرض كامل 100% بدون هوامش)</h3>
+                        <p style="margin:4px 0 0;color:#cbd5e1;font-size:0.86rem;font-weight:700;">انقر على أي خيار ليضيء ويتفعل فوراً على جميع شاشات البرنامج بنفس العرض الكامل 100% مع ضبط الحواف الداخلية وارتفاع الجداول بدقة.</p>
                     </div>
                     <span id="settings-ergo-live-badge" style="background:rgba(16,185,129,0.22);color:#6ee7b7;border:1.5px solid #10b981;padding:6px 14px;border-radius:999px;font-weight:900;font-size:0.84rem;">✓ نشط وموحد</span>
                 </div>
-                <div id="settings-ergo-cards-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px;margin-bottom:18px;">
-                    <button type="button" class="ergo-prof-card" data-ergo-card="auto" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('auto','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>🤖 تلقائي ذكي (موصى به)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">يتعرف تلقائياً على اللابتوب والمكتبي والتابلت والطولي</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="laptop" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('laptop','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>💻 مقاس اللابتوب (1480px)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">زاوية نظر بؤرية مركزة ومريحة بدون أي تمطيط</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="desktop_comfort" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('desktop_comfort','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>🖥️ كمبيوتر مكتبي مريح</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">يعالج ضيق الارتفاع ويوازن العرض على الشاشات المكتبية</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="tablet_touch" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('tablet_touch','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>📲 تابلت وشاشات لمس الكاشير</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">مسافات لمس مريحة وعرض متكامل لأجهزة الآيباد والكاشير</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="portrait_tall" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('portrait_tall','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>📱 شاشة طولية (Portrait)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">أقصى ارتفاع رأسي للجداول المحاسبية والتقارير الطويلة</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="uhd_4k" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('uhd_4k','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>📺 شاشة كبيرة جداً / 4K</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">اتزان بصري فخم للشاشات العملاقة وعروض الإدارة</div></button>
-                    <button type="button" class="ergo-prof-card" data-ergo-card="ultrawide_full" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('ultrawide_full','global')"><div style="display:flex;justify-content:space-between;align-items:center;"><span>↔️ ملء العرض الكامل (100%)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:4px;font-weight:700;">امتداد أفقي كامل من الحافة للحافة في كل الشاشات</div></button>
+                <div id="settings-ergo-cards-grid">
+                    <button type="button" class="ergo-prof-card" data-ergo-card="auto" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('auto','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>🤖 تلقائي ذكي (موصى به)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">عرض 100% بلا هوامش مع ضبط ذكي للحواف والارتفاع حسب جهازك</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="laptop" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('laptop','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>💻 مقاس اللابتوب (100% مدمج)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">عرض كامل وحواف داخلية مدمجة (8px) لإظهار أقصى عدد أعمدة</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="desktop_comfort" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('desktop_comfort','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>🖥️ كمبيوتر مكتبي مريح</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">عرض كامل 100% بلا فراغات جانبية مع ارتفاع مريح للجداول</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="tablet_touch" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('tablet_touch','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>📲 تابلت وشاشات لمس الكاشير</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">مسافات لمس مريحة (44px) وعرض متكامل 100% للآيباد والكاشير</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="portrait_tall" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('portrait_tall','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>📱 شاشة طولية (Portrait)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">أقصى ارتفاع رأسي للجداول المحاسبية والتقارير الطويلة بعرض 100%</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="uhd_4k" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('uhd_4k','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>📺 شاشة كبيرة جداً / 4K</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">عرض كامل 100% بدون هوامش مع تنفس بصري فخم للشاشات العملاقة</div></button>
+                    <button type="button" class="ergo-prof-card" data-ergo-card="ultrawide_full" onclick="window.MagaiesScreenErgonomics&&window.MagaiesScreenErgonomics.setProfile('ultrawide_full','global')"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span>↔️ ملء العرض الأقصى (حواف 4px)</span><span class="ergo-act-pill">✓ نشط الآن</span></div><div style="font-size:0.76rem;color:#94a3b8;margin-top:6px;font-weight:700;">امتداد أفقي فائق من الحافة للحافة بـ 4px فقط لكثافة البيانات</div></button>
                 </div>
             </div>
             <div class="glass-panel" style="padding:18px 20px;border-radius:18px;background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(2,6,23,0.98));border:1.8px solid #f59e0b;">
@@ -1016,6 +1020,14 @@ try {
                         var zRng = document.getElementById('cfg-screen-step-range'), zBdg = document.getElementById('cfg-screen-step-badge');
                         if (zRng) zRng.value = String(s);
                         if (zBdg) zBdg.textContent = (s > 0 ? ('+' + s + ' تكبير') : (s < 0 ? (s + ' تصغير') : '0 (الوضع الطبيعي 100%)')) + ' — ' + Math.round((1 + s * 0.02) * 100) + '%';
+                        var geoHud = document.getElementById('cfg-screen-geometry-hud');
+                        if (geoHud) {
+                            var sc = document.querySelector('.settings-container');
+                            var bw = document.body ? Math.round(document.body.getBoundingClientRect().width) : window.innerWidth;
+                            var sw = sc ? Math.round(sc.getBoundingClientRect().width) : bw;
+                            var gapPx = Math.max(0, bw - sw);
+                            geoHud.textContent = '📐 ' + window.innerWidth + '×' + window.innerHeight + ' • عرض الحاوية: 100% • الهوامش الفارغة: ' + gapPx + 'px';
+                        }
                     } catch (_) {}
                 };
                 window.setSettingsVerticalBoostUI = function(px) {

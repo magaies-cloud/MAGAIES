@@ -2148,14 +2148,14 @@ try {
                 if (!document.getElementById('magaies-sovereign-edge-to-edge-css')) {
                     var sovStyle = document.createElement('style');
                     sovStyle.id = 'magaies-sovereign-edge-to-edge-css';
-                    var rootSel = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, main.md-content-area, .main-container, .page-container, .page-wrapper, .dashboard-container, .alarm-master-wrapper, .audit-page-wrap, .backup-container, .barcode-container, .bs-wrap, .cashflow-container, .checks-wrapper, .crs-wrap, .dr-wrap, .goods-ai-shell, .money-ai-shell, .guardian-shell, .jobs-wrapper, .jv-master-wrap, .md-container, .next-gen-master-wrapper, .price-variance-wrapper, .profitability-container, .sa-wrap, .seasonal-master-wrapper, .split-layout-wrapper, .steel-master-wrapper, .tools-master-wrapper, .transfer-container, .ub-page-container, .verify-wrap, .view-container, .workspace, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, body.has-sidebar > main, body.has-sidebar > .container';
+                    var rootSel = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, main.md-content-area, .md-content-area, .main-container, .page-container, .page-wrapper, .dashboard-container, .dashboard-wrapper, .alarm-master-wrapper, .alarm-main, .audit-page-wrap, .audit-container, .backup-container, .barcode-container, .bs-wrap, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap, .cashflow-container, .checks-wrapper, .crs-wrap, .dr-wrap, .goods-ai-shell, .money-ai-shell, .guardian-shell, .jobs-wrapper, .jv-master-wrap, .md-container, .next-gen-master-wrapper, .price-variance-wrapper, .profitability-container, .sa-wrap, .seasonal-master-wrapper, .split-layout-wrapper, .steel-master-wrapper, .tools-master-wrapper, .transfer-container, .ub-page-container, .verify-wrap, .view-container, .workspace, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .statement-container, .report-wrapper, .content-wrapper, .main-wrapper, body.has-sidebar > main, body.has-sidebar > .container';
                     sovStyle.textContent =
-                        ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: 100%; --erp-ergo-max-w: 100%; --erp-ergo-wide-w: 100%; --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
+                        ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: 100%; --erp-ergo-max-w: 100%; --erp-ergo-wide-w: 100%; --erp-ergo-pad-x: 10px; --erp-ergo-gap: 5px; --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
                         '#dash-fc1-smart-ai-command-bar, #curtain-drawer, #desktop-sync-shield-btn, #header-mobile-quick-btn, #magaiees-top-mobile-btn, .msg-quartet-shield, .msg-quartet-mobile { display: none !important; }\n' +
-                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: auto !important; overflow-y: auto !important; height: auto !important; }\n' +
-                        'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: visible !important; overflow-y: visible !important; overscroll-behavior-y: auto !important; }\n' +
-                        'html.has-sidebar body:not(.no-sidebar), body.has-sidebar:not(.no-sidebar), html.has-sidebar body.sidebar-open:not(.no-sidebar), body.has-sidebar.sidebar-open:not(.no-sidebar) { margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; margin-inline-start: var(--sb-collapsed, 62px) !important; margin-inline-end: 0 !important; padding-inline: 0 !important; width: auto !important; min-width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: none !important; transition: none !important; }\n' +
-                        rootSel + ' { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: var(--erp-ergo-max-w, 100%) !important; margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
+                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: clip !important; overflow-y: auto !important; height: auto !important; }\n' +
+                        'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: hidden !important; overflow-y: visible !important; overscroll-behavior-y: auto !important; }\n' +
+                        'html.has-sidebar body:not(.no-sidebar), body.has-sidebar:not(.no-sidebar), html.has-sidebar body.sidebar-open:not(.no-sidebar), body.has-sidebar.sidebar-open:not(.no-sidebar) { margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; padding-inline: 0 !important; width: auto !important; min-width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: none !important; transition: none !important; }\n' +
+                        rootSel + ' { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; margin-inline: 0 !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
                         'html[data-ergo-resolved="desktop_comfort"] #purchase-editor-view, html[data-ergo-resolved="portrait_tall"] #purchase-editor-view { min-height: calc(100dvh - 38px) !important; height: auto !important; }\n' +
                         'html[data-ergo-resolved="desktop_comfort"] #items-grid-wrapper, html[data-ergo-resolved="desktop_comfort"] .table-responsive, html[data-ergo-resolved="desktop_comfort"] .master-pane, html[data-ergo-resolved="desktop_comfort"] #print-container { min-height: var(--erp-ergo-grid-min-h, 58dvh) !important; }\n' +
                         'html[data-ergo-resolved="portrait_tall"] #items-grid-wrapper, html[data-ergo-resolved="portrait_tall"] .table-responsive, html[data-ergo-resolved="portrait_tall"] .master-pane, html[data-ergo-resolved="portrait_tall"] #print-container { min-height: var(--erp-ergo-grid-min-h, 70dvh) !important; }\n' +
@@ -2172,7 +2172,7 @@ try {
                 var slFc1Key = 'magaies_sl_fc1_scale_6_8';
                 var GLOBAL_FONT_KEY = 'magaies_global_font_px';
                 var viewportBc = ('BroadcastChannel' in window) ? new BroadcastChannel('magaies_global_viewport_font_singleton_v1') : null;
-                var ALL_SCREEN_ROOTS_SEL = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .audit-page-wrap, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > main, body > .container, .dash-main, #purchase-editor-view, .dashboard-container, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .main-container, .page-container, main';
+                var ALL_SCREEN_ROOTS_SEL = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .dashboard-wrapper, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .alarm-main, body > .audit-page-wrap, body > .audit-container, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .br-wrap, body > .bc-wrap, body > .ent-wrap, body > .pkg-shell, body > .sc-wrap, body > .gov-wrap, body > .md-content-area, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > .statement-container, body > .report-wrapper, body > .content-wrapper, body > .main-wrapper, body > main, body > .container, .dash-main, #purchase-editor-view, .dashboard-container, .dashboard-wrapper, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .main-container, .page-container, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap, main';
 
                 window.applyGlobalSovereignMasterScale = function(s, skipSave) {
                     var val = parseFloat(s);
@@ -2202,27 +2202,39 @@ try {
                     var mainEl = document.querySelector(ALL_SCREEN_ROOTS_SEL);
                     if (mainEl) {
                         mainEl.style.boxSizing = 'border-box';
-                        mainEl.style.transformOrigin = 'top center';
-                        mainEl.style.marginInline = 'auto';
-                        mainEl.style.marginLeft = 'auto';
-                        mainEl.style.marginRight = 'auto';
-                        mainEl.style.width = '';
-                        mainEl.style.maxWidth = '';
+                        mainEl.style.minWidth = '0';
+                        mainEl.style.marginInline = '0';
+                        mainEl.style.marginLeft = '0';
+                        mainEl.style.marginRight = '0';
                         var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
                         if (Math.abs(val - 1) < 0.01) {
+                            mainEl.style.width = '100%';
+                            mainEl.style.maxWidth = '100%';
+                            mainEl.style.transformOrigin = 'top center';
                             mainEl.style.transform = '';
                             mainEl.style.zoom = '';
                             mainEl.style.marginBottom = '';
                         } else if (supportsZoom) {
+                            // Standard CSS zoom keeps width:100% + max-width:100% strictly flush edge-to-edge (0px empty margins) at every zoom 70%-120%
+                            mainEl.style.width = '100%';
+                            mainEl.style.maxWidth = '100%';
+                            mainEl.style.transformOrigin = 'top center';
                             mainEl.style.transform = '';
                             mainEl.style.marginBottom = '';
                             mainEl.style.zoom = String(val);
                         } else {
+                            // Non-zoom fallback: compensate width by 100%/val so scaled box still fills 100% with 0px empty margins
                             mainEl.style.zoom = '';
+                            mainEl.style.width = (100 / val).toFixed(4) + '%';
+                            mainEl.style.maxWidth = 'none';
+                            mainEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
                             mainEl.style.transform = 'scale(' + val + ')';
                             var mh = mainEl.offsetHeight || window.innerHeight;
                             mainEl.style.marginBottom = val < 1 ? Math.round((val - 1) * mh) + 'px' : '';
                         }
+                    }
+                    if (typeof window.renderSettingsErgoStudio === 'function') {
+                        try { window.renderSettingsErgoStudio(); } catch (_) {}
                     }
                     if (!skipSave && document.body) {
                         var zb = document.getElementById('magaies-telescopic-zoom-hud');

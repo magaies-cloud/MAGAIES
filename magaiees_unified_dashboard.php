@@ -544,7 +544,7 @@ function switchToMobileEdition() {
                 html .dash-main { gap: 4px !important; padding-top: 4px !important; }
                 html .dash-main > .unified-header, html .unified-header { margin-bottom: 2px !important; }
                 html #qa-bar-container, html[data-theme] #qa-bar-container, html.light-theme #qa-bar-container { margin-top: 0 !important; margin-bottom: 4px !important; }
-                #qa-bar-container .qa-ribbon-btn .btn-text { font-size: 14.5px !important; font-weight: 900 !important; }
+                #qa-bar-container .qa-ribbon-btn .btn-text { font-size: calc(0.90625rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; }
                 #new-unified-dashboard-design { display: flex !important; flex-direction: column !important; gap: 6px !important; }
                 #new-unified-dashboard-design > * { margin-top: 0 !important; margin-bottom: 0 !important; }
                 #new-unified-dashboard-design #sec-calm,
@@ -558,12 +558,12 @@ function switchToMobileEdition() {
                 html .dash-main, body .dash-main, #new-unified-dashboard-design { overflow: visible !important; gap: 6px !important; padding-top: 4px !important; }
                 #exec-sticky-command-bar, html.light-theme #exec-sticky-command-bar { position: -webkit-sticky !important; position: sticky !important; top: 0px !important; left: auto !important; right: auto !important; width: 100% !important; z-index: 99990 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding: 7px 12px; border-radius: 16px; border: 2.5px solid #fef08a !important; background: linear-gradient(135deg, #78350f 0%, #b45309 28%, #d97706 50%, #b45309 72%, #78350f 100%) !important; box-shadow: 0 8px 22px rgba(0,0,0,0.55) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px; flex-wrap: nowrap !important; overflow: hidden !important; direction: rtl !important; box-sizing: border-box !important; transform: translateZ(0); backface-visibility: hidden; }
                 #exec-sticky-command-bar.is-pinned-fixed, html.light-theme #exec-sticky-command-bar.is-pinned-fixed { position: fixed !important; top: 2px !important; z-index: 99995 !important; margin: 0 !important; }
-                #exec-sticky-command-bar .exec-period-pill { position: relative; overflow: hidden; height: 36px; padding: 0 11px; border-radius: 11px; font-size: 13.5px !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; transition: border-color 0.2s ease, box-shadow 0.2s ease; border: 1.5px solid rgba(253,224,71,0.6); background: linear-gradient(180deg, rgba(15,23,42,0.94) 0%, rgba(2,6,23,0.98) 100%); color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.22); }
+                #exec-sticky-command-bar .exec-period-pill { position: relative; overflow: hidden; min-height: 36px; height: auto; padding: 4px 11px; border-radius: 11px; font-size: calc(0.84375rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; transition: border-color 0.2s ease, box-shadow 0.2s ease; border: 1.5px solid rgba(253,224,71,0.6); background: linear-gradient(180deg, rgba(15,23,42,0.94) 0%, rgba(2,6,23,0.98) 100%); color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.22); }
                 #exec-sticky-command-bar .exec-period-pill::after, #exec-sticky-command-bar .exec-royal-action::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, transparent 25%, rgba(255,255,255,0.28) 50%, transparent 75%); transform: translateX(-120%); transition: transform 0.55s ease; pointer-events: none; }
                 #exec-sticky-command-bar .exec-period-pill:hover { transform: translateY(-1px); border-color: #38bdf8; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; box-shadow: 0 6px 16px rgba(56,189,248,0.45), 0 0 12px rgba(56,189,248,0.5); }
                 #exec-sticky-command-bar .exec-period-pill:hover::after, #exec-sticky-command-bar .exec-royal-action:hover::after { transform: translateX(120%); }
                 #exec-sticky-command-bar .exec-period-pill.active-period { background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important; border: 2px solid #fde047 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; box-shadow: 0 6px 16px rgba(16,185,129,0.5), 0 0 14px rgba(253,224,71,0.45), inset 0 1px 2px rgba(255,255,255,0.45) !important; }
-                #exec-sticky-command-bar .exec-royal-action { position: relative; overflow: hidden; height: 36px !important; padding: 0 10px !important; border-radius: 11px !important; font-size: 12.8px !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; gap: 5px !important; white-space: nowrap; cursor: pointer; transition: filter 0.2s ease, box-shadow 0.2s ease !important; box-shadow: 0 5px 14px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.32) !important; }
+                #exec-sticky-command-bar .exec-royal-action { position: relative; overflow: hidden; min-height: 36px !important; height: auto !important; padding: 4px 10px !important; border-radius: 11px !important; font-size: calc(0.8rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; gap: 5px !important; white-space: nowrap; cursor: pointer; transition: filter 0.2s ease, box-shadow 0.2s ease !important; box-shadow: 0 5px 14px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.32) !important; }
                 #exec-sticky-command-bar .exec-royal-action:hover { transform: translateY(-1px) !important; filter: brightness(1.15); box-shadow: 0 8px 18px rgba(0,0,0,0.55), 0 0 14px rgba(253,224,71,0.55) !important; }
                 #dash-today-harvest-strip .exec-jewel-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
                 @media (max-width: 900px) { #dash-today-harvest-strip .exec-jewel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -572,9 +572,9 @@ function switchToMobileEdition() {
                 #dash-today-harvest-strip .exec-jewel-btn:hover { transform: translateY(-2px) !important; filter: brightness(1.12); z-index: 5; box-shadow: 0 12px 26px rgba(0,0,0,0.6), 0 0 18px var(--jewel-glow, rgba(56,189,248,0.55)) !important; }
                 #dash-today-harvest-strip .exec-jewel-btn:hover::after { transform: translateX(120%); }
                 #dash-today-harvest-strip .exec-jewel-lbl, html.light-theme #dash-today-harvest-strip .exec-jewel-lbl,
-                #dash-today-harvest-strip .exec-jewel-lbl-ap, html.light-theme #dash-today-harvest-strip .exec-jewel-lbl-ap { font-size: 13.5px !important; font-weight: 900 !important; color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important; white-space: nowrap; letter-spacing: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 2px; }
-                #dash-today-harvest-strip .exec-jewel-val { width: 100%; font-size: 19.5px !important; font-weight: 900 !important; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,0.65); padding: 5px 10px; border-radius: 8px; background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: inset 0 2px 6px rgba(0,0,0,0.75); display: flex; align-items: baseline; justify-content: center; gap: 4px; letter-spacing: 0.3px; }
-                #dash-today-harvest-strip .exec-jewel-val .exec-unit-tag { font-size: 11px !important; font-weight: 800 !important; opacity: 0.92; letter-spacing: 0; }
+                #dash-today-harvest-strip .exec-jewel-lbl-ap, html.light-theme #dash-today-harvest-strip .exec-jewel-lbl-ap { font-size: calc(0.84375rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important; white-space: nowrap; letter-spacing: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 2px; }
+                #dash-today-harvest-strip .exec-jewel-val { width: 100%; font-size: calc(1.21875rem * var(--mg-lvl-tables-scale, 1)) !important; font-weight: 900 !important; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,0.65); padding: 5px 10px; border-radius: 8px; background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: inset 0 2px 6px rgba(0,0,0,0.75); display: flex; align-items: baseline; justify-content: center; gap: 4px; letter-spacing: 0.3px; }
+                #dash-today-harvest-strip .exec-jewel-val .exec-unit-tag { font-size: calc(0.6875rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 800 !important; opacity: 0.92; letter-spacing: 0; }
                 @keyframes mktBrokerMarquee { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(50%, 0, 0); } }
                 .glass-panel, .exec-jewel-btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
                 .brk-new-electro-badge { display: inline-flex; align-items: center; gap: 3px; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; padding: 1px 8px; border-radius: 999px; border: 1.5px solid #fde047; background: linear-gradient(135deg, #e11d48, #be123c) !important; font-weight: 900 !important; animation: none !important; }
@@ -654,7 +654,7 @@ function switchToMobileEdition() {
                     </button>
                     <button type="button" class="exec-royal-action num-font" style="background:linear-gradient(135deg,#1e293b,#0f172a);border:1.5px solid #38bdf8;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="سعر الصرف المعتمد">
                         <span>💱 الصرف:</span>
-                        <strong id="hdr-usd" style="color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-size:14.5px!important;font-weight:900;">600</strong>
+                        <strong id="hdr-usd" style="color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-size:calc(0.90625rem * var(--mg-lvl-tables-scale, 1))!important;font-weight:900;">600</strong>
                     </button>
                     <button type="button" id="exec-live-mic-btn" onclick="startLiveDashVoiceAdvisor()" class="exec-royal-action" style="background:linear-gradient(135deg,#0284c7,#1e40af);border:1.5px solid #fde047;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="اضغط ليضيء المايك مباشرة وتتحاور بالصوت الدافئ المفتوح بدون نوافذ">
                         <span>🎙️</span><span>مايك البروفيسور</span>
@@ -794,7 +794,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('sales_stock')" title="عرض تفاصيل المبيعات والمشتريات والأرباح والأوزان بالكامل" class="w-7 h-7 rounded-lg bg-sky-500/25 hover:bg-sky-500/45 border-2 border-sky-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('sales_stock')" title="عرض الرسم البياني للمبيعات والمشتريات والأرباح والمخازن" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <span class="font-black text-sky-300 whitespace-nowrap flex-1" style="font-size:19.5px!important;line-height:1.2;">المبيعات والمشتريات والأرباح</span>
+                                <span class="font-black text-sky-300 whitespace-nowrap flex-1" style="font-size:calc(1.21875rem * var(--mg-lvl-titles-scale, 1))!important;line-height:1.2;">المبيعات والمشتريات والأرباح</span>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <span onclick="switchSalesProfitCardView('strategy', document.getElementById('btn-card2-strategy'))" title="اضغط لعرض حماية هامش الربح ومعدل دوران المخزون وأثر العملة" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 cursor-pointer hover:bg-emerald-500/35 whitespace-nowrap">🛡️ ربح آمن • دوران 2.4x</span>
@@ -840,8 +840,8 @@ function switchToMobileEdition() {
                         <div class="flex items-center gap-1.5 mb-2">
                             <button type="button" onclick="openFullCardModal('items')" title="اضغط لعرض قائمة كل الأصناف بالكامل" class="w-7 h-7 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border-2 border-emerald-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                             <button type="button" onclick="openChartCardModal('items')" title="عرض التحليل البياني البصري للأصناف والمخزون (أعمدة ومقارنات)" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                            <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-items-radar-title" style="font-size:18px!important;line-height:1.25;">الأصناف الـ 6 الأكثر مبيعاً وربحاً</h2>
-                            <button type="button" id="dash-items-group-toggle" onclick="toggleItemsGroup()" class="radar-glow-btn mr-auto rounded-lg bg-slate-900 hover:bg-slate-800 font-black cursor-pointer shrink-0 shadow" style="color:#fde68a!important;-webkit-text-fill-color:#fde68a!important;font-size:10.5px!important;padding:2px 7px!important;min-height:26px!important;">⇄ المخزن</button>
+                            <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-items-radar-title" style="font-size:calc(1.125rem * var(--mg-lvl-titles-scale, 1))!important;line-height:1.25;">الأصناف الـ 6 الأكثر مبيعاً وربحاً</h2>
+                            <button type="button" id="dash-items-group-toggle" onclick="toggleItemsGroup()" class="radar-glow-btn mr-auto rounded-lg bg-slate-900 hover:bg-slate-800 font-black cursor-pointer shrink-0 shadow" style="color:#fde68a!important;-webkit-text-fill-color:#fde68a!important;font-size:calc(0.65625rem * var(--mg-lvl-details-scale, 1))!important;padding:2px 7px!important;min-height:26px!important;">⇄ المخزن</button>
                         </div>
                         <div id="dash-items-tabs-sales" class="grid grid-cols-4 gap-1.5" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;">
                             <button type="button" onclick="switchItemsRadar('top_sell', this)" class="radar-glow-btn active-radar-tab py-1.5 px-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black text-center whitespace-nowrap">الأكثر مبيعاً</button>
@@ -869,7 +869,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0">
                                 <button type="button" onclick="openFullCardModal('donuts')" title="توسيع نافذة الرسوم والنسب" class="w-7 h-7 rounded-lg bg-sky-500/25 hover:bg-sky-500/45 border-2 border-sky-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('items', 'horizontal', window._centerChartMode || 'sales_share')" title="عرض الرسم البياني التفصيلي للحصص والنسب" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black whitespace-nowrap text-amber-300" id="dash-center-chart-title" style="font-size:16px!important;">رسوم الحصص والسيولة</h2>
+                                <h2 class="font-black whitespace-nowrap text-amber-300" id="dash-center-chart-title" style="font-size:calc(1rem * var(--mg-lvl-titles-scale, 1))!important;">رسوم الحصص والسيولة</h2>
                             </div>
                         </div>
                         <div class="grid grid-cols-4 gap-1" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;">
@@ -912,9 +912,9 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('forecast')" title="توسيع نافذة التنبؤ الذكي بالكامل" class="w-7 h-7 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border-2 border-emerald-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('forecast')" title="عرض الرسوم البيانية للتنبؤ الذكي" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-forecast-radar-title" style="font-size:18px!important;line-height:1.25;">التنبؤ الذكي والتنبيهات الحيوية</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-forecast-radar-title" style="font-size:calc(1.125rem * var(--mg-lvl-titles-scale, 1))!important;line-height:1.25;">التنبؤ الذكي والتنبيهات الحيوية</h2>
                             </div>
-                            <button onclick="speakExecutiveDashboardBriefing()" class="radar-glow-btn rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-black cursor-pointer shrink-0" style="font-size:11px!important;padding:2px 8px!important;min-height:28px!important;">🔊 إيجاز صوتي</button>
+                            <button onclick="speakExecutiveDashboardBriefing()" class="radar-glow-btn rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-black cursor-pointer shrink-0" style="font-size:calc(0.6875rem * var(--mg-lvl-details-scale, 1))!important;padding:2px 8px!important;min-height:28px!important;">🔊 إيجاز صوتي</button>
                         </div>
                         <div class="grid grid-cols-5 gap-1" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;">
                             <button type="button" onclick="switchForecastRadar('liquidity', this)" class="radar-glow-btn active-radar-tab py-1 px-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black text-center whitespace-nowrap">💵 السيولة</button>
@@ -926,24 +926,24 @@ function switchToMobileEdition() {
                     </div>
                     <div id="dash-forecast-list" class="gap-1.5 text-sm num-font flex-1 flex flex-col justify-between">
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">📈 سيولة متوقعة نهاية الشهر:</span>
-                            <strong class="text-emerald-400 font-black shrink-0" style="font-size:12.5px!important;" id="ai-forecast-liq">0 ج.س</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:calc(0.78125rem * var(--mg-lvl-details-scale, 1))!important;">📈 سيولة متوقعة نهاية الشهر:</span>
+                            <strong class="text-emerald-400 font-black shrink-0" style="font-size:calc(0.78125rem * var(--mg-lvl-tables-scale, 1))!important;" id="ai-forecast-liq">0 ج.س</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">🛡️ فحص الانحرافات السعرية:</span>
-                            <strong class="text-sky-300 font-black shrink-0" style="font-size:12.5px!important;">0 انحراف ✓</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:calc(0.78125rem * var(--mg-lvl-details-scale, 1))!important;">🛡️ فحص الانحرافات السعرية:</span>
+                            <strong class="text-sky-300 font-black shrink-0" style="font-size:calc(0.78125rem * var(--mg-lvl-tables-scale, 1))!important;">0 انحراف ✓</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">⚡ تغطية الالتزامات والتعادل:</span>
-                            <strong class="text-amber-300 font-black shrink-0" style="font-size:12.5px!important;">0 التزامات</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:calc(0.78125rem * var(--mg-lvl-details-scale, 1))!important;">⚡ تغطية الالتزامات والتعادل:</span>
+                            <strong class="text-amber-300 font-black shrink-0" style="font-size:calc(0.78125rem * var(--mg-lvl-tables-scale, 1))!important;">0 التزامات</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">📦 كفاية المخزون الاستراتيجي:</span>
-                            <strong class="text-emerald-300 font-black shrink-0" style="font-size:12.5px!important;">0 صنف مسجل</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:calc(0.78125rem * var(--mg-lvl-details-scale, 1))!important;">📦 كفاية المخزون الاستراتيجي:</span>
+                            <strong class="text-emerald-300 font-black shrink-0" style="font-size:calc(0.78125rem * var(--mg-lvl-tables-scale, 1))!important;">0 صنف مسجل</strong>
                         </div>
                         <div class="inner-box py-2 px-3 flex items-center justify-between gap-2">
-                            <span class="text-slate-200 font-bold truncate" style="font-size:12.5px!important;">🎯 تحصيل الديون المتوقع (7 أيام):</span>
-                            <strong class="text-sky-300 font-black shrink-0" style="font-size:12.5px!important;">0 ج.س</strong>
+                            <span class="text-slate-200 font-bold truncate" style="font-size:calc(0.78125rem * var(--mg-lvl-details-scale, 1))!important;">🎯 تحصيل الديون المتوقع (7 أيام):</span>
+                            <strong class="text-sky-300 font-black shrink-0" style="font-size:calc(0.78125rem * var(--mg-lvl-tables-scale, 1))!important;">0 ج.س</strong>
                         </div>
                     </div>
                 </div>
@@ -956,7 +956,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('partners')" title="اضغط لعرض قائمة كل الشركات والعملاء بالكامل" class="w-7 h-7 rounded-lg bg-sky-500/25 hover:bg-sky-500/45 border-2 border-sky-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('partners')" title="عرض التحليل البياني البصري للعملاء والموردين والدوريات" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-partners-radar-title" style="font-size:19px!important;line-height:1.2;">رادار دوريات شراء العملاء</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-partners-radar-title" style="font-size:calc(1.1875rem * var(--mg-lvl-titles-scale, 1))!important;line-height:1.2;">رادار دوريات شراء العملاء</h2>
                             </div>
                             <button type="button" id="dash-partners-group-toggle" onclick="togglePartnersGroup()" class="px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-black cursor-pointer shrink-0" style="background:#d97706!important;color:#fff!important;-webkit-text-fill-color:#fff!important;">⇄ الموردين</button>
                         </div>
@@ -985,7 +985,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('debt')" title="اضغط لعرض قائمة كل أعمار الديون والسقوفات والربحية والشيكات بالكامل" class="w-7 h-7 rounded-lg bg-rose-500/25 hover:bg-rose-500/45 border-2 border-rose-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('debt')" title="عرض التحليل البياني البصري الشامل لأعمار الديون والربحية والشيكات" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-debt-aging-title" style="font-size:19px!important;line-height:1.2;">سجل الديون والسقوفات والأرباح</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" id="dash-debt-aging-title" style="font-size:calc(1.1875rem * var(--mg-lvl-titles-scale, 1))!important;line-height:1.2;">سجل الديون والسقوفات والأرباح</h2>
                             </div>
                             <button type="button" id="dash-debt-group-toggle" onclick="toggleDebtGroup()" class="radar-glow-btn px-3 py-1 rounded-lg bg-amber-600 text-white text-xs font-black cursor-pointer shrink-0" style="background:#d97706!important;color:#fff!important;-webkit-text-fill-color:#fff!important;">⇄ الموردين</button>
                         </div>
@@ -1020,7 +1020,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('audit')" title="عرض غرف القيادة وميزانية المطابقة بالكامل" class="w-7 h-7 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border-2 border-emerald-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('audit')" title="عرض الرسم البياني للمركز المالي وميزانية المطابقة" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:18px!important;">غرف القيادة وميزانية المطابقة</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:calc(1.125rem * var(--mg-lvl-titles-scale, 1))!important;">غرف القيادة وميزانية المطابقة</h2>
                             </div>
                             <span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10.5px] font-black shrink-0">متطابق 100% ✓</span>
                         </div>
@@ -1068,7 +1068,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('live_radar')" title="توسيع الرادار المحاسبي الحي والأذونات" class="w-7 h-7 rounded-lg bg-sky-500/25 hover:bg-sky-500/45 border-2 border-sky-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('live_radar')" title="عرض الرسم البياني للحركات اليومية والأذونات" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:18.5px!important;">الرادار المحاسبي الحي</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:calc(1.15625rem * var(--mg-lvl-titles-scale, 1))!important;">الرادار المحاسبي الحي</h2>
                             </div>
                             <span class="text-xs text-emerald-300 font-bold shrink-0">طباعة فورية 🖨️</span>
                         </div>
@@ -1102,7 +1102,7 @@ function switchToMobileEdition() {
                             <div class="flex items-center gap-1.5 min-w-0 flex-1">
                                 <button type="button" onclick="openFullCardModal('cashflow')" title="توسيع مؤشرات التدفق والمبيعات والمخزون بالكامل" class="w-7 h-7 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/45 border-2 border-emerald-400 text-white font-black text-lg flex items-center justify-center cursor-pointer shrink-0 shadow">+</button>
                                 <button type="button" onclick="openChartCardModal('cashflow')" title="عرض الرسم البياني لمؤشرات التدفق والمبيعات والمخزون" class="w-7 h-7 rounded-lg bg-amber-500/25 hover:bg-amber-500/45 border-2 border-amber-400 text-amber-300 font-black text-sm flex items-center justify-center cursor-pointer shrink-0 shadow">📊</button>
-                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:17.5px!important;">مؤشرات التدفق والمبيعات والمخزون</h2>
+                                <h2 class="font-black text-white whitespace-nowrap flex-1" style="font-size:calc(1.09375rem * var(--mg-lvl-titles-scale, 1))!important;">مؤشرات التدفق والمبيعات والمخزون</h2>
                             </div>
                             <span class="px-2 py-0.5 rounded-lg inner-box text-[10.5px] text-emerald-300 font-black shrink-0">🤖 ذكاء حي</span>
                         </div>

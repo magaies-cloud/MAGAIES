@@ -1012,7 +1012,7 @@
     const SCREEN_ZOOM_STEP_KEY = 'magaies_screen_zoom_step_v1';
     const ERGO_MODE_KEY = 'magaies_ergo_global_mode';
     const ERGO_VBOOST_KEY = 'magaies_ergo_vboost_px';
-    const UNIVERSAL_ROOT_SELECTOR = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .audit-page-wrap, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > main, body > .container, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, .hub-container, .vouchers-container, .main-container, .page-container, .dashboard-container, .analytics-container, .eng-container, .settings-container, .alarm-master-wrapper, .checks-wrapper, .jv-master-wrap';
+    const UNIVERSAL_ROOT_SELECTOR = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .dashboard-wrapper, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .alarm-main, body > .audit-page-wrap, body > .audit-container, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .br-wrap, body > .bc-wrap, body > .ent-wrap, body > .pkg-shell, body > .sc-wrap, body > .gov-wrap, body > .md-content-area, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > .statement-container, body > .report-wrapper, body > .content-wrapper, body > .main-wrapper, body > main, body > .container, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, .hub-container, .vouchers-container, .main-container, .page-container, .dashboard-container, .dashboard-wrapper, .analytics-container, .eng-container, .settings-container, .alarm-master-wrapper, .checks-wrapper, .jv-master-wrap, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap';
 
     function getUniversalTypographyCSS() {
         return `
@@ -1655,16 +1655,20 @@
             const resolved = mode === 'auto'
                 ? (h > w * 1.02 ? 'portrait_tall' : (w >= 2200 ? 'uhd_4k' : (w <= 1100 ? 'tablet_touch' : (w >= 1600 || (w / h) >= 1.82 ? 'desktop_comfort' : 'laptop'))))
                 : mode;
-            const maxWMap = { laptop: '1480px', desktop_comfort: '1640px', tablet_touch: '100%', portrait_tall: '100%', uhd_4k: '1820px', ultrawide_full: '100%' };
-            const wideWMap = { laptop: '1560px', desktop_comfort: '1760px', tablet_touch: '100%', portrait_tall: '100%', uhd_4k: '1960px', ultrawide_full: '100%' };
+            const padXMap = { laptop: '8px', desktop_comfort: '12px', tablet_touch: '10px', portrait_tall: '8px', uhd_4k: '16px', ultrawide_full: '4px' };
+            const gapMap = { laptop: '5px', desktop_comfort: '7px', tablet_touch: '7px', portrait_tall: '6px', uhd_4k: '8px', ultrawide_full: '4px' };
             if (!window.MagaiesScreenErgonomics) {
                 root.setAttribute('data-ergo-mode', mode);
                 root.setAttribute('data-ergo-resolved', resolved);
-                root.style.setProperty('--erp-ergo-max-w', maxWMap[resolved] || '100%');
-                root.style.setProperty('--erp-ergo-wide-w', wideWMap[resolved] || '100%');
+                root.style.setProperty('--magaies-100w-px', '100%');
+                root.style.setProperty('--ophth-unified-w', '100%');
+                root.style.setProperty('--erp-ergo-max-w', '100%');
+                root.style.setProperty('--erp-ergo-wide-w', '100%');
+                root.style.setProperty('--erp-ergo-pad-x', padXMap[resolved] || '10px');
+                root.style.setProperty('--erp-ergo-gap', gapMap[resolved] || '5px');
                 root.style.setProperty('--erp-ergo-vpad', vb + 'px');
             }
-            // 2. Screen Zoom Step (-15..+10 => 70%..120%) for screens without header.php
+            // 2. Screen Zoom Step (-15..+10 => 70%..120%) for screens without header.php — strictly 100% edge-to-edge (0px empty margins)
             if (typeof window.applyGlobalSovereignMasterScale !== 'function') {
                 window.applyGlobalSovereignMasterScale = function(s) {
                     const val = parseFloat(s);
@@ -1674,18 +1678,27 @@
                     const mainEl = document.querySelector(UNIVERSAL_ROOT_SELECTOR);
                     if (!mainEl) return;
                     mainEl.style.boxSizing = 'border-box';
-                    mainEl.style.marginInline = 'auto';
+                    mainEl.style.minWidth = '0';
+                    mainEl.style.marginInline = '0';
+                    mainEl.style.marginLeft = '0';
+                    mainEl.style.marginRight = '0';
                     if (Math.abs(rounded - 1) < 0.01) {
+                        mainEl.style.width = '100%';
+                        mainEl.style.maxWidth = '100%';
                         mainEl.style.zoom = '';
                         mainEl.style.transform = '';
                         mainEl.style.marginBottom = '';
                     } else if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9')) {
+                        mainEl.style.width = '100%';
+                        mainEl.style.maxWidth = '100%';
                         mainEl.style.transform = '';
                         mainEl.style.marginBottom = '';
                         mainEl.style.zoom = String(rounded);
                     } else {
                         mainEl.style.zoom = '';
-                        mainEl.style.transformOrigin = 'top center';
+                        mainEl.style.width = (100 / rounded).toFixed(4) + '%';
+                        mainEl.style.maxWidth = 'none';
+                        mainEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
                         mainEl.style.transform = 'scale(' + rounded + ')';
                         const mh = mainEl.offsetHeight || window.innerHeight;
                         mainEl.style.marginBottom = rounded < 1 ? Math.round((rounded - 1) * mh) + 'px' : '';

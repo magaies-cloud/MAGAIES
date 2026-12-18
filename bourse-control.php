@@ -19,8 +19,8 @@ require_once __DIR__ . '/db_bridge.php';
 <body class="no-page-transition">
 <?php include __DIR__ . '/includes/header.php'; ?>
 <style>
-.bc-wrap{max-width:1360px;margin:14px 76px 40px 16px;padding:0 12px;direction:rtl;font-family:'Cairo','Tajawal',sans-serif;box-sizing:border-box;}
-@media(max-width:768px){.bc-wrap{margin:10px 8px 40px 8px;padding:0 6px;}}
+.bc-wrap{width:100%;max-width:100%;margin:0;padding:8px 12px 28px;direction:rtl;font-family:'Cairo','Tajawal',sans-serif;box-sizing:border-box;}
+@media(max-width:768px){.bc-wrap{margin:0;padding:8px 8px 28px;}}
 .bc-hero{background:linear-gradient(135deg,#0f172a 0%,#152342 55%,#0c4a6e 100%);border:2.5px solid #38bdf8;border-radius:18px;padding:18px 22px;color:#ffffff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 10px 28px rgba(0,0,0,.35);}
 .bc-hero-sub{font-size:.92rem;color:#bae6fd;font-weight:800;margin-top:4px;}
 .bc-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;}
