@@ -3963,18 +3963,21 @@
         if (curP.includes('mobile-dashboard') || curP.includes('mobile-suite') || curP.includes('mobile-voucher')) {
             return; // Mobile screens manage their own locked theme via applyTheme / applyVoucherMasterTheme
         }
-        if (curP.endsWith('/login.php') || curP.endsWith('/register.php') || (document.body && document.body.classList.contains('magaiees-login-body'))) {
+        const lastSeg = curP.replace(/\/+$/, '').split('/').pop() || '';
+        if (curP === '' || curP === '/' || lastSeg === '' || lastSeg === 'magaies' || lastSeg === 'index.php' || lastSeg === 'login.php' || lastSeg === 'register.php' || !!document.getElementById('landing-smooth-motion-css') || (document.body && document.body.classList.contains('magaiees-login-body'))) {
             document.documentElement.classList.remove('light-theme');
             document.documentElement.classList.add('dark-theme');
             document.documentElement.setAttribute('data-theme', 'midnight_obsidian');
+            document.documentElement.setAttribute('data-light-tone', 'dark_midnight');
             if (document.body) {
                 document.body.classList.remove('light-theme');
                 document.body.classList.add('dark-theme');
                 document.body.setAttribute('data-theme', 'midnight_obsidian');
+                document.body.setAttribute('data-light-tone', 'dark_midnight');
             }
             return;
         }
-        const savedTone = getErpCookie('magaies_light_tone') || localStorage.getItem('magaies_light_tone') || localStorage.getItem('pur_light_tone_palette') || 'ivory_default';
+        const savedTone = getErpCookie('magaies_light_tone') || localStorage.getItem('magaies_light_tone') || localStorage.getItem('pur_light_tone_palette') || 'dark_midnight';
         const isDark = DARK_TONE_ALIASES.includes(savedTone);
         const matchedToneObj = GLOBAL_ERP_TONES.find(x => x.id === savedTone);
         const normTone = matchedToneObj ? matchedToneObj.id : (isDark ? 'dark_midnight' : 'ivory_default');

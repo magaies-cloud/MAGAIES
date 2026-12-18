@@ -166,32 +166,27 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             min-height: 100vh;
             min-height: 100dvh;
             height: auto !important;
-            background-color: #f4efe6 !important;
-            background: #f4efe6 url('assets/user_bg_fast.jpg') no-repeat center center fixed !important;
-            background-size: cover !important;
-            color: #0f172a !important;
+            background-color: #020617 !important;
+            background: radial-gradient(circle at 50% 20%, rgba(14, 165, 233, 0.16), rgba(2, 6, 23, 0.96) 72%), #020617 !important;
+            color: #f8fafc !important;
             overflow-x: hidden;
             overflow-y: auto !important;
             position: relative;
             padding: 16px !important;
             margin: 0 !important;
         }
-
-        /* Executive Sovereign Pearl & Royal Sapphire-Gold Login Card */
         .login-card {
             width: 92vw;
-            max-width: 448px;
-            padding: 28px 30px 26px 30px !important;
+            max-width: 460px;
+            padding: 26px 26px 24px 26px !important;
             display: flex;
             flex-direction: column;
             gap: 0 !important;
             text-align: center;
-            border-radius: 26px;
-            border: 1.5px solid rgba(184, 134, 11, 0.28) !important;
-            box-shadow: 0 26px 64px rgba(15, 23, 42, 0.18),
-                        0 8px 24px rgba(184, 134, 11, 0.12),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
-            background: linear-gradient(175deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.96) 58%, rgba(241, 245, 249, 0.97) 100%) !important;
+            border-radius: 24px;
+            border: 2px solid rgba(56, 189, 248, 0.38) !important;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 28px rgba(14, 165, 233, 0.16) !important;
+            background: linear-gradient(175deg, #0f172a 0%, #091020 58%, #040814 100%) !important;
             z-index: 10;
             position: relative;
             margin: auto !important;
@@ -217,25 +212,23 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             height: 82px;
             border-radius: 22px;
             margin: 0 auto 10px auto;
-            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
-            border: 1.5px solid rgba(201, 151, 44, 0.36);
-            box-shadow: 0 10px 24px rgba(15, 41, 74, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            background: linear-gradient(145deg, #152342 0%, #0b1120 100%);
+            border: 1.8px solid rgba(251, 191, 36, 0.55);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
         }
-
         .login-divider {
             height: 1px;
             width: 100%;
-            margin: 2px 0 18px 0;
-            background: linear-gradient(90deg, transparent 0%, rgba(201, 151, 44, 0.45) 30%, rgba(3, 105, 161, 0.35) 70%, transparent 100%);
+            margin: 2px 0 16px 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.55) 30%, rgba(56, 189, 248, 0.5) 70%, transparent 100%);
         }
-
         .login-form-panel {
-            background: linear-gradient(180deg, rgba(241, 245, 249, 0.72) 0%, rgba(248, 250, 252, 0.9) 100%);
-            border: 1px solid rgba(15, 41, 74, 0.08);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(11, 17, 32, 0.95) 100%);
+            border: 1.5px solid rgba(56, 189, 248, 0.28);
             border-radius: 18px;
             padding: 18px 18px 14px 18px;
             margin-bottom: 16px;
-            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.9);
+            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.06);
         }
 
         .logo {
@@ -262,10 +255,10 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             align-items: center;
             gap: 8px;
             margin-bottom: 7px;
-            color: #1e293b !important;
-            -webkit-text-fill-color: #1e293b !important;
-            font-size: 0.89rem;
-            font-weight: 800;
+            color: #e2e8f0 !important;
+            -webkit-text-fill-color: #e2e8f0 !important;
+            font-size: 0.92rem;
+            font-weight: 900;
             background: transparent !important;
             border: none !important;
         }
@@ -292,14 +285,14 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             right: 14px;
             top: 50%;
             transform: translateY(-50%);
-            color: #0369a1;
+            color: #38bdf8;
             font-size: 0.96rem;
             pointer-events: none;
             z-index: 3;
             transition: color 0.2s ease;
         }
         .login-input-wrap:focus-within .login-input-icon {
-            color: #0d9488;
+            color: #fbbf24;
         }
         .login-card .input-field,
         #username,
@@ -307,18 +300,18 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             width: 100%;
             padding: 13px 42px 13px 16px;
             border-radius: 13px;
-            border: 1.5px solid #cbd5e1 !important;
-            background: #ffffff !important;
-            background-color: #ffffff !important;
-            color: #0f172a !important;
-            -webkit-text-fill-color: #0f172a !important;
-            caret-color: #0369a1 !important;
-            font-size: 1rem;
-            font-weight: 700;
+            border: 1.8px solid rgba(56, 189, 248, 0.42) !important;
+            background: #060b16 !important;
+            background-color: #060b16 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            caret-color: #38bdf8 !important;
+            font-size: 1.02rem;
+            font-weight: 800;
             outline: none;
             transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
             box-sizing: border-box;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
         }
         #password {
             padding-left: 46px;
@@ -327,26 +320,25 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         .login-card .input-field:hover,
         #username:hover,
         #password:hover {
-            border-color: #94a3b8 !important;
-            background: #ffffff !important;
+            border-color: #38bdf8 !important;
+            background: #091020 !important;
         }
         .login-card .input-field::placeholder,
         #username::placeholder,
         #password::placeholder {
-            color: #94a3b8 !important;
-            -webkit-text-fill-color: #94a3b8 !important;
-            font-weight: 500;
+            color: #64748b !important;
+            -webkit-text-fill-color: #64748b !important;
+            font-weight: 600;
         }
         .login-card .input-field:focus,
         #username:focus,
         #password:focus {
-            box-shadow: 0 0 0 4px rgba(3, 105, 161, 0.14),
-                        0 4px 12px rgba(15, 41, 74, 0.08) !important;
-            border-color: #0369a1 !important;
-            background: #ffffff !important;
-            background-color: #ffffff !important;
-            color: #0f172a !important;
-            -webkit-text-fill-color: #0f172a !important;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25) !important;
+            border-color: #fbbf24 !important;
+            background: #091020 !important;
+            background-color: #091020 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
         }
         .login-card input.input-field:-webkit-autofill,
         .login-card input.input-field:-webkit-autofill:hover,
@@ -354,12 +346,12 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         .login-card input.input-field:-webkit-autofill:active,
         #username:-webkit-autofill,
         #password:-webkit-autofill {
-            -webkit-box-shadow: 0 0 0 1000px #f0f9ff inset !important;
-            box-shadow: 0 0 0 1000px #f0f9ff inset !important;
-            -webkit-text-fill-color: #0f172a !important;
-            color: #0f172a !important;
-            caret-color: #0369a1 !important;
-            border: 1.5px solid #38bdf8 !important;
+            -webkit-box-shadow: 0 0 0 1000px #060b16 inset !important;
+            box-shadow: 0 0 0 1000px #060b16 inset !important;
+            -webkit-text-fill-color: #ffffff !important;
+            color: #ffffff !important;
+            caret-color: #38bdf8 !important;
+            border: 1.8px solid #38bdf8 !important;
             transition: background-color 9999s ease-in-out 0s;
         }
         /* Keep dark inputs inside the dark password reset modal */
@@ -415,45 +407,30 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             font-weight: 800;
             transition: color 0.2s ease;
         }
-        .login-forgot-link:hover {
-            color: #0f294a;
-            text-decoration: underline;
-        }
+        .login-forgot-link { color: #38bdf8; text-decoration: none; font-size: 0.85rem; font-weight: 800; transition: color 0.2s ease; }
+        .login-forgot-link:hover { color: #fbbf24; text-decoration: underline; }
         .btn-login {
             width: 100%;
-            padding: 14px 18px;
-            border-radius: 14px;
+            height: 46px;
+            padding: 0 18px;
+            border-radius: 12px;
             background: linear-gradient(135deg, #0f294a 0%, #0369a1 52%, #0d9488 100%) !important;
-            box-shadow: 0 12px 26px rgba(15, 41, 74, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+            box-shadow: 0 10px 24px rgba(3, 105, 161, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
             color: #ffffff !important;
-            font-size: 1.06rem;
-            font-weight: 800;
-            border: 1px solid rgba(201, 151, 44, 0.45) !important;
+            font-size: 0.98rem;
+            font-weight: 900;
+            border: 1.8px solid rgba(251, 191, 36, 0.55) !important;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 9px;
+            gap: 8px;
+            box-sizing: border-box;
             transition: filter 0.2s ease, box-shadow 0.2s ease;
         }
-        .btn-login:hover {
-            filter: brightness(1.08);
-            box-shadow: 0 16px 32px rgba(3, 105, 161, 0.36) !important;
-        }
-        .btn-login:active {
-            filter: brightness(0.97);
-        }
-        .device-info {
-            font-size: 0.78rem;
-            color: #475569 !important;
-            background: #f1f5f9 !important;
-            border: 1px solid #e2e8f0 !important;
-            padding: 7px 14px;
-            border-radius: 20px;
-            margin-top: 14px;
-            display: inline-block;
-            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
-        }
+        .btn-login:hover { filter: brightness(1.08); box-shadow: 0 14px 28px rgba(3, 105, 161, 0.42) !important; }
+        .btn-login:active { filter: brightness(0.97); }
+        .device-info { font-size: 0.78rem; color: #cbd5e1 !important; background: #0b1120 !important; border: 1px solid rgba(56, 189, 248, 0.3) !important; padding: 7px 14px; border-radius: 20px; margin-top: 14px; display: inline-block; }
 
         /* Reset Password Modals */
         .reset-modal-overlay {
@@ -624,13 +601,13 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         <div class="login-logo-badge">
             <img src="assets/logo.png?v=saytara_gold_v4" alt="AL-SAYTARA Logo" loading="eager" style="width: 58px; max-width: 16vw; height: auto; filter: drop-shadow(0 6px 12px rgba(15, 41, 74, 0.24));">
         </div>
-        <div class="title" style="background: linear-gradient(135deg, #0f294a 15%, #0369a1 62%, #0d9488 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 3px; font-weight: 900; font-size: 1.44rem; letter-spacing: 0.3px;">
+        <div class="title" style="background: linear-gradient(135deg, #38bdf8 10%, #fbbf24 55%, #34d399 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 3px; font-weight: 900; font-size: 1.48rem; letter-spacing: 0.3px;">
             السيطرة ERP
         </div>
-        <p id="login-company-subtitle" style="color: #475569; font-size: 0.9rem; margin: 0 0 4px 0; font-weight: 700;">
+        <p id="login-company-subtitle" style="color: #e2e8f0; font-size: 0.92rem; margin: 0 0 4px 0; font-weight: 800;">
             <?php echo htmlspecialchars($detectedCompanyName, ENT_QUOTES, 'UTF-8'); ?>
         </p>
-        <p style="color: #92660a; font-size: 0.77rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '12px'; ?> 0; font-weight: 800; line-height: 1.55;">
+        <p style="color: #fbbf24; font-size: 0.78rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '12px'; ?> 0; font-weight: 800; line-height: 1.55;">
             النظام المحاسبي المتكامل — رصدٌ دقيق لأصغر التفاصيل، وسيطرةٌ كاملة على حسابات شركتك
         </p>
         <?php if ($detectedSubdomain !== ''): ?>
@@ -695,13 +672,15 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             <i class="fa-solid fa-shield-halved" style="font-size: 1.08rem; color: #fbbf24;"></i>
             <span>تسجيل الدخول الآمن</span>
         </button>
-        <div data-exp-soc-wrap="register_account_guide" style="display:flex;align-items:stretch;gap:5px;height:38px;margin-top:12px;">
-            <a href="register.php" style="height:100%;padding:0 10px;border-radius:9px;border:1.6px solid #38bdf8;background:rgba(2,132,199,0.25);color:#e0f2fe;font-size:12px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;">✨ إنشاء حساب</a>
-            <button type="button" data-expert-scope="register_account_guide" data-expert-label="شرح إنشاء الحساب" title="اضغط لسماع شرح إنشاء الحساب" style="flex:1;height:100%;padding:0 9px;border-radius:9px;border:1.8px solid #fbbf24;background:linear-gradient(135deg,#d97706,#78350f);color:#fef08a;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;user-select:none;"><span>🎙️</span><span>شرح إنشاء الحساب</span></button>
-            <button type="button" data-exp-soc-plat="yt" title="YouTube" style="width:38px;height:100%;padding:0;border-radius:9px;border:1.5px solid rgba(255,255,255,0.22);background:linear-gradient(145deg,#ff0033,#b91c1c);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></button>
-            <button type="button" data-exp-soc-plat="fb" title="Facebook" style="width:38px;height:100%;padding:0;border-radius:9px;border:1.5px solid rgba(255,255,255,0.22);background:linear-gradient(145deg,#1877f2,#0c5dc7);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V6.95c0-1.05.29-1.63 1.76-1.63z"/></svg></button>
-            <button type="button" data-exp-soc-plat="tt" title="TikTok" style="width:38px;height:100%;padding:0;border-radius:9px;border:1.5px solid rgba(37,244,238,0.55);background:linear-gradient(145deg,#0f172a,#000000);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#25F4EE" transform="translate(-0.7,-0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#FE2C55" transform="translate(0.7,0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#ffffff"/></svg></button>
-            <button type="button" data-exp-soc-plat="ig" title="Instagram" style="width:38px;height:100%;padding:0;border-radius:9px;border:1.5px solid rgba(255,255,255,0.25);background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></button>
+        <div style="display:flex;flex-direction:column;gap:8px;width:100%;margin-top:8px;">
+            <a href="register.php" style="width:100%;height:46px;padding:0 18px;border-radius:12px;border:1.8px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#fff;font-size:0.98rem;font-weight:900;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;">✨ إنشاء حساب جديد</a>
+            <button type="button" data-expert-scope="register_account_guide" data-expert-label="شرح إنشاء الحساب" title="اضغط لسماع شرح إنشاء الحساب" style="width:100%;height:46px;padding:0 18px;border-radius:12px;border:1.8px solid #fbbf24;background:linear-gradient(135deg,#d97706,#78350f);color:#fef08a;font-family:inherit;font-size:0.98rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;user-select:none;box-sizing:border-box;">🎙️ شرح إنشاء الحساب</button>
+        </div>
+        <div data-exp-soc-wrap="register_account_guide" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;height:46px;margin-top:8px;">
+            <button type="button" data-exp-soc-plat="yt" title="YouTube" style="width:100%;height:46px;padding:0;border-radius:12px;border:1.6px solid rgba(255,255,255,0.24);background:linear-gradient(145deg,#ff0033,#b91c1c);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg></button>
+            <button type="button" data-exp-soc-plat="fb" title="Facebook" style="width:100%;height:46px;padding:0;border-radius:12px;border:1.6px solid rgba(255,255,255,0.24);background:linear-gradient(145deg,#1877f2,#0c5dc7);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V6.95c0-1.05.29-1.63 1.76-1.63z"/></svg></button>
+            <button type="button" data-exp-soc-plat="tt" title="TikTok" style="width:100%;height:46px;padding:0;border-radius:12px;border:1.6px solid rgba(37,244,238,0.55);background:linear-gradient(145deg,#0f172a,#000000);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#25F4EE" transform="translate(-0.7,-0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#FE2C55" transform="translate(0.7,0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#ffffff"/></svg></button>
+            <button type="button" data-exp-soc-plat="ig" title="Instagram" style="width:100%;height:46px;padding:0;border-radius:12px;border:1.6px solid rgba(255,255,255,0.25);background:radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg></button>
         </div>
         
         <div class="device-info" id="device-id-display" style="display:none;"></div>
@@ -2415,8 +2394,6 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     </script>
 
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v6_oxford';document.head.appendChild(s);}})();</script>
-<script src="js/magaies-smart-guide.js?v=<?php echo @filemtime(__DIR__ . '/js/magaies-smart-guide.js'); ?>" defer></script>
-<script src="js/md-delayed-tooltips.js?v=<?php echo @filemtime(__DIR__ . '/js/md-delayed-tooltips.js'); ?>" defer></script>
 <script src="js/expert-explanation-studio.js?v=<?php echo @filemtime(__DIR__ . '/js/expert-explanation-studio.js'); ?>" defer></script>
 </body>
 </html>

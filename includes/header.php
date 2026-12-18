@@ -118,7 +118,7 @@ try {
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
-        var swFlushKey = 'saytara_sw_flush_v113';
+        var swFlushKey = 'saytara_sw_flush_v114';
         if (!localStorage.getItem(swFlushKey)) {
             localStorage.setItem(swFlushKey, '1');
             if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-18-clean-v111') caches.delete(k); }); }).catch(function(){}); }

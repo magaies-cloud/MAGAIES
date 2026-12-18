@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-18-aistudio-hd-v122';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-18-aistudio-hd-v123';
 const OFFLINE_PAGE_URL = './offline.html';
 
 // STRICT 2G RULE: Precache core App Shell + offline governance/delta engines.
