@@ -8649,22 +8649,18 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
         if (Math.abs(z - _lastSalesSymZoom) > 0.005 || Math.abs(sbW - _lastSalesSbW) > 0.5) {
             _lastSalesSymZoom = z;
             _lastSalesSbW = sbW;
-            rootEl.style.setProperty('width', 'calc(100% - 24px)', 'important');
-            rootEl.style.setProperty('max-width', 'calc(100% - 24px)', 'important');
-            rootEl.style.transformOrigin = 'top center';
-            rootEl.style.marginInline = 'auto';
+            rootEl.style.setProperty('width', '100%', 'important');
+            rootEl.style.setProperty('max-width', '100%', 'important');
+            rootEl.style.setProperty('margin-left', '0', 'important');
+            rootEl.style.setProperty('margin-right', '0', 'important');
+            rootEl.style.setProperty('margin-inline', '0', 'important');
             rootEl.style.position = 'relative';
             rootEl.style.left = '0px';
-            rootEl.style.transform = '';
             ['invoice-editor-view', 'sales-hub-view', 'split-invoice-view'].forEach(function(vid) {
                 var vEl = document.getElementById(vid);
                 if (!vEl) return;
-                vEl.style.transformOrigin = 'top center';
-                if (Math.abs(z - 1) < 0.01) {
-                    vEl.style.transform = '';
-                } else {
-                    vEl.style.transform = 'scale(' + z + ')';
-                }
+                vEl.style.transform = '';
+                vEl.style.zoom = '';
             });
         }
         rootEl.style.setProperty('left', '0px', 'important');
@@ -8713,7 +8709,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
             '}\n' +
             '#sales-proportional-root, .dash-main {\n' +
             '    box-sizing: border-box !important;\n' +
-            '    width: calc(100% - 24px) !important; max-width: calc(100% - 24px) !important; min-width: 0 !important;\n' +
+            '    width: 100% !important; max-width: 100% !important; min-width: 0 !important;\n' +
             '    margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important;\n' +
             '    padding: 8px 0 24px 0 !important; padding-inline: 0 !important;\n' +
             '    transform-origin: top center !important; position: relative !important;\n' +

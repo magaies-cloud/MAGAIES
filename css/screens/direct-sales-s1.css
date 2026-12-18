@@ -10,7 +10,7 @@ body{background-color:var(--bg-color);margin:0;padding:0;min-height:100vh;displa
 ::-webkit-scrollbar-thumb{background:rgba(99, 102, 241, 0.4);border-radius:10px}
 ::-webkit-scrollbar-thumb:hover{background:rgba(99, 102, 241, 0.8)}
 .ambient-bg{position:fixed;top:0;left:0;width:100%;height:100vh;overflow:hidden;z-index:-1;pointer-events:none;background:#070f1d !important;background-image:none !important}
-.dash-main{width:calc(100% - 24px);max-width:calc(100% - 24px);margin:0 auto;padding:8px 0 20px 0;box-sizing:border-box;display:flex;flex-direction:column;gap:15px;flex:1;transform-origin:top center !important}
+.dash-main{width:100%;max-width:100%;margin:0;padding:6px var(--erp-ergo-pad-x, 10px) 14px var(--erp-ergo-pad-x, 10px);box-sizing:border-box;display:flex;flex-direction:column;gap:15px;flex:1;transform-origin:top center !important}
 @keyframes fadeIn{from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); }}
 .header-brand{display:flex;align-items:center;gap:12px}
 .brand-icon{width:32px;height:32px;border-radius:12px;background:linear-gradient(135deg, #10b981, #34d399);display:flex;align-items:center;justify-content:center;font-size:1.2rem;box-shadow:0 6px 15px rgba(16, 185, 129, 0.4), inset 0 2px 5px rgba(255,255,255,0.3);border:1px solid rgba(255,255,255,0.2)}

@@ -159,7 +159,7 @@
         // 1. القانون الحديدي (3): التنصيف الهندسي بالليزر (Sidebar-Aware Laser Centering) + التكبير التلسكوبي حتى 10 أضعاف (10x Vector Zoom)
         window.verifySlLaserCenterSymmetry = function() {
             const wrap = document.getElementById('sl-main-wrapper');
-            if (!wrap || document.body.classList.contains('sl-fc1-split-active')) return { rightMargin: 12, leftMargin: 12 };
+            if (!wrap || document.body.classList.contains('sl-fc1-split-active')) return { rightMargin: 0, leftMargin: 0 };
             const sb = document.querySelector('.global-sidebar, #sidebar, aside.sidebar');
             let sbW = 0;
             if (sb) {
@@ -170,16 +170,16 @@
                 }
             }
             const netW = Math.max(320, window.innerWidth - sbW);
-            const sidePad = Math.max(12, Math.round(netW * 0.012));
-            const targetW = netW - (sidePad * 2);
-            wrap.style.setProperty('width', targetW + 'px', 'important');
-            wrap.style.setProperty('max-width', targetW + 'px', 'important');
-            wrap.style.setProperty('margin-right', (sbW + sidePad) + 'px', 'important');
-            wrap.style.setProperty('margin-left', sidePad + 'px', 'important');
+            // Body already reserves sbW on the right; wrapper fills 100% edge-to-edge with 0px empty margins!
+            wrap.style.setProperty('width', '100%', 'important');
+            wrap.style.setProperty('max-width', '100%', 'important');
+            wrap.style.setProperty('margin-right', '0', 'important');
+            wrap.style.setProperty('margin-left', '0', 'important');
+            wrap.style.setProperty('margin-inline', '0', 'important');
 
             const badge = document.getElementById('sl-fc1-laser-badge');
-            if (badge) badge.textContent = '🎯 ليزر: يمين (' + sidePad + 'px) === يسار (' + sidePad + 'px)';
-            return { rightMargin: sidePad, leftMargin: sidePad, sidebarWidth: sbW, netWidth: netW };
+            if (badge) badge.textContent = '🎯 ليزر 100%: يمين (0px) === يسار (0px)';
+            return { rightMargin: 0, leftMargin: 0, sidebarWidth: sbW, netWidth: netW };
         };
 
         window.setSlFc1ProportionalZoom = function(scaleVal, silent) {
@@ -187,11 +187,26 @@
             window._slCurrentSovZoom = z;
             const wrap = document.getElementById('sl-main-wrapper');
             if (wrap) {
+                const supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
+                wrap.style.setProperty('margin-right', '0', 'important');
+                wrap.style.setProperty('margin-left', '0', 'important');
+                wrap.style.setProperty('margin-inline', '0', 'important');
                 if (Math.abs(z - 1.0) < 0.01) {
+                    wrap.style.setProperty('width', '100%', 'important');
+                    wrap.style.setProperty('max-width', '100%', 'important');
+                    wrap.style.removeProperty('zoom');
                     wrap.style.removeProperty('transform');
                     wrap.style.removeProperty('transform-origin');
+                } else if (supportsZoom) {
+                    wrap.style.setProperty('width', '100%', 'important');
+                    wrap.style.setProperty('max-width', '100%', 'important');
+                    wrap.style.removeProperty('transform');
+                    wrap.style.setProperty('zoom', String(z), 'important');
                 } else {
-                    wrap.style.setProperty('transform-origin', 'top center', 'important');
+                    wrap.style.removeProperty('zoom');
+                    wrap.style.setProperty('width', (100 / z).toFixed(4) + '%', 'important');
+                    wrap.style.setProperty('max-width', 'none', 'important');
+                    wrap.style.setProperty('transform-origin', (document.documentElement.dir === 'ltr') ? 'top left' : 'top right', 'important');
                     wrap.style.setProperty('transform', 'scale(' + z + ')', 'important');
                 }
             }

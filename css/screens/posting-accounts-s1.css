@@ -312,10 +312,10 @@ body.pa-zero-header-100dvh .page-wrapper{padding:2px !important;height:100dvh !i
 
 
 /* ═══ INBOUND DRAWER TWIN VISUAL DNA 2027 (CRISP ZERO-BLUR EDITION) ═══ */
-html, body { background: #060b16 !important; font-family: 'Cairo', 'Tajawal', sans-serif !important; min-height: 100vh !important; height: auto !important; overflow-y: auto !important; overflow-x: hidden !important; filter: none !important; zoom: 1 !important; }
+html, body { background: #060b16 !important; font-family: 'Cairo', 'Tajawal', sans-serif !important; min-height: 100vh !important; height: auto !important; overflow-y: auto !important; overflow-x: hidden !important; filter: none !important; }
 body.pa-mask-balances *, .amount-col, .val-local, .val-net { filter: none !important; }
 #pa-c13-idle-lock-overlay, #pa-c15-floating-rail, #pa-fc1-shortcut-bar { display: none !important; }
-.page-wrapper, #pa-proportional-root { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 6px 12px 18px !important; min-height: 100vh !important; height: auto !important; overflow: visible !important; transform: none !important; zoom: 1 !important; }
+.page-wrapper, #pa-proportional-root { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 6px var(--erp-ergo-pad-x, 10px) 18px var(--erp-ergo-pad-x, 10px) !important; min-height: 100vh !important; height: auto !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; overflow: visible !important; }
 .filters-wrapper.pa-inbound-twin-bar { padding: 10px 14px !important; border-radius: 12px !important; background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%) !important; border: 1.8px solid rgba(56,189,248,0.55) !important; display: flex !important; flex-direction: column !important; gap: 8px !important; box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important; animation: none !important; }
 .pa-twin-header-row { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; flex-wrap: wrap !important; }
 .pa-twin-tabs-row { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; flex-wrap: wrap !important; padding-top: 8px !important; border-top: 1px solid rgba(148,163,184,0.24) !important; }

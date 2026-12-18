@@ -2690,19 +2690,35 @@ window.slRowDeleteUndoDoc = function(invNo, st) {
 // ── PROPORTIONAL CENTERED ZOOM ENGINE (100% = EXACT VIEWPORT FIT, SHRINKS X & Y EQUALLY IN CENTER) ──
 window.__slPropZoom = 1;
 window.applySlProportionalZoom = function(scaleVal) {
-    const s = Math.max(0.5, Math.min(1, +(parseFloat(scaleVal) || 1).toFixed(2)));
+    const s = Math.max(0.5, Math.min(1.5, +(parseFloat(scaleVal) || 1).toFixed(2)));
     window.__slPropZoom = s;
     const wrap = document.getElementById('sl-main-wrapper');
     const stage = document.getElementById('sl-scale-stage');
     if (wrap) {
-        wrap.style.width = '100%';
-        wrap.style.maxWidth = '100%';
-        wrap.style.transform = s === 1 ? 'none' : `scale(${s})`;
-        wrap.style.transformOrigin = 'center center';
-        wrap.style.borderRadius = s < 1 ? '14px' : '0';
-        wrap.style.border = s < 1 ? '2px solid rgba(56,189,248,0.45)' : 'none';
+        const supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
+        wrap.style.marginLeft = '0';
+        wrap.style.marginRight = '0';
+        wrap.style.marginInline = '0';
+        if (Math.abs(s - 1) < 0.01) {
+            wrap.style.width = '100%';
+            wrap.style.maxWidth = '100%';
+            wrap.style.zoom = '';
+            wrap.style.transform = 'none';
+        } else if (supportsZoom) {
+            wrap.style.width = '100%';
+            wrap.style.maxWidth = '100%';
+            wrap.style.transform = 'none';
+            wrap.style.zoom = String(s);
+        } else {
+            wrap.style.zoom = '';
+            wrap.style.width = (100 / s).toFixed(4) + '%';
+            wrap.style.maxWidth = 'none';
+            wrap.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
+            wrap.style.transform = `scale(${s})`;
+        }
+        wrap.style.borderRadius = '0';
     }
-    if (stage) stage.style.alignItems = s < 1 ? 'center' : 'flex-start';
+    if (stage) stage.style.alignItems = 'stretch';
     const fullModalBox = document.getElementById('magaies-luxury-full-rcv-box');
     if (fullModalBox) {
         fullModalBox.style.transform = s === 1 ? 'none' : `scale(${s})`;

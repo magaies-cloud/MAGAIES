@@ -431,7 +431,7 @@
             const lk = document.createElement('link');
             lk.id = 'magaies-ophthalmic-ergo-css';
             lk.rel = 'stylesheet';
-            lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_ophthalmic_gold_v1';
+            lk.href = 'css/ophthalmic-ergonomics-2027.css?v=2027_zero_margins_v124';
             document.head.appendChild(lk);
         }
     };

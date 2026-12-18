@@ -90,7 +90,7 @@ try {
 <html lang="ar" dir="rtl" class="has-sidebar">
 <head>
     <meta charset="UTF-8">
-<script src="js/lang.js"></script>
+<script src="js/lang.js?v=<?= @filemtime(__DIR__ . '/js/lang.js') ?: '2027' ?>"></script>
 <script>
 (function(){
     var l = localStorage.getItem('erp_lang') || 'ar';

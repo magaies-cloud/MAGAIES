@@ -2202,33 +2202,33 @@ try {
                     var mainEl = document.querySelector(ALL_SCREEN_ROOTS_SEL);
                     if (mainEl) {
                         mainEl.style.boxSizing = 'border-box';
-                        mainEl.style.minWidth = '0';
-                        mainEl.style.marginInline = '0';
-                        mainEl.style.marginLeft = '0';
-                        mainEl.style.marginRight = '0';
+                        mainEl.style.setProperty('min-width', '0', 'important');
+                        mainEl.style.setProperty('margin-inline', '0', 'important');
+                        mainEl.style.setProperty('margin-left', '0', 'important');
+                        mainEl.style.setProperty('margin-right', '0', 'important');
                         var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
                         if (Math.abs(val - 1) < 0.01) {
-                            mainEl.style.width = '100%';
-                            mainEl.style.maxWidth = '100%';
+                            mainEl.style.setProperty('width', '100%', 'important');
+                            mainEl.style.setProperty('max-width', '100%', 'important');
                             mainEl.style.transformOrigin = 'top center';
-                            mainEl.style.transform = '';
-                            mainEl.style.zoom = '';
+                            mainEl.style.removeProperty('transform');
+                            mainEl.style.removeProperty('zoom');
                             mainEl.style.marginBottom = '';
                         } else if (supportsZoom) {
                             // Standard CSS zoom keeps width:100% + max-width:100% strictly flush edge-to-edge (0px empty margins) at every zoom 70%-120%
-                            mainEl.style.width = '100%';
-                            mainEl.style.maxWidth = '100%';
+                            mainEl.style.setProperty('width', '100%', 'important');
+                            mainEl.style.setProperty('max-width', '100%', 'important');
                             mainEl.style.transformOrigin = 'top center';
-                            mainEl.style.transform = '';
+                            mainEl.style.removeProperty('transform');
                             mainEl.style.marginBottom = '';
-                            mainEl.style.zoom = String(val);
+                            mainEl.style.setProperty('zoom', String(val), 'important');
                         } else {
                             // Non-zoom fallback: compensate width by 100%/val so scaled box still fills 100% with 0px empty margins
-                            mainEl.style.zoom = '';
-                            mainEl.style.width = (100 / val).toFixed(4) + '%';
-                            mainEl.style.maxWidth = 'none';
+                            mainEl.style.removeProperty('zoom');
+                            mainEl.style.setProperty('width', (100 / val).toFixed(4) + '%', 'important');
+                            mainEl.style.setProperty('max-width', 'none', 'important');
                             mainEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
-                            mainEl.style.transform = 'scale(' + val + ')';
+                            mainEl.style.setProperty('transform', 'scale(' + val + ')', 'important');
                             var mh = mainEl.offsetHeight || window.innerHeight;
                             mainEl.style.marginBottom = val < 1 ? Math.round((val - 1) * mh) + 'px' : '';
                         }

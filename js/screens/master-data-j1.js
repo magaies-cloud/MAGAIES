@@ -101,26 +101,31 @@
             if (mainEl) mainEl.style.zoom = '';
             if (rootEl) {
                 rootEl.style.boxSizing = 'border-box';
-                rootEl.style.marginInline = 'auto';
-                rootEl.style.marginLeft = 'auto';
-                rootEl.style.marginRight = 'auto';
+                rootEl.style.setProperty('min-width', '0', 'important');
+                rootEl.style.setProperty('margin-inline', '0', 'important');
+                rootEl.style.setProperty('margin-left', '0', 'important');
+                rootEl.style.setProperty('margin-right', '0', 'important');
                 rootEl.style.left = '0px';
                 rootEl.style.right = '0px';
-                rootEl.style.transformOrigin = 'top center';
-                rootEl.style.width = '';
-                rootEl.style.maxWidth = '';
                 var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
                 if (Math.abs(currentZoom - 1) < 0.01) {
-                    rootEl.style.zoom = '';
-                    rootEl.style.transform = '';
+                    rootEl.style.setProperty('width', '100%', 'important');
+                    rootEl.style.setProperty('max-width', '100%', 'important');
+                    rootEl.style.removeProperty('zoom');
+                    rootEl.style.removeProperty('transform');
                     rootEl.style.marginBottom = '';
                 } else if (supportsZoom) {
-                    rootEl.style.transform = '';
+                    rootEl.style.setProperty('width', '100%', 'important');
+                    rootEl.style.setProperty('max-width', '100%', 'important');
+                    rootEl.style.removeProperty('transform');
                     rootEl.style.marginBottom = '';
-                    rootEl.style.zoom = String(currentZoom);
+                    rootEl.style.setProperty('zoom', String(currentZoom), 'important');
                 } else {
-                    rootEl.style.zoom = '';
-                    rootEl.style.transform = 'scale(' + currentZoom + ')';
+                    rootEl.style.removeProperty('zoom');
+                    rootEl.style.setProperty('width', (100 / currentZoom).toFixed(4) + '%', 'important');
+                    rootEl.style.setProperty('max-width', 'none', 'important');
+                    rootEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
+                    rootEl.style.setProperty('transform', 'scale(' + currentZoom + ')', 'important');
                     var h = rootEl.offsetHeight || window.innerHeight;
                     rootEl.style.marginBottom = currentZoom < 1 ? Math.round((currentZoom - 1) * h) + 'px' : '';
                 }
@@ -6819,7 +6824,7 @@
                 '.global-sidebar { display: flex !important; }\n' +
                 'html.has-sidebar body, body.has-sidebar, body { box-sizing: border-box !important; margin-top: 0 !important; margin-bottom: 0 !important; margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; padding: 0 !important; width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: calc(100% - var(--sb-collapsed, 62px)) !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; background-image: none !important; }\n' +
                 'html.has-sidebar body.sidebar-open, body.has-sidebar.sidebar-open { margin-right: var(--sb-expanded, 240px) !important; width: calc(100% - var(--sb-expanded, 240px)) !important; max-width: calc(100% - var(--sb-expanded, 240px)) !important; }\n' +
-                '#md-proportional-root, .dash-main { box-sizing: border-box !important; width: calc(100% - 24px) !important; max-width: calc(100% - 24px) !important; min-width: 0 !important; margin-left: auto !important; margin-right: auto !important; margin-inline: auto !important; padding-inline: 0 !important; padding-left: 0 !important; padding-right: 0 !important; transform-origin: top center !important; position: relative !important; left: 0 !important; right: 0 !important; }\n' +
+                '#md-proportional-root, .dash-main { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin-left: 0 !important; margin-right: 0 !important; margin-inline: 0 !important; transform-origin: top center !important; position: relative !important; left: 0 !important; right: 0 !important; }\n' +
                 '#md-proportional-root > header.premium-header, .dash-main > header.premium-header, header.magical-glass-header { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; margin: 8px 0 12px 0 !important; animation: none !important; }\n' +
                 'main.md-content-area, .md-card, .md-tab-content, .md-tabs-sidebar, #md-clean-organized-bar { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin-inline: auto !important; }\n' +
                 '#md-smart-ai-command-bar, #md-fc2-executive-toolbar, #md-fc2-live-result-interpreter-bar, #md-fc1-floating-hdr-toggle, #md-c1-command-bar { display: none !important; }\n' +
@@ -6849,36 +6854,35 @@
             var rightBoundaryAfterSidebar = vpW - sbW;
 
             var z = parseFloat(window._mdCurrentZoom || '1') || 1;
-            rootEl.style.transformOrigin = 'top center';
-            rootEl.style.marginInline = 'auto';
-            rootEl.style.marginLeft = 'auto';
-            rootEl.style.marginRight = 'auto';
+            var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
+            rootEl.style.setProperty('margin-inline', '0', 'important');
+            rootEl.style.setProperty('margin-left', '0', 'important');
+            rootEl.style.setProperty('margin-right', '0', 'important');
             rootEl.style.left = '0px';
             rootEl.style.right = '0px';
 
             if (Math.abs(z - 1) < 0.01) {
-                rootEl.style.transform = '';
+                rootEl.style.setProperty('width', '100%', 'important');
+                rootEl.style.setProperty('max-width', '100%', 'important');
+                rootEl.style.removeProperty('zoom');
+                rootEl.style.removeProperty('transform');
+            } else if (supportsZoom) {
+                rootEl.style.setProperty('width', '100%', 'important');
+                rootEl.style.setProperty('max-width', '100%', 'important');
+                rootEl.style.removeProperty('transform');
+                rootEl.style.setProperty('zoom', String(z), 'important');
             } else {
-                rootEl.style.transform = 'scale(' + z + ')';
+                rootEl.style.removeProperty('zoom');
+                rootEl.style.setProperty('width', (100 / z).toFixed(4) + '%', 'important');
+                rootEl.style.setProperty('max-width', 'none', 'important');
+                rootEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
+                rootEl.style.setProperty('transform', 'scale(' + z + ')', 'important');
             }
 
             var rect = rootEl.getBoundingClientRect();
-            var leftM = rect.left;
-            var rightM = rightBoundaryAfterSidebar - rect.right;
+            var leftM = Math.max(0, rect.left);
+            var rightM = Math.max(0, rightBoundaryAfterSidebar - rect.right);
             var diff = Math.abs(rightM - leftM);
-
-            if (diff > 0.2) {
-                var shiftPx = (rightM - leftM) / 2;
-                if (Math.abs(z - 1) < 0.01) {
-                    rootEl.style.transform = 'translate3d(' + shiftPx.toFixed(2) + 'px, 0, 0)';
-                } else {
-                    rootEl.style.transform = 'translate3d(' + shiftPx.toFixed(2) + 'px, 0, 0) scale(' + z + ')';
-                }
-                rect = rootEl.getBoundingClientRect();
-                leftM = rect.left;
-                rightM = rightBoundaryAfterSidebar - rect.right;
-                diff = Math.abs(rightM - leftM);
-            }
 
             var leftRound = Math.round(leftM);
             var rightRound = Math.round(rightM);
