@@ -29,15 +29,58 @@ try {
     die("DB Connection failed: " . $e->getMessage() . "\n");
 }
 
-// Get all subdomains
-$stmt = $pdo->query("SELECT subdomain FROM tenants WHERE status = 'active'");
-$subdomains = $stmt->fetchAll(PDO::FETCH_COLUMN);
+require_once '/var/www/magaees/api/tenant_subdomain_guard.php';
+magaiesEnsureDeletedSubdomainsTable($pdo);
 
-if (!in_array('c', $subdomains)) { $subdomains[] = 'c'; }
+// Get all active tenant subdomains (excluding permanently retired subdomains like `c`)
+$retiredList = magaiesGetRetiredSubdomains();
+$reservedList = magaiesGetReservedSystemSubdomains();
+
+$stmt = $pdo->query("SELECT LOWER(TRIM(subdomain)) FROM tenants WHERE status = 'active' AND subdomain IS NOT NULL AND TRIM(subdomain) <> ''");
+$rawSubs = $stmt->fetchAll(PDO::FETCH_COLUMN);
+$subdomains = [];
+foreach ($rawSubs as $s) {
+    $s = strtolower(trim((string)$s));
+    if ($s === '' || in_array($s, $retiredList, true) || in_array($s, $reservedList, true)) continue;
+    $subdomains[$s] = true;
+}
 
 $reloadNginx = false;
 
-foreach ($subdomains as $sub) {
+// ── PHASE 1: AUTO-PURGE RETIRED, DELETED & ORPHANED TENANT SUBDOMAINS (Nginx + SSL + Cloudflare DNS) ──
+$purgeQueue = [];
+foreach ($retiredList as $rs) {
+    $purgeQueue[$rs] = true;
+}
+try {
+    $stPending = $pdo->query("SELECT LOWER(TRIM(subdomain)) FROM deleted_tenant_subdomains WHERE nginx_cleaned = 0 OR ssl_cleaned = 0 OR dns_cleaned = 0");
+    foreach ($stPending->fetchAll(PDO::FETCH_COLUMN) as $ps) {
+        $ps = strtolower(trim((string)$ps));
+        if ($ps !== '' && !isset($subdomains[$ps]) && !in_array($ps, $reservedList, true)) {
+            $purgeQueue[$ps] = true;
+        }
+    }
+} catch (Throwable $eP) {}
+
+// Scan existing Nginx vhost files for orphaned *.elsajana.com configs whose tenant no longer exists
+foreach (array_merge(glob('/etc/nginx/sites-enabled/*.elsajana.com.conf') ?: [], glob('/etc/nginx/sites-available/*.elsajana.com.conf') ?: []) as $confPath) {
+    $base = basename($confPath);
+    if (preg_match('/^([a-z0-9\-]+)\.elsajana\.com\.conf$/i', $base, $m)) {
+        $subFound = strtolower($m[1]);
+        if (!isset($subdomains[$subFound]) && !in_array($subFound, $reservedList, true)) {
+            $purgeQueue[$subFound] = true;
+        }
+    }
+}
+
+foreach (array_keys($purgeQueue) as $deadSub) {
+    echo "[" . date('Y-m-d H:i:s') . "] Auto-purging removed/retired subdomain: {$deadSub}.elsajana.com...\n";
+    $rep = magaiesDeprovisionTenantSubdomain($pdo, $deadSub, 0, '');
+    echo "[" . date('Y-m-d H:i:s') . "] Purge result for {$deadSub}: " . json_encode($rep, JSON_UNESCAPED_UNICODE) . "\n";
+}
+
+// ── PHASE 2: PROVISION SSL + NGINX FOR ACTIVE TENANT SUBDOMAINS ──
+foreach (array_keys($subdomains) as $sub) {
     if (empty($sub) || $sub === 'www') continue;
     $domain = $sub . ".elsajana.com";
     $wwwDomain = "www." . $domain;

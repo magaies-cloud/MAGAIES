@@ -62,6 +62,13 @@ if (!function_exists('loadEnv')) {
 
 loadEnv(__DIR__ . '/../.env');
 require_once __DIR__ . '/crypto_tenant_isolation.php';
+if (file_exists(__DIR__ . '/tenant_subdomain_guard.php')) {
+    require_once __DIR__ . '/tenant_subdomain_guard.php';
+    $__dbEarlySub = magaiesExtractTenantSubdomainFromHost();
+    if ($__dbEarlySub !== '' && in_array($__dbEarlySub, magaiesGetRetiredSubdomains(), true)) {
+        magaiesEnforceActiveSubdomain(null);
+    }
+}
 
 if (!function_exists('magaiees_offline_token_hmac_secret')) {
     function magaiees_offline_token_hmac_secret() {
@@ -158,6 +165,9 @@ if (!class_exists('MagaieesNullSafePDO')) {
 try {
     $options[PDO::ATTR_TIMEOUT] = 1;
     $pdo = new PDO($dsn, $user, $pass, $options);
+    if (function_exists('magaiesEnforceActiveSubdomain')) {
+        magaiesEnforceActiveSubdomain($pdo);
+    }
 } catch (\PDOException $e) {
     error_log('DB Connection Error: ' . $e->getMessage());
     if ($__allowUiFallback) {
