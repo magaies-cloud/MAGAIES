@@ -1075,9 +1075,9 @@
     window.__msgAiDegree = localStorage.getItem('msg_ai_degree_v8') || 'ai_5';
     if (!['ai_1', 'ai_2', 'ai_3', 'ai_4', 'ai_5'].includes(window.__msgAiDegree)) window.__msgAiDegree = 'ai_5';
 
-    window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v1') || '1.00');
-    if (isNaN(window.__msgUserVoiceVolume) || window.__msgUserVoiceVolume < 0.1 || window.__msgUserVoiceVolume > 3.0) {
-        window.__msgUserVoiceVolume = 1.00;
+    window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v2') || '1.90');
+    if (isNaN(window.__msgUserVoiceVolume) || window.__msgUserVoiceVolume < 0.2 || window.__msgUserVoiceVolume > 3.0) {
+        window.__msgUserVoiceVolume = 1.90;
     }
 
     // Pure 1.00x playback rate in browser (speed +26% is synthesized natively in AI for 100% crisp HD clarity!)
@@ -1124,9 +1124,18 @@
         return ctx.destination;
     }
     function buildMaleClarityChain(ctx, baseGain) {
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 85;
+        const pres = ctx.createBiquadFilter();
+        pres.type = 'peaking'; pres.frequency.value = 3150; pres.Q.value = 1.1; pres.gain.value = 3.8;
+        const air = ctx.createBiquadFilter();
+        air.type = 'highshelf'; air.frequency.value = 7200; air.gain.value = 2.2;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -19; comp.knee.value = 10; comp.ratio.value = 4.2; comp.attack.value = 0.003; comp.release.value = 0.16;
         const out = ctx.createGain();
-        out.gain.value = Math.min(2.0, (baseGain || 1.0) * (parseFloat(window.__msgUserVoiceVolume) || 1.0));
-        return { input: out, output: out };
+        out.gain.value = Math.min(2.85, (baseGain || 1.0) * (parseFloat(window.__msgUserVoiceVolume) || 1.90));
+        hp.connect(pres); pres.connect(air); air.connect(comp); comp.connect(out);
+        return { input: hp, output: out };
     }
     let activeSpokenClean = '';
     const wordMarksCache = new Map();
@@ -1405,8 +1414,8 @@
 
     async function fetchAndDecodeMaleBuffer(text, dialect = selectedMaleProfile) {
         const cleanTxt = cleanTextForMaleTts(text);
-        const activeVoice = dialect || selectedMaleProfile || 'female_zariyah';
-        const cacheKey = `unified_neural_v15|${activeVoice}|${cleanTxt}`;
+        const activeVoice = dialect || selectedMaleProfile || 'male_hamed';
+        const cacheKey = `aistudio_hd_v22|${activeVoice}|${cleanTxt}`;
         if (decodedBufferCache.has(cacheKey)) {
             return {
                 buffer: decodedBufferCache.get(cacheKey),
@@ -1428,7 +1437,7 @@
                 let lastErr = null;
                 for (let attempt = 0; attempt < 2; attempt++) {
                     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                    const tid = ctrl ? setTimeout(() => ctrl.abort(), 16000) : null;
+                    const tid = ctrl ? setTimeout(() => ctrl.abort(), 28000) : null;
                     try {
                         const res = await fetch(url, {
                             method: 'POST',
@@ -1444,7 +1453,8 @@
                             rawArrayBufferCache.set(cacheKey, arrayBuf);
                             isGenuineNeuralCache.set(cacheKey, true);
                             try {
-                                const blob = new Blob([arrayBuf], { type: 'audio/mpeg' });
+                                const cType = (res.headers && res.headers.get('content-type')) || 'audio/wav';
+                                const blob = new Blob([arrayBuf], { type: cType });
                                 rawBlobUrlCache.set(cacheKey, URL.createObjectURL(blob));
                             } catch (_) {}
                             break;
@@ -1690,94 +1700,18 @@
     }
 
     let _browserSpeechKeepAliveTimer = null;
-    function speakWithBrowserMaleFallback(text, onEndCallback, dialect = selectedMaleProfile, allowOpeningOnce = false, alreadyFormatted = false) {
-        const reqId = currentSpeechRequestId;
-        if (!('speechSynthesis' in window)) {
-            if (onEndCallback) setTimeout(() => { if (reqId === currentSpeechRequestId) onEndCallback(); }, 2500);
-            return;
-        }
-        try {
-            if (_browserSpeechKeepAliveTimer) {
-                clearInterval(_browserSpeechKeepAliveTimer);
-                _browserSpeechKeepAliveTimer = null;
-            }
-            if (window.__activeGuideUtterance) {
-                try {
-                    window.__activeGuideUtterance.onend = null;
-                    window.__activeGuideUtterance.onerror = null;
-                } catch (_) {}
-                window.__activeGuideUtterance = null;
-            }
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.resume();
-            const cleanText = cleanTextForMaleTts(alreadyFormatted ? String(text || '').trim() : ensureLeadingSalawat(text, allowOpeningOnce));
-            const utter = new SpeechSynthesisUtterance(cleanText);
-            window.__activeGuideUtterance = utter;
-            window.__msgUtterCharIdx = 0; window.__msgUtterLen = cleanText.length;
-            utter.onboundary = (ev) => { if (ev && typeof ev.charIndex === 'number') window.__msgUtterCharIdx = ev.charIndex; };
-            utter.lang = dialect === 'egyptian' ? 'ar-EG' : 'ar-SA';
-            const chosenVoice = selectBestBrowserArabicMaleVoice(dialect);
-            if (chosenVoice) {
-                utter.voice = chosenVoice;
-            }
-            utter.pitch = 1.0;
-            utter.rate = Math.max(0.75, Math.min(1.50, selectedSpeechRate || 1.0));
-            utter.volume = 1.0;
-
-            isAudioPlaying = true;
-            isAudioPaused = false;
-            updateAudioPlayerUI();
-
-            let finished = false;
-            const finishOnce = () => {
-                if (finished || reqId !== currentSpeechRequestId) return;
-                finished = true;
-                if (_browserSpeechKeepAliveTimer) {
-                    clearInterval(_browserSpeechKeepAliveTimer);
-                    _browserSpeechKeepAliveTimer = null;
-                }
-                isAudioPlaying = false;
-                updateAudioPlayerUI();
-                if (onEndCallback) onEndCallback();
-            };
-            utter.onend = finishOnce;
-            utter.onerror = (ev) => {
-                if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
-                finishOnce();
-            };
-            window.speechSynthesis.speak(utter);
-            // Keep-alive loop prevents Chrome on Windows from auto-pausing long Arabic utterances
-            _browserSpeechKeepAliveTimer = setInterval(() => {
-                try {
-                    if (!isAudioPlaying || isAudioPaused) return;
-                    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-                } catch (_e) {}
-            }, 250);
-            setTimeout(() => {
-                try {
-                    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-                } catch (e) {}
-            }, 50);
-        } catch (e) {
-            if (onEndCallback) setTimeout(onEndCallback, 2500);
-        }
+    function speakWithBrowserMaleFallback(text, onEndCallback) {
+        // ATOMIC STUDIO VOICE ENFORCEMENT: Never play robotic Windows SAPI (Microsoft Hoda) under any circumstance!
+        isAudioPlaying = false;
+        updateAudioPlayerUI();
+        if (typeof onEndCallback === 'function') setTimeout(onEndCallback, 400);
     }
 
     // 🔊 COMPLETE SEPARATION: Live Smart Guide Audio is active in normal mode, and strictly isolated when 4K Cinema Studio runs
     window.__MUTE_LEGACY_GUIDE_AUDIO__ = false;
 
     function splitInstantFirstBurst(clean) {
-        let firstBurst = clean;
-        let restBurst = '';
-        if (clean.length > 48) {
-            const cutIdx = clean.slice(0, 58).search(/[.:،؛!؟]\s+[^.:،؛!؟]*$/);
-            const splitAt = cutIdx > 16 ? cutIdx + 1 : clean.lastIndexOf(' ', 48);
-            if (splitAt > 14) {
-                firstBurst = clean.slice(0, splitAt).trim();
-                restBurst = clean.slice(splitAt).replace(/^[.:،؛\s]+/, '').trim();
-            }
-        }
-        return { firstBurst, restBurst };
+        return { firstBurst: String(clean || '').slice(0, 520).trim(), restBurst: '' };
     }
 
     async function speakArabicMaleText(text, onEndCallback, dialect = selectedMaleProfile, allowOpeningOnce = false) {
@@ -2996,22 +2930,14 @@
         if (!clean) return;
         if (clean.length > 1650) clean = clean.slice(0, 1650);
 
-        // Split into smooth sentence chunks (<= 195 chars) so neural TTS never fails or cuts off after the title!
-        const rawSents = clean.split(/(?<=[\.\!\؟\?\n])\s+/).filter(Boolean);
-        const chunks = [];
-        let cur = '';
-        for (const s of rawSents) {
-            if (cur && (cur.length + s.length + 1) > 195) { chunks.push(cur.trim()); cur = s; }
-            else { cur = cur ? (cur + ' ' + s) : s; }
-            while (cur.length > 210) {
-                let cut = cur.lastIndexOf('،', 195);
-                if (cut < 70) cut = cur.lastIndexOf(' ', 195);
-                if (cut < 50) cut = 195;
-                chunks.push(cur.slice(0, cut).trim());
-                cur = cur.slice(cut).trim();
-            }
+        // Keep explanation as ONE cohesive Google AI Studio 24kHz HD take (<= 420 chars) so voice NEVER switches mid-sentence or burns 4x RPM quota!
+        if (clean.length > 420) {
+            let cut = clean.lastIndexOf('.', 420);
+            if (cut < 180) cut = clean.lastIndexOf('،', 420);
+            if (cut < 180) cut = clean.lastIndexOf(' ', 420);
+            clean = clean.slice(0, cut > 140 ? cut : 420).trim();
         }
-        if (cur.trim()) chunks.push(cur.trim());
+        const chunks = [clean];
         if (!chunks.length) return;
 
         const reqId = currentSpeechRequestId;
@@ -6931,7 +6857,7 @@
             const fullSpeech = stripAllSalawatPrefixes(_spParts.join('. '));
             window.__lastGlobalDblRightTitle = info.title;
             window.__lastGlobalDblRightSpeech = fullSpeech;
-            window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v1') || '1.65') || 1.65;
+            window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v2') || '2.05') || 2.05;
             window.__setGlobalTipSpeed = function(spd, isDelta) {
                 if (isDelta) {
                     const deltaPct = Math.abs(spd) <= 1.5 ? Math.round(spd * 100) : Math.round(spd);
@@ -8203,7 +8129,7 @@
                             } catch (_) {}
                         }
                         if (window.__msgCinemaMasterGainNode && window.__msgCinemaMasterGainNode.gain) {
-                            window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v1') || '1.65') || 1.65;
+                            window.__msgUserVoiceVolume = parseFloat(localStorage.getItem('msg_voice_vol_v2') || '2.05') || 2.05;
                             window.__msgCinemaMasterGainNode.gain.value = isCinemaVoiceMuted ? 0 : (1.35 * window.__msgUserVoiceVolume);
                         }
                         cinemaBroadcastAudioEl.preservesPitch = true;

@@ -96,10 +96,10 @@ try {
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
     try {
-        var swFlushKey = 'saytara_sw_flush_v106';
+        var swFlushKey = 'saytara_sw_flush_v113';
         if (!localStorage.getItem(swFlushKey)) {
             localStorage.setItem(swFlushKey, '1');
-            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-02-clean-v106') caches.delete(k); }); }).catch(function(){}); }
+            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-18-clean-v111') caches.delete(k); }); }).catch(function(){}); }
             if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); }).catch(function(){}); }
         }
     } catch(_) {}
@@ -1535,6 +1535,7 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <script src="js/magaiees_back.js?v=<?php echo file_exists(__DIR__ . '/../js/magaiees_back.js') ? filemtime(__DIR__ . '/../js/magaiees_back.js') : time(); ?>" defer></script>
 <script src="js/md-delayed-tooltips.js?v=<?php echo file_exists(__DIR__ . '/../js/md-delayed-tooltips.js') ? filemtime(__DIR__ . '/../js/md-delayed-tooltips.js') : time(); ?>" defer></script>
+<script src="js/expert-explanation-studio.js?v=<?php echo file_exists(__DIR__ . '/../js/expert-explanation-studio.js') ? filemtime(__DIR__ . '/../js/expert-explanation-studio.js') : time(); ?>" defer></script>
 <script src="js/scoped-table-customizer.js?v=<?php echo file_exists(__DIR__ . '/../js/scoped-table-customizer.js') ? filemtime(__DIR__ . '/../js/scoped-table-customizer.js') : time(); ?>" defer></script>
 <script>
 (function(){
@@ -1563,6 +1564,29 @@ document.addEventListener('DOMContentLoaded', function() {
             window.loadMagaiesSmartGuide(function(){ if (window.openSmartGuide) window.openSmartGuide(); });
         }
     });
+    // Auto-load Smart Guide + Universal Google AI Studio 24kHz HD Broadcast Voice across ALL screens (blocks robotic Windows SAPI!)
+    setTimeout(function(){ window.loadMagaiesSmartGuide(); }, 350);
+    if ('speechSynthesis' in window && !window.__aistudioGlobalVoiceHooked) {
+        window.__aistudioGlobalVoiceHooked = true;
+        var _origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);
+        window.__nativeBrowserSpeak = _origSpeak;
+        window.speechSynthesis.speak = function(utt) {
+            try {
+                var txt = utt && utt.text ? String(utt.text).trim() : '';
+                if (!txt) return;
+                try { window.speechSynthesis.cancel(); } catch (_) {}
+                if (typeof window.speakMdExplanationPanelText === 'function') {
+                    window.speakMdExplanationPanelText(txt, function(){ if (utt && typeof utt.onend === 'function') { try { utt.onend(); } catch(_){} } });
+                    return;
+                }
+                window.loadMagaiesSmartGuide(function() {
+                    if (typeof window.speakMdExplanationPanelText === 'function') {
+                        window.speakMdExplanationPanelText(txt, function(){ if (utt && typeof utt.onend === 'function') { try { utt.onend(); } catch(_){} } });
+                    }
+                });
+            } catch (_) {}
+        };
+    }
 })();
 </script>
 <script src="js/featherweight-ram-cache-2027.js?v=<?php echo file_exists(__DIR__ . '/../js/featherweight-ram-cache-2027.js') ? filemtime(__DIR__ . '/../js/featherweight-ram-cache-2027.js') : '2027'; ?>" defer></script>

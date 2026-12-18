@@ -997,9 +997,7 @@
         const hasDirectTip = !!resolveTipForElement(raw);
         const explainableTarget = (hasDirectTip || smartEnt)
             ? raw
-            : raw.closest('button, a, input, select, textarea, th, label, .filter-group, .pro-field-card, .input-group, .form-group, .kpi-card, .stat-card, .fin-metric-pill, .gl-summary-strip > div, [onclick], [data-md-tip], [data-col-id], [data-rc-invoice-no], [data-rc-account-name], [data-rc-item-id], [data-rc-item-name], #sl-lbl-inv-no, #sl-lbl-party-name');
-
-        if (!explainableTarget) return;
+            : (raw.closest('button, a, input, select, textarea, th, label, .filter-group, .pro-field-card, .input-group, .form-group, .kpi-card, .stat-card, .fin-metric-pill, .gl-summary-strip > div, [onclick], [data-md-tip], [data-col-id], [data-rc-invoice-no], [data-rc-account-name], [data-rc-item-id], [data-rc-item-name], #sl-lbl-inv-no, #sl-lbl-party-name') || document.body);
 
         e.preventDefault();
         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
@@ -1145,21 +1143,42 @@
         const rcCurFs = rcGridColObj ? (parseInt(String(rcGridColObj.fontSize || (window.CurrentGridConfig && window.CurrentGridConfig.fontSize) || 15).replace(/[^\d]/g, ''), 10) || 15) : 0;
         const useUnifiedStudio = !!(rcGridColObj && window.__UnifiedGridStudioLoaded);
         const hasRightProps = useUnifiedStudio ? !!screenBtnTarget : !!(numTarget || rcGridColObj || screenBtnTarget);
-        m.style.minWidth = hasRightProps ? '640px' : '340px';
-        m.style.maxWidth = 'min(700px, 96vw)';
-        m.style.maxHeight = '92vh';
+        m.style.minWidth = '296px';
+        m.style.maxWidth = 'min(345px, 94vw)';
+        m.style.maxHeight = '90vh';
         m.style.overflowY = 'auto';
-        m.style.padding = '7px 9px';
+        m.style.padding = '6px 7px';
         m.style.background = isLight ? 'var(--lt-card-1, #ffffff)' : 'linear-gradient(165deg,#0f1d3a 0%,#060c1d 100%)';
         m.style.border = isLight ? '2.5px solid var(--lt-border, #3b1806)' : '1.8px solid rgba(56,189,248,0.65)';
         m.style.boxShadow = isLight ? '0 14px 34px rgba(0,0,0,0.26)' : '0 18px 42px rgba(0,0,0,0.82)';
+        const expSoc = (typeof window.getExpertSocialLinksForCurrentScope === 'function') ? window.getExpertSocialLinksForCurrentScope() : { yt: '', fb: '', tt: '', ig: '' };
+        const socIconsSvg = {
+            yt: '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>',
+            fb: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V6.95c0-1.05.29-1.63 1.76-1.63z"/></svg>',
+            tt: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#25F4EE" transform="translate(-0.7,-0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#FE2C55" transform="translate(0.7,0.5)"/><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.3 0 .6.05.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66 6.34 6.34 0 0 0 9.34 22a6.34 6.34 0 0 0 6.34-6.34V9.05a8.16 8.16 0 0 0 4.76 1.52V7.12c-.29 0-.58-.15-.85-.43z" fill="#ffffff"/></svg>',
+            ig: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>'
+        };
+        const socSq = (k, ttl, bg) => '<button type="button" data-rc-soc="' + k + '" title="' + ttl + (expSoc[k] ? ' (اضغط للفتح)' : ' (لم يُضف رابط بعد)') + '" style="width:36px;height:36px;padding:0;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1.6px solid ' + (expSoc[k] ? '#fef08a' : 'rgba(255,255,255,0.22)') + ';background:' + bg + ';opacity:' + (expSoc[k] ? '1' : '0.52') + ';color:#fff;cursor:pointer;">' + socIconsSvg[k] + '</button>';
+        const rcAiBtnHtml = (smartEnt && window.MagaiesEntitySmartRC)
+            ? window.MagaiesEntitySmartRC.renderHtml(smartEnt, isLight)
+            : '<button type="button" id="rc-smart-ai-btn" style="display:flex;align-items:center;justify-content:center;padding:7px 8px;border-radius:8px;border:1.8px solid #c084fc;background:linear-gradient(135deg,#7c3aed,#1d4ed8);color:#fff;font-family:inherit;font-size:12.2px;font-weight:900;white-space:nowrap;cursor:pointer;">التحليل التنبؤي</button>';
         const rcRightGuidePane =
-            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px;">' +
-                '<button type="button" data-rc-act="audio" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 7px;border:1.8px solid ' + (isLight ? '#0284c7' : 'rgba(56,189,248,0.4)') + ';border-radius:8px;background:' + (isLight ? '#e0f2fe' : 'rgba(56,189,248,0.14)') + ';color:' + (isLight ? '#000000' : '#ffffff') + ';font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>🔊</span><span>شرح صوتي كامل</span></button>' +
-                '<button type="button" data-rc-act="text" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 7px;border:1.8px solid ' + (isLight ? '#b45309' : 'rgba(250,204,21,0.4)') + ';border-radius:8px;background:' + (isLight ? '#fef3c7' : 'rgba(250,204,21,0.14)') + ';color:' + (isLight ? '#000000' : '#fde047') + ';font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>📖</span><span>شرح كتابي كامل</span></button>' +
+            '<div style="display:flex;align-items:stretch;gap:4px;height:36px;margin-bottom:5px;">' +
+                '<button type="button" id="rc-expert-short-btn" data-rc-act="expert" title="اضغط لسماع شرح الخبير" style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;padding:0 10px;border:1.8px solid ' + (isLight ? '#b45309' : '#fbbf24') + ';border-radius:8px;background:' + (isLight ? 'linear-gradient(135deg,#fef3c7,#fde68a)' : 'linear-gradient(135deg,#b45309,#78350f)') + ';color:' + (isLight ? '#120500' : '#fef08a') + ';font-family:inherit;font-size:12.6px;font-weight:900;white-space:nowrap;cursor:pointer;user-select:none;">شرح الخبير</button>' +
+                socSq('yt', 'YouTube', 'linear-gradient(145deg,#ff0033,#b91c1c)') +
+                socSq('fb', 'Facebook', 'linear-gradient(145deg,#1877f2,#0c5dc7)') +
+                socSq('tt', 'TikTok', 'linear-gradient(145deg,#0f172a,#000000)') +
+                socSq('ig', 'Instagram', 'radial-gradient(circle at 30% 107%,#fdf497 0%,#fdf497 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)') +
             '</div>' +
-            '<button type="button" data-rc-act="guide" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;margin-bottom:5px;border-radius:8px;border:1.8px solid ' + (isLight ? '#6d28d9' : '#a78bfa') + ';background:' + (isLight ? '#ede9fe' : 'rgba(139,92,246,0.18)') + ';color:' + (isLight ? '#1e1b4b' : '#ede9fe') + ';font-family:inherit;font-size:11.8px;font-weight:900;cursor:pointer;"><span>🎓</span><span>المرشد الذكي التفاعلي لكامل الشاشة</span></button>' +
-            (smartEnt && window.MagaiesEntitySmartRC ? window.MagaiesEntitySmartRC.renderHtml(smartEnt, isLight) : '<button type="button" id="rc-smart-ai-btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;margin-bottom:5px;border-radius:8px;border:1.6px solid #a855f7;background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>🤖</span><span>تحليل وتنبؤ الذكاء الاصطناعي للشاشة</span></button>') +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:5px;">' +
+                '<button type="button" data-rc-act="guide" style="display:flex;align-items:center;justify-content:center;padding:7px 8px;border:1.8px solid ' + (isLight ? '#047857' : '#34d399') + ';border-radius:8px;background:' + (isLight ? 'linear-gradient(135deg,#d1fae5,#a7f3d0)' : 'linear-gradient(135deg,#065f46,#064e3b)') + ';color:' + (isLight ? '#022c22' : '#ecfdf5') + ';font-family:inherit;font-size:12.2px;font-weight:900;white-space:nowrap;cursor:pointer;">المرشد الذكي</button>' +
+                '<button type="button" data-rc-act="audio" style="display:flex;align-items:center;justify-content:center;padding:7px 8px;border:1.8px solid ' + (isLight ? '#0284c7' : '#38bdf8') + ';border-radius:8px;background:' + (isLight ? 'linear-gradient(135deg,#e0f2fe,#bae6fd)' : 'linear-gradient(135deg,#0369a1,#0c4a6e)') + ';color:' + (isLight ? '#000000' : '#ffffff') + ';font-family:inherit;font-size:12.2px;font-weight:900;white-space:nowrap;cursor:pointer;">الشرح الصوتي</button>' +
+            '</div>' +
+            '<div style="display:grid;grid-template-columns:' + ((smartEnt && window.MagaiesEntitySmartRC) ? '1fr' : '1fr 1fr') + ';gap:5px;margin-bottom:5px;">' +
+                '<button type="button" data-rc-act="text" style="display:flex;align-items:center;justify-content:center;padding:7px 8px;border:1.8px solid ' + (isLight ? '#6d28d9' : '#a78bfa') + ';border-radius:8px;background:' + (isLight ? 'linear-gradient(135deg,#ede9fe,#ddd6fe)' : 'linear-gradient(135deg,#4c1d95,#2e1065)') + ';color:' + (isLight ? '#1e1b4b' : '#f3e8ff') + ';font-family:inherit;font-size:12.2px;font-weight:900;white-space:nowrap;cursor:pointer;">الشرح الكتابي</button>' +
+                ((smartEnt && window.MagaiesEntitySmartRC) ? '' : rcAiBtnHtml) +
+            '</div>' +
+            ((smartEnt && window.MagaiesEntitySmartRC) ? rcAiBtnHtml : '') +
             (useUnifiedStudio ? '<button type="button" data-rc-act="ugs-col" style="width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;margin-bottom:6px;border:1.8px solid #38bdf8;border-radius:9px;background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#ffffff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(2,132,199,0.38);"><span>⚙️</span><span>خصائص عمود «' + escRc(rcGridColObj.name || rcGridColObj.label || rcGridColId) + '» الموحدة</span></button>' : '') +
             (canColCfg ? '<button type="button" data-rc-act="colcfg" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 9px;margin-bottom:5px;border:1.6px solid ' + (isLight ? '#0284c7' : 'rgba(56,189,248,0.5)') + ';border-radius:8px;background:' + (isLight ? '#f0f9ff' : 'rgba(56,189,248,0.12)') + ';color:' + accTxt + ';font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;"><span>⚙️</span><span>فتح نافذة تخصيص وترتيب الأعمدة</span></button>' : '') +
             rcItemHtml + rcInvHtml + rcAccHtml;
@@ -1183,11 +1202,9 @@
                   '<div style="padding:5px 6px 2px;margin-top:3px;border-top:1px solid ' + divBdr + ';"><button type="button" id="rc-save-num-props" style="width:100%;padding:7px 10px;border-radius:8px;border:1.5px solid #34d399;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 4px 12px rgba(16,185,129,0.4);">💾 حفظ الخصائص نهائياً</button></div>'
                 : '');
         m.innerHTML =
-            '<div id="rc-drag-hdr" title="اسحب لتحريك القائمة يميناً أو يساراً بعيداً عن الجدول" style="padding:3px 7px 5px;font-size:11.5px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:move;user-select:none;"><span>🎓 شرح البروفيسور والوصول الذكي السريع 360°' + (rcGridColObj ? (' — [' + escRc(rcGridColObj.name || rcGridColObj.label || rcGridColId) + ']') : '') + '</span><span style="display:inline-flex;align-items:center;gap:4px;"><button type="button" id="rc-dock-right" title="إزاحة لأقصى اليمين" style="padding:1px 6px;border-radius:5px;border:1px solid ' + divBdr + ';background:' + btnBg + ';color:' + fgTxt + ';font-size:10.5px;font-weight:900;cursor:pointer;">➡️ يمين</button><button type="button" id="rc-dock-left" title="إزاحة لأقصى اليسار" style="padding:1px 6px;border-radius:5px;border:1px solid ' + divBdr + ';background:' + btnBg + ';color:' + fgTxt + ';font-size:10.5px;font-weight:900;cursor:pointer;">⬅️ يسار</button><button type="button" id="rc-close-x" title="إغلاق" style="padding:1px 6px;border-radius:5px;border:1px solid #ef4444;background:rgba(239,68,68,0.18);color:#ef4444;font-size:10.5px;font-weight:900;cursor:pointer;">✖</button></span></div>' +
-            '<div style="display:grid;grid-template-columns:' + (hasRightProps ? '1fr 1.15fr' : '1fr') + ';gap:9px;align-items:start;">' +
+            '<div id="rc-drag-hdr" title="اسحب لتحريك القائمة" style="padding:2px 5px 4px;font-size:11px;font-weight:900;color:' + fgTxt + ';border-bottom:1px solid ' + divBdr + ';margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;gap:5px;cursor:move;user-select:none;"><span>🎓 شرح البروفيسور' + (rcGridColObj ? (' — [' + escRc(rcGridColObj.name || rcGridColObj.label || rcGridColId) + ']') : '') + '</span><span style="display:inline-flex;align-items:center;gap:3px;">' + (hasRightProps ? '<button type="button" id="rc-toggle-props" title="إظهار خصائص الخط والأبعاد" style="padding:1px 6px;border-radius:5px;border:1px solid #38bdf8;background:' + btnBg + ';color:' + accTxt + ';font-size:10px;font-weight:900;cursor:pointer;">⚙️ خصائص ▾</button>' : '') + '<button type="button" id="rc-close-x" title="إغلاق" style="padding:1px 6px;border-radius:5px;border:1px solid #ef4444;background:rgba(239,68,68,0.18);color:#ef4444;font-size:10px;font-weight:900;cursor:pointer;">✖</button></span></div>' +
             '<div>' + rcRightGuidePane + '</div>' +
-            (hasRightProps ? '<div style="border-right:1.5px solid ' + divBdr + ';padding-right:8px;">' + rcLeftPropsPane + '</div>' : '') +
-            '</div>';
+            (hasRightProps ? '<div id="rc-props-drawer" style="display:none;border-top:1.5px solid ' + divBdr + ';margin-top:5px;padding-top:5px;">' + rcLeftPropsPane + '</div>' : '');
 
         const rcColTh = raw.closest('th');
         const resolveRcColKeyAndSel = (th) => {
@@ -1230,11 +1247,9 @@
             } catch (_) {}
         };
         const dragHdr = m.querySelector('#rc-drag-hdr');
-        const dockR = m.querySelector('#rc-dock-right');
-        const dockL = m.querySelector('#rc-dock-left');
         const closeX = m.querySelector('#rc-close-x');
-        if (dockR) dockR.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); m.style.left = Math.max(8, window.innerWidth - m.offsetWidth - 10) + 'px'; };
-        if (dockL) dockL.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); m.style.left = '10px'; };
+        const tglProps = m.querySelector('#rc-toggle-props'), propsDrw = m.querySelector('#rc-props-drawer');
+        if (tglProps && propsDrw) tglProps.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); propsDrw.style.display = propsDrw.style.display === 'none' ? 'block' : 'none'; };
         if (closeX) closeX.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); hideRcMenu(); };
         if (dragHdr) {
             dragHdr.onmousedown = (ev) => {
@@ -1482,6 +1497,12 @@
                 ev.preventDefault();
                 ev.stopPropagation();
                 const act = btn.getAttribute('data-rc-act');
+                if (act === 'expert') {
+                    if (btn.dataset.longHoldTriggered === '1') { btn.dataset.longHoldTriggered = '0'; return; }
+                    hideRcMenu();
+                    if (typeof window.playExpertExplanationForUser === 'function') window.playExpertExplanationForUser();
+                    return;
+                }
                 if (act === 'ugs-col') {
                     hideRcMenu();
                     if (typeof window.openGridSettingsModal === 'function') window.openGridSettingsModal(rcGridColId);
@@ -1493,6 +1514,31 @@
                     return;
                 }
                 triggerExplanationChoice(rcTargetEl, act);
+            };
+        });
+
+        const expShortBtn = m.querySelector('#rc-expert-short-btn');
+        if (expShortBtn) {
+            let holdTmr = null;
+            const cancelHold = () => { if (holdTmr) { clearTimeout(holdTmr); holdTmr = null; } };
+            const startHold = () => {
+                expShortBtn.dataset.longHoldTriggered = '0';
+                cancelHold();
+                holdTmr = setTimeout(() => {
+                    holdTmr = null;
+                    expShortBtn.dataset.longHoldTriggered = '1';
+                    hideRcMenu();
+                    if (typeof window.promptOwnerPasswordForExpertStudio === 'function') window.promptOwnerPasswordForExpertStudio();
+                }, 5000);
+            };
+            expShortBtn.addEventListener('pointerdown', (ev) => { if (ev.button === 0) startHold(); });
+            expShortBtn.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); cancelHold(); });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(evN => expShortBtn.addEventListener(evN, cancelHold));
+        }
+        m.querySelectorAll('button[data-rc-soc]').forEach(sb => {
+            sb.onclick = (ev) => {
+                ev.preventDefault(); ev.stopPropagation(); hideRcMenu();
+                if (typeof window.openExpertSocialLink === 'function') window.openExpertSocialLink(sb.getAttribute('data-rc-soc'));
             };
         });
 
