@@ -1825,11 +1825,10 @@ try {
 
 
 <script defer src="js/bundles/direct-sales-screens.bundle.js?v=<?= @filemtime(__DIR__ . '/js/bundles/direct-sales-screens.bundle.js') ?: '2027' ?>"></script>
+<script defer src="js/unified-grid-studio-2027.js?v=<?= @filemtime(__DIR__ . '/js/unified-grid-studio-2027.js') ?: '2027' ?>"></script>
 <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 <script defer src="js/split-purchase-constitution-2027.js?v=2027_clean_v2"></script>
 <script>window.DB_NEXT_SALES_FIN_VOUCHER_NO = <?= json_encode($salNextFinNo) ?>;</script>
 <?php if (file_exists(__DIR__ . '/includes/inbound-bankak-drawer.php')) include_once __DIR__ . '/includes/inbound-bankak-drawer.php'; ?>
-">
-">
 </body>
 </html>

@@ -75,7 +75,11 @@ function getDBConnection() {
                 $parts = explode('.', $token);
                 if (count($parts) === 3) {
                     $secret = getenv('MAGAIEES_AUTH_HMAC_KEY') ?: 'ELSAJANA_MAGAIEES_PERSISTENT_MOBILE_SYNC_KEY_2026';
-                    if (hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2])) {
+                    $sigOkBr = hash_equals(hash_hmac('sha256', $parts[1], $secret), $parts[2]);
+                    if (!$sigOkBr && function_exists('magaiees_offline_token_hmac_secret')) {
+                        $sigOkBr = hash_equals(hash_hmac('sha256', $parts[1], magaiees_offline_token_hmac_secret()), $parts[2]);
+                    }
+                    if ($sigOkBr) {
                         $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                         $decTid = (int)($dec['t'] ?? $dec['tid'] ?? 0);
                         if ($decTid > 0 && (empty($dec['exp']) || $dec['exp'] >= time())) {
@@ -83,7 +87,7 @@ function getDBConnection() {
                         }
                     }
                 }
-            } else {
+            } elseif (strpos($token, 'offline_token_') !== 0) {
                 $stmt = $pdo->prepare("SELECT tenant_id FROM users WHERE token = ? AND (token_expires_at IS NULL OR token_expires_at > NOW()) AND (is_deleted = 0 OR is_deleted IS NULL) AND LOWER(COALESCE(status, 'active')) NOT IN ('suspended','inactive','disabled','blocked','deleted') LIMIT 1");
                 $stmt->execute([$token]);
                 $tenantId = $stmt->fetchColumn();
@@ -108,15 +112,31 @@ function getDBConnection() {
             $tenantId = (int)$_SESSION['tenant_id'];
         }
 
-        if (!$tenantId && ($isCliBr || ($isLocalOrCli && !$isApiReqBr))) {
-            if (!empty($_SERVER['HTTP_X_TENANT_ID']) && is_numeric($_SERVER['HTTP_X_TENANT_ID']) && (int)$_SERVER['HTTP_X_TENANT_ID'] > 0) {
-                $tenantId = (int)$_SERVER['HTTP_X_TENANT_ID'];
-            } elseif (!empty($_GET['tenant_id']) && is_numeric($_GET['tenant_id']) && (int)$_GET['tenant_id'] > 0) {
-                $tenantId = (int)$_GET['tenant_id'];
-            } elseif (!empty($_COOKIE['currentTenantId']) && is_numeric($_COOKIE['currentTenantId']) && (int)$_COOKIE['currentTenantId'] > 0) {
-                $tenantId = (int)$_COOKIE['currentTenantId'];
-            } elseif (!empty($_COOKIE['mg_tenant_id']) && is_numeric($_COOKIE['mg_tenant_id']) && (int)$_COOKIE['mg_tenant_id'] > 0) {
-                $tenantId = (int)$_COOKIE['mg_tenant_id'];
+        $remoteAddrBr = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        $fwdHostBr = strtolower((string)($_SERVER['HTTP_X_FORWARDED_HOST'] ?? ''));
+        $isStrictLoopbackBr = !$isCliBr
+            && in_array($reqHostEarly, ['localhost', '127.0.0.1', '::1'], true)
+            && in_array($remoteAddrBr, ['127.0.0.1', '::1'], true)
+            && strpos($fwdHostBr, 'elsajana.com') === false;
+
+        if (!$tenantId && ($isCliBr || $isStrictLoopbackBr || ($isLocalOrCli && !$isApiReqBr))) {
+            $brCands = [
+                $_SERVER['HTTP_X_TENANT_ID'] ?? null,
+                $_GET['tenant_id'] ?? null,
+                $_COOKIE['currentTenantId'] ?? null,
+                $_COOKIE['mg_tenant_id'] ?? null
+            ];
+            foreach ($brCands as $bc) {
+                if ($bc !== null && $bc !== '' && is_numeric($bc) && (int)$bc > 0) {
+                    try {
+                        $stBc = $pdo->prepare("SELECT id FROM tenants WHERE id = ? LIMIT 1");
+                        $stBc->execute([(int)$bc]);
+                        if ($stBc->fetchColumn()) { $tenantId = (int)$bc; break; }
+                    } catch (Throwable $e) {}
+                }
+            }
+            if (!$tenantId && $isStrictLoopbackBr && ($token === '' || strpos($token, 'offline_token_') === 0)) {
+                $tenantId = 12;
             }
         }
         

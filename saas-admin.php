@@ -832,11 +832,70 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <button class="tab-btn" onclick="switchTab('tab-tickets', this)">🎫 تذاكر الدعم الفني</button>
             <button class="tab-btn" onclick="switchTab('tab-security', this)">🛡️ الأمان (Security)</button>
             <button class="tab-btn" onclick="switchTab('tab-governance-matrix', this); if(window.SaasGov)window.SaasGov.load();">🎛️ حوكمة الشاشات والدرع (AI)</button>
+            <button class="tab-btn" onclick="switchTab('tab-growth-radar', this); if(window.loadSaasGrowthRadar)window.loadSaasGrowthRadar();" style="border-color:rgba(16,185,129,0.55);color:#34d399;font-weight:900;">🛡️ الحارس الأمين للتطوير وسلوك العملاء AI</button>
             <button class="tab-btn" onclick="switchTab('tab-settings', this)">⚙️ الإعدادات</button>
             <button class="tab-btn" onclick="switchTab('tab-archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('saas-archive-mount','saas');" style="border-color: rgba(245,158,11,0.55); color: #fbbf24; font-weight: 900;">🗄️ الأرشيف</button>
         </div>
 
         <!-- TAB: AI GOVERNANCE & GRANULAR SCREEN VISIBILITY MATRIX -->
+        <div id="tab-growth-radar" class="tab-content">
+            <div class="card" style="border:1.5px solid rgba(16,185,129,0.45);">
+                <div class="flex-between" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+                    <div>
+                        <h3 style="margin:0;color:#34d399;font-weight:900;">🛡️ الحارس الأمين للتطوير وسلوكيات العملاء AI (يعمل بالخلفية بصمت لدى الشركات)</h3>
+                        <p style="margin:4px 0 0;font-size:0.86rem;color:#cbd5e1;">يرصد نسبة استغلال الباقة لكل شركة، ساعات الجلوس (جوال/لابتوب)، أكثر التقارير استخداماً، الأخطاء، ومخاطر التسرب — مع إرسال مدرب/فيديو أو فتح عرض الباقة التالية بضغطة زر</p>
+                    </div>
+                    <button type="button" class="btn-primary" style="background:#059669;" onclick="window.loadSaasGrowthRadar()">🔄 تحديث رادار الشركات</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table style="width:100%;border-collapse:collapse;font-size:0.88rem;" id="saas-growth-radar-tbl">
+                        <thead><tr style="background:#0f172a;color:#7dd3fc;">
+                            <th style="padding:10px;text-align:right;">المنشأة</th><th>نضج الباقة %</th><th>ساعات الجلوس (كلي/جوال)</th><th>أكثر شاشة/تقرير</th><th>الميزات غير المستغلة</th><th>الأخطاء ومخاطر التسرب</th><th>إجراء التطوير الفوري</th>
+                        </tr></thead>
+                        <tbody id="saas-growth-radar-body"><tr><td colspan="7" style="text-align:center;padding:16px;color:#94a3b8;">اضغط «تحديث رادار الشركات» لتحميل التحليلات الحية...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+            <script>
+            window.loadSaasGrowthRadar = async function() {
+                const tb = document.getElementById('saas-growth-radar-body'); if (!tb) return;
+                tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:14px;color:#38bdf8;">جاري تحليل سلوك ونضج جميع المنشآت...</td></tr>';
+                try {
+                    const r = await fetch('api/permissions-ai-governance.php?action=saas_all_tenants_growth_radar').then(x => x.json());
+                    const rows = (r && r.tenants) || [];
+                    if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:14px;">لا توجد منشآت مسجلة.</td></tr>'; return; }
+                    tb.innerHTML = rows.map(t => {
+                        const pctCol = t.adoption_pct >= 90 ? '#34d399' : (t.adoption_pct >= 50 ? '#fbbf24' : '#f87171');
+                        const riskCol = t.churn_risk === 'مرتفع' ? '#f87171' : (t.churn_risk === 'متوسط' ? '#fbbf24' : '#34d399');
+                        const unusedTxt = (t.unused_pillars || []).slice(0, 4).join('، ') || '✅ مستغل 100%';
+                        const waNum = String(t.phone || '').replace(/\D+/g, '');
+                        const coachMsg = encodeURIComponent(`مرحباً إدارة ${t.company_name} 👑\nرصد فريق التطوير في منظومة السيطرة وصولكم لنسبة كفاءة ${t.adoption_pct}%، ويسعدنا إرسال فيديوهات شرح أو مدرب مختص لتفعيل: ${unusedTxt}.`);
+                        const coachHref = waNum ? `https://wa.me/${waNum}?text=${coachMsg}` : `https://wa.me/?text=${coachMsg}`;
+                        return `<tr style="border-bottom:1px solid rgba(148,163,184,0.18);">
+                            <td style="padding:9px;font-weight:900;">${t.company_name} <span style="opacity:0.65;font-size:0.76rem;">(#${t.id})</span></td>
+                            <td style="text-align:center;font-weight:900;color:${pctCol};">${t.adoption_pct}%</td>
+                            <td style="text-align:center;">${t.hours_total} س <span style="color:#7dd3fc;">(${t.hours_mobile} س 📱)</span></td>
+                            <td style="text-align:center;"><code>${t.top_screen}</code></td>
+                            <td style="font-size:0.8rem;">${unusedTxt}</td>
+                            <td style="text-align:center;"><span style="color:${riskCol};font-weight:900;">${t.churn_risk}</span>${t.error_count > 0 ? '<div style="font-size:0.74rem;color:#fda4af;">⚠️ ' + t.error_count + ' أخطاء</div>' : ''}</td>
+                            <td style="text-align:center;white-space:nowrap;">
+                                <a href="${coachHref}" target="_blank" style="background:#0284c7;color:#fff;padding:4px 8px;border-radius:7px;text-decoration:none;font-size:0.76rem;font-weight:900;">👨‍🏫 مدرب/فيديو</a>
+                                <button type="button" onclick="window.openSaasQuickTrial(${t.id},'${(t.company_name||'').replace(/'/g,'')}')" style="background:#7c3aed;color:#fff;border:none;padding:4px 8px;border-radius:7px;cursor:pointer;font-size:0.76rem;font-weight:900;margin-right:4px;">🎁 عرض ترقية</button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                } catch (e) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#f87171;">تعذر تحميل الرادار.</td></tr>'; }
+            };
+            window.openSaasQuickTrial = async function(tid, cname) {
+                const r = await fetch('api/permissions-ai-governance.php?action=grant_promo_trial', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target_tenant_id: tid, feature_id: 'growth_auto_upgrade', feature_title: 'عرض التطوير الذكي 7 أيام للباقة التالية', target_tier: 'smart', days: 7, discount_pct: 20, promo_message: 'هدية خاصة لـ ' + cname + ' لتجربة الباقة التالية مجاناً 7 أيام!' })
+                }).then(x => x.json()).catch(() => null);
+                alert(r && r.success ? '🎁 تم فتح تجربة 7 أيام وعرض الترقية بنجاح لـ ' + cname : 'تعذر فتح العرض.');
+            };
+            </script>
+        </div>
+
         <div id="tab-governance-matrix" class="tab-content">
             <div class="glass-panel" style="padding:24px;border:2px solid rgba(56,189,248,0.45);">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">

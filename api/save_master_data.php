@@ -1,4 +1,5 @@
 <?php
+@ini_set('display_errors', '0');
 $rawBodyMaster = file_get_contents('php://input');
 $__earlyInput = json_decode($rawBodyMaster, true);
 $__earlyType = is_array($__earlyInput) ? ($__earlyInput['type'] ?? $__earlyInput['action'] ?? null) : null;
@@ -228,7 +229,8 @@ try {
         // --- 1. Global Settings Collections (Tenant-scoped) ---
         case 'units':
             if (is_array($data)) {
-                $unitsJson = json_encode(array_values(array_unique(array_filter($data))), JSON_UNESCAPED_UNICODE);
+                $cleanUnits = array_values(array_unique(array_filter($data, function($v) { return is_string($v) && trim($v) !== ''; })));
+                $unitsJson = json_encode($cleanUnits, JSON_UNESCAPED_UNICODE);
                 $tUnitsKey = 'tenant_' . $tenant_id . '_erp_global_units_v1';
                 $stmt = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
                 $stmt->execute([$tUnitsKey, $unitsJson]);
@@ -240,7 +242,8 @@ try {
 
         case 'categories':
             if (is_array($data)) {
-                $catsJson = json_encode(array_values(array_unique(array_filter($data))), JSON_UNESCAPED_UNICODE);
+                $cleanCats = array_values(array_unique(array_filter($data, function($v) { return is_string($v) && trim($v) !== ''; })));
+                $catsJson = json_encode($cleanCats, JSON_UNESCAPED_UNICODE);
                 $tCatsKey = 'tenant_' . $tenant_id . '_erp_categories_v1';
                 $stmt = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
                 $stmt->execute([$tCatsKey, $catsJson]);
@@ -266,12 +269,21 @@ try {
 
         case 'master_audit_log':
             if (is_array($data)) {
-                $auditJson = json_encode(array_slice($data, 0, 500), JSON_UNESCAPED_UNICODE);
+                unset($data['_crdtOfflinePending']);
+                $auditJson = json_encode(array_slice(array_values($data), 0, 500), JSON_UNESCAPED_UNICODE);
                 $tAudKey = 'tenant_' . $tenant_id . '_erp_master_audit_log_v1';
                 $stmt = $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = NOW()");
-                $stmt->execute([$tAudKey, $auditJson]);
-                if ((int)$tenant_id === 12) {
-                    $stmt->execute(['erp_master_audit_log_v1', $auditJson]);
+                for ($__aTry = 0; $__aTry < 3; $__aTry++) {
+                    try {
+                        $stmt->execute([$tAudKey, $auditJson]);
+                        if ((int)$tenant_id === 12) {
+                            $stmt->execute(['erp_master_audit_log_v1', $auditJson]);
+                        }
+                        break;
+                    } catch (PDOException $__aEx) {
+                        if ($__aTry < 2 && in_array((int)($__aEx->errorInfo[1] ?? 0), [1213, 1205], true)) { usleep(40000); continue; }
+                        throw $__aEx;
+                    }
                 }
             }
             break;
@@ -1572,6 +1584,7 @@ try {
     if ($pdo instanceof PDO && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
+    error_log('[SAVE_MASTER_500] type=' . ($type ?? 'null') . ' tid=' . ($tenant_id ?? 0) . ' err=' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['success' => false, 'error' => $e->getMessage(), 'rolled_back' => true], JSON_UNESCAPED_UNICODE);
 }

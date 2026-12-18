@@ -34,33 +34,33 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
         :root.light-theme .pkg-input { background: #ffffff; color: #000000; border-color: var(--lt-border, #b8a287); }
         .pkg-table-wrap { overflow-x: auto; border-radius: 14px; border: 2px solid rgba(56,189,248,0.32); }
         :root.light-theme .pkg-table-wrap { border-color: var(--lt-border, #b8a287); }
-        .pkg-matrix { width: 100%; border-collapse: collapse; min-width: 980px; }
-        .pkg-matrix th, .pkg-matrix td { padding: 12px 10px; text-align: center; vertical-align: middle; border-bottom: 1px solid rgba(148,163,184,0.22); border-left: 1px solid rgba(148,163,184,0.14); font-size: 0.96rem; font-weight: 800; line-height: 1.5; color: #ffffff; }
+        .pkg-matrix { width: 100%; border-collapse: collapse; min-width: 0; table-layout: auto; }
+        .pkg-matrix th, .pkg-matrix td { padding: 7px 5px; text-align: center; vertical-align: middle; border-bottom: 1px solid rgba(148,163,184,0.22); border-left: 1px solid rgba(148,163,184,0.14); font-size: 0.82rem; font-weight: 800; line-height: 1.35; color: #ffffff; }
         :root.light-theme .pkg-matrix th, :root.light-theme .pkg-matrix td { color: #120500; }
-        .pkg-matrix thead th { position: sticky; top: 0; z-index: 5; background: #0b1120; color: #ffffff; padding: 15px 10px; font-weight: 900; vertical-align: middle; }
+        .pkg-matrix thead th { position: sticky; top: 0; z-index: 5; background: #0b1120; color: #ffffff; padding: 10px 5px; font-weight: 900; vertical-align: middle; }
         :root.light-theme .pkg-matrix thead th { background: #efe7da; color: #120500; border-bottom: 2px solid var(--lt-border, #b8a287); }
-        .pkg-matrix td.feat-col { text-align: right; min-width: 300px; padding-right: 16px; font-size: 0.97rem; font-weight: 800; color: #ffffff; }
+        .pkg-matrix td.feat-col { text-align: right; min-width: 195px; max-width: 310px; padding-right: 10px; font-size: 0.83rem; font-weight: 800; color: #ffffff; }
         :root.light-theme .pkg-matrix td.feat-col { color: #120500; }
-        .pkg-sec-row td { background: linear-gradient(90deg, rgba(56,189,248,0.20), rgba(15,23,42,0.90)) !important; color: #e0f2fe !important; text-align: right !important; font-size: 1.04rem !important; font-weight: 900 !important; padding: 12px 16px !important; letter-spacing: 0.1px; }
+        .pkg-sec-row td { background: linear-gradient(90deg, rgba(56,189,248,0.20), rgba(15,23,42,0.90)) !important; color: #e0f2fe !important; text-align: right !important; font-size: 0.92rem !important; font-weight: 900 !important; padding: 8px 12px !important; letter-spacing: 0.1px; }
         :root.light-theme .pkg-sec-row td { background: linear-gradient(90deg, #dbeafe, #f1f5f9) !important; color: #0c4a6e !important; }
         .pkg-tier-col-active { background: rgba(125,211,252,0.12) !important; box-shadow: inset 0 0 0 1.5px rgba(125,211,252,0.45); }
-        .pkg-tier-title { font-size: 1.04rem; font-weight: 900; color: #ffffff; text-align: center; }
+        .pkg-tier-title { font-size: 0.88rem; font-weight: 900; color: #ffffff; text-align: center; white-space: nowrap; }
         .pkg-tier-title.is-gold { color: #fcd34d; }
         .pkg-tier-title.is-sky { color: #7dd3fc; }
         :root.light-theme .pkg-tier-title { color: #120500; }
         :root.light-theme .pkg-tier-title.is-gold { color: #b45309; }
         :root.light-theme .pkg-tier-title.is-sky { color: #0369a1; }
-        .pkg-val-pill { display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 0.9rem; color: #ffffff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); white-space: nowrap; }
+        .pkg-val-pill { display: inline-block; padding: 2px 6px; border-radius: 7px; font-weight: 800; font-size: 0.76rem; color: #ffffff; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); white-space: nowrap; }
         .pkg-val-pill.is-gold { color: #fde68a; background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.4); }
         .pkg-val-pill.is-sky { color: #bae6fd; background: rgba(56,189,248,0.12); border-color: rgba(125,211,252,0.4); }
         :root.light-theme .pkg-val-pill { color: #120500; background: #f8fafc; border-color: #cbd5e1; }
         :root.light-theme .pkg-val-pill.is-gold { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
         :root.light-theme .pkg-val-pill.is-sky { color: #075985; background: #e0f2fe; border-color: #38bdf8; }
-        .cell-ok { color: #ffffff; font-weight: 900; font-size: 0.93rem; }
+        .cell-ok { color: #34d399; font-weight: 900; font-size: 0.8rem; white-space: nowrap; }
         :root.light-theme .cell-ok { color: #065f46; }
-        .cell-no { color: rgba(255,255,255,0.42); font-weight: 700; font-size: 0.9rem; }
+        .cell-no { color: rgba(255,255,255,0.42); font-weight: 700; font-size: 0.78rem; }
         :root.light-theme .cell-no { color: rgba(18,5,0,0.4); }
-        .cell-ave { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 10px; border-radius: 8px; background: rgba(251,191,36,0.14); border: 1.5px solid #fcd34d; color: #fde68a; cursor: pointer; font-weight: 900; font-size: 0.86rem; white-space: nowrap; }
+        .cell-ave { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 2px 6px; border-radius: 7px; background: rgba(251,191,36,0.14); border: 1.5px solid #fcd34d; color: #fde68a; cursor: pointer; font-weight: 900; font-size: 0.75rem; white-space: nowrap; }
         :root.light-theme .cell-ave { background: #fef3c7; color: #92400e; border-color: #d97706; }
         .pkg-counter-box { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: 8px; border: 1.5px solid rgba(125,211,252,0.4); }
         :root.light-theme .pkg-counter-box { background: #f8fafc; }
@@ -137,7 +137,7 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
                     <span style="font-weight:900;">🎛️ مسار العقد المعتمد:</span>
                     <button type="button" id="btn-dev-both" class="pkg-pill-btn active" onclick="window.setPkgDeviceEdition('both')">📱💻 الهجينة الشاملة (6 باقات: لابتوب + جوال معاً -25%)</button>
                     <button type="button" id="btn-dev-desktop_only" class="pkg-pill-btn" onclick="window.setPkgDeviceEdition('desktop_only')">💻 مسار اللابتوب فقط (6 باقات كاملة)</button>
-                    <button type="button" id="btn-dev-mobile_only" class="pkg-pill-btn" onclick="window.setPkgDeviceEdition('mobile_only')">📱 مسار الجوال المبسط (4 باقات: فري • لايت • سمارت ⭐ • ألترا 👑)</button>
+                    <button type="button" id="btn-dev-mobile_only" class="pkg-pill-btn" onclick="window.setPkgDeviceEdition('mobile_only')">📱 مسار الجوال الكامل (5 باقات: فري • لايت • سمارت ⭐ • برو • ألترا 👑)</button>
                 </div>
                 <span id="pkg-preventive-seal" style="font-size:0.82rem;font-weight:900;color:#10b981;padding:5px 12px;border-radius:20px;border:1.5px solid #10b981;background:rgba(16,185,129,0.12);">🔐 فحص حوكمة الكود: 100% مطابق</span>
             </div>
@@ -168,6 +168,14 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
 
         <!-- 4. Interactive 6-Tier AL-SAYTARA Matrix Table -->
         <div class="pkg-card" style="padding:12px;">
+            <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(2,132,199,0.16),rgba(245,158,11,0.14));border:1.5px solid #fbbf24;">
+                <span style="font-weight:900;font-size:0.92rem;">🔀 بدّل طريقة عرض الجدول بضغطة زر:</span>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" id="btn-view-summary" class="pkg-pill-btn active" style="padding:7px 14px;font-size:0.86rem;" onclick="window.setPkgMatrixViewMode('summary')">📊 العرض الكلاسيكي المختصر (الباقات)</button>
+                    <button type="button" id="btn-view-detailed" class="pkg-pill-btn" style="padding:7px 14px;font-size:0.86rem;border-color:#fbbf24;" onclick="window.setPkgMatrixViewMode('detailed')">🧩 العرض التفصيلي (شاشات + تقارير + تنبيهات)</button>
+                    <button type="button" id="btn-view-custom" class="pkg-pill-btn" style="padding:7px 14px;font-size:0.86rem;border-color:#34d399;" onclick="window.setPkgMatrixViewMode('custom')">🛠️ صمّم باقتك الخاصة (اختر ما تريد ويحسب السعر فوراً)</button>
+                </div>
+            </div>
             <div class="pkg-table-wrap">
                 <table class="pkg-matrix" id="alsaytara-6tier-matrix"></table>
             </div>
@@ -184,6 +192,45 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
             <h3 style="margin:0 0 6px; font-weight:900;">🛠️ عقود الصيانة والدعم الفني وضمان استمرارية الخدمة (9 مستويات SLA مكيّفة على السيطرة)</h3>
             <p style="margin:0 0 12px; font-size:0.86rem; opacity:0.82;">اختر مستوى عقد الصيانة السنوي المناسب لمنشأتك (تحديثات سحابية، تدريب، إقفال سنة مالية، نسخ احتياطي سحابي، ودعم 24/7)</p>
             <div class="pkg-table-wrap"><table class="pkg-matrix" id="alsaytara-sla-9tier-matrix"></table></div>
+        </div>
+
+        <!-- 5C. AI Growth & Adoption Guardian 2027 (SaaS Owner Only — Hidden on Client Screens) -->
+        <div class="pkg-card" id="alsaytara-growth-guardian-card" style="display:none; border-color:#10b981; background:linear-gradient(135deg, rgba(16,185,129,0.12), rgba(15,23,42,0.95));">
+            <div class="pkg-controls-bar" style="margin-bottom:12px;">
+                <div>
+                    <h3 style="margin:0; font-weight:900; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span>🛡️ الحارس الأمين للتطوير ونضج الباقات بالذكاء الاصطناعي (الإدارة العامة للأتمتة 2027)</span>
+                        <span id="pkg-growth-pct-badge" class="pkg-val-pill is-sky">جاري قياس كفاءة الاستخدام...</span>
+                    </h3>
+                    <p style="margin:4px 0 0; font-size:0.86rem; opacity:0.86;">يرصد نسبة استغلال المنشأة لباقتها (40% ← 70% ← 90% ← 100%)، يرسل فيديوهات وشروحات للميزات غير المستغلة، ويفتح عروض الباقة التالية تلقائياً لكافة الباقات (اللابتوب، الهجين، والجوال الخمس)</p>
+                </div>
+                <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <label style="font-size:0.82rem; font-weight:900;">عتبة التدريب % <input id="gp-coach-pct" type="number" min="20" max="95" value="80" class="pkg-input" style="width:62px;padding:4px 6px;"></label>
+                    <label style="font-size:0.82rem; font-weight:900;">عتبة فتح الباقة التالية % <input id="gp-upsell-pct" type="number" min="50" max="100" value="90" class="pkg-input" style="width:62px;padding:4px 6px;"></label>
+                    <label style="font-size:0.82rem; font-weight:900; cursor:pointer;"><input id="gp-auto-vid" type="checkbox" checked> 🎬 فيديوهات آلية</label>
+                    <label style="font-size:0.82rem; font-weight:900; cursor:pointer;"><input id="gp-auto-trial" type="checkbox" checked> 🎁 فتح تجربة الباقة التالية</label>
+                    <button type="button" class="pkg-cta-btn" style="background:#059669;color:#fff;padding:6px 12px;font-size:0.84rem;" onclick="window.saveGrowthGuardianPolicy()">💾 حفظ سياسة الحوكمة</button>
+                </div>
+            </div>
+            <div id="pkg-growth-guardian-body"></div>
+        </div>
+
+        <!-- 5D. International Enterprise SaaS Legal Charter & E-Signature (الميثاق الدولي للعقود والتوقيع الإلكتروني) -->
+        <div class="pkg-card" id="alsaytara-intl-charter-card" style="border-color:#38bdf8;">
+            <h3 style="margin:0 0 8px; font-weight:900;">⚖️ الميثاق الدولي لعقود «السيطرة 2027» (معايير SLA / DPA / التوقيع الإلكتروني الموثّق)</h3>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-bottom:12px;">
+                <div class="pkg-stat-box"><strong>🔐 1. ملكية البيانات والسيادة (DPA):</strong><div style="font-size:0.84rem;opacity:0.9;margin-top:4px;">تمتلك المنشأة 100% من بياناتها مع حق التصدير الكامل خلال 30 يوماً عند إنهاء العقد، وعزل تام لقواعد البيانات، وضمان تشغيل 99.5%–99.95% (Uptime SLA).</div></div>
+                <div class="pkg-stat-box"><strong>🔄 2. الترقية النسبية وفترة السماح (Proration):</strong><div style="font-size:0.84rem;opacity:0.9;margin-top:4px;">تُحتسب الترقية وسط الفترة على فرق الأيام المتبقية فقط، ومع أي تأخر في التجديد يُمنح الحساب فترة سماح 7 أيام «قراءة فقط» قبل الإيقاف لحماية استمرارية العمل.</div></div>
+                <div class="pkg-stat-box"><strong>⚡ 3. الحدود المرنة للطوارئ (Soft-Limit 48h):</strong><div style="font-size:0.84rem;opacity:0.9;margin-top:4px;">عند بلوغ 100% من سقف المستخدمين أو قارئ OCR أثناء الذروة، يُفتح هامش طوارئ 48 ساعة تلقائياً مع إشعار ترقية دون إيقاف مفاجئ للفواتير.</div></div>
+                <div class="pkg-stat-box"><strong>🛡️ 4. التوقيع الإلكتروني المختوم (SHA-256):</strong><div style="font-size:0.84rem;opacity:0.9;margin-top:4px;">توثيق إلكتروني قانوني يحفظ اسم المفوّض، الصفة، التاريخ، عنوان IP، وبصمة التشفير الرقمية داخل نسخة العقد المطبوعة PDF.</div></div>
+            </div>
+            <div class="no-print" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding-top:8px; border-top:1px solid rgba(148,163,184,0.22);">
+                <input type="text" id="intl-signer-name" class="pkg-input" style="min-width:210px;padding:7px 12px;" placeholder="✍️ اسم المفوّض بالتوقيع...">
+                <input type="text" id="intl-signer-role" class="pkg-input" style="min-width:160px;padding:7px 12px;" value="المدير العام المفوّض" placeholder="الصفة الإدارية">
+                <label style="font-size:0.84rem;font-weight:900;cursor:pointer;"><input type="checkbox" id="intl-agree-chk"> أوافق على بنود الميثاق الدولي والـ SLA/DPA للباقة المختارة</label>
+                <button type="button" class="pkg-cta-btn" style="background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;padding:7px 16px;" onclick="window.signInternationalContract()">✍️ توقيع وتوثيق العقد إلكترونياً</button>
+            </div>
+            <div id="intl-contract-cert-box" style="display:none;margin-top:10px;padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.16);border:1.5px solid #10b981;font-size:0.86rem;font-weight:800;"></div>
         </div>
     </div>
 

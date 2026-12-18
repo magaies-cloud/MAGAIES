@@ -884,16 +884,34 @@ function __msPreventiveLogisticsGate(PDO $pdo, int $tenantId, string $mode, stri
                 if ($ordByKey) {
                     $prevByKey = [];
                     if ($mode === 'grn') {
-                        $stPrev = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
+                        $stPrev = $pdo->prepare("SELECT frontend_id, invoice_no, data FROM purchase_invoices WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)");
                         $stPrev->execute([$tenantId, $parentNo, $parentNo]);
                     } else {
-                        $stPrev = $pdo->prepare("SELECT frontend_id AS invoice_no, data FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)");
+                        $stPrev = $pdo->prepare("SELECT frontend_id, frontend_id AS invoice_no, data FROM delivery_notes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)");
                         $stPrev->execute([$tenantId, $parentNo, $parentNo]);
                     }
+                    $curIds = array_values(array_unique(array_filter([
+                        trim($curDocNo),
+                        trim((string)($newDoc['id'] ?? '')),
+                        trim((string)($newDoc['invoiceNo'] ?? '')),
+                        trim((string)($newDoc['grnNo'] ?? '')),
+                        trim((string)($newDoc['deliveryNo'] ?? ''))
+                    ])));
                     foreach ($stPrev->fetchAll(PDO::FETCH_ASSOC) as $prRow) {
-                        $prNo = trim((string)($prRow['invoice_no'] ?? ''));
-                        if ($curDocNo !== '' && $prNo === $curDocNo) continue;
                         $prD = json_decode((string)$prRow['data'], true); if (!is_array($prD)) continue;
+                        $rowIds = array_filter([
+                            trim((string)($prRow['invoice_no'] ?? '')),
+                            trim((string)($prRow['frontend_id'] ?? '')),
+                            trim((string)($prD['id'] ?? '')),
+                            trim((string)($prD['invoiceNo'] ?? '')),
+                            trim((string)($prD['grnNo'] ?? '')),
+                            trim((string)($prD['deliveryNo'] ?? ''))
+                        ]);
+                        if ($curIds && array_intersect($curIds, $rowIds)) continue;
+                        $prSt = strtolower(trim((string)($prD['status'] ?? $prD['receiveStatus'] ?? '')));
+                        if (in_array($prSt, ['pending', 'pending_receipt', 'unreceived', 'draft', 'cancelled', 'canceled', 'void', 'voided'], true)) continue;
+                        $docWh = trim((string)($prD['targetWarehouseId'] ?? $prD['warehouseId'] ?? $prD['warehouse'] ?? ''));
+                        if ($mode === 'grn' && ($docWh === 'PENDING_RECEIPT' || strpos($docWh, 'قيد الاستلام') !== false)) continue;
                         foreach (($prD['items'] ?? $prD['lines'] ?? []) as $pl2) {
                             if (!is_array($pl2)) continue;
                             $rw2 = trim((string)($pl2['warehouseId'] ?? ''));
@@ -1716,7 +1734,7 @@ try {
         'save_delivery_note', 'save_purchase_receipt', 'delete_purchase_receipt',
         'save_voucher', 'sync_offline_batch', 'save_journal_entry',
         'save_stock_adjustment', 'save_warehouse_transfer',
-        'unlink_invoice_payments', 'unlink_invoice_warehouse', 'atomic_unlink_and_delete_invoice'
+        'unlink_invoice_payments', 'unlink_invoice_warehouse', 'atomic_unlink_and_delete_invoice', 'unsplit_invoice'
     ], true);
     if ($__isAtomicWriteAction && $pdo instanceof PDO && !$pdo->inTransaction()) {
         $pdo->beginTransaction();
@@ -1730,6 +1748,44 @@ try {
         });
     }
     switch ($action) {
+        case 'unsplit_invoice':
+            $reqUs = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
+            $isSalesUs = !empty($reqUs['isSales']);
+            $tblUs = $isSalesUs ? 'sales_invoices' : 'purchase_invoices';
+            $parentNoUs = trim((string)($reqUs['parentNo'] ?? ''));
+            $childNosUs = is_array($reqUs['childNos'] ?? null) ? array_values(array_filter(array_map('strval', $reqUs['childNos']))) : [];
+            if ($parentNoUs === '') { echo json_encode(['success' => false, 'error' => 'رقم الفاتورة الأم مطلوب'], JSON_UNESCAPED_UNICODE); exit; }
+            foreach ($childNosUs as $cNo) {
+                $pdo->prepare("UPDATE `$tblUs` SET is_deleted = 1, updated_at = NOW() WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?)")
+                    ->execute([$tenantId, $cNo, $cNo, $cNo, $cNo]);
+                if ($isSalesUs) {
+                    $pdo->prepare("UPDATE delivery_notes SET is_deleted = 1, updated_at = NOW() WHERE tenant_id = ? AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.relatedInvoice')) = ?)")
+                        ->execute([$tenantId, $cNo, $cNo]);
+                } else {
+                    $pdo->prepare("UPDATE purchase_invoices SET is_deleted = 1, updated_at = NOW() WHERE tenant_id = ? AND JSON_EXTRACT(data, '$.isGRN') = true AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.originalInvoiceId')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.parentInvoiceNo')) = ?)")
+                        ->execute([$tenantId, $cNo, $cNo]);
+                }
+            }
+            $stParUs = $pdo->prepare("SELECT id, data FROM `$tblUs` WHERE tenant_id = ? AND (invoice_no = ? OR frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.invoiceNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) ORDER BY id DESC LIMIT 1");
+            $stParUs->execute([$tenantId, $parentNoUs, $parentNoUs, $parentNoUs, $parentNoUs]);
+            if ($pRowUs = $stParUs->fetch(PDO::FETCH_ASSOC)) {
+                $pDat = json_decode((string)$pRowUs['data'], true) ?: [];
+                $pDat['wasSplit'] = false; $pDat['isSplit'] = false;
+                unset($pDat['splitChildren'], $pDat['splitAt'], $pDat['grnNo'], $pDat['deliveryNo']);
+                if ($isSalesUs) { $pDat['status'] = 'pending_delivery'; $pDat['deliveryStatus'] = 'pending_delivery'; $pDat['isDelivered'] = false; }
+                else { $pDat['status'] = 'pending_receipt'; $pDat['receiptStatus'] = 'pending_receipt'; $pDat['isReceived'] = false; $pDat['warehouseId'] = 'PENDING_RECEIPT'; $pDat['warehouse'] = '⏳ قيد الاستلام'; }
+                foreach (['items', 'lines', 'rows'] as $ik) {
+                    if (!empty($pDat[$ik]) && is_array($pDat[$ik])) {
+                        foreach ($pDat[$ik] as &$lnU) { if (is_array($lnU)) { unset($lnU['receivedQty'], $lnU['deliveredQty'], $lnU['remainingQty']); if (!$isSalesUs) $lnU['warehouseId'] = 'PENDING_RECEIPT'; } }
+                        unset($lnU);
+                    }
+                }
+                $pdo->prepare("UPDATE `$tblUs` SET is_deleted = 0, data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($pDat, JSON_UNESCAPED_UNICODE), $pRowUs['id']]);
+            }
+            __msTouchStockLedger($pdo, (int)$tenantId);
+            echo json_encode(['success' => true, 'parentNo' => $parentNoUs], JSON_UNESCAPED_UNICODE);
+            exit;
+
         case 'unlink_invoice_payments':
             $reqU = is_array($rawInput) ? $rawInput : (json_decode($rawBodyString !== '' ? $rawBodyString : file_get_contents('php://input'), true) ?: $_POST);
             $tbU = (($reqU['table'] ?? '') === 'purchase_invoices') ? 'purchase_invoices' : 'sales_invoices';

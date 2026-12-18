@@ -123,8 +123,12 @@ if (!function_exists('checkEntityUsageInDatabase')) {
         $namesToMatch = array_values(array_unique(array_filter($namesToMatch)));
         $extraToMatch = array_values(array_unique(array_filter($extraToMatch)));
 
-        $checkMatch = function($val) use ($idsToMatch, $namesToMatch, $extraToMatch) {
+        $checkMatch = function($val) use (&$checkMatch, $idsToMatch, $namesToMatch, $extraToMatch) {
             if ($val === null || $val === '') return false;
+            if (is_array($val)) {
+                return (!empty($val['id']) && $checkMatch($val['id'])) || (!empty($val['name']) && $checkMatch($val['name']));
+            }
+            if (!is_scalar($val)) return false;
             $strVal = (string)$val;
             $strLower = trim(mb_strtolower($strVal));
             

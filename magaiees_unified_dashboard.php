@@ -707,43 +707,43 @@ function switchToMobileEdition() {
             </script>
             <div id="dash-today-harvest-strip" class="bento-card" style="padding: 12px 16px; border-radius: 18px; border: 1.5px solid rgba(56,189,248,0.45); background: linear-gradient(180deg, rgba(9,15,29,0.98) 0%, rgba(4,8,18,0.99) 100%); box-shadow: 0 18px 42px rgba(0,0,0,0.68), inset 0 1px 2px rgba(255,255,255,0.18);">
                 <div class="exec-jewel-grid num-font">
-                    <button type="button" onclick="switchSalesProfitCardView('day')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0284c7; --jewel-glow: rgba(56,189,248,0.78); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('sales')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0284c7; --jewel-glow: rgba(56,189,248,0.78); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📈 المبيعات</span><small style="font-size:10px;color:#38bdf8;">مؤشر حي</small></span>
                         <strong class="exec-jewel-val text-amber-300" id="strip-sal-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchSalesProfitCardView('purchases', document.getElementById('btn-card2-purchases'))" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #d97706; --jewel-glow: rgba(245,158,11,0.75); --jewel-bg: linear-gradient(165deg, rgba(251,191,36,0.15), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('purchases')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #d97706; --jewel-glow: rgba(245,158,11,0.75); --jewel-bg: linear-gradient(165deg, rgba(251,191,36,0.15), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>🛒 المشتريات</span><small style="font-size:10px;color:#fbbf24;">توريد</small></span>
                         <strong class="exec-jewel-val text-amber-300" id="strip-pur-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchLiquidityCardView('overview')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #059669; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('liquidity')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #059669; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>💎 السيولة</span><small style="font-size:10px;color:#6ee7b7;">خزن وبنوك</small></span>
                         <strong class="exec-jewel-val text-emerald-300" id="strip-liq-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchSalesProfitCardView('day')" class="inner-box exec-jewel-btn text-right cursor-pointer" id="strip-prf-card" style="--jewel-accent: #15803d; --jewel-glow: rgba(16,185,129,0.8); --jewel-bg: linear-gradient(165deg, rgba(16,185,129,0.18), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('profit')" class="inner-box exec-jewel-btn text-right cursor-pointer" id="strip-prf-card" style="--jewel-accent: #15803d; --jewel-glow: rgba(16,185,129,0.8); --jewel-bg: linear-gradient(165deg, rgba(16,185,129,0.18), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl" id="strip-prf-lbl"><span>🏆 الأرباح</span><small style="font-size:10px;color:#4ade80;">صافي</small></span>
                         <strong class="exec-jewel-val text-emerald-400" id="strip-prf-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchCashflowCardView('ai_cf')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #e11d48; --jewel-glow: rgba(244,63,94,0.75); --jewel-bg: linear-gradient(165deg, rgba(244,63,94,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('expenses')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #e11d48; --jewel-glow: rgba(244,63,94,0.75); --jewel-bg: linear-gradient(165deg, rgba(244,63,94,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl" id="strip-exp-lbl"><span>📉 المصروفات</span><small style="font-size:10px;color:#fda4af;">تشغيل</small></span>
                         <strong class="exec-jewel-val text-rose-300" id="strip-exp-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchSalesProfitCardView('warehouses')" title="القيمة السوقية الإجمالية = الكاش + البنوك + الشيكات + قيمة البضاعة بسعر السوق اليوم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #1d4ed8; --jewel-glow: rgba(14,165,233,0.8); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('market_val')" title="القيمة السوقية الإجمالية = الكاش + البنوك + الشيكات + قيمة البضاعة بسعر السوق اليوم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #1d4ed8; --jewel-glow: rgba(14,165,233,0.8); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>🏛️ القيمة السوقية</span><small style="font-size:10px;color:#7dd3fc;">إجمالي</small></span>
                         <strong class="exec-jewel-val text-sky-300" id="stock-mkt-val" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchLiveRadarFeed('vouchers')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0f766e; --jewel-glow: rgba(20,184,166,0.75); --jewel-bg: linear-gradient(165deg, rgba(20,184,166,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('receipts')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0f766e; --jewel-glow: rgba(20,184,166,0.75); --jewel-bg: linear-gradient(165deg, rgba(20,184,166,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📥 المقبوضات</span><small style="font-size:10px;color:#5eead4;">تحصيل</small></span>
                         <strong class="exec-jewel-val text-emerald-300" id="strip-in-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="switchLiveRadarFeed('vouchers')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #c2410c; --jewel-glow: rgba(249,115,22,0.75); --jewel-bg: linear-gradient(165deg, rgba(249,115,22,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('payments')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #c2410c; --jewel-glow: rgba(249,115,22,0.75); --jewel-bg: linear-gradient(165deg, rgba(249,115,22,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>📤 المدفوعات</span><small style="font-size:10px;color:#fb7185;">منصرف</small></span>
                         <strong class="exec-jewel-val text-rose-400" id="strip-out-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="openFullCardModal('debt_aging')" title="مجموع المبالغ التي يريدها منا الموردون كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #7c3aed; --jewel-glow: rgba(168,85,247,0.75); --jewel-bg: linear-gradient(165deg, rgba(168,85,247,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('ap')" title="مجموع المبالغ التي يريدها منا الموردون كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #7c3aed; --jewel-glow: rgba(168,85,247,0.75); --jewel-bg: linear-gradient(165deg, rgba(168,85,247,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl-ap"><span>🚚 مستحقات الموردين</span><small style="font-size:10px;color:#d8b4fe;">التزامات</small></span>
                         <strong class="exec-jewel-val text-amber-300" id="strip-ap-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
-                    <button type="button" onclick="openFullCardModal('debt_aging')" title="مجموع المبالغ التي نريدها من العملاء كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #047857; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
+                    <button type="button" onclick="openExecutiveKpiModal('ar')" title="مجموع المبالغ التي نريدها من العملاء كلهم" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #047857; --jewel-glow: rgba(52,211,153,0.75); --jewel-bg: linear-gradient(165deg, rgba(52,211,153,0.16), rgba(15,23,42,0.96));">
                         <span class="exec-jewel-lbl"><span>👥 ديون العملاء</span><small style="font-size:10px;color:#4ade80;">لنا بالسوق</small></span>
                         <strong class="exec-jewel-val text-emerald-300" id="strip-ar-amt" data-sdg="0">0 <small class="exec-unit-tag">ج.س</small></strong>
                     </button>
@@ -1470,5 +1470,6 @@ function switchToMobileEdition() {
 <script src="js/magaies-offline-sync.js?v=20261014"></script>
 <script src="js/unified-brain.js?v=20260722"></script>
 <script src="js/dashboard-zero-demo-live-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-zero-demo-live-2027.js') ?: '2027' ?>"></script>
+<script src="js/dashboard-kpi-drilldown-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-kpi-drilldown-2027.js') ?: '2027' ?>"></script>
 </body>
 </html>

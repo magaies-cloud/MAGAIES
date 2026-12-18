@@ -5,6 +5,31 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 $channel = preg_replace('/[^a-zA-Z0-9_-]/', '', $_GET['channel'] ?? 'fin_qr_default');
 $waPhone = preg_replace('/[^0-9]/', '', $_GET['wa'] ?? '');
+$tidBridge = (int)($_GET['t'] ?? $_COOKIE['currentTenantId'] ?? $_COOKIE['mg_tenant_id'] ?? 0);
+if ($waPhone === '') {
+    try {
+        if (file_exists(__DIR__ . '/db_bridge.php')) {
+            require_once __DIR__ . '/db_bridge.php';
+            $pdoB = function_exists('getDBConnection') ? getDBConnection() : null;
+            if ($pdoB && $tidBridge > 0) {
+                $stW = $pdoB->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stW->execute(['tenant_' . $tidBridge . '_wa_channel_phones']);
+                if ($rvW = $stW->fetchColumn()) {
+                    $mapW = json_decode((string)$rvW, true) ?: [];
+                    foreach ($mapW as $phV) { $d = preg_replace('/\D+/', '', (string)$phV); if (strlen($d) >= 8) { $waPhone = $d; break; } }
+                }
+            }
+        }
+    } catch (Throwable $e) {}
+}
+if ($waPhone === '') {
+    $candDirs = $tidBridge > 0 ? glob(__DIR__ . '/baileys_auth_wa_tenant_' . $tidBridge . '*/creds.json') : glob(__DIR__ . '/baileys_auth_wa_tenant_*/creds.json');
+    foreach (($candDirs ?: []) as $cf) {
+        $cj = @json_decode((string)@file_get_contents($cf), true);
+        $mePh = preg_replace('/\D+/', '', explode('@', explode(':', (string)($cj['me']['id'] ?? ''))[0])[0]);
+        if (strlen($mePh) >= 8) { $waPhone = $mePh; break; }
+    }
+}
 ?><!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -76,7 +101,7 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
     <p class="sub">اختر صورة التحويل (بنكك / فوري / أوكاش) من الاستوديو أو صوّرها بالكاميرا ليتم فحصها وإدراجها فوراً في الكمبيوتر.</p>
 
     <div class="cap-bar" id="cap-bar">
-        <span id="cap-text">📦 عداد الدفعة: 0 / 20 إشعار (الحد الأقصى 20)</span>
+        <span id="cap-text">📦 عداد الدفعة: 0 إشعار (مفتوح بلا حد)</span>
         <button type="button" class="cap-reset" id="cap-reset-btn" onclick="resetMobileBatchCap()">🔄 دفعة جديدة</button>
     </div>
 
@@ -122,38 +147,33 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 const CHANNEL = <?php echo json_encode($channel); ?>;
 const WA_PHONE = <?php echo json_encode($waPhone); ?>;
 function openWhatsAppSession(){
-    if (!WA_PHONE) {
-        const st = document.getElementById('status');
-        st.className = 'err';
-        st.textContent = '⚠️ واتساب المؤسسة غير مربوط حالياً على الكمبيوتر — استخدم الاستوديو أو الكاميرا، أو اربط واتساب المؤسسة أولاً.';
-        return;
-    }
     const pk = document.getElementById('wa-picker');
     if (pk) pk.classList.toggle('open');
 }
 function launchWhatsAppVariant(mode){
-    const ph = encodeURIComponent(WA_PHONE);
+    const ph = encodeURIComponent(WA_PHONE || '');
     const txt = encodeURIComponent('#SESSION_' + CHANNEL);
-    const fallbackUrl = 'https://wa.me/' + ph + '?text=' + txt;
+    const phoneParam = ph ? ('phone=' + ph + '&') : '';
+    const fallbackUrl = ph ? ('https://wa.me/' + ph + '?text=' + txt) : ('https://api.whatsapp.com/send?text=' + txt);
     const isAndroid = /Android/i.test(navigator.userAgent || '');
     if (mode === 'copy') {
         const msg = '#SESSION_' + CHANNEL;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(()=>{});
         const st = document.getElementById('status');
         st.className = 'ok';
-        st.textContent = '📋 تم نسخ كود الجلسة (' + msg + ') — الصقه في أي نسخة واتساب من الـ 4 وأرسله للرقم ' + WA_PHONE;
+        st.textContent = '📋 تم نسخ كود الجلسة (' + msg + ')' + (WA_PHONE ? (' — الصقه وأرسله للرقم ' + WA_PHONE) : ' — الصقه في محادثة واتساب المؤسسة.');
         return;
     }
     if (mode === 'standard') {
         window.location.href = isAndroid
-            ? ('intent://send?phone=' + ph + '&text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
-            : ('whatsapp://send?phone=' + ph + '&text=' + txt);
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            : ('whatsapp://send?' + phoneParam + 'text=' + txt);
     } else if (mode === 'business') {
         window.location.href = isAndroid
-            ? ('intent://send?phone=' + ph + '&text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
             : fallbackUrl;
     } else {
-        window.location.href = 'whatsapp://send?phone=' + ph + '&text=' + txt;
+        window.location.href = 'whatsapp://send?' + phoneParam + 'text=' + txt;
     }
 }
 let pingTimer = null;
@@ -216,24 +236,20 @@ function compressToBlob(file){
     });
 }
 
-function getMobileBatchCap(){ return { cap: 20, left: 0 }; }
+function getMobileBatchCap(){ return { cap: 9999, left: 0 }; }
 let uploadedGallery = [];
 let lbIdx = 0;
 function updateBatchCapUI(){
     const cnt = uploadedGallery.filter(Boolean).length;
-    const info = getMobileBatchCap(false, cnt);
-    const maxCap = info.cap;
     const bar = document.getElementById('cap-bar');
     const txt = document.getElementById('cap-text');
     const rst = document.getElementById('cap-reset-btn');
-    const isFull = cnt >= maxCap;
-    if (bar) bar.classList.toggle('full', isFull);
+    if (bar) bar.classList.remove('full');
     if (txt) {
-        if (isFull) txt.textContent = '⚠️ لسلامة وسلاسة المعالجة: اكتمل حد الـ 20 إشعاراً — اعتمد الدفعة ثم اضغط (دفعة جديدة)';
-        else txt.textContent = '📦 حد الدفعة: ' + cnt + ' / 20 (أرسل 20 إشعاراً أو أقل لسلامة وسلاسة المعالجة)';
+        txt.textContent = cnt > 0 ? ('📦 عداد الدفعة: ' + cnt + ' إشعار (مفتوح بلا حد)') : '📦 عداد الدفعة: 0 إشعار (مفتوح بلا حد)';
     }
     if (rst) rst.style.display = cnt > 0 ? 'inline-block' : 'none';
-    ['btn-gal','btn-cm'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = isFull; });
+    ['btn-gal','btn-cm'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = false; });
 }
 function resetMobileBatchCap(){
     uploadedGallery = [];
@@ -241,7 +257,7 @@ function resetMobileBatchCap(){
     updateBatchCapUI();
     const st = document.getElementById('status');
     st.className = 'wait';
-    st.textContent = '🔄 تم تصفير العداد — الحد الأقصى الآن 20 إشعاراً للدفعة.';
+    st.textContent = '🔄 تم تصفير العداد — جاهز لدفعة جديدة مفتوحة بلا حد.';
 }
 updateBatchCapUI();
 function renderGallery(){
@@ -332,26 +348,14 @@ function closeLightbox(){
 async function sendFiles(fileList){
     if(!fileList || !fileList.length) return;
     const st = document.getElementById('status');
-    const currentCount = uploadedGallery.filter(Boolean).length;
-    const rawArr = Array.from(fileList);
-    const capInfo = getMobileBatchCap(true, currentCount + rawArr.length);
-    const maxCap = capInfo.cap;
-    const remaining = maxCap - currentCount;
-    if (remaining <= 0) {
-        st.className = 'err';
-        st.textContent = '⚠️ لسلامة وسلاسة المعالجة ودقتها 100%: يرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة الواحدة — اعتمد الدفعة الحالية على الكمبيوتر ثم اضغط (🔄 دفعة جديدة).';
-        updateBatchCapUI();
-        return;
-    }
-    const trimmedExtra = rawArr.length > remaining ? (rawArr.length - remaining) : 0;
-    const filesArr = rawArr.slice(0, remaining);
+    const filesArr = Array.from(fileList);
     st.className = 'wait';
-    st.textContent = (trimmedExtra > 0 ? '⚠️ الحد الأقصى ' + maxCap + ' إشعاراً — سيتم رفع أول ' + filesArr.length + ' فقط وإيقاف الزائد (' + trimmedExtra + ')... ' : '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...');
+    st.textContent = '⚡ جاري الرفع السريع (0 / ' + filesArr.length + ')...';
     const baseOffset = uploadedGallery.length;
     try {
         let done = 0, totalSent = 0, nextIdx = 0;
         const failed = [];
-        const concurrency = Math.min(4, filesArr.length);
+        const concurrency = Math.min(3, filesArr.length);
         const worker = async () => {
             while (nextIdx < filesArr.length) {
                 const idx = nextIdx++;
@@ -381,7 +385,7 @@ async function sendFiles(fileList){
         if (totalSent > 0 && !failed.length) {
             st.className = 'ok';
             const totalNow = uploadedGallery.filter(Boolean).length;
-            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار (' + totalNow + ' / ' + maxCap + ')' + (trimmedExtra > 0 ? ' — لسلامة وسلاسة المعالجة يُرجى إرسال 20 إشعاراً فقط أو أقل في الدفعة، وتم إيقاف ' + trimmedExtra + ' إشعار زائد.' : '! انظر الآن لشاشة الكمبيوتر.');
+            st.textContent = '✅ تم رفع ' + totalSent + ' إشعار (الإجمالي: ' + totalNow + ')! انظر الآن لشاشة الكمبيوتر.';
         } else if (totalSent > 0) {
             st.className = 'ok';
             st.textContent = '✅ تم رفع ' + totalSent + ' من ' + filesArr.length + ' إشعار (تعذر: #' + failed.join(',') + ').';

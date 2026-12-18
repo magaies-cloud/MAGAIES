@@ -117,7 +117,8 @@
                     origin = location.protocol + '//' + inf.lanIp + (location.port ? ':' + location.port : '');
                 }
             } catch (e) {}
-            const mobileUrl = origin + pathDir + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch);
+            const activeTidPre = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
+            const mobileUrl = origin + pathDir + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (activeTidPre ? ('&t=' + encodeURIComponent(activeTidPre)) : '');
             const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=230x230&margin=6&data=' + encodeURIComponent(mobileUrl);
             let modal = document.getElementById('fin-mobile-qr-modal');
             if (!modal) {
@@ -298,7 +299,8 @@
                     }
                 } catch (_) {}
             }
-            const baseStudioUrl = (this._qrUrls && this._qrUrls.studioUrl) || (window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch));
+            const tidQ = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
+            const baseStudioUrl = (this._qrUrls && this._qrUrls.studioUrl) || (window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (tidQ ? ('&t=' + encodeURIComponent(tidQ)) : ''));
             const unifiedUrl = waPhone ? (baseStudioUrl + (baseStudioUrl.includes('?') ? '&' : '?') + 'wa=' + encodeURIComponent(waPhone)) : baseStudioUrl;
             if (img) {
                 img.style.display = 'block';
@@ -987,6 +989,9 @@
             }
 
             if (container) {
+                container.style.paddingLeft = '2mm';
+                container.style.paddingRight = '2mm';
+                container.style.boxSizing = 'border-box';
                 if (z.isDragging) {
                     container.style.cursor = 'grabbing';
                 } else if (z.scale > 1.05) {
@@ -1025,11 +1030,11 @@
             this.updatePreviewTransform();
         },
 
-        // Focus specifically on the vital data region (Transaction ref down to amount)
+        // Focus specifically on the vital data region at default 137% zoom with 2mm side margins
         focusDataRegion() {
-            this.previewZoom.scale = 1.62; // تصغير الحجم بنسبة 5%
+            this.previewZoom.scale = 1.37;
             this.previewZoom.translateX = 0;
-            this.previewZoom.translateY = 25; // تنزيل الإشعار لأسفل لتركيز منطقة البيانات كاملة
+            this.previewZoom.translateY = 0;
             this.previewZoom.isDragging = false;
             this.previewZoom.hasMoved = false;
             this.updatePreviewTransform();
@@ -1073,7 +1078,7 @@
         },
 
         resetPreviewZoom() {
-            this.previewZoom.scale = 1.0;
+            this.previewZoom.scale = 1.37;
             this.previewZoom.translateX = 0;
             this.previewZoom.translateY = 0;
             this.previewZoom.isDragging = false;

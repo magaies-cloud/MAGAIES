@@ -350,15 +350,16 @@
             try {
                 if (String(type).startsWith('check_') || String(type).startsWith('delete_')) return;
                 stampCrdtMetadata(data);
-                if (data && typeof data === 'object') data._crdtOfflinePending = true;
+                if (data && typeof data === 'object' && !Array.isArray(data)) data._crdtOfflinePending = true;
                 let q = JSON.parse(localStorage.getItem('erp_master_offline_queue_v1') || '[]');
                 if (!Array.isArray(q)) q = [];
-                const itemKey = (data && data.id) ? `${type}::${data.id}` : `${type}::bulk`;
+                const itemKey = (data && !Array.isArray(data) && data.id) ? `${type}::${data.id}` : `${type}::bulk`;
                 const existingIdx = q.findIndex(entry => entry.k === itemKey);
                 const curTid = String(localStorage.getItem('currentTenantId') || '');
-                const packet = { k: itemKey, type, data, tenantId: curTid, ts: Date.now(), uuid: (data && data._crdtUuid) || `${__mdDeviceId}-${Date.now()}` };
+                const packet = { k: itemKey, type, data, tenantId: curTid, ts: Date.now(), uuid: (data && !Array.isArray(data) && data._crdtUuid) || `${__mdDeviceId}-${Date.now()}` };
                 if (existingIdx > -1) {
-                    q[existingIdx] = Object.assign({}, q[existingIdx], packet, { data: Object.assign({}, q[existingIdx].data || {}, data) });
+                    const mergedData = Array.isArray(data) ? data : Object.assign({}, q[existingIdx].data || {}, data);
+                    q[existingIdx] = Object.assign({}, q[existingIdx], packet, { data: mergedData });
                 } else {
                     q.push(packet);
                 }
@@ -382,7 +383,14 @@
                 }
                 const rawList = JSON.parse(rawQ || '[]');
                 const activeTid = String(localStorage.getItem('currentTenantId') || '');
-                const q = Array.isArray(rawList) ? rawList.filter(it => it && (!it.tenantId || !activeTid || String(it.tenantId) === activeTid)) : [];
+                const q = Array.isArray(rawList) ? rawList.filter(it => it && (!it.tenantId || !activeTid || String(it.tenantId) === activeTid)).map(it => {
+                    if (it && it.data && typeof it.data === 'object' && !Array.isArray(it.data) && String(it.k || '').endsWith('::bulk') && ('0' in it.data || '_crdtOfflinePending' in it.data)) {
+                        const copy = Object.assign({}, it.data);
+                        delete copy._crdtOfflinePending;
+                        it = Object.assign({}, it, { data: Object.values(copy) });
+                    }
+                    return it;
+                }) : [];
                 if (q.length === 0) return;
                 __mdFlushingQueue = true;
                 // Sub-Second Parallel Nano-Packet Burst Upload for brief 2G connectivity sparks
@@ -505,8 +513,10 @@
                             enqueueMasterOfflineSync(type, data);
                             broadcastMasterDataInstantSync(type, data);
                         }
-                        updateMasterSyncStatusBadge('error', `⚠️ ${result.error}`);
-                        if (typeof showToast === 'function') showToast(`🚫 ${result.error}`, 'error', 2000);
+                        if (!opts.isRetry && type !== 'master_audit_log') {
+                            updateMasterSyncStatusBadge('error', `⚠️ ${result.error}`);
+                            if (typeof showToast === 'function') showToast(`🚫 ${result.error}`, 'error', 2000);
+                        }
                     }
                 }
                 return result;
@@ -4801,8 +4811,7 @@
                 title: '➕ إضافة وحدة قياس جديدة',
                 placeholder: 'أدخل اسم الوحدة الجديدة...',
                 onConfirm: function(cleanName) {
-                    let units = [];
-                    try { units = JSON.parse(localStorage.getItem('erp_global_units_v1')) || []; } catch(e) {}
+                    let units = sanitizeGlobalUnits();
                     if(!units.includes(cleanName)) {
                         units.push(cleanName);
                         setMasterLocalData('erp_global_units_v1', units);
@@ -4821,8 +4830,7 @@
             const act = isBase ? '<span style="font-size:0.75rem; color:var(--success-color); font-weight:bold; background:rgba(52,211,153,0.2); padding:3px 8px; border-radius:4px;">أساسية</span>' : "<button type=\"button\" class=\"btn-text\" style=\"color:var(--danger-color);\" onclick=\"if(typeof window.removeMdUnitMatrixRowWithUndo==='function'){window.removeMdUnitMatrixRowWithUndo(this);}else{this.closest('tr').remove();}\">✖</button>";
             const idAttr = isBase ? ' id="base-unit-name-display"' : ' class="unit-name-input"';
             
-            let units = [];
-            try { units = JSON.parse(localStorage.getItem('erp_global_units_v1')) || []; } catch(e) {}
+            let units = sanitizeGlobalUnits();
             const val = u.unitName || '';
             if (val && !units.includes(val)) units.push(val); // Ensure backward compat display
             
@@ -5742,8 +5750,8 @@
         function sanitizeGlobalUnits() {
             let units = [];
             try {
-                units = JSON.parse(localStorage.getItem('erp_global_units_v1')) || [];
-                if (!Array.isArray(units)) units = [];
+                const rawU = (typeof getMasterLocalData === 'function') ? getMasterLocalData('erp_global_units_v1') : null;
+                units = Array.isArray(rawU) ? rawU : [];
             } catch(e) { units = []; }
 
             // 1. Purge corrupted question mark strings
@@ -5791,7 +5799,7 @@
                 }
             } catch(e) {}
 
-            localStorage.setItem('erp_global_units_v1', JSON.stringify(cleaned));
+            if (typeof setMasterLocalData === 'function') setMasterLocalData('erp_global_units_v1', cleaned);
             return cleaned;
         }
 
