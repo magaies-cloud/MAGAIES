@@ -54,3 +54,20 @@ button:hover, .btn:hover, .btn-add:hover, .btn-action:hover, .btn-text:hover {
 .table-responsive, .grid-wrapper, #dash-top-items-list, #dash-forecast-list {
     contain: layout style;
 }
+
+/* 7. Zero redundant GPU filter passes & single-pass lightweight input shadows (preserves 100% colors & borders) */
+.global-sidebar .sidebar-logo-icon,
+.global-sidebar .sidebar-icon,
+#magaiees-panoramic-flyout .pf-card-icon-box {
+    filter: none !important;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select,
+textarea {
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.10) !important;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+select:focus,
+textarea:focus {
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35) !important;
+}

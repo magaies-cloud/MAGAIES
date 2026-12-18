@@ -270,7 +270,9 @@ html.light-theme #qa-bar-container #screens-dropdown-btn{border-bottom:4.5px sol
 html.light-theme #qa-bar-container #screens-dropdown-btn i{color:#6d28d9 !important;background:transparent !important;box-shadow:none !important}
 html #qa-bar-container #qa-customizer-btn-label{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important}
 html.light-theme #qa-bar-container #qa-customizer-btn-label{color:var(--lt-ink, #0f172a) !important;-webkit-text-fill-color:var(--lt-ink, #0f172a) !important;background:transparent !important;box-shadow:none !important;text-shadow:none !important}
-html #ai-hub-menu{width:680px !important;max-width:calc(100vw - 36px) !important;bottom:78px !important;top:auto !important;max-height:calc(100vh - 96px) !important;overflow-y:auto !important;display:grid !important;grid-template-columns:repeat(2, minmax(0, 1fr)) !important;gap:10px !important;padding:14px 16px !important;background:var(--card-bg, linear-gradient(145deg, rgba(8, 15, 32, 0.94), rgba(4, 9, 22, 0.97))) !important;border:2px solid var(--border-color, rgba(56, 189, 248, 0.45)) !important}
+html #ai-hub-menu:not(.active){display:none !important}
+html #ai-hub-menu{width:680px !important;max-width:calc(100vw - 36px) !important;bottom:78px !important;top:auto !important;max-height:calc(100vh - 96px) !important;overflow-y:auto !important;grid-template-columns:repeat(2, minmax(0, 1fr)) !important;gap:10px !important;padding:14px 16px !important;background:var(--card-bg, linear-gradient(145deg, rgba(8, 15, 32, 0.94), rgba(4, 9, 22, 0.97))) !important;border:2px solid var(--border-color, rgba(56, 189, 248, 0.45)) !important}
+html #ai-hub-menu.active{display:grid !important}
 html #ai-hub-menu .ai-hub-header{grid-column:1 / -1 !important;margin-bottom:4px !important;padding-bottom:8px !important}
 html #ai-hub-menu .ai-hub-item{margin-bottom:0 !important;padding:10px 12px !important}
 html.light-theme #ai-hub-menu{background:linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, var(--lt-card-2, #f7efe0) 100%) !important;border:2px solid var(--lt-border, #5c2808) !important;color:var(--lt-ink, #120500) !important}

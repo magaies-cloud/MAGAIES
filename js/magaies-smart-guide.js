@@ -3902,7 +3902,8 @@
     }
 
     function ensureGlobalErpToneStylesAndRestore() {
-        if (!document.getElementById('magaies-universal-tone-engine')) {
+        // Avoid stacking a redundant 10KB color engine underneath #master-7-themes-final-override
+        if (!document.getElementById('master-7-themes-final-override') && !document.getElementById('magaies-universal-tone-engine')) {
             const st = document.createElement('style');
             st.id = 'magaies-universal-tone-engine';
             st.textContent = `

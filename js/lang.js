@@ -1302,7 +1302,7 @@
     }
 
     function ensureGoogleFontsAndFallbackCSS() {
-        const inject = () => {
+        const injectFontsOnce = () => {
             if (!document.head) return;
             if (!document.querySelector('link[href*="local-fonts.css"]')) {
                 const _bp = (location.pathname || '').indexOf('/pwa_dist/') !== -1 ? '../' : '';
@@ -1311,6 +1311,14 @@
                 lf.rel = 'stylesheet';
                 lf.href = _bp + 'css/local-fonts.css?v=2027';
                 document.head.appendChild(lf);
+            }
+        };
+        const inject = () => {
+            if (!document.head) return;
+            if (document.readyState !== 'loading') {
+                injectFontsOnce();
+            } else {
+                document.addEventListener('DOMContentLoaded', injectFontsOnce, { once: true });
             }
             let st = document.getElementById('magaiees-typography-universal-style');
             if (!st) {
