@@ -166,8 +166,8 @@ try {
             }
         }
         if ($needsUpdate && $dbRowId > 0) {
-            $updC = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?");
-            $updC->execute([json_encode($cItem, JSON_UNESCAPED_UNICODE), $dbRowId]);
+            $updC = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?");
+            $updC->execute([json_encode($cItem, JSON_UNESCAPED_UNICODE), $dbRowId, $tenant_id]);
         }
     }
     unset($cItem);
@@ -229,8 +229,8 @@ try {
             }
         }
         if ($needsUpdate && $dbRowId > 0) {
-            $updS = $pdo->prepare("UPDATE suppliers SET data = ? WHERE id = ?");
-            $updS->execute([json_encode($sItem, JSON_UNESCAPED_UNICODE), $dbRowId]);
+            $updS = $pdo->prepare("UPDATE suppliers SET data = ? WHERE id = ? AND tenant_id = ?");
+            $updS->execute([json_encode($sItem, JSON_UNESCAPED_UNICODE), $dbRowId, $tenant_id]);
         }
     }
     unset($sItem);

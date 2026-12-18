@@ -338,8 +338,8 @@ function getFinanceSequence($pdo, $tenantId, $includeLast = false) {
     $maxSeq = $candFinSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
-        $stLast = $pdo->prepare("SELECT data FROM single_payments WHERE id = ? LIMIT 1");
-        $stLast->execute([$lastRowId]);
+        $stLast = $pdo->prepare("SELECT data FROM single_payments WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stLast->execute([$lastRowId, $tenantId]);
         $rawLast = $stLast->fetchColumn();
         if ($rawLast) $lastVoucher = json_decode($rawLast, true);
     }
@@ -403,8 +403,8 @@ function getSalesSequence($pdo, $tenantId, $includeLast = false) {
     $maxSeq = $candSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
-        $stLast = $pdo->prepare("SELECT invoice_no, total_val, data FROM sales_invoices WHERE id = ? LIMIT 1");
-        $stLast->execute([$lastRowId]);
+        $stLast = $pdo->prepare("SELECT invoice_no, total_val, data FROM sales_invoices WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stLast->execute([$lastRowId, $tenantId]);
         $rL = $stLast->fetch(PDO::FETCH_ASSOC);
         if ($rL) {
             $d = json_decode($rL['data'], true) ?: [];
@@ -477,8 +477,8 @@ function getPurchaseSequence($pdo, $tenantId, $includeLast = false) {
     $maxSeq = $candPurSeq - 1;
 
     if ($includeLast && $lastRowId > 0) {
-        $stLast = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE id = ? LIMIT 1");
-        $stLast->execute([$lastRowId]);
+        $stLast = $pdo->prepare("SELECT invoice_no, data FROM purchase_invoices WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stLast->execute([$lastRowId, $tenantId]);
         $rL = $stLast->fetch(PDO::FETCH_ASSOC);
         if ($rL) {
             $d = json_decode($rL['data'], true) ?: [];
@@ -533,8 +533,8 @@ function getDeliverySequence($pdo, $tenantId, $includeLast = false) {
         while (isset($takenDelNos['DLV-' . $candDelSeq])) $candDelSeq++;
         $maxSeq = $candDelSeq - 1;
         if ($includeLast && $lastRowId > 0) {
-            $stLast = $pdo->prepare("SELECT data FROM delivery_notes WHERE id = ? LIMIT 1");
-            $stLast->execute([$lastRowId]);
+            $stLast = $pdo->prepare("SELECT data FROM delivery_notes WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $stLast->execute([$lastRowId, $tenantId]);
             $rawLast = $stLast->fetchColumn();
             if ($rawLast) $lastDel = json_decode($rawLast, true);
         }
@@ -578,8 +578,8 @@ function getReceiptSequence($pdo, $tenantId, $includeLast = false) {
             }
         }
         if ($includeLast && $lastRowId > 0) {
-            $stLast = $pdo->prepare("SELECT data FROM purchase_invoices WHERE id = ? LIMIT 1");
-            $stLast->execute([$lastRowId]);
+            $stLast = $pdo->prepare("SELECT data FROM purchase_invoices WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $stLast->execute([$lastRowId, $tenantId]);
             $rawLast = $stLast->fetchColumn();
             if ($rawLast) $lastRec = json_decode($rawLast, true);
         }
@@ -959,16 +959,16 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
             $prev = $oldData['_ledgerPosted'];
             if (!empty($prev['partnerTable']) && !empty($prev['partnerRowId']) && !empty($prev['partnerDelta'])) {
                 $pTbl = in_array($prev['partnerTable'], ['suppliers', 'customers', 'safes', 'banks', 'accounts'], true) ? $prev['partnerTable'] : 'customers';
-                $stRevP = $pdo->prepare("SELECT id, data FROM `$pTbl` WHERE id = ? LIMIT 1");
-                $stRevP->execute([(int)$prev['partnerRowId']]);
+                $stRevP = $pdo->prepare("SELECT id, data FROM `$pTbl` WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $stRevP->execute([(int)$prev['partnerRowId'], $tenantId]);
                 $rRevP = $stRevP->fetch(PDO::FETCH_ASSOC);
                 if ($rRevP) {
                     $pObj = json_decode($rRevP['data'], true) ?: [];
                     $curBal = (float)($pObj['currentBalance'] ?? ($pObj['balance'] ?? ($pObj['openingBalance'] ?? 0)));
                     $pObj['currentBalance'] = round($curBal - (float)$prev['partnerDelta'], 2);
                     if (isset($pObj['balance'])) $pObj['balance'] = $pObj['currentBalance'];
-                    $upRevP = $pdo->prepare("UPDATE `$pTbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $upRevP->execute([json_encode($pObj, JSON_UNESCAPED_UNICODE), $rRevP['id']]);
+                    $upRevP = $pdo->prepare("UPDATE `$pTbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $upRevP->execute([json_encode($pObj, JSON_UNESCAPED_UNICODE), $rRevP['id'], $tenantId]);
                 }
             }
             if (!empty($prev['stockDeltas']) && is_array($prev['stockDeltas'])) {
@@ -977,8 +977,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $deltaVal = (float)($sd['delta'] ?? 0);
                     $whName = trim((string)($sd['warehouse'] ?? 'المستودع الرئيسي'));
                     if ($itRowId > 0 && $deltaVal != 0) {
-                        $stRevIt = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1 FOR UPDATE");
-                        $stRevIt->execute([$itRowId]);
+                        $stRevIt = $pdo->prepare("SELECT id, data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+                        $stRevIt->execute([$itRowId, $tenantId]);
                         $rRevIt = $stRevIt->fetch(PDO::FETCH_ASSOC);
                         if ($rRevIt) {
                             $itObj = json_decode($rRevIt['data'], true) ?: [];
@@ -1000,8 +1000,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                                 $itObj['currentStock'] = $itObj['stock'];
                                 $itObj['quantity'] = $itObj['stock'];
                             }
-                            $upRevIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
-                            $upRevIt->execute([json_encode($itObj, JSON_UNESCAPED_UNICODE), $rRevIt['id']]);
+                            $upRevIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                            $upRevIt->execute([json_encode($itObj, JSON_UNESCAPED_UNICODE), $rRevIt['id'], $tenantId]);
                         }
                     }
                 }
@@ -1012,14 +1012,14 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $fRowId = (int)($fd['rowId'] ?? 0);
                     $fDelta = (float)($fd['delta'] ?? 0);
                     if ($fTbl !== '' && $fRowId > 0 && abs($fDelta) > 0.0001) {
-                        $stRevF = $pdo->prepare("SELECT id, data FROM `$fTbl` WHERE id = ? LIMIT 1");
-                        $stRevF->execute([$fRowId]);
+                        $stRevF = $pdo->prepare("SELECT id, data FROM `$fTbl` WHERE id = ? AND tenant_id = ? LIMIT 1");
+                        $stRevF->execute([$fRowId, $tenantId]);
                         if ($rRevF = $stRevF->fetch(PDO::FETCH_ASSOC)) {
                             $fObj = json_decode($rRevF['data'], true) ?: [];
                             $curB = (float)($fObj['currentBalance'] ?? ($fObj['balance'] ?? ($fObj['openingBalance'] ?? 0)));
                             $fObj['currentBalance'] = round($curB - $fDelta, 2);
                             if (isset($fObj['balance'])) $fObj['balance'] = $fObj['currentBalance'];
-                            $pdo->prepare("UPDATE `$fTbl` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($fObj, JSON_UNESCAPED_UNICODE), $rRevF['id']]);
+                            $pdo->prepare("UPDATE `$fTbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($fObj, JSON_UNESCAPED_UNICODE), $rRevF['id'], $tenantId]);
                         }
                     }
                 }
@@ -1119,8 +1119,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     $curBal = (float)($pData['currentBalance'] ?? ($pData['openingBalance'] ?? 0));
                     $pData['currentBalance'] = round($curBal + $effectiveDelta, 2);
                     if (isset($pData['balance'])) $pData['balance'] = $pData['currentBalance'];
-                    $upP = $pdo->prepare("UPDATE `$effectiveTbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $upP->execute([json_encode($pData, JSON_UNESCAPED_UNICODE), $rowP['id']]);
+                    $upP = $pdo->prepare("UPDATE `$effectiveTbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $upP->execute([json_encode($pData, JSON_UNESCAPED_UNICODE), $rowP['id'], $tenantId]);
                     $postedMeta['partnerTable'] = $effectiveTbl;
                     $postedMeta['partnerRowId'] = (int)$rowP['id'];
                     $postedMeta['partnerDelta'] = $effectiveDelta;
@@ -1150,7 +1150,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                             $tDelta = round($treasSign * $amtSdg, 2);
                             $tObj['currentBalance'] = round($curT + $tDelta, 2);
                             if (isset($tObj['balance'])) $tObj['balance'] = $tObj['currentBalance'];
-                            $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($tObj, JSON_UNESCAPED_UNICODE), $rT['id']]);
+                            $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($tObj, JSON_UNESCAPED_UNICODE), $rT['id'], $tenantId]);
                             if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
                             $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$rT['id'], 'delta' => $tDelta];
                         }
@@ -1236,8 +1236,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                         }
                     }
 
-                    $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
+                    $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id'], $tenantId]);
 
                     if ($shouldPostStock) {
                         $postedMeta['stockDeltas'][] = [
@@ -1276,8 +1276,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                             $newBal = round($cur + $delta, 2);
                             $obj['currentBalance'] = $newBal;
                             if (isset($obj['balance'])) $obj['balance'] = $newBal;
-                            $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                            $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $row['id']]);
+                            $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                            $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $row['id'], $tenantId]);
                             if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
                             $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$row['id'], 'delta' => $delta];
                             return;
@@ -1362,7 +1362,7 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     foreach ($itD['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
                     $itD['currentStock'] = round($realTot, 4);
                     $itD['quantity'] = $itD['currentStock'];
-                    $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rIt['id']]);
+                    $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rIt['id'], $tenantId]);
                     $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rIt['id'], 'warehouse' => $lnWhId, 'delta' => $baseQty];
                     if ($pendingDeduct > 0) {
                         $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rIt['id'], 'warehouse' => 'PENDING_RECEIPT', 'delta' => -$pendingDeduct];
@@ -1407,8 +1407,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                     foreach ($itData['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
                     $itData['currentStock'] = round($realTot, 4);
                     $itData['quantity'] = $itData['currentStock'];
-                    $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
+                    $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id'], $tenantId]);
                     $postedMeta['stockDeltas'][] = [
                         'itemRowId' => (int)$rowIt['id'],
                         'warehouse' => $whKey,
@@ -1459,8 +1459,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                         foreach ($itData['stock'] as $sk => $sv) if ($sk !== 'PENDING_RECEIPT' && is_numeric($sv)) $realTot += (float)$sv;
                         $itData['currentStock'] = round($realTot, 4);
                         $itData['quantity'] = $itData['currentStock'];
-                        $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id']]);
+                        $upIt = $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $upIt->execute([json_encode($itData, JSON_UNESCAPED_UNICODE), $rowIt['id'], $tenantId]);
                         $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rowIt['id'], 'warehouse' => $fromWh, 'delta' => -$qty];
                         $postedMeta['stockDeltas'][] = ['itemRowId' => (int)$rowIt['id'], 'warehouse' => $toWh, 'delta' => $qty];
                     }
@@ -1488,8 +1488,8 @@ function applyInvoiceEffectsInDB($pdo, $tenantId, $docType, &$data, $oldData = n
                             $delta = round($effectiveSign * $amount, 2);
                             $obj['currentBalance'] = round($cur + $delta, 2);
                             if (isset($obj['balance'])) $obj['balance'] = $obj['currentBalance'];
-                            $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                            $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $r['id']]);
+                            $up = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                            $up->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $r['id'], $tenantId]);
                             if (!isset($postedMeta['financeDeltas'])) $postedMeta['financeDeltas'] = [];
                             $postedMeta['financeDeltas'][] = ['table' => $tbl, 'rowId' => (int)$r['id'], 'delta' => $delta];
                             return;
@@ -1780,7 +1780,7 @@ try {
                         unset($lnU);
                     }
                 }
-                $pdo->prepare("UPDATE `$tblUs` SET is_deleted = 0, data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($pDat, JSON_UNESCAPED_UNICODE), $pRowUs['id']]);
+                $pdo->prepare("UPDATE `$tblUs` SET is_deleted = 0, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($pDat, JSON_UNESCAPED_UNICODE), $pRowUs['id'], $tenantId]);
             }
             __msTouchStockLedger($pdo, (int)$tenantId);
             echo json_encode(['success' => true, 'parentNo' => $parentNoUs], JSON_UNESCAPED_UNICODE);
@@ -2229,7 +2229,7 @@ try {
                                 $itDA['warehouseStock'][$rvA['warehouseId']] = round((float)($itDA['warehouseStock'][$rvA['warehouseId']] ?? 0) + (float)$rvA['delta'], 4);
                             }
                             $itRowA['data'] = json_encode($itDA, JSON_UNESCAPED_UNICODE);
-                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$itRowA['data'], $itRowA['id']]);
+                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$itRowA['data'], $itRowA['id'], $tenantId]);
                             break;
                         }
                         unset($itRowA);
@@ -2317,7 +2317,7 @@ try {
                             $totStW = 0.0; foreach ($itDW['stock'] as $kSt => $vSt) { if ($kSt !== 'PENDING_RECEIPT') $totStW += (float)$vSt; }
                             $itDW['currentStock'] = $totStW; $itDW['quantity'] = $totStW;
                         }
-                        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itDW, JSON_UNESCAPED_UNICODE), $rItW['id']]);
+                        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($itDW, JSON_UNESCAPED_UNICODE), $rItW['id'], $tenantId]);
                     }
                 } catch (Throwable $eItW) {}
             }
@@ -2334,7 +2334,7 @@ try {
                     $newIW['isReceived'] = false; $newIW['receiptStatus'] = 'pending';
                     if (!empty($newIW['items']) && is_array($newIW['items'])) { foreach ($newIW['items'] as &$itLW) { $itLW['receivedQty'] = 0; } unset($itLW); }
                 }
-                $pdo->prepare("UPDATE `{$tbW}` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($newIW, JSON_UNESCAPED_UNICODE), $rowIW['id']]);
+                $pdo->prepare("UPDATE `{$tbW}` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($newIW, JSON_UNESCAPED_UNICODE), $rowIW['id'], $tenantId]);
                 logForensicAudit($pdo, (int)$tenantId, $actorW, 'UNLINK_WAREHOUSE', $tbW, $invW, $oldIW, $newIW);
             }
             echo json_encode(['success' => true, 'invoiceNo' => $invW, 'deletedNotes' => array_values(array_unique(array_filter($delNotesW))), 'reversedItems' => $revItemsW, 'record' => $newIW], JSON_UNESCAPED_UNICODE);
@@ -2565,8 +2565,8 @@ try {
                     __msZeroAllInvoicePaymentFields($data);
                     $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
                 }
-                $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$invNo, $jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                $stmtUp->execute([$invNo, $jsonRecord, $existingId, $tenantId]);
             } else {
                 $stmtIns = $pdo->prepare("INSERT INTO sales_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $invNo, $jsonRecord]);
@@ -2654,8 +2654,8 @@ try {
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
             if ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$invNo, $jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE sales_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                $stmtUp->execute([$invNo, $jsonRecord, $existingId, $tenantId]);
             } else {
                 $stmtIns = $pdo->prepare("INSERT INTO sales_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $invNo, $jsonRecord]);
@@ -2819,8 +2819,8 @@ try {
                     __msZeroAllInvoicePaymentFields($data);
                     $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
                 }
-                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                $stmtUp->execute([$purNo, $jsonRecord, $existingId, $tenantId]);
             } else {
                 $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
@@ -2907,8 +2907,8 @@ try {
             $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
             if ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$purNo, $jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE purchase_invoices SET invoice_no = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                $stmtUp->execute([$purNo, $jsonRecord, $existingId, $tenantId]);
             } else {
                 $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $purNo, $jsonRecord]);
@@ -3002,7 +3002,7 @@ try {
                             $itD['stock'][$dWhId] = round((float)($itD['stock'][$dWhId] ?? 0) + ($sign * $dQty), 4);
                             $totS = 0.0; foreach ($itD['stock'] as $ks => $vs) { if ($ks !== 'PENDING_RECEIPT' && is_numeric($vs)) $totS += (float)$vs; }
                             $itD['currentStock'] = round($totS, 4); $itD['quantity'] = $itD['currentStock'];
-                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rDI['id']]);
+                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($itD, JSON_UNESCAPED_UNICODE), $rDI['id'], $tenantId]);
                         }
                     } catch (Throwable $eDI) {}
                 }
@@ -3061,7 +3061,7 @@ try {
                         __msGovGate($pdo, (int)$tenantId, 'delivery_notes', $oldDelData, $data, (string)$delNo);
                         if (is_array($oldDelData) && !empty($oldDelData['items'])) $applyGdnItemsStock($oldDelData['items'], 1.0, (string)($oldDelData['warehouseId'] ?? 'wh-001'));
                         $applyGdnItemsStock($data['items'] ?? [], -1.0, (string)($data['warehouseId'] ?? 'wh-001'));
-                        $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $existingDelId]);
+                        $pdo->prepare("UPDATE delivery_notes SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$jsonRecord, $existingDelId, $tenantId]);
                     } else {
                         $pdo->prepare("INSERT INTO delivery_notes (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())")->execute([$tenantId, $jsonRecord]);
                         $applyGdnItemsStock($data['items'] ?? [], -1.0, (string)($data['warehouseId'] ?? 'wh-001'));
@@ -3100,8 +3100,8 @@ try {
                             $invD['deliveryNo'] = $delNo;
                             $invD['deliveredAt'] = date('Y-m-d H:i:s');
                         }
-                        $upStmt = $pdo->prepare("UPDATE sales_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $upStmt->execute([json_encode($invD, JSON_UNESCAPED_UNICODE), $row['id']]);
+                        $upStmt = $pdo->prepare("UPDATE sales_invoices SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $upStmt->execute([json_encode($invD, JSON_UNESCAPED_UNICODE), $row['id'], $tenantId]);
                     }
                 } catch (Throwable $e) {}
             }
@@ -3225,8 +3225,8 @@ try {
                 $jsonRecord = json_encode($data, JSON_UNESCAPED_UNICODE);
 
                 if ($existGrnRowId) {
-                    $stmtUpGrn = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUpGrn->execute([$jsonRecord, $existGrnRowId]);
+                    $stmtUpGrn = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUpGrn->execute([$jsonRecord, $existGrnRowId, $tenantId]);
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO purchase_invoices (tenant_id, invoice_no, data, created_at, updated_at) VALUES (?, ?, ?, NOW(), NOW())");
                     $stmtIns->execute([$tenantId, $recNo, $jsonRecord]);
@@ -3253,8 +3253,8 @@ try {
                         if (!in_array($recNo, $recList, true)) $recList[] = $recNo;
                         $pD['receiptNos'] = $recList;
                         $pD['receivedAt'] = date('Y-m-d H:i:s');
-                        $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id']]);
+                        $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id'], $tenantId]);
                     }
                 } catch (Throwable $e) {}
             }
@@ -3346,8 +3346,8 @@ try {
                 applyInvoiceEffectsInDB($pdo, $tenantId, 'purchase_receipt', $revData, $oldGObj);
                 if (empty($oldGObj['_ledgerPosted']['stockDeltas']) && !empty($revGrnLines)) {
                     foreach ($revGrnLines as $rgl) {
-                        $stRu = $pdo->prepare("SELECT id, data FROM items WHERE id = ? LIMIT 1 FOR UPDATE");
-                        $stRu->execute([$rgl['rowId']]);
+                        $stRu = $pdo->prepare("SELECT id, data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1 FOR UPDATE");
+                        $stRu->execute([$rgl['rowId'], $tenantId]);
                         if ($rrU = $stRu->fetch(PDO::FETCH_ASSOC)) {
                             $uObj = json_decode((string)$rrU['data'], true) ?: [];
                             if (isset($uObj['stock']) && is_array($uObj['stock']) && array_keys($uObj['stock']) !== range(0, count($uObj['stock']) - 1)) {
@@ -3361,7 +3361,7 @@ try {
                                 $uObj['stock'] = $uObj['quantity'];
                                 $uObj['currentStock'] = $uObj['quantity'];
                             }
-                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($uObj, JSON_UNESCAPED_UNICODE), $rrU['id']]);
+                            $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($uObj, JSON_UNESCAPED_UNICODE), $rrU['id'], $tenantId]);
                         }
                     }
                 }
@@ -3400,8 +3400,8 @@ try {
                             $pD['receiptNo'] = end($remGrnNos);
                             if (($pD['status'] ?? '') === 'received') $pD['status'] = 'completed';
                         }
-                        $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id']]);
+                        $upStmt = $pdo->prepare("UPDATE purchase_invoices SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $upStmt->execute([json_encode($pD, JSON_UNESCAPED_UNICODE), $row['id'], $tenantId]);
                     }
                 } catch (Throwable $e) {}
             }
@@ -3536,7 +3536,7 @@ try {
                                 $piD = json_decode((string)$rPI['data'], true) ?: [];
                                 if (!empty($oldData['autoFromSales']) || !empty($oldData['autoFromPurchase']) || !empty($data['autoFromSales']) || !empty($data['autoFromPurchase']) || trim((string)($piD['linkedFinancialVoucherNo'] ?? '')) === $vNo) {
                                     __msZeroAllInvoicePaymentFields($piD);
-                                    $pdo->prepare("UPDATE `{$invTb}` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($piD, JSON_UNESCAPED_UNICODE), $rPI['id']]);
+                                    $pdo->prepare("UPDATE `{$invTb}` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($piD, JSON_UNESCAPED_UNICODE), $rPI['id'], $tenantId]);
                                     $pdo->prepare("DELETE FROM checks WHERE tenant_id = ? AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.refInvoice')) = ?")->execute([$tenantId, $refInvLinked]);
                                 }
                             }
@@ -3546,8 +3546,8 @@ try {
                 $whoDelV = resolveAuthenticatedErpActor($pdo, (int)$tenantId);
                 logForensicAudit($pdo, (int)$tenantId, (string)($whoDelV['actor'] ?? 'anonymous'), 'DELETE_VOUCHER', $foundTable, (string)$vNo, $oldData, ['deleted' => true]);
             } elseif ($existingId) {
-                $stmtUp = $pdo->prepare("UPDATE `{$foundTable}` SET data = ?, updated_at = NOW() WHERE id = ?");
-                $stmtUp->execute([$jsonRecord, $existingId]);
+                $stmtUp = $pdo->prepare("UPDATE `{$foundTable}` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                $stmtUp->execute([$jsonRecord, $existingId, $tenantId]);
             } else {
                 $stmtIns = $pdo->prepare("INSERT INTO `{$vTable}` (tenant_id, data, created_at, updated_at) VALUES (?, ?, NOW(), NOW())");
                 $stmtIns->execute([$tenantId, $jsonRecord]);
@@ -4031,7 +4031,7 @@ try {
             }
             if ($jvOldRow) {
                 try {
-                    $pdo->prepare("UPDATE journal_vouchers SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$jsonRecord, $jvOldRow['id']]);
+                    $pdo->prepare("UPDATE journal_vouchers SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$jsonRecord, $jvOldRow['id'], $tenantId]);
                     $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherId')) = ?)")->execute([$tenantId, $jvNo, $jvNo, $jvNo]);
                 } catch (Throwable $eJu) {}
             } else {

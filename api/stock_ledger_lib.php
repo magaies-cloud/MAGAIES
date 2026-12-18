@@ -693,7 +693,7 @@ function sl_sync_item_cards_from_ledger(PDO $pdo, int $tenant): int {
         $d['stock'] = $targetMap;
         $d['currentStock'] = $realTot;
         $d['quantity'] = $realTot;
-        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $row['id']]);
+        $pdo->prepare("UPDATE items SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($d, JSON_UNESCAPED_UNICODE), $row['id'], $tenant]);
         $updated++;
     }
     if ($updated > 0) {

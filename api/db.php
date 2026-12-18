@@ -69,6 +69,9 @@ if (file_exists(__DIR__ . '/tenant_subdomain_guard.php')) {
         magaiesEnforceActiveSubdomain(null);
     }
 }
+if (file_exists(__DIR__ . '/tenant_isolation_guard.php')) {
+    require_once __DIR__ . '/tenant_isolation_guard.php';
+}
 
 if (!function_exists('magaiees_offline_token_hmac_secret')) {
     function magaiees_offline_token_hmac_secret() {
@@ -164,7 +167,9 @@ if (!class_exists('MagaieesNullSafePDO')) {
 
 try {
     $options[PDO::ATTR_TIMEOUT] = 1;
-    $pdo = new PDO($dsn, $user, $pass, $options);
+    $pdo = class_exists('TenantGuardedPDO')
+        ? new TenantGuardedPDO($dsn, $user, $pass, $options)
+        : new PDO($dsn, $user, $pass, $options);
     if (function_exists('magaiesEnforceActiveSubdomain')) {
         magaiesEnforceActiveSubdomain($pdo);
     }
@@ -233,6 +238,9 @@ if (!function_exists('resolveCurrentTenantId')) {
                         $dec = json_decode(base64_decode(strtr($parts[1], '-_', '+/')) ?: '', true);
                         $decTid = (int)($dec['t'] ?? $dec['tid'] ?? 0);
                         if ($decTid > 0 && (empty($dec['exp']) || $dec['exp'] >= time())) {
+                            if (function_exists('magaiesEnforceHostTokenTenantBinding') && !magaiesEnforceHostTokenTenantBinding($pdoConn, $decTid)) {
+                                return 0;
+                            }
                             return $decTid;
                         }
                     }
@@ -247,6 +255,9 @@ if (!function_exists('resolveCurrentTenantId')) {
                         if ($hdrTid > 0 && $hdrTid !== $tokTenant) {
                             error_log("[TENANT_ISOLATION_GUARD] Blocked mismatched X-Tenant-Id={$hdrTid} against verified token tenant={$tokTenant}");
                         }
+                        if (function_exists('magaiesEnforceHostTokenTenantBinding') && !magaiesEnforceHostTokenTenantBinding($pdoConn, $tokTenant)) {
+                            return 0;
+                        }
                         return $tokTenant;
                     }
                 } catch (\Throwable $e) {}
@@ -254,14 +265,18 @@ if (!function_exists('resolveCurrentTenantId')) {
         }
 
         // 2. فحص الجلسة الموثقة (Session)
+        $sessResolvedTid = 0;
         if (!empty($_SESSION['mg_tenant_id']) && (int)$_SESSION['mg_tenant_id'] > 0) {
-            return (int)$_SESSION['mg_tenant_id'];
+            $sessResolvedTid = (int)$_SESSION['mg_tenant_id'];
+        } elseif (!empty($_SESSION['user']['tenant_id']) && (int)$_SESSION['user']['tenant_id'] > 0) {
+            $sessResolvedTid = (int)$_SESSION['user']['tenant_id'];
+        } elseif (!empty($_SESSION['tenant_id']) && (int)$_SESSION['tenant_id'] > 0) {
+            $sessResolvedTid = (int)$_SESSION['tenant_id'];
         }
-        if (!empty($_SESSION['user']['tenant_id']) && (int)$_SESSION['user']['tenant_id'] > 0) {
-            return (int)$_SESSION['user']['tenant_id'];
-        }
-        if (!empty($_SESSION['tenant_id']) && (int)$_SESSION['tenant_id'] > 0) {
-            return (int)$_SESSION['tenant_id'];
+        if ($sessResolvedTid > 0) {
+            if (!function_exists('magaiesEnforceHostTokenTenantBinding') || magaiesEnforceHostTokenTenantBinding($pdoConn, $sessResolvedTid)) {
+                return $sessResolvedTid;
+            }
         }
 
         // 3. مسارات الـ API عبر HTTP: عزل صفري صارم على السحابة، مع دعم جلسة المحل (localhost loopback فقط)

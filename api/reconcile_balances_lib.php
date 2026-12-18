@@ -307,7 +307,7 @@ if (!function_exists('reconcileTenantBalances')) {
                         $obj['currentBalance'] = $info['newBal'];
                         $obj['balance'] = $info['newBal'];
                         $obj['reconciledAt'] = date('Y-m-d H:i:s');
-                        $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $rid]);
+                        $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($obj, JSON_UNESCAPED_UNICODE), $rid, $tenantId]);
                     }
                 }
             }

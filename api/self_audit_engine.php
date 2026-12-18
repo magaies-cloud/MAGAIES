@@ -62,6 +62,27 @@ try {
         "{$tenantIsolated}/" . count($checkIsoTables) . " معزول"
     );
 
+    // 4-Layer Free Database Isolation Shield Audit (TenantGuardedPDO + Host-Token Binding + MySQL Triggers + HMAC Key)
+    $guardPdoActive = ($pdo instanceof TenantGuardedPDO);
+    $hostBindingActive = function_exists('magaiesEnforceHostTokenTenantBinding');
+    $triggerCount = 0;
+    try {
+        $triggerCount = (int)$pdo->query("SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND (TRIGGER_NAME LIKE 'trg_%_ti_guard' OR TRIGGER_NAME LIKE 'trg_%_tu_guard')")->fetchColumn();
+    } catch (Throwable $eTrg) {}
+    $hardenedKey = function_exists('mg_crypto_has_hardened_env_key') && mg_crypto_has_hardened_env_key();
+    $shieldStatus = ($guardPdoActive && $hostBindingActive && $triggerCount > 0) ? ($hardenedKey ? 'PASS' : 'WARN') : 'WARN';
+    addAuditCheck(
+        $checks, $passed, $warnings, $failed,
+        'قاعدة البيانات والعزل',
+        'درع العزل الرباعي المجاني (SQL Guard + Triggers + Host Binding)',
+        $shieldStatus,
+        ($guardPdoActive ? 'حارس SQL النشط مفعل، ' : 'حارس SQL غير مفعل، ')
+        . ($hostBindingActive ? 'ربط النطاق الفرعي بالتوكن مفعل، ' : '')
+        . "عدد مشغلات الحماية داخل MySQL: {$triggerCount}"
+        . ($hardenedKey ? '، ومفتاح التشفير البيئي .env مؤمّن.' : ' (ملاحظة: يُنصح بتعيين MAGAIEES_AUTH_HMAC_KEY في .env).'),
+        "{$triggerCount} Trigger"
+    );
+
     // Check JSON validity & currency exchangeRate sanity in sales & purchase invoices
     $badJsonCount = 0;
     $badRateCount = 0;

@@ -1795,8 +1795,8 @@ try {
                             $d['currentBalance'] = $newBal;
                             $d['balance'] = $newBal;
                             $json = json_encode($d, JSON_UNESCAPED_UNICODE);
-                            $stmtUp = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ?");
-                            $stmtUp->execute([$json, $row['id']]);
+                            $stmtUp = $pdo->prepare("UPDATE `$tbl` SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                            $stmtUp->execute([$json, $row['id'], $tenant_id]);
                             return ['found' => true, 'table' => $tbl, 'name' => $d['name'] ?? '', 'newBalance' => $newBal, 'delta' => $delta];
                         }
                     }

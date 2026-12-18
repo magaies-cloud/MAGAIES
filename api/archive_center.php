@@ -5,14 +5,20 @@ if (session_status() === PHP_SESSION_NONE) @session_start();
 
 $isAuthed = !empty($_SESSION['user_id']);
 $role = strtolower((string)($_SESSION['role'] ?? ''));
-$isSaas = !empty($_SESSION['saas_admin_id']) || in_array($role, ['super_admin', 'saas_admin', 'owner', 'admin'], true);
-if (!$isAuthed && empty($_SESSION['saas_admin_id'])) {
+// Strict Multi-Tenant Isolation: ONLY true SaaS Superadmins get global `saas` scope (never tenant-level admin/owner)
+$isSaas = !empty($_SESSION['saas_admin_id']) || !empty($_SESSION['saas_admin_auth']) || !empty($_SESSION['is_super_admin']) || in_array($role, ['super_admin', 'saas_admin'], true);
+if (!$isAuthed && !$isSaas) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Unauthorized'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$tid = (int)($_SESSION['tenant_id'] ?? 12);
+$tid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo ?? null) : (int)($_SESSION['tenant_id'] ?? 0);
+if ($tid <= 0 && !$isSaas) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized: Tenant context required'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 $scope = strtolower(trim((string)($_GET['scope'] ?? $_POST['scope'] ?? 'tenant')));
 if ($scope === 'saas' && !$isSaas) $scope = 'tenant';
 $action = strtolower(trim((string)($_GET['action'] ?? $_POST['action'] ?? 'list')));
@@ -75,27 +81,33 @@ if ($action === 'save_policy') {
 
 $deleteNotifDb = static function(?PDO $p, array $tbls, string $scope, int $tid, ?string $singleKey = null) use ($tableExists, $hasCol): int {
     if (!$p) return 0;
-    $removed = 0;
-    foreach ($tbls as $tb) {
-        if (!$tableExists($p, $tb)) continue;
-        $hasTid = $hasCol($p, $tb, 'tenant_id');
-        if ($singleKey !== null) {
-            if (strpos($singleKey, $tb . ':') !== 0) continue;
-            $rid = (int)substr($singleKey, strlen($tb) + 1);
-            if ($rid <= 0) continue;
-            $sql = "DELETE FROM `{$tb}` WHERE id = ?" . ($scope !== 'saas' && $hasTid ? " AND tenant_id = ?" : "");
-            $st = $p->prepare($sql);
-            $st->execute($scope !== 'saas' && $hasTid ? [$rid, $tid] : [$rid]);
-            $removed += $st->rowCount();
-        } else {
-            if ($scope !== 'saas' && !$hasTid) continue;
-            $sql = "DELETE FROM `{$tb}`" . ($scope !== 'saas' && $hasTid ? " WHERE tenant_id = ?" : "");
-            $st = $p->prepare($sql);
-            $st->execute($scope !== 'saas' && $hasTid ? [$tid] : []);
-            $removed += $st->rowCount();
+    $runDelete = static function() use ($p, $tbls, $scope, $tid, $singleKey, $tableExists, $hasCol): int {
+        $removed = 0;
+        foreach ($tbls as $tb) {
+            if (!$tableExists($p, $tb)) continue;
+            $hasTid = $hasCol($p, $tb, 'tenant_id');
+            if ($singleKey !== null) {
+                if (strpos($singleKey, $tb . ':') !== 0) continue;
+                $rid = (int)substr($singleKey, strlen($tb) + 1);
+                if ($rid <= 0) continue;
+                $sql = "DELETE FROM `{$tb}` WHERE id = ?" . ($scope !== 'saas' && $hasTid ? " AND tenant_id = ?" : "");
+                $st = $p->prepare($sql);
+                $st->execute($scope !== 'saas' && $hasTid ? [$rid, $tid] : [$rid]);
+                $removed += $st->rowCount();
+            } else {
+                if ($scope !== 'saas' && !$hasTid) continue;
+                $sql = "DELETE FROM `{$tb}`" . ($scope !== 'saas' && $hasTid ? " WHERE tenant_id = ?" : "");
+                $st = $p->prepare($sql);
+                $st->execute($scope !== 'saas' && $hasTid ? [$tid] : []);
+                $removed += $st->rowCount();
+            }
         }
+        return $removed;
+    };
+    if ($scope === 'saas' && function_exists('magaiesWithSystemDbScope')) {
+        return (int)magaiesWithSystemDbScope($runDelete);
     }
-    return $removed;
+    return $runDelete();
 };
 
 if ($action === 'delete_item' || $action === 'restore_item') {

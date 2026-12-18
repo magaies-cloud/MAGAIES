@@ -109,8 +109,8 @@ if (!file_exists($__inbStamp)) {
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts ADD COLUMN receipt_date VARCHAR(30) NULL AFTER transfer_no"); } catch (Exception $eCol) {}
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN receipt_date VARCHAR(30) NULL"); } catch (Exception $eCol) {}
         try { $pdo->exec("ALTER TABLE inbound_bank_receipts MODIFY COLUMN bank_code VARCHAR(100) DEFAULT '170', MODIFY COLUMN bank_name VARCHAR(255) DEFAULT 'بنك الخرطوم (بنكك)'"); } catch (Exception $eCol2) {}
-        // ONLY purge non-financial personal/greeting photos; ALWAYS preserve real bank receipts (duplicate/cropped/unclear) so they display with colored status badges in the drawer!
-        try { $pdo->exec("DELETE FROM inbound_bank_receipts WHERE issue_reason = 'non_financial_image'"); } catch (Exception $eDel) {}
+        // ONLY purge non-financial personal/greeting photos for the active tenant; ALWAYS preserve real bank receipts
+        try { $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE tenant_id = ? AND issue_reason = 'non_financial_image'")->execute([$activeTenantId]); } catch (Exception $eDel) {}
         @file_put_contents($__inbStamp, (string)time());
     } catch (Exception $e) {
         echo json_encode(['success' => false, 'error' => 'Database error: ' . $e->getMessage()]);
@@ -1430,7 +1430,7 @@ switch ($action) {
                     'issue_reason' => $issueReason,
                     'source' => $source
                 ]);
-                $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ?")->execute([$newId]);
+                $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?")->execute([$newId, $activeTenantId]);
                 if (!empty($imagePath)) {
                     $inboxRoot = realpath(dirname(__DIR__) . '/uploads/receipts_inbox');
                     $absDel = realpath(dirname(__DIR__) . '/' . ltrim($imagePath, '/'));
@@ -1462,8 +1462,8 @@ switch ($action) {
             }
 
             // Reload final receipt row
-            $finalStmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ?");
-            $finalStmt->execute([$newId]);
+            $finalStmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?");
+            $finalStmt->execute([$newId, $activeTenantId]);
             $finalRow = $finalStmt->fetch(PDO::FETCH_ASSOC);
 
             $finalVoucherNo = $finalRow['voucher_no'] ?? ($postingResult['voucher_no'] ?? null);
@@ -1574,7 +1574,7 @@ switch ($action) {
                 $oldVNo = trim((string)$preRow['voucher_no']);
                 $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$activeTenantId, $oldVNo, $oldVNo]);
                 $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$activeTenantId, '%' . $oldVNo . '%']);
-                $pdo->prepare("UPDATE inbound_bank_receipts SET voucher_no = NULL WHERE id = ?")->execute([$id]);
+                $pdo->prepare("UPDATE inbound_bank_receipts SET voucher_no = NULL WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTenantId]);
                 $ocrRes['data']['posting'] = postInboundReceiptToAccounts($pdo, $id, [
                     'force_post' => true,
                     'target_bank_id' => $preRow['bank_code'] ?? '',
@@ -1679,8 +1679,8 @@ switch ($action) {
                 'suppress_whatsapp_notify' => $suppressNotify
             ]);
             if (!$suppressNotify && !empty($postRes['success']) && empty($postRes['already_posted']) && !empty($postRes['voucher_no'])) {
-                $rMetaStmt = $pdo->prepare("SELECT amount, currency, transfer_no, receipt_image, customer_phone FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
-                $rMetaStmt->execute([$id]);
+                $rMetaStmt = $pdo->prepare("SELECT amount, currency, transfer_no, receipt_image, customer_phone FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $rMetaStmt->execute([$id, $activeTenantId]);
                 $rMeta = $rMetaStmt->fetch(PDO::FETCH_ASSOC) ?: [];
                 notifyRegisteredManagersForReceipt($pdo, $activeTenantId, [
                     'customer_name' => $postRes['customer_name'] ?? $passedCustName,
@@ -1815,7 +1815,7 @@ switch ($action) {
                                             $rObj = json_decode($rr['data'], true) ?: [];
                                             if ((string)($rObj['id'] ?? '') === $mOldNonBank[2]) {
                                                 $rObj['currentBalance'] = (float)($rObj['currentBalance'] ?? 0) + (($mOldNonBank[1] === 'supp') ? $oldAmt : -$oldAmt);
-                                                $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id']]);
+                                                $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id'], $activeTenantId]);
                                                 break;
                                             }
                                         }
@@ -1829,7 +1829,7 @@ switch ($action) {
                                     $bObj = json_decode($br['data'], true) ?: [];
                                     if (($bObj['id'] ?? '') === $oldBankId) {
                                         $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
                                         break;
                                     }
                                 }
@@ -1843,7 +1843,7 @@ switch ($action) {
                                 $cObj = json_decode($cr['data'], true) ?: [];
                                 if (($cObj['id'] ?? '') === $oldCustId) {
                                     $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
                                     break;
                                 }
                             }
@@ -1910,7 +1910,7 @@ switch ($action) {
                                         if ((string)($rObj['id'] ?? '') === $revId) {
                                             $revDelta = ($mOldNonBank[1] === 'supp') ? $oldAmt : -$oldAmt;
                                             $rObj['currentBalance'] = (float)($rObj['currentBalance'] ?? 0) + $revDelta;
-                                            $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id']]);
+                                            $pdo->prepare("UPDATE {$revTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($rObj, JSON_UNESCAPED_UNICODE), $rr['id'], $activeTenantId]);
                                             break;
                                         }
                                     }
@@ -1923,7 +1923,7 @@ switch ($action) {
                                     $bObj = json_decode($br['data'], true) ?: [];
                                     if (($bObj['id'] ?? '') === $oldBankId) {
                                         $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
                                         break;
                                     }
                                 }
@@ -1937,7 +1937,7 @@ switch ($action) {
                                 $cObj = json_decode($cr['data'], true) ?: [];
                                 if (($cObj['id'] ?? '') === $oldCustId) {
                                     $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
                                     break;
                                 }
                             }
@@ -1955,8 +1955,8 @@ switch ($action) {
                 $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id]);
                 $postRes = null;
             } else {
-                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET bank_code = ?, bank_name = ?, voucher_no = NULL WHERE id = ?");
-                $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id]);
+                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET bank_code = ?, bank_name = ?, voucher_no = NULL WHERE id = ? AND tenant_id = ?");
+                $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id, $activeTenantId]);
 
                 $postRes = null;
                 if ((float)($recRow['amount'] ?? 0) > 0 && strlen(preg_replace('/\D/', '', (string)($recRow['transfer_no'] ?? ''))) >= 6 && $recRow['status'] !== 'duplicate_rejected') {
@@ -2051,7 +2051,7 @@ switch ($action) {
                                     $cObj = json_decode($cr['data'], true) ?: [];
                                     if (($cObj['id'] ?? '') === $oldCustId) {
                                         $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                        $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                        $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
                                         break;
                                     }
                                 }
@@ -2068,7 +2068,7 @@ switch ($action) {
                                             $dObj = json_decode($dr['data'], true) ?: [];
                                             if ((string)($dObj['id'] ?? '') === $mDelNonBank[2]) {
                                                 $dObj['currentBalance'] = (float)($dObj['currentBalance'] ?? 0) + (($mDelNonBank[1] === 'supp') ? $oldAmt : -$oldAmt);
-                                                $pdo->prepare("UPDATE {$delTbl} SET data = ? WHERE id = ?")->execute([json_encode($dObj, JSON_UNESCAPED_UNICODE), $dr['id']]);
+                                                $pdo->prepare("UPDATE {$delTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($dObj, JSON_UNESCAPED_UNICODE), $dr['id'], $activeTenantId]);
                                                 break;
                                             }
                                         }
@@ -2081,7 +2081,7 @@ switch ($action) {
                                         $bObj = json_decode($br['data'], true) ?: [];
                                         if (($bObj['id'] ?? '') === $oldBankId) {
                                             $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                            $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                            $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
                                             break;
                                         }
                                     }
@@ -2194,8 +2194,8 @@ switch ($action) {
                 }
             }
             if ($custUpdatedInDb) {
-                $updSub = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?");
-                $updSub->execute([json_encode($targetCustObj, JSON_UNESCAPED_UNICODE), $targetCustRow['id']]);
+                $updSub = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?");
+                $updSub->execute([json_encode($targetCustObj, JSON_UNESCAPED_UNICODE), $targetCustRow['id'], $activeTenantId]);
             }
 
             // Reverse old customer balance & old bank balance if it was previously posted to another customer
@@ -2221,7 +2221,7 @@ switch ($action) {
                                 $cObj = json_decode($cr['data'], true) ?: [];
                                 if (($cObj['id'] ?? '') === $oldCustId) {
                                     $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                    $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
                                     break;
                                 }
                             }
@@ -2234,7 +2234,7 @@ switch ($action) {
                                 $bObj = json_decode($br['data'], true) ?: [];
                                 if (($bObj['id'] ?? '') === $oldBankId) {
                                     $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                    $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                    $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
                                     break;
                                 }
                             }
@@ -2266,8 +2266,8 @@ switch ($action) {
             }
 
             $effectivePhone = !empty($customWaPhone) ? $customWaPhone : ($targetCustObj['whatsapp'] ?: ($targetCustObj['phone'] ?: $senderPhone));
-            $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET customer_id = ?, customer_name = ?, customer_phone = ?, status = ?, voucher_no = NULL, notes = ? WHERE id = ?");
-            $uStmt->execute([$targetCustId, $targetCustName, $effectivePhone, $effectiveStatus, $newNotes, $id]);
+            $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET customer_id = ?, customer_name = ?, customer_phone = ?, status = ?, voucher_no = NULL, notes = ? WHERE id = ? AND tenant_id = ?");
+            $uStmt->execute([$targetCustId, $targetCustName, $effectivePhone, $effectiveStatus, $newNotes, $id, $activeTenantId]);
 
             $postRes = postInboundReceiptToAccounts($pdo, $id, [
                 'force_post' => true,
@@ -2363,7 +2363,7 @@ switch ($action) {
                                     if (($cObj['id'] ?? '') === $oldPartyCleanId) {
                                         $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + ($wasOldSupplier ? -$oldAmt : $oldAmt);
                                         $cObj['balance'] = $cObj['currentBalance'];
-                                        $pdo->prepare("UPDATE {$pTbl} SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                        $pdo->prepare("UPDATE {$pTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $activeTenantId]);
                                         break;
                                     }
                                 }
@@ -2376,7 +2376,7 @@ switch ($action) {
                                     $bObj = json_decode($br['data'], true) ?: [];
                                     if (($bObj['id'] ?? '') === $oldBankId) {
                                         $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                        $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $activeTenantId]);
                                         break;
                                     }
                                 }
@@ -2404,8 +2404,8 @@ switch ($action) {
                     $newNotes = !empty($newNotes) ? ($newNotes . ' | ' . $routeNote) : $routeNote;
                 }
 
-                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET customer_id = ?, customer_name = ?, status = ?, voucher_no = NULL, notes = ? WHERE id = ?");
-                $uStmt->execute([$targetCustId, $targetCustName, $effectiveStatus, $newNotes, $id]);
+                $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET customer_id = ?, customer_name = ?, status = ?, voucher_no = NULL, notes = ? WHERE id = ? AND tenant_id = ?");
+                $uStmt->execute([$targetCustId, $targetCustName, $effectiveStatus, $newNotes, $id, $activeTenantId]);
 
                 if ($effectiveStatus !== 'duplicate_rejected' && $oldAmt > 0 && strlen(preg_replace('/\D/', '', (string)($recRow['transfer_no'] ?? ''))) >= 6) {
                     $postRes = postInboundReceiptToAccounts($pdo, $id);
@@ -2780,8 +2780,8 @@ function fetchAndEnsureCustomerCodes($pdo, $tenantId) {
             $r['data'] = $newJson;
             $r['_parsed'] = $cObj;
             try {
-                $u = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?");
-                $u->execute([$newJson, $r['id']]);
+                $u = $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?");
+                $u->execute([$newJson, $r['id'], $tenantId]);
             } catch (Exception $e) {}
         }
     }
@@ -3189,7 +3189,7 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
                             $cObj = json_decode($cr['data'], true) ?: [];
                             if (preg_replace('/^(cust|supp?)-/i', '', (string)($cObj['id'] ?? '')) === $oldCustId) {
                                 $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $oldAmt;
-                                $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                                $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $tenantId]);
                                 break;
                             }
                         }
@@ -3202,13 +3202,13 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
                             $bObj = json_decode($br['data'], true) ?: [];
                             if (($bObj['id'] ?? '') === $oldBankId) {
                                 $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $oldAmt;
-                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $tenantId]);
                                 break;
                             }
                         }
                     }
                 }
-                $pdo->prepare("DELETE FROM receipts WHERE id = ?")->execute([$oldVRow['id']]);
+                $pdo->prepare("DELETE FROM receipts WHERE id = ? AND tenant_id = ?")->execute([$oldVRow['id'], $tenantId]);
             }
             $pdo->prepare("DELETE FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?)")->execute([$tenantId, $oldVoucherNo, $oldVoucherNo]);
             $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$tenantId, '%' . $oldVoucherNo . '%']);
@@ -3237,7 +3237,7 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
                         $cObj = json_decode($cr['data'], true) ?: [];
                         if (preg_replace('/^(cust|supp?)-/i', '', (string)($cObj['id'] ?? '')) === $vCustClean) {
                             $cObj['currentBalance'] = (float)($cObj['currentBalance'] ?? 0) + $vAmt;
-                            $pdo->prepare("UPDATE customers SET data = ? WHERE id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id']]);
+                            $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cObj, JSON_UNESCAPED_UNICODE), $cr['id'], $tenantId]);
                             break;
                         }
                     }
@@ -3249,13 +3249,13 @@ function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $t
                             $bObj = json_decode($br['data'], true) ?: [];
                             if (($bObj['id'] ?? '') === $oldBankId) {
                                 $bObj['currentBalance'] = (float)($bObj['currentBalance'] ?? 0) - $vAmt;
-                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id']]);
+                                $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($bObj, JSON_UNESCAPED_UNICODE), $br['id'], $tenantId]);
                                 break;
                             }
                         }
                     }
                 }
-                $pdo->prepare("DELETE FROM receipts WHERE id = ?")->execute([$vDirectRow['id']]);
+                $pdo->prepare("DELETE FROM receipts WHERE id = ? AND tenant_id = ?")->execute([$vDirectRow['id'], $tenantId]);
                 if (!empty($vNo)) {
                     $pdo->prepare("DELETE FROM gl_entries WHERE tenant_id = ? AND data LIKE ?")->execute([$tenantId, '%' . $vNo . '%']);
                 }
@@ -3343,8 +3343,8 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
     $ownVoucherNo = '';
     if ($excludeReceiptId > 0) {
         try {
-            $ownStmt = $pdo->prepare("SELECT voucher_no FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
-            $ownStmt->execute([$excludeReceiptId]);
+            $ownStmt = $pdo->prepare("SELECT voucher_no FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $ownStmt->execute([$excludeReceiptId, $tenantId]);
             $ownVoucherNo = (string)($ownStmt->fetchColumn() ?: '');
         } catch (Exception $e) {}
     }
@@ -3377,7 +3377,7 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
             }
             if (!$activeFound) {
                 // Voucher was deleted from receipts — clean up orphan inbound_bank_receipts record so it never blocks re-upload!
-                $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ?")->execute([$hit['id']]);
+                $pdo->prepare("DELETE FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ?")->execute([$hit['id'], $tenantId]);
                 continue;
             }
         }
@@ -3473,8 +3473,17 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
 // Supports Target Bank Selection & Per-Account/Global Approval Mode (`auto_post` vs `review_first`)
 // -------------------------------------------------------------
 function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
-    $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
-    $stmt->execute([$receiptId]);
+    $expectedTid = (int)($options['tenant_id'] ?? ($GLOBALS['activeTenantId'] ?? 0));
+    if ($expectedTid <= 0 && PHP_SAPI !== 'cli') {
+        return ['success' => false, 'error' => 'Unauthorized: Tenant context required'];
+    }
+    if ($expectedTid > 0) {
+        $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stmt->execute([$receiptId, (string)$expectedTid]);
+    } else {
+        $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
+        $stmt->execute([$receiptId]);
+    }
     $receipt = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$receipt) {
         return ['success' => false, 'error' => 'الإشعار غير موجود'];
@@ -3500,10 +3509,10 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
 
     $cleanRefDigits = preg_replace('/\D/', '', $transferNo);
     if (($amount <= 0 || strlen($cleanRefDigits) < 6) && !empty($receipt['receipt_image']) && empty($options['_ocr_retried'])) {
-        $ocrAuto = performBackendReceiptOCR($pdo, $receiptId, false);
+        $ocrAuto = performBackendReceiptOCR($pdo, $receiptId, false, ['tenant_id' => $tenantId]);
         if (!empty($ocrAuto['success'])) {
-            $rStmt2 = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
-            $rStmt2->execute([$receiptId]);
+            $rStmt2 = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $rStmt2->execute([$receiptId, (string)$tenantId]);
             $reloaded = $rStmt2->fetch(PDO::FETCH_ASSOC);
             if ($reloaded) {
                 $receipt = $reloaded;
@@ -3526,7 +3535,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         if ($forcePost) {
             $transferNo = '99' . date('md') . str_pad((string)$receiptId, 4, '0', STR_PAD_LEFT);
             $cleanRefDigits = $transferNo;
-            $pdo->prepare("UPDATE inbound_bank_receipts SET transfer_no = ? WHERE id = ?")->execute([$transferNo, $receiptId]);
+            $pdo->prepare("UPDATE inbound_bank_receipts SET transfer_no = ? WHERE id = ? AND tenant_id = ?")->execute([$transferNo, $receiptId, (string)$tenantId]);
         } else {
             return ['success' => false, 'error' => 'رقم التحويل يجب ألا يقل عن 6 أرقام لتنزيله في الحسابات'];
         }
@@ -3668,8 +3677,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     try {
     // Lock & Update Party row (`FOR UPDATE`) to prevent lost updates on concurrent receipts
     $targetPartyTbl = $isSupplierParty ? 'suppliers' : 'customers';
-    $lockPartyStmt = $pdo->prepare("SELECT id, data FROM {$targetPartyTbl} WHERE id = ? FOR UPDATE");
-    $lockPartyStmt->execute([$matchedCustomerRow['id']]);
+    $lockPartyStmt = $pdo->prepare("SELECT id, data FROM {$targetPartyTbl} WHERE id = ? AND tenant_id = ? FOR UPDATE");
+    $lockPartyStmt->execute([$matchedCustomerRow['id'], $tenantId]);
     $lockedPartyRow = $lockPartyStmt->fetch(PDO::FETCH_ASSOC);
     if ($lockedPartyRow && !empty($lockedPartyRow['data'])) {
         $custObj = json_decode($lockedPartyRow['data'], true) ?: $custObj;
@@ -3678,8 +3687,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $custObj['currentBalance'] = (float)($custObj['currentBalance'] ?? 0) + ($isSupplierParty ? $amount : -$amount);
         $custObj['balance'] = $custObj['currentBalance'];
     }
-    $updCust = $pdo->prepare("UPDATE {$targetPartyTbl} SET data = ? WHERE id = ?");
-    $updCust->execute([json_encode($custObj, JSON_UNESCAPED_UNICODE), $matchedCustomerRow['id']]);
+    $updCust = $pdo->prepare("UPDATE {$targetPartyTbl} SET data = ? WHERE id = ? AND tenant_id = ?");
+    $updCust->execute([json_encode($custObj, JSON_UNESCAPED_UNICODE), $matchedCustomerRow['id'], $tenantId]);
 
     // 2. Resolve Target Receiving Bank (`تحديد البنك المستلم للإشعارات`)
     // Priority: 1) $overrideBankId / $overrideBankName -> 2) $receipt['bank_code'] (if bank ID) -> 3) Customer's defaultBankId -> 4) Global Policy defaultReceiptBankId -> 5) Match by name / Bank of Khartoum
@@ -3753,7 +3762,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                         $resolvedBankName = $eObj['name'] ?? $eObj['safeName'] ?? $resolvedBankName;
                         $delta = ($recPrefix === 'supp-') ? -$amount : $amount;
                         $eObj['currentBalance'] = (float)($eObj['currentBalance'] ?? 0) + $delta;
-                        $pdo->prepare("UPDATE {$tTbl} SET data = ? WHERE id = ?")->execute([json_encode($eObj, JSON_UNESCAPED_UNICODE), $er['id']]);
+                        $pdo->prepare("UPDATE {$tTbl} SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($eObj, JSON_UNESCAPED_UNICODE), $er['id'], $tenantId]);
                         $bankObj = $eObj;
                         break;
                     }
@@ -3761,16 +3770,16 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
             } catch (Throwable $entErr) {}
         }
     } elseif ($matchedBankRow) {
-        $lockBankStmt = $pdo->prepare("SELECT id, data FROM banks WHERE id = ? FOR UPDATE");
-        $lockBankStmt->execute([$matchedBankRow['id']]);
+        $lockBankStmt = $pdo->prepare("SELECT id, data FROM banks WHERE id = ? AND tenant_id = ? FOR UPDATE");
+        $lockBankStmt->execute([$matchedBankRow['id'], $tenantId]);
         $lockedBankRow = $lockBankStmt->fetch(PDO::FETCH_ASSOC) ?: $matchedBankRow;
         $bankObj = json_decode($lockedBankRow['data'], true) ?: [];
         $bankFrontendId = $bankObj['id'] ?? ('B-' . $matchedBankRow['id']);
         $resolvedBankName = $bankObj['name'] ?? $bankObj['bankName'] ?? 'بنك الخرطوم';
         if ($shouldPostNow) {
             $bankObj['currentBalance'] = (float)($bankObj['currentBalance'] ?? 0) + $amount;
-            $updBank = $pdo->prepare("UPDATE banks SET data = ? WHERE id = ?");
-            $updBank->execute([json_encode($bankObj, JSON_UNESCAPED_UNICODE), $matchedBankRow['id']]);
+            $updBank = $pdo->prepare("UPDATE banks SET data = ? WHERE id = ? AND tenant_id = ?");
+            $updBank->execute([json_encode($bankObj, JSON_UNESCAPED_UNICODE), $matchedBankRow['id'], $tenantId]);
         }
     } else {
         $bankFrontendId = 'B-1781625755439';
@@ -3962,7 +3971,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     $chkSingle->execute([$tenantId, $vNo]);
     $exSingleId = $chkSingle->fetchColumn();
     if ($exSingleId) {
-        $pdo->prepare("UPDATE single_receipts SET data = ?, updated_at = NOW() WHERE id = ?")->execute([$vJsonEncoded, $exSingleId]);
+        $pdo->prepare("UPDATE single_receipts SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([$vJsonEncoded, $exSingleId, $tenantId]);
     } else {
         $pdo->prepare("INSERT INTO single_receipts (tenant_id, data) VALUES (?, ?)")->execute([$tenantId, $vJsonEncoded]);
     }
@@ -4041,10 +4050,10 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
 
     $updInb = $pdo->prepare("UPDATE inbound_bank_receipts 
         SET customer_id = ?, customer_name = ?, customer_phone = ?, bank_name = ?, bank_code = ?, voucher_no = ?, status = ?, issue_reason = ?, notes = ?, updated_at = NOW() 
-        WHERE id = ?");
+        WHERE id = ? AND tenant_id = ?");
     $storedInbPartyId = $isSupplierParty ? ('supp-' . $custFrontendId) : $custFrontendId;
     $storedInbBankCode = $recAccFullCode ?: $bankFrontendId;
-    $updInb->execute([$storedInbPartyId, $custName, $custPhone, $resolvedBankName, $storedInbBankCode, $vNo, $newInbStatus, $newIssueReason, $updatedNotes, $receiptId]);
+    $updInb->execute([$storedInbPartyId, $custName, $custPhone, $resolvedBankName, $storedInbBankCode, $vNo, $newInbStatus, $newIssueReason, $updatedNotes, $receiptId, (string)$tenantId]);
     if ($startedTx && $pdo->inTransaction()) {
         $pdo->commit();
     }
@@ -4528,8 +4537,17 @@ function sendInboundWhatsAppNotification($tenantId, $phone, $message) {
 // ($fraudCheck = false by default; true ONLY when user requests "فحص التزوير")
 // -------------------------------------------------------------
 function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOptions = []) {
-    $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ?");
-    $stmt->execute([$receiptId]);
+    $expectedTid = (int)($postOptions['tenant_id'] ?? ($GLOBALS['activeTenantId'] ?? 0));
+    if ($expectedTid <= 0 && PHP_SAPI !== 'cli') {
+        return ['success' => false, 'error' => 'Unauthorized: Tenant context required'];
+    }
+    if ($expectedTid > 0) {
+        $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stmt->execute([$receiptId, (string)$expectedTid]);
+    } else {
+        $stmt = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? LIMIT 1");
+        $stmt->execute([$receiptId]);
+    }
     $receipt = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$receipt || empty($receipt['receipt_image'])) {
         return ['success' => false, 'error' => 'الإشعار أو مسار الصورة غير موجود'];
@@ -5067,8 +5085,8 @@ function fetchAndEnsureSupplierCodes($pdo, $tenantId, $existingCustRows = null) 
             $r['data'] = $newJson;
             $r['_parsed'] = $sObj;
             try {
-                $u = $pdo->prepare("UPDATE suppliers SET data = ? WHERE id = ?");
-                $u->execute([$newJson, $r['id']]);
+                $u = $pdo->prepare("UPDATE suppliers SET data = ? WHERE id = ? AND tenant_id = ?");
+                $u->execute([$newJson, $r['id'], $tenantId]);
             } catch (Exception $e) {}
         }
     }
@@ -7201,7 +7219,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                 $pidClean = preg_replace('/^(cust|supp?)-/i', '', trim((string)($pd['id'] ?? '')));
                 if ($pidClean === $cleanId || ($entityName !== '' && trim((string)($pd['name'] ?? '')) === $entityName)) {
                     $pd['currentBalance'] = round($isCustomer ? $runningNetDebit : -$runningNetDebit, 2);
-                    $pdo->prepare("UPDATE `$partyTable` SET data = ? WHERE id = ?")->execute([json_encode($pd, JSON_UNESCAPED_UNICODE), $pr['id']]);
+                    $pdo->prepare("UPDATE `$partyTable` SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($pd, JSON_UNESCAPED_UNICODE), $pr['id'], $tenantId]);
                     break;
                 }
             }

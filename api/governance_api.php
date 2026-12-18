@@ -89,7 +89,7 @@ try {
                 $chkFp->execute([$tenantId, $key]);
                 $fpId = $chkFp->fetchColumn();
                 if ($fpId) {
-                    $pdo->prepare("UPDATE financial_periods SET start_date = ?, end_date = ?, is_closed = ? WHERE id = ?")->execute([$start, $end, $isClosedInt, $fpId]);
+                    $pdo->prepare("UPDATE financial_periods SET start_date = ?, end_date = ?, is_closed = ? WHERE id = ? AND tenant_id = ?")->execute([$start, $end, $isClosedInt, $fpId, $tenantId]);
                 } else {
                     $pdo->prepare("INSERT INTO financial_periods (tenant_id, name, start_date, end_date, is_closed) VALUES (?,?,?,?,?)")->execute([$tenantId, $key, $start, $end, $isClosedInt]);
                 }

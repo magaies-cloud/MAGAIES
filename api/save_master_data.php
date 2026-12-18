@@ -487,8 +487,8 @@ try {
                 $stmtCheck->execute([$tenant_id, $whId, $whId]);
                 $existingId = $stmtCheck->fetchColumn();
                 if ($existingId) {
-                    $stmtUp = $pdo->prepare("UPDATE warehouses SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE warehouses SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO warehouses (tenant_id, data) VALUES (?, ?)");
                     $stmtIns->execute([$tenant_id, $jsonData]);
@@ -508,8 +508,8 @@ try {
                     $stmtCheck->execute([$tenant_id, $whId, $whId]);
                     $existingId = $stmtCheck->fetchColumn();
                     if ($existingId) {
-                        $stmtUp = $pdo->prepare("UPDATE warehouses SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$jsonData, $existingId]);
+                        $stmtUp = $pdo->prepare("UPDATE warehouses SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                     } else {
                         $stmtIns = $pdo->prepare("INSERT INTO warehouses (tenant_id, data) VALUES (?, ?)");
                         $stmtIns->execute([$tenant_id, $jsonData]);
@@ -684,8 +684,8 @@ try {
                             $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                         }
                     }
-                    $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$cId, $jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$cId, $jsonData, $existingId, $tenant_id]);
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?)");
                     $stmtIns->execute([$tenant_id, $cId, $jsonData]);
@@ -716,8 +716,8 @@ try {
                     $existingId = $stmtCheck->fetchColumn();
 
                     if ($existingId) {
-                        $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$cId, $jsonData, $existingId]);
+                        $stmtUp = $pdo->prepare("UPDATE customers SET customer_id = ?, data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $stmtUp->execute([$cId, $jsonData, $existingId, $tenant_id]);
                     } else {
                         $stmtIns = $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?)");
                         $stmtIns->execute([$tenant_id, $cId, $jsonData]);
@@ -1016,8 +1016,8 @@ try {
                             $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                         }
                     }
-                    $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO banks (tenant_id, data) VALUES (?, ?)");
                     $stmtIns->execute([$tenant_id, $jsonData]);
@@ -1058,8 +1058,8 @@ try {
                     $stmtCheck->execute([$tenant_id, $bId, $bId]);
                     $existingId = $stmtCheck->fetchColumn();
                     if ($existingId) {
-                        $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$jsonData, $existingId]);
+                        $stmtUp = $pdo->prepare("UPDATE banks SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                     } else {
                         $stmtIns = $pdo->prepare("INSERT INTO banks (tenant_id, data) VALUES (?, ?)");
                         $stmtIns->execute([$tenant_id, $jsonData]);
@@ -1132,8 +1132,8 @@ try {
                             $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
                         }
                     }
-                    $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ?");
-                    $stmtUp->execute([$jsonData, $existingId]);
+                    $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                    $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                 } else {
                     $stmtIns = $pdo->prepare("INSERT INTO safes (tenant_id, data) VALUES (?, ?)");
                     $stmtIns->execute([$tenant_id, $jsonData]);
@@ -1153,8 +1153,8 @@ try {
                     $stmtCheck->execute([$tenant_id, $sId, $sId]);
                     $existingId = $stmtCheck->fetchColumn();
                     if ($existingId) {
-                        $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ?");
-                        $stmtUp->execute([$jsonData, $existingId]);
+                        $stmtUp = $pdo->prepare("UPDATE safes SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?");
+                        $stmtUp->execute([$jsonData, $existingId, $tenant_id]);
                     } else {
                         $stmtIns = $pdo->prepare("INSERT INTO safes (tenant_id, data) VALUES (?, ?)");
                         $stmtIns->execute([$tenant_id, $jsonData]);
@@ -1527,7 +1527,7 @@ try {
                         }
                     }
                     $data['deleted'] = 0;
-                    $pdo->prepare("UPDATE accounts SET data = ?, updated_at = NOW() WHERE id = ?")->execute([json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id']]);
+                    $pdo->prepare("UPDATE accounts SET data = ?, updated_at = NOW() WHERE id = ? AND tenant_id = ?")->execute([json_encode($data, JSON_UNESCAPED_UNICODE), $existRow['id'], $tenant_id]);
                 } else {
                     $data['deleted'] = 0;
                     $data['currentBalance'] = (float)($data['currentBalance'] ?? ($data['openingBalance'] ?? 0));
