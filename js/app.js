@@ -5512,14 +5512,7 @@ window.printReportDirectly = function(title, targetSelector) {
 // 🛠️ CUSTOM NUMBER & CELL STYLING ENGINE (Right-Click Context Menu)
 // ----------------------------------------------------------------------
 (function() {
-    // 1. Dynamic premium fonts loading
-    if (!document.getElementById('premium-number-fonts')) {
-        const link = document.createElement('link');
-        link.id = 'premium-number-fonts';
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Roboto+Mono:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Fira+Code:wght@400;700&family=Poppins:wght@400;600;700;800&display=swap';
-        document.head.appendChild(link);
-    }
+    // 1. Local fonts already loaded via css/local-fonts.css (zero external Google Fonts blocking on every navigation)
 
     const isNumericElement = (el) => {
         if (!el) return false;

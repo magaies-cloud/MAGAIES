@@ -3,19 +3,34 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-18-zero-margins-v124';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-18-turbo-nav-v125';
+const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
+const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
 
-// STRICT 2G RULE: Precache core App Shell + offline governance/delta engines.
+// Precache core App Shell (Desktop + Mobile) so CSS/JS/Fonts load in 0ms on every navigation.
 const PRECACHE_ASSETS = [
     OFFLINE_PAGE_URL,
     './manifest.json',
     './assets/favicon.ico',
+    './css/local-fonts.css',
+    './css/design-system.css',
+    './css/theme.css',
+    './css/components.css',
+    './css/header-shell-2027.css',
+    './css/magaiees-royal-buttons.css',
+    './css/ophthalmic-ergonomics-2027.css',
     './css/tailwind.min.css',
     './css/all.min.css',
     './css/mobile-suite.css',
     './css/featherweight-layers-2027.css',
     './css/mobile-light-bold-2027.css',
+    './js/lang.js',
+    './js/header-core-early-2027.js',
+    './js/header-widgets-2027.js',
+    './js/coa-global-bridge.js',
+    './js/magaies-offline-sync.js',
+    './js/elsajana-universal-ui-2027.js',
     './js/lazy-on-demand-2027.js',
     './js/lazy-assets-2027.js',
     './js/delta-sync-client.js',
@@ -193,8 +208,9 @@ async function getCleanOfflineResponse() {
         return;
     }
 
-    // Never intercept online login/logout requests with cached shells, but show clean offline screen if network is down or times out
+    // Never intercept online login/logout requests with cached shells, and always purge warm prefetch cache on auth boundary
     if (url.pathname.endsWith('/login.php') || url.searchParams.has('logout')) {
+        event.waitUntil(caches.delete(PREFETCH_CACHE).catch(() => {}));
         if (isNavigation) {
             event.respondWith(
                 (async () => {
@@ -217,10 +233,51 @@ async function getCleanOfflineResponse() {
         return;
     }
 
-    // 2. Navigation Requests: Network-first with clean offline cache/screen fallback (never trap 302 opaqueredirect as offline!)
+    // 1B. Hover/PointerDown Warm Prefetch Request: fetch fresh HTML quietly and store for 20s one-time instant navigation handoff
+    if (request.headers.get('X-Magaies-Prefetch') === '1' && !isNavigation && url.origin === self.location.origin && /\.php$/i.test(url.pathname)) {
+        event.respondWith(
+            (async () => {
+                try {
+                    const netRes = await fetchWithTimeout(request, 9000);
+                    if (isValidCacheableResponse(netRes, true)) {
+                        const headers = new Headers(netRes.headers);
+                        headers.set('X-Sw-Prefetch-Ts', String(Date.now()));
+                        const bodyBuf = await netRes.clone().arrayBuffer();
+                        const tagged = new Response(bodyBuf, { status: netRes.status, statusText: netRes.statusText, headers });
+                        const pCache = await caches.open(PREFETCH_CACHE);
+                        await pCache.put(url.href, tagged);
+                    }
+                    return new Response('', { status: 204 });
+                } catch (e) {
+                    return new Response('', { status: 204 });
+                }
+            })()
+        );
+        return;
+    }
+
+    // 2. Navigation Requests: Instant 0ms Warm-Prefetch Handoff (<20s one-time) -> Network-First -> Offline Cache Fallback
     if (isNavigation && !url.searchParams.has('api') && !url.pathname.includes('/api/')) {
         event.respondWith(
             (async () => {
+                // Check one-time warm prefetch cache first (<5ms instant screen switch!)
+                try {
+                    const pCache = await caches.open(PREFETCH_CACHE);
+                    const warmed = await pCache.match(url.href);
+                    if (warmed) {
+                        const ts = parseInt(warmed.headers.get('X-Sw-Prefetch-Ts') || '0', 10) || 0;
+                        pCache.delete(url.href).catch(() => {});
+                        if (ts > 0 && (Date.now() - ts) <= PREFETCH_TTL_MS) {
+                            const offlineCopy = warmed.clone();
+                            caches.open(CACHE_NAME).then((cache) => {
+                                cache.put(request, offlineCopy.clone());
+                                cache.put(url.origin + url.pathname, offlineCopy);
+                            }).catch(() => {});
+                            return warmed;
+                        }
+                    }
+                } catch (e) {}
+
                 const isExplicitlyOffline = (self.navigator && self.navigator.onLine === false);
 
                 if (!isExplicitlyOffline) {

@@ -458,7 +458,7 @@
             allStates[curPath] = {
                 ts: Date.now(),
                 scrollY: window.scrollY || 0,
-                inEditor: edView ? (window.getComputedStyle(edView).display !== 'none') : false,
+                inEditor: edView ? (edView.style.display === 'flex' || edView.style.display === 'block' || (edView.style.display !== 'none' && !edView.hidden)) : false,
                 inputs: inputs,
                 draftRows: draftRows
             };

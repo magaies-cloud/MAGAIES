@@ -21,7 +21,7 @@ try {
         try {
             $purFinPrefix = 'E' . date('ym');
             $purMaxFinSeq = 0;
-            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND data LIKE ?");
+            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND data LIKE ? ORDER BY id DESC LIMIT 200");
             $stFinTop->execute([(int)$activePurchaseTenantId, '%' . $purFinPrefix . '%']);
             while ($rFinTop = $stFinTop->fetch(PDO::FETCH_ASSOC)) {
                 $dFinTop = json_decode($rFinTop['data'], true);
@@ -35,22 +35,23 @@ try {
             $purNextFinNo = $purFinPrefix . str_pad($purMaxFinSeq + 1, 4, '0', STR_PAD_LEFT);
         } catch (Throwable $_ef) {}
         $tGridKey = 'tenant_' . $activePurchaseTenantId . '_grid_config_purchase_grid';
-        $stmt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (" . $pdo->quote($tGridKey) . ", 'grid_config_purchase_grid') ORDER BY (setting_key = " . $pdo->quote($tGridKey) . ") DESC LIMIT 1");
-        $stmt->execute();
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($row && !empty($row['setting_value'])) {
-            $db_purchase_grid_config = json_decode($row['setting_value'], true);
+        $tUnitsKey = 'tenant_' . $activePurchaseTenantId . '_erp_global_units_v1';
+        $stGS = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, 'grid_config_purchase_grid', ?, 'erp_global_units_v1')");
+        $stGS->execute([$tGridKey, $tUnitsKey]);
+        $gsMap = [];
+        while ($gsr = $stGS->fetch(PDO::FETCH_ASSOC)) {
+            $gsMap[$gsr['setting_key']] = $gsr['setting_value'];
+        }
+        $gridVal = $gsMap[$tGridKey] ?? ($gsMap['grid_config_purchase_grid'] ?? null);
+        if (!empty($gridVal)) {
+            $db_purchase_grid_config = json_decode($gridVal, true);
             if (is_array($db_purchase_grid_config) && !empty($db_purchase_grid_config['columns']) && is_array($db_purchase_grid_config['columns'])) {
                 $db_purchase_grid_config['columns'] = array_values(array_filter($db_purchase_grid_config['columns'], function($c) {
                     return !in_array($c['id'] ?? '', ['fcprice', 'fctotal'], true);
                 }));
             }
         }
-
-        $tUnitsKey = 'tenant_' . $activePurchaseTenantId . '_erp_global_units_v1';
-        $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_global_units_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
-        $stmtUnits->execute([$tUnitsKey, $tUnitsKey]);
-        $uVal = $stmtUnits ? $stmtUnits->fetchColumn() : null;
+        $uVal = $gsMap[$tUnitsKey] ?? ($gsMap['erp_global_units_v1'] ?? null);
         if ($uVal) $preloadedUnitsJson = $uVal;
 
         $stmtItems = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");

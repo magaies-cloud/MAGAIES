@@ -444,21 +444,21 @@
                     if (offLbl) offLbl.textContent = formatBrokerSpeedLabel('offers');
                     const ordLbl = document.getElementById('brk-speed-orders-lbl');
                     if (ordLbl) ordLbl.textContent = formatBrokerSpeedLabel('orders');
-                    const setTrackSpeed = (el, secVal) => {
-                        if (!el) return;
-                        const pxSec = getBrokerSpeedPxPerSec(secVal);
-                        const halfW = Math.max(900, Math.round((el.scrollWidth || 3200) / 2));
-                        const dur = Math.max(16, Math.round(halfW / pxSec));
-                        el.style.setProperty('--brk-dur', dur + 's');
-                        el.style.setProperty('animation-duration', dur + 's', 'important');
-                        if (el.getAnimations) {
-                            el.getAnimations().forEach(a => { try { a.playbackRate = 1; } catch (_) {} });
-                        }
-                    };
                     const track = document.getElementById('market-broker-ticker-track');
                     const ordTrack = document.getElementById('market-broker-orders-track');
-                    setTrackSpeed(track, window._brokerOffersSec || 160);
-                    setTrackSpeed(ordTrack, window._brokerOrdersSec || 200);
+                    requestAnimationFrame(() => {
+                        const w1 = track ? Math.max(900, Math.round((track.scrollWidth || 3200) / 2)) : 0;
+                        const w2 = ordTrack ? Math.max(900, Math.round((ordTrack.scrollWidth || 3200) / 2)) : 0;
+                        const applyW = (el, halfW, secVal) => {
+                            if (!el || !halfW) return;
+                            const pxSec = getBrokerSpeedPxPerSec(secVal);
+                            const dur = Math.max(16, Math.round(halfW / pxSec));
+                            el.style.setProperty('--brk-dur', dur + 's');
+                            el.style.setProperty('animation-duration', dur + 's', 'important');
+                        };
+                        applyW(track, w1, window._brokerOffersSec || 160);
+                        applyW(ordTrack, w2, window._brokerOrdersSec || 200);
+                    });
                     try { localStorage.setItem('magaiees_broker_speed_px', String(getBrokerSpeedPxPerSec(window._brokerOffersSec || 160))); } catch (_) {}
                 }
                 function adjustMarketBrokerSpeed(dir, which) {

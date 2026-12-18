@@ -19,6 +19,13 @@ $pdo = getDBConnection();
 // 1. التحرّي وتأكيد وجود جداول التنبيهات وترقية الأعمدة تلقائياً
 // -------------------------------------------------------------
 function ensureAlertTablesExist($pdo, $tenant_id) {
+    $tenant_id = (int)$tenant_id;
+    if (!$pdo || $tenant_id <= 0) return;
+    $stampSig = @filemtime(__FILE__) . '_' . (@filemtime(__DIR__ . '/api/alarm_engine_extended.php') ?: '0');
+    $stampFile = sys_get_temp_dir() . '/magaies_alarm_init_t' . $tenant_id . '.stamp';
+    if (is_file($stampFile) && trim((string)@file_get_contents($stampFile)) === $stampSig) {
+        return;
+    }
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS alert_settings (
             tenant_id INT(11) NOT NULL,
@@ -1439,7 +1446,8 @@ function ensureAlertTablesExist($pdo, $tenant_id) {
                 $r['unit']
             ]);
         }
-    } catch (Exception $e) {
+        @file_put_contents($stampFile, $stampSig, LOCK_EX);
+    } catch (Throwable $e) {
         error_log("Error initializing alert tables: " . $e->getMessage());
     }
 }

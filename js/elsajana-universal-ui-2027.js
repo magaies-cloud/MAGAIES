@@ -75,7 +75,13 @@
             if (rootChangedTone(t.id)) {
                 document.querySelectorAll('[data-daylight-scanned]').forEach(el => el.removeAttribute('data-daylight-scanned'));
             }
-            runStrictDaylightGuardScan();
+            if (notify) {
+                runStrictDaylightGuardScan();
+            } else if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(() => runStrictDaylightGuardScan(), { timeout: 600 });
+            } else {
+                setTimeout(() => runStrictDaylightGuardScan(), 150);
+            }
         }
         if (notify) {
             playToneClickBeep();
@@ -134,9 +140,11 @@
     const runStrictDaylightGuardScan = (root = document.body) => {
         if (!root || !document.documentElement.classList.contains('light-theme')) return;
         const candidates = root.querySelectorAll ? root.querySelectorAll('[style*="color"]:not([data-daylight-scanned])') : [];
+        if (!candidates.length) return;
+        // Phase 1: Batch ALL style reads first (zero interleaved read/write layout thrashing!)
+        const toDarken = [];
         for (let i = 0; i < candidates.length; i++) {
             const el = candidates[i];
-            el.setAttribute('data-daylight-scanned', '1');
             if (isProtectedDarkBadge(el)) continue;
             const cs = window.getComputedStyle(el);
             const rgb = parseRgb(cs.color);
@@ -153,11 +161,19 @@
                     p = p.parentElement;
                 }
                 if (bgLum > 145) {
-                    el.style.setProperty('color', '#0F172A', 'important');
-                    el.style.setProperty('-webkit-text-fill-color', '#0F172A', 'important');
-                    el.dataset.daylightGuarded = '1';
+                    toDarken.push(el);
                 }
             }
+        }
+        // Phase 2: Batch ALL DOM/style writes together (1 single reflow instead of N)
+        for (let i = 0; i < candidates.length; i++) {
+            candidates[i].setAttribute('data-daylight-scanned', '1');
+        }
+        for (let i = 0; i < toDarken.length; i++) {
+            const el = toDarken[i];
+            el.style.setProperty('color', '#0F172A', 'important');
+            el.style.setProperty('-webkit-text-fill-color', '#0F172A', 'important');
+            el.dataset.daylightGuarded = '1';
         }
     };
 

@@ -697,8 +697,12 @@ html body button.mg-vf-mic-btn:active,html body button.mg-vf-mic-btn.is-listenin
             glMic.style.setProperty('translate', 'none', 'important');
             glMic.style.setProperty('margin', '0', 'important');
         }
-        scanAllFields(document);
-        if (document.body) new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        if (typeof window.requestIdleCallback === 'function') {
+            window.requestIdleCallback(() => scanAllFields(document), { timeout: 600 });
+        } else {
+            setTimeout(() => scanAllFields(document), 180);
+        }
+        if (document.body) new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
         document.addEventListener('focusin', ev => {
             if (ev.target && ev.target.tagName === 'INPUT' && ev.target.dataset.mgVoiceAttached !== '1') attachMic(ev.target);
         }, true);

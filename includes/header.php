@@ -36,7 +36,11 @@ $serverDisplaySettingsCfg = null;
 $tenantPkgMatrix = ['device_access' => 'both', 'reports_level' => 3, 'reports_ai' => 1, 'ops_level' => 3, 'ops_ai' => 1, 'alerts_level' => 3, 'alerts_ai' => 1];
 $isSaasSuperBypass = false;
 try {
-    if (session_status() === PHP_SESSION_NONE && !headers_sent()) { @session_start(); }
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+        @session_start(['read_and_close' => true]);
+    } elseif (session_status() === PHP_SESSION_ACTIVE) {
+        @session_write_close();
+    }
     $isSaasSuperBypass = !empty($_SESSION['saas_admin_id']);
     $govTid = (function_exists('resolveCurrentTenantId') && isset($pdo) && $pdo) ? (int)resolveCurrentTenantId($pdo) : 0;
     if ($govTid <= 0) {
@@ -51,19 +55,67 @@ try {
         $localAutoMgdToken = 'MGD1.' . $plB64 . '.' . hash_hmac('sha256', $plB64, $hmSecret);
     }
     if (isset($pdo) && $pdo && $govTid > 0) {
-        try {
-            if (!function_exists('getTenantPackageMatrix') && file_exists(__DIR__ . '/../api/ai-config.php')) {
-                require_once __DIR__ . '/../api/ai-config.php';
+        // Lock-free 20s per-tenant metadata micro-cache (saves 6+ MySQL queries per screen click; strictly scoped per tenant_id)
+        $_hdrMetaCacheFile = sys_get_temp_dir() . '/magaies_hdr_meta_v2_t' . (int)$govTid . '.json';
+        $_hdrMetaHit = null;
+        if (is_file($_hdrMetaCacheFile) && (time() - (int)@filemtime($_hdrMetaCacheFile)) < 20) {
+            $_decMeta = json_decode((string)@file_get_contents($_hdrMetaCacheFile), true);
+            if (is_array($_decMeta) && (int)($_decMeta['tid'] ?? 0) === (int)$govTid) {
+                $_hdrMetaHit = $_decMeta;
             }
-            if (function_exists('getTenantPackageMatrix')) {
-                $tenantPkgMatrix = getTenantPackageMatrix($pdo, $govTid);
-            }
-        } catch (Throwable $ePmH) {}
-        try {
-            $stRst = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
-            $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
-            $tenantFactoryResetTs = (string)($stRst->fetchColumn() ?: '');
-        } catch (Throwable $eRst) {}
+        }
+        if ($_hdrMetaHit !== null) {
+            if (is_array($_hdrMetaHit['pkg'] ?? null)) $tenantPkgMatrix = $_hdrMetaHit['pkg'];
+            $tenantFactoryResetTs = (string)($_hdrMetaHit['rst'] ?? '');
+            $saasEffectivePolicy = $_hdrMetaHit['gov'] ?? null;
+        } else {
+            try {
+                if (!function_exists('getTenantPackageMatrix') && file_exists(__DIR__ . '/../api/ai-config.php')) {
+                    require_once __DIR__ . '/../api/ai-config.php';
+                }
+                if (function_exists('getTenantPackageMatrix')) {
+                    $tenantPkgMatrix = getTenantPackageMatrix($pdo, $govTid);
+                }
+            } catch (Throwable $ePmH) {}
+            try {
+                $stRst = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stRst->execute(['tenant_' . $govTid . '_factory_reset_ts']);
+                $tenantFactoryResetTs = (string)($stRst->fetchColumn() ?: '');
+            } catch (Throwable $eRst) {}
+            try {
+                $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
+                $stGov->execute([$govTid]);
+                $govRows = [];
+                foreach ($stGov->fetchAll(PDO::FETCH_ASSOC) as $gr) {
+                    $govRows[$gr['scope_type']] = json_decode((string)$gr['policy_json'], true) ?: [];
+                }
+                if (isset($govRows['tenant'])) {
+                    if (!empty($govRows['tenant']['enabled'])) $saasEffectivePolicy = $govRows['tenant'];
+                } else {
+                    $usedNew = false;
+                    if (!empty($govRows['new_tenants']['enabled'])) {
+                        $stCr = $pdo->prepare("SELECT created_at FROM tenants WHERE id=? LIMIT 1");
+                        $stCr->execute([$govTid]);
+                        $tCr = (string)$stCr->fetchColumn();
+                        $cut = (string)($govRows['new_tenants']['new_tenants_cutoff'] ?? '');
+                        if ($tCr !== '' && ($cut === '' || $tCr >= $cut)) {
+                            $saasEffectivePolicy = $govRows['new_tenants'];
+                            $usedNew = true;
+                        }
+                    }
+                    if (!$usedNew && !empty($govRows['global']['enabled'])) {
+                        $saasEffectivePolicy = $govRows['global'];
+                    }
+                }
+            } catch (Throwable $eGov) {}
+            @file_put_contents($_hdrMetaCacheFile, json_encode([
+                'tid' => (int)$govTid,
+                'pkg' => $tenantPkgMatrix,
+                'rst' => $tenantFactoryResetTs,
+                'gov' => $saasEffectivePolicy,
+            ], JSON_UNESCAPED_UNICODE), LOCK_EX);
+        }
+        // Always read per-user display preferences live (fast indexed 0.2ms query so Settings changes reflect instantly)
         try {
             $hdrUid = trim((string)($_SESSION['user']['id'] ?? ($_SESSION['user_id'] ?? ($_SESSION['username'] ?? 'default_user'))));
             if ($hdrUid === '') $hdrUid = 'default_user';
@@ -85,46 +137,15 @@ try {
             }
             if ($bestDisp !== null) $serverDisplaySettingsCfg = $bestDisp;
         } catch (Throwable $eDisp) {}
-        $stGov = $pdo->prepare("SELECT scope_type, tenant_id, policy_json FROM saas_governance_policies WHERE (scope_type='tenant' AND tenant_id=?) OR (scope_type IN ('global','new_tenants') AND tenant_id=0)");
-        $stGov->execute([$govTid]);
-        $govRows = [];
-        foreach ($stGov->fetchAll(PDO::FETCH_ASSOC) as $gr) {
-            $govRows[$gr['scope_type']] = json_decode((string)$gr['policy_json'], true) ?: [];
-        }
-        if (isset($govRows['tenant'])) {
-            if (!empty($govRows['tenant']['enabled'])) $saasEffectivePolicy = $govRows['tenant'];
-        } else {
-            $usedNew = false;
-            if (!empty($govRows['new_tenants']['enabled'])) {
-                $stCr = $pdo->prepare("SELECT created_at FROM tenants WHERE id=? LIMIT 1");
-                $stCr->execute([$govTid]);
-                $tCr = (string)$stCr->fetchColumn();
-                $cut = (string)($govRows['new_tenants']['new_tenants_cutoff'] ?? '');
-                if ($tCr !== '' && ($cut === '' || $tCr >= $cut)) {
-                    $saasEffectivePolicy = $govRows['new_tenants'];
-                    $usedNew = true;
-                }
-            }
-            if (!$usedNew && !empty($govRows['global']['enabled'])) {
-                $saasEffectivePolicy = $govRows['global'];
-            }
-        }
     }
 } catch (Throwable $e) {}
 ?>
 <style id="mg-anti-fouc-curtain">html.mg-fouc-wait body{opacity:0!important;transition:none!important;}</style>
+<script type="speculationrules">{"prefetch":[{"source":"document","where":{"and":[{"href_matches":"/*.php*"},{"not":{"href_matches":["/login.php*","/*logout*","/saas-admin.php*","/api/*","/*action=*","/*delete=*"]}}]},"eagerness":"moderate"}]}</script>
 <script>
-(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(show);});window.addEventListener('load',show);setTimeout(show,260);})();
+(function(){var d=document.documentElement;d.classList.add('mg-fouc-wait');var done=false;var show=function(){if(done)return;done=true;d.classList.remove('mg-fouc-wait');};if(document.readyState!=='loading'){show();}else{document.addEventListener('DOMContentLoaded',show,{once:true});setTimeout(show,45);}})();
 // === ZERO-LEAK MULTI-TENANT BROWSER STORAGE ISOLATION GUARD (2027) ===
 (function() {
-    try {
-        var swFlushKey = 'saytara_sw_flush_v114';
-        if (!localStorage.getItem(swFlushKey)) {
-            localStorage.setItem(swFlushKey, '1');
-            if ('caches' in window) { caches.keys().then(function(ks) { ks.forEach(function(k) { if (k !== 'saytara-sovereign-v2027-12-18-clean-v111') caches.delete(k); }); }).catch(function(){}); }
-            if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); }).catch(function(){}); }
-        }
-    } catch(_) {}
     try {
         var phpTid = <?= json_encode((int)($govTid ?? 0)) ?>;
         var phpLocalTok = <?= json_encode((string)($localAutoMgdToken ?? '')) ?>;
@@ -321,313 +342,14 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
     }
 })();
 </script>
-<style id="global-zero-lag-css">
-.ambient-bg, .ambient-bg .orb, .glow-orb, .preset-ribbon-btn::after, .preset-btn::after, .btn-action-hero::after, .btn-run::after, .action-tab.active::before, .sticky-footer::before { display: none !important; content: none !important; }
-*:not(#market-broker-ticker-track):not(#market-broker-orders-track):not(#global-screens-broker-ticker-track):not(#athkar-marquee-track):not(.quran-seamless-track), *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; animation: none !important; will-change: auto !important; }
-input, select, textarea, button, .btn, .modern-btn, .crystal-btn, .royal-crystal-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .action-tab, .fin-card, .fin-strip-inner, .fin-metric-pill, .input-group, .pro-field-card, .h-form-group, #form-fields-card, #invoice-info-box, .pro-serial-container, .hub-action-card, .sidebar-item, .pf-card, tr, td { transition: none !important; }
-html body :is(.btn, .modern-btn, .preset-ribbon-btn, .preset-btn, .btn-action-hero, .btn-run, .del-btn, .modal-close, .qa-ribbon-btn, .hub-action-card):hover { transform: none !important; }
-.global-sidebar .sidebar-nav { scrollbar-gutter: stable; overflow-x: hidden !important; }
-.global-sidebar .sidebar-item { box-sizing: border-box !important; border-top: 1.5px solid transparent !important; border-bottom: 1.5px solid transparent !important; }
-.global-sidebar .sidebar-icon, .global-sidebar .sidebar-item:hover .sidebar-icon, .global-sidebar .sidebar-text, .global-sidebar .sidebar-item:hover .sidebar-text, .global-sidebar .sb-panoramic-chevron, .global-sidebar .sidebar-item:hover .sb-panoramic-chevron { transform: translateY(-50%) !important; }
-</style>
-<style id="master-2027-height-and-colprops">
-/* ═══ MASTER 2027 UI HARMONY: +20% HEIGHT ONLY, UNIFIED COL PROPS (FAR LEFT), CENTERED NO-ICON HUBS & ZERO BLUR HALOS ═══ */
-#sales-editor-constitution-1of3-bar, #split-constitution-1of3-bar, #sales-hub-constitution-1of3-bar,
-#sl-sovereign-law1-bar, #pur-hub-sovereign-tools, #split-fc2-sovereign-row,
-.ambient-bg, .ambient-bg .orb, .orb, .pos-lemon-title::before,
-#payment-panel::before, #payment-panel::after, .payment-details-card::before, .payment-details-card::after,
-#pay-credit-section::before, #pay-credit-section::after {
-    display: none !important;
-    background: none !important;
-    filter: none !important;
-    animation: none !important;
-}
-
-/* Remove graphic icons & center text in Purchase / Sales / Receipt Gate Hub Cards */
-.hub-action-card .icon,
-#purchase-hub-view .hub-action-card .icon,
-#sales-hub-view .hub-action-card .icon {
-    display: none !important;
-}
-.hub-action-card,
-#purchase-hub-view .hub-action-card,
-#sales-hub-view .hub-action-card {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center !important;
-    justify-content: center !important;
-    text-align: center !important;
-    min-height: 60px !important;
-    padding: 12px 16px !important;
-}
-.hub-action-card .text-content,
-.hub-action-card .title {
-    width: 100% !important;
-    text-align: center !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    margin: 0 !important;
-}
-
-/* Unified Column Properties Button (خصائص الأعمدة — بنفس لون دفتر الأستاذ وفي أقصى اليسار) */
-.unified-col-props-btn,
-#btn-gl-columns-cfg,
-button[onclick*="openGridSettingsModal"],
-button[onclick*="openGridSettings("],
-button[onclick*="openColumnContextMenu"] {
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    gap: 7px !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    padding: 0 18px !important;
-    border-radius: 10px !important;
-    background: linear-gradient(135deg, #1e3a8a 0%, #0f172a 100%) !important;
-    border: 1.8px solid #38bdf8 !important;
-    color: #ffffff !important;
-    -webkit-text-fill-color: #ffffff !important;
-    font-family: 'Cairo', 'Tajawal', sans-serif !important;
-    font-size: 0.92rem !important;
-    font-weight: 900 !important;
-    cursor: pointer !important;
-    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25) !important;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
-}
-.unified-col-props-far-left {
-    margin-right: auto !important;
-    margin-left: 0 !important;
-}
-
-/* +20% HEIGHT ONLY (الارتفاع فقط بنسبة +20% بدون زيادة العرض — لتناسب الشاشات الطولية وكافة شاشات وتقارير النظام) */
-.filter-input,
-.ctrl-input:not(textarea),
-.v-input:not(textarea),
-.sl-input:not(textarea),
-.report-header select,
-.report-header input:not([type="checkbox"]):not([type="radio"]) {
-    min-height: 46px !important;
-}
-.preset-ribbon-btn,
-.preset-pill-btn,
-.ribbon-btn,
-.luxury-action-btn,
-.sl-btn {
-    min-height: 43px !important;
-}
-table.pos-grid thead th,
-#balances-table thead th,
-#recent-table thead th,
-.report-table thead th,
-.data-table thead th {
-    min-height: 46px !important;
-    padding-top: 12px !important;
-    padding-bottom: 12px !important;
-}
-table.pos-grid tbody td,
-#balances-table tbody td,
-#recent-table tbody td,
-.report-table tbody td,
-.data-table tbody td {
-    min-height: 46px !important;
-    padding-top: 10px !important;
-    padding-bottom: 10px !important;
-}
-table.pos-grid tbody td input:not([type="checkbox"]):not([type="radio"]),
-table.pos-grid tbody td select {
-    min-height: 43px !important;
-}
-/* Extra vertical harmony on Portrait / Vertical Desktop Monitors (الشاشات الطولية) */
-@media screen and (min-width: 769px) and (orientation: portrait), screen and (min-width: 769px) and (min-height: 1050px) {
-    #purchase-row0-bar, #sales-row0-bar { min-height: 54px !important; }
-    #invoice-info-box { min-height: 52px !important; max-height: 56px !important; }
-    #invoice-info-box .group-invoice, #invoice-info-box .pro-serial-container { height: 46px !important; min-height: 46px !important; max-height: 46px !important; }
-    .filter-input, .ctrl-input:not(textarea), .v-input:not(textarea), .sl-input:not(textarea) { min-height: 50px !important; }
-    table.pos-grid tbody td, #balances-table tbody td, #recent-table tbody td, .report-table tbody td { padding-top: 12px !important; padding-bottom: 12px !important; }
-}
-</style>
-<script defer src="js/bban_auto_helper.js"></script>
+<link id="magaies-header-shell-css" rel="stylesheet" href="css/header-shell-2027.css?v=<?= @filemtime(__DIR__ . '/../css/header-shell-2027.css') ?: '2027.1' ?>">
+<script defer src="js/bban_auto_helper.js?v=<?= @filemtime(__DIR__ . '/../js/bban_auto_helper.js') ?: '2027.1' ?>"></script>
 <script defer src="js/master-banks-helper.js?v=20260924_v1"></script>
 <script defer src="js/permissions-manager.js?v=<?= file_exists(__DIR__ . '/../js/permissions-manager.js') ? filemtime(__DIR__ . '/../js/permissions-manager.js') : '20261016_v28' ?>"></script>
 <script defer src="js/permissions-governance-ai-2027.js?v=<?= file_exists(__DIR__ . '/../js/permissions-governance-ai-2027.js') ? filemtime(__DIR__ . '/../js/permissions-governance-ai-2027.js') : '2027' ?>"></script>
 <script defer src="js/saas-behavior-telemetry-2027.js?v=<?= file_exists(__DIR__ . '/../js/saas-behavior-telemetry-2027.js') ? filemtime(__DIR__ . '/../js/saas-behavior-telemetry-2027.js') : '2027' ?>"></script>
 <script defer src="js/resort-alerts-invoices-2027.js?v=<?= file_exists(__DIR__ . '/../js/resort-alerts-invoices-2027.js') ? filemtime(__DIR__ . '/../js/resort-alerts-invoices-2027.js') : '2027' ?>"></script>
 <script defer src="js/audit-tracker.js?v=20260927"></script>
-<script>
-    // ═══════════════════════════════════════════════════════════════════
-    // 🛡️ الحماية المطلقة الشاملة لمنع ظهور رسالة المتصفح (Leave Site) نهائياً
-    // ═══════════════════════════════════════════════════════════════════
-    (function() {
-        const cleanBeforeUnload = function(e) {
-            if (!e) return;
-            try {
-                delete e.returnValue;
-                e.returnValue = undefined;
-            } catch(err) {}
-        };
-
-        try {
-            const origAEL = EventTarget.prototype.addEventListener;
-            EventTarget.prototype.addEventListener = function(type, listener, options) {
-                if (type === 'beforeunload') {
-                    const safeListener = function(e) {
-                        try {
-                            if (typeof listener === 'function') listener.call(this, e);
-                            else if (listener && typeof listener.handleEvent === 'function') listener.handleEvent(e);
-                        } catch(err) {}
-                        cleanBeforeUnload(e);
-                    };
-                    return origAEL.call(this, type, safeListener, options);
-                }
-                return origAEL.call(this, type, listener, options);
-            };
-        } catch(e) {}
-
-        try {
-            Object.defineProperty(window, 'onbeforeunload', {
-                get: function() { return null; },
-                set: function() {},
-                configurable: false
-            });
-        } catch(e) {}
-
-        try {
-            if (window.BeforeUnloadEvent && window.BeforeUnloadEvent.prototype) {
-                window.BeforeUnloadEvent.prototype.preventDefault = function() {};
-                Object.defineProperty(window.BeforeUnloadEvent.prototype, 'returnValue', {
-                    get: function() { return undefined; },
-                    set: function() {},
-                    configurable: true
-                });
-            }
-        } catch(e) {}
-
-        window.addEventListener('beforeunload', function(e) {
-            e.stopImmediatePropagation();
-            cleanBeforeUnload(e);
-        }, true);
-    })();
-
-    // قراءة الثيم الذي اختاره الباشمهندس مهدي من الشاشة الموحدة وتطبيقه طالما الصفحة تفتح
-    // ═══════════════════════════════════════════════════════════════════
-    // 🎨 تطبيق فوري ومبكر لأحد السمات السبعة المعتمدة (7 Master Themes)
-    // ═══════════════════════════════════════════════════════════════════
-    (function initMaster7ThemeEarly() {
-        var getCk = function(n) { var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; };
-        var savedTone = getCk("magaies_light_tone") || localStorage.getItem("magaies_light_tone") || localStorage.getItem("pur_light_tone_palette") || "";
-        var rawTheme = getCk("magaies_active_theme") || localStorage.getItem("magaies_active_theme") || localStorage.getItem("magaiees_global_theme") || localStorage.getItem("ui_theme") || "midnight_obsidian";
-        var aliasMap = {
-            "dark_midnight": "midnight_obsidian", "dark_mocha": "mocha_brown", "dark_oled": "pure_oled", "dark_slate": "slate_twilight",
-            "ivory_default": "warm_cream", "royal_bronze": "warm_cream", "platinum_gray": "exec_gray", "crystal_silver": "ultra_white",
-            "sage_pearl": "warm_cream", "sky_alabaster": "ultra_white", "rose_blossom": "warm_cream", "warm_mocha_dark": "warm_cream", "deep_slate_dark": "exec_gray",
-            "warm-alabaster": "warm_cream", "beige": "warm_cream", "ivory": "warm_cream", "light-linen": "warm_cream",
-            "pure-platinum": "ultra_white", "offwhite": "ultra_white", "white": "ultra_white", "light": "ultra_white",
-            "pearl-platinum": "exec_gray", "nordic-paper": "warm_cream", "solar_contrast": "warm_cream",
-            "midnight-executive": "midnight_obsidian", "navy-kohl": "midnight_obsidian", "royal-blue": "midnight_obsidian", "ocean-navy": "midnight_obsidian", "navy": "midnight_obsidian",
-            "sepia-brown": "mocha_brown", "desert-mocha": "mocha_brown", "brown": "mocha_brown",
-            "obsidian-charcoal": "pure_oled", "midnight": "pure_oled", "black": "pure_oled", "dark": "pure_oled",
-            "twilight-indigo": "slate_twilight", "emerald-forest": "slate_twilight", "forest": "slate_twilight",
-            "theme-imperial": "midnight_obsidian"
-        };
-        var activeKey = (savedTone && aliasMap[savedTone]) ? aliasMap[savedTone] : (aliasMap[rawTheme] || rawTheme);
-        var valid7 = ['warm_cream', 'ultra_white', 'exec_gray', 'midnight_obsidian', 'mocha_brown', 'pure_oled', 'slate_twilight'];
-        if (!valid7.includes(activeKey)) activeKey = 'midnight_obsidian';
-
-        var isLight = ['warm_cream', 'ultra_white', 'exec_gray'].includes(activeKey);
-        var validTones = ['dark_midnight', 'pure_oled', 'mocha_brown', 'slate_twilight', 'ivory_default', 'royal_bronze', 'platinum_gray', 'crystal_silver', 'sage_pearl', 'sky_alabaster', 'rose_blossom', 'warm_mocha_dark', 'deep_slate_dark'];
-        var activeTone = validTones.includes(savedTone) ? savedTone : (isLight ? 'ivory_default' : 'dark_midnight');
-
-        document.documentElement.setAttribute('data-theme', activeKey);
-        document.documentElement.setAttribute('data-light-tone', activeTone);
-        if (isLight) {
-            document.documentElement.classList.add('light-theme');
-            document.documentElement.classList.remove('dark-theme');
-        } else {
-            document.documentElement.classList.remove('light-theme');
-            document.documentElement.classList.add('dark-theme');
-        }
-
-        document.addEventListener("DOMContentLoaded", function() {
-            if (document.body) {
-                document.body.setAttribute('data-theme', activeKey);
-                document.body.setAttribute('data-light-tone', activeTone);
-                if (isLight) {
-                    document.body.classList.add('light-theme');
-                    document.body.classList.remove('dark-theme');
-                } else {
-                    document.body.classList.remove('light-theme');
-                    document.body.classList.add('dark-theme');
-                }
-            }
-        });
-    })();
-    
-    // رصد وتطبيق كلاس الشريط الجانبي فورا على HTML و Body لمنع اختفاء/تداخل الشاشة خلف الشريط الجانبي عند بداية الفتح
-    const pageName = window.location.pathname.split('/').pop().toLowerCase();
-    if (pageName !== 'login.php' && pageName !== 'index.php' && pageName !== 'register.php' && !pageName.includes('preview')) {
-        document.documentElement.classList.add('has-sidebar');
-        if (document.body) {
-            document.body.classList.add('has-sidebar');
-        } else {
-            document.addEventListener("DOMContentLoaded", function() {
-                if (document.body) document.body.classList.add('has-sidebar');
-            });
-        }
-    }
-
-    const isReportPage = pageName && pageName !== 'smart_reports_hub.php' && pageName !== 'dashboard-pro.php' && pageName !== 'login.php' && pageName !== 'index.php' && pageName !== 'inventory-report.php' && pageName !== 'analytics.php';
-    if (isReportPage) {
-        document.documentElement.classList.add('inner-report-page');
-    } else if (pageName === 'inventory-report.php') {
-        document.documentElement.classList.add('inventory-hub-page');
-    } else if (pageName === 'analytics.php') {
-        document.documentElement.classList.add('hub-report-page');
-    }
-
-    document.addEventListener("DOMContentLoaded", function() {
-        if (document.body) {
-            const isLight = document.documentElement.classList.contains('light-theme');
-            document.body.classList.add(isLight ? 'light-theme' : 'dark-theme');
-            const activeTheme = document.documentElement.getAttribute('data-theme');
-            if (activeTheme) document.body.setAttribute('data-theme', activeTheme);
-            if (document.documentElement.classList.contains('has-sidebar')) {
-                document.body.classList.add('has-sidebar');
-            }
-        }
-    });
-</script>
-<script id="magaies-natural-100-screen-guard">
-(function(){
-    try {
-        var CLEAN_FLAG = 'magaies_natural_screen_fix_20261115_v7';
-        var ZOOM_KEYS = ['magaies_global_master_scale_v1','elsajana_global_screen_scale_v15','magaies_erp_global_proportional_scale_v15','elsajana_grn_zoom_scale','magaies_sl_fc1_scale_6_8','magaies_global_font_px','magaies_telescopic_zoom_scale','gl_c1_proportional_zoom','erp_global_6_8_zoom_scale','sales_c1_prop_zoom','pur_c1_prop_zoom','erp_split_zoom_scale_v1','erp_global_laptop_zoom_scale_v1','erp_pa_c15_zoom_scale','magaies_gate_table_scale_v2','erp_gate_table_scale_v1'];
-        if (localStorage.getItem(CLEAN_FLAG) !== '1') {
-            ZOOM_KEYS.forEach(function(k){ localStorage.removeItem(k); });
-            for (var i = localStorage.length - 1; i >= 0; i--) {
-                var lk = localStorage.key(i) || '';
-                if (/(_zoom_scale|_prop_zoom|_screen_scale|viewport_profile)/i.test(lk)) localStorage.removeItem(lk);
-            }
-            localStorage.setItem(CLEAN_FLAG, '1');
-            if ('caches' in window) { caches.keys().then(function(ks){ ks.forEach(function(c){ caches.delete(c); }); }).catch(function(){}); }
-            if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.update(); }); }).catch(function(){}); }
-        }
-        var root = document.documentElement;
-        root.style.removeProperty('zoom');
-        root.style.removeProperty('--mg-natural-comp-zoom');
-        root.style.setProperty('--global-master-scale', '1');
-        var chkZoom = function(){
-            if (window.__calibrateTrueNatural100Screen) { window.__calibrateTrueNatural100Screen(); return; }
-            if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')) return;
-            var hud = document.getElementById('mg-chrome-zoom-guide-banner');
-            if (hud) { hud.style.display = 'none'; }
-        };
-        window.addEventListener('DOMContentLoaded', chkZoom, { once: true });
-        window.addEventListener('resize', chkZoom, { passive: true });
-    } catch(e) {}
-})();
-</script>
 <link id="magaiees-google-fonts-pack" rel="stylesheet" href="css/local-fonts.css?v=2027">
 <script>
 window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCfg, JSON_UNESCAPED_UNICODE) ?>;
@@ -663,370 +385,10 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
 <link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
-<script>
-// Early sidebar injector - runs BEFORE deferred app.js (340KB)
-// This tiny inline script injects the sidebar immediately when body is available
-(function(){
-    var p = window.location.pathname.split('/').pop().toLowerCase();
-    if (p === 'login.php' || p === 'index.php' || p === 'register.php' || p.indexOf('preview') !== -1) return;
-    
-    var icons = {
-        dash: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>',
-        pur: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1"/>',
-        sal: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>',
-        fin: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>',
-        inv: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>',
-        rep: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>',
-        mas: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>',
-        alr: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>',
-        tol: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/>',
-        set: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065zM15 12a3 3 0 11-6 0 3 3 0 016 0z"/>',
-        out: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>',
-        brand: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>',
-        mob: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>',
-        shd: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 3v5.5c0 4.8-3.2 8.3-7 9.5-3.8-1.2-7-4.7-7-9.5V6l7-3z"/>'
-    };
-    var items = [
-        ['magaiees_unified_dashboard.php','لوحة التحكم','#22d3ee','dash'],
-        ['purchase.php','المشتريات','#fb923c','pur'],
-        ['direct-sales.php','المبيعات','#34d399','sal'],
-        ['inventory-report.php','تقارير المخازن','#a78bfa','inv'],
-        ['vouchers-hub.php','المعاملات المالية','#fbbf24','fin'],
-        ['analytics.php','تقارير مالية','#38bdf8','rep'],
-        ['master-data.php','البيانات الأساسية','#f472b6','mas'],
-        ['alarm.php','التنبيهات','#f87171','alr'],
-        ['engineering_tools.php','أدوات مساعدة','#ec4899','tol'],
-        ['settings.php','الإعدادات','#a3e635','set'],
-        ['mobile-dashboard.php','نسخة الجوال 📱','#38bdf8','mob']
-    ];
-    var mk = function(ic,c){return '<svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons[ic]+'</svg>';};
-    var nav = '';
-    for(var i=0;i<items.length;i++){
-        var it=items[i], ac=(p===it[0]?' active':'');
-        if (window.__saasIsItemHidden && window.__saasIsItemHidden(it[0], true)) continue;
-        var clk = (it[0] === 'mobile-dashboard.php') ? "try{localStorage.setItem('magaiees_view_preference','mobile');document.cookie='magaiees_view_preference=mobile; path=/; max-age=31536000; SameSite=Lax';}catch(e){}; window.location.href='mobile-dashboard.php?force_mobile=1';" : "window.location.href='"+it[0]+"';";
-        nav+='<a href="'+it[0]+'" style="cursor:pointer" data-href="'+it[0]+'" onclick="'+clk+'" class="sidebar-item'+ac+'"><span class="sidebar-icon" style="color:'+it[2]+'">'+mk(it[3],it[2])+'</span><span class="sidebar-text">'+it[1]+'</span></a>';
-    }
-    // درع السيادة يعمل بصمت كامل في الخلفية لنسخة العميل، وواجهته مدمجة حصراً داخل لوحة SaaS Admin
-    // Live SaaS Direct-URL & Protocol Feature Guard
-    try {
-        if (window.__saasPolicyAppliesToMe && window.__saasPolicyAppliesToMe()) {
-            var curFull = p + (window.location.search || '');
-            var blockedPage = window.__saasIsItemHidden(p, true) || window.__saasIsItemHidden(curFull, false) || window.__saasIsItemHidden(p, false);
-            if (blockedPage && p !== 'magaiees_unified_dashboard.php') {
-                window.addEventListener('DOMContentLoaded', function() {
-                    var ov = document.createElement('div');
-                    ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.96);display:flex;align-items:center;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
-                    ov.innerHTML = '<div style="max-width:460px;padding:30px;border-radius:18px;background:#0f172a;border:2px solid #f43f5e;text-align:center;color:#fff;"><div style="font-size:2.6rem;margin-bottom:10px;">🔒</div><h2 style="margin:0 0 10px;color:#fda4af;">هذه الشاشة مقفلة من الإدارة المركزية</h2><p style="color:#cbd5e1;font-size:0.95rem;margin-bottom:20px;">تم تقييد الوصول لهذه الشاشة وفق سياسة الحوكمة المعتمدة لحسابك.</p><a href="magaiees_unified_dashboard.php" style="display:inline-block;padding:11px 24px;border-radius:10px;background:#0284c7;color:#fff;font-weight:900;text-decoration:none;">العودة للوحة الرئيسية</a></div>';
-                    document.body.appendChild(ov);
-                });
-            }
-            var lockCss = '';
-            if (window.__saasIsFeatureLocked('hide_bourse_ticker')) lockCss += '#header-magaiees-bourse-btn,#market-broker-ticker-wrap,#global-screens-broker-ticker{display:none !important;}';
-            if (window.__saasIsFeatureLocked('hide_visual_analytics_charts')) lockCss += '#auto-charts-slot,.auto-chart-dashboard,#magaies-g7-host-slot,#els-global-7charts-btn,#auto-charts-toggle-btn{display:none !important;}';
-            if (window.__saasIsFeatureLocked('lock_purchase_delete') && p.indexOf('purchase') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
-            if (window.__saasIsFeatureLocked('lock_sales_delete') && p.indexOf('sales') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
-            if (window.__saasIsFeatureLocked('lock_voucher_delete') && (p.indexOf('cash-payment') !== -1 || p.indexOf('journal') !== -1 || p.indexOf('posting') !== -1)) lockCss += '[onclick*="delete" i],[onclick*="Delete"],[data-action="delete"]{display:none !important;}';
-            if (window.__saasIsFeatureLocked('lock_export_excel')) lockCss += '[onclick*="export" i],[onclick*="Excel" i],[onclick*="CSV" i]{display:none !important;}';
-            if (lockCss) { var st = document.createElement('style'); st.textContent = lockCss; document.head.appendChild(st); }
-        }
-    } catch(_ge) {}
-    var html='<aside class="global-sidebar"><div class="sidebar-header"><span class="sidebar-logo-icon"><svg width="24" height="24" fill="none" stroke="#38bdf8" viewBox="0 0 24 24">'+icons.brand+'</svg></span><span class="sidebar-logo-text" style="font-size:0.86rem !important;font-weight:900 !important;letter-spacing:0 !important;">السيطرة (AL-SAYTARA)</span></div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';
-    
-    function inject(){
-        if(document.body && !document.querySelector('.global-sidebar')){
-            document.body.insertAdjacentHTML('afterbegin',html);
-            document.body.classList.add('has-sidebar');
-        }
-    }
-    // Try immediately (body may exist if header.php is included after <body>)
-    inject();
-    // If body doesn't exist yet, wait for it
-    if(!document.body){
-        var mo = new MutationObserver(function(m,o){ if(document.body){inject();o.disconnect();} });
-        mo.observe(document.documentElement,{childList:true});
-    }
-})();
-</script>
+<script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/global-notification-badges.js?v=<?= file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '2027_v2' ?>"></script>
 <script defer src="js/erp_alerts_guard.js?v=20260902_v1"></script>
-<style>
-@keyframes neonPulseHeader {
-    0% { box-shadow: 0 0 15px rgba(168, 85, 247, 0.2), inset 0 0 10px rgba(168, 85, 247, 0.1); border-color: rgba(168, 85, 247, 0.3); }
-    50% { box-shadow: 0 0 35px rgba(168, 85, 247, 0.5), inset 0 0 20px rgba(168, 85, 247, 0.25); border-color: rgba(192, 132, 252, 0.8); }
-    100% { box-shadow: 0 0 15px rgba(168, 85, 247, 0.2), inset 0 0 10px rgba(168, 85, 247, 0.1); border-color: rgba(168, 85, 247, 0.3); }
-}
-@keyframes glassShine {
-    0% { transform: translateX(-100%) skewX(-15deg); }
-    100% { transform: translateX(200%) skewX(-15deg); }
-}
-.magical-glass-header {
-    background: linear-gradient(135deg, rgba(20, 10, 35, 0.65), rgba(35, 15, 60, 0.45)) !important;
-    /* gpu-opt */
-    /* gpu-opt */
-    border: 1px solid rgba(192, 132, 252, 0.4) !important;
-    border-top: 2px solid rgba(192, 132, 252, 0.9) !important;
-    border-radius: 20px !important;
-    margin: 15px 25px !important;
-    padding: 12px 25px !important;
-    animation: none; /* cpu-opt */
-    position: relative;
-    z-index: 1000;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), color 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    overflow: visible !important;
-}
-.magical-glass-header:hover {
-    transform: translateY(-3px) scale(1.005);
-    box-shadow: 0 15px 45px rgba(192, 132, 252, 0.6), inset 0 0 25px rgba(192, 132, 252, 0.4) !important;
-}
-.magical-glass-header::before {
-    content: '';
-    position: absolute;
-    top: 0; left: -100%;
-    width: 50%; height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
-    animation: none; /* cpu-opt */
-    z-index: 1;
-    pointer-events: none;
-}
-.magical-glass-header > div {
-    position: relative;
-    z-index: 2;
-}
-/* Magical tweaks for inner items */
-.magical-glass-header .clock-container, 
-.magical-glass-header .user-info, 
-.magical-glass-header #online-users-badge {
-    background: rgba(20, 10, 40, 0.6) !important;
-    border: 1px solid rgba(192, 132, 252, 0.25) !important;
-    /* gpu-opt */
-    border-radius: 8px !important;
-    transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-}
-.magical-glass-header .clock-container:hover, 
-.magical-glass-header .user-info:hover, 
-.magical-glass-header #online-users-badge:hover {
-    border-color: rgba(192, 132, 252, 0.8) !important;
-    box-shadow: 0 0 16px rgba(192, 132, 252, 0.35), inset 0 0 8px rgba(192, 132, 252, 0.18) !important;
-    transform: translateY(-1px);
-    background: rgba(30, 15, 60, 0.7) !important;
-}
-.magical-glass-header .header-page-title {
-    text-shadow: 0 0 15px rgba(192, 132, 252, 0.8), 0 0 30px rgba(192, 132, 252, 0.4);
-    color: #fff !important;
-}
-.magical-glass-header button.fullscreen-toggle-btn,
-.magical-glass-header button.theme-toggle-btn {
-    background: rgba(168, 85, 247, 0.16) !important;
-    border: 1.5px solid rgba(168, 85, 247, 0.42) !important;
-    color: #e9d5ff !important;
-    border-radius: 9px !important;
-}
-.magical-glass-header button.fullscreen-toggle-btn:hover,
-.magical-glass-header button.theme-toggle-btn:hover {
-    background: rgba(168, 85, 247, 0.38) !important;
-    box-shadow: 0 4px 14px rgba(168, 85, 247, 0.5) !important;
-    transform: translateY(-2px) scale(1.06) !important;
-    color: #fff !important;
-}
-.magical-glass-header #header-clock {
-    color: #34d399 !important;
-    text-shadow: 0 0 10px rgba(16, 185, 129, 0.45) !important;
-}
-@media (max-width: 768px) {
-    .magical-glass-header {
-        margin: 10px !important;
-        padding: 10px !important;
-        border-radius: 16px !important;
-    }
-}
-
-.header-tv-mini-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 34px;
-    padding: 4px 12px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(30, 20, 50, 0.85), rgba(15, 23, 42, 0.95));
-    border: 1.5px solid rgba(192, 132, 252, 0.4);
-    color: #f8fafc;
-    cursor: pointer;
-    transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
-    position: relative;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-    white-space: nowrap;
-    user-select: none;
-}
-.header-tv-mini-btn:hover {
-    transform: translateY(-2px);
-    border-color: #f59e0b;
-    box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
-    color: #fef08a;
-}
-@keyframes header-tv-pulse-glow {
-    0%, 100% {
-        box-shadow: 0 0 18px #f59e0b, 0 0 35px rgba(245, 158, 11, 0.8), inset 0 0 12px rgba(245, 158, 11, 0.5) !important;
-        border-color: #f59e0b !important;
-    }
-    50% {
-        box-shadow: 0 0 28px #fbbf24, 0 0 55px rgba(251, 191, 36, 0.95), 0 0 70px #ffffff, inset 0 0 18px rgba(251, 191, 36, 0.7) !important;
-        border-color: #ffffff !important;
-    }
-}
-.header-tv-mini-btn.is-playing {
-    border-color: #f59e0b !important;
-    background: linear-gradient(135deg, rgba(180, 83, 9, 0.85), rgba(15, 23, 42, 0.98)) !important;
-    animation: none; /* cpu-opt */
-    color: #ffffff !important;
-    font-weight: 900 !important;
-}
-.header-tv-mini-btn.is-playing .header-tv-icon {
-    animation: none; /* cpu-opt */
-    filter: drop-shadow(0 0 8px #fbbf24);
-}
-.header-tv-status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: #ef4444;
-    box-shadow: 0 0 8px #ef4444;
-    animation: none; /* cpu-opt */
-    display: inline-block;
-    flex-shrink: 0;
-}
-@keyframes headerTvPulse {
-    0% { transform: scale(0.85); opacity: 1; }
-    50% { transform: scale(1.3); opacity: 0.6; }
-    100% { transform: scale(0.85); opacity: 1; }
-}
-.header-tv-popover {
-    position: fixed !important;
-    top: 50% !important;
-    left: 50% !important;
-    transform: translate(-50%, -50%) !important;
-    width: 460px !important;
-    max-width: calc(100vw - 20px) !important;
-    max-height: calc(100vh - 30px) !important;
-    overflow-y: auto !important;
-    background: linear-gradient(155deg, rgba(15, 23, 42, 0.99), rgba(5, 10, 24, 0.99)) !important;
-    border: 2px solid #f59e0b !important;
-    border-radius: 24px !important;
-    padding: 18px 20px !important;
-    box-shadow: 0 25px 80px rgba(0,0,0,0.95), 0 0 50px rgba(245, 158, 11, 0.45) !important;
-    /* gpu-opt */
-    /* gpu-opt */
-    z-index: 2147483647 !important;
-    direction: rtl !important;
-    text-align: right !important;
-    animation: popoverCenterZoom 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-@keyframes popoverCenterZoom {
-    from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); }
-    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-}
-#header-media-backdrop {
-    position: fixed !important;
-    inset: 0 !important;
-    background: rgba(0, 0, 0, 0.72) !important;
-    /* gpu-opt */
-    /* gpu-opt */
-    z-index: 2147483640 !important;
-    transition: opacity 0.2s ease !important;
-}
-.header-pop-ch-btn {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 7px 3px;
-    border-radius: 11px;
-    background: rgba(255,255,255,0.05);
-    border: 1px solid rgba(255,255,255,0.12);
-    color: #f8fafc;
-    font-size: 10.5px;
-    font-weight: 800;
-    cursor: pointer;
-    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    white-space: nowrap;
-}
-.header-pop-ch-btn:hover {
-    background: rgba(255,255,255,0.12);
-    border-color: var(--ch-c);
-    color: var(--ch-c);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3), 0 0 12px var(--ch-c);
-}
-.header-pop-ch-btn.active-ch {
-    background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(15, 23, 42, 0.95));
-    border-color: var(--ch-c);
-    box-shadow: 0 0 15px var(--ch-c), inset 0 0 8px var(--ch-c);
-    color: #fff;
-    transform: translateY(-1px);
-}
-
-/* ═══════════════════════════════════════════════════════════
-   🌟 AUTO-ASCENT RETURN PILL & WORKSPACE GLOW STYLES
-   ═══════════════════════════════════════════════════════════ */
-.auto-scroll-return-pill {
-    position: fixed;
-    top: 14px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-65px);
-    opacity: 0;
-    pointer-events: none;
-    z-index: 999999;
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.96));
-    /* gpu-opt */
-    /* gpu-opt */
-    border: 1.5px solid rgba(56, 189, 248, 0.45);
-    border-radius: 30px;
-    padding: 6px 18px;
-    color: #f8fafc;
-    font-size: 0.85rem;
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 20px rgba(56, 189, 248, 0.25);
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease, box-shadow 0.3s ease, border-color 0.3s ease, background 0.3s ease;
-    user-select: none;
-}
-.auto-scroll-return-pill.visible {
-    transform: translateX(-50%) translateY(0);
-    opacity: 1;
-    pointer-events: auto;
-}
-.auto-scroll-return-pill:hover {
-    border-color: #38bdf8;
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.98));
-    color: #38bdf8;
-    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.55);
-    transform: translateX(-50%) translateY(-2px) scale(1.03);
-}
-.auto-scroll-return-pill .pill-arrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: rgba(56, 189, 248, 0.2);
-    color: #38bdf8;
-    font-size: 0.75rem;
-    transition: transform 0.25s, opacity 0.25s, background-color 0.25s, border-color 0.25s, color 0.25s;
-}
-.auto-scroll-return-pill:hover .pill-arrow {
-    background: #38bdf8;
-    color: #0f172a;
-    transform: translateY(-2px);
-}
-
-</style>
 <header class="premium-header magical-glass-header <?php echo isset($header_theme_class) ? $header_theme_class : ''; ?>" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:6px 12px !important; margin:0 !important; width:100% !important; max-width:100% !important; height:auto !important; min-height:0 !important; box-sizing:border-box !important; zoom:1 !important;">
     <?php
     $dynamic_icon = '✨'; // default
@@ -1072,37 +434,6 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
             <!-- 1. اسم الشاشة الحالية (مباشرة تحت السيطرة) — اضغط لإخفاء/إظهار الأرقام بالنجوم (*****) -->
             <?php $clean_screen_title = !empty($page_title) ? trim(preg_replace('/\s*[-—|].*$/u', '', $page_title)) : 'لوحة التحكم'; ?>
             <span id="header-privacy-title-btn" role="button" tabindex="0" onclick="window.toggleGlobalPrivacyStars && window.toggleGlobalPrivacyStars()" class="header-page-title m7-solid-badge-guard" title="اضغط لإخفاء أو إظهار الأرقام المالية الحساسة بالنجوم (*****)" style="width:100%; min-width:0; height:29px; font-size:11.5px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 5px; border-radius:8px; display:inline-flex !important; align-items:center; justify-content:center; gap:4px; line-height:1; overflow:hidden; box-sizing:border-box; cursor:pointer; user-select:none;"><span class="header-page-title-icon" data-orig-icon="<?php echo htmlspecialchars($dynamic_icon); ?>" style="font-size:11px;flex-shrink:0;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_screen_title); ?></span></span>
-            <style id="global-privacy-stars-css">
-                html.privacy-stars-mode #strip-sal-amt,html.privacy-stars-mode #strip-pur-amt,html.privacy-stars-mode #strip-liq-amt,html.privacy-stars-mode #strip-prf-amt,html.privacy-stars-mode #strip-exp-amt,html.privacy-stars-mode #stock-mkt-val,html.privacy-stars-mode #strip-in-amt,html.privacy-stars-mode #strip-out-amt,html.privacy-stars-mode #strip-ap-amt,html.privacy-stars-mode #strip-ar-amt,html.privacy-stars-mode #main-liquidity,html.privacy-stars-mode #sub-cash,html.privacy-stars-mode #sub-bank,html.privacy-stars-mode #sub-checks,html.privacy-stars-mode #dash-today-harvest-strip .exec-jewel-val,html.privacy-stars-mode #dash-sales-profit-mid .text-2xl,html.privacy-stars-mode #dash-sales-profit-mid .text-3xl,html.privacy-stars-mode #dash-sales-profit-mid strong,html.privacy-stars-mode #dash-sales-profit-bot strong,html.privacy-stars-mode .dkpi-amt,html.privacy-stars-mode .dkpi-usd,html.privacy-stars-mode .dkpi-sum-val,html.privacy-stars-mode .dkpi-tot-main,html.privacy-stars-mode .dkpi-tot-sub{font-size:0 !important;color:transparent !important;-webkit-text-fill-color:transparent !important;line-height:1.2 !important}
-                html.privacy-stars-mode #strip-sal-amt *,html.privacy-stars-mode #strip-pur-amt *,html.privacy-stars-mode #strip-liq-amt *,html.privacy-stars-mode #strip-prf-amt *,html.privacy-stars-mode #strip-exp-amt *,html.privacy-stars-mode #stock-mkt-val *,html.privacy-stars-mode #strip-in-amt *,html.privacy-stars-mode #strip-out-amt *,html.privacy-stars-mode #strip-ap-amt *,html.privacy-stars-mode #strip-ar-amt *,html.privacy-stars-mode #main-liquidity *,html.privacy-stars-mode #dash-today-harvest-strip .exec-jewel-val *{display:none !important}
-                html.privacy-stars-mode #strip-sal-amt::after,html.privacy-stars-mode #strip-pur-amt::after,html.privacy-stars-mode #strip-liq-amt::after,html.privacy-stars-mode #strip-prf-amt::after,html.privacy-stars-mode #strip-exp-amt::after,html.privacy-stars-mode #stock-mkt-val::after,html.privacy-stars-mode #strip-in-amt::after,html.privacy-stars-mode #strip-out-amt::after,html.privacy-stars-mode #strip-ap-amt::after,html.privacy-stars-mode #strip-ar-amt::after,html.privacy-stars-mode #main-liquidity::after,html.privacy-stars-mode #sub-cash::after,html.privacy-stars-mode #sub-bank::after,html.privacy-stars-mode #sub-checks::after,html.privacy-stars-mode #dash-sales-profit-mid .text-2xl::after,html.privacy-stars-mode #dash-sales-profit-mid .text-3xl::after,html.privacy-stars-mode #dash-sales-profit-mid strong::after,html.privacy-stars-mode #dash-sales-profit-bot strong::after,html.privacy-stars-mode .dkpi-amt::after,html.privacy-stars-mode .dkpi-sum-val::after,html.privacy-stars-mode .dkpi-tot-main::after{content:'*****';font-size:1.22rem !important;font-weight:900 !important;letter-spacing:3px !important;color:#fcd34d !important;-webkit-text-fill-color:#fcd34d !important;display:inline-block !important}
-                html.light-theme.privacy-stars-mode #strip-sal-amt::after,html.light-theme.privacy-stars-mode #strip-pur-amt::after,html.light-theme.privacy-stars-mode #strip-liq-amt::after,html.light-theme.privacy-stars-mode #strip-prf-amt::after,html.light-theme.privacy-stars-mode #strip-exp-amt::after,html.light-theme.privacy-stars-mode #stock-mkt-val::after,html.light-theme.privacy-stars-mode #strip-in-amt::after,html.light-theme.privacy-stars-mode #strip-out-amt::after,html.light-theme.privacy-stars-mode #strip-ap-amt::after,html.light-theme.privacy-stars-mode #strip-ar-amt::after,html.light-theme.privacy-stars-mode #main-liquidity::after,html.light-theme.privacy-stars-mode #sub-cash::after,html.light-theme.privacy-stars-mode #sub-bank::after,html.light-theme.privacy-stars-mode #sub-checks::after,html.light-theme.privacy-stars-mode .dkpi-amt::after,html.light-theme.privacy-stars-mode .dkpi-sum-val::after,html.light-theme.privacy-stars-mode .dkpi-tot-main::after{color:#120500 !important;-webkit-text-fill-color:#120500 !important}
-                html.privacy-stars-mode #header-privacy-title-btn{background:linear-gradient(135deg,#475569,#1e293b) !important;border-color:#fcd34d !important}
-            </style>
-            <script>
-                (function(){
-                    function isForcedStars(){
-                        try {
-                            var u = JSON.parse(localStorage.getItem('user') || '{}');
-                            if (u && u.userType !== 'admin' && u.role !== 'admin' && u.dataMasking && u.dataMasking.forcePrivacyStars) return true;
-                        } catch(_) {}
-                        return false;
-                    }
-                    function syncPrivacyBadge(on){
-                        document.documentElement.classList.toggle('privacy-stars-mode', !!on);
-                        var ic = document.querySelector('#header-privacy-title-btn .header-page-title-icon');
-                        if (ic) ic.textContent = on ? '🙈' : (ic.getAttribute('data-orig-icon') || '🎛️');
-                    }
-                    window.toggleGlobalPrivacyStars = function(force){
-                        if (isForcedStars()) { syncPrivacyBadge(true); if (typeof window.showToast === 'function') window.showToast('🔒 الأرقام الحساسة محجوبة إجبارياً بصلاحيات الإدارة', 'warning', 2200); return; }
-                        var next = (typeof force === 'boolean') ? force : !document.documentElement.classList.contains('privacy-stars-mode');
-                        try { localStorage.setItem('magaies_privacy_stars', next ? '1' : '0'); } catch(_) {}
-                        syncPrivacyBadge(next);
-                        if (typeof window.showToast === 'function') window.showToast(next ? '🙈 تم إخفاء الأرقام المالية (*****)' : '👁️ تم إظهار الأرقام المالية', 'info', 2000);
-                    };
-                    try { if (isForcedStars() || localStorage.getItem('magaies_privacy_stars') === '1') syncPrivacyBadge(true); } catch(_) {}
-                })();
-            </script>
 
             <!-- 2. كبسولة ميقات الصلاة والعداد التنازلي الحي (مباشرة تحت القرآن والإذاعة) -->
             <button id="khartoum-next-prayer-pill" type="button" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 6px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important; font-family:inherit !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، وخيارات تنبيه الأذان">
@@ -1112,148 +443,11 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                 </span>
                 <span id="khartoum-prayer-rem" style="font-size:10.5px !important; font-weight:900 !important; color:#022c22 !important; -webkit-text-fill-color:#022c22 !important; background:#fde047 !important; padding:1.5px 5px !important; border-radius:999px !important; font-family:'Outfit','Cairo',sans-serif !important; font-variant-numeric:tabular-nums; flex-shrink:0 !important; line-height:1.2 !important; direction:ltr; box-shadow:0 1px 3px rgba(0,0,0,0.35);">--:--:--</span>
             </button>
-            <style>
-            html body .header-compact-right-cluster .header-magaiees-emblem-badge span,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster .header-magaiees-emblem-badge span,
-            html body .header-compact-right-cluster #header-ext-lang-btn,
-            html body .header-compact-right-cluster #header-ext-lang-btn span,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #header-ext-lang-btn span,
-            html body .header-compact-right-cluster #header-king-fahd-mushaf-btn,
-            html body .header-compact-right-cluster #header-king-fahd-mushaf-btn span,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #header-king-fahd-mushaf-btn span,
-            html body .header-compact-right-cluster #khartoum-prayer-name,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-name { color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; }
-            html body .header-compact-right-cluster .header-page-title,
-            html body .header-compact-right-cluster .header-page-title span,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster .header-page-title span,
-            html body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
-            html body .header-compact-right-cluster #khartoum-prayer-time,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-time { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
-            html body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val),
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val) { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
-            html body .header-compact-right-cluster #khartoum-prayer-rem,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-rem { color: #022c22 !important; -webkit-text-fill-color: #022c22 !important; background: #fde047 !important; }
-            </style>
             <script defer src="js/king-fahd-mushaf-prayer-2027.js?v=<?= @filemtime(__DIR__ . '/../js/king-fahd-mushaf-prayer-2027.js') ?: '2027_kf2' ?>"></script>
-            <script>
-            window.toggleMagaieesBourseGlobal = function(forceState) {
-                var dashWrap = document.getElementById('market-broker-ticker-wrap');
-                if (dashWrap) {
-                    var isHidden = dashWrap.classList.contains('is-broker-hidden') || dashWrap.style.display === 'none' || window.getComputedStyle(dashWrap).display === 'none';
-                    var nextShow = (typeof forceState === 'boolean') ? forceState : isHidden;
-                    window._userManuallyClosedBroker = !nextShow;
-                    localStorage.setItem('magaiees_hide_broker_ticker', nextShow ? '0' : '1');
-                    if (nextShow && localStorage.getItem('magaiees_bourse_display_mode') === 'off') localStorage.setItem('magaiees_bourse_display_mode', 'both');
-                    dashWrap.classList.toggle('is-broker-hidden', !nextShow);
-                    dashWrap.style.setProperty('display', nextShow ? 'flex' : 'none', 'important');
-                    if (nextShow) {
-                        ['market-broker-offers-row','market-broker-orders-row'].forEach(function(rid){
-                            var r = document.getElementById(rid);
-                            if (r) { r.classList.remove('is-row-hidden'); r.style.setProperty('display', 'flex', 'important'); }
-                        });
-                    }
-                    return nextShow;
-                }
-                var gBar = document.getElementById('global-screens-broker-ticker');
-                var wantShow = (typeof forceState === 'boolean') ? forceState : !gBar;
-                if (!wantShow) {
-                    localStorage.setItem('magaiees_hide_broker_ticker', '1');
-                    if (gBar) gBar.remove();
-                    return false;
-                }
-                localStorage.setItem('magaiees_hide_broker_ticker', '0');
-                localStorage.setItem('magaiees_bourse_force_open', '1');
-                if (localStorage.getItem('magaiees_bourse_display_mode') === 'off') localStorage.setItem('magaiees_bourse_display_mode', 'both');
-                try { sessionStorage.removeItem('magaies_broker_ticker_cache_v1'); } catch(_) {}
-                if (typeof window.renderGlobalScreensBrokerBar === 'function') window.renderGlobalScreensBrokerBar(true);
-                return true;
-            };
-            </script>
         </div>
     </div>
 
     <!-- 2. الوسط: محراب الآية القرآنية والذكر الحكيم في المنتصف (آية من الجمال والوضوح، حركة هادئة لسهولة القراءة، ومتصلة تبدأ مباشرة بعد ثانية واحدة بدون انقطاع طويل) -->
-    <style>
-        @keyframes quranRoyalContinuousFlow {
-            0%   { transform: translate3d(0%, 0, 0); }
-            100% { transform: translate3d(50%, 0, 0); }
-        }
-        @keyframes quranMihrabBorderGlow {
-            0% {
-                border-color: #fbbf24;
-                box-shadow: 0 7px 22px rgba(0, 0, 0, 0.8), 0 0 18px rgba(251, 191, 36, 0.35), inset 0 0 18px rgba(16, 185, 129, 0.25);
-            }
-            100% {
-                border-color: #fef08a;
-                box-shadow: 0 9px 26px rgba(0, 0, 0, 0.88), 0 0 26px rgba(251, 191, 36, 0.65), 0 0 36px rgba(16, 185, 129, 0.35), inset 0 0 24px rgba(251, 191, 36, 0.22);
-            }
-        }
-        #dashboard-athkar-container:hover .quran-seamless-track {
-            animation-play-state: paused !important;
-        }
-        .quran-seamless-track {
-            display: inline-flex !important;
-            align-items: center !important;
-            white-space: nowrap !important;
-            width: max-content !important;
-            direction: rtl !important;
-            padding: 0 !important;
-            will-change: transform;
-            animation: quranRoyalContinuousFlow 38s linear 0.5s infinite !important;
-        }
-        .quran-seamless-segment {
-            display: inline-flex !important;
-            align-items: center !important;
-            gap: 14px !important;
-            padding-left: 28px !important; /* مسافة قصيرة جداً تعادل ثانية واحدة فقط قبل بداية الآية من جديد */
-            font-family: 'Amiri', 'Traditional Arabic', 'Cairo', 'Tajawal', serif !important;
-            font-size: 17.5px !important; /* زيادة درجة واحدة للآية الكريمة بناء على توجيه المستخدم */
-            font-weight: 900 !important;
-            color: #fef08a !important;
-            -webkit-text-fill-color: #fef08a !important;
-            letter-spacing: 0.2px !important;
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.98), 0 0 14px rgba(251, 191, 36, 0.6), 0 0 24px rgba(16, 185, 129, 0.4) !important;
-        }
-        .quran-verse-highlight {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.98), 0 0 12px rgba(52, 211, 153, 0.7) !important;
-        }
-        .quran-ornament-star { color: #34d399 !important; -webkit-text-fill-color: #34d399 !important; font-size: 14px !important; }
-        /* Global UI Purity & 120fps Smooth Wheel Scroll: Hide exit buttons near Quranic verse & redundant showcase/constitution clutter strips */
-        #sl-sovereign-law1-bar [onclick*="directExitToMain"], header [onclick*="directExitToMain"], .unified-header [onclick*="ExitToMain"], .global-sidebar .sidebar-logout,
-        #split-fc2-sovereign-row, #split-fc3-inline-7charts-body, #sales-fc3-hub-strip, #sl-fc3-hub-strip,
-        [onclick*="SupremeConstitutionModal"], [onclick*="Inline7ChartsDrawer"], [onclick*="MasterAudit10AdditionsModal"],
-        [onclick*="AtomicSyncAndDrillDownModal"], [onclick*="AiExecutiveInsightsModal"], [onclick*="ChequesAndBankakRadarModal"],
-        [onclick*="ForensicOwnerRadarModal"], [onclick*="AntiEmbezzlementLocksModal"], [onclick*="CyberBiometricAndPrintStudioModal"],
-        [onclick*="ProactiveAlertsCenterModal"], [onclick*="toggleDualSplitScreen"], [onclick*="openPurchaseAIAuditModal"], [onclick*="openGrnAIAuditModal"],
-        #split-laser-symmetry-badge, #split-sovereign-10x-badge, #split-fc2-crdt-pill, #btn-md-fc1-audit-gate, #btn-grn-fc1-gate { display: none !important; }
-        .ambient-bg { pointer-events: none !important; contain: strict; }
-        .ambient-bg, .ambient-bg .orb { display: none !important; animation: none !important; filter: none !important; }
-    .global-sidebar, .premium-header, .header-enterprise-meta-pod, .header-crystal-icon-dock, .auto-scroll-return-pill {
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-    }
-    .global-sidebar {
-        background: #070d1a !important;
-        contain: layout style paint;
-        will-change: width;
-        transition: width 0.14s cubic-bezier(0.2, 0, 0, 1) !important;
-        box-shadow: -4px 0 18px rgba(0,0,0,0.55) !important;
-    }
-    .sidebar-nav {
-        overscroll-behavior: contain;
-        scroll-behavior: auto !important;
-    }
-    html, body {
-        scroll-behavior: auto !important;
-    }
-    #dashboard-athkar-container {
-        animation: none !important;
-    }
-        #dashboard-athkar-container { animation: none !important; transform: translateZ(0); contain: layout paint; }
-    </style>
     <div id="dashboard-athkar-container" class="islamic-ticker-container" style="display:flex !important; flex:1 1 auto !important; min-width:220px !important; max-width:none !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; margin:0 !important; padding:0 !important; border-radius:14px !important; background:radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important; border:2px solid #fbbf24 !important; align-items:center !important; justify-content:center !important; overflow:hidden !important; position:relative !important; animation: quranMihrabBorderGlow 3.5s ease-in-out infinite alternate !important;" title="آيات قرآنية وأذكار مباركة — مرر الماوس لإيقاف الحركة مؤقتاً للقراءة">
         <!-- إطار زخرفي ذهبي داخلي فائق الجمال -->
         <div style="position:absolute; inset:3px; border:1px solid rgba(254, 240, 138, 0.32); border-radius:10px; pointer-events:none; z-index:2; box-shadow:inset 0 0 12px rgba(251, 191, 36, 0.12);"></div>
@@ -1308,20 +502,6 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
             $header_curr = isset($_COOKIE['currency']) ? $_COOKIE['currency'] : (isset($_GET['currency']) ? $_GET['currency'] : 'SDG');
         endif;
         ?>
-        <style id="hdr-royal-6pod-css">
-.hdr-royal-6pod{width:318px !important;min-width:318px !important;max-width:318px !important;height:78px !important;min-height:78px !important;max-height:78px !important;padding:5px 6px !important;border-radius:13px !important;background:linear-gradient(160deg,rgba(2,6,23,0.96) 0%,rgba(15,23,42,0.98) 55%,rgba(23,15,48,0.96) 100%) !important;border:1.5px solid rgba(251,191,36,0.78) !important;box-shadow:0 4px 12px rgba(0,0,0,0.45) !important;display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;grid-template-rows:1fr 1fr !important;gap:4px !important;direction:rtl !important;box-sizing:border-box !important;flex-shrink:0 !important;}
-.hdr-6pod-btn{position:relative !important;width:100% !important;height:100% !important;min-height:30px !important;max-height:32px !important;padding:2px 5px !important;border-radius:8px !important;display:flex !important;align-items:center !important;justify-content:center !important;gap:4px !important;cursor:pointer !important;overflow:hidden !important;box-sizing:border-box !important;font-family:'Cairo','Tajawal',sans-serif !important;}
-.hdr-6pod-btn:hover:not(:disabled){border-color:#ffffff !important;}
-.hdr-6pod-btn:disabled{opacity:0.36 !important;filter:grayscale(0.8) !important;cursor:not-allowed !important;pointer-events:none !important;}
-.hdr-6pod-ico{width:18px !important;height:18px !important;min-width:18px !important;border-radius:5px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;font-size:11.5px !important;line-height:1 !important;background:rgba(0,0,0,0.28) !important;border:1px solid rgba(255,255,255,0.28) !important;flex-shrink:0 !important;}
-.hdr-6pod-lbl{flex:1 1 auto !important;text-align:center !important;font-size:11.5px !important;font-weight:900 !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;line-height:1 !important;text-shadow:0 1px 3px rgba(0,0,0,0.9) !important;}
-.hdr-6pod-guide{background:linear-gradient(135deg,#062238 0%,#0369a1 55%,#1d4ed8 100%) !important;border:1.5px solid #38bdf8 !important;}
-.hdr-6pod-themes{background:linear-gradient(135deg,#3b0764 0%,#7e22ce 50%,#be185d 100%) !important;border:1.5px solid #f472b6 !important;}
-.hdr-6pod-back{background:linear-gradient(135deg,#2b1202 0%,#6b2e05 55%,#92400e 100%) !important;border:1.5px solid #fbbf24 !important;}
-.hdr-6pod-logout{background:linear-gradient(135deg,#450a0a 0%,#991b1b 55%,#dc2626 100%) !important;border:1.5px solid #f87171 !important;}
-#header-live-mic-btn.mg-floating-robot-chat{position:fixed !important;bottom:20px !important;left:18px !important;z-index:2147483640 !important;height:46px !important;padding:0 14px !important;border-radius:999px !important;background:linear-gradient(135deg,#450a0a 0%,#991b1b 45%,#6d28d9 100%) !important;border:2px solid #fbbf24 !important;color:#fff !important;-webkit-text-fill-color:#fff !important;font-family:'Cairo',sans-serif !important;font-size:12.5px !important;font-weight:900 !important;display:inline-flex !important;align-items:center !important;gap:7px !important;cursor:pointer !important;box-shadow:0 10px 28px rgba(0,0,0,0.68),0 0 18px rgba(251,191,36,0.38) !important;transition:transform 0.18s ease !important;}
-#header-live-mic-btn.mg-floating-robot-chat:hover{transform:scale(1.06) !important;border-color:#fff !important;}
-</style>
         <?php $is_home_root_screen = $is_dashboard_page || ($current_page_name === 'index.php'); ?>
         <div id="magaiees-royal-6pod" class="hdr-royal-6pod">
             <!-- الصف 1 عمود 1: اللغة -->
@@ -1441,7 +621,6 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <!-- تم إخفاء الزر العائم لإظهار الترويسة بناءً على طلبك لمنع حجب الرؤية في أرصدة الحسابات ودفتر الأستاذ -->
-<style>#auto-scroll-header-pill,.auto-scroll-return-pill{display:none!important;visibility:hidden!important;pointer-events:none!important;}</style>
 <div id="auto-scroll-header-pill" class="auto-scroll-return-pill" style="display:none!important;" aria-hidden="true"></div>
 
 <!-- 📻 12 AUDIO RADIO CHANNELS POPOVER (كل القنوات الإذاعية الصوتية الـ 12 السابقة بدون تلفاز مرئي) -->
@@ -1794,211 +973,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <link rel="stylesheet" id="master-7-themes-final-override" href="css/header-enterprise-bundle.css?v=<?= @filemtime(__DIR__ . '/../css/header-enterprise-bundle.css') ?: '2027' ?>">
 
-<script>
-// ═══════════════════════════════════════════════════════════════════
-// 🎨 MASTER 7 THEMES JAVASCRIPT CONTROLLER & CASCADE GUARD
-// ═══════════════════════════════════════════════════════════════════
-const MASTER_7_THEMES_INFO = {
-    'warm_cream': { name: 'ورق سيبيا وبيج دافئ (Beige)', isLight: true },
-    'ultra_white': { name: 'أبيض مكتبي ناصع (Ultra White)', isLight: true },
-    'exec_gray': { name: 'رمادي تنفيذي بارد (Exec Gray)', isLight: true },
-    'midnight_obsidian': { name: 'كحلي فاحم ملكي (Midnight Navy)', isLight: false },
-    'mocha_brown': { name: 'بني ملكي دافئ (Mocha Brown)', isLight: false },
-    'pure_oled': { name: 'سواد مطلق فاحم (Pure OLED Black)', isLight: false },
-    'slate_twilight': { name: 'سليت فحمي مسائي (Twilight Slate)', isLight: false }
-};
-
-const MASTER_7_THEME_ALIASES = {
-    "dark_midnight": "midnight_obsidian", "dark_mocha": "mocha_brown", "dark_oled": "pure_oled", "dark_slate": "slate_twilight",
-    "ivory_default": "warm_cream", "royal_bronze": "warm_cream", "platinum_gray": "exec_gray", "crystal_silver": "ultra_white",
-    "sage_pearl": "warm_cream", "sky_alabaster": "ultra_white", "rose_blossom": "warm_cream", "warm_mocha_dark": "warm_cream", "deep_slate_dark": "exec_gray",
-    "warm_cream": "warm_cream", "beige": "warm_cream", "warm-alabaster": "warm_cream", "light": "warm_cream",
-    "ultra_white": "ultra_white", "pure-platinum": "ultra_white", "white": "ultra_white",
-    "exec_gray": "exec_gray", "pearl-platinum": "exec_gray",
-    "midnight_obsidian": "midnight_obsidian", "midnight-executive": "midnight_obsidian", "navy-kohl": "midnight_obsidian", "navy": "midnight_obsidian", "dark": "midnight_obsidian",
-    "mocha_brown": "mocha_brown", "sepia-brown": "mocha_brown", "desert-mocha": "mocha_brown", "brown": "mocha_brown",
-    "pure_oled": "pure_oled", "obsidian-charcoal": "pure_oled", "midnight": "pure_oled", "black": "pure_oled",
-    "slate_twilight": "slate_twilight", "twilight-indigo": "slate_twilight", "slate": "slate_twilight"
-};
-
-function normalizeMaster7ThemeKey(k) {
-    if (!k) return 'warm_cream';
-    return MASTER_7_THEME_ALIASES[k] || (MASTER_7_THEMES_INFO[k] ? k : 'warm_cream');
-}
-
-// Ensure inline style overrides stay last WITHOUT detaching <link rel="stylesheet"> (avoids Chrome FOUC flicker)
-function ensureMaster7OverrideLast() {
-    var moveStyle = function(id) {
-        var el = document.getElementById(id);
-        if (el && el.tagName === 'STYLE' && document.body && document.body.lastElementChild !== el) {
-            document.body.appendChild(el);
-        }
-    };
-    moveStyle('pur-clean-theme-style');
-    moveStyle('global-zero-lag-css');
-}
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() {
-        ensureMaster7OverrideLast();
-        var ckT = (document.cookie.match(/(?:^|; )magaies_light_tone=([^;]*)/)||[])[1] || "";
-        var cur = normalizeMaster7ThemeKey(decodeURIComponent(ckT) || document.documentElement.getAttribute("data-light-tone") || document.documentElement.getAttribute("data-theme") || localStorage.getItem("magaies_active_theme"));
-        applyMasterTheme(cur, false);
-    });
-} else {
-    ensureMaster7OverrideLast();
-}
-
-function openMaster7ThemesModal() {
-    var modal = document.getElementById('master7ThemesModal');
-    if (!modal) return;
-    modal.style.display = 'flex';
-    syncMaster7ThemeActiveUI();
-}
-
-function closeMaster7ThemesModal() {
-    var modal = document.getElementById('master7ThemesModal');
-    if (modal) modal.style.display = 'none';
-}
-
-function filterMaster7ThemeCategory(cat) {
-    document.querySelectorAll('.m7-tab-btn').forEach(b => b.classList.remove('active'));
-    var activeBtn = document.querySelector('.m7-tab-btn[data-cat="' + cat + '"]');
-    if (activeBtn) activeBtn.classList.add('active');
-
-    document.querySelectorAll('.m7-theme-card').forEach(card => {
-        if (cat === 'all' || card.getAttribute('data-cat') === cat) {
-            card.style.display = 'flex';
-        } else {
-            card.style.display = 'none';
-        }
-    });
-}
-
-function applyMasterTheme(themeKey, notify = true) {
-    var rawInput = themeKey;
-    themeKey = normalizeMaster7ThemeKey(themeKey);
-    var isLight = MASTER_7_THEMES_INFO[themeKey].isLight;
-    var validLightTones = ['ivory_default', 'royal_bronze', 'platinum_gray', 'crystal_silver', 'sage_pearl', 'sky_alabaster', 'rose_blossom', 'warm_mocha_dark', 'deep_slate_dark'];
-    var directToneMap = {
-        'exec_gray': 'platinum_gray', 'executive-gray': 'platinum_gray', 'gray': 'platinum_gray',
-        'ultra_white': 'crystal_silver', 'ultra-white': 'crystal_silver', 'light': 'crystal_silver',
-        'warm_cream': 'ivory_default', 'warm-cream': 'ivory_default', 'cream': 'ivory_default'
-    };
-    var ckTone = (document.cookie.match(/(?:^|; )magaies_light_tone=([^;]*)/)||[])[1] || "";
-    var storedTone = decodeURIComponent(ckTone) || localStorage.getItem('magaies_light_tone') || localStorage.getItem('pur_light_tone_palette') || '';
-    var activeTone = validLightTones.includes(rawInput)
-        ? rawInput
-        : (isLight
-            ? ((notify && directToneMap[rawInput]) ? directToneMap[rawInput] : (validLightTones.includes(storedTone) ? storedTone : (directToneMap[themeKey] || 'ivory_default')))
-            : 'dark_midnight');
-
-    // Apply to DOM
-    document.documentElement.setAttribute('data-theme', themeKey);
-    document.documentElement.setAttribute('data-light-tone', activeTone);
-    if (document.body) {
-        document.body.setAttribute('data-theme', themeKey);
-        document.body.setAttribute('data-light-tone', activeTone);
-    }
-
-    if (isLight) {
-        document.documentElement.classList.add('light-theme');
-        document.documentElement.classList.remove('dark-theme');
-        if (document.body) {
-            document.body.classList.add('light-theme');
-            document.body.classList.remove('dark-theme');
-        }
-    } else {
-        document.documentElement.classList.remove('light-theme');
-        document.documentElement.classList.add('dark-theme');
-        if (document.body) {
-            document.body.classList.remove('light-theme');
-            document.body.classList.add('dark-theme');
-        }
-    }
-
-    ensureMaster7OverrideLast();
-
-    // Save across all unified keys for complete ecosystem consistency (Cookie first + Quota-safe localStorage)
-    try {
-        document.cookie = 'magaies_light_tone=' + encodeURIComponent(activeTone) + '; path=/; max-age=315360000; SameSite=Lax';
-        document.cookie = 'magaies_active_theme=' + encodeURIComponent(themeKey) + '; path=/; max-age=315360000; SameSite=Lax';
-    } catch(e) {}
-    var _saveKey = function(k, v) {
-        try { localStorage.setItem(k, v); } catch(_e) {
-            try { ['erp_items_v1','erp_global_units_v1','erp_auto_backups','erp_audit_logs'].forEach(function(rk){ localStorage.removeItem(rk); }); localStorage.setItem(k, v); } catch(_e2) {}
-        }
-    };
-    _saveKey('magaies_light_tone', activeTone);
-    _saveKey('pur_light_tone_palette', activeTone);
-    _saveKey('magaies_active_theme', themeKey);
-    _saveKey('magaiees_global_theme', themeKey);
-    _saveKey('magaiees_mobile_theme', themeKey);
-    _saveKey('ui_theme', themeKey);
-    _saveKey('erp_theme', isLight ? 'light' : 'dark');
-
-    syncMaster7ThemeActiveUI();
-
-    // Broadcast event
-    if (notify) {
-        window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: themeKey, tone: activeTone, isLight: isLight } }));
-    }
-}
-
-// 1-Step Return Pill when navigated from purchase-receipt.php (?from=purchase-receipt.php)
-document.addEventListener('DOMContentLoaded', function() {
-    try {
-        var params = new URLSearchParams(window.location.search);
-        var fromGrn = params.get('from') === 'purchase-receipt.php';
-        if (fromGrn && !document.getElementById('magaies-grn-return-one-step-btn')) {
-            var retBtn = document.createElement('button');
-            retBtn.type = 'button';
-            retBtn.id = 'magaies-grn-return-one-step-btn';
-            retBtn.innerHTML = '↩️ رجوع خطوة واحدة إلى شاشة استلام البضائع';
-            retBtn.style.cssText = 'position:fixed; bottom:20px; left:24px; z-index:999990; padding:10px 18px; border-radius:14px; font-family:Cairo,Tajawal,sans-serif; font-size:0.95rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:8px; background:linear-gradient(135deg,#f59e0b 0%,#d97706 100%); color:#000000; -webkit-text-fill-color:#000000; border:2.5px solid #78350f; box-shadow:0 10px 26px rgba(0,0,0,0.35), inset 0 2px 0 rgba(255,255,255,0.65); transition:transform 0.18s ease;';
-            retBtn.onclick = function() {
-                if (window.history.length > 1 && document.referrer && document.referrer.indexOf('purchase-receipt.php') !== -1) {
-                    window.history.back();
-                } else {
-                    window.location.href = 'purchase-receipt.php';
-                }
-            };
-            document.body.appendChild(retBtn);
-        }
-    } catch (_e) {}
-});
-
-function syncMaster7ThemeActiveUI() {
-    var cur = normalizeMaster7ThemeKey(
-        document.documentElement.getAttribute('data-theme') || 
-        localStorage.getItem('magaies_active_theme') || 
-        'warm_cream'
-    );
-
-    var info = MASTER_7_THEMES_INFO[cur] || MASTER_7_THEMES_INFO['warm_cream'];
-    var lbl = document.getElementById('m7CurrentThemeLabel');
-    if (lbl) lbl.textContent = info.name;
-
-    document.querySelectorAll('.m7-theme-card').forEach(card => {
-        var k = card.getAttribute('data-key');
-        var tag = card.querySelector('.m7-active-tag');
-        if (k === cur) {
-            card.classList.add('active-card');
-            if (tag) tag.style.display = 'inline-block';
-        } else {
-            card.classList.remove('active-card');
-            if (tag) tag.style.display = 'none';
-        }
-    });
-}
-
-// Global keyboard shortcut: Alt + T opens Themes Modal
-window.addEventListener('keydown', function(e) {
-    if (e.altKey && (e.key === 't' || e.key === 'T' || e.key === 'ف')) {
-        e.preventDefault();
-        openMaster7ThemesModal();
-    }
-});
-</script>
 <?php
 // ═══════════════════════════════════════════════════════════════════════════
 // 🔄 المزامنة الفورية لإشعارات الواتساب البنكية والعملاء والبنوك مع كشف الحساب
@@ -2039,507 +1013,33 @@ try {
             }
             $_hdrSyncSig = md5(count($_hdrSyncCustomers) . ':' . count($_hdrSyncBanks) . ':' . count($_hdrSyncReceipts) . ':' . implode(',', array_keys($_hdrSyncReceipts)));
         } else {
-            $_sessSigKey = 'erp_hdr_sig_' . $_hdrTid;
-            $_sessSigTsKey = 'erp_hdr_sig_ts_' . $_hdrTid;
-            if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION[$_sessSigKey]) && (time() - (int)($_SESSION[$_sessSigTsKey] ?? 0)) < 45) {
-                $_hdrSyncSig = $_SESSION[$_sessSigKey];
+            $_hdrSigCacheFile = sys_get_temp_dir() . '/magaies_hdr_sig_t' . (int)$_hdrTid . '.cache';
+            if (is_file($_hdrSigCacheFile) && (time() - (int)@filemtime($_hdrSigCacheFile)) < 25) {
+                $_hdrSyncSig = trim((string)@file_get_contents($_hdrSigCacheFile)) ?: '0';
             } else {
                 $stmtSig = $pdo->prepare("SELECT (SELECT COUNT(*) FROM customers WHERE tenant_id = ? AND COALESCE(is_deleted,0)=0) AS cc, (SELECT COUNT(*) FROM banks WHERE tenant_id = ? AND COALESCE(is_deleted,0)=0) AS bc, (SELECT COUNT(*) FROM receipts WHERE tenant_id = ? AND COALESCE(is_deleted,0)=0) AS rc, (SELECT COALESCE(MAX(id),0) FROM receipts WHERE tenant_id = ?) AS rmax");
                 $stmtSig->execute([$_hdrTid, $_hdrTid, $_hdrTid, $_hdrTid]);
                 $sigRow = $stmtSig->fetch(PDO::FETCH_ASSOC) ?: [];
                 $_hdrSyncSig = md5(($sigRow['cc'] ?? 0) . ':' . ($sigRow['bc'] ?? 0) . ':' . ($sigRow['rc'] ?? 0) . ':' . ($sigRow['rmax'] ?? 0));
-                if (session_status() === PHP_SESSION_ACTIVE) {
-                    $_SESSION[$_sessSigKey] = $_hdrSyncSig;
-                    $_SESSION[$_sessSigTsKey] = time();
-                }
+                @file_put_contents($_hdrSigCacheFile, $_hdrSyncSig, LOCK_EX);
             }
         }
     }
 } catch (Throwable $_eSync) {}
 ?>
 <script id="erp-live-whatsapp-receipts-sync">
-(function() {
-    var srvTenantId  = <?= (int)$_hdrTid ?>;
-    var srvSyncSig   = <?= json_encode($_hdrSyncSig) ?>;
-    var srvCustomers = <?= json_encode(array_values($_hdrSyncCustomers), JSON_UNESCAPED_UNICODE) ?>;
-    var srvBanks     = <?= json_encode(array_values($_hdrSyncBanks), JSON_UNESCAPED_UNICODE) ?>;
-    var srvReceipts  = <?= json_encode(array_values($_hdrSyncReceipts), JSON_UNESCAPED_UNICODE) ?>;
-
-    function mergeArrayIntoLocal(baseKey, serverItems, idField, altIdField) {
-        if (!Array.isArray(serverItems) || serverItems.length === 0) return;
-        var tId = '';
-        try {
-            var u = JSON.parse(localStorage.getItem('user') || '{}');
-            tId = String(u.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
-        } catch(e) {}
-        if (!tId || !srvTenantId || tId !== String(srvTenantId)) return;
-
-        var tenantKey = 'tenant_' + tId + '_' + baseKey;
-        var localArr = [];
-        try {
-            localArr = JSON.parse(localStorage.getItem(tenantKey) || '[]');
-            if (!Array.isArray(localArr)) localArr = [];
-        } catch(e) { localArr = []; }
-
-        var indexMap = {};
-        for (var i = 0; i < localArr.length; i++) {
-            var item = localArr[i];
-            if (!item) continue;
-            var k1 = item[idField] ? String(item[idField]) : '';
-            var k2 = (altIdField && item[altIdField]) ? String(item[altIdField]) : '';
-            if (k1) indexMap[k1] = i;
-            if (k2) indexMap[k2] = i;
-        }
-
-        var changed = false;
-        for (var j = 0; j < serverItems.length; j++) {
-            var sItem = serverItems[j];
-            if (!sItem) continue;
-            var sk1 = sItem[idField] ? String(sItem[idField]) : '';
-            var sk2 = (altIdField && sItem[altIdField]) ? String(sItem[altIdField]) : '';
-            var existingIdx = (sk1 && indexMap[sk1] !== undefined) ? indexMap[sk1] : ((sk2 && indexMap[sk2] !== undefined) ? indexMap[sk2] : -1);
-            if (existingIdx > -1) {
-                localArr[existingIdx] = Object.assign({}, localArr[existingIdx], sItem);
-                changed = true;
-            } else {
-                indexMap[sk1 || sk2] = localArr.length;
-                localArr.push(sItem);
-                changed = true;
-            }
-        }
-
-        if (changed) {
-            var jsonStr = JSON.stringify(localArr);
-            try { localStorage.setItem(tenantKey, jsonStr); } catch(e) {}
-        }
-    }
-
-    var lastSig = '';
-    var hasLocalReceipts = false;
-    try {
-        lastSig = sessionStorage.getItem('erp_hdr_sync_sig') || '';
-        hasLocalReceipts = !!localStorage.getItem('erp_receipts_v1');
-    } catch(e) {}
-
-    var needsSync = (lastSig !== srvSyncSig) || !hasLocalReceipts || /account-statement\.php/i.test(window.location.pathname);
-    if (needsSync) {
-        mergeArrayIntoLocal('erp_customers_v1', srvCustomers, 'id', 'name');
-        mergeArrayIntoLocal('erp_banks_v1', srvBanks, 'id', 'name');
-        mergeArrayIntoLocal('erp_receipts_v1', srvReceipts, 'voucherNo', 'id');
-        try { sessionStorage.setItem('erp_hdr_sync_sig', srvSyncSig); } catch(e) {}
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-        var runRebuild = function() {
-            if (typeof window.rebuildGLFromAllTables === 'function') {
-                try { window.rebuildGLFromAllTables(false); } catch(e) {}
-            }
-            if (typeof window.buildAccountsList === 'function') {
-                try { window.buildAccountsList(); } catch(e) {}
-            }
-            if (typeof window.extractFilters === 'function') {
-                try { window.extractFilters(); } catch(e) {}
-            }
-        };
-        if (!window.__elsajanaC15HeaderInheritanceBound) {
-            window.__elsajanaC15HeaderInheritanceBound = true;
-            try {
-                // 1. حقن القالب الهندسي السيادي الموحد لتنصيف الشاشة بالليزر بعد الشريط الجانبي (الهامش الأيمن === الهامش الأيسر) وتوحيد الخطوط (+2)
-                if (!document.getElementById('magaies-sovereign-edge-to-edge-css')) {
-                    var sovStyle = document.createElement('style');
-                    sovStyle.id = 'magaies-sovereign-edge-to-edge-css';
-                    var rootSel = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, .dash-main, .pos-wrapper, .sgl-master-container, .report-master-container, .report-container, main.md-content-area, .md-content-area, .main-container, .page-container, .page-wrapper, .dashboard-container, .dashboard-wrapper, .alarm-master-wrapper, .alarm-main, .audit-page-wrap, .audit-container, .backup-container, .barcode-container, .bs-wrap, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap, .cashflow-container, .checks-wrapper, .crs-wrap, .dr-wrap, .goods-ai-shell, .money-ai-shell, .guardian-shell, .jobs-wrapper, .jv-master-wrap, .md-container, .next-gen-master-wrapper, .price-variance-wrapper, .profitability-container, .sa-wrap, .seasonal-master-wrapper, .split-layout-wrapper, .steel-master-wrapper, .tools-master-wrapper, .transfer-container, .ub-page-container, .verify-wrap, .view-container, .workspace, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .statement-container, .report-wrapper, .content-wrapper, .main-wrapper, body.has-sidebar > main, body.has-sidebar > .container';
-                    sovStyle.textContent =
-                        ':root { --global-master-scale: 1; --global-master-font-px: 16px; --sb-collapsed: 62px; --sb-expanded: 240px; --magaies-100w-px: 100%; --ophth-unified-w: 100%; --erp-ergo-max-w: 100%; --erp-ergo-wide-w: 100%; --erp-ergo-pad-x: 10px; --erp-ergo-gap: 5px; --erp-ergo-vpad: 2px; --erp-ergo-grid-min-h: auto; }\n' +
-                        '#dash-fc1-smart-ai-command-bar, #curtain-drawer, #desktop-sync-shield-btn, #header-mobile-quick-btn, #magaiees-top-mobile-btn, .msg-quartet-shield, .msg-quartet-mobile { display: none !important; }\n' +
-                        'html { box-sizing: border-box !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow-x: clip !important; overflow-y: auto !important; height: auto !important; }\n' +
-                        'body { box-sizing: border-box !important; width: auto !important; min-width: 100% !important; max-width: none !important; min-height: 100vh !important; height: auto !important; margin: 0 !important; padding: 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; justify-content: flex-start !important; overflow-x: hidden !important; overflow-y: visible !important; overscroll-behavior-y: auto !important; }\n' +
-                        'html.has-sidebar body:not(.no-sidebar), body.has-sidebar:not(.no-sidebar), html.has-sidebar body.sidebar-open:not(.no-sidebar), body.has-sidebar.sidebar-open:not(.no-sidebar) { margin-right: var(--sb-collapsed, 62px) !important; margin-left: 0 !important; padding-inline: 0 !important; width: auto !important; min-width: calc(100% - var(--sb-collapsed, 62px)) !important; max-width: none !important; transition: none !important; }\n' +
-                        rootSel + ' { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; margin-inline: 0 !important; left: 0 !important; right: 0 !important; transform-origin: top center !important; }\n' +
-                        'html[data-ergo-resolved="desktop_comfort"] #purchase-editor-view, html[data-ergo-resolved="portrait_tall"] #purchase-editor-view { min-height: calc(100dvh - 38px) !important; height: auto !important; }\n' +
-                        'html[data-ergo-resolved="desktop_comfort"] #items-grid-wrapper, html[data-ergo-resolved="desktop_comfort"] .table-responsive, html[data-ergo-resolved="desktop_comfort"] .master-pane, html[data-ergo-resolved="desktop_comfort"] #print-container { min-height: var(--erp-ergo-grid-min-h, 58dvh) !important; }\n' +
-                        'html[data-ergo-resolved="portrait_tall"] #items-grid-wrapper, html[data-ergo-resolved="portrait_tall"] .table-responsive, html[data-ergo-resolved="portrait_tall"] .master-pane, html[data-ergo-resolved="portrait_tall"] #print-container { min-height: var(--erp-ergo-grid-min-h, 70dvh) !important; }\n' +
-                        'html[data-ergo-resolved="desktop_comfort"] tr td, html[data-ergo-resolved="desktop_comfort"] .account-block, html[data-ergo-resolved="desktop_comfort"] .section-block-card { padding-top: calc(6px + var(--erp-ergo-vpad, 0px)); padding-bottom: calc(6px + var(--erp-ergo-vpad, 0px)); }\n' +
-                        '#purchase-editor-view, #purchase-hub-view, #new-unified-dashboard-design { width: 100% !important; max-width: 100% !important; margin-inline: auto !important; }\n' +
-                        '@media screen and (max-height: 500px) and (orientation: landscape) { body.landscape-clean-100dvh header.premium-header { display: none !important; height: 0 !important; } body.landscape-clean-100dvh .dash-main { min-height: 100dvh !important; padding-top: 2px !important; } }\n';
-                    (document.body || document.head).appendChild(sovStyle);
-                }
-
-                var MASTER_SCALE_KEY = 'magaies_global_master_scale_v1';
-                var c15Key = 'elsajana_global_screen_scale_v15';
-                var mdScaleKey = 'magaies_erp_global_proportional_scale_v15';
-                var grnScaleKey = 'elsajana_grn_zoom_scale';
-                var slFc1Key = 'magaies_sl_fc1_scale_6_8';
-                var GLOBAL_FONT_KEY = 'magaies_global_font_px';
-                var viewportBc = ('BroadcastChannel' in window) ? new BroadcastChannel('magaies_global_viewport_font_singleton_v1') : null;
-                var ALL_SCREEN_ROOTS_SEL = '#pur-proportional-root, #sales-proportional-root, #grn-proportional-root, #scp-proportional-root, #mcp-proportional-root, #pa-proportional-root, #mb-proportional-root, #dmr-proportional-root, #gl-proportional-root, #md-proportional-root, #sl-main-wrapper, #main-content, body > .dash-main, body > .pos-wrapper, body > .sgl-master-container, body > .report-master-container, body > .report-container, body > .hub-container, body > .vouchers-container, body > .main-container, body > .page-container, body > .page-wrapper, body > .dashboard-container, body > .dashboard-wrapper, body > .analytics-container, body > .eng-container, body > .settings-container, body > .settings-layout, body > .alarm-master-wrapper, body > .alarm-main, body > .audit-page-wrap, body > .audit-container, body > .backup-container, body > .barcode-container, body > .bs-wrap, body > .br-wrap, body > .bc-wrap, body > .ent-wrap, body > .pkg-shell, body > .sc-wrap, body > .gov-wrap, body > .md-content-area, body > .cashflow-container, body > .checks-wrapper, body > .crs-wrap, body > .dr-wrap, body > .goods-ai-shell, body > .money-ai-shell, body > .guardian-shell, body > .jobs-wrapper, body > .jv-master-wrap, body > .md-container, body > .next-gen-master-wrapper, body > .price-variance-wrapper, body > .profitability-container, body > .sa-wrap, body > .seasonal-master-wrapper, body > .split-layout-wrapper, body > .steel-master-wrapper, body > .tools-master-wrapper, body > .transfer-container, body > .ub-page-container, body > .verify-wrap, body > .view-container, body > .workspace, body > .statement-container, body > .report-wrapper, body > .content-wrapper, body > .main-wrapper, body > main, body > .container, .dash-main, #purchase-editor-view, .dashboard-container, .dashboard-wrapper, .alarm-master-wrapper, .vouchers-container, .hub-container, .analytics-container, .eng-container, .settings-container, .main-container, .page-container, .br-wrap, .bc-wrap, .ent-wrap, .pkg-shell, .sc-wrap, .gov-wrap, main';
-
-                window.applyGlobalSovereignMasterScale = function(s, skipSave) {
-                    var val = parseFloat(s);
-                    if (isNaN(val) || val < 0.25 || val > 10.0) return;
-                    val = Math.round(val * 100) / 100;
-                    document.documentElement.style.setProperty('--global-master-scale', String(val));
-                    document.documentElement.style.setProperty('--grn-zoom-scale', String(val));
-                    document.documentElement.style.setProperty('--elsajana-global-scale', String(val));
-                    document.documentElement.style.setProperty('--md-c1-zoom-scale', String(val));
-
-                    if (!skipSave) {
-                        try {
-                            localStorage.setItem(MASTER_SCALE_KEY, String(val));
-                            localStorage.setItem(c15Key, String(val));
-                            localStorage.setItem(mdScaleKey, String(val));
-                            localStorage.setItem(grnScaleKey, String(val));
-                            localStorage.setItem(slFc1Key, String(val));
-                            if (viewportBc) viewportBc.postMessage({ type: 'SCALE_SYNC', scale: val });
-                        } catch (e) {}
-                    }
-
-                    if (document.body) {
-                        if (val > 1.02) document.body.setAttribute('data-zoomed-high', '1');
-                        else document.body.removeAttribute('data-zoomed-high');
-                    }
-
-                    var mainEl = document.querySelector(ALL_SCREEN_ROOTS_SEL);
-                    if (mainEl) {
-                        mainEl.style.boxSizing = 'border-box';
-                        mainEl.style.setProperty('min-width', '0', 'important');
-                        mainEl.style.setProperty('margin-inline', '0', 'important');
-                        mainEl.style.setProperty('margin-left', '0', 'important');
-                        mainEl.style.setProperty('margin-right', '0', 'important');
-                        var supportsZoom = (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('zoom', '0.9'));
-                        if (Math.abs(val - 1) < 0.01) {
-                            mainEl.style.setProperty('width', '100%', 'important');
-                            mainEl.style.setProperty('max-width', '100%', 'important');
-                            mainEl.style.transformOrigin = 'top center';
-                            mainEl.style.removeProperty('transform');
-                            mainEl.style.removeProperty('zoom');
-                            mainEl.style.marginBottom = '';
-                        } else if (supportsZoom) {
-                            // Standard CSS zoom keeps width:100% + max-width:100% strictly flush edge-to-edge (0px empty margins) at every zoom 70%-120%
-                            mainEl.style.setProperty('width', '100%', 'important');
-                            mainEl.style.setProperty('max-width', '100%', 'important');
-                            mainEl.style.transformOrigin = 'top center';
-                            mainEl.style.removeProperty('transform');
-                            mainEl.style.marginBottom = '';
-                            mainEl.style.setProperty('zoom', String(val), 'important');
-                        } else {
-                            // Non-zoom fallback: compensate width by 100%/val so scaled box still fills 100% with 0px empty margins
-                            mainEl.style.removeProperty('zoom');
-                            mainEl.style.setProperty('width', (100 / val).toFixed(4) + '%', 'important');
-                            mainEl.style.setProperty('max-width', 'none', 'important');
-                            mainEl.style.transformOrigin = (document.documentElement.dir === 'ltr') ? 'top left' : 'top right';
-                            mainEl.style.setProperty('transform', 'scale(' + val + ')', 'important');
-                            var mh = mainEl.offsetHeight || window.innerHeight;
-                            mainEl.style.marginBottom = val < 1 ? Math.round((val - 1) * mh) + 'px' : '';
-                        }
-                    }
-                    if (typeof window.renderSettingsErgoStudio === 'function') {
-                        try { window.renderSettingsErgoStudio(); } catch (_) {}
-                    }
-                    if (!skipSave && document.body) {
-                        var zb = document.getElementById('magaies-telescopic-zoom-hud');
-                        if (!zb) {
-                            zb = document.createElement('button');
-                            zb.id = 'magaies-telescopic-zoom-hud';
-                            zb.type = 'button';
-                            zb.title = 'انقر لإعادة مقاس الشاشة الطبيعي (100% = 0)';
-                            zb.style.cssText = 'position:fixed;bottom:18px;right:82px;z-index:2147483000;padding:6px 14px;border-radius:999px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fde047;border:2px solid #38bdf8;font-family:Tajawal,Cairo,sans-serif;font-size:0.86rem;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.65);transition:opacity 0.25s;';
-                            zb.onclick = function() { window.setMagaiesScreenZoomStep(0); zb.style.display = 'none'; };
-                            document.body.appendChild(zb);
-                        }
-                        zb.textContent = '🖥️ مقاس الشاشة: ' + Math.round(val * 100) + '% ↺';
-                        zb.style.display = Math.abs(val - 1) < 0.01 ? 'none' : 'inline-flex';
-                    }
-                };
-
-                window.setMagaiesScreenZoomStep = function(stepInt, skipToast) {
-                    var st = Math.max(-15, Math.min(10, parseInt(stepInt, 10) || 0));
-                    try { localStorage.setItem('magaies_screen_zoom_step_v1', String(st)); } catch (_) {}
-                    var scaleVal = Math.round((1 + (st * 0.02)) * 1000) / 1000;
-                    window.applyGlobalSovereignMasterScale(scaleVal, false);
-                    var badge = document.getElementById('cfg-screen-step-badge');
-                    var rng = document.getElementById('cfg-screen-step-range');
-                    if (rng && String(rng.value) !== String(st)) rng.value = String(st);
-                    if (badge) badge.textContent = (st > 0 ? ('+' + st + ' تكبير') : (st < 0 ? (st + ' تصغير') : '0 (الوضع الطبيعي 100%)')) + ' — ' + Math.round(scaleVal * 100) + '%';
-                    if (window.MagaieesDisplaySync && typeof window.MagaieesDisplaySync.scheduleCloudSave === 'function') {
-                        window.MagaieesDisplaySync.scheduleCloudSave(!skipToast);
-                    }
-                    if (!skipToast && typeof window.showToast === 'function') window.showToast('🖥️ تم ضبط وحفظ مقاس الشاشة: ' + (st > 0 ? '+' + st : st) + ' (' + Math.round(scaleVal * 100) + '%)', 'success', 1800);
-                };
-
-                if (viewportBc) {
-                    viewportBc.onmessage = function(ev) {
-                        if (ev && ev.data && ev.data.type === 'SCALE_SYNC' && typeof ev.data.scale === 'number') {
-                            window.applyGlobalSovereignMasterScale(ev.data.scale, true);
-                        }
-                    };
-                }
-
-                try {
-                    if (!localStorage.getItem('magaies_ophthalmic_gold_v31_clean')) {
-                        [MASTER_SCALE_KEY, c15Key, mdScaleKey, grnScaleKey, slFc1Key, GLOBAL_FONT_KEY, 'magaies_dim_global', 'magaies_telescopic_zoom_scale'].forEach(function(k) { localStorage.removeItem(k); });
-                        Object.keys(localStorage).forEach(function(k) { if (k.indexOf('magaies_dim_page_') === 0 || /(_zoom_scale|_prop_zoom|_screen_scale|erp_zoom)/i.test(k)) localStorage.removeItem(k); });
-                        localStorage.setItem('magaies_ophthalmic_gold_v31_clean', '1');
-                        document.documentElement.style.zoom = '';
-                        if (document.body) { document.body.style.zoom = ''; document.body.style.transform = ''; }
-                        if ('caches' in window) caches.keys().then(function(ks) { ks.forEach(function(n) { caches.delete(n); }); });
-                        if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function(rs) { rs.forEach(function(r) { r.update(); }); });
-                    }
-                } catch (_) {}
-                var savedZoomStep = 0;
-                try { savedZoomStep = Math.max(-15, Math.min(10, parseInt(localStorage.getItem('magaies_screen_zoom_step_v1') || '0', 10) || 0)); } catch (_) {}
-                window.applyGlobalSovereignMasterScale(Math.round((1 + (savedZoomStep * 0.02)) * 1000) / 1000, true);
-
-                // Live Zoom Percentage HUD Indicator on Ctrl + Mouse Wheel / Ctrl + +/-/0 across all screens
-                (function initLiveZoomHudBadge() {
-                    if (window.__magaiesLiveZoomHudBound) return;
-                    window.__magaiesLiveZoomHudBound = true;
-                    var hudTimer = null, baseDpr = window.devicePixelRatio || 1;
-                    try { var sDpr = parseFloat(sessionStorage.getItem('magaies_base_dpr') || '0'); if (sDpr > 0) baseDpr = sDpr; else sessionStorage.setItem('magaies_base_dpr', String(baseDpr)); } catch (_) {}
-                    function calcZoomPct() {
-                        var z = 100;
-                        try {
-                            if (window.outerWidth && window.innerWidth && window.innerWidth > 100) {
-                                var r = Math.round((window.outerWidth / window.innerWidth) * 100);
-                                if (r >= 25 && r <= 500) z = r;
-                            } else if (window.devicePixelRatio && baseDpr > 0) {
-                                z = Math.round((window.devicePixelRatio / baseDpr) * 100);
-                            }
-                        } catch (_) {}
-                        return z;
-                    }
-                    function showZoomHud(pct) {
-                        var el = document.getElementById('magaies-live-zoom-hud');
-                        if (!el) {
-                            el = document.createElement('div');
-                            el.id = 'magaies-live-zoom-hud';
-                            el.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;background:rgba(15,23,42,0.94);color:#fde047;border:2px solid #38bdf8;border-radius:999px;padding:7px 20px;font-family:Cairo,Tajawal,sans-serif;font-size:1.05rem;font-weight:900;box-shadow:0 12px 32px rgba(0,0,0,0.65);pointer-events:none;transition:opacity 0.22s ease;direction:rtl;display:flex;align-items:center;gap:8px;';
-                            (document.body || document.documentElement).appendChild(el);
-                        }
-                        el.innerHTML = '<span>🔍</span><span>نسبة التكبير:</span><strong style="color:#ffffff;font-family:Inter,monospace;direction:ltr;">' + pct + '%</strong>';
-                        el.style.opacity = '1';
-                        clearTimeout(hudTimer);
-                        hudTimer = setTimeout(function() { if (el) el.style.opacity = '0'; }, 1500);
-                    }
-                    var lastShownPct = calcZoomPct();
-                    window.addEventListener('wheel', function(e) {
-                        if (e.ctrlKey) {
-                            setTimeout(function() { var p = calcZoomPct(); lastShownPct = p; showZoomHud(p); }, 45);
-                            return;
-                        }
-                        var ae = document.activeElement;
-                        if (ae && ae.tagName === 'INPUT' && ae.type === 'number') {
-                            try { ae.blur(); } catch (_) {}
-                        }
-                    }, { passive: true });
-                    window.addEventListener('keydown', function(e) {
-                        if (e.ctrlKey && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_' || e.key === '0')) {
-                            setTimeout(function() { var p = calcZoomPct(); lastShownPct = p; showZoomHud(p); }, 55);
-                        }
-                    }, { passive: true });
-                    window.addEventListener('resize', function() {
-                        var p = calcZoomPct();
-                        if (Math.abs(p - lastShownPct) >= 2) { lastShownPct = p; showZoomHud(p); }
-                    }, { passive: true });
-                })();
-
-                if (!window.ElsajanaUniversalUI2027 && !document.querySelector('script[src*="elsajana-universal-ui-2027.js"]')) {
-                    var _ergoScr = document.createElement('script');
-                    _ergoScr.defer = true;
-                    _ergoScr.src = 'js/elsajana-universal-ui-2027.js?v=<?= @filemtime(__DIR__ . '/../js/elsajana-universal-ui-2027.js') ?: 'v19' ?>';
-                    (document.head || document.documentElement).appendChild(_ergoScr);
-                }
-            } catch (e) {}
-        }
-        if (/account-statement\.php/i.test(window.location.pathname)) {
-            runRebuild();
-        } else if (needsSync && /general-ledger|preview-ledger|mainbalances-report/i.test(window.location.pathname)) {
-            if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(runRebuild, { timeout: 600 });
-            } else {
-                setTimeout(runRebuild, 120);
-            }
-        }
-                if (!window.__magaiesUniversalPermGuard) {
-            window.__magaiesUniversalPermGuard = true;
-            try {
-                var _curPg = (window.location.pathname.split('/').pop() || '').trim();
-                if (_curPg && _curPg !== 'login.php' && _curPg !== 'index.php' && _curPg !== 'magaiees_unified_dashboard.php' && window.MagaieesPermissions && typeof window.MagaieesPermissions.getCurrentUser === 'function') {
-                    var _uPerm = window.MagaieesPermissions.getCurrentUser();
-                    if (_uPerm && typeof window.MagaieesPermissions.canUserAccessScreen === 'function' && !window.MagaieesPermissions.canUserAccessScreen(_curPg, _uPerm)) {
-                        alert('⛔ عفواً، ليس لديك صلاحية معتمدة للدخول إلى هذه الشاشة أو التقرير (' + _curPg + ').');
-                        window.location.replace('magaiees_unified_dashboard.php');
-                        return;
-                    }
-                    if (_uPerm && typeof window.MagaieesPermissions.enforceScreenSecurity === 'function') {
-                        window.MagaieesPermissions.enforceScreenSecurity(_uPerm);
-                    }
-                }
-            } catch (_ep) {}
-        }
-        // Global Magaiees Bourse Ticker across all screens — Instant Open/Close (فتح ⇄ قفل) + 3 Independent Layers + Ads
-        window.renderGlobalScreensBrokerBar = function(forceRefresh) {
-            var existing = document.getElementById('global-screens-broker-ticker');
-            if (existing) existing.remove();
-            var oldReopen = document.getElementById('global-screens-broker-reopen');
-            if (oldReopen) oldReopen.remove();
-            if (document.getElementById('market-broker-ticker-wrap')) return;
-            var mountReopenBtn = function() {
-                if (document.getElementById('global-screens-broker-reopen')) return;
-                var rb = document.createElement('button');
-                rb.id = 'global-screens-broker-reopen';
-                rb.type = 'button';
-                rb.title = 'إعادة فتح شريط بورصة السيطرة';
-                rb.style.cssText = 'position:fixed;bottom:10px;left:14px;z-index:9991;padding:6px 13px;border-radius:999px;background:linear-gradient(135deg,#0c4a6e,#0284c7);border:1.8px solid #fde047;color:#fde047;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);display:inline-flex;align-items:center;gap:6px;';
-                rb.innerHTML = '🏛️ فتح البورصة';
-                rb.onclick = function() { window.toggleMagaieesBourseGlobal(true); };
-                document.body.appendChild(rb);
-            };
-            if (localStorage.getItem('magaiees_hide_broker_ticker') === '1') { mountReopenBtn(); return; }
-            var renderItems = function(res) {
-                var forceOpen = localStorage.getItem('magaiees_bourse_force_open') === '1';
-                var bMode = forceOpen ? 'both' : ((res && res.bourse_mode) || localStorage.getItem('magaiees_bourse_display_mode') || 'both');
-                var showLoc = forceOpen ? true : ((res && typeof res.show_local_bourse === 'boolean') ? res.show_local_bourse : (bMode === 'both' || bMode === 'external'));
-                var showInt = forceOpen ? true : ((res && typeof res.show_internal_bourse === 'boolean') ? res.show_internal_bourse : (bMode === 'both' || bMode === 'internal'));
-                var showGlb = forceOpen ? true : ((res && typeof res.show_global_bourse === 'boolean') ? res.show_global_bourse : (bMode !== 'off'));
-                if (bMode === 'off' || (!showLoc && !showInt && !showGlb)) {
-                    localStorage.setItem('magaiees_hide_broker_ticker', '1');
-                    mountReopenBtn();
-                    return;
-                }
-                var intClr = (res && res.internal_color) || localStorage.getItem('magaiees_bourse_internal_color') || '#38bdf8';
-                var extArr = showLoc && res && Array.isArray(res.items) ? res.items : [];
-                var intArr = showInt && res && Array.isArray(res.internal_items) ? res.internal_items : [];
-                var glbArr = showGlb && res && Array.isArray(res.global_benchmarks) ? res.global_benchmarks : [];
-                var adsArr = res && Array.isArray(res.sponsored_ads) ? res.sponsored_ads.map(function(a){ return Object.assign({ scope: 'ad', type: 'ad' }, a); }) : [];
-                var combined = adsArr.slice();
-                var maxL = Math.max(extArr.length, intArr.length, glbArr.length);
-                for (var ci = 0; ci < maxL; ci++) {
-                    if (intArr[ci]) combined.push(Object.assign({ scope: 'internal' }, intArr[ci]));
-                    if (glbArr[ci]) combined.push(Object.assign({ scope: 'global', type: 'global' }, glbArr[ci]));
-                    if (extArr[ci]) combined.push(extArr[ci]);
-                }
-                var listArr = combined.length ? combined : [{ type: showInt && !showLoc ? 'internal' : 'offer', scope: showInt && !showLoc ? 'internal' : 'external', text: showInt && !showLoc ? 'البورصة الداخلية جاهزة — أرسل تنويهات وتعليمات المنشأة من واتساب الداخلية أو لوحة التحكم' : 'أرسل عرضك أو طلبك عبر واتساب البورصة لينشر هنا تلقائياً', ts: Math.floor(Date.now() / 1000) }];
-                var dock = localStorage.getItem('magaiees_broker_dock_mode') === 'bottom' ? 'bottom' : 'top';
-                var bar = document.createElement('div');
-                bar.id = 'global-screens-broker-ticker';
-                bar.style.cssText = dock === 'bottom'
-                    ? 'position:fixed;bottom:2px;left:10px;right:calc(var(--sb-collapsed, 62px) + 10px);z-index:9990;box-sizing:border-box;background:linear-gradient(135deg,#0f2140 0%,#162f59 50%,#0e1e3a 100%);border:1px solid rgba(245,208,97,0.45);border-radius:5px;padding:1px 8px;display:flex;align-items:center;justify-content:space-between;gap:5px;direction:rtl;color:#f8fafc;font-family:\'Readex Pro\',\'IBM Plex Sans Arabic\',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:0;word-spacing:0.24em;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;line-height:1.05;box-shadow:0 2px 8px rgba(0,0,0,0.45);overflow:hidden;'
-                    : 'margin:1px 76px 1px 14px;width:auto;max-width:calc(100% - 90px);box-sizing:border-box;background:linear-gradient(135deg,#0f2140 0%,#162f59 50%,#0e1e3a 100%);border:1px solid rgba(245,208,97,0.45);border-radius:5px;padding:1px 8px;display:flex;align-items:center;justify-content:space-between;gap:5px;direction:rtl;color:#f8fafc;font-family:\'Readex Pro\',\'IBM Plex Sans Arabic\',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:0;word-spacing:0.24em;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;line-height:1.05;box-shadow:0 2px 8px rgba(0,0,0,0.35);overflow:hidden;';
-                var sliceArr = listArr.slice(0, 14);
-                if (sliceArr.length % 2 !== 0 && sliceArr.length > 0) sliceArr = sliceArr.concat(sliceArr);
-                var txt = sliceArr.map(function(it, idx){
-                    var isAd = (it.scope === 'ad' || it.type === 'ad');
-                    var isInt = !isAd && (it.scope === 'internal' || it.type === 'internal');
-                    var isGlb = !isAd && (it.scope === 'global' || it.type === 'global');
-                    var clr = (idx % 2 === 0) ? '#f5d061' : '#cfefff';
-                    var ageM = (!isGlb && !isAd && it.ts && Number(it.ts) > 1000000000) ? Math.max(0, (Date.now() - Number(it.ts) * 1000) / 60000) : 999;
-                    var nBadgeStyle = ageM <= 90
-                        ? 'background:#b91c1c!important;border:1px solid rgba(255,255,255,0.5)!important;'
-                        : (ageM <= 180 ? 'background:#c2410c!important;border:1px solid rgba(255,255,255,0.5)!important;' : 'background:#15803d!important;border:1px solid rgba(255,255,255,0.5)!important;');
-                    var nBadge = ageM <= 270 ? '<span style="' + nBadgeStyle + 'color:#fff!important;-webkit-text-fill-color:#fff!important;padding:0 6px;border-radius:999px;font-size:11px;font-weight:900;line-height:1.05;margin-left:5px;display:inline-flex;align-items:center;">جديد</span>' : '';
-                    var lbl = isAd
-                        ? (it.kind === 'news' ? '📺 خبر: ' : '📢 إعلان: ')
-                        : (isInt ? '🏢 داخلي: ' : (isGlb ? '🌍 عالمي: ' : (it.type === 'order' ? '🟠 طلب: ' : '🟢 عرض: ')));
-                    var safeTxt = String(it.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                    return '<span style="color:' + clr + '!important;-webkit-text-fill-color:' + clr + '!important;">' + nBadge + lbl + safeTxt + '</span>';
-                }).join(' <span style="color:rgba(255,255,255,0.45);">❖</span> ');
-                if (!document.getElementById('mkt-global-marquee-kf')) {
-                    var stKf = document.createElement('style'); stKf.id = 'mkt-global-marquee-kf';
-                    stKf.textContent = '@keyframes mktGlobalMarquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(50%,0,0)}}#global-screens-broker-ticker-track{display:inline-flex!important;width:max-content!important;gap:22px!important;white-space:nowrap!important;animation:mktGlobalMarquee var(--mkt-dur, 120s) linear infinite!important;}#global-screens-broker-ticker:hover #global-screens-broker-ticker-track,#global-screens-broker-ticker.is-paused #global-screens-broker-ticker-track{animation-play-state:paused!important;}';
-                    document.head.appendChild(stKf);
-                }
-                window.applyGlobalBrokerTickerSpeed = function(pxPerSec) {
-                    var spd = Number(pxPerSec || localStorage.getItem('magaiees_broker_speed_px') || 48);
-                    if (!isFinite(spd) || spd < 15) spd = 15;
-                    if (spd > 180) spd = 180;
-                    localStorage.setItem('magaiees_broker_speed_px', String(Math.round(spd)));
-                    var tr = document.getElementById('global-screens-broker-ticker-track');
-                    if (tr) {
-                        var halfW = Math.max(800, Math.round((tr.scrollWidth || 3000) / 2));
-                        var dur = Math.max(20, Math.round(halfW / spd));
-                        tr.style.setProperty('--mkt-dur', dur + 's');
-                    }
-                    var lblSpd = document.getElementById('global-broker-spd-lbl');
-                    if (lblSpd) lblSpd.textContent = Math.round(spd);
-                };
-                var curSpd = Math.round(Number(localStorage.getItem('magaiees_broker_speed_px') || 48));
-                bar.innerHTML = '<a href="bourse-control.php" style="color:#fde047;flex-shrink:0;text-decoration:none;" title="فتح لوحة تحكم ودستور البورصة">🏛️ بورصة السيطرة:</a><div style="overflow:hidden;white-space:nowrap;flex:1;direction:rtl;"><div id="global-screens-broker-ticker-track"><span>' + txt + '</span><span style="color:#fb923c;">❖</span><span>' + txt + '</span></div></div>'
-                    + '<div style="display:flex;gap:3px;flex-shrink:0;align-items:center;">'
-                    + '<button type="button" onclick="window.applyGlobalBrokerTickerSpeed(Math.max(18,(Number(localStorage.getItem(\'magaiees_broker_speed_px\')||48)-12)))" style="padding:1px 6px;border-radius:5px;background:#0f172a;color:#34d399;border:1px solid #10b981;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبطيء سرعة الشريط">🐢−</button>'
-                    + '<span id="global-broker-spd-lbl" style="font-size:10px;color:#cbd5e1;min-width:20px;text-align:center;" title="السرعة (بكسل/ثانية)">' + curSpd + '</span>'
-                    + '<button type="button" onclick="window.applyGlobalBrokerTickerSpeed(Math.min(160,(Number(localStorage.getItem(\'magaiees_broker_speed_px\')||48)+12)))" style="padding:1px 6px;border-radius:5px;background:#0f172a;color:#38bdf8;border:1px solid #0284c7;font-size:10.5px;font-weight:900;cursor:pointer;" title="تسريع الشريط">🐇+</button>'
-                    + '<button type="button" onclick="var b=document.getElementById(\'global-screens-broker-ticker\');if(b){b.classList.toggle(\'is-paused\');this.textContent=b.classList.contains(\'is-paused\')?\'▶️\':\'⏸️\';}" style="padding:1px 5px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #64748b;font-size:10.5px;font-weight:900;cursor:pointer;" title="إيقاف مؤقت / تشغيل">⏸️</button>'
-                    + '<a href="bourse-control.php" style="padding:1px 6px;border-radius:5px;background:#0369a1;color:#fff;border:1px solid #38bdf8;font-size:10.5px;font-weight:900;text-decoration:none;" title="إعدادات البورصة العامة والداخلية والدستور">⚙️ تحكم</a>'
-                    + '<button type="button" onclick="var d=localStorage.getItem(\'magaiees_broker_dock_mode\')===\'bottom\'?\'top\':\'bottom\';localStorage.setItem(\'magaiees_broker_dock_mode\',d);window.renderGlobalScreensBrokerBar(false);" style="padding:1px 6px;border-radius:5px;background:#1e293b;color:#fde047;border:1px solid #f59e0b;font-size:10.5px;font-weight:900;cursor:pointer;" title="تبديل الموقع أعلى/أسفل">📍</button>'
-                    + '<button type="button" onclick="window.toggleMagaieesBourseGlobal(false);" style="padding:1px 6px;border-radius:5px;background:#881337;color:#fecdd3;border:1px solid #f43f5e;font-size:10.5px;font-weight:900;cursor:pointer;" title="إغلاق مؤقت لشريط البورصة">🙈</button>'
-                    + '</div>';
-                var hdr = document.querySelector('.unified-header');
-                if (dock === 'top' && hdr && hdr.parentNode) hdr.parentNode.insertBefore(bar, hdr.nextSibling);
-                else document.body.appendChild(bar);
-                requestAnimationFrame(function(){ window.applyGlobalBrokerTickerSpeed(curSpd); });
-            };
-            try {
-                var cRaw = !forceRefresh && sessionStorage.getItem('magaies_broker_ticker_cache_v1');
-                if (cRaw) {
-                    var cObj = JSON.parse(cRaw);
-                    if (cObj && cObj.ts && (Date.now() - cObj.ts) < 60000 && cObj.res) { renderItems(cObj.res); return; }
-                }
-            } catch(_) {}
-            fetch('api/market_broker_ticker.php?action=list&_t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(res){
-                try { sessionStorage.setItem('magaies_broker_ticker_cache_v1', JSON.stringify({ ts: Date.now(), res: res })); } catch(_) {}
-                renderItems(res);
-            }).catch(function(){});
-        };
-        window.toggleMagaieesBourseGlobal = function(forceOpen) {
-            var gBar = document.getElementById('global-screens-broker-ticker');
-            var shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : !gBar;
-            sessionStorage.removeItem('magaies_broker_ticker_cache_v1');
-            if (!shouldOpen) {
-                localStorage.setItem('magaiees_hide_broker_ticker', '1');
-                if (gBar) gBar.remove();
-                window.renderGlobalScreensBrokerBar(false);
-            } else {
-                localStorage.setItem('magaiees_hide_broker_ticker', '0');
-                localStorage.setItem('magaiees_broker_all_screens', '1');
-                if (localStorage.getItem('magaiees_bourse_display_mode') === 'off') {
-                    localStorage.setItem('magaiees_bourse_display_mode', 'both');
-                    fetch('api/market_broker_ticker.php?action=save_internal_cfg', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ display_mode: 'both', show_global_bourse: true, show_local_bourse: true, show_internal_bourse: true })
-                    }).finally(function(){ window.renderGlobalScreensBrokerBar(true); });
-                } else {
-                    window.renderGlobalScreensBrokerBar(true);
-                }
-            }
-        };
-        if (!document.getElementById('market-broker-ticker-wrap') && localStorage.getItem('magaiees_broker_all_screens') !== '0') {
-            window.renderGlobalScreensBrokerBar();
-        }
-    });
-})();
-
-        try { if (!localStorage.getItem('magaies_purge_sw_20261119_gold_v9')) { localStorage.setItem('magaies_purge_sw_20261119_gold_v9', '1'); if ('caches' in window) { caches.keys().then(ks => ks.forEach(k => caches.delete(k))); } if ('serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.update())); } } } catch(e) {}
-        (function(){
-            const resyncAllMainScreens = () => {
-                try {
-                    if (typeof window.applyGridSettings === 'function') window.applyGridSettings();
-                    if (typeof window.autoFitGridCells === 'function') window.autoFitGridCells();
-                    if (typeof window.recalcAll === 'function') window.recalcAll();
-                    if (typeof window.formatGrandTotalsDualSdgUsd === 'function') window.formatGrandTotalsDualSdgUsd();
-                    if (typeof window.alignGrandTotalUnderTotalColumn === 'function') window.alignGrandTotalUnderTotalColumn();
-                    if (typeof window.syncTotalsVisibility === 'function') window.syncTotalsVisibility();
-                } catch(_) {}
-            };
-            window.addEventListener('pageshow', (e) => {
-                if (e && e.persisted) {
-                    if (typeof window.loadData === 'function') { try { window.loadData(); } catch(_) {} }
-                    if (typeof window.refreshBalances === 'function') { try { window.refreshBalances(); } catch(_) {} }
-                }
-                setTimeout(resyncAllMainScreens, 50);
-            });
-            window.addEventListener('load', () => setTimeout(resyncAllMainScreens, 100));
-        })();
+window.__MG_HDR_SYNC_BOOT = {
+    tenantId: <?= (int)$_hdrTid ?>,
+    syncSig: <?= json_encode($_hdrSyncSig) ?>,
+    customers: <?= json_encode(array_values($_hdrSyncCustomers), JSON_UNESCAPED_UNICODE) ?>,
+    banks: <?= json_encode(array_values($_hdrSyncBanks), JSON_UNESCAPED_UNICODE) ?>,
+    receipts: <?= json_encode(array_values($_hdrSyncReceipts), JSON_UNESCAPED_UNICODE) ?>,
+    universalUiSrc: 'js/elsajana-universal-ui-2027.js?v=<?= @filemtime(__DIR__ . '/../js/elsajana-universal-ui-2027.js') ?: 'v19' ?>'
+};
+</script>
+<script defer src="js/elsajana-universal-ui-2027.js?v=<?= @filemtime(__DIR__ . '/../js/elsajana-universal-ui-2027.js') ?: 'v19' ?>"></script>
+<script defer src="js/header-widgets-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-widgets-2027.js') ?: '2027.1' ?>"></script>
+<script>
         // 3-Tier Modular Package Matrix & Device Access Lock (Mobile / Desktop)
         window.MAGAIES_TENANT_PACKAGE = <?= json_encode($tenantPkgMatrix, JSON_UNESCAPED_UNICODE) ?>;
         (function(){

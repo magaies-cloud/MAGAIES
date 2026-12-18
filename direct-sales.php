@@ -20,8 +20,8 @@ try {
         try {
             $salFinPrefix = 'R' . date('ym');
             $salMaxFinSeq = 0;
-            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ?");
-            $stFinTop->execute([$activeSalesTenantId ?: 1]);
+            $stFinTop = $pdo->prepare("SELECT data FROM single_payments WHERE tenant_id = ? AND data LIKE ? ORDER BY id DESC LIMIT 200");
+            $stFinTop->execute([$activeSalesTenantId ?: 1, '%' . $salFinPrefix . '%']);
             while ($rFinTop = $stFinTop->fetch(PDO::FETCH_ASSOC)) {
                 $dFinTop = json_decode($rFinTop['data'], true);
                 if (!empty($dFinTop['deleted'])) continue;
@@ -34,19 +34,18 @@ try {
             $salNextFinNo = $salFinPrefix . str_pad($salMaxFinSeq + 1, 4, '0', STR_PAD_LEFT);
         } catch (\Throwable $_ef) {}
         $tGridKey = 'tenant_' . $activeSalesTenantId . '_grid_config_sales_grid';
-        $stmt = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (" . $pdo->quote($tGridKey) . ", 'grid_config_sales_grid') ORDER BY (setting_key = " . $pdo->quote($tGridKey) . ") DESC LIMIT 1");
-        $stmt->execute();
-        $row = $stmt->fetch(PDO::FETCH_ASSOC);
-        if ($row && !empty($row['setting_value'])) {
-            $db_sales_grid_config = json_decode($row['setting_value'], true);
-        }
-
-        if (function_exists('getDBConnection')) { $pdo = getDBConnection(); }
-        $activeSalesTenantId = function_exists('resolveCurrentTenantId') ? resolveCurrentTenantId($pdo ?? null) : (!empty($GLOBAL_TENANT_ID) ? (int)$GLOBAL_TENANT_ID : 1);
         $tUnitsKey = 'tenant_' . $activeSalesTenantId . '_erp_global_units_v1';
-        $stmtUnits = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key IN (?, 'erp_global_units_v1') ORDER BY (setting_key = ?) DESC LIMIT 1");
-        $stmtUnits->execute([$tUnitsKey, $tUnitsKey]);
-        $uVal = $stmtUnits ? $stmtUnits->fetchColumn() : null;
+        $stGS = $pdo->prepare("SELECT setting_key, setting_value FROM global_settings WHERE setting_key IN (?, 'grid_config_sales_grid', ?, 'erp_global_units_v1')");
+        $stGS->execute([$tGridKey, $tUnitsKey]);
+        $gsMap = [];
+        while ($gsr = $stGS->fetch(PDO::FETCH_ASSOC)) {
+            $gsMap[$gsr['setting_key']] = $gsr['setting_value'];
+        }
+        $gridVal = $gsMap[$tGridKey] ?? ($gsMap['grid_config_sales_grid'] ?? null);
+        if (!empty($gridVal)) {
+            $db_sales_grid_config = json_decode($gridVal, true);
+        }
+        $uVal = $gsMap[$tUnitsKey] ?? ($gsMap['erp_global_units_v1'] ?? null);
         if ($uVal) $preloadedUnitsJson = $uVal;
 
         $stmtItems = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL)");
@@ -89,7 +88,7 @@ try {
 <html lang="ar" dir="rtl" class="has-sidebar">
 <head>
     <meta charset="UTF-8">
-<script src="js/lang.js"></script>
+<script src="js/lang.js?v=<?= @filemtime(__DIR__ . '/js/lang.js') ?: '2027' ?>"></script>
 <script defer src="js/magaies-offline-sync.js?v=<?php echo file_exists('js/magaies-offline-sync.js') ? filemtime('js/magaies-offline-sync.js') : '20261104'; ?>"></script>
 <script>
 window._PRELOADED_UNITS = <?= $preloadedUnitsJson ?: '[]' ?>;

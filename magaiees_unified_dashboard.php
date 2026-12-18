@@ -1467,9 +1467,9 @@ function switchToMobileEdition() {
             input.focus();
         }
         </script>
-<script src="js/magaies-offline-sync.js?v=20261014"></script>
-<script src="js/unified-brain.js?v=20260722"></script>
-<script src="js/dashboard-zero-demo-live-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-zero-demo-live-2027.js') ?: '2027' ?>"></script>
-<script src="js/dashboard-kpi-drilldown-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-kpi-drilldown-2027.js') ?: '2027' ?>"></script>
+<script defer src="js/magaies-offline-sync.js?v=20261014"></script>
+<script defer src="js/unified-brain.js?v=20260722"></script>
+<script defer src="js/dashboard-zero-demo-live-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-zero-demo-live-2027.js') ?: '2027' ?>"></script>
+<script defer src="js/dashboard-kpi-drilldown-2027.js?v=<?= @filemtime(__DIR__ . '/js/dashboard-kpi-drilldown-2027.js') ?: '2027' ?>"></script>
 </body>
 </html>

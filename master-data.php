@@ -7,7 +7,7 @@ $sudanBanksDirectory = getSudanBanksDirectoryFromDB();
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" class="has-sidebar">
-<script src="js/lang.js"></script>
+<script src="js/lang.js?v=<?= @filemtime(__DIR__ . '/js/lang.js') ?: '2027' ?>"></script>
 <script>
 window.SUDAN_BANKS_DIRECTORY = <?= json_encode($sudanBanksDirectory, JSON_UNESCAPED_UNICODE) ?>;
 try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window.SUDAN_BANKS_DIRECTORY)); } catch(_e) {}

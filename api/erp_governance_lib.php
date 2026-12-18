@@ -14,9 +14,6 @@ function ensureGovernanceTables(PDO $pdo): void {
     static $done = false;
     if ($done || $pdo->inTransaction()) return;
     $done = true;
-    static $done = false;
-    if ($done) return;
-    $done = true;
 
     $ddls = [
         "CREATE TABLE IF NOT EXISTS fiscal_periods (
