@@ -300,14 +300,17 @@
     }
 
     function applyHeaderQuranTickerSpeed() {
-        const tr = document.querySelector('.quran-seamless-track');
+        const tr = document.getElementById('sahih-athkar-seamless-track') || document.querySelector('.quran-seamless-track');
         if (!tr) return;
         const paused = localStorage.getItem('magaiees_quran_bar_paused') === '1';
-        const dur = Math.max(12, Math.min(120, parseInt(localStorage.getItem('magaiees_quran_bar_dur') || '38', 10) || 38));
+        tr.style.removeProperty('animation');
         if (paused) {
-            tr.style.setProperty('animation', 'none', 'important');
+            tr.style.setProperty('animation-play-state', 'paused', 'important');
         } else {
-            tr.style.setProperty('animation', `quranRoyalContinuousFlow ${dur}s linear 0.2s infinite`, 'important');
+            tr.style.removeProperty('animation-play-state');
+        }
+        if (typeof window.calibrateAthkarMarqueeSpeed === 'function') {
+            window.calibrateAthkarMarqueeSpeed();
         }
     }
 
@@ -425,15 +428,17 @@
                 renderModalBody();
             };
             ov.querySelector('#mg-qbar-slower').onclick = () => {
-                const cur = parseInt(localStorage.getItem('magaiees_quran_bar_dur') || '38', 10) || 38;
-                localStorage.setItem('magaiees_quran_bar_dur', String(Math.min(110, cur + 10)));
+                const cur = parseInt(localStorage.getItem('magaies_athkar_speed_px') || '26', 10) || 26;
+                const nxt = Math.max(8, cur - 8);
+                localStorage.setItem('magaies_athkar_speed_px', String(nxt));
                 localStorage.setItem('magaiees_quran_bar_paused', '0');
                 applyHeaderQuranTickerSpeed();
                 renderModalBody();
             };
             ov.querySelector('#mg-qbar-faster').onclick = () => {
-                const cur = parseInt(localStorage.getItem('magaiees_quran_bar_dur') || '38', 10) || 38;
-                localStorage.setItem('magaiees_quran_bar_dur', String(Math.max(14, cur - 8)));
+                const cur = parseInt(localStorage.getItem('magaies_athkar_speed_px') || '26', 10) || 26;
+                const nxt = Math.min(150, cur + 10);
+                localStorage.setItem('magaies_athkar_speed_px', String(nxt));
                 localStorage.setItem('magaiees_quran_bar_paused', '0');
                 applyHeaderQuranTickerSpeed();
                 renderModalBody();
