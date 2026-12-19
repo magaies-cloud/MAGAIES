@@ -1,0 +1,386 @@
+/* ELSAJANA / MAGAIEES ERP — Cached Dashboard Core & Orange Command Bar Styles (2027) */
+/* --- Part 1: Light Theme & Core Cards --- */
+:root.light-theme {
+            --bg-color: #f1f5f9;
+            --surface: #ffffff;
+            --surface-hover: rgba(241, 245, 249, 0.98);
+            --border: rgba(0, 0, 0, 0.08);
+            --border-highlight: rgba(0, 0, 0, 0.15);
+            --primary-accent: #2563eb;
+            --theme-pink: #db2777;
+            --theme-blue: #1d4ed8;
+            --theme-green: #059669;
+            --theme-orange: #d97706;
+            --theme-red: #dc2626;
+            --theme-purple: #7c3aed;
+        }
+        :root.light-theme body {
+            background-color: var(--bg-color);
+            color: #000000;
+        }
+        :root.light-theme .ambient-bg {
+            background: radial-gradient(circle at 50% 50%, #f8fafc 0%, #cbd5e1 100%) !important;
+        }
+        :root.light-theme .panel,
+        :root.light-theme .neo-card,
+        :root.light-theme .glass-panel {
+            background: var(--surface) !important;
+            border-color: var(--border) !important;
+            color: #000000 !important;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06) !important;
+        }
+        :root.light-theme td, :root.light-theme th, :root.light-theme tr {
+            color: #000000 !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+        }
+        :root.light-theme .pos-grid thead th {
+            background: rgba(0, 0, 0, 0.04) !important;
+            color: #000000 !important;
+        }
+        :root.light-theme .pos-grid tbody tr {
+            background: rgba(255, 255, 255, 0.95) !important;
+        }
+        :root.light-theme .pos-grid tbody tr:hover {
+            background: rgba(0, 0, 0, 0.04) !important;
+        }
+        :root.light-theme input, :root.light-theme select, :root.light-theme textarea {
+            background: #ffffff !important;
+            color: #000000 !important;
+            border: 1px solid rgba(0, 0, 0, 0.18) !important;
+        }
+        :root.light-theme .admin-action-btn {
+            background: rgba(0,0,0,0.03);
+            border-color: rgba(0,0,0,0.1);
+            color: #000000;
+        }
+        :root.light-theme .admin-action-btn:hover {
+            background: rgba(0,0,0,0.06);
+            border-color: rgba(0,0,0,0.18);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+        }
+        :root.light-theme .qa-icon {
+            border: 2px solid rgba(0, 0, 0, 0.15) !important;
+            background: rgba(0, 0, 0, 0.03) !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05) !important;
+        }
+        
+        /* Light Mode specific color coding (lighter backgrounds, clear borders) */
+        :root.light-theme .admin-action-settings .qa-icon { background: rgba(100, 116, 139, 0.1) !important; border-color: rgba(100, 116, 139, 0.35) !important; }
+        :root.light-theme .admin-action-master .qa-icon { background: rgba(59, 130, 246, 0.1) !important; border-color: rgba(59, 130, 246, 0.35) !important; }
+        :root.light-theme .admin-action-jobs .qa-icon { background: rgba(16, 185, 129, 0.1) !important; border-color: rgba(16, 185, 129, 0.35) !important; }
+        :root.light-theme .admin-action-notifications .qa-icon { background: rgba(239, 68, 68, 0.1) !important; border-color: rgba(239, 68, 68, 0.35) !important; }
+        :root.light-theme .qa-primary .qa-icon { background: rgba(56, 189, 248, 0.1) !important; border-color: rgba(56, 189, 248, 0.35) !important; }
+        :root.light-theme .qa-warning .qa-icon { background: rgba(251, 191, 36, 0.1) !important; border-color: rgba(251, 191, 36, 0.35) !important; }
+        :root.light-theme .qa-danger .qa-icon { background: rgba(248, 113, 113, 0.1) !important; border-color: rgba(248, 113, 113, 0.35) !important; }
+        :root.light-theme .qa-purple .qa-icon { background: rgba(192, 132, 252, 0.1) !important; border-color: rgba(192, 132, 252, 0.35) !important; }
+        :root.light-theme a[data-href="inventory-report.php"] .qa-icon { background: rgba(167, 139, 250, 0.1) !important; border-color: rgba(167, 139, 250, 0.35) !important; }
+
+        /* Hover states in Light Mode: backgrounds darken, borders thicken (4.5px), scale up to 1.4 */
+        :root.light-theme .admin-action-btn:hover .qa-icon,
+        :root.light-theme .quick-action-btn:hover .qa-icon {
+            border-width: 4.5px !important;
+            transform: scale(1.4) rotate(5deg) translateY(-2px) !important;
+        }
+        
+        :root.light-theme .admin-action-settings:hover .qa-icon { background: rgba(100, 116, 139, 0.3) !important; border-color: #64748b !important; }
+        :root.light-theme .admin-action-master:hover .qa-icon { background: rgba(59, 130, 246, 0.3) !important; border-color: #3b82f6 !important; }
+        :root.light-theme .admin-action-jobs:hover .qa-icon { background: rgba(16, 185, 129, 0.3) !important; border-color: #10b981 !important; }
+        :root.light-theme .admin-action-notifications:hover .qa-icon { background: rgba(239, 68, 68, 0.3) !important; border-color: #ef4444 !important; }
+        :root.light-theme .qa-primary:hover .qa-icon { background: rgba(56, 189, 248, 0.3) !important; border-color: #38bdf8 !important; }
+        :root.light-theme .qa-warning:hover .qa-icon { background: rgba(251, 191, 36, 0.3) !important; border-color: #fbbf24 !important; }
+        :root.light-theme .qa-danger:hover .qa-icon { background: rgba(248, 113, 113, 0.3) !important; border-color: #f87171 !important; }
+        :root.light-theme .qa-purple:hover .qa-icon { background: rgba(192, 132, 252, 0.3) !important; border-color: #c084fc !important; }
+        :root.light-theme a[data-href="inventory-report.php"]:hover .qa-icon { background: rgba(167, 139, 250, 0.3) !important; border-color: #a78bfa !important; }
+        :root.light-theme .admin-actions-row {
+            background: rgba(0, 0, 0, 0.03);
+            border-color: rgba(0, 0, 0, 0.06);
+            box-shadow: none;
+        }
+        :root.light-theme .operations-actions-row {
+            background: rgba(0, 0, 0, 0.015);
+            border-color: rgba(0, 0, 0, 0.04);
+            box-shadow: none;
+        }
+        :root.light-theme .actions-row-title {
+            color: #1e293b;
+            border-left-color: rgba(0,0,0,0.12);
+        }
+        :root.light-theme .islamic-ticker-container {
+            background: rgba(0, 0, 0, 0.04) !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+        }
+        :root.light-theme #ticker-profit,
+        :root.light-theme #ticker-monthly-profit {
+            color: #059669 !important; /* High contrast green */
+        }
+    
+        
+        /* Universal Light Theme Overrides for Internal Screens */
+        :root.light-theme body,
+        :root.light-theme .ambient-bg {
+            background: #f8fafc !important;
+        }
+        :root.light-theme .glass-panel,
+        :root.light-theme .neo-card,
+        :root.light-theme .summary-card,
+        :root.light-theme .filter-panel,
+        :root.light-theme .chart-card,
+        :root.light-theme .kpi-card,
+        :root.light-theme .premium-header,
+        :root.light-theme .top-header,
+        :root.light-theme .header-area {
+            background: #ffffff !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05) !important;
+            color: #0f172a !important;
+        }
+        :root.light-theme .glass-panel *,
+        :root.light-theme .neo-card *,
+        :root.light-theme .summary-card * {
+            text-shadow: none !important;
+        }
+        :root.light-theme table.pro-table th,
+        :root.light-theme .pos-grid thead th,
+        :root.light-theme .ledger-table th,
+        :root.light-theme .report-table th {
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
+            border-bottom: 2px solid #cbd5e1 !important;
+        }
+        :root.light-theme table.pro-table td,
+        :root.light-theme .pos-grid tbody td,
+        :root.light-theme .ledger-table td,
+        :root.light-theme .report-table td {
+            color: #1e293b !important;
+            border-bottom: 1px solid rgba(0,0,0,0.08) !important;
+        }
+        :root.light-theme table.pro-table tbody tr:hover td,
+        :root.light-theme .pos-grid tbody tr:hover td,
+        :root.light-theme .ledger-table tbody tr:hover td,
+        :root.light-theme .report-table tbody tr:hover td {
+            background: rgba(0,0,0,0.02) !important;
+        }
+        :root.light-theme .h-label,
+        :root.light-theme .form-label,
+        :root.light-theme .tot-lbl,
+        :root.light-theme .lbl,
+        :root.light-theme label,
+        :root.light-theme .table-header {
+            color: #334155 !important;
+        }
+        :root.light-theme .tot-val,
+        :root.light-theme .val {
+            color: #0f172a !important;
+        }
+        :root.light-theme .h-form-group,
+        :root.light-theme .control-panel {
+            background: transparent !important;
+            border-color: rgba(0,0,0,0.08) !important;
+        }
+        :root.light-theme .modern-btn {
+            color: #1e293b !important;
+        }
+        :root.light-theme .modern-btn:hover {
+            color: #0f172a !important;
+        }
+        /* Neon text colors correction for light theme */
+        :root.light-theme .text-emerald-400, :root.light-theme span[style*="color: #34d399"], :root.light-theme span[style*="color:#34d399"] { color: #059669 !important; }
+        :root.light-theme .text-rose-400, :root.light-theme span[style*="color: #f87171"], :root.light-theme span[style*="color:#f87171"] { color: #e11d48 !important; }
+        :root.light-theme .text-sky-400, :root.light-theme span[style*="color: #38bdf8"], :root.light-theme span[style*="color:#38bdf8"] { color: #0284c7 !important; }
+        :root.light-theme .text-purple-400, :root.light-theme span[style*="color: #c084fc"], :root.light-theme span[style*="color:#c084fc"] { color: #7c3aed !important; }
+        :root.light-theme .text-amber-400, :root.light-theme span[style*="color: #fbbf24"], :root.light-theme span[style*="color:#fbbf24"] { color: #b45309 !important; }
+\n
+        /* =======================================================================
+           تعديلات التبسيط الجمالي لتوحيد التصميم وجعله مريحاً للعين (حذف النيون والألوان الصارخة)
+           ======================================================================= */
+        .neon-border-primary,
+        .neon-border-success,
+        .neon-border-warning,
+        .neon-border-danger,
+        .neon-border-purple {
+            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+        }
+
+        :root.light-theme .neon-border-primary,
+        :root.light-theme .neon-border-success,
+        :root.light-theme .neon-border-warning,
+        :root.light-theme .neon-border-danger,
+        :root.light-theme .neon-border-purple {
+            border: 1px solid rgba(0, 0, 0, 0.06) !important;
+            border-top: 1px solid rgba(0, 0, 0, 0.06) !important;
+        }
+
+        .quick-action-btn, .admin-action-btn {
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
+            transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important, opacity 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important, background-color 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important, border-color 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important, color 0.3s cubic-bezier(0.25, 1, 0.5, 1) !important;
+        }
+
+        .quick-action-btn:hover, .admin-action-btn:hover {
+            transform: translateY(-2px) !important;
+            background: rgba(255, 255, 255, 0.08) !important;
+            border-color: rgba(255, 255, 255, 0.25) !important;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.25) !important;
+            color: #fff !important;
+            animation: none !important;
+        }
+
+        .qa-primary, .qa-warning, .qa-success, .qa-danger, .qa-purple,
+        .admin-action-settings, .admin-action-master, .admin-action-jobs, .admin-action-notifications {
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+        }
+        
+        .qa-primary:hover, .qa-warning:hover, .qa-success:hover, .qa-danger:hover, .qa-purple:hover,
+        .admin-action-settings:hover, .admin-action-master:hover, .admin-action-jobs:hover, .admin-action-notifications:hover {
+            background: rgba(255, 255, 255, 0.08) !important;
+            color: #fff !important;
+            border-color: rgba(255, 255, 255, 0.25) !important;
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.25) !important;
+        }
+
+        :root.light-theme .quick-action-btn, 
+        :root.light-theme .admin-action-btn,
+        :root.light-theme .qa-primary, 
+        :root.light-theme .qa-warning, 
+        :root.light-theme .qa-success, 
+        :root.light-theme .qa-danger, 
+        :root.light-theme .qa-purple,
+        :root.light-theme .admin-action-settings, 
+        :root.light-theme .admin-action-master, 
+        :root.light-theme .admin-action-jobs, 
+        :root.light-theme .admin-action-notifications {
+            background: #ffffff !important;
+            color: #1e293b !important;
+            border: 1px solid rgba(0, 0, 0, 0.08) !important;
+            border-bottom: 1.5px solid rgba(0, 0, 0, 0.12) !important;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.04) !important;
+        }
+        
+        :root.light-theme .quick-action-btn:hover, 
+        :root.light-theme .admin-action-btn:hover,
+        :root.light-theme .qa-primary:hover, 
+        :root.light-theme .qa-warning:hover, 
+        :root.light-theme .qa-success:hover, 
+        :root.light-theme .qa-danger:hover, 
+        :root.light-theme .qa-purple:hover,
+        :root.light-theme .admin-action-settings:hover, 
+        :root.light-theme .admin-action-master, 
+        :root.light-theme .admin-action-jobs, 
+        :root.light-theme .admin-action-notifications {
+            background: rgba(0, 0, 0, 0.02) !important;
+            color: #0f172a !important;
+            border-color: rgba(0, 0, 0, 0.18) !important;
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.06) !important;
+        }
+
+/* --- Part 2: Executive Sticky Orange Bar & Harvest Strip --- */
+html .dash-main { gap: 4px !important; padding-top: 4px !important; }
+                html .dash-main > .unified-header, html .unified-header { margin-bottom: 2px !important; }
+                html #qa-bar-container, html[data-theme] #qa-bar-container, html.light-theme #qa-bar-container { margin-top: 0 !important; margin-bottom: 4px !important; }
+                #qa-bar-container .qa-ribbon-btn .btn-text { font-size: calc(0.90625rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; }
+                #new-unified-dashboard-design { display: flex !important; flex-direction: column !important; gap: 6px !important; }
+                #new-unified-dashboard-design > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+                #new-unified-dashboard-design #sec-calm,
+                #new-unified-dashboard-design #sec-global-ai-innovations,
+                #new-unified-dashboard-design #sec-flow,
+                #new-unified-dashboard-design #sec-ops-audit { gap: 14px !important; margin-top: 0 !important; }
+                @keyframes brkNewPulse { 0%, 100% { box-shadow: 0 0 12px rgba(253,224,71,0.75), inset 0 0 8px rgba(253,224,71,0.35); border-color: #fde047 !important; } 50% { box-shadow: 0 0 22px rgba(16,185,129,0.95), inset 0 0 12px rgba(253,224,71,0.55); border-color: #34d399 !important; } }
+                .broker-new-item-pill { animation: none; /* cpu-opt */ background: linear-gradient(135deg, rgba(6,95,70,0.96), rgba(15,23,42,0.96)) !important; border-width: 2px !important; }
+                @keyframes execPrismGlow { 0%, 100% { box-shadow: 0 10px 26px rgba(245,158,11,0.38), 0 4px 14px rgba(253,224,71,0.32), 0 0 20px rgba(251,191,36,0.52), inset 0 1.5px 3px rgba(255,255,255,0.62); border-color: #fde047; } 50% { box-shadow: 0 12px 32px rgba(245,158,11,0.52), 0 6px 18px rgba(253,224,71,0.45), 0 0 28px rgba(254,240,138,0.72), inset 0 2px 4px rgba(255,255,255,0.75); border-color: #fef08a; } }
+                html, body { overflow-x: clip !important; }
+                html .dash-main, body .dash-main, #new-unified-dashboard-design { overflow: visible !important; gap: 6px !important; padding-top: 4px !important; }
+                #exec-sticky-command-bar, html.light-theme #exec-sticky-command-bar, #exec-sticky-command-bar.is-pinned-fixed, html.light-theme #exec-sticky-command-bar.is-pinned-fixed { position: relative !important; top: auto !important; left: auto !important; right: auto !important; width: 100% !important; z-index: 30 !important; margin-top: 0 !important; margin-bottom: 0 !important; padding: 7px 12px; border-radius: 16px; border: 2.5px solid #fef08a !important; background: linear-gradient(135deg, #78350f 0%, #b45309 28%, #d97706 50%, #b45309 72%, #78350f 100%) !important; box-shadow: 0 8px 22px rgba(0,0,0,0.55) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px; flex-wrap: wrap !important; row-gap: 6px !important; overflow: visible !important; direction: rtl !important; box-sizing: border-box !important; }
+                #exec-sticky-command-bar .exec-period-pill { position: relative; overflow: hidden; min-height: 36px; height: auto; padding: 4px 11px; border-radius: 11px; font-size: calc(0.84375rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; cursor: pointer; transition: border-color 0.2s ease, box-shadow 0.2s ease; border: 1.5px solid rgba(253,224,71,0.6); background: linear-gradient(180deg, rgba(15,23,42,0.94) 0%, rgba(2,6,23,0.98) 100%); color: #fef08a !important; -webkit-text-fill-color: #fef08a !important; box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.22); }
+                /* ::after shine pseudo-layers removed for zero GPU overdraw */
+                #exec-sticky-command-bar .exec-period-pill:hover { transform: translateY(-1px); border-color: #38bdf8; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; box-shadow: 0 6px 16px rgba(56,189,248,0.45), 0 0 12px rgba(56,189,248,0.5); }
+
+                #exec-sticky-command-bar .exec-period-pill.active-period { background: linear-gradient(135deg, #059669 0%, #0284c7 100%) !important; border: 2px solid #fde047 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; box-shadow: 0 6px 16px rgba(16,185,129,0.5), 0 0 14px rgba(253,224,71,0.45), inset 0 1px 2px rgba(255,255,255,0.45) !important; }
+                #exec-sticky-command-bar .exec-royal-action { position: relative; overflow: hidden; min-height: 36px !important; height: auto !important; padding: 4px 10px !important; border-radius: 11px !important; font-size: calc(0.8rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; display: inline-flex; align-items: center; justify-content: center; gap: 5px !important; white-space: nowrap; cursor: pointer; transition: border-color 0.15s ease, box-shadow 0.15s ease !important; box-shadow: 0 5px 14px rgba(0,0,0,0.45), inset 0 1px 2px rgba(255,255,255,0.32) !important; }
+                #exec-sticky-command-bar .exec-royal-action:hover { transform: translateY(-1px) !important;  box-shadow: 0 8px 18px rgba(0,0,0,0.55), 0 0 14px rgba(253,224,71,0.55) !important; }
+                #dash-today-harvest-strip .exec-jewel-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+                @media (max-width: 900px) { #dash-today-harvest-strip .exec-jewel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+                #dash-today-harvest-strip .exec-jewel-btn, html.light-theme #dash-today-harvest-strip .exec-jewel-btn { position: relative; overflow: hidden; min-height: 78px; padding: 8px 12px 9px !important; border-radius: 12px !important; border-top: 1px solid rgba(255,255,255,0.14) !important; border-left: 1px solid rgba(255,255,255,0.12) !important; border-bottom: 1px solid rgba(255,255,255,0.12) !important; border-right: 5px solid var(--jewel-accent, #38bdf8) !important; display: flex; flex-direction: column !important; align-items: stretch !important; justify-content: space-between !important; gap: 6px; transition: transform 0.24s ease !important, opacity 0.24s ease !important, background-color 0.24s ease !important, border-color 0.24s ease !important, color 0.24s ease !important; box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 8px 20px rgba(0,0,0,0.42) !important; }
+
+                #dash-today-harvest-strip .exec-jewel-btn:hover { transform: translateY(-2px) !important;  z-index: 5; box-shadow: 0 12px 26px rgba(0,0,0,0.6), 0 0 18px var(--jewel-glow, rgba(56,189,248,0.55)) !important; }
+
+                #dash-today-harvest-strip .exec-jewel-lbl, html.light-theme #dash-today-harvest-strip .exec-jewel-lbl,
+                #dash-today-harvest-strip .exec-jewel-lbl-ap, html.light-theme #dash-today-harvest-strip .exec-jewel-lbl-ap { font-size: calc(0.84375rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 900 !important; color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important; white-space: nowrap; letter-spacing: 0; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 2px; }
+                #dash-today-harvest-strip .exec-jewel-val { width: 100%; font-size: calc(1.21875rem * var(--mg-lvl-tables-scale, 1)) !important; font-weight: 900 !important; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,0.65); padding: 5px 10px; border-radius: 8px; background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: inset 0 2px 6px rgba(0,0,0,0.75); display: flex; align-items: baseline; justify-content: center; gap: 4px; letter-spacing: 0.3px; }
+                #dash-today-harvest-strip .exec-jewel-val .exec-unit-tag { font-size: calc(0.6875rem * var(--mg-lvl-details-scale, 1)) !important; font-weight: 800 !important; opacity: 0.92; letter-spacing: 0; }
+                @keyframes mktBrokerMarquee { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(50%, 0, 0); } }
+                .glass-panel, .exec-jewel-btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+                .brk-new-electro-badge { display: inline-flex; align-items: center; gap: 3px; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; padding: 1px 8px; border-radius: 999px; border: 1.5px solid #fde047; background: linear-gradient(135deg, #e11d48, #be123c) !important; font-weight: 900 !important; animation: none !important; }
+                .broker-new-item-pill { animation: none !important; background: linear-gradient(135deg, rgba(6,95,70,0.96), rgba(15,23,42,0.96)) !important; border-width: 2px !important; }
+                html body #market-broker-ticker-wrap#market-broker-ticker-wrap, html.light-theme body #market-broker-ticker-wrap#market-broker-ticker-wrap { position: relative; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; background: #2d3a4b !important; border: 1px solid #334155 !important; border-radius: 5px !important; padding: 0 !important; margin: -2px 0 !important; display: flex; flex-direction: column !important; gap: 1px !important; overflow: hidden; box-shadow: 0 2px 6px rgba(2,6,23,0.35) !important; direction: rtl; }
+                .global-sidebar .sidebar-footer .sidebar-logout, #sl-sovereign-law1-bar [onclick*="directExitToMain"] { display: none !important; }
+                html body #market-broker-ticker-wrap#market-broker-ticker-wrap.is-broker-hidden, html.light-theme body #market-broker-ticker-wrap#market-broker-ticker-wrap.is-broker-hidden { display: none !important; }
+                #market-broker-ticker-wrap > .mkt-broker-row { display: flex; align-items: center !important; gap: 3px !important; overflow: hidden; width: 100% !important; min-height: 0 !important; height: auto !important; max-height: none !important; padding: 0 4px !important; margin: 0 !important; border-radius: 0 !important; border: none !important; line-height: 1 !important; box-sizing: border-box !important; }
+                #market-broker-ticker-wrap > .mkt-broker-row.is-row-hidden { display: none !important; }
+                #market-broker-offers-row, html.light-theme #market-broker-offers-row, html.light-theme[data-light-tone] #market-broker-offers-row { background: linear-gradient(135deg, #0f2140 0%, #162f59 50%, #0e1e3a 100%) !important; border: none !important; box-shadow: none !important; }
+                #market-broker-orders-row, html.light-theme #market-broker-orders-row, html.light-theme[data-light-tone] #market-broker-orders-row { background: #132234 !important; border: none !important; box-shadow: none !important; padding: 0 !important; gap: 0 !important; }
+                #market-broker-ticker-track > div, #market-broker-orders-track > div { line-height: 1 !important; }
+                #market-broker-ticker-track > div > span[onclick] { padding: 0 11px !important; border: none !important; background: transparent !important; line-height: 1.06 !important; letter-spacing: 0 !important; word-spacing: 0.24em !important; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
+                #market-broker-orders-track > div > span[onclick] { padding: 0 14px !important; border: none !important; border-left: 1px solid rgba(255,255,255,0.22) !important; border-radius: 0 !important; line-height: 1.06 !important; letter-spacing: 0 !important; word-spacing: 0.24em !important; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
+                #market-broker-ticker-wrap .brk-new-chip { padding: 0 5px !important; line-height: 1.05 !important; }
+                #market-broker-orders-track .brk-ord-bg-green, html.light-theme #market-broker-orders-track .brk-ord-bg-green { background: linear-gradient(135deg, #0f4c3a 0%, #0d3f31 100%) !important; }
+                #market-broker-orders-track .brk-ord-bg-red, html.light-theme #market-broker-orders-track .brk-ord-bg-red { background: linear-gradient(135deg, #6b1d2f 0%, #571625 100%) !important; }
+                html.light-theme body #market-broker-ticker-wrap#market-broker-ticker-wrap { border: 1.5px solid var(--lt-border, #5c2808) !important; box-shadow: 0 2px 8px rgba(15,23,42,0.16) !important; }
+                #market-broker-offers-row .brk-off-txt-0, #market-broker-offers-row .brk-off-txt-0 *:not(button):not(.brk-new-chip), html.light-theme #market-broker-offers-row .brk-off-txt-0, html.light-theme #market-broker-offers-row .brk-off-txt-0 *:not(button):not(.brk-new-chip) { color: #f5d061 !important; -webkit-text-fill-color: #f5d061 !important; }
+                #market-broker-offers-row .brk-off-txt-1, #market-broker-offers-row .brk-off-txt-1 *:not(button):not(.brk-new-chip), html.light-theme #market-broker-offers-row .brk-off-txt-1, html.light-theme #market-broker-offers-row .brk-off-txt-1 *:not(button):not(.brk-new-chip) { color: #cfefff !important; -webkit-text-fill-color: #cfefff !important; }
+                #market-broker-orders-row *, html.light-theme #market-broker-orders-row * { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+                html:not(.light-theme) #dash-today-harvest-strip .exec-jewel-btn { background: var(--jewel-bg, linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96))) !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip { background: linear-gradient(150deg, var(--lt-card-1, #fffdf8) 0%, var(--lt-card-2, #f1e4ce) 100%) !important; border: 2.5px solid var(--lt-border, #4a2106) !important; box-shadow: 0 8px 22px rgba(15,23,42,0.18), inset 0 1px 0 #ffffff !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-btn { border: 2.5px solid var(--lt-border, #4a2106) !important; border-right: 6px solid var(--jewel-accent, #0284c7) !important; background: #ffffff !important; box-shadow: 0 4px 12px rgba(15,23,42,0.16) !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-btn:hover { border-color: var(--jewel-accent, #0284c7) !important; border-right: 6px solid var(--jewel-accent, #0284c7) !important; box-shadow: 0 8px 20px rgba(15,23,42,0.24) !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl, html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl > span, html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl-ap, html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl-ap > span { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl small, html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-lbl-ap small { background: var(--lt-sub-2, #e5d8c0) !important; color: #000000 !important; -webkit-text-fill-color: #000000 !important; border: 1.5px solid var(--lt-border, #4a2106) !important; padding: 1px 6px !important; border-radius: 6px !important; font-weight: 900 !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-val, html.prof-ux-2027.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-jewel-val { background: var(--lt-card-1, #fcfaf5) !important; border: 2px solid var(--lt-border, #4a2106) !important; font-weight: 900 !important; text-shadow: none !important; box-shadow: inset 0 1px 2px rgba(0,0,0,0.08) !important; }
+                html.light-theme body #new-unified-dashboard-design #dash-today-harvest-strip .exec-unit-tag { color: #000000 !important; -webkit-text-fill-color: #000000 !important; font-weight: 900 !important; opacity: 1 !important; }
+                html:not(.light-theme) #strip-sal-amt, html:not(.light-theme) #strip-ap-amt { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
+                html:not(.light-theme) #strip-pur-amt { color: #fbbf24 !important; -webkit-text-fill-color: #fbbf24 !important; }
+                html:not(.light-theme) #strip-liq-amt { color: #6ee7b7 !important; -webkit-text-fill-color: #6ee7b7 !important; }
+                html:not(.light-theme) #strip-prf-amt, html:not(.light-theme) #strip-ar-amt { color: #4ade80 !important; -webkit-text-fill-color: #4ade80 !important; }
+                html:not(.light-theme) #strip-exp-amt { color: #fda4af !important; -webkit-text-fill-color: #fda4af !important; }
+                html:not(.light-theme) #stock-mkt-val { color: #7dd3fc !important; -webkit-text-fill-color: #7dd3fc !important; }
+                html:not(.light-theme) #strip-in-amt { color: #5eead4 !important; -webkit-text-fill-color: #5eead4 !important; }
+                html:not(.light-theme) #strip-out-amt { color: #fb7185 !important; -webkit-text-fill-color: #fb7185 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-sal-amt { color: #0c4a6e !important; -webkit-text-fill-color: #0c4a6e !important; border-color: #0369a1 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-pur-amt { color: #7c2d12 !important; -webkit-text-fill-color: #7c2d12 !important; border-color: #b45309 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-liq-amt { color: #022c22 !important; -webkit-text-fill-color: #022c22 !important; border-color: #047857 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-prf-amt { color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; border-color: #065f46 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-exp-amt { color: #881337 !important; -webkit-text-fill-color: #881337 !important; border-color: #be123c !important; }
+                html.light-theme body #new-unified-dashboard-design #stock-mkt-val { color: #1e3a8a !important; -webkit-text-fill-color: #1e3a8a !important; border-color: #1d4ed8 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-in-amt { color: #115e59 !important; -webkit-text-fill-color: #115e59 !important; border-color: #0f766e !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-out-amt { color: #7f1d1d !important; -webkit-text-fill-color: #7f1d1d !important; border-color: #b91c1c !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-ap-amt { color: #4c1d95 !important; -webkit-text-fill-color: #4c1d95 !important; border-color: #6d28d9 !important; }
+                html.light-theme body #new-unified-dashboard-design #strip-ar-amt { color: #064e3b !important; -webkit-text-fill-color: #064e3b !important; border-color: #047857 !important; }
+                #exec-sticky-command-bar > div { display: flex !important; align-items: center !important; flex-shrink: 0 !important; gap: 5px !important; }
+                #market-broker-ticker-track, #market-broker-orders-track { display: inline-flex !important; width: max-content !important; align-items: center !important; gap: 18px !important; white-space: nowrap !important; direction: rtl !important; will-change: transform; backface-visibility: hidden; -webkit-font-smoothing: antialiased; animation-name: mktBrokerMarquee !important; animation-duration: var(--brk-dur, 120s); animation-timing-function: linear !important; animation-iteration-count: infinite !important; }
+                #market-broker-offers-row:hover #market-broker-ticker-track, #market-broker-orders-row:hover #market-broker-orders-track { animation-play-state: paused !important; }
+                html.prof-ux-2027 #exec-sticky-command-bar .exec-period-pill:hover,
+                html.prof-ux-2027 #exec-sticky-command-bar .exec-royal-action:hover,
+                html.prof-ux-2027 #dash-today-harvest-strip .exec-jewel-btn:hover { transform: translateY(-1px) scale(1) !important; }
+                html.prof-ux-2027 #exec-sticky-command-bar .exec-period-pill.active-period { transform: none !important; }
+                html.prof-ux-2027 #exec-sticky-command-bar .exec-period-extra { display: none !important; }
+                html.prof-ux-2027.show-all-periods #exec-sticky-command-bar .exec-period-extra { display: inline-flex !important; }
+                html.prof-zen-mode #sec-calm, html.prof-zen-mode #sec-global-ai-innovations, html.prof-zen-mode #sec-flow, html.prof-zen-mode #sec-ops-audit { display: none !important; }
+
+/* ═══ SMART BELOW-THE-FOLD CARD PAINTING (Zero Wasted Off-Screen Paint) ═══ */
+#sec-calm .bento-card,
+#sec-global-ai-innovations .bento-card,
+#sec-flow .bento-card,
+#sec-ops-audit .bento-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 420px;
+}
+
+/* ═══ ORANGE PERIOD BAR LIGHT/DARK HARMONY & ZERO OVERFLOW ═══ */
+#exec-sticky-command-bar #exec-summary-period-pills {
+    flex-wrap: wrap !important;
+    row-gap: 4px !important;
+}
+#exec-sticky-command-bar > div:last-child {
+    flex-wrap: wrap !important;
+    row-gap: 4px !important;
+}

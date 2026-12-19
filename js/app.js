@@ -1077,19 +1077,38 @@ JSON.parse = function(val) {
         // All master records come strictly from MySQL per tenant_id.
 
         // ── Universal Master Entities Sync from MySQL (api/get_master_data.php) across ALL screens ──
+        // Shared 30s in-flight + result cache for api/get_master_data.php (eliminates 4x duplicate boot calls across scripts)
+        window.__mgFetchMasterDataShared = window.__mgFetchMasterDataShared || function(force = false) {
+            const cache = window.__mgMasterDataCache || (window.__mgMasterDataCache = { ts: 0, json: null, promise: null });
+            if (cache.promise) return cache.promise;
+            if (!force && cache.ts && (Date.now() - cache.ts) < 30000) {
+                return Promise.resolve(cache.json);
+            }
+            const _mdHeaders = {};
+            const _mdTok = localGetItem('authToken') || localGetItem('erp_token') || localGetItem('token') || '';
+            const _mdTid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || localGetItem('currentTenantId') || '';
+            if (_mdTok) _mdHeaders['Authorization'] = 'Bearer ' + _mdTok;
+            if (_mdTid) _mdHeaders['X-Tenant-Id'] = String(_mdTid);
+            cache.promise = fetch('api/get_master_data.php', { headers: _mdHeaders, credentials: 'same-origin' })
+                .then(r => (r && r.ok) ? r.json() : null)
+                .then(json => {
+                    cache.ts = Date.now();
+                    cache.json = json;
+                    return json;
+                })
+                .catch(() => { cache.ts = Date.now(); return null; })
+                .finally(() => { cache.promise = null; });
+            return cache.promise;
+        };
+
         const _refreshMasterDataFromServer = async (force = false) => {
             try {
                 const now = Date.now();
                 const lastTs = Number(sessionStorage.getItem('magaies_md_sync_ts') || 0);
                 if (!force && lastTs && (now - lastTs) < 45000) return;
-                const _mdHeaders = {};
-                const _mdTok = localGetItem('authToken') || localGetItem('erp_token') || localGetItem('token') || '';
-                const _mdTid = localGetItem('currentTenantId') || '';
-                if (_mdTok) _mdHeaders['Authorization'] = 'Bearer ' + _mdTok;
-                if (_mdTid) _mdHeaders['X-Tenant-Id'] = String(_mdTid);
-                const _mdRes = await fetch('api/get_master_data.php', { headers: _mdHeaders });
-                if (_mdRes && _mdRes.ok) {
-                    const _mdJson = await _mdRes.json();
+                const _mdTid = (window.SERVER_TENANT && window.SERVER_TENANT.id) || localGetItem('currentTenantId') || '';
+                const _mdJson = await window.__mgFetchMasterDataShared(force);
+                if (_mdJson) {
                     const _md = (_mdJson && _mdJson.data) ? _mdJson.data : null;
                     if (_md) {
                         const _srvTid = String(_mdJson.tenant_id || '');
@@ -1146,7 +1165,7 @@ JSON.parse = function(val) {
             document.dispatchEvent(new Event('DBReady'));
             setTimeout(() => { _refreshMasterDataFromServer(false); }, 600);
         } else {
-            await _refreshMasterDataFromServer(true);
+            await _refreshMasterDataFromServer(false);
             window.APP_READY = true;
             document.dispatchEvent(new Event('DBReady'));
         }

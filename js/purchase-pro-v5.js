@@ -482,9 +482,12 @@ function initPurchaseApp() {
                     recalcAll();
                     initMultiPaymentSystem();
                     if (typeof loadHubTransactions === 'function') loadHubTransactions();
-                    // Background sync only if PHP did not already preload items from MySQL in this request
+                    // Background sync only if PHP did not already preload items from MySQL in this request (shares master data cache)
                     if (!Array.isArray(window._PRELOADED_ITEMS) || window._PRELOADED_ITEMS.length === 0) {
-                    fetch('api/get_master_data.php').then(r => r.json()).then(res => {
+                    const _purMdReq = (typeof window.__mgFetchMasterDataShared === 'function')
+                        ? window.__mgFetchMasterDataShared(false)
+                        : fetch('api/get_master_data.php', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null);
+                    Promise.resolve(_purMdReq).then(res => {
                         if (res && res.success && res.data) {
                             if (Array.isArray(res.data.units) && res.data.units.length > 0) {
                                 localStorage.setItem('erp_global_units_v1', JSON.stringify(res.data.units));
@@ -575,11 +578,12 @@ function initPurchaseApp() {
         if (!_loadDrillInv()) setTimeout(_loadDrillInv, 220);
         else setTimeout(_loadDrillInv, 260); // Re-apply after async GridCustomizer.init if needed
     } else {
-        if (actionParam === 'direct' || actionParam === 'proforma') {
+        if (actionParam === 'direct' || actionParam === 'proforma' || actionParam === 'new') {
+            const effType = actionParam === 'proforma' ? 'proforma' : 'direct';
             if (typeof openPurchaseEditor === 'function') {
-                openPurchaseEditor(actionParam);
+                openPurchaseEditor(effType);
             } else {
-                setSaleType(actionParam);
+                setSaleType(effType);
             }
         }
         // Initialize an empty row by default if creating a new invoice
@@ -5725,7 +5729,10 @@ function getAvailableBanks() {
 window.hydratePurchaseBanksFromServer = function() {
     if (window._purBanksHydrating) return;
     window._purBanksHydrating = true;
-    fetch('api/get_master_data.php').then(r => r.json()).then(res => {
+    const _purBankReq = (typeof window.__mgFetchMasterDataShared === 'function')
+        ? window.__mgFetchMasterDataShared(false)
+        : fetch('api/get_master_data.php', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null);
+    Promise.resolve(_purBankReq).then(res => {
         window._purBanksHydrating = false;
         const list = (res && Array.isArray(res.banks)) ? res.banks : (res && res.data && Array.isArray(res.data.banks) ? res.data.banks : []);
         const valid = list.filter(b => b && !b.deleted);

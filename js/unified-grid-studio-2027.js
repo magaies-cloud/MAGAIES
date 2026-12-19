@@ -236,19 +236,31 @@
 
         const colStylesMap = {};
         const isLightNow = document.documentElement.classList.contains('light-theme');
+        const hiddenColAttrs = [];
+        const visibleColAttrs = [];
+        let perColVarsCss = '';
+        let activeSpotlightCss = '';
+
+        const isNearWhiteOrPale = (hexStr) => {
+            const h = String(hexStr || '').trim().toLowerCase();
+            if (!h) return true;
+            if (['#ffffff','#fff','#fafafa','#f8fafc','#f1f5f9','#e2e8f0','#f5f5f5','#ffdc7a','#facc15','#fe9095','#38bdf8','#94a3b8'].includes(h)) return true;
+            const m = /^#([0-9a-f]{6})$/.exec(h);
+            if (!m) return false;
+            const n = parseInt(m[1], 16);
+            const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+            return (0.299 * r + 0.587 * g + 0.114 * b) > 195;
+        };
 
         cfg.columns.forEach(col => {
             if (!col || !col.id) return;
             const cid = String(col.id);
             if (col.visible === false || col.visible === 'false' || col.visible === 0) {
-                css += `
-                    html body #pos-grid#pos-grid#pos-grid#pos-grid th[data-col-id="${cid}"],
-                    html body #pos-grid#pos-grid#pos-grid#pos-grid td[data-col-id="${cid}"] { display: none !important; }
-                `;
+                hiddenColAttrs.push(`[data-col-id="${cid}"]`);
                 return;
             }
+            visibleColAttrs.push(`[data-col-id="${cid}"]`);
             const pctW = ((colPxMap[cid] || 100) / totalPxW * 100).toFixed(2) + '%';
-            const widthCss = `width: ${pctW} !important; min-width: 0 !important; max-width: ${pctW} !important;`;
             const align = col.align ? col.align : globalAlign;
             const fSizeNum = col.fontSize ? Math.max(8, Math.min(48, parseInt(String(col.fontSize).replace(/[^\d]/g, ''), 10) || globalSizeNum)) : globalSizeNum;
             const fSize = fSizeNum + 'px';
@@ -256,116 +268,16 @@
             const fFamily = col.fontFamily ? col.fontFamily : globalFont;
             const colColorRaw = String(col.color || globalColorRaw).trim();
             const colColorLc = colColorRaw.toLowerCase();
-            const isAutoDarkPalette = ['#ffffff', '#fff', '#ffdc7a', '#facc15', '#fe9095', '#38bdf8', '#94a3b8'].includes(colColorLc) && !col.customColor;
             const darkColor = (colColorLc === '#ffffff' || colColorLc === '#fff') ? '#ffffff' : colColorRaw;
-            const lightColor = col.customColor ? colColorRaw : (isAutoDarkPalette ? '#120500' : ((colColorLc === '#ffffff' || colColorLc === '#fff') ? '#120500' : colColorRaw));
+            const lightColor = (col.customColor && !isNearWhiteOrPale(colColorLc)) ? colColorRaw : (isNearWhiteOrPale(colColorLc) ? '#120500' : colColorRaw);
             const flexJustify = align === 'center' ? 'center' : (align === 'right' ? 'flex-start' : 'flex-end');
             const minRowH = Math.max(36, Math.round(fSizeNum * 1.85)) + 'px';
             colStylesMap[cid] = { fSize, fWeight, fFamily, align, color: isLightNow ? lightColor : darkColor, minRowH };
 
-            const thSel = `html body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th[data-col-id="${cid}"]`;
-            const tdSel = `html body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"]`;
-            const tdContentSel = [
-                tdSel,
-                `${tdSel} input`,
-                `${tdSel} input.g-input`,
-                `${tdSel} input.g-input.is-zero-val:not(:focus)`,
-                `${tdSel} input.g-input:focus`,
-                `${tdSel} select`,
-                `${tdSel} select.g-select`,
-                `${tdSel} select.g-select.is-default-hint:not(:focus)`,
-                `${tdSel} select.g-select:focus`,
-                `${tdSel} textarea`,
-                `${tdSel} .total-val`,
-                `${tdSel} .avail-val`,
-                `${tdSel} .g-readonly`,
-                `${tdSel} .row-num`,
-                `${tdSel} span:not(.pur-price-lamp):not(.pur-price-subtxt):not(.sal-baseunit-sub):not(.ugs-ignore)`
-            ].join(',\n');
-
-            css += `
-                ${thSel} {
-                    display: table-cell !important;
-                    ${widthCss}
-                    text-align: ${align} !important;
-                    font-family: ${fFamily} !important;
-                    font-size: ${fSize} !important;
-                    font-weight: ${fWeight} !important;
-                    color: ${darkColor} !important;
-                    -webkit-text-fill-color: ${darkColor} !important;
-                    line-height: 1.25 !important;
-                }
-                ${thSel} span, ${thSel} div {
-                    font-family: ${fFamily} !important;
-                    font-size: ${fSize} !important;
-                    font-weight: ${fWeight} !important;
-                    color: ${darkColor} !important;
-                    -webkit-text-fill-color: ${darkColor} !important;
-                    display: inline !important;
-                    width: auto !important;
-                    max-width: none !important;
-                }
-                ${tdSel} {
-                    display: table-cell !important;
-                    ${widthCss}
-                    min-height: ${minRowH} !important;
-                    vertical-align: middle !important;
-                }
-                ${tdContentSel} {
-                    font-family: ${fFamily} !important;
-                    font-size: ${fSize} !important;
-                    font-weight: ${fWeight} !important;
-                    color: ${darkColor} !important;
-                    -webkit-text-fill-color: ${darkColor} !important;
-                    text-align: ${align} !important;
-                    text-align-last: ${align} !important;
-                    line-height: 1.3 !important;
-                }
-                ${tdSel} input, ${tdSel} select {
-                    height: auto !important;
-                    max-height: none !important;
-                    min-height: ${minRowH} !important;
-                    padding-top: 4px !important;
-                    padding-bottom: 4px !important;
-                    width: 100% !important;
-                    box-sizing: border-box !important;
-                }
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th[data-col-id="${cid}"],
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th[data-col-id="${cid}"] span,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th[data-col-id="${cid}"] div {
-                    color: ${lightColor} !important;
-                    -webkit-text-fill-color: ${lightColor} !important;
-                    font-size: ${fSize} !important;
-                    font-weight: ${fWeight} !important;
-                    font-family: ${fFamily} !important;
-                    text-align: ${align} !important;
-                }
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"],
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] input,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] select,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] textarea,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] .total-val,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] .avail-val,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] .g-readonly,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] .row-num,
-                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td[data-col-id="${cid}"] span:not(.pur-price-lamp):not(.pur-price-subtxt):not(.sal-baseunit-sub) {
-                    color: ${lightColor} !important;
-                    -webkit-text-fill-color: ${lightColor} !important;
-                    font-size: ${fSize} !important;
-                    font-weight: ${fWeight} !important;
-                    font-family: ${fFamily} !important;
-                    text-align: ${align} !important;
-                    text-align-last: ${align} !important;
-                }
-                ${tdSel}:not([data-col-id="item"]):not([data-col-id="col_item"]):not([data-col-id="action"]):not([data-col-id="actions"]):not([data-col-id="col_actions"]) > div {
-                    display: flex;
-                    justify-content: ${flexJustify} !important;
-                    align-items: center;
-                }
-            `;
+            perColVarsCss += `#pos-grid [data-col-id="${cid}"]{--ug-w:${pctW};--ug-ff:${fFamily};--ug-fs:${fSize};--ug-fw:${fWeight};--ug-c:${darkColor};--ug-lc:${lightColor};--ug-al:${align};--ug-mh:${minRowH};--ug-fj:${flexJustify};}\n`;
 
             if (activeColId && activeColId === cid) {
-                css += `
+                activeSpotlightCss = `
                     html body #pos-grid#pos-grid#pos-grid#pos-grid th[data-col-id="${cid}"] {
                         outline: 2.5px solid #38bdf8 !important;
                         outline-offset: -2px !important;
@@ -377,6 +289,91 @@
                 `;
             }
         });
+
+        if (hiddenColAttrs.length > 0) {
+            css += `html body #pos-grid#pos-grid#pos-grid#pos-grid :is(th,td):is(${hiddenColAttrs.join(',')}) { display: none !important; }\n`;
+        }
+
+        if (visibleColAttrs.length > 0) {
+            const visSel = `:is(${visibleColAttrs.join(',')})`;
+            const thVis = `html body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th${visSel}`;
+            const tdVis = `html body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td${visSel}`;
+            const ctrlIs = `:is(input,input.g-input,input.g-input.is-zero-val:not(:focus),input.g-input:focus,select,select.g-select,select.g-select.is-default-hint:not(:focus),select.g-select:focus,textarea,.total-val,.avail-val,.g-readonly,.row-num,span:not(.pur-price-lamp):not(.pur-price-subtxt):not(.sal-baseunit-sub):not(.ugs-ignore))`;
+
+            css += perColVarsCss + `
+                ${thVis} {
+                    display: table-cell !important;
+                    width: var(--ug-w) !important; min-width: 0 !important; max-width: var(--ug-w) !important;
+                    text-align: var(--ug-al) !important;
+                    font-family: var(--ug-ff) !important;
+                    font-size: var(--ug-fs) !important;
+                    font-weight: var(--ug-fw) !important;
+                    color: var(--ug-c) !important;
+                    -webkit-text-fill-color: var(--ug-c) !important;
+                    line-height: 1.25 !important;
+                }
+                ${thVis} :is(span, div) {
+                    font-family: var(--ug-ff) !important;
+                    font-size: var(--ug-fs) !important;
+                    font-weight: var(--ug-fw) !important;
+                    color: var(--ug-c) !important;
+                    -webkit-text-fill-color: var(--ug-c) !important;
+                    display: inline !important;
+                    width: auto !important;
+                    max-width: none !important;
+                }
+                ${tdVis} {
+                    display: table-cell !important;
+                    width: var(--ug-w) !important; min-width: 0 !important; max-width: var(--ug-w) !important;
+                    min-height: var(--ug-mh) !important;
+                    vertical-align: middle !important;
+                }
+                ${tdVis},
+                ${tdVis} ${ctrlIs} {
+                    font-family: var(--ug-ff) !important;
+                    font-size: var(--ug-fs) !important;
+                    font-weight: var(--ug-fw) !important;
+                    color: var(--ug-c) !important;
+                    -webkit-text-fill-color: var(--ug-c) !important;
+                    text-align: var(--ug-al) !important;
+                    text-align-last: var(--ug-al) !important;
+                    line-height: 1.3 !important;
+                }
+                ${tdVis} :is(input, select) {
+                    height: auto !important;
+                    max-height: none !important;
+                    min-height: var(--ug-mh) !important;
+                    padding-top: 4px !important;
+                    padding-bottom: 4px !important;
+                    width: 100% !important;
+                    box-sizing: border-box !important;
+                }
+                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th${visSel},
+                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid thead tr th${visSel} :is(span, div) {
+                    color: var(--ug-lc) !important;
+                    -webkit-text-fill-color: var(--ug-lc) !important;
+                    font-size: var(--ug-fs) !important;
+                    font-weight: var(--ug-fw) !important;
+                    font-family: var(--ug-ff) !important;
+                    text-align: var(--ug-al) !important;
+                }
+                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td${visSel},
+                :root.light-theme body #pos-grid#pos-grid#pos-grid#pos-grid tbody tr td${visSel} ${ctrlIs} {
+                    color: var(--ug-lc) !important;
+                    -webkit-text-fill-color: var(--ug-lc) !important;
+                    font-size: var(--ug-fs) !important;
+                    font-weight: var(--ug-fw) !important;
+                    font-family: var(--ug-ff) !important;
+                    text-align: var(--ug-al) !important;
+                    text-align-last: var(--ug-al) !important;
+                }
+                ${tdVis}:not([data-col-id="item"]):not([data-col-id="col_item"]):not([data-col-id="action"]):not([data-col-id="actions"]):not([data-col-id="col_actions"]) > div {
+                    display: flex;
+                    justify-content: var(--ug-fj) !important;
+                    align-items: center;
+                }
+            ` + activeSpotlightCss;
+        }
 
         style.innerHTML = css;
 

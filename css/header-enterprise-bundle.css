@@ -1254,7 +1254,7 @@ transition: border-color 0.15s ease, background-color 0.15s ease !important;
 html.light-theme .global-sidebar .sidebar-icon {
 right: 11px !important; width: 38px !important; height: 32px !important; border-radius: 9px !important;
 border: 2px solid var(--lt-border, #5c2808) !important; background: var(--lt-card-1, #ffffff) !important;
-box-shadow: 0 2px 6px rgba(15,23,42,0.16) !important; filter: contrast(1.25) saturate(1.35) !important;
+box-shadow: 0 2px 6px rgba(15,23,42,0.16) !important;
 }
 html.light-theme .global-sidebar .sidebar-icon svg { stroke-width: 2.35 !important; }
 html.light-theme .global-sidebar .sidebar-item[data-href="magaiees_unified_dashboard.php"] .sidebar-icon { color: #0369a1 !important; }
@@ -1286,7 +1286,6 @@ box-shadow: 0 6px 14px rgba(15, 23, 42, 0.22) !important;
 }
 html.light-theme #magaiees-panoramic-flyout .pf-card-icon-box {
 border: 2px solid var(--lt-border, #5c2808) !important; background: #ffffff !important;
-filter: contrast(1.25) saturate(1.35) !important;
 }
 html.light-theme .autocomplete-list, html.light-theme .custom-dropdown-list {
 background: #ffffff !important; border: 3px solid #0284c7 !important; box-shadow: 0 16px 36px rgba(15,23,42,0.22) !important;

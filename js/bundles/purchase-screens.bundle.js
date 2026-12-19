@@ -1814,25 +1814,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.loadGridConfigFromDB = async function(forceRemote) {
         try {
+            window._mgGridCfgMeta = window._mgGridCfgMeta || {};
+            const meta = window._mgGridCfgMeta.purchase_grid || (window._mgGridCfgMeta.purchase_grid = { ts: 0, promise: null, appliedSsr: false });
+
             if (!forceRemote) {
+                // Fast-path 1: PHP SSR pre-rendered MySQL grid config (zero network + zero double render)
+                if (window.CurrentGridConfig && Array.isArray(window.CurrentGridConfig.columns) && window.CurrentGridConfig.columns.length > 0) {
+                    if (!meta.appliedSsr) {
+                        meta.appliedSsr = true;
+                        meta.ts = Date.now();
+                        try { localStorage.setItem('erp_grid_config_purchase_grid', JSON.stringify(window.CurrentGridConfig)); } catch (_e) {}
+                        if (typeof applyGridSettings === 'function') applyGridSettings();
+                        if (typeof renderGrid === 'function') renderGrid();
+                        if (typeof recalcAll === 'function') recalcAll();
+                    }
+                    return;
+                }
                 const cachedCfg = localStorage.getItem('erp_grid_config_purchase_grid');
                 if (cachedCfg) {
                     const parsed = JSON.parse(cachedCfg);
                     if (parsed && Array.isArray(parsed.columns)) {
                         window.CurrentGridConfig = parsed;
-                        if (typeof applyGridSettings === 'function') applyGridSettings();
-                        if (typeof renderGrid === 'function') renderGrid();
-                        if (typeof recalcAll === 'function') recalcAll();
+                        if (!meta.appliedSsr) {
+                            meta.appliedSsr = true;
+                            meta.ts = Date.now();
+                            if (typeof applyGridSettings === 'function') applyGridSettings();
+                            if (typeof renderGrid === 'function') renderGrid();
+                            if (typeof recalcAll === 'function') recalcAll();
+                        }
                         return;
                     }
                 }
+                if (meta.ts && (Date.now() - meta.ts) < 15000) return;
             }
-            const res = await fetch('api/get_grid_config.php?grid_id=purchase_grid');
-            const data = await res.json();
+            if (!meta.promise) {
+                meta.promise = fetch('api/get_grid_config.php?grid_id=purchase_grid')
+                    .then(r => r.json())
+                    .finally(() => { meta.promise = null; });
+            }
+            const data = await meta.promise;
+            meta.ts = Date.now();
+            meta.appliedSsr = true;
             if (data && data.config) {
                 window.CurrentGridConfig = data.config;
                 try { localStorage.setItem('erp_grid_config_purchase_grid', JSON.stringify(data.config)); } catch (_e) {}
-            } else {
+            } else if (!window.CurrentGridConfig) {
                 window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
             }
             if (typeof applyGridSettings === 'function') applyGridSettings();
@@ -2577,14 +2603,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Initialize Grid Config from DB on page load
+    // Initialize Grid Config from SSR/DB once on page load (deduplicated)
     document.addEventListener('DOMContentLoaded', () => {
-        loadGridConfigFromDB();
+        loadGridConfigFromDB(false);
     });
 
-    // Also trigger on DBReady if applicable
+    // Fallback on DBReady only if not yet hydrated
     document.addEventListener('DBReady', () => {
-        loadGridConfigFromDB();
+        if (!window._mgGridCfgMeta || !window._mgGridCfgMeta.purchase_grid || !window._mgGridCfgMeta.purchase_grid.appliedSsr) {
+            loadGridConfigFromDB(false);
+        }
     });
 ;
 

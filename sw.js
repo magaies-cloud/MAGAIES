@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-18-turbo-nav-v125';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-18-dash-perf-v127';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -18,6 +18,7 @@ const PRECACHE_ASSETS = [
     './css/theme.css',
     './css/components.css',
     './css/header-shell-2027.css',
+    './css/screens/dashboard-core-2027.css',
     './css/magaiees-royal-buttons.css',
     './css/ophthalmic-ergonomics-2027.css',
     './css/tailwind.min.css',

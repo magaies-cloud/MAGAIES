@@ -305,6 +305,8 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
             var gBox = document.getElementById('global-exchange-rate-box');
             if (gVal) gVal.innerText = r.toLocaleString('en-US', {maximumFractionDigits: 2});
             if (gBox) gBox.style.display = 'block';
+            var hUsd = document.getElementById('hdr-usd');
+            if (hUsd) hUsd.innerText = Math.round(r).toLocaleString('en-US');
             ['hdr-exchange-rate', 'exchange-rate'].forEach(function(id) {
                 var el = document.getElementById(id);
                 if (!el) return;
@@ -350,7 +352,6 @@ window._cachedGlobalRate = window.SYSTEM_USD_RATE;
 <script defer src="js/saas-behavior-telemetry-2027.js?v=<?= file_exists(__DIR__ . '/../js/saas-behavior-telemetry-2027.js') ? filemtime(__DIR__ . '/../js/saas-behavior-telemetry-2027.js') : '2027' ?>"></script>
 <script defer src="js/resort-alerts-invoices-2027.js?v=<?= file_exists(__DIR__ . '/../js/resort-alerts-invoices-2027.js') ? filemtime(__DIR__ . '/../js/resort-alerts-invoices-2027.js') : '2027' ?>"></script>
 <script defer src="js/audit-tracker.js?v=20260927"></script>
-<link id="magaiees-google-fonts-pack" rel="stylesheet" href="css/local-fonts.css?v=2027">
 <script>
 window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCfg, JSON_UNESCAPED_UNICODE) ?>;
 (function(){try{
@@ -379,9 +380,11 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
     var h=JSON.parse(localStorage.getItem('magaiees_typography_hierarchy_v1')||'{}'),lvls=['sidebar','flyout','titles','modals','details','tables','mobile'];
     for(var i=0;i<lvls.length;i++){var k=lvls[i],c=h[k]||{};var ls=Math.min(150,Math.max(75,parseInt(c.scale||100,10)||100)),lw=c.weight||'auto',lf=c.font||'inherit';if(ls!==100||lw!=='auto'||lf!=='inherit'){r.setAttribute('data-mg-lvl-'+k,'1');r.style.setProperty('--mg-lvl-'+k+'-scale',(ls/100).toFixed(3));if(lw!=='auto'){r.style.setProperty('--mg-lvl-'+k+'-weight',lw);r.style.setProperty('--mg-lvl-'+k+'-weight-sub',lw==='800'?'700':lw);}else{r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-weight-sub');}if(lf!=='inherit'&&fm[lf])r.style.setProperty('--mg-lvl-'+k+'-font',fm[lf]);else r.style.removeProperty('--mg-lvl-'+k+'-font');}else{r.removeAttribute('data-mg-lvl-'+k);r.style.removeProperty('--mg-lvl-'+k+'-scale');r.style.removeProperty('--mg-lvl-'+k+'-weight');r.style.removeProperty('--mg-lvl-'+k+'-font');}}
     if(!window.MagaieesTypography && !document.querySelector('script[src*="js/lang.js"]')){var _ls=document.createElement('script');_ls.src='js/lang.js?v=<?= @filemtime(__DIR__ . "/../js/lang.js") ?: "2027" ?>';_ls.defer=true;(document.head||document.documentElement).appendChild(_ls);}
+    // Zero-duplicate stylesheet loader: only inject local-fonts.css / theme.css if page <head> did not already include them
+    if (!document.querySelector('link[href*="local-fonts.css"]')) { var _lf=document.createElement('link'); _lf.id='magaiees-google-fonts-pack'; _lf.rel='stylesheet'; _lf.href='css/local-fonts.css?v=2027'; (document.head||document.documentElement).appendChild(_lf); }
+    if (!document.querySelector('link[href*="theme.css"]')) { var _th=document.createElement('link'); _th.rel='stylesheet'; _th.href='css/theme.css?v=<?= file_exists(__DIR__ . "/../css/theme.css") ? filemtime(__DIR__ . "/../css/theme.css") : "12" ?>'; (document.head||document.documentElement).appendChild(_th); }
 }catch(e){}})();
 </script>
-<link rel="stylesheet" href="css/theme.css?v=<?= file_exists(__DIR__ . '/../css/theme.css') ? filemtime(__DIR__ . '/../css/theme.css') : '12' ?>">
 <link rel="stylesheet" href="css/magaiees-royal-buttons.css?v=<?= file_exists(__DIR__ . '/../css/magaiees-royal-buttons.css') ? filemtime(__DIR__ . '/../css/magaiees-royal-buttons.css') : time() ?>">
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
 <link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
@@ -448,7 +451,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
     </div>
 
     <!-- 2. الوسط: محراب الآية القرآنية والذكر الحكيم في المنتصف (آية من الجمال والوضوح، حركة هادئة لسهولة القراءة، ومتصلة تبدأ مباشرة بعد ثانية واحدة بدون انقطاع طويل) -->
-    <div id="dashboard-athkar-container" class="islamic-ticker-container" style="display:flex !important; flex:1 1 auto !important; min-width:220px !important; max-width:none !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; margin:0 !important; padding:0 !important; border-radius:14px !important; background:radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important; border:2px solid #fbbf24 !important; align-items:center !important; justify-content:center !important; overflow:hidden !important; position:relative !important; animation: quranMihrabBorderGlow 3.5s ease-in-out infinite alternate !important;" title="آيات قرآنية وأذكار مباركة — مرر الماوس لإيقاف الحركة مؤقتاً للقراءة">
+    <div id="dashboard-athkar-container" class="islamic-ticker-container" style="display:flex !important; flex:1 1 auto !important; min-width:220px !important; max-width:none !important; height:78px !important; min-height:78px !important; max-height:78px !important; box-sizing:border-box !important; margin:0 !important; padding:0 !important; border-radius:14px !important; background:radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.35), transparent 70%), linear-gradient(135deg, #022c22 0%, #064e3b 35%, #020617 70%, #1e1b4b 100%) !important; border:2px solid #fbbf24 !important; box-shadow:0 6px 18px rgba(0,0,0,0.55), 0 0 14px rgba(251,191,36,0.32) !important; align-items:center !important; justify-content:center !important; overflow:hidden !important; position:relative !important;" title="آيات قرآنية وأذكار مباركة — مرر الماوس لإيقاف الحركة مؤقتاً للقراءة">
         <!-- إطار زخرفي ذهبي داخلي فائق الجمال -->
         <div style="position:absolute; inset:3px; border:1px solid rgba(254, 240, 138, 0.32); border-radius:10px; pointer-events:none; z-index:2; box-shadow:inset 0 0 12px rgba(251, 191, 36, 0.12);"></div>
         <!-- تدرج جانبي ناعم لبروز النص في المنتصف بوضوح فائق -->

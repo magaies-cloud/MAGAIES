@@ -1752,7 +1752,7 @@ try {
                     <div style="background:rgba(15,23,42,0.95); border:1.5px solid rgba(56,189,248,0.4); border-radius:18px; padding:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:6px;">
                         <div style="font-size:0.82rem; font-weight:900; color:#38bdf8;">📱 ربط كاميرا الجوال باللابتوب مباشرة</div>
                         <div style="background:#fff; padding:8px; border-radius:12px; border:2px solid #10b981;">
-                            <img id="gdn-mobile-bridge-qr-img" src="" alt="Mobile Bridge QR" style="width:135px; height:135px; display:block;">
+                            <img id="gdn-mobile-bridge-qr-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Mobile Bridge QR" style="width:135px; height:135px; display:block;">
                         </div>
                         <div style="font-size:0.73rem; color:#cbd5e1; font-weight:700;">امسح هذا الكود بجوالك مرة واحدة ليتحول الجوال إلى عدسة ليزر مربوطة باللابتوب</div>
                         <a id="gdn-mobile-bridge-link" href="mobile-qr-gun.php" target="_blank" class="gdn-kinetic-btn" style="background:linear-gradient(135deg, #059669, #0284c7); color:#fff; text-decoration:none; padding:5px 12px; font-size:0.76rem; width:100%; justify-content:center;">🚀 فتح شاشة عدسة الجوال</a>
@@ -1789,7 +1789,7 @@ try {
             <h3 id="gdn-qr-display-title" style="margin:0 0 6px; font-size:1.3rem; font-weight:900; color:#064e3b;">باركود التسليم والخصم الفوري</h3>
             <p id="gdn-qr-display-sub" style="margin:0 0 16px; font-size:0.88rem; color:#64748b; font-weight:700;">امسح هذا الرمز بكاميرا موبايل المخزنجي للخصم المباشر من المخزن</p>
             <div style="background:#f8fafc; padding:18px; border-radius:20px; display:inline-block; border:2px dashed #10b981; margin-bottom:16px;">
-                <img id="gdn-qr-display-img" src="" alt="QR Code" style="width:230px; height:230px; display:block;">
+                <img id="gdn-qr-display-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="QR Code" style="width:230px; height:230px; display:block;">
             </div>
             <div id="gdn-qr-display-items" style="text-align:right; background:#f0fdf4; padding:12px; border-radius:14px; font-size:0.85rem; font-weight:800; color:#065f46; margin-bottom:16px; max-height:130px; overflow-y:auto;"></div>
             <div style="display:flex; gap:10px; justify-content:center;">

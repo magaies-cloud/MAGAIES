@@ -1095,15 +1095,36 @@
         closeGridSettingsModal();
     };
 
-    window.loadGridConfigFromDB = async function() {
+    window.loadGridConfigFromDB = async function(force = false) {
         try {
             const gridId = (window.CurrentGridConfig && window.CurrentGridConfig.grid_id) ? window.CurrentGridConfig.grid_id : 'sales_grid';
-            const res = await fetch('api/get_grid_config.php?grid_id=' + gridId + '&_t=' + Date.now());
-            const data = await res.json();
+            window._mgGridCfgMeta = window._mgGridCfgMeta || {};
+            const meta = window._mgGridCfgMeta[gridId] || (window._mgGridCfgMeta[gridId] = { ts: 0, promise: null, appliedSsr: false });
+
+            // Fast-path: use server-side pre-rendered MySQL grid config on initial boot without redundant network + double render
+            if (!force && window.CurrentGridConfig && Array.isArray(window.CurrentGridConfig.columns) && window.CurrentGridConfig.columns.length > 0) {
+                if (!meta.appliedSsr) {
+                    meta.appliedSsr = true;
+                    meta.ts = Date.now();
+                    if (typeof applyGridSettings === 'function') applyGridSettings();
+                    if (typeof renderGrid === 'function') renderGrid();
+                    if (typeof recalcAll === 'function') recalcAll();
+                }
+                return;
+            }
+
+            if (!force && meta.ts && (Date.now() - meta.ts) < 15000) return;
+            if (!meta.promise) {
+                meta.promise = fetch('api/get_grid_config.php?grid_id=' + encodeURIComponent(gridId) + '&_t=' + Date.now())
+                    .then(r => r.json())
+                    .finally(() => { meta.promise = null; });
+            }
+            const data = await meta.promise;
+            meta.ts = Date.now();
+            meta.appliedSsr = true;
             if (data && data.config) {
                 window.CurrentGridConfig = data.config;
-            } else {
-                // No saved config in DB — use factory default
+            } else if (!window.CurrentGridConfig) {
                 window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
             }
             if (typeof applyGridSettings === 'function') applyGridSettings();
@@ -1111,7 +1132,6 @@
             if (typeof recalcAll === 'function') recalcAll();
         } catch (e) {
             console.error("Failed to load grid config", e);
-            // Fallback to hardcoded default on error
             if (!window.CurrentGridConfig) {
                 window.CurrentGridConfig = JSON.parse(JSON.stringify(DEFAULT_GRID_CONFIG));
                 if (typeof applyGridSettings === 'function') applyGridSettings();
@@ -1877,14 +1897,16 @@
         }
     });
 
-    // Initialize Grid Config from DB on page load
+    // Initialize Grid Config from SSR/DB once on page load (deduplicated)
     document.addEventListener('DOMContentLoaded', () => {
-        loadGridConfigFromDB();
+        loadGridConfigFromDB(false);
     });
 
-    // Also trigger on DBReady if applicable
+    // Fallback on DBReady only if not yet hydrated
     document.addEventListener('DBReady', () => {
-        loadGridConfigFromDB();
+        if (!window._mgGridCfgMeta || !window._mgGridCfgMeta.sales_grid || !window._mgGridCfgMeta.sales_grid.appliedSsr) {
+            loadGridConfigFromDB(false);
+        }
     });
 ;
 
@@ -3905,7 +3927,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
             }
         }
 
-        function startDirectSalesMobileBridgeListener() {
+        function startDirectSalesMobileBridgeListener(enableHttpPoll = false) {
             if (!gdnBroadcastChan) {
                 try {
                     gdnBroadcastChan = new BroadcastChannel('elsajana_qr_live_bridge');
@@ -3913,6 +3935,8 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
                         const msg = ev.data;
                         if (!msg || msg.channel !== GDN_BRIDGE_CHANNEL) return;
                         if (msg.type === 'MOBILE_CONNECTED') {
+                            window._gdnMobileBridgeConnected = true;
+                            try { sessionStorage.setItem('gdn_mobile_bridge_active', '1'); } catch (_) {}
                             const dot = document.getElementById('gdn-hub-bridge-dot');
                             if (dot) { dot.style.background = '#22c55e'; dot.style.boxShadow = '0 0 8px #22c55e'; }
                         } else if (msg.type === 'QR_SCANNED' && msg.rawCode) {
@@ -3922,13 +3946,29 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
                 } catch (e) {}
             }
 
+            // Only run HTTP polling when QR modal is actively opened OR a mobile scanner session is paired
+            const isPairedSession = (() => { try { return sessionStorage.getItem('gdn_mobile_bridge_active') === '1'; } catch (_) { return false; } })();
+            if (!enableHttpPoll && !isPairedSession) return;
             if (gdnBridgePollInterval) return;
+
             gdnBridgePollInterval = setInterval(async () => {
+                if (document.hidden) return;
+                const modal = document.getElementById('gdn-qr-scanner-modal');
+                const modalOpen = modal && modal.style.display && modal.style.display !== 'none';
+                if (!modalOpen && !window._gdnMobileBridgeConnected && !isPairedSession) {
+                    clearInterval(gdnBridgePollInterval);
+                    gdnBridgePollInterval = null;
+                    return;
+                }
                 try {
                     const res = await fetch(`api/qr_live_bridge.php?action=poll&channel=${encodeURIComponent(GDN_BRIDGE_CHANNEL)}`);
                     const data = await res.json();
                     if (!data || !data.ok) return;
 
+                    if (data.mobileConnected) {
+                        window._gdnMobileBridgeConnected = true;
+                        try { sessionStorage.setItem('gdn_mobile_bridge_active', '1'); } catch (_) {}
+                    }
                     const dot = document.getElementById('gdn-hub-bridge-dot');
                     if (dot) {
                         dot.style.background = data.mobileConnected ? '#22c55e' : '#fcd34d';
@@ -3959,16 +3999,16 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
                         }).catch(() => {});
                     }
                 } catch (e) {}
-            }, 550);
+            }, 1200);
         }
-        startDirectSalesMobileBridgeListener();
+        startDirectSalesMobileBridgeListener(false);
 
         // Live Mobile Camera QR Scanner Modal
         window.openDeliveryQrScannerModal = async function() {
             const modal = document.getElementById('gdn-qr-scanner-modal');
             if (modal) modal.style.display = 'flex';
             setupMobileBridgePairingInModal();
-            startDirectSalesMobileBridgeListener();
+            startDirectSalesMobileBridgeListener(true);
 
             const statusEl = document.getElementById('gdn-camera-status');
             const video = document.getElementById('gdn-qr-video');
@@ -4018,6 +4058,10 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
             if (qrScanInterval) {
                 clearInterval(qrScanInterval);
                 qrScanInterval = null;
+            }
+            if (!window._gdnMobileBridgeConnected && gdnBridgePollInterval) {
+                clearInterval(gdnBridgePollInterval);
+                gdnBridgePollInterval = null;
             }
             if (qrVideoStream) {
                 qrVideoStream.getTracks().forEach(t => t.stop());

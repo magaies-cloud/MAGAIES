@@ -1573,8 +1573,8 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
     <script defer src="js/master-data-core.js?v=<?php echo file_exists('js/master-data-core.js') ? filemtime('js/master-data-core.js') : '20261030_v10'; ?>"></script>
 
     <!-- 🛡️ الدستور الأول والثاني (1&2 من 14): المحرك السيادي للسمات، الشاشات الوليدة، تناسب الأبعاد 6:8، الخفة القصوى 2G، الكيرسر، والبحث الذكي -->
-<script src="js/screens/master-data-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/master-data-j1.js') ?: '2027' ?>"></script>
-    <script src="js/master-data-purchase-constitution-2027.js?v=2027_contrast_borders_v3"></script>
+<script defer src="js/screens/master-data-j1.js?v=<?= @filemtime(__DIR__ . '/js/screens/master-data-j1.js') ?: '2027' ?>"></script>
+    <script defer src="js/master-data-purchase-constitution-2027.js?v=2027_contrast_borders_v3"></script>
     <script>
     (function initMasterTablesColumnControlAndCompactEngine() {
         var STORAGE_KEY = 'erp_md_hidden_cols_v2';
@@ -2007,6 +2007,6 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
             transform: none !important;
         }
     </style>
-    <script src="js/md-delayed-tooltips.js?v=<?= @filemtime(__DIR__ . '/js/md-delayed-tooltips.js') ?: '1' ?>"></script>
+    <script defer src="js/md-delayed-tooltips.js?v=<?= @filemtime(__DIR__ . '/js/md-delayed-tooltips.js') ?: '1' ?>"></script>
 </body>
 </html>
