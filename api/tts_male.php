@@ -34,7 +34,7 @@ if ($text === '') {
 
 // Unified Studio-Pure HD Neural Voice Library + Google AI Studio 24kHz Gemini Voices
 $voiceMap = [
-    'warm_professor' => ['voice' => 'ar-OM-AbdullahNeural', 'rate' => '+2%', 'pitch' => '-3Hz', 'gemini' => 'Charon'],
+    'warm_professor' => ['voice' => 'ar-OM-AbdullahNeural', 'rate' => '+2%', 'pitch' => '-3Hz', 'gemini' => 'Orus'],
     'warm_male'      => ['voice' => 'ar-OM-AbdullahNeural', 'rate' => '+2%', 'pitch' => '-3Hz', 'gemini' => 'Orus'],
     'female_zariyah' => ['voice' => 'ar-SA-ZariyahNeural',  'rate' => '-3%', 'pitch' => '-2Hz', 'gemini' => 'Aoede'],
     'female_salma'   => ['voice' => 'ar-EG-SalmaNeural',    'rate' => '-3%', 'pitch' => '-2Hz', 'gemini' => 'Kore'],
@@ -59,9 +59,9 @@ if (!is_dir($cacheDir)) {
     @mkdir($cacheDir, 0777, true);
 }
 
-$geminiVoice = $cfg['gemini'] ?? 'Orus';
-$gHash = md5('aistudio_gemini_24k_hd_v1|' . $geminiVoice . '|' . $dialect . '|' . $text);
-$gCacheWav = $cacheDir . '/aistudio_hd_v1_' . $gHash . '.wav';
+$geminiVoice = $cfg['gemini'] ?? 'Charon';
+$gHash = md5('aistudio_gemini_31_pure_v3|' . $geminiVoice . '|' . $dialect . '|' . $text);
+$gCacheWav = $cacheDir . '/aistudio_hd_v3_' . $gHash . '.wav';
 $hash = md5('edge_neural_hd_v21|' . $cfg['voice'] . '|' . $cfg['rate'] . '|' . $cfg['pitch'] . '|' . $text);
 $cacheFile = $cacheDir . '/neural_v21_' . $hash . '.mp3';
 
@@ -92,34 +92,43 @@ if (empty($_GET['fast'])) {
         @include_once __DIR__ . '/ai-config.php';
         $gKey = function_exists('getGeminiApiKey') ? trim((string)getGeminiApiKey()) : '';
         if ($gKey !== '') {
-            $freeLockFile = $cacheDir . '/aistudio_pro_tier_cooldown_' . substr(md5($gKey), 0, 10) . '.flag';
-            $flashLockFile = $cacheDir . '/aistudio_flash_cooldown_' . substr(md5($gKey), 0, 10) . '.flag';
-            $tryPro = !file_exists($freeLockFile) || (time() - @filemtime($freeLockFile) > 120);
-            $tryFlash = !file_exists($flashLockFile) || (time() - @filemtime($flashLockFile) > 120);
-            $modelsToTry = [];
-            if ($tryPro) $modelsToTry[] = 'gemini-2.5-pro-preview-tts';
-            if ($tryFlash) $modelsToTry[] = 'gemini-2.5-flash-preview-tts';
-            $promptTxt = "اقرأ النص التالي بالعربية بنبرة مذيع محترف، صوت جهوري واضح ودافئ ومخارج حروف نقية جداً:\n" . $text;
-            $gBody = json_encode(['contents' => [['parts' => [['text' => $promptTxt]]]], 'generationConfig' => ['responseModalities' => ['AUDIO'], 'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => $geminiVoice]]]]], JSON_UNESCAPED_UNICODE);
-            $gRes = false; $gCode = 0; $usedModel = '';
-            foreach ($modelsToTry as $ttsModel) {
-                $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/models/' . $ttsModel . ':generateContent?key=' . urlencode($gKey));
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $gBody, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 20]);
-                $gRes = curl_exec($ch);
-                $gCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                curl_close($ch);
-                if ($gCode === 200 && $gRes) { $usedModel = $ttsModel; @unlink($flashLockFile); if ($ttsModel === 'gemini-2.5-pro-preview-tts') @unlink($freeLockFile); break; }
-                if ($ttsModel === 'gemini-2.5-pro-preview-tts' && ($gCode === 429 || $gCode === 403)) { @touch($freeLockFile); }
-                if ($ttsModel === 'gemini-2.5-flash-preview-tts' && ($gCode === 429 || $gCode === 403)) { @touch($flashLockFile); }
+            $rawParts = preg_split('/(?<=[.،؛!؟\n])\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [$text];
+            $chunks = []; $cur = '';
+            foreach ($rawParts as $rp) {
+                if ($cur !== '' && mb_strlen($cur . ' ' . $rp, 'UTF-8') > 110) { $chunks[] = $cur; $cur = $rp; }
+                else { $cur = $cur === '' ? $rp : ($cur . ' ' . $rp); }
             }
-            $gJson = ($gCode === 200 && $gRes) ? @json_decode($gRes, true) : null;
-            $pcmB64 = $gJson['candidates'][0]['content']['parts'][0]['inlineData']['data'] ?? '';
-            $pcmRaw = $pcmB64 !== '' ? @base64_decode($pcmB64, true) : false;
+            if ($cur !== '') $chunks[] = $cur;
+
+            $mh = curl_multi_init();
+            $handles = [];
+            foreach ($chunks as $ci => $cTxt) {
+                $cBody = json_encode(['contents' => [['parts' => [['text' => $cTxt]]]], 'generationConfig' => ['responseModalities' => ['AUDIO'], 'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => $geminiVoice]]]]], JSON_UNESCAPED_UNICODE);
+                $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent?key=' . urlencode($gKey));
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $cBody, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 22]);
+                curl_multi_add_handle($mh, $ch);
+                $handles[$ci] = $ch;
+            }
+            do { $mrc = curl_multi_exec($mh, $active); if ($active) curl_multi_select($mh, 0.2); } while ($active && $mrc == CURLM_OK);
+            $silencePause = str_repeat("\x00\x00", 4800); // 200ms natural 24kHz breath pause
+            $pcmParts = []; $allOk = true;
+            foreach ($handles as $ci => $ch) {
+                $cRes = curl_multi_getcontent($ch);
+                $cCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                curl_multi_remove_handle($mh, $ch); curl_close($ch);
+                $cJson = ($cCode === 200 && $cRes) ? @json_decode($cRes, true) : null;
+                $cB64 = $cJson['candidates'][0]['content']['parts'][0]['inlineData']['data'] ?? '';
+                $cRaw = $cB64 !== '' ? @base64_decode($cB64, true) : false;
+                if ($cRaw && strlen($cRaw) > 400) { $pcmParts[] = $cRaw; } else { $allOk = false; }
+            }
+            curl_multi_close($mh);
+            $pcmRaw = ($allOk && count($pcmParts) > 0) ? implode($silencePause, $pcmParts) : false;
             if ($pcmRaw && strlen($pcmRaw) > 800) {
                 $samples = array_values(unpack('s*', $pcmRaw));
                 $peak = 1; foreach ($samples as $sv) { $a = abs($sv); if ($a > $peak) $peak = $a; }
-                $gain = min(3.4, max(1.25, (31500.0 / $peak) * 1.32));
-                foreach ($samples as &$sv) { $x = ($sv * $gain) / 32767.0; $y = ($x > 0.85 || $x < -0.85) ? tanh($x * 1.08) / tanh(1.08) : $x; $sv = (int)max(-32200, min(32200, round($y * 32200))); }
+                // Pure studio -1.0 dBFS linear normalization (ZERO tanh clipping distortion!)
+                $gain = min(2.2, max(0.85, 29200.0 / $peak));
+                foreach ($samples as &$sv) { $sv = (int)max(-32000, min(32000, round($sv * $gain))); }
                 unset($sv);
                 $boostedPcm = pack('s*', ...$samples);
                 $dLen = strlen($boostedPcm);

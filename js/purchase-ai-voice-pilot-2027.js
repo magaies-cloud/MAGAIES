@@ -1422,12 +1422,20 @@
                 break;
             }
         }
-        // Extract trailing standalone numbers (after keeping item gauge numbers like "3 لينية" or "12 مم")
-        const trailingNumsMatch = residualForCatalog.match(/^(.*?(?:لينيه|لينية|مم|بوصه|بوصة|ماستر|الاسعد|الأسعد|عطبره|عطبرة|اسمنت|أسمنت|حديد|سيخ|صاج|مواسير|ماسوره|زاويه|كمر)[\u0600-\u06FF\s]*?)\s+(\d+(?:\.\d+)?)(?:\s+(?:سعر|بسعر)?\s*(\d+(?:\.\d+)?))?$/i);
-        if (trailingNumsMatch) {
-            residualForCatalog = trailingNumsMatch[1].trim();
-            inlineNumbers.push(parseFloat(trailingNumsMatch[2]));
-            if (trailingNumsMatch[3]) inlineNumbers.push(parseFloat(trailingNumsMatch[3]));
+        // Extract spoken "5 طن في 727 ألف" / "5 في 727000" / trailing qty & price
+        const multQtyPrice = residualForCatalog.match(/^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:طن|شيله|شيلة|سيخه|سيخة|قطعه|قطعة|جوال|كرتونه|كرتونة)?\s+(?:في|×|\*|بسعر|سعر)\s+([\d.]+(?:\s*(?:الف|الاف|ألف|آلاف|مليون))?)(?:\s+(.*))?$/i);
+        if (multQtyPrice) {
+            residualForCatalog = (multQtyPrice[1] + ' ' + (multQtyPrice[4] || '')).trim();
+            inlineNumbers.push(parseFloat(multQtyPrice[2]));
+            const parsedP = parseSpokenNumber(multQtyPrice[3]);
+            if (parsedP !== null) inlineNumbers.push(parsedP);
+        } else {
+            const trailingNumsMatch = residualForCatalog.match(/^(.*?(?:لينيه|لينية|مم|بوصه|بوصة|ماستر|الاسعد|الأسعد|عطبره|عطبرة|اسمنت|أسمنت|حديد|سيخ|صاج|مواسير|ماسوره|زاويه|كمر)[\u0600-\u06FF\s]*?)\s+(\d+(?:\.\d+)?)(?:\s+(?:سعر|بسعر)?\s*(\d+(?:\.\d+)?))?$/i);
+            if (trailingNumsMatch) {
+                residualForCatalog = trailingNumsMatch[1].trim();
+                inlineNumbers.push(parseFloat(trailingNumsMatch[2]));
+                if (trailingNumsMatch[3]) inlineNumbers.push(parseFloat(trailingNumsMatch[3]));
+            }
         }
 
         // 10b. Scattered Multi-Entity Span Extraction (e.g. "سيخ 3 لينية محمد حسن عبد الله درة اللاماب طن عددي 5")
@@ -1557,7 +1565,7 @@
         if (silenceAutoOffTimer) clearTimeout(silenceAutoOffTimer);
         silenceAutoOffTimer = setTimeout(() => {
             if (isListening) stopVoicePilot();
-        }, ms || 3000);
+        }, ms || 12000);
     }
 
     function startVoicePilot() {

@@ -426,11 +426,11 @@ html body .header-compact-right-cluster .header-magaiees-emblem-badge span,
             html body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
             html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box #global-exchange-rate-val,
             html body .header-compact-right-cluster #khartoum-prayer-time,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-time { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-time { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; font-size: 13px !important; }
             html body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val),
             html.light-theme[data-light-tone] body .header-compact-right-cluster #global-exchange-rate-box .fx-pill-inner > span:not(#global-exchange-rate-val) { color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; }
             html body .header-compact-right-cluster #khartoum-prayer-rem,
-            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-rem { color: #022c22 !important; -webkit-text-fill-color: #022c22 !important; background: #fde047 !important; }
+            html.light-theme[data-light-tone] body .header-compact-right-cluster #khartoum-prayer-rem { color: #022c22 !important; -webkit-text-fill-color: #022c22 !important; background: #fde047 !important; font-size: 12px !important; }
 
 /* --- extracted from includes/header.php L1177-L1256 --- */
 @keyframes quranRoyalContinuousFlow {
@@ -522,6 +522,7 @@ html body .header-compact-right-cluster .header-magaiees-emblem-badge span,
 .hdr-6pod-guide{background:linear-gradient(135deg,#062238 0%,#0369a1 55%,#1d4ed8 100%) !important;border:1.5px solid #38bdf8 !important;}
 .hdr-6pod-themes{background:linear-gradient(135deg,#3b0764 0%,#7e22ce 50%,#be185d 100%) !important;border:1.5px solid #f472b6 !important;}
 .hdr-6pod-back{background:linear-gradient(135deg,#2b1202 0%,#6b2e05 55%,#92400e 100%) !important;border:1.5px solid #fbbf24 !important;}
+.hdr-6pod-install{background:linear-gradient(135deg,#022c22 0%,#047857 55%,#059669 100%) !important;border:1.5px solid #34d399 !important;}
 .hdr-6pod-logout{background:linear-gradient(135deg,#450a0a 0%,#991b1b 55%,#dc2626 100%) !important;border:1.5px solid #f87171 !important;}
 #header-live-mic-btn.mg-floating-robot-chat{position:fixed !important;bottom:20px !important;left:18px !important;z-index:2147483640 !important;height:46px !important;padding:0 14px !important;border-radius:999px !important;background:linear-gradient(135deg,#450a0a 0%,#991b1b 45%,#6d28d9 100%) !important;border:2px solid #fbbf24 !important;color:#fff !important;-webkit-text-fill-color:#fff !important;font-family:'Cairo',sans-serif !important;font-size:12.5px !important;font-weight:900 !important;display:inline-flex !important;align-items:center !important;gap:7px !important;cursor:pointer !important;box-shadow:0 10px 28px rgba(0,0,0,0.68),0 0 18px rgba(251,191,36,0.38) !important;transition:transform 0.18s ease !important;}
 #header-live-mic-btn.mg-floating-robot-chat:hover{transform:scale(1.06) !important;border-color:#fff !important;}

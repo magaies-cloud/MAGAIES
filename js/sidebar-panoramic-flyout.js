@@ -528,6 +528,10 @@
                     rgb: '16, 185, 129',
                     href: '#toggle-bourse',
                     samePageAction: () => {
+                        if (typeof window.openMagaieesBourseQuickMenu === 'function') {
+                            window.openMagaieesBourseQuickMenu();
+                            return true;
+                        }
                         if (typeof window.toggleMagaieesBourseGlobal === 'function') {
                             window.toggleMagaieesBourseGlobal();
                             return true;
@@ -1095,7 +1099,7 @@
 
         // 1. Check if it has a custom action (e.g., Themes Modal or Chatbot or Sales/Purchase Editor)
         if (typeof itemConfig.samePageAction === 'function') {
-            if (currentPage === targetPage || itemConfig.href.includes('action=themes') || itemConfig.href.includes('action=chatbot') || itemConfig.href.includes('open_platform=1')) {
+            if (currentPage === targetPage || itemConfig.href.startsWith('#') || itemConfig.href.includes('action=themes') || itemConfig.href.includes('action=chatbot') || itemConfig.href.includes('open_platform=1')) {
                 const handled = itemConfig.samePageAction();
                 if (handled !== false) {
                     hidePanoramicFlyout(true);

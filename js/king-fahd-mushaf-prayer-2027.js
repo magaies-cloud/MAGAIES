@@ -359,8 +359,8 @@
                 </div>
 
                 <div style="padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#022c22,#064e3b);border:1.6px solid #34d399;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                    <div style="font-size:13.5px;font-weight:900;color:#fff;">الصلاة التالية: <span style="color:#fde047;">${sc.nextP.shortName || sc.nextP.name}</span> — تبدأ الساعة <span style="color:#fde047;font-family:Outfit,sans-serif;">${fmtHM(sc.nextP.h)}</span></div>
-                    <div style="font-size:12.5px;font-weight:900;color:#a7f3d0;">⏳ المتبقي: <span id="mg-pry-live-cd">${fmtCountdownHMS(sc.diffH)}</span></div>
+                    <div style="font-size:13.5px;font-weight:900;color:#fff;">الصلاة التالية: <span style="color:#fde047;">${sc.nextP.shortName || sc.nextP.name}</span> — تبدأ الساعة <span style="color:#fde047;font-family:Outfit,sans-serif;font-size:15px;">${fmtHM(sc.nextP.h)}</span></div>
+                    <div style="font-size:14px;font-weight:900;color:#a7f3d0;">⏳ المتبقي: <span id="mg-pry-live-cd" style="font-size:14.5px;">${fmtCountdownHMS(sc.diffH)}</span></div>
                 </div>
 
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">${cards6}</div>

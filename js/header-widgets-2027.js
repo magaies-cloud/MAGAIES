@@ -22,6 +22,50 @@
                     try { if (isForcedStars() || localStorage.getItem('magaies_privacy_stars') === '1') syncPrivacyBadge(true); } catch(_) {}
                 })();
 
+window.setMagaieesBourseStripChoice = function(mode) {
+    var showAny = (mode !== 'none'), showRow1 = (mode === 'both' || mode === 'row1'), showRow2 = (mode === 'both' || mode === 'row2');
+    localStorage.setItem('magaiees_hide_broker_ticker', showAny ? '0' : '1');
+    if (showAny && (localStorage.getItem('magaiees_bourse_display_mode') === 'off' || showRow2)) localStorage.setItem('magaiees_bourse_display_mode', 'both');
+    try {
+        var pr = JSON.parse(localStorage.getItem('magaiees_broker_prefs_v2') || '{}') || {};
+        pr.offersLocked = !showRow1; pr.ordersLocked = !showRow2;
+        var js = JSON.stringify(pr);
+        localStorage.setItem('magaiees_broker_prefs_v2', js);
+        document.cookie = 'magaiees_broker_prefs_v2=' + encodeURIComponent(js) + '; path=/; max-age=31536000; SameSite=Lax';
+        fetch('api/market_broker_ticker.php?action=save_prefs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: js }).catch(function(){});
+        if (showAny && showRow2) fetch('api/market_broker_ticker.php?action=save_internal_cfg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ display_mode: 'both', show_local: true }) }).catch(function(){});
+    } catch(_) {}
+    try { sessionStorage.removeItem('magaies_broker_ticker_cache_v1'); } catch(_) {}
+    var dashWrap = document.getElementById('market-broker-ticker-wrap');
+    if (dashWrap) {
+        window._userManuallyClosedBroker = !showAny;
+        dashWrap.classList.toggle('is-broker-hidden', !showAny);
+        dashWrap.style.setProperty('display', showAny ? 'flex' : 'none', 'important');
+        var r1 = document.getElementById('market-broker-offers-row'), r2 = document.getElementById('market-broker-orders-row');
+        if (r1) { r1.classList.toggle('is-row-hidden', !showRow1); r1.style.setProperty('display', showRow1 ? 'flex' : 'none', 'important'); }
+        if (r2) { r2.classList.toggle('is-row-hidden', !showRow2); r2.style.setProperty('display', showRow2 ? 'flex' : 'none', 'important'); }
+        window._lastBrokerSig = '';
+        if (showAny && typeof window.loadMarketBrokerTicker === 'function') window.loadMarketBrokerTicker();
+    } else { window.toggleMagaieesBourseGlobal(showAny); }
+    var m = document.getElementById('magaies-bourse-quick-choice-modal'); if (m) m.remove();
+};
+window.openMagaieesBourseQuickMenu = function() {
+    var old = document.getElementById('magaies-bourse-quick-choice-modal'); if (old) { old.remove(); return; }
+    var dashWrap = document.getElementById('market-broker-ticker-wrap');
+    var allHidden = localStorage.getItem('magaiees_hide_broker_ticker') === '1' || (dashWrap && (dashWrap.classList.contains('is-broker-hidden') || window.getComputedStyle(dashWrap).display === 'none'));
+    var pr = {}; try { pr = JSON.parse(localStorage.getItem('magaiees_broker_prefs_v2') || '{}') || {}; } catch(_) {}
+    var r1On = !allHidden && !pr.offersLocked, r2On = !allHidden && !pr.ordersLocked;
+    var curMode = allHidden ? 'none' : (r1On && r2On ? 'both' : (r1On ? 'row1' : (r2On ? 'row2' : 'none')));
+    var ov = document.createElement('div'); ov.id = 'magaies-bourse-quick-choice-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Tajawal,Cairo,sans-serif;';
+    ov.onclick = function(ev){ if (ev.target === ov) ov.remove(); };
+    var mkBtn = function(k, ico, ttl, bg, brd) {
+        var act = (curMode === k);
+        return '<button type="button" onclick="window.setMagaieesBourseStripChoice(\'' + k + '\')" style="width:100%;padding:12px 14px;border-radius:12px;border:' + (act ? '2.5px solid #fde047' : '1.6px solid ' + brd) + ';background:' + bg + ';color:#fff;font-family:inherit;font-size:0.95rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 6px 16px rgba(0,0,0,0.35);"><span style="display:inline-flex;align-items:center;gap:8px;"><span>' + ico + '</span><span>' + ttl + '</span></span><span style="font-size:0.8rem;padding:2px 9px;border-radius:999px;background:' + (act ? '#fde047;color:#0f172a' : 'rgba(255,255,255,0.14);color:#cbd5e1') + ';">' + (act ? '✓ نشط الآن' : 'اختيار') + '</span></button>';
+    };
+    ov.innerHTML = '<div style="width:100%;max-width:440px;background:linear-gradient(165deg,#0f172a,#070d1e);border:2px solid #38bdf8;border-radius:20px;padding:18px;color:#fff;box-shadow:0 26px 65px rgba(0,0,0,0.9);"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(56,189,248,0.25);"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">🏛️ التحكم في شريطي بورصة السيطرة</div><button type="button" onclick="document.getElementById(\'magaies-bourse-quick-choice-modal\').remove()" style="width:30px;height:30px;border-radius:8px;border:1px solid #f87171;background:rgba(239,68,68,0.2);color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div><div style="display:flex;flex-direction:column;gap:9px;">' + mkBtn('both', '🟢🟠', 'إظهار الشريطين معاً (الأول + الثاني)', 'linear-gradient(135deg,#065f46,#047857)', '#34d399') + mkBtn('row1', '🟢', 'إظهار الشريط الأول فقط (العروض والداخلية)', 'linear-gradient(135deg,#0369a1,#1e3a8a)', '#38bdf8') + mkBtn('row2', '🟠', 'إظهار الشريط الثاني فقط (طلبات الشراء)', 'linear-gradient(135deg,#b45309,#78350f)', '#fbbf24') + mkBtn('none', '🙈', 'إخفاء شريطي البورصة بالكامل', 'linear-gradient(135deg,#881337,#4c0519)', '#fb7185') + '<a href="bourse-control.php" style="margin-top:4px;width:100%;padding:10px 14px;border-radius:11px;border:1.5px solid rgba(56,189,248,0.45);background:rgba(15,23,42,0.9);color:#7dd3fc;text-decoration:none;font-size:0.88rem;font-weight:900;display:flex;align-items:center;justify-content:center;gap:7px;box-sizing:border-box;">⚙️ فتح مركز تحكم البورصة الشامل للمنشأة</a></div></div>';
+    document.body.appendChild(ov);
+};
 window.toggleMagaieesBourseGlobal = function(forceState) {
                 var dashWrap = document.getElementById('market-broker-ticker-wrap');
                 if (dashWrap) {
@@ -699,6 +743,9 @@ window.addEventListener('keydown', function(e) {
             else { setTimeout(__runBrokerFetch, 850); }
         };
         window.toggleMagaieesBourseGlobal = function(forceOpen) {
+            if (typeof forceOpen !== 'boolean' && typeof window.openMagaieesBourseQuickMenu === 'function') { window.openMagaieesBourseQuickMenu(); return true; }
+            var dashWrap = document.getElementById('market-broker-ticker-wrap');
+            if (dashWrap) { if (typeof window.setMagaieesBourseStripChoice === 'function') window.setMagaieesBourseStripChoice(forceOpen ? 'both' : 'none'); return !!forceOpen; }
             var gBar = document.getElementById('global-screens-broker-ticker');
             var shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : !gBar;
             sessionStorage.removeItem('magaies_broker_ticker_cache_v1');

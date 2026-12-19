@@ -436,12 +436,12 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
             <span id="header-privacy-title-btn" role="button" tabindex="0" onclick="window.toggleGlobalPrivacyStars && window.toggleGlobalPrivacyStars()" class="header-page-title m7-solid-badge-guard" title="اضغط لإخفاء أو إظهار الأرقام المالية الحساسة بالنجوم (*****)" style="width:100%; min-width:0; height:29px; font-size:11.5px; font-weight:900; background:linear-gradient(135deg, #ea580c, #9a3412); border:1.5px solid #fb923c; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; padding:0 5px; border-radius:8px; display:inline-flex !important; align-items:center; justify-content:center; gap:4px; line-height:1; overflow:hidden; box-sizing:border-box; cursor:pointer; user-select:none;"><span class="header-page-title-icon" data-orig-icon="<?php echo htmlspecialchars($dynamic_icon); ?>" style="font-size:11px;flex-shrink:0;"><?php echo $dynamic_icon; ?></span><span style="color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($clean_screen_title); ?></span></span>
 
             <!-- 2. كبسولة ميقات الصلاة والعداد التنازلي الحي (مباشرة تحت القرآن والإذاعة) -->
-            <button id="khartoum-next-prayer-pill" type="button" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 6px !important; border-radius:8px !important; gap:4px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important; font-family:inherit !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، وخيارات تنبيه الأذان">
-                <span id="khartoum-prayer-lbl" class="m7-solid-badge-guard" style="display:inline-flex !important; align-items:center !important; gap:3.5px !important; min-width:0; white-space:nowrap;">
+            <button id="khartoum-next-prayer-pill" type="button" onclick="window.openMagaieesPrayerCityModal && window.openMagaieesPrayerCityModal();" style="width:100% !important; min-width:0 !important; justify-content:space-between !important; display:inline-flex !important; align-items:center !important; height:29px !important; padding:0 5px !important; border-radius:8px !important; gap:3px !important; background:linear-gradient(135deg, #022c22 0%, #065f46 55%, #047857 100%) !important; border:1.5px solid #34d399 !important; box-shadow:inset 0 1px 0 rgba(255,255,255,0.2), 0 2px 8px rgba(16,185,129,0.25) !important; cursor:pointer !important; user-select:none !important; overflow:hidden !important; box-sizing:border-box !important; font-family:inherit !important;" title="اضغط لعرض صلوات اليوم، التقويم الهجري، وخيارات تنبيه الأذان">
+                <span id="khartoum-prayer-lbl" class="m7-solid-badge-guard" style="display:inline-flex !important; align-items:center !important; gap:3px !important; min-width:0; white-space:nowrap;">
                     <span id="khartoum-prayer-name" class="m7-solid-badge-guard" style="font-size:11.5px !important; font-weight:900 !important; color:#fef08a !important; -webkit-text-fill-color:#fef08a !important; line-height:1;">المغرب</span>
-                    <span id="khartoum-prayer-time" class="m7-solid-badge-guard" style="font-size:11.5px !important; font-weight:900 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Outfit',sans-serif !important; font-variant-numeric:tabular-nums; direction:ltr; line-height:1;">--:--</span>
+                    <span id="khartoum-prayer-time" class="m7-solid-badge-guard" style="font-size:13px !important; font-weight:900 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; font-family:'Outfit',sans-serif !important; font-variant-numeric:tabular-nums; direction:ltr; line-height:1;">--:--</span>
                 </span>
-                <span id="khartoum-prayer-rem" style="font-size:10.5px !important; font-weight:900 !important; color:#022c22 !important; -webkit-text-fill-color:#022c22 !important; background:#fde047 !important; padding:1.5px 5px !important; border-radius:999px !important; font-family:'Outfit','Cairo',sans-serif !important; font-variant-numeric:tabular-nums; flex-shrink:0 !important; line-height:1.2 !important; direction:ltr; box-shadow:0 1px 3px rgba(0,0,0,0.35);">--:--:--</span>
+                <span id="khartoum-prayer-rem" style="font-size:12px !important; font-weight:900 !important; color:#022c22 !important; -webkit-text-fill-color:#022c22 !important; background:#fde047 !important; padding:1px 4.5px !important; border-radius:999px !important; font-family:'Outfit','Cairo',sans-serif !important; font-variant-numeric:tabular-nums; flex-shrink:0 !important; line-height:1.15 !important; direction:ltr; box-shadow:0 1px 3px rgba(0,0,0,0.35);">--:--:--</span>
             </button>
             <script defer src="js/king-fahd-mushaf-prayer-2027.js?v=<?= @filemtime(__DIR__ . '/../js/king-fahd-mushaf-prayer-2027.js') ?: '2027_kf2' ?>"></script>
         </div>
@@ -519,12 +519,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                 <span class="hdr-6pod-ico">🎓</span>
                 <span class="hdr-6pod-lbl">المرشد</span>
             </button>
-            <!-- الصف 1 عمود 3: الرجوع (معطّل بالشاشة الرئيسية وشغّال بالشاشات الداخلية) -->
-            <button id="magaiees-master-back-btn" type="button" class="hdr-6pod-btn hdr-6pod-back" <?php echo $is_home_root_screen ? 'disabled aria-disabled="true"' : ''; ?> onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="<?php echo $is_home_root_screen ? 'أنت في الشاشة الرئيسية (يعمل داخل الشاشات الفرعية)' : '↩️ الرجوع للشاشة السابقة'; ?>">
-                <span class="hdr-6pod-ico">↩️</span>
-                <span class="hdr-6pod-lbl">رجوع</span>
-            </button>
-            <!-- الصف 2 عمود 1: سعر الصرف الدولار (تحت اللغة مباشرة) -->
+            <!-- الصف 1 عمود 3: سعر الصرف الدولار -->
             <div id="global-exchange-rate-box" class="enterprise-fx-pill hdr-6pod-btn" style="background:linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.85)) !important; border:1.5px solid #fbbf24 !important; padding:0 4px !important;" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
                 <span class="fx-pill-inner" style="font-size:10.5px !important; font-weight:900 !important; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;">
                     <span style="color:#fde047; font-family:'Outfit',sans-serif; font-weight:900;">$</span>
@@ -533,12 +528,24 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                     <span style="font-size:9.5px; color:#fef08a; font-weight:900;">ج.س</span>
                 </span>
             </div>
-            <!-- الصف 2 عمود 2: السمات (تحت المرشد مباشرة) -->
+            <!-- الصف 2 عمود 1: السمات -->
             <button id="magaiees-master-themes-btn" type="button" class="hdr-6pod-btn hdr-6pod-themes" onclick="if(typeof window.openUniversalErpTonePopover==='function'){window.openUniversalErpTonePopover(this);}else{openMaster7ThemesModal();}" title="🎨 السمات ونغمات النظام المعتمدة والموحدة">
                 <span class="hdr-6pod-ico">🎨</span>
                 <span class="hdr-6pod-lbl">السمات</span>
             </button>
-            <!-- الصف 2 عمود 3: خروج (تحت الرجوع مباشرة) -->
+            <!-- الصف 2 عمود 2 (بين السمات والخروج): تثبيت بالشاشة الرئيسية ⇄ رجوع بالشاشات الداخلية -->
+            <?php if ($is_home_root_screen): ?>
+            <button id="magaiees-master-install-btn" type="button" class="hdr-6pod-btn hdr-6pod-install" onclick="window.openMagaieesSmartInstallModal && window.openMagaieesSmartInstallModal();" title="📲 تثبيت أيقونة برنامج السيطرة على اللابتوب وسطح المكتب (الحي أو المحلي)">
+                <span class="hdr-6pod-ico">📲</span>
+                <span class="hdr-6pod-lbl">تثبيت</span>
+            </button>
+            <?php else: ?>
+            <button id="magaiees-master-back-btn" type="button" class="hdr-6pod-btn hdr-6pod-back" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="↩️ الرجوع للشاشة السابقة">
+                <span class="hdr-6pod-ico">↩️</span>
+                <span class="hdr-6pod-lbl">رجوع</span>
+            </button>
+            <?php endif; ?>
+            <!-- الصف 2 عمود 3: خروج -->
             <button id="magaiees-master-logout-btn" type="button" class="hdr-6pod-btn hdr-6pod-logout" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="🚪 تسجيل الخروج والدخول بحساب أو شركة أخرى">
                 <span class="hdr-6pod-ico">🚪</span>
                 <span class="hdr-6pod-lbl">خروج</span>

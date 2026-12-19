@@ -152,46 +152,26 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         .fa::before, .fas::before, .far::before, .fab::before, .fa-solid::before, .fa-regular::before, .fa-brands::before {
             font-family: inherit !important;
         }
-        html {
-            height: 100%;
-            margin: 0 !important;
-            padding: 0 !important;
-            overflow-x: hidden;
-        }
+        html { height: 100dvh; margin: 0 !important; padding: 0 !important; overflow-x: hidden; }
         body, body.magaiees-login-body {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            min-height: 100dvh;
-            height: auto !important;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100dvh !important; min-height: 100dvh !important; max-height: 100dvh !important;
             background-color: #020617 !important;
             background: radial-gradient(circle at 50% 20%, rgba(14, 165, 233, 0.16), rgba(2, 6, 23, 0.96) 72%), #020617 !important;
-            color: #f8fafc !important;
-            overflow-x: hidden;
-            overflow-y: auto !important;
-            position: relative;
-            padding: 16px !important;
-            margin: 0 !important;
+            color: #f8fafc !important; overflow: hidden !important;
+            position: relative; padding: 8px 12px !important; margin: 0 !important;
+        }
+        @media (max-height: 490px) {
+            html, body, body.magaiees-login-body { height: auto !important; max-height: none !important; overflow-y: auto !important; }
         }
         .login-card {
-            width: 92vw;
-            max-width: 460px;
-            padding: 26px 26px 24px 26px !important;
-            display: flex;
-            flex-direction: column;
-            gap: 0 !important;
-            text-align: center;
-            border-radius: 24px;
-            border: 2px solid rgba(56, 189, 248, 0.38) !important;
-            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 28px rgba(14, 165, 233, 0.16) !important;
+            width: 92vw; max-width: 452px; max-height: calc(100dvh - 16px);
+            padding: 16px 22px 14px 22px !important;
+            display: flex; flex-direction: column; justify-content: center; gap: 0 !important; text-align: center;
+            border-radius: 22px; border: 2px solid rgba(56, 189, 248, 0.38) !important;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(14, 165, 233, 0.16) !important;
             background: linear-gradient(175deg, #0f172a 0%, #091020 58%, #040814 100%) !important;
-            z-index: 10;
-            position: relative;
-            margin: auto !important;
-            overflow: hidden;
-            flex-shrink: 0;
+            z-index: 10; position: relative; margin: auto !important; overflow: hidden; flex-shrink: 1;
         }
 
         .login-card::before {
@@ -204,32 +184,9 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
             background: linear-gradient(90deg, #0f294a 0%, #0369a1 38%, #0d9488 68%, #c9972c 100%);
         }
 
-        .login-logo-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 82px;
-            height: 82px;
-            border-radius: 22px;
-            margin: 0 auto 10px auto;
-            background: linear-gradient(145deg, #152342 0%, #0b1120 100%);
-            border: 1.8px solid rgba(251, 191, 36, 0.55);
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-        }
-        .login-divider {
-            height: 1px;
-            width: 100%;
-            margin: 2px 0 16px 0;
-            background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.55) 30%, rgba(56, 189, 248, 0.5) 70%, transparent 100%);
-        }
-        .login-form-panel {
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(11, 17, 32, 0.95) 100%);
-            border: 1.5px solid rgba(56, 189, 248, 0.28);
-            border-radius: 18px;
-            padding: 18px 18px 14px 18px;
-            margin-bottom: 16px;
-            box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.06);
-        }
+        .login-logo-badge { display: inline-flex; align-items: center; justify-content: center; width: 62px; height: 62px; border-radius: 17px; margin: 0 auto 6px auto; background: linear-gradient(145deg, #152342 0%, #0b1120 100%); border: 1.8px solid rgba(251, 191, 36, 0.55); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55); }
+        .login-divider { height: 1px; width: 100%; margin: 2px 0 10px 0; background: linear-gradient(90deg, transparent 0%, rgba(251, 191, 36, 0.55) 30%, rgba(56, 189, 248, 0.5) 70%, transparent 100%); }
+        .login-form-panel { background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(11, 17, 32, 0.95) 100%); border: 1.5px solid rgba(56, 189, 248, 0.28); border-radius: 15px; padding: 12px 15px 10px 15px; margin-bottom: 10px; box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.06); }
 
         .logo {
             font-size: 3rem;
@@ -599,15 +556,15 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <div class="login-card">
         <!-- 🌟 شعار السيطرة والكتابة الواضحة الرسمية -->
         <div class="login-logo-badge">
-            <img src="assets/logo.png?v=saytara_gold_v4" alt="AL-SAYTARA Logo" loading="eager" style="width: 58px; max-width: 16vw; height: auto; filter: drop-shadow(0 6px 12px rgba(15, 41, 74, 0.24));">
+            <img src="assets/logo.png?v=saytara_gold_v4" alt="AL-SAYTARA Logo" loading="eager" style="width: 44px; max-width: 14vw; height: auto; filter: drop-shadow(0 5px 10px rgba(15, 41, 74, 0.24));">
         </div>
-        <div class="title" style="background: linear-gradient(135deg, #38bdf8 10%, #fbbf24 55%, #34d399 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 3px; font-weight: 900; font-size: 1.48rem; letter-spacing: 0.3px;">
+        <div class="title" style="background: linear-gradient(135deg, #38bdf8 10%, #fbbf24 55%, #34d399 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1px; font-weight: 900; font-size: 1.32rem; letter-spacing: 0.3px;">
             السيطرة ERP
         </div>
-        <p id="login-company-subtitle" style="color: #e2e8f0; font-size: 0.92rem; margin: 0 0 4px 0; font-weight: 800;">
+        <p id="login-company-subtitle" style="color: #e2e8f0; font-size: 0.86rem; margin: 0 0 2px 0; font-weight: 800;">
             <?php echo htmlspecialchars($detectedCompanyName, ENT_QUOTES, 'UTF-8'); ?>
         </p>
-        <p style="color: #fbbf24; font-size: 0.78rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '8px' : '12px'; ?> 0; font-weight: 800; line-height: 1.55;">
+        <p style="color: #fbbf24; font-size: 0.74rem; margin: 0 0 <?php echo $detectedSubdomain !== '' ? '5px' : '7px'; ?> 0; font-weight: 800; line-height: 1.4;">
             النظام المحاسبي المتكامل — رصدٌ دقيق لأصغر التفاصيل، وسيطرةٌ كاملة على حسابات شركتك
         </p>
         <?php if ($detectedSubdomain !== ''): ?>

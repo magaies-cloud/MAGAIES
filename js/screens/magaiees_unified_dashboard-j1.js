@@ -671,8 +671,11 @@
                         }
                         const sigFull = sig + ':' + bMode + ':' + intClr + ':' + internalList.map(i => i.id).join(',') + ':' + globalList.map(g => g.id).join(',') + ':' + adsList.map(a => a.id).join(',');
                         window._lastBrokerSig = sigFull;
-                        document.getElementById('market-broker-offers-row')?.classList.remove('is-row-hidden');
-                        if (bMode !== 'internal') document.getElementById('market-broker-orders-row')?.classList.remove('is-row-hidden');
+                        let curPrefsNow = {}; try { curPrefsNow = JSON.parse(localStorage.getItem('magaiees_broker_prefs_v2') || '{}') || {}; } catch (_) {}
+                        const r1El = document.getElementById('market-broker-offers-row');
+                        const r2El = document.getElementById('market-broker-orders-row');
+                        if (r1El && !curPrefsNow.offersLocked) { r1El.classList.remove('is-row-hidden'); r1El.style.setProperty('display', 'flex', 'important'); }
+                        if (r2El && bMode !== 'internal' && bMode !== 'global_only' && !curPrefsNow.ordersLocked) { r2El.classList.remove('is-row-hidden'); r2El.style.setProperty('display', 'flex', 'important'); }
                         const newestOfferId = offers[0]?.id;
                         const newestOrderId = orders[0]?.id;
                         const formatElapsed = (it) => {

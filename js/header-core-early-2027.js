@@ -253,3 +253,63 @@
         mo.observe(document.documentElement,{childList:true});
     }
 })();
+(function(){
+    try {
+        if (document.head && !document.querySelector('link[rel="manifest"]')) {
+            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2026_m_v6'; document.head.appendChild(ml);
+        }
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }, { once: true });
+        }
+        window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__magaiesDeferredPwaPrompt = e; });
+    } catch(_) {}
+    window.downloadMagaieesDesktopShortcut = function(env) {
+        var sub = '';
+        try { var u = JSON.parse(localStorage.getItem('user') || '{}'); sub = (u.subdomain || localStorage.getItem('magaiees_last_subdomain') || '').trim(); } catch(_) {}
+        fetch('api/install_desktop_icon.php', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ env: env || 'auto', subdomain: sub })
+        }).then(function(r){ return r.json(); }).then(function(res){
+            if (res && res.success) {
+                var st = document.getElementById('mg-inst-status-banner');
+                if (st) { st.style.display = 'block'; st.innerHTML = '✅ تم وضع أيقونة <b>السيطرة ERP</b> المتوهجة (+25%) مباشرة على سطح المكتب بنجاح!'; }
+                if (typeof window.showToast === 'function') window.showToast('✅ تم وضع أيقونة السيطرة المتوهجة على سطح المكتب مباشرة!', 'success', 3800);
+                return;
+            }
+            var dp = window.__magaiesDeferredPwaPrompt;
+            if (dp && typeof dp.prompt === 'function') {
+                dp.prompt();
+                dp.userChoice.finally(function(){ window.__magaiesDeferredPwaPrompt = null; });
+                return;
+            }
+            var liveUrl = sub && /^[a-z0-9-]+$/i.test(sub) ? ('https://' + sub + '.elsajana.com/') : 'https://elsajana.com/';
+            var localUrl = 'http://localhost/ELSAJANA2/magaies/';
+            var targetUrl = (env === 'local') ? localUrl : liveUrl;
+            var icoUrl = location.origin + location.pathname.replace(/\/[^\/]*$/, '') + '/assets/alsaytara-glow-2027.ico';
+            var fname = (env === 'local') ? 'السيطرة ERP - المحلي.url' : 'السيطرة ERP - الحي.url';
+            var content = '[InternetShortcut]\r\nURL=' + targetUrl + '\r\nIconFile=' + icoUrl + '\r\nIconIndex=0\r\n';
+            var blob = new Blob([content], { type: 'application/internet-shortcut' });
+            var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
+            document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        }).catch(function(){});
+    };
+    window.openMagaieesSmartInstallModal = function() {
+        var old = document.getElementById('mg-smart-install-modal'); if (old) { old.remove(); return; }
+        var isLocal = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        window.downloadMagaieesDesktopShortcut(isLocal ? 'local' : 'live');
+        var ov = document.createElement('div'); ov.id = 'mg-smart-install-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+        ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
+        ov.innerHTML = '<div style="width:100%;max-width:450px;background:linear-gradient(165deg,#0f172a,#070d1e);border:2px solid #fbbf24;border-radius:18px;padding:18px;color:#fff;box-shadow:0 26px 65px rgba(0,0,0,0.92);">'
+            + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.28);">'
+            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-192.png?v=2027_glow8" style="width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(251,191,36,0.75));"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتوهجة</div></div>'
+            + '<button type="button" onclick="document.getElementById(\'mg-smart-install-modal\').remove()" style="width:30px;height:30px;border-radius:8px;border:1px solid #f87171;background:rgba(239,68,68,0.2);color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div>'
+            + '<div id="mg-inst-status-banner" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(6,95,70,0.85);border:1.5px solid #34d399;color:#ecfdf5;font-size:0.88rem;line-height:1.5;"></div>'
+            + '<div style="display:flex;flex-direction:column;gap:10px;">'
+            + '<button type="button" onclick="window.downloadMagaieesDesktopShortcut(\'live\')" style="width:100%;padding:12px 14px;border-radius:12px;border:1.8px solid #fbbf24;background:linear-gradient(135deg,#064e3b,#047857);color:#fff;font-family:inherit;font-size:0.93rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"><span>🌐 وضع أيقونة الحي مباشرة على سطح المكتب</span><span style="font-size:0.78rem;color:#fde047;">elsajana.com</span></button>'
+            + '<button type="button" onclick="window.downloadMagaieesDesktopShortcut(\'local\')" style="width:100%;padding:12px 14px;border-radius:12px;border:1.6px solid #38bdf8;background:linear-gradient(135deg,#0c4a6e,#0369a1);color:#fff;font-family:inherit;font-size:0.93rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:space-between;"><span>💻 وضع أيقونة المحلي مباشرة على سطح المكتب</span><span style="font-size:0.78rem;color:#bae6fd;">localhost</span></button>'
+            + '<button type="button" onclick="window.downloadMagaieesDesktopShortcut(\'both\')" style="width:100%;padding:11px 14px;border-radius:12px;border:1.6px solid #c084fc;background:linear-gradient(135deg,#3b0764,#6d28d9);color:#fff;font-family:inherit;font-size:0.9rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;"><span>✨ وضع الأيقونتين معاً (الحي + المحلي) على سطح المكتب</span></button>'
+            + '</div></div>';
+        document.body.appendChild(ov);
+    };
+})();

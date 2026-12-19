@@ -2,7 +2,7 @@
   "name": "السيطرة ERP (AL-SAYTARA)",
   "short_name": "السيطرة ERP",
   "description": "منظومة السيطرة لإدارة الموارد والمبيعات والمخزون والحسابات - Al-Saytara ERP & POS System",
-  "id": "magaiees-erp-2026-m-brand-new-v6",
+  "id": "magaiees-erp-2027-glow-shield-v8",
   "start_url": "index.php",
   "scope": "./",
   "display": "standalone",
@@ -24,40 +24,28 @@
   ],
   "icons": [
     {
-      "src": "assets/icon-192.png?v=2026_m_v6",
+      "src": "assets/alsaytara-glow-192.png?v=2027_glow8",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-256.png?v=2026_m_v6",
+      "src": "assets/alsaytara-glow-256.png?v=2027_glow8",
       "sizes": "256x256",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-384.png?v=2026_m_v6",
-      "sizes": "384x384",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "assets/icon-512.png?v=2026_m_v6",
+      "src": "assets/alsaytara-glow-512.png?v=2027_glow8",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-maskable-512.png?v=2026_m_v6",
+      "src": "assets/alsaytara-glow-512.png?v=2027_glow8",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "assets/icon.svg?v=2026_m_v6",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "shortcuts": [

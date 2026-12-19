@@ -41,49 +41,26 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
             text-align: center;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
         }
-        .input-group {
-            position: relative;
-            text-align: right;
-            margin-bottom: 20px;
-        }
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 15px;
-        }
-        .input-group label {
-            position: absolute;
-            top: 14px;
-            right: 12px;
-            color: #94a3b8;
-            font-size: 1rem;
-            transition: 0.2s ease all;
-            pointer-events: none;
-            background: #1e293b;
-            padding: 0 4px;
-            z-index: 10;
+        .input-group { position: relative; text-align: right; margin-bottom: 16px; background: transparent !important; border: none !important; padding: 0 !important; }
+        .form-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+        .input-group > label {
+            position: static !important; top: auto !important; right: auto !important;
+            display: block !important; margin: 0 0 6px 0 !important; padding: 0 !important;
+            color: #e2e8f0 !important; -webkit-text-fill-color: #e2e8f0 !important;
+            font-size: 0.94rem !important; font-weight: 800 !important;
+            background: transparent !important; pointer-events: auto !important;
         }
         .input-field {
-            width: 100%;
-            padding: 14px 12px;
-            border-radius: 8px;
-            border: 1px solid #334155;
-            background: transparent;
-            color: white;
-            font-size: 1rem;
-            box-sizing: border-box;
-            position: relative;
-            z-index: 5;
+            width: 100%; padding: 13px 14px; border-radius: 11px;
+            border: 1.8px solid rgba(56, 189, 248, 0.42) !important;
+            background: #060b16 !important; background-color: #060b16 !important;
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            caret-color: #38bdf8 !important; font-size: 1rem; font-weight: 700;
+            box-sizing: border-box; position: relative; z-index: 5;
         }
-        .input-field:focus {
-            border-color: #38bdf8;
-            outline: none;
-        }
-        .input-field:focus ~ label, .input-field:not(:placeholder-shown) ~ label {
-            top: -10px;
-            font-size: 0.8rem;
-            color: #38bdf8;
-        }
+        .input-field::placeholder { color: #64748b !important; -webkit-text-fill-color: #64748b !important; font-weight: 500; opacity: 1; }
+        .input-field:focus::placeholder { opacity: 0.45; }
+        .input-field:focus { border-color: #fbbf24 !important; background: #091020 !important; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22) !important; outline: none; }
         .subdomain-group {
             display: flex;
             align-items: center;
@@ -307,10 +284,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
         <form autocomplete="off" onsubmit="event.preventDefault();">
             <div class="step active" id="step-1">
-                <h3 style="margin-top:0; color:#38bdf8;">بيانات الشركة</h3>
+                <h3 style="margin-top:0; color:#38bdf8; text-align:right;">بيانات الشركة</h3>
                 <div class="input-group">
-                    <input type="text" class="input-field step-1-input" id="company_name" placeholder=" ">
-                    <label>اسم الشركة (عربي أو إنجليزي)</label>
+                    <label for="company_name">🏢 اسم الشركة</label>
+                    <input type="text" class="input-field step-1-input" id="company_name" placeholder="اكتب اسم الشركة (عربي أو إنجليزي)">
                 </div>
 
                 <div class="input-group" style="margin-bottom: 25px; text-align: right;">
@@ -335,23 +312,25 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <p style="color:#94a3b8; text-align:right; font-size:0.9rem; margin-bottom:20px;">هذه البيانات ضرورية لكي نتمكن من التواصل معك</p>
 
                 <div class="input-group">
-                    <input type="text" class="input-field step-2-input" id="owner_name" placeholder=" ">
-                    <label>الاسم الكامل لمالك الحساب</label>
+                    <label for="owner_name">👤 الاسم الكامل لمالك الحساب</label>
+                    <input type="text" class="input-field step-2-input" id="owner_name" placeholder="اكتب الاسم الكامل لمالك الحساب">
                 </div>
                 <div class="input-group">
-                    <input type="email" class="input-field step-2-input" id="owner_email" placeholder=" ">
-                    <label>البريد الإلكتروني للإدارة</label>
+                    <label for="owner_email">✉️ البريد الإلكتروني للإدارة</label>
+                    <input type="email" class="input-field step-2-input" id="owner_email" placeholder="example@company.com">
                 </div>
-                <div class="input-group" style="position: relative;">
-                    <input type="tel" class="input-field step-2-input" id="owner_phone" placeholder=" " style="padding-left: 45px;">
-                    <label>رقم الواتساب لاستلام الـ OTP (مثال: 05xxxxxxx)</label>
-                    <span style="position: absolute; left: 15px; top: 12px; font-size: 1.4rem; z-index: 15; pointer-events: none; display: flex; align-items: center;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#25D366"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.625 1.451 5.436 0 9.86-4.418 9.863-9.848.002-2.63-1.019-5.101-2.874-6.958C16.405 1.982 13.926.96 11.3.96 5.86.96 1.436 5.38 1.433 10.81c-.001 1.564.417 3.09 1.21 4.453l-.994 3.63 3.733-.979zm11.433-5.234c-.22-.11-1.306-.644-1.506-.719-.2-.075-.346-.112-.492.11-.146.22-.566.719-.694.869-.128.15-.256.169-.476.059-.22-.11-.93-.343-1.77-1.093-.655-.584-1.096-1.305-1.225-1.525-.128-.22-.014-.339.096-.449.1-.1.22-.256.33-.385.11-.128.146-.22.22-.366.075-.147.037-.275-.018-.385-.056-.11-.492-1.186-.674-1.62-.177-.428-.355-.37-.492-.377-.127-.007-.273-.008-.42-.008-.146 0-.384.055-.585.275-.2.22-.766.75-.766 1.83 0 1.078.783 2.119.892 2.269.11.15 1.542 2.355 3.736 3.3.522.226.93.36 1.246.46.524.167 1.002.143 1.379.087.42-.063 1.306-.534 1.489-1.05.183-.515.183-.956.128-1.05-.055-.094-.2-.15-.42-.26z"/></svg>
-                    </span>
+                <div class="input-group">
+                    <label for="owner_phone">💬 رقم الواتساب لاستلام رمز التحقق (OTP)</label>
+                    <div style="position: relative; display: flex; align-items: center;">
+                        <input type="tel" class="input-field step-2-input" id="owner_phone" placeholder="مثال: 09xxxxxxxx أو 05xxxxxxxx" style="padding-left: 46px;">
+                        <span style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 15; pointer-events: none; display: flex; align-items: center;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="#25D366"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.625 1.451 5.436 0 9.86-4.418 9.863-9.848.002-2.63-1.019-5.101-2.874-6.958C16.405 1.982 13.926.96 11.3.96 5.86.96 1.436 5.38 1.433 10.81c-.001 1.564.417 3.09 1.21 4.453l-.994 3.63 3.733-.979zm11.433-5.234c-.22-.11-1.306-.644-1.506-.719-.2-.075-.346-.112-.492.11-.146.22-.566.719-.694.869-.128.15-.256.169-.476.059-.22-.11-.93-.343-1.77-1.093-.655-.584-1.096-1.305-1.225-1.525-.128-.22-.014-.339.096-.449.1-.1.22-.256.33-.385.11-.128.146-.22.22-.366.075-.147.037-.275-.018-.385-.056-.11-.492-1.186-.674-1.62-.177-.428-.355-.37-.492-.377-.127-.007-.273-.008-.42-.008-.146 0-.384.055-.585.275-.2.22-.766.75-.766 1.83 0 1.078.783 2.119.892 2.269.11.15 1.542 2.355 3.736 3.3.522.226.93.36 1.246.46.524.167 1.002.143 1.379.087.42-.063 1.306-.534 1.489-1.05.183-.515.183-.956.128-1.05-.055-.094-.2-.15-.42-.26z"/></svg>
+                        </span>
+                    </div>
                 </div>
-                <div class="input-group" style="margin-bottom: 30px;">
-                    <input type="tel" class="input-field step-2-input" id="owner_phone2" placeholder=" ">
-                    <label>رقم هاتف إضافي (اختياري)</label>
+                <div class="input-group" style="margin-bottom: 24px;">
+                    <label for="owner_phone2">📞 رقم هاتف إضافي (اختياري)</label>
+                    <input type="tel" class="input-field step-2-input" id="owner_phone2" placeholder="رقم هاتف إضافي (اختياري)">
                 </div>
 
                 <div style="display:flex; gap:10px;">
@@ -366,13 +345,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <p style="color:#94a3b8; text-align:right; font-size:0.9rem; margin-bottom:20px;">يرجى حفظ هذه البيانات جيداً لتتمكن من الدخول لنظامك</p>
 
                 <div class="input-group">
-                    <input type="text" class="input-field step-3-input" id="username" placeholder=" " oninput="debounceCheckUnique('username', 'username', 'اسم المستخدم هذا غير متاح، يرجى اختيار اسم آخر')" onblur="checkUnique('username', 'username', 'اسم المستخدم هذا غير متاح، يرجى اختيار اسم آخر')" autocomplete="new-password">
-                    <label>اسم المستخدم (للدخول كمدير)</label>
+                    <label for="username">🛡️ اسم المستخدم (للدخول كمدير)</label>
+                    <input type="text" class="input-field step-3-input" id="username" placeholder="اكتب اسم المستخدم للدخول" oninput="debounceCheckUnique('username', 'username', 'اسم المستخدم هذا غير متاح، يرجى اختيار اسم آخر')" onblur="checkUnique('username', 'username', 'اسم المستخدم هذا غير متاح، يرجى اختيار اسم آخر')" autocomplete="new-password">
                 </div>
 
                 <div class="input-group" style="margin-bottom: 10px;">
-                    <input type="password" class="input-field step-3-input" id="password" placeholder=" " oninput="checkPasswordStrength(this.value)" autocomplete="new-password">
-                    <label>كلمة المرور (يجب أن تكون قوية)</label>
+                    <label for="password">🔑 كلمة المرور</label>
+                    <input type="password" class="input-field step-3-input" id="password" placeholder="أدخل كلمة مرور قوية" oninput="checkPasswordStrength(this.value)" autocomplete="new-password">
                     <div class="strength-bar-container" id="strength-bar">
                         <div class="strength-segment" id="seg-1"></div>
                         <div class="strength-segment" id="seg-2"></div>
@@ -383,13 +362,13 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 </div>
 
                 <div class="input-group">
-                    <input type="password" class="input-field" id="confirm_password" placeholder=" " autocomplete="new-password">
-                    <label>تأكيد كلمة المرور <span style="color: #ef4444;">*</span></label>
+                    <label for="confirm_password">🔐 تأكيد كلمة المرور <span style="color: #ef4444;">*</span></label>
+                    <input type="password" class="input-field" id="confirm_password" placeholder="أعد كتابة كلمة المرور للتأكيد" autocomplete="new-password">
                 </div>
 
                 <div class="input-group" id="receipt-group" style="display: none;">
+                    <label for="receipt_file">📎 إشعار الدفع (اختياري)</label>
                     <input type="file" class="input-field" id="receipt_file" accept="image/*,.pdf" style="padding: 9px;">
-                    <label style="top: -10px; font-size: 0.8rem; background:transparent;">إشعار الدفع (اختياري)</label>
                 </div>
 
                 <div style="display:flex; gap:10px;">
@@ -1029,7 +1008,10 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                     if (selectedPlanId && res.tenant_id) {
                         localStorage.setItem('tenant_plan_' + res.tenant_id, selectedPlanId);
                     }
-                    const targetSubdomainUrl = `https://${subdomain}.elsajana.com/login.php`;
+                    const isLocalHostEnv = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+                    const targetSubdomainUrl = isLocalHostEnv
+                        ? `${window.location.origin}${window.location.pathname.replace(/register\.php.*$/i, 'login.php')}?tenant=${encodeURIComponent(subdomain)}`
+                        : `https://${subdomain}.elsajana.com/login.php`;
                     let regRemSecs = 900;
                     const successMsg = `
                         <div style="font-size: 0.92rem; line-height: 1.5; margin-bottom: 10px;">
