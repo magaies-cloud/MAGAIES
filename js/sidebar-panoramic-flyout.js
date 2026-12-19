@@ -655,6 +655,13 @@
                     }
                 },
                 {
+                    title: 'إدارة الفروع والتقارير المجمعة',
+                    icon: '🏛️',
+                    color: '#fbbf24',
+                    rgb: '251, 191, 36',
+                    href: 'branch-management.php'
+                },
+                {
                     title: 'المستخدمون والصلاحيات',
                     icon: '🔐',
                     color: '#fbbf24',

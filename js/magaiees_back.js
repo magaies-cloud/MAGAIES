@@ -390,8 +390,8 @@
             }
         }
 
-        // Scroll listener: if page has scrolled past header, float the button
-        if (existingBtn && !existingBtn.classList.contains('floating-docked')) {
+        // Scroll listener: if page has scrolled past header, float the button (EXCEPT when docked in #magaiees-royal-6pod where it must stay in its exact slot)
+        if (existingBtn && !existingBtn.closest('#magaiees-royal-6pod') && !existingBtn.classList.contains('floating-docked')) {
             const header = document.querySelector('header.premium-header, .magical-glass-header');
             if (header) {
                 let isFloating = false;

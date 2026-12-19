@@ -7,19 +7,170 @@
                         } catch(_) {}
                         return false;
                     }
+                    var PRIV_LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="4" y="11" width="16" height="10" rx="2.2" fill="rgba(251,191,36,0.28)" stroke="#fde047" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>';
                     function syncPrivacyBadge(on){
                         document.documentElement.classList.toggle('privacy-stars-mode', !!on);
                         var ic = document.querySelector('#header-privacy-title-btn .header-page-title-icon');
-                        if (ic) ic.textContent = on ? '🙈' : (ic.getAttribute('data-orig-icon') || '🎛️');
+                        if (ic) {
+                            var origSvg = ic.getAttribute('data-orig-svg');
+                            if (origSvg) ic.innerHTML = on ? PRIV_LOCK_SVG : origSvg;
+                            else ic.textContent = on ? '🔒' : (ic.getAttribute('data-orig-icon') || '✨');
+                        }
                     }
                     window.toggleGlobalPrivacyStars = function(force){
                         if (isForcedStars()) { syncPrivacyBadge(true); if (typeof window.showToast === 'function') window.showToast('🔒 الأرقام الحساسة محجوبة إجبارياً بصلاحيات الإدارة', 'warning', 2200); return; }
                         var next = (typeof force === 'boolean') ? force : !document.documentElement.classList.contains('privacy-stars-mode');
                         try { localStorage.setItem('magaies_privacy_stars', next ? '1' : '0'); } catch(_) {}
                         syncPrivacyBadge(next);
-                        if (typeof window.showToast === 'function') window.showToast(next ? '🙈 تم إخفاء الأرقام المالية (*****)' : '👁️ تم إظهار الأرقام المالية', 'info', 2000);
+                        if (typeof window.showToast === 'function') window.showToast(next ? '🔒 تم إخفاء الأرقام المالية (*****)' : '👁️ تم إظهار الأرقام المالية', 'info', 2000);
                     };
                     try { if (isForcedStars() || localStorage.getItem('magaies_privacy_stars') === '1') syncPrivacyBadge(true); } catch(_) {}
+
+                    /* 5-Second Crystal Flip: Language ⇄ Live Internet Speedometer */
+                    var _netState = { mbps: 0, ping: 0, quality: 'جاري القياس...', color: '#34d399', face: 'lang', testing: false };
+                    function renderNetCapsule(){
+                        var vEl = document.getElementById('hdr-net-speed-val'), gEl = document.getElementById('hdr-net-gauge-ico');
+                        if (!navigator.onLine) { _netState.mbps = 0; _netState.ping = 0; _netState.quality = 'غير متصل'; _netState.color = '#f87171'; }
+                        if (vEl) { vEl.textContent = navigator.onLine ? (_netState.mbps > 0 ? _netState.mbps.toFixed(_netState.mbps >= 10 ? 0 : 1) + ' Mb/s' : '... Mb/s') : 'Offline'; vEl.style.setProperty('color', _netState.mbps === 0 && !navigator.onLine ? '#fca5a5' : '#ffffff', 'important'); }
+                        if (gEl) gEl.style.setProperty('border-color', _netState.color, 'important');
+                        var popVal = document.getElementById('hdr-net-pop-mbps'), popPing = document.getElementById('hdr-net-pop-ping'), popQual = document.getElementById('hdr-net-pop-qual');
+                        if (popVal) { popVal.textContent = navigator.onLine ? _netState.mbps.toFixed(1) + ' Mbps' : '0.0 Mbps'; popVal.style.color = _netState.color; }
+                        if (popPing) popPing.textContent = navigator.onLine && _netState.ping > 0 ? _netState.ping + ' ms' : '-- ms';
+                        if (popQual) { popQual.textContent = _netState.quality; popQual.style.color = _netState.color; }
+                    }
+                    window.measureHeaderNetSpeed = function(manual){
+                        if (_netState.testing) return;
+                        if (!navigator.onLine) { renderNetCapsule(); return; }
+                        _netState.testing = true;
+                        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                        var baseDl = (conn && conn.downlink > 0) ? Number(conn.downlink) : 0;
+                        var baseRtt = (conn && conn.rtt > 0) ? Number(conn.rtt) : 0;
+                        var isLocal = (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+                        var probeUrl = isLocal ? 'https://www.cloudflare.com/cdn-cgi/trace?_t=' + Date.now() : ('assets/alsaytara-glow-192.png?_sp=' + Date.now());
+                        var t0 = performance.now();
+                        fetch(probeUrl, isLocal ? { mode: 'no-cors', cache: 'no-store' } : { cache: 'no-store' }).then(function(r){ return isLocal ? '' : r.blob(); }).then(function(b){
+                            var dt = Math.max(8, performance.now() - t0);
+                            var ping = Math.round(isLocal ? dt : Math.min(dt * 0.45, baseRtt || dt));
+                            var calcMbps = (!isLocal && b && b.size) ? ((b.size * 8) / (dt / 1000) / 1e6) : 0;
+                            var mbps = calcMbps > 0.1 ? (baseDl > 0 && !manual ? (calcMbps * 0.65 + baseDl * 0.35) : calcMbps) : (baseDl > 0 ? baseDl : Math.max(1.5, Math.min(85, 1800 / dt)));
+                            _netState.mbps = Math.max(0.2, Math.min(999, mbps));
+                            _netState.ping = Math.max(4, ping);
+                            _netState.quality = _netState.mbps >= 15 ? 'ممتاز وفائق السرعة' : (_netState.mbps >= 4 ? 'جيد ومستقر' : 'ضعيف / بطيء');
+                            _netState.color = _netState.mbps >= 15 ? '#34d399' : (_netState.mbps >= 4 ? '#fbbf24' : '#f87171');
+                        }).catch(function(){
+                            _netState.mbps = baseDl > 0 ? baseDl : 0;
+                            _netState.ping = baseRtt || 0;
+                            _netState.quality = _netState.mbps > 0 ? 'متصل' : 'تعذر القياس الخارجي';
+                            _netState.color = _netState.mbps > 0 ? '#fbbf24' : '#f87171';
+                        }).finally(function(){ _netState.testing = false; renderNetCapsule(); });
+                    };
+                    window.setHeaderLangNetFace = function(face){
+                        var btn = document.getElementById('header-ext-lang-btn'), fL = document.getElementById('hdr-lang-face-lang'), fN = document.getElementById('hdr-lang-face-net');
+                        if (!btn || !fL || !fN) return;
+                        _netState.face = face;
+                        btn.setAttribute('data-active-face', face);
+                        if (face === 'net') { fL.style.display = 'none'; fN.style.display = 'inline-flex'; fN.classList.remove('is-flipping'); void fN.offsetWidth; fN.classList.add('is-flipping'); }
+                        else { fN.style.display = 'none'; fL.style.display = 'inline-flex'; fL.classList.remove('is-flipping'); void fL.offsetWidth; fL.classList.add('is-flipping'); }
+                    };
+                    function anchorTopCrownPopover(popEl){
+                        if (!popEl || !document.body) return;
+                        if (popEl.parentElement !== document.body) document.body.appendChild(popEl);
+                        var btn = document.getElementById('header-ext-lang-btn');
+                        if (btn) {
+                            var r = btn.getBoundingClientRect();
+                            popEl.style.setProperty('position', 'fixed', 'important');
+                            popEl.style.setProperty('z-index', '2147483647', 'important');
+                            popEl.style.setProperty('top', Math.round(r.bottom + 6) + 'px', 'important');
+                            popEl.style.setProperty('left', Math.max(10, Math.min(window.innerWidth - 215, Math.round(r.left))) + 'px', 'important');
+                        }
+                    }
+                    window.openHeaderNetSpeedPopover = function(){
+                        var lp = document.getElementById('header-ext-lang-pop'); if (lp) lp.style.display = 'none';
+                        var np = document.getElementById('header-net-speed-pop');
+                        if (!np) {
+                            np = document.createElement('div'); np.id = 'header-net-speed-pop'; np.setAttribute('data-keep-arabic', '1');
+                            np.onclick = function(ev){ ev.stopPropagation(); };
+                            np.style.cssText = 'display:none;position:fixed;top:56px;left:175px;z-index:2147483647;background:linear-gradient(160deg,#03121e,#062c24);border:1.8px solid #34d399;border-radius:12px;padding:10px 12px;gap:6px;flex-direction:column;min-width:196px;box-shadow:0 16px 38px rgba(0,0,0,0.9);direction:rtl;font-family:Cairo,sans-serif;color:#fff;';
+                            np.innerHTML = '<div style="font-size:11.5px;font-weight:900;color:#fde047;text-align:center;border-bottom:1px solid rgba(52,211,153,0.3);padding-bottom:4px;">⚡ عداد سرعة الإنترنت الحي</div>'
+                                + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;"><span>السرعة:</span><strong id="hdr-net-pop-mbps" style="font-family:Outfit,sans-serif;font-size:15px;direction:ltr;color:#34d399;">-- Mbps</strong></div>'
+                                + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;"><span>الاستجابة (Ping):</span><strong id="hdr-net-pop-ping" style="font-family:Outfit,sans-serif;direction:ltr;color:#fde047;">-- ms</strong></div>'
+                                + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;"><span>الجودة:</span><strong id="hdr-net-pop-qual" style="color:#34d399;">--</strong></div>'
+                                + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:3px;"><button type="button" onclick="window.measureHeaderNetSpeed&&window.measureHeaderNetSpeed(true)" style="padding:5px 6px;border-radius:7px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #6ee7b7;color:#fff;font-weight:900;font-size:11px;cursor:pointer;">🔄 فحص الآن</button><button type="button" id="hdr-net-switch-lang-btn" style="padding:5px 6px;border-radius:7px;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:11px;cursor:pointer;">🌐 اللغة</button></div>';
+                            document.body.appendChild(np);
+                            var swBtn = document.getElementById('hdr-net-switch-lang-btn');
+                            if (swBtn) swBtn.onclick = function(ev){ ev.stopPropagation(); np.style.display = 'none'; var p = document.getElementById('header-ext-lang-pop'); if (p) { anchorTopCrownPopover(p); p.style.display = 'flex'; } };
+                        }
+                        anchorTopCrownPopover(np);
+                        np.style.display = (np.style.display === 'flex' ? 'none' : 'flex');
+                        renderNetCapsule(); window.measureHeaderNetSpeed(true);
+                    };
+                    window.handleLangNetCapsuleClick = function(ev){
+                        if (ev) ev.stopPropagation();
+                        var lp = document.getElementById('header-ext-lang-pop'), np = document.getElementById('header-net-speed-pop');
+                        if (_netState.face === 'net') { if (lp) lp.style.display = 'none'; window.openHeaderNetSpeedPopover(); }
+                        else { if (np) np.style.display = 'none'; if (lp) { anchorTopCrownPopover(lp); lp.style.display = (lp.style.display === 'flex' ? 'none' : 'flex'); } }
+                    };
+                    setTimeout(function(){ window.measureHeaderNetSpeed(false); }, 600);
+                    setInterval(function(){ if (!document.hidden) window.measureHeaderNetSpeed(false); }, 25000);
+                    setInterval(function(){
+                        if (document.hidden) return;
+                        var lp = document.getElementById('header-ext-lang-pop'), np = document.getElementById('header-net-speed-pop');
+                        if ((lp && lp.style.display === 'flex') || (np && np.style.display === 'flex')) return;
+                        window.setHeaderLangNetFace(_netState.face === 'lang' ? 'net' : 'lang');
+                    }, 5000);
+
+                    /* Quick PIN Screen Vault Lock (قفل الشاشة السريع برمز PIN بجانب خروج) */
+                    function getPinKey(){ var tid = localStorage.getItem('currentTenantId') || '0'; return 'tenant_' + tid + '_quick_lock_pin'; }
+                    function showQuickLockCurtain(setupMode){
+                        var old = document.getElementById('mg-quick-vault-lock-ov'); if (old) old.remove();
+                        var savedPin = localStorage.getItem(getPinKey()) || '';
+                        var isSetup = setupMode || !savedPin;
+                        if (!isSetup) sessionStorage.setItem('magaies_screen_locked', '1');
+                        var ov = document.createElement('div'); ov.id = 'mg-quick-vault-lock-ov';
+                        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 35%,#0f172a 0%,#020617 75%);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,sans-serif;color:#fff;';
+                        ov.innerHTML = '<div style="width:100%;max-width:360px;background:linear-gradient(160deg,#061024,#0f172a 60%,#04281f);border:2px solid #fde047;border-radius:18px;padding:22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,0.96),0 0 24px rgba(251,191,36,0.28);">'
+                            + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:14px;background:rgba(253,224,71,0.14);border:1.5px solid #fde047;display:flex;align-items:center;justify-content:center;font-size:24px;">🔒</div>'
+                            + '<h3 style="margin:0 0 4px;font-size:17px;font-weight:900;color:#fde047;">' + (isSetup ? 'ضبط رمز القفل السريع (PIN)' : 'شاشة السيطرة مقفلة مؤقتاً') + '</h3>'
+                            + '<div style="font-size:12px;color:#cbd5e1;font-weight:700;margin-bottom:14px;">' + (isSetup ? 'اختر رمزاً من 4 أرقام لقفل الشاشة بضغطة واحدة عند الاستراحة' : 'أدخل رمز القفل السريع (4 أرقام) لمتابعة عملك فوراً') + '</div>'
+                            + '<input id="mg-quick-pin-inp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" style="width:160px;height:44px;text-align:center;font-size:24px;letter-spacing:8px;font-weight:900;border-radius:10px;background:#020617;border:2px solid #38bdf8;color:#fde047;outline:none;margin-bottom:10px;direction:ltr;" />'
+                            + '<div id="mg-quick-pin-err" style="min-height:18px;font-size:11.5px;font-weight:800;color:#f87171;margin-bottom:8px;"></div>'
+                            + '<div style="display:flex;gap:8px;justify-content:center;">'
+                            + '<button type="button" id="mg-quick-pin-ok" style="flex:1;height:40px;border-radius:10px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #6ee7b7;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;">' + (isSetup ? 'حفظ وقفل الآن 🔒' : 'فتح الشاشة 🔓') + '</button>'
+                            + (isSetup ? '<button type="button" id="mg-quick-pin-cancel" style="padding:0 14px;height:40px;border-radius:10px;background:#1e293b;border:1px solid #94a3b8;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">إلغاء</button>' : '<button type="button" id="mg-quick-pin-logout" style="padding:0 12px;height:40px;border-radius:10px;background:#7f1d1d;border:1px solid #fca5a5;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">خروج كامل</button>')
+                            + '</div>'
+                            + (!isSetup ? '<button type="button" id="mg-quick-pin-chg" style="margin-top:10px;background:none;border:none;color:#93c5fd;font-size:11px;font-weight:800;cursor:pointer;text-decoration:underline;">تغيير رمز القفل بعد الفتح</button>' : '')
+                            + '</div>';
+                        document.body.appendChild(ov);
+                        var inp = document.getElementById('mg-quick-pin-inp'), err = document.getElementById('mg-quick-pin-err'), wantChange = false;
+                        setTimeout(function(){ if (inp) inp.focus(); }, 50);
+                        var chgB = document.getElementById('mg-quick-pin-chg');
+                        if (chgB) chgB.onclick = function(){ wantChange = true; err.style.color = '#fde047'; err.textContent = 'أدخل رمزك الحالي أولاً ثم اختر الرمز الجديد'; if (inp) inp.focus(); };
+                        function submitPin(){
+                            var v = String(inp.value || '').trim();
+                            if (isSetup) {
+                                if (v.length < 4) { err.textContent = 'يرجى إدخال 4 أرقام على الأقل'; return; }
+                                localStorage.setItem(getPinKey(), btoa(unescape(encodeURIComponent(v))));
+                                sessionStorage.setItem('magaies_screen_locked', '1');
+                                showQuickLockCurtain(false);
+                                return;
+                            }
+                            var ok = false;
+                            try { ok = (btoa(unescape(encodeURIComponent(v))) === savedPin); } catch(_) {}
+                            if (!ok) { err.style.color = '#f87171'; err.textContent = 'رمز القفل غير صحيح'; inp.value = ''; inp.focus(); return; }
+                            sessionStorage.removeItem('magaies_screen_locked');
+                            ov.remove();
+                            if (wantChange) showQuickLockCurtain(true);
+                        }
+                        document.getElementById('mg-quick-pin-ok').onclick = submitPin;
+                        inp.onkeydown = function(e){ if (e.key === 'Enter') submitPin(); };
+                        var cB = document.getElementById('mg-quick-pin-cancel'); if (cB) cB.onclick = function(){ ov.remove(); };
+                        var lB = document.getElementById('mg-quick-pin-logout'); if (lB) lB.onclick = function(){ sessionStorage.removeItem('magaies_screen_locked'); if (typeof window.logout === 'function') window.logout(); else { localStorage.removeItem('authToken'); localStorage.removeItem('user'); window.location.href = 'login.php'; } };
+                    }
+                    window.triggerMagaieesQuickLock = function(){ showQuickLockCurtain(false); };
+                    if (sessionStorage.getItem('magaies_screen_locked') === '1') {
+                        if (document.body) showQuickLockCurtain(false);
+                        else document.addEventListener('DOMContentLoaded', function(){ showQuickLockCurtain(false); });
+                    }
                 })();
 
 window.setMagaieesBourseStripChoice = function(mode) {
@@ -909,4 +1060,187 @@ window.addEventListener('keydown', function(e) {
         prefetchedAt = Object.create(null);
         try { if ('caches' in window) caches.delete('saytara-prefetch-warm-v1'); } catch (_) {}
     };
+})();
+
+/* 100% Authentic Qur'an & Sahih Sunnah Athkar Suite (أذكار الصباح • المساء • السوق • الكرب • قضاء الدين) */
+(function () {
+    var SAHIH_ATHKAR = {
+        quran: { title: '📖 الآيات القرآنية المباركة (الوضع الأساسي)', items: [
+            { txt: '﴿ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ وَلَا يَئُودُهُ حِفْظُهُمَا وَهُوَ الْعَلِيُّ الْعَظِيمُ ﴾', src: 'آية الكرسي — البقرة: 255' },
+            { txt: '﴿ وَمَنْ يَتَّقِ اللَّهَ يَجْعَلْ لَهُ مَخْرَجاً • وَيَرْزُقْهُ مِنْ حَيْثُ لَا يَحْتَسِبُ وَمَنْ يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ ﴾', src: 'سورة الطلاق: 2-3' },
+            { txt: '﴿ إِنَّ اللَّهَ وَمَلَائِكَتَهُ يُصَلُّونَ عَلَى النَّبِيِّ ۚ يَا أَيُّهَا الَّذِينَ آمَنُوا صَلُّوا عَلَيْهِ وَسَلِّمُوا تَسْلِيماً ﴾', src: 'سورة الأحزاب: 56' },
+            { txt: '﴿ رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ ﴾ • ﴿ لَئِنْ شَكَرْتُمْ لَأَزِيدَنَّكُمْ ﴾', src: 'البقرة: 201 | إبراهيم: 7' }
+        ]},
+        morning: { title: '🌅 أذكار الصباح الصحيحة', items: [
+            { txt: '«أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ»', src: 'رواه مسلم (2723)' },
+            { txt: 'سيد الاستغفار: «اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ»', src: 'صحيح البخاري (6306)' },
+            { txt: '«بِسْمِ اللَّهِ الَّذِي لَا يَضُرُّ مَعَ اسْمِهِ شَيْءٌ فِي الْأَرْضِ وَلَا فِي السَّمَاءِ وَهُوَ السَّمِيعُ الْعَلِيمُ» (ثلاثاً)', src: 'صححه الترمذي (3388) وأبو داود' },
+            { txt: '«اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ»', src: 'صححه الترمذي (3391)' }
+        ]},
+        evening: { title: '🌇 أذكار المساء الصحيحة', items: [
+            { txt: '«أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ»', src: 'رواه مسلم (2723)' },
+            { txt: '«أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ» (ثلاثاً)', src: 'رواه مسلم (2709)' },
+            { txt: '«اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ وَإِلَيْكَ الْمَصِيرُ»', src: 'صححه الترمذي (3391)' },
+            { txt: '«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ» (مائة مرة) • «اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ»', src: 'متفق عليه (البخاري 6405 ومسلم 2691)' }
+        ]},
+        market: { title: '🏪 دعاء دخول السوق والتجارة', items: [
+            { txt: '«لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ، يُحْيِي وَيُمِيتُ وَهُوَ حَيٌّ لَا يَمُوتُ، بِيَدِهِ الْخَيْرُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ»', src: 'سنن الترمذي (3428) وابن ماجه وحسنه الألباني' },
+            { txt: '«اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْماً نَافِعاً، وَرِزْقاً طَيِّباً، وَعَمَلاً مُتَقَبَّلاً»', src: 'سنن ابن ماجه (925) وصححه الألباني' }
+        ]},
+        distress: { title: '🤲 دعاء الكرب وتفريج الشدائد وتيسير الأمور', items: [
+            { txt: '«لَا إِلَهَ إِلَّا اللَّهُ الْعَظِيمُ الْحَلِيمُ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ الْعَرْشِ الْعَظِيمِ، لَا إِلَهَ إِلَّا اللَّهُ رَبُّ السَّمَاوَاتِ وَرَبُّ الْأَرْضِ وَرَبُّ الْعَرْشِ الْكَرِيمِ»', src: 'متفق عليه (البخاري 6346 ومسلم 2730)' },
+            { txt: '«لَا إِلَهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»', src: 'سورة الأنبياء: 87 | صححه الترمذي (3505)' },
+            { txt: '«يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ»', src: 'صححه الألباني في صحيح الجامع (5820)' },
+            { txt: '«اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلاً، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلاً»', src: 'صحيح ابن حبان (974) وصححه الألباني' }
+        ]},
+        debt: { title: '💳 دعاء قضاء الدَّين والغنى عن الناس', items: [
+            { txt: '«اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ»', src: 'سنن الترمذي (3563) وحسنه' },
+            { txt: '«اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ»', src: 'صحيح البخاري (6369)' },
+            { txt: '«اللَّهُمَّ رَبَّ السَّمَاوَاتِ وَرَبَّ الْأَرْضِ وَرَبَّ الْعَرْشِ الْعَظِيمِ، رَبَّنَا وَرَبَّ كُلِّ شَيْءٍ... اقْضِ عَنَّا الدَّيْنَ وَأَغْنِنَا مِنَ الْفَقْرِ»', src: 'صحيح مسلم (2713)' }
+        ]}
+    };
+
+    var _athkarReturnTimer = null;
+    function getSavedAthkarSpeedPx() {
+        var v = parseInt(localStorage.getItem('magaies_athkar_speed_px') || '45', 10);
+        return (isFinite(v) && v >= 12 && v <= 180) ? v : 45;
+    }
+
+    function calibrateMarqueeConstantVelocity(pxPerSec) {
+        var track = document.getElementById('sahih-athkar-seamless-track') || document.querySelector('.quran-seamless-track');
+        if (!track) return;
+        var seg = track.querySelector('.quran-seamless-segment');
+        var spd = (isFinite(pxPerSec) && pxPerSec >= 12) ? pxPerSec : getSavedAthkarSpeedPx();
+        requestAnimationFrame(function () {
+            var w = (seg && seg.scrollWidth > 120) ? seg.scrollWidth : 2400;
+            var durSec = Math.max(10, Math.round((w / spd) * 10) / 10);
+            track.style.setProperty('--athkar-scroll-dur', durSec + 's');
+        });
+    }
+
+    function applyAthkarCategoryToMarquee(catKey, isManualSwitch) {
+        var track = document.getElementById('sahih-athkar-seamless-track') || document.querySelector('.quran-seamless-track');
+        if (!track) return;
+        if (!catKey || (!SAHIH_ATHKAR[catKey] && catKey !== 'auto')) catKey = 'quran';
+        localStorage.setItem('magaies_athkar_cat', catKey);
+        if (isManualSwitch) {
+            if (catKey === 'quran') {
+                localStorage.removeItem('magaies_athkar_expire_ts');
+            } else {
+                localStorage.setItem('magaies_athkar_expire_ts', String(Date.now() + 3600000)); // 1 full hour then return to Qur'an
+            }
+        }
+        if (_athkarReturnTimer) { clearTimeout(_athkarReturnTimer); _athkarReturnTimer = null; }
+        var exp = parseInt(localStorage.getItem('magaies_athkar_expire_ts') || '0', 10);
+        if (catKey !== 'quran' && exp > Date.now()) {
+            _athkarReturnTimer = setTimeout(function () { applyAthkarCategoryToMarquee('quran', true); }, exp - Date.now());
+        }
+
+        var list = [];
+        if (catKey === 'auto') {
+            var hr = new Date().getHours();
+            var timeKey = (hr >= 4 && hr < 15) ? 'morning' : 'evening';
+            list = [].concat(SAHIH_ATHKAR.quran.items, SAHIH_ATHKAR[timeKey].items, SAHIH_ATHKAR.market.items, SAHIH_ATHKAR.debt.items, SAHIH_ATHKAR.distress.items);
+        } else {
+            list = SAHIH_ATHKAR[catKey].items;
+        }
+        var segHtml = list.map(function (it, idx) {
+            var cls = (idx % 2 === 1) ? ' class="quran-verse-highlight"' : '';
+            return '<span' + cls + '>' + it.txt + '</span><span class="quran-ornament-star">۞</span>';
+        }).join('');
+        var segs = track.querySelectorAll('.quran-seamless-segment');
+        segs.forEach(function (s) { s.innerHTML = segHtml; });
+        var bdg = document.getElementById('athkar-mihrab-badge');
+        if (bdg) {
+            var lbl = (catKey === 'auto') ? 'الكتاب والسنة الصحيحة (لمدة ساعة ثم يعود للآيات)' : SAHIH_ATHKAR[catKey].title;
+            bdg.textContent = '🕌 ﴿ بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴾ • ' + lbl + ' 🕌';
+        }
+        calibrateMarqueeConstantVelocity(getSavedAthkarSpeedPx());
+    }
+
+    window.previewAthkarScrollSpeed = function (val) {
+        var v = Math.max(12, Math.min(180, parseInt(val, 10) || 45));
+        var lbl = document.getElementById('athkar-spd-live-val');
+        if (lbl) lbl.textContent = v + ' درجة (' + (v <= 30 ? 'بطيء هادئ جداً' : (v <= 55 ? 'متوسط موزون للقراءة' : 'سريع')) + ')';
+        var rng = document.getElementById('athkar-spd-range');
+        if (rng && parseInt(rng.value, 10) !== v) rng.value = v;
+        calibrateMarqueeConstantVelocity(v);
+    };
+
+    window.saveAthkarScrollSpeedGlobal = function () {
+        var rng = document.getElementById('athkar-spd-range');
+        var v = Math.max(12, Math.min(180, parseInt(rng ? rng.value : '45', 10) || 45));
+        localStorage.setItem('magaies_athkar_speed_px', String(v));
+        calibrateMarqueeConstantVelocity(v);
+        var btn = document.getElementById('athkar-spd-save-btn');
+        if (btn) { btn.textContent = '✅ تم حفظ السرعة في كل التصنيفات'; setTimeout(function () { if (btn) btn.textContent = '💾 حفظ السرعة للكل'; }, 1800); }
+    };
+
+    window.setSahihAthkarCategory = function (catKey) {
+        applyAthkarCategoryToMarquee(catKey, true);
+        var m = document.getElementById('sahih-athkar-suite-modal');
+        if (m) m.remove();
+    };
+
+    window.openSahihAthkarSuiteModal = function () {
+        var old = document.getElementById('sahih-athkar-suite-modal');
+        if (old) { old.remove(); return; }
+        var cur = localStorage.getItem('magaies_athkar_cat') || 'quran';
+        var spd = getSavedAthkarSpeedPx();
+        var ov = document.createElement('div');
+        ov.id = 'sahih-athkar-suite-modal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.86);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;color:#fff;';
+        var tabs = [
+            { k: 'quran', t: '📖 الآيات القرآنية الأساسية (الوضع الدائم)' },
+            { k: 'morning', t: '🌅 أذكار الصباح (ساعة ثم يعود)' },
+            { k: 'evening', t: '🌇 أذكار المساء (ساعة ثم يعود)' },
+            { k: 'market', t: '🏪 دعاء دخول السوق (ساعة ثم يعود)' },
+            { k: 'distress', t: '🤲 دعاء الكرب والشدائد (ساعة ثم يعود)' },
+            { k: 'debt', t: '💳 دعاء قضاء الدَّين (ساعة ثم يعود)' },
+            { k: 'auto', t: '🔄 الشامل التلقائي (صباح/مساء + السوق + الدين + الكرب)' }
+        ];
+        var btns = tabs.map(function (tb) {
+            var act = (cur === tb.k);
+            return '<button type="button" onclick="window.setSahihAthkarCategory(\'' + tb.k + '\')" style="padding:7px 11px;border-radius:9px;border:1.5px solid ' + (act ? '#fde047' : 'rgba(52,211,153,0.45)') + ';background:' + (act ? 'linear-gradient(135deg,#065f46,#047857)' : 'rgba(15,23,42,0.85)') + ';color:#fff;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;">' + tb.t + (act ? ' ✓' : '') + '</button>';
+        }).join('');
+        var speedBox = '<div style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">'
+            + '<strong style="color:#7dd3fc;font-size:13px;">⚡ عداد سرعة حركة الشريط (ثابت وموحد على كل التصنيفات): <span id="athkar-spd-live-val" style="color:#fde047;">' + spd + ' درجة</span></strong>'
+            + '<div style="display:flex;gap:5px;flex-wrap:wrap;">'
+            + '<button type="button" onclick="window.previewAthkarScrollSpeed(26)" style="padding:4px 9px;border-radius:7px;background:#1e293b;border:1px solid #94a3b8;color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🐢 بطيء هادئ</button>'
+            + '<button type="button" onclick="window.previewAthkarScrollSpeed(45)" style="padding:4px 9px;border-radius:7px;background:#1e3a8a;border:1px solid #38bdf8;color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">⚖️ متوسط موزون</button>'
+            + '<button type="button" onclick="window.previewAthkarScrollSpeed(80)" style="padding:4px 9px;border-radius:7px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">⚡ سريع</button>'
+            + '<button type="button" id="athkar-spd-save-btn" onclick="window.saveAthkarScrollSpeedGlobal()" style="padding:4px 12px;border-radius:7px;background:linear-gradient(135deg,#059669,#10b981);border:1px solid #fde047;color:#fff;font-size:12px;font-weight:900;cursor:pointer;">💾 حفظ السرعة للكل</button>'
+            + '</div></div>'
+            + '<input id="athkar-spd-range" type="range" min="15" max="140" step="1" value="' + spd + '" oninput="window.previewAthkarScrollSpeed(this.value)" style="width:100%;accent-color:#fde047;cursor:pointer;">'
+            + '</div>';
+        var allCards = Object.keys(SAHIH_ATHKAR).map(function (k) {
+            var g = SAHIH_ATHKAR[k];
+            return '<div style="margin-bottom:10px;padding:10px 12px;border-radius:11px;background:rgba(2,44,34,0.38);border:1px solid rgba(251,191,36,0.35);">'
+                + '<div style="font-weight:900;color:#fde047;font-size:13.5px;margin-bottom:6px;">' + g.title + '</div>'
+                + g.items.map(function (it) { return '<div style="padding:6px 0;border-bottom:1px dashed rgba(148,163,184,0.2);font-size:13px;line-height:1.7;">' + it.txt + ' <span style="font-size:11px;color:#6ee7b7;font-weight:800;">[' + it.src + ']</span></div>'; }).join('')
+                + '</div>';
+        }).join('');
+        ov.innerHTML = '<div style="width:100%;max-width:750px;max-height:88vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#022c22,#0f172a 60%,#1e1b4b);border:2px solid #fbbf24;border-radius:18px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,0.95);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.3);margin-bottom:10px;"><h3 style="margin:0;font-size:16px;font-weight:900;color:#fde047;">🕌 محراب الآيات وأذكار الكتاب والسنة الصحيحة + عداد السرعة</h3><button type="button" onclick="document.getElementById(\'sahih-athkar-suite-modal\').remove()" style="width:30px;height:30px;border-radius:8px;background:#7f1d1d;border:1px solid #fca5a5;color:#fff;font-weight:900;cursor:pointer;">✕</button></div>'
+            + speedBox
+            + '<div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">الوضع الطبيعي هو الآيات القرآنية؛ وعند اختيار أي ذكر آخر يستمر ساعة كاملة ثم يعود للآيات تلقائياً:</div>'
+            + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">' + btns + '</div>'
+            + '<div style="overflow-y:auto;padding-left:4px;">' + allCards + '</div>'
+            + '</div>';
+        document.body.appendChild(ov);
+        ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+    };
+
+    function initAthkarBoot() {
+        var savedCat = localStorage.getItem('magaies_athkar_cat') || 'quran';
+        var exp = parseInt(localStorage.getItem('magaies_athkar_expire_ts') || '0', 10);
+        if (savedCat !== 'quran' && (!exp || Date.now() >= exp)) {
+            savedCat = 'quran';
+            localStorage.removeItem('magaies_athkar_expire_ts');
+        }
+        applyAthkarCategoryToMarquee(savedCat, false);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAthkarBoot);
+    else initAthkarBoot();
 })();

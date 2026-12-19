@@ -30,6 +30,7 @@
     };
     let masterCfg = {
         ultra_anchor_usd: 300,
+        branch_unit_usd: 18,
         ratios: { free: 0, lite: 8, core: 16, smart: 32, pro: 58, ultra: 100 },
         mobile_ratios: { free: 0, lite: 5, smart: 12, pro: 18, ultra: 25 },
         cycles: CYCLE_META
@@ -114,8 +115,10 @@
             ]
         },
         {
-            title: '3. المستودعات، المبيعات، المشتريات، واللوجستيات الذكية (متوفرة فعلياً)',
+            title: '3. الفروع، المستودعات، المبيعات، المشتريات، واللوجستيات الذكية (متوفرة فعلياً)',
             rows: [
+                { id: 'inv_branches_def', name: '🏛️ الفروع التشغيلية المستقلة المشمولة في الباقة (استنساخ صفري + خزنة ومخزن ومركز كلفة وGPS)', priceUsd: 18, vals: ['فرع 1', 'فرع 1', 'فرعان (2)', '3 فروع', '6 فروع', 'مفتوح ∞'] },
+                { id: 'interbranch_ifrs10', name: '🔄 المحاسبة البينية للفروع (جاري الفروع + بضاعة بالطريق QR + ميزانية مجمعة IFRS 10 + موازنة مخزون AI)', priceUsd: 18, vals: ['no', 'ave', 'ave', 'ok', 'ok', 'ok'] },
                 { id: 'inv_warehouses_def', name: '🏬 عدد المستودعات المشمولة افتراضياً في الباقة', priceUsd: 5, vals: ['Def. 1', 'Def. 2', 'Def. 5', 'Def. 10', 'Def. 15', 'مفتوح ∞'] },
                 { id: 'sales_purch_core', reqFile: 'sales.php', name: 'شاشات المبيعات والمشتريات الموحدة 2027، البيع المباشر POS، المرتجعات، الحجوزات، وأذونات التسليم والاستلام', priceUsd: 0, vals: ['ok', 'ok', 'ok', 'ok', 'ok', 'ok'] },
                 { id: 'inv_ops_barcode', reqFile: 'barcode-printer.php', name: 'المناقلة بين المستودعات، التسوية الجردية، الجرد الفعلي، دفاتر الأصناف، وطباعة الباركود واللصاقات', priceUsd: 10, vals: ['no', 'ok', 'ok', 'ok', 'ok', 'ok'] },
@@ -155,7 +158,20 @@
         }
     ];
 
+    // Progressive Marginal Discount Law for Multi-Branch Expansion (1 -> 1.00x, 2 -> 2.00x, 3 -> 2.75x, 4 -> 3.50x, 5+ -> 0.70x/0.60x)
+    function calcProgressiveBranchFactor(n) {
+        const q = Math.max(0, parseInt(n, 10) || 0);
+        if (q === 0) return 0;
+        if (q === 1) return 1.0;
+        if (q === 2) return 2.0;
+        if (q === 3) return 2.75;
+        if (q === 4) return 3.50;
+        if (q <= 8) return 3.50 + 0.70 * (q - 4);
+        return 6.30 + 0.60 * (q - 8);
+    }
+
     const COUNTERS = [
+        { id: 'extra_branches', label: '🏛️ فروع تشغيلية إضافية (خصم توسع تدريجي: 3 فروع=2.75x • 4 فروع=3.5x)', unitUsd: 18, recurring: true, progressiveBranch: true },
         { id: 'extra_warehouses', label: '🏬 مستودعات إضافية فوق حد الباقة', unitUsd: 5, recurring: true },
         { id: 'extra_users', label: '👥 مستخدمون إضافيون فوق حد الباقة', unitUsd: 6, recurring: true },
         { id: 'extra_ocr', label: '🧾 باقات قراءة إشعارات OCR إضافية (×1000 إشعار)', unitUsd: 10, recurring: true },
@@ -235,7 +251,7 @@
         currentTierId: 'smart',
         selectedAddons: new Set(),
         customSelectedFeatures: new Set(['det_pur_inv','det_sal_inv','det_wh_tri','det_acc_vch','det_rep_day','det_alr_min']),
-        counters: { extra_warehouses: 0, extra_users: 0, extra_ocr: 0, training_remote: 0, training_onsite: 0, workflow_setup: 0 },
+        counters: { extra_branches: 0, extra_warehouses: 0, extra_users: 0, extra_ocr: 0, training_remote: 0, training_onsite: 0, workflow_setup: 0 },
         contractData: null
     };
     const DEV_MULT = { mobile_only: 0.65, desktop_only: 0.80, both: 1.0 };
@@ -300,11 +316,15 @@
             });
         });
         let oneTime = 0;
+        const devBrMult = DEV_MULT[state.deviceEdition] || 1.0;
         COUNTERS.forEach(c => {
             const qty = state.counters[c.id] || 0;
             if (qty > 0) {
-                if (c.recurring) recurring += qty * (c.unitUsd * scaleRatio);
-                else oneTime += qty * (c.unitUsd * scaleRatio);
+                const effQty = c.progressiveBranch ? calcProgressiveBranchFactor(qty) : qty;
+                const rawUnit = c.progressiveBranch ? Number(masterCfg.branch_unit_usd || c.unitUsd || 18) : c.unitUsd;
+                const trackMult = c.progressiveBranch ? devBrMult : 1.0;
+                if (c.recurring) recurring += effQty * (rawUnit * scaleRatio * trackMult);
+                else oneTime += effQty * (rawUnit * scaleRatio);
             }
         });
         return { recurringPeriod: recurring * mult, oneTime, grand: (recurring * mult) + oneTime };
@@ -510,13 +530,26 @@
     function renderCountersGrid() {
         const box = document.getElementById('pkg-counters-grid');
         if (!box) return;
+        const mult = getCycleMult();
+        const scaleRatio = (Number(masterCfg.ultra_anchor_usd || 300) / 300);
+        const devBrMult = DEV_MULT[state.deviceEdition] || 1.0;
         box.innerHTML = COUNTERS.map(c => {
             const qty = state.counters[c.id] || 0;
-            const unitDisp = fmtMoney(c.unitUsd * (c.recurring && state.billingCycle === 'annual' ? 9.6 : 1));
-            return `<div class="pkg-stat-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            const cycMult = c.recurring ? mult : 1;
+            const rawUnit = c.progressiveBranch ? Number(masterCfg.branch_unit_usd || c.unitUsd || 18) : c.unitUsd;
+            const unitBase = rawUnit * scaleRatio * (c.progressiveBranch ? devBrMult : 1.0) * cycMult;
+            const unitDisp = fmtMoney(unitBase);
+            let subInfo = `${unitDisp} ${c.recurring ? getCycleLabel() : '(مرة واحدة)'}`;
+            if (c.progressiveBranch) {
+                const f = calcProgressiveBranchFactor(qty);
+                const subTot = fmtMoney(f * unitBase);
+                const savePct = qty >= 3 ? Math.round((1 - (f / qty)) * 1000) / 10 : 0;
+                subInfo = `الفرع الأول: ${unitDisp}${getCycleLabel()} • الإجمالي لـ (${qty}): <span style="color:#34d399;">${subTot}</span>${savePct > 0 ? ' (خصم توسع -' + savePct + '% 🎁)' : ' (خصم تدريجي من الفرع 3+)'}`;
+            }
+            return `<div class="pkg-stat-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${c.progressiveBranch ? 'border-color:#fbbf24;background:linear-gradient(135deg,rgba(251,191,36,0.12),rgba(11,17,32,0.85));' : ''}">
                 <div>
                     <div style="font-weight:900;font-size:0.88rem;">${c.label}</div>
-                    <div style="font-size:0.78rem;color:#fbbf24;font-weight:800;">${unitDisp} ${c.recurring ? (state.billingCycle === 'annual' ? '/سنة' : '/شهر') : '(مرة واحدة)'}</div>
+                    <div style="font-size:0.78rem;color:#fbbf24;font-weight:800;">${subInfo}</div>
                 </div>
                 <div class="pkg-counter-box">
                     <button type="button" class="pkg-cnt-btn" onclick="window.stepPkgCounter('${c.id}',-1)">−</button>
@@ -525,6 +558,27 @@
                 </div>
             </div>`;
         }).join('');
+        const topBr = document.getElementById('pkg-top-branches-calculator-bar');
+        if (topBr) {
+            const bQty = state.counters.extra_branches || 0;
+            const rawB = Number(masterCfg.branch_unit_usd || 18);
+            const bUnit = rawB * scaleRatio * (DEV_MULT[state.deviceEdition] || 1.0) * mult;
+            const bFac = calcProgressiveBranchFactor(bQty);
+            const bTot = fmtMoney(bFac * bUnit);
+            const bSave = bQty >= 3 ? Math.round((1 - (bFac / bQty)) * 1000) / 10 : 0;
+            topBr.innerHTML = `<div>
+                <div style="font-weight:900;font-size:0.98rem;color:#fde68a;">🏛️ زيادة الفروع وقيمتها المالية في العقد (${DEV_LABELS[state.deviceEdition]} • ${getCycleLabel().replace('/','')})</div>
+                <div style="font-size:0.84rem;font-weight:800;margin-top:3px;">قيمة الفرع الإضافي الواحد: <strong style="color:#38bdf8;">${fmtMoney(bUnit)}${getCycleLabel()}</strong> • الفروع المضافة: <strong style="color:#fde047;">${bQty}</strong> • الزيادة المضافة لقيمة البرنامج: <strong style="color:#34d399;">+${bTot}</strong>${bSave > 0 ? ` <span style="color:#34d399;">(خصم التوسع المتدرج -${bSave}% 🎁)</span>` : ' <span style="opacity:0.82;">(3 فروع=2.75× • 4 فروع=3.5×)</span>'}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${[0,1,2,3,4,5].map(n => `<button type="button" class="pkg-pill-btn ${bQty===n?'active':''}" style="padding:5px 11px;font-size:0.8rem;" onclick="window.stepPkgCounter('extra_branches',${n - bQty})">${n===0?'بدون إضافي':('+'+n+' فروع')}</button>`).join('')}
+                <div class="pkg-counter-box">
+                    <button type="button" class="pkg-cnt-btn" onclick="window.stepPkgCounter('extra_branches',-1)">−</button>
+                    <strong style="min-width:26px;text-align:center;">${bQty}</strong>
+                    <button type="button" class="pkg-cnt-btn" onclick="window.stepPkgCounter('extra_branches',1)">+</button>
+                </div>
+            </div>`;
+        }
     }
 
     function renderStickyFooter() {
@@ -538,7 +592,7 @@
             const dMult = DEV_MULT[state.deviceEdition] || 1;
             let recUsd = 0, oneTime = 0;
             DETAILED_SCREEN_SECTIONS.forEach(s => s.rows.forEach(r => { if (state.customSelectedFeatures.has(r.id)) recUsd += r.priceUsd * scaleRatio * dMult; }));
-            COUNTERS.forEach(c => { const qty = state.counters[c.id] || 0; if (qty > 0) { if (c.recurring) recUsd += qty * (c.unitUsd * scaleRatio); else oneTime += qty * (c.unitUsd * scaleRatio); } });
+            COUNTERS.forEach(c => { const qty = state.counters[c.id] || 0; if (qty > 0) { const effQty = c.progressiveBranch ? calcProgressiveBranchFactor(qty) : qty; if (c.recurring) recUsd += effQty * (c.unitUsd * scaleRatio); else oneTime += effQty * (c.unitUsd * scaleRatio); } });
             const grand = (recUsd * mult) + oneTime;
             chipsBox.innerHTML = `<div class="pkg-tier-chip selected"><div class="pkg-tier-chip-name is-gold">🛠️ باقتك الخاصة (تفصيل)</div><div class="pkg-tier-chip-price">${fmtMoney(grand)}</div></div>`;
             totBox.innerHTML = `باقتك الخاصة: <span style="color:#34d399;">${state.customSelectedFeatures.size} ميزة مختارة</span> (${DEV_LABELS[state.deviceEdition]}) = <span style="color:#fcd34d;">${fmtMoney(grand)}</span>`;
@@ -558,7 +612,8 @@
 
         const selTier = activeTiers.find(t => t.id === state.selectedTierId) || activeTiers[2] || activeTiers[0];
         const selTotals = calcTierTotalUsd(selTier);
-        totBox.innerHTML = `المختار: <span style="color:#7dd3fc;">${selTier.name}</span> (${DEV_LABELS[state.deviceEdition]}) = <span style="color:#fcd34d;">${fmtMoney(selTotals.grand)}</span> <span style="font-size:0.8rem;color:#ffffff;opacity:0.9;">(${state.selectedAddons.size} إضافات)</span>`;
+        const brExtraCnt = state.counters.extra_branches || 0;
+        totBox.innerHTML = `المختار: <span style="color:#7dd3fc;">${selTier.name}</span> (${DEV_LABELS[state.deviceEdition]}${brExtraCnt > 0 ? ' + ' + brExtraCnt + ' فروع إضافية' : ''}) = <span style="color:#fcd34d;">${fmtMoney(selTotals.grand)}</span>`;
 
         const saasBar = document.getElementById('pkg-saas-tenant-control-bar');
         const saasTid = getSaasManagedTid();
@@ -569,8 +624,10 @@
             saasBar.style.alignItems = 'center';
             saasBar.style.flexWrap = 'wrap';
             saasBar.style.gap = '10px';
-            saasBar.innerHTML = `<div style="font-weight:900;color:#ffffff;font-size:0.98rem;">🏢 وضع تحكم الـ SaaS المباشر للمنشأة: <span style="color:#fcd34d;">${cName} (#${saasTid})</span> — اضغط زر «⚙️ تخصيص للشركة» أمام أي ميزة لفتحها أو قفلها لهذه الشركة فقط</div>
-                <div style="display:flex;gap:8px;align-items:center;">
+            saasBar.innerHTML = `<div style="font-weight:900;color:#ffffff;font-size:0.95rem;">🏢 تحكم الـ SaaS المباشر للمنشأة: <span style="color:#fcd34d;">${cName} (#${saasTid})</span> — خصص الباقة وسقف الفروع المسموح استنساخها</div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <label style="font-size:0.82rem;font-weight:900;color:#fde68a;">🏛️ سقف الفروع: <input id="saas-max-branches-inp" type="number" min="1" max="999" value="3" class="pkg-input" style="width:66px;padding:5px 8px;"></label>
+                    <button type="button" class="pkg-cta-btn" style="background:#7c3aed;color:#fff;padding:7px 12px;font-size:0.82rem;" onclick="fetch('api/branches_governance.php?action=saas_set_license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_tenant_id:'${saasTid}',enabled:true,max_branches:parseInt(document.getElementById('saas-max-branches-inp').value,10)||1})}).then(r=>r.json()).then(d=>{if(window.showToast)window.showToast('✅ تم حفظ سقف فروع المنشأة ('+(d.license?d.license.max_branches:'')+')','success');})">🏛️ حفظ سقف الفروع</button>
                     <select id="saas-direct-tier-sel" class="pkg-input" style="padding:6px 10px;font-size:0.88rem;">${TIERS.map(t => `<option value="${t.id}" ${t.id === state.currentTierId ? 'selected' : ''}>${t.name}</option>`).join('')}</select>
                     <button type="button" class="pkg-cta-btn" style="background:#059669;color:#fff;padding:7px 14px;font-size:0.86rem;" onclick="window.applySaasDirectTier()">✅ حفظ باقة الشركة</button>
                 </div>`;

@@ -268,6 +268,7 @@ try {
     <!-- Tabs Navigation -->
     <div class="tabs-nav">
         <button class="tab-btn active" onclick="switchTab('company', this)" data-i18n="settings.companyData">🏢 بيانات الشركة</button>
+        <button class="tab-btn" onclick="window.location.href='branch-management.php'" style="background:linear-gradient(135deg,rgba(180,83,9,0.35),rgba(30,58,138,0.5));border-color:#fde047;color:#fde047;font-weight:900;">🏛️ إدارة الفروع المستقلة والتقارير المجمعة</button>
         <button class="tab-btn" onclick="switchTab('whatsapp', this)" style="border-color: rgba(37,211,102,0.55); color: #34d399; font-weight: 900;">💬 واتساب المؤسسة (QR)</button>
         <button class="tab-btn" onclick="switchTab('finance', this)" data-i18n="settings.financeTax">💰 المالية والضرائب</button>
         <button class="tab-btn" onclick="switchTab('inventory', this)" data-i18n="settings.warehouses">📦 المخازن</button>

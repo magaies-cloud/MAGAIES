@@ -347,6 +347,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                 <i class="fa-solid fa-arrow-right"></i> ↩️ رجوع للشاشة السابقة (التقارير الرئيسية)
             </a>
             <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <a href="branch-management.php" style="text-decoration:none; padding:7px 14px; border-radius:10px; background:linear-gradient(135deg,#b45309,#f59e0b); border:1px solid #fde047; color:#fff; font-weight:900; font-size:0.84rem;" title="هذه الشاشة تعرض تقارير الفرع الحالي باستقلالية تامة؛ اضغط هنا لعرض السيولة والتقارير المجمعة لكل الفروع بمعيار IFRS 10">🏛️ السيولة والتقارير المجمعة لكل الفروع (IFRS 10)</a>
                 <a href="general-ledger.php" style="text-decoration:none; padding:7px 14px; border-radius:10px; background:rgba(168,85,247,0.16); border:1px solid rgba(168,85,247,0.4); color:#c084fc; font-weight:800; font-size:0.84rem;">📓 دفتر الأستاذ العام</a>
                 <a href="journal-voucher.php" style="text-decoration:none; padding:7px 14px; border-radius:10px; background:rgba(56,189,248,0.16); border:1px solid rgba(56,189,248,0.4); color:#38bdf8; font-weight:800; font-size:0.84rem;">➕ قيد يومية جديد</a>
                 <a href="ai_executive_advisor.php" style="text-decoration:none; padding:7px 14px; border-radius:10px; background:linear-gradient(135deg,#059669,#10b981); color:#fff; font-weight:900; font-size:0.84rem;">🤖 المدقق المحاسبي التنفيذي AI</a>

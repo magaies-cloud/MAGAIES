@@ -104,11 +104,13 @@ $page_title = 'السيطرة (AL-SAYTARA) — عقود وباقات المؤس�
                 </div>
                 <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap;">
                     <a href="magaiees_unified_dashboard.php" class="pkg-pill-btn" style="text-decoration:none;">🏠 لوحة القيادة</a>
+                    <a href="branch-management.php" class="pkg-pill-btn" style="text-decoration:none;border-color:#fde047;background:linear-gradient(135deg,#78350f,#b45309);color:#fff;">🏛️ إدارة الفروع والتقارير المجمعة</a>
                     <a href="enterprise-suite-2027.php" class="pkg-pill-btn" style="text-decoration:none;border-color:#fbbf24;">🏛️ الوحدات المؤسسية الجديدة</a>
                     <a href="users-roles.php" class="pkg-pill-btn" style="text-decoration:none;">🛡️ استوديو الصلاحيات</a>
                 </div>
             </div>
             <div class="pkg-hero-grid" id="pkg-contract-summary-grid"></div>
+            <div id="pkg-top-branches-calculator-bar" class="no-print" style="margin-top:12px;padding:12px 16px;border-radius:12px;border:2px solid #fbbf24;background:linear-gradient(135deg,rgba(251,191,36,0.14),rgba(11,17,32,0.92));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;"></div>
             <div id="pkg-pending-upgrades-bar" style="margin-top:10px;"></div>
         </div>
 

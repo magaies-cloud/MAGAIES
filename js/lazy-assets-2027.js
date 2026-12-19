@@ -80,7 +80,7 @@
         if (window.__MG_SMART_GUIDE_READY__ || typeof window.openSmartGuide === 'function') {
             return Promise.resolve(window.openSmartGuide || true);
         }
-        return loadScript('js/magaies-smart-guide.js?v=2027').then(() => {
+        return loadScript('js/magaies-smart-guide.js?v=2027_v2').then(() => {
             window.__MG_SMART_GUIDE_READY__ = true;
             return window.openSmartGuide || true;
         });

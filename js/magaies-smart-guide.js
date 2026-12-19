@@ -553,9 +553,9 @@
             height: auto !important;
         }
         #magaiees-dashboard-header-stack,
-        #magaiees-master-back-btn,
-        .magaiees-back-btn,
-        .magaiees-back-btn.floating-docked,
+        #magaiees-master-back-btn:not(.hdr-6pod-btn),
+        .magaiees-back-btn:not(.hdr-6pod-btn),
+        .magaiees-back-btn.floating-docked:not(.hdr-6pod-btn),
         .subscreen-floating-tv-wrap,
         .header-crystal-icon-dock,
         .header-crystal-icon-dock #header-media-control-wrap,

@@ -266,63 +266,52 @@ function switchToMobileEdition() {
         <div id="new-unified-dashboard-design" class="space-y-5 pb-10">
             <!-- الشريط الموحد الشامل المثبت في الأعلى (الفترات الزمنية + العملة + الصرف + المحاور البروفيسور + الإيجاز الذكي في سطر واحد + 10 مؤشرات بخط مكبر وارتفاع أوضح) -->
             <!-- Dashboard sticky orange bar & harvest strip CSS loaded from cached css/screens/dashboard-core-2027.css -->
-            <div id="exec-sticky-command-placeholder" style="display:none;height:62px;"></div>
+            <div id="exec-sticky-command-placeholder" style="display:none;height:54px;"></div>
             <div id="exec-sticky-command-bar">
                 <div id="exec-summary-period-pills" class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="exec-golden-right-mic-btn" onclick="startLiveDashVoiceAdvisor()" class="exec-royal-action" style="width:38px;min-width:38px;padding:0!important;background:linear-gradient(135deg,#7c2d12,#dc2626);border:1.5px solid #fde047;color:#fff!important;" title="الحوار والأوامر الصوتية الفورية في يمين الشريط الذهبي"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fde047"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3.5M8.5 21h7" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/></svg></button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(0)" class="exec-period-pill active-period">اليوم</button>
-                    <button type="button" onclick="cycleExecutiveSummaryPeriod(1)" class="exec-period-pill">أسبوع</button>
+                    <button type="button" onclick="cycleExecutiveSummaryPeriod(1)" class="exec-period-pill exec-period-extra">أسبوع</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(2)" class="exec-period-pill exec-period-extra">10 أيام</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(3)" class="exec-period-pill">شهر</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(4)" class="exec-period-pill exec-period-extra">3 شهور</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(5)" class="exec-period-pill exec-period-extra">6 شهور</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(6)" class="exec-period-pill exec-period-extra">9 شهور</button>
                     <button type="button" onclick="cycleExecutiveSummaryPeriod(7)" class="exec-period-pill">سنة</button>
-                    <button type="button" id="exec-more-periods-btn" onclick="document.documentElement.classList.toggle('show-all-periods');this.textContent=document.documentElement.classList.contains('show-all-periods')?'− طي':'+ فترات';" class="exec-period-pill" title="إظهار أو طي الفترات الإضافية" style="padding:0 10px;border-color:#38bdf8;">+ فترات</button>
+                    <button type="button" id="exec-more-periods-btn" onclick="window.toggleExecExtraPeriodsMenu && window.toggleExecExtraPeriodsMenu(event,this)" class="exec-period-pill" title="الفترات الإضافية (أسبوع، 10 أيام، 3 شهور، 6 شهور، 9 شهور)" style="padding:0 10px;border-color:#38bdf8;">فترات ▾</button>
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0" style="margin-right: auto;">
-                    <button type="button" id="exec-calm-pulse-badge" onclick="const liq=(document.getElementById('strip-liq-amt')?.innerText||'').trim(),ap=(document.getElementById('strip-ap-amt')?.innerText||'').trim(),ar=(document.getElementById('strip-ar-amt')?.innerText||'').trim();const msg='مؤشر السيولة المطمئنة: يقارن سيولتك الجاهزة ('+liq+') بمستحقات الموردين ('+ap+') وديون العملاء ('+ar+') ليضمن أن نقديتك تغطي التزاماتك بأمان تام.';if(typeof _speakDashArabicText==='function')_speakDashArabicText(msg);const sec=document.getElementById('sec-flow')||document.getElementById('sec-calm');if(sec)sec.scrollIntoView({behavior:'smooth',block:'center'});" class="exec-royal-action" style="background:linear-gradient(135deg,#065f46,#047857);border:1.5px solid #6ee7b7;color:#fff!important;-webkit-text-fill-color:#fff!important;cursor:pointer;" title="مؤشر النبض المالي: اضغط لسماع وعرض مقارنة السيولة الفورية بمستحقات الموردين">🟢 سيولة مطمئنة</button>
-                    <button type="button" id="prof-zen-btn" onclick="toggleProfZenMode()" class="exec-royal-action" style="background:linear-gradient(135deg,#4f46e5,#312e81);border:1.5px solid #c7d2fe;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="وضع التركيز الهادئ: طي الأقسام السفلية لراحة العين">🧘 تركيز</button>
-                    <button onclick="toggleCurrency()" id="currency-btn" class="exec-royal-action" style="background:linear-gradient(135deg,#10b981,#059669)!important;border:1.5px solid #fef08a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="اضغط للتحويل الفوري بين الجنيه والدولار">
-                        <span>🪙</span><span id="currency-btn-txt">جنيه ⇄</span>
-                    </button>
-                    <button type="button" class="exec-royal-action num-font" style="background:linear-gradient(135deg,#1e293b,#0f172a);border:1.5px solid #38bdf8;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="سعر الصرف المعتمد">
-                        <span>💱 الصرف:</span>
-                        <strong id="hdr-usd" style="color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-size:calc(0.90625rem * var(--mg-lvl-tables-scale, 1))!important;font-weight:900;"><?= number_format((float)($systemUsdRate ?? 5999), 0) ?></strong>
-                    </button>
-                    <button type="button" id="exec-live-mic-btn" onclick="startLiveDashVoiceAdvisor()" class="exec-royal-action" style="background:linear-gradient(135deg,#0284c7,#1e40af);border:1.5px solid #fde047;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="اضغط ليضيء المايك مباشرة وتتحاور بالصوت الدافئ المفتوح بدون نوافذ">
-                        <span>🎙️</span><span>مايك البروفيسور</span>
-                    </button>
-                    <button onclick="speakExecutiveDashboardBriefing()" class="exec-royal-action" style="background:linear-gradient(135deg,#0d9488,#065f46);border:1.5px solid #6ee7b7;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="قراءة صوتية ذكية فورية لأهم مؤشرات الشاشة">
-                        <span>🔊</span><span>إيجاز ذكي</span>
-                    </button>
-                    <button type="button" id="prof-ux-revert-btn" onclick="toggleProfUx2027()" class="exec-royal-action" style="background:linear-gradient(135deg,#334155,#0f172a);border:1.5px solid #fde047;color:#fde047!important;-webkit-text-fill-color:#fde047!important;" title="تفعيل أو التراجع الفوري عن تحسينات البروفيسور الخمسة">↩️ تراجع</button>
+
+                <!-- حقل الكتابة والبحث والاستعلام الذكي الصافي ملاصقاً للفترات يميناً (+20% مساحة وحواف هولوغرامية دراماتيكية) -->
+                <div id="exec-golden-search-wrap" style="flex:0 1 356px; width:356px; max-width:368px; min-width:220px; position:relative; margin-right:6px; margin-left:auto;">
+                    <div id="exec-golden-search-box" class="holo-dramatic-search-box" style="display:flex; align-items:center; gap:5px; width:100%; height:41px; padding:0 8px; border-radius:11px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="11" cy="11" r="7" stroke="#0f172a" stroke-width="2.4"/><path d="M20 20l-4.2-4.2" stroke="#0284c7" stroke-width="2.4" stroke-linecap="round"/></svg>
+                        <input id="dash-golden-instant-search" type="search" autocomplete="off" placeholder="" aria-label="حقل البحث والاستعلام الذكي" oninput="window.runGoldenInstantSearch && window.runGoldenInstantSearch(this.value, this)" onfocus="if(this.value.trim() && window.runGoldenInstantSearch)window.runGoldenInstantSearch(this.value, this)" onkeydown="if(event.key==='Escape'){var d=document.getElementById('dash-omni-search-pop');if(d)d.style.display='none';}else if(event.key==='Enter'&&window.openSmartOmniInquiry){window.openSmartOmniInquiry();}" style="width:100%; flex:1 1 auto; height:100%; background:transparent !important; border:none !important; outline:none !important; box-shadow:none !important; color:#000000 !important; -webkit-text-fill-color:#000000 !important; caret-color:#000000 !important; font-family:'Cairo','Tajawal',sans-serif !important; font-size:14px !important; font-weight:900 !important; min-height:0 !important; padding:0 4px !important;" />
+                        <button type="button" id="omni-voice-mic-btn" onclick="window.startOmniVoiceDictation && window.startOmniVoiceDictation(this)" title="البحث الصوتي الفوري بالمايك" style="width:26px; height:26px; min-width:26px; min-height:26px !important; padding:0; border-radius:6px; background:linear-gradient(135deg,#7c2d12,#dc2626); border:1px solid #fde047; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fde047"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3.5M8.5 21h7" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                        <button type="button" onclick="window.openSmartOmniInquiry && window.openSmartOmniInquiry()" title="استعلام فوري شامل" style="width:26px; height:26px; min-width:26px; min-height:26px !important; padding:0; border-radius:6px; background:linear-gradient(135deg,#1e3a8a,#0f172a); border:1px solid #38bdf8; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="#fde047" stroke-width="2"/><circle cx="11.5" cy="13.5" r="3" stroke="#38bdf8" stroke-width="2"/><path d="M14 16l2.5 2.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg></button>
+                        <button type="button" onclick="window.openGoldenQrOcrScanner && window.openGoldenQrOcrScanner()" title="مسح QR أو إشعار بنكي بالذكاء الاصطناعي" style="width:26px; height:26px; min-width:26px; min-height:26px !important; padding:0; border-radius:6px; background:linear-gradient(135deg,#065f46,#022c22); border:1px solid #34d399; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.2" stroke="#fde047" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1.2" stroke="#fde047" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1.2" stroke="#fde047" stroke-width="2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3" stroke="#34d399" stroke-width="2" stroke-linecap="round"/></svg></button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="exec-branches-switch-btn" onclick="if(window.openGoldenBranchSwitcherModal){window.openGoldenBranchSwitcherModal();}else{window.location.href='branch-management.php';}" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#1e293b,#334155);border:1.5px solid #fde047;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;cursor:pointer;" title="إدارة الفروع المستقلة والتنقل بينها والتقارير المجمعة">الفروع</button>
+                    <button type="button" id="exec-governance-center-btn" onclick="window.openGoldenGovernanceModal && window.openGoldenGovernanceModal()" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#3b0764,#6d28d9);border:1.5px solid #c4b5fd;color:#fff!important;-webkit-text-fill-color:#fff!important;cursor:pointer;" title="مركز الحوكمة والرقابة وفصل المهام والسجل الرقابي">الحوكمة</button>
+                    <button type="button" id="exec-offline-sync-btn" onclick="window.openGoldenOfflineSyncInspector && window.openGoldenOfflineSyncInspector()" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#0c4a6e,#0284c7);border:1.5px solid #7dd3fc;color:#fff!important;-webkit-text-fill-color:#fff!important;cursor:pointer;" title="إدارة الاتصال الهجين وحالة المزامنة السحابية وسجل الأوفلاين"><span id="exec-offline-sync-txt">المزامنة</span></button>
+                    <button type="button" id="exec-calm-pulse-badge" onclick="if(window.openExecutiveObligationsRadarModal){window.openExecutiveObligationsRadarModal(this);}" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#065f46,#047857);border:1.5px solid #6ee7b7;color:#fff!important;-webkit-text-fill-color:#fff!important;cursor:pointer;" title="رادار الالتزامات والاستحقاقات وتواريخ السداد والتنبؤ بالمخاطر">التزام</button>
+                    <button type="button" id="prof-zen-btn" onclick="toggleProfZenMode()" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#4f46e5,#312e81);border:1.5px solid #c7d2fe;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="وضع التركيز الهادئ: طي الأقسام السفلية لراحة العين">تركيز</button>
+                    <button type="button" onclick="toggleCurrency()" id="currency-btn" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#0c2461,#1e3a8a)!important;border:1.5px solid #fde047!important;color:#fde047!important;-webkit-text-fill-color:#fde047!important;" title="اضغط لتحويل كامل أرقام وبطاقات الشاشة لحظياً بين الجنيه والدولار"><span id="currency-btn-txt">جنيه</span></button>
+                    <button type="button" id="exec-smart-briefing-btn" onclick="if(window.openSmartExecutiveBriefingModal){window.openSmartExecutiveBriefingModal();}else{speakExecutiveDashboardBriefing();}" class="exec-royal-action" style="padding:4px 9px!important;background:linear-gradient(135deg,#581c87,#7e22ce);border:1.5px solid #f0abfc;color:#fff!important;-webkit-text-fill-color:#fff!important;" title="الإيجاز الذكي: ملخص تنفيذي مرئي وصوتي فوري لأداء المنشأة">إيجاز</button>
+                    <span id="hdr-usd" style="display:none;"><?= number_format((float)($systemUsdRate ?? 5999), 0) ?></span>
                     <span id="hdr-rebar" style="display:none;">420,000</span>
                     <span id="hdr-rebar-unit" style="display:none;">ج.س</span>
                 </div>
             </div>
             <script>
                 (function(){
-                    const applyUx = (on) => {
-                        document.documentElement.classList.toggle('prof-ux-2027', on);
-                        const b = document.getElementById('prof-ux-revert-btn');
-                        const mb = document.getElementById('exec-more-periods-btn');
-                        const cb = document.getElementById('exec-calm-pulse-badge');
-                        const zb = document.getElementById('prof-zen-btn');
-                        if (b) b.innerHTML = on ? '↩️ تراجع' : '✨ تفعيل التحسينات';
-                        if (mb) mb.style.display = 'inline-flex';
-                        if (cb) cb.style.display = 'inline-flex';
-                        if (zb) zb.style.display = 'inline-flex';
-                        if (!on) document.documentElement.classList.remove('prof-zen-mode');
-                    };
-                    window.toggleProfUx2027 = function() {
-                        const next = !document.documentElement.classList.contains('prof-ux-2027');
-                        localStorage.setItem('magaiees_prof_ux_2027', next ? '1' : '0');
-                        applyUx(next);
-                    };
+                    document.documentElement.classList.add('prof-ux-2027');
                     window.toggleProfZenMode = function() {
                         const z = document.documentElement.classList.toggle('prof-zen-mode');
                         const zb = document.getElementById('prof-zen-btn');
-                        if (zb) zb.innerHTML = z ? '📂 إظهار الأقسام' : '🧘 تركيز';
+                        if (zb) zb.innerHTML = z ? 'الأقسام' : 'تركيز';
                     };
                     window.updateCalmPulseBadge = function() {
                         const cb = document.getElementById('exec-calm-pulse-badge');
@@ -330,14 +319,15 @@ function switchToMobileEdition() {
                         const liq = parseFloat(document.getElementById('strip-liq-amt')?.getAttribute('data-sdg') || '0') || 0;
                         const ap = parseFloat(document.getElementById('strip-ap-amt')?.getAttribute('data-sdg') || '0') || 0;
                         const ratio = ap > 0 ? (liq / ap) : (liq > 0 ? 2 : 1);
-                        if (ratio >= 1.5) { cb.innerHTML = '🟢 سيولة مطمئنة'; cb.style.background = 'linear-gradient(135deg,#065f46,#047857)'; }
-                        else if (ratio >= 0.8) { cb.innerHTML = '🟡 سيولة متوازنة'; cb.style.background = 'linear-gradient(135deg,#b45309,#92400e)'; }
-                        else { cb.innerHTML = '🔴 تنبيه التزامات'; cb.style.background = 'linear-gradient(135deg,#be123c,#881337)'; }
+                        cb.textContent = 'التزام';
+                        if (ratio >= 1.5) cb.style.background = 'linear-gradient(135deg,#065f46,#047857)';
+                        else if (ratio >= 0.8) cb.style.background = 'linear-gradient(135deg,#b45309,#92400e)';
+                        else cb.style.background = 'linear-gradient(135deg,#be123c,#881337)';
                     };
-                    applyUx(localStorage.getItem('magaiees_prof_ux_2027') !== '0');
                     setTimeout(window.updateCalmPulseBadge, 200);
                 })();
             </script>
+            <script defer src="js/golden-omni-governance-2027.js?v=<?= @filemtime(__DIR__ . '/js/golden-omni-governance-2027.js') ?: '2027_omni1' ?>"></script>
             <div id="dash-today-harvest-strip" class="bento-card" style="padding: 12px 16px; border-radius: 18px; border: 1.5px solid rgba(56,189,248,0.45); background: linear-gradient(180deg, rgba(9,15,29,0.98) 0%, rgba(4,8,18,0.99) 100%); box-shadow: 0 18px 42px rgba(0,0,0,0.68), inset 0 1px 2px rgba(255,255,255,0.18);">
                 <div class="exec-jewel-grid num-font">
                     <button type="button" onclick="openExecutiveKpiModal('sales')" class="inner-box exec-jewel-btn text-right cursor-pointer" style="--jewel-accent: #0284c7; --jewel-glow: rgba(56,189,248,0.78); --jewel-bg: linear-gradient(165deg, rgba(14,165,233,0.16), rgba(15,23,42,0.96));">

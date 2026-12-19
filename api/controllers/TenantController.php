@@ -296,6 +296,14 @@ class TenantController {
                     $this->pdo->prepare("UPDATE tenants SET status = ?, max_users = ?, max_storage = ?, plan_id = ? WHERE id = ?")->execute([$newStatus, $maxUsers, $maxStorage, $planId, $tenantId]);
                 }
             }
+            // Cascade subscription status, expiry date, and plan tier atomically to all child branches of this organization
+            try {
+                if (array_key_exists('valid_until', $input)) {
+                    $this->pdo->prepare("UPDATE tenants SET status = ?, valid_until = ?, plan_id = ? WHERE parent_tenant_id = ?")->execute([$newStatus, $input['valid_until'], $planId, $tenantId]);
+                } else {
+                    $this->pdo->prepare("UPDATE tenants SET status = ?, plan_id = ? WHERE parent_tenant_id = ?")->execute([$newStatus, $planId, $tenantId]);
+                }
+            } catch (\Throwable $eBrCascade) {}
             $this->logSaaSAction('تعديل خطة المشترك', 'تعديل الباقة والحدود للمشترك معرّف ' . $tenantId . ' للحالة ' . $newStatus);
 
             if (array_key_exists('ai_mode', $input) || array_key_exists('gemini_api_key', $input) || array_key_exists('ocr_quota_limit', $input) || array_key_exists('ocr_quota_used', $input)) {

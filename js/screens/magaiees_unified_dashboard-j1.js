@@ -1,4 +1,5 @@
                 let displayUSD = false;
+                window.displayUSD = false;
 
                 window.addEventListener('DOMContentLoaded', () => {
                     const savedState = localStorage.getItem('magaiees_state_v1');
@@ -81,28 +82,28 @@
                             : `${prefix}${s} <span class="text-xs font-bold ${unitColor}">ج.س</span> <small style="font-size:11px;font-weight:800;color:#fde68a;">($${u})</small>`;
                     };
 
-                    document.getElementById('hdr-usd').innerText = usd.toLocaleString();
-                    document.getElementById('hdr-rebar').innerText = Math.round(rebar / factor).toLocaleString();
-                    document.getElementById('main-liquidity').innerHTML = window._fmtDualHero(liq, 'text-emerald-400');
-                    document.getElementById('sub-cash').innerText = Math.round((liq * 0.42) / factor).toLocaleString();
-                    document.getElementById('sub-bank').innerText = Math.round((liq * 0.58) / factor).toLocaleString();
-                    document.getElementById('card-ar').innerText = Math.round(ar / factor).toLocaleString();
-                    document.getElementById('card-ap').innerText = Math.round(ap / factor).toLocaleString();
-                    document.getElementById('net-worth-val').innerText = Math.round((liq + ar - ap) / factor).toLocaleString();
+                    const _setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.innerText = v; };
+                    const _setHtm = (id, v) => { const e = document.getElementById(id); if (e) e.innerHTML = v; };
+                    _setTxt('hdr-usd', usd.toLocaleString());
+                    _setTxt('hdr-rebar', Math.round(rebar / factor).toLocaleString());
+                    _setHtm('main-liquidity', window._fmtDualHero(liq, 'text-emerald-400'));
+                    _setTxt('sub-cash', Math.round((liq * 0.42) / factor).toLocaleString());
+                    _setTxt('sub-bank', Math.round((liq * 0.58) / factor).toLocaleString());
+                    _setTxt('card-ar', Math.round(ar / factor).toLocaleString());
+                    _setTxt('card-ap', Math.round(ap / factor).toLocaleString());
+                    _setTxt('net-worth-val', Math.round((liq + ar - ap) / factor).toLocaleString());
 
-                    document.getElementById('main-tons').innerText = tons;
-                    const bars = Math.round(tons * 135);
-                    const bundles = Math.round(bars / 15);
-                    document.getElementById('main-bars-bundles').innerText = `حديد: ${tons}ط | كراتين وألواح: 1,850 وحدة`;
-                    document.getElementById('stock-mkt-val').innerHTML = `${(((tons * rebar) / factor) / 1000000).toFixed(1)}M <small class="exec-unit-tag">${unit}</small>`;
+                    _setTxt('main-tons', tons);
+                    _setTxt('main-bars-bundles', `حديد: ${tons}ط | كراتين وألواح: 1,850 وحدة`);
+                    _setHtm('stock-mkt-val', `${(((tons * rebar) / factor) / 1000000).toFixed(1)}M <small class="exec-unit-tag">${unit}</small>`);
 
-                    document.getElementById('aud-liq').innerText = Math.round(liq / factor).toLocaleString();
-                    document.getElementById('aud-stock').innerText = `${tons} طن + 1,850 وحدة`;
-                    document.getElementById('aud-ar').innerText = Math.round(ar / factor).toLocaleString();
-                    document.getElementById('aud-ap').innerText = Math.round(ap / factor).toLocaleString();
+                    _setTxt('aud-liq', Math.round(liq / factor).toLocaleString());
+                    _setTxt('aud-stock', `${tons} طن + 1,850 وحدة`);
+                    _setTxt('aud-ar', Math.round(ar / factor).toLocaleString());
+                    _setTxt('aud-ap', Math.round(ap / factor).toLocaleString());
 
-                    document.getElementById('radar-cash-now').innerText = Math.round(liq / factor).toLocaleString() + ' ' + unit;
-                    document.getElementById('radar-stock-now').innerText = tons + ' طن';
+                    _setTxt('radar-cash-now', Math.round(liq / factor).toLocaleString() + ' ' + unit);
+                    _setTxt('radar-stock-now', tons + ' طن');
                     const rebarUnitEl = document.getElementById('hdr-rebar-unit');
                     if (rebarUnitEl) rebarUnitEl.innerText = unit;
 
@@ -149,10 +150,10 @@
                     const realOutTotal = _livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
                     const realExpTotal = _livePay.filter(v => String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف')).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
                     const realProfitTotal = realSalesTotal - realCogsTotal - realExpTotal;
-                    document.getElementById('main-sales').innerHTML = window._fmtDualSub(realSalesTotal, '', 'text-sky-400');
-                    document.getElementById('main-profit').innerHTML = window._fmtDualSub(realProfitTotal, realProfitTotal > 0 ? '+' : '', 'text-emerald-300');
+                    _setHtm('main-sales', window._fmtDualSub(realSalesTotal, '', 'text-sky-400'));
+                    _setHtm('main-profit', window._fmtDualSub(realProfitTotal, realProfitTotal > 0 ? '+' : '', 'text-emerald-300'));
 
-                    calcSajanaWeights();
+                    if (typeof calcSajanaWeights === 'function') calcSajanaWeights();
                     const cfInEl = document.getElementById('cf-in-val');
                     if (cfInEl) cfInEl.innerText = '+' + Math.round(realInTotal / factor).toLocaleString() + ' ' + unit;
                     const cfOutEl = document.getElementById('cf-out-val');
@@ -163,32 +164,32 @@
                         const raw = parseFloat(el.getAttribute('data-sdg')) || 0;
                         el.innerText = Math.round(raw / factor).toLocaleString() + ' ' + unit;
                     });
-                    if (typeof cycleExecutiveSummaryPeriod === 'function') {
-                        cycleExecutiveSummaryPeriod(window._execSumPeriodIdx || 0, true);
-                    }
-                    if (typeof switchPartnersRadar === 'function') {
-                        switchPartnersRadar(window._lastPartnersRadarMode || (window._partnersGroupMode === 'supp' ? 'supp_cycle' : 'freq_alert'), window._lastPartnersRadarBtn);
-                    }
-                    if (typeof switchItemsRadar === 'function') {
-                        switchItemsRadar(window._lastItemsRadarMode || 'top_sell', window._lastItemsRadarBtn);
-                    }
-                    if (typeof switchDebtView === 'function') {
-                        switchDebtView(window._debtAgingMode || 'aging', null);
-                    }
-                    if (typeof switchForecastRadar === 'function') {
-                        switchForecastRadar(window._lastForecastMode || 'liquidity', window._lastForecastBtn);
-                    }
+                    if (typeof cycleExecutiveSummaryPeriod === 'function') cycleExecutiveSummaryPeriod(window._execSumPeriodIdx || 0, true);
+                    if (typeof switchLiquidityCardView === 'function') switchLiquidityCardView(window._liqViewMode || 'overview', null);
+                    if (typeof switchSalesProfitCardView === 'function') switchSalesProfitCardView(window._salesProfitScope || 'day', null);
+                    if (typeof switchCashflowCardView === 'function') switchCashflowCardView(window._cashflowViewMode || 'health', null);
+                    if (typeof switchAuditCommandView === 'function') switchAuditCommandView(window._auditCmdMode || 'trial', null);
+                    if (typeof switchLiveRadarFeed === 'function') switchLiveRadarFeed(window._liveRadarFeedMode || 'all', null);
+                    if (typeof switchPartnersRadar === 'function') switchPartnersRadar(window._lastPartnersRadarMode || (window._partnersGroupMode === 'supp' ? 'supp_cycle' : 'freq_alert'), window._lastPartnersRadarBtn);
+                    if (typeof switchItemsRadar === 'function') switchItemsRadar(window._lastItemsRadarMode || 'top_sell', window._lastItemsRadarBtn);
+                    if (typeof switchDebtView === 'function') switchDebtView(window._debtAgingMode || 'aging', null);
+                    if (typeof switchForecastRadar === 'function') switchForecastRadar(window._lastForecastMode || 'liquidity', window._lastForecastBtn);
+                    if (typeof window.sweepAllDashboardCurrencyDom === 'function') window.sweepAllDashboardCurrencyDom();
                 }
 
                 function toggleCurrency() {
                     displayUSD = !displayUSD;
+                    window.displayUSD = displayUSD;
                     const txtEl = document.getElementById('currency-btn-txt');
                     if (txtEl) {
-                        txtEl.innerText = displayUSD ? 'دولار ⇄' : 'جنيه ⇄';
+                        txtEl.innerText = displayUSD ? 'دولار' : 'جنيه';
                     } else {
-                        document.getElementById('currency-btn').innerText = displayUSD ? 'دولار ⇄' : 'جنيه ⇄';
+                        const cb = document.getElementById('currency-btn');
+                        if (cb) cb.innerText = displayUSD ? 'دولار' : 'جنيه';
                     }
                     updateFromCurtain();
+                    if (typeof window.refreshAllZeroDemoCards === 'function') window.refreshAllZeroDemoCards();
+                    if (typeof window.sweepAllDashboardCurrencyDom === 'function') window.sweepAllDashboardCurrencyDom();
                 }
 
                 function onDashBenchmarkItemChange(sel) {
@@ -247,22 +248,8 @@
                     btn.style.cssText = 'background:linear-gradient(180deg,' + (bgMap[activeCls] || '#059669') + ' 0%,#0f172a 140%)!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1.5px solid #38bdf8!important;border-bottom:3px solid #38bdf8!important;box-shadow:0 6px 16px rgba(2,132,199,0.45),inset 0 1px 1px rgba(255,255,255,0.35)!important;';
                 }
 
-                // Keep #exec-sticky-command-bar static in its original place (does NOT drop down on scroll)
-                (function _keepCommandBarStaticInPlace() {
-                    const ph = document.getElementById('exec-sticky-command-placeholder');
-                    const bar = document.getElementById('exec-sticky-command-bar');
-                    if (!bar) return;
-                    bar.classList.remove('is-pinned-fixed');
-                    if (ph && ph.parentNode && bar.parentNode !== ph.parentNode) {
-                        ph.parentNode.insertBefore(bar, ph.nextSibling);
-                    }
-                    bar.style.setProperty('position', 'relative', 'important');
-                    bar.style.removeProperty('top');
-                    bar.style.removeProperty('left');
-                    bar.style.removeProperty('max-width');
-                    bar.style.setProperty('width', '100%', 'important');
-                    if (ph) ph.style.display = 'none';
-                })();
+                // Top-pinning of #exec-sticky-command-bar is managed by js/golden-omni-governance-2027.js
+                if (typeof window.initGoldenBarTopPin === 'function') window.initGoldenBarTopPin();
                 window._hiddenBrokerIds = JSON.parse(localStorage.getItem('magaiees_hidden_broker_ids') || '[]');
                 function toggleMarketBrokerTicker(show) {
                     const wrap = document.getElementById('market-broker-ticker-wrap');
@@ -1049,10 +1036,19 @@
                     if (lblEl) lblEl.innerText = p.lbl;
                     const pillsBox = document.getElementById('exec-summary-period-pills');
                     if (pillsBox) {
-                        Array.from(pillsBox.children).forEach((b, i) => {
-                            if (b.id === 'exec-more-periods-btn') return;
-                            const isExtra = [2, 4, 5, 6].includes(i) ? ' exec-period-extra' : '';
-                            b.className = (i === window._execSumPeriodIdx ? 'exec-period-pill active-period' : 'exec-period-pill') + isExtra;
+                        let pIdx = -1;
+                        Array.from(pillsBox.children).forEach((b) => {
+                            if (b.id === 'exec-golden-right-mic-btn') return;
+                            if (b.id === 'exec-more-periods-btn') {
+                                const isActiveExtra = [1, 2, 4, 5, 6].includes(window._execSumPeriodIdx);
+                                b.className = isActiveExtra ? 'exec-period-pill active-period' : 'exec-period-pill';
+                                const extraNames = { 1: 'أسبوع ▾', 2: '10 أيام ▾', 4: '3 شهور ▾', 5: '6 شهور ▾', 6: '9 شهور ▾' };
+                                b.textContent = isActiveExtra ? extraNames[window._execSumPeriodIdx] : 'فترات ▾';
+                                return;
+                            }
+                            pIdx++;
+                            const isExtra = [1, 2, 4, 5, 6].includes(pIdx) ? ' exec-period-extra' : '';
+                            b.className = (pIdx === window._execSumPeriodIdx ? 'exec-period-pill active-period' : 'exec-period-pill') + isExtra;
                         });
                     }
                     if (typeof window.updateCalmPulseBadge === 'function') setTimeout(window.updateCalmPulseBadge, 50);
@@ -1223,6 +1219,7 @@
                     }
                 }
                 function switchCashflowCardView(mode, btn) {
+                    window._cashflowViewMode = mode;
                     if (btn) _activateMiniTab(btn, mode === 'stress' ? 'bg-amber-600' : (mode === 'ai_cf' ? 'bg-sky-600' : 'bg-emerald-600'));
                     const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
                     const box = document.getElementById('dash-cashflow-kpis-box');
@@ -1238,6 +1235,7 @@
                     }
                 }
                 function switchSalesProfitCardView(scope, btn) {
+                    window._salesProfitScope = scope;
                     if (btn) _activateMiniTab(btn, (scope === 'warehouses' || scope === 'strategy') ? 'bg-amber-600' : 'bg-sky-600');
                     const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
                     const d = typeof window._fmtDualSub === 'function' ? window._fmtDualSub : (v, p='') => p + m(v);
@@ -1260,6 +1258,7 @@
                     bot.innerHTML = `<div class="inner-box p-2.5 flex items-center justify-between" ${clk}><span class="text-slate-300">${map[7]}</span><strong class="text-rose-400 font-bold">${map[8]}</strong></div><div class="inner-box p-2.5 flex items-center justify-between" ${clk}><span class="text-slate-300">${map[9]}</span><strong class="text-amber-300 font-bold">${map[10]}</strong></div><div class="inner-box p-2.5 flex items-center justify-between" ${clk}><span class="text-slate-300">${map[11]}</span><strong class="text-sky-300 font-bold">${map[12]}</strong></div>`;
                 }
                 function switchAuditCommandView(mode, btn) {
+                    window._auditCmdMode = mode;
                     if (btn) _activateMiniTab(btn, mode === 'ai_audit' ? 'bg-amber-600' : 'bg-emerald-600');
                     const m = typeof _fmtRadarMoney === 'function' ? _fmtRadarMoney : (v => v.toLocaleString() + ' ج.س');
                     const tb = document.getElementById('dash-audit-command-tbody');
@@ -1273,6 +1272,7 @@
                     tb.innerHTML = rows.map(r => `<tr><td class="py-3 font-bold text-white">${r[0]}</td><td class="py-3 font-extrabold text-${r[2]}-300">${r[1]}</td><td class="py-3"><span class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs">${r[3]}</span></td></tr>`).join('');
                 }
                 function switchLiveRadarFeed(mode, btn) {
+                    window._liveRadarFeedMode = mode;
                     if (btn) _activateMiniTab(btn, 'bg-sky-600');
                     const feed = document.getElementById('radar-feed');
                     if (!feed) return;
@@ -2161,10 +2161,11 @@
                 function setScope(scope, btn) {
                     window._currentDashScope = scope;
                     document.querySelectorAll('.scope-pill').forEach(el => el.classList.remove('active'));
-                    btn.classList.add('active');
-                    const labels = { today: 'نطاق: اليوم', week: 'نطاق: الأسبوع', month: 'نطاق: الشهر', all: 'نطاق: الكل' };
-                    document.getElementById('scope-badge').innerText = labels[scope];
-                    updateFromCurtain();
+                    if (btn && btn.classList) btn.classList.add('active');
+                    const labels = { today: 'نطاق: اليوم', day: 'نطاق: اليوم', week: 'نطاق: الأسبوع', '10d': 'نطاق: 10 أيام', month: 'نطاق: الشهر', '3m': 'نطاق: 3 شهور', '6m': 'نطاق: 6 شهور', '9m': 'نطاق: 9 شهور', year: 'نطاق: السنة', all: 'نطاق: الكل' };
+                    const sb = document.getElementById('scope-badge');
+                    if (sb && labels[scope]) sb.innerText = labels[scope];
+                    if (btn) updateFromCurtain();
                 }
 
                 function filterView(mode, btn) {

@@ -1355,6 +1355,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">
                         <div><label style="font-size:0.78rem;color:#fde68a;">👑 سعر ألترا الشهري المرجعي ($ = 100%)</label><input type="number" id="mc-ultra-usd" value="300" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1.5px solid #fbbf24;font-weight:900;"></div>
+                        <div><label style="font-size:0.78rem;color:#34d399;">🏛️ قيمة الفرع الإضافي ($) <span id="mc-pv-branch" style="color:#fde047;"></span></label><input type="number" id="mc-branch-usd" value="18" min="1" step="0.5" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#34d399;border:1.5px solid #10b981;font-weight:900;" title="قيمة الفرع الواحد شهرياً بالدولار؛ تتضاعف تلقائياً في العقود السنوية والدائمة للجوال واللابتوب مع خصم تدريجي (3 فروع=2.75×، 4 فروع=3.5×)"></div>
                         <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة لايت % <span id="mc-pv-lite" style="color:#38bdf8;"></span></label><input type="number" id="mc-r-lite" value="8" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;font-weight:800;"></div>
                         <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة السيطرة % <span id="mc-pv-core" style="color:#38bdf8;"></span></label><input type="number" id="mc-r-core" value="16" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;font-weight:800;"></div>
                         <div><label style="font-size:0.78rem;color:#94a3b8;">نسبة سمارت ⭐ % <span id="mc-pv-smart" style="color:#34d399;"></span></label><input type="number" id="mc-r-smart" value="32" oninput="previewMasterRatios()" style="width:100%;padding:8px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #10b981;font-weight:800;"></div>
@@ -1376,17 +1377,18 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     <hr style="border-color:rgba(148,163,184,0.2);margin:14px 0;">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;">
                         <div style="padding:12px;border-radius:12px;background:rgba(2,132,199,0.12);border:1px solid rgba(56,189,248,0.35);">
-                            <strong style="color:#38bdf8;font-size:0.88rem;">🏢 1) تعيين باقة مباشرة لأي منشأة (فري ⬅ ألترا)</strong>
+                            <strong style="color:#38bdf8;font-size:0.88rem;">🏢 1) تعيين باقة وسقف الفروع مباشرة لأي منشأة (فري ⬅ ألترا)</strong>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                                <input type="number" id="mc-assign-tid" placeholder="رقم المنشأة ID" style="width:95px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;">
-                                <select id="mc-assign-tier" style="flex:1;padding:6px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1px solid #334155;font-weight:800;"><option value="free">السيطرة فري</option><option value="lite">السيطرة لايت</option><option value="core">السيطرة</option><option value="smart" selected>السيطرة سمارت ⭐</option><option value="pro">السيطرة برو</option><option value="ultra">السيطرة ألترا 👑</option></select>
+                                <input type="number" id="mc-assign-tid" placeholder="رقم المنشأة ID" style="width:88px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;">
+                                <select id="mc-assign-tier" style="flex:1;min-width:125px;padding:6px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1px solid #334155;font-weight:800;"><option value="free">السيطرة فري</option><option value="lite">السيطرة لايت</option><option value="core">السيطرة</option><option value="smart" selected>السيطرة سمارت ⭐</option><option value="pro">السيطرة برو</option><option value="ultra">السيطرة ألترا 👑</option></select>
+                                <input type="number" id="mc-assign-branches" min="1" max="999" value="2" title="إجمالي الفروع المرخصة (الرئيسي + الفروع)" placeholder="الفروع" style="width:68px;padding:6px;border-radius:8px;background:#0b1120;color:#34d399;border:1px solid #10b981;font-weight:900;">
                                 <button type="button" class="btn-primary" style="background:#0284c7;padding:6px 12px;font-size:0.8rem;" onclick="assignDirectTierToTenant()">⚡ تفعيل</button>
                             </div>
                         </div>
                         <div style="padding:12px;border-radius:12px;background:rgba(168,85,247,0.12);border:1px solid rgba(192,132,252,0.35);">
                             <strong style="color:#e879f9;font-size:0.88rem;">🧩 2) إضافة / حذف ميزة داخل أي باقة (تتحدث للجميع)</strong>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                                <select id="mc-ov-feat" style="flex:1;min-width:130px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;"><option value="ai_whatsapp_ocr">قراءة الإشعارات OCR + واتساب</option><option value="ent_admin_office">المكتب الإداري والجوازات والوثائق</option><option value="ent_projects_cc">إدارة المشاريع ومراكز الكلفة</option><option value="ent_fixed_assets">إدارة الأصول الثابتة والإهلاك</option><option value="ent_installments">نظام التقسيط وجدولة الأقساط</option><option value="expiry_batch">تواريخ الصلاحية والتشغيلات</option><option value="serial_numbers">الأرقام التسلسلية والضمان</option><option value="customer_portal">بوابة العملاء والموردين</option><option value="ai_cfo_guardian">الحارس الأمين + CFO AI</option></select>
+                                <select id="mc-ov-feat" style="flex:1;min-width:130px;padding:6px;border-radius:8px;background:#0b1120;color:#fff;border:1px solid #334155;"><option value="interbranch_ifrs10">🏛️ تعدد الفروع والميزانية المجمعة (IFRS 10)</option><option value="ai_whatsapp_ocr">قراءة الإشعارات OCR + واتساب</option><option value="ent_admin_office">المكتب الإداري والجوازات والوثائق</option><option value="ent_projects_cc">إدارة المشاريع ومراكز الكلفة</option><option value="ent_fixed_assets">إدارة الأصول الثابتة والإهلاك</option><option value="ent_installments">نظام التقسيط وجدولة الأقساط</option><option value="expiry_batch">تواريخ الصلاحية والتشغيلات</option><option value="serial_numbers">الأرقام التسلسلية والضمان</option><option value="customer_portal">بوابة العملاء والموردين</option><option value="ai_cfo_guardian">الحارس الأمين + CFO AI</option></select>
                                 <select id="mc-ov-tier" style="padding:6px;border-radius:8px;background:#0b1120;color:#fbbf24;border:1px solid #334155;"><option value="free">فري</option><option value="lite" selected>لايت</option><option value="core">السيطرة</option><option value="smart">سمارت</option><option value="pro">برو</option><option value="ultra">ألترا</option></select>
                                 <select id="mc-ov-val" style="padding:6px;border-radius:8px;background:#0b1120;color:#34d399;border:1px solid #334155;"><option value="ok">✅ مشمول</option><option value="ave">➕ إضافة</option><option value="no">🔒 حذف</option></select>
                                 <button type="button" class="btn-primary" style="background:#9333ea;padding:6px 12px;font-size:0.8rem;" onclick="saveTierFeatureOverride()">💾 تطبيق</button>
@@ -1452,11 +1454,15 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     });
                     const perp = document.getElementById('mc-pv-perp');
                     if (perp) perp.textContent = '$' + Math.round(u * 36).toLocaleString();
+                    const bUsd = Number(document.getElementById('mc-branch-usd')?.value || 18);
+                    const bPv = document.getElementById('mc-pv-branch');
+                    if (bPv) bPv.textContent = `(دائم لابتوب: $${Math.round(bUsd * 0.8 * 36)} | جوال: $${Math.round(bUsd * 0.65 * 36)})`;
                 }
                 async function loadSaasMasterContract() {
                     const r = await fetch('api/permissions-ai-governance.php?action=get_master_contract').then(x=>x.json()).catch(()=>null);
                     const c = r && r.master_contract; if (!c) return;
                     if (document.getElementById('mc-ultra-usd')) document.getElementById('mc-ultra-usd').value = c.ultra_anchor_usd ?? 300;
+                    if (document.getElementById('mc-branch-usd')) document.getElementById('mc-branch-usd').value = c.branch_unit_usd ?? 18;
                     ['lite','core','smart','pro'].forEach(k => { if (document.getElementById('mc-r-' + k) && c.ratios) document.getElementById('mc-r-' + k).value = c.ratios[k] ?? 0; });
                     if (document.getElementById('mc-def-cur')) document.getElementById('mc-def-cur').value = c.default_currency || 'USD';
                     if (document.getElementById('mc-hide-prices')) document.getElementById('mc-hide-prices').checked = !!c.hide_prices_from_tenants;
@@ -1469,6 +1475,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 async function saveSaasMasterContract() {
                     const payload = {
                         ultra_anchor_usd: Number(document.getElementById('mc-ultra-usd')?.value || 300),
+                        branch_unit_usd: Math.max(1, Number(document.getElementById('mc-branch-usd')?.value || 18)),
                         default_currency: document.getElementById('mc-def-cur')?.value || 'USD',
                         hide_prices_from_tenants: !!document.getElementById('mc-hide-prices')?.checked,
                         ratios: {
@@ -1489,9 +1496,11 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 async function assignDirectTierToTenant() {
                     const tid = Number(document.getElementById('mc-assign-tid')?.value || 0);
                     const tier = document.getElementById('mc-assign-tier')?.value || 'smart';
+                    const maxBr = Math.max(1, Number(document.getElementById('mc-assign-branches')?.value || 1));
                     if (!tid) return alert('أدخل رقم المنشأة (ID) أولاً');
                     const r = await fetch('api/permissions-ai-governance.php?action=assign_tenant_tier', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ target_tenant_id: tid, target_tier: tier }) }).then(x=>x.json()).catch(()=>null);
-                    if (r && r.success) { alert('✅ تم تفعيل باقة (' + tier + ') للمنشأة #' + tid + ' فوراً!'); if (typeof loadTenants === 'function') loadTenants(); }
+                    await fetch('api/branches_governance.php?action=saas_set_license', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ target_tenant_id: tid, enabled: true, max_branches: maxBr }) }).catch(()=>null);
+                    if (r && r.success) { alert('✅ تم تفعيل باقة (' + tier + ') مع سقف (' + maxBr + ' فروع) للمنشأة #' + tid + ' فوراً!'); if (typeof loadTenants === 'function') loadTenants(); }
                 }
                 async function saveTierFeatureOverride() {
                     const feature_id = document.getElementById('mc-ov-feat')?.value;
@@ -5131,6 +5140,13 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     <div class="tenant-edit-row">
                         <span class="tenant-info-label">الحد الأقصى للمستخدمين:</span>
                         <input type="number" id="inline-edit-max-users" class="glass-input" value="${tenant.max_users || plan.maxUsers || 1}">
+                    </div>
+                    <div class="tenant-edit-row">
+                        <span class="tenant-info-label">🏛️ سقف الفروع (الرئيسي + الفروع):</span>
+                        <div style="display:flex;gap:6px;align-items:center;width:100%;">
+                            <input type="number" id="inline-edit-max-branches" class="glass-input" min="1" max="999" placeholder="مثال: 5 (رئيسي + 4)" value="${tenant.max_branches || 1}" style="flex:1;">
+                            <button type="button" onclick="fetch('api/branches_governance.php?action=saas_set_license',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target_tenant_id:${tenant.id},enabled:true,max_branches:parseInt(document.getElementById('inline-edit-max-branches').value,10)||1})}).then(r=>r.json()).then(d=>{alert(d.success?'✅ تم اعتماد سقف الفروع للمنشأة: '+(d.license?d.license.max_branches:1)+' فروع':'⚠️ تعذر الحفظ');})" style="padding:7px 11px;border-radius:8px;background:linear-gradient(135deg,#059669,#047857);border:1px solid #6ee7b7;color:#fff;font-weight:900;font-size:0.78rem;cursor:pointer;white-space:nowrap;">اعتماد الفروع</button>
+                        </div>
                     </div>
                 </div>
                 

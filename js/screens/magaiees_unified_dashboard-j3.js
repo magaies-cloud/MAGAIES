@@ -203,6 +203,7 @@
                     { href: 'sales_forecasting.php', label: 'التنبؤ المالي الذكي (AI Forecasting)', icon: 'fa-chart-line', color: '#fbbf24', border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.2)' },
                     { href: 'smart_inventory_report.php', label: 'تقارير الذكاء الاصطناعي', icon: 'fa-brain', color: '#38bdf8', border: '#38bdf8', bg: 'rgba(56, 189, 248, 0.2)' },
                     { href: 'master-data.php', label: 'إدارة البيانات الأساسية', icon: 'fa-database', color: '#60a5fa', border: '#3b82f6', bg: 'rgba(59, 130, 246, 0.2)' },
+                    { href: 'branch-management.php', label: 'إدارة الفروع المستقلة والتقارير المجمعة', icon: 'fa-building-shield', color: '#fde047', border: '#f59e0b', bg: 'rgba(251, 191, 36, 0.24)' },
                     { href: 'users-roles.php', label: 'المستخدمون والصلاحيات', icon: 'fa-user-gear', color: '#fbbf24', border: '#f59e0b', bg: 'rgba(251, 191, 36, 0.2)' },
                     { href: 'settings.php', label: 'إعدادات النظام والقواعد', icon: 'fa-gear', color: '#94a3b8', border: '#64748b', bg: 'rgba(100, 116, 139, 0.2)' },
                     { href: 'settings.php?tab=fonts', label: 'الخطوط وحجم العرض', icon: 'fa-font', color: '#38bdf8', border: '#0284c7', bg: 'rgba(56, 189, 248, 0.2)' },
@@ -364,6 +365,7 @@
             { id: 'customer_portfolio', href: 'customer-portfolio.php', label: 'محفظة العملاء', category: 'المبيعات والمشتريات', icon: 'fa-users', color: '#34d399', bg: 'rgba(16, 185, 129, 0.2)', border: '#10b981' },
             { id: 'inv_report', href: 'inventory-report.php', label: 'تقرير المخزون', category: 'المخزون والمستودعات', icon: 'fa-warehouse', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', border: '#fbbf24' },
             { id: 'sales_delivery', href: 'smart-logistics.php?mode=sales', label: 'تسليم وتقسيم المبيعات', category: 'المبيعات والمشتريات', icon: 'fa-truck-ramp-box', color: '#10b981', bg: 'rgba(16, 185, 129, 0.2)', border: '#059669' },
+            { id: 'branch_mgmt', href: 'branch-management.php', label: 'إدارة الفروع والتقارير المجمعة', category: 'الإدارة والصلاحيات', icon: 'fa-building-shield', color: '#fde047', bg: 'rgba(251, 191, 36, 0.24)', border: '#f59e0b' },
             { id: 'users_roles', href: 'users-roles.php', label: 'الصلاحيات', category: 'الإدارة والصلاحيات', icon: 'fa-user-gear', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.2)', border: '#c084fc' },
             { id: 'partners', href: 'partners_reports_hub.php', label: 'الشركاء', category: 'التقارير والتنبيهات', icon: 'fa-handshake', color: '#22d3ee', bg: 'rgba(6, 182, 212, 0.2)', border: '#06b6d4' },
             { id: 'backup', href: 'backup.php', label: 'النسخ الاحتياطي', category: 'الإدارة والصلاحيات', icon: 'fa-hard-drive', color: '#94a3b8', bg: 'rgba(100, 116, 139, 0.2)', border: '#64748b' }
