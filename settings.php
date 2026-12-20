@@ -1003,7 +1003,42 @@ try {
                     </div>
                 </div>
             </div>
+            <div class="glass-panel" style="margin-top:14px;padding:18px 20px;border-radius:18px;background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(2,6,23,0.98));border:1.8px solid #38bdf8;">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <h3 style="margin:0;color:#fde047;font-size:1.1rem;font-weight:900;">⏱️ زمن القفل التلقائي للشاشة ضد انتحال الشخصية (الدستور 13)</h3>
+                        <p style="margin:4px 0 0;color:#cbd5e1;font-size:0.84rem;font-weight:700;">تُقفل الشاشة تلقائياً بعد انتهاء المهلة المحددة (أو بالضغط على زر «قفل» أو F12)، ولا تفتح إلا باسم المستخدم وكلمة مروره الخاصة</p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <select id="cfg-idle-lock-minutes" onchange="window.updateIdleLockMinutesSetting(this.value)" style="padding:8px 14px;border-radius:10px;border:2px solid #38bdf8;background:#020617;color:#fde047;font-weight:900;font-size:0.95rem;cursor:pointer;">
+                            <option value="0">🔓 إيقاف القفل التلقائي (قفل يدوي فقط)</option>
+                            <option value="1">⏱️ دقيقة واحدة (1 دقيقة)</option>
+                            <option value="2">⏱️ دقيقتان (2 دقيقة)</option>
+                            <option value="3" selected>⏱️ 3 دقائق (الافتراضي المعتمد)</option>
+                            <option value="4">⏱️ 4 دقائق</option>
+                            <option value="5">⏱️ 5 دقائق</option>
+                            <option value="10">⏱️ 10 دقائق</option>
+                            <option value="15">⏱️ 15 دقيقة</option>
+                            <option value="30">⏱️ 30 دقيقة</option>
+                            <option value="60">⏱️ 60 دقيقة (ساعة)</option>
+                        </select>
+                        <button type="button" onclick="window.triggerMagaieesQuickLock && window.triggerMagaieesQuickLock()" style="padding:8px 14px;border-radius:10px;border:1.5px solid #fde047;background:linear-gradient(135deg,#1e3a8a,#312e81);color:#fff;font-weight:900;font-size:0.86rem;cursor:pointer;">🔒 تجربة القفل الآن</button>
+                    </div>
+                </div>
+            </div>
             <script>
+                window.updateIdleLockMinutesSetting = function(val) {
+                    var mins = Math.max(0, parseInt(val, 10) || 0);
+                    var tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
+                    var s = {};
+                    try { s = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1') || '{}') || {}; } catch (_) {}
+                    s.idleLockMinutes = mins;
+                    localStorage.setItem(tk, JSON.stringify(s));
+                    localStorage.setItem('erp_settings_v1', JSON.stringify(s));
+                    if (typeof window.saveToDB === 'function') { try { window.saveToDB('erp_settings_v1', s); } catch (_) {} }
+                    if (typeof window.resetGlobalIdleLockTimer === 'function') window.resetGlobalIdleLockTimer();
+                    if (window.showToast) window.showToast(mins > 0 ? ('🔒 تم ضبط زمن القفل التلقائي على (' + mins + ') دقائق — الدخول باسم المستخدم وكلمة مروره') : '🔓 تم إيقاف القفل التلقائي عند الخمول', 'success', 2600);
+                };
                 window.renderSettingsErgoStudio = function() {
                     try {
                         var mode = localStorage.getItem('magaies_ergo_global_mode') || 'auto';
@@ -1037,7 +1072,7 @@ try {
                     else localStorage.setItem('magaies_ergo_vboost_px', String(v));
                     window.renderSettingsErgoStudio();
                 };
-                (function(){try{const s=JSON.parse(localStorage.getItem('erp_settings_v1')||'{}');const c=document.getElementById('cfg-lock-prev-days'),d=document.getElementById('cfg-acc-lock-date');if(c)c.checked=(s.lockPreviousDays!==false);if(d&&s.accountingLockDate)d.value=s.accountingLockDate;window.renderSettingsErgoStudio();}catch(_){}})();
+                (function(){try{var tk=(typeof window.getTenantKey==='function')?window.getTenantKey('erp_settings_v1'):'erp_settings_v1';const s=JSON.parse(localStorage.getItem(tk)||localStorage.getItem('erp_settings_v1')||'{}');const c=document.getElementById('cfg-lock-prev-days'),d=document.getElementById('cfg-acc-lock-date'),il=document.getElementById('cfg-idle-lock-minutes');if(c)c.checked=(s.lockPreviousDays!==false);if(d&&s.accountingLockDate)d.value=s.accountingLockDate;if(il&&s.idleLockMinutes!==undefined)il.value=String(s.idleLockMinutes);window.renderSettingsErgoStudio();}catch(_){}})();
             </script>
         </div>
 

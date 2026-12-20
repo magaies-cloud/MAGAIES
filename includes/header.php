@@ -247,10 +247,29 @@ window.__saasPolicyAppliesToMe = function() {
 window.__saasIsItemHidden = function(href, isSidebar) {
     if (!window.__saasPolicyAppliesToMe()) return false;
     var pol = window.__SAAS_SCREEN_POLICY;
-    var h = String(href || '').trim();
-    var hBase = h.split('?')[0];
+    var h = String(href || '').trim().replace(/^(\.\/|\/)+/, '');
+    if (!h) return false;
+    var hBase = h.split('?')[0].split('#')[0];
     var list = isSidebar ? (pol.hidden_sidebar || []) : (pol.hidden_items || []);
     if (list.indexOf(h) !== -1) return true;
+    var aliases = {
+        'sales-delivery.php': 'smart-logistics.php?mode=sales',
+        'delivery-note.php': 'smart-logistics.php?mode=sales',
+        'purchase-receipt.php': 'smart-logistics.php?mode=purchases',
+        'direct-sales.php?action=direct': 'direct-sales.php?action=new',
+        'direct-sales.php?action=pending_delivery': 'direct-sales.php?action=new',
+        'direct-sales.php?action=proforma': 'direct-sales.php?action=preliminary',
+        'purchase.php?action=preliminary': 'purchase.php?action=proforma',
+        'cash-receipt.php': 'single-cash-payment.php',
+        'single-cash-receipt.php': 'single-cash-payment.php',
+        'cash-payment.php': 'single-cash-payment.php',
+        'comprehensive-receipt.php': 'multi-cash-payment.php',
+        'comprehensive-payment.php': 'multi-cash-payment.php',
+        'partners.php': 'master-data.php?tab=customers',
+        'inventory.php': 'master-data.php?tab=items'
+    };
+    if (!isSidebar && aliases[h] && list.indexOf(aliases[h]) !== -1) return true;
+    if (!isSidebar && aliases[hBase] && list.indexOf(aliases[hBase]) !== -1) return true;
     if (!isSidebar && (pol.hidden_sidebar || []).indexOf(hBase) !== -1) return true;
     return false;
 };

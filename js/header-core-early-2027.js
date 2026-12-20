@@ -228,13 +228,129 @@
                 });
             }
             var lockCss = '';
-            if (window.__saasIsFeatureLocked('hide_bourse_ticker')) lockCss += '#header-magaiees-bourse-btn,#market-broker-ticker-wrap,#global-screens-broker-ticker{display:none !important;}';
+            if (window.__saasIsFeatureLocked('hide_bourse_ticker') || window.__saasIsItemHidden('bourse-control.php', false)) lockCss += '#header-magaiees-bourse-btn,#market-broker-ticker-wrap,#global-screens-broker-ticker,a[href*="bourse-control.php"],[onclick*="bourse-control.php"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('hide_visual_analytics_charts')) lockCss += '#auto-charts-slot,.auto-chart-dashboard,#magaies-g7-host-slot,#els-global-7charts-btn,#auto-charts-toggle-btn{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_purchase_delete') && p.indexOf('purchase') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_sales_delete') && p.indexOf('sales') !== -1) lockCss += '[onclick*="delete" i],[onclick*="Delete"],#btn-delete-invoice,.btn-delete-inv,[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_voucher_delete') && (p.indexOf('cash-payment') !== -1 || p.indexOf('journal') !== -1 || p.indexOf('posting') !== -1)) lockCss += '[onclick*="delete" i],[onclick*="Delete"],[data-action="delete"]{display:none !important;}';
             if (window.__saasIsFeatureLocked('lock_export_excel')) lockCss += '[onclick*="export" i],[onclick*="Excel" i],[onclick*="CSV" i]{display:none !important;}';
-            if (lockCss) { var st = document.createElement('style'); st.textContent = lockCss; document.head.appendChild(st); }
+
+            // Pre-paint CSS & Deep DOM + JS Function Guard for ALL Hub Cards, Tabs, Buttons & Sub-Actions
+            var actSelMap = {
+                'direct-sales.php?action=new': '[onclick*="openInvoiceEditor(\'pending_delivery\'"],[onclick*="openInvoiceEditor(\'direct\'"],[onclick*="openInvoiceEditor(\'new\'"]',
+                'smart-logistics.php?mode=sales': '[onclick*="smart-logistics.php?mode=sales"],[onclick*="sales-delivery.php"],[onclick*="openDeliveryHub"],[onclick*="openSplitInvoiceView"],a[href*="sales-delivery.php"]',
+                'direct-sales.php?action=preliminary': '[onclick*="openInvoiceEditor(\'preliminary\'"],[onclick*="openInvoiceEditor(\'proforma\'"]',
+                'sales-invoice.php': '[onclick*="sales-invoice.php"],a[href*="sales-invoice.php"]',
+                'reserved-sales.php': '[onclick*="reserved-sales.php"],a[href*="reserved-sales.php"]',
+                'purchase.php?action=direct': '[onclick*="openPurchaseEditor(\'direct\'"]',
+                'smart-logistics.php?mode=purchases': '[onclick*="smart-logistics.php?mode=purchases"],[onclick*="purchase-receipt.php"],a[href*="purchase-receipt.php"]',
+                'purchase-return.php': '[onclick*="purchase-return.php"],a[href*="purchase-return.php"]',
+                'purchase.php?action=proforma': '[onclick*="openPurchaseEditor(\'proforma\'"],[onclick*="openPurchaseEditor(\'preliminary\'"]',
+                'supplier_reliability.php': '[onclick*="supplier_reliability.php"],a[href*="supplier_reliability.php"]',
+                'purchase.php?action=ocr': '[onclick*="triggerInvoiceOCR"],[onclick*="FinancialOCR"],#btn-financial-qr-ocr',
+                'magaiees_unified_dashboard.php?modal=fx': '#global-exchange-rate-box,[onclick*="openGlobalExchangeRateModal"],[onclick*="toggleExchangeHistory"]',
+                'master-data.php?tab=safes': '.md-tab-btn.tab-safes,#tab-safes',
+                'master-data.php?tab=banks': '.md-tab-btn.tab-banks,#tab-banks',
+                'master-data.php?tab=customers': '.md-tab-btn.tab-customers,#tab-customers',
+                'master-data.php?tab=suppliers': '.md-tab-btn.tab-suppliers,#tab-suppliers',
+                'master-data.php?tab=warehouses': '.md-tab-btn.tab-warehouses,#tab-warehouses',
+                'master-data.php?tab=items': '.md-tab-btn.tab-items,#tab-items',
+                'master-data.php?tab=employees': '.md-tab-btn.tab-employees,#tab-employees',
+                'master-data.php?tab=accounts': '.md-tab-btn.tab-accounts,#tab-accounts',
+                'master-data.php?tab=costcenters': '.md-tab-btn.tab-costcenters,#tab-costcenters',
+                'settings.php?tab=fonts': '[onclick*="switchTab(\'fonts\'"]',
+                'settings.php?action=themes': '#magaiees-master-themes-btn,[onclick*="openMaster7ThemesModal"],[onclick*="openUniversalErpTonePopover"]',
+                'users-roles.php': '[onclick*="switchTab(\'users\'"],a[href*="users-roles.php"],[onclick*="users-roles.php"]',
+                'backup.php': '[onclick*="switchTab(\'system\'"],a[href*="backup.php"],[onclick*="backup.php"]'
+            };
+            Object.keys(actSelMap).forEach(function(hk){ if (window.__saasIsItemHidden(hk, false)) lockCss += actSelMap[hk] + '{display:none !important;}'; });
+            var polObj = window.__SAAS_SCREEN_POLICY || {};
+            (polObj.hidden_items || []).concat(polObj.hidden_sidebar || []).forEach(function(rawH){
+                var h = String(rawH || '').trim();
+                if (!h || h.indexOf('mobile:') === 0) return;
+                if (h.indexOf('?') !== -1) {
+                    lockCss += 'a[href="' + h + '"],a[href="./' + h + '"],[data-href="' + h + '"]{display:none !important;}';
+                } else if (['purchase.php','direct-sales.php','master-data.php','settings.php','engineering_tools.php','alarm.php','balance-sheet.php','posting-accounts.php','magaiees_unified_dashboard.php'].indexOf(h) === -1) {
+                    lockCss += 'a[href="' + h + '"],a[href^="' + h + '?"],[data-href="' + h + '"]{display:none !important;}';
+                }
+            });
+            if (lockCss) { var st = document.createElement('style'); st.id = 'mg-saas-deep-gov-css'; st.textContent = lockCss; document.head.appendChild(st); }
+
+            function resolveElGovKey(el) {
+                if (!el || !el.getAttribute) return '';
+                var dh = (el.getAttribute('data-href') || el.getAttribute('href') || '').trim().replace(/^(\.\/|\/)+/, '');
+                if (dh && dh !== '#' && dh.indexOf('javascript:') !== 0) return dh;
+                var oc = String(el.getAttribute('onclick') || '');
+                if (!oc) return '';
+                if (/openInvoiceEditor\(\s*['"](preliminary|proforma)['"]/.test(oc)) return 'direct-sales.php?action=preliminary';
+                if (/openInvoiceEditor\(\s*['"](pending_delivery|direct|new)['"]/.test(oc)) return 'direct-sales.php?action=new';
+                if (/openDeliveryHub|openSplitInvoiceView/.test(oc)) return 'smart-logistics.php?mode=sales';
+                if (/openPurchaseEditor\(\s*['"](proforma|preliminary)['"]/.test(oc)) return 'purchase.php?action=proforma';
+                if (/openPurchaseEditor\(\s*['"]direct['"]/.test(oc)) return 'purchase.php?action=direct';
+                if (/triggerInvoiceOCR|FinancialOCR/.test(oc)) return 'purchase.php?action=ocr';
+                if (/openTab\([^,]+,\s*['"]tab-([a-z]+)['"]/.test(oc)) return 'master-data.php?tab=' + RegExp.$1;
+                var mLoc = oc.match(/(?:location\.href|window\.open)\s*=?\s*\(?\s*['"]([^'"]+\.php[^'"]*)['"]/);
+                if (mLoc && mLoc[1]) return mLoc[1].replace(/^(\.\/|\/)+/, '');
+                return '';
+            }
+            function sweepDeepGovDom() {
+                if (!document.body) return;
+                document.querySelectorAll('a[href],[data-href],button[onclick],[onclick].hub-action-card,[onclick].hub-btn,.md-tab-btn').forEach(function(el){
+                    if (el.dataset.mgGovChecked === '1') return;
+                    var gk = resolveElGovKey(el);
+                    if (!gk) return;
+                    var gkBase = gk.split('?')[0];
+                    var isHid = window.__saasIsItemHidden(gk, false) || (gk.indexOf('?') === -1 && window.__saasIsItemHidden(gkBase, true));
+                    if (isHid) {
+                        el.style.setProperty('display', 'none', 'important');
+                        el.setAttribute('aria-hidden', 'true');
+                        el.onclick = function(ev){ if (ev) { ev.preventDefault(); ev.stopPropagation(); } return false; };
+                    }
+                    el.dataset.mgGovChecked = '1';
+                });
+                if (p === 'master-data.php') {
+                    var actBtn = document.querySelector('.md-tab-btn.active');
+                    if (actBtn && getComputedStyle(actBtn).display === 'none') {
+                        var firstVis = Array.from(document.querySelectorAll('.md-tab-btn')).find(function(b){ return getComputedStyle(b).display !== 'none'; });
+                        if (firstVis) firstVis.click();
+                    }
+                }
+            }
+            function hookRuntimeGovFunctions() {
+                if (typeof window.openInvoiceEditor === 'function' && !window.openInvoiceEditor.__mgGovWrapped) {
+                    var _origSalesEd = window.openInvoiceEditor;
+                    var wSales = function(mode) {
+                        var m = String(mode || '');
+                        var k = (m === 'preliminary' || m === 'proforma') ? 'direct-sales.php?action=preliminary' : 'direct-sales.php?action=new';
+                        if (window.__saasIsItemHidden(k, false)) return false;
+                        return _origSalesEd.apply(this, arguments);
+                    };
+                    wSales.__mgGovWrapped = true; window.openInvoiceEditor = wSales;
+                }
+                if (typeof window.openPurchaseEditor === 'function' && !window.openPurchaseEditor.__mgGovWrapped) {
+                    var _origPurEd = window.openPurchaseEditor;
+                    var wPur = function(mode) {
+                        var m = String(mode || '');
+                        var k = (m === 'proforma' || m === 'preliminary') ? 'purchase.php?action=proforma' : 'purchase.php?action=direct';
+                        if (window.__saasIsItemHidden(k, false)) return false;
+                        return _origPurEd.apply(this, arguments);
+                    };
+                    wPur.__mgGovWrapped = true; window.openPurchaseEditor = wPur;
+                }
+                if (typeof window.triggerInvoiceOCR === 'function' && !window.triggerInvoiceOCR.__mgGovWrapped) {
+                    var _origOcr = window.triggerInvoiceOCR;
+                    var wOcr = function() { if (window.__saasIsItemHidden('purchase.php?action=ocr', false)) return false; return _origOcr.apply(this, arguments); };
+                    wOcr.__mgGovWrapped = true; window.triggerInvoiceOCR = wOcr;
+                }
+            }
+            window.addEventListener('DOMContentLoaded', function(){
+                sweepDeepGovDom(); hookRuntimeGovFunctions();
+                setTimeout(function(){ sweepDeepGovDom(); hookRuntimeGovFunctions(); }, 250);
+                if (window.MutationObserver && document.body) {
+                    var govMo = new MutationObserver(function(){ sweepDeepGovDom(); });
+                    govMo.observe(document.body, { childList: true, subtree: true });
+                }
+            });
         }
     } catch(_ge) {}
     var html='<aside class="global-sidebar"><div class="sidebar-header"><span class="sidebar-logo-icon"><svg width="24" height="24" fill="none" stroke="#38bdf8" viewBox="0 0 24 24">'+icons.brand+'</svg></span><span class="sidebar-logo-text" style="font-size:0.86rem !important;font-weight:900 !important;letter-spacing:0 !important;">السيطرة (AL-SAYTARA)</span></div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';

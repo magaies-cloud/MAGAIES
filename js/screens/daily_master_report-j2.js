@@ -2416,6 +2416,7 @@
     }
 
     function triggerCyberQuickPinLock(reasonText) {
+        if (typeof window.triggerMagaieesQuickLock === 'function') { window.triggerMagaieesQuickLock(reasonText); return; }
         let overlay = document.getElementById('dmr-cyber-pin-lock-overlay');
         if (!overlay) {
             overlay = document.createElement('div');

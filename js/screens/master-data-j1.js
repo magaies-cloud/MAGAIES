@@ -4216,6 +4216,10 @@
         var MD_C13_IDLE_MS = 180000; // 3 دقائق بالضبط
 
         window.lockMdScreenWithQuickPin = function(reasonText) {
+            if (typeof window.triggerMagaieesQuickLock === 'function') {
+                window.triggerMagaieesQuickLock(reasonText);
+                return;
+            }
             var overlay = document.getElementById('md-c13-idle-lock-overlay');
             if (!overlay) {
                 overlay = document.createElement('div');
@@ -4256,12 +4260,11 @@
 
         function resetMdC13IdleTimer() {
             if (mdC13IdleTimer) clearTimeout(mdC13IdleTimer);
+            var mins = (typeof window.getErpIdleLockMinutes === 'function') ? window.getErpIdleLockMinutes() : 3;
+            if (!mins || mins <= 0) return;
             mdC13IdleTimer = setTimeout(function() {
-                var overlay = document.getElementById('md-c13-idle-lock-overlay');
-                if (!overlay || overlay.style.display === 'none') {
-                    window.lockMdScreenWithQuickPin('تم قفل الشاشة تلقائياً بعد مرور 3 دقائق بدون حركة لمنع استغلال حسابك');
-                }
-            }, MD_C13_IDLE_MS);
+                window.lockMdScreenWithQuickPin('تم القفل التلقائي بعد مرور (' + mins + ') دقائق بدون حركة (الدستور 13) — أدخل كلمة المرور الخاصة بك للمتابعة');
+            }, mins * 60000);
         }
 
         ['mousemove', 'keydown', 'mousedown', 'touchstart'].forEach(function(ev) {

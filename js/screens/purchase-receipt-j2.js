@@ -10818,7 +10818,8 @@
             let _c13IdleTimer = null;
             let _c13LastActivityMs = Date.now();
 
-            window.triggerGrnC13QuickIdleLock = function(reasonText = 'قفل الخمول التلقائي (3 دقائق بدون حركة) لحماية الحساب من انتحال الشخصية') {
+            window.triggerGrnC13QuickIdleLock = function(reasonText = 'قفل الخمول التلقائي لحماية الحساب من انتحال الشخصية') {
+                if (typeof window.triggerMagaieesQuickLock === 'function') { window.triggerMagaieesQuickLock(reasonText); return; }
                 let overlay = document.getElementById('grn-c13-idle-lock-overlay');
                 if (!overlay) {
                     overlay = document.createElement('div');

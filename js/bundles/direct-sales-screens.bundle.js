@@ -7531,6 +7531,7 @@ window.initDesktopMirrorSync = (function initDesktopSalesMirrorSync() {
     const IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 دقائق
 
     window.triggerSplitQuickIdleLock = function() {
+        if (typeof window.triggerMagaieesQuickLock === 'function') { window.triggerMagaieesQuickLock(); return; }
         let overlay = document.getElementById('split-idle-pin-lock-overlay');
         if (!overlay) {
             overlay = document.createElement('div');

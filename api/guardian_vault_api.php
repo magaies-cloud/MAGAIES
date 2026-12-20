@@ -518,6 +518,7 @@ if ($action === 'setup_first_pass') {
     $targetTid = ($scopeType === 'tenant') ? max(1, (int)($body['target_tenant_id'] ?? 0)) : 0;
     if ($action === 'saas_delete_tenant_policy' && $scopeType === 'tenant') {
         $pdo->prepare("DELETE FROM saas_governance_policies WHERE scope_type='tenant' AND tenant_id=?")->execute([$targetTid]);
+        foreach (glob(sys_get_temp_dir() . '/magaies_hdr_meta_v2_t*.json') ?: [] as $_cf) { @unlink($_cf); }
         echo json_encode(['success' => true, 'message' => 'تم إلغاء التخصيص الفردي وعادت الشركة للسياسة العامة.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -536,6 +537,7 @@ if ($action === 'setup_first_pass') {
         $jsonStr = json_encode($cleanPol, JSON_UNESCAPED_UNICODE);
         $pdo->prepare("INSERT INTO saas_governance_policies (scope_type, tenant_id, policy_json) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE policy_json = VALUES(policy_json)")
             ->execute([$scopeType, $targetTid, $jsonStr]);
+        foreach (glob(sys_get_temp_dir() . '/magaies_hdr_meta_v2_t*.json') ?: [] as $_cf) { @unlink($_cf); }
         echo json_encode(['success' => true, 'scope_type' => $scopeType, 'tenant_id' => $targetTid, 'policy' => $cleanPol, 'message' => 'تم حفظ وتفعيل سياسة الحوكمة والتحكم في الشاشات فوراً.'], JSON_UNESCAPED_UNICODE);
         exit;
     }

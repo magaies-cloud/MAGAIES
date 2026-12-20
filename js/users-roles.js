@@ -264,6 +264,7 @@ function showUserForm(isEdit = false) {
     document.getElementById('user-role').value = '';
     document.getElementById('user-warehouse').value = 'all';
     document.getElementById('user-status').value = 'active';
+    if (document.getElementById('user-idle-lock-minutes')) document.getElementById('user-idle-lock-minutes').value = '';
     
     // Clear Geo
     document.getElementById('user-geo-restricted').checked = false;
@@ -344,6 +345,8 @@ async function saveUser() {
     const fullName = document.getElementById('user-fullname').value.trim();
     const username = document.getElementById('user-username').value.trim().toLowerCase();
     const password = document.getElementById('user-password').value;
+    const idleLockRaw = document.getElementById('user-idle-lock-minutes') ? document.getElementById('user-idle-lock-minutes').value : '';
+    const idleLockMinutes = idleLockRaw === '' ? null : Math.max(0, parseInt(idleLockRaw, 10) || 0);
     const phone = document.getElementById('user-phone').value.trim();
     const roleId = document.getElementById('user-role').value;
     const warehouse = document.getElementById('user-warehouse').value;
@@ -490,6 +493,7 @@ async function saveUser() {
             USERS[userIndex].fullName = fullName;
             USERS[userIndex].username = username;
             if (password) USERS[userIndex].password = password; // Only update if new password provided
+            USERS[userIndex].idleLockMinutes = idleLockMinutes;
             USERS[userIndex].phone = phone;
             USERS[userIndex].roleId = roleId;
             USERS[userIndex].warehouse = warehouse;
@@ -537,6 +541,7 @@ async function saveUser() {
             id: 'u_' + Date.now(),
             username,
             password,
+            idleLockMinutes,
             fullName,
             phone,
             roleId,
@@ -679,6 +684,9 @@ function editUser(id) {
     document.getElementById('user-role').value = user.roleId || user.role || '';
     document.getElementById('user-warehouse').value = user.warehouse || 'all';
     document.getElementById('user-status').value = user.status || 'active';
+    if (document.getElementById('user-idle-lock-minutes')) {
+        document.getElementById('user-idle-lock-minutes').value = (user.idleLockMinutes !== undefined && user.idleLockMinutes !== null && user.idleLockMinutes !== '') ? String(user.idleLockMinutes) : '';
+    }
     
     const studioContainer = document.getElementById('user-permissions-studio-container');
     if (studioContainer && window.MagaieesPermissions) {

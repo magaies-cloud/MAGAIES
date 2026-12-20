@@ -251,11 +251,16 @@
 
         // Screens & Reports
         ERPSCREENS.forEach(function (sc) {
+            if (window.__saasIsItemHidden && (window.__saasIsItemHidden(sc.u, false) || window.__saasIsItemHidden(sc.u, true))) return;
             if (normAr(sc.t + ' ' + sc.k).indexOf(q) !== -1) {
                 hits.push({ kind: 'screen', badge: sc.b, color: '#fde047', title: sc.t, subtitle: 'انتقال فوري للشاشة', amount: 'فتح ↵', date: '', url: sc.u });
             }
         });
-        return hits;
+        return hits.filter(function (h) {
+            if (!h || !h.url || !window.__saasIsItemHidden) return true;
+            var uBase = String(h.url).split('?')[0];
+            return !window.__saasIsItemHidden(h.url, false) && !window.__saasIsItemHidden(uBase, false) && !window.__saasIsItemHidden(uBase, true);
+        });
     }
 
     function renderOmniPop(hits, loadingMore, qRaw) {

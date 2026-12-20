@@ -119,57 +119,113 @@
                         window.setHeaderLangNetFace(_netState.face === 'lang' ? 'net' : 'lang');
                     }, 5000);
 
-                    /* Quick PIN Screen Vault Lock (قفل الشاشة السريع برمز PIN بجانب خروج) */
-                    function getPinKey(){ var tid = localStorage.getItem('currentTenantId') || '0'; return 'tenant_' + tid + '_quick_lock_pin'; }
-                    function showQuickLockCurtain(setupMode){
+                    /* Unified User-Password Anti-Impersonation Screen Lock (الدستور 13 — باسم المستخدم وكلمة مروره الخاصة + زمن خمول قابل للتحديد من الإعدادات) */
+                    window.getErpIdleLockMinutes = function(){
+                        try {
+                            var u = JSON.parse(localStorage.getItem('user') || '{}') || {};
+                            if (u.idleLockMinutes !== undefined && u.idleLockMinutes !== null && u.idleLockMinutes !== '') {
+                                var um = parseInt(u.idleLockMinutes, 10);
+                                if (!isNaN(um) && um >= 0) return um;
+                            }
+                            var tk = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_settings_v1') : 'erp_settings_v1';
+                            var st = JSON.parse(localStorage.getItem(tk) || localStorage.getItem('erp_settings_v1') || '{}') || {};
+                            if (st.idleLockMinutes !== undefined && st.idleLockMinutes !== null && st.idleLockMinutes !== '') {
+                                var sm = parseInt(st.idleLockMinutes, 10);
+                                if (!isNaN(sm) && sm >= 0) return sm;
+                            }
+                        } catch (_) {}
+                        return 3;
+                    };
+                    var _globalIdleLockTmr = null;
+                    function getActiveUserObj(){ try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) { return {}; } }
+                    function showQuickLockCurtain(reasonText){
+                        if (/\/(login|register|index|saas-admin)\.php$/i.test(location.pathname || '')) return;
+                        if (!localStorage.getItem('authToken') && !localStorage.getItem('user')) return;
                         var old = document.getElementById('mg-quick-vault-lock-ov'); if (old) old.remove();
-                        var savedPin = localStorage.getItem(getPinKey()) || '';
-                        var isSetup = setupMode || !savedPin;
-                        if (!isSetup) sessionStorage.setItem('magaies_screen_locked', '1');
+                        ['md-c13-idle-lock-overlay','grn-c13-idle-lock-overlay','dmr-cyber-pin-lock-overlay','split-idle-pin-lock-overlay','pa-c13-idle-lock-overlay'].forEach(function(id){ var e = document.getElementById(id); if (e) e.style.display = 'none'; });
+                        sessionStorage.setItem('magaies_screen_locked', '1');
+                        if (reasonText) sessionStorage.setItem('magaies_screen_lock_reason', String(reasonText));
+                        var u = getActiveUserObj();
+                        var curUname = String(u.username || u.email || u.name || '').trim();
+                        var curFull = String(u.fullName || u.name || curUname || 'المستخدم الحالي').trim();
+                        var rsn = reasonText || sessionStorage.getItem('magaies_screen_lock_reason') || 'تم تأمين الشاشة ضد انتحال الشخصية — أدخل اسم المستخدم وكلمة المرور الخاصة بك للمتابعة';
                         var ov = document.createElement('div'); ov.id = 'mg-quick-vault-lock-ov';
-                        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 35%,#0f172a 0%,#020617 75%);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,sans-serif;color:#fff;';
-                        ov.innerHTML = '<div style="width:100%;max-width:360px;background:linear-gradient(160deg,#061024,#0f172a 60%,#04281f);border:2px solid #fde047;border-radius:18px;padding:22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,0.96),0 0 24px rgba(251,191,36,0.28);">'
+                        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 35%,#0f172a 0%,#020617 78%);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;color:#fff;';
+                        ov.innerHTML = '<div style="width:100%;max-width:395px;background:linear-gradient(160deg,#061024,#0f172a 60%,#04281f);border:2px solid #fde047;border-radius:18px;padding:22px 20px;text-align:center;box-shadow:0 26px 70px rgba(0,0,0,0.96),0 0 24px rgba(251,191,36,0.28);">'
                             + '<div style="width:52px;height:52px;margin:0 auto 10px;border-radius:14px;background:rgba(253,224,71,0.14);border:1.5px solid #fde047;display:flex;align-items:center;justify-content:center;font-size:24px;">🔒</div>'
-                            + '<h3 style="margin:0 0 4px;font-size:17px;font-weight:900;color:#fde047;">' + (isSetup ? 'ضبط رمز القفل السريع (PIN)' : 'شاشة السيطرة مقفلة مؤقتاً') + '</h3>'
-                            + '<div style="font-size:12px;color:#cbd5e1;font-weight:700;margin-bottom:14px;">' + (isSetup ? 'اختر رمزاً من 4 أرقام لقفل الشاشة بضغطة واحدة عند الاستراحة' : 'أدخل رمز القفل السريع (4 أرقام) لمتابعة عملك فوراً') + '</div>'
-                            + '<input id="mg-quick-pin-inp" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••" style="width:160px;height:44px;text-align:center;font-size:24px;letter-spacing:8px;font-weight:900;border-radius:10px;background:#020617;border:2px solid #38bdf8;color:#fde047;outline:none;margin-bottom:10px;direction:ltr;" />'
-                            + '<div id="mg-quick-pin-err" style="min-height:18px;font-size:11.5px;font-weight:800;color:#f87171;margin-bottom:8px;"></div>'
+                            + '<h3 style="margin:0 0 5px;font-size:16.5px;font-weight:900;color:#fde047;">قفل الحصانة ضد انتحال الشخصية (الدستور 13)</h3>'
+                            + '<div style="font-size:12px;color:#cbd5e1;font-weight:700;margin-bottom:10px;line-height:1.55;">' + rsn + '</div>'
+                            + '<div style="font-size:11.8px;color:#6ee7b7;font-weight:800;margin-bottom:12px;padding:6px 10px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.35);">👤 الجلسة الحالية: <strong style="color:#fff;">' + curFull + '</strong></div>'
+                            + '<div style="text-align:right;margin-bottom:8px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#93c5fd;margin-bottom:4px;">👤 اسم المستخدم</label><input id="mg-quick-user-inp" type="text" autocomplete="username" value="' + curUname.replace(/"/g,'&quot;') + '" placeholder="اسم المستخدم..." style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;font-size:14px;font-weight:800;border-radius:10px;background:#020617;border:1.8px solid #38bdf8;color:#ffffff;outline:none;direction:ltr;text-align:center;" /></div>'
+                            + '<div style="text-align:right;margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:4px;">🔑 كلمة المرور الخاصة بالمستخدم</label><input id="mg-quick-pin-inp" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور..." style="width:100%;box-sizing:border-box;height:42px;padding:0 12px;text-align:center;font-size:16px;font-weight:900;border-radius:10px;background:#020617;border:2px solid #fde047;color:#fde047;outline:none;direction:ltr;" /></div>'
+                            + '<div id="mg-quick-pin-err" style="min-height:18px;font-size:11.8px;font-weight:800;color:#f87171;margin-bottom:8px;"></div>'
                             + '<div style="display:flex;gap:8px;justify-content:center;">'
-                            + '<button type="button" id="mg-quick-pin-ok" style="flex:1;height:40px;border-radius:10px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #6ee7b7;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;">' + (isSetup ? 'حفظ وقفل الآن 🔒' : 'فتح الشاشة 🔓') + '</button>'
-                            + (isSetup ? '<button type="button" id="mg-quick-pin-cancel" style="padding:0 14px;height:40px;border-radius:10px;background:#1e293b;border:1px solid #94a3b8;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">إلغاء</button>' : '<button type="button" id="mg-quick-pin-logout" style="padding:0 12px;height:40px;border-radius:10px;background:#7f1d1d;border:1px solid #fca5a5;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">خروج كامل</button>')
-                            + '</div>'
-                            + (!isSetup ? '<button type="button" id="mg-quick-pin-chg" style="margin-top:10px;background:none;border:none;color:#93c5fd;font-size:11px;font-weight:800;cursor:pointer;text-decoration:underline;">تغيير رمز القفل بعد الفتح</button>' : '')
-                            + '</div>';
+                            + '<button type="button" id="mg-quick-pin-ok" style="flex:1;height:41px;border-radius:10px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #6ee7b7;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;">فتح الشاشة 🔓</button>'
+                            + '<button type="button" id="mg-quick-pin-logout" style="padding:0 13px;height:41px;border-radius:10px;background:#7f1d1d;border:1px solid #fca5a5;color:#fff;font-weight:800;font-size:11.8px;cursor:pointer;">خروج كامل</button>'
+                            + '</div></div>';
                         document.body.appendChild(ov);
-                        var inp = document.getElementById('mg-quick-pin-inp'), err = document.getElementById('mg-quick-pin-err'), wantChange = false;
-                        setTimeout(function(){ if (inp) inp.focus(); }, 50);
-                        var chgB = document.getElementById('mg-quick-pin-chg');
-                        if (chgB) chgB.onclick = function(){ wantChange = true; err.style.color = '#fde047'; err.textContent = 'أدخل رمزك الحالي أولاً ثم اختر الرمز الجديد'; if (inp) inp.focus(); };
-                        function submitPin(){
-                            var v = String(inp.value || '').trim();
-                            if (isSetup) {
-                                if (v.length < 4) { err.textContent = 'يرجى إدخال 4 أرقام على الأقل'; return; }
-                                localStorage.setItem(getPinKey(), btoa(unescape(encodeURIComponent(v))));
-                                sessionStorage.setItem('magaies_screen_locked', '1');
-                                showQuickLockCurtain(false);
+                        var uInp = document.getElementById('mg-quick-user-inp'), pInp = document.getElementById('mg-quick-pin-inp'), err = document.getElementById('mg-quick-pin-err'), okBtn = document.getElementById('mg-quick-pin-ok');
+                        setTimeout(function(){ if (curUname && pInp) pInp.focus(); else if (uInp) uInp.focus(); }, 50);
+                        async function submitUnlock(){
+                            var un = String(uInp.value || '').trim(), pw = String(pInp.value || '');
+                            if (!un || !pw) { err.textContent = '⚠️ يرجى إدخال اسم المستخدم وكلمة المرور'; return; }
+                            okBtn.disabled = true; okBtn.textContent = '⏳ جاري التحقق...'; err.textContent = '';
+                            var tid = parseInt(localStorage.getItem('currentTenantId') || u.tenant_id || '0', 10) || 0;
+                            var verified = false, respUser = null;
+                            try {
+                                var r = await fetch('api/verify_unlock_password.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (localStorage.getItem('authToken') || '') }, body: JSON.stringify({ username: un, password: pw, tenant_id: tid }) });
+                                var j = await r.json();
+                                if (j && j.success) { verified = true; respUser = j.user || null; }
+                                else if (j && j.offline) { throw new Error('offline'); }
+                                else { err.textContent = '❌ ' + ((j && j.error) || 'اسم المستخدم أو كلمة المرور غير صحيحة'); }
+                            } catch (_) {
+                                try {
+                                    var uk = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_users_v1') : 'erp_users_v1';
+                                    var list = JSON.parse(localStorage.getItem(uk) || '[]') || [];
+                                    var hit = list.find(function(x){ return x && (String(x.username||'').toLowerCase() === un.toLowerCase() || String(x.name||'') === un) && String(x.password||'') === pw; });
+                                    if (hit) { verified = true; respUser = hit; }
+                                    else err.textContent = '❌ اسم المستخدم أو كلمة المرور غير صحيحة';
+                                } catch (_2) { err.textContent = '❌ تعذر التحقق من كلمة المرور'; }
+                            }
+                            okBtn.disabled = false; okBtn.textContent = 'فتح الشاشة 🔓';
+                            if (!verified) { pInp.value = ''; pInp.focus(); return; }
+                            sessionStorage.removeItem('magaies_screen_locked');
+                            sessionStorage.removeItem('magaies_screen_lock_reason');
+                            var switchedUser = respUser && curUname && String(respUser.username || '').toLowerCase() !== curUname.toLowerCase();
+                            if (switchedUser) {
+                                localStorage.setItem('user', JSON.stringify(Object.assign({}, u, respUser)));
+                                location.reload();
                                 return;
                             }
-                            var ok = false;
-                            try { ok = (btoa(unescape(encodeURIComponent(v))) === savedPin); } catch(_) {}
-                            if (!ok) { err.style.color = '#f87171'; err.textContent = 'رمز القفل غير صحيح'; inp.value = ''; inp.focus(); return; }
-                            sessionStorage.removeItem('magaies_screen_locked');
                             ov.remove();
-                            if (wantChange) showQuickLockCurtain(true);
+                            window.resetGlobalIdleLockTimer();
                         }
-                        document.getElementById('mg-quick-pin-ok').onclick = submitPin;
-                        inp.onkeydown = function(e){ if (e.key === 'Enter') submitPin(); };
-                        var cB = document.getElementById('mg-quick-pin-cancel'); if (cB) cB.onclick = function(){ ov.remove(); };
-                        var lB = document.getElementById('mg-quick-pin-logout'); if (lB) lB.onclick = function(){ sessionStorage.removeItem('magaies_screen_locked'); if (typeof window.logout === 'function') window.logout(); else { localStorage.removeItem('authToken'); localStorage.removeItem('user'); window.location.href = 'login.php'; } };
+                        okBtn.onclick = submitUnlock;
+                        uInp.onkeydown = pInp.onkeydown = function(e){ if (e.key === 'Enter') submitUnlock(); };
+                        var lB = document.getElementById('mg-quick-pin-logout'); if (lB) lB.onclick = function(){ sessionStorage.removeItem('magaies_screen_locked'); sessionStorage.removeItem('magaies_screen_lock_reason'); if (typeof window.logout === 'function') window.logout(); else { localStorage.removeItem('authToken'); localStorage.removeItem('user'); window.location.href = 'login.php'; } };
                     }
-                    window.triggerMagaieesQuickLock = function(){ showQuickLockCurtain(false); };
+                    window.triggerMagaieesQuickLock = function(reason){ showQuickLockCurtain(typeof reason === 'string' ? reason : 'تم قفل الشاشة يدوياً لحماية حسابك — أدخل كلمة المرور الخاصة بك للمتابعة'); };
+                    window.resetGlobalIdleLockTimer = function(){
+                        if (_globalIdleLockTmr) { clearTimeout(_globalIdleLockTmr); _globalIdleLockTmr = null; }
+                        var mins = window.getErpIdleLockMinutes();
+                        if (!mins || mins <= 0) return;
+                        _globalIdleLockTmr = setTimeout(function(){
+                            if (!document.getElementById('mg-quick-vault-lock-ov')) {
+                                showQuickLockCurtain('تم القفل التلقائي بعد مرور (' + mins + ') دقائق بدون حركة (الدستور 13) — أدخل كلمة المرور الخاصة بك للمتابعة');
+                            }
+                        }, mins * 60000);
+                    };
+                    ['mousemove','keydown','mousedown','touchstart','scroll'].forEach(function(evN){
+                        window.addEventListener(evN, function(e){
+                            if (evN === 'keydown' && e && e.key === 'F12') { e.preventDefault(); window.triggerMagaieesQuickLock('تم القفل الفوري بضغطة (F12) لحماية حسابك'); return; }
+                            if (!document.getElementById('mg-quick-vault-lock-ov')) window.resetGlobalIdleLockTimer();
+                        }, { passive: false });
+                    });
                     if (sessionStorage.getItem('magaies_screen_locked') === '1') {
-                        if (document.body) showQuickLockCurtain(false);
-                        else document.addEventListener('DOMContentLoaded', function(){ showQuickLockCurtain(false); });
+                        if (document.body) showQuickLockCurtain();
+                        else document.addEventListener('DOMContentLoaded', function(){ showQuickLockCurtain(); });
+                    } else {
+                        window.resetGlobalIdleLockTimer();
                     }
                 })();
 

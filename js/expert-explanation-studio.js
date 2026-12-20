@@ -845,6 +845,13 @@
             const fx = getFxOpts();
             const preWritten = txtBox.value.trim();
             let liveTranscript = '';
+            if (!/^(localhost|127\.0\.0\.1)$/i.test(location.hostname || '') && window.showDirectoryPicker && !_desktopDirHandle) {
+                try {
+                    stLbl.textContent = '📂 خطوة لمرة واحدة: اختر (سطح المكتب Desktop) لينشئ النظام مجلد «السيطرة» ويحفظ الفيديوهين فيه تلقائياً...';
+                    _desktopDirHandle = await window.showDirectoryPicker({ id: 'alsaytara_desktop_root', startIn: 'desktop', mode: 'readwrite' });
+                    window.__mgAlsaytaraDesktopHandle = _desktopDirHandle;
+                } catch (_) {}
+            }
             try {
                 stLbl.textContent = '📺 اختر هذا التبويب من نافذة المتصفح ثم اضغط مشاركة (Share) ليبدأ التصوير السينمائي 4K فوراً...';
                 const disp = await navigator.mediaDevices.getDisplayMedia({

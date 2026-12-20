@@ -265,6 +265,21 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
                                 <input type="text" id="user-phone" placeholder="مثال: 0912345678">
                             </div>
                             <div class="input-group">
+                                <label>⏱️ زمن القفل التلقائي عند الخمول (بكلمة مرور المستخدم)</label>
+                                <select id="user-idle-lock-minutes">
+                                    <option value="">⚙️ يتبع زمن الإعدادات العامة للنظام</option>
+                                    <option value="0">🔓 إيقاف القفل التلقائي لهذا المستخدم</option>
+                                    <option value="1">1 دقيقة</option>
+                                    <option value="2">2 دقيقة</option>
+                                    <option value="3">3 دقائق</option>
+                                    <option value="4">4 دقائق</option>
+                                    <option value="5">5 دقائق</option>
+                                    <option value="10">10 دقائق</option>
+                                    <option value="15">15 دقيقة</option>
+                                    <option value="30">30 دقيقة</option>
+                                </select>
+                            </div>
+                            <div class="input-group">
                                 <label>الدور الوظيفي (Role)</label>
                                 <select id="user-role">
                                     <!-- Populated dynamically -->
