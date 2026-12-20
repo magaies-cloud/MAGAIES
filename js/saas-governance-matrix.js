@@ -245,10 +245,13 @@
     }
 
     async function apiCall(payload) {
-        const r = await fetch('api/guardian_vault_api.php', {
+        const t = tok();
+        const r = await fetch('api/guardian_vault_api.php?_=' + Date.now(), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Admin-Token': tok() },
-            body: JSON.stringify(Object.assign({ admin_token: tok() }, payload))
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Token': t, 'Authorization': 'Bearer ' + t },
+            body: JSON.stringify(Object.assign({ admin_token: t }, payload))
         });
         return await r.json();
     }
@@ -339,7 +342,7 @@
             const modVisible = !hs.has(mod.href);
             const filteredItems = qNorm && !mod.title.toLowerCase().includes(qNorm) ? mod.items.filter(it => it.title.toLowerCase().includes(qNorm)) : mod.items;
             const subHtml = filteredItems.length ? filteredItems.map((it) => {
-                const subVisible = modVisible && !hi.has(it.href);
+                const subVisible = !hi.has(it.href);
                 return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:${subVisible ? 'rgba(16,185,129,0.12)' : 'rgba(225,29,72,0.16)'};border:1px solid ${subVisible ? 'rgba(52,211,153,0.35)' : 'rgba(244,63,94,0.45)'};cursor:pointer;font-size:0.84rem;color:#f1f5f9;">
                     <input type="checkbox" class="sgov-sub-chk" data-parent="${mod.href}" data-href="${it.href}" ${!hi.has(it.href) ? 'checked' : ''} style="width:16px;height:16px;accent-color:#10b981;">
                     <span>${it.icon} ${it.title}</span>
@@ -380,9 +383,17 @@
         }));
         box.querySelectorAll('.sgov-sub-chk').forEach(ch => ch.addEventListener('change', () => {
             const h = ch.getAttribute('data-href');
+            const parent = ch.getAttribute('data-parent');
             const set = new Set(state.cur.hidden_items);
-            if (ch.checked) set.delete(h); else set.add(h);
+            const sbSet = new Set(state.cur.hidden_sidebar);
+            if (ch.checked) {
+                set.delete(h);
+                if (parent && h !== 'settings.php?action=themes' && h !== 'magaiees_unified_dashboard.php?modal=fx') sbSet.delete(parent);
+            } else {
+                set.add(h);
+            }
             state.cur.hidden_items = Array.from(set);
+            state.cur.hidden_sidebar = Array.from(sbSet);
             state.cur.ai_preset = 'custom';
             renderTree();
         }));
@@ -398,12 +409,21 @@
 
     function setMsg(text, ok) {
         const el = document.getElementById('sgov-status-msg');
-        if (!el) return;
-        el.style.display = 'block';
-        el.style.background = ok ? 'rgba(5,150,105,0.28)' : 'rgba(220,38,38,0.28)';
-        el.style.border = ok ? '1.5px solid #34d399' : '1.5px solid #f87171';
-        el.style.color = ok ? '#a7f3d0' : '#fecaca';
-        el.textContent = text;
+        if (el) {
+            el.style.display = 'block';
+            el.style.background = ok ? 'rgba(5,150,105,0.28)' : 'rgba(220,38,38,0.28)';
+            el.style.border = ok ? '1.5px solid #34d399' : '1.5px solid #f87171';
+            el.style.color = ok ? '#a7f3d0' : '#fecaca';
+            el.textContent = text;
+        }
+        let fl = document.getElementById('sgov-floating-toast');
+        if (fl) fl.remove();
+        fl = document.createElement('div');
+        fl.id = 'sgov-floating-toast';
+        fl.style.cssText = `position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:12px 24px;border-radius:12px;border:2px solid ${ok ? '#34d399' : '#f87171'};background:#0f172a;color:#fff;font-weight:900;font-size:14px;box-shadow:0 18px 45px rgba(0,0,0,0.9);direction:rtl;`;
+        fl.textContent = text;
+        document.body.appendChild(fl);
+        setTimeout(() => { if (fl && fl.parentNode) fl.remove(); }, 3400);
     }
 
     window.SaasGov = {
@@ -515,22 +535,32 @@
             setMsg('🤖 تم تطبيق قالب الحوكمة الذكي: ' + pr.name + ' — اضغط «حفظ وتفعيل» للاعتماد الفوري.', true);
         },
         async save() {
-            state.cur.enabled = !!document.getElementById('sgov-enabled')?.checked;
+            state.cur.enabled = true;
+            const enEl = document.getElementById('sgov-enabled');
+            if (enEl) enEl.checked = true;
             state.cur.target_roles = document.getElementById('sgov-target-roles')?.value || 'all';
             state.cur.notes = document.getElementById('sgov-notes')?.value || '';
-            const d = await apiCall({
-                action: 'saas_save_governance_policy',
-                scope_type: state.scope,
-                target_tenant_id: state.scope === 'tenant' ? state.tenantId : 0,
-                policy: state.cur
-            });
-            if (d && d.success) {
-                const k = state.scope + ':' + (state.scope === 'tenant' ? state.tenantId : 0);
-                state.policies[k] = { policy: d.policy, updated_at: new Date().toISOString() };
-                setMsg('✅ ' + d.message, true);
-                this.load();
-            } else {
-                setMsg('⚠️ ' + ((d && d.error) || 'فشل الحفظ'), false);
+            const btns = document.querySelectorAll('button[onclick*="SaasGov.save"]');
+            btns.forEach(b => { b.disabled = true; b.dataset.origTxt = b.textContent; b.textContent = '⏳ جاري الحفظ...'; });
+            try {
+                const d = await apiCall({
+                    action: 'saas_save_governance_policy',
+                    scope_type: state.scope,
+                    target_tenant_id: state.scope === 'tenant' ? state.tenantId : 0,
+                    policy: state.cur
+                });
+                if (d && d.success) {
+                    const k = state.scope + ':' + (state.scope === 'tenant' ? state.tenantId : 0);
+                    state.policies[k] = { policy: d.policy, updated_at: new Date().toISOString() };
+                    setMsg('✅ ' + d.message, true);
+                    await this.load();
+                } else {
+                    setMsg('⚠️ ' + ((d && d.error) || 'فشل الحفظ'), false);
+                }
+            } catch (err) {
+                setMsg('⚠️ تعذر الاتصال بالخادم أثناء الحفظ: ' + (err && err.message ? err.message : ''), false);
+            } finally {
+                btns.forEach(b => { b.disabled = false; b.textContent = b.dataset.origTxt || '💾 حفظ التعديلات الآن'; });
             }
         },
         async resetTenantOverride() {

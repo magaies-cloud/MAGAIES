@@ -1984,6 +1984,8 @@ if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
 $token = '';
 if (preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
     $token = $matches[1];
+} elseif (!empty($_SERVER['HTTP_X_ADMIN_TOKEN'])) {
+    $token = trim((string)$_SERVER['HTTP_X_ADMIN_TOKEN']);
 } elseif (isset($_GET['token'])) {
     $token = $_GET['token'];
 } elseif (!empty($_COOKIE['saas_token'])) {

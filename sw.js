@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-20-crown-golden-v140';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-20-crown-golden-v141';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -167,12 +167,27 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET') return;
 
     const url = new URL(request.url);
-    // On localhost / 127.0.0.1, NEVER serve stale SW cache — always fetch live local files directly
-    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-        event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => caches.match(request)));
+    const isNavigation = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
+    const isSaasOrApi =
+        url.pathname.includes('/api/') ||
+        url.pathname.includes('api_index') ||
+        url.pathname.includes('api_saas_auth') ||
+        url.pathname.includes('saas-admin.php') ||
+        url.pathname.includes('sync_queue') ||
+        url.searchParams.has('netcheck') ||
+        url.searchParams.has('api_call') ||
+        url.searchParams.has('api') ||
+        url.searchParams.has('action') ||
+        url.searchParams.get('live') === '1';
+
+    if (isSaasOrApi && (!isNavigation || url.pathname.includes('saas-admin.php'))) {
         return;
     }
-    const isNavigation = request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
+
+    // On localhost / 127.0.0.1, NEVER intercept with SW cache — let browser perform native live network fetches
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+        return;
+    }
 
 async function getCleanOfflineResponse() {
     try {

@@ -3089,10 +3089,11 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 .catch(function(err) { console.error('Service Worker registration failed:', err); });
         }
 
-        let SAAS_TOKEN = sessionStorage.getItem('saas_token');
+        let SAAS_TOKEN = sessionStorage.getItem('saas_token') || localStorage.getItem('saas_admin_token');
         if (SAAS_TOKEN === 'null' || SAAS_TOKEN === 'undefined' || !SAAS_TOKEN) {
             SAAS_TOKEN = null;
         }
+        window.SAAS_TOKEN = SAAS_TOKEN;
 
         function showToast(message, type = 'success') {
             const icons = {success: '✅', error: '❌', info: 'ℹ️'};
@@ -3111,6 +3112,8 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 const res = await originalFetch(...args);
                 if (res.status === 401 && SAAS_TOKEN) {
                     sessionStorage.removeItem('saas_token');
+                    localStorage.removeItem('saas_admin_token');
+                    SAAS_TOKEN = null; window.SAAS_TOKEN = null;
                     showToast('انتهت صلاحية الجلسة أو الرمز غير صحيح. يرجى تسجيل الدخول مرة أخرى.', 'error');
                     setTimeout(() => { location.reload(); }, 1500);
                 }
@@ -3178,7 +3181,9 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 
                 if (data.success) {
                     SAAS_TOKEN = data.token;
+                    window.SAAS_TOKEN = SAAS_TOKEN;
                     sessionStorage.setItem('saas_token', SAAS_TOKEN);
+                    localStorage.setItem('saas_admin_token', SAAS_TOKEN);
                     showToast("تم التحقق بنجاح! جاري تحويلك للوحة التحكم...", "success");
                     setTimeout(() => { location.reload(); }, 1200);
                 } else {
@@ -3192,7 +3197,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             }
         }
 
-        function logoutSaas() { sessionStorage.removeItem('saas_token'); document.getElementById('sidebar').style.display = 'none'; location.reload(); }
+        function logoutSaas() { sessionStorage.removeItem('saas_token'); localStorage.removeItem('saas_admin_token'); window.SAAS_TOKEN = null; document.getElementById('sidebar').style.display = 'none'; location.reload(); }
 
         function switchTab(tabId, btn) {
             window.location.hash = tabId;
@@ -3241,6 +3246,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 else if (hash === 'tab-settings' || hash.startsWith('settings-')) loadGlobalSettings();
                 
                 if (hash === 'tab-tenants') {
+                    if (!allTenants || allTenants.length === 0) loadTenants(true);
                     if (qs && qs.has('id')) {
                         openTenantDetails(qs.get('id'), false);
                     } else {
@@ -4330,9 +4336,10 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 
         async function saasFetchRetry(url, opts = {}, retries = 2) {
             let lastErr;
+            const fetchOpts = Object.assign({ cache: 'no-store', credentials: 'same-origin' }, opts);
             for (let i = 0; i <= retries; i++) {
                 try {
-                    const res = await fetch(url, opts);
+                    const res = await fetch(url, fetchOpts);
                     if (res.ok || res.status < 500) return res;
                     lastErr = new Error('HTTP ' + res.status);
                 } catch (err) {
@@ -4356,8 +4363,8 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             const offset = (currentTenantsPage - 1) * tenantsPageSize;
             
             try {
-                const url = apiUrl('saas', 'tenants') + `&limit=${tenantsPageSize}&offset=${offset}&search=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}`;
-                const res = await saasFetchRetry(url, { headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN } }, 2);
+                const url = apiUrl('saas', 'tenants') + `&limit=${tenantsPageSize}&offset=${offset}&search=${encodeURIComponent(search)}&status=${encodeURIComponent(statusFilter)}&_=${Date.now()}`;
+                const res = await saasFetchRetry(url, { headers: { 'Authorization': 'Bearer ' + SAAS_TOKEN, 'X-Admin-Token': SAAS_TOKEN } }, 2);
                 const data = await res.json();
                 console.log('Tenants API response:', res.status, data);
 

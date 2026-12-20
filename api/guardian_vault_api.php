@@ -396,14 +396,16 @@ if ($action === 'setup_first_pass') {
 } elseif ($action === 'saas_get_owner_wa' || $action === 'saas_save_owner_wa') {
     // Authenticated strictly by SaaS Super Admin Token (from .env SAAS_ADMIN_TOKEN)
     $envPath = __DIR__ . '/../.env';
-    $saasTok = getenv('SAAS_ADMIN_TOKEN') ?: '';
+    $saasTok = defined('SAAS_ADMIN_TOKEN') ? trim((string)SAAS_ADMIN_TOKEN) : trim((string)(getenv('SAAS_ADMIN_TOKEN') ?: ''));
     if ($saasTok === '' && file_exists($envPath)) {
         foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $el) {
-            if (strpos($el, 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr($el, 17)); break; }
+            if (strpos(trim($el), 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr(trim($el), 17), " \t\n\r\0\x0B\"'"); break; }
         }
     }
     if ($saasTok === '') $saasTok = 'SUPER_ADMIN_SECRET_2026';
-    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? $body['admin_token'] ?? $_GET['admin_token'] ?? ''));
+    $authHdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? '') : ''));
+    $bearerTok = preg_match('/Bearer\s+(\S+)/i', $authHdr, $mB) ? trim($mB[1]) : '';
+    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? '')) ?: $bearerTok ?: trim((string)($body['admin_token'] ?? $_GET['admin_token'] ?? $_COOKIE['saas_token'] ?? ''));
     if ($reqTok === '' || !hash_equals($saasTok, $reqTok)) {
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Unauthorized SaaS Super Admin Token'], JSON_UNESCAPED_UNICODE);
@@ -452,14 +454,16 @@ if ($action === 'setup_first_pass') {
     $action = 'list';
 } elseif (in_array($action, ['saas_list_tenants_and_policies', 'saas_get_governance_policy', 'saas_save_governance_policy', 'saas_delete_tenant_policy', 'saas_factory_reset_tenant'], true)) {
     $envPath = __DIR__ . '/../.env';
-    $saasTok = getenv('SAAS_ADMIN_TOKEN') ?: '';
+    $saasTok = defined('SAAS_ADMIN_TOKEN') ? trim((string)SAAS_ADMIN_TOKEN) : trim((string)(getenv('SAAS_ADMIN_TOKEN') ?: ''));
     if ($saasTok === '' && file_exists($envPath)) {
         foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $el) {
-            if (strpos($el, 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr($el, 17)); break; }
+            if (strpos(trim($el), 'SAAS_ADMIN_TOKEN=') === 0) { $saasTok = trim(substr(trim($el), 17), " \t\n\r\0\x0B\"'"); break; }
         }
     }
     if ($saasTok === '') $saasTok = 'SUPER_ADMIN_SECRET_2026';
-    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? $body['admin_token'] ?? $_GET['admin_token'] ?? ''));
+    $authHdr = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? (function_exists('apache_request_headers') ? (apache_request_headers()['Authorization'] ?? '') : ''));
+    $bearerTok = preg_match('/Bearer\s+(\S+)/i', $authHdr, $mB) ? trim($mB[1]) : '';
+    $reqTok = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? '')) ?: $bearerTok ?: trim((string)($body['admin_token'] ?? $_GET['admin_token'] ?? $_COOKIE['saas_token'] ?? ''));
     if ($reqTok === '' || !hash_equals($saasTok, $reqTok)) {
         http_response_code(401);
         echo json_encode(['success' => false, 'error' => 'Unauthorized SaaS Super Admin Token'], JSON_UNESCAPED_UNICODE);

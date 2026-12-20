@@ -270,7 +270,7 @@ window.__saasIsItemHidden = function(href, isSidebar) {
     };
     if (!isSidebar && aliases[h] && list.indexOf(aliases[h]) !== -1) return true;
     if (!isSidebar && aliases[hBase] && list.indexOf(aliases[hBase]) !== -1) return true;
-    if (!isSidebar && (pol.hidden_sidebar || []).indexOf(hBase) !== -1) return true;
+    if (!isSidebar && h !== 'settings.php?action=themes' && h !== 'magaiees_unified_dashboard.php?modal=fx' && (pol.hidden_sidebar || []).indexOf(hBase) !== -1) return true;
     return false;
 };
 window.__saasIsFeatureLocked = function(lockId) {

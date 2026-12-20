@@ -156,8 +156,12 @@
                             + '<h3 style="margin:0 0 5px;font-size:16.5px;font-weight:900;color:#fde047;">قفل الحصانة ضد انتحال الشخصية (الدستور 13)</h3>'
                             + '<div style="font-size:12px;color:#cbd5e1;font-weight:700;margin-bottom:10px;line-height:1.55;">' + rsn + '</div>'
                             + '<div style="font-size:11.8px;color:#6ee7b7;font-weight:800;margin-bottom:12px;padding:6px 10px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.35);">👤 الجلسة الحالية: <strong style="color:#fff;">' + curFull + '</strong></div>'
-                            + '<div style="text-align:right;margin-bottom:8px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#93c5fd;margin-bottom:4px;">👤 اسم المستخدم</label><input id="mg-quick-user-inp" type="text" autocomplete="username" value="' + curUname.replace(/"/g,'&quot;') + '" placeholder="اسم المستخدم..." style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;font-size:14px;font-weight:800;border-radius:10px;background:#020617;border:1.8px solid #38bdf8;color:#ffffff;outline:none;direction:ltr;text-align:center;" /></div>'
-                            + '<div style="text-align:right;margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:4px;">🔑 كلمة المرور الخاصة بالمستخدم</label><input id="mg-quick-pin-inp" type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور..." style="width:100%;box-sizing:border-box;height:42px;padding:0 12px;text-align:center;font-size:16px;font-weight:900;border-radius:10px;background:#020617;border:2px solid #fde047;color:#fde047;outline:none;direction:ltr;" /></div>'
+                            + '<form autocomplete="off" onsubmit="return false;" style="margin:0;">'
+                            + '<input type="text" name="fake_u_trap" autocomplete="username" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;" />'
+                            + '<input type="password" name="fake_p_trap" autocomplete="current-password" tabindex="-1" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;" />'
+                            + '<div style="text-align:right;margin-bottom:8px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#93c5fd;margin-bottom:4px;">👤 اسم المستخدم</label><input id="mg-quick-user-inp" name="c13_usr_' + Date.now() + '" type="text" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value="' + curUname.replace(/"/g,'&quot;') + '" placeholder="اسم المستخدم..." style="width:100%;box-sizing:border-box;height:40px;padding:0 12px;font-size:14px;font-weight:800;border-radius:10px;background:#020617;border:1.8px solid #38bdf8;color:#ffffff;outline:none;direction:ltr;text-align:center;" /></div>'
+                            + '<div style="text-align:right;margin-bottom:10px;"><label style="display:block;font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:4px;">🔑 كلمة المرور الخاصة بالمستخدم</label><input id="mg-quick-pin-inp" name="c13_key_' + Date.now() + '" type="text" value="" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" placeholder="اكتب كلمة المرور يدوياً..." style="width:100%;box-sizing:border-box;height:42px;padding:0 12px;text-align:center;font-size:16px;font-weight:900;border-radius:10px;background:#020617;border:2px solid #fde047;color:#fde047;outline:none;direction:ltr;-webkit-text-security:disc;text-security:disc;" /></div>'
+                            + '</form>'
                             + '<div id="mg-quick-pin-err" style="min-height:18px;font-size:11.8px;font-weight:800;color:#f87171;margin-bottom:8px;"></div>'
                             + '<div style="display:flex;gap:8px;justify-content:center;">'
                             + '<button type="button" id="mg-quick-pin-ok" style="flex:1;height:41px;border-radius:10px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #6ee7b7;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;">فتح الشاشة 🔓</button>'
@@ -165,9 +169,26 @@
                             + '</div></div>';
                         document.body.appendChild(ov);
                         var uInp = document.getElementById('mg-quick-user-inp'), pInp = document.getElementById('mg-quick-pin-inp'), err = document.getElementById('mg-quick-pin-err'), okBtn = document.getElementById('mg-quick-pin-ok');
-                        setTimeout(function(){ if (curUname && pInp) pInp.focus(); else if (uInp) uInp.focus(); }, 50);
+                        var _c13TypedKeys = 0, _supportsDisc = (window.CSS && CSS.supports && (CSS.supports('-webkit-text-security','disc') || CSS.supports('text-security','disc')));
+                        if (pInp) {
+                            pInp.value = '';
+                            if (!_supportsDisc) { pInp.readOnly = true; }
+                            pInp.addEventListener('keydown', function(ev){
+                                if (ev && ev.isTrusted && ev.key !== 'Enter' && ev.key !== 'Tab') {
+                                    _c13TypedKeys++;
+                                    if (!_supportsDisc && pInp.type !== 'password') { pInp.readOnly = false; pInp.type = 'password'; }
+                                }
+                            });
+                            pInp.addEventListener('input', function(ev){
+                                if (_c13TypedKeys === 0 && (!ev || !ev.inputType || ev.inputType === 'insertReplacementText')) { pInp.value = ''; }
+                                else if (ev && ev.isTrusted && ev.inputType && ev.inputType.indexOf('insert') === 0) { _c13TypedKeys++; }
+                            });
+                            [40, 180, 450, 900].forEach(function(ms){ setTimeout(function(){ if (pInp && _c13TypedKeys === 0 && pInp.value) pInp.value = ''; }, ms); });
+                        }
+                        setTimeout(function(){ if (pInp) pInp.value = ''; if (curUname && pInp) pInp.focus(); else if (uInp) uInp.focus(); }, 55);
                         async function submitUnlock(){
                             var un = String(uInp.value || '').trim(), pw = String(pInp.value || '');
+                            if (_c13TypedKeys === 0) { pInp.value = ''; err.textContent = '⚠️ يرجى كتابة كلمة المرور يدوياً للتحقق من الهوية'; pInp.focus(); return; }
                             if (!un || !pw) { err.textContent = '⚠️ يرجى إدخال اسم المستخدم وكلمة المرور'; return; }
                             okBtn.disabled = true; okBtn.textContent = '⏳ جاري التحقق...'; err.textContent = '';
                             var tid = parseInt(localStorage.getItem('currentTenantId') || u.tenant_id || '0', 10) || 0;
