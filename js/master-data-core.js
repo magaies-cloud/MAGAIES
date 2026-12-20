@@ -4387,10 +4387,21 @@
             else { l.innerText = '🔴 موقوف'; l.style.color = 'var(--danger-color)'; }
         }
 
+        function syncBaseUnitFromRow(val) {
+            const b = document.getElementById('item-base-unit');
+            if (b && b.value !== val) b.value = val;
+        }
+        window.syncBaseUnitFromRow = syncBaseUnitFromRow;
+
         function updateBaseUnitRow() {
             const v = document.getElementById('item-base-unit').value;
             const d = document.getElementById('base-unit-name-display');
-            if(d) d.value = v;
+            if (d) {
+                if (d.tagName === 'SELECT' && v && !Array.from(d.options).some(o => o.value === v)) {
+                    d.insertAdjacentHTML('beforeend', `<option value="${v}">${v}</option>`);
+                }
+                d.value = v;
+            }
         }
 
         function quickAddCategory() {
@@ -4418,8 +4429,12 @@
         function saveItem() {
             const name = document.getElementById('item-name-input').value.trim();
             if(!name) { return focusRequiredMasterField('item-name-input', '⚠️ الرجاء إدخال اسم الصنف'); }
-            const baseUnit = document.getElementById('item-base-unit').value.trim();
-            if(!baseUnit) { return focusRequiredMasterField('item-base-unit', '⚠️ الرجاء اختيار الوحدة الأساسية للصنف'); }
+            const row1Unit = (document.getElementById('base-unit-name-display')?.value || '').trim();
+            if (row1Unit && !document.getElementById('item-base-unit').value) {
+                document.getElementById('item-base-unit').value = row1Unit;
+            }
+            const baseUnit = (document.getElementById('item-base-unit').value || row1Unit).trim();
+            if(!baseUnit) { return focusRequiredMasterField('base-unit-name-display', '⚠️ الرجاء اختيار الوحدة الأساسية للصنف'); }
             const id = document.getElementById('item-code').value.trim() || 'ITEM-' + Date.now();
             if(isDuplicateName('erp_items_v1', name, id)) { return focusRequiredMasterField('item-name-input', '⚠️ اسم الصنف موجود مسبقاً، يرجى اختيار اسم آخر'); }
             
@@ -4864,11 +4879,11 @@
             const val = u.unitName || '';
             if (val && !units.includes(val)) units.push(val); // Ensure backward compat display
             
-            let opts = `<option value="">-- اختر --</option>` + units.map(un => `<option value="${un}" ${un === val ? 'selected' : ''}>${un}</option>`).join('');
+            let opts = `<option value="">-- اختر الوحدة --</option>` + units.map(un => `<option value="${un}" ${un === val ? 'selected' : ''}>${un}</option>`).join('');
             
             let unitField = isBase ? 
-                `<input type="text" id="base-unit-name-display" value="${val}" disabled style="width:100%; background:transparent; border:none; color:var(--success-color); font-weight:bold; text-align:center; padding:10px; border-radius:8px; outline:none; font-size:1.1rem;">` : 
-                `<select ${idAttr} style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#fff; font-weight:bold; text-align:center; padding:10px; border-radius:8px; outline:none;">${opts}</select>`;
+                `<select id="base-unit-name-display" class="unit-name-input" onchange="syncBaseUnitFromRow(this.value)" style="width:100%; background:var(--bg-color); border:1px solid rgba(52,211,153,0.45); color:var(--success-color); font-weight:bold; text-align:center; padding:10px; border-radius:8px; outline:none; font-size:1.05rem; cursor:pointer;">${opts}</select>` : 
+                `<select ${idAttr} style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#fff; font-weight:bold; text-align:center; padding:10px; border-radius:8px; outline:none; cursor:pointer;">${opts}</select>`;
 
             return '<tr ' + bg + '><td style="text-align:center; font-weight:bold;">' + num + '</td><td>' + unitField + '</td><td><input type="number" value="' + (u.factor || 1) + '" ' + dis + ' style="width:100%; background:transparent; border:' + (isBase ? 'none' : '1px solid rgba(255,255,255,0.15)') + '; color:' + (isBase ? 'var(--success-color)' : '#fff') + '; font-weight:bold; text-align:center; padding:10px; border-radius:8px; outline:none; font-size:1.2rem;"></td><td><input type="text" value="' + (u.barcode || '') + '" placeholder="باركود..." style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#fff; padding:10px; border-radius:8px; outline:none;"></td><td><input type="number" value="' + (u.cashPrice || '') + '" placeholder="0.00" style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#34d399; padding:10px; border-radius:8px; font-weight:bold; outline:none;"></td><td><input type="number" value="' + (u.creditPrice || '') + '" placeholder="0.00" style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#60a5fa; padding:10px; border-radius:8px; font-weight:bold; outline:none;"></td><td><input type="number" value="' + (u.minPrice || '') + '" placeholder="0.00" style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#f87171; padding:10px; border-radius:8px; font-weight:bold; outline:none;"></td><td><input type="number" value="' + (u.weight || '') + '" placeholder="0.00" style="width:100%; background:var(--bg-color); border:1px solid rgba(255,255,255,0.15); color:#fff; padding:10px; border-radius:8px; outline:none;"></td><td style="text-align:center;">' + act + '</td></tr>';
         }
@@ -5973,7 +5988,7 @@
             // Also update any dynamic selects in the matrix
             document.querySelectorAll('.unit-name-input').forEach(sel => {
                 if(sel.tagName === 'SELECT') {
-                    const current = sel.value;
+                    const current = (sel.id === 'base-unit-name-display' && selectedValue) ? selectedValue : sel.value;
                     sel.innerHTML = `<option value="">-- اختر الوحدة --</option>` + options;
                     if(current && units.includes(current)) sel.value = current;
                 }
