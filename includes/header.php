@@ -526,7 +526,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                         <span id="hdr-mini-lang-code" class="hdr-6pod-lbl m7-solid-badge-guard"><script>document.write(({ar:'العربية',en:'English',zh:'中文'})[localStorage.getItem('erp_lang')||'ar']||'العربية')</script></span>
                     </span>
                     <span id="hdr-lang-face-net" style="display:none;align-items:center;justify-content:center;gap:4px;width:100%;">
-                        <span class="hdr-6pod-ico" id="hdr-net-gauge-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 17a8.5 8.5 0 1 1 16 0" stroke="#34d399" stroke-width="2.1" stroke-linecap="round"/><path d="M12 15l4.2-4.8" stroke="#fde047" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#ffffff"/></svg></span>
+                        <span class="hdr-6pod-ico" id="hdr-net-gauge-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 17a8.5 8.5 0 1 1 16 0" stroke="#7dd3fc" stroke-width="2.1" stroke-linecap="round"/><path d="M12 15l4.2-4.8" stroke="#fde047" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#ffffff"/></svg></span>
                         <span id="hdr-net-speed-val" class="hdr-6pod-lbl m7-solid-badge-guard" style="font-family:'Outfit','Cairo',sans-serif !important;font-size:12px !important;direction:ltr;">-- Mb/s</span>
                     </span>
                 </button>
@@ -571,7 +571,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
             </button>
             <!-- الصف 2 عمود 3: قفل | خروج -->
             <div style="grid-row:2;grid-column:3;display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;height:100%;box-sizing:border-box;">
-                <button id="magaiees-master-lock-btn" type="button" class="hdr-6pod-btn hdr-crown-jewel m7-solid-badge-guard" onclick="window.triggerMagaieesQuickLock && window.triggerMagaieesQuickLock()" title="قفل الشاشة السريع برمز PIN" style="padding:0 4px !important;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#312e81 100%) !important;border:1.5px solid #fde047 !important;border-radius:8px !important;">
+                <button id="magaiees-master-lock-btn" type="button" class="hdr-6pod-btn hdr-6pod-lock hdr-crown-jewel m7-solid-badge-guard" onclick="window.triggerMagaieesQuickLock && window.triggerMagaieesQuickLock()" title="قفل الشاشة الفوري بكلمة مرور المستخدم (F12)" style="padding:0 4px !important;border-radius:8px !important;">
                     <span class="hdr-6pod-lbl m7-solid-badge-guard" style="font-size:13px !important;">قفل</span>
                 </button>
                 <button id="magaiees-master-logout-btn" type="button" class="hdr-6pod-btn hdr-6pod-logout hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="تسجيل الخروج النهائي" style="padding:0 4px !important;border-radius:8px !important;">
