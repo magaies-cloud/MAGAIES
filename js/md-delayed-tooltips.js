@@ -944,6 +944,10 @@
 
     function triggerExplanationChoice(target, mode) {
         hideRcMenu();
+        if (mode === 'expert' && typeof window.playExpertExplanationForUser === 'function') {
+            window.playExpertExplanationForUser();
+            return;
+        }
         if (mode === 'guide') {
             if (typeof window.loadMagaiesSmartGuide === 'function') {
                 window.loadMagaiesSmartGuide(() => { if (typeof window.openSmartGuide === 'function') window.openSmartGuide(); });
@@ -1513,6 +1517,10 @@
                     if (typeof window.openGLColumnModal === 'function') window.openGLColumnModal(colId || 'date');
                     return;
                 }
+                if (act === 'expert' && btn.dataset.longHoldTriggered === '1') {
+                    btn.dataset.longHoldTriggered = '0';
+                    return;
+                }
                 triggerExplanationChoice(rcTargetEl, act);
             };
         });
@@ -1529,7 +1537,7 @@
                     expShortBtn.dataset.longHoldTriggered = '1';
                     hideRcMenu();
                     if (typeof window.promptOwnerPasswordForExpertStudio === 'function') window.promptOwnerPasswordForExpertStudio();
-                }, 5000);
+                }, 2200);
             };
             expShortBtn.addEventListener('pointerdown', (ev) => { if (ev.button === 0) startHold(); });
             expShortBtn.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); cancelHold(); });

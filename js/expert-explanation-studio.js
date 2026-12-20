@@ -56,19 +56,30 @@
         });
     }
 
-    function saveMap(map) {
+    function notifyStudioBanner(msg, isErr) {
+        if (typeof window.showToast === 'function') { window.showToast(msg, isErr ? 'warning' : 'success', 2800); return; }
+        let b = document.getElementById('mg-exp-toast-float'); if (b) b.remove();
+        b = document.createElement('div'); b.id = 'mg-exp-toast-float';
+        b.style.cssText = `position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:10px 20px;border-radius:12px;border:2px solid ${isErr ? '#f87171' : '#34d399'};background:#0f172a;color:#fff;font-family:Cairo,sans-serif;font-weight:900;font-size:13.5px;box-shadow:0 16px 40px rgba(0,0,0,0.85);direction:rtl;`;
+        b.textContent = msg; document.body.appendChild(b);
+        setTimeout(() => { if (b && b.parentNode) b.remove(); }, 3000);
+    }
+
+    async function saveMap(map, deletedKey) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
         refreshBoundSocialBadges();
+        const tasks = [];
         if (lastVerifiedHash) {
-            fetch('api/expert_public_store.php', {
+            tasks.push(fetch('api/expert_public_store.php', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ auth_hash: lastVerifiedHash, config: map })
-            }).catch(() => {});
+                body: JSON.stringify({ auth_hash: lastVerifiedHash, config: map, delete_key: deletedKey || '' })
+            }).catch(() => null));
         }
-        fetch('api/save_grid_config.php', {
+        tasks.push(fetch('api/save_grid_config.php', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ grid_id: 'expert_explanations_v1', config: map })
-        }).catch(() => {});
+        }).catch(() => null));
+        await Promise.all(tasks);
     }
 
     fetch('api/expert_public_store.php').then(r => r.ok ? r.json() : null).then(j => {
@@ -78,12 +89,23 @@
         }
     }).catch(() => {});
 
-    function speakStudioText(text, onDone) {
+    function speakStudioText(text, onDone, directAudioUrl) {
         stopStudioAudio();
-        fallbackAudio = new Audio('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(text));
-        fallbackAudio.onended = () => { fallbackAudio = null; if (onDone) onDone(); };
-        fallbackAudio.onerror = () => { fallbackAudio = null; if (onDone) onDone(); };
-        fallbackAudio.play().catch(() => { if (onDone) onDone(); });
+        const tryTts = () => {
+            if (!text) { if (onDone) onDone(); return; }
+            fallbackAudio = new Audio('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(text));
+            fallbackAudio.onended = () => { fallbackAudio = null; if (onDone) onDone(); };
+            fallbackAudio.onerror = () => { fallbackAudio = null; if (onDone) onDone(); };
+            fallbackAudio.play().catch(() => { if (onDone) onDone(); });
+        };
+        if (directAudioUrl) {
+            fallbackAudio = new Audio(directAudioUrl);
+            fallbackAudio.onended = () => { fallbackAudio = null; if (onDone) onDone(); };
+            fallbackAudio.onerror = () => { fallbackAudio = null; tryTts(); };
+            fallbackAudio.play().catch(() => { fallbackAudio = null; tryTts(); });
+            return;
+        }
+        tryTts();
     }
 
     function stopStudioAudio() {
@@ -121,10 +143,18 @@
     // 🎥 AI CINEMA DIRECTOR 4K 60FPS ENGINE (إضاءة بؤرية + إيماءات حركية وضوئية + زوم ذكي + شريط تلفزيوني)
     // ═══════════════════════════════════════════════════════════════════════════
     function mountCinemaDirectorFX(titleLabel, captionText, opts) {
-        const cfg = Object.assign({ spotlight: true, laser: true, focusBox: true, lowerThird: true, zoomPulse: true, spectrum: true, hudFrame: true, school: 'hollywood' }, opts || {});
+        const cfg = Object.assign({ spotlight: true, laser: true, focusBox: true, lowerThird: true, zoomPulse: true, spectrum: true, hudFrame: true, privacyShield: true, school: 'hollywood' }, opts || {});
         const isDoc = cfg.school === 'documentary';
         const pri = isDoc ? '#38bdf8' : '#fbbf24';
         const sec = isDoc ? '#10b981' : '#38bdf8';
+        let privStyle = document.getElementById('mg-cin-privacy-style');
+        if (privStyle) privStyle.remove();
+        if (cfg.privacyShield !== false) {
+            privStyle = document.createElement('style');
+            privStyle.id = 'mg-cin-privacy-style';
+            privStyle.textContent = `input[type="password"],input[type="email"],input[type="tel"],input[id*="pass" i],input[name*="pass" i],input[id*="pin" i],input[id*="otp" i],input[id*="token" i],input[id*="email" i],input[name*="email" i],input[id*="phone" i],input[name*="phone" i],input[id*="mobile" i],input[id*="whatsapp" i],input[id*="username" i],input[name*="username" i],#login-identifier,#username,#reg-phone,#reg-email,#reg-username,#saas-pass{filter:blur(7px)!important;-webkit-text-security:disc!important;}`;
+            document.head.appendChild(privStyle);
+        }
         const root = document.createElement('div');
         root.id = 'mg-cinema-director-fx';
         root.style.cssText = 'position:fixed;inset:0;z-index:2147483640;pointer-events:none;overflow:hidden;font-family:Cairo,Tajawal,sans-serif;direction:rtl;';
@@ -220,6 +250,7 @@
         return function unmount() {
             if (subTimer) clearInterval(subTimer);
             clearTimeout(root._zmT);
+            const ps = document.getElementById('mg-cin-privacy-style'); if (ps) ps.remove();
             document.body.style.transform = '';
             document.body.classList.remove('mg-cinema-cam-zoom');
             window.removeEventListener('pointermove', onMove);
@@ -294,12 +325,12 @@
     window.playExpertExplanationForUser = function (overrideScope, overrideLabel) {
         const sc = getScopeInfo(overrideScope, overrideLabel);
         const saved = loadMap()[sc.sectionKey] || null;
-        if (!saved || !saved.text) {
+        if (!saved || (!saved.text && !saved.audioUrl)) {
             showPoliteNoExplanationNotice(sc.titleLabel);
             return;
         }
         showCornerPlayingPill(sc.titleLabel, overrideScope, overrideLabel);
-        speakStudioText(saved.text, () => hideCornerPlayingPill());
+        speakStudioText(saved.text || '', () => hideCornerPlayingPill(), saved.audioUrl || '');
     };
 
     window.promptOwnerPasswordForExpertStudio = function (overrideScope, overrideLabel) {
@@ -359,9 +390,10 @@
                     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="cin-opt-ai" checked> 🧠 صياغة البروفيسور وصوت الاستوديو تلقائياً</label>
                     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="cin-opt-dual" checked> 🎬🎬 إخراج نسختين بمدرستين عالميتين</label>
                 </div>
-                <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:8px;margin-bottom:9px;">
-                    <button type="button" id="exp-ai-dub-vid-btn" style="width:100%;padding:11px 12px;border-radius:12px;border:2px solid #fbbf24;background:linear-gradient(135deg,#d97706 0%,#92400e 55%,#78350f 100%);color:#fef08a;font-family:inherit;font-weight:900;font-size:12.6px;cursor:pointer;box-shadow:0 10px 26px rgba(217,119,6,0.38);">🎥 تصوير وإخراج فيديوهين 4K بصوت الاستوديو</button>
-                    <button type="button" id="exp-instant-upgrade-btn" style="width:100%;padding:11px 10px;border-radius:12px;border:2px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#1e3a8a);color:#fff;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 8px 20px rgba(2,132,199,0.35);">✨ ترقية السيناريو والصوت فوراً (Gemini 3.1 HD)</button>
+                <div style="display:grid;grid-template-columns:1.35fr 1.1fr 0.95fr;gap:7px;margin-bottom:9px;">
+                    <button type="button" id="exp-ai-dub-vid-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #fbbf24;background:linear-gradient(135deg,#d97706 0%,#92400e 55%,#78350f 100%);color:#fef08a;font-family:inherit;font-weight:900;font-size:12.2px;cursor:pointer;box-shadow:0 10px 26px rgba(217,119,6,0.38);">🎥 تصوير وإخراج فيديوهين 4K (هوليوود + الوثائقية)</button>
+                    <button type="button" id="exp-voice-mic-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #34d399;background:linear-gradient(135deg,#059669,#064e3b);color:#ecfdf5;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 8px 20px rgba(5,150,105,0.35);">🎙️ تسجيل صوتي بالمايك + صياغة البروفيسور</button>
+                    <button type="button" id="exp-instant-upgrade-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#1e3a8a);color:#fff;font-family:inherit;font-weight:900;font-size:11.8px;cursor:pointer;box-shadow:0 8px 20px rgba(2,132,199,0.35);">✨ صياغة البروفيسور للنص وترقية الصوت</button>
                 </div>
                 <div id="exp-outputs-gallery" style="display:none;margin-bottom:9px;padding:10px;border-radius:12px;background:rgba(6,78,59,0.28);border:1.8px solid #34d399;"></div>
                 <textarea id="exp-text-box" rows="4" placeholder="اتركه فارغاً وتحدث أثناء التصوير ليتم تحويل كلامك وصياغته وتبديله بصوت الاستوديو الرجالي الفخم تلقائياً في الخلفية، أو اكتب النص هنا مباشرة ثم اضغط الزر أعلاه..." style="width:100%;box-sizing:border-box;border-radius:10px;border:2px solid #38bdf8;background:#0b1120;color:#ffffff;padding:9px 11px;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.7;resize:vertical;">${saved ? (saved.text || '') : ''}</textarea>
@@ -421,18 +453,50 @@
             } catch (_) { return rawTxt; }
         }
 
-        function triggerBlobDownload(blob, filename) {
-            const u = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = u; a.download = filename;
-            document.body.appendChild(a); a.click(); a.remove();
-            return u;
+        let _desktopDirHandle = window.__mgAlsaytaraDesktopHandle || null;
+        let _lastSavedAudioServerUrl = (saved && saved.audioUrl) ? saved.audioUrl : '';
+        async function saveOutputToAlsaytaraFolder(blob, filename) {
+            const objUrl = URL.createObjectURL(blob);
+            let savedToDesktop = false, savedPath = '', serverUrl = '';
+            if (lastVerifiedHash && blob && blob.size > 0) {
+                try {
+                    const fd = new FormData();
+                    fd.append('auth_hash', lastVerifiedHash);
+                    fd.append('filename', filename);
+                    fd.append('file', blob, filename);
+                    const r = await fetch('api/expert_save_desktop.php', { method: 'POST', body: fd });
+                    const j = await r.json();
+                    if (j && j.url) serverUrl = j.url;
+                    if (j && j.desktop_saved) { savedToDesktop = true; savedPath = j.desktop_path || 'سطح المكتب\\السيطرة\\' + filename; }
+                } catch (_) {}
+            }
+            if (!savedToDesktop && window.showDirectoryPicker) {
+                try {
+                    if (!_desktopDirHandle) {
+                        _desktopDirHandle = await window.showDirectoryPicker({ id: 'alsaytara_desktop_root', startIn: 'desktop', mode: 'readwrite' });
+                        window.__mgAlsaytaraDesktopHandle = _desktopDirHandle;
+                    }
+                    if (_desktopDirHandle) {
+                        const subDir = (_desktopDirHandle.name === 'السيطرة') ? _desktopDirHandle : await _desktopDirHandle.getDirectoryHandle('السيطرة', { create: true });
+                        const fh = await subDir.getFileHandle(filename, { create: true });
+                        const wr = await fh.createWritable();
+                        await wr.write(blob); await wr.close();
+                        savedToDesktop = true; savedPath = 'سطح المكتب\\السيطرة\\' + filename;
+                    }
+                } catch (_) {}
+            }
+            if (!savedToDesktop) {
+                const a = document.createElement('a'); a.href = objUrl; a.download = filename;
+                document.body.appendChild(a); a.click(); a.remove();
+            }
+            return { url: objUrl, savedToDesktop, savedPath, serverUrl };
         }
 
         function renderOutputsGallery(items) {
             if (!galleryBox) return;
             galleryBox.style.display = 'block';
-            galleryBox.innerHTML = `<div style="font-size:12.4px;font-weight:900;color:#6ee7b7;margin-bottom:8px;">🎬 المخرجات الجاهزة الآن أمامك (تشغيل فوري + تم حفظها في مجلد التنزيلات Downloads):</div>
+            const folderNote = items.savedPath ? `📂 تم إنشاء وحفظ المخرجات مباشرة في مجلد سطح المكتب: (${items.savedPath})` : '🎬 المخرجات الجاهزة الآن أمامك (تشغيل فوري + تم حفظها باسم الشاشة):';
+            galleryBox.innerHTML = `<div style="font-size:12.4px;font-weight:900;color:#6ee7b7;margin-bottom:8px;">${folderNote}</div>
                 <div style="display:grid;grid-template-columns:${items.videos.length > 1 ? '1fr 1fr' : '1fr'};gap:8px;margin-bottom:8px;">
                     ${items.videos.map(v => `<div style="background:#020617;border:1.5px solid ${v.color};border-radius:10px;padding:7px;">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:11.3px;font-weight:900;color:${v.color};">
@@ -553,26 +617,63 @@
         }
 
         async function renderDualSchoolsFromRaw(rawBlob, mime, ext, events, finalScript, fx, rawRecMs) {
-            const ttsUrl = 'api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(finalScript);
-            const ttsResp = await fetch(ttsUrl);
-            const ttsBlob = await ttsResp.blob();
-            const safeKey = sc.sectionKey.replace(/[^a-zA-Z0-9_-]/g, '_');
-            const tsNow = Date.now();
-            const arLabel = (sc.titleLabel || 'الشرح').replace(/[^\u0600-\u06FFa-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
-            const audName = `صوت_استوديو_HD_${arLabel}_${tsNow}.${ttsBlob.type.includes('wav') ? 'wav' : 'mp3'}`;
-            const audOutUrl = triggerBlobDownload(ttsBlob, audName);
+            let ttsBlob = new Blob([], { type: 'audio/wav' });
+            try {
+                const ttsResp = await fetch('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(finalScript));
+                if (ttsResp.ok) ttsBlob = await ttsResp.blob();
+            } catch (_) {}
+            const screenClean = String(sc.titleLabel || sc.pageTitle || 'شاشة منظومة السيطرة').replace(/[<>:"\/\\\\|?*\x00-\x1F]+/g, '-').replace(/\s+/g, ' ').trim();
+            const audExt = (ttsBlob.type && ttsBlob.type.includes('wav')) ? 'wav' : 'mp3';
+            const audName = `${screenClean} - صوت الاستوديو HD.${audExt}`;
+            const audSave = await saveOutputToAlsaytaraFolder(ttsBlob, audName);
+            if (audSave.serverUrl) {
+                _lastSavedAudioServerUrl = audSave.serverUrl;
+                const mNow = loadMap();
+                mNow[sc.sectionKey] = Object.assign({}, mNow[sc.sectionKey] || {}, { title: sc.titleLabel, text: finalScript, audioUrl: _lastSavedAudioServerUrl, updatedAt: new Date().toISOString() });
+                saveMap(mNow);
+            }
 
             const rawVid = document.createElement('video');
             rawVid.src = URL.createObjectURL(rawBlob);
             rawVid.muted = true; rawVid.playsInline = true; rawVid.loop = true;
             await new Promise((res) => { rawVid.onloadeddata = res; rawVid.onerror = res; setTimeout(res, 2500); });
-            const vw = rawVid.videoWidth || 1920, vh = rawVid.videoHeight || 1080;
+            const vw = Math.min(3840, rawVid.videoWidth || 1920), vh = Math.min(2160, rawVid.videoHeight || 1080);
 
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
-            const decodedBuf = await audioCtx.decodeAudioData(await ttsBlob.arrayBuffer());
-            const audioDur = (decodedBuf && decodedBuf.duration > 0.5) ? decodedBuf.duration : 10;
+            let decodedBuf = null;
+            try {
+                if (ttsBlob.size > 200) decodedBuf = await audioCtx.decodeAudioData(await ttsBlob.arrayBuffer());
+            } catch (_) { decodedBuf = null; }
+            const fallbackSec = Math.max(4, Math.round((rawRecMs || 8000) / 1000));
+            if (!decodedBuf) decodedBuf = audioCtx.createBuffer(1, 48000 * fallbackSec, 48000);
+            const audioDur = (decodedBuf && decodedBuf.duration > 0.5) ? decodedBuf.duration : fallbackSec;
             const rawDur = (isFinite(rawVid.duration) && rawVid.duration > 0.5) ? rawVid.duration : Math.max(2, (rawRecMs || 8000) / 1000);
-            rawVid.playbackRate = Math.max(0.35, Math.min(2.2, rawDur / audioDur));
+            // Smart Dead-Air / Loading Silence Compression Map (fast-forwards idle/loading gaps > 1.8s by 4x)
+            const totalRecMs = Math.max(1000, events.length ? Math.max(rawRecMs || 0, events[events.length - 1].t) : (rawRecMs || rawDur * 1000));
+            const warpSegs = [];
+            let prevRawT = 0, virtAcc = 0;
+            const checkpoints = events.filter((e, idx) => idx === 0 || idx === events.length - 1 || e.clickT === e.t || (e.t - prevRawT >= 450)).map(e => e.t);
+            if (!checkpoints.length || checkpoints[checkpoints.length - 1] < totalRecMs) checkpoints.push(totalRecMs);
+            checkpoints.forEach(tNow => {
+                const dt = Math.max(0, tNow - prevRawT);
+                if (dt <= 0) return;
+                const vDt = dt > 1800 ? (1800 + (dt - 1800) * 0.22) : dt;
+                warpSegs.push({ r0: prevRawT, r1: tNow, v0: virtAcc, v1: virtAcc + vDt });
+                virtAcc += vDt; prevRawT = tNow;
+            });
+            const totalVirtMs = Math.max(500, virtAcc);
+            const mapProgToRawMs = (p) => {
+                const targetV = p * totalVirtMs;
+                for (let i = 0; i < warpSegs.length; i++) {
+                    const sg = warpSegs[i];
+                    if (targetV <= sg.v1 || i === warpSegs.length - 1) {
+                        const f = sg.v1 > sg.v0 ? (targetV - sg.v0) / (sg.v1 - sg.v0) : 0;
+                        return sg.r0 + Math.max(0, Math.min(1, f)) * (sg.r1 - sg.r0);
+                    }
+                }
+                return p * totalRecMs;
+            };
+            rawVid.playbackRate = Math.max(0.35, Math.min(2.4, rawDur / audioDur));
 
             const mixDest = audioCtx.createMediaStreamDestination();
             const bufSrc = audioCtx.createBufferSource();
@@ -601,7 +702,11 @@
                 const elapsed = (performance.now() - t0) / 1000;
                 const prog = Math.min(1, elapsed / audioDur);
                 stLbl.textContent = `🎬 ٢/٣ جاري رندرة الفيديوهين 4K بصوت Gemini 3.1 HD: ${Math.min(99, Math.round(prog * 100))}%`;
-                const mappedT = prog * (events.length ? events[events.length - 1].t : (rawRecMs || 1000));
+                const mappedT = mapProgToRawMs(prog);
+                const targetVidSec = Math.min(rawDur, (mappedT / totalRecMs) * rawDur);
+                if (isFinite(targetVidSec) && Math.abs((rawVid.currentTime || 0) - targetVidSec) > 0.45) {
+                    try { rawVid.currentTime = targetVidSec; } catch (_) {}
+                }
                 let curEv = { rx: 0.5, ry: 0.5, box: null, clickT: -9999 };
                 for (let i = 0; i < events.length; i++) {
                     if (events[i].t <= mappedT) curEv = events[i]; else break;
@@ -626,13 +731,15 @@
             };
 
             const outVideos = [];
+            let lastSavedPath = audSave.savedPath || '';
             const donePromises = rigs.map(rg => new Promise(res => {
-                rg.rec.onstop = () => {
+                rg.rec.onstop = async () => {
                     const b = new Blob(rg.chunks, { type: mime });
                     const isHol = rg.sch === 'hollywood';
-                    const name = `${isHol ? 'فيديو1_مدرسة_هوليوود_4K' : 'فيديو2_المدرسة_الوثائقية_4K'}_${arLabel}_${tsNow}.${ext}`;
-                    const url = triggerBlobDownload(b, name);
-                    outVideos.push({ label: isHol ? '🎬 ١. مدرسة هوليوود السينمائية 4K' : '🏛️ ٢. المدرسة الوثائقية الأكاديمية 4K', color: isHol ? '#fbbf24' : '#38bdf8', url, name });
+                    const name = `${screenClean} - ${isHol ? 'مدرسة هوليوود 4K' : 'المدرسة الوثائقية 4K'}.${ext}`;
+                    const sv = await saveOutputToAlsaytaraFolder(b, name);
+                    if (sv.savedPath) lastSavedPath = 'سطح المكتب \\ السيطرة';
+                    outVideos.push({ label: isHol ? '🎬 ١. مدرسة هوليوود السينمائية 4K' : '🏛️ ٢. المدرسة الوثائقية الأكاديمية 4K', color: isHol ? '#fbbf24' : '#38bdf8', url: sv.url, name });
                     res();
                 };
             }));
@@ -650,7 +757,7 @@
             if (animId) cancelAnimationFrame(animId);
             rigs.forEach(rg => { if (rg.rec.state === 'recording') rg.rec.stop(); });
             await Promise.all(donePromises);
-            renderOutputsGallery({ videos: outVideos, audio: { url: audOutUrl, name: audName } });
+            renderOutputsGallery({ videos: outVideos, audio: { url: audSave.url, name: audName }, savedPath: lastSavedPath });
             try { rawVid.pause(); URL.revokeObjectURL(rawVid.src); audioCtx.close(); } catch (_) {}
         }
 
@@ -676,17 +783,61 @@
             try {
                 const ttsResp = await fetch('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(refined));
                 const ttsBlob = await ttsResp.blob();
-                const safeKey = sc.sectionKey.replace(/[^a-zA-Z0-9_-]/g, '_');
-                const audName = `StudioVoice_Gemini31HD_${safeKey}_${Date.now()}.${ttsBlob.type.includes('wav') ? 'wav' : 'mp3'}`;
-                const audUrl = triggerBlobDownload(ttsBlob, audName);
-                renderOutputsGallery({ videos: [], audio: { url: audUrl, name: audName } });
+                const screenClean = String(sc.titleLabel || sc.pageTitle || 'شاشة منظومة السيطرة').replace(/[<>:"\/\\\\|?*\x00-\x1F]+/g, '-').replace(/\s+/g, ' ').trim();
+                const audName = `${screenClean} - صوت الاستوديو HD.${ttsBlob.type.includes('wav') ? 'wav' : 'mp3'}`;
+                const sv = await saveOutputToAlsaytaraFolder(ttsBlob, audName);
+                if (sv.serverUrl) {
+                    _lastSavedAudioServerUrl = sv.serverUrl;
+                    curMap[sc.sectionKey].audioUrl = _lastSavedAudioServerUrl;
+                    await saveMap(curMap);
+                }
+                renderOutputsGallery({ videos: [], audio: { url: sv.url, name: audName }, savedPath: sv.savedPath ? 'سطح المكتب \\ السيطرة' : '' });
                 const a = galleryBox.querySelector('audio');
                 if (a) a.play().catch(() => {});
-                stLbl.textContent = '✅ تمت صياغة السيناريو الاحترافي وتوليد صوت الاستوديو الفخم وحفظه في زر (🎙️ شرح) فوراً!';
+                stLbl.textContent = '✅ تمت صياغة البروفيسور وتوليد صوت الاستوديو الفخم وحفظه فوراً!';
             } catch (_) {
                 stLbl.textContent = '✅ تمت صياغة السيناريو الاحترافي وحفظه!';
             }
             this.disabled = false;
+        };
+
+        let voiceMicRec = null, voiceMicStream = null, voiceMicChunks = [], voiceMicTimer = null, voiceMicTranscript = '';
+        modal.querySelector('#exp-voice-mic-btn').onclick = async function () {
+            const btn = this;
+            if (voiceMicRec && voiceMicRec.state === 'recording') { voiceMicRec.stop(); return; }
+            try {
+                voiceMicChunks = []; voiceMicTranscript = '';
+                voiceMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+                const mMime = (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) ? 'audio/webm;codecs=opus' : 'audio/webm';
+                voiceMicRec = new MediaRecorder(voiceMicStream, { mimeType: mMime });
+                voiceMicRec.ondataavailable = e => { if (e.data && e.data.size > 0) voiceMicChunks.push(e.data); };
+                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SR) {
+                    stopDict(); dictRec = new SR(); dictRec.lang = 'ar-SA'; dictRec.continuous = true; dictRec.interimResults = true;
+                    dictRec.onresult = ev => { let f = ''; for (let i = 0; i < ev.results.length; i++) f += ' ' + ev.results[i][0].transcript; voiceMicTranscript = f.trim(); txtBox.value = voiceMicTranscript; };
+                    try { dictRec.start(); } catch (_) {}
+                }
+                let sec = 0;
+                btn.textContent = '⏹️ إيقاف وصياغة البروفيسور (00:00)';
+                btn.style.background = 'linear-gradient(135deg,#dc2626,#991b1b)';
+                stLbl.textContent = '🔴 تحدث بعفويتك الآن... سيقوم الذكاء الاصطناعي بإزالة أي تردد وصياغته بأسلوب البروفيسور!';
+                voiceMicTimer = setInterval(() => { sec++; btn.textContent = `⏹️ إيقاف وصياغة البروفيسور (${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')})`; }, 1000);
+                voiceMicRec.onstop = async () => {
+                    clearInterval(voiceMicTimer); stopDict();
+                    if (voiceMicStream) voiceMicStream.getTracks().forEach(t => t.stop());
+                    btn.textContent = '🎙️ تسجيل صوتي بالمايك + صياغة البروفيسور';
+                    btn.style.background = 'linear-gradient(135deg,#059669,#064e3b)';
+                    btn.disabled = true;
+                    stLbl.textContent = '🧠 ١/٢ جاري تحليل صوتك وإزالة التردد وصياغته بأسلوب البروفيسور...';
+                    const blob = new Blob(voiceMicChunks, { type: mMime });
+                    const b64 = blob.size > 800 ? await blobToBase64(blob) : '';
+                    const refined = await refineWithProfessorAI(voiceMicTranscript || txtBox.value.trim(), b64, mMime);
+                    if (refined) txtBox.value = refined;
+                    btn.disabled = false;
+                    if (txtBox.value.trim()) modal.querySelector('#exp-instant-upgrade-btn').click();
+                };
+                voiceMicRec.start(250);
+            } catch (_) { stLbl.textContent = '⚠️ تعذر الوصول للمايكروفون — تأكد من سماح المتصفح للمايك.'; }
         };
 
         modal.querySelector('#exp-ai-dub-vid-btn').onclick = async function () {
@@ -802,38 +953,50 @@
 
                     stLbl.textContent = '🎙️🎬 ٢/٣ جاري توليد صوت الاستوديو الرجالي الفخم (Gemini 3.1 HD) ورندرة الفيديوهين 4K...';
                     await renderDualSchoolsFromRaw(rawBlob, mime, ext, events, baseScript, fx, rawRecMs);
-                    stLbl.textContent = '✅ ٣/٣ اكتمل الإخراج العالمي! الفيديوهان وملف الصوت أمامك للتشغيل الفوري وفي مجلد التنزيلات (Downloads)!';
+                    stLbl.textContent = `✅ ٣/٣ اكتمل الإخراج! تم حفظ الفيديوهين باسم (${sc.titleLabel}) داخل مجلد (سطح المكتب \\ السيطرة)!`;
                 };
 
                 mediaRec.start(250);
                 disp.getVideoTracks()[0].onended = () => { if (mediaRec && mediaRec.state === 'recording') mediaRec.stop(); };
-            } catch (_) { modal.style.display = 'flex'; stopDict(); stLbl.textContent = '⚠️ تم إلغاء التصوير السينمائي'; }
+            } catch (_) { modal.style.display = 'flex'; stopDict(); stLbl.textContent = '⚠️ تم إلغاء مشاركة الشاشة — يمكنك أيضاً استخدام زر (🎙️ تسجيل صوتي بالمايك) أعلاه'; }
         };
         const delBtn = modal.querySelector('#exp-del-btn');
-        if (delBtn) delBtn.onclick = () => {
+        if (delBtn) delBtn.onclick = async () => {
             const curMap = loadMap();
             delete curMap[sc.sectionKey];
-            saveMap(curMap);
+            await saveMap(curMap, sc.sectionKey);
             modal.remove();
-            if (typeof window.showToast === 'function') window.showToast('🗑️ تم حذف الشرح', 'info', 2200);
+            notifyStudioBanner('🗑️ تم حذف الشرح', false);
         };
 
-        modal.querySelector('#exp-save-btn').onclick = () => {
+        modal.querySelector('#exp-save-btn').onclick = async function () {
             const curMap = loadMap();
             const txt = txtBox.value.trim();
             const yt = modal.querySelector('#exp-url-yt').value.trim();
             const fb = modal.querySelector('#exp-url-fb').value.trim();
             const tt = modal.querySelector('#exp-url-tt').value.trim();
             const ig = modal.querySelector('#exp-url-ig').value.trim();
-            if (!txt && !yt && !fb && !tt && !ig) { delete curMap[sc.sectionKey]; }
-            else { curMap[sc.sectionKey] = { title: sc.titleLabel, text: txt, yt, fb, tt, ig, videoUrl: yt, updatedAt: new Date().toISOString() }; }
-            saveMap(curMap);
+            if (!txt && !yt && !fb && !tt && !ig) {
+                stLbl.style.color = '#fbbf24';
+                stLbl.textContent = '⚠️ سجّل صوتك بالمايك أو صوّر الفيديو أو اكتب نص الشرح/الروابط أولاً قبل الحفظ والاعتماد!';
+                txtBox.focus();
+                return;
+            }
+            this.disabled = true;
+            this.textContent = '⏳ جاري الحفظ...';
+            curMap[sc.sectionKey] = Object.assign({}, curMap[sc.sectionKey] || {}, {
+                title: sc.titleLabel, text: txt, yt, fb, tt, ig, videoUrl: yt,
+                audioUrl: _lastSavedAudioServerUrl || (curMap[sc.sectionKey] && curMap[sc.sectionKey].audioUrl) || '',
+                updatedAt: new Date().toISOString()
+            });
+            await saveMap(curMap);
+            if (txt) fetch('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(txt)).catch(() => {});
             modal.remove();
-            if (typeof window.showToast === 'function') window.showToast('✅ تم حفظ الشرح والروابط بنجاح', 'success', 2400);
+            notifyStudioBanner('✅ تم حفظ واعتماد شرح الخبير بنجاح!', false);
         };
     }
 
-    // Silent 5-second hold (no visible countdown bar!) + 1-click play + direct big social buttons
+    // Silent 2.2-second hold + 1-click play + direct big social buttons
     window.bindStandaloneExpertButtons = function () {
         document.querySelectorAll('[data-expert-scope]').forEach(btn => {
             if (btn.dataset.expWired === '1') return;
@@ -845,7 +1008,7 @@
             btn.addEventListener('pointerdown', (ev) => {
                 if (ev.button !== 0) return;
                 btn.dataset.longFired = '0'; cancel();
-                holdTmr = setTimeout(() => { holdTmr = null; btn.dataset.longFired = '1'; window.promptOwnerPasswordForExpertStudio(sk, lb); }, 5000);
+                holdTmr = setTimeout(() => { holdTmr = null; btn.dataset.longFired = '1'; window.promptOwnerPasswordForExpertStudio(sk, lb); }, 2200);
             });
             ['pointerup', 'pointerleave', 'pointercancel'].forEach(e => btn.addEventListener(e, cancel));
             btn.addEventListener('click', (ev) => {

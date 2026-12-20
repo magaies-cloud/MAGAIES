@@ -30,8 +30,14 @@ if (!in_array($passHash, $validHashes, true)) {
     exit;
 }
 
+$existing = is_file($storeFile) ? (json_decode((string)@file_get_contents($storeFile), true) ?: []) : [];
+if (!is_array($existing)) $existing = [];
 $incoming = (isset($raw['config']) && is_array($raw['config'])) ? $raw['config'] : [];
-$clean = [];
+$deletedKey = isset($raw['delete_key']) ? trim((string)$raw['delete_key']) : '';
+$clean = $existing;
+if ($deletedKey !== '' && isset($clean[$deletedKey])) {
+    unset($clean[$deletedKey]);
+}
 foreach ($incoming as $k => $v) {
     if (!is_string($k) || !is_array($v) || strlen($k) > 160) continue;
     $clean[$k] = [
@@ -42,8 +48,9 @@ foreach ($incoming as $k => $v) {
         'tt' => substr((string)($v['tt'] ?? ''), 0, 600),
         'ig' => substr((string)($v['ig'] ?? ''), 0, 600),
         'videoUrl' => substr((string)($v['videoUrl'] ?? ($v['yt'] ?? '')), 0, 600),
+        'audioUrl' => substr((string)($v['audioUrl'] ?? ''), 0, 600),
         'updatedAt' => substr((string)($v['updatedAt'] ?? date('c')), 0, 40)
     ];
 }
 @file_put_contents($storeFile, json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX);
-echo json_encode(['success' => true]);
+echo json_encode(['success' => true, 'count' => count($clean)]);
