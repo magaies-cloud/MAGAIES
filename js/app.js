@@ -217,7 +217,7 @@ JSON.parse = function(val) {
         'erp_inventory_v1', 'erp_sales_invoices_v1', 'erp_purchase_invoices_v1',
         'erp_purchase_returns_v1', 'erp_sales_returns_v1',
         'erp_receipts_v1', 'erp_payments_v1', 'erp_journal_vouchers_v1',
-        'erp_settings_v1', 'erp_warehouses_v1', 'erp_banks_v1', 'erp_safes_v1', 'erp_categories_v1', 'erp_units_v1',
+        'erp_settings_v1', 'erp_warehouses_v1', 'erp_banks_v1', 'erp_safes_v1', 'erp_categories_v1', 'erp_units_v1', 'erp_global_units_v1',
         'erp_roles_v1', 'erp_checks_v1', 'erp_gl_v1', 'erp_single_receipts_v1',
         'erp_single_payments_v1', 'erp_bank_transfers_v1', 'erp_safe_transfers_v1',
         'erp_partners_v1', 'erp_employees_v1', 'erp_cost_centers_v1',

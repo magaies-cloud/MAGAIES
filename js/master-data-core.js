@@ -574,8 +574,10 @@
                     let pendingQ = [];
                     try { pendingQ = JSON.parse(localStorage.getItem('erp_master_offline_queue_v1') || '[]') || []; } catch (_) {}
 
-                    if (Array.isArray(d.units) && d.units.length > 0) {
-                        setMasterLocalData('erp_global_units_v1', d.units);
+                    if (Array.isArray(d.units)) {
+                        const locU = (typeof getMasterLocalData === 'function' ? getMasterLocalData('erp_global_units_v1') : null);
+                        const mergedU = Array.from(new Set([...(Array.isArray(locU) ? locU : []), ...d.units])).filter(u => typeof u === 'string' && u.trim() !== '' && !u.includes('?'));
+                        setMasterLocalData('erp_global_units_v1', mergedU);
                     }
                     if (Array.isArray(d.categories)) {
                         setMasterLocalData('erp_categories_v1', d.categories);
@@ -771,6 +773,28 @@
             const innerEl = document.getElementById(tabId);
             if (innerEl) innerEl.classList.add('active');
             if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+        }
+
+        function getMasterLocalData(key) {
+            try {
+                let raw = null;
+                if (typeof window.getTenantKey === 'function') {
+                    const tKey = window.getTenantKey(key);
+                    if (tKey) raw = localStorage.getItem(tKey);
+                } else {
+                    let tid = localStorage.getItem('currentTenantId') || '';
+                    if (!tid) {
+                        try { const u = JSON.parse(localStorage.getItem('user') || '{}'); if (u && u.tenant_id) tid = String(u.tenant_id); } catch (_) {}
+                    }
+                    if (tid) raw = localStorage.getItem('tenant_' + tid + '_' + key);
+                }
+                if (raw === null && typeof window.getTenantPrefix === 'function' && window.getTenantPrefix() === 'tenant_12_') {
+                    raw = localStorage.getItem(key);
+                }
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
         }
 
         function setMasterLocalData(key, data, triggerGLRebuild = false) {
@@ -5824,7 +5848,10 @@
             }
             if (input) input.value = '';
             renderGlobalUnitsList();
-            updateUnitDropdowns();
+            const baseSel = document.getElementById('item-base-unit');
+            const autoSelect = (baseSel && !baseSel.value) ? name : '';
+            updateUnitDropdowns(autoSelect);
+            if (autoSelect && typeof updateBaseUnitRow === 'function') updateBaseUnitRow();
             if (typeof showToast === 'function') showToast('✅ تم حفظ الوحدة بنجاح', 'success', 2000);
         }
 
