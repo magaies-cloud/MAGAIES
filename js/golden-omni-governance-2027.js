@@ -135,12 +135,12 @@
     var ERPSCREENS = [
         { t: 'فاتورة المشتريات واستلام البضاعة', k: 'مشتريات شراء توريد مورد فاتوره', u: 'purchase.php', b: '🛍️ شاشة' },
         { t: 'فاتورة المبيعات المباشرة ونقاط البيع', k: 'مبيعات بيع كاشير عميل فاتوره', u: 'direct-sales.php', b: '🛒 شاشة' },
-        { t: 'سندات القبض والصرف وإشعارات بنكك', k: 'قبض صرف سند بنكك اشعار تحويل', u: 'vouchers.php', b: '💸 شاشة' },
+        { t: 'سندات القبض والصرف وإشعارات بنكك', k: 'قبض صرف سند بنكك اشعار تحويل', u: 'vouchers-hub.php', b: '💸 شاشة' },
         { t: 'دفتر الأستاذ العام وكشف الحسابات', k: 'استاذ دفتر كشف حساب حركه', u: 'general-ledger.php', b: '📒 شاشة' },
         { t: 'السجل الرقابي الشامل (Audit Log)', k: 'سجل رقابي رقابه تعديل حذف امن حوكمه', u: 'audit-log.php', b: '🛡️ رقابة' },
-        { t: 'إدارة الشيكات الواردة والصادرة', k: 'شيك شيكات استحقاق تحصيل بنك', u: 'checks.php', b: '🧾 شاشة' },
-        { t: 'أرصدة ومديونيات العملاء', k: 'عملاء عميل مديونيه ذمم تحصيل', u: 'customers-balances.php', b: '👤 تقرير' },
-        { t: 'أرصدة ومستحقات الموردين', k: 'موردين مورد مستحقات دائنون', u: 'suppliers-balances.php', b: '🚚 تقرير' },
+        { t: 'إدارة الشيكات الواردة والصادرة', k: 'شيك شيكات استحقاق تحصيل بنك', u: 'checks-cycle.php', b: '🧾 شاشة' },
+        { t: 'أرصدة ومديونيات العملاء والمقاصة', k: 'عملاء عميل مديونيه ذمم تحصيل', u: 'balances_modern_hub.php', b: '👤 تقرير' },
+        { t: 'أرصدة ومستحقات الموردين وسجل الذمم', k: 'موردين مورد مستحقات دائنون', u: 'ar-ap-ledger.php', b: '🚚 تقرير' },
         { t: 'المخزون والجرد والأصناف', k: 'مخزون مخزن جرد اصناف صنف كميه', u: 'inventory.php', b: '📦 شاشة' },
         { t: 'التقرير اليومي الشامل وحركة الخزينة', k: 'تقرير يومي شامل خزينه خزنه حركه', u: 'daily_master_report.php', b: '📊 تقرير' },
         { t: 'المستشار والرادار الرقابي بالذكاء الاصطناعي', k: 'ذكاء اصطناعي مستشار تنبؤ مخاطر', u: 'ai_advisor.php', b: '🤖 ذكاء' },
@@ -197,16 +197,16 @@
 
         // Local synced collections
         var cols = [
-            { k: 'erp_customers_v1', b: '👤 عميل', c: '#60a5fa', u: 'customers-balances.php', pfx: 'cust-' },
-            { k: 'erp_suppliers_v1', b: '🚚 مورد', c: '#fb923c', u: 'suppliers-balances.php', pfx: 'supp-' },
-            { k: 'erp_items_v1', b: '📦 صنف', c: '#a78bfa', u: 'inventory.php', pfx: '' },
-            { k: 'erp_sales_invoices_v1', b: '🛒 مبيعات', c: '#38bdf8', u: 'sales.php', pfx: '' },
+            { k: 'erp_customers_v1', b: '👤 عميل', c: '#60a5fa', u: 'account-statement.php', pfx: 'cust-' },
+            { k: 'erp_suppliers_v1', b: '🚚 مورد', c: '#fb923c', u: 'account-statement.php', pfx: 'supp-' },
+            { k: 'erp_items_v1', b: '📦 صنف', c: '#a78bfa', u: 'item-ledger.php', pfx: '' },
+            { k: 'erp_sales_invoices_v1', b: '🛒 مبيعات', c: '#38bdf8', u: 'direct-sales.php', pfx: '' },
             { k: 'erp_purchase_invoices_v1', b: '🛍️ مشتريات', c: '#f59e0b', u: 'purchase.php', pfx: '' },
-            { k: 'erp_receipts_v1', b: '📥 سند قبض', c: '#10b981', u: 'vouchers.php', pfx: '' },
-            { k: 'erp_single_receipts_v1', b: '📥 سند قبض', c: '#10b981', u: 'vouchers.php', pfx: '' },
-            { k: 'erp_payments_v1', b: '📤 سند صرف', c: '#f43f5e', u: 'vouchers.php', pfx: '' },
-            { k: 'erp_single_payments_v1', b: '📤 سند صرف', c: '#f43f5e', u: 'vouchers.php', pfx: '' },
-            { k: 'erp_checks_v1', b: '🧾 شيك', c: '#eab308', u: 'checks.php', pfx: '' }
+            { k: 'erp_receipts_v1', b: '📥 سند قبض', c: '#10b981', u: 'vouchers-hub.php', pfx: '' },
+            { k: 'erp_single_receipts_v1', b: '📥 سند قبض', c: '#10b981', u: 'single-cash-receipt.php', pfx: '' },
+            { k: 'erp_payments_v1', b: '📤 سند صرف', c: '#f43f5e', u: 'vouchers-hub.php', pfx: '' },
+            { k: 'erp_single_payments_v1', b: '📤 سند صرف', c: '#f43f5e', u: 'single-cash-payment.php', pfx: '' },
+            { k: 'erp_checks_v1', b: '🧾 شيك', c: '#eab308', u: 'checks-cycle.php', pfx: '' }
         ];
         cols.forEach(function (cd) {
             var arr = rdTenantArr(cd.k);
@@ -221,13 +221,18 @@
                 var hay = normAr(ref + ' ' + nm + ' ' + ph + ' ' + nt + ' ' + Math.round(amt));
                 if (hay.indexOf(q) === -1 && (!qDig || hay.replace(/\D+/g, '').indexOf(qDig) === -1)) continue;
                 var acct = String(r.safeName || r.bankName || r.warehouseName || '');
+                var deepUrl = cd.u;
+                if (cd.pfx && r.id) deepUrl = cd.u + '?account=' + encodeURIComponent(cd.pfx + r.id) + '&partner=' + encodeURIComponent(nm || ref);
+                else if (cd.k === 'erp_items_v1') deepUrl = cd.u + '?item=' + encodeURIComponent(String(r.id || ref || nm));
+                else if (cd.k === 'erp_sales_invoices_v1' || cd.k === 'erp_purchase_invoices_v1') deepUrl = cd.u + '?id=' + encodeURIComponent(String(r.id || r.invoiceNo || ref));
+                else if (ref || nm) deepUrl = cd.u + '?search=' + encodeURIComponent(ref || nm);
                 hits.push({
                     kind: cd.k, badge: cd.b, color: cd.c,
                     title: (ref ? '#' + ref + ' — ' : '') + (nm || cd.b),
                     subtitle: (acct ? 'الحساب/المخزن: ' + acct + ' • ' : '') + (nt || (ph ? 'هاتف: ' + ph : 'سجل معتمد')),
                     amount: Math.round(amt).toLocaleString('en-US') + ' ' + (r.currency === 'USD' ? '$' : 'ج.س'),
                     date: String(r.date || r.invoiceDate || r.dueDate || r.createdAt || '').slice(0, 16),
-                    url: cd.u + (ref ? '?search=' + encodeURIComponent(ref) : ''),
+                    url: deepUrl,
                     ledgerId: cd.pfx && r.id ? (cd.pfx + r.id) : '',
                     ledgerName: nm,
                     meta: {

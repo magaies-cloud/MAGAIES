@@ -58,7 +58,7 @@ try {
             'amount' => number_format((float)$r['amount'], 0) . ' ' . ($r['currency'] ?: 'ج.س'),
             'date' => $r['receipt_date'] ?: substr((string)$r['created_at'], 0, 16),
             'status' => $stMap[$r['status'] ?? 'pending'] ?? ($r['status'] ?? ''),
-            'url' => 'vouchers.php?open_inbound=1&search=' . rawurlencode((string)($r['transfer_no'] ?: $r['id'])),
+            'url' => 'vouchers-hub.php?open_platform=1&action=inspect_receipt&receipt_id=' . rawurlencode((string)$r['id']) . '&search=' . rawurlencode((string)($r['transfer_no'] ?: $r['id'])),
             'meta' => [
                 'رقم العملية / الإشعار' => $r['transfer_no'] ?: ('#' . $r['id']),
                 'الحساب المرسل (من)' => ($r['customer_name'] ?: '—') . ($r['customer_phone'] ? ' • هاتف: ' . $r['customer_phone'] : ''),
@@ -76,14 +76,14 @@ try {
 
 // 2. Server-Synced Tenant Collections (Sales, Purchases, Vouchers, Checks, Parties, Items)
 $colDefs = [
-    ['key' => 'erp_sales_invoices_v1', 'badge' => '🛒 فاتورة مبيعات', 'color' => '#38bdf8', 'url' => 'sales.php'],
-    ['key' => 'erp_purchase_invoices_v1', 'badge' => '🛍️ فاتورة مشتريات', 'color' => '#f59e0b', 'url' => 'purchase.php'],
-    ['key' => 'erp_receipts_v1', 'badge' => '📥 سند قبض', 'color' => '#10b981', 'url' => 'vouchers.php'],
-    ['key' => 'erp_payments_v1', 'badge' => '📤 سند صرف', 'color' => '#f43f5e', 'url' => 'vouchers.php'],
-    ['key' => 'erp_checks_v1', 'badge' => '🧾 شيك مصرفي', 'color' => '#eab308', 'url' => 'checks.php'],
-    ['key' => 'erp_customers_v1', 'badge' => '👤 عميل', 'color' => '#60a5fa', 'url' => 'customers-balances.php'],
-    ['key' => 'erp_suppliers_v1', 'badge' => '🚚 مورد', 'color' => '#fb923c', 'url' => 'suppliers-balances.php'],
-    ['key' => 'erp_items_v1', 'badge' => '📦 صنف مخزني', 'color' => '#a78bfa', 'url' => 'inventory.php']
+    ['key' => 'erp_sales_invoices_v1', 'badge' => '🛒 فاتورة مبيعات', 'color' => '#38bdf8', 'url' => 'direct-sales.php', 'pfx' => ''],
+    ['key' => 'erp_purchase_invoices_v1', 'badge' => '🛍️ فاتورة مشتريات', 'color' => '#f59e0b', 'url' => 'purchase.php', 'pfx' => ''],
+    ['key' => 'erp_receipts_v1', 'badge' => '📥 سند قبض', 'color' => '#10b981', 'url' => 'vouchers-hub.php', 'pfx' => ''],
+    ['key' => 'erp_payments_v1', 'badge' => '📤 سند صرف', 'color' => '#f43f5e', 'url' => 'vouchers-hub.php', 'pfx' => ''],
+    ['key' => 'erp_checks_v1', 'badge' => '🧾 شيك مصرفي', 'color' => '#eab308', 'url' => 'checks-cycle.php', 'pfx' => ''],
+    ['key' => 'erp_customers_v1', 'badge' => '👤 عميل', 'color' => '#60a5fa', 'url' => 'account-statement.php', 'pfx' => 'cust-'],
+    ['key' => 'erp_suppliers_v1', 'badge' => '🚚 مورد', 'color' => '#fb923c', 'url' => 'account-statement.php', 'pfx' => 'supp-'],
+    ['key' => 'erp_items_v1', 'badge' => '📦 صنف مخزني', 'color' => '#a78bfa', 'url' => 'item-ledger.php', 'pfx' => '']
 ];
 try {
     $keys = array_map(function($c) use ($tid) { return 'tenant_' . $tid . '_' . $c['key']; }, $colDefs);
@@ -111,6 +111,17 @@ try {
             if (mb_strpos($hay, $qNorm, 0, 'UTF-8') === false && ($qDigits === '' || strpos(preg_replace('/\D+/', '', $hay), $qDigits) === false)) continue;
             $cur = (string)($row['currency'] ?? 'ج.س');
             $fromTo = ($row['safeName'] ?? $row['bankName'] ?? $row['warehouseName'] ?? '');
+            $rowId = (string)($row['id'] ?? '');
+            $deepUrl = $cd['url'];
+            if (!empty($cd['pfx']) && $rowId !== '') {
+                $deepUrl .= '?account=' . rawurlencode($cd['pfx'] . $rowId) . '&partner=' . rawurlencode($name ?: $ref);
+            } elseif ($cd['key'] === 'erp_items_v1') {
+                $deepUrl .= '?item=' . rawurlencode($rowId ?: ($ref ?: $name));
+            } elseif ($cd['key'] === 'erp_sales_invoices_v1' || $cd['key'] === 'erp_purchase_invoices_v1') {
+                $deepUrl .= '?id=' . rawurlencode($rowId ?: ((string)($row['invoiceNo'] ?? $ref)));
+            } elseif ($ref !== '' || $name !== '') {
+                $deepUrl .= '?search=' . rawurlencode($ref ?: $name);
+            }
             $results[] = [
                 'kind' => $cd['key'],
                 'badge' => $cd['badge'],
@@ -120,7 +131,9 @@ try {
                 'amount' => number_format($amtRaw, 0) . ' ' . ($cur === 'USD' ? '$' : 'ج.س'),
                 'date' => substr($dt, 0, 16),
                 'status' => (string)($row['paymentType'] ?? $row['status'] ?? ''),
-                'url' => $cd['url'] . ($ref !== '' ? '?search=' . rawurlencode($ref) : ''),
+                'url' => $deepUrl,
+                'ledgerId' => (!empty($cd['pfx']) && $rowId !== '') ? ($cd['pfx'] . $rowId) : '',
+                'ledgerName' => $name,
                 'meta' => [
                     'النوع' => $cd['badge'],
                     'الرقم المرجعي' => $ref ?: '—',
@@ -155,7 +168,7 @@ try {
             'amount' => isset($d['amount']) ? number_format((float)$d['amount'], 0) : ('#' . $ra['id']),
             'date' => (string)$ra['created_at'],
             'status' => 'موثق رقابياً ✓',
-            'url' => 'audit-log.php?search=' . rawurlencode($q),
+            'url' => 'audit-log.php?tab=forensics&doc=' . rawurlencode($q) . '&search=' . rawurlencode($q),
             'meta' => [
                 'رقم القيد الرقابي' => '#' . $ra['id'],
                 'نوع الإجراء' => $act,

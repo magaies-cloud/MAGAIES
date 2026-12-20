@@ -223,7 +223,22 @@
         }
     };
 
-    let state = { tenants: [], policies: {}, scope: 'global', tenantId: 0, cur: null };
+    const CAT_TABS = [
+        { id: 'ALL', label: '📋 كل الشاشات', match: null },
+        { id: 'BOURSE', label: '🏛️ البورصة', match: [] },
+        { id: 'SALES', label: '🛒 المبيعات', match: ['direct-sales.php'] },
+        { id: 'PURCHASE', label: '🛍️ المشتريات', match: ['purchase.php'] },
+        { id: 'FINANCE', label: '💰 المالية والسندات', match: ['vouchers-hub.php'] },
+        { id: 'INVENTORY', label: '📦 المخازن', match: ['inventory-report.php'] },
+        { id: 'REPORTS', label: '📊 التقارير المالية', match: ['analytics.php'] },
+        { id: 'MASTER', label: '🏛️ البيانات الأساسية', match: ['master-data.php'] },
+        { id: 'DASH', label: '🎛️ لوحة التحكم', match: ['magaiees_unified_dashboard.php'] },
+        { id: 'ALERTS', label: '🔔 التنبيهات', match: ['alarm.php'] },
+        { id: 'MOBILE', label: '📱 شاشات الجوال', match: ['mobile-dashboard.php'] },
+        { id: 'TOOLS', label: '🧰 الأدوات والإعدادات', match: ['engineering_tools.php', 'settings.php', 'system-self-audit.php'] },
+        { id: 'LOCKS', label: '🔐 أقفال الحذف والعمليات', match: [] }
+    ];
+    let state = { tenants: [], policies: {}, scope: 'tenant', tenantId: 0, cur: null, cat: 'ALL', search: '', tenantFilter: '' };
 
     function tok() {
         return (typeof window.SAAS_TOKEN !== 'undefined' && window.SAAS_TOKEN) || sessionStorage.getItem('saas_token') || (typeof window.adminToken !== 'undefined' && window.adminToken) || sessionStorage.getItem('saas_admin_token') || localStorage.getItem('saas_admin_token') || '';
@@ -273,11 +288,57 @@
         const shownSb = MENU_TREE.length - hs.size;
         const shownSub = totalSub - hi.size;
         const sumEl = document.getElementById('sgov-summary-pill');
-        if (sumEl) sumEl.innerHTML = `الشريط الجانبي الظاهر: <b style="color:#34d399">${shownSb}/${MENU_TREE.length}</b> • الشاشات المنبثقة الظاهرة: <b style="color:#38bdf8">${shownSub}/${totalSub}</b> • البروتوكولات المقفلة: <b style="color:#fb7185">${lf.size}</b>`;
+        if (sumEl) sumEl.innerHTML = `الأقسام الظاهرة: <b style="color:#34d399">${shownSb}/${MENU_TREE.length}</b> • الشاشات الفرعية: <b style="color:#38bdf8">${shownSub}/${totalSub}</b> • الأقفال: <b style="color:#fb7185">${lf.size}</b>`;
 
-        box.innerHTML = MENU_TREE.map((mod) => {
+        const banEl = document.getElementById('sgov-active-banner');
+        if (banEl) {
+            const curT = state.tenants.find(t => Number(t.id) === Number(state.tenantId));
+            const targetTxt = state.scope === 'tenant' ? (`🏢 شركة: <span style="color:#fde047;">${curT ? (curT.company_name || curT.subdomain) + ' (#' + curT.id + ')' : 'اختر شركة'}</span>`) : (state.scope === 'new_tenants' ? '🆕 قالب الشركات الجديدة تلقائياً' : '🌐 تعميم على جميع الشركات');
+            banEl.innerHTML = `🎯 أنت تتحكم الآن في: ${targetTxt} — ضع علامة (✓) لما تريد إظهاره وأزلها عمّا تريد إخفاءه ثم اضغط حفظ`;
+        }
+
+        const tabsEl = document.getElementById('sgov-cat-tabs');
+        if (tabsEl) {
+            tabsEl.innerHTML = CAT_TABS.map(ct => {
+                const act = state.cat === ct.id;
+                return `<button type="button" onclick="window.SaasGov.setCat('${ct.id}')" style="padding:7px 13px;border-radius:9px;font-weight:900;font-size:0.84rem;cursor:pointer;border:1.5px solid ${act ? '#fde047' : 'rgba(56,189,248,0.3)'};background:${act ? 'linear-gradient(135deg,#0284c7,#1e3a8a)' : 'rgba(15,23,42,0.85)'};color:${act ? '#fff' : '#cbd5e1'};">${ct.label}</button>`;
+            }).join('');
+        }
+
+        const bSpot = document.getElementById('sgov-bourse-spotlight');
+        if (bSpot) {
+            const showSpot = (state.cat === 'ALL' || state.cat === 'BOURSE') && (!state.search || 'بورصة السيطرة التجارية الجوال'.includes(state.search));
+            const bPageOn = !hi.has('bourse-control.php');
+            const bTickOn = !lf.has('hide_bourse_ticker');
+            const bMobOn = !lf.has('hide_mobile_bourse_ticker') && !hi.has('mobile:bourse_ticker');
+            bSpot.style.display = showSpot ? 'block' : 'none';
+            if (showSpot) bSpot.innerHTML = `<div style="padding:12px 15px;border-radius:13px;background:linear-gradient(135deg,rgba(6,78,59,0.55),rgba(15,23,42,0.92));border:1.8px solid #34d399;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <div style="font-weight:900;color:#fde047;font-size:0.98rem;">🏛️ التحكم السريع في البورصة لهذه الشركة:</div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <label style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:9px;background:${bPageOn ? 'rgba(16,185,129,0.25)' : 'rgba(225,29,72,0.22)'};border:1.5px solid ${bPageOn ? '#34d399' : '#f43f5e'};cursor:pointer;font-weight:900;color:#fff;font-size:0.85rem;"><input type="checkbox" onchange="window.SaasGov.quickToggleItem('bourse-control.php','engineering_tools.php',this.checked)" ${bPageOn ? 'checked' : ''} style="width:17px;height:17px;accent-color:#10b981;"> 🏛️ شاشة بورصة السيطرة (${bPageOn ? 'ظاهرة' : 'مخفية'})</label>
+                    <label style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:9px;background:${bTickOn ? 'rgba(16,185,129,0.25)' : 'rgba(225,29,72,0.22)'};border:1.5px solid ${bTickOn ? '#34d399' : '#f43f5e'};cursor:pointer;font-weight:900;color:#fff;font-size:0.85rem;"><input type="checkbox" onchange="window.SaasGov.toggleBourseTop(this.checked)" ${bTickOn ? 'checked' : ''} style="width:17px;height:17px;accent-color:#10b981;"> 💻 شريط البورصة العلوي (${bTickOn ? 'ظاهر' : 'مخفي'})</label>
+                    <label style="display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:9px;background:${bMobOn ? 'rgba(16,185,129,0.25)' : 'rgba(225,29,72,0.22)'};border:1.5px solid ${bMobOn ? '#34d399' : '#f43f5e'};cursor:pointer;font-weight:900;color:#fff;font-size:0.85rem;"><input type="checkbox" onchange="window.SaasGov.toggleMobileBourse(this.checked)" ${bMobOn ? 'checked' : ''} style="width:17px;height:17px;accent-color:#10b981;"> 📱 شريط البورصة بالجوال (${bMobOn ? 'ظاهر' : 'مخفي'})</label>
+                </div>
+            </div>`;
+        }
+
+        const locksWrap = document.getElementById('sgov-locks-wrap');
+        if (locksWrap) locksWrap.style.display = (state.cat === 'LOCKS' || (state.cat === 'ALL' && state.search)) ? 'block' : 'none';
+        box.style.display = (state.cat === 'LOCKS' || state.cat === 'BOURSE') ? 'none' : 'grid';
+
+        const qNorm = (state.search || '').trim().toLowerCase();
+        const activeTabObj = CAT_TABS.find(c => c.id === state.cat);
+        const visibleMods = MENU_TREE.filter(mod => {
+            if (activeTabObj && Array.isArray(activeTabObj.match) && activeTabObj.match.length && !activeTabObj.match.includes(mod.href)) return false;
+            if (!qNorm) return true;
+            if (mod.title.toLowerCase().includes(qNorm)) return true;
+            return mod.items.some(it => it.title.toLowerCase().includes(qNorm));
+        });
+
+        box.innerHTML = visibleMods.map((mod) => {
             const modVisible = !hs.has(mod.href);
-            const subHtml = mod.items.length ? mod.items.map((it) => {
+            const filteredItems = qNorm && !mod.title.toLowerCase().includes(qNorm) ? mod.items.filter(it => it.title.toLowerCase().includes(qNorm)) : mod.items;
+            const subHtml = filteredItems.length ? filteredItems.map((it) => {
                 const subVisible = modVisible && !hi.has(it.href);
                 return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:${subVisible ? 'rgba(16,185,129,0.12)' : 'rgba(225,29,72,0.16)'};border:1px solid ${subVisible ? 'rgba(52,211,153,0.35)' : 'rgba(244,63,94,0.45)'};cursor:pointer;font-size:0.84rem;color:#f1f5f9;">
                     <input type="checkbox" class="sgov-sub-chk" data-parent="${mod.href}" data-href="${it.href}" ${!hi.has(it.href) ? 'checked' : ''} style="width:16px;height:16px;accent-color:#10b981;">
@@ -353,14 +414,54 @@
             state.policies = d.policies || {};
             const sel = document.getElementById('sgov-tenant-select');
             if (sel) {
-                sel.innerHTML = state.tenants.map(t => {
-                    const hasCustom = !!state.policies['tenant:' + t.id];
-                    return `<option value="${t.id}">#${t.id} — ${t.company_name || t.subdomain} ${hasCustom ? '★ (تخصيص مستقل)' : ''}</option>`;
-                }).join('');
+                this.renderTenantOptions();
                 if (!state.tenantId && state.tenants.length) state.tenantId = Number(state.tenants[0].id);
                 sel.value = String(state.tenantId);
             }
             this.switchScope(state.scope);
+        },
+        renderTenantOptions() {
+            const sel = document.getElementById('sgov-tenant-select');
+            if (!sel) return;
+            const q = (state.tenantFilter || '').trim().toLowerCase();
+            const list = q ? state.tenants.filter(t => String(t.id).includes(q) || String(t.company_name || '').toLowerCase().includes(q) || String(t.subdomain || '').toLowerCase().includes(q)) : state.tenants;
+            sel.innerHTML = (list.length ? list : state.tenants).map(t => {
+                const hasCustom = !!state.policies['tenant:' + t.id];
+                return `<option value="${t.id}">🏢 #${t.id} — ${t.company_name || t.subdomain} ${hasCustom ? '★ (لها تخصيص محفوظ)' : ''}</option>`;
+            }).join('');
+            if (list.length && !list.some(t => Number(t.id) === Number(state.tenantId))) {
+                state.tenantId = Number(list[0].id);
+                state.cur = getPolicyForCurrentScope();
+            }
+            sel.value = String(state.tenantId);
+        },
+        filterTenants(val) { state.tenantFilter = val || ''; this.renderTenantOptions(); renderTree(); },
+        setCat(catId) { state.cat = catId || 'ALL'; renderTree(); },
+        setSearch(val) { state.search = val || ''; renderTree(); },
+        quickToggleItem(itemHref, parentHref, showIt) {
+            if (!state.cur) return;
+            const hi = new Set(state.cur.hidden_items || []);
+            const hs = new Set(state.cur.hidden_sidebar || []);
+            if (showIt) { hi.delete(itemHref); if (parentHref) hs.delete(parentHref); } else hi.add(itemHref);
+            state.cur.hidden_items = Array.from(hi); state.cur.hidden_sidebar = Array.from(hs); state.cur.enabled = true;
+            renderTree();
+        },
+        toggleMobileBourse(showIt) {
+            if (!state.cur) return;
+            const lf = new Set(state.cur.locked_features || []);
+            const hi = new Set(state.cur.hidden_items || []);
+            if (showIt) { lf.delete('hide_mobile_bourse_ticker'); hi.delete('mobile:bourse_ticker'); }
+            else { lf.add('hide_mobile_bourse_ticker'); hi.add('mobile:bourse_ticker'); }
+            state.cur.locked_features = Array.from(lf); state.cur.hidden_items = Array.from(hi); state.cur.enabled = true;
+            renderTree();
+        },
+        hideAllScreens() {
+            if (!state.cur) return;
+            state.cur.enabled = true;
+            state.cur.hidden_sidebar = MENU_TREE.map(m => m.href);
+            state.cur.hidden_items = MENU_TREE.reduce((acc, m) => acc.concat(m.items.map(it => it.href)), []);
+            renderTree();
+            setMsg('🙈 تم إخفاء كل الشاشات مؤقتاً — ضع علامة (✓) فقط أمام الشاشات التي تريد إظهارها للشركة ثم اضغط حفظ.', true);
         },
         switchScope(sc) {
             state.scope = sc;
@@ -397,7 +498,7 @@
             const hs = new Set(state.cur.hidden_sidebar);
             const hi = new Set(state.cur.hidden_items);
             if (showAll) { hs.delete(modHref); mod.items.forEach(it => hi.delete(it.href)); }
-            else { mod.items.forEach(it => hi.add(it.href)); }
+            else { hs.add(modHref); mod.items.forEach(it => hi.add(it.href)); }
             state.cur.hidden_sidebar = Array.from(hs);
             state.cur.hidden_items = Array.from(hi);
             renderTree();
@@ -444,4 +545,18 @@
             setMsg(d && d.success ? ('✅ ' + d.message) : ('⚠️ ' + ((d && d.error) || 'تعذر التصفير')), !!(d && d.success));
         }
     };
+    window.openTenantScreensDirect = async function (tid) {
+        state.scope = 'tenant';
+        state.tenantId = Number(tid) || 0;
+        window.location.hash = 'tab-governance-matrix';
+        await window.SaasGov.load();
+        state.scope = 'tenant';
+        state.tenantId = Number(tid) || state.tenantId;
+        const sel = document.getElementById('sgov-tenant-select');
+        if (sel) sel.value = String(state.tenantId);
+        window.SaasGov.switchScope('tenant');
+    };
+    if (location.hash.replace('#', '').split('?')[0] === 'tab-governance-matrix') {
+        setTimeout(() => { if (window.SaasGov) window.SaasGov.load(); }, 250);
+    }
 })();

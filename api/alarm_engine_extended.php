@@ -64,8 +64,8 @@ function getAllExtendedEngineRuleKeys(): array {
     return array_merge($legacy67, $gov25);
 }
 
-function runExtendedAlertEngine(PDO $pdo, int $tid, array $settings, PDOStatement $insLog): void {
-    if ($tid <= 0 || empty($settings)) return;
+function runExtendedAlertEngine($pdo, int $tid, array $settings, $insLog): void {
+    if (!$pdo || !$insLog || $tid <= 0 || empty($settings)) return;
     $has = function(string $k) use ($settings): bool { return isset($settings[$k]); };
     $wt = function(string $k, float $def) use ($settings): float {
         $v = isset($settings[$k]['warning_threshold']) ? (float)$settings[$k]['warning_threshold'] : 0;

@@ -747,7 +747,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <div class="nav-item" onclick="sidebarNav('tab-backup-saas', this)"><span class="nav-icon">&#x1F4BE;</span><span class="nav-label">النسخ الاحتياطي</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-health', this)"><span class="nav-icon">&#x1FA7A;</span><span class="nav-label">المراقبة والأمان</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-sovereign-shield-hub', this); if(window.loadSaasSovereignShieldHub) window.loadSaasSovereignShieldHub();" style="border-right:3px solid #10b981;"><span class="nav-icon">🛡️</span><span class="nav-label">درع السيادة الشامل</span></div>
-            <div class="nav-item" onclick="sidebarNav('tab-governance-matrix', this)" style="border-right:3px solid #38bdf8;"><span class="nav-icon">🎛️</span><span class="nav-label">حوكمة الشاشات (AI)</span></div>
+            <div class="nav-item" onclick="sidebarNav('tab-governance-matrix', this)" style="border-right:3px solid #38bdf8;"><span class="nav-icon">🖥️</span><span class="nav-label">شاشات الشركات (إظهار/إخفاء)</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-guardian-wa', this)" style="border-right:3px solid #10b981;"><span class="nav-icon">📲</span><span class="nav-label">الواتساب والسوشيال ميديا</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-settings', this)"><span class="nav-icon">&#x2699;&#xFE0F;</span><span class="nav-label">الإعدادات</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('saas-archive-mount','saas');"><span class="nav-icon">&#x1F5C4;&#xFE0F;</span><span class="nav-label">الأرشيف</span></div>
@@ -832,7 +832,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <button class="tab-btn" onclick="switchTab('tab-health', this)">🩺 حالة الخادم (Health)</button>
             <button class="tab-btn" onclick="switchTab('tab-tickets', this)">🎫 تذاكر الدعم الفني</button>
             <button class="tab-btn" onclick="switchTab('tab-security', this)">🛡️ الأمان (Security)</button>
-            <button class="tab-btn" onclick="switchTab('tab-governance-matrix', this); if(window.SaasGov)window.SaasGov.load();">🎛️ حوكمة الشاشات والدرع (AI)</button>
+            <button class="tab-btn" onclick="switchTab('tab-governance-matrix', this); if(window.SaasGov)window.SaasGov.load();" style="border-color:#38bdf8;color:#7dd3fc;font-weight:900;">🖥️ شاشات الشركات (إظهار/إخفاء)</button>
             <button class="tab-btn" onclick="switchTab('tab-growth-radar', this); if(window.loadSaasGrowthRadar)window.loadSaasGrowthRadar();" style="border-color:rgba(16,185,129,0.55);color:#34d399;font-weight:900;">🛡️ الحارس الأمين للتطوير وسلوك العملاء AI</button>
             <button class="tab-btn" onclick="switchTab('tab-settings', this)">⚙️ الإعدادات</button>
             <button class="tab-btn" onclick="switchTab('tab-archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('saas-archive-mount','saas');" style="border-color: rgba(245,158,11,0.55); color: #fbbf24; font-weight: 900;">🗄️ الأرشيف</button>
@@ -898,49 +898,56 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
         </div>
 
         <div id="tab-governance-matrix" class="tab-content">
-            <div class="glass-panel" style="padding:24px;border:2px solid rgba(56,189,248,0.45);">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+            <div class="glass-panel" style="padding:20px;border:2px solid #38bdf8;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(56,189,248,0.25);">
                     <div>
-                        <h3 style="margin:0;color:#38bdf8;font-size:1.25rem;font-weight:900;">🎛️ مركز الحوكمة السيبرانية والتحكم الذكي في الشريط الجانبي والشاشات المنبثقة</h3>
-                        <p style="margin:5px 0 0;color:#cbd5e1;font-size:0.86rem;">تحكّم بدقة في كل أيقونة بالشريط الجانبي وكل شاشة منبثقة وكل بروتوكول أمني — على مستوى <strong>كل الشركات</strong>، أو <strong>الشركات الجديدة تلقائياً</strong>، أو <strong>شركة محددة بعينها</strong>.</p>
+                        <h3 style="margin:0;color:#fde047;font-size:1.3rem;font-weight:900;">🖥️ مركز تخصيص وإظهار وإخفاء شاشات الشركات</h3>
+                        <div id="sgov-active-banner" style="margin-top:5px;color:#e2e8f0;font-size:0.95rem;font-weight:800;">اختر الشركة ثم حدّد الشاشات التي تظهر أو تُخفى لها بضغطة زر</div>
                     </div>
-                    <div id="sgov-summary-pill" style="padding:8px 14px;border-radius:10px;background:rgba(0,0,0,0.42);border:1px solid rgba(255,255,255,0.14);font-size:0.86rem;color:#e2e8f0;">جاري التحميل...</div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div id="sgov-summary-pill" style="padding:8px 14px;border-radius:10px;background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.4);font-size:0.86rem;color:#e2e8f0;">جاري التحميل...</div>
+                        <button type="button" onclick="window.SaasGov.save()" style="padding:10px 18px;border-radius:10px;background:linear-gradient(135deg,#059669,#10b981);border:1.5px solid #fde047;color:#fff;font-size:0.95rem;font-weight:900;cursor:pointer;">💾 حفظ التعديلات الآن</button>
+                    </div>
                 </div>
-                <div style="margin-bottom:14px;padding:11px 16px;border-radius:12px;background:rgba(16,185,129,0.12);border:1.5px dashed rgba(52,211,153,0.45);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;"><span style="color:#a7f3d0;font-weight:800;font-size:0.9rem;">📲 تم نقل شريط البورصة، واتساب المالك (5 دقائق)، العزل الصارم، صلاحيات البيع والشراء، الحظر، والإعلانات بالكامل إلى نافذة «الواتساب والسوشيال ميديا».</span><button type="button" onclick="sidebarNav('tab-guardian-wa')" style="padding:8px 15px;border-radius:9px;background:#059669;border:1.4px solid #34d399;color:#fff;font-weight:900;font-size:0.86rem;cursor:pointer;">📲 فتح الواتساب والسوشيال ميديا ◀</button></div>
-                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;padding:14px;border-radius:12px;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.1);">
-                    <button type="button" class="sgov-scope-btn" data-scope="global" onclick="window.SaasGov.switchScope('global')" style="padding:9px 16px;border-radius:10px;border:1.5px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">🌐 تعميم على الكل (Global)</button>
-                    <button type="button" class="sgov-scope-btn" data-scope="new_tenants" onclick="window.SaasGov.switchScope('new_tenants')" style="padding:9px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:900;cursor:pointer;">🆕 الشركات الجديدة تلقائياً</button>
-                    <button type="button" class="sgov-scope-btn" data-scope="tenant" onclick="window.SaasGov.switchScope('tenant')" style="padding:9px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:900;cursor:pointer;">🏢 تخصيص لشركة محددة</button>
-                    <div id="sgov-tenant-wrap" style="display:none;align-items:center;gap:8px;flex:1;min-width:240px;">
-                        <select id="sgov-tenant-select" onchange="window.SaasGov.onTenantChange(this.value)" style="flex:1;padding:9px 12px;border-radius:10px;background:#0f172a;border:1.5px solid #38bdf8;color:#fff;font-weight:800;"></select>
-                        <button type="button" id="sgov-reset-tenant-btn" onclick="window.SaasGov.resetTenantOverride()" style="display:none;padding:9px 12px;border-radius:10px;background:rgba(244,63,94,0.2);border:1.5px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">↺ إلغاء التخصيص</button>
-                        <button type="button" id="sgov-factory-reset-btn" onclick="window.SaasGov.factoryResetTenant()" style="display:none;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#be123c,#881337);border:1.5px solid #fde047;color:#fff;font-weight:900;cursor:pointer;">🧹 ضبط المصنع (00)</button>
+
+                <!-- الخطوة 1: اختيار الشركة أو النطاق -->
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.85);border:1.5px solid rgba(253,224,71,0.35);">
+                    <span style="font-weight:900;color:#fde047;font-size:0.92rem;">1️⃣ لمن نطبق الشاشات؟</span>
+                    <button type="button" class="sgov-scope-btn" data-scope="tenant" onclick="window.SaasGov.switchScope('tenant')" style="padding:9px 16px;border-radius:10px;border:1.5px solid #38bdf8;color:#fff;font-weight:900;cursor:pointer;">🏢 شركة محددة</button>
+                    <button type="button" class="sgov-scope-btn" data-scope="new_tenants" onclick="window.SaasGov.switchScope('new_tenants')" style="padding:9px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:800;cursor:pointer;">🆕 الشركات الجديدة تلقائياً</button>
+                    <button type="button" class="sgov-scope-btn" data-scope="global" onclick="window.SaasGov.switchScope('global')" style="padding:9px 14px;border-radius:10px;border:1.5px solid rgba(255,255,255,0.16);color:#fff;font-weight:800;cursor:pointer;">🌐 كل الشركات معاً</button>
+                    <div id="sgov-tenant-wrap" style="display:flex;align-items:center;gap:8px;flex:1;min-width:260px;">
+                        <input type="text" id="sgov-tenant-filter" oninput="window.SaasGov.filterTenants(this.value)" placeholder="🔍 ابحث باسم الشركة..." style="width:165px;padding:9px 11px;border-radius:10px;background:#020617;border:1.5px solid rgba(56,189,248,0.5);color:#fff;font-weight:800;">
+                        <select id="sgov-tenant-select" onchange="window.SaasGov.onTenantChange(this.value)" style="flex:1;padding:9px 12px;border-radius:10px;background:#020617;border:2px solid #fde047;color:#fde047;font-weight:900;font-size:0.95rem;"></select>
+                        <button type="button" id="sgov-reset-tenant-btn" onclick="window.SaasGov.resetTenantOverride()" style="padding:9px 11px;border-radius:10px;background:rgba(244,63,94,0.18);border:1.5px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">↺ إلغاء تخصيصها</button>
+                        <button type="button" id="sgov-factory-reset-btn" onclick="window.SaasGov.factoryResetTenant()" style="padding:9px 11px;border-radius:10px;background:linear-gradient(135deg,#be123c,#881337);border:1.5px solid #fde047;color:#fff;font-weight:900;cursor:pointer;">🧹 تصفير (00)</button>
                     </div>
-                    <label style="display:flex;align-items:center;gap:7px;color:#fde047;font-weight:900;cursor:pointer;margin-right:auto;">
-                        <input type="checkbox" id="sgov-enabled" checked style="width:18px;height:18px;accent-color:#10b981;"> تفعيل هذه السياسة
-                    </label>
-                    <select id="sgov-target-roles" style="padding:9px 12px;border-radius:10px;background:#0f172a;border:1.5px solid rgba(251,191,36,0.5);color:#fef08a;font-weight:800;">
-                        <option value="all">👥 تطبيق على الجميع (شاملاً مدير الشركة)</option>
-                        <option value="non_admin">🛡️ استثناء مدير/مالك الشركة (تطبيق على الموظفين فقط)</option>
+                    <label style="display:none;"><input type="checkbox" id="sgov-enabled" checked></label>
+                    <select id="sgov-target-roles" style="padding:9px 11px;border-radius:10px;background:#020617;border:1.5px solid rgba(251,191,36,0.5);color:#fef08a;font-weight:800;">
+                        <option value="all">👥 تطبيق على الكل (المدير والموظفين)</option>
+                        <option value="non_admin">🛡️ على الموظفين فقط (استثناء المدير)</option>
                     </select>
                 </div>
-                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;">
-                    <span style="color:#c084fc;font-weight:900;font-size:0.88rem;">🤖 قوالب الحوكمة الذكية (AI Presets):</span>
-                    <button type="button" onclick="window.SaasGov.applyAiPreset('purchase_receive_only')" style="padding:7px 12px;border-radius:8px;background:rgba(251,146,60,0.2);border:1px solid #fb923c;color:#fed7aa;font-weight:800;cursor:pointer;">📦 المشتريات والاستلام فقط + قفل المسح</button>
-                    <button type="button" onclick="window.SaasGov.applyAiPreset('control_no_forecast')" style="padding:7px 12px;border-radius:8px;background:rgba(56,189,248,0.2);border:1px solid #38bdf8;color:#bae6fd;font-weight:800;cursor:pointer;">🎛️ فتح التحكم وقفل التنبؤ AI</button>
-                    <button type="button" onclick="window.SaasGov.applyAiPreset('max_security')" style="padding:7px 12px;border-radius:8px;background:rgba(244,63,94,0.2);border:1px solid #f43f5e;color:#fecdd3;font-weight:800;cursor:pointer;">🛡️ حوكمة سيبرانية قصوى (Zero-Trust)</button>
-                    <button type="button" onclick="window.SaasGov.applyAiPreset('starter_new_company')" style="padding:7px 12px;border-radius:8px;background:rgba(168,85,247,0.2);border:1px solid #a855f7;color:#e9d5ff;font-weight:800;cursor:pointer;">🚀 قالب الشركات الجديدة</button>
-                    <button type="button" onclick="window.SaasGov.applyAiPreset('full_open')" style="padding:7px 12px;border-radius:8px;background:rgba(16,185,129,0.2);border:1px solid #10b981;color:#a7f3d0;font-weight:800;cursor:pointer;">🔓 فتح شامل للكل</button>
+
+                <!-- الخطوة 2: تبويبات الأقسام الواضحة + بحث فوري + تحكم سريع -->
+                <div id="sgov-cat-tabs" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;"></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;padding:10px 12px;border-radius:11px;background:rgba(2,6,23,0.65);border:1px solid rgba(255,255,255,0.12);">
+                    <input type="text" id="sgov-screen-search" oninput="window.SaasGov.setSearch(this.value)" placeholder="🔍 ابحث باسم أي شاشة (مثال: البورصة، مبيعات، مشتريات، شيكات، مخزن، جوال...)" style="flex:1;min-width:240px;padding:9px 13px;border-radius:9px;background:#0f172a;border:1.5px solid #38bdf8;color:#fff;font-weight:800;">
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('full_open')" style="padding:8px 13px;border-radius:9px;background:rgba(16,185,129,0.22);border:1.5px solid #10b981;color:#a7f3d0;font-weight:900;cursor:pointer;">✅ إظهار كل الشاشات</button>
+                    <button type="button" onclick="window.SaasGov.hideAllScreens()" style="padding:8px 13px;border-radius:9px;background:rgba(225,29,72,0.22);border:1.5px solid #f43f5e;color:#fecdd3;font-weight:900;cursor:pointer;">🙈 إخفاء الكل (ثم اختر ما تريد)</button>
+                    <button type="button" onclick="window.SaasGov.applyAiPreset('starter_new_company')" style="padding:8px 13px;border-radius:9px;background:rgba(168,85,247,0.22);border:1.5px solid #a855f7;color:#e9d5ff;font-weight:800;cursor:pointer;">🚀 الشاشات الأساسية فقط</button>
                 </div>
-                <div style="margin-bottom:16px;">
-                    <h4 style="margin:0 0 10px;color:#fb7185;font-size:1rem;font-weight:900;">🔐 أقفال البروتوكولات والعمليات الحساسة داخل الشاشات</h4>
+
+                <!-- بطاقة سريعة بارزة للبورصة + شبكة الأقسام المبوّبة -->
+                <div id="sgov-bourse-spotlight" style="margin-bottom:14px;"></div>
+                <div id="sgov-tree-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:16px;"></div>
+                <div id="sgov-locks-wrap" style="display:none;margin-bottom:16px;">
+                    <h4 style="margin:0 0 10px;color:#fb7185;font-size:1rem;font-weight:900;">🔐 أقفال الحذف والعمليات الحساسة داخل الشاشات</h4>
                     <div id="sgov-locks-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;"></div>
                 </div>
-                <h4 style="margin:0 0 10px;color:#34d399;font-size:1rem;font-weight:900;">🧭 الشريط الجانبي الكامل والشاشات المنبثقة (حدّد ما يظهر وما يُخفى)</h4>
-                <div id="sgov-tree-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:16px;"></div>
-                <input type="text" id="sgov-notes" placeholder="ملاحظة إدارية اختيارية لهذه السياسة (مثال: تقييد المشتريات للعميل حتى السداد)..." style="width:100%;padding:11px 14px;border-radius:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.16);color:#fff;margin-bottom:12px;">
+                <input type="text" id="sgov-notes" placeholder="ملاحظة إدارية اختيارية لهذه الشركة..." style="width:100%;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.16);color:#fff;margin-bottom:12px;">
                 <div id="sgov-status-msg" style="display:none;padding:11px 14px;border-radius:10px;font-weight:900;margin-bottom:12px;"></div>
-                <button type="button" onclick="window.SaasGov.save()" style="width:100%;padding:15px;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);border:2px solid #38bdf8;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">💾 حفظ وتفعيل سياسة الحوكمة والتحكم فوراً</button>
+                <button type="button" onclick="window.SaasGov.save()" style="width:100%;padding:15px;border-radius:12px;background:linear-gradient(135deg,#059669,#0284c7);border:2px solid #fde047;color:#fff;font-size:1.1rem;font-weight:900;cursor:pointer;">💾 حفظ وتطبيق الشاشات المحددة فوراً</button>
             </div>
         </div>
         <script src="js/saas-governance-matrix.js?v=<?= time() ?>"></script>
@@ -4648,10 +4655,12 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                             <td data-col="health_score" style="text-align:center;"><span class="badge" style="background:${(t.health_score||0)>=70?'rgba(16,185,129,0.2)':((t.health_score||0)>=40?'rgba(245,158,11,0.2)':'rgba(239,68,68,0.2)')};color:${(t.health_score||0)>=70?'#6ee7b7':((t.health_score||0)>=40?'#fde68a':'#fca5a5')};border:1px solid currentColor;font-weight:900;">${Number(t.health_score||0)}%</span></td>
                             <td data-col="status" onclick="event.stopPropagation();">${statusBadge}</td>
                             <td data-col="valid_until">${validStr}</td>
-                            <td data-col="actions" onclick="event.stopPropagation();">
-                                <div class="dropdown" id="drop-${t.id}">
+                            <td data-col="actions" onclick="event.stopPropagation();" style="white-space:nowrap;">
+                                <button type="button" onclick="window.openTenantScreensDirect && window.openTenantScreensDirect(${t.id}); event.stopPropagation();" style="padding:5px 9px; font-size:0.78rem; font-weight:900; border-radius:8px; background:linear-gradient(135deg,#0284c7,#1d4ed8); border:1px solid #7dd3fc; color:#fff; cursor:pointer; margin-left:4px;" title="تحديد الشاشات التي تظهر أو تُخفى لهذه الشركة">🖥️ الشاشات</button>
+                                <div class="dropdown" id="drop-${t.id}" style="display:inline-block;">
                                     <button class="btn-outline" onclick="toggleDropdown(${t.id}); event.stopPropagation();" style="padding:5px 10px; font-size:0.8rem;">إجراءات ▼</button>
                                     <div class="dropdown-content">
+                                        <button onclick="window.openTenantScreensDirect && window.openTenantScreensDirect(${t.id})" style="color:#38bdf8;font-weight:800;">🖥️ إظهار وإخفاء شاشات الشركة</button>
                                         ${t.status === 'pending' ? `<button onclick="activateTenant(${t.id})" style="color:var(--success-color)">✅ تفعيل الحساب</button>` : ''}
                                         ${t.receipt_path ? `<a href="${t.receipt_path}" target="_blank" style="display:block; padding:8px 12px; color:var(--primary-accent); text-decoration:none;">📄 عرض الإشعار</a>` : ''}
                                         <a href="${companyPortalUrl}" target="_blank" style="display:block; padding:8px 12px; color:#10b981; text-decoration:none; font-weight:600;">🌐 فتح عنوان الشركة</a>

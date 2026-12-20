@@ -419,6 +419,17 @@ document.addEventListener('DOMContentLoaded', function() {
             };
             document.body.appendChild(retBtn);
         }
+        var omniSearchQ = params.get('search');
+        if (omniSearchQ) {
+            setTimeout(function() {
+                var sInp = document.querySelector('#searchInput, #search-input, #voucher-search, #check-search, #table-search, input[type="search"], input[placeholder*="بحث"]:not(#dash-golden-instant-search)');
+                if (sInp && !sInp.value) {
+                    sInp.value = omniSearchQ;
+                    sInp.dispatchEvent(new Event('input', { bubbles: true }));
+                    sInp.dispatchEvent(new Event('keyup', { bubbles: true }));
+                }
+            }, 320);
+        }
     } catch (_e) {}
 });
 
