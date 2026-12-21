@@ -815,7 +815,7 @@ switch ($action) {
                 $lines[] = "🏬 *البضائع والمخازن:* إجمالي الأصناف {$totalItems} | ⚠️ أصناف قاربت النفاد: *{$lowStock}*";
             }
             $lines[] = "━━━━━━━━━━━━━━";
-            $lines[] = "🛡️ نظام مقاييس الذكي — https://elsajana.com";
+            $lines[] = "🛡️ منظومة السيطرة المحاسبية — https://elsajana.com";
             return implode("\n", $lines);
         };
         if (!$isTick) {
@@ -7410,7 +7410,8 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         'tafqeet_usd_ar' => $tafqeetUsd,
         'last_movement_date' => $lastMovementDate,
         'movements_count' => count($rows),
-        'render_mode' => $renderMode
+        'render_mode' => $renderMode,
+        'tenant_id' => (int)$tenantId
     ];
 
     // =========================================================================
@@ -7419,7 +7420,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     if ($renderMode === 'balance_only') {
         $statusBadgeEmoji = ($balanceStatusType === 'debit') ? '🔶' : (($balanceStatusType === 'credit') ? '🔷' : '✅');
         $lines = [];
-        $lines[] = "🏛️ *مـنـظـومـة مـقـايـيـس الـمـحـاسـبـيـة الـعـالـمـيـة*";
+        $lines[] = "🏛️ *مـنـظـومـة الـسـيـطـرة الـمـحـاسـبـيـة*";
         $lines[] = "══════════";
         $lines[] = "   📜{$nowFormatted}";
         $lines[] = " *الاسم:* *{$entityName}*";
@@ -7503,7 +7504,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     }
 
     $lines = [];
-    $lines[] = "🏛️ *مـنـظـومـة مـقـايـيـس الـمـحـاسـبـيـة الـعـالـمـيـة*";
+    $lines[] = "🏛️ *مـنـظـومـة الـسـيـطـرة الـمـحـاسـبـيـة*";
     $lines[] = "══════════";
     $lines[] = "   📊 *كَـشْـف حِـسَـاب*";
     $lines[] = $nowFormatted;
@@ -7561,6 +7562,34 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         $lines[] = "• ⚖️ المعادل بسعر الصرف الحالي (" . round($systemUsdRate) . "): 〘 💵 `$" . number_format($equivalentUsdCurrent, 1) . " USD` 〙 (فرق تغير الصرف: `$" . number_format(abs($fxDiffUsd), 1) . "`)";
     }
     $lines[] = "✍️ *التفقيط:* _{$tafqeetLocal}_";
+    $lines[] = "🌐 https://elsajana.com";
+
+    $cardRowsSource = $displayRows;
+    $cardOpeningLocal = $hasBroughtForward ? $broughtForwardNet : ($openingDebit - $openingCredit);
+    $cardOpeningUsd = $hasBroughtForward ? $broughtForwardNetUsd : ($openingDebitUsd - $openingCreditUsd);
+    $cardHasBf = $hasBroughtForward || ($openingDebit > 0 || $openingCredit > 0);
+    if (count($cardRowsSource) > 22) {
+        $cutCard = count($cardRowsSource) - 22;
+        $cardOpeningLocal = $cardRowsSource[$cutCard - 1]['running_net_debit'];
+        $cardOpeningUsd = $cardRowsSource[$cutCard - 1]['running_net_debit_usd'];
+        $cardRowsSource = array_slice($cardRowsSource, $cutCard);
+        $cardHasBf = true;
+    }
+    $voucherData['scope_label'] = $scopeLabel;
+    $voucherData['card_has_bf'] = $cardHasBf;
+    $voucherData['card_opening_local'] = round((float)$cardOpeningLocal, 0);
+    $voucherData['card_opening_usd'] = round((float)$cardOpeningUsd, 1);
+    $voucherData['total_movements_in_scope'] = count($displayRows);
+    $voucherData['statement_rows'] = array_map(function($r) {
+        return [
+            'date' => (string)($r['date'] ?? ''),
+            'statement' => mb_substr(trim((string)($r['statement'] ?? '')), 0, 58),
+            'debit' => round((float)($r['debit'] ?? 0), 0),
+            'credit' => round((float)($r['credit'] ?? 0), 0),
+            'running' => round((float)($r['running_net_debit'] ?? 0), 0),
+            'running_usd' => round((float)($r['running_net_debit_usd'] ?? 0), 1)
+        ];
+    }, $cardRowsSource);
 
     $finalText = implode("\n", $lines);
     return $returnStructured ? ['text' => $finalText, 'voucher_data' => $voucherData] : $finalText;

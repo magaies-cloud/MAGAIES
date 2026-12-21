@@ -856,11 +856,16 @@ class WhatsAppClient {
                                 (unwrapped.documentMessage?.fileName && /\.(jpg|jpeg|png|webp)$/i.test(unwrapped.documentMessage.fileName))
                             );
                             const imgCaption = unwrapped?.imageMessage?.caption || unwrapped?.documentMessage?.caption || '';
+                            const rawMsgIdCheck = String(msg.key?.id || '');
                             const isBotOwnVoucherImg = Boolean(
-                                (msg.key?.id && this.processedWaMsgIds.has(msg.key.id)) ||
-                                imgCaption.includes('منظومة السيطرة المحاسبية') ||
+                                (rawMsgIdCheck && (this.processedWaMsgIds.has(rawMsgIdCheck) || rawMsgIdCheck.startsWith('MGSY') || (msg.key?.fromMe && rawMsgIdCheck.startsWith('BAE5')))) ||
+                                imgCaption.includes('منظومة السيطرة') ||
+                                imgCaption.includes('elsajana.com') ||
+                                imgCaption.includes('الخدمة الذاتية') ||
+                                imgCaption.includes('بطاقة سند الرصيد') ||
+                                imgCaption.includes('بطاقة كشف الحساب') ||
                                 imgCaption.includes('سَـنَـد رَصِـيـد') ||
-                                /^📥\s*\*إشعار تحويل وارد|^🚨\s*\*تنبيه/u.test(String(imgCaption || '').trim())
+                                /^[🏛️📜📊📥🚨🛡️✅⏳]/u.test(String(imgCaption || '').trim())
                             );
                             if (isImg && !isGroupOrBroadcast && !isBotOwnVoucherImg) {
                                 // Cancel any pending statement-request timer if user sent PIN right before images
@@ -961,7 +966,7 @@ class WhatsAppClient {
                                             '• *ي* أو *يومية* — لمعرفة اليومية المفصلة (مبيعات، مشتريات، وحركة مالية)\n' +
                                             '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
                                             '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
-                                            '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
+                                            '🚀 *للاستفادة من منظومة السيطرة المحاسبية لإدارة أعمالك:*\n' +
                                             'https://elsajana.com';
                                         sock.sendMessage(jid, { text: onDemandGuide }, { quoted: msg }).catch(() => {});
                                         continue;
@@ -2224,8 +2229,11 @@ class WhatsAppClient {
                                 postedSum, hasBal: !Number.isNaN(newBalVal), newBalVal, newBalUsd
                             });
                             if (cardBuf && cardBuf.length > 1500) {
-                                const shortCap = `🏛️ *${orgTitle}* — ${custTitle}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
-                                await finalAgg.sock.sendMessage(remoteJid, { image: cardBuf, caption: shortCap }, { quoted: finalAgg.firstMsg });
+                                const shortCap = `🏛️ *منظومة السيطرة المحاسبية — ${orgTitle}*\n👤 ${custTitle}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                                const preCardMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                                this.processedWaMsgIds.add(preCardMsgId);
+                                const sentCard = await finalAgg.sock.sendMessage(remoteJid, { image: cardBuf, caption: shortCap }, { quoted: finalAgg.firstMsg, messageId: preCardMsgId });
+                                if (sentCard?.key?.id) this.processedWaMsgIds.add(sentCard.key.id);
                                 sentAsRoyalCard = true;
                             }
                         } catch (cardErr) {
@@ -2422,10 +2430,28 @@ class WhatsAppClient {
                     log(this.userId, `🛡️ Silent Ignore: unregistered personal text query from ${senderPhone}`);
                     return;
                 }
-                // Send text response IMMEDIATELY (<100ms) for both 'رصيد' and 'كشف حساب' so there is zero delay
-                const sentMsg = await sock.sendMessage(remoteJid, { text: data.reply_text }, { quoted: msg });
-                if (sentMsg?.key?.id) {
-                    this.processedWaMsgIds.add(sentMsg.key.id);
+                if (data.allowed && data.voucher_data && data.render_mode !== 'balance_only') {
+                    try {
+                        const stmtImg = await this._renderRoyalStatementCard({ ...data.voucher_data, tenant_id: data.voucher_data.tenant_id || Number(tenantId) || 1 });
+                        if (stmtImg && stmtImg.length > 1000) {
+                            const sCap = `📊 *منظومة السيطرة المحاسبية — بطاقة كشف الحساب المعتمد (${data.entity_name})*\n📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                            const preStmtMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                            this.processedWaMsgIds.add(preStmtMsgId);
+                            const imgMsg = await sock.sendMessage(remoteJid, { image: stmtImg, caption: sCap }, { quoted: msg, messageId: preStmtMsgId });
+                            if (imgMsg?.key?.id) this.processedWaMsgIds.add(imgMsg.key.id);
+                            log(this.userId, `🖼️ Sent royal statement card (${stmtImg.length} bytes) for "${data.entity_name}" to ${remoteJid}`);
+                        } else {
+                            const sentFallback = await sock.sendMessage(remoteJid, { text: data.reply_text }, { quoted: msg });
+                            if (sentFallback?.key?.id) this.processedWaMsgIds.add(sentFallback.key.id);
+                        }
+                    } catch (stmtCardErr) {
+                        logErr(this.userId, 'Royal statement card fallback to text:', stmtCardErr.message);
+                        const sentFallback = await sock.sendMessage(remoteJid, { text: data.reply_text }, { quoted: msg });
+                        if (sentFallback?.key?.id) this.processedWaMsgIds.add(sentFallback.key.id);
+                    }
+                } else {
+                    const sentMsg = await sock.sendMessage(remoteJid, { text: data.reply_text }, { quoted: msg });
+                    if (sentMsg?.key?.id) this.processedWaMsgIds.add(sentMsg.key.id);
                 }
                 log(
                     this.userId,
@@ -2436,10 +2462,12 @@ class WhatsAppClient {
                 if (data.allowed && data.voucher_data && data.render_mode === 'balance_only') {
                     this._renderBalanceVoucherImage(data.voucher_data).then(async (voucherPng) => {
                         if (voucherPng && voucherPng.length > 1000) {
+                            const preBalMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                            this.processedWaMsgIds.add(preBalMsgId);
                             const imgMsg = await sock.sendMessage(
                                 remoteJid,
-                                { image: voucherPng, caption: `📜 *بطاقة سند الرصيد المعتمد — ${data.entity_name}*` },
-                                { quoted: msg }
+                                { image: voucherPng, caption: `📜 *منظومة السيطرة المحاسبية — بطاقة سند الرصيد المعتمد (${data.entity_name})*\n🌐 https://elsajana.com` },
+                                { quoted: msg, messageId: preBalMsgId }
                             );
                             if (imgMsg?.key?.id) {
                                 this.processedWaMsgIds.add(imgMsg.key.id);
@@ -3292,8 +3320,8 @@ class WhatsAppClient {
               ${logoHtml}
             </div>
             <div class="header-titles-center">
-              <div class="org-title">منظومة السيطرة المحاسبية العالمية</div>
-              <div class="org-sub">MAGAIEES GLOBAL ACCOUNTING SYSTEM</div>
+              <div class="org-title">منظومة السيطرة المحاسبية</div>
+              <div class="org-sub">AL-SAYTARA ACCOUNTING SYSTEM</div>
             </div>
           </div>
 
@@ -3412,7 +3440,7 @@ class WhatsAppClient {
             <div class="seal-icon">✔</div>
             <div>
               <div class="seal-text-main">${esc(stampText)}</div>
-              <div class="seal-text-sub">${companyName ? esc(companyName) : 'CERTIFIED • MAGAIEES ERP'}</div>
+              <div class="seal-text-sub">${companyName ? esc(companyName) : 'CERTIFIED • AL-SAYTARA ERP'}</div>
             </div>
           </div>`}
           <div class="barcode-box">
@@ -3751,14 +3779,50 @@ class WhatsAppClient {
         const isDebt = info.newBalVal > 0.01;
         const balColor = isDebt ? '#b91c1c' : '#047857';
         const usdStr = Math.abs(info.newBalUsd || 0) > 0.01 ? `$${Math.abs(info.newBalUsd).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} USD` : '';
-        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;font-family:'Tajawal','Cairo','Segoe UI',Tahoma,sans-serif}body{margin:0;padding:10px;background:#020617;width:540px}</style></head><body><div id="rcard" style="background:${cardBg};color:${ink};border:${doubleBdr ? '3.5px double ' : '2.5px solid '}${bdr};border-radius:${radius};overflow:hidden;display:flex;box-shadow:0 18px 42px rgba(0,0,0,0.55);">${hasStripe ? `<div style="width:10px;background:linear-gradient(180deg,${bdr},${gold});flex-shrink:0;"></div>` : ''}<div style="width:100%;display:flex;flex-direction:column;"><div style="background:${hdrBg};padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${bdr};"><div style="display:flex;align-items:center;gap:11px;">${logoTag}<div><div style="font-size:22px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.5px;font-weight:800;color:#e2e8f0;margin-top:2px;">منظومة السيطرة الحسابية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.16);border:1px solid ${gold};color:${gold};font-size:12.5px;font-weight:900;padding:3px 10px;border-radius:999px;">${info.voucherNo ? 'سند #' + esc(info.voucherNo) : 'بيان تسوية'}</span><div style="font-size:17px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.4px;text-shadow:0 1px 3px rgba(0,0,0,0.45);" dir="ltr">${esc(info.nowStr)}</div></div></div><div style="padding:16px 18px;display:flex;flex-direction:column;gap:11px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:10px 14px;text-align:center;"><div style="font-size:24px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(info.orgTitle)}</div><div style="font-size:13px;font-weight:800;color:${muted};margin-top:3px;">إيصال تسوية واعتماد إشعارات مصرفية</div></div><div style="background:${panelBg};border:1.4px solid ${panelBdr};border-radius:12px;padding:10px 13px;display:flex;flex-direction:column;gap:5px;font-size:15.5px;font-weight:800;"><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">👤 صاحب الحساب:</span><b style="font-size:17px;color:${ink};">${esc(info.custTitle)}</b></div><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">🏦 البنك المستلم:</span><b style="color:${ink};">${esc(info.bankName)}</b></div></div>${(info.validAll || []).length > 0 ? `<div style="background:${okBg};border:1.5px solid ${okBdr};border-radius:13px;padding:10px 12px;"><div style="font-size:15px;font-weight:900;color:${okTitle};margin-bottom:5px;">✅ الإشعارات المعتمدة (${info.validAll.length}):</div>${vRows}${moreCnt > 0 ? `<div style="font-size:13px;color:${muted};padding:4px 4px;">+ (${moreCnt}) إشعارات إضافية معتمدة ضمن الإجمالي</div>` : ''}</div>` : ''}${crpCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(245,158,11,0.16)' : '#fffbeb'};border:1.5px solid #f59e0b;border-radius:11px;padding:8px 11px;font-size:13.8px;font-weight:900;color:${bodyDark ? '#fde68a' : '#92400e'};">✂️ يوجد (${crpCnt}) إشعار مقطوع أو غير واضح — يرجى إعادة إرساله كاملاً لاعتماده.</div>` : ''}${dupCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(239,68,68,0.15)' : '#fef2f2'};border:1.4px solid #ef4444;border-radius:11px;padding:7px 11px;font-size:13.5px;font-weight:800;color:${bodyDark ? '#fecaca' : '#991b1b'};">❌ تم استبعاد (${dupCnt}) إشعار مكرر أو عملية غير مكتملة.</div>` : ''}${info.hasBal ? `<div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:7px;"><div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;"><span style="color:${muted};">▫️ الرصيد السابق:</span><b>${Math.round(Math.abs(prevVal)).toLocaleString()} ج.س</b></div><div style="display:flex;justify-content:space-between;font-size:15.5px;font-weight:900;color:${okAmt};"><span>➖ إجمالي المسدد المعتمد:</span><b>${Math.round(info.postedSum).toLocaleString()} ج.س</b></div><div style="background:#ffffff;border:2.2px solid ${balColor};border-radius:11px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد المتبقي (عليه):' : '🟢 الرصيد الحالي:'}</span><div style="text-align:left;" dir="ltr"><div style="font-size:19px;font-weight:900;color:${balColor};line-height:1.1;">${Math.round(Math.abs(info.newBalVal)).toLocaleString()} ج.س</div>${usdStr ? `<div style="font-size:12.5px;font-weight:900;color:#475569;">${esc(usdStr)}</div>` : ''}</div></div></div>` : ''}<div style="border-top:1.5px dashed ${panelBdr};padding-top:9px;text-align:center;display:flex;flex-direction:column;gap:3px;"><div style="font-size:13.2px;font-weight:900;color:${bodyDark ? gold : '#1e293b'};">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13px;font-weight:900;color:${bodyDark ? '#93c5fd' : '#0369a1'};font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></body></html>`;
+        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;font-family:'Tajawal','Cairo','Segoe UI',Tahoma,sans-serif}body{margin:0;padding:8px;background:transparent;width:456px}</style></head><body><div id="rcard" style="background:${cardBg};color:${ink};border:${doubleBdr ? '3.5px double ' : '2.5px solid '}${bdr};border-radius:${radius};overflow:hidden;display:flex;min-height:775px;box-shadow:0 14px 34px rgba(0,0,0,0.35);">${hasStripe ? `<div style="width:10px;background:linear-gradient(180deg,${bdr},${gold});flex-shrink:0;"></div>` : ''}<div style="width:100%;display:flex;flex-direction:column;justify-content:space-between;"><div style="background:${hdrBg};padding:16px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2.2px solid ${bdr};"><div style="display:flex;align-items:center;gap:10px;">${logoTag}<div><div style="font-size:23px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.8px;font-weight:800;color:#e2e8f0;margin-top:3px;">منظومة السيطرة المحاسبية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.16);border:1px solid ${gold};color:${gold};font-size:12.8px;font-weight:900;padding:3px 10px;border-radius:999px;">${info.voucherNo ? 'سند #' + esc(info.voucherNo) : 'بيان تسوية'}</span><div style="font-size:16.5px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.3px;" dir="ltr">${esc(info.nowStr)}</div></div></div><div style="padding:18px 16px;display:flex;flex-direction:column;gap:14px;flex:1;justify-content:space-between;"><div style="display:flex;flex-direction:column;gap:13px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:12px 14px;text-align:center;"><div style="font-size:24px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(info.orgTitle)}</div><div style="font-size:13.5px;font-weight:800;color:${muted};margin-top:4px;">إيصال تسوية واعتماد إشعارات مصرفية</div></div><div style="background:${panelBg};border:1.5px solid ${panelBdr};border-radius:13px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;font-size:16px;font-weight:800;"><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">👤 صاحب الحساب:</span><b style="font-size:17.5px;color:${ink};">${esc(info.custTitle)}</b></div><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">🏦 البنك المستلم:</span><b style="color:${ink};">${esc(info.bankName)}</b></div></div>${(info.validAll || []).length > 0 ? `<div style="background:${okBg};border:1.6px solid ${okBdr};border-radius:13px;padding:12px 13px;"><div style="font-size:15.5px;font-weight:900;color:${okTitle};margin-bottom:7px;">✅ الإشعارات المعتمدة (${info.validAll.length}):</div>${vRows}${moreCnt > 0 ? `<div style="font-size:13.5px;color:${muted};padding:5px 4px;">+ (${moreCnt}) إشعارات إضافية معتمدة ضمن الإجمالي</div>` : ''}</div>` : ''}${crpCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(245,158,11,0.16)' : '#fffbeb'};border:1.6px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:14.2px;font-weight:900;color:${bodyDark ? '#fde68a' : '#92400e'};">✂️ يوجد (${crpCnt}) إشعار مقطوع أو غير واضح — يرجى إعادة إرساله كاملاً لاعتماده.</div>` : ''}${dupCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(239,68,68,0.15)' : '#fef2f2'};border:1.5px solid #ef4444;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:800;color:${bodyDark ? '#fecaca' : '#991b1b'};">❌ تم استبعاد (${dupCnt}) إشعار مكرر أو عملية غير مكتملة.</div>` : ''}</div><div style="display:flex;flex-direction:column;gap:12px;">${info.hasBal ? `<div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;font-size:15.5px;font-weight:800;"><span style="color:${muted};">▫️ الرصيد السابق:</span><b>${Math.round(Math.abs(prevVal)).toLocaleString()} ج.س</b></div><div style="display:flex;justify-content:space-between;font-size:16px;font-weight:900;color:${okAmt};"><span>➖ إجمالي المسدد المعتمد:</span><b>${Math.round(info.postedSum).toLocaleString()} ج.س</b></div><div style="background:#ffffff;border:2.3px solid ${balColor};border-radius:12px;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15.5px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد المتبقي (عليه):' : '🟢 الرصيد الحالي:'}</span><div style="text-align:left;" dir="ltr"><div style="font-size:20px;font-weight:900;color:${balColor};line-height:1.1;">${Math.round(Math.abs(info.newBalVal)).toLocaleString()} ج.س</div>${usdStr ? `<div style="font-size:13px;font-weight:900;color:#475569;">${esc(usdStr)}</div>` : ''}</div></div></div>` : ''}<div style="border-top:1.5px dashed ${panelBdr};padding-top:10px;text-align:center;display:flex;flex-direction:column;gap:4px;"><div style="font-size:13.5px;font-weight:900;color:${bodyDark ? gold : '#1e293b'};">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13.5px;font-weight:900;color:${bodyDark ? '#93c5fd' : '#0369a1'};font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></div></body></html>`;
         const browser = await this._getVoucherBrowser();
         const page = await browser.newPage();
         try {
-            await page.setViewport({ width: 540, height: 1120, deviceScaleFactor: 1.75 });
+            await page.setViewport({ width: 456, height: 1180, deviceScaleFactor: 2 });
             await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 5000 });
             const el = await page.$('#rcard');
-            return Buffer.from(await (el ? el.screenshot({ type: 'jpeg', quality: 88 }) : page.screenshot({ type: 'jpeg', quality: 88 })));
+            return Buffer.from(await (el ? el.screenshot({ type: 'png', omitBackground: true }) : page.screenshot({ type: 'png' })));
+        } finally {
+            await page.close().catch(() => {});
+        }
+    }
+
+    async _renderRoyalStatementCard(v = {}) {
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const n = Math.max(1, Number(v.tenant_id || this.tenantId || 1));
+        const isSajana = (n === 1);
+        const h1 = 20 + Math.round(((n * 137.50776405) % 1) * 308);
+        const h2 = (h1 + 38) % 360;
+        const bodyDark = isSajana ? false : ((n % 3) !== 1);
+        const cardBg = isSajana ? '#fffaf5' : (bodyDark ? `linear-gradient(170deg,hsl(${h1},72%,7%) 0%,hsl(${h1},66%,14%) 60%,hsl(${h1},78%,5%) 100%)` : `hsl(${h1},38%,97%)`);
+        const hdrBg = isSajana ? 'linear-gradient(135deg,#4c0519,#2b0410)' : `linear-gradient(135deg,hsl(${h1},78%,18%),hsl(${h1},84%,10%))`;
+        const bdr = isSajana ? '#9f1239' : (bodyDark ? `hsl(${h2},88%,58%)` : `hsl(${h1},75%,28%)`);
+        const gold = '#fde047', ink = isSajana ? '#1c0a00' : (bodyDark ? '#f8fafc' : '#0f172a'), muted = isSajana ? '#57534e' : (bodyDark ? '#cbd5e1' : '#475569');
+        const panelBg = bodyDark ? 'rgba(255,255,255,0.06)' : '#ffffff', panelBdr = bodyDark ? 'rgba(255,255,255,0.16)' : '#e2e8f0';
+        const orgBoxBg = isSajana ? 'linear-gradient(135deg,#fff1f2,#ffe4e6)' : (bodyDark ? `linear-gradient(135deg,hsla(${h2},85%,55%,0.18),rgba(5,12,26,0.9))` : `linear-gradient(135deg,hsl(${h1},65%,95%),hsl(${h1},55%,89%))`);
+        const orgTxt = isSajana ? '#881337' : (bodyDark ? `hsl(${h2},95%,74%)` : `hsl(${h1},82%,22%)`);
+        if (globalThis.__magaieesLogoDataUri === undefined) { try { const lp = path.join(__dirname, 'assets', 'logo.png'); globalThis.__magaieesLogoDataUri = fs.existsSync(lp) ? ('data:image/png;base64,' + fs.readFileSync(lp).toString('base64')) : ''; } catch (_) { globalThis.__magaieesLogoDataUri = ''; } }
+        const logoTag = globalThis.__magaieesLogoDataUri ? `<img src="${globalThis.__magaieesLogoDataUri}" style="width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.5));" />` : '';
+        const rows = Array.isArray(v.statement_rows) ? v.statement_rows : [];
+        const isDebt = (v.status_type || '') === 'debit', isCred = (v.status_type || '') === 'credit';
+        const balColor = isDebt ? '#b91c1c' : (isCred ? '#047857' : '#0369a1');
+        const fmt = (x) => Math.round(Math.abs(Number(x || 0))).toLocaleString('en-US');
+        const bfVal = Number(v.card_opening_local || 0);
+        const bfRow = v.card_has_bf ? `<tr style="background:${bodyDark ? 'rgba(250,204,21,0.1)' : '#fffbeb'};font-weight:900;"><td style="padding:6px 6px;">—</td><td style="padding:6px 6px;">رصيد سابق مرحّل</td><td style="padding:6px 5px;color:#b91c1c;">${bfVal > 0 ? fmt(bfVal) : '—'}</td><td style="padding:6px 5px;color:#047857;">${bfVal < 0 ? fmt(bfVal) : '—'}</td><td style="padding:6px 6px;font-weight:900;color:${bfVal >= 0 ? (bodyDark ? '#fca5a5' : '#991b1b') : (bodyDark ? '#6ee7b7' : '#065f46')};" dir="ltr">${fmt(bfVal)}</td></tr>` : '';
+        const trHtml = rows.length ? rows.map((r, i) => `<tr style="background:${i % 2 === 1 ? (bodyDark ? 'rgba(255,255,255,0.035)' : '#f8fafc') : 'transparent'};border-top:1px solid ${panelBdr};"><td style="padding:6px 5px;font-size:11.8px;white-space:nowrap;font-family:Consolas,monospace;" dir="ltr">${esc(String(r.date || '').slice(0, 10))}</td><td style="padding:6px 6px;font-size:12.6px;font-weight:800;line-height:1.25;">${esc(r.statement || 'حركة مالية')}</td><td style="padding:6px 5px;font-size:12.5px;font-weight:900;color:${bodyDark ? '#fca5a5' : '#b91c1c'};white-space:nowrap;" dir="ltr">${Number(r.debit) > 0 ? fmt(r.debit) : '—'}</td><td style="padding:6px 5px;font-size:12.5px;font-weight:900;color:${bodyDark ? '#6ee7b7' : '#047857'};white-space:nowrap;" dir="ltr">${Number(r.credit) > 0 ? fmt(r.credit) : '—'}</td><td style="padding:6px 6px;font-size:12.8px;font-weight:900;color:${Number(r.running) > 0 ? (bodyDark ? '#fecaca' : '#991b1b') : (bodyDark ? '#a7f3d0' : '#065f46')};white-space:nowrap;" dir="ltr">${fmt(r.running)}</td></tr>`).join('') : `<tr><td colspan="5" style="padding:14px;text-align:center;color:${muted};font-weight:800;">لا توجد حركات مسجلة ضمن هذا النطاق</td></tr>`;
+        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;font-family:'Tajawal','Cairo','Segoe UI',Tahoma,sans-serif}body{margin:0;padding:8px;background:transparent;width:486px}table{width:100%;border-collapse:collapse}</style></head><body><div id="scard" style="background:${cardBg};color:${ink};border:2.5px solid ${bdr};border-radius:20px;overflow:hidden;min-height:830px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 14px 36px rgba(0,0,0,0.35);"><div style="background:${hdrBg};padding:15px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:2.2px solid ${bdr};"><div style="display:flex;align-items:center;gap:10px;">${logoTag}<div><div style="font-size:23px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.8px;font-weight:800;color:#e2e8f0;margin-top:2px;">منظومة السيطرة المحاسبية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.18);border:1px solid ${gold};color:${gold};font-size:12.8px;font-weight:900;padding:3px 11px;border-radius:999px;">📊 كشف حساب معتمد</span><div style="font-size:16.5px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.3px;" dir="ltr">${esc(v.issue_date || '')} ${esc(String(v.issue_time || '').slice(0, 5))}</div></div></div><div style="padding:16px 15px;display:flex;flex-direction:column;gap:12px;flex:1;justify-content:space-between;"><div style="display:flex;flex-direction:column;gap:11px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:10px 14px;text-align:center;"><div style="font-size:23px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(v.company_name || 'شركة السجانة التجارية')}</div><div style="font-size:12.8px;font-weight:800;color:${muted};margin-top:3px;">${esc(v.scope_label || 'كشف الحساب التفصيلي')} • الصرف: 1$ = ${esc(v.exchange_rate_formatted || '')} ${esc(v.currency_label_ar || 'ج.س')}</div></div><div style="background:${panelBg};border:1.5px solid ${panelBdr};border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;"><div style="font-size:15px;font-weight:900;"><span style="color:${muted};">👤 ${esc(v.role_title || 'العميل')}:</span> <span style="font-size:17px;color:${ink};">${esc(v.entity_name || '')}</span></div><span style="background:${isDebt ? '#fee2e2' : (isCred ? '#dcfce7' : '#e0f2fe')};border:1.4px solid ${balColor};color:${balColor};font-size:12.5px;font-weight:900;padding:3px 10px;border-radius:999px;">${esc(v.status_label_ar || 'معتمد')} • ${Number(v.total_movements_in_scope ?? v.movements_count ?? 0)} حركة</span></div><div style="background:${panelBg};border:1.5px solid ${panelBdr};border-radius:13px;overflow:hidden;"><table><thead><tr style="background:${hdrBg};color:#ffffff;font-size:12.2px;font-weight:900;"><th style="padding:8px 5px;text-align:right;">التاريخ</th><th style="padding:8px 6px;text-align:right;">البيان</th><th style="padding:8px 4px;text-align:left;">مدين</th><th style="padding:8px 4px;text-align:left;">دائن</th><th style="padding:8px 5px;text-align:left;">الرصيد</th></tr></thead><tbody>${bfRow}${trHtml}</tbody></table></div></div><div style="display:flex;flex-direction:column;gap:10px;"><div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;flex-direction:column;gap:6px;font-size:13.8px;font-weight:900;"><div style="background:${bodyDark ? 'rgba(239,68,68,0.12)' : '#fef2f2'};border:1px solid #fca5a5;border-radius:9px;padding:7px 10px;display:flex;justify-content:space-between;"><span style="color:#991b1b;">🔴 إجمالي المدين:</span><b style="color:#b91c1c;" dir="ltr">${esc(v.total_debit_local_fmt || '0')} ${esc(v.currency_label_ar || 'ج.س')} ($${esc(v.total_debit_usd_fmt || '0')})</b></div><div style="background:${bodyDark ? 'rgba(16,185,129,0.12)' : '#f0fdf4'};border:1px solid #86efac;border-radius:9px;padding:7px 10px;display:flex;justify-content:space-between;"><span style="color:#065f46;">🟢 إجمالي الدائن:</span><b style="color:#047857;" dir="ltr">${esc(v.total_credit_local_fmt || '0')} ${esc(v.currency_label_ar || 'ج.س')} ($${esc(v.total_credit_usd_fmt || '0')})</b></div></div><div style="background:#ffffff;border:2.3px solid ${balColor};border-radius:11px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15.5px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد الختامي (عليه):' : (isCred ? '🟢 الرصيد الختامي (له):' : '✅ الرصيد الختامي:')}</span><div style="text-align:left;" dir="ltr"><div style="font-size:20.5px;font-weight:900;color:${balColor};line-height:1.1;">${esc(v.net_balance_local_fmt || '0')} ${esc(v.currency_label_ar || 'ج.س')}</div><div style="font-size:13px;font-weight:900;color:#475569;">$${esc(v.net_balance_usd_fmt || '0.0')} USD</div></div></div><div style="font-size:12.5px;font-weight:800;color:${muted};text-align:center;">✍️ ${esc(v.tafqeet_ar || '')}</div></div><div style="border-top:1.5px dashed ${panelBdr};padding-top:9px;text-align:center;display:flex;flex-direction:column;gap:3px;"><div style="font-size:13.2px;font-weight:900;color:${bodyDark ? gold : '#1e293b'};">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13.2px;font-weight:900;color:${bodyDark ? '#93c5fd' : '#0369a1'};font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></body></html>`;
+        const browser = await this._getVoucherBrowser();
+        const page = await browser.newPage();
+        try {
+            await page.setViewport({ width: 486, height: 1450, deviceScaleFactor: 2 });
+            await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 5000 });
+            const el = await page.$('#scard');
+            return Buffer.from(await (el ? el.screenshot({ type: 'png', omitBackground: true }) : page.screenshot({ type: 'png' })));
         } finally {
             await page.close().catch(() => {});
         }
@@ -3832,10 +3896,14 @@ class WhatsAppClient {
 
         // 3. Send with 15-second timeout protection + 3-layer fallback for Baileys 6.7.x "bad-request" (USync bypass / LID fallback / fresh E2EE)
         const rawFallbackJid = String(phone || '').trim();
-        const trySendOnce = (jidToUse) => Promise.race([
-            this.socket.sendMessage(jidToUse, content),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000))
-        ]);
+        const trySendOnce = (jidToUse) => {
+            const outMsgId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+            this.processedWaMsgIds?.add(outMsgId);
+            return Promise.race([
+                this.socket.sendMessage(jidToUse, content, { messageId: outMsgId }),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Send request timed out on WhatsApp server')), 15_000))
+            ]);
+        };
         let result;
         try {
             result = await trySendOnce(targetJid);
