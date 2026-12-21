@@ -524,15 +524,15 @@
         }
 
         // Zero-Lag Multi-Language Engine: runs ONLY when non-Arabic language is chosen
-        if (lang === 'en') {
+        if (lang === 'en' && !window.__magaiesLang6PackV5) {
             autoTranslatePage();
         }
         if (lang !== 'ar') {
             if (typeof window.applyMagaiesMultiLang === 'function') {
                 window.applyMagaiesMultiLang(lang);
-            } else if (!document.querySelector('script[data-lang-6pack="1"]')) {
+            } else if (!document.querySelector('script[src*="lang-6pack.js"]')) {
                 const s = document.createElement('script');
-                s.src = 'js/lang-6pack.js?v=20261126_6langs';
+                s.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
                 s.dataset.lang6pack = '1';
                 s.onload = () => { if (window.applyMagaiesMultiLang) window.applyMagaiesMultiLang(lang); };
                 (document.head || document.documentElement).appendChild(s);
@@ -814,7 +814,9 @@
         }
 
         function walkDOM(node) {
+            if (window.__magaiesLang6PackV5 || getLang() !== 'en') return;
             if (node.nodeType === Node.TEXT_NODE) {
+                if (/[\u0600-\u06FF]/.test(node.nodeValue || '') && !node.__mgOrigAr) node.__mgOrigAr = node.nodeValue;
                 const translation = translateText(node.nodeValue);
                 if (translation !== null) {
                     const leadingSpace = node.nodeValue.match(/^\s*/)[0];
@@ -2052,7 +2054,7 @@
     }
     if (getLang() !== 'ar' && !window.__magaiesLang6PackV5 && !document.querySelector('script[src*="lang-6pack.js"]')) {
         var l6 = document.createElement('script');
-        l6.src = 'js/lang-6pack.js?v=2027_v6_oxford';
+        l6.src = 'js/lang-6pack.js?v=2027_v8_atomic_oxford';
         (document.head || document.documentElement).appendChild(l6);
     }
 })();

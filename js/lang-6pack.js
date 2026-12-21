@@ -11,18 +11,66 @@
     window.__magaiesLang6PackV5 = true;
     window.__magaiesLang6PackLoaded = true;
 
-    const SUPPORTED = ['ar', 'en', 'zh'];
-    const LANG_IDX = { en: 0, zh: 1 };
+    const SUPPORTED = ['ar', 'en', 'zh', 'zh-tw', 'ur', 'tr', 'hi'];
+    const RTL_LANGS = new Set(['ar', 'ur']);
+    const LANG_IDX = { en: 0, zh: 1, 'zh-tw': 1 };
+    const EXTRA_CORE = {
+        'السيطرة': { ur: 'السيطرہ ERP', tr: 'AL-SAYTARA ERP', hi: 'अल-सयतरा ERP' },
+        'لوحة التحكم': { ur: 'ڈیش بورڈ', tr: 'Kontrol Paneli', hi: 'डैशबोर्ड' },
+        'المبيعات': { ur: 'فروخت (سیلز)', tr: 'Satışlar', hi: 'बिक्री (सेल्स)' },
+        'المشتريات': { ur: 'خریداری', tr: 'Satın Alma', hi: 'खरीद (पर्चेज)' },
+        'المخازن': { ur: 'گودام اور اسٹاک', tr: 'Depo ve Stok', hi: 'गोदाम और स्टॉक' },
+        'المعاملات المالية': { ur: 'مالیاتی لین دین', tr: 'Finansal İşlemler', hi: 'वित्तीय लेनदेन' },
+        'البيانات الأساسية': { ur: 'بنیادی ڈیٹا', tr: 'Ana Veriler', hi: 'मास्टर डेटा' },
+        'تقارير مالية': { ur: 'مالیاتی رپورٹس', tr: 'Finansal Raporlar', hi: 'वित्तीय रिपोर्ट' },
+        'التنبيهات': { ur: 'الرٹس اور انتباہات', tr: 'Uyarılar', hi: 'अलर्ट और चेतावनियाँ' },
+        'الإعدادات': { ur: 'ترتیبات', tr: 'Ayarlar', hi: 'सेटिंग्स' },
+        'أدوات مساعدة': { ur: 'معاون ٹولز', tr: 'Yardımcı Araçlar', hi: 'सहायक उपकरण' },
+        'خروج': { ur: 'لاگ آؤٹ', tr: 'Çıkış', hi: 'लॉग आउट' },
+        'قفل': { ur: 'لاک', tr: 'Kilitle', hi: 'लॉक' },
+        'السمات': { ur: 'تھیمز', tr: 'Temalar', hi: 'थीम्स' },
+        'المرشد': { ur: 'رہنما', tr: 'Rehber', hi: 'गाइड' },
+        'تثبيت': { ur: 'انسٹال', tr: 'Yükle', hi: 'इंस्टॉल' },
+        'رجوع': { ur: 'واپس', tr: 'Geri', hi: 'वापस' },
+        'اليوم': { ur: 'آج', tr: 'Bugün', hi: 'आज' },
+        'أسبوع': { ur: 'ہفتہ', tr: 'Hafta', hi: 'सप्ताह' },
+        'شهر': { ur: 'مہینہ', tr: 'Ay', hi: 'महीना' },
+        'سنة': { ur: 'سال', tr: 'Yıl', hi: 'वर्ष' },
+        'فترات': { ur: 'مدتیں', tr: 'Dönemler', hi: 'अवधि' },
+        'الفروع': { ur: 'شاخیں', tr: 'Şubeler', hi: 'शाखाएँ' },
+        'الحوكمة': { ur: 'گورننس', tr: 'Yönetişim', hi: 'गवर्नेंस' },
+        'المزامنة': { ur: 'ہم وقت سازی', tr: 'Senkron', hi: 'सिंक' },
+        'التزام': { ur: 'واجبات', tr: 'Yükümlülük', hi: 'देनदारियाँ' },
+        'تركيز': { ur: 'فوکس', tr: 'Odak', hi: 'फ़ोकस' },
+        'إيجاز': { ur: 'خلاصہ', tr: 'Özet', hi: 'सारांश' },
+        'جنيه': { ur: 'جنیہ (SDG)', tr: 'SDG', hi: 'SDG' },
+        'ج.س': { ur: 'ج.س', tr: 'SDG', hi: 'SDG' },
+        'حفظ': { ur: 'محفوظ کریں', tr: 'Kaydet', hi: 'सेव करें' },
+        'حذف': { ur: 'حذف کریں', tr: 'Sil', hi: 'हटाएँ' },
+        'تعديل': { ur: 'ترمیم', tr: 'Düzenle', hi: 'संपादित करें' },
+        'طباعة': { ur: 'پرنٹ', tr: 'Yazdır', hi: 'प्रिंट' },
+        'بحث': { ur: 'تلاش', tr: 'Ara', hi: 'खोजें' },
+        'الإجمالي': { ur: 'کل رقم', tr: 'Toplam', hi: 'कुल योग' },
+        'الرصيد': { ur: 'بیلنس', tr: 'Bakiye', hi: 'शेष राशि' },
+        'فاتورة المشتريات': { ur: 'خریداری کا بل', tr: 'Satın Alma Faturası', hi: 'खरीद चालान' },
+        'فاتورة المبيعات': { ur: 'فروخت کا بل', tr: 'Satış Faturası', hi: 'बिक्री चालान' },
+        'دفتر الأستاذ العام': { ur: 'جنرل لیجر', tr: 'Büyük Defter', hi: 'जनरल लेजर' }
+    };
+    const S2T_FROM = '账户单货购销库银汇税费额审计资产负债损净润总结过凭证盘点调归统专门实时险预报设备导锁换选择个开关闭删编辑查寻筛选详态类码数价金收支款付欠余期初末现转记账龄授额客供商仓物员档警规设体显分合权认备灾条签移端高管套决看主卫战顾司趋宗交算风督验退履评形扫识拆批留主余流总变滞周实物全目毛率明估盈短缺永续追效联智供链协跨物计基新清空导默标半防冒用身宪章当登会解退简繁';
+    const S2T_TO   = '賬戶單貨購銷庫銀匯稅費額審計資產負債損淨潤總結過憑證盤點調歸統專門實時險預報設備導鎖換選擇個開關閉刪編輯查尋篩選詳態類碼數價金收支款付欠餘期初末現轉記賬齡授額客供商倉物員檔警規設體顯分合權認備災條籤移端高管套決看主衛戰顧司趨宗交算風督驗退履評形掃識拆批留主餘流總變滯週實物全目毛率明估盈短缺永續追效聯智供鏈協跨物計基新清空導默標半防冒用身憲章當登會解退簡繁';
+    const S2T_MAP = {};
+    for (let i = 0; i < S2T_FROM.length; i++) { if (S2T_FROM[i] !== S2T_TO[i]) S2T_MAP[S2T_FROM[i]] = S2T_TO[i]; }
+    function toTradZh(s) { return String(s || '').replace(/[\u4e00-\u9fff]/g, ch => S2T_MAP[ch] || ch); }
     const AR_RE = /[\u0600-\u06FF]/;
-    const CACHE_KEY_PREFIX = 'magaies_ui_tr_v6_oxford_';
+    const CACHE_KEY_PREFIX = 'magaies_ui_tr_v8_oxford_';
 
     // ── 1. Strict Preventive Language Governance Lock (حوكمة وقائية صارمة) ──
     const rawGetItem = Storage.prototype.getItem;
     const rawSetItem = Storage.prototype.setItem;
 
     function readCookieLang() {
-        const m = document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/);
-        return m ? m[1] : '';
+        const m = document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i);
+        return m ? m[1].toLowerCase() : '';
     }
 
     function getGovernedLang() {
@@ -52,11 +100,28 @@
         const html = document.documentElement;
         if (html) {
             html.setAttribute('lang', valid);
-            html.setAttribute('dir', valid === 'ar' ? 'rtl' : 'ltr');
+            html.setAttribute('dir', RTL_LANGS.has(valid) ? 'rtl' : 'ltr');
         }
         const badge = document.getElementById('hdr-mini-lang-code');
-        if (badge) badge.textContent = ({ ar: 'عربي', en: 'EN', zh: '中文' })[valid] || 'عربي';
+        if (badge) badge.textContent = ({ ar: 'العربية', en: 'English', zh: '简体中文', 'zh-tw': '繁體中文', ur: 'اردو', tr: 'Türkçe', hi: 'हिन्दी' })[valid] || 'العربية';
+        if (valid === 'ar' && html) html.removeAttribute('data-i18n-booting');
         return valid;
+    }
+
+    function warmPreloadUiPack(lang) {
+        if (lang === 'ar' || !SUPPORTED.includes(lang)) return;
+        const flagKey = CACHE_KEY_PREFIX + 'preloaded_' + lang;
+        try { if (rawGetItem.call(sessionStorage, flagKey) === '1') return; rawSetItem.call(sessionStorage, flagKey, '1'); } catch (_) {}
+        fetch('api/translate_ui.php?preload=1&tl=' + encodeURIComponent(lang))
+            .then(r => r.ok ? r.json() : null)
+            .then(j => {
+                if (j && j.map && typeof j.map === 'object') {
+                    const c = getCache(lang);
+                    Object.assign(c, j.map);
+                    saveCache(lang, c);
+                    if (getGovernedLang() === lang && document.body) translateSubtree(document.body, lang);
+                }
+            }).catch(() => {});
     }
 
     // Prevent accidental background cloud/state overwrites of erp_lang
@@ -650,7 +715,192 @@
         'رصيد افتتاحي': ['Opening Balance', '期初库存'],
         'مليون': ['Million', '百万'],
         'ألف': ['Thousand', '千'],
-        'مليار': ['Billion', '十亿']
+        'مليار': ['Billion', '十亿'],
+        'ج.س': ['SDG', '苏丹镑'],
+        'جنيه': ['SDG', '苏丹镑'],
+        'دولار': ['USD', '美元'],
+        'السمات': ['Themes', '主题外观'],
+        'المرشد': ['Guide', '智能向导'],
+        'تثبيت': ['Install', '安装应用'],
+        'قفل': ['Lock', '锁定屏幕'],
+        'الفروع': ['Branches', '分支机构'],
+        'الحوكمة': ['Governance', '内控治理'],
+        'المزامنة': ['Sync', '云端同步'],
+        'التزام': ['Obligations', '履约雷达'],
+        'تركيز': ['Focus', '专注模式'],
+        'الأقسام': ['Sections', '全部板块'],
+        'إيجاز': ['Briefing', '高管简报'],
+        'فترات': ['Periods', '统计周期'],
+        'تحديد الفترة': ['Select Period', '选择统计周期'],
+        'اليوم': ['Today', '今日'],
+        'أسبوع': ['Week', '本周'],
+        'الأسبوع': ['Week', '本周'],
+        'شهر': ['Month', '本月'],
+        'سنة': ['Year', '本年'],
+        'حوار ذكي': ['AI Chat', 'AI智能对话'],
+        'شرح الخبير': ['Expert Guide', '专家精讲'],
+        'السرية': ['Confidentiality', '隐私脱敏'],
+        'نشط الآن': ['Active Now', '当前在线'],
+        'تنبيهات': ['Alerts', '风险预警'],
+        'تنبيهاً': ['Alerts', '条预警'],
+        'السيولة': ['Liquidity', '流动资金'],
+        'الأرباح': ['Net Profit', '净利润'],
+        'المصروفات': ['Expenses', '营业费用'],
+        'تغطية الشيكات': ['Cheque Coverage', '支票兑付保障'],
+        'مؤكد بالقيود': ['Journal Verified', '凭证已核验'],
+        'المخازن': ['Warehouses', '仓储库存'],
+        'الموردين': ['Suppliers', '供应商应付'],
+        'العملاء': ['Customers', '客户应收'],
+        'الإجراء': ['Action', '操作'],
+        'الإجمالي الكلي': ['Grand Total', '总计金额'],
+        'تصفية الفواتير': ['Filter Invoices', '筛选单据'],
+        'الصنف': ['Item', '商品品项'],
+        'طباعة السجل': ['Print Register', '打印台账'],
+        'الحالة': ['Status', '单据状态'],
+        'مركز الكلفة': ['Cost Centre', '成本中心'],
+        'ضريبة': ['Tax / VAT', '税额'],
+        'ترحيل': ['Freight', '运杂费'],
+        'عمالة': ['Handling / Labour', '装卸人工费'],
+        'إضافات': ['Additions', '附加费用'],
+        'خصم': ['Discount', '折扣减免'],
+        'التوزيع': ['Allocation', '成本分摊'],
+        'آجلة بالكامل': ['Full Credit (On Account)', '全额赊账'],
+        'تاريخ الاستحقاق': ['Maturity Date', '到期日'],
+        'معاينة الكمبيالة': ['Preview Promissory Note', '预览商业本票'],
+        'كاش — المبلغ': ['Cash — Amount', '现付金额'],
+        'الخزنة': ['Safe / Cashbox', '现金金库'],
+        'الملحوظة': ['Remarks', '备注说明'],
+        'إذن': ['Voucher / Permit', '出入库单'],
+        'حفظ فقط': ['Save Only', '仅保存'],
+        // Executive Dashboard, AI Advisors, Financial Forecasting, Guardian, Bourse & Audit
+        'اللوحة التنفيذية': ['Executive Dashboard', '高管决策看板'],
+        'لوحة التحكم التنفيذية': ['Executive Command Dashboard', '高管指挥控制中心'],
+        'الحارس': ['Sovereign Guardian', '主权安全卫士'],
+        'درع السيادة': ['Sovereign Shield', '主权防护盾'],
+        'المستشار الذكي': ['AI Strategic Advisor', 'AI智能战略顾问'],
+        'مستشار البضائع الذكي': ['AI Merchandise Advisor', 'AI商品与库存顾问'],
+        'مستشار الأموال الذكي': ['AI Treasury & Cash Advisor', 'AI资金与司库顾问'],
+        'التنبؤ المالي الذكي': ['AI Financial Forecasting', 'AI智能财务预测'],
+        'التنبؤ بالمبيعات': ['Sales Forecasting', '销售趋势预测'],
+        'بورصة السيطرة التجارية': ['Al-Saytara Commodity Bourse', '统御商业大宗交易所'],
+        'محول الأسعار': ['Price & FX Converter', '价格与汇率换算器'],
+        'سجل الرقابة والتدقيق': ['Audit & Compliance Register', '审计与合规风控台账'],
+        'المهام والأعمال': ['Tasks & Operations', '任务与业务督办'],
+        // Full Purchase Cycle
+        'فاتورة المشتريات': ['Purchase Invoice', '采购发票'],
+        'فاتورة مشتريات': ['Purchase Invoice', '采购发票'],
+        'استلام مشتريات': ['Goods Receipt Note (GRN)', '采购收货单 (GRN)'],
+        'استلام البضاعة': ['Goods Receipt (GRN)', '采购验收入库'],
+        'مرتجع مشتريات': ['Purchase Return Note', '采购退货单'],
+        'استرداد مشتريات': ['Purchase Refund & Return', '采购退货与退款'],
+        'مرتجع واسترداد مشتريات': ['Purchase Returns & Refunds', '采购退货及退款管理'],
+        'اعتمادية الموردين': ['Supplier Reliability Rating', '供应商信用与履约评级'],
+        'موثوقية الموردين': ['Supplier Reliability Index', '供应商可靠性指数'],
+        'اعتمادية وموثوقية الموردين': ['Supplier Reliability & Vendor Rating', '供应商履约与可靠性评估'],
+        'فاتورة مبدئية': ['Proforma Invoice', '形式发票 (Proforma)'],
+        'الفاتورة المبدئية': ['Proforma Invoice', '形式发票 (Proforma)'],
+        'مسح الفواتير': ['AI Invoice OCR Scanner', 'AI发票智能扫描识别'],
+        // Full Sales Cycle
+        'فاتورة المبيعات': ['Sales Invoice', '销售发票'],
+        'فاتورة مبيعات': ['Sales Invoice', '销售发票'],
+        'تسليم مبيعات': ['Sales Delivery Note', '销售发货单'],
+        'تقسيم مبيعات': ['Split Sales & Dispatch', '销售拆单与分批交付'],
+        'تسليم وتقسيم المبيعات': ['Sales Delivery & Split Dispatch', '销售发货与分批拆单'],
+        'مرتجع مبيعات': ['Sales Return Note', '销售退货单'],
+        'مرتجع مبيعات واستبدال': ['Sales Returns & Exchanges', '销售退换货管理'],
+        'حجوزات مبيعات': ['Sales Reservations & Holds', '销售预留与锁库单'],
+        // Full Inventory, Ledgers, Valuation, Adjustments, Margins, Expiry, Returns & Global Supply Chain
+        'سجل الأصناف': ['Item Master Register', '商品主档台账'],
+        'أرصدة الأصناف': ['Item Stock Balances', '商品库存余额表'],
+        'سجل الحركات الموحدة': ['Unified Stock Ledger', '统一库存流水总账'],
+        'حركات البضائع': ['Merchandise Movements', '商品出入库流水'],
+        'ملخص الحركات': ['Movements Summary', '出入库汇总表'],
+        'ملخص الحركات التحليلية': ['Analytical Movements Summary', '库存变动分析汇总'],
+        'الأصناف البطيئة': ['Slow-Moving Stock', '滞销与低周转商品'],
+        'التحليلية والبطيئة': ['Analytical & Slow-Moving Stock', '周转分析与滞销库存'],
+        'الجرد الشامل': ['Comprehensive Physical Stocktake', '全面实物盘点总表'],
+        'تسوية الجرد': ['Inventory Adjustment & Reconciliation', '盘点差异调整单'],
+        'قائمة الأصناف الشاملة': ['Master Item Catalogue', '全量商品目录总表'],
+        'أرباح الأصناف والهوامش': ['Item Profitability & Gross Margins', '商品毛利与利润率分析'],
+        'حركة تفصيلية للأصناف': ['Detailed Item Movement Ledger', '商品明细出入库台账'],
+        'حركة تجارية للأصناف': ['Commercial Item Turnover', '商品商业流转报表'],
+        'جرد تقييم المخازن': ['Inventory Valuation Report', '仓库库存估值报表'],
+        'فروقات وعجز الجرد': ['Stocktake Variances & Shortages', '盘点盈亏与短缺差异'],
+        'الجرد الفوري الثابت': ['Real-Time Perpetual Inventory', '实时永续盘存表'],
+        'الجرد التاريخي': ['Historical As-Of Stock Valuation', '历史时点库存追溯'],
+        'الصلاحيات': ['Expiry & Batch Tracking', '效期与批次追踪'],
+        'حركة المرتجعات': ['Returns Movement Register', '退货流转明细表'],
+        'المرتجع المرتبط': ['Invoice-Linked Returns', '关联原单退货核销'],
+        'تقارير المخزون الذكي': ['Smart AI Inventory Analytics', 'AI智能库存分析报表'],
+        'سلسلة الإمدادات': ['Supply Chain Management', '供应链协同管理'],
+        'سلسلة الإمدادات العالمية': ['Global Supply Chain & Logistics', '全球供应链与跨境物流'],
+        'الوحدات': ['Units of Measure (UoM)', '计量单位'],
+        'الوحدة الأساسية': ['Base Unit of Measure', '基本计量单位'],
+        'جديد / تنظيف': ['New / Clear', '新建 / 清空'],
+        'استيراد Excel': ['Import Excel', '导入 Excel'],
+        'البنك الافتراضي': ['Default Bank', '默认银行账户'],
+        'ورق عادي (A4)': ['Standard Paper (A4)', '标准 A4 纸张'],
+        'ورق نصف عادي (A5)': ['Half Sheet (A5)', '半页 A5 纸张'],
+        'قفل الحصانة ضد انتحال الشخصية (الدستور 13)': ['Anti-Impersonation Security Lock (Constitution 13)', '防冒用身份安全锁（第13号宪章）'],
+        'الجلسة الحالية': ['Active Session', '当前登录会话'],
+        'فتح الشاشة': ['Unlock Screen', '解锁屏幕'],
+        'خروج كامل': ['Full Sign Out', '完全退出登录'],
+        // Financial Hub, Statements, Master Data, 88-Alert Matrix, Tools, Settings & Mobile
+        'الحركة المالية': ['Financial Transactions', '财务资金流水'],
+        'شاشة الحركة المالية': ['Financial Transactions Hub', '财务收支凭证中心'],
+        'الحركة المالية مجمعة': ['Consolidated Financial Voucher', '复合财务收支凭证'],
+        'قيد يومية': ['Journal Entry Voucher', '总账记账凭证'],
+        'ترحيل حسابات': ['Account Posting & Closing', '科目过账与结转'],
+        'ترحيل إشعارات': ['Bank Advice & Receipt Posting', '银行回单核销过账'],
+        'دورة الشيكات': ['Cheque Lifecycle Management', '支票全周期管理'],
+        'دفتر الأستاذ العام': ['General Ledger', '总分类账'],
+        'أرصدة الحسابات': ['Account Balances', '科目余额表'],
+        'دفتر اليومية العام': ['General Journal', '普通日记账'],
+        'شجرة الحسابات': ['Chart of Accounts (CoA)', '会计科目表 (CoA)'],
+        'سجل النقدية': ['Cashbook Register', '现金日记账'],
+        'الميزانية العمومية': ['Statement of Financial Position (Balance Sheet)', '资产负债表'],
+        'قائمة الدخل': ['Income Statement (Profit & Loss)', '利润表（损益表）'],
+        'قائمة الدخل والأرباح': ['Statement of Profit & Loss', '损益与利润分配表'],
+        'قائمة الدخل التشغيلي': ['Operating Income Statement', '营业损益表'],
+        'التدفق النقدي': ['Statement of Cash Flows', '现金流量表'],
+        'التدفق النقدي التنفيذي': ['Executive Cash Flow Forecast', '高管现金流预测表'],
+        'تقارير مركز الكلفة': ['Cost Centre Performance Reports', '成本中心核算报表'],
+        'أعمار الديون والسقوفات': ['Receivables Aging & Credit Limits', '账龄分析与授信额度'],
+        'أرصدة العملاء': ['Accounts Receivable Balances', '客户应收账款余额'],
+        'أرصدة الموردين': ['Accounts Payable Balances', '供应商应付账款余额'],
+        'توزيع الأرصدة': ['Balances Distribution Hub', '往来余额分布总览'],
+        'الحركات التجارية للمبيعات': ['Commercial Sales Turnover', '销售商业流水分析'],
+        'الحركات التجارية للمشتريات': ['Commercial Purchase Turnover', '采购商业流水分析'],
+        'التوزيع الربحي': ['Profit Allocation & Dividends', '利润分配与股东分红'],
+        'مولد التقارير': ['Custom Report Builder', '自定义报表生成器'],
+        'التحليل البصري الشامل': ['Comprehensive Visual Analytics', '全景可视化商业智能'],
+        'رادار المخاطر': ['AI Enterprise Risk Radar', 'AI企业风险雷达'],
+        'صافي المبيعات': ['Net Sales Revenue', '净销售收入'],
+        'بوابة القوائم الختامية': ['Final Financial Statements Portal', '期末决算财务报表门户'],
+        'الخزن والنقدية': ['Safes & Treasury Cash', '现金金库与出纳'],
+        'البنوك والمحافظ': ['Banks & Digital Wallets', '银行账户与电子钱包'],
+        'العملات': ['Currencies & Exchange Rates', '币种与汇率管理'],
+        'المخازن والمستودعات': ['Warehouses & Depots', '仓库与储运中心'],
+        'الأصناف والمنتجات': ['Items & Products Master', '商品与物料主档'],
+        'الموظفين': ['Employees & HR Directory', '员工与人事档案'],
+        'مراكز الكلفة': ['Cost Centres', '成本中心'],
+        'الإنذارات الحية النشطة': ['Active Real-Time Alerts', '实时活跃风险警报'],
+        'مصفوفة التنبيهات': ['88-Rule Alert Governance Matrix', '88项智能预警治理矩阵'],
+        'تنبيهات المبيعات والأسعار': ['Sales & Pricing Alerts', '销售与价格异动预警'],
+        'تنبيهات المخازن والرواكد': ['Inventory & Dead-Stock Alerts', '库存短缺与呆滞预警'],
+        'تنبيهات الخزن والسيولة': ['Treasury & Liquidity Alerts', '金库与现金流预警'],
+        'تنبيهات المشتريات والمطابقة': ['Procurement & 3-Way Match Alerts', '采购与三单匹配预警'],
+        'تنبيهات التأمين والائتمان': ['Credit Limit & Exposure Alerts', '信用额度与敞口预警'],
+        'التنبؤ بالمخاطر والذكاء': ['AI Predictive Risk Intelligence', 'AI风险预测与智能洞察'],
+        'الأدوات المساعدة': ['Engineering & Utility Tools', '工程与辅助工具箱'],
+        'إعدادات النظام العامة': ['General System Settings', '系统全局设置'],
+        'الخطوط وحجم العرض': ['Typography & Display Scale', '字体与显示比例'],
+        'إدارة الفروع والتقارير': ['Multi-Branch Management & Consolidation', '多分支机构与合并报表'],
+        'المستخدمون والصلاحيات': ['Users, Roles & Access Control', '用户角色与权限治理'],
+        'السمات السبعة المعتمدة': ['Approved Unified System Themes', '官方认证统一主题外观'],
+        'النسخ الاحتياطي والاستعادة': ['Backup & Disaster Recovery', '数据备份与灾难恢复'],
+        'تصميم وطباعة الباركود': ['Barcode Studio & Thermal Printing', '条码设计与标签打印'],
+        'نسخة الجوال': ['Mobile Executive Suite', '移动端高管套件']
     };
 
     // Dynamic numeric / template pattern rules for instant 0ms translation
@@ -665,6 +915,11 @@
         { re: /^\(?(\d+)\s*فاتورة\)?$/u, en: '($1 Invoices)', zh: '（$1 张发票）' },
         { re: /^عرض\s+(\d+)\s+سجل$/u, en: 'Show $1 records', zh: '显示 $1 条记录' },
         { re: /^(\d+)%\s*نشط$/u, en: '$1% Active', zh: '$1% 正常运行' },
+        { re: /^متطابق\s*(\d+)%$/u, en: '$1% Reconciled', zh: '$1% 账实相符' },
+        { re: /^([+\-]?\d[\d,.\s]*)\s*ج\.س$/u, en: '$1 SDG', zh: '$1 苏丹镑' },
+        { re: /^(\d+)\s*أيام$/u, en: '$1 Days', zh: '$1 天' },
+        { re: /^(\d+)\s*(?:شهور|أشهر|شهر)$/u, en: '$1 Months', zh: '$1 个月' },
+        { re: /^(\d+)\s*تنبيه(?:اً|ات)?$/u, en: '$1 Alerts', zh: '$1 条预警' },
         { re: /^الجزء\s+(\d+)\s*\(ص\s*(\d+)\)$/u, en: 'Juz $1 (p. $2)', zh: '第 $1 卷 (第 $2 页)' }
     ];
 
@@ -693,33 +948,42 @@
     }
 
     // Deterministic prefix & suffix emoji/symbol/colon stripping & exact reconstruction
-    const LEAD_DECOR_RE = /^[\s\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}•❖◆◇●○★☆✓✕✖➕➖⇄▼▲◀▶❮❯←→↑↓#–—|\/\\\-]+/u;
-    const TRAIL_DECOR_RE = /[\s\u{1F1E6}-\u{1F1FF}\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}:：•❖◆◇●○★☆✓✕✖⇄▼▲◀▶❮❯←→↑↓!?؟–—\-]+$/u;
+    const LEAD_DECOR_RE = /^[\s\u{2190}-\u{2BFF}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\u{200D}•❖◆◇●○★☆✓✕✖➕➖⇄▼▲▾▴◀▶❮❯←→↑↓#–—|\/\\\-*]+/u;
+    const TRAIL_DECOR_RE = /[\s\u{2190}-\u{2BFF}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\u{200D}:：•❖◆◇●○★☆✓✕✖⇄▼▲▾▴◀▶❮❯←→↑↓!?؟–—\-*….]+$/u;
 
     function lookupCore(core, lang, cache) {
+        if (!core || lang === 'ar' || !SUPPORTED.includes(lang)) return null;
+        if (EXTRA_CORE[core] && EXTRA_CORE[core][lang]) return EXTRA_CORE[core][lang];
         const idx = LANG_IDX[lang];
-        if (idx === undefined || !core) return null;
-        if (PAIRS[core] && PAIRS[core][idx]) return PAIRS[core][idx];
-        if (cache && cache[core]) return cache[core];
-        for (let i = 0; i < DYNAMIC_PATTERNS.length; i++) {
-            const p = DYNAMIC_PATTERNS[i];
-            if (p.re.test(core)) {
-                return core.replace(p.re, lang === 'zh' ? p.zh : p.en);
+        const wrapZh = (s) => (lang === 'zh-tw' && s ? toTradZh(s) : s);
+        if (idx !== undefined && PAIRS[core] && PAIRS[core][idx]) return wrapZh(PAIRS[core][idx]);
+        if (cache && cache[core]) return wrapZh(cache[core]);
+        if (idx !== undefined) {
+            for (let i = 0; i < DYNAMIC_PATTERNS.length; i++) {
+                const p = DYNAMIC_PATTERNS[i];
+                if (p.re.test(core)) {
+                    return wrapZh(core.replace(p.re, (lang === 'zh' || lang === 'zh-tw') ? p.zh : p.en));
+                }
             }
         }
         // Compound slash/pipe/dash separator lookup (e.g. "المشتريات / المخازن")
-        const sepMatch = core.match(/^(.+?)(\s+(?:\/|\||—|–|-)\s+)(.+)$/);
+        const sepMatch = core.match(/^(.+?)(\s*(?:\/|\||—|–|⇄|•|:)\s*)(.+)$/);
         if (sepMatch) {
             const left = lookupCore(sepMatch[1].trim(), lang, cache);
             const right = lookupCore(sepMatch[3].trim(), lang, cache);
             if (left && right) return left + sepMatch[2] + right;
         }
+        const parenMatch = core.match(/^(.+?)\s*\(([^()]+)\)$/);
+        if (parenMatch) {
+            const outer = lookupCore(parenMatch[1].trim(), lang, cache);
+            const inner = /[A-Za-z0-9]/.test(parenMatch[2]) && !AR_RE.test(parenMatch[2]) ? parenMatch[2] : lookupCore(parenMatch[2].trim(), lang, cache);
+            if (outer && inner) return outer + ' (' + inner + ')';
+        }
         return null;
     }
 
     function lookupSync(trimmed, lang, cache) {
-        const idx = LANG_IDX[lang];
-        if (idx === undefined || !trimmed) return null;
+        if (!trimmed || lang === 'ar' || !SUPPORTED.includes(lang)) return null;
         if (hasSacredQuranBrackets(trimmed)) return trimmed;
         const direct = lookupCore(trimmed, lang, cache);
         if (direct) return direct;
@@ -761,7 +1025,7 @@
     let isApplying = false;
 
     async function flushRemoteTranslations(lang) {
-        if (lang === 'ar' || LANG_IDX[lang] === undefined) {
+        if (lang === 'ar' || !SUPPORTED.includes(lang)) {
             pendingNodes.clear();
             return;
         }
@@ -772,48 +1036,55 @@
         const cache = getCache(lang);
         const toFetch = entries.map(e => e[0]).filter(k => !cache[k] && !hasSacredQuranBrackets(k));
 
-        // Fetch ALL missing items in chunks of 100 (no slice cap!)
-        for (let offset = 0; offset < toFetch.length; offset += 100) {
-            const chunk = toFetch.slice(offset, offset + 100);
+        const entryMap = new Map(entries);
+        const applyChunkToDom = (subKeys) => {
+            if (getGovernedLang() !== lang) return;
+            isApplying = true;
             try {
-                const res = await fetch('api/translate_ui.php', {
+                subKeys.forEach(arTxt => {
+                    const targets = entryMap.get(arTxt);
+                    if (!targets) return;
+                    const tr = lookupSync(arTxt, lang, cache) || cache[arTxt];
+                    if (!tr) return;
+                    targets.forEach(item => {
+                        if (item.type === 'text' && item.node && item.node.parentElement) {
+                            item.node.nodeValue = item.lead + tr + item.trail;
+                            item.node.__mgLastVal = item.node.nodeValue;
+                            item.node.__mgLastLang = lang;
+                        } else if (item.type === 'attr' && item.el) {
+                            item.el.setAttribute(item.attr, tr);
+                        } else if (item.type === 'val' && item.el) {
+                            item.el.value = tr;
+                        } else if (item.type === 'title_doc') {
+                            document.title = tr;
+                        }
+                    });
+                });
+            } finally {
+                isApplying = false;
+                if (document.documentElement) document.documentElement.removeAttribute('data-i18n-booting');
+            }
+        };
+
+        const jobs = [];
+        for (let offset = 0; offset < toFetch.length; offset += 75) {
+            const chunk = toFetch.slice(offset, offset + 75);
+            jobs.push(
+                fetch('api/translate_ui.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ tl: lang, texts: chunk })
-                });
-                if (res.ok) {
-                    const j = await res.json();
+                }).then(r => r.ok ? r.json() : null).then(j => {
                     if (j && j.map) {
                         Object.assign(cache, j.map);
-                        saveCache(lang, cache);
+                        applyChunkToDom(chunk);
                     }
-                }
-            } catch (e) {}
+                }).catch(() => {})
+            );
         }
-
-        if (getGovernedLang() !== lang) return;
-        isApplying = true;
-        try {
-            entries.forEach(([arTxt, targets]) => {
-                const tr = lookupSync(arTxt, lang, cache) || cache[arTxt];
-                if (!tr) return;
-                targets.forEach(item => {
-                    if (item.type === 'text' && item.node && item.node.parentElement) {
-                        item.node.nodeValue = item.lead + tr + item.trail;
-                        item.node.__mgLastVal = item.node.nodeValue;
-                        item.node.__mgLastLang = lang;
-                    } else if (item.type === 'attr' && item.el) {
-                        item.el.setAttribute(item.attr, tr);
-                    } else if (item.type === 'val' && item.el) {
-                        item.el.value = tr;
-                    } else if (item.type === 'title_doc') {
-                        document.title = tr;
-                    }
-                });
-            });
-        } finally {
-            isApplying = false;
-        }
+        await Promise.all(jobs);
+        saveCache(lang, cache);
+        applyChunkToDom(Array.from(entryMap.keys()));
     }
 
     function queueRemote(arTxt, targetObj, lang) {
@@ -824,13 +1095,13 @@
             batchTimer = setTimeout(() => {
                 batchTimer = 0;
                 flushRemoteTranslations(lang);
-            }, 45);
+            }, 8);
         }
     }
 
     // ── 4. Full-DOM & Reversible Subtree Translator (AR ⇄ EN ⇄ ZH) ──
     const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'CODE', 'PRE']);
-    const ATTRS_TO_TRANSLATE = ['placeholder', 'title', 'aria-label', 'data-label'];
+    const ATTRS_TO_TRANSLATE = ['placeholder', 'title', 'aria-label', 'data-label', 'data-tooltip', 'data-guide-title', 'data-orig-title', 'alt'];
 
     function processElementAttributes(el, lang, cache) {
         if (!el || !el.getAttribute || isProtectedQuranNode(el)) return;
@@ -884,7 +1155,7 @@
                 continue;
             }
             const trimmed = arSource.replace(/\s+/g, ' ').trim();
-            if (!trimmed || trimmed.length > 360) continue;
+            if (!trimmed || trimmed.length > 1800) continue;
             const s = lookupSync(trimmed, lang, cache);
             if (s) el.setAttribute(attr, s);
             else queueRemote(trimmed, { type: 'attr', el, attr }, lang);
@@ -946,7 +1217,7 @@
         if (n.__mgLastLang === lang && curRaw === n.__mgLastVal && !AR_RE.test(curRaw)) return;
 
         const trimmed = arRaw.replace(/\s+/g, ' ').trim();
-        if (!trimmed || trimmed.length > 360 || hasSacredQuranBrackets(trimmed)) return;
+        if (!trimmed || trimmed.length > 1800 || hasSacredQuranBrackets(trimmed)) return;
         const lead = (arRaw.match(/^\s*/) || [''])[0];
         const trail = (arRaw.match(/\s*$/) || [''])[0];
         const syncTr = lookupSync(trimmed, lang, cache);
@@ -978,12 +1249,35 @@
                 processTextNode(n, lang, cache);
             }
             if (root.querySelectorAll) {
-                root.querySelectorAll('[data-i18n],[placeholder],[title],[aria-label],[data-label],optgroup[label],input[type="button"],input[type="submit"],input[type="reset"]').forEach(el => {
+                root.querySelectorAll('[data-i18n],[placeholder],[title],[aria-label],[data-label],[data-tooltip],[data-guide-title],[data-orig-title],[alt],optgroup[label],input[type="button"],input[type="submit"],input[type="reset"]').forEach(el => {
                     processElementAttributes(el, lang, cache);
+                });
+                root.querySelectorAll('iframe').forEach(ifr => {
+                    try {
+                        if (!ifr.__mgLangHooked) {
+                            ifr.__mgLangHooked = true;
+                            ifr.addEventListener('load', () => {
+                                try {
+                                    const lgNow = getGovernedLang();
+                                    if (lgNow !== 'ar' && ifr.contentDocument && ifr.contentDocument.documentElement) {
+                                        ifr.contentDocument.documentElement.setAttribute('lang', lgNow);
+                                        ifr.contentDocument.documentElement.setAttribute('dir', RTL_LANGS.has(lgNow) ? 'rtl' : 'ltr');
+                                        translateSubtree(ifr.contentDocument.body || ifr.contentDocument.documentElement, lgNow);
+                                    }
+                                } catch (_) {}
+                            });
+                        }
+                        if (lang !== 'ar' && ifr.contentDocument && ifr.contentDocument.body) {
+                            ifr.contentDocument.documentElement.setAttribute('lang', lang);
+                            ifr.contentDocument.documentElement.setAttribute('dir', RTL_LANGS.has(lang) ? 'rtl' : 'ltr');
+                            translateSubtree(ifr.contentDocument.body, lang);
+                        }
+                    } catch (_) {}
                 });
             }
         } finally {
             isApplying = false;
+            if (document.documentElement) document.documentElement.removeAttribute('data-i18n-booting');
         }
     }
 
@@ -1004,7 +1298,7 @@
         else queueRemote(arTitle.trim(), { type: 'title_doc' }, lang);
     }
 
-    // Intercept native alert/confirm so popup dialogs also follow the governed language
+    // Intercept native alert/confirm + window.open print/popup windows so ALL dialogs & printouts follow the governed language atomically
     if (!window.__mgDialogsHooked) {
         window.__mgDialogsHooked = true;
         const origAlert = window.alert;
@@ -1017,6 +1311,28 @@
         if (typeof origConfirm === 'function') {
             window.confirm = function (msg) {
                 return origConfirm.call(window, window.translateMagaiesText(String(msg ?? '')));
+            };
+        }
+        const origOpen = window.open;
+        if (typeof origOpen === 'function') {
+            window.open = function () {
+                const win = origOpen.apply(window, arguments);
+                try {
+                    const lg = getGovernedLang();
+                    if (win && lg !== 'ar') {
+                        const sweepWin = () => {
+                            try {
+                                if (win.document && win.document.documentElement) {
+                                    win.document.documentElement.setAttribute('lang', lg);
+                                    win.document.documentElement.setAttribute('dir', RTL_LANGS.has(lg) ? 'rtl' : 'ltr');
+                                    translateSubtree(win.document.body || win.document.documentElement, lg);
+                                }
+                            } catch (_) {}
+                        };
+                        [30, 140, 420].forEach(ms => setTimeout(sweepWin, ms));
+                    }
+                } catch (_) {}
+                return win;
             };
         }
     }
@@ -1069,6 +1385,10 @@
         const lang = SUPPORTED.includes(forcedLang) ? forcedLang : getGovernedLang();
         writeLangEverywhere(lang);
         translateDocumentTitle(lang);
+        if (lang === 'ar') {
+            if (window.__magaiesFullLangObs) { try { window.__magaiesFullLangObs.disconnect(); } catch (_) {} window.__magaiesFullLangObs = null; }
+            return;
+        }
         if (document.body) {
             translateSubtree(rootEl || document.body, lang);
             ensureMutationSentinel();
@@ -1080,11 +1400,13 @@
         const valid = SUPPORTED.includes(newLang) ? newLang : 'ar';
         writeLangEverywhere(valid);
         window.__pfDomCache = {}; // Clear panoramic sidebar flyout cache immediately
-        if (typeof window.setLang === 'function') {
-            try { window.setLang(valid); } catch (e) {}
-        }
+        const pop = document.getElementById('header-ext-lang-pop');
+        if (pop) pop.style.display = 'none';
+        const mPop = document.getElementById('mobileLangPop');
+        if (mPop) mPop.style.display = 'none';
+        if (valid !== 'ar') warmPreloadUiPack(valid);
         window.applyMagaiesMultiLang(valid);
-        if (shouldReload !== false) {
+        if (shouldReload === true) {
             window.location.reload();
         }
     };
@@ -1102,6 +1424,13 @@
         const active = writeLangEverywhere(getGovernedLang());
         if (active !== 'ar') {
             window.applyMagaiesMultiLang(active);
+            if (pendingNodes.size === 0) {
+                document.documentElement.removeAttribute('data-i18n-booting');
+            } else {
+                flushRemoteTranslations(active);
+                setTimeout(() => document.documentElement.removeAttribute('data-i18n-booting'), 110);
+            }
+            warmPreloadUiPack(active);
             [140, 480, 1150, 2400].forEach(ms => {
                 setTimeout(() => {
                     const lg = getGovernedLang();
@@ -1109,7 +1438,11 @@
                 }, ms);
             });
         } else {
-            ensureMutationSentinel();
+            document.documentElement.removeAttribute('data-i18n-booting');
+            if (window.__magaiesFullLangObs) {
+                try { window.__magaiesFullLangObs.disconnect(); } catch (_) {}
+                window.__magaiesFullLangObs = null;
+            }
         }
     }
 

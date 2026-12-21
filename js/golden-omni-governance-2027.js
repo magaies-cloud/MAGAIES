@@ -263,6 +263,15 @@
         });
     }
 
+    function fillOmniInputFromItem(item) {
+        if (!item) return;
+        var inp = document.getElementById('dash-golden-instant-search');
+        if (!inp) return;
+        var txt = String(item.copyVal || item.ledgerName || item.cleanTitle || item.title || '').replace(/<[^>]*>/g, '').trim();
+        if (txt) inp.value = txt;
+        window._selectedOmniItem = item;
+    }
+
     function renderOmniPop(hits, loadingMore, qRaw) {
         var p = ensureOmniPop();
         _lastOmniResults = hits;
@@ -293,6 +302,7 @@
             row.onclick = function () {
                 var item = _lastOmniResults[parseInt(row.getAttribute('data-omni-idx'), 10)];
                 if (!item) return;
+                fillOmniInputFromItem(item);
                 p.style.display = 'none';
                 if (item.kind === 'calc' && item.copyVal) {
                     if (navigator.clipboard) navigator.clipboard.writeText(item.copyVal);
@@ -307,6 +317,7 @@
             lb.onclick = function (ev) {
                 ev.stopPropagation();
                 var item = _lastOmniResults[parseInt(lb.getAttribute('data-ledger-idx'), 10)];
+                fillOmniInputFromItem(item);
                 p.style.display = 'none';
                 if (item && item.ledgerId && typeof window.openGeneralLedgerForAccount === 'function') {
                     window.openGeneralLedgerForAccount(item.ledgerId, item.ledgerName);
@@ -346,6 +357,7 @@
     window.triggerFirstOmniSearchResult = function () {
         if (!_lastOmniResults.length) return;
         var first = _lastOmniResults[0];
+        fillOmniInputFromItem(first);
         var pop = document.getElementById('dash-omni-search-pop'); if (pop) pop.style.display = 'none';
         if (first.kind === 'screen' && first.url) window.location.href = first.url;
         else window.openOmniForensicDossier(first);
@@ -392,11 +404,13 @@
             var supps = rdTenantArr('erp_suppliers_v1').map(function (s) { return { id: 'supp-' + s.id, name: s.name || 'مورد' }; });
             var party = custs.concat(supps).find(function (p) { return normAr(p.name).indexOf(q) !== -1; });
             if (party && typeof window.openGeneralLedgerForAccount === 'function') {
+                if (inp && party.name) inp.value = party.name;
                 window.openGeneralLedgerForAccount(party.id, party.name);
                 return;
             }
             if (_lastOmniResults && _lastOmniResults.length > 0) {
                 var hit = _lastOmniResults[0];
+                fillOmniInputFromItem(hit);
                 if (hit.ledgerId && typeof window.openGeneralLedgerForAccount === 'function') {
                     window.openGeneralLedgerForAccount(hit.ledgerId, hit.ledgerName);
                     return;
