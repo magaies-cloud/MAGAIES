@@ -51,13 +51,13 @@ if (!function_exists('getGeminiApiKey')) {
 
 if (!function_exists('getGeminiModel')) {
     function getGeminiModel() {
-        return 'gemini-3.5-flash-lite';
+        return 'gemini-3-flash-preview';
     }
 }
 
 if (!function_exists('getGeminiFallbackModels')) {
     function getGeminiFallbackModels() {
-        return ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+        return ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
     }
 }
 

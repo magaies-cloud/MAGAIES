@@ -4,6 +4,7 @@
 // مستخرج بيانات إشعارات التحويلات البنكية والشيكات بالذكاء الاصطناعي
 // =============================================================
 if (!defined('MAGAIEES_OCR_LIBRARY_ONLY')) {
+    @ini_set('display_errors', '0');
     header('Content-Type: application/json; charset=utf-8');
 }
 if (!function_exists('mb_strpos')) {
@@ -1579,10 +1580,7 @@ if (!function_exists('runLocalReceiptOcrFallback')) {
         $isSuspicious = false;
         $tamperingReasons = '';
 
-        if ($isCopySnippet) {
-    $systemPrompt = "اقرأ النص أو الرقم الموجود داخل هذا الجزء المقصوص من إشعار بنكي بدقة 100% حرفياً بدون أي شرح أو مقدمات، وأعده في JSON فقط: {\"snippet_text\":\"النص أو الرقم المقروء حرفياً\"}";
-    $maxOutputTokens = 256;
-} elseif ($fraudCheck) {
+        if ($fraudCheck) {
             $reasons = [];
             $editingSignatures = ['Adobe Photoshop', 'GIMP', 'PicsArt', 'Canva', 'Snapseed', 'Lightroom', 'Paint.NET', 'PixelLab', 'PhotoScape'];
             foreach ($editingSignatures as $sig) {
@@ -1683,15 +1681,15 @@ $hasStudioGeminiKey = (strpos(trim((string)$apiKey), 'AIza') === 0 && strlen(tri
 if ($hasStudioGeminiKey) {
     // SOVEREIGN PRIMARY MODEL: Always try gemini-4-hydrogen FIRST; ONLY fail over to Gemini 3.8/3.6 Flash when 429/503 quota hits so receipts NEVER fail with 0.00!
     // Uses a 45s per-model 429 cooldown stamp so subsequent receipts skip quota-exhausted models in 0ms instead of stalling 20+ seconds.
-    $needMaxReasoning = true;
-    $allOrderedModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    $needMaxReasoning = false;
+    $allOrderedModels = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
     $coolingModels = [];
     $modelsToTry = [];
     $cooldownDir = sys_get_temp_dir();
     foreach ($allOrderedModels as $cm) {
         $stampPath = $cooldownDir . DIRECTORY_SEPARATOR . 'magaies_g429_' . preg_replace('/[^a-zA-Z0-9_.-]/', '_', $cm) . '.stamp';
         $stMtime = @filemtime($stampPath);
-        if ($stMtime && (time() - $stMtime) < 45) {
+        if ($stMtime && (time() - $stMtime) < 300) {
             $coolingModels[] = $cm;
         } else {
             $modelsToTry[] = $cm;
@@ -1759,8 +1757,8 @@ if ($hasStudioGeminiKey) {
     }
 }
 
-// 2. SOVEREIGN ZERO-DOWNGRADE LOCK: Never downgrade to local Tesseract when Gemini API key is configured!
-if (!$hasStudioGeminiKey && strpos($mimeType, 'image/') === 0 && ($response === false || $httpCode >= 400)) {
+// 2. Fallback to local spatial OCR when no Gemini key OR when all Gemini models hit transient 429/503 quota
+if ((!$hasStudioGeminiKey || $httpCode === 429 || $httpCode === 503) && strpos($mimeType, 'image/') === 0 && ($response === false || $httpCode >= 400)) {
     $localOcrData = runLocalReceiptOcrFallback($imageBase64, $mimeType, $fraudCheck, $inputData['ocr_raw_lines'] ?? null);
     if ($localOcrData !== null && (float)($localOcrData['amount'] ?? 0) > 0) {
         echo json_encode([
@@ -1824,6 +1822,9 @@ if ($rawText !== '') {
     }
 
     $parsedData = json_decode($rawText, true);
+    if (is_array($parsedData) && isset($parsedData[0]) && is_array($parsedData[0])) {
+        $parsedData = $parsedData[0];
+    }
     if ($isCopySnippet) {
         $snip = is_array($parsedData) ? trim((string)($parsedData['snippet_text'] ?? $parsedData['transaction_ref'] ?? $parsedData['text'] ?? '')) : trim($rawText);
         echo json_encode(['success' => true, 'snippet_text' => $snip, 'model_used' => $usedModel], JSON_UNESCAPED_UNICODE);
@@ -1989,7 +1990,7 @@ if ($rawText !== '') {
             $escPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
             $escPayload['generationConfig']['maxOutputTokens'] = 3072;
             // SOVEREIGN PRIMARY ESCALATION: Gemini 4 Hydrogen first, with 429/503 fallback to 3.8/3.6 Flash
-            $escModels = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+            $escModels = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
             foreach ($escModels as $escModel) {
                 $escPayloadTry = $escPayload;
                 if (strpos($escModel, '-lite') !== false || strpos($escModel, '-pro') !== false) unset($escPayloadTry['generationConfig']['thinkingConfig']);
@@ -2001,6 +2002,7 @@ if ($rawText !== '') {
                 $escTxt = $extractGeminiTextPart(json_decode($escResp, true) ?: []);
                 $escTxt = preg_replace(['/^```(?:json)?\s*/', '/\s*```$/'], '', $escTxt);
                 $esc = json_decode($escTxt, true);
+                if (is_array($esc) && isset($esc[0]) && is_array($esc[0])) $esc = $esc[0];
                 if (!is_array($esc)) continue;
                 $escAmt = cleanFinancialAmount($esc['amount'] ?? null, $escTxt);
                 $escRefRaw = trim((string)($esc['transaction_ref'] ?? ''));
@@ -2107,7 +2109,7 @@ if ($rawText !== '') {
                 $tbPayload['generationConfig']['thinkingConfig'] = ['thinkingBudget' => 1024];
                 $tbPayload['generationConfig']['maxOutputTokens'] = 2048;
                 $tbResolved = false;
-                foreach (['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash'] as $tbModel) {
+                foreach (['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as $tbModel) {
                     $chTb = curl_init("https://generativelanguage.googleapis.com/v1beta/models/{$tbModel}:generateContent?key=" . trim((string)$apiKey));
                     curl_setopt_array($chTb, [
                         CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true,
@@ -2121,6 +2123,7 @@ if ($rawText !== '') {
                     if ($tbResp === false || $tbCode < 200 || $tbCode >= 300) continue;
                     $tbTxt = preg_replace(['/^```(?:json)?\s*/', '/\s*```$/'], '', $extractGeminiTextPart(json_decode($tbResp, true) ?: []));
                     $tbData = json_decode($tbTxt, true);
+                    if (is_array($tbData) && isset($tbData[0]) && is_array($tbData[0])) $tbData = $tbData[0];
                     if (!is_array($tbData)) continue;
                     $tbAmt = cleanFinancialAmount($tbData['amount'] ?? null, $tbTxt);
                     if ($tbAmt > 0 && !$isAmountContaminated($tbAmt, $sAccD, $rAccD, $aiRefNow, $phoneD)) {

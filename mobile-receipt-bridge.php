@@ -92,8 +92,6 @@ p.sub{color:#cbd5e1;font-size:0.90rem;font-weight:700;margin-bottom:18px;line-he
 .lb-nav .lb-btn{flex:1;padding:12px;font-size:1.05rem;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#38bdf8}
 .lb-nav .lb-btn:disabled{opacity:0.35;cursor:not-allowed}
 </style>
-    <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v8">
-    <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
 <div class="card">
@@ -167,11 +165,11 @@ function launchWhatsAppVariant(mode){
     }
     if (mode === 'standard') {
         window.location.href = isAndroid
-            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp;end')
             : ('whatsapp://send?' + phoneParam + 'text=' + txt);
     } else if (mode === 'business') {
         window.location.href = isAndroid
-            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=' + encodeURIComponent(fallbackUrl) + ';end')
+            ? ('intent://send?' + phoneParam + 'text=' + txt + '#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end')
             : fallbackUrl;
     } else {
         window.location.href = 'whatsapp://send?' + phoneParam + 'text=' + txt;

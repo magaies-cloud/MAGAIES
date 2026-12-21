@@ -1528,6 +1528,8 @@ switch ($action) {
                 'bank_name' => $finalBankName,
                 'voucher_no' => $finalVoucherNo,
                 'new_balance_value' => $postingResult['new_balance_value'] ?? null,
+                'new_balance_usd' => $postingResult['new_balance_usd'] ?? null,
+                'tenant_name' => $postingResult['tenant_name'] ?? '',
                 'new_balance_label' => $postingResult['new_balance_label'] ?? '',
                 'receipt_image' => $imagePath,
                 'posting' => $postingResult,
@@ -2556,16 +2558,42 @@ switch ($action) {
                             }
                         }
                     }
-                    // 2) Check valid registered secret PIN / code in caption
+                    // 2) Check valid registered secret PIN / composite 5-6 digit PIN / code in caption or text
                     if (!empty($capTokens)) {
-                        $pins = array_filter([
+                        $cPinRaw = preg_replace('/[^0-9]/', '', normalizeInboundDigits((string)($obj['statementPin'] ?? '')));
+                        $pin3Core = (strlen($cPinRaw) > 3) ? substr($cPinRaw, -3) : $cPinRaw;
+                        $pinPool = [
                             strtolower(trim((string)($obj['statementPin'] ?? ''))),
+                            strtolower($cPinRaw),
                             strtolower(trim((string)($obj['secretPin'] ?? ''))),
                             strtolower(trim((string)($obj['receiptCodeNum'] ?? ''))),
                             strtolower(trim((string)($obj['receiptCodeWord'] ?? '')))
-                        ], fn($v) => strlen($v) >= 3);
+                        ];
+                        if ($cPinRaw !== '') {
+                            $candPhForPin = [$obj['whatsapp'] ?? '', $obj['phone'] ?? '', $obj['mobile'] ?? '', $obj['phone2'] ?? '', $obj['altPhone'] ?? '', $obj['whatsappNumber'] ?? '', $row['search_phone'] ?? ''];
+                            if (!empty($obj['subPhones']) && is_array($obj['subPhones'])) {
+                                foreach ($obj['subPhones'] as $sp) { $candPhForPin[] = is_array($sp) ? ($sp['phone'] ?? '') : (string)$sp; }
+                            }
+                            if (!empty($obj['phones']) && is_array($obj['phones'])) {
+                                foreach ($obj['phones'] as $ep) { $candPhForPin[] = is_array($ep) ? ($ep['number'] ?? '') : (string)$ep; }
+                            }
+                            foreach ($candPhForPin as $cPhP) {
+                                $wDig = preg_replace('/\D+/', '', normalizeInboundDigits((string)$cPhP));
+                                if (strlen($wDig) >= 2) {
+                                    $l2 = substr($wDig, -2);
+                                    $pinPool[] = $l2 . $cPinRaw; $pinPool[] = $cPinRaw . $l2;
+                                    $pinPool[] = $l2 . $pin3Core; $pinPool[] = $pin3Core . $l2;
+                                }
+                                if (strlen($wDig) >= 3) {
+                                    $l3 = substr($wDig, -3);
+                                    $pinPool[] = $l3 . $cPinRaw; $pinPool[] = $cPinRaw . $l3;
+                                    $pinPool[] = $l3 . $pin3Core; $pinPool[] = $pin3Core . $l3;
+                                }
+                            }
+                        }
+                        $pins = array_unique(array_filter($pinPool, fn($v) => strlen((string)$v) >= 3));
                         foreach ($pins as $pin) {
-                            if (in_array($pin, $capTokens, true)) {
+                            if (in_array((string)$pin, $capTokens, true)) {
                                 $registered = true;
                                 $matchedName = trim((string)($obj['name'] ?? ''));
                                 $matchedId = (string)($obj['id'] ?? $row['frontend_id'] ?? $row['id'] ?? '');
@@ -4085,6 +4113,13 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     // Compute customer's updated balance after posting so both WhatsApp reply and UI can display the exact live balance immediately
     $newBalanceLabel = '';
     $newBalanceValue = 0.0;
+    $newBalanceUsd = 0.0;
+    $resolvedTenantTitle = '';
+    try {
+        $tNmSt = $pdo->prepare("SELECT company_name FROM tenants WHERE id = ? LIMIT 1");
+        $tNmSt->execute([$tenantId]);
+        $resolvedTenantTitle = trim((string)($tNmSt->fetchColumn() ?: ''));
+    } catch (Throwable $ignore) {}
     if ($shouldPostNow && empty($options['_inside_statement_build'])) {
         $curBal = (float)($custObj['currentBalance'] ?? 0);
         try {
@@ -4096,15 +4131,21 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                 ]);
                 if (is_array($balCheck) && isset($balCheck['voucher_data']['net_balance_local'])) {
                     $netAbs = (float)$balCheck['voucher_data']['net_balance_local'];
+                    $netUsdAbs = (float)($balCheck['voucher_data']['net_balance_foreign'] ?? 0);
                     $stType = $balCheck['voucher_data']['status_type'] ?? 'settled';
                     $curBal = ($stType === 'debit') ? $netAbs : (($stType === 'credit') ? -$netAbs : 0.0);
+                    $newBalanceUsd = ($stType === 'debit') ? $netUsdAbs : (($stType === 'credit') ? -$netUsdAbs : 0.0);
+                    if (empty($resolvedTenantTitle) && !empty($balCheck['voucher_data']['company_name'])) {
+                        $resolvedTenantTitle = trim((string)$balCheck['voucher_data']['company_name']);
+                    }
                 }
             }
         } catch (Throwable $e) {}
         $newBalanceValue = $curBal;
+        $usdTag = abs($newBalanceUsd) > 0.01 ? (' ($' . number_format(abs($newBalanceUsd), 2) . ')') : '';
         $newBalanceLabel = $curBal > 0.009
-            ? (number_format($curBal, 0) . ' ' . $currency . ' (مدين / عليه)')
-            : ($curBal < -0.009 ? (number_format(abs($curBal), 0) . ' ' . $currency . ' (دائن / له)') : '0 ' . $currency . ' (مسدد / متوازن)');
+            ? ('🔴 ' . number_format($curBal, 0) . ' ' . $currency . $usdTag . ' (مدين / عليه)')
+            : ($curBal < -0.009 ? ('🟢 ' . number_format(abs($curBal), 0) . ' ' . $currency . $usdTag . ' (دائن / له)') : '🟢 0 ' . $currency . ' (خالص / متوازن)');
     }
 
     // Send WhatsApp notification directly to customer's registered WhatsApp number when manually assigned/approved OR when routed via Delegate/PIN/Name from a different sender phone (both auto_post and review_first)
@@ -4117,18 +4158,24 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         $isFromDelegateOrOther = (($resolvedCust['matched_by'] ?? '') === 'sub_phone') || (!empty($cleanTargetDigits) && $cleanSenderDigits !== '' && $cleanTargetDigits !== $cleanSenderDigits);
         $shouldNotifyCustomerWa = !empty($options['notify_customer_whatsapp']) || $isFromDelegateOrOther;
         if ($shouldPostNow && $shouldNotifyCustomerWa) {
-            $balLabel = $newBalanceLabel !== '' ? $newBalanceLabel : '0.00 (خالص)';
-            $custPinBadge = !empty($custObj['statementPin']) ? ("\n🔐 *رمز الحساب (الباسورد):* " . $custObj['statementPin']) : '';
-            $waCustomerMsg = "✅ *إشعار قيد مالي معتمد*\n"
+            $balLabel = $newBalanceLabel !== '' ? $newBalanceLabel : '🟢 0 ' . $currency . ' (خالص)';
+            $prevBalVal = $newBalanceValue + (float)$amount;
+            $prevBalFmt = number_format(abs($prevBalVal), 0) . ' ' . $currency . ($prevBalVal > 0.009 ? ' (عليه)' : ($prevBalVal < -0.009 ? ' (له)' : ''));
+            $hdrOrg = $resolvedTenantTitle !== '' ? $resolvedTenantTitle : 'الإدارة المالية المعتمدة';
+            $nowStamp = date('Y-m-d H:i');
+            $waCustomerMsg = "🏛️ *{$hdrOrg}*\n"
+                . "✅ *إيصال قيد مالي معتمد* | 🕒 {$nowStamp}\n"
                 . "━━━━━━━━━━━━━━\n"
-                . "👤 *الحساب:* {$custName}{$custPinBadge}\n"
-                . "💰 *المبلغ:* " . number_format($amount, 2) . " {$currency}\n"
-                . "🔢 *رقم العملية:* {$transferNo}\n"
-                . "🏦 *البنك المستلم:* {$resolvedBankName}\n"
-                . "🧾 *رقم السند:* {$vNo}\n"
-                . "📊 *الرصيد الحالي:* {$balLabel}\n"
+                . "👤 *الحساب:* {$custName}\n"
+                . "🧾 *رقم السند:* #{$vNo} | 🏦 *{$resolvedBankName}*\n"
+                . "🔢 *رقم العملية:* `{$transferNo}`\n"
                 . "━━━━━━━━━━━━━━\n"
-                . "💡 يمكنك إرسال الباسورد في أي وقت للحصول على كشف الحساب الفوري.";
+                . "▫️ *الرصيد السابق:* {$prevBalFmt}\n"
+                . "🟢 *المسدد المعتمد:* *" . number_format($amount, 0) . " {$currency}*\n"
+                . "⚖️ *الرصيد المتبقي:* *{$balLabel}*\n"
+                . "━━━━━━━━━━━━━━\n"
+                . "📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n"
+                . "🌐 https://elsajana.com";
             $whatsappNotified = sendInboundWhatsAppNotification($tenantId, $custTargetWa, $waCustomerMsg);
         } elseif (!$shouldPostNow && $isFromDelegateOrOther) {
             $senderBadge = !empty($resolvedCust['delegate_label'])
@@ -4159,6 +4206,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
         'bank_id' => $bankFrontendId,
         'bank_name' => $resolvedBankName,
         'new_balance_value' => $newBalanceValue,
+        'new_balance_usd' => $newBalanceUsd,
+        'tenant_name' => $resolvedTenantTitle,
         'new_balance_label' => $newBalanceLabel,
         'voucher' => $voucherObj,
         'customer' => $custObj,

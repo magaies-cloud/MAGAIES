@@ -694,6 +694,11 @@ class WhatsAppClient {
                                 const allowBorsaOnThisChannel = isSaasBourseSession || isExplicitTenantBorsaTag;
                                 const hasExplicitBorsaCommand = !allowBorsaOnThisChannel ? false : ((isOtpOnlySession && hasDedicatedBourse) ? false : (/^(?:#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|بورصة(?:\s|$))/iu.test(normBrokerTxt) || isDirectBorsaCmd || (isSaasBourseSession && isNaturalMarketOffer)));
                                 if (allowBorsaOnThisChannel && !isBotReplyTxt && !isBrokerImg && /^(?:ب|باء|حرف\s*ب|#\s*بورصة|عرض\s*بورصة|طلب\s*بورصة|البورصة|بورصة)\s*[:：\-]?$/iu.test(normBrokerTxt)) {
+                                    if (this.isTenantSession && this.tenantId && !msg.key?.fromMe) {
+                                        const brkSenderPh = (this._resolveSenderPhone(msg, sock) || '').replace(/\D/g, '');
+                                        const isRegBorsa = await this._isRegisteredTenantSender(this.tenantId, brkSenderPh, '');
+                                        if (!isRegBorsa) continue;
+                                    }
                                     const bType = /^طلب\s*بورصة/iu.test(normBrokerTxt) ? 'order' : 'offer';
                                     this.pendingBrokerModeByJid.set(jid, { type: bType, ts: Date.now() });
                                     const bMsgId0 = msg.key?.id || '';
@@ -909,16 +914,19 @@ class WhatsAppClient {
                                     return d;
                                 }).trim();
 
-                                const hasStmtOrBalanceKw = (
-                                    /(?:طلب\s*كشف|كشف\s*حساب|كشف\s*الحساب|كشف|حسابي|استلام\s*رصيد|استلام\s*الرصيد|طلب\s*رصيد|طلب\s*الرصيد|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم)/i.test(normalizedText) ||
-                                    /^[\s#:\-_.,/()]*(\d{1,10}[\s#:\-_.,/()]*)?(?:ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()]*$/i.test(normalizedText)
+                                const isSocialOrCasualText = (
+                                    /(?:صباح\s*الخير|صباح\s*النور|صباح\s*الورد|مساء\s*الخير|مساء\s*النور|جمعة\s*مباركة|جمعه\s*مباركه|تقبل\s*الله|كل\s*عام|عيد\s*مبارك|رمضان\s*كريم|السلام\s*عليكم|وعليكم\s*السلام|كيف\s*الحال|كيفك|اخبارك|أخبارك|ان\s*شاء\s*الله|إن\s*شاء\s*الله|ماشاء\s*الله|ما\s*شاء\s*الله|سبحان\s*الله|الحمد\s*لله|جزاك\s*الله|بارك\s*الله)/iu.test(normalizedText) ||
+                                    normalizedText.split(/\s+/).filter(Boolean).length > 5
                                 );
-                                const isGuideHelpReq = /^[\s#:\-_.,/()؟?]*(?:الرموز|رموز|الاختصارات|اختصارات|أوامر|اوامر|دليل|مساعدة|مساعده|تعليمات)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
-                                const hasPinInquiryKw = /^[\s#:\-_.,/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|الرقم|رقم|الرمز|رمز|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|عايز\s*الباسورد|اريد\s*الباسورد|password|pin|pass)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
-                                const isPinOrCodeFormat = /^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|حساب|الرقم\s*السري|رقم\s*سري|سري|السري|الرقم|رقم|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{0,9}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|الرقم|رقم|pin|code|pass|\s)*$/i.test(normalizedText);
-                                const isMarketBrokerFast = (
-                                    /^(?:ع|اسعار|أسعار|عروض|الاسعار|الأسعار|ط|طلبات|طلبيات|الطلبات|(?:عرض|عروض|طلب|مطلوب|دلالة|سمسار|بورصة|للبيع)[\s:：\-]*\S.*|(?:تواصل|شراء|توريد|صفقة|صفقه|كود)\s*#?\d{2,5})$/is.test(normalizedText) ||
-                                    (/(?:عرض|عروض|مطلوب|طلب\s*شراء|دلالة|سمسار|بورصة|للبيع|سيخ|اسمنت|أسمنت|لينية|لينيه|طن|سعر|أسعار|اسعار|كيلو|كرتونة|جوال|طن)/i.test(normalizedText) && /\d+/.test(normalizedText))
+                                const hasStmtOrBalanceKw = !isSocialOrCasualText && (
+                                    /^[\s#:\-_.,/()؟?]*(\d{1,10}[\s#:\-_.,/()]*)?(?:طلب\s*كشف(?:\s*حساب|\s*الحساب)?|كشف(?:\s*حساب|\s*الحساب)?|حسابي|استلام\s*(?:رصيد|الرصيد)|طلب\s*(?:رصيد|الرصيد)|رصيدي|الرصيد|رصيد|معرفة\s*الرصيد|كم\s*رصيدي|يومية|اليومية|يوميه|اليوميه|يوميتي|حركة\s*اليوم|حركات\s*اليوم|ك|كاف|الكاف|حرف\s*ك|حرف\s*كاف|حرف\s*الكاف|ر|راء|الراء|حرف\s*ر|حرف\s*راء|حرف\s*الراء|ي|ياء|الياء|حرف\s*ي|حرف\s*ياء)([\s#:\-_.,/()]*\d{1,10})?[\s#:\-_.,/()؟?]*$/iu.test(normalizedText)
+                                );
+                                const isGuideHelpReq = !isSocialOrCasualText && /^[\s#:\-_.,/()؟?]*(?:الرموز|رموز|الاختصارات|اختصارات|أوامر|اوامر|دليل|مساعدة|مساعده|تعليمات)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
+                                const hasPinInquiryKw = !isSocialOrCasualText && /^[\s#:\-_.,/()؟?]*(?:س|سين|حرف\s*س|ر\s*س|الرقم\s*السري|رقم\s*سري|الرمز\s*السري|رمز\s*سري|السري|سري|الباسورد|باسورد|الباسوورد|باسوورد|الباص|باص|رمزي|نسيت\s*الباسورد|نسيت\s*الرقم\s*السري|كم\s*الباسورد|كم\s*الرقم\s*السري|طلب\s*الباسورد|طلب\s*الرقم\s*السري|ما\s*هو\s*الرقم\s*السري|ما\s*هو\s*الباسورد|password|pin|pass)[\s#:\-_.,/()؟?]*$/i.test(normalizedText);
+                                const isPinOrCodeFormat = !isSocialOrCasualText && /^(?:#|كود|الكود|باسورد|الباسورد|باسوورد|الرمز\s*السري|الرمز|رمز|الرقم\s*السري|رقم\s*سري|سري|السري|باص|رمزي|pin|code|pass|\s)*\d[\d\s\-]{0,9}(?:#|كود|الكود|باسورد|الباسورد|سري|السري|الرقم\s*السري|pin|code|pass|\s)*$/i.test(normalizedText);
+                                const isMarketBrokerFast = !isSocialOrCasualText && (
+                                    /^(?:ب|بورصة|البورصة|#\s*بورصة.*|(?:عرض\s*بورصة|طلب\s*بورصة)[\s:：\-]*\S.*)$/isu.test(normalizedText) ||
+                                    (!this.isTenantSession && /^(?:ع|اسعار|أسعار|عروض|الاسعار|الأسعار|ط|طلبات|طلبيات|الطلبات|(?:عرض|عروض|طلب|مطلوب|دلالة|سمسار|للبيع)[\s:：\-]*\S.*|(?:تواصل|شراء|توريد|صفقة|صفقه|كود)\s*#?\d{2,5})$/is.test(normalizedText))
                                 );
                                 const isWaSessionBindKw = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(normalizedText);
                                 const allowFromMeQuery = msg.key.fromMe && !isBotOwnReply && textMsg.length <= 400 && (
@@ -940,7 +948,8 @@ class WhatsAppClient {
 
                                     const isMarketBrokerCmd = isMarketBrokerFast;
                                     if (isGuideHelpReq && !msg.key.fromMe && !jid.endsWith('@g.us')) {
-                                        const isRegGuide = await this._isRegisteredTenantSender(this.tenantId || tenantId || '1', senderPhone, '');
+                                        const activePinForGuide = (this.pendingRoutingPinByJid.get(jid)?.pin || '') + ' ' + normalizedText;
+                                        const isRegGuide = await this._isRegisteredTenantSender(this.tenantId || tenantId || '1', senderPhone, activePinForGuide);
                                         if (!isRegGuide) {
                                             log(this.userId, `🛡️ Preventive Privacy Shield: Silent ignore of guide/help text from unregistered phone (${senderPhone})`);
                                             continue;
@@ -1745,8 +1754,8 @@ class WhatsAppClient {
         const sock = firstItem.sock;
         const tenantId = firstItem.tenantId;
         const isGroupChat = String(remoteJid || '').endsWith('@g.us');
-        // PREVENTIVE PRIVACY GOVERNANCE: Trust Layer-1 verified sender OR verify via DB before sending ANY welcome/summary reply!
-        const senderIsRegistered = !isGroupChat && (!!firstItem.senderVerified || await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption));
+        // ATOMIC REGISTERED-PHONE + VALID-PIN GUARD: Registered phone OR valid confidential customer PIN is treated as full registered owner; unknown phones without valid PIN get 0 replies
+        const senderIsRegistered = !isGroupChat && await this._isRegisteredTenantSender(tenantId, firstItem.senderPhone, sharedBatchCaption || '');
         const isWin = process.platform === 'win32';
         const candidateEndpoints = isWin
             ? [
@@ -1773,8 +1782,23 @@ class WhatsAppClient {
         let resolvedBankName = 'بنك الخرطوم (بنكك)';
 
         let hasActiveDesktopSession = false;
+        let isSenderBoundToLiveSession = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(String(sharedBatchCaption || ''));
         try {
             const bridgeRoot = path.join(__dirname, 'uploads', 'qr_bridge');
+            const senderDigits9 = String(firstItem.senderPhone || '').replace(/\D+/g, '').slice(-9);
+            const mapPath = path.join(bridgeRoot, `wa_sender_map_${tenantId}.json`);
+            if (!isSenderBoundToLiveSession && senderDigits9 && fs.existsSync(mapPath)) {
+                const sMap = JSON.parse(fs.readFileSync(mapPath, 'utf8') || '{}');
+                const mEntry = sMap[senderDigits9];
+                if (mEntry && mEntry.channel) {
+                    const mbPath = path.join(bridgeRoot, `bridge_${String(mEntry.channel).replace(/[^a-zA-Z0-9_-]/g, '')}.json`);
+                    if (fs.existsSync(mbPath)) {
+                        const mbObj = JSON.parse(fs.readFileSync(mbPath, 'utf8') || '{}');
+                        const mlp = Number(mbObj.laptopLastPollAt || 0);
+                        if (!mbObj.disconnected && mlp > 0 && (Math.floor(Date.now() / 1000) - mlp) <= 35) isSenderBoundToLiveSession = true;
+                    }
+                }
+            }
             const sessPath = path.join(bridgeRoot, `active_tenant_session_${tenantId}.json`);
             if (fs.existsSync(sessPath)) {
                 const sObj = JSON.parse(fs.readFileSync(sessPath, 'utf8') || '{}');
@@ -1806,15 +1830,9 @@ class WhatsAppClient {
             batchState.ackSent = false;
         }
         const sendInstantWelcomeIfEligible = () => {
-            if (!senderIsRegistered || batchState.ackSent) return;
+            // Unified Single-Receipt Protocol: suppress separate pre-welcome message; customer receives ONE consolidated banking receipt at batch completion
             batchState.ackSent = true;
             batchState.lastAckAt = Date.now();
-            const greetings = [
-                '🌹 مرحباً بكم، شاكرين لكم حسن تعاملكم معنا.\nوصلتنا إشعاراتكم بنجاح وتتم الآن مراجعتها آلياً لإرسال البيان الكامل لكم فور الانتهاء.',
-                '🌹 حياكم الله وأهلاً وسهلاً بكم، نقدّر لكم حسن تعاملكم معنا.\nنراجع الآن إشعاراتكم بدقة وسنوافيكم بالتفاصيل الكاملة بعد قليل.'
-            ];
-            this._greetToggleIdx = ((this._greetToggleIdx || 0) + 1) % greetings.length;
-            sock.sendMessage(remoteJid, { text: greetings[this._greetToggleIdx] }, { quoted: firstItem.msg }).catch(() => {});
         };
 
         // Streaming governed wave pipeline (5 per wave, 3 paced OCR workers -> immediate ERP upload & mirroring per wave so receipt #1 + welcome + red/green circles update in <5s even on 55-100 receipt bursts!)
@@ -1853,7 +1871,8 @@ class WhatsAppClient {
                 if (wIdx > 0) await new Promise(r => setTimeout(r, 600));
                 while (ocrCursor < waveEnd) {
                     const idx = ocrCursor++;
-                    if (quotaHitCount >= 1) await new Promise(r => setTimeout(r, 2200));
+                    if (isSenderBoundToLiveSession) continue; // Stream 0ms directly to bound laptop Triple Screen without double-OCR delay!
+                    if (quotaHitCount >= 1) await new Promise(r => setTimeout(r, 1200));
                     const it = currentBatch[idx];
                     if (it && it.filePath && fs.existsSync(it.filePath)) {
                         try {
@@ -1862,8 +1881,8 @@ class WhatsAppClient {
                             const cvMetrics = enhanced.metrics || null;
                             const useDualVerify = Boolean(cvMetrics?.is_blurry || cvMetrics?.is_tilted);
                             let gotOk = false;
-                            for (let attempt = 0; attempt < 5 && !gotOk; attempt++) {
-                                if (attempt > 0) await new Promise(r => setTimeout(r, Math.min(24000, 6000 * attempt)));
+                            for (let attempt = 0; attempt < 2 && !gotOk; attempt++) {
+                                if (attempt > 0) await new Promise(r => setTimeout(r, 2000));
                                 for (const oep of ocrApiEndpoints) {
                                     try {
                                         const ores = await fetch(oep, {
@@ -1999,8 +2018,8 @@ class WhatsAppClient {
                 if (data.bank_name) {
                     resolvedBankName = data.bank_name;
                 }
-                // Trigger instant welcome greeting once upload accepts a financial receipt (even if Gemini hit transient 429 during pre-OCR)
-                if (!data.rejected_deleted && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no || (data.id && data.issue_reason === 'zero_amount'))) {
+                // Trigger instant welcome greeting ONLY for registered phone + verified financial receipt (never on social/non-financial images!)
+                if (!data.rejected_deleted && data.issue_reason !== 'non_financial_image' && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no)) {
                     sendInstantWelcomeIfEligible();
                 }
                 if (data.id) {
@@ -2120,37 +2139,43 @@ class WhatsAppClient {
                 }
                 try {
                     const replyParts = [];
-                    const fmtValidRows = (arr) => arr.map((it, i) => {
-                        const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
-                        const rTxt = it.transfer_no ? `عملية: *${it.transfer_no}*` : 'بدون رقم';
-                        return `${i + 1}. ${rTxt} — مبلغ: *${aTxt}*`;
-                    }).join('\n');
-                    const fmtRejRows = (arr) => arr.map((it, i) => {
-                        const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
-                        const rTxt = it.transfer_no ? `رقم العملية: *${it.transfer_no}*` : 'بدون رقم';
-                        return `${i + 1}. ${rTxt} — مبلغ الإشعار: *${aTxt}*`;
-                    }).join('\n');
-
                     const validAll = [...finalAgg.posted, ...finalAgg.pending];
                     const failedList = Array.isArray(finalAgg.failedTx) ? finalAgg.failedTx : [];
+                    const sampleRec = finalAgg.posted[finalAgg.posted.length - 1] || validAll[validAll.length - 1] || finalAgg.duplicates[0] || {};
+                    const orgTitle = sampleRec.tenant_name || sampleRec.posting?.tenant_name || 'الإدارة المالية المعتمدة';
+                    const custTitle = sampleRec.customer_name || finalAgg.resolvedCustomerName || 'العميل الكريم';
+                    const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
                     if (finalAgg.totalReceivedCnt > 0 && (validAll.length > 0 || finalAgg.invalid.length > 0 || finalAgg.duplicates.length > 0 || failedList.length > 0)) {
-                        const isAllPosted = finalAgg.posted.length > 0 && finalAgg.pending.length === 0 && finalAgg.invalid.length === 0;
-                        replyParts.push(
-                            finalAgg.totalReceivedCnt === 1
-                                ? (isAllPosted ? `📩 *تم استلام (1) إشعار بنكي وتمت مراجعته.*` : `📩 *تم استلام (1) إشعار وهو قيد المراجعة.*`)
-                                : (isAllPosted ? `📩 *تم استلام عدد (${finalAgg.totalReceivedCnt}) إشعارات وتمت مراجعتها.*` : `📩 *تم استلام عدد (${finalAgg.totalReceivedCnt}) إشعاراً وهي قيد المراجعة.*`)
-                        );
+                        const hdrStatus = finalAgg.totalReceivedCnt === 1
+                            ? (finalAgg.posted.length === 1 ? '✅ *إيصال قيد مالي معتمد*' : '📩 *إشعار استلام ومراجعة مالية*')
+                            : `📊 *بيان تسوية دفعة إشعارات (${finalAgg.totalReceivedCnt} إشعارات)*`;
+                        replyParts.push(`🏛️ *${orgTitle}*\n${hdrStatus} | 🕒 ${nowStr}\n👤 *الحساب:* ${custTitle}\n━━━━━━━━━━━━━━`);
                     }
-                    if (validAll.length > 0) {
-                        const totalValidAmt = validAll.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-                        const fmtTotValid = `${totalValidAmt.toLocaleString()} ج.س`;
-                        const lastPosted = finalAgg.posted.length > 0 ? finalAgg.posted[finalAgg.posted.length - 1] : null;
-                        const lastBalLine = (lastPosted?.new_balance_label || lastPosted?.posting?.new_balance_label)
-                            ? `\n📊 *الرصيد الحالي:* ${lastPosted.new_balance_label || lastPosted.posting?.new_balance_label}` : '';
-                        const hdrTxt = validAll.length === 1
-                            ? `✅ *تم استلام (1) إشعار صحيح بإجمالي ${fmtTotValid}:*`
-                            : `✅ *تم استلام عدد (${validAll.length}) إشعارات صحيحة بإجمالي ${fmtTotValid}:*`;
-                        replyParts.push(`${hdrTxt}\n${fmtValidRows(validAll)}\n💰 *إجمالي الإشعارات الصحيحة:* ${fmtTotValid}${lastBalLine}`);
+                    if (validAll.length === 1) {
+                        const it = validAll[0];
+                        const vTag = it.voucher_no ? `🧾 *رقم السند:* #${it.voucher_no} | ` : '⏳ *قيد المراجعة* | ';
+                        const bTag = it.bank_name ? `🏦 *${it.bank_name}*` : '';
+                        replyParts.push(`${vTag}${bTag}\n🔢 *رقم العملية:* \`${it.transfer_no || '—'}\`\n🟢 *المبلغ:* *${Number(it.amount || 0).toLocaleString()} ج.س*`);
+                    } else if (validAll.length > 1) {
+                        const rowsTxt = validAll.map((it, i) => {
+                            const vBadge = it.voucher_no ? `سند #${it.voucher_no}` : 'قيد المراجعة';
+                            return `${i + 1}. \`${it.transfer_no || '—'}\` — *${Number(it.amount || 0).toLocaleString()} ج.س* (${vBadge})`;
+                        }).join('\n');
+                        replyParts.push(`✅ *الإشعارات المقبولة (${validAll.length}):*\n${rowsTxt}`);
+                    }
+                    if (finalAgg.posted.length > 0) {
+                        const postedSum = finalAgg.posted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                        const lastP = finalAgg.posted[finalAgg.posted.length - 1];
+                        const newBalVal = Number(lastP?.new_balance_value ?? lastP?.posting?.new_balance_value ?? NaN);
+                        const balLbl = lastP?.new_balance_label || lastP?.posting?.new_balance_label || '';
+                        if (!Number.isNaN(newBalVal)) {
+                            const prevBalVal = newBalVal + postedSum;
+                            const prevTag = `${Math.round(Math.abs(prevBalVal)).toLocaleString()} ج.س` + (prevBalVal > 0.01 ? ' (عليه)' : (prevBalVal < -0.01 ? ' (له)' : ''));
+                            const paidTitle = finalAgg.posted.length > 1 ? `إجمالي المسدد (${finalAgg.posted.length} إشعارات)` : 'المسدد المعتمد';
+                            replyParts.push(`━━━━━━━━━━━━━━\n▫️ *الرصيد السابق:* ${prevTag}\n🟢 *${paidTitle}:* *${postedSum.toLocaleString()} ج.س*\n⚖️ *الرصيد المتبقي:* *${balLbl || (Math.round(Math.abs(newBalVal)).toLocaleString() + ' ج.س')}*`);
+                        } else if (balLbl) {
+                            replyParts.push(`━━━━━━━━━━━━━━\n⚖️ *الرصيد المتبقي:* *${balLbl}*`);
+                        }
                     }
                     if (finalAgg.invalid.length > 0) {
                         const isAiPatOn = !!(this._senderAiPatternByJid && this._senderAiPatternByJid.get(remoteJid));
@@ -2163,6 +2188,10 @@ class WhatsAppClient {
                                 : `🔍 *يوجد عدد (${finalAgg.invalid.length}) إشعارات تحت التدقيق اليدوي (غير واضحة).*`);
                         replyParts.push(manualHdr);
                     }
+                    const fmtRejRows = (arr) => arr.map((it, i) => {
+                        const aTxt = Number(it.amount) > 0 ? `${Number(it.amount).toLocaleString()} ج.س` : '—';
+                        return `${i + 1}. \`${it.transfer_no || 'بدون رقم'}\` (${aTxt})`;
+                    }).join('\n');
                     if (finalAgg.duplicates.length > 0) {
                         const dupTotal = finalAgg.duplicates.reduce((s, r) => s + (Number(r.amount) || 0), 0);
                         const dupTotTxt = dupTotal > 0 ? ` بقيمة *${dupTotal.toLocaleString()} ج.س*` : '';
@@ -2178,30 +2207,32 @@ class WhatsAppClient {
                         replyParts.push(`${failHdr}\n${fmtRejRows(failedList)}`);
                     }
                     if (replyParts.length > 0) {
-                        replyParts.push('نشكركم على حسن تعاملكم معنا، ويسعدنا دائماً خدمتكم ✨\n🌐 https://elsajana.com');
-                        await finalAgg.sock.sendMessage(remoteJid, { text: replyParts.join('\n\n') }, { quoted: finalAgg.firstMsg });
-                        // الرسالة الثالثة المستقلة (دليل الرموز + الرابط الحي): تُرسل مع أول إشعار ثم لا تتكرر إلا مع أول إشعار بعد مرور 7 أيام كاملة (ولا تُرسل لغير المتفاعلين أبداً)
-                        const guideFile = path.join(UPLOADS_DIR, 'wa_guide_last_sent.json');
-                        let guideMap = {};
-                        try { if (fs.existsSync(guideFile)) guideMap = JSON.parse(fs.readFileSync(guideFile, 'utf8') || '{}') || {}; } catch (_) {}
-                        const gKey = `${this.userId || 't'}:${remoteJid}`;
-                        const lastSentMs = Number(guideMap[gKey] || 0);
-                        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-                        if (!lastSentMs || (Date.now() - lastSentMs) >= SEVEN_DAYS_MS) {
-                            guideMap[gKey] = Date.now();
-                            try { fs.writeFileSync(guideFile, JSON.stringify(guideMap)); } catch (_) {}
-                            const guideMsg =
-                                '📌 *دليل الخدمات الذاتية الفورية:*\n' +
-                                '• *ر* أو *رصيد* — لمعرفة رصيدك الحالي\n' +
-                                '• *ك* أو *كشف حساب* — لطلب كشف حسابك بنفسك\n' +
-                                '• *ي* أو *يومية* — لمعرفة اليومية المفصلة (مبيعات، مشتريات، وحركة مالية)\n' +
-                                '• *س* أو *سري* — لمعرفة الرقم السري (لإرسال الإشعارات من رقم غير مسجل)\n' +
-                                '• *ب* أو *بورصة* — للاشتراك ومتابعة البورصة التجارية والعروض\n\n' +
-                                '🚀 *للاستفادة من منظومة مقاييس الذكية لإدارة أعمالك:*\n' +
-                                'https://elsajana.com';
-                            setTimeout(() => {
-                                finalAgg.sock.sendMessage(remoteJid, { text: guideMsg }).catch(() => {});
-                            }, 1200);
+                        replyParts.push('━━━━━━━━━━━━━━\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com');
+                        const fullTextFallback = replyParts.join('\n');
+                        let sentAsRoyalCard = false;
+                        try {
+                            const lastP = finalAgg.posted[finalAgg.posted.length - 1] || {};
+                            const postedSum = finalAgg.posted.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+                            const newBalVal = Number(lastP?.new_balance_value ?? lastP?.posting?.new_balance_value ?? NaN);
+                            const newBalUsd = Number(lastP?.new_balance_usd ?? lastP?.posting?.new_balance_usd ?? 0);
+                            const cardBuf = await this._renderInboundBatchRoyalCard({
+                                tenantId: this.tenantId || tenantId || 1,
+                                orgTitle, custTitle, nowStr,
+                                bankName: sampleRec.bank_name || resolvedBankName || 'بنك الخرطوم',
+                                voucherNo: sampleRec.voucher_no || (finalAgg.posted[0]?.voucher_no || ''),
+                                validAll, invalid: finalAgg.invalid, duplicates: finalAgg.duplicates, failedList,
+                                postedSum, hasBal: !Number.isNaN(newBalVal), newBalVal, newBalUsd
+                            });
+                            if (cardBuf && cardBuf.length > 1500) {
+                                const shortCap = `🏛️ *${orgTitle}* — ${custTitle}\n📌 *الخدمة الذاتية:* ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)\n🌐 https://elsajana.com`;
+                                await finalAgg.sock.sendMessage(remoteJid, { image: cardBuf, caption: shortCap }, { quoted: finalAgg.firstMsg });
+                                sentAsRoyalCard = true;
+                            }
+                        } catch (cardErr) {
+                            logErr(this.userId, 'Royal receipt card render fallback to text:', cardErr.message);
+                        }
+                        if (!sentAsRoyalCard) {
+                            await finalAgg.sock.sendMessage(remoteJid, { text: fullTextFallback }, { quoted: finalAgg.firstMsg });
                         }
                     }
                 } catch (replyErr) {
@@ -2274,6 +2305,9 @@ class WhatsAppClient {
                 `https://elsajana.com/api/inbound_receipts.php?action=assign_batch_by_code&tenant_id=${tenantId}`
             ];
 
+        const followUpPhone = (this._resolveSenderPhone(msg, sock) || '').replace(/\D/g, '');
+        const isFollowUpReg = await this._isRegisteredTenantSender(tenantId, followUpPhone, String(pinCode || ''));
+        if (!isFollowUpReg) return;
         let rejectedData = null;
         for (const ep of candidateEndpoints) {
             try {
@@ -2325,6 +2359,15 @@ class WhatsAppClient {
 
             if (!this.isTenantSession || !this.tenantId) return;
             const senderPhone = this._resolveSenderPhone(msg, sock);
+            const isExplicitSessionBind = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(String(textMsg || ''));
+            if (!isExplicitSessionBind) {
+                const activePinHint = (this.pendingRoutingPinByJid.get(remoteJid)?.pin || '') + ' ' + String(textMsg || '');
+                const isStmtSenderReg = await this._isRegisteredTenantSender(this.tenantId, senderPhone, activePinHint);
+                if (!isStmtSenderReg) {
+                    log(this.userId, `🛡️ Atomic Guard: blocked reply to unregistered sender without valid PIN (${senderPhone})`);
+                    return;
+                }
+            }
             const pushName = msg.pushName || (senderPhone ? `عميل واتساب (${senderPhone})` : 'عميل واتساب');
             const tenantId = this.tenantId;
 
@@ -3667,6 +3710,57 @@ class WhatsAppClient {
             } else {
                 await page.close().catch(() => {});
             }
+        }
+    }
+
+    async _renderInboundBatchRoyalCard(info = {}) {
+        const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const n = Math.max(1, parseInt(String(info.tenantId || '1').replace(/\D/g, ''), 10) || 1);
+        const isSajanaExclusive = (n === 1);
+        // Safe Golden-Angle hue for tenants >= 2 mapped strictly to [20..328] so Imperial Bordeaux (329..19) remains 100% EXCLUSIVE to Tenant #1!
+        const rawGolden = ((n * 137.508) % 308) + 20;
+        const h1 = Math.round(rawGolden);
+        const h2 = (h1 + 42) % 360;
+        const bodyDark = isSajanaExclusive ? false : (n % 2 === 0);
+        const hasStripe = !isSajanaExclusive && (n % 3 === 0);
+        const doubleBdr = !isSajanaExclusive && (n % 4 === 1);
+        const cardBg = isSajanaExclusive ? '#fffaf5' : (bodyDark ? `linear-gradient(170deg,hsl(${h1},72%,10%) 0%,hsl(${h1},62%,19%) 58%,hsl(${h2},75%,8%) 100%)` : `hsl(${h1},38%,97%)`);
+        const hdrBg = isSajanaExclusive ? 'linear-gradient(135deg,#4c0519,#2b0410)' : `linear-gradient(135deg,hsl(${h1},76%,18%),hsl(${h1},82%,10%))`;
+        const bdr = isSajanaExclusive ? '#9f1239' : (bodyDark ? `hsl(${h2},88%,58%)` : `hsl(${h1},75%,28%)`);
+        const gold = '#fde047';
+        const ink = isSajanaExclusive ? '#1c0a00' : (bodyDark ? '#f8fafc' : '#0f172a');
+        const muted = isSajanaExclusive ? '#57534e' : (bodyDark ? '#cbd5e1' : '#475569');
+        const panelBg = bodyDark ? 'rgba(255,255,255,0.07)' : '#ffffff';
+        const panelBdr = bodyDark ? 'rgba(255,255,255,0.15)' : '#e2e8f0';
+        const orgBoxBg = isSajanaExclusive ? 'linear-gradient(135deg,#fff1f2,#ffe4e6)' : (bodyDark ? `linear-gradient(135deg,hsla(${h2},85%,55%,0.18),rgba(5,12,26,0.9))` : `linear-gradient(135deg,hsl(${h1},65%,95%),hsl(${h1},55%,89%))`);
+        const orgTxt = isSajanaExclusive ? '#881337' : (bodyDark ? `hsl(${h2},95%,74%)` : `hsl(${h1},82%,22%)`);
+        const radius = isSajanaExclusive ? '20px' : ([14, 18, 22, 26, 12, 24][n % 6] + 'px');
+        if (globalThis.__magaieesLogoDataUri === undefined) {
+            try { const lp = path.join(__dirname, 'assets', 'logo.png'); globalThis.__magaieesLogoDataUri = fs.existsSync(lp) ? ('data:image/png;base64,' + fs.readFileSync(lp).toString('base64')) : ''; } catch (_) { globalThis.__magaieesLogoDataUri = ''; }
+        }
+        const logoTag = globalThis.__magaieesLogoDataUri ? `<img src="${globalThis.__magaieesLogoDataUri}" style="width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.5));" />` : '';
+        const okBg = bodyDark ? 'rgba(16,185,129,0.13)' : '#f0fdf4';
+        const okBdr = bodyDark ? 'rgba(52,211,153,0.5)' : '#86efac';
+        const okTitle = bodyDark ? '#6ee7b7' : '#065f46';
+        const okAmt = bodyDark ? '#34d399' : '#047857';
+        const vRows = (info.validAll || []).slice(0, 12).map((it, i) => `<div style="display:flex;justify-content:space-between;padding:4px 4px;border-bottom:1px dashed ${okBdr};font-size:14.5px;"><span>${i + 1}. عملية <b>${esc(it.transfer_no || '—')}</b> ${it.voucher_no ? '(سند #' + esc(it.voucher_no) + ')' : '(مراجعة)'}</span><b style="color:${okAmt};">${Number(it.amount || 0).toLocaleString()} ج.س</b></div>`).join('');
+        const moreCnt = Math.max(0, (info.validAll || []).length - 12);
+        const crpCnt = (info.invalid || []).length;
+        const dupCnt = (info.duplicates || []).length + (info.failedList || []).length;
+        const prevVal = info.hasBal ? (info.newBalVal + info.postedSum) : 0;
+        const isDebt = info.newBalVal > 0.01;
+        const balColor = isDebt ? '#b91c1c' : '#047857';
+        const usdStr = Math.abs(info.newBalUsd || 0) > 0.01 ? `$${Math.abs(info.newBalUsd).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} USD` : '';
+        const html = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><style>*{box-sizing:border-box;font-family:'Tajawal','Cairo','Segoe UI',Tahoma,sans-serif}body{margin:0;padding:10px;background:#020617;width:540px}</style></head><body><div id="rcard" style="background:${cardBg};color:${ink};border:${doubleBdr ? '3.5px double ' : '2.5px solid '}${bdr};border-radius:${radius};overflow:hidden;display:flex;box-shadow:0 18px 42px rgba(0,0,0,0.55);">${hasStripe ? `<div style="width:10px;background:linear-gradient(180deg,${bdr},${gold});flex-shrink:0;"></div>` : ''}<div style="width:100%;display:flex;flex-direction:column;"><div style="background:${hdrBg};padding:14px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid ${bdr};"><div style="display:flex;align-items:center;gap:11px;">${logoTag}<div><div style="font-size:22px;font-weight:900;color:${gold};line-height:1.1;">السيطرة</div><div style="font-size:13.5px;font-weight:800;color:#e2e8f0;margin-top:2px;">منظومة السيطرة الحسابية</div></div></div><div style="text-align:left;"><span style="background:rgba(250,204,21,0.16);border:1px solid ${gold};color:${gold};font-size:12.5px;font-weight:900;padding:3px 10px;border-radius:999px;">${info.voucherNo ? 'سند #' + esc(info.voucherNo) : 'بيان تسوية'}</span><div style="font-size:17px;font-weight:900;color:#ffffff;margin-top:6px;font-family:'Tajawal',Consolas,monospace;letter-spacing:0.4px;text-shadow:0 1px 3px rgba(0,0,0,0.45);" dir="ltr">${esc(info.nowStr)}</div></div></div><div style="padding:16px 18px;display:flex;flex-direction:column;gap:11px;"><div style="background:${orgBoxBg};border:1.8px solid ${bdr};border-radius:14px;padding:10px 14px;text-align:center;"><div style="font-size:24px;font-weight:900;color:${orgTxt};line-height:1.2;">${esc(info.orgTitle)}</div><div style="font-size:13px;font-weight:800;color:${muted};margin-top:3px;">إيصال تسوية واعتماد إشعارات مصرفية</div></div><div style="background:${panelBg};border:1.4px solid ${panelBdr};border-radius:12px;padding:10px 13px;display:flex;flex-direction:column;gap:5px;font-size:15.5px;font-weight:800;"><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">👤 صاحب الحساب:</span><b style="font-size:17px;color:${ink};">${esc(info.custTitle)}</b></div><div style="display:flex;justify-content:space-between;"><span style="color:${muted};">🏦 البنك المستلم:</span><b style="color:${ink};">${esc(info.bankName)}</b></div></div>${(info.validAll || []).length > 0 ? `<div style="background:${okBg};border:1.5px solid ${okBdr};border-radius:13px;padding:10px 12px;"><div style="font-size:15px;font-weight:900;color:${okTitle};margin-bottom:5px;">✅ الإشعارات المعتمدة (${info.validAll.length}):</div>${vRows}${moreCnt > 0 ? `<div style="font-size:13px;color:${muted};padding:4px 4px;">+ (${moreCnt}) إشعارات إضافية معتمدة ضمن الإجمالي</div>` : ''}</div>` : ''}${crpCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(245,158,11,0.16)' : '#fffbeb'};border:1.5px solid #f59e0b;border-radius:11px;padding:8px 11px;font-size:13.8px;font-weight:900;color:${bodyDark ? '#fde68a' : '#92400e'};">✂️ يوجد (${crpCnt}) إشعار مقطوع أو غير واضح — يرجى إعادة إرساله كاملاً لاعتماده.</div>` : ''}${dupCnt > 0 ? `<div style="background:${bodyDark ? 'rgba(239,68,68,0.15)' : '#fef2f2'};border:1.4px solid #ef4444;border-radius:11px;padding:7px 11px;font-size:13.5px;font-weight:800;color:${bodyDark ? '#fecaca' : '#991b1b'};">❌ تم استبعاد (${dupCnt}) إشعار مكرر أو عملية غير مكتملة.</div>` : ''}${info.hasBal ? `<div style="background:${panelBg};border:1.6px solid ${panelBdr};border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:7px;"><div style="display:flex;justify-content:space-between;font-size:15px;font-weight:800;"><span style="color:${muted};">▫️ الرصيد السابق:</span><b>${Math.round(Math.abs(prevVal)).toLocaleString()} ج.س</b></div><div style="display:flex;justify-content:space-between;font-size:15.5px;font-weight:900;color:${okAmt};"><span>➖ إجمالي المسدد المعتمد:</span><b>${Math.round(info.postedSum).toLocaleString()} ج.س</b></div><div style="background:#ffffff;border:2.2px solid ${balColor};border-radius:11px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 3px 10px rgba(0,0,0,0.1);"><span style="font-size:15px;font-weight:900;color:#1e293b;">${isDebt ? '🔴 الرصيد المتبقي (عليه):' : '🟢 الرصيد الحالي:'}</span><div style="text-align:left;" dir="ltr"><div style="font-size:19px;font-weight:900;color:${balColor};line-height:1.1;">${Math.round(Math.abs(info.newBalVal)).toLocaleString()} ج.س</div>${usdStr ? `<div style="font-size:12.5px;font-weight:900;color:#475569;">${esc(usdStr)}</div>` : ''}</div></div></div>` : ''}<div style="border-top:1.5px dashed ${panelBdr};padding-top:9px;text-align:center;display:flex;flex-direction:column;gap:3px;"><div style="font-size:13.2px;font-weight:900;color:${bodyDark ? gold : '#1e293b'};">📌 الخدمة الذاتية: ر (الرصيد) | ك (كشف الحساب) | ي (اليومية)</div><div style="font-size:13px;font-weight:900;color:${bodyDark ? '#93c5fd' : '#0369a1'};font-family:Consolas,monospace;" dir="ltr">https://elsajana.com</div></div></div></div></div></body></html>`;
+        const browser = await this._getVoucherBrowser();
+        const page = await browser.newPage();
+        try {
+            await page.setViewport({ width: 540, height: 1120, deviceScaleFactor: 1.75 });
+            await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 5000 });
+            const el = await page.$('#rcard');
+            return Buffer.from(await (el ? el.screenshot({ type: 'jpeg', quality: 88 }) : page.screenshot({ type: 'jpeg', quality: 88 })));
+        } finally {
+            await page.close().catch(() => {});
         }
     }
 
