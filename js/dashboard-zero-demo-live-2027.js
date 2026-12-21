@@ -214,9 +214,9 @@
         const balOf = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && !['SDG', 'ج.س'].includes(String(x.currency).toUpperCase())) ? usd : 1)), 0);
         const cash = balOf(safes), bank = balOf(banks), liq = cash + bank;
         const ar = gov.ar, ap = gov.ap;
-        const stockVal = items.reduce((s, it) => s + (Math.max(0, itemStockQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? it.cost ?? 0) || 0)), 0);
+        const stockVal = items.reduce((s, it) => s + (Math.max(0, itemStockQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? 0) || 0)), 0);
         const checksIn = checks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
-        const marketValTotal = liq + stockVal + checksIn;
+        const marketValTotal = stockVal;
         const totalQty = items.reduce((s, it) => s + Math.max(0, itemStockQty(it)), 0);
         const salesTotal = sales.reduce((s, x) => s + invSdg(x, usd), 0);
         const purTotal = purs.reduce((s, x) => s + invSdg(x, usd), 0);
@@ -416,6 +416,7 @@
 
     // 6. Debt Aging, Limits & Profits Ledger (Exact 6 rows geometry & original font sizes)
     window.switchDebtView = function (mode, btn) {
+        window._lastDebtMode = mode;
         activateBtn(btn, 'bg-emerald-600');
         const box = document.getElementById('dash-debt-aging-box');
         if (!box) return;

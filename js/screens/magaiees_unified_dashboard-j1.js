@@ -94,8 +94,8 @@
                     _setTxt('net-worth-val', Math.round((liq + ar - ap) / factor).toLocaleString());
 
                     _setTxt('main-tons', tons);
-                    _setTxt('main-bars-bundles', `حديد: ${tons}ط | كراتين وألواح: 1,850 وحدة`);
-                    _setHtm('stock-mkt-val', `${(((tons * rebar) / factor) / 1000000).toFixed(1)}M <small class="exec-unit-tag">${unit}</small>`);
+                    _setTxt('main-bars-bundles', `حديد: ${tons}ط | كراتين وألواح: 0 وحدة`);
+                    if (typeof cycleExecutiveSummaryPeriod === 'function') cycleExecutiveSummaryPeriod(window._execSumPeriodIdx || 0, true);
 
                     _setTxt('aud-liq', Math.round(liq / factor).toLocaleString());
                     _setTxt('aud-stock', `${tons} طن + 1,850 وحدة`);
@@ -1115,7 +1115,7 @@
                             return ls + (q * c);
                         }, 0);
                     }, 0);
-                    const liveStockVal = liveItems.reduce((s, it) => s + (Math.max(0, itemQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? it.cost ?? 0) || 0)), 0);
+                    const liveStockVal = liveItems.reduce((s, it) => s + (Math.max(0, itemQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? 0) || 0)), 0);
                     const liveChecksIn = liveChecks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
                     const vchAmt = v => (v.amountSDG !== undefined && v.amountSDG !== null && v.amountSDG !== '') ? (parseFloat(v.amountSDG) || 0) : ((parseFloat(v.amount ?? v.total ?? 0) || 0) * ((v.currency && !['SDG', 'ج.س'].includes(String(v.currency).toUpperCase())) ? (parseFloat(v.exchangeRate) || usd) : 1));
                     const isExpV = v => { const cat = String(v.category || v.accountType || v.type || '').toLowerCase(); const txt = String(v.notes || v.description || v.statement || v.accountName || ''); return cat.includes('exp') || txt.includes('مصروف') || txt.includes('رواتب') || txt.includes('إيجار') || txt.includes('كهرباء'); };
@@ -1123,7 +1123,7 @@
                     const liveOutSum = livePay.reduce((s, v) => s + vchAmt(v), 0);
                     const liveExpSum = livePay.filter(isExpV).reduce((s, v) => s + vchAmt(v), 0);
                     const effLiq = liveLiqSum;
-                    const liveMarketValTotal = effLiq + liveStockVal + liveChecksIn;
+                    const liveMarketValTotal = liveStockVal;
                     const setHtml = (id, v, rawSdg) => { const el = document.getElementById(id); if (el) { el.innerHTML = v; if (rawSdg !== undefined) el.setAttribute('data-sdg', String(Math.round(rawSdg))); } };
                     setHtml('strip-sal-amt', m(liveSalSum), liveSalSum);
                     setHtml('strip-pur-amt', m(livePurSum), livePurSum);
@@ -1676,7 +1676,7 @@
                         if (st.checksIn > 0) rows.push(['🧾 شيكات برسم التحصيل', 'شيكات واردة قيد التحصيل', 'تحت التحصيل', m(st.checksIn), 'amber']);
                         bodyHtml = rows.length ? rows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="width:95px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('') : emptyBox('لا توجد خزائن أو حسابات بنكية مسجلة لهذه المنشأة بعد (0 ج.س).');
                     } else if (section === 'sales_stock' || section === 'sales') {
-                        const rows = st.items.slice(0, 30).map((it, i) => {
+                        const rows = st.items.map((it, i) => {
                             const q = Math.max(0, qtyOf(it));
                             const c = parseFloat(it.costPrice ?? it.cost ?? 0) || 0;
                             const sp = parseFloat(it.sellPrice ?? it.price ?? 0) || 0;
@@ -1684,7 +1684,7 @@
                         });
                         bodyHtml = rows.length ? rows.map(r => `<div class="flex items-center justify-between py-2.5 px-4 rounded-xl bg-${r[4]}-500/15 border border-${r[4]}-500/40 gap-3"><div class="min-w-0 flex-1"><span style="font-size:16px;font-weight:900;color:#fff;display:block;">${r[0]}</span><span style="font-size:13.5px;font-weight:800;color:#fde68a;display:block;">${r[1]}</span></div><div class="flex items-center gap-3 shrink-0"><span class="px-3 py-1 rounded-lg bg-${r[4]}-600 text-white font-black text-sm" style="min-width:115px;text-align:center;">${r[2]}</span><strong style="font-size:16px;font-weight:900;color:#34d399;width:125px;text-align:left;display:inline-block;">${r[3]}</strong></div></div>`).join('') : emptyBox('لا توجد أصناف مسجلة بالمخازن بعد.');
                     } else if (section === 'items') {
-                        const rows = st.items.slice(0, 50).map((it, i) => {
+                        const rows = st.items.map((it, i) => {
                             const q = Math.max(0, qtyOf(it));
                             const sp = parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? 0) || 0;
                             const clr = q <= 0 ? 'rose' : (q <= (parseFloat(it.minStock ?? it.safeLimit ?? 0) || 0) ? 'amber' : 'emerald');
@@ -1719,12 +1719,12 @@
                     const hBg = isLt ? 'var(--lt-sub-2, #f6ecda)' : 'var(--topbar-bg, rgba(15, 23, 42, 0.95))';
                     const bCol = isLt ? 'var(--lt-border, #5c2808)' : 'var(--border-color, #38bdf8)';
                     const tCol = isLt ? 'var(--lt-ink, #120500)' : '#ffffff';
-                    modal.innerHTML = `<div class="bento-card" style="background:${mBg}!important;border:2.5px solid ${bCol}!important;color:${tCol}!important;border-radius:18px;width:100%;max-width:820px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,0.65);overflow:hidden;">
-                        <div style="padding:14px 18px;background:${hBg}!important;border-bottom:1.5px solid ${bCol};display:flex;align-items:center;justify-content:space-between;">
+                    modal.innerHTML = `<div class="bento-card" style="background:${mBg}!important;border:2.5px solid ${bCol}!important;color:${tCol}!important;border-radius:18px;width:100%;max-width:960px;max-height:92vh;display:block;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+                        <div style="position:sticky;top:0;z-index:8;padding:12px 18px;background:${hBg}!important;border-bottom:1.5px solid ${bCol};display:flex;align-items:center;justify-content:space-between;">
                             <strong style="color:${tCol}!important;font-size:16px;font-weight:900;">+ ${titles[section] || 'عرض موسع'}</strong>
                             <button type="button" onclick="document.getElementById('partner-items-modal').style.display='none'" style="background:#e11d48;color:#fff!important;-webkit-text-fill-color:#fff!important;border:none;border-radius:8px;padding:5px 14px;font-weight:900;cursor:pointer;">✕ إغلاق</button>
                         </div>
-                        <div style="padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;">${bodyHtml}</div>
+                        <div style="padding:14px 18px;display:flex;flex-direction:column;gap:8px;">${bodyHtml}</div>
                     </div>`;
                     modal.style.display = 'flex';
                 }

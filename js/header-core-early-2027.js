@@ -353,7 +353,8 @@
             });
         }
     } catch(_ge) {}
-    var html='<aside class="global-sidebar"><div class="sidebar-header"><span class="sidebar-logo-icon"><svg width="24" height="24" fill="none" stroke="#38bdf8" viewBox="0 0 24 24">'+icons.brand+'</svg></span><span class="sidebar-logo-text" style="font-size:0.86rem !important;font-weight:900 !important;letter-spacing:0 !important;">السيطرة (AL-SAYTARA)</span></div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';
+    var sbLogo3D='<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة — الهوية الهولوغرافية ثلاثية الأبعاد"><span class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-ring-orbit"></span><span class="sb-holo-core-coin"><img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة" class="sb-holo-logo-img"></span><span class="sb-holo-glint"></span></span></span>';
+    var html='<aside class="global-sidebar"><div class="sidebar-header">'+sbLogo3D+'<span class="sidebar-logo-text sb-holo-brand-txt" style="font-size:0.92rem !important;font-weight:900 !important;letter-spacing:0.2px !important;">السيطرة • AL-SAYTARA</span></div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';
     
     function inject(){
         if(document.body && !document.querySelector('.global-sidebar')){

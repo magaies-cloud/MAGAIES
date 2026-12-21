@@ -3,14 +3,19 @@
     'use strict';
 
     function injectStyles() {
-        if (document.getElementById('dkpi-2027-style')) return;
-        const st = document.createElement('style');
-        st.id = 'dkpi-2027-style';
+        let st = document.getElementById('dkpi-2027-style');
+        const isNew = !st;
+        if (isNew) { st = document.createElement('style'); st.id = 'dkpi-2027-style'; }
         st.textContent = `
-            #dkpi-overlay { position:fixed; inset:0; z-index:99999; background:rgba(2,6,23,0.78); backdrop-filter:blur(8px); display:none; align-items:center; justify-content:center; padding:14px; direction:rtl; font-family:'Cairo','Tajawal',sans-serif; }
-            .dkpi-box { width:100%; max-width:1080px; max-height:90vh; border-radius:20px; display:flex; flex-direction:column; overflow:hidden; background:#0b1224; color:#ffffff; border:2.5px solid #38bdf8; box-shadow:0 28px 70px rgba(0,0,0,0.72); }
+            #dkpi-overlay { position:fixed; inset:0; z-index:99999; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); display:none; align-items:center; justify-content:center; padding:10px 14px; direction:rtl; font-family:'Cairo','Tajawal',sans-serif; }
+            .dkpi-box { width:100%; max-width:1180px; max-height:94vh; border-radius:18px; display:block; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; background:#0b1224; color:#ffffff; border:2.5px solid #38bdf8; box-shadow:0 28px 70px rgba(0,0,0,0.72); position:relative; }
+            .dkpi-box::-webkit-scrollbar { width:11px; }
+            .dkpi-box::-webkit-scrollbar-track { background:rgba(15,23,42,0.75); border-radius:10px; }
+            .dkpi-box::-webkit-scrollbar-thumb { background:linear-gradient(180deg,#38bdf8,#0284c7); border-radius:10px; border:2px solid #0b1224; }
             :root.light-theme .dkpi-box { background:var(--lt-card, #ffffff); color:#120500; border-color:var(--lt-border, #b8a287); box-shadow:0 22px 54px rgba(18,5,0,0.22); }
-            .dkpi-hdr { padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:linear-gradient(135deg,#152342,#0b1120); border-bottom:2px solid rgba(56,189,248,0.35); }
+            :root.light-theme .dkpi-box::-webkit-scrollbar-track { background:#efe7da; }
+            :root.light-theme .dkpi-box::-webkit-scrollbar-thumb { background:#8d6e4c; border-color:#efe7da; }
+            .dkpi-hdr { padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:linear-gradient(135deg,#152342,#0b1120); border-bottom:2px solid rgba(56,189,248,0.35); }
             :root.light-theme .dkpi-hdr { background:linear-gradient(135deg, var(--lt-sub-2, #f6ecda), var(--lt-bg, #efe7da)); border-bottom-color:var(--lt-border, #b8a287); }
             .dkpi-title { margin:0; font-size:1.25rem; font-weight:900; color:#ffffff; display:flex; align-items:center; gap:10px; }
             :root.light-theme .dkpi-title { color:#120500; }
@@ -32,23 +37,24 @@
             .dkpi-pill.active { background:#0284c7; border-color:#7dd3fc; color:#ffffff; }
             :root.light-theme .dkpi-pill { background:#ffffff; color:#120500; border-color:var(--lt-border, #b8a287); }
             :root.light-theme .dkpi-pill.active { background:#0284c7; color:#ffffff; border-color:#0369a1; }
-            .dkpi-summary-row { padding:10px 20px 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
-            .dkpi-sum-card { padding:10px 14px; border-radius:12px; background:#152342; border:1.5px solid rgba(56,189,248,0.28); display:flex; flex-direction:column; gap:2px; }
+            .dkpi-summary-row { padding:8px 18px 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:8px; }
+            .dkpi-sum-card { padding:8px 12px; border-radius:11px; background:#152342; border:1.5px solid rgba(56,189,248,0.28); display:flex; flex-direction:column; gap:2px; }
             :root.light-theme .dkpi-sum-card { background:#f8f5ef; border-color:var(--lt-border, #c8b69e); }
-            .dkpi-sum-lbl { font-size:0.8rem; font-weight:800; color:#cbd5e1; }
+            .dkpi-sum-lbl { font-size:0.78rem; font-weight:800; color:#cbd5e1; }
             :root.light-theme .dkpi-sum-lbl { color:#4b3523; }
-            .dkpi-sum-val { font-size:1.12rem; font-weight:900; color:#fcd34d; }
+            .dkpi-sum-val { font-size:1.06rem; font-weight:900; color:#fcd34d; }
             :root.light-theme .dkpi-sum-val { color:#120500; }
-            .dkpi-body { flex:1; overflow-y:auto; padding:12px 20px 16px; }
-            .dkpi-tbl { width:100%; border-collapse:separate; border-spacing:0 6px; }
-            .dkpi-tbl thead th { position:sticky; top:0; z-index:4; padding:11px 12px; font-size:0.9rem; font-weight:900; text-align:right; background:#152342; color:#bae6fd; border-bottom:2px solid #38bdf8; white-space:nowrap; }
-            :root.light-theme .dkpi-tbl thead th { background:#efe7da; color:#120500; border-bottom:2px solid var(--lt-border, #8d6e4c); }
+            .dkpi-body { overflow:visible; padding:8px 18px 14px; }
+            .dkpi-tbl { width:100%; border-collapse:separate; border-spacing:0 4px; }
+            .dkpi-tbl thead th { position:sticky; top:0; z-index:12; padding:10px 12px; font-size:0.9rem; font-weight:900; text-align:right; background:#152342; color:#bae6fd; border-bottom:2.5px solid #38bdf8; white-space:nowrap; box-shadow:0 6px 14px rgba(2,6,23,0.55); }
+            :root.light-theme .dkpi-tbl thead th { background:#efe7da; color:#120500; border-bottom:2.5px solid var(--lt-border, #8d6e4c); box-shadow:0 4px 10px rgba(18,5,0,0.12); }
             .dkpi-tbl tbody tr { background:#111c36; transition:background 0.14s; }
             .dkpi-tbl tbody tr:hover { background:#192a4f; }
             :root.light-theme .dkpi-tbl tbody tr { background:#ffffff; }
             :root.light-theme .dkpi-tbl tbody tr:nth-child(even) { background:#faf7f2; }
             :root.light-theme .dkpi-tbl tbody tr:hover { background:#fef3c7; }
-            .dkpi-tbl tbody td { padding:11px 12px; font-size:0.96rem; font-weight:800; color:#ffffff; border-top:1px solid rgba(148,163,184,0.16); border-bottom:1px solid rgba(148,163,184,0.16); vertical-align:middle; }
+            .dkpi-tbl tbody td { padding:8px 12px; font-size:0.95rem; font-weight:800; color:#ffffff; border-top:1px solid rgba(148,163,184,0.16); border-bottom:1px solid rgba(148,163,184,0.16); vertical-align:middle; }
+            .dkpi-fab-close { position:fixed; top:16px; left:22px; z-index:100002; border:2px solid #fda4af; background:#e11d48; color:#fff; font-weight:900; font-size:0.86rem; padding:6px 14px; border-radius:999px; cursor:pointer; font-family:inherit; box-shadow:0 6px 18px rgba(225,29,72,0.5); }
             :root.light-theme .dkpi-tbl tbody td { color:#120500; border-color:rgba(141,110,76,0.22); }
             .dkpi-tbl tbody td:first-child { border-radius:0 10px 10px 0; border-right:1px solid rgba(148,163,184,0.16); text-align:center; width:46px; font-weight:900; color:#7dd3fc; }
             :root.light-theme .dkpi-tbl tbody td:first-child { border-right-color:rgba(141,110,76,0.22); color:#0369a1; }
@@ -91,7 +97,7 @@
             :root.light-theme .dkpi-tot-sub { color:#0369a1; }
             @media (max-width:720px) { .dkpi-box { max-height:94vh; border-radius:14px; } .dkpi-tbl thead th, .dkpi-tbl tbody td { padding:8px 7px; font-size:0.85rem; } .dkpi-tot-main { font-size:1.18rem; } }
         `;
-        document.head.appendChild(st);
+        if (isNew) document.head.appendChild(st);
     }
 
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -503,36 +509,40 @@
             };
         }
 
-        // market_val (القيمة السوقية)
+        // market_val (القيمة السوقية للمخزون — مطابقة 100% للتقارير المالية والمخزنية بدون خلط السيولة)
         const qtyOf = it => (st.itemStockQty ? st.itemStockQty(it) : num(it.currentStock ?? it.quantity ?? it.qty ?? 0));
+        let costTotal = 0;
         const rows = (st.items || []).map(it => {
             const q = Math.max(0, qtyOf(it));
-            const price = num(it.sellPrice ?? it.price ?? it.costPrice ?? it.cost ?? 0);
+            const price = num(it.sellPrice ?? it.price ?? 0);
+            const cost = num(it.costPrice ?? it.cost ?? it.avgCost ?? 0);
             const val = q * price;
+            if (q > 0) costTotal += (q * cost);
             return {
                 search: `${it.name || ''} ${it.code || ''}`.toLowerCase(),
                 amount: val,
+                q,
                 cells: [
-                    `<span class="dkpi-name-link">📦 ${esc(it.name || 'صنف')}</span><span class="dkpi-sub">السعر: ${fmtSdg(price)}</span>`,
+                    `<span class="dkpi-name-link">📦 ${esc(it.name || 'صنف')}</span><span class="dkpi-sub">سعر البيع: ${fmtSdg(price)} • التكلفة: ${fmtSdg(cost)}</span>`,
                     `<span class="dkpi-day-badge ${q > 0 ? 'dkpi-day-ok' : 'dkpi-day-crit'}">${q.toLocaleString('en-US')} وحدة</span>`,
                     amtHtml(val, '')
                 ]
             };
-        }).filter(r => r.amount > 0).sort((a, b) => b.amount - a.amount);
+        }).filter(r => r.q > 0 || r.amount > 0).sort((a, b) => b.amount - a.amount);
         const stockTotal = rows.reduce((s, r) => s + r.amount, 0);
-        const totalMkt = (st.liq || 0) + stockTotal + (st.checksIn || 0);
+        const expProfit = Math.max(0, stockTotal - costTotal);
         return {
-            title: '🏛️ تفصيل القيمة السوقية الإجمالية (سيولة + مخزون + شيكات)',
+            title: '🏛️ تفصيل القيمة السوقية للمخزون (تقييم البضاعة بسعر البيع اليوم)',
             showPeriod: false,
-            headers: ['#', 'الصنف وسعر الوحدة', 'الكمية المتوفرة', 'القيمة السوقية'],
+            headers: ['#', 'الصنف (سعر البيع والتكلفة)', 'الكمية الفعلية', 'القيمة السوقية'],
             summary: [
-                { lbl: '💎 السيولة المتاحة', val: fmtSdg(st.liq || 0) },
-                { lbl: '🧾 شيكات برسم التحصيل', val: fmtSdg(st.checksIn || 0) },
-                { lbl: '📦 قيمة المخزون بسعر السوق', val: fmtSdg(stockTotal) },
-                { lbl: '🏛️ الخلاصة الإجمالية للقيمة السوقية', val: fmtSdg(totalMkt) }
+                { lbl: '📦 الأصناف المتوفرة بالمخازن', val: `${rows.length} صنف` },
+                { lbl: '💰 قيمة المخزون بالتكلفة', val: fmtSdg(costTotal) },
+                { lbl: '📈 الربح المتوقع عند البيع', val: fmtSdg(expProfit) },
+                { lbl: '🏛️ القيمة السوقية للمخزون', val: `${fmtSdg(stockTotal)} (≈ ${fmtUsd(stockTotal, usd)})` }
             ],
-            totalLabel: 'القيمة السوقية الإجمالية للمؤسسة (سيولة + مخزون + شيكات)',
-            grandOverride: totalMkt,
+            totalLabel: 'إجمالي القيمة السوقية للمخزون (مطابق للتقارير 100%)',
+            grandOverride: stockTotal,
             rows, usd
         };
     }
@@ -544,6 +554,11 @@
             ov = document.createElement('div');
             ov.id = 'dkpi-overlay';
             ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+            ov.addEventListener('wheel', e => {
+                const bx = ov.querySelector('.dkpi-box');
+                if (bx && !bx.contains(e.target)) { bx.scrollTop += e.deltaY; e.preventDefault(); }
+            }, { passive: false });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.style.display === 'flex') ov.style.display = 'none'; });
             document.body.appendChild(ov);
         }
         const m = buildModel(curState.type, curState.period);
@@ -569,7 +584,9 @@
             }</tbody></table>`
             : `<div class="dkpi-empty">لا توجد سجلات مطابقة حالياً (0).</div>`;
 
-        ov.innerHTML = `<div class="dkpi-box">
+        const prevScroll = ov.querySelector('.dkpi-box')?.scrollTop || 0;
+        ov.innerHTML = `<button type="button" class="dkpi-fab-close" onclick="document.getElementById('dkpi-overlay').style.display='none'" title="إغلاق (Esc)">✕ إغلاق</button>
+        <div class="dkpi-box">
             <div class="dkpi-hdr">
                 <h3 class="dkpi-title">${m.title} <span class="dkpi-count-pill">${filtered.length} سجل</span></h3>
                 <div class="dkpi-hdr-acts">
@@ -593,6 +610,9 @@
             </div>
         </div>`;
         ov.style.display = 'flex';
+        const newBx = ov.querySelector('.dkpi-box');
+        if (newBx && curState._keepScroll) newBx.scrollTop = prevScroll;
+        curState._keepScroll = false;
         const inp = document.getElementById('dkpi-search-input');
         if (inp && curState.query) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     }
@@ -606,7 +626,7 @@
     w._setDkpiSearch = function (val) { curState.query = val || ''; renderModal(); };
     w._setDkpiPeriod = function (p) { curState.period = p || 'all'; renderModal(); };
     w._setDkpiRole = function (r) { curState.roleFilter = r || 'all'; renderModal(); };
-    w._toggleDkpiCurrency = function () { curState.usdOnly = !curState.usdOnly; renderModal(); };
+    w._toggleDkpiCurrency = function () { curState.usdOnly = !curState.usdOnly; curState._keepScroll = true; renderModal(); };
     w._printDkpiModal = function () {
         const box = document.querySelector('#dkpi-overlay .dkpi-box');
         if (!box) return;
@@ -620,8 +640,15 @@
     // Route legacy debt_aging calls smoothly to the new dynamic modal
     const origOpen = w.openFullCardModal;
     w.openFullCardModal = function (section) {
-        if (section === 'debt_aging' || section === 'debt') return w.openExecutiveKpiModal('ar');
+        if (section === 'debt_aging' || section === 'debt') {
+            const isSup = String(w._lastDebtMode || '').includes('supp');
+            return w.openExecutiveKpiModal(isSup ? 'ap' : 'ar');
+        }
+        if (section === 'partners') {
+            return w.openExecutiveKpiModal(w._partnersGroupMode === 'supp' ? 'ap' : 'ar');
+        }
         if (section === 'vaults') return w.openExecutiveKpiModal('liquidity');
+        if (section === 'items') return w.openExecutiveKpiModal('market_val');
         if (typeof origOpen === 'function') return origOpen(section);
     };
 })(window);
