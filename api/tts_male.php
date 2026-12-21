@@ -60,8 +60,8 @@ if (!is_dir($cacheDir)) {
 }
 
 $geminiVoice = $cfg['gemini'] ?? 'Charon';
-$gHash = md5('aistudio_gemini_31_pure_v3|' . $geminiVoice . '|' . $dialect . '|' . $text);
-$gCacheWav = $cacheDir . '/aistudio_hd_v3_' . $gHash . '.wav';
+$gHash = md5('aistudio_gemini_31_pure_v4|' . $geminiVoice . '|' . $dialect . '|' . $text);
+$gCacheWav = $cacheDir . '/aistudio_hd_v4_' . $gHash . '.wav';
 $hash = md5('edge_neural_hd_v21|' . $cfg['voice'] . '|' . $cfg['rate'] . '|' . $cfg['pitch'] . '|' . $text);
 $cacheFile = $cacheDir . '/neural_v21_' . $hash . '.mp3';
 
@@ -95,7 +95,7 @@ if (empty($_GET['fast'])) {
             $rawParts = preg_split('/(?<=[.،؛!؟\n])\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [$text];
             $chunks = []; $cur = '';
             foreach ($rawParts as $rp) {
-                if ($cur !== '' && mb_strlen($cur . ' ' . $rp, 'UTF-8') > 110) { $chunks[] = $cur; $cur = $rp; }
+                if ($cur !== '' && mb_strlen($cur . ' ' . $rp, 'UTF-8') > 580) { $chunks[] = $cur; $cur = $rp; }
                 else { $cur = $cur === '' ? $rp : ($cur . ' ' . $rp); }
             }
             if ($cur !== '') $chunks[] = $cur;
@@ -105,7 +105,7 @@ if (empty($_GET['fast'])) {
             foreach ($chunks as $ci => $cTxt) {
                 $cBody = json_encode(['contents' => [['parts' => [['text' => $cTxt]]]], 'generationConfig' => ['responseModalities' => ['AUDIO'], 'speechConfig' => ['voiceConfig' => ['prebuiltVoiceConfig' => ['voiceName' => $geminiVoice]]]]], JSON_UNESCAPED_UNICODE);
                 $ch = curl_init('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent?key=' . urlencode($gKey));
-                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $cBody, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_TIMEOUT => 22]);
+                curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $cBody, CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_SSL_VERIFYPEER => false, CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 45]);
                 curl_multi_add_handle($mh, $ch);
                 $handles[$ci] = $ch;
             }
@@ -125,9 +125,13 @@ if (empty($_GET['fast'])) {
             $pcmRaw = ($allOk && count($pcmParts) > 0) ? implode($silencePause, $pcmParts) : false;
             if ($pcmRaw && strlen($pcmRaw) > 800) {
                 $samples = array_values(unpack('s*', $pcmRaw));
-                $peak = 1; foreach ($samples as $sv) { $a = abs($sv); if ($a > $peak) $peak = $a; }
-                // Pure studio -1.0 dBFS linear normalization (ZERO tanh clipping distortion!)
-                $gain = min(2.2, max(0.85, 29200.0 / $peak));
+                $cntS = count($samples);
+                $dcMean = $cntS > 0 ? (array_sum($samples) / $cntS) : 0.0;
+                $peak = 1;
+                foreach ($samples as &$sv0) { $sv0 = (int)round($sv0 - $dcMean); $a = abs($sv0); if ($a > $peak) $peak = $a; }
+                unset($sv0);
+                // Studio -0.7 dBFS broadcast peak normalization + DC-offset removal
+                $gain = min(2.35, max(0.88, 30100.0 / $peak));
                 foreach ($samples as &$sv) { $sv = (int)max(-32000, min(32000, round($sv * $gain))); }
                 unset($sv);
                 $boostedPcm = pack('s*', ...$samples);

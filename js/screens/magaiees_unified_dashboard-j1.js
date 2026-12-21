@@ -1068,8 +1068,22 @@
                         });
                     };
                     const itemQty = it => { if (it && it.stock && typeof it.stock === 'object' && !Array.isArray(it.stock)) return Object.entries(it.stock).reduce((s, [w, q]) => String(w).toUpperCase() === 'PENDING_RECEIPT' ? s : s + (parseFloat(q) || 0), 0); return parseFloat(it?.currentStock ?? it?.quantity ?? it?.qty ?? it?.stock ?? 0) || 0; };
-                    const liveSafes = [...rdArr('erp_safes_v1'), ...rdArr('erp_vaults_v1')], liveBanks = rdArr('erp_banks_v1'), liveCusts = rdArr('erp_customers_v1'), liveSups = rdArr('erp_suppliers_v1');
-                    const liveItems = rdArr('erp_items_v1');
+                    const dedupById = arr => { const s = new Set(); return arr.filter(x => { const k = String(x?.id || x?.name || ''); if (!k) return true; if (s.has(k)) return false; s.add(k); return true; }); };
+                    const liveSafes = dedupById([...rdArr('erp_safes_v1'), ...rdArr('erp_vaults_v1')]), liveBanks = dedupById(rdArr('erp_banks_v1'));
+                    const rawCusts = rdArr('erp_customers_v1'), rawSups = rdArr('erp_suppliers_v1');
+                    const govPartners = (typeof window._governDualPartnersAndBalances === 'function')
+                        ? window._governDualPartnersAndBalances(rawCusts, rawSups, usd)
+                        : (() => {
+                            const cList = rawCusts.map(c => Object.assign({}, c, { _signedBal: parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0 }));
+                            const sList = [];
+                            rawSups.forEach(s => {
+                                const sb = parseFloat(s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) || 0;
+                                if (s.isDualPartner) { if (!cList.some(c => String(c.id) === String(s.id))) cList.push(Object.assign({}, s, { _signedBal: -sb, isDualPartner: true })); }
+                                else sList.push(Object.assign({}, s, { _signedBal: sb }));
+                            });
+                            return { custs: cList, sups: sList, ar: cList.reduce((a, x) => a + x._signedBal, 0), ap: sList.reduce((a, x) => a + x._signedBal, 0) };
+                        })();
+                    const liveItems = rdArr('erp_items_v1'), liveChecks = rdArr('erp_checks_v1');
                     const costMap = {}; liveItems.forEach(it => { let c = parseFloat(it.costPrice ?? it.cost ?? it.purchasePrice ?? it.avgCost ?? 0) || 0; if (c <= 0 && it.openingQty > 0 && it.openingValue > 0) c = (parseFloat(it.openingValue)||0)/(parseFloat(it.openingQty)||1); if (it.id) costMap[String(it.id)] = c; });
                     const liveSales = inPeriod(rdArr('erp_sales_invoices_v1').filter(validInv));
                     const livePurs = inPeriod(rdArr('erp_purchase_invoices_v1').filter(validInv));
@@ -1085,9 +1099,9 @@
                         const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
                         return s + (isRet ? -amt : amt);
                     }, 0);
-                    const liveLiqSum = [...liveSafes, ...liveBanks].reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usd : 1)), 0);
-                    const liveArSum = liveCusts.reduce((s, c) => s + Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0), 0);
-                    const liveApSum = liveSups.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
+                    const liveLiqSum = [...liveSafes, ...liveBanks].reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && !['SDG', 'ج.س'].includes(String(x.currency).toUpperCase())) ? usd : 1)), 0);
+                    const liveArSum = govPartners.ar;
+                    const liveApSum = govPartners.ap;
                     const liveSalSum = sumInv(liveSales);
                     const livePurSum = sumInv(livePurs);
                     const liveCogsSum = liveSales.reduce((sum, inv) => {
@@ -1101,16 +1115,19 @@
                             return ls + (q * c);
                         }, 0);
                     }, 0);
-                    const liveStockVal = liveItems.reduce((s, it) => s + (Math.max(0, itemQty(it)) * (parseFloat(it.costPrice ?? it.cost ?? it.sellPrice ?? it.price ?? 0) || 0)), 0);
-                    const liveInSum = liveRec.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-                    const liveOutSum = livePay.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-                    const liveExpSum = livePay.filter(v => String(v.category || v.accountType || '').toLowerCase().includes('exp') || String(v.notes || v.description || '').includes('مصروف')).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+                    const liveStockVal = liveItems.reduce((s, it) => s + (Math.max(0, itemQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? it.cost ?? 0) || 0)), 0);
+                    const liveChecksIn = liveChecks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
+                    const vchAmt = v => (v.amountSDG !== undefined && v.amountSDG !== null && v.amountSDG !== '') ? (parseFloat(v.amountSDG) || 0) : ((parseFloat(v.amount ?? v.total ?? 0) || 0) * ((v.currency && !['SDG', 'ج.س'].includes(String(v.currency).toUpperCase())) ? (parseFloat(v.exchangeRate) || usd) : 1));
+                    const isExpV = v => { const cat = String(v.category || v.accountType || v.type || '').toLowerCase(); const txt = String(v.notes || v.description || v.statement || v.accountName || ''); return cat.includes('exp') || txt.includes('مصروف') || txt.includes('رواتب') || txt.includes('إيجار') || txt.includes('كهرباء'); };
+                    const liveInSum = liveRec.reduce((s, v) => s + vchAmt(v), 0);
+                    const liveOutSum = livePay.reduce((s, v) => s + vchAmt(v), 0);
+                    const liveExpSum = livePay.filter(isExpV).reduce((s, v) => s + vchAmt(v), 0);
                     const effLiq = liveLiqSum;
-                    const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
-                    setHtml('strip-sal-amt', m(liveSalSum));
-                    setHtml('strip-pur-amt', m(livePurSum));
-                    const liqEl = document.getElementById('strip-liq-amt'); if (liqEl) liqEl.setAttribute('data-sdg', String(Math.round(effLiq)));
-                    setHtml('strip-liq-amt', m(effLiq));
+                    const liveMarketValTotal = effLiq + liveStockVal + liveChecksIn;
+                    const setHtml = (id, v, rawSdg) => { const el = document.getElementById(id); if (el) { el.innerHTML = v; if (rawSdg !== undefined) el.setAttribute('data-sdg', String(Math.round(rawSdg))); } };
+                    setHtml('strip-sal-amt', m(liveSalSum), liveSalSum);
+                    setHtml('strip-pur-amt', m(livePurSum), livePurSum);
+                    setHtml('strip-liq-amt', m(effLiq), effLiq);
                     const prfVal = Math.round(liveSalSum - liveCogsSum - liveExpSum);
                     const prfLbl = document.getElementById('strip-prf-lbl');
                     const prfAmt = document.getElementById('strip-prf-amt');
@@ -1134,13 +1151,15 @@
                         const statusTxt = liveSalSum <= 0 && livePurSum <= 0 ? 'بداية نظيفة' : (prfVal >= 0 ? 'ربح آمن' : 'تنبيه هامش');
                         turnBadge.textContent = `🛡️ ${statusTxt} • دوران ${turnRatio}x`;
                     }
-                    setHtml('strip-exp-amt', m(liveExpSum));
-                    setHtml('stock-mkt-val', liveStockVal >= 1000000 ? `${(((liveStockVal / factor) / 1000000).toFixed(1))}M ${uTag}` : m(liveStockVal));
-                    setHtml('strip-in-amt', (liveInSum > 0 ? '+' : '') + m(liveInSum));
-                    setHtml('strip-out-amt', (liveOutSum > 0 ? '-' : '') + m(liveOutSum));
-                    const apEl = document.getElementById('strip-ap-amt'); if (apEl) apEl.setAttribute('data-sdg', String(Math.round(liveApSum)));
-                    setHtml('strip-ap-amt', m(liveApSum));
-                    setHtml('strip-ar-amt', m(liveArSum));
+                    if (prfAmt) prfAmt.setAttribute('data-sdg', String(prfVal));
+                    setHtml('strip-exp-amt', m(liveExpSum), liveExpSum);
+                    setHtml('stock-mkt-val', m(liveMarketValTotal), liveMarketValTotal);
+                    setHtml('strip-in-amt', (liveInSum > 0 ? '+' : '') + m(liveInSum), liveInSum);
+                    setHtml('strip-out-amt', (liveOutSum > 0 ? '-' : '') + m(liveOutSum), liveOutSum);
+                    setHtml('strip-ap-amt', m(liveApSum), liveApSum);
+                    setHtml('strip-ar-amt', m(liveArSum), liveArSum);
+                    const cAr = document.getElementById('card-ar'); if (cAr) cAr.innerText = Math.round(liveArSum / factor).toLocaleString();
+                    const cAp = document.getElementById('card-ap'); if (cAp) cAp.innerText = Math.round(liveApSum / factor).toLocaleString();
                     if (!skipScopeSync) {
                         const liqMap = ['day', 'week', 'week', 'month', 'year', 'year', 'year', 'year'];
                         window._liqPeriod = liqMap[window._execSumPeriodIdx] || 'day';

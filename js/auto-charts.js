@@ -66,17 +66,17 @@
                 if (!el) return def;
                 const raw = (el.tagName === 'INPUT' && el.value !== undefined) ? el.value : (el.getAttribute('data-sdg') || el.innerText);
                 const v = parseFloat(cleanNum(raw));
-                return (!isNaN(v) && v > 0) ? v : def;
+                return !isNaN(v) ? v : def;
             };
             const st = (typeof window._getLiveTenantStats === 'function') ? window._getLiveTenantStats() : null;
             const liveLiq = st ? st.liq : readKpi('cur-liq', readKpi('strip-liq-amt', 0));
             const liveSal = st ? st.salesTotal : readKpi('strip-sal-amt', readKpi('kpi-today-sales', 0));
             const livePur = st ? st.purTotal : readKpi('strip-pur-amt', readKpi('kpi-today-purchases', 0));
-            const livePrf = st ? Math.max(0, st.salesTotal - st.purTotal) : readKpi('strip-prf-amt', readKpi('kpi-today-profit', 0));
+            const livePrf = st ? st.netProfit : readKpi('strip-prf-amt', readKpi('kpi-today-profit', 0));
             const liveAr = st ? st.ar : readKpi('cur-ar', readKpi('strip-ar-amt', readKpi('kpi-today-ar', 0)));
-            const liveAp = st ? st.ap : readKpi('cur-ap', readKpi('kpi-today-ap', 0));
-            const liveRec = st ? st.inTotal : 0;
-            const liveStock = st ? st.stockVal : 0;
+            const liveAp = st ? st.ap : readKpi('cur-ap', readKpi('strip-ap-amt', readKpi('kpi-today-ap', 0)));
+            const liveRec = st ? st.inTotal : readKpi('strip-in-amt', 0);
+            const liveStock = st ? (st.marketValTotal ?? st.stockVal) : readKpi('stock-mkt-val', 0);
             return {
                 domainTitle: 'لوحة التحكم التنفيذية — منظومة المؤشرات العالمية والتنبؤ بالمخاطر',
                 liqForecastMsg: fallback.liqForecastMsg,

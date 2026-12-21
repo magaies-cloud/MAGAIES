@@ -127,35 +127,107 @@
         });
     }
 
+    function dedupById(list) {
+        const seen = new Set();
+        return list.filter(x => {
+            if (!x) return false;
+            const k = String(x.id || x.name || '');
+            if (!k) return true;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+        });
+    }
+    window._governDualPartnersAndBalances = function (rawCusts, rawSups, usd) {
+        const fxOf = e => (e && e.currency && !['SDG', 'ج.س'].includes(String(e.currency).toUpperCase())) ? (parseFloat(e.exchangeRate) || usd || 1) : 1;
+        const custBal = c => {
+            const fx = fxOf(c);
+            if (c.currentBalance !== undefined && c.currentBalance !== null && c.currentBalance !== '') {
+                const v = parseFloat(c.currentBalance) || 0;
+                return (String(c.balance_type || c.balanceType || '').toLowerCase() === 'credit' && v > 0 && !(parseFloat(c.openingCredit) > 0)) ? -v : v;
+            }
+            if (c.balance !== undefined && c.balance !== null && c.balance !== '') return parseFloat(c.balance) || 0;
+            if (c.openingDebit !== undefined || c.openingCredit !== undefined) return ((parseFloat(c.openingDebit) || 0) - (parseFloat(c.openingCredit) || 0)) * fx;
+            const ob = (parseFloat(c.openingBalance) || 0) * fx;
+            return String(c.balance_type || c.balanceType || '').toLowerCase() === 'credit' ? -Math.abs(ob) : ob;
+        };
+        const supBal = s => {
+            const fx = fxOf(s);
+            if (s.currentBalance !== undefined && s.currentBalance !== null && s.currentBalance !== '') {
+                const v = parseFloat(s.currentBalance) || 0;
+                return (String(s.balance_type || s.balanceType || '').toLowerCase() === 'debit' && v > 0 && !(parseFloat(s.openingDebit) > 0)) ? -v : v;
+            }
+            if (s.balance !== undefined && s.balance !== null && s.balance !== '') return parseFloat(s.balance) || 0;
+            if (s.openingCredit !== undefined || s.openingDebit !== undefined) return ((parseFloat(s.openingCredit) || 0) - (parseFloat(s.openingDebit) || 0)) * fx;
+            const ob = (parseFloat(s.openingBalance) || 0) * fx;
+            return String(s.balance_type || s.balanceType || '').toLowerCase() === 'debit' ? -Math.abs(ob) : ob;
+        };
+        const custs = [], sups = [], byId = new Map(), byNm = new Map();
+        const norm = s => String(s || '').trim().toLowerCase();
+        (rawCusts || []).forEach(c => {
+            if (!c || c.deleted || c.isDeleted) return;
+            const b = custBal(c);
+            const rec = Object.assign({}, c, { currentBalance: b, _signedBal: b, isDualPartner: Boolean(c.isDualPartner) });
+            custs.push(rec);
+            if (rec.id != null) byId.set(String(rec.id), rec);
+            if (norm(rec.name)) byNm.set(norm(rec.name), rec);
+        });
+        (rawSups || []).forEach(s => {
+            if (!s || s.deleted || s.isDeleted) return;
+            const sb = supBal(s);
+            const mId = s.id != null ? byId.get(String(s.id)) : null;
+            const mNm = norm(s.name) ? byNm.get(norm(s.name)) : null;
+            const matchedCust = mId || ((s.isDualPartner || (mNm && mNm.isDualPartner)) ? mNm : null);
+            if (Boolean(s.isDualPartner) || Boolean(matchedCust && matchedCust.isDualPartner)) {
+                if (matchedCust) {
+                    matchedCust.isDualPartner = true;
+                    if (!mId) { matchedCust._signedBal += (-sb); matchedCust.currentBalance = matchedCust._signedBal; }
+                } else {
+                    const cb = -sb;
+                    const dRec = Object.assign({}, s, { currentBalance: cb, _signedBal: cb, isDualPartner: true, _fromDualSupplier: true });
+                    custs.push(dRec);
+                    if (dRec.id != null) byId.set(String(dRec.id), dRec);
+                    if (norm(dRec.name)) byNm.set(norm(dRec.name), dRec);
+                }
+            } else {
+                sups.push(Object.assign({}, s, { currentBalance: sb, _signedBal: sb, isDualPartner: false }));
+            }
+        });
+        const ar = custs.reduce((acc, c) => acc + (c._signedBal || 0), 0);
+        const ap = sups.reduce((acc, s) => acc + (s._signedBal || 0), 0);
+        return { custs, sups, ar, ap };
+    };
+
     window._getLiveTenantStats = function () {
         const usd = usdRate();
         const sales = rd('erp_sales_invoices_v1').filter(validInv);
         const purs = rd('erp_purchase_invoices_v1').filter(validInv);
-        const safes = [...rd('erp_safes_v1'), ...rd('erp_vaults_v1')];
-        const banks = rd('erp_banks_v1');
-        const custs = rd('erp_customers_v1');
-        const sups = rd('erp_suppliers_v1');
+        const safes = dedupById([...rd('erp_safes_v1'), ...rd('erp_vaults_v1')]);
+        const banks = dedupById(rd('erp_banks_v1'));
+        const gov = window._governDualPartnersAndBalances(rd('erp_customers_v1'), rd('erp_suppliers_v1'), usd);
+        const custs = gov.custs, sups = gov.sups;
         const items = rd('erp_items_v1');
         const whs = rd('erp_warehouses_v1');
         const checks = rd('erp_checks_v1');
         const recs = dedupVouchers([...rd('erp_receipts_v1'), ...rd('erp_single_receipts_v1')]);
         const pays = dedupVouchers([...rd('erp_payments_v1'), ...rd('erp_single_payments_v1')]);
-        const balOf = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && x.currency !== 'SDG') ? usd : 1)), 0);
+        const balOf = list => list.reduce((s, x) => s + ((parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) * ((x.currency && !['SDG', 'ج.س'].includes(String(x.currency).toUpperCase())) ? usd : 1)), 0);
         const cash = balOf(safes), bank = balOf(banks), liq = cash + bank;
-        const ar = custs.reduce((s, c) => s + Math.max(0, parseFloat(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0), 0);
-        const ap = sups.reduce((s, x) => s + Math.max(0, parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0), 0);
-        const stockVal = items.reduce((s, it) => s + (Math.max(0, itemStockQty(it)) * (parseFloat(it.costPrice ?? it.cost ?? it.sellPrice ?? it.price ?? 0) || 0)), 0);
+        const ar = gov.ar, ap = gov.ap;
+        const stockVal = items.reduce((s, it) => s + (Math.max(0, itemStockQty(it)) * (parseFloat(it.sellPrice ?? it.price ?? it.costPrice ?? it.cost ?? 0) || 0)), 0);
+        const checksIn = checks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
+        const marketValTotal = liq + stockVal + checksIn;
         const totalQty = items.reduce((s, it) => s + Math.max(0, itemStockQty(it)), 0);
         const salesTotal = sales.reduce((s, x) => s + invSdg(x, usd), 0);
         const purTotal = purs.reduce((s, x) => s + invSdg(x, usd), 0);
         const cogsTotal = calcCogsSdg(sales, items, usd);
-        const expensesTotal = pays.filter(isExpenseVoucher).reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
+        const vchAmt = v => (v.amountSDG !== undefined && v.amountSDG !== null && v.amountSDG !== '') ? (parseFloat(v.amountSDG) || 0) : ((parseFloat(v.amount ?? v.total ?? 0) || 0) * ((v.currency && !['SDG', 'ج.س'].includes(String(v.currency).toUpperCase())) ? (parseFloat(v.exchangeRate) || usd) : 1));
+        const expensesTotal = pays.filter(isExpenseVoucher).reduce((s, v) => s + vchAmt(v), 0);
         const netProfit = salesTotal - cogsTotal - expensesTotal;
-        const checksIn = checks.filter(c => c.type === 'in' || c.direction === 'in').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
         const checksOut = checks.filter(c => c.type === 'out' || c.direction === 'out').reduce((s, c) => s + (parseFloat(c.amount ?? 0) || 0), 0);
-        const inTotal = recs.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-        const outTotal = pays.reduce((s, v) => s + (parseFloat(v.amountSDG ?? v.amount ?? 0) || 0), 0);
-        return { usd, sales, purs, safes, banks, custs, sups, items, whs, checks, recs, pays, cash, bank, liq, ar, ap, stockVal, totalQty, salesTotal, purTotal, cogsTotal, expensesTotal, netProfit, checksIn, checksOut, inTotal, outTotal, itemStockQty };
+        const inTotal = recs.reduce((s, v) => s + vchAmt(v), 0);
+        const outTotal = pays.reduce((s, v) => s + vchAmt(v), 0);
+        return { usd, sales, purs, safes, banks, custs, sups, items, whs, checks, recs, pays, cash, bank, liq, ar, ap, stockVal, marketValTotal, totalQty, salesTotal, purTotal, cogsTotal, expensesTotal, netProfit, checksIn, checksOut, inTotal, outTotal, itemStockQty };
     };
 
     function activateBtn(btn, cls) {
@@ -349,15 +421,22 @@
         if (!box) return;
         const st = window._getLiveTenantStats();
         const isSupp = String(mode || '').includes('supp');
-        const list = (isSupp ? st.sups : st.custs).filter(x => (parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0) !== 0).slice(0, 6);
-        const rows = list.map((x, i) => ({
-            name: `${i + 1}. ${x.name || 'حساب'}`,
-            sub: `سجل الديون: 0 تأخير (منشأة نشطة)`,
-            days: `${parseInt(x.overdueDays || 0, 10) || 0} يوم`,
-            amt: fmtM(parseFloat(x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0),
-            bg: 'bg-emerald-500/15 border border-emerald-500/40',
-            amtCls: 'text-emerald-400'
-        }));
+        const list = (isSupp ? st.sups : st.custs).slice().sort((a, b) => Math.abs(b._signedBal || 0) - Math.abs(a._signedBal || 0)).slice(0, 6);
+        const rows = list.map((x, i) => {
+            const b = parseFloat(x._signedBal ?? x.currentBalance ?? x.balance ?? x.openingBalance ?? 0) || 0;
+            const roleTxt = isSupp
+                ? (b > 0.005 ? '🔴 دائن (له علينا)' : (b < -0.005 ? '🟢 مدين (دفعة مقدمة لنا)' : '⚪ متزن (0)'))
+                : (b > 0.005 ? '🟢 مدين (لنا عنده)' : (b < -0.005 ? '🟣 دائن (له عندنا)' : '⚪ متزن (0)'));
+            const dualTxt = (!isSupp && x.isDualPartner) ? ' • ⇄ عميل مزدوج' : '';
+            return {
+                name: `${i + 1}. ${x.name || 'حساب'}`,
+                sub: `${roleTxt}${dualTxt}`,
+                days: `${parseInt(x.overdueDays || 0, 10) || 0} يوم`,
+                amt: fmtM(b),
+                bg: b < -0.005 ? 'bg-sky-500/15 border border-sky-400/40' : 'bg-emerald-500/15 border border-emerald-500/40',
+                amtCls: isSupp ? (b >= 0 ? 'text-rose-400' : 'text-emerald-400') : (b >= 0 ? 'text-emerald-400' : 'text-amber-300')
+            };
+        });
         while (rows.length < 6) {
             rows.push({
                 name: `${rows.length + 1}. سجل نظيف (${isSupp ? 'موردين' : 'عملاء'})`,

@@ -108,13 +108,20 @@
         return d.length >= 9 ? d : '';
     };
     const invSdg = (inv, usd) => {
-        const tot = num(inv.total ?? inv.grandTotal ?? inv.netTotal ?? inv.amount ?? 0);
+        const hasLoc = inv.totalLocal !== undefined && inv.totalLocal !== null && inv.totalLocal !== '' && Number(inv.totalLocal) !== 0;
+        const tot = hasLoc ? num(inv.totalLocal) : num(inv.grandTotal ?? inv.totalAmount ?? inv.total ?? inv.netTotal ?? inv.amount ?? 0);
         const cur = String(inv.currency || 'SDG').toUpperCase();
-        const isU = cur && cur !== 'SDG' && cur !== 'ج.س';
+        const isU = (cur && cur !== 'SDG' && cur !== 'ج.س') && !hasLoc;
         const r = num(inv.exchangeRate) || usd || 1;
         const val = Math.abs(isU ? tot * r : tot);
         const isRet = !!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return';
         return isRet ? -val : val;
+    };
+    const vchSdg = (v, usd) => {
+        if (v.amountSDG !== undefined && v.amountSDG !== null && v.amountSDG !== '') return num(v.amountSDG);
+        const cur = String(v.currency || 'SDG').toUpperCase();
+        const r = (cur && cur !== 'SDG' && cur !== 'ج.س') ? (num(v.exchangeRate) || usd || 1) : 1;
+        return num(v.amount ?? v.total ?? 0) * r;
     };
     const invPaidSdg = (inv, usd) => {
         const p = num(inv.paidAmount ?? inv.cashPaid ?? inv.paid ?? 0);
@@ -130,13 +137,17 @@
     };
     function filterPeriod(arr, period) {
         if (!period || period === 'all') return arr;
-        const now = Date.now();
-        const winMap = { day: 86400e3, week: 7 * 86400e3, '10d': 10 * 86400e3, month: 30 * 86400e3, year: 365 * 86400e3 };
-        const win = winMap[period];
-        if (!win) return arr;
+        const daysMap = { today: 1, day: 1, week: 7, '10d': 10, month: 30, '3m': 90, '6m': 180, '9m': 270, year: 365 };
+        const days = daysMap[period];
+        if (!days) return arr;
+        const now = new Date();
+        const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        const cutoff = new Date(now.getTime() - (days * 86400e3));
+        const cutoffStr = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
         return arr.filter(x => {
-            const ts = parseDateMs(x.date || x.invoiceDate || x.createdAt || x.created_at);
-            return ts > 0 && (now - ts) <= win;
+            const dStr = String(x.date || x.invoiceDate || x.createdAt || x.created_at || '').slice(0, 10);
+            if (!dStr) return false;
+            return days === 1 ? dStr === todayStr : dStr >= cutoffStr;
         });
     }
     function calcPartnerDays(p, invoices, keyId, keyName) {
@@ -161,7 +172,7 @@
         return `<span class="dkpi-day-badge ${cls}">⏱️ ${txt}</span>`;
     }
 
-    let curState = { type: 'ar', query: '', period: 'all', usdOnly: false };
+    let curState = { type: 'ar', query: '', period: 'day', roleFilter: 'all', usdOnly: false };
 
     function getLiveStats() {
         if (typeof w._getLiveTenantStats === 'function') return w._getLiveTenantStats();
@@ -176,77 +187,98 @@
             : `<span class="dkpi-amt ${extraCls}">${fmtSdg(val)}</span><span class="dkpi-usd">≈ ${fmtUsd(val, usd)}</span>`;
 
         if (type === 'ar' || type === 'debt_aging' || type === 'debt') {
-            const rows = (st.custs || [])
-                .map(c => ({ c, bal: num(c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) }))
-                .filter(x => x.bal > 0.01)
-                .sort((a, b) => b.bal - a.bal)
-                .map(x => {
-                    const c = x.c;
-                    const days = calcPartnerDays(c, st.sales, 'customerId', 'customerName');
-                    const ph = cleanPhone(c.phone || c.mobile || c.whatsapp || c.tel || '');
-                    const waMsg = encodeURIComponent(`السلام عليكم ${c.name || ''}\nنذكّركم بكل ود برصيدكم الحالي لدينا البالغ: ${fmtSdg(x.bal)} (${fmtUsd(x.bal, usd)}).\nشاكرين لكم حسن تعاونكم المستمر.`);
-                    const waHtml = ph
-                        ? `<a class="dkpi-wa-btn" href="https://wa.me/${ph}?text=${waMsg}" target="_blank" rel="noopener">💬 واتساب</a>`
-                        : `<span class="dkpi-wa-none">بدون رقم</span>`;
-                    return {
-                        search: `${c.name || ''} ${c.phone || ''} ${c.code || ''}`.toLowerCase(),
-                        amount: x.bal,
-                        cells: [
-                            `<a class="dkpi-name-link" href="general-ledger.php?search=${encodeURIComponent(c.name || '')}">${esc(c.name || 'عميل')}</a>${c.phone ? `<span class="dkpi-sub">📞 ${esc(c.phone)}</span>` : ''}`,
-                            amtHtml(x.bal, 'is-debt'),
-                            daysBadgeHtml(days),
-                            waHtml
-                        ]
-                    };
-                });
+            const allCusts = (st.custs || []).map(c => ({ c, bal: num(c._signedBal ?? c.currentBalance ?? c.balance ?? c.openingBalance ?? 0), isDual: !!c.isDualPartner }));
+            const debitSum = allCusts.filter(x => x.bal > 0.005).reduce((s, x) => s + x.bal, 0);
+            const creditSum = allCusts.filter(x => x.bal < -0.005).reduce((s, x) => s + x.bal, 0);
+            const netAr = allCusts.reduce((s, x) => s + x.bal, 0);
+            const dualCount = allCusts.filter(x => x.isDual).length;
+            const rf = curState.roleFilter || 'all';
+            const shown = allCusts.filter(x => rf === 'debit' ? x.bal > 0.005 : (rf === 'credit' ? x.bal < -0.005 : (rf === 'dual' ? x.isDual : true)))
+                .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+            const rows = shown.map(x => {
+                const c = x.c;
+                const days = calcPartnerDays(c, st.sales, 'customerId', 'customerName');
+                const ph = cleanPhone(c.phone || c.mobile || c.whatsapp || c.tel || '');
+                const stBadge = x.bal > 0.005
+                    ? `<span class="dkpi-day-badge dkpi-day-ok">🟢 مدين (لنا عنده)</span>`
+                    : (x.bal < -0.005 ? `<span class="dkpi-day-badge dkpi-day-warn">🟣 دائن (له عندنا مقدم)</span>` : `<span class="dkpi-day-badge">⚪ متزن (0)</span>`);
+                const dualTag = x.isDual ? ` <span class="dkpi-day-badge" style="background:rgba(124,58,237,0.28);color:#e9d5ff;border:1px solid #a78bfa;">⇄ عميل مزدوج</span>` : '';
+                const waTxt = x.bal >= 0
+                    ? `السلام عليكم ${c.name || ''}\nنذكّركم برصيدكم المدين لدينا البالغ: ${fmtSdg(x.bal)} (${fmtUsd(x.bal, usd)}).`
+                    : `السلام عليكم ${c.name || ''}\nرصيدكم الدائن (المقدم) لدينا يبلغ: ${fmtSdg(Math.abs(x.bal))} (${fmtUsd(Math.abs(x.bal), usd)}).`;
+                const waHtml = ph ? `<a class="dkpi-wa-btn" href="https://wa.me/${ph}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener">💬 واتساب</a>` : `<span class="dkpi-wa-none">بدون رقم</span>`;
+                return {
+                    search: `${c.name || ''} ${c.phone || ''} ${c.code || ''} ${x.isDual ? 'مزدوج' : ''}`.toLowerCase(),
+                    amount: x.bal,
+                    cells: [
+                        `<a class="dkpi-name-link" href="general-ledger.php?search=${encodeURIComponent(c.name || '')}">${esc(c.name || 'عميل')}</a>${dualTag}${c.phone ? `<span class="dkpi-sub">📞 ${esc(c.phone)}</span>` : ''}`,
+                        stBadge,
+                        amtHtml(x.bal, x.bal < -0.005 ? 'is-neg' : 'is-debt'),
+                        daysBadgeHtml(days),
+                        waHtml
+                    ]
+                };
+            });
             return {
-                title: '👥 سجل مديونيات العملاء الكامل',
+                title: '👥 سجل ذمم العملاء الشامل (مدين + دائن + العميل المزدوج)',
                 showPeriod: false,
-                headers: ['#', 'اسم العميل', 'المبلغ (المديونية)', 'عدد الأيام', 'الواتساب'],
+                rolePills: [['all', `الكل (${allCusts.length})`], ['debit', '🟢 مدين (لنا)'], ['credit', '🟣 دائن (له)'], ['dual', `⇄ مزدوج (${dualCount})`]],
+                headers: ['#', 'اسم العميل', 'الحالة المحاسبية', 'الرصيد الصافي', 'آخر حركة', 'الواتساب'],
                 summary: [
-                    { lbl: 'إجمالي العملاء المدينين', val: rows.length + ' عميل' },
-                    { lbl: 'إجمالي المديونيات (ج.س)', val: fmtSdg(rows.reduce((s, r) => s + r.amount, 0)) },
-                    { lbl: 'المقابل بالدولار ($)', val: fmtUsd(rows.reduce((s, r) => s + r.amount, 0), usd) }
+                    { lbl: `إجمالي العملاء (شامل ${dualCount} مزدوج)`, val: `${allCusts.length} عميل` },
+                    { lbl: '🟢 إجمالي المدينين (لنا عندهم)', val: fmtSdg(debitSum) },
+                    { lbl: '🟣 إجمالي الدائنين (لهم عندنا)', val: fmtSdg(creditSum) },
+                    { lbl: '⚖️ الخلاصة الصافية للعملاء', val: `${fmtSdg(netAr)} (≈ ${fmtUsd(netAr, usd)})` }
                 ],
-                totalLabel: 'إجمالي مديونيات العملاء',
+                totalLabel: 'الخلاصة الصافية لذمم العملاء (المدين - الدائن)',
                 rows, usd
             };
         }
 
         if (type === 'ap') {
-            const rows = (st.sups || [])
-                .map(s => ({ s, bal: num(s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) }))
-                .filter(x => x.bal > 0.01)
-                .sort((a, b) => b.bal - a.bal)
-                .map(x => {
-                    const s = x.s;
-                    const days = calcPartnerDays(s, st.purs, 'supplierId', 'supplierName');
-                    const ph = cleanPhone(s.phone || s.mobile || s.whatsapp || s.tel || '');
-                    const waMsg = encodeURIComponent(`السلام عليكم ${s.name || ''}\nبخصوص رصيدكم المستحق لدينا البالغ: ${fmtSdg(x.bal)} (${fmtUsd(x.bal, usd)}).`);
-                    const waHtml = ph
-                        ? `<a class="dkpi-wa-btn" href="https://wa.me/${ph}?text=${waMsg}" target="_blank" rel="noopener">💬 واتساب</a>`
-                        : `<span class="dkpi-wa-none">بدون رقم</span>`;
-                    return {
-                        search: `${s.name || ''} ${s.phone || ''}`.toLowerCase(),
-                        amount: x.bal,
-                        cells: [
-                            `<a class="dkpi-name-link" href="general-ledger.php?search=${encodeURIComponent(s.name || '')}">${esc(s.name || 'مورد')}</a>${s.phone ? `<span class="dkpi-sub">📞 ${esc(s.phone)}</span>` : ''}`,
-                            amtHtml(x.bal, 'is-neg'),
-                            daysBadgeHtml(days),
-                            waHtml
-                        ]
-                    };
-                });
+            const allSups = (st.sups || []).map(s => ({ s, bal: num(s._signedBal ?? s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) }));
+            const credSum = allSups.filter(x => x.bal > 0.005).reduce((a, x) => a + x.bal, 0);
+            const debSum = allSups.filter(x => x.bal < -0.005).reduce((a, x) => a + x.bal, 0);
+            const netAp = allSups.reduce((a, x) => a + x.bal, 0);
+            const credCnt = allSups.filter(x => x.bal > 0.005).length, debCnt = allSups.filter(x => x.bal < -0.005).length;
+            const rf = curState.roleFilter || 'all';
+            const shown = allSups.filter(x => rf === 'credit' ? x.bal > 0.005 : (rf === 'debit' ? x.bal < -0.005 : (rf === 'zero' ? Math.abs(x.bal) <= 0.005 : true)))
+                .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+            const rows = shown.map(x => {
+                const s = x.s;
+                const days = calcPartnerDays(s, st.purs, 'supplierId', 'supplierName');
+                const ph = cleanPhone(s.phone || s.mobile || s.whatsapp || s.tel || '');
+                const stBadge = x.bal > 0.005
+                    ? `<span class="dkpi-day-badge dkpi-day-crit">🔴 دائن (له علينا)</span>`
+                    : (x.bal < -0.005 ? `<span class="dkpi-day-badge dkpi-day-ok">🟢 مدين (دفعة مقدمة لنا)</span>` : `<span class="dkpi-day-badge">⚪ متزن (0)</span>`);
+                const waTxt = x.bal >= 0
+                    ? `السلام عليكم ${s.name || ''}\nبخصوص رصيدكم الدائن المستحق لدينا البالغ: ${fmtSdg(x.bal)} (${fmtUsd(x.bal, usd)}).`
+                    : `السلام عليكم ${s.name || ''}\nبخصوص رصيد الدفعة المقدمة (المدين) لنا طرفكم البالغ: ${fmtSdg(Math.abs(x.bal))} (${fmtUsd(Math.abs(x.bal), usd)}).`;
+                const waHtml = ph ? `<a class="dkpi-wa-btn" href="https://wa.me/${ph}?text=${encodeURIComponent(waTxt)}" target="_blank" rel="noopener">💬 واتساب</a>` : `<span class="dkpi-wa-none">بدون رقم</span>`;
+                return {
+                    search: `${s.name || ''} ${s.phone || ''} ${x.bal < 0 ? 'مدين مقدم' : 'دائن'}`.toLowerCase(),
+                    amount: x.bal,
+                    cells: [
+                        `<a class="dkpi-name-link" href="general-ledger.php?search=${encodeURIComponent(s.name || '')}">${esc(s.name || 'مورد')}</a>${s.phone ? `<span class="dkpi-sub">📞 ${esc(s.phone)}</span>` : ''}`,
+                        stBadge,
+                        amtHtml(x.bal, x.bal >= 0 ? 'is-neg' : 'is-debt'),
+                        daysBadgeHtml(days),
+                        waHtml
+                    ]
+                };
+            });
             return {
-                title: '🚚 سجل مستحقات الموردين الكامل',
+                title: '🚚 سجل مستحقات وأرصدة الموردين الكامل (دائن + مدين + الخلاصة)',
                 showPeriod: false,
-                headers: ['#', 'اسم المورد', 'المبلغ المستحق', 'عدد الأيام', 'الواتساب'],
+                rolePills: [['all', `كل الموردين (${allSups.length})`], ['credit', `🔴 دائن (${credCnt})`], ['debit', `🟢 مدين / مقدم (${debCnt})`], ['zero', '⚪ متزن (0)']],
+                headers: ['#', 'اسم المورد', 'الحالة (دائن / مدين)', 'الرصيد (+دائن / -مدين)', 'آخر حركة', 'الواتساب'],
                 summary: [
-                    { lbl: 'عدد الموردين المستحقين', val: rows.length + ' مورد' },
-                    { lbl: 'إجمالي المستحقات (ج.س)', val: fmtSdg(rows.reduce((s, r) => s + r.amount, 0)) },
-                    { lbl: 'المقابل بالدولار ($)', val: fmtUsd(rows.reduce((s, r) => s + r.amount, 0), usd) }
+                    { lbl: 'إجمالي الموردين المسجلين', val: `${allSups.length} مورد (دائن ${credCnt} | مدين ${debCnt})` },
+                    { lbl: '🔴 إجمالي الدائنين (لهم علينا)', val: fmtSdg(credSum) },
+                    { lbl: '🟢 إجمالي المدينين / المقدمات (لنا عندهم)', val: fmtSdg(debSum) },
+                    { lbl: '⚖️ الخلاصة الصافية للموردين', val: `${fmtSdg(netAp)} (≈ ${fmtUsd(netAp, usd)})` }
                 ],
-                totalLabel: 'إجمالي مستحقات الموردين',
+                totalLabel: 'الخلاصة الصافية لمستحقات الموردين (الدائن - المدين)',
                 rows, usd
             };
         }
@@ -365,13 +397,21 @@
         if (type === 'profit') {
             const sales = filterPeriod(st.sales || [], period);
             const costMap = {};
-            (st.items || []).forEach(it => { if (it && it.id != null) costMap[String(it.id)] = num(it.costPrice ?? it.cost ?? 0); });
+            (st.items || []).forEach(it => {
+                if (it && it.id != null) {
+                    let c = num(it.costPrice ?? it.cost ?? it.purchasePrice ?? it.avgCost ?? 0);
+                    if (c <= 0 && num(it.openingQty) > 0 && num(it.openingValue) > 0) c = num(it.openingValue) / num(it.openingQty);
+                    costMap[String(it.id)] = c;
+                }
+            });
             const rows = sales.map(inv => {
                 const rev = invSdg(inv, usd);
-                const isU = String(inv.currency || 'SDG').toUpperCase() !== 'SDG';
+                const sign = (!!inv.isReturn || String(inv.type || inv.saleType || '').toLowerCase() === 'return') ? -1 : 1;
+                const cur = String(inv.currency || 'SDG').toUpperCase();
+                const isU = cur && cur !== 'SDG' && cur !== 'ج.س';
                 const r = isU ? (num(inv.exchangeRate) || usd) : 1;
-                const cogs = (inv.items || inv.lines || []).reduce((s, ln) => {
-                    const q = num(ln.qty ?? ln.quantity ?? 0);
+                const cogs = sign * (inv.items || inv.lines || []).reduce((s, ln) => {
+                    const q = num(ln.qty ?? ln.quantity ?? 0) * (num(ln.factor) || 1);
                     let c = num(ln.costPrice ?? ln.cost ?? 0);
                     c = c > 0 ? c * r : (costMap[String(ln.itemId || '')] || 0);
                     return s + (q * c);
@@ -387,8 +427,9 @@
                     ]
                 };
             }).sort((a, b) => b.amount - a.amount);
-            const expSum = filterPeriod((st.pays || []).filter(isExpense), period).reduce((s, v) => s + num(v.amountSDG ?? v.amount), 0);
+            const expSum = filterPeriod((st.pays || []).filter(isExpense), period).reduce((s, v) => s + vchSdg(v, usd), 0);
             const gross = rows.reduce((s, r) => s + r.amount, 0);
+            const netProfit = gross - expSum;
             return {
                 title: '🏆 تحليل صافي الأرباح التفصيلي',
                 showPeriod: true,
@@ -396,9 +437,10 @@
                 summary: [
                     { lbl: 'إجمالي ربح الفواتير', val: fmtSdg(gross) },
                     { lbl: 'المصروفات التشغيلية', val: fmtSdg(expSum) },
-                    { lbl: '🏆 صافي الربح النهائي', val: fmtSdg(gross - expSum) }
+                    { lbl: '🏆 الخلاصة الصافية للأرباح', val: fmtSdg(netProfit) }
                 ],
-                totalLabel: 'إجمالي ربح الفواتير (قبل المصروفات)',
+                totalLabel: 'الخلاصة الصافية للأرباح (بعد خصم المصروفات)',
+                grandOverride: netProfit,
                 rows, usd
             };
         }
@@ -406,7 +448,7 @@
         if (type === 'expenses') {
             const list = filterPeriod((st.pays || []).filter(isExpense), period).slice().sort((a, b) => parseDateMs(b.date || b.createdAt) - parseDateMs(a.date || a.createdAt));
             const rows = list.map(v => {
-                const amt = num(v.amountSDG ?? v.amount ?? 0);
+                const amt = vchSdg(v, usd);
                 const title = v.accountName || v.partyName || v.category || 'مصروف تشغيلي';
                 return {
                     search: `${title} ${v.notes || v.description || ''}`.toLowerCase(),
@@ -435,7 +477,7 @@
             const isRec = type === 'receipts';
             const src = filterPeriod(isRec ? (st.recs || []) : (st.pays || []), period).slice().sort((a, b) => parseDateMs(b.date || b.createdAt) - parseDateMs(a.date || a.createdAt));
             const rows = src.map(v => {
-                const amt = num(v.amountSDG ?? v.amount ?? 0);
+                const amt = vchSdg(v, usd);
                 const who = v.partyName || v.customerName || v.supplierName || v.accountName || (isRec ? 'سند قبض' : 'سند صرف');
                 const note = v.notes || v.description || v.statement || v.safeName || v.bankName || '—';
                 return {
@@ -478,16 +520,19 @@
             };
         }).filter(r => r.amount > 0).sort((a, b) => b.amount - a.amount);
         const stockTotal = rows.reduce((s, r) => s + r.amount, 0);
+        const totalMkt = (st.liq || 0) + stockTotal + (st.checksIn || 0);
         return {
             title: '🏛️ تفصيل القيمة السوقية الإجمالية (سيولة + مخزون + شيكات)',
             showPeriod: false,
             headers: ['#', 'الصنف وسعر الوحدة', 'الكمية المتوفرة', 'القيمة السوقية'],
             summary: [
                 { lbl: '💎 السيولة المتاحة', val: fmtSdg(st.liq || 0) },
-                { lbl: '📦 قيمة المخزون', val: fmtSdg(stockTotal) },
-                { lbl: '🏛️ الإجمالي الكلي للمؤسسة', val: fmtSdg((st.liq || 0) + stockTotal + (st.checksIn || 0)) }
+                { lbl: '🧾 شيكات برسم التحصيل', val: fmtSdg(st.checksIn || 0) },
+                { lbl: '📦 قيمة المخزون بسعر السوق', val: fmtSdg(stockTotal) },
+                { lbl: '🏛️ الخلاصة الإجمالية للقيمة السوقية', val: fmtSdg(totalMkt) }
             ],
-            totalLabel: 'إجمالي قيمة البضاعة بالمخازن',
+            totalLabel: 'القيمة السوقية الإجمالية للمؤسسة (سيولة + مخزون + شيكات)',
+            grandOverride: totalMkt,
             rows, usd
         };
     }
@@ -504,11 +549,15 @@
         const m = buildModel(curState.type, curState.period);
         const q = (curState.query || '').trim().toLowerCase();
         const filtered = q ? m.rows.filter(r => r.search.includes(q)) : m.rows;
-        const grand = filtered.reduce((s, r) => s + r.amount, 0);
+        const grand = (!q && typeof m.grandOverride === 'number') ? m.grandOverride : filtered.reduce((s, r) => s + r.amount, 0);
 
         const periodHtml = m.showPeriod ? `<div class="dkpi-pills">${[
-            ['all', 'الكل'], ['day', 'اليوم'], ['week', 'أسبوع'], ['month', 'شهر'], ['year', 'سنة']
+            ['day', 'اليوم'], ['week', 'أسبوع'], ['10d', '10 أيام'], ['month', 'شهر'], ['3m', '3 شهور'], ['6m', '6 شهور'], ['9m', '9 شهور'], ['year', 'سنة'], ['all', 'الكل']
         ].map(([k, lbl]) => `<button type="button" class="dkpi-pill ${curState.period === k ? 'active' : ''}" onclick="window._setDkpiPeriod('${k}')">${lbl}</button>`).join('')}</div>` : '';
+
+        const roleHtml = (m.rolePills && m.rolePills.length) ? `<div class="dkpi-pills">${
+            m.rolePills.map(([k, lbl]) => `<button type="button" class="dkpi-pill ${(curState.roleFilter || 'all') === k ? 'active' : ''}" onclick="window._setDkpiRole('${k}')">${lbl}</button>`).join('')
+        }</div>` : '';
 
         const summaryHtml = (m.summary && m.summary.length)
             ? `<div class="dkpi-summary-row">${m.summary.map(s => `<div class="dkpi-sum-card"><span class="dkpi-sum-lbl">${s.lbl}</span><strong class="dkpi-sum-val">${s.val}</strong></div>`).join('')}</div>`
@@ -530,8 +579,8 @@
                 </div>
             </div>
             <div class="dkpi-toolbar">
-                <input type="text" id="dkpi-search-input" class="dkpi-search" value="${esc(curState.query)}" oninput="window._setDkpiSearch(this.value)" placeholder="🔍 بحث بالاسم أو الرقم أو البنك أو الفاتورة...">
-                ${periodHtml}
+                <input type="text" id="dkpi-search-input" class="dkpi-search" value="${esc(curState.query)}" oninput="window._setDkpiSearch(this.value)" placeholder="🔍 بحث بالاسم أو الرقم أو الحالة (دائن / مدين / مزدوج)...">
+                ${periodHtml}${roleHtml}
             </div>
             ${summaryHtml}
             <div class="dkpi-body">${bodyHtml}</div>
@@ -549,11 +598,14 @@
     }
 
     w.openExecutiveKpiModal = function (type) {
-        curState = { type: type || 'ar', query: '', period: 'all', usdOnly: !!(w.displayUSD) };
+        const idxMap = ['day', 'week', '10d', 'month', '3m', '6m', '9m', 'year'];
+        const activeP = idxMap[typeof w._execSumPeriodIdx === 'number' ? w._execSumPeriodIdx : 0] || 'day';
+        curState = { type: type || 'ar', query: '', period: activeP, roleFilter: 'all', usdOnly: !!(w.displayUSD) };
         renderModal();
     };
     w._setDkpiSearch = function (val) { curState.query = val || ''; renderModal(); };
     w._setDkpiPeriod = function (p) { curState.period = p || 'all'; renderModal(); };
+    w._setDkpiRole = function (r) { curState.roleFilter = r || 'all'; renderModal(); };
     w._toggleDkpiCurrency = function () { curState.usdOnly = !curState.usdOnly; renderModal(); };
     w._printDkpiModal = function () {
         const box = document.querySelector('#dkpi-overlay .dkpi-box');

@@ -319,16 +319,32 @@
                 liveD1 = gDocs.slice(-6).map(d => Math.max(1, Math.abs(parseFloat(d.totalReceivedQty || d.totalAmount || d.grandTotal || 10))));
             }
         } else if (key === 'suppliers_master') {
-            const sups = rd('erp_suppliers_v1').filter(x => x && !x.deleted);
-            if (sups.length >= 2) {
-                liveLabels = sups.slice(0, 6).map(s => (s.name || s.supplierName || 'مورد معتمد').slice(0, 22));
-                liveD1 = sups.slice(0, 6).map((s, i) => Math.max(50000, Math.abs(parseFloat(s.balance || s.openingBalance || 0)) || ((6 - i) * 4200000)));
+            const rawCusts = rd('erp_customers_v1').filter(x => x && !x.deleted);
+            const rawSups = rd('erp_suppliers_v1').filter(x => x && !x.deleted);
+            const sups = (typeof window._governDualPartnersAndBalances === 'function')
+                ? window._governDualPartnersAndBalances(rawCusts, rawSups, parseFloat(window.SYSTEM_USD_RATE) || 2500).sups
+                : rawSups.filter(s => !s.isDualPartner);
+            if (sups.length >= 1) {
+                liveLabels = sups.slice(0, 6).map(s => {
+                    const b = parseFloat(s._signedBal ?? s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) || 0;
+                    const tag = b < -0.005 ? ' (مدين)' : (b > 0.005 ? ' (دائن)' : '');
+                    return ((s.name || s.supplierName || 'مورد').slice(0, 18) + tag);
+                });
+                liveD1 = sups.slice(0, 6).map(s => parseFloat(s._signedBal ?? s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) || 0);
             }
         } else if (key === 'customers_master') {
-            const custs = rd('erp_customers_v1').filter(x => x && !x.deleted);
-            if (custs.length >= 2) {
-                liveLabels = custs.slice(0, 6).map(c => (c.name || c.customerName || 'عميل نشط').slice(0, 22));
-                liveD1 = custs.slice(0, 6).map((c, i) => Math.max(50000, Math.abs(parseFloat(c.balance || c.openingBalance || c.creditLimit || 0)) || ((6 - i) * 3800000)));
+            const rawCusts = rd('erp_customers_v1').filter(x => x && !x.deleted);
+            const rawSups = rd('erp_suppliers_v1').filter(x => x && !x.deleted);
+            const custs = (typeof window._governDualPartnersAndBalances === 'function')
+                ? window._governDualPartnersAndBalances(rawCusts, rawSups, parseFloat(window.SYSTEM_USD_RATE) || 2500).custs
+                : rawCusts.concat(rawSups.filter(s => s.isDualPartner).map(s => Object.assign({}, s, { currentBalance: -(parseFloat(s.currentBalance ?? s.balance ?? 0) || 0), isDualPartner: true })));
+            if (custs.length >= 1) {
+                liveLabels = custs.slice(0, 6).map(c => {
+                    const b = parseFloat(c._signedBal ?? c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0;
+                    const tag = (c.isDualPartner ? ' ⇄' : '') + (b < -0.005 ? ' (دائن)' : (b > 0.005 ? ' (مدين)' : ''));
+                    return ((c.name || c.customerName || 'عميل').slice(0, 18) + tag);
+                });
+                liveD1 = custs.slice(0, 6).map(c => parseFloat(c._signedBal ?? c.currentBalance ?? c.balance ?? c.openingBalance ?? 0) || 0);
             }
         } else if (key === 'warehouses_stock') {
             const items = rd('erp_items_v1').filter(x => x && !x.deleted);

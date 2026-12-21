@@ -44,7 +44,8 @@ $srvDest = $srvDir . DIRECTORY_SEPARATOR . $safeName;
 $remoteIp = (string)($_SERVER['REMOTE_ADDR'] ?? '');
 $httpHost = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
 $isLocalWin = (stripos(PHP_OS_FAMILY, 'Windows') !== false) && (in_array($remoteIp, ['127.0.0.1', '::1'], true) || strpos($remoteIp, '127.') === 0 || strpos($httpHost, 'localhost') !== false || strpos($httpHost, '127.0.0.1') !== false);
-if ($isLocalWin && is_file($srvDest)) {
+$skipDesktop = !empty($_POST['skip_desktop']);
+if (!$skipDesktop && $isLocalWin && is_file($srvDest)) {
     $candidates = [];
     foreach (array_merge(glob('C:\\Users\\*\\Desktop') ?: [], glob('C:\\Users\\*\\OneDrive\\Desktop') ?: []) as $gDesk) {
         $uFolder = strtolower(basename(strpos(strtolower($gDesk), 'onedrive') !== false ? dirname(dirname($gDesk)) : dirname($gDesk)));

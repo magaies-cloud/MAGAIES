@@ -276,7 +276,7 @@
     }
 
     function pickBestVideoMime() {
-        const cands = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1', 'video/webm'];
+        const cands = ['video/mp4;codecs=avc1.640034,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
         for (const m of cands) { if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; }
         return 'video/webm';
     }
@@ -390,10 +390,8 @@
                     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="cin-opt-ai" checked> 🧠 صياغة البروفيسور وصوت الاستوديو تلقائياً</label>
                     <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="cin-opt-dual" checked> 🎬🎬 إخراج نسختين بمدرستين عالميتين</label>
                 </div>
-                <div style="display:grid;grid-template-columns:1.35fr 1.1fr 0.95fr;gap:7px;margin-bottom:9px;">
-                    <button type="button" id="exp-ai-dub-vid-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #fbbf24;background:linear-gradient(135deg,#d97706 0%,#92400e 55%,#78350f 100%);color:#fef08a;font-family:inherit;font-weight:900;font-size:12.2px;cursor:pointer;box-shadow:0 10px 26px rgba(217,119,6,0.38);">🎥 تصوير وإخراج فيديوهين 4K (هوليوود + الوثائقية)</button>
-                    <button type="button" id="exp-voice-mic-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #34d399;background:linear-gradient(135deg,#059669,#064e3b);color:#ecfdf5;font-family:inherit;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 8px 20px rgba(5,150,105,0.35);">🎙️ تسجيل صوتي بالمايك + صياغة البروفيسور</button>
-                    <button type="button" id="exp-instant-upgrade-btn" style="width:100%;padding:10px;border-radius:12px;border:2px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#1e3a8a);color:#fff;font-family:inherit;font-weight:900;font-size:11.8px;cursor:pointer;box-shadow:0 8px 20px rgba(2,132,199,0.35);">✨ صياغة البروفيسور للنص وترقية الصوت</button>
+                <div style="margin-bottom:10px;">
+                    <button type="button" id="exp-ai-dub-vid-btn" style="width:100%;padding:13px 16px;border-radius:13px;border:2px solid #fde047;background:linear-gradient(135deg,#b45309 0%,#d97706 48%,#065f46 100%);color:#ffffff;font-family:inherit;font-weight:900;font-size:13.8px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,0.55);text-shadow:0 1px 3px rgba(0,0,0,0.85);">🎬 زر واحد للتصوير والإخراج الشامل 4K (تسجيل الشاشة والمايك ⟵ صياغة وتنقية صوت البروفيسور لزر الشرح ⟵ حفظ فيديوهي هوليوود والوثائقية بمجلد السيطرة)</button>
                 </div>
                 <div id="exp-outputs-gallery" style="display:none;margin-bottom:9px;padding:10px;border-radius:12px;background:rgba(6,78,59,0.28);border:1.8px solid #34d399;"></div>
                 <textarea id="exp-text-box" rows="4" placeholder="اتركه فارغاً وتحدث أثناء التصوير ليتم تحويل كلامك وصياغته وتبديله بصوت الاستوديو الرجالي الفخم تلقائياً في الخلفية، أو اكتب النص هنا مباشرة ثم اضغط الزر أعلاه..." style="width:100%;box-sizing:border-box;border-radius:10px;border:2px solid #38bdf8;background:#0b1120;color:#ffffff;padding:9px 11px;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.7;resize:vertical;">${saved ? (saved.text || '') : ''}</textarea>
@@ -455,7 +453,7 @@
 
         let _desktopDirHandle = window.__mgAlsaytaraDesktopHandle || null;
         let _lastSavedAudioServerUrl = (saved && saved.audioUrl) ? saved.audioUrl : '';
-        async function saveOutputToAlsaytaraFolder(blob, filename) {
+        async function saveOutputToAlsaytaraFolder(blob, filename, skipDesktop) {
             const objUrl = URL.createObjectURL(blob);
             let savedToDesktop = false, savedPath = '', serverUrl = '';
             if (lastVerifiedHash && blob && blob.size > 0) {
@@ -463,13 +461,15 @@
                     const fd = new FormData();
                     fd.append('auth_hash', lastVerifiedHash);
                     fd.append('filename', filename);
+                    if (skipDesktop) fd.append('skip_desktop', '1');
                     fd.append('file', blob, filename);
                     const r = await fetch('api/expert_save_desktop.php', { method: 'POST', body: fd });
                     const j = await r.json();
                     if (j && j.url) serverUrl = j.url;
-                    if (j && j.desktop_saved) { savedToDesktop = true; savedPath = j.desktop_path || 'سطح المكتب\\السيطرة\\' + filename; }
+                    if (!skipDesktop && j && j.desktop_saved) { savedToDesktop = true; savedPath = j.desktop_path || 'سطح المكتب\\السيطرة\\' + filename; }
                 } catch (_) {}
             }
+            if (skipDesktop) return { url: objUrl, savedToDesktop: false, savedPath: '', serverUrl };
             if (!savedToDesktop && window.showDirectoryPicker) {
                 try {
                     if (!_desktopDirHandle) {
@@ -524,10 +524,13 @@
                     g.addColorStop(1, 'rgba(2,6,23,0.36)');
                     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
                 }
-                const barH = Math.round(h * 0.036);
-                ctx.fillStyle = 'rgba(2,6,23,0.88)';
+                const barH = Math.round(h * 0.058);
+                ctx.fillStyle = '#010309';
                 ctx.fillRect(0, 0, w, barH); ctx.fillRect(0, h - barH, w, barH);
-                ctx.fillStyle = '#fbbf24'; ctx.fillRect(0, barH - 2, w * prog, 2.5);
+                const gGold = ctx.createLinearGradient(0, 0, w, 0);
+                gGold.addColorStop(0, '#f59e0b'); gGold.addColorStop(0.5, '#fef08a'); gGold.addColorStop(1, '#d97706');
+                ctx.fillStyle = gGold; ctx.fillRect(0, barH - 3, w * prog, 3.2);
+                ctx.fillRect(0, h - barH, w * prog, 2.5);
                 if (fx.focusBox && st.box) {
                     const bx = st.box.x * w, by = st.box.y * h, bw = st.box.w * w, bh = st.box.h * h;
                     ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = Math.max(3, w * 0.0022);
@@ -568,14 +571,23 @@
                     ctx.fillText(subTxt, w / 2, sy + sh * 0.63, sw - 36);
                 }
             } else {
-                ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 3;
-                ctx.strokeRect(12, 12, w - 24, h - 24);
-                const topH = Math.max(50, Math.round(h * 0.056));
-                ctx.fillStyle = 'rgba(7,15,32,0.94)'; ctx.fillRect(12, 12, w - 24, topH);
-                ctx.fillStyle = '#10b981'; ctx.fillRect(12, 12 + topH - 3, (w - 24) * prog, 3.5);
+                const topH = Math.max(52, Math.round(h * 0.058));
+                const gTop = ctx.createLinearGradient(0, 0, w, 0);
+                gTop.addColorStop(0, 'rgba(4,12,28,0.96)'); gTop.addColorStop(0.5, 'rgba(15,23,42,0.94)'); gTop.addColorStop(1, 'rgba(6,44,36,0.96)');
+                ctx.fillStyle = gTop; ctx.beginPath(); ctx.roundRect(14, 12, w - 28, topH, 12); ctx.fill();
+                ctx.strokeStyle = 'rgba(56,189,248,0.72)'; ctx.lineWidth = 2.2; ctx.stroke();
+                ctx.fillStyle = '#10b981'; ctx.fillRect(26, 12 + topH - 3.5, (w - 52) * prog, 3.5);
                 ctx.direction = 'rtl'; ctx.textAlign = 'right';
-                ctx.fillStyle = '#6ee7b7'; ctx.font = `900 ${Math.round(topH * 0.42)}px Cairo, Tajawal, sans-serif`;
-                ctx.fillText(`🏛️ المدرسة الوثائقية الأكاديمية 4K • منظومة السيطرة  |  ${titleLbl}`, w - 30, 12 + topH * 0.66);
+                ctx.fillStyle = '#fef08a'; ctx.font = `900 ${Math.round(topH * 0.40)}px Cairo, Tajawal, sans-serif`;
+                const chapTag = st.chapTot ? `  •  الفصل ${st.chapIdx} من ${st.chapTot}` : '';
+                ctx.fillText(`🏛️ المدرسة الوثائقية الأكاديمية الحديثة 4K • منظومة السيطرة  |  ${titleLbl}${chapTag}`, w - 32, 12 + topH * 0.65);
+                // Floating Documentary Step Badge (Left Academic Callout Pill)
+                const stepW = Math.min(w * 0.22, 320), stepH = Math.max(42, Math.round(h * 0.048)), stepX = 20, stepY = 22 + topH;
+                ctx.fillStyle = 'rgba(6,78,59,0.92)'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.roundRect(stepX, stepY, stepW, stepH, 10); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#ecfdf5'; ctx.textAlign = 'center';
+                ctx.font = `900 ${Math.round(stepH * 0.42)}px Cairo, Tajawal, sans-serif`;
+                ctx.fillText(`📌 الخطوة العملية (${st.chapIdx || 1} / ${st.chapTot || 1})`, stepX + stepW / 2, stepY + stepH * 0.66);
                 if (fx.spectrum) {
                     for (let i = 0; i < 8; i++) {
                         const eh = (0.25 + 0.75 * Math.abs(Math.cos(performance.now() / (115 + i * 20) + i))) * (topH * 0.52);
@@ -616,6 +628,33 @@
             ctx.restore();
         }
 
+        async function masterBroadcastAudioBuffer(inBuf) {
+            try {
+                const OffCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+                if (!OffCtx || !inBuf || inBuf.length < 100) return inBuf;
+                const off = new OffCtx(1, inBuf.length, inBuf.sampleRate);
+                const src = off.createBufferSource(); src.buffer = inBuf;
+                const hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 75; hp.Q.value = 0.7;
+                const warm = off.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 135; warm.gain.value = 3.2;
+                const mud = off.createBiquadFilter(); mud.type = 'peaking'; mud.frequency.value = 340; mud.Q.value = 1.2; mud.gain.value = -2.0;
+                const pres = off.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3600; pres.Q.value = 0.9; pres.gain.value = 3.6;
+                const air = off.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 9500; air.gain.value = 2.4;
+                const comp = off.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 4.2; comp.attack.value = 0.003; comp.release.value = 0.16;
+                const gain = off.createGain(); gain.gain.value = 1.16;
+                src.connect(hp); hp.connect(warm); warm.connect(mud); mud.connect(pres); pres.connect(air); air.connect(comp); comp.connect(gain); gain.connect(off.destination);
+                src.start(0);
+                return await off.startRendering();
+            } catch (_) { return inBuf; }
+        }
+        function audioBufferToWavBlob(buf) {
+            const ch = buf.getChannelData(0), len = ch.length, sr = buf.sampleRate, ab = new ArrayBuffer(44 + len * 2), dv = new DataView(ab);
+            const ws = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+            ws(0, 'RIFF'); dv.setUint32(4, 36 + len * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+            dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, len * 2, true);
+            for (let i = 0, o = 44; i < len; i++, o += 2) { const s = Math.max(-1, Math.min(1, ch[i])); dv.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7FFF, true); }
+            return new Blob([ab], { type: 'audio/wav' });
+        }
+
         async function renderDualSchoolsFromRaw(rawBlob, mime, ext, events, finalScript, fx, rawRecMs) {
             let ttsBlob = new Blob([], { type: 'audio/wav' });
             try {
@@ -623,14 +662,20 @@
                 if (ttsResp.ok) ttsBlob = await ttsResp.blob();
             } catch (_) {}
             const screenClean = String(sc.titleLabel || sc.pageTitle || 'شاشة منظومة السيطرة').replace(/[<>:"\/\\\\|?*\x00-\x1F]+/g, '-').replace(/\s+/g, ' ').trim();
-            const audExt = (ttsBlob.type && ttsBlob.type.includes('wav')) ? 'wav' : 'mp3';
-            const audName = `${screenClean} - صوت الاستوديو HD.${audExt}`;
-            const audSave = await saveOutputToAlsaytaraFolder(ttsBlob, audName);
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+            let decodedBuf = null;
+            try { if (ttsBlob.size > 200) decodedBuf = await audioCtx.decodeAudioData(await ttsBlob.arrayBuffer()); } catch (_) { decodedBuf = null; }
+            const fallbackSec = Math.max(4, Math.round((rawRecMs || 8000) / 1000));
+            if (!decodedBuf) decodedBuf = audioCtx.createBuffer(1, 48000 * fallbackSec, 48000);
+            decodedBuf = await masterBroadcastAudioBuffer(decodedBuf);
+            const masteredWavBlob = ttsBlob.size > 200 ? audioBufferToWavBlob(decodedBuf) : ttsBlob;
+            const audName = `${screenClean} - صوت البروفيسور المنقى HD.wav`;
+            const audSave = await saveOutputToAlsaytaraFolder(masteredWavBlob, audName, true);
             if (audSave.serverUrl) {
                 _lastSavedAudioServerUrl = audSave.serverUrl;
                 const mNow = loadMap();
                 mNow[sc.sectionKey] = Object.assign({}, mNow[sc.sectionKey] || {}, { title: sc.titleLabel, text: finalScript, audioUrl: _lastSavedAudioServerUrl, updatedAt: new Date().toISOString() });
-                saveMap(mNow);
+                await saveMap(mNow);
             }
 
             const rawVid = document.createElement('video');
@@ -638,14 +683,6 @@
             rawVid.muted = true; rawVid.playsInline = true; rawVid.loop = true;
             await new Promise((res) => { rawVid.onloadeddata = res; rawVid.onerror = res; setTimeout(res, 2500); });
             const vw = Math.min(3840, rawVid.videoWidth || 1920), vh = Math.min(2160, rawVid.videoHeight || 1080);
-
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
-            let decodedBuf = null;
-            try {
-                if (ttsBlob.size > 200) decodedBuf = await audioCtx.decodeAudioData(await ttsBlob.arrayBuffer());
-            } catch (_) { decodedBuf = null; }
-            const fallbackSec = Math.max(4, Math.round((rawRecMs || 8000) / 1000));
-            if (!decodedBuf) decodedBuf = audioCtx.createBuffer(1, 48000 * fallbackSec, 48000);
             const audioDur = (decodedBuf && decodedBuf.duration > 0.5) ? decodedBuf.duration : fallbackSec;
             const rawDur = (isFinite(rawVid.duration) && rawVid.duration > 0.5) ? rawVid.duration : Math.max(2, (rawRecMs || 8000) / 1000);
             // Smart Dead-Air / Loading Silence Compression Map (fast-forwards idle/loading gaps > 1.8s by 4x)
@@ -687,12 +724,15 @@
             const sentences = finalScript.split(/(?<=[.،!؟\n])\s+/).filter(Boolean);
             const rigs = schools.map(sch => {
                 const cv = document.createElement('canvas'); cv.width = vw; cv.height = vh;
-                const ctx = cv.getContext('2d');
-                const strm = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...mixDest.stream.getAudioTracks()]);
+                const ctx = cv.getContext('2d', { alpha: false });
+                ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+                const cap = cv.captureStream(30);
+                const vTrack = cap.getVideoTracks()[0];
+                const strm = new MediaStream([vTrack, ...mixDest.stream.getAudioTracks()]);
                 const chunks = [];
-                const rec = new MediaRecorder(strm, { mimeType: mime, videoBitsPerSecond: 14000000, audioBitsPerSecond: 192000 });
+                const rec = new MediaRecorder(strm, { mimeType: mime, videoBitsPerSecond: 24000000, audioBitsPerSecond: 256000 });
                 rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-                return { sch, cv, ctx, rec, chunks };
+                return { sch, cv, ctx, vTrack, rec, chunks };
             });
 
             let animId = null, running = true;
@@ -717,17 +757,30 @@
                 rigs.forEach(rg => {
                     rg.ctx.save();
                     rg.ctx.clearRect(0, 0, vw, vh);
-                    if (rg.sch === 'hollywood' && fx.zoomPulse && clickAge < 1200) {
-                        const z = 1 + 0.048 * Math.sin((1 - clickAge / 1200) * Math.PI * 0.5);
-                        rg.ctx.translate(curEv.rx * vw, curEv.ry * vh);
-                        rg.ctx.scale(z, z);
-                        rg.ctx.translate(-curEv.rx * vw, -curEv.ry * vh);
+                    if (rg.sch === 'hollywood') {
+                        rg.ctx.filter = 'contrast(1.07) saturate(1.16)';
+                        if (fx.zoomPulse) {
+                            const pulse = clickAge < 1500 ? (0.11 * Math.sin((1 - clickAge / 1500) * Math.PI * 0.5)) : 0.035;
+                            const z = 1 + pulse;
+                            rg.ctx.translate(curEv.rx * vw, curEv.ry * vh);
+                            rg.ctx.scale(z, z);
+                            rg.ctx.translate(-curEv.rx * vw, -curEv.ry * vh);
+                        }
+                    } else {
+                        rg.ctx.filter = 'contrast(1.03) saturate(1.04)';
+                        if (fx.zoomPulse && clickAge < 1100) {
+                            const z = 1 + 0.024 * Math.sin((1 - clickAge / 1100) * Math.PI * 0.5);
+                            rg.ctx.translate(curEv.rx * vw, curEv.ry * vh);
+                            rg.ctx.scale(z, z);
+                            rg.ctx.translate(-curEv.rx * vw, -curEv.ry * vh);
+                        }
                     }
                     rg.ctx.drawImage(rawVid, 0, 0, vw, vh);
+                    rg.ctx.filter = 'none';
                     rg.ctx.restore();
-                    drawSchoolOverlay(rg.ctx, vw, vh, rg.sch, { rx: curEv.rx, ry: curEv.ry, box: curEv.box, clickAge }, fx, sc.titleLabel, curSub, prog);
+                    drawSchoolOverlay(rg.ctx, vw, vh, rg.sch, { rx: curEv.rx, ry: curEv.ry, box: curEv.box, label: curEv.label || '', clickAge, chapIdx: sIdx + 1, chapTot: Math.max(1, sentences.length) }, fx, sc.titleLabel, curSub, prog);
+                    if (rg.vTrack && typeof rg.vTrack.requestFrame === 'function') { try { rg.vTrack.requestFrame(); } catch (_) {} }
                 });
-                animId = requestAnimationFrame(renderTick);
             };
 
             const outVideos = [];
@@ -746,6 +799,7 @@
 
             rigs.forEach(rg => rg.rec.start(250));
             renderTick();
+            animId = setInterval(renderTick, 33);
             await rawVid.play().catch(() => {});
             await audioCtx.resume().catch(() => {});
             bufSrc.start(0);
@@ -754,91 +808,12 @@
                 setTimeout(res, (audioDur + 2.0) * 1000);
             });
             running = false;
-            if (animId) cancelAnimationFrame(animId);
+            if (animId) clearInterval(animId);
             rigs.forEach(rg => { if (rg.rec.state === 'recording') rg.rec.stop(); });
             await Promise.all(donePromises);
             renderOutputsGallery({ videos: outVideos, audio: { url: audSave.url, name: audName }, savedPath: lastSavedPath });
             try { rawVid.pause(); URL.revokeObjectURL(rawVid.src); audioCtx.close(); } catch (_) {}
         }
-
-        modal.querySelector('#exp-instant-upgrade-btn').onclick = async function () {
-            const raw = txtBox.value.trim();
-            if (!raw) { stLbl.textContent = '⚠️ اكتب نقاط الشرح أو صوّر الفيديو أولاً ليقوم البروفيسور بصياغته وترقية الصوت!'; return; }
-            this.disabled = true;
-            stLbl.textContent = '🧠 ١/٢ جاري إعادة صياغة السيناريو احترافياً عبر Gemini 3.1...';
-            const refined = await refineWithProfessorAI(raw, '', '');
-            txtBox.value = refined;
-            const curMap = loadMap();
-            const prev = curMap[sc.sectionKey] || {};
-            curMap[sc.sectionKey] = Object.assign({}, prev, {
-                title: sc.titleLabel, text: refined,
-                yt: modal.querySelector('#exp-url-yt').value.trim(),
-                fb: modal.querySelector('#exp-url-fb').value.trim(),
-                tt: modal.querySelector('#exp-url-tt').value.trim(),
-                ig: modal.querySelector('#exp-url-ig').value.trim(),
-                updatedAt: new Date().toISOString()
-            });
-            saveMap(curMap);
-            stLbl.textContent = '🎙️ ٢/٢ جاري توليد صوت الاستوديو الرجالي الفخم (Gemini 3.1 HD - Orus)...';
-            try {
-                const ttsResp = await fetch('api/tts_male.php?dialect=warm_professor&text=' + encodeURIComponent(refined));
-                const ttsBlob = await ttsResp.blob();
-                const screenClean = String(sc.titleLabel || sc.pageTitle || 'شاشة منظومة السيطرة').replace(/[<>:"\/\\\\|?*\x00-\x1F]+/g, '-').replace(/\s+/g, ' ').trim();
-                const audName = `${screenClean} - صوت الاستوديو HD.${ttsBlob.type.includes('wav') ? 'wav' : 'mp3'}`;
-                const sv = await saveOutputToAlsaytaraFolder(ttsBlob, audName);
-                if (sv.serverUrl) {
-                    _lastSavedAudioServerUrl = sv.serverUrl;
-                    curMap[sc.sectionKey].audioUrl = _lastSavedAudioServerUrl;
-                    await saveMap(curMap);
-                }
-                renderOutputsGallery({ videos: [], audio: { url: sv.url, name: audName }, savedPath: sv.savedPath ? 'سطح المكتب \\ السيطرة' : '' });
-                const a = galleryBox.querySelector('audio');
-                if (a) a.play().catch(() => {});
-                stLbl.textContent = '✅ تمت صياغة البروفيسور وتوليد صوت الاستوديو الفخم وحفظه فوراً!';
-            } catch (_) {
-                stLbl.textContent = '✅ تمت صياغة السيناريو الاحترافي وحفظه!';
-            }
-            this.disabled = false;
-        };
-
-        let voiceMicRec = null, voiceMicStream = null, voiceMicChunks = [], voiceMicTimer = null, voiceMicTranscript = '';
-        modal.querySelector('#exp-voice-mic-btn').onclick = async function () {
-            const btn = this;
-            if (voiceMicRec && voiceMicRec.state === 'recording') { voiceMicRec.stop(); return; }
-            try {
-                voiceMicChunks = []; voiceMicTranscript = '';
-                voiceMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-                const mMime = (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) ? 'audio/webm;codecs=opus' : 'audio/webm';
-                voiceMicRec = new MediaRecorder(voiceMicStream, { mimeType: mMime });
-                voiceMicRec.ondataavailable = e => { if (e.data && e.data.size > 0) voiceMicChunks.push(e.data); };
-                const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (SR) {
-                    stopDict(); dictRec = new SR(); dictRec.lang = 'ar-SA'; dictRec.continuous = true; dictRec.interimResults = true;
-                    dictRec.onresult = ev => { let f = ''; for (let i = 0; i < ev.results.length; i++) f += ' ' + ev.results[i][0].transcript; voiceMicTranscript = f.trim(); txtBox.value = voiceMicTranscript; };
-                    try { dictRec.start(); } catch (_) {}
-                }
-                let sec = 0;
-                btn.textContent = '⏹️ إيقاف وصياغة البروفيسور (00:00)';
-                btn.style.background = 'linear-gradient(135deg,#dc2626,#991b1b)';
-                stLbl.textContent = '🔴 تحدث بعفويتك الآن... سيقوم الذكاء الاصطناعي بإزالة أي تردد وصياغته بأسلوب البروفيسور!';
-                voiceMicTimer = setInterval(() => { sec++; btn.textContent = `⏹️ إيقاف وصياغة البروفيسور (${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')})`; }, 1000);
-                voiceMicRec.onstop = async () => {
-                    clearInterval(voiceMicTimer); stopDict();
-                    if (voiceMicStream) voiceMicStream.getTracks().forEach(t => t.stop());
-                    btn.textContent = '🎙️ تسجيل صوتي بالمايك + صياغة البروفيسور';
-                    btn.style.background = 'linear-gradient(135deg,#059669,#064e3b)';
-                    btn.disabled = true;
-                    stLbl.textContent = '🧠 ١/٢ جاري تحليل صوتك وإزالة التردد وصياغته بأسلوب البروفيسور...';
-                    const blob = new Blob(voiceMicChunks, { type: mMime });
-                    const b64 = blob.size > 800 ? await blobToBase64(blob) : '';
-                    const refined = await refineWithProfessorAI(voiceMicTranscript || txtBox.value.trim(), b64, mMime);
-                    if (refined) txtBox.value = refined;
-                    btn.disabled = false;
-                    if (txtBox.value.trim()) modal.querySelector('#exp-instant-upgrade-btn').click();
-                };
-                voiceMicRec.start(250);
-            } catch (_) { stLbl.textContent = '⚠️ تعذر الوصول للمايكروفون — تأكد من سماح المتصفح للمايك.'; }
-        };
 
         modal.querySelector('#exp-ai-dub-vid-btn').onclick = async function () {
             if (mediaRec && mediaRec.state === 'recording') { mediaRec.stop(); return; }
@@ -860,16 +835,25 @@
                     preferCurrentTab: true,
                     selfBrowserSurface: 'include'
                 });
-                let micStream = null, micRec = null, micChunks = [];
-                if (!preWritten) {
+                let micStream = null, micCleanCtx = null, micRec = null, micChunks = [];
+                try {
+                    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 } });
+                    let recStream = micStream;
                     try {
-                        micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-                        const mMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
-                        micRec = new MediaRecorder(micStream, { mimeType: mMime });
-                        micRec.ondataavailable = e => { if (e.data && e.data.size > 0) micChunks.push(e.data); };
-                        micRec.start(250);
+                        micCleanCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        const mSrc = micCleanCtx.createMediaStreamSource(micStream);
+                        const mHp = micCleanCtx.createBiquadFilter(); mHp.type = 'highpass'; mHp.frequency.value = 85;
+                        const mLp = micCleanCtx.createBiquadFilter(); mLp.type = 'lowpass'; mLp.frequency.value = 14000;
+                        const mCmp = micCleanCtx.createDynamicsCompressor(); mCmp.threshold.value = -24; mCmp.ratio.value = 4;
+                        const mDst = micCleanCtx.createMediaStreamDestination();
+                        mSrc.connect(mHp); mHp.connect(mLp); mLp.connect(mCmp); mCmp.connect(mDst);
+                        recStream = mDst.stream;
                     } catch (_) {}
-                }
+                    const mMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+                    micRec = new MediaRecorder(recStream, { mimeType: mMime });
+                    micRec.ondataavailable = e => { if (e.data && e.data.size > 0) micChunks.push(e.data); };
+                    micRec.start(250);
+                } catch (_) {}
 
                 modal.style.display = 'none';
                 await runCinemaCountdown();
@@ -898,7 +882,7 @@
                 window.addEventListener('pointerdown', onDn, { passive: true });
 
                 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-                if (!preWritten && SR) {
+                if (SR) {
                     stopDict();
                     dictRec = new SR(); dictRec.lang = 'ar-SA'; dictRec.continuous = true; dictRec.interimResults = true;
                     dictRec.onresult = (ev) => {
@@ -935,14 +919,16 @@
                         micBlob = new Blob(micChunks, { type: micRec.mimeType || 'audio/webm' });
                     }
                     if (micStream) micStream.getTracks().forEach(tr => tr.stop());
+                    if (micCleanCtx) { try { micCleanCtx.close(); } catch (_) {} }
                     modal.style.display = 'flex';
 
                     const rawBlob = new Blob(mediaChunks, { type: mime });
-                    let baseScript = (preWritten || liveTranscript || txtBox.value || '').trim();
+                    const hasFreshVoice = !!(liveTranscript || (micBlob && micBlob.size > 1500));
+                    let baseScript = (hasFreshVoice ? liveTranscript : (preWritten || txtBox.value || '')).trim();
                     if (fx.autoAi) {
-                        stLbl.textContent = '🧠 ١/٣ جاري تحليل صوتك وصياغة سيناريو احترافي فخم عبر Gemini 3.1...';
-                        const audioB64 = (!preWritten && micBlob && micBlob.size > 1000) ? await blobToBase64(micBlob) : '';
-                        baseScript = await refineWithProfessorAI(baseScript, audioB64, micBlob ? micBlob.type : 'audio/webm');
+                        stLbl.textContent = '🧠 ١/٣ جاري عزل الضوضاء وتحليل صوتك وصياغته بأسلوب البروفيسور عبر Gemini 3.1...';
+                        const audioB64 = (micBlob && micBlob.size > 1500) ? await blobToBase64(micBlob) : '';
+                        baseScript = await refineWithProfessorAI(baseScript || preWritten, audioB64, micBlob ? micBlob.type : 'audio/webm');
                     }
                     if (!baseScript) baseScript = `نستعرض الآن ${sc.titleLabel} في منظومة السيطرة، حيث الدقة المتناهية والحوكمة الذكية المتكاملة.`;
                     txtBox.value = baseScript;
@@ -965,7 +951,7 @@
 
                 mediaRec.start(250);
                 disp.getVideoTracks()[0].onended = () => { if (mediaRec && mediaRec.state === 'recording') mediaRec.stop(); };
-            } catch (_) { modal.style.display = 'flex'; stopDict(); stLbl.textContent = '⚠️ تم إلغاء مشاركة الشاشة — يمكنك أيضاً استخدام زر (🎙️ تسجيل صوتي بالمايك) أعلاه'; }
+            } catch (_) { modal.style.display = 'flex'; stopDict(); stLbl.textContent = '⚠️ تم إلغاء مشاركة الشاشة — اضغط الزر الموحد أعلاه لبدء التصوير والإخراج الشامل 4K.'; }
         };
         const delBtn = modal.querySelector('#exp-del-btn');
         if (delBtn) delBtn.onclick = async () => {

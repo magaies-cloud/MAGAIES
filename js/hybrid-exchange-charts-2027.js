@@ -97,19 +97,19 @@
             const el = document.getElementById(id);
             if (!el) return def;
             const raw = el.value !== undefined && el.tagName === 'INPUT' ? el.value : (el.getAttribute('data-sdg') || el.innerText);
-            const v = cleanVal(raw);
-            return v > 0 ? v : def;
+            const v = parseFloat(String(raw || '').replace(/[^\d.-]/g, ''));
+            return !isNaN(v) ? v : def;
         };
-
-        const liq = domNum('cur-liq', domNum('strip-liq-amt', 3450000));
-        const ar  = domNum('cur-ar', domNum('strip-ar-amt', 820000));
-        const ap  = domNum('cur-ap', 290000);
-        const tons = domNum('cur-tons', 420.5);
-        const rebar = domNum('cur-rebar', 420000);
-        const sal = domNum('strip-sal-amt', domNum('kpi-today-sales', Math.round(liq * 0.72)));
-        const pur = domNum('strip-pur-amt', domNum('kpi-today-purchases', Math.round(liq * 0.44)));
-        const prf = domNum('strip-prf-amt', domNum('kpi-today-profit', Math.round(sal * 0.21)));
-        const stockVal = Math.max(tons * rebar, 1200000);
+        const st = typeof window._getLiveTenantStats === 'function' ? window._getLiveTenantStats() : null;
+        const liq = st ? st.liq : domNum('strip-liq-amt', 0);
+        const ar  = st ? st.ar : domNum('strip-ar-amt', 0);
+        const ap  = st ? st.ap : domNum('strip-ap-amt', 0);
+        const tons = st ? st.totalQty : domNum('cur-tons', 0);
+        const rebar = 1;
+        const sal = st ? st.salesTotal : domNum('strip-sal-amt', 0);
+        const pur = st ? st.purTotal : domNum('strip-pur-amt', 0);
+        const prf = st ? st.netProfit : domNum('strip-prf-amt', 0);
+        const stockVal = st ? st.stockVal : domNum('stock-mkt-val', 0);
 
         if (section === 'vaults') {
             const banks = readTenantStore('erp_banks_v1').concat(readTenantStore('erp_banks')).concat(readTenantStore('banks')).filter(x => x && !x.deleted);
@@ -219,29 +219,31 @@
         }
 
         if (section === 'partners' || section === 'debt') {
-            const custs = readTenantStore('erp_customers').concat(readTenantStore('customers'));
-            const withBal = custs
-                .map(c => ({ name: c.name || c.customer_name || '', bal: Math.abs(cleanVal(c.balance ?? c.current_balance ?? c.debit)) }))
-                .filter(c => c.name && c.bal > 0)
-                .sort((a, b) => b.bal - a.bal);
-            if (withBal.length >= 2) {
-                const maxB = Math.max(1, withBal[0].bal);
-                const totB = withBal.reduce((s, x) => s + x.bal, 0);
-                return {
-                    title: section === 'debt' ? '📊 التحليل الحي لأعمار وتوزيع ديون العملاء الفعلية' : '📊 التحليل الحي لأكبر العملاء والشركاء نشاطاً ورصيداً',
-                    kpis: [
-                        ['👥 عدد الحسابات النشطة', withBal.length + ' حساب', '#0EA5E9'],
-                        ['💰 إجمالي المديونية الحية', m(totB), '#F59E0B'],
-                        ['🔝 أعلى حساب تركزاً', withBal[0].name.slice(0, 16), '#F43F5E'],
-                        ['🛡️ نسبة التغطية النقدية', ((liq / Math.max(1, totB)) * 100).toFixed(0) + '%', '#10B981']
-                    ],
-                    bars: withBal.slice(0, 8).map((c, i) => {
-                        const pct = Math.max(14, Math.round((c.bal / maxB) * 95));
-                        const col = pct > 80 ? '#F43F5E' : (pct > 50 ? '#F59E0B' : '#10B981');
-                        return [`${i + 1}. ${c.name}`, pct, pct > 80 ? '🔴 تركز مرتفع' : (pct > 50 ? '🟡 متابعة دورية' : '🟢 ضمن السقف الآمن'), col, m(c.bal)];
-                    })
-                };
-            }
+            const isSupMode = String(subMode || '').includes('supp');
+            const list = st ? (isSupMode ? st.sups : st.custs) : [];
+            const mapped = list.map(p => ({
+                name: (p.name || (isSupMode ? 'مورد' : 'عميل')) + (!isSupMode && p.isDualPartner ? ' ⇄' : ''),
+                bal: parseFloat(p._signedBal ?? p.currentBalance ?? p.balance ?? p.openingBalance ?? 0) || 0
+            })).sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
+            const netTot = mapped.reduce((s, x) => s + x.bal, 0);
+            const maxB = Math.max(1, ...mapped.map(x => Math.abs(x.bal)));
+            return {
+                title: isSupMode ? '📊 التحليل البصري لمستحقات الموردين (دائن + مدين + الخلاصة الصافية)' : '📊 التحليل البصري لذمم العملاء (شامل العميل المزدوج والخلاصة الصافية)',
+                kpis: [
+                    ['👥 إجمالي السجلات', mapped.length + (isSupMode ? ' مورد' : ' عميل'), '#0EA5E9'],
+                    ['⚖️ الخلاصة الصافية', m(netTot), '#F59E0B'],
+                    ['🔝 أعلى حساب', mapped[0] ? mapped[0].name.slice(0, 18) : 'لا يوجد (0)', '#F43F5E'],
+                    ['🛡️ التغطية النقدية', netTot > 0 ? ((liq / netTot) * 100).toFixed(0) + '%' : '100%', '#10B981']
+                ],
+                bars: mapped.length ? mapped.slice(0, 8).map((p, i) => {
+                    const pct = Math.max(12, Math.round((Math.abs(p.bal) / maxB) * 95));
+                    const roleLbl = isSupMode
+                        ? (p.bal > 0.005 ? '🔴 دائن (له علينا)' : (p.bal < -0.005 ? '🟢 مدين (مقدم لنا)' : '⚪ متزن (0)'))
+                        : (p.bal > 0.005 ? '🟢 مدين (لنا عنده)' : (p.bal < -0.005 ? '🟣 دائن (له عندنا)' : '⚪ متزن (0)'));
+                    const col = p.bal < -0.005 ? '#0EA5E9' : (p.bal > 0.005 ? (isSupMode ? '#F43F5E' : '#10B981') : '#64748B');
+                    return [`${i + 1}. ${p.name}`, pct, roleLbl, col, m(p.bal)];
+                }) : [['1. سجل نظيف (0)', 0, '⚪ لا توجد أرصدة مسجلة', '#64748B', m(0)]]
+            };
         }
 
         if (section === 'items') {
