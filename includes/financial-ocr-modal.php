@@ -382,8 +382,13 @@ html.light-theme #financial-ocr-loading-disclaimer p{color:#fca5a5 !important;-w
         #ocr-smart-search-bar button { height: 23px !important; font-size: 0.58rem !important; padding: 0 5px !important; line-height: 1 !important; }
         #ocr-smart-search-bar #btn-ocr-top-mini-refresh { width: 22px !important; min-width: 22px !important; padding: 0 !important; font-size: 0.66rem !important; }
         #ocr-smart-search-bar #ocr-batch-search-input { height: 23px !important; font-size: 0.62rem !important; padding: 0 6px !important; }
-        #ocr-col-middle-footer-row button { height: 28px !important; font-size: 0.68rem !important; padding: 0 3px !important; line-height: 1 !important; letter-spacing: 0 !important; }
-        #ocr-col-middle-footer-row button span { font-size: 0.68rem !important; line-height: 1 !important; }
+        #ocr-col-middle-footer-row button { height: 31px !important; font-size: 0.72rem !important; font-weight: 900 !important; padding: 0 4px !important; line-height: 1.1 !important; letter-spacing: 0 !important; border-radius: 7px !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; text-shadow: 0 1px 2px rgba(0,0,0,0.45) !important; box-shadow: 0 2px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.22) !important; }
+        #ocr-col-middle-footer-row button span { font-size: 0.72rem !important; font-weight: 900 !important; line-height: 1.1 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+        #ocr-col-middle-footer-row #btn-apply-financial-ocr { background: linear-gradient(135deg, #059669, #047857) !important; border: 1.5px solid #34d399 !important; }
+        #ocr-col-middle-footer-row #btn-purge-duplicates { background: linear-gradient(135deg, #dc2626, #991b1b) !important; border: 1.5px solid #f87171 !important; }
+        #ocr-col-middle-footer-row #btn-purge-all { background: linear-gradient(135deg, #334155, #0f172a) !important; border: 1.5px solid #94a3b8 !important; }
+        #ocr-col-middle-footer-row #btn-apply-single-financial-ocr { background: linear-gradient(135deg, #0284c7, #0369a1) !important; border: 1.5px solid #38bdf8 !important; }
+        #ocr-col-middle-footer-row #btn-footer-fraud-check { background: linear-gradient(135deg, #7e22ce, #581c87) !important; border: 1.5px solid #c084fc !important; }
         #ocr-card-hover-bar,
         #ocr-golden-autorefresh-bar,
         #ocr-ref-warning-box,

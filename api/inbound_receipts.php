@@ -1216,11 +1216,14 @@ switch ($action) {
                         $bState = is_file($bFile) ? (json_decode(@file_get_contents($bFile), true) ?: []) : ['channel' => $chClean, 'scans' => [], 'receipts' => []];
                         if (!isset($bState['receipts']) || !is_array($bState['receipts'])) $bState['receipts'] = [];
                         $bState['mobileConnectedAt'] = round(microtime(true) * 1000);
+                        $preOcrForBridge = $_POST['precomputed_ocr'] ?? $jsonData['precomputed_ocr'] ?? null;
+                        if (is_string($preOcrForBridge)) $preOcrForBridge = json_decode($preOcrForBridge, true);
                         $bState['receipts'][] = [
                             'receiptId' => 'wasess_' . uniqid('', true),
                             'fileUrl' => ltrim($imagePath, '/'),
                             'fileName' => basename($imagePath),
                             'mimeType' => 'image/jpeg',
+                            'ocrData' => is_array($preOcrForBridge) ? $preOcrForBridge : null,
                             'processed' => false,
                             'processedByLaptop' => false,
                             'timestamp' => round(microtime(true) * 1000)
@@ -5743,22 +5746,7 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
         ];
     }
 
-    // Enforce strict granular permissions: balance_only blocks explicit statement ('ك'), statement_only blocks explicit balance ('ر')
-    if ($effectiveMode === 'balance_only' && $explicitDetailedRequest) {
-        return [
-            'success' => true,
-            'matched' => true,
-            'allowed' => false,
-            'access_mode' => 'balance_only',
-            'blocked_reason' => 'statement_not_permitted',
-            'entity_type' => $matchedEntity['type'],
-            'entity_id' => $matchedEntity['id'],
-            'entity_name' => $matchedEntity['name'],
-            'code_num' => $matchedEntity['code_num'],
-            'code_word' => $matchedEntity['code_word'],
-            'reply_text' => "🔒 *صلاحية حسابكم مخصصة للرصيد فقط*\n━━━━━━━━━━━━━━\nمرحباً بك: *{$matchedEntity['name']}*\nكشف الحساب التفصيلي غير مفعّل لهذا الحساب؛ لمعرفة الرصيد الحالي أرسل: *ر* أو *رصيد*."
-        ];
-    }
+    // When user explicitly requests 'ك' / 'كشف حساب' ($explicitDetailedRequest) on an enabled account, always deliver the full detailed statement!
     if ($effectiveMode === 'statement_only' && $explicitBalanceOnlyRequest) {
         return [
             'success' => true,
@@ -5776,7 +5764,9 @@ function handleWhatsAppStatementRequest($pdo, $tenantId, $messageText, $senderPh
     }
 
     // Determine final output mode ('balance_only' vs 'detailed')
-    if ($effectiveMode === 'balance_only' || ($effectiveMode !== 'statement_only' && $explicitBalanceOnlyRequest)) {
+    if ($explicitDetailedRequest) {
+        $renderMode = 'detailed';
+    } elseif ($effectiveMode === 'balance_only' || ($effectiveMode !== 'statement_only' && $explicitBalanceOnlyRequest)) {
         $renderMode = 'balance_only';
     } else {
         $renderMode = 'detailed';
@@ -7568,8 +7558,8 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     $cardOpeningLocal = $hasBroughtForward ? $broughtForwardNet : ($openingDebit - $openingCredit);
     $cardOpeningUsd = $hasBroughtForward ? $broughtForwardNetUsd : ($openingDebitUsd - $openingCreditUsd);
     $cardHasBf = $hasBroughtForward || ($openingDebit > 0 || $openingCredit > 0);
-    if (count($cardRowsSource) > 22) {
-        $cutCard = count($cardRowsSource) - 22;
+    if (count($cardRowsSource) > 40) {
+        $cutCard = count($cardRowsSource) - 40;
         $cardOpeningLocal = $cardRowsSource[$cutCard - 1]['running_net_debit'];
         $cardOpeningUsd = $cardRowsSource[$cutCard - 1]['running_net_debit_usd'];
         $cardRowsSource = array_slice($cardRowsSource, $cutCard);
@@ -7583,9 +7573,15 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     $voucherData['statement_rows'] = array_map(function($r) {
         return [
             'date' => (string)($r['date'] ?? ''),
-            'statement' => mb_substr(trim((string)($r['statement'] ?? '')), 0, 58),
+            'ref' => (string)($r['ref'] ?? ''),
+            'type_label' => (string)($r['type_label'] ?? ''),
+            'statement' => trim((string)($r['statement'] ?? '')),
+            'extra_info' => trim((string)($r['extra_info'] ?? '')),
             'debit' => round((float)($r['debit'] ?? 0), 0),
+            'debit_usd' => round((float)($r['debit_usd'] ?? 0), 1),
             'credit' => round((float)($r['credit'] ?? 0), 0),
+            'credit_usd' => round((float)($r['credit_usd'] ?? 0), 1),
+            'rate' => round((float)($r['rate'] ?? 0), 0),
             'running' => round((float)($r['running_net_debit'] ?? 0), 0),
             'running_usd' => round((float)($r['running_net_debit_usd'] ?? 0), 1)
         ];

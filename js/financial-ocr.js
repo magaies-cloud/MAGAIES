@@ -399,7 +399,9 @@
                                 if (!imgRes.ok) return null;
                                 const blob = await imgRes.blob();
                                 ackedIds.push(rec.receiptId);
-                                return new File([blob], rec.fileName || 'mobile_receipt.jpg', { type: rec.mimeType || blob.type || 'image/jpeg' });
+                                const fObj = new File([blob], rec.fileName || 'mobile_receipt.jpg', { type: rec.mimeType || blob.type || 'image/jpeg' });
+                                if (rec.ocrData && typeof rec.ocrData === 'object' && Number(rec.ocrData.amount) > 0) fObj._precomputedOcr = rec.ocrData;
+                                return fObj;
                             } catch (_) { delete this._qrProcessedIds[rec.receiptId]; return null; }
                         }));
                         part.forEach(f => { if (f) files.push(f); });
@@ -473,11 +475,13 @@
                             if (!f) break;
                             try {
                                 const item = f.base64 ? f : await this.compressImage(f);
-                                let extracted = null;
-                                try {
-                                    extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
-                                } catch (ocrErr) {
-                                    extracted = { doc_type: 'bank_transfer', amount: 0, transaction_ref: '', bank_name: '', date: '', time: '', summary: 'تعذر الفحص مؤقتاً، اضغط 🔄 لإعادة القراءة', rejection_reason: '⚠️ تعذر الفحص المؤقت — اضغط 🔄 لإعادة المحاولة' };
+                                let extracted = (f._precomputedOcr && Number(f._precomputedOcr.amount) > 0) ? f._precomputedOcr : null;
+                                if (!extracted) {
+                                    try {
+                                        extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
+                                    } catch (ocrErr) {
+                                        extracted = { doc_type: 'bank_transfer', amount: 0, transaction_ref: '', bank_name: '', date: '', time: '', summary: 'تعذر الفحص مؤقتاً، اضغط 🔄 لإعادة القراءة', rejection_reason: '⚠️ تعذر الفحص المؤقت — اضغط 🔄 لإعادة المحاولة' };
+                                    }
                                 }
                                 if ((this.batchItems?.length || 0) >= effCap) break;
                                 this.batchItems.push({ id: 'doc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), fileName: item.fileName, base64: item.base64, data: extracted, originalData: JSON.parse(JSON.stringify(extracted)), applied: false });
@@ -1328,12 +1332,12 @@
                 const firstFiles = files.slice(0, initialBatchSize);
                 const remainingFiles = files.slice(initialBatchSize);
 
-                const firstChunk = await Promise.all(firstFiles.map(f => this.compressImage(f)));
+                const firstChunk = await Promise.all(firstFiles.map(async f => { const c = await this.compressImage(f); if (f._precomputedOcr) c._precomputedOcr = f._precomputedOcr; return c; }));
 
                 // Step 2: Scan the initial documents with a smooth stagger to avoid burst rate limits
                 let completedCount = 0;
                 const scanPromises = firstChunk.map(async (item, idx) => {
-                    const extracted = await this.requestOCRData(item.base64, 0, 0, false, false);
+                    const extracted = (item._precomputedOcr && Number(item._precomputedOcr.amount) > 0) ? item._precomputedOcr : await this.requestOCRData(item.base64, 0, 0, false, false);
                     completedCount++;
                     const percent = Math.round((completedCount / initialBatchSize) * 100);
                     this.updateLoadingProgress(percent, completedCount, initialBatchSize);
@@ -4733,15 +4737,16 @@
                     let cardOutline = '';
                     let cardShadow = baseShadow;
                     if (isSelected) {
-                        cardOutline = 'outline: 2px solid #ffffff; outline-offset: 0px;';
-                        cardShadow = `${baseShadow}, 0 0 0 2px rgba(255,255,255,0.85), 0 0 16px rgba(250,204,21,0.75)`;
+                        cardBorderColor = '#ffffff';
+                        cardOutline = 'outline: 2.2px solid #ffffff; outline-offset: 0px; z-index: 6;';
+                        cardShadow = `inset 0 0 0 1.4px #ffffff, 0 0 0 2px #ffffff, 0 0 18px rgba(255,255,255,0.95)`;
                     }
 
                     const card = document.createElement('div');
                     card.style.cssText = `
                         background: ${cardBg};
-                        border: 1.6px solid ${cardBorderColor};
-                        ${isReviewed ? `border-right: 4px solid ${statusStripeColor};` : ''}
+                        border: ${isSelected ? '3.5px' : '1.6px'} solid ${cardBorderColor};
+                        ${isReviewed && !isSelected ? `border-right: 4px solid ${statusStripeColor};` : ''}
                         ${cardOutline}
                         border-radius: 7px;
                         padding: 2px 5px;
