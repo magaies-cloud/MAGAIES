@@ -1072,14 +1072,19 @@
                     if (hit) return hit;
                 }
             }
-            const directAccEl = el.closest('[data-rc-account-id],[data-rc-account-name]');
+            const directAccEl = el.closest('[data-rc-account-id],[data-rc-account-name],[data-partner-id],[data-partner-name]');
             if (directAccEl) {
-                const aId = (directAccEl.getAttribute('data-rc-account-id') || '').trim();
-                const aNm = (directAccEl.getAttribute('data-rc-account-name') || '').trim();
+                const rawPid = (directAccEl.getAttribute('data-partner-id') || '').trim();
+                const pType = (directAccEl.getAttribute('data-partner-type') || '').trim().toUpperCase();
+                let aId = (directAccEl.getAttribute('data-rc-account-id') || rawPid).trim();
+                const aNm = (directAccEl.getAttribute('data-rc-account-name') || directAccEl.getAttribute('data-partner-name') || '').trim();
+                if (aId && pType && !/^(cust-|supp-|acc-|safe-|bank-)/i.test(aId)) {
+                    aId = (pType === 'SUPP' ? 'supp-' : (pType === 'ACC' ? 'acc-' : 'cust-')) + aId;
+                }
                 if (aId || aNm) {
-                    const hit = findEnt(aId, aNm);
-                    if (hit) return hit;
-                    return { id: aId || aNm, name: aNm || aId, phone: '', ico: '📒', type: 'account' };
+                    const hit = findEnt(aId, aNm) || (rawPid ? findEnt(rawPid, aNm) : null);
+                    if (hit) return Object.assign({}, hit, { id: aId || hit.id, partnerId: rawPid || hit.id });
+                    return { id: aId || aNm, partnerId: rawPid || aId, name: aNm || aId, phone: '', ico: pType === 'SUPP' ? '🚚' : (pType === 'CUST' ? '👤' : '📒'), type: pType === 'SUPP' ? 'supplier' : (pType === 'CUST' ? 'customer' : 'account') };
                 }
             }
             const cellEl = el.closest('td, li, .custom-dropdown-item, [onclick*="selectCustomer"], [onclick*="selectSupplier"], [onclick*="openLedger"]');
@@ -1447,7 +1452,9 @@
         if (glGoBtn && rcAcc) {
             glGoBtn.onclick = (ev) => {
                 ev.preventDefault(); ev.stopPropagation(); hideRcMenu();
-                window.location.href = 'general-ledger.php?accountId=' + encodeURIComponent(rcAcc.id || rcAcc.name) + '&name=' + encodeURIComponent(rcAcc.name || '');
+                const pParam = rcAcc.partnerId ? ('&partner_id=' + encodeURIComponent(rcAcc.partnerId)) : '';
+                const targetWin = (window.top && window.top !== window) ? window.top : window;
+                targetWin.location.href = 'general-ledger.php?accountId=' + encodeURIComponent(rcAcc.id || rcAcc.name) + pParam + '&name=' + encodeURIComponent(rcAcc.name || '') + '&autoRun=1';
             };
         }
         const cpPhBtn = m.querySelector('#rc-copy-acc-phone');

@@ -1690,7 +1690,6 @@ function startPostingAnimation(isUnposting = false) {
 let _paSaveInFlight = false;
 
 async function postSingleRow(index) {
-    if (_paSaveInFlight) return;
     if (!checkPostPermission()) {
         showToast('عفواً، ليس لديك صلاحية اعتماد أو ترحيل المعاملات.', 'error');
         return;
@@ -1699,42 +1698,32 @@ async function postSingleRow(index) {
     if (!item || item.isPosted) return;
     if (window.validatePaBeforePost && !window.validatePaBeforePost(item)) return;
 
-    const amt = item.totalAmount || item.amountLocal || item.amount || item.netTotal || item.total || item.grandTotal || 0;
-    const ref = item.id || item.invoiceNo || item.voucherNo || '-';
-    
-    const details = `
-        <div style="display: flex; flex-direction: column; gap: 6px;">
-            <div><strong>نوع العملية:</strong> <span class="type-badge ${item._typeClass}" style="padding:2px 8px; font-size:0.8rem;">${item._typeLabel}</span></div>
-            <div><strong>رقم المرجع:</strong> <span style="font-family: monospace; color:#38bdf8;">#${ref}</span></div>
-            <div><strong>المبلغ الإجمالي:</strong> <span style="font-family: monospace; color:#10b981; font-weight:bold;">${fmtCurrency(amt)} SDG</span></div>
-        </div>
-    `;
-    
-    const confirmed = await showConfirmModal(
-        'تأكيد ترحيل واعتماد المعاملة',
-        'هل أنت متأكد من رغبتك في ترحيل هذه العملية واعتماد قيودها الدفترية؟',
-        details
-    );
-    
-    if (!confirmed) return;
+    const refId = item.id || item.invoiceNo || item.voucherNo;
+    const matched = allTransactionsData.find(x => (x.id || x.invoiceNo || x.voucherNo) === refId && x._metaKey === item._metaKey);
+    item.isPosted = true;
+    if (matched) matched.isPosted = true;
+    resetSelection();
+    applyFiltersAndRender();
+    if (window.syncPaKpiStrip) window.syncPaKpiStrip();
+    showToast('⚡ تم اعتماد العملية وترحيلها فوراً!', 'success');
 
-    _paSaveInFlight = true;
     try {
         const ok = await saveItemPosted(item);
-        if (ok) {
-            item.isPosted = true;
-            const refId = item.id || item.invoiceNo || item.voucherNo;
-            const matched = allTransactionsData.find(x => (x.id || x.invoiceNo || x.voucherNo) === refId && x._metaKey === item._metaKey);
-            if (matched) matched.isPosted = true;
-
-            showToast('تم اعتماد العملية وترحيلها بنجاح!', 'success');
-            resetSelection();
+        if (!ok) {
+            item.isPosted = false;
+            if (matched) matched.isPosted = false;
             applyFiltersAndRender();
-        } else {
+            if (window.syncPaKpiStrip) window.syncPaKpiStrip();
             showToast('خطأ أثناء عملية الترحيل.', 'error');
+        } else if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.pollUnpostedAccountsLive === 'function') {
+            window.MagaiesGlobalBadges.pollUnpostedAccountsLive();
         }
-    } finally {
-        setTimeout(() => { _paSaveInFlight = false; }, 350);
+    } catch (_) {
+        item.isPosted = false;
+        if (matched) matched.isPosted = false;
+        applyFiltersAndRender();
+        if (window.syncPaKpiStrip) window.syncPaKpiStrip();
+        showToast('خطأ أثناء عملية الترحيل.', 'error');
     }
 }
 
@@ -1750,51 +1739,47 @@ async function postAllChecked() {
         return;
     }
 
-    const details = `
-        <div style="font-weight: bold; color: var(--warning); display: flex; align-items: center; gap: 8px;">
-            <span>⚠️</span> سيتم تحديث حالة جميع العمليات المحددة وترحيل أرصدتها فورياً إلى الحسابات المعنية.
-        </div>
-    `;
+    const indices = Array.from(checkboxes).map(cb => parseInt(cb.value)).sort((a,b) => b - a);
+    const staged = [];
+    for (const idx of indices) {
+        const item = filteredData[idx];
+        if (item && !item.isPosted) {
+            if (window.validatePaBeforePost && !window.validatePaBeforePost(item)) continue;
+            const refId = item.id || item.invoiceNo || item.voucherNo;
+            const matched = allTransactionsData.find(x => (x.id || x.invoiceNo || x.voucherNo) === refId && x._metaKey === item._metaKey);
+            item.isPosted = true;
+            if (matched) matched.isPosted = true;
+            staged.push({ item, matched });
+        }
+    }
+    if (staged.length === 0) return;
 
-    const confirmed = await showConfirmModal(
-        'ترحيل واعتماد دفعة معاملات',
-        `هل أنت متأكد من ترحيل واعتماد ${checkboxes.length} عمليات بالكامل دفعة واحدة؟`,
-        details
-    );
-    
-    if (!confirmed) return;
+    resetSelection();
+    applyFiltersAndRender();
+    if (window.syncPaKpiStrip) window.syncPaKpiStrip();
+    showToast(`⚡ تم ترحيل ${staged.length} عمليات فوراً!`, 'success');
 
     _paSaveInFlight = true;
     try {
-        const indices = Array.from(checkboxes).map(cb => parseInt(cb.value)).sort((a,b) => b - a);
-        let successCount = 0;
-
-        for (const idx of indices) {
-            const item = filteredData[idx];
-            if (item && !item.isPosted) {
-                if (window.validatePaBeforePost && !window.validatePaBeforePost(item)) continue;
-                const ok = await saveItemPosted(item);
-                if (ok) {
-                    item.isPosted = true;
-                    const refId = item.id || item.invoiceNo || item.voucherNo;
-                    const matched = allTransactionsData.find(x => (x.id || x.invoiceNo || x.voucherNo) === refId && x._metaKey === item._metaKey);
-                    if (matched) matched.isPosted = true;
-                    successCount++;
-                }
+        let failed = 0;
+        for (const s of staged) {
+            const ok = await saveItemPosted(s.item);
+            if (!ok) {
+                s.item.isPosted = false;
+                if (s.matched) s.matched.isPosted = false;
+                failed++;
             }
         }
-
-        resetSelection();
-        applyFiltersAndRender();
-        
-        if (successCount > 0) {
-            showToast(`تم ترحيل ${successCount} عمليات بنجاح!`, 'success');
-            if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.pollUnpostedAccountsLive === 'function') {
-                window.MagaiesGlobalBadges.pollUnpostedAccountsLive();
-            }
+        if (failed > 0) {
+            applyFiltersAndRender();
+            if (window.syncPaKpiStrip) window.syncPaKpiStrip();
+            showToast(`تعذر حفظ ترحيل ${failed} عملية.`, 'error');
+        }
+        if (window.MagaiesGlobalBadges && typeof window.MagaiesGlobalBadges.pollUnpostedAccountsLive === 'function') {
+            window.MagaiesGlobalBadges.pollUnpostedAccountsLive();
         }
     } finally {
-        setTimeout(() => { _paSaveInFlight = false; }, 350);
+        setTimeout(() => { _paSaveInFlight = false; }, 250);
     }
 }
 

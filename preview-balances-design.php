@@ -633,6 +633,7 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 <!-- bg-media lazy-loaded via includes/header.php -->
 <script src="js/magaiees_back.js?v=2026_back_v2" defer></script>
-<!-- smart-guide lazy-loaded via includes/header.php -->
+<script src="js/entity-smart-ai-context.js?v=<?= file_exists(__DIR__ . '/js/entity-smart-ai-context.js') ? filemtime(__DIR__ . '/js/entity-smart-ai-context.js') : time() ?>" defer></script>
+<script src="js/md-delayed-tooltips.js?v=<?= file_exists(__DIR__ . '/js/md-delayed-tooltips.js') ? filemtime(__DIR__ . '/js/md-delayed-tooltips.js') : time() ?>" defer></script>
 </body>
 </html>

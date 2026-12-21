@@ -642,10 +642,11 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
         return cmp;
     });
 
-    // 4. Compute running balance with anomalous-rate guard (< 500) + unified IAS-21 closing-rate USD valuation (100% identical to general-ledger.js)
+    // 4. Compute cumulative ledger balance (100% atomic 1-to-1 match with general-ledger.js & preview-ledger.js last row in BOTH Local & Foreign)
     const safeSysRate = (systemUsdRate && systemUsdRate >= 500) ? systemUsdRate : (entityExRate >= 500 ? entityExRate : 12000);
+    const opRate = (entityExRate && entityExRate >= 500) ? entityExRate : safeSysRate;
     let runningBal = (postedFilter === 'UNPOSTED') ? 0 : intrinsicBal;
-    let runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : (safeSysRate > 1 ? (runningBal / safeSysRate) : intrinsicBalFc);
+    let runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : (opRate > 1 ? (intrinsicBal / opRate) : intrinsicBalFc);
     let lastDate = null;
 
     partnerTxns.forEach(t => {
@@ -665,6 +666,7 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
         }
 
         runningBal += (debLoc - credLoc);
+        runningBalFc += (df - cf);
 
         const tDate = (t.date || '') + ' ' + (t.time || '00:00');
         if (!lastDate || tDate > lastDate) {
@@ -672,8 +674,10 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
         }
     });
 
-    // Unified closing-rate valuation: USD ending balance ALWAYS matches Local SDG sign & live system rate (zero opposite-sign distortion)
-    runningBalFc = safeSysRate > 1 ? (runningBal / safeSysRate) : 0;
+    if (Math.abs(runningBal) < 0.005) {
+        runningBal = 0;
+        runningBalFc = 0;
+    }
 
     // 5. Ending balances mapping consistently to the 4 columns (never Creditor in Local & Debtor in USD simultaneously)
     const endingDebitLocal    = runningBal > 0.001   ? Math.abs(runningBal)   : 0;
@@ -1456,38 +1460,16 @@ function bindRowContextMenu() {
     const rows = tbody.querySelectorAll('tr.partner-row');
     rows.forEach(row => {
         row.oncontextmenu = function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-
             const pId = this.getAttribute('data-partner-id') || '';
             const pName = this.getAttribute('data-partner-name') || '';
             const pType = this.getAttribute('data-partner-type') || 'CUST';
-
             currentSelectedPartnerId = pId;
             currentSelectedPartnerType = pType;
             currentSelectedPartnerName = pName;
             window.currentSelectedPartnerId = pId;
             window.currentSelectedPartnerType = pType;
             window.currentSelectedPartnerName = pName;
-
-            const headerEl = document.getElementById('partnerMenuHeader');
-            if (headerEl) {
-                headerEl.innerHTML = `👤 <strong>${pName}</strong>`;
-            }
-
-            if (partnerCtxMenu) {
-                let posX = e.clientX || e.pageX;
-                let posY = e.clientY || e.pageY;
-                
-                const menuWidth = 250;
-                const menuHeight = 120;
-                if (posX + menuWidth > window.innerWidth) posX = window.innerWidth - menuWidth - 10;
-                if (posY + menuHeight > window.innerHeight) posY = window.innerHeight - menuHeight - 10;
-
-                partnerCtxMenu.style.left = posX + 'px';
-                partnerCtxMenu.style.top = posY + 'px';
-                partnerCtxMenu.style.display = 'block';
-            }
+            if (partnerCtxMenu) partnerCtxMenu.style.display = 'none';
         };
     });
 }

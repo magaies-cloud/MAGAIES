@@ -379,7 +379,7 @@
     function isTargetField(el) {
         if (!el || el.tagName !== 'INPUT') return false;
         if (el.readOnly || el.disabled || el.dataset.noVoiceMic === '1' || el.dataset.mgVoiceAttached === '1') return false;
-        if (el.closest('form[action*="login"], .login-card, #loginForm')) return false;
+        if (el.closest('form[action*="login"], .login-card, #loginForm, #ocr-col-form')) return false;
         const t = (el.type || 'text').toLowerCase();
         if (isPaymentAmountField(el)) return ['text', 'number', 'tel', 'search', ''].includes(t);
         if (isPaymentRefOrPhoneField(el)) return ['text', 'number', 'tel', 'search', ''].includes(t);

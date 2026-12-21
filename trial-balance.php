@@ -436,6 +436,8 @@ $page_title = 'ميزان المراجعة'; ?>
                 if(acc.debit === 0 && acc.credit === 0) return;
 
                 const tr = document.createElement('tr');
+                tr.setAttribute('data-rc-account-id', acc.id || '');
+                tr.setAttribute('data-rc-account-name', acc.name || '');
                 const coaTag = acc.coaCode ? `<span style="display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:rgba(20,184,166,0.18);border:1px solid #14b8a6;color:#2dd4bf;font-family:Outfit,monospace;font-size:0.78rem;font-weight:900;">${acc.coaCode}</span>` : '';
                 tr.innerHTML = `
                     <td style="text-align: right; color: #e2e8f0;">${coaTag}${acc.name}</td>

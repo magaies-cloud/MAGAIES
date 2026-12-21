@@ -2427,6 +2427,10 @@ window.InboundBankakManager = {
                 }
                 manualAmt = String(parseFloat(entered.replace(/,/g, '')));
             }
+            const rowTr = btnElement && btnElement.closest ? btnElement.closest('tr') : null;
+            if (rowTr && this.currentFilter !== 'posted' && this.currentFilter !== 'all') {
+                rowTr.style.display = 'none';
+            }
             const url = `api/inbound_receipts.php?action=post_to_accounts&id=${receiptId}&force_post=1&bank_id=${encodeURIComponent(bankId)}&target_bank_id=${encodeURIComponent(bankId)}&bank_name=${encodeURIComponent(bankName)}&target_bank_name=${encodeURIComponent(bankName)}${manualAmt ? '&amount=' + encodeURIComponent(manualAmt) : ''}&tenant_id=${encodeURIComponent(tId)}`;
             const res = await fetch(url);
             const rawTxt = await res.text();
@@ -2451,10 +2455,13 @@ window.InboundBankakManager = {
                     showToast(`✅ تم تمرير وتنزيل الإشعار في حساب (${data.customer_name}) وحساب (${data.bank_name || 'البنك'}) بالسند رقم (${data.voucher_no})!`, 'success');
                 }
             } else {
+                if (rowTr) rowTr.style.display = '';
                 alert(data.error || 'تعذر تنزيل الإشعار في الحسابات');
                 if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
             }
         } catch (e) {
+            const rowTr = btnElement && btnElement.closest ? btnElement.closest('tr') : null;
+            if (rowTr) rowTr.style.display = '';
             alert('خطأ أثناء التنزيل في الحسابات: ' + e.message);
             if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
         }

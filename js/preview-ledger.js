@@ -558,44 +558,29 @@ function calculateLedgerTxns() {
         t.debit = parseFloat(t.debit || 0);
         t.credit = parseFloat(t.credit || 0);
 
-        let rate = parseFloat(t.exchangeRate || t.exRate || t.rate || opInfo.exchangeRate || 1);
-        if (!rate || rate <= 0) rate = opInfo.exchangeRate || 1;
+        const safeRate = (opInfo.exchangeRate && opInfo.exchangeRate >= 500) ? opInfo.exchangeRate : 12000;
+        let rate = parseFloat(t.exchangeRate || t.exRate || t.rate || 0);
+        if (!rate || rate < 500) rate = safeRate;
         t.exchangeRate = rate;
 
         let df = parseFloat(t.debitForeign || t.dr_foreign || 0);
         let cf = parseFloat(t.creditForeign || t.cr_foreign || 0);
 
-        // If local debit/credit is set and foreign amount is missing or equals local amount, calculate local / exchangeRate
-        const isForeignTxn = t.currency !== 'SDG' || opInfo.currency !== 'SDG';
-        if (t.debit > 0 && (df === 0 || df === t.debit) && rate > 1 && isForeignTxn) {
+        if (t.debit > 0 && (df <= 0 || Math.abs(df - t.debit) < 0.01 || (t.debit / df) < 500)) {
             df = t.debit / rate;
         }
-        if (t.credit > 0 && (cf === 0 || cf === t.credit) && rate > 1 && isForeignTxn) {
+        if (t.credit > 0 && (cf <= 0 || Math.abs(cf - t.credit) < 0.01 || (t.credit / cf) < 500)) {
             cf = t.credit / rate;
         }
 
         t.debitForeign = df;
         t.creditForeign = cf;
 
-        if (t.isOpening) {
-            runningBal += (t.debit - t.credit);
-            runningBalFc += (t.debitForeign - t.creditForeign);
-            t.balance = runningBal;
-            t.balanceForeign = runningBalFc;
-        } else {
-            runningBal += (t.debit - t.credit);
-            runningBalFc += (t.debitForeign - t.creditForeign);
-            t.balance = runningBal;
-            t.balanceForeign = runningBalFc;
-        }
-
-        if (t.balance !== undefined && t.balanceForeign !== undefined) {
-            if (t.balance < 0) {
-                t.balanceForeign = -Math.abs(t.balanceForeign);
-            } else if (t.balance > 0) {
-                t.balanceForeign = Math.abs(t.balanceForeign);
-            }
-        }
+        runningBal += (t.debit - t.credit);
+        runningBalFc += (t.debitForeign - t.creditForeign);
+        if (Math.abs(runningBal) < 0.005) { runningBal = 0; runningBalFc = 0; }
+        t.balance = runningBal;
+        t.balanceForeign = runningBalFc;
     });
 
     return currentTxns;

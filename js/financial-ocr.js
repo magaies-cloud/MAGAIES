@@ -68,13 +68,14 @@
             const path = window.location.pathname || '';
             const isSingle = /single-cash-payment\.php/i.test(path);
             const isMulti = /multi-cash-payment\.php/i.test(path);
+            const tid = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '0').replace(/[^a-zA-Z0-9_-]/g, '');
             const vNo = (document.getElementById('voucher-number')?.innerText || document.getElementById('voucher-no-display')?.value || document.getElementById('inv-number')?.value || '').trim();
             const cleanV = vNo.replace(/[^a-zA-Z0-9_-]/g, '') || 'new';
             const blk = (this.activeContext && this.activeContext.blockId) ? String(this.activeContext.blockId) : '1';
-            if (isSingle) return { key: `erp_qr_single_${cleanV}`, label: `حركة مالية فردية — مستند (${vNo || 'جديد'})`, prefix: `s_${cleanV}` };
-            if (isMulti) return { key: `erp_qr_multi_${cleanV}_b${blk}`, label: `حركة مالية مجمعة (${vNo || 'جديد'}) — بلوك #${blk}`, prefix: `m_${cleanV}_b${blk}` };
+            if (isSingle) return { key: `erp_qr_t${tid}_single_${cleanV}`, label: `حركة مالية فردية — مستند (${vNo || 'جديد'})`, prefix: `t${tid}_s_${cleanV}` };
+            if (isMulti) return { key: `erp_qr_t${tid}_multi_${cleanV}_b${blk}`, label: `حركة مالية مجمعة (${vNo || 'جديد'}) — بلوك #${blk}`, prefix: `t${tid}_m_${cleanV}_b${blk}` };
             const pg = path.split('/').pop().replace(/\.php$/i, '') || 'screen';
-            return { key: `erp_qr_${pg}_${cleanV}`, label: `شاشة (${pg}) — ${vNo || 'نشطة'}`, prefix: `${pg}_${cleanV}` };
+            return { key: `erp_qr_t${tid}_${pg}_${cleanV}`, label: `شاشة (${pg}) — ${vNo || 'نشطة'}`, prefix: `t${tid}_${pg}_${cleanV}` };
         },
         getMobileQRChannel() {
             const meta = this.getScreenSessionMeta();
@@ -4414,7 +4415,7 @@
                     applySingleBtn.style.opacity = '0.5';
                 }
                 if (applyText) {
-                    applyText.innerHTML = `⏳ جاري الفحص (${itemsCount}/${this.totalFilesCount || itemsCount})`;
+                    applyText.innerHTML = `⏳ فحص (${itemsCount}/${this.totalFilesCount || itemsCount})`;
                 }
             } else {
                 if (counterBadge) {
@@ -4807,19 +4808,31 @@
                         if (!isSelected && !isReviewed) {
                             card.style.borderColor = isDuplicate ? '#fca5a5' : (isSuspicious ? '#d8b4fe' : (isGolden ? '#fde68a' : (isCroppedOrMissingRef ? '#67e8f9' : (isMovementDetails ? '#f9a8d4' : (isPaperReceipt ? '#fdba74' : '#6ee7b7')))));
                         }
-                        const hBar = document.getElementById('ocr-card-hover-bar');
-                        const hTxt = document.getElementById('ocr-card-hover-text');
-                        if (hBar) {
-                            hBar.style.background = isDuplicate ? 'linear-gradient(135deg,rgba(153,27,27,0.92),rgba(127,29,29,0.96))' : (isReviewed ? '#000000' : (isGolden ? 'rgba(146,64,14,0.88)' : (isCroppedOrMissingRef ? 'rgba(14,116,144,0.85)' : (isMovementDetails ? 'rgba(157,23,77,0.9)' : (isPaperReceipt ? 'rgba(154,52,18,0.9)' : 'rgba(6,78,59,0.82)')))));
-                            hBar.style.borderColor = isDuplicate ? '#f87171' : (isReviewed ? '#facc15' : (isGolden ? '#fbbf24' : (isCroppedOrMissingRef ? '#22d3ee' : (isMovementDetails ? '#ec4899' : (isPaperReceipt ? '#fb923c' : '#34d399')))));
-                        }
-                        if (hTxt) {
-                            hTxt.style.color = isDuplicate ? '#fecaca' : (isReviewed ? '#facc15' : '#ffffff');
+                        if (this._cardHoverTimer) clearTimeout(this._cardHoverTimer);
+                        const pop = document.getElementById('ocr-card-hover-popover');
+                        if (pop) pop.style.display = 'none';
+                        this._cardHoverTimer = setTimeout(() => {
+                            const p = document.getElementById('ocr-card-hover-popover');
+                            if (!p || !card.isConnected) return;
+                            const bdr = isDuplicate ? '#f87171' : (isReviewed ? '#facc15' : (isGolden ? '#fbbf24' : (isCroppedOrMissingRef ? '#22d3ee' : (isMovementDetails ? '#ec4899' : (isPaperReceipt ? '#fb923c' : '#34d399')))));
                             const diagNote = item.data?.ocr_diag ? ` • [${item.data.ocr_diag}]` : '';
-                            hTxt.textContent = `🔖 ${refVal || '---'} • 📅 ${daysLbl}${dateTag} • ${hoverStatusText}${diagNote}${isReviewed ? ' • ✓ تمت المراجعة' : ''}`;
-                        }
+                            const revHint = isReviewed ? '✓ تمت المراجعة • كليك يمين لإلغاء المراجعة' : '🖱️ كليك يمين للمراجعة';
+                            p.style.borderColor = bdr;
+                            p.innerHTML = `<div style="color:#7dd3fc;font-weight:900;margin-bottom:2px;">#${idx + 1} • 🔖 العملية رقم: <span style="color:#fff;font-family:Consolas,monospace;">${refVal || '---'}</span></div><div style="color:${bdr};font-weight:900;">📅 ${daysLbl}${dateTag} • ${hoverStatusText}${diagNote}</div><div style="color:#cbd5e1;font-size:0.63rem;margin-top:2px;border-top:1px solid rgba(255,255,255,0.12);padding-top:2px;">${revHint}</div>`;
+                            p.style.display = 'block';
+                            const r = card.getBoundingClientRect();
+                            const pw = p.offsetWidth || 260, ph = p.offsetHeight || 68;
+                            let top = r.bottom + 6;
+                            if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+                            let left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.right - pw));
+                            p.style.top = `${top}px`;
+                            p.style.left = `${left}px`;
+                        }, 2000);
                     };
                     card.onmouseleave = () => {
+                        if (this._cardHoverTimer) { clearTimeout(this._cardHoverTimer); this._cardHoverTimer = null; }
+                        const pop = document.getElementById('ocr-card-hover-popover');
+                        if (pop) pop.style.display = 'none';
                         card.style.transform = 'none';
                         if (!isSelected) {
                             card.style.borderColor = cardBorderColor;
@@ -4827,6 +4840,9 @@
                     };
 
                     card.onclick = () => {
+                        if (this._cardHoverTimer) { clearTimeout(this._cardHoverTimer); this._cardHoverTimer = null; }
+                        const pop = document.getElementById('ocr-card-hover-popover');
+                        if (pop) pop.style.display = 'none';
                         this.syncCurrentItemFromForm();
                         this.selectBatchItem(idx);
                     };
@@ -4867,7 +4883,7 @@
 
                     const hasSeqAnomaly = Boolean(item.data.sequence_anomaly && item.data.sequence_anomaly.hasAnomaly);
                     card.className = isReviewed ? 'ocr-batch-card ocr-card-reviewed' : 'ocr-batch-card';
-                    card.title = `🔖 رقم العملية: ${refVal || 'غير متوفر'} | 📅 ${daysLbl}${dateTag} | ${hoverStatusText}${isReviewed ? ' | ✓ تمت المراجعة (كليك يمين للإلغاء)' : ' | كليك يمين: تمييز تمت المراجعة'}`;
+                    card.removeAttribute('title');
 
                     const idxBadgeHtml = isReviewed
                         ? `<span style="font-size:0.70rem; font-weight:900; color:#facc15; background:rgba(250,204,21,0.14); border:1px solid rgba(250,204,21,0.55); border-radius:4px; padding:1px 3px; font-family:'Bahnschrift','Segoe UI',sans-serif; line-height:1; flex-shrink:0; pointer-events:none; text-shadow:0 0 6px rgba(250,204,21,0.6);">✓#${idx + 1}</span>`
@@ -4906,8 +4922,8 @@
             if (!col) return;
             const expanded = col.classList.toggle('ocr-batch-fullheight');
             if (btn) {
-                btn.textContent = expanded ? '🗗' : '⛶';
-                btn.title = expanded ? 'إعادة حجم قائمة الإشعارات للوضع الطبيعي' : 'تكبير قائمة الإشعارات من أعلى الشاشة إلى أسفلها';
+                btn.textContent = expanded ? 'تفاصيل' : 'إخفاء ▲';
+                btn.title = expanded ? 'إظهار التفاصيل ودلالات الألوان' : 'إخفاء التفاصيل والعودة للوضع الافتراضي';
             }
         },
 
@@ -6035,10 +6051,17 @@
         },
 
         closeReviewModal() {
+            if (this._cardHoverTimer) { clearTimeout(this._cardHoverTimer); this._cardHoverTimer = null; }
+            const hPop = document.getElementById('ocr-card-hover-popover');
+            if (hPop) hPop.style.display = 'none';
             const modal = document.getElementById('financial-ocr-review-modal');
             if (modal) {
                 modal.style.display = 'none';
             }
+            const colMid = document.getElementById('ocr-col-middle');
+            if (colMid) colMid.classList.add('ocr-batch-fullheight');
+            const expBtn = document.getElementById('btn-ocr-expand-batch');
+            if (expBtn) { expBtn.textContent = 'تفاصيل'; expBtn.title = 'إظهار التفاصيل ودلالات الألوان'; }
             // Restore background screen completely
             document.body.classList.remove('ocr-modal-active');
             document.documentElement.classList.remove('ocr-modal-active');

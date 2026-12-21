@@ -1255,31 +1255,16 @@ function renderTable() {
             tr.appendChild(td);
         });
 
-        // Row Right-Click Context Menu for General Ledger (GL)
-        tr.oncontextmenu = function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-
+        // Row Right-Click Attributes & Unified Professor Menu Hook for General Ledger (GL)
+        tr.setAttribute('data-partner-id', row.id || row.partner_id || '');
+        tr.setAttribute('data-partner-name', row.name || row.account_name || row.accountName || '');
+        tr.setAttribute('data-partner-type', row.type || 'CUST');
+        tr.oncontextmenu = function() {
             window.currentSelectedPartnerId = row.id || row.partner_id || '';
             window.currentSelectedPartnerName = row.name || row.account_name || row.accountName || '';
             window.currentSelectedPartnerType = row.type || 'CUST';
-
             const partnerCtxMenu = document.getElementById('partnerContextMenu');
-            const headerEl = document.getElementById('partnerMenuHeader');
-            if (headerEl) headerEl.innerHTML = `👤 <strong>${window.currentSelectedPartnerName}</strong>`;
-
-            if (partnerCtxMenu) {
-                let posX = e.clientX || e.pageX;
-                let posY = e.clientY || e.pageY;
-                const menuWidth = 260;
-                const menuHeight = 120;
-                if (posX + menuWidth > window.innerWidth) posX = window.innerWidth - menuWidth - 10;
-                if (posY + menuHeight > window.innerHeight) posY = window.innerHeight - menuHeight - 10;
-
-                partnerCtxMenu.style.left = posX + 'px';
-                partnerCtxMenu.style.top = posY + 'px';
-                partnerCtxMenu.style.display = 'block';
-            }
+            if (partnerCtxMenu) partnerCtxMenu.style.display = 'none';
         };
 
         tbody.appendChild(tr);

@@ -1,4 +1,5 @@
 /* ELSAJANA / MAGAIEES ERP — Cached Early Core & Sidebar Injector (2027) */
+if (window.self !== window.top) { try { const s = document.createElement('style'); s.textContent = '.global-sidebar,#global-sidebar,.sidebar-panoramic-flyout{display:none!important}body.has-sidebar,html.has-sidebar body{margin-right:0!important;padding-right:0!important}'; (document.head || document.documentElement).appendChild(s); } catch (_) {} }
 // ═══════════════════════════════════════════════════════════════════
     // 🛡️ الحماية المطلقة الشاملة لمنع ظهور رسالة المتصفح (Leave Site) نهائياً
     // ═══════════════════════════════════════════════════════════════════
@@ -248,7 +249,7 @@
                 'purchase.php?action=proforma': '[onclick*="openPurchaseEditor(\'proforma\'"],[onclick*="openPurchaseEditor(\'preliminary\'"]',
                 'supplier_reliability.php': '[onclick*="supplier_reliability.php"],a[href*="supplier_reliability.php"]',
                 'purchase.php?action=ocr': '[onclick*="triggerInvoiceOCR"]',
-                'magaiees_unified_dashboard.php?modal=fx': '#global-exchange-rate-box,[onclick*="openGlobalExchangeRateModal"],[onclick*="toggleExchangeHistory"]',
+                'magaiees_unified_dashboard.php?modal=fx': '#global-exchange-rate-box,button[onclick*="openGlobalExchangeRateModal"],a[onclick*="openGlobalExchangeRateModal"],[onclick*="toggleExchangeHistory"]',
                 'master-data.php?tab=safes': '.md-tab-btn.tab-safes,#tab-safes',
                 'master-data.php?tab=banks': '.md-tab-btn.tab-banks,#tab-banks',
                 'master-data.php?tab=customers': '.md-tab-btn.tab-customers,#tab-customers',

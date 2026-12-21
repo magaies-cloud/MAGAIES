@@ -2289,6 +2289,11 @@ function runReport() {
         }
 
         const safeSysRate = (typeof systemUsdRate !== 'undefined' && systemUsdRate >= 500) ? systemUsdRate : (entityExRate >= 500 ? entityExRate : 12000);
+        const opRate = (entityExRate && entityExRate >= 500) ? entityExRate : safeSysRate;
+        opDebitFc = opRate > 1 ? (opDebitLoc / opRate) : 0;
+        opCreditFc = opRate > 1 ? (opCreditLoc / opRate) : 0;
+        intrinsicBalFc = opRate > 1 ? (intrinsicBal / opRate) : 0;
+        runningBalFc = (postedFilter === 'UNPOSTED') ? 0 : intrinsicBalFc;
         chronological.forEach(t => {
             if (!t) return;
             let debLoc = parseNum(t.debit || t.dr || 0);
@@ -2313,17 +2318,15 @@ function runReport() {
             if (accVal !== 'ALL') {
                 if (t.isOpening) {
                     t.balance = t.balance !== undefined ? t.balance : runningBal;
-                    t.balanceForeign = safeSysRate > 1 ? (t.balance / safeSysRate) : runningBalFc;
+                    runningBalFc = opRate > 1 ? (t.balance / opRate) : (df - cf);
+                    t.balanceForeign = runningBalFc;
                 } else {
                     runningBal += (debLoc - credLoc);
-                    runningBalFc = safeSysRate > 1 ? (runningBal / safeSysRate) : (runningBalFc + (df - cf));
+                    runningBalFc += (df - cf);
+                    if (Math.abs(runningBal) < 0.005) { runningBal = 0; runningBalFc = 0; }
                     t.balance = runningBal;
                     t.balanceForeign = runningBalFc;
                 }
-                
-                // Unified IAS-21 closing-rate valuation: Foreign USD balance ALWAYS aligns with Local SDG direction
-                t.balance = runningBal;
-                t.balanceForeign = safeSysRate > 1 ? (runningBal / safeSysRate) : runningBalFc;
             } else {
                 t.balance = undefined;
                 t.balanceForeign = undefined;
@@ -2403,7 +2406,7 @@ function runReport() {
         
         if (tdBalanceFc) {
             let bal = (totalDebit + openingDebit) - (totalCredit + openingCredit);
-            let balFc = (safeSysRate > 1) ? (bal / safeSysRate) : ((totalDebitFc + openingDebitFc) - (totalCreditFc + openingCreditFc));
+            let balFc = Math.abs(bal) < 0.005 ? 0 : ((totalDebitFc + openingDebitFc) - (totalCreditFc + openingCreditFc));
             tdBalanceFc.innerText = typeof fmtNum === 'function' ? fmtNum(balFc) : balFc.toLocaleString();
         }
 
@@ -3356,7 +3359,8 @@ async function prepareLedgerPreviewData() {
         const prevSysRate = (typeof ledgerExchangeRate !== 'undefined' && ledgerExchangeRate >= 500) ? ledgerExchangeRate : ((typeof window.getExchangeRateForCurrency === 'function' && parseFloat(window.getExchangeRateForCurrency('USD')) >= 500) ? parseFloat(window.getExchangeRateForCurrency('USD')) : 12000);
         if (accFilter !== 'ALL') {
             runningBalance += (dr - cr);
-            runningBalanceFc = (t.balanceForeign !== undefined) ? t.balanceForeign : (prevSysRate > 1 ? (runningBalance / prevSysRate) : (runningBalanceFc + (drF - crF)));
+            runningBalanceFc = (t.balanceForeign !== undefined) ? t.balanceForeign : (runningBalanceFc + (drF - crF));
+            if (Math.abs(runningBalance) < 0.005) { runningBalance = 0; runningBalanceFc = 0; }
         } else {
             runningBalance = undefined;
             runningBalanceFc = undefined;
