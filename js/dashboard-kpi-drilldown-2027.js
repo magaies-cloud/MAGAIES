@@ -8,14 +8,15 @@
         if (isNew) { st = document.createElement('style'); st.id = 'dkpi-2027-style'; }
         st.textContent = `
             #dkpi-overlay { position:fixed; inset:0; z-index:99999; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); display:none; align-items:center; justify-content:center; padding:10px 14px; direction:rtl; font-family:'Cairo','Tajawal',sans-serif; }
-            .dkpi-box { width:100%; max-width:1180px; max-height:94vh; border-radius:18px; display:block; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; background:#0b1224; color:#ffffff; border:2.5px solid #38bdf8; box-shadow:0 28px 70px rgba(0,0,0,0.72); position:relative; }
-            .dkpi-box::-webkit-scrollbar { width:11px; }
+            .dkpi-box { width:100%; max-width:1200px; max-height:94vh; border-radius:18px; display:block; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; background:#0b1224; color:#ffffff; border:2.5px solid #38bdf8; box-shadow:0 28px 70px rgba(0,0,0,0.72); position:relative; transform:scaleX(-1); }
+            .dkpi-inner { transform:scaleX(-1); direction:rtl; width:100%; }
+            .dkpi-box::-webkit-scrollbar { width:9px; }
             .dkpi-box::-webkit-scrollbar-track { background:rgba(15,23,42,0.75); border-radius:10px; }
             .dkpi-box::-webkit-scrollbar-thumb { background:linear-gradient(180deg,#38bdf8,#0284c7); border-radius:10px; border:2px solid #0b1224; }
             :root.light-theme .dkpi-box { background:var(--lt-card, #ffffff); color:#120500; border-color:var(--lt-border, #b8a287); box-shadow:0 22px 54px rgba(18,5,0,0.22); }
             :root.light-theme .dkpi-box::-webkit-scrollbar-track { background:#efe7da; }
             :root.light-theme .dkpi-box::-webkit-scrollbar-thumb { background:#8d6e4c; border-color:#efe7da; }
-            .dkpi-hdr { padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:linear-gradient(135deg,#152342,#0b1120); border-bottom:2px solid rgba(56,189,248,0.35); }
+            .dkpi-hdr { padding:11px 12px 11px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:linear-gradient(135deg,#152342,#0b1120); border-bottom:2px solid rgba(56,189,248,0.35); }
             :root.light-theme .dkpi-hdr { background:linear-gradient(135deg, var(--lt-sub-2, #f6ecda), var(--lt-bg, #efe7da)); border-bottom-color:var(--lt-border, #b8a287); }
             .dkpi-title { margin:0; font-size:1.25rem; font-weight:900; color:#ffffff; display:flex; align-items:center; gap:10px; }
             :root.light-theme .dkpi-title { color:#120500; }
@@ -27,7 +28,7 @@
             .dkpi-btn-print { background:#0284c7; color:#fff; }
             .dkpi-btn-cur { background:rgba(251,191,36,0.18); border:1.5px solid #fcd34d; color:#fde68a; }
             :root.light-theme .dkpi-btn-cur { background:#fef3c7; border-color:#d97706; color:#92400e; }
-            .dkpi-toolbar { padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(15,23,42,0.65); border-bottom:1px solid rgba(148,163,184,0.2); }
+            .dkpi-toolbar { padding:10px 12px 10px 16px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; background:rgba(15,23,42,0.65); border-bottom:1px solid rgba(148,163,184,0.2); }
             :root.light-theme .dkpi-toolbar { background:#faf6ef; border-bottom-color:var(--lt-border, #d6c5ad); }
             .dkpi-search { flex:1; min-width:220px; padding:9px 14px; border-radius:11px; border:2px solid rgba(56,189,248,0.35); background:#0b1120; color:#ffffff; font-weight:800; font-size:0.95rem; font-family:inherit; outline:none; }
             .dkpi-search:focus { border-color:#fcd34d; }
@@ -37,14 +38,14 @@
             .dkpi-pill.active { background:#0284c7; border-color:#7dd3fc; color:#ffffff; }
             :root.light-theme .dkpi-pill { background:#ffffff; color:#120500; border-color:var(--lt-border, #b8a287); }
             :root.light-theme .dkpi-pill.active { background:#0284c7; color:#ffffff; border-color:#0369a1; }
-            .dkpi-summary-row { padding:8px 18px 0; display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:8px; }
+            .dkpi-summary-row { padding:8px 12px 0 16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); gap:8px; }
             .dkpi-sum-card { padding:8px 12px; border-radius:11px; background:#152342; border:1.5px solid rgba(56,189,248,0.28); display:flex; flex-direction:column; gap:2px; }
             :root.light-theme .dkpi-sum-card { background:#f8f5ef; border-color:var(--lt-border, #c8b69e); }
             .dkpi-sum-lbl { font-size:0.78rem; font-weight:800; color:#cbd5e1; }
             :root.light-theme .dkpi-sum-lbl { color:#4b3523; }
             .dkpi-sum-val { font-size:1.06rem; font-weight:900; color:#fcd34d; }
             :root.light-theme .dkpi-sum-val { color:#120500; }
-            .dkpi-body { overflow:visible; padding:8px 18px 14px; }
+            .dkpi-body { overflow:visible; padding:8px 10px 14px 14px; }
             .dkpi-tbl { width:100%; border-collapse:separate; border-spacing:0 4px; }
             .dkpi-tbl thead th { position:sticky; top:0; z-index:12; padding:10px 12px; font-size:0.9rem; font-weight:900; text-align:right; background:#152342; color:#bae6fd; border-bottom:2.5px solid #38bdf8; white-space:nowrap; box-shadow:0 6px 14px rgba(2,6,23,0.55); }
             :root.light-theme .dkpi-tbl thead th { background:#efe7da; color:#120500; border-bottom:2.5px solid var(--lt-border, #8d6e4c); box-shadow:0 4px 10px rgba(18,5,0,0.12); }
@@ -586,7 +587,7 @@
 
         const prevScroll = ov.querySelector('.dkpi-box')?.scrollTop || 0;
         ov.innerHTML = `<button type="button" class="dkpi-fab-close" onclick="document.getElementById('dkpi-overlay').style.display='none'" title="إغلاق (Esc)">✕ إغلاق</button>
-        <div class="dkpi-box">
+        <div class="dkpi-box"><div class="dkpi-inner">
             <div class="dkpi-hdr">
                 <h3 class="dkpi-title">${m.title} <span class="dkpi-count-pill">${filtered.length} سجل</span></h3>
                 <div class="dkpi-hdr-acts">
@@ -608,7 +609,7 @@
                     <span class="dkpi-tot-sub">(${curState.usdOnly ? fmtSdg(grand) : '≈ ' + fmtUsd(grand, m.usd)})</span>
                 </div>
             </div>
-        </div>`;
+        </div></div>`;
         ov.style.display = 'flex';
         const newBx = ov.querySelector('.dkpi-box');
         if (newBx && curState._keepScroll) newBx.scrollTop = prevScroll;

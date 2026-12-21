@@ -1365,6 +1365,156 @@ window.addEventListener('keydown', function(e) {
         }
         applyAthkarCategoryToMarquee(savedCat, false);
     }
+    if (typeof window.openGlobalExchangeRateModal !== 'function') {
+        window.openGlobalExchangeRateModal = function (cb) {
+            var cur = parseFloat(window.SYSTEM_USD_RATE) || parseFloat(localStorage.getItem('erp_rate_usd')) || 5999;
+            var ov = document.getElementById('hw-fx-quick-modal');
+            if (ov) ov.remove();
+            ov = document.createElement('div');
+            ov.id = 'hw-fx-quick-modal';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif;padding:14px;';
+            ov.innerHTML = '<div style="background:#0f172a;border:2px solid #fbbf24;border-radius:16px;padding:22px 26px;width:100%;max-width:410px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.85);">'
+                + '<h3 style="margin:0 0 12px;color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-size:1.15rem;font-weight:900;">💱 تحديث سعر صرف الدولار المعتمد</h3>'
+                + '<input id="hw-fx-inp" type="number" step="0.01" value="' + cur + '" style="width:100%;padding:10px;border-radius:11px;background:#020617!important;border:2px solid #f59e0b;color:#fde047!important;-webkit-text-fill-color:#fde047!important;font-family:Outfit,sans-serif;font-size:1.9rem;font-weight:900;text-align:center;box-sizing:border-box;margin-bottom:14px;">'
+                + '<div style="display:flex;gap:10px;"><button type="button" id="hw-fx-save" style="flex:1;padding:10px;border-radius:10px;background:#059669;border:1px solid #34d399;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:900;cursor:pointer;">💾 حفظ واعتماد</button><button type="button" id="hw-fx-close" style="flex:1;padding:10px;border-radius:10px;background:#be123c;border:1px solid #fda4af;color:#fff!important;-webkit-text-fill-color:#fff!important;font-weight:900;cursor:pointer;">✕ إلغاء</button></div></div>';
+            document.body.appendChild(ov);
+            var inp = document.getElementById('hw-fx-inp');
+            setTimeout(function () { inp.focus(); inp.select(); }, 50);
+            document.getElementById('hw-fx-close').onclick = function () { ov.remove(); };
+            ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+            var doSave = function () {
+                var nr = parseFloat(inp.value);
+                if (!nr || nr <= 0) return;
+                window.SYSTEM_USD_RATE = nr; window._cachedGlobalRate = nr;
+                ['erp_rate_usd', 'magaiees_system_usd_rate', 'magaies_custom_usd_rate', 'magaies_usd_rate', 'erp_cached_global_rate', 'erp_manual_rate_usd'].forEach(function (k) { localStorage.setItem(k, String(nr)); });
+                var fmt = Number(nr).toLocaleString('en-US', { maximumFractionDigits: 2 });
+                document.querySelectorAll('#global-exchange-rate-val,#header-exchange-rate-val,#hdr-usd').forEach(function (el) { el.textContent = fmt; });
+                ['hdr-exchange-rate', 'exchange-rate', 'cur-usd'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.value = nr; e.dispatchEvent(new Event('change', { bubbles: true })); } });
+                fetch('api/mirror_sync.php?action=save_currency_rate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save_currency_rate', rate: nr }) }).catch(function () {});
+                ov.remove();
+                if (typeof cb === 'function') cb(nr);
+            };
+            document.getElementById('hw-fx-save').onclick = doSave;
+            inp.onkeydown = function (e) { if (e.key === 'Enter') doSave(); else if (e.key === 'Escape') ov.remove(); };
+        };
+    }
+
+    var __SAYTARA_9_OPTS = [
+        ['s1', '1/9 • جوهرة الذهب المحورية (دوار 360°)'],
+        ['s2', '2/9 • الكرة البلورية السوداء عيار 24 (دوار)'],
+        ['s3', '3/9 • التاج الهولوغرافي الأسود (دوار)'],
+        ['s4', '4/9 • الشعار الملكي الحر بدون دائرة (دوار)'],
+        ['s5', '5/9 • الشعار الملكي الحر بدون دائرة (ثابت)'],
+        ['s6', '6/9 • سبيكة الذهب 24 مربع أسود (ثابت)'],
+        ['s7', '7/9 • الجوهرة السوداء بنبض الذهب (ثابت)'],
+        ['s8', '8/9 • الكرة السوداء الملكية (ثابت)'],
+        ['s9', '9/9 • وسام السيطرة الشعاعي الداكن (ثابت)']
+    ];
+    window.cycleSaytaraEmblem9 = function () {
+        var cur = localStorage.getItem('magaiees_sb_emblem_style') || 's5';
+        var idx = __SAYTARA_9_OPTS.findIndex(function (x) { return x[0] === cur; });
+        var nxt = __SAYTARA_9_OPTS[(idx + 1) % __SAYTARA_9_OPTS.length];
+        localStorage.setItem('magaiees_sb_emblem_style', nxt[0]);
+        var live = document.getElementById('sb-saytara-active-stage');
+        if (live) live.setAttribute('data-emblem-style', nxt[0]);
+        var bd = document.getElementById('sb-emb-cycle-toast');
+        if (!bd) {
+            bd = document.createElement('div');
+            bd.id = 'sb-emb-cycle-toast';
+            bd.style.cssText = 'position:fixed;top:74px;right:72px;z-index:2147483646;background:#050811;color:#fde047;border:2px solid #fbbf24;border-radius:11px;padding:7px 14px;font-family:Cairo,Tajawal,sans-serif;font-size:13px;font-weight:900;box-shadow:0 10px 28px rgba(0,0,0,0.88);pointer-events:none;transition:opacity 0.25s;';
+            document.body.appendChild(bd);
+        }
+        bd.textContent = '👑 ' + nxt[1];
+        bd.style.opacity = '1';
+        clearTimeout(bd._tm);
+        bd._tm = setTimeout(function () { bd.style.opacity = '0'; }, 1900);
+    };
+    window.openSaytaraEmblemGalleryModal = function () {
+        var cur = localStorage.getItem('magaiees_sb_emblem_style') || 's5';
+        var opts = [
+            ['s1', '1. جوهرة الذهب المحورية (مربع أسود)', 'دوران محوري 360°'],
+            ['s2', '2. الكرة البلورية الدوارة عيار 24', 'دوران الكرة الأرضية'],
+            ['s3', '3. التاج الهولوغرافي المحوري الأسود', 'دوران محوري + إطار ملكي'],
+            ['s4', '4. الدرع الحر الدوار (بدون دائرة)', 'دوران محوري حر'],
+            ['s5', '5. الشعار الملكي الحر (بدون دائرة)', 'ثابت • ذهب ملكي خالص'],
+            ['s6', '6. سبيكة الذهب 24 الثابتة (مربع أسود)', 'ثابت • نجوم الأركان'],
+            ['s7', '7. الجوهرة السوداء بنبض الذهب', 'ثابت • نبض ذهبي هادئ'],
+            ['s8', '8. الكرة السوداء الملكية الثابتة', 'ثابت • كرة ذهب أسود'],
+            ['s9', '9. وسام السيطرة الشعاعي الثابت', 'ثابت • هالة خلفية داكنة']
+        ];
+        var ov = document.getElementById('sb-emblem-9-gallery');
+        if (ov) ov.remove();
+        ov = document.createElement('div');
+        ov.id = 'sb-emblem-9-gallery';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(2,6,23,0.86);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+        var cards = opts.map(function (o) {
+            var act = o[0] === cur;
+            return '<button type="button" data-pick="' + o[0] + '" style="background:#050811;border:' + (act ? '2.5px solid #fde047' : '1.5px solid rgba(251,191,36,0.35)') + ';border-radius:14px;padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;color:#fff;box-shadow:' + (act ? '0 0 18px rgba(253,224,71,0.35)' : 'none') + ';">'
+                + '<span class="sb-saytara-3d-stage" data-emblem-style="' + o[0] + '"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span>'
+                + '<strong style="font-size:12.5px;font-weight:900;color:#fef08a!important;-webkit-text-fill-color:#fef08a!important;text-align:center;">' + o[1] + '</strong>'
+                + '<span style="font-size:11px;font-weight:800;color:#7dd3fc!important;-webkit-text-fill-color:#7dd3fc!important;">' + o[2] + (act ? ' ✓ مفعل' : '') + '</span></button>';
+        }).join('');
+        ov.innerHTML = '<div style="background:#090f1f;border:2.5px solid #fbbf24;border-radius:18px;padding:18px 20px;width:100%;max-width:780px;max-height:92vh;overflow-y:auto;box-shadow:0 28px 70px rgba(0,0,0,0.92);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1.5px solid rgba(251,191,36,0.35);padding-bottom:10px;"><h3 style="margin:0;font-size:1.12rem;font-weight:900;color:#fde047!important;-webkit-text-fill-color:#fde047!important;">👑 استوديو اختيار جوهرة شعار السيطرة — ذهب ملكي عيار 24 (9 خيارات)</h3><button type="button" id="sb-emb-close" style="background:#e11d48;color:#fff!important;-webkit-text-fill-color:#fff!important;border:none;border-radius:9px;padding:6px 14px;font-weight:900;cursor:pointer;">✕ إغلاق</button></div>'
+            + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:10px;">' + cards + '</div></div>';
+        document.body.appendChild(ov);
+        document.getElementById('sb-emb-close').onclick = function () { ov.remove(); };
+        ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
+        ov.querySelectorAll('[data-pick]').forEach(function (b) {
+            b.onclick = function () {
+                var st = b.getAttribute('data-pick');
+                localStorage.setItem('magaiees_sb_emblem_style', st);
+                var live = document.getElementById('sb-saytara-active-stage');
+                if (live) live.setAttribute('data-emblem-style', st);
+                ov.remove();
+            };
+        });
+    };
+
+    (function initLeftEdgeScrollbar() {
+        function mount() {
+            if (!document.body || document.getElementById('mg-left-edge-scrollbar')) return;
+            var trk = document.createElement('div');
+            trk.id = 'mg-left-edge-scrollbar';
+            trk.style.cssText = 'position:fixed;left:2px;top:4px;bottom:4px;width:7px;z-index:99990;border-radius:99px;background:rgba(15,23,42,0.28);cursor:pointer;';
+            var thm = document.createElement('div');
+            thm.style.cssText = 'width:100%;height:48px;border-radius:99px;background:linear-gradient(180deg,#38bdf8,#0284c7);box-shadow:0 0 6px rgba(56,189,248,0.55);transform:translate3d(0,0,0);';
+            trk.appendChild(thm);
+            document.body.appendChild(trk);
+            function sync() {
+                var doc = document.documentElement;
+                var sh = Math.max(doc.scrollHeight, document.body.scrollHeight);
+                var vh = window.innerHeight;
+                if (sh <= vh + 4) { trk.style.opacity = '0'; trk.style.pointerEvents = 'none'; return; }
+                trk.style.opacity = '1'; trk.style.pointerEvents = 'auto';
+                var th = Math.max(36, Math.round((vh / sh) * (vh - 8)));
+                var maxY = (vh - 8) - th;
+                var y = Math.round((window.scrollY / Math.max(1, sh - vh)) * maxY);
+                thm.style.height = th + 'px';
+                thm.style.transform = 'translate3d(0,' + Math.max(0, Math.min(maxY, y)) + 'px,0)';
+            }
+            window.addEventListener('scroll', sync, { passive: true });
+            window.addEventListener('resize', sync, { passive: true });
+            var drag = false, startY = 0, startSc = 0;
+            thm.addEventListener('mousedown', function (e) { drag = true; startY = e.clientY; startSc = window.scrollY; e.preventDefault(); e.stopPropagation(); });
+            window.addEventListener('mousemove', function (e) {
+                if (!drag) return;
+                var sh = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight), vh = window.innerHeight;
+                var ratio = (sh - vh) / Math.max(1, vh - thm.offsetHeight - 8);
+                window.scrollTo(0, startSc + (e.clientY - startY) * ratio);
+            });
+            window.addEventListener('mouseup', function () { drag = false; });
+            trk.addEventListener('mousedown', function (e) {
+                if (e.target === thm) return;
+                var rect = trk.getBoundingClientRect(), sh = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight), vh = window.innerHeight;
+                window.scrollTo({ top: ((e.clientY - rect.top) / Math.max(1, rect.height)) * (sh - vh), behavior: 'smooth' });
+            });
+            setTimeout(sync, 120);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
+        else mount();
+    })();
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAthkarBoot);
     else initAthkarBoot();
 })();

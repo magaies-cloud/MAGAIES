@@ -4050,8 +4050,21 @@ window.openGlobalExchangeRateModal = function(callback) {
             }
         };
 
-        document.getElementById('gem-rate').addEventListener('input', updateRateTrendIndicator);
-        document.getElementById('gem-rate').addEventListener('change', updateRateTrendIndicator);
+        const gemInpEl = document.getElementById('gem-rate');
+        gemInpEl.addEventListener('input', updateRateTrendIndicator);
+        gemInpEl.addEventListener('change', updateRateTrendIndicator);
+        gemInpEl.addEventListener('mousedown', () => {
+            const srcSel = document.getElementById('gem-source');
+            if (gemInpEl.readOnly && srcSel && !srcSel.disabled) {
+                srcSel.value = 'manual';
+                srcSel.dispatchEvent(new Event('change'));
+            }
+        });
+        gemInpEl.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); document.getElementById('btn-gem-save')?.click(); }
+            else if (ev.key === 'Escape') { modal.style.display = 'none'; }
+        });
+        modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.style.display = 'none'; });
 
         document.getElementById('gem-source').addEventListener('change', function() {
             const hasPerm = (typeof window.hasPermission === 'function' ? window.hasPermission('settings', 'edit') : true) || 
@@ -4195,7 +4208,7 @@ window.openGlobalExchangeRateModal = function(callback) {
                 if (typeof updateExchangeRateUI === 'function') {
                     updateExchangeRateUI({ rate: newRate, current: newRate, visible: true, exchangeMode: source });
                 }
-                ['hdr-exchange-rate', 'exchange-rate', 'exchangeRateInput', 'usd-rate-input'].forEach(id => {
+                ['hdr-exchange-rate', 'exchange-rate', 'exchangeRateInput', 'usd-rate-input', 'cur-usd'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) {
                         el.value = newRate;
@@ -4203,9 +4216,13 @@ window.openGlobalExchangeRateModal = function(callback) {
                         el.dispatchEvent(new Event('change', { bubbles: true }));
                     }
                 });
-                document.querySelectorAll('#header-exchange-rate-val, .header-usd-rate, .usd-rate-value, [data-usd-rate-display]').forEach(el => {
-                    el.textContent = Number(newRate).toLocaleString('en-US', { maximumFractionDigits: 2 });
+                const fmtR = Number(newRate).toLocaleString('en-US', { maximumFractionDigits: 2 });
+                document.querySelectorAll('#global-exchange-rate-val, #header-exchange-rate-val, #hdr-usd, .header-usd-rate, .usd-rate-value, [data-usd-rate-display]').forEach(el => {
+                    el.textContent = fmtR;
                 });
+                if (typeof window.cycleExecutiveSummaryPeriod === 'function') window.cycleExecutiveSummaryPeriod(window._execSumPeriodIdx || 0, true);
+                if (typeof window.refreshAllZeroDemoCards === 'function') window.refreshAllZeroDemoCards();
+                if (typeof window.sweepAllDashboardCurrencyDom === 'function') window.sweepAllDashboardCurrencyDom();
                 window.dispatchEvent(new CustomEvent('magaies-exchange-rate-changed', { detail: { rate: newRate, source } }));
             } catch (_) {}
 
@@ -8112,8 +8129,9 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
             ['engineering_tools.php','أدوات مساعدة','#ec4899','tol'],['settings.php','الإعدادات','#a3e635','set']
         ];
         const nav = items.map(it => `<a href="${it[0]}" data-href="${it[0]}" class="sidebar-item${p===it[0]?' active':''}"><span class="sidebar-icon" style="color:${it[2]}"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icons[it[3]]}</svg></span><span class="sidebar-text">${it[1]}</span></a>`).join('');
-        const sbLogo3D = `<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة — الهوية الهولوغرافية ثلاثية الأبعاد"><span class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-ring-orbit"></span><span class="sb-holo-core-coin"><img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة" class="sb-holo-logo-img"></span><span class="sb-holo-glint"></span></span></span>`;
-        document.body.insertAdjacentHTML('afterbegin', `<aside class="global-sidebar"><div class="sidebar-header">${sbLogo3D}<span class="sidebar-logo-text sb-holo-brand-txt" style="font-size:0.92rem !important;font-weight:900 !important;">السيطرة • AL-SAYTARA</span></div><nav class="sidebar-nav">${nav}</nav><div class="sidebar-footer"><a href="login.php" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icons.out}</svg></span><span class="sidebar-text">خروج</span></a></div></aside>`);
+        const sbLogo3D = `<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة • AL-SAYTARA"><span id="sb-saytara-active-stage" class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="السيطرة" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span></span>`;
+        const sbBrandTxt = `<span class="sidebar-logo-text sb-holo-brand-lockup"><span class="sb-brand-ar">السيطرة</span><span class="sb-brand-en">AL-SAYTARA</span></span>`;
+        document.body.insertAdjacentHTML('afterbegin', `<aside class="global-sidebar"><div class="sidebar-header">${sbLogo3D}${sbBrandTxt}</div><nav class="sidebar-nav">${nav}</nav><div class="sidebar-footer"><a href="login.php" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icons.out}</svg></span><span class="sidebar-text">خروج</span></a></div></aside>`);
         document.body.classList.add('has-sidebar');
         ['js/sidebar-panoramic-flyout.js', 'js/global-notification-badges.js'].forEach(src => {
             if (!document.querySelector(`script[src*="${src}"]`)) {
