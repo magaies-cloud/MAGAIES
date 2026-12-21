@@ -247,7 +247,7 @@
                 'purchase-return.php': '[onclick*="purchase-return.php"],a[href*="purchase-return.php"]',
                 'purchase.php?action=proforma': '[onclick*="openPurchaseEditor(\'proforma\'"],[onclick*="openPurchaseEditor(\'preliminary\'"]',
                 'supplier_reliability.php': '[onclick*="supplier_reliability.php"],a[href*="supplier_reliability.php"]',
-                'purchase.php?action=ocr': '[onclick*="triggerInvoiceOCR"],[onclick*="FinancialOCR"],#btn-financial-qr-ocr',
+                'purchase.php?action=ocr': '[onclick*="triggerInvoiceOCR"]',
                 'magaiees_unified_dashboard.php?modal=fx': '#global-exchange-rate-box,[onclick*="openGlobalExchangeRateModal"],[onclick*="toggleExchangeHistory"]',
                 'master-data.php?tab=safes': '.md-tab-btn.tab-safes,#tab-safes',
                 'master-data.php?tab=banks': '.md-tab-btn.tab-banks,#tab-banks',
@@ -287,7 +287,7 @@
                 if (/openDeliveryHub|openSplitInvoiceView/.test(oc)) return 'smart-logistics.php?mode=sales';
                 if (/openPurchaseEditor\(\s*['"](proforma|preliminary)['"]/.test(oc)) return 'purchase.php?action=proforma';
                 if (/openPurchaseEditor\(\s*['"]direct['"]/.test(oc)) return 'purchase.php?action=direct';
-                if (/triggerInvoiceOCR|FinancialOCR/.test(oc)) return 'purchase.php?action=ocr';
+                if (/triggerInvoiceOCR/.test(oc)) return 'purchase.php?action=ocr';
                 if (/openTab\([^,]+,\s*['"]tab-([a-z]+)['"]/.test(oc)) return 'master-data.php?tab=' + RegExp.$1;
                 var mLoc = oc.match(/(?:location\.href|window\.open)\s*=?\s*\(?\s*['"]([^'"]+\.php[^'"]*)['"]/);
                 if (mLoc && mLoc[1]) return mLoc[1].replace(/^(\.\/|\/)+/, '');
