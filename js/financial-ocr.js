@@ -106,21 +106,26 @@
             return groups;
         },
         _normArSearch(s) { return String(s || '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F]/g, '').trim(); },
-        async openMobileQRBridge(options = {}) {
+        openMobileQRBridge(options = {}) {
             this.activeContext = Object.assign({ target: 'single', blockId: null, docHint: 'auto' }, options);
+            this._qrPollBusy = false;
             const ch = this.getMobileQRChannel();
-            let origin = window.location.origin;
+            const origin = window.location.origin;
             const pathDir = window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/') + 1);
-            try {
-                const r = await fetch('api/qr_live_bridge.php?action=info&channel=' + encodeURIComponent(ch));
-                const inf = await r.json();
-                if (inf && inf.lanIp && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-                    origin = location.protocol + '//' + inf.lanIp + (location.port ? ':' + location.port : '');
-                }
-            } catch (e) {}
             const activeTidPre = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
-            const mobileUrl = origin + pathDir + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (activeTidPre ? ('&t=' + encodeURIComponent(activeTidPre)) : '');
-            const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=230x230&margin=6&data=' + encodeURIComponent(mobileUrl);
+            const cachedWa = this._cachedWaPhone || (activeTidPre ? (localStorage.getItem('magaies_cached_wa_phone_' + activeTidPre) || '') : '');
+            const baseMobileUrl = origin + pathDir + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (activeTidPre ? ('&t=' + encodeURIComponent(activeTidPre)) : '');
+            const mobileUrl = cachedWa ? (baseMobileUrl + '&wa=' + encodeURIComponent(cachedWa)) : baseMobileUrl;
+            const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=6&data=' + encodeURIComponent(mobileUrl);
+            if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+                fetch('api/qr_live_bridge.php?action=info&channel=' + encodeURIComponent(ch)).then(r => r.json()).then(inf => {
+                    if (inf && inf.lanIp && this._qrUrls && this._qrUrls.ch === ch) {
+                        const lanOrigin = location.protocol + '//' + inf.lanIp + (location.port ? ':' + location.port : '');
+                        this._qrUrls.studioUrl = lanOrigin + pathDir + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (activeTidPre ? ('&t=' + encodeURIComponent(activeTidPre)) : '');
+                        this.updateWaSessionQR();
+                    }
+                }).catch(() => {});
+            }
             let modal = document.getElementById('fin-mobile-qr-modal');
             if (!modal) {
                 modal = document.createElement('div');
@@ -153,7 +158,7 @@
             const curFromName = '';
             const curToName = '';
             const mkSmartBox = (side, idVal, nameVal, bdr, ph) => `<div class="fin-sess-smart-wrap" style="position:relative;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()"><input type="hidden" id="fin-sess-${side}" value="${String(idVal).replace(/"/g,'&quot;')}"><div style="position:relative;display:flex;align-items:center;"><input type="text" id="fin-sess-${side}-txt" value="${String(nameVal).replace(/"/g,'&quot;')}" autocomplete="off" placeholder="${ph}" onfocus="FinancialOCR.renderSessSmartDD('${side}',this.value)" oninput="FinancialOCR.onSessSmartInput('${side}',this.value)" onkeydown="event.stopPropagation();FinancialOCR.navSessSmartDD(event,'${side}')" onkeyup="event.stopPropagation()" style="width:100%;box-sizing:border-box;padding:9px 12px 9px 30px;border-radius:10px;background:${isLight?'#fff':'#0b1120'};color:${txtMain};border:2px solid ${bdr};font-weight:900;font-size:0.88rem;font-family:Tajawal,sans-serif;outline:none;"><button type="button" onclick="event.stopPropagation();FinancialOCR.clearSessSmart('${side}')" title="مسح" style="position:absolute;left:6px;background:transparent;border:none;color:#94a3b8;font-weight:900;font-size:0.9rem;cursor:pointer;padding:2px 5px;">✕</button></div><div id="fin-sess-${side}-dd" class="fin-sess-smart-dd" style="display:none;position:absolute;top:calc(100% + 4px);right:0;left:0;max-height:200px;overflow-y:auto;background:${isLight?'#ffffff':'#0f172a'};border:2px solid ${bdr};border-radius:12px;box-shadow:0 16px 36px rgba(0,0,0,0.5);z-index:99999999;text-align:right;"></div></div>`;
-            this._qrUrls = { studioQr: qrSrc, studioUrl: mobileUrl, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
+            this._qrUrls = { studioQr: qrSrc, studioUrl: baseMobileUrl, portalUrl, portalQr: portalQrSrc, ch, screenLabel: meta.label, isLight };
             modal.innerHTML = `<style>html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="0"]{background:#dc2626 !important;border-color:#991b1b !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-conn-pill[data-conn="1"]{background:#16a34a !important;border-color:#15803d !important;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status,html.light-theme #fin-mobile-qr-modal #fin-qr-live-status b{color:#1c1917 !important;-webkit-text-fill-color:#1c1917 !important;}html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"],html.light-theme #fin-mobile-qr-modal #fin-qr-live-status[data-conn="1"] *{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}</style><div style="width:min(94vw,440px);max-height:calc(100vh - 16px);overflow:hidden;background:${bgCard};border:2.5px solid ${bdrMain};border-radius:20px;padding:12px 16px;color:${txtMain};text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.6);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;margin-bottom:10px;border-bottom:1.5px solid ${isLight?'var(--lt-border, #5c2808)':'rgba(148,163,184,0.18)'};">
                     <div style="display:flex;align-items:center;gap:8px;">
@@ -301,11 +306,18 @@
                 } catch (_) {}
             }
             const tidQ = (window.SERVER_TENANT && window.SERVER_TENANT.id) || (typeof window.getActiveTenantId === 'function' ? window.getActiveTenantId() : '') || '';
-            const baseStudioUrl = (this._qrUrls && this._qrUrls.studioUrl) || (window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (tidQ ? ('&t=' + encodeURIComponent(tidQ)) : ''));
+            if (waPhone) {
+                this._cachedWaPhone = waPhone;
+                if (tidQ) { try { localStorage.setItem('magaies_cached_wa_phone_' + tidQ, waPhone); } catch (_) {} }
+            } else {
+                waPhone = this._cachedWaPhone || (tidQ ? (localStorage.getItem('magaies_cached_wa_phone_' + tidQ) || '') : '');
+            }
+            const baseStudioUrl = ((this._qrUrls && this._qrUrls.studioUrl) || (window.location.origin + window.location.pathname.replace(/[^/]+$/, '') + 'mobile-receipt-bridge.php?channel=' + encodeURIComponent(ch) + (tidQ ? ('&t=' + encodeURIComponent(tidQ)) : ''))).replace(/&wa=[^&]*/g, '');
             const unifiedUrl = waPhone ? (baseStudioUrl + (baseStudioUrl.includes('?') ? '&' : '?') + 'wa=' + encodeURIComponent(waPhone)) : baseStudioUrl;
-            if (img) {
+            const newQrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=6&data=' + encodeURIComponent(unifiedUrl);
+            if (img && img.src !== newQrSrc) {
                 img.style.display = 'block';
-                img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=6&data=' + encodeURIComponent(unifiedUrl);
+                img.src = newQrSrc;
             }
             if (st) {
                 const isLightSt = document.documentElement.classList.contains('light-theme');
@@ -419,7 +431,13 @@
                         this.enqueueBridgeFiles(files);
                     }
                 } catch (e) {} finally { this._qrPollBusy = false; }
-            }, 650);
+            }, 450);
+            if (!this._qrVisBound) {
+                this._qrVisBound = true;
+                const pingNow = () => { if (this._qrBridgePollTimer && !this._qrPollBusy) fetch('api/qr_live_bridge.php?action=poll&channel=' + encodeURIComponent(this.getMobileQRChannel())).catch(() => {}); };
+                document.addEventListener('visibilitychange', () => { if (!document.hidden) pingNow(); });
+                window.addEventListener('focus', pingNow);
+            }
         },
 
         enqueueBridgeFiles(files) {
@@ -436,7 +454,7 @@
             this._bridgeCoalesceTimer = setTimeout(() => {
                 this._bridgeCoalesceTimer = null;
                 if (!this._bridgeStreamActive && this._bridgeQueue && this._bridgeQueue.length) this._drainBridgeBatch();
-            }, isOpen ? 180 : 250);
+            }, isOpen ? 120 : 40);
         },
 
         getEffectiveBatchCap() {
@@ -6076,6 +6094,10 @@
                 document.exitFullscreen().catch(() => {});
             }
             this.stopGoldenAutoRefresh();
+            if (Array.isArray(this.batchItems) && this.batchItems.length > 0 && this.batchItems.some(it => it && !it.applied)) {
+                try { this._lastAppliedBatch = { items: JSON.parse(JSON.stringify(this.batchItems)), index: this.currentBatchIndex || 0, context: Object.assign({}, this.activeContext || {}) }; } catch (_) {}
+            }
+            this._qrPollBusy = false;
             this._bridgeQueue = [];
             this._bridgeStreamActive = false;
             this.isStreamingInBackground = false;

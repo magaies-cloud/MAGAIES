@@ -286,7 +286,7 @@ window.InboundBankakManager = {
         }
 
         const getTenantKey = window.getTenantKey || ((k) => k);
-        const rKey = getTenantKey('erp_receipts_v1');
+        const rKey = getTenantKey('erp_single_receipts_v1');
         let storedReceipts = [];
         try {
             storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
@@ -396,24 +396,33 @@ window.InboundBankakManager = {
             voucherNo: vNo,
             type: 'receipt',
             source: 'whatsapp_inbound',
-            isGrouped: true,
+            isWhatsAppInbound: true,
+            isGrouped: false,
             mainAccount: 'bank-' + (rawBankId || 'B-1700000000001'),
             toAccount: 'bank-' + (rawBankId || 'B-1700000000001'),
-            fromAccount: 'حسابات فرعية متعددة',
+            fromAccount: 'cust-' + rawCustId,
+            fromAccountName: custName,
+            customerName: custName,
             date: (r.created_at ? r.created_at.substring(0, 10) : new Date().toISOString().substring(0, 10)),
             time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+            statement: voucherDesc,
             description: voucherDesc,
             notes: voucherDesc,
+            amount: amt,
             totalAmount: amt,
             amountLocal: amt,
             foreignAmount: +(amt / sysRate).toFixed(2),
             amountForeign: +(amt / sysRate).toFixed(2),
             currency: r.currency || 'SDG',
-            exchangeRate: 1,
+            rate: sysRate,
+            exchangeRate: sysRate,
             systemExchangeRate: sysRate,
-            paymentMethod: 'hybrid',
+            paymentMethod: 'bank',
+            transferNo: r.transfer_no || '',
+            bankName: resolvedBankName,
             inboundReceiptId: Number(r.id),
             receiptImage: r.receipt_image || '',
+            bankTransfers: [{ amount: amt, bankId: rawBankId, bankAccountId: 'bank-' + (rawBankId || 'B-1700000000001'), bankName: resolvedBankName, transferNo: r.transfer_no || '', reference: r.transfer_no || '', statement: `إشعار وارد #${r.id} - ${custName}` }],
             items: [
                 {
                     account: 'cust-' + rawCustId,
@@ -472,7 +481,6 @@ window.InboundBankakManager = {
         }
         try {
             localStorage.setItem(rKey, JSON.stringify(storedReceipts));
-            localStorage.setItem('erp_receipts_v1', JSON.stringify(storedReceipts));
         } catch (e) {}
 
         // 4. Rebuild Accounts Dropdown & General Ledger (unless batched via options.skipRebuild)
@@ -501,28 +509,29 @@ window.InboundBankakManager = {
     pruneOrphanedInboundVouchers: function(activeVoucherNos, deletedVoucherNo = '', deletedReceiptId = 0) {
         try {
             const getTenantKey = window.getTenantKey || ((k) => k);
-            const rKey = getTenantKey('erp_receipts_v1');
             const gKey = getTenantKey('erp_gl_v1');
             const activeSet = Array.isArray(activeVoucherNos) ? new Set(activeVoucherNos.map(v => String(v).trim())) : null;
 
-            let storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
-            if (Array.isArray(storedReceipts)) {
-                const beforeLen = storedReceipts.length;
-                storedReceipts = storedReceipts.filter(v => {
-                    if (!v) return false;
-                    const vid = String(v.id || v.voucherNo || '').trim();
-                    if (deletedVoucherNo && vid === String(deletedVoucherNo).trim()) return false;
-                    if (deletedReceiptId && Number(v.inboundReceiptId) === Number(deletedReceiptId)) return false;
-                    if (activeSet && (v.source === 'whatsapp_inbound' || v.inboundReceiptId)) {
-                        return activeSet.has(vid);
+            [getTenantKey('erp_single_receipts_v1'), getTenantKey('erp_receipts_v1')].forEach(rKey => {
+                let storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
+                if (Array.isArray(storedReceipts)) {
+                    const beforeLen = storedReceipts.length;
+                    storedReceipts = storedReceipts.filter(v => {
+                        if (!v) return false;
+                        if (rKey.endsWith('erp_receipts_v1') && (v.source === 'whatsapp_inbound' || v.isWhatsAppInbound || v.inboundReceiptId)) return false;
+                        const vid = String(v.id || v.voucherNo || '').trim();
+                        if (deletedVoucherNo && vid === String(deletedVoucherNo).trim()) return false;
+                        if (deletedReceiptId && Number(v.inboundReceiptId) === Number(deletedReceiptId)) return false;
+                        if (activeSet && (v.source === 'whatsapp_inbound' || v.inboundReceiptId)) {
+                            return activeSet.has(vid);
+                        }
+                        return true;
+                    });
+                    if (storedReceipts.length !== beforeLen) {
+                        localStorage.setItem(rKey, JSON.stringify(storedReceipts));
                     }
-                    return true;
-                });
-                if (storedReceipts.length !== beforeLen) {
-                    localStorage.setItem(rKey, JSON.stringify(storedReceipts));
-                    localStorage.setItem('erp_receipts_v1', JSON.stringify(storedReceipts));
                 }
-            }
+            });
 
             let storedGl = JSON.parse(localStorage.getItem(gKey) || '[]');
             if (Array.isArray(storedGl)) {
@@ -1008,7 +1017,9 @@ window.InboundBankakManager = {
             const isReviewed = !isDup && !isPosted && !isCropped && !isNoDateWarn && (r.reviewed === true || r.status === 'reviewed' || Number(this._reviewedReceiptIds?.[r.id] || 0) === 1);
             // 9-state unified status box: never marks cropped/missing-ref or missing-date as سليم
             let stLbl = isPosted ? 'مرحّل' : 'سليم';
-            let stCss = 'background:linear-gradient(135deg,#059669,#10b981);border:1.1px solid #6ee7b7;color:#ffffff;';
+            let stCss = isPosted
+                ? 'background:linear-gradient(135deg,#059669,#047857);border:1.2px solid #6ee7b7;color:#ffffff;'
+                : 'background:linear-gradient(135deg,#0284c7,#0369a1);border:1.2px solid #7dd3fc;color:#ffffff;';
             let stTitle = isPosted ? 'إشعار سليم ومرحّل في الحسابات' : 'إشعار سليم ومكتمل جاهز للترحيل';
             if (isDup) {
                 stLbl = 'مكرر'; stCss = 'background:linear-gradient(135deg,#dc2626,#ef4444);border:1.1px solid #fca5a5;color:#ffffff;'; stTitle = dupReasonTxt ? ('إشعار مكرر — ' + dupReasonTxt) : 'إشعار مكرر — تم استخدام رقم العملية مسبقاً';
@@ -1066,7 +1077,7 @@ window.InboundBankakManager = {
                 to: `<td data-col="to" data-hover-label="الحساب المرسل إليه في الإشعار" data-hover-text="${tipReceiver}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;overflow:hidden;${sep}"><div style="position:relative;width:100%;"><input type="text" class="inbound-row-rec-input" data-row-id="${r.id}" data-rc-account-id="${escapeHtml(recAcc.val)}" data-rc-account-name="${escapeHtml(recAcc.name)}" data-acc-val="${escapeHtml(recAcc.val)}" data-acc-name="${escapeHtml(recAcc.name)}" value="${curLbl}" data-cur-label="${curLbl}" autocomplete="off" ${isUnlocked ? `onclick="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" onfocus="this.select();InboundBankakManager.openAccountSearchMenu(this, ${r.id}, true)" oninput="InboundBankakManager.openAccountSearchMenu(this, ${r.id}, false)"` : 'readonly'} placeholder="اختر إلى حساب..." style="width:100%;height:26px;box-sizing:border-box;background:${isUnlocked ? '#0f172a' : 'rgba(100,116,139,0.42)'};color:${isUnlocked ? '#fde047' : '#cbd5e1'};border:${isUnlocked ? '1.4px solid rgba(245,158,11,0.68)' : '1px solid rgba(148,163,184,0.48)'};border-radius:7px;padding:0 5px 0 22px;font-family:'Cairo','Tajawal',sans-serif;font-size:${recFs};font-weight:${isUnlocked ? '900' : '700'};text-align:center;outline:none;cursor:${isUnlocked ? 'pointer' : 'not-allowed'};overflow:hidden;text-overflow:ellipsis;">${isUnlocked ? `<button type="button" class="inbound-acc-dd-arrow" tabindex="-1" onclick="event.stopPropagation();InboundBankakManager.toggleAccountSearchMenu(this.previousElementSibling, ${r.id})" title="فتح القائمة المنسدلة" style="position:absolute;left:2px;top:50%;transform:translateY(-50%);width:19px;height:20px;border:none;border-radius:5px;background:rgba(245,158,11,0.22);color:#fde047;font-size:0.72rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;">▾</button>` : `<span style="position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:0.70rem;color:#94a3b8;pointer-events:none;">🔒</span>`}</div></td>`,
                 ref: `<td data-col="ref" data-hover-label="التعليق في الإشعار" data-hover-text="${tipComment}" onmouseenter="InboundBankakManager.showSmartHoverTip(this)" onmouseleave="InboundBankakManager.hideSmartHoverTip()" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help;${sep}"><div style="color:#7dd3fc;font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;font-size:${refFs};overflow:hidden;text-overflow:ellipsis;">${escapeHtml(refStr)}</div><div style="font-size:0.69rem;color:${isMissingDate ? '#fbbf24' : '#cbd5e1'};font-weight:800;font-variant-numeric:tabular-nums;">${escapeHtml(dtShort)}</div></td>`,
                 amt: `<td data-col="amt" style="padding:5px 5px;box-sizing:border-box;text-align:center;direction:ltr;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${sep}"><strong style="color:#fde047;font-size:${amtFs};font-family:'Inter','Cairo',sans-serif;font-variant-numeric:tabular-nums;font-weight:900;">${fmtAmt}</strong></td>`,
-                act: `<td data-col="act" style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;"><button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية للمقارنة">👁</button><span title="${stTitle}" style="${btnCss}min-width:44px;cursor:default;${stCss}">${stLbl}</span>${(!isPosted && !isDup) ? `<button type="button" onclick="InboundBankakManager.postToAccountsDirect(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.1px solid #6ee7b7;color:#fff;">ترحيل</button>` : ''}${isPosted ? ((editDraft && editDraft.dirty) ? `<button type="button" onclick="InboundBankakManager.confirmSaveEditedRow(${r.id}, this)" style="${btnCss}background:linear-gradient(135deg,#10b981,#059669);border:1.2px solid #6ee7b7;color:#fff;">حفظ</button>` : `<button type="button" onclick="InboundBankakManager.unlockOrEditRow(${r.id})" style="${btnCss}background:linear-gradient(135deg,#fbbf24,#d97706);border:1.1px solid #fef08a;color:#0f172a;">تعديل</button>`) : ''}<button type="button" onclick="InboundBankakManager.inspectInVoucher(${r.id})" style="${btnCss}background:rgba(59,130,246,0.22);border:1px solid #60a5fa;color:#dbeafe;">السند</button><button type="button" onclick="InboundBankakManager.checkForgeryOnDemand(${r.id}, this)" style="${btnCss}background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;">تزوير</button><button type="button" onclick="InboundBankakManager.rescanReceiptById(${r.id}, this)" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(250,204,21,0.18);border:1.1px solid #facc15;color:#fef08a;cursor:pointer;font-size:0.66rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="إعادة قراءة الإشعار (تحديث البيانات)">🔄</button><button type="button" onclick="InboundBankakManager.dismissReceipt(${r.id})" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.70rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="حذف">✕</button></div></td>`
+                act: `<td data-col="act" style="padding:5px 4px;box-sizing:border-box;overflow:visible;"><div style="display:flex;align-items:center;justify-content:center;gap:2.5px;flex-wrap:nowrap;overflow:visible;"><button type="button" onclick="InboundBankakManager.openSidePreviewById(${r.id})" style="width:21px;height:22px;padding:0;border-radius:5px;background:rgba(14,165,233,0.28);border:1.2px solid #38bdf8;color:#ffffff;cursor:pointer;font-size:0.72rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="معاينة فورية للمقارنة">👁</button><span title="${stTitle}" style="${btnCss}min-width:44px;cursor:default;${stCss}">${stLbl}</span>${(!isPosted && !isDup) ? `<button type="button" class="inb-btn-post" onclick="InboundBankakManager.postToAccountsDirect(${r.id}, this)" title="ترحيل الإشعار في الحسابات" style="${btnCss}padding:0 6px;gap:2px;background:linear-gradient(135deg,#10b981,#047857) !important;border:1.4px solid #6ee7b7 !important;color:#ffffff !important;box-shadow:0 0 8px rgba(16,185,129,0.40);">✔ ترحيل</button>` : ''}${isPosted ? ((editDraft && editDraft.dirty) ? `<button type="button" class="inb-btn-save-edit" onclick="InboundBankakManager.confirmSaveEditedRow(${r.id}, this)" style="${btnCss}padding:0 6px;gap:2px;background:linear-gradient(135deg,#0284c7,#0369a1) !important;border:1.4px solid #7dd3fc !important;color:#ffffff !important;">💾 حفظ</button>` : `<button type="button" class="inb-btn-edit" onclick="InboundBankakManager.unlockOrEditRow(${r.id})" title="تعديل وإعادة توجيه الإشعار المرحّل" style="${btnCss}padding:0 6px;gap:2px;background:linear-gradient(135deg,#ea580c,#c2410c) !important;border:1.4px solid #fdba74 !important;color:#ffffff !important;box-shadow:0 0 8px rgba(234,88,12,0.42);">✎ تعديل</button>`) : ''}<button type="button" onclick="InboundBankakManager.inspectInVoucher(${r.id})" style="${btnCss}background:rgba(59,130,246,0.22);border:1px solid #60a5fa;color:#dbeafe;">السند</button><button type="button" onclick="InboundBankakManager.checkForgeryOnDemand(${r.id}, this)" style="${btnCss}background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;">تزوير</button><button type="button" onclick="InboundBankakManager.rescanReceiptById(${r.id}, this)" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(250,204,21,0.18);border:1.1px solid #facc15;color:#fef08a;cursor:pointer;font-size:0.66rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="إعادة قراءة الإشعار (تحديث البيانات)">🔄</button><button type="button" onclick="InboundBankakManager.dismissReceipt(${r.id})" style="width:20px;height:22px;padding:0;border-radius:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;cursor:pointer;font-weight:900;font-size:0.70rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" title="حذف">✕</button></div></td>`
             };
             const activeCols = this._getColConfig().filter(c => c.visible);
             return `<tr data-row-id="${r.id}" data-orig-bg="${rowBg}" style="background:${effRowBg};border-bottom:1px solid rgba(148,163,184,0.22);${effRowOutline}" onmouseenter="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='rgba(56,189,248,0.13)'" onmouseleave="if(Number(InboundBankakManager._previewingReceiptId||0)!==${r.id})this.style.background='${rowBg}'">${activeCols.map(c => cellsMap[c.id] || '').join('')}</tr>`;
@@ -1289,9 +1300,9 @@ window.InboundBankakManager = {
                     if (prevVNo) {
                         try {
                             const getTK = window.getTenantKey || ((k) => k);
-                            ['erp_receipts_v1', getTK('erp_receipts_v1')].forEach(k => {
+                            ['erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_receipts_v1', getTK('erp_receipts_v1')].forEach(k => {
                                 const arr = JSON.parse(localStorage.getItem(k) || '[]');
-                                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => v && String(v.id) !== String(prevVNo) && String(v.receiptNo) !== String(prevVNo))));
+                                if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => v && String(v.id) !== String(prevVNo) && String(v.voucherNo) !== String(prevVNo) && String(v.receiptNo) !== String(prevVNo))));
                             });
                         } catch (_) {}
                     }
@@ -1577,9 +1588,9 @@ window.InboundBankakManager = {
                         if (prevVNo && prevVNo !== rLocal.voucher_no) {
                             try {
                                 const getTK = window.getTenantKey || ((k) => k);
-                                ['erp_receipts_v1', getTK('erp_receipts_v1')].forEach(k => {
+                                ['erp_single_receipts_v1', getTK('erp_single_receipts_v1'), 'erp_receipts_v1', getTK('erp_receipts_v1')].forEach(k => {
                                     const arr = JSON.parse(localStorage.getItem(k) || '[]');
-                                    if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => v && String(v.id) !== String(prevVNo) && String(v.receiptNo) !== String(prevVNo))));
+                                    if (Array.isArray(arr)) localStorage.setItem(k, JSON.stringify(arr.filter(v => v && String(v.id) !== String(prevVNo) && String(v.voucherNo) !== String(prevVNo) && String(v.receiptNo) !== String(prevVNo))));
                                 });
                             } catch (_) {}
                         }
@@ -2422,7 +2433,7 @@ window.InboundBankakManager = {
             if (rowObj && parseFloat(rowObj.amount || 0) <= 0) {
                 const entered = prompt('أدخل مبلغ الإشعار لإتمام الترحيل:', '');
                 if (!entered || parseFloat(entered.replace(/,/g, '')) <= 0) {
-                    if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
+                    if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
                     return;
                 }
                 manualAmt = String(parseFloat(entered.replace(/,/g, '')));
@@ -2457,13 +2468,13 @@ window.InboundBankakManager = {
             } else {
                 if (rowTr) rowTr.style.display = '';
                 alert(data.error || 'تعذر تنزيل الإشعار في الحسابات');
-                if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
+                if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
             }
         } catch (e) {
             const rowTr = btnElement && btnElement.closest ? btnElement.closest('tr') : null;
             if (rowTr) rowTr.style.display = '';
             alert('خطأ أثناء التنزيل في الحسابات: ' + e.message);
-            if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = 'ترحيل'; }
+            if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
         }
     },
 

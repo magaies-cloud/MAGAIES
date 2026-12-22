@@ -949,8 +949,9 @@ switch ($action) {
                 if (is_file($bfChk)) {
                     $bsChk = json_decode(@file_get_contents($bfChk), true) ?: [];
                     $lpChk = intval($bsChk['laptopLastPollAt'] ?? 0);
-                    $boundPh9 = substr(preg_replace('/\D+/', '', (string)($bsChk['boundPhone'] ?? $bsChk['senderPhone'] ?? '')), -9);
-                    if (empty($bsChk['disconnected']) && $lpChk > 0 && (time() - $lpChk) <= 25 && strlen($boundPh9) >= 8 && $boundPh9 === $last9Chk) {
+                    $boundPh9 = substr(preg_replace('/\D+/', '', (string)($bsChk['waBoundPhone'] ?? $bsChk['boundPhone'] ?? $bsChk['senderPhone'] ?? '')), -9);
+                    $chkAge = $lpChk > 0 ? (time() - $lpChk) : (time() - intval(@filemtime($bfChk)));
+                    if (empty($bsChk['disconnected']) && $chkAge <= 7200 && strlen($boundPh9) >= 8 && $boundPh9 === $last9Chk) {
                         $allowed = true;
                         $matchVia = 'active_session_bound_phone';
                     }
@@ -1152,8 +1153,9 @@ switch ($action) {
                     $bs = json_decode(@file_get_contents($bf), true);
                     if (!is_array($bs) || !empty($bs['disconnected'])) return false;
                     $lastPoll = intval($bs['laptopLastPollAt'] ?? 0);
-                    if ($lastPoll > 0) return (time() - $lastPoll) <= 25;
-                    return (time() - intval(@filemtime($bf))) <= 25;
+                    $ttlSec = !empty($bs['waBoundAt']) ? 7200 : 300;
+                    if ($lastPoll > 0) return (time() - $lastPoll) <= $ttlSec;
+                    return (time() - intval(@filemtime($bf))) <= $ttlSec;
                 };
                 $liveTenantSess = null;
                 if (is_file($activeSessFile)) {
@@ -2494,22 +2496,38 @@ switch ($action) {
         $waUserIds = ['wa_tenant_' . intval($activeTenantId)];
         if (intval($activeTenantId) === 1 || intval($activeTenantId) === 12) $waUserIds[] = 'default-saas-admin';
         foreach ($waUserIds as $wuid) {
-            $chSt = @curl_init('http://127.0.0.1:3001/wa/status?userId=' . urlencode($wuid));
-            if ($chSt) {
-                curl_setopt_array($chSt, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2]);
-                $stWa = @curl_exec($chSt); curl_close($chSt);
-                if ($stWa) {
-                    $waJson = json_decode($stWa, true);
-                    $candP = preg_replace('/\D+/', '', (string)($waJson['phoneNumber'] ?? ''));
-                    if (strlen($candP) >= 7) { $waPhone = $candP; break; }
-                }
-            }
             $credF = dirname(__DIR__) . '/baileys_auth_' . $wuid . '/creds.json';
             if ($waPhone === '' && is_file($credF)) {
                 $credJ = json_decode((string)@file_get_contents($credF), true);
                 if (!empty($credJ['me']['id'])) {
                     $candC = preg_replace('/\D+/', '', explode(':', explode('@', (string)$credJ['me']['id'])[0])[0]);
                     if (strlen($candC) >= 7) { $waPhone = $candC; break; }
+                }
+            }
+        }
+        if ($waPhone === '') {
+            try {
+                $stW = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+                $stW->execute(['tenant_' . intval($activeTenantId) . '_wa_channel_phones']);
+                if ($rvW = $stW->fetchColumn()) {
+                    foreach ((json_decode((string)$rvW, true) ?: []) as $phV) {
+                        $d = preg_replace('/\D+/', '', (string)$phV);
+                        if (strlen($d) >= 8) { $waPhone = $d; break; }
+                    }
+                }
+            } catch (Throwable $e) {}
+        }
+        if ($waPhone === '') {
+            foreach ($waUserIds as $wuid) {
+                $chSt = @curl_init('http://127.0.0.1:3001/wa/status?userId=' . urlencode($wuid));
+                if ($chSt) {
+                    curl_setopt_array($chSt, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 1]);
+                    $stWa = @curl_exec($chSt); curl_close($chSt);
+                    if ($stWa) {
+                        $waJson = json_decode($stWa, true);
+                        $candP = preg_replace('/\D+/', '', (string)($waJson['phoneNumber'] ?? ''));
+                        if (strlen($candP) >= 7) { $waPhone = $candP; break; }
+                    }
                 }
             }
         }
@@ -2530,7 +2548,24 @@ switch ($action) {
             $registered = false;
             $matchedName = '';
             $matchedId = '';
-            if (strlen($normTail) >= 8 || $sCap !== '') {
+            // Allow sender actively bound to a live QR WhatsApp session (`wa_sender_map_<tid>.json`) within 2 hours while not disconnected
+            if (strlen($normTail) >= 8) {
+                $bridgeDirReg = dirname(__DIR__) . '/uploads/qr_bridge/';
+                $mapFileReg = $bridgeDirReg . 'wa_sender_map_' . intval($activeTenantId) . '.json';
+                if (is_file($mapFileReg)) {
+                    $sMapReg = json_decode((string)@file_get_contents($mapFileReg), true) ?: [];
+                    $mReg = $sMapReg[$normTail] ?? null;
+                    if (is_array($mReg) && !empty($mReg['channel']) && (time() - intval($mReg['ts'] ?? 0)) <= 7200) {
+                        $bfReg = $bridgeDirReg . 'bridge_' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$mReg['channel']) . '.json';
+                        $bsReg = is_file($bfReg) ? (json_decode((string)@file_get_contents($bfReg), true) ?: []) : [];
+                        if (empty($bsReg['disconnected'])) {
+                            $registered = true;
+                            $matchedName = trim((string)($mReg['customer_name'] ?? 'جلسة واتساب مربوطة'));
+                        }
+                    }
+                }
+            }
+            if (!$registered && (strlen($normTail) >= 8 || $sCap !== '')) {
                 $custRows = fetchAndEnsureCustomerCodes($pdo, $activeTenantId);
                 $suppRows = fetchAndEnsureSupplierCodes($pdo, $activeTenantId, $custRows);
                 $allRows = array_merge($custRows, $suppRows);

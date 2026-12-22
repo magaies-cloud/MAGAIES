@@ -1664,8 +1664,19 @@ class WhatsAppClient {
             if (batchState.timer) {
                 clearTimeout(batchState.timer);
             }
-            // Wait ~3.2s after last image so multi-photo bursts coalesce into ONE single consolidated summary reply
-            const flushDelayMs = (batchState.activeDownloads || 0) > 0 ? 3800 : 3200;
+            let isLiveSessSenderFast = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(String(finalItemCaption || ''));
+            if (!isLiveSessSenderFast) {
+                try {
+                    const s9 = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
+                    const mp = path.join(__dirname, 'uploads', 'qr_bridge', `wa_sender_map_${tenantId}.json`);
+                    if (s9 && fs.existsSync(mp)) {
+                        const sm = JSON.parse(fs.readFileSync(mp, 'utf8') || '{}');
+                        if (sm[s9]?.channel && (Math.floor(Date.now() / 1000) - Number(sm[s9].ts || 0)) <= 7200) isLiveSessSenderFast = true;
+                    }
+                } catch (_) {}
+            }
+            // Fast 400ms flush for bound QR live sessions so receipts appear on laptop screen immediately; 2.2s for regular multi-photo bursts
+            const flushDelayMs = isLiveSessSenderFast ? ((batchState.activeDownloads || 0) > 0 ? 650 : 400) : ((batchState.activeDownloads || 0) > 0 ? 2600 : 2100);
             batchState.timer = setTimeout(() => {
                 this._flushInboundReceiptBatch(remoteJid).catch(err => {
                     logErr(this.userId, 'Batch flush error:', err.message);
@@ -1800,8 +1811,8 @@ class WhatsAppClient {
                     const mbPath = path.join(bridgeRoot, `bridge_${String(mEntry.channel).replace(/[^a-zA-Z0-9_-]/g, '')}.json`);
                     if (fs.existsSync(mbPath)) {
                         const mbObj = JSON.parse(fs.readFileSync(mbPath, 'utf8') || '{}');
-                        const mlp = Number(mbObj.laptopLastPollAt || 0);
-                        if (!mbObj.disconnected && mlp > 0 && (Math.floor(Date.now() / 1000) - mlp) <= 35) isSenderBoundToLiveSession = true;
+                        const mlp = Number(mbObj.laptopLastPollAt || 0) || Math.floor(Number(mbObj.mobileConnectedAt || 0) / 1000);
+                        if (!mbObj.disconnected && (mlp <= 0 || (Math.floor(Date.now() / 1000) - mlp) <= 7200)) isSenderBoundToLiveSession = true;
                     }
                 }
             }
@@ -1812,8 +1823,8 @@ class WhatsAppClient {
                     const bPath = path.join(bridgeRoot, `bridge_${String(sObj.channel).replace(/[^a-zA-Z0-9_-]/g, '')}.json`);
                     if (fs.existsSync(bPath)) {
                         const bObj = JSON.parse(fs.readFileSync(bPath, 'utf8') || '{}');
-                        const lp = Number(bObj.laptopLastPollAt || 0);
-                        if (!bObj.disconnected && lp > 0 && (Math.floor(Date.now() / 1000) - lp) <= 25) hasActiveDesktopSession = true;
+                        const lp = Number(bObj.laptopLastPollAt || 0) || Math.floor(Number(bObj.mobileConnectedAt || 0) / 1000);
+                        if (!bObj.disconnected && lp > 0 && (Math.floor(Date.now() / 1000) - lp) <= 7200) hasActiveDesktopSession = true;
                     }
                 }
             }
@@ -1872,9 +1883,9 @@ class WhatsAppClient {
             const waveEnd = Math.min(waveStart + WAVE_SIZE, currentBatch.length);
             let ocrCursor = waveStart;
             // ZERO-ERROR PACED MODE: Never abandon a clear receipt on Gemini 429! Drop to 1 calm paced worker and back off patiently (6s..24s) until every receipt is read 100% accurately without ever saturating PHP-FPM!
-            const OCR_CONCURRENCY = quotaHitCount >= 1 ? 1 : Math.min(2, waveEnd - waveStart);
+            const OCR_CONCURRENCY = quotaHitCount >= 1 ? 1 : Math.min(5, waveEnd - waveStart);
             const ocrWorkers = Array.from({ length: OCR_CONCURRENCY }, async (_, wIdx) => {
-                if (wIdx > 0) await new Promise(r => setTimeout(r, 600));
+                if (wIdx > 0 && quotaHitCount >= 1) await new Promise(r => setTimeout(r, 400));
                 while (ocrCursor < waveEnd) {
                     const idx = ocrCursor++;
                     if (quotaHitCount >= 1) await new Promise(r => setTimeout(r, 1200));
@@ -2108,13 +2119,13 @@ class WhatsAppClient {
             batchState.sessionAgg = {
                 posted: [], pending: [], invalid: [], duplicates: [], failedTx: [],
                 totalReceivedCnt: 0, sock, firstMsg: firstItem.msg,
-                resolvedCustomerName, senderRegistered: senderIsRegistered
+                resolvedCustomerName, senderRegistered: Boolean(senderIsRegistered || isSenderBoundToLiveSession)
             };
         }
         const agg = batchState.sessionAgg;
         if (!Array.isArray(agg.failedTx)) agg.failedTx = [];
         agg.sock = sock;
-        if (senderIsRegistered) agg.senderRegistered = true;
+        if (senderIsRegistered || isSenderBoundToLiveSession) agg.senderRegistered = true;
         if (!agg.firstMsg) agg.firstMsg = firstItem.msg;
         if (resolvedCustomerName) agg.resolvedCustomerName = resolvedCustomerName;
         agg.totalReceivedCnt += Math.max(0, currentBatch.length - nonFinancialIgnored.length);
@@ -2368,7 +2379,43 @@ class WhatsAppClient {
 
             if (!this.isTenantSession || !this.tenantId) return;
             const senderPhone = this._resolveSenderPhone(msg, sock);
-            const isExplicitSessionBind = /(?:#SESSION_|جلسة_)[a-zA-Z0-9_-]+/i.test(String(textMsg || ''));
+            const sessBindMatch = String(textMsg || '').match(/(?:#SESSION_|جلسة_)([a-zA-Z0-9_-]+)/i);
+            const isExplicitSessionBind = Boolean(sessBindMatch);
+            if (isExplicitSessionBind) {
+                try {
+                    const chFast = sessBindMatch[1].replace(/[^a-zA-Z0-9_-]/g, '');
+                    const bridgeDirFast = path.join(__dirname, 'uploads', 'qr_bridge');
+                    fs.mkdirSync(bridgeDirFast, { recursive: true });
+                    const sDigitsFast = String(senderPhone || '').replace(/\D+/g, '').slice(-9);
+                    const sessFileFast = path.join(bridgeDirFast, `session_${chFast}.json`);
+                    const sessInfoFast = fs.existsSync(sessFileFast) ? JSON.parse(fs.readFileSync(sessFileFast, 'utf8') || '{}') : {};
+                    if (sDigitsFast) {
+                        const mapFileFast = path.join(bridgeDirFast, `wa_sender_map_${Number(this.tenantId)}.json`);
+                        const sMapFast = fs.existsSync(mapFileFast) ? JSON.parse(fs.readFileSync(mapFileFast, 'utf8') || '{}') : {};
+                        sMapFast[sDigitsFast] = { channel: chFast, ts: Math.floor(Date.now() / 1000), customer_name: sessInfoFast.customer_name || '' };
+                        fs.writeFileSync(mapFileFast, JSON.stringify(sMapFast));
+                    }
+                    const bFileFast = path.join(bridgeDirFast, `bridge_${chFast}.json`);
+                    const bStateFast = fs.existsSync(bFileFast) ? JSON.parse(fs.readFileSync(bFileFast, 'utf8') || '{}') : { channel: chFast, scans: [], receipts: [] };
+                    bStateFast.disconnected = false;
+                    bStateFast.mobileConnectedAt = Date.now();
+                    bStateFast.waBoundPhone = sDigitsFast;
+                    bStateFast.boundPhone = sDigitsFast;
+                    bStateFast.waBoundAt = Math.floor(Date.now() / 1000);
+                    fs.writeFileSync(bFileFast, JSON.stringify(bStateFast));
+                    const cLblF = sessInfoFast.customer_name ? ` للعميل *${sessInfoFast.customer_name}*` : '';
+                    const bLblF = sessInfoFast.bank_name ? ` (${sessInfoFast.bank_name})` : '';
+                    const fastReply = `🔗 *تم ربط جلسة الواتساب بشاشة الكمبيوتر فوراً${cLblF}${bLblF}!*\nأرسل أو حوّل الآن الإشعارات هنا لتفتح أمامك مباشرة في الشاشة الثلاثية.`;
+                    if (this._regSenderCache) this._regSenderCache.clear();
+                    const preBindId = 'MGSY' + Date.now().toString(16).toUpperCase() + Math.random().toString(16).slice(2, 8).toUpperCase();
+                    this.processedWaMsgIds.add(preBindId);
+                    const sentBind = await sock.sendMessage(remoteJid, { text: fastReply }, { quoted: msg, messageId: preBindId });
+                    if (sentBind?.key?.id) this.processedWaMsgIds.add(sentBind.key.id);
+                    return;
+                } catch (fastBindErr) {
+                    logErr(this.userId, 'Fast session bind fallback to PHP:', fastBindErr.message);
+                }
+            }
             if (!isExplicitSessionBind) {
                 const activePinHint = (this.pendingRoutingPinByJid.get(remoteJid)?.pin || '') + ' ' + String(textMsg || '');
                 const isStmtSenderReg = await this._isRegisteredTenantSender(this.tenantId, senderPhone, activePinHint);

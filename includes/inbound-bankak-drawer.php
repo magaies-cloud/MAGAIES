@@ -265,6 +265,9 @@ $currentActiveTenant = !empty($GLOBAL_TENANT_ID) ? (string)$GLOBAL_TENANT_ID : '
     border-color: rgba(245, 158, 11, 0.4);
     background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(15, 23, 42, 0.9) 100%);
 }
+#inbound-bankak-drawer-overlay button.inb-btn-post { background: linear-gradient(135deg, #10b981, #047857) !important; border: 1.4px solid #6ee7b7 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+#inbound-bankak-drawer-overlay button.inb-btn-edit { background: linear-gradient(135deg, #ea580c, #c2410c) !important; border: 1.4px solid #fdba74 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
+#inbound-bankak-drawer-overlay button.inb-btn-save-edit { background: linear-gradient(135deg, #0284c7, #0369a1) !important; border: 1.4px solid #7dd3fc !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; }
 </style>
 
 <script>window.INBOUND_ACTIVE_TENANT = '<?php echo addslashes($currentActiveTenant); ?>';</script>
