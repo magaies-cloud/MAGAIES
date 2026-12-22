@@ -6247,8 +6247,25 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         return hit ? (hit.name || '') : '';
     }
 
-    // 1. Single Receipts (erp_single_receipts_v1)
-    const receipts = loadSourceTable('erp_single_receipts_v1');
+    // 1. Single Receipts (erp_single_receipts_v1) — with atomic 6+ digit bank transferNo deduplication
+    const receiptsRaw = loadSourceTable('erp_single_receipts_v1');
+    const _seenSingleRecRefs = new Set();
+    const _seenSingleInbIds = new Set();
+    const _seenSingleWaTransfers = new Set();
+    const receipts = receiptsRaw.filter(v => {
+        if (!v) return false;
+        const inbId = v.inboundReceiptId ? String(v.inboundReceiptId).trim() : '';
+        if (inbId && _seenSingleInbIds.has(inbId)) return false;
+        const rawTr = String(v.transferNo || v.mobileTransferNo || (Array.isArray(v.bankTransfers) && v.bankTransfers[0] && (v.bankTransfers[0].transferNo || v.bankTransfers[0].reference)) || '').replace(/\D/g, '');
+        if (rawTr.length >= 6) {
+            if (_seenSingleWaTransfers.has(rawTr)) return false;
+            _seenSingleWaTransfers.add(rawTr);
+        }
+        const _srRef = String(v.voucherNo || v.id || '').trim().toUpperCase();
+        if (_srRef) _seenSingleRecRefs.add(_srRef);
+        if (inbId) _seenSingleInbIds.add(inbId);
+        return true;
+    });
     receipts.forEach(v => {
         const costCenter = v.costCenter || 'بدون مركز';
         const currency = v.currency || 'SDG';
@@ -6594,7 +6611,18 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
             v.voucherNo = v.id;
         }
     });
-    const multiReceipts = rawMultiReceipts;
+    const multiReceipts = rawMultiReceipts.filter(v => {
+        if (!v) return false;
+        const _mrRef = String(v.voucherNo || v.id || '').trim().toUpperCase();
+        if (_mrRef && _seenSingleRecRefs.has(_mrRef)) return false;
+        if (v.inboundReceiptId && _seenSingleInbIds.has(String(v.inboundReceiptId).trim())) return false;
+        const _mrTr = String(v.transferNo || (Array.isArray(v.items) && v.items[0] && (v.items[0].transferNo || (Array.isArray(v.items[0].bankTransfers) && v.items[0].bankTransfers[0] && v.items[0].bankTransfers[0].transferNo))) || '').replace(/\D/g, '');
+        if (_mrTr.length >= 6) {
+            if (_seenSingleWaTransfers.has(_mrTr)) return false;
+            _seenSingleWaTransfers.add(_mrTr);
+        }
+        return true;
+    });
     multiReceipts.forEach(v => {
         const costCenter = v.costCenter || 'بدون مركز';
         const currency = v.currency || 'SDG';

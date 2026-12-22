@@ -194,7 +194,7 @@
             : `<span class="dkpi-amt ${extraCls}">${fmtSdg(val)}</span><span class="dkpi-usd">≈ ${fmtUsd(val, usd)}</span>`;
 
         if (type === 'ar' || type === 'debt_aging' || type === 'debt') {
-            const allCusts = (st.custs || []).map(c => ({ c, bal: num(c._signedBal ?? c.currentBalance ?? c.balance ?? c.openingBalance ?? 0), isDual: !!c.isDualPartner }));
+            const allCusts = (st.custs || []).map(c => ({ c, bal: num(c._signedBal ?? c.currentBalance ?? c.balance ?? c.openingBalance ?? 0), isDual: !!c.isDualPartner })).filter(x => Math.abs(x.bal) > 0.005);
             const debitSum = allCusts.filter(x => x.bal > 0.005).reduce((s, x) => s + x.bal, 0);
             const creditSum = allCusts.filter(x => x.bal < -0.005).reduce((s, x) => s + x.bal, 0);
             const netAr = allCusts.reduce((s, x) => s + x.bal, 0);
@@ -243,13 +243,13 @@
         }
 
         if (type === 'ap') {
-            const allSups = (st.sups || []).map(s => ({ s, bal: num(s._signedBal ?? s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) }));
+            const allSups = (st.sups || []).map(s => ({ s, bal: num(s._signedBal ?? s.currentBalance ?? s.balance ?? s.openingBalance ?? 0) })).filter(x => Math.abs(x.bal) > 0.005);
             const credSum = allSups.filter(x => x.bal > 0.005).reduce((a, x) => a + x.bal, 0);
             const debSum = allSups.filter(x => x.bal < -0.005).reduce((a, x) => a + x.bal, 0);
             const netAp = allSups.reduce((a, x) => a + x.bal, 0);
             const credCnt = allSups.filter(x => x.bal > 0.005).length, debCnt = allSups.filter(x => x.bal < -0.005).length;
-            const rf = curState.roleFilter || 'all';
-            const shown = allSups.filter(x => rf === 'credit' ? x.bal > 0.005 : (rf === 'debit' ? x.bal < -0.005 : (rf === 'zero' ? Math.abs(x.bal) <= 0.005 : true)))
+            const rf = (curState.roleFilter && curState.roleFilter !== 'zero') ? curState.roleFilter : 'all';
+            const shown = allSups.filter(x => rf === 'credit' ? x.bal > 0.005 : (rf === 'debit' ? x.bal < -0.005 : true))
                 .sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal));
             const rows = shown.map(x => {
                 const s = x.s;
@@ -277,7 +277,7 @@
             return {
                 title: '🚚 سجل مستحقات وأرصدة الموردين الكامل (دائن + مدين + الخلاصة)',
                 showPeriod: false,
-                rolePills: [['all', `كل الموردين (${allSups.length})`], ['credit', `🔴 دائن (${credCnt})`], ['debit', `🟢 مدين / مقدم (${debCnt})`], ['zero', '⚪ متزن (0)']],
+                rolePills: [['all', `كل الموردين (${allSups.length})`], ['credit', `🔴 دائن (${credCnt})`], ['debit', `🟢 مدين / مقدم (${debCnt})`]],
                 headers: ['#', 'اسم المورد', 'الحالة (دائن / مدين)', 'الرصيد (+دائن / -مدين)', 'آخر حركة', 'الواتساب'],
                 summary: [
                     { lbl: 'إجمالي الموردين المسجلين', val: `${allSups.length} مورد (دائن ${credCnt} | مدين ${debCnt})` },
@@ -304,7 +304,7 @@
                         amtHtml(sdg, sdg < 0 ? 'is-neg' : '')
                     ]
                 };
-            });
+            }).filter(r => Math.abs(r.amount) > 0.005);
             const bankRows = (st.banks || []).map(b => {
                 const raw = num(b.currentBalance ?? b.balance ?? b.openingBalance ?? 0);
                 const cur = String(b.currency || 'SDG').toUpperCase();
@@ -319,7 +319,7 @@
                         amtHtml(sdg, sdg < 0 ? 'is-neg' : '')
                     ]
                 };
-            });
+            }).filter(r => Math.abs(r.amount) > 0.005);
             const rows = [...safeRows, ...bankRows].sort((a, b) => b.amount - a.amount);
             const cashSum = safeRows.reduce((s, r) => s + r.amount, 0);
             const bankSum = bankRows.reduce((s, r) => s + r.amount, 0);
@@ -529,7 +529,7 @@
                     amtHtml(val, '')
                 ]
             };
-        }).filter(r => r.q > 0 || r.amount > 0).sort((a, b) => b.amount - a.amount);
+        }).filter(r => Math.abs(r.amount) > 0.005).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
         const stockTotal = rows.reduce((s, r) => s + r.amount, 0);
         const expProfit = Math.max(0, stockTotal - costTotal);
         return {
@@ -563,6 +563,7 @@
             document.body.appendChild(ov);
         }
         const m = buildModel(curState.type, curState.period);
+        m.rows = (m.rows || []).filter(r => Math.abs(num(r.amount)) > 0.005);
         const q = (curState.query || '').trim().toLowerCase();
         const filtered = q ? m.rows.filter(r => r.search.includes(q)) : m.rows;
         const grand = (!q && typeof m.grandOverride === 'number') ? m.grandOverride : filtered.reduce((s, r) => s + r.amount, 0);

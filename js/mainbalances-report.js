@@ -570,15 +570,18 @@ function calculateAccountLedgerBalance(p, allTxns, systemUsdRate, ccFilter = 'AL
     const normName = normalizeArabic(pName);
     const compactName = normName.replace(/\s+/g, '');
 
-    // 1. Opening balance calculation (100% Identical to general-ledger.js)
-    const opDebit = parseNum(p.openingDebit || p.debit || 0);
-    const opCredit = parseNum(p.openingCredit || p.credit || 0);
-    const rawBal = parseNum(p.openingBalance || p.opening_balance || p.balance || 0);
+    // 1. Opening balance calculation: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `p.balance`!)
+    const opDebit = parseNum(p.openingDebit ?? 0);
+    const opCredit = parseNum(p.openingCredit ?? 0);
+    const rawBal = (p.openingBalance !== undefined && p.openingBalance !== null && p.openingBalance !== '')
+        ? parseNum(p.openingBalance)
+        : ((p.opening_balance !== undefined && p.opening_balance !== null && p.opening_balance !== '') ? parseNum(p.opening_balance) : 0);
 
     let intrinsicBal = 0;
+    const hasExplicitZeroOpMb = (p.openingDebit !== undefined || p.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && p.openingBalanceFc === undefined;
     if (opDebit > 0 || opCredit > 0) {
         intrinsicBal = opDebit - opCredit;
-    } else if (rawBal !== 0) {
+    } else if (rawBal !== 0 && !hasExplicitZeroOpMb) {
         if (p.balance_type === 'credit' || p.balanceType === 'credit' || p.type === 'SUPP') {
             intrinsicBal = -rawBal;
         } else {
@@ -746,8 +749,7 @@ function loadData(forceRebuild = false) {
     const extractOpeningBal = (rec) => {
         if (rec.openingBalance !== undefined && rec.openingBalance !== null && rec.openingBalance !== '') return parseNum(rec.openingBalance);
         if (rec.opening_balance !== undefined && rec.opening_balance !== null && rec.opening_balance !== '') return parseNum(rec.opening_balance);
-        if (rec.currentBalance !== undefined && rec.currentBalance !== null) return 0;
-        return parseNum(rec.balance || 0);
+        return 0;
     };
 
     custs.forEach(c => {

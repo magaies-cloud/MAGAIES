@@ -665,7 +665,10 @@ try {
                 if (empty($data['whatsapp']) && !empty($data['phone'])) $data['whatsapp'] = $data['phone'];
                 if (isset($data['creditLimit']) && !isset($data['credit_limit'])) $data['credit_limit'] = (float)$data['creditLimit'];
                 if (isset($data['credit_limit']) && !isset($data['creditLimit'])) $data['creditLimit'] = (float)$data['credit_limit'];
-                if (isset($data['openingBalance']) && !isset($data['opening_balance'])) $data['opening_balance'] = (float)$data['openingBalance'];
+                if (!isset($data['openingBalance']) || $data['openingBalance'] === '' || $data['openingBalance'] === null) $data['openingBalance'] = 0;
+                if (!isset($data['opening_balance']) || $data['opening_balance'] === '' || $data['opening_balance'] === null) $data['opening_balance'] = (float)$data['openingBalance'];
+                if (!isset($data['openingDebit']) || $data['openingDebit'] === '') $data['openingDebit'] = 0;
+                if (!isset($data['openingCredit']) || $data['openingCredit'] === '') $data['openingCredit'] = 0;
                 if (!isset($data['balance_type'])) $data['balance_type'] = 'debit';
                 $data['deleted'] = 0;
                 $jsonData = json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -870,7 +873,10 @@ try {
                 if (empty($data['whatsapp']) && !empty($data['phone'])) $data['whatsapp'] = $data['phone'];
                 if (isset($data['creditLimit']) && !isset($data['credit_limit'])) $data['credit_limit'] = (float)$data['creditLimit'];
                 if (isset($data['credit_limit']) && !isset($data['creditLimit'])) $data['creditLimit'] = (float)$data['credit_limit'];
-                if (isset($data['openingBalance']) && !isset($data['opening_balance'])) $data['opening_balance'] = (float)$data['openingBalance'];
+                if (!isset($data['openingBalance']) || $data['openingBalance'] === '' || $data['openingBalance'] === null) $data['openingBalance'] = 0;
+                if (!isset($data['opening_balance']) || $data['opening_balance'] === '' || $data['opening_balance'] === null) $data['opening_balance'] = (float)$data['openingBalance'];
+                if (!isset($data['openingDebit']) || $data['openingDebit'] === '') $data['openingDebit'] = 0;
+                if (!isset($data['openingCredit']) || $data['openingCredit'] === '') $data['openingCredit'] = 0;
                 if (!isset($data['balance_type'])) $data['balance_type'] = 'credit';
                 $data['deleted'] = 0;
                 $sPhoneVal = trim((string)($data['phone'] ?? $data['whatsapp'] ?? ''));

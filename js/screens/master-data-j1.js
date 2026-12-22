@@ -2852,7 +2852,7 @@
                     var targetCust = custs.find(function(c) { return c && String(c.id) === String(custSel.value); });
                     if (targetCust) {
                         targetCust.currentBalance = roundCleanC9((parseFloat(targetCust.currentBalance || targetCust.openingDebit || 0) || 0) + total);
-                        targetCust.openingDebit = targetCust.currentBalance;
+                        targetCust.balance = targetCust.currentBalance;
                         if (typeof window.setMasterLocalData === 'function') window.setMasterLocalData('erp_customers_v1', custs, true);
                     }
                 } else {
@@ -2860,7 +2860,7 @@
                     var targetSafe = safes.find(function(s) { return s && (String(s.id) === String(safeSel.value) || String(s.name) === String(safeSel.value)); }) || safes[0];
                     if (targetSafe) {
                         targetSafe.balance = roundCleanC9((parseFloat(targetSafe.balance ?? targetSafe.openingBalance ?? 0) || 0) + total);
-                        targetSafe.openingBalance = targetSafe.balance;
+                        targetSafe.currentBalance = targetSafe.balance;
                         if (typeof window.setMasterLocalData === 'function') window.setMasterLocalData('erp_safes_v1', safes, true);
                     }
                 }
@@ -2937,7 +2937,7 @@
                     var targetCust = custs.find(function(c) { return c && String(c.id) === String(doc.custId); });
                     if (targetCust) {
                         targetCust.currentBalance = roundCleanC9((parseFloat(targetCust.currentBalance || targetCust.openingDebit || 0) || 0) - refundTotal);
-                        targetCust.openingDebit = targetCust.currentBalance;
+                        targetCust.balance = targetCust.currentBalance;
                         if (typeof window.setMasterLocalData === 'function') window.setMasterLocalData('erp_customers_v1', custs, true);
                     }
                 } else {
@@ -2945,7 +2945,7 @@
                     var targetSafe = safes.find(function(s) { return s && (String(s.id) === String(doc.safeId) || String(s.name) === String(doc.safeId)); }) || safes[0];
                     if (targetSafe) {
                         targetSafe.balance = roundCleanC9((parseFloat(targetSafe.balance ?? targetSafe.openingBalance ?? 0) || 0) - refundTotal);
-                        targetSafe.openingBalance = targetSafe.balance;
+                        targetSafe.currentBalance = targetSafe.balance;
                         if (typeof window.setMasterLocalData === 'function') window.setMasterLocalData('erp_safes_v1', safes, true);
                     }
                 }

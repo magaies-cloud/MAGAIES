@@ -394,13 +394,16 @@ function calculateLedgerTxns() {
             if (rawDate.includes('T')) rawDate = rawDate.split('T')[0];
             if (rawDate.includes(' ')) rawDate = rawDate.split(' ')[0];
             entityDate = rawDate;
-            let opDebit = parseFloat(masterRec.openingDebit || masterRec.debit || 0);
-            let opCredit = parseFloat(masterRec.openingCredit || masterRec.credit || 0);
-            let rawBal = parseFloat(masterRec.openingBalance || masterRec.opening_balance || masterRec.balance || 0);
+            let opDebit = parseFloat(masterRec.openingDebit ?? 0) || 0;
+            let opCredit = parseFloat(masterRec.openingCredit ?? 0) || 0;
+            let rawBal = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '')
+                ? (parseFloat(masterRec.openingBalance) || 0)
+                : ((masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '') ? (parseFloat(masterRec.opening_balance) || 0) : 0);
             
+            const hasExplicitZeroOpPl = (masterRec.openingDebit !== undefined || masterRec.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && masterRec.openingBalanceFc === undefined;
             if (opDebit > 0 || opCredit > 0) {
                 intrinsicBal = opDebit - opCredit;
-            } else if (rawBal !== 0) {
+            } else if (rawBal !== 0 && !hasExplicitZeroOpPl) {
                 const isCreditNature = (masterRec === matchedSuppPl) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
                 intrinsicBal = isCreditNature ? -rawBal : rawBal;
             }
@@ -520,7 +523,7 @@ function calculateLedgerTxns() {
 
         let opDate = opInfo.entityDate || (txns.length > 0 ? txns.reduce((min, t) => t.date < min ? t.date : min, txns[0].date) : new Date().toISOString().split('T')[0]);
 
-        if (hasOpening || currentDateMode === 'all' || !hasPrior) {
+        if (hasOpening) {
             currentTxns.unshift({
                 date: opDate, time: '', ref: 'OPENING', type: 'opening', typeLabel: 'افتتاحي',
                 account: accVal, counterAccount: '-', statement: 'رصيد افتتاحي', additionalNote: 'رصيد افتتاحي',
@@ -3011,9 +3014,42 @@ function collectAllTransactions() {
             pushPair(valLoc, valFc, stmt, v.toStatement || v.fromStatement || tag, { transferNo: v.transferNo || v.mobileTransferNo || '', checkNo: v.checkNo || v.chequeNo || '', bankName: v.bankName || v.mobileNote || safeLbl });
         }
     };
-    const receipts = JSON.parse(localStorage.getItem('erp_single_receipts_v1')) || [];
+    // Helper: merge data across tenant-prefixed key and base key for zero data loss
+    function loadSourceTable(baseKey) {
+        const getTK = window.getTenantKey || ((k) => k);
+        const tk = getTK(baseKey);
+        let list1 = [];
+        try { list1 = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
+        if (!Array.isArray(list1)) list1 = Object.values(list1 || {});
+        const map = new Map();
+        list1.forEach(v => {
+            if (!v) return;
+            const key = String(v.voucherNo || v.id || v.paymentNo || v.receiptNo || v.invoiceNo || Math.random()).trim();
+            map.set(key, v);
+        });
+        return Array.from(map.values()).filter(v => v && !v.deleted);
+    }
+
+    const receiptsRaw = loadSourceTable('erp_single_receipts_v1');
+    const _plSeenSingleRefs = new Set();
+    const _plSeenInbIds = new Set();
+    const _plSeenTransfers = new Set();
+    const receipts = receiptsRaw.filter(v => {
+        if (!v) return false;
+        const inbId = v.inboundReceiptId ? String(v.inboundReceiptId).trim() : '';
+        if (inbId && _plSeenInbIds.has(inbId)) return false;
+        const trDigits = String(v.transferNo || v.mobileTransferNo || (Array.isArray(v.bankTransfers) && v.bankTransfers[0] && (v.bankTransfers[0].transferNo || v.bankTransfers[0].reference)) || '').replace(/\D/g, '');
+        if (trDigits.length >= 6) {
+            if (_plSeenTransfers.has(trDigits)) return false;
+            _plSeenTransfers.add(trDigits);
+        }
+        const rKey = String(v.voucherNo || v.id || '').trim().toUpperCase();
+        if (rKey) _plSeenSingleRefs.add(rKey);
+        if (inbId) _plSeenInbIds.add(inbId);
+        return true;
+    });
     receipts.forEach(v => emitSingleVoucherSplit(v, 'receipt'));
-    const payments = JSON.parse(localStorage.getItem('erp_single_payments_v1')) || [];
+    const payments = loadSourceTable('erp_single_payments_v1');
     payments.forEach(v => emitSingleVoucherSplit(v, 'payment'));
 
     // Helper to resolve safe/bank account name/id from ACCOUNTS list
@@ -3027,27 +3063,7 @@ function collectAllTransactions() {
         return accVal;
     };
 
-    // Helper: merge data across tenant-prefixed key and base key for zero data loss
-    function loadSourceTable(baseKey) {
-        const getTK = window.getTenantKey || ((k) => k);
-        const tk = getTK(baseKey);
-        let list1 = [];
-        let list2 = [];
-        try { list1 = JSON.parse(localStorage.getItem(tk) || '[]'); } catch(e){}
-        try { list2 = JSON.parse(localStorage.getItem(baseKey) || '[]'); } catch(e){}
-        if (!Array.isArray(list1)) list1 = Object.values(list1);
-        if (!Array.isArray(list2)) list2 = Object.values(list2);
-        
-        const map = new Map();
-        [...list2, ...list1].forEach(v => {
-            if (!v) return;
-            const key = String(v.voucherNo || v.id || v.paymentNo || v.receiptNo || v.invoiceNo || Math.random()).trim();
-            map.set(key, v);
-        });
-        return Array.from(map.values()).filter(v => v && !v.deleted);
-    }
-
-    // 2b. Multi-Receipts
+    // 2b. Multi-Receipts (skip any WhatsApp/single voucher already emitted from erp_single_receipts_v1)
     const rawMultiReceipts = loadSourceTable('erp_receipts_v1');
     rawMultiReceipts.forEach(v => {
         if (v.voucherNo && !String(v.voucherNo).startsWith('MV-') && !String(v.voucherNo).startsWith('MV17')) {
@@ -3056,7 +3072,18 @@ function collectAllTransactions() {
             v.voucherNo = v.id;
         }
     });
-    const multiReceipts = rawMultiReceipts;
+    const multiReceipts = rawMultiReceipts.filter(v => {
+        if (!v) return false;
+        const rKey = String(v.voucherNo || v.id || '').trim().toUpperCase();
+        if (rKey && _plSeenSingleRefs.has(rKey)) return false;
+        if (v.inboundReceiptId && _plSeenInbIds.has(String(v.inboundReceiptId).trim())) return false;
+        const trDigits = String(v.transferNo || (Array.isArray(v.items) && v.items[0] && (v.items[0].transferNo || (Array.isArray(v.items[0].bankTransfers) && v.items[0].bankTransfers[0] && v.items[0].bankTransfers[0].transferNo))) || '').replace(/\D/g, '');
+        if (trDigits.length >= 6) {
+            if (_plSeenTransfers.has(trDigits)) return false;
+            _plSeenTransfers.add(trDigits);
+        }
+        return true;
+    });
     multiReceipts.forEach(v => {
         const costCenter = v.costCenter || 'بدون مركز';
         const currency = v.currency || 'SDG';

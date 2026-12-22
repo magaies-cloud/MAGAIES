@@ -79,14 +79,17 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
                 }
                 if ($name !== '') $nameMap[$canon] = $name;
 
-                // Intrinsic opening balance matching js/general-ledger.js
-                $opD = $num($row['openingDebit'] ?? $row['debit'] ?? 0);
-                $opC = $num($row['openingCredit'] ?? $row['credit'] ?? 0);
-                $rawOp = $num($row['openingBalance'] ?? $row['opening_balance'] ?? $row['balance'] ?? 0);
+                // Intrinsic opening balance: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `balance`!)
+                $opD = $num($row['openingDebit'] ?? 0);
+                $opC = $num($row['openingCredit'] ?? 0);
+                $rawOp = (isset($row['openingBalance']) && $row['openingBalance'] !== '')
+                    ? $num($row['openingBalance'])
+                    : ((isset($row['opening_balance']) && $row['opening_balance'] !== '') ? $num($row['opening_balance']) : 0.0);
                 $opVal = 0.0;
+                $hasExplicitZeroOp = (array_key_exists('openingDebit', $row) || array_key_exists('openingCredit', $row)) && $opD == 0.0 && $opC == 0.0 && !array_key_exists('openingBalanceFc', $row);
                 if ($opD > 0 || $opC > 0) {
                     $opVal = $opD - $opC;
-                } elseif ($rawOp != 0.0) {
+                } elseif ($rawOp != 0.0 && !$hasExplicitZeroOp) {
                     $bt = strtolower(trim((string)($row['balance_type'] ?? $row['balanceType'] ?? $defaultBalType)));
                     $opVal = ($bt === 'credit') ? -$rawOp : $rawOp;
                 }
@@ -141,13 +144,25 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             ];
         };
 
-        // 2. Single Receipts (`single_receipts`)
+        // 2. Single Receipts (`single_receipts`) — with atomic 6+ digit transferNo deduplication
+        $postedInboundNos = [];
+        $postedInboundIds = [];
+        $postedTransferNos = [];
         foreach ($loadTable('single_receipts') as $v) {
+            $inbId = !empty($v['inboundReceiptId']) ? (string)$v['inboundReceiptId'] : '';
+            if ($inbId !== '' && isset($postedInboundIds[$inbId])) continue;
+            $trDigits = preg_replace('/\D/', '', (string)($v['transferNo'] ?? $v['mobileTransferNo'] ?? $v['bankTransfers'][0]['transferNo'] ?? $v['bankTransfers'][0]['reference'] ?? ''));
+            if (strlen($trDigits) >= 6) {
+                if (isset($postedTransferNos[$trDigits])) continue;
+                $postedTransferNos[$trDigits] = true;
+            }
             $r = $effRate($v, $num($v['rate'] ?? 0));
             $cur = strtoupper((string)($v['currency'] ?? 'SDG'));
             $amtRaw = $num($v['amountLocal'] ?? $v['amountSdg'] ?? $v['amount'] ?? $v['totalAmount'] ?? 0);
             $amtSdg = (!isset($v['amountLocal']) && !isset($v['amountSdg']) && $cur === 'USD' && $amtRaw <= 50000) ? ($amtRaw * $r) : $amtRaw;
             $ref = $strOr($v['voucherNo'] ?? null, $v['id'] ?? null, 'SR');
+            $postedInboundNos[strtoupper(trim($ref))] = true;
+            if ($inbId !== '') $postedInboundIds[$inbId] = true;
             $dt = $strOr($v['date'] ?? null, date('Y-m-d'));
             $tm = $strOr($v['time'] ?? null, '00:00');
             $desc = $strOr($v['notes'] ?? null, $v['description'] ?? null, $v['statement'] ?? null, 'سند قبض مفرد #' . $ref);
@@ -205,13 +220,21 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             }
         }
 
-        // 4. Grouped Receipts (`receipts` — handles BOTH single-line AND multi-item `items[]`)
-        $postedInboundNos = [];
+        // 4. Grouped Receipts (`receipts` — skip any voucher already emitted from `single_receipts`)
         foreach ($loadTable('receipts') as $v) {
             $r = $effRate($v, $num($v['rate'] ?? 0));
             $cur = strtoupper((string)($v['currency'] ?? 'SDG'));
             $ref = $strOr($v['voucherNo'] ?? null, $v['id'] ?? null, 'RV');
-            $postedInboundNos[trim($ref)] = true;
+            $refUp = strtoupper(trim($ref));
+            if ($refUp !== '' && isset($postedInboundNos[$refUp])) continue;
+            if (!empty($v['inboundReceiptId']) && isset($postedInboundIds[(string)$v['inboundReceiptId']])) continue;
+            $trDigitsG = preg_replace('/\D/', '', (string)($v['transferNo'] ?? $v['items'][0]['transferNo'] ?? $v['items'][0]['bankTransfers'][0]['transferNo'] ?? ''));
+            if (strlen($trDigitsG) >= 6) {
+                if (isset($postedTransferNos[$trDigitsG])) continue;
+                $postedTransferNos[$trDigitsG] = true;
+            }
+            $postedInboundNos[$refUp] = true;
+            if (!empty($v['inboundReceiptId'])) $postedInboundIds[(string)$v['inboundReceiptId']] = true;
             $dt = $strOr($v['date'] ?? null, date('Y-m-d'));
             $tm = $strOr($v['time'] ?? null, '00:00');
             $mainAcc = $resolve($strOr($v['toAccount'] ?? null, $v['mainAccount'] ?? null, $v['depositAccount'] ?? null, 'safe-001'), 'safe-001');
@@ -404,7 +427,7 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $stInb->execute([(string)$tenantId]);
             while ($ir = $stInb->fetch(PDO::FETCH_ASSOC)) {
                 $vNo = trim((string)($ir['voucher_no'] ?? ''));
-                if ($vNo === '' || isset($postedInboundNos[$vNo])) continue;
+                if ($vNo === '' || isset($postedInboundNos[strtoupper($vNo)]) || isset($postedInboundIds[(string)($ir['id'] ?? '')])) continue;
                 $amt = $num($ir['amount'] ?? 0);
                 if ($amt <= 0) continue;
                 $dt = substr((string)($ir['receipt_date'] ?: $ir['created_at'] ?: date('Y-m-d')), 0, 10);

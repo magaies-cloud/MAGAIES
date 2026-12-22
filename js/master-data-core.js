@@ -3085,7 +3085,7 @@
             document.getElementById('cust-email').value = '';
             document.getElementById('cust-contact').value = '';
             document.getElementById('cust-address').value = '';
-            document.getElementById('cust-opening-balance').value = '';
+            document.getElementById('cust-opening-balance').value = '0';
             document.getElementById('cust-currency').value = 'SDG';
 
             document.getElementById('cust-tax').value = '';
@@ -3139,8 +3139,8 @@
             document.getElementById('cust-email').value = cust.email || '';
             document.getElementById('cust-contact').value = cust.contactPerson || '';
             document.getElementById('cust-address').value = cust.address || '';
-            const bal = (cust.openingDebit || 0) - (cust.openingCredit || 0);
-            document.getElementById('cust-opening-balance').value = bal || '';
+            const bal = (parseFloat(cust.openingDebit) || 0) - (parseFloat(cust.openingCredit) || 0);
+            document.getElementById('cust-opening-balance').value = bal;
             document.getElementById('cust-currency').value = cust.currency || 'SDG';
             if (typeof updateCustExchangeRate === 'function') updateCustExchangeRate();
             if (cust.exRate && document.getElementById('cust-ex-rate')) {
@@ -3507,7 +3507,7 @@
             document.getElementById('sup-whatsapp').value = '';
             document.getElementById('sup-email').value = '';
             document.getElementById('sup-address').value = '';
-            document.getElementById('sup-opening-balance').value = '';
+            document.getElementById('sup-opening-balance').value = '0';
             document.getElementById('sup-currency').value = 'SDG';
 
             document.getElementById('sup-tax').value = '';
@@ -3558,8 +3558,8 @@
             document.getElementById('sup-email').value = sup.email || '';
             document.getElementById('sup-address').value = sup.address || '';
             const isDualSupEdit = Boolean(sup.isDualPartner);
-            const bal = isDualSupEdit ? ((sup.openingDebit || 0) - (sup.openingCredit || 0)) : ((sup.openingCredit || 0) - (sup.openingDebit || 0));
-            document.getElementById('sup-opening-balance').value = bal || '';
+            const bal = isDualSupEdit ? ((parseFloat(sup.openingDebit) || 0) - (parseFloat(sup.openingCredit) || 0)) : ((parseFloat(sup.openingCredit) || 0) - (parseFloat(sup.openingDebit) || 0));
+            document.getElementById('sup-opening-balance').value = bal;
             document.getElementById('sup-currency').value = sup.currency || 'SDG';
             if (typeof updateSupExchangeRate === 'function') updateSupExchangeRate();
             if (sup.exRate && document.getElementById('sup-ex-rate')) {

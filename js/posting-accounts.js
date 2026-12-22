@@ -507,9 +507,20 @@ async function syncWhatsAppReceiptsIntoLocalBeforeLoad() {
         if (paWaCntEl) paWaCntEl.textContent = String(waAwaitingCount);
         if (waReceipts.length === 0) return;
 
+        const getTK = (typeof window.getTenantKey === 'function') ? window.getTenantKey : ((k) => k);
+        const grpKey = getTK('erp_receipts_v1');
+        try {
+            const grpList = JSON.parse(localStorage.getItem(grpKey) || '[]');
+            if (Array.isArray(grpList)) {
+                const cleanGrp = grpList.filter(v => v && v.source !== 'whatsapp_inbound' && !v.isWhatsAppInbound && !v.inboundReceiptId);
+                if (cleanGrp.length !== grpList.length) localStorage.setItem(grpKey, JSON.stringify(cleanGrp));
+            }
+        } catch (_) {}
+
+        const srKey = getTK('erp_single_receipts_v1');
         let localReceipts = [];
         try {
-            localReceipts = JSON.parse(localStorage.getItem('erp_receipts_v1') || '[]');
+            localReceipts = JSON.parse(localStorage.getItem(srKey) || '[]');
             if (!Array.isArray(localReceipts)) localReceipts = [];
         } catch (e) { localReceipts = []; }
 
@@ -548,41 +559,15 @@ async function syncWhatsAppReceiptsIntoLocalBeforeLoad() {
                 bankAccountId: bankAccId,
                 bankName: bankName,
                 isPosted: isPostedFlag,
-                items: [{
-                    account: r.matched_customer_id || r.customer_name || '',
-                    accountName: r.customer_name || '',
-                    amount: amt,
-                    currency: 'SDG',
-                    exchangeRate: 1,
-                    amountForeign: amt,
-                    paymentMethod: 'bank',
-                    paymentMethods: ['bank'],
-                    bankAmount: amt,
-                    bankName: bankName,
-                    bankAccountId: bankAccId,
-                    transferNo: r.transfer_no || '',
-                    receiptImage: r.receipt_image || '',
-                    bankTransfers: [{
-                        amount: amt,
-                        bankName: bankName,
-                        bankAccountId: bankAccId,
-                        refNo: r.transfer_no || '',
-                        transferNo: r.transfer_no || '',
-                        image: r.receipt_image || ''
-                    }],
-                    statement: `إشعار واتساب وارد رقم #${r.transfer_no || r.id}`
-                }]
+                bankTransfers: [{ amount: amt, bankName: bankName, bankAccountId: bankAccId, refNo: r.transfer_no || '', reference: r.transfer_no || '', transferNo: r.transfer_no || '', image: r.receipt_image || '' }]
             };
-            if (existingIdx >= 0) {
-                localReceipts[existingIdx] = { ...localReceipts[existingIdx], ...voucherObj };
-            } else {
+            if (existingIdx < 0) {
                 localReceipts.unshift(voucherObj);
                 changed = true;
             }
         });
-        if (changed || waReceipts.length > 0) {
-            const rKey = (typeof window.getTenantKey === 'function') ? window.getTenantKey('erp_receipts_v1') : 'erp_receipts_v1';
-            localStorage.setItem(rKey, JSON.stringify(localReceipts));
+        if (changed) {
+            localStorage.setItem(srKey, JSON.stringify(localReceipts));
         }
     } catch (e) {
         console.warn('syncWhatsAppReceiptsIntoLocalBeforeLoad warn:', e);

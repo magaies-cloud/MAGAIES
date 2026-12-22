@@ -1208,7 +1208,20 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
         }
 
         if (recData && recData.success && Array.isArray(recData.data)) {
-            const rKey = getTenantKey('erp_receipts_v1');
+            // Purge any legacy duplicate whatsapp_inbound entries from erp_receipts_v1 (canonical store is erp_single_receipts_v1)
+            const rKeyGrp = getTenantKey('erp_receipts_v1');
+            try {
+                let grpRecs = JSON.parse(localStorage.getItem(rKeyGrp) || '[]');
+                if (Array.isArray(grpRecs)) {
+                    const filteredGrp = grpRecs.filter(v => v && v.source !== 'whatsapp_inbound' && !v.isWhatsAppInbound && !v.inboundReceiptId);
+                    if (filteredGrp.length !== grpRecs.length) {
+                        localStorage.setItem(rKeyGrp, JSON.stringify(filteredGrp));
+                        changed = true;
+                    }
+                }
+            } catch (_) {}
+
+            const rKey = getTenantKey('erp_single_receipts_v1');
             let storedReceipts = [];
             try {
                 storedReceipts = JSON.parse(localStorage.getItem(rKey) || '[]');
@@ -1255,70 +1268,23 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
                 const resolvedBankName = String(r.bank_name || 'بنك الخرطوم').trim();
                 const voucherDesc = `سداد إشعار تحويل بنكي (${resolvedBankName}) رقم العملية: ${r.transfer_no || ''} - العميل: ${custName}`;
 
-                const existingIdx = storedReceipts.findIndex(v => v && (String(v.voucherNo || '').trim() === vNo || String(v.id || '').trim() === vNo));
-                if (existingIdx > -1) {
-                    const ex = storedReceipts[existingIdx];
-                    const exItem = ex.items && ex.items[0];
-                    const exCust = exItem ? String(exItem.accountId || exItem.account || '').replace(/^cust-/, '') : '';
-                    const exAmt = parseFloat(ex.totalAmount || 0) || 0;
-                    if (exCust === rawCustId && Math.abs(exAmt - amt) < 0.01 && ex.isPosted !== false) {
-                        return;
-                    }
-                }
+                const existingIdx = storedReceipts.findIndex(v => v && (String(v.voucherNo || '').trim() === vNo || String(v.id || '').trim() === vNo || (v.inboundReceiptId && Number(v.inboundReceiptId) === Number(r.id))));
+                if (existingIdx > -1) return;
 
+                const custAccId = rawCustId ? ('cust-' + rawCustId) : custName;
+                const bankAccId = 'bank-' + (rawBankId || 'B-1700000000001');
                 const voucherObj = {
-                    id: vNo,
-                    voucherNo: vNo,
-                    type: 'receipt',
-                    source: 'whatsapp_inbound',
-                    isGrouped: true,
-                    mainAccount: 'bank-' + (rawBankId || 'B-1700000000001'),
-                    toAccount: 'bank-' + (rawBankId || 'B-1700000000001'),
-                    fromAccount: 'حسابات فرعية متعددة',
+                    id: vNo, voucherNo: vNo, type: 'receipt', source: 'whatsapp_inbound', isWhatsAppInbound: true,
+                    toAccount: bankAccId, fromAccount: custAccId, fromAccountName: custName, customerName: custName,
                     date: (r.created_at ? String(r.created_at).substring(0, 10) : new Date().toISOString().substring(0, 10)),
                     time: (r.created_at && String(r.created_at).length >= 16 ? String(r.created_at).substring(11, 16) : '00:00'),
-                    description: voucherDesc,
-                    notes: voucherDesc,
-                    totalAmount: amt,
-                    amountLocal: amt,
-                    foreignAmount: +(amt / sysRate).toFixed(2),
-                    amountForeign: +(amt / sysRate).toFixed(2),
-                    currency: r.currency || 'SDG',
-                    exchangeRate: sysRate,
-                    systemExchangeRate: sysRate,
-                    paymentMethod: 'hybrid',
-                    inboundReceiptId: Number(r.id),
-                    receiptImage: r.receipt_image || '',
-                    items: [
-                        {
-                            account: rawCustId ? ('cust-' + rawCustId) : custName,
-                            accountId: rawCustId ? ('cust-' + rawCustId) : custName,
-                            accountName: custName,
-                            amount: amt,
-                            statement: `إشعار تحويل ${resolvedBankName} رقم ${r.transfer_no || ''}`,
-                            costCenter: '',
-                            paymentMethods: ['bank'],
-                            paymentMethod: 'bank',
-                            cashAmount: 0,
-                            bankAmount: amt,
-                            bankId: rawBankId,
-                            bankTransfers: [
-                                {
-                                    amount: amt,
-                                    bankId: rawBankId,
-                                    bankName: resolvedBankName,
-                                    transferNo: r.transfer_no || '',
-                                    statement: `إشعار وارد #${r.id} - ${custName}`
-                                }
-                            ],
-                            chequeAmount: 0,
-                            cheques: [],
-                            bankName: resolvedBankName,
-                            transferNo: r.transfer_no || ''
-                        }
-                    ],
-                    isPosted: true,
-                    createdAt: r.created_at || new Date().toISOString()
+                    statement: voucherDesc, description: voucherDesc, notes: voucherDesc,
+                    amount: amt, totalAmount: amt, amountLocal: amt, amountForeign: +(amt / sysRate).toFixed(2),
+                    currency: r.currency || 'SDG', rate: sysRate, exchangeRate: sysRate, systemExchangeRate: sysRate,
+                    paymentMethod: 'bank', transferNo: r.transfer_no || '', bankName: resolvedBankName,
+                    inboundReceiptId: Number(r.id), receiptImage: r.receipt_image || '',
+                    bankTransfers: [{ amount: amt, bankAccountId: bankAccId, bankId: rawBankId, bankName: resolvedBankName, transferNo: r.transfer_no || '', reference: r.transfer_no || '', statement: voucherDesc }],
+                    isPosted: true, createdAt: r.created_at || new Date().toISOString()
                 };
 
                 // Remove any older voucher linked to the same inboundReceiptId
@@ -1341,7 +1307,6 @@ async function syncLiveMasterAndReceiptsForGL(forceRefreshUI = true) {
             if (changed) {
                 const recJson = JSON.stringify(storedReceipts);
                 localStorage.setItem(rKey, recJson);
-                localStorage.setItem('erp_receipts_v1', recJson);
             }
         }
 
@@ -2215,17 +2180,18 @@ function runReport() {
                 if (rawDate.includes(' ')) rawDate = rawDate.split(' ')[0];
                 entityDate = rawDate;
 
-                const opDebit = parseNum(masterRec.openingDebit || masterRec.debit || 0);
-                const opCredit = parseNum(masterRec.openingCredit || masterRec.credit || 0);
+                const opDebit = parseNum(masterRec.openingDebit ?? 0);
+                const opCredit = parseNum(masterRec.openingCredit ?? 0);
                 const rawBal = (masterRec.openingBalance !== undefined && masterRec.openingBalance !== null && masterRec.openingBalance !== '')
                     ? parseNum(masterRec.openingBalance)
                     : ((masterRec.opening_balance !== undefined && masterRec.opening_balance !== null && masterRec.opening_balance !== '')
                         ? parseNum(masterRec.opening_balance)
-                        : (masterRec.currentBalance !== undefined && masterRec.currentBalance !== null ? 0 : parseNum(masterRec.balance || 0)));
+                        : 0);
 
+                const hasExplicitZeroOp = (masterRec.openingDebit !== undefined || masterRec.openingCredit !== undefined) && opDebit === 0 && opCredit === 0 && masterRec.openingBalanceFc === undefined;
                 if (opDebit > 0 || opCredit > 0) {
                     intrinsicBal = opDebit - opCredit;
-                } else if (rawBal !== 0) {
+                } else if (rawBal !== 0 && !hasExplicitZeroOp) {
                     const isCreditNature = (masterRec === matchedSupp) || masterRec.balance_type === 'credit' || masterRec.balanceType === 'credit';
                     intrinsicBal = isCreditNature ? -rawBal : rawBal;
                 }
@@ -2272,8 +2238,8 @@ function runReport() {
             return cmp;
         });
 
-        // Insert opening balance row if account-specific view (skip when filtering UNPOSTED only)
-        if (accVal !== 'ALL' && postedFilter !== 'UNPOSTED' && (intrinsicBal !== 0 || chronological.length > 0)) {
+        // Insert opening balance row ONLY when account has an explicit non-zero intrinsic opening balance
+        if (accVal !== 'ALL' && postedFilter !== 'UNPOSTED' && intrinsicBal !== 0) {
             let opDate = entityDate || (chronological.length > 0 ? chronological[0].date : new Date().toISOString().split('T')[0]);
             chronological.unshift({
                 date: opDate, time: '', ref: 'OPENING', type: 'opening',

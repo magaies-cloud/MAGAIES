@@ -3574,30 +3574,51 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
 
     $policy = loadWhatsAppStatementPolicy($pdo, $tenantId);
 
-    // Check if already posted to receipts table (Idempotency)
+    // Atomic Preventive Idempotency Guard: Check BOTH `single_receipts` and `receipts` by voucher_no, inboundReceiptId, OR 6+ digit transferNo
     $existingVoucherNo = trim((string)($receipt['voucher_no'] ?? ''));
-    if (!empty($existingVoucherNo)) {
+    foreach (['single_receipts', 'receipts'] as $idempTbl) {
         try {
-            $chkV = $pdo->prepare("SELECT data, is_deleted FROM receipts WHERE tenant_id = ? AND (frontend_id = ? OR receipt_no = ?) LIMIT 1");
-            $chkV->execute([$tenantId, $existingVoucherNo, $existingVoucherNo]);
-            $existingVRow = $chkV->fetch(PDO::FETCH_ASSOC);
-            if ($existingVRow && empty($existingVRow['is_deleted']) && !empty($existingVRow['data'])) {
-                $existingVObj = json_decode($existingVRow['data'], true);
-                $alreadyPostedFlag = !empty($existingVObj['isPosted']) && empty($existingVObj['deleted']);
-                // If already fully posted (`isPosted === true`) and no bank change requested, return idempotent success
-                if ($alreadyPostedFlag && empty($overrideBankId)) {
-                    return [
-                        'success' => true,
-                        'already_posted' => true,
-                        'approval_mode' => 'auto_post',
-                        'voucher_no' => $existingVoucherNo,
-                        'customer_id' => $custId,
-                        'customer_name' => $custName,
-                        'bank_id' => preg_replace('/^bank-/', '', (string)($existingVObj['toAccount'] ?? '')),
-                        'bank_name' => $existingVObj['items'][0]['bankName'] ?? $bankName,
-                        'voucher' => $existingVObj,
-                        'message' => 'الإشعار منزل مسبقاً في الحسابات بالسند رقم ' . $existingVoucherNo
-                    ];
+            if (!empty($existingVoucherNo)) {
+                $chkV = $pdo->prepare("SELECT data, is_deleted FROM {$idempTbl} WHERE tenant_id = ? AND (frontend_id = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.voucherNo')) = ? OR JSON_UNQUOTE(JSON_EXTRACT(data, '$.id')) = ?) LIMIT 1");
+                $chkV->execute([$tenantId, $existingVoucherNo, $existingVoucherNo, $existingVoucherNo]);
+                $existingVRow = $chkV->fetch(PDO::FETCH_ASSOC);
+                if ($existingVRow && empty($existingVRow['is_deleted']) && !empty($existingVRow['data'])) {
+                    $existingVObj = json_decode($existingVRow['data'], true);
+                    $alreadyPostedFlag = (!isset($existingVObj['isPosted']) || !empty($existingVObj['isPosted'])) && empty($existingVObj['deleted']);
+                    if ($alreadyPostedFlag && empty($overrideBankId)) {
+                        return [
+                            'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post',
+                            'voucher_no' => $existingVoucherNo, 'customer_id' => $custId, 'customer_name' => $custName,
+                            'bank_id' => preg_replace('/^bank-/', '', (string)($existingVObj['toAccount'] ?? '')),
+                            'bank_name' => $existingVObj['bankName'] ?? ($existingVObj['items'][0]['bankName'] ?? $bankName),
+                            'voucher' => $existingVObj,
+                            'message' => 'الإشعار منزل مسبقاً في الحسابات بالسند رقم ' . $existingVoucherNo
+                        ];
+                    }
+                }
+            }
+            if (strlen($cleanRefDigits) >= 6 && empty($overrideBankId)) {
+                $chkTr = $pdo->prepare("SELECT data, is_deleted FROM {$idempTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.transferNo')) = ? OR JSON_EXTRACT(data, '$.inboundReceiptId') = ?) LIMIT 1");
+                $chkTr->execute([$tenantId, $transferNo, (int)$receiptId]);
+                $trRow = $chkTr->fetch(PDO::FETCH_ASSOC);
+                if ($trRow && !empty($trRow['data'])) {
+                    $trVObj = json_decode($trRow['data'], true);
+                    if (is_array($trVObj) && empty($trVObj['deleted']) && (!isset($trVObj['isPosted']) || !empty($trVObj['isPosted']))) {
+                        $foundVNo = trim((string)($trVObj['voucherNo'] ?? $trVObj['id'] ?? $existingVoucherNo));
+                        if ($foundVNo !== '') {
+                            if ($existingVoucherNo !== $foundVNo) {
+                                $pdo->prepare("UPDATE inbound_bank_receipts SET voucher_no = ?, status = 'verified', issue_reason = NULL WHERE id = ? AND tenant_id = ?")->execute([$foundVNo, $receiptId, (string)$tenantId]);
+                            }
+                            return [
+                                'success' => true, 'already_posted' => true, 'approval_mode' => 'auto_post',
+                                'voucher_no' => $foundVNo, 'customer_id' => $custId, 'customer_name' => $custName,
+                                'bank_id' => preg_replace('/^bank-/', '', (string)($trVObj['toAccount'] ?? '')),
+                                'bank_name' => $trVObj['bankName'] ?? ($trVObj['items'][0]['bankName'] ?? $bankName),
+                                'voucher' => $trVObj,
+                                'message' => 'الإشعار منزل مسبقاً في الحسابات بالسند رقم ' . $foundVNo
+                            ];
+                        }
+                    }
                 }
             }
         } catch (Exception $e) {}
@@ -3714,6 +3735,8 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     if ($lockedPartyRow && !empty($lockedPartyRow['data'])) {
         $custObj = json_decode($lockedPartyRow['data'], true) ?: $custObj;
     }
+    if (!isset($custObj['openingBalance']) || $custObj['openingBalance'] === '') $custObj['openingBalance'] = 0;
+    if (!isset($custObj['opening_balance']) || $custObj['opening_balance'] === '') $custObj['opening_balance'] = 0;
     if ($shouldPostNow) {
         $custObj['currentBalance'] = (float)($custObj['currentBalance'] ?? 0) + ($isSupplierParty ? $amount : -$amount);
         $custObj['balance'] = $custObj['currentBalance'];
@@ -6070,9 +6093,23 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     $txns = [];
     $timeNow = '00:00';
 
-    // 1. Single Receipts (`single_receipts`)
+    // 1. Single Receipts (`single_receipts`) — with atomic 6+ digit bank transferNo deduplication
     $singleReceipts = $loadSourceTable('single_receipts');
+    $seenSingleRecRefs = [];
+    $seenSingleInbIds = [];
+    $seenSingleWaTransfers = [];
     foreach ($singleReceipts as $v) {
+        $srInbId = !empty($v['inboundReceiptId']) ? (string)$v['inboundReceiptId'] : '';
+        if ($srInbId !== '' && isset($seenSingleInbIds[$srInbId])) continue;
+        $srTrKey = trim((string)$jsStrOr($v['transferNo'] ?? null, $v['mobileTransferNo'] ?? null, $v['bankTransfers'][0]['transferNo'] ?? null, $v['bankTransfers'][0]['reference'] ?? null));
+        $srTrDigits = preg_replace('/\D/', '', $srTrKey);
+        if (strlen($srTrDigits) >= 6) {
+            if (isset($seenSingleWaTransfers[$srTrDigits])) continue;
+            $seenSingleWaTransfers[$srTrDigits] = true;
+        }
+        $srRefKey = strtoupper(trim((string)$jsStrOr($v['voucherNo'] ?? null, $v['id'] ?? null)));
+        if ($srRefKey !== '') $seenSingleRecRefs[$srRefKey] = true;
+        if ($srInbId !== '') $seenSingleInbIds[$srInbId] = true;
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
@@ -6361,6 +6398,14 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
     }
     unset($v);
     foreach ($multiReceipts as $v) {
+        $mrRefCheck = strtoupper(trim((string)$jsStrOr($v['voucherNo'] ?? null, $v['id'] ?? null)));
+        if ($mrRefCheck !== '' && isset($seenSingleRecRefs[$mrRefCheck])) continue;
+        if (!empty($v['inboundReceiptId']) && isset($seenSingleInbIds[(string)$v['inboundReceiptId']])) continue;
+        $mrTrCheck = preg_replace('/\D/', '', (string)$jsStrOr($v['transferNo'] ?? null, $v['items'][0]['transferNo'] ?? null, $v['items'][0]['bankTransfers'][0]['transferNo'] ?? null));
+        if (strlen($mrTrCheck) >= 6) {
+            if (isset($seenSingleWaTransfers[$mrTrCheck])) continue;
+            $seenSingleWaTransfers[$mrTrCheck] = true;
+        }
         $costCenter = $jsStrOr($v['costCenter'] ?? null, 'بدون مركز');
         $vCurrency = $jsStrOr($v['currency'] ?? null, 'SDG');
         $time = $jsStrOr($v['time'] ?? null, $timeNow);
@@ -7128,22 +7173,20 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         return $cmp;
     });
 
-    // Opening balance calculation (matching `js/general-ledger.js` lines 1698-1740)
-    $opDebit = $parseNum($entityObj['openingDebit'] ?? $entityObj['debit'] ?? 0);
-    $opCredit = $parseNum($entityObj['openingCredit'] ?? $entityObj['credit'] ?? 0);
-    $rawOpBal = $parseNum($entityObj['openingBalance'] ?? $entityObj['opening_balance'] ?? $entityObj['balance'] ?? 0);
+    // Opening balance calculation: STRICTLY explicit openingDebit/openingCredit/openingBalance ONLY (default 0 — NEVER fall back to running `balance` or `currentBalance`!)
+    $opDebit = $parseNum($entityObj['openingDebit'] ?? 0);
+    $opCredit = $parseNum($entityObj['openingCredit'] ?? 0);
+    $rawOpBal = (isset($entityObj['openingBalance']) && $entityObj['openingBalance'] !== '')
+        ? $parseNum($entityObj['openingBalance'])
+        : ((isset($entityObj['opening_balance']) && $entityObj['opening_balance'] !== '') ? $parseNum($entityObj['opening_balance']) : 0.0);
     $intrinsicBal = 0.0;
+    $hasExplicitZeroOp = (array_key_exists('openingDebit', $entityObj) || array_key_exists('openingCredit', $entityObj)) && $opDebit == 0.0 && $opCredit == 0.0 && !array_key_exists('openingBalanceFc', $entityObj);
     if ($opDebit > 0 || $opCredit > 0) {
         $intrinsicBal = $opDebit - $opCredit;
-    } elseif ($rawOpBal != 0) {
+    } elseif ($rawOpBal != 0 && !$hasExplicitZeroOp) {
         $defaultBType = $isCustomer ? 'debit' : 'credit';
         $bType = strtolower((string)($entityObj['balance_type'] ?? $entityObj['balanceType'] ?? $defaultBType));
         $intrinsicBal = ($bType === 'credit') ? -$rawOpBal : $rawOpBal;
-    } elseif (empty($filtered)) {
-        $fallbackCurBal = $parseNum($entityObj['currentBalance'] ?? 0);
-        if ($fallbackCurBal != 0) {
-            $intrinsicBal = $isCustomer ? $fallbackCurBal : -$fallbackCurBal;
-        }
     }
 
     $savedAccRate = $parseNum($entityObj['exchangeRate'] ?? $entityObj['exRate'] ?? $entityObj['rate'] ?? 0);

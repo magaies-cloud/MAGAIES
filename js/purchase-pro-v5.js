@@ -3504,7 +3504,7 @@ async function submitInvoice(ignoreWarnings = false) {
             const sIdx = suppliers.findIndex(s => String(s.id) === String(custId));
             if (sIdx > -1) {
                 if (suppliers[sIdx].openingBalance === undefined && suppliers[sIdx].opening_balance === undefined) {
-                    suppliers[sIdx].openingBalance = parseFloat(suppliers[sIdx].balance || 0) || 0;
+                    suppliers[sIdx].openingBalance = 0;
                 }
                 suppliers[sIdx].currentBalance = (parseFloat(suppliers[sIdx].currentBalance) || 0) + deltaSup;
                 _safePurSet('erp_suppliers_v1', JSON.stringify(suppliers));
@@ -3513,7 +3513,7 @@ async function submitInvoice(ignoreWarnings = false) {
                 const cIdx = customers.findIndex(c => c && String(c.id) === String(custId));
                 if (cIdx > -1) {
                     if (customers[cIdx].openingBalance === undefined && customers[cIdx].opening_balance === undefined) {
-                        customers[cIdx].openingBalance = parseFloat(customers[cIdx].balance || 0) || 0;
+                        customers[cIdx].openingBalance = 0;
                     }
                     const curC = parseFloat(customers[cIdx].currentBalance ?? customers[cIdx].balance ?? customers[cIdx].openingBalance ?? 0) || 0;
                     customers[cIdx].currentBalance = curC - deltaSup;

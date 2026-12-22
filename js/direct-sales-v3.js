@@ -295,7 +295,7 @@ window.adjustSalesPartnerBalance = function adjustSalesPartnerBalance(partnerId,
         let customers = JSON.parse(localStorage.getItem('erp_customers_v1') || '[]') || [];
         const cIdx = customers.findIndex(c => c && String(c.id) === String(partnerId));
         if (cIdx > -1) {
-            if (customers[cIdx].openingBalance === undefined && customers[cIdx].opening_balance === undefined) customers[cIdx].openingBalance = parseFloat(customers[cIdx].balance || 0) || 0;
+            if (customers[cIdx].openingBalance === undefined && customers[cIdx].opening_balance === undefined) customers[cIdx].openingBalance = 0;
             const cur = parseFloat(customers[cIdx].currentBalance ?? customers[cIdx].balance ?? customers[cIdx].openingBalance ?? 0) || 0;
             customers[cIdx].currentBalance = cur + deltaCust;
             localStorage.setItem('erp_customers_v1', JSON.stringify(customers));
@@ -304,7 +304,7 @@ window.adjustSalesPartnerBalance = function adjustSalesPartnerBalance(partnerId,
         let suppliers = JSON.parse(localStorage.getItem('erp_suppliers_v1') || '[]') || [];
         const sIdx = suppliers.findIndex(s => s && String(s.id) === String(partnerId));
         if (sIdx > -1) {
-            if (suppliers[sIdx].openingBalance === undefined && suppliers[sIdx].opening_balance === undefined) suppliers[sIdx].openingBalance = parseFloat(suppliers[sIdx].balance || 0) || 0;
+            if (suppliers[sIdx].openingBalance === undefined && suppliers[sIdx].opening_balance === undefined) suppliers[sIdx].openingBalance = 0;
             const curS = parseFloat(suppliers[sIdx].currentBalance ?? suppliers[sIdx].balance ?? suppliers[sIdx].openingBalance ?? 0) || 0;
             suppliers[sIdx].currentBalance = curS - deltaCust;
             localStorage.setItem('erp_suppliers_v1', JSON.stringify(suppliers));
@@ -4709,13 +4709,13 @@ async function submitInvoice(ignoreWarnings = false) {
             const sIdx = safes.findIndex(s => String(s.id) === String(paymentAccountId));
             const bIdx = banks.findIndex(b => String(b.id) === String(paymentAccountId));
             if (sIdx > -1) {
-                if (safes[sIdx].openingBalance === undefined && safes[sIdx].opening_balance === undefined) safes[sIdx].openingBalance = parseFloat(safes[sIdx].balance || 0) || 0;
+                if (safes[sIdx].openingBalance === undefined && safes[sIdx].opening_balance === undefined) safes[sIdx].openingBalance = 0;
                 let curSafeBal = parseFloat(safes[sIdx].currentBalance ?? safes[sIdx].balance ?? safes[sIdx].openingBalance ?? 0) || 0;
                 safes[sIdx].currentBalance = curSafeBal + cashAmtLocal;
                 safeAccountName = safes[sIdx].safeName || safes[sIdx].name || '';
                 localStorage.setItem('erp_safes_v1', JSON.stringify(safes));
             } else if (bIdx > -1) {
-                if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = parseFloat(banks[bIdx].balance || 0) || 0;
+                if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = 0;
                 let currentBalance = parseFloat(banks[bIdx].currentBalance ?? banks[bIdx].balance ?? banks[bIdx].openingBalance ?? 0) || 0;
                 banks[bIdx].currentBalance = currentBalance + cashAmtLocal;
                 safeAccountName = banks[bIdx].bankName || banks[bIdx].name || '';
@@ -4726,7 +4726,7 @@ async function submitInvoice(ignoreWarnings = false) {
         bankTransfers.forEach(bt => {
             const bIdx = banks.findIndex(b => String(b.id) === String(bt.bankAccountId));
             if (bIdx > -1) {
-                if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = parseFloat(banks[bIdx].balance || 0) || 0;
+                if (banks[bIdx].openingBalance === undefined && banks[bIdx].opening_balance === undefined) banks[bIdx].openingBalance = 0;
                 let currentBalance = parseFloat(banks[bIdx].currentBalance ?? banks[bIdx].balance ?? banks[bIdx].openingBalance ?? 0) || 0;
                 banks[bIdx].currentBalance = currentBalance + ((parseFloat(bt.amount) || 0) * salesFx);
                 bankTransferNames.push(banks[bIdx].bankName || banks[bIdx].name);

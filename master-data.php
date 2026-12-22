@@ -434,7 +434,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     <span>💰 الرصيد الافتتاحي</span>
                                 </label>
                                 <div class="op-bal-infield-wrap">
-                                    <input type="number" id="cust-opening-balance" class="pro-num-input" step="any" placeholder="0.00" oninput="window.syncMdOpBalHint&&window.syncMdOpBalHint(this,'cust',true)">
+                                    <input type="number" id="cust-opening-balance" class="pro-num-input" step="any" value="0" placeholder="0.00" oninput="window.syncMdOpBalHint&&window.syncMdOpBalHint(this,'cust',true)">
                                     <div class="op-bal-sign-stepper">
                                         <span role="button" class="op-bal-step-btn step-pos" title="موجب (+): مدين • عليه • لنا" onclick="window.setMdOpBalSign('cust', 1)">▲</span>
                                         <span role="button" class="op-bal-step-btn step-neg" title="سالب (−): دائن • له • علينا" onclick="window.setMdOpBalSign('cust', -1)">▼</span>
@@ -746,7 +746,7 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
                                     <span>💰 الرصيد الافتتاحي</span>
                                 </label>
                                 <div class="op-bal-infield-wrap">
-                                    <input type="number" id="sup-opening-balance" class="pro-num-input" step="any" placeholder="0.00" oninput="window.syncMdOpBalHint&&window.syncMdOpBalHint(this,'sup',true)">
+                                    <input type="number" id="sup-opening-balance" class="pro-num-input" step="any" value="0" placeholder="0.00" oninput="window.syncMdOpBalHint&&window.syncMdOpBalHint(this,'sup',true)">
                                     <div class="op-bal-sign-stepper">
                                         <span role="button" class="op-bal-step-btn step-pos" title="موجب (+): دائن • له • علينا" onclick="window.setMdOpBalSign('sup', 1)">▲</span>
                                         <span role="button" class="op-bal-step-btn step-neg" title="سالب (−): مدين • عليه • لنا" onclick="window.setMdOpBalSign('sup', -1)">▼</span>
