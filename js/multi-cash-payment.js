@@ -1586,7 +1586,7 @@ function showCenterError(msg, type = 'default') {
         const cleanMsg = String(msg || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').trim();
         const titleMap = {
             duplicate: 'تنبيه: رقم مكرر مسبقاً',
-            short: 'تنبيه: رقم التحويلة أقل من 6 خانات',
+            short: 'تنبيه: رقم التحويلة أقل من 7 خانات',
             empty: 'تنبيه: يرجى إكمال البيانات المطلوبة'
         };
         if (typeof playErrorSound === 'function') playErrorSound();
@@ -2055,27 +2055,27 @@ async function _saveVoucherCore() {
                         break;
                     }
                     const cleanDigits = String(tno).replace(/\D/g, '');
-                    if (cleanDigits.length < 6) {
+                    if (cleanDigits.length < 7) {
                         const tInpShort = row.querySelector('.block-transfer-no-input');
                         if (typeof window.showCenteredWarningModal === 'function') {
                             window.showCenteredWarningModal({
-                                title: 'تنبيه: رقم التحويلة أقل من 6 خانات',
-                                message: 'يجب أن يكون رقم التحويلة 6 خانات وما فوق',
+                                title: 'تنبيه: رقم التحويلة أقل من 7 خانات',
+                                message: 'يجب أن يكون رقم التحويلة 7 خانات وما فوق',
                                 buttonText: '✏️ تعديل الرقم',
                                 level: 'error',
                                 targetEl: tInpShort
                             });
                         } else {
-                            showToast(`يجب أن يكون رقم التحويلة 6 خانات وما فوق (${accountName})`, 'error', 3600, tInpShort);
+                            showToast(`يجب أن يكون رقم التحويلة 7 خانات وما فوق (${accountName})`, 'error', 3600, tInpShort);
                         }
                         highlightError(tInpShort);
                         hasInvalidTransfer = true;
                         break;
                     }
                     
-                    const targetSuffix = cleanDigits.slice(-6);
+                    const targetSuffix = cleanDigits.slice(-7);
                     if (seenTransfers.has(targetSuffix)) {
-                        showCenterError(`رقم التحويل ( ${tno} ) للحساب ( ${accountName} - السطر ${i + 1} ) مكرر داخل نفس الشاشة!<br><br>يوجد تطابق في آخر 6 أرقام (${targetSuffix}) مع تحويلة أخرى أدخلتها الآن.`, 'duplicate');
+                        showCenterError(`رقم التحويل ( ${tno} ) للحساب ( ${accountName} - السطر ${i + 1} ) مكرر داخل نفس الشاشة!<br><br>يوجد تطابق في آخر 7 أرقام (${targetSuffix}) مع تحويلة أخرى أدخلتها الآن.`, 'duplicate');
                         highlightError(row.querySelector('.block-transfer-no-input'));
                         hasInvalidTransfer = true;
                         break;
@@ -4155,32 +4155,21 @@ window.checkTransferDuplicate = async function(tno, currentVoucherId) {
         if (/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a)/i.test(s)) return '';
         if (/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/.test(s)) return '';
         const digits = s.replace(/\D/g, '');
-        if (digits.length < 6) return '';
+        if (digits.length < 7) return '';
         if (digits.length === 14 && digits[0] === '0' && /000[1-9]$/.test(digits)) return '';
         if (digits.length === 21 && digits.startsWith('02')) return '';
         if (digits.length === 16 && digits[0] === '0' && /(0001|0002|0101|5001)$/.test(digits)) return '';
         return digits;
     };
     const targetDigits = normRef(tno);
-    if (targetDigits.length < 6) return true;
+    if (targetDigits.length < 7) return true;
 
     const isMatch = (no) => {
         const dB = normRef(no);
         if (!dB) return false;
         if (targetDigits === dB) return true;
-        const lenA = targetDigits.length, lenB = dB.length, minLen = Math.min(lenA, lenB);
-        if (minLen < 6) return false;
-        if (lenA !== lenB) {
-            const shorter = lenA < lenB ? targetDigits : dB;
-            const longer  = lenA < lenB ? dB : targetDigits;
-            if (shorter.length >= 6 && longer.slice(-shorter.length) === shorter) return true;
-            if (minLen >= 9 && targetDigits.slice(-8) === dB.slice(-8)) return true;
-            return false;
-        }
-        if (lenA <= 8) return false;
-        if (targetDigits.slice(-8) === dB.slice(-8)) return true;
-        if (targetDigits.slice(-6) === dB.slice(-6) && targetDigits.slice(0, 2) === dB.slice(0, 2)) return true;
-        return false;
+        if (Math.min(targetDigits.length, dB.length) < 7) return false;
+        return targetDigits.slice(-7) === dB.slice(-7);
     };
 
     // Check live DB transfers array first
@@ -9086,7 +9075,7 @@ window.executeExcelPasteImport = function() {
         const stmtEl = document.getElementById(`statement-${bid}`);
         if (stmtEl && stmt) stmtEl.value = stmt;
 
-        const hasTransfer = transferNo && transferNo.replace(/\D/g, '').length >= 6;
+        const hasTransfer = transferNo && transferNo.replace(/\D/g, '').length >= 7;
         if (hasTransfer) {
             window.toggleBlockPaymentMethod(bid, 'bank');
             const bAmt = lastBlock.querySelector('.block-bank-amount');

@@ -197,8 +197,12 @@ html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-c
 html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-cash-section,#transfers-container,#cheques-container) :is(#pay-cash-amount,#pay-cash-ref,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
   font-size: var(--dyn-fit-focus-fs, 2.12rem) !important; font-weight: 900 !important; margin: 0 !important;
 }
-html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#amount-local,#amount-foreign) {
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#amount-local,#amount-local-hdr,#amount-foreign) {
   font-size: var(--dyn-fit-fs, 1.55rem) !important;
+  background: #ffffff !important;
+  color: #b91c1c !important;
+  -webkit-text-fill-color: #b91c1c !important;
+  border: 6.8px solid #dc2626 !important;
 }
 html:root:not(.light-theme):not(#z1):not(#z2):not(#z3):not(#z4) body :is(#purchase-editor-view,#invoice-editor-view) #payment-panel :is(#pay-cash-amount,#pay-cash-ref,#pay-credit-amount,input.bt-amount-input,input.bt-ref-input,input.ch-amount-input,input.ch-no-input):focus {
   font-size: var(--dyn-fit-focus-fs, 2.22rem) !important; height: 56px !important; background: #091a33 !important; color: #fde047 !important; -webkit-text-fill-color: #fde047 !important; border: 3px solid #facc15 !important;
@@ -270,4 +274,23 @@ html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body input.mg-row-
 }
 html.light-theme:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5) body input.mg-row-exrate-inp[data-custom-rate="1"] {
   background: #fef3c7 !important; color: #78350f !important; -webkit-text-fill-color: #78350f !important; border-color: #b45309 !important;
+}
+/* 7. ترقيم التحويلات والشيكات (1، 2، 3...) في الهامش الخارجي الأيمن خارج الإطار يمين سعر الدولار مباشرة */
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#pay-bank-section:has(#transfers-container),#pay-cheque-section:has(#cheques-container)) {
+  margin-right: 36px !important; width: calc(100% - 36px) !important; position: relative !important; overflow: visible !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) .payment-row-item {
+  position: relative !important; overflow: visible !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) .scp-row-seq-badge {
+  position: absolute !important; right: -48px !important; top: 11px !important; width: 28px !important; height: 32px !important; border-radius: 8px !important; font-family: 'Inter','Cairo',sans-serif !important; font-size: 0.92rem !important; font-weight: 900 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; user-select: none !important; z-index: 9 !important; box-shadow: 0 3px 8px rgba(0,0,0,0.4) !important; background: linear-gradient(145deg,#0c2d48,#0f172a) !important; border: 1.6px solid #38bdf8 !important; color: #fde047 !important; -webkit-text-fill-color: #fde047 !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body #cheques-container .scp-row-seq-badge {
+  background: linear-gradient(145deg,#2e1065,#0f172a) !important; border-color: #c084fc !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) .payment-row-item + .payment-row-item > .scp-row-seq-badge {
+  top: 23px !important;
+}
+html:not(#z1):not(#z2):not(#z3):not(#z4) body :is(#transfers-container,#cheques-container) .scp-seq-outer-hdr::before {
+  content: "#"; position: absolute; right: -48px; bottom: 5px; width: 28px; text-align: center; font-size: 0.82rem; font-weight: 900; color: #fde047;
 }

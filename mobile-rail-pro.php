@@ -150,9 +150,9 @@ function render(){
       </div>
       <div class="card"><div class="card-h"><span>⚡ اختصارات تنفيذية</span></div>
         <div class="grid3">
-          <a class="act" href="mobile-dashboard.php?op=sales"><span class="bi">🧾</span><span>مبيعات</span></a>
-          <a class="act" href="mobile-voucher.php"><span class="bi">💸</span><span>سند مالي</span></a>
-          <button class="act" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks')"><span class="bi">🛡️</span><span>رادار المخاطر</span></button>
+          <a class="act" href="mobile-takeed.php" style="border-color:#f59e0b"><span class="bi">✓</span><span>تأكيد</span></a>
+          <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>كاشير</span></a>
+          <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>مخزني</span></a>
         </div></div>`;
   }else if(S.sec==='aging'){
     c.innerHTML=`
@@ -177,7 +177,11 @@ function render(){
   }else{
     c.innerHTML=`<div class="card"><div class="card-h"><span>⚡ كافة الشاشات التشغيلية</span></div>
       <div class="grid2">
-        <a class="act" href="mobile-dashboard.php?op=sales"><span class="bi">🧾</span><span>فاتورة مبيعات</span></a>
+        <a class="act" href="mobile-takeed.php" style="border-color:#f59e0b"><span class="bi">✓</span><span>تأكيد الإشعارات</span></a>
+        <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>منظومة الكاشير</span></a>
+        <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>منظومة مخزني</span></a>
+        <a class="act" href="mobile-masroofy.php" style="border-color:#ec4899"><span class="bi">👛</span><span>منظومة مصروفي</span></a>
+        <a class="act" href="mobile-siyolaty.php" style="border-color:#06b6d4"><span class="bi">💧</span><span>منظومة سيولتي</span></a>
         <a class="act" href="mobile-dashboard.php?op=purchase"><span class="bi">🛒</span><span>فاتورة مشتريات</span></a>
         <a class="act" href="mobile-voucher.php"><span class="bi">💵</span><span>سند قبض / صرف</span></a>
         <button class="act" onclick="go('ledger')"><span class="bi">📖</span><span>دفتر الأستاذ العام</span></button>

@@ -717,10 +717,11 @@ $voucher_no = 'E-' . ($maxSeq + 1);
                         
                         <!-- Top Row: Date, Balances, Voucher Number -->
                         <div class="sub-header-bar" style="margin-top: 0; margin-bottom: 12px; padding: 6px 12px; border-radius: 12px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.08); box-shadow: inset 0 2px 8px rgba(0,0,0,0.2);">
-                            <!-- Date Only (Inner Picker Icon Only) -->
+                            <!-- Date & Time (التاريخ والزمن) -->
                             <div class="header-group group-primary" style="flex:0 0 auto;">
-                                <div class="crystal-pill date-crystal hover-scale" style="padding:2px 4px; background:transparent; border:none; box-shadow:none;">
+                                <div class="crystal-pill date-crystal hover-scale" style="padding:2px 6px; background:transparent; border:none; box-shadow:none; display:inline-flex; align-items:center; gap:6px;">
                                     <input type="date" id="hdr-date" class="date-input" value="<?php echo date('Y-m-d'); ?>">
+                                    <input type="time" step="1" id="hdr-time" class="date-input" value="<?php echo date('H:i:s'); ?>" title="زمن العملية / الإشعار" style="min-width:108px; font-family:'Inter','Consolas',monospace; font-weight:900; direction:ltr; text-align:center;">
                                 </div>
                             </div>
                             
@@ -787,7 +788,7 @@ $voucher_no = 'E-' . ($maxSeq + 1);
                                 <label id="label-box-1" class="label" style="display:flex; align-items:center; gap:4px; color:var(--text-primary, #cbd5e1); font-size:0.86rem; font-weight:800; margin-bottom:0; white-space:nowrap;">💰 المبلغ (محلي)</label>
                                 <div style="position: relative; width: 100%; min-width: 0;">
                                     <span id="amount-currency-symbol" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: var(--primary-color, #3b82f6); color: white; padding: 3px 9px; border-radius: 7px; font-weight: 800; font-size: 0.8rem; pointer-events: none; z-index: 5;">SDG</span>
-                                    <input type="text" readonly data-no-voice-mic="1" class="form-input amount hover-scale input-glow-focus hover-glow" id="amount-local" data-next="from-account" value="0" inputmode="numeric" oncontextmenu="showNumberProperties(event, this)" style="height: 58px !important; box-sizing: border-box !important; font-size: 1.68rem !important; font-weight: 900; text-align: center; background: #ffffff !important; color: #b91c1c !important; border: 3px solid #ef4444 !important; font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 1px; direction: ltr; border-radius: 11px; width: 100%; padding-left: 54px; cursor: default;">
+                                    <input type="text" readonly data-no-voice-mic="1" class="form-input amount hover-scale input-glow-focus hover-glow" id="amount-local" data-next="from-account" value="0" inputmode="numeric" oncontextmenu="showNumberProperties(event, this)" style="height: 58px !important; box-sizing: border-box !important; font-size: 1.68rem !important; font-weight: 900; text-align: center; background: #ffffff !important; color: #b91c1c !important; border: 6.8px solid #dc2626 !important; font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 1px; direction: ltr; border-radius: 11px; width: 100%; padding-left: 54px; cursor: default;">
                                 </div>
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
@@ -797,8 +798,8 @@ $voucher_no = 'E-' . ($maxSeq + 1);
                             <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; position: relative;">
                                 <label id="label-box-2" class="label" style="display:flex; align-items:center; gap:4px; color:var(--text-primary, #cbd5e1); font-size:0.86rem; font-weight:800; margin-bottom:0; white-space:nowrap;">💵 القيمة (أجنبي)</label>
                                 <div style="position: relative; width: 100%; min-width: 0;">
-                                    <span id="amount-foreign-currency-symbol" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: #ef4444; color: white; padding: 3px 9px; border-radius: 7px; font-weight: 800; font-size: 0.8rem; pointer-events: none; z-index: 5;">USD</span>
-                                    <input type="text" readonly data-no-voice-mic="1" class="form-input amount input-glow-focus hover-glow" id="amount-foreign" data-next="from-account" value="0" inputmode="decimal" oncontextmenu="showNumberProperties(event, this)" style="height: 58px !important; box-sizing: border-box !important; font-size: 1.68rem !important; text-align: center; background: #ffffff !important; color: #b91c1c !important; font-weight: 900; font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 1px; direction: ltr; border-radius: 11px; width: 100%; padding-left: 54px; cursor: default; border: 2.5px solid #dc2626 !important;">
+                                    <span id="amount-foreign-currency-symbol" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: #ef4444; color: #ffffff; padding: 3px 9px; border-radius: 7px; font-weight: 800; font-size: 0.8rem; pointer-events: none; z-index: 5;">USD</span>
+                                    <input type="text" readonly data-no-voice-mic="1" class="form-input amount input-glow-focus hover-glow" id="amount-foreign" data-next="from-account" value="0" inputmode="decimal" oncontextmenu="showNumberProperties(event, this)" style="height: 58px !important; box-sizing: border-box !important; font-size: 1.68rem !important; text-align: center; background: #ffffff !important; color: #b91c1c !important; font-weight: 900; font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: 1px; direction: ltr; border-radius: 11px; width: 100%; padding-left: 54px; cursor: default; border: 6.8px solid #dc2626 !important;">
                                 </div>
                             </div>
 
@@ -951,7 +952,7 @@ $voucher_no = 'E-' . ($maxSeq + 1);
     </style>
                         <div id="payment-panel" style="display: block; background: var(--surface, rgba(15, 23, 42, 0.4)); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; margin-top: 8px; margin-bottom: 6px;">
                             <div class="panel-header-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 6px 14px; background: var(--surface, rgba(15, 23, 42, 0.4)); border-bottom: 1px solid rgba(255,255,255,0.06); border-top-left-radius: 12px; border-top-right-radius: 12px; margin: 0;">
-                                <div class="panel-title" style="background: linear-gradient(135deg, #ff4d4d, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-size: 1.15rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; flex: none;">
+                                <div class="panel-title" style="background: none !important; color: #38bdf8 !important; -webkit-text-fill-color: #38bdf8 !important; font-size: 1.15rem; font-weight: 900; display: inline-flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; flex: none;">
                                     <span>💳</span> طريقة وتفاصيل الدفع للمستند المجمع
                                 </div>
                                 
@@ -1502,8 +1503,10 @@ $voucher_no = 'E-' . ($maxSeq + 1);
     <script>
       document.addEventListener('DOMContentLoaded', () => {
           setTimeout(() => {
+              const qp = new URLSearchParams(window.location.search);
+              if (qp.get('from_inbound') || qp.get('id') || qp.get('voucher') || qp.get('edit') || sessionStorage.getItem('magaies_scp_inbound_queue_v1')) return;
               const fromSearch = document.getElementById('from-account-search');
-              if (fromSearch) {
+              if (fromSearch && fromSearch.dataset.inboundLocked !== '1') {
                   fromSearch.focus();
                   fromSearch.select();
               }

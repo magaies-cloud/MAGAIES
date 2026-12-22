@@ -226,6 +226,7 @@
             if (amtElGlobal) { amtElGlobal.readOnly = true; amtElGlobal.style.cursor = 'default'; }
             if (amtForGlobal) { amtForGlobal.readOnly = true; amtForGlobal.style.cursor = 'default'; }
             const totalSum = cashSum + tSum + cSum;
+            let didCalcEquiv = false;
             if ((!window.isLoadingVoucher || totalSum > 0) && Math.abs(amount - totalSum) > 0.001) {
                 amount = totalSum;
                 if (amtElGlobal) {
@@ -233,13 +234,13 @@
                     if (parts[1] === '00') parts = [parts[0]];
                     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
                     amtElGlobal.value = parts.join('.');
-                    if (typeof calcEquiv === 'function') calcEquiv('local');
+                    if (typeof calcEquiv === 'function') { calcEquiv('local'); didCalcEquiv = true; }
                 }
             }
             if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.syncHeaderForeignTotal === 'function') {
                 window.MagaiesSettlementEngine.syncHeaderForeignTotal();
             }
-            if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
+            if (!didCalcEquiv && typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
             
             const layoutEl = document.getElementById('payment-layout');
             if (layoutEl) layoutEl.style.display = 'flex';

@@ -243,7 +243,7 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
         $byVoucher = [];
         foreach ($localRows as $lr) {
             $tClean = preg_replace('/\D/', '', (string)($lr['transfer_no'] ?? ''));
-            if (strlen($tClean) >= 6) $byTransfer[$tClean] = $lr;
+            if (strlen($tClean) >= 7) { $byTransfer[$tClean] = $lr; $byTransfer[substr($tClean, -7)] = $lr; }
             $imgBase = basename((string)($lr['receipt_image'] ?? ''));
             if ($imgBase !== '') $byImage[$imgBase] = $lr;
             $vNo = trim((string)($lr['voucher_no'] ?? ''));
@@ -280,15 +280,15 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
             }
 
             $matchedLocal = null;
-            if (strlen($cTransferClean) >= 6 && isset($byTransfer[$cTransferClean])) {
-                $matchedLocal = $byTransfer[$cTransferClean];
+            if (strlen($cTransferClean) >= 7 && (isset($byTransfer[$cTransferClean]) || isset($byTransfer[substr($cTransferClean, -7)]))) {
+                $matchedLocal = $byTransfer[$cTransferClean] ?? $byTransfer[substr($cTransferClean, -7)];
             } elseif ($cVoucherNo !== '' && isset($byVoucher[$cVoucherNo])) {
                 $matchedLocal = $byVoucher[$cVoucherNo];
             } elseif ($cImgBase !== '' && isset($byImage[$cImgBase])) {
                 $matchedLocal = $byImage[$cImgBase];
             }
 
-            if ($cStatus === 'duplicate_rejected' || in_array($cIssue, ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'], true) || (float)($cRow['amount'] ?? 0) <= 0 || strlen($cTransferClean) < 6) {
+            if ($cStatus === 'duplicate_rejected' || in_array($cIssue, ['non_financial_image', 'cropped_missing_ref', 'zero_amount', 'invalid_transfer_no_under_6_digits'], true) || (float)($cRow['amount'] ?? 0) <= 0 || strlen($cTransferClean) < 7) {
                 continue;
             }
             if (!$matchedLocal) {
@@ -340,16 +340,16 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
                     $cRow['created_at'] ?? date('Y-m-d H:i:s')
                 ]);
                 $newLocalId = (int)$pdo->lastInsertId();
-                if ($newLocalId > 0 && strlen($cTransferClean) >= 6) {
+                if ($newLocalId > 0 && strlen($cTransferClean) >= 7) {
                     $byTransfer[$cTransferClean] = ['id' => $newLocalId, 'transfer_no' => $cRow['transfer_no'] ?? '', 'status' => $cStatus, 'voucher_no' => $cVoucherNo, 'bank_code' => $cRow['bank_code'] ?? '', 'bank_name' => $cRow['bank_name'] ?? ''];
                 }
                 if ($newLocalId > 0 && !empty($cRow['id'])) {
                     $cloudIdByLocalId[$newLocalId] = (int)$cRow['id'];
                 }
                 if ($newLocalId > 0 && $cStatus !== 'duplicate_rejected') {
-                    if (((float)($cRow['amount'] ?? 0) <= 0 || strlen($cTransferClean) < 6) && $cImgRel !== '') {
+                    if (((float)($cRow['amount'] ?? 0) <= 0 || strlen($cTransferClean) < 7) && $cImgRel !== '') {
                         $pendingOcrIds[] = $newLocalId;
-                    } elseif (($cStatus === 'verified' || $cStatus === 'reconciled') && (float)($cRow['amount'] ?? 0) > 0 && strlen($cTransferClean) >= 6) {
+                    } elseif (($cStatus === 'verified' || $cStatus === 'reconciled') && (float)($cRow['amount'] ?? 0) > 0 && strlen($cTransferClean) >= 7) {
                         $pendingPostQueue[] = [
                             'id' => $newLocalId,
                             'force_post' => true,
@@ -398,9 +398,9 @@ function syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir) {
                         'bank_code' => $effBankCode,
                         'bank_name' => $effBankName
                     ];
-                } elseif ($locStatus === 'pending' && ($locAmt <= 0 || strlen($locTrClean) < 6) && !empty($matchedLocal['receipt_image']) && empty($matchedLocal['issue_reason'])) {
+                } elseif ($locStatus === 'pending' && ($locAmt <= 0 || strlen($locTrClean) < 7) && !empty($matchedLocal['receipt_image']) && empty($matchedLocal['issue_reason'])) {
                     $pendingOcrIds[] = $locId;
-                } elseif (($locStatus === 'verified' || $locStatus === 'reconciled') && $locAmt > 0 && strlen($locTrClean) >= 6 && $cStatus === 'pending' && (float)($cRow['amount'] ?? 0) <= 0 && !empty($cRow['id'])) {
+                } elseif (($locStatus === 'verified' || $locStatus === 'reconciled') && $locAmt > 0 && strlen($locTrClean) >= 7 && $cStatus === 'pending' && (float)($cRow['amount'] ?? 0) <= 0 && !empty($cRow['id'])) {
                     // Local already verified & posted this receipt while Cloud was still pending: push verification back to Cloud!
                     $pushVerifiedToCloudQueue[] = [
                         'cloud_id' => (int)$cRow['id'],
@@ -483,7 +483,7 @@ switch ($action) {
     case 'list':
     case 'get_inbound_receipts':
         try {
-            if (isLocalInboundLaptopEnv()) {
+            if (!empty($_GET['force_cloud_pull']) && isLocalInboundLaptopEnv()) {
                 syncInboundReceiptsFromCloud($pdo, $activeTenantId, $uploadDir);
             }
             $filterStatus = $_GET['status'] ?? '';
@@ -543,7 +543,7 @@ switch ($action) {
             } catch (Exception $e) {}
 
             $policy = loadWhatsAppStatementPolicy($pdo, $activeTenantId);
-            if (!empty($_GET['no_cloud_pull'])) {
+            if (empty($_GET['with_policy_media'])) {
                 unset($policy['voucherLogoImage'], $policy['voucherStampImage'], $policy['companyLogo'], $policy['stampImage']);
             }
 
@@ -553,7 +553,7 @@ switch ($action) {
 
             $mStatsFile = $uploadDir . 'mirror_stats_' . intval($activeTenantId) . '.json';
             $mStatsData = is_file($mStatsFile) ? (json_decode((string)@file_get_contents($mStatsFile), true) ?: []) : [];
-            echo json_encode([
+            $__listJson = json_encode([
                 'success' => true,
                 'data' => $rows,
                 'stats' => $stats,
@@ -566,7 +566,12 @@ switch ($action) {
                 'policy' => $policy,
                 'active_voucher_nos' => $activeVoucherNos,
                 'tenant_id' => $activeTenantId
-            ]);
+            ], JSON_UNESCAPED_UNICODE);
+            if (!headers_sent()) {
+                header('Content-Length: ' . strlen($__listJson));
+                header('Connection: close');
+            }
+            echo $__listJson;
 
             // Pull new cloud receipts asynchronously in background after sending instant response to UI
             if (function_exists('finishClientResponseEarly')) {
@@ -632,6 +637,42 @@ switch ($action) {
                 return ['received' => intval($sd['received'] ?? 0), 'mirrored' => intval($sd['mirrored'] ?? 0), 'updated_at' => (string)($sd['updated_at'] ?? '')];
             })()
         ]);
+        break;
+
+    case 'get_saytara_official_links':
+        $defLinks = ['website' => '', 'facebook_page' => '', 'facebook_group' => '', 'youtube' => '', 'tiktok' => '', 'instagram' => '', 'whatsapp_direct' => '', 'whatsapp_group' => ''];
+        $savedLinks = [];
+        try {
+            $stSl = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = 'saytara_official_links_v1' LIMIT 1");
+            $stSl->execute();
+            $rawSl = $stSl->fetchColumn();
+            if (is_string($rawSl) && $rawSl !== '') $savedLinks = json_decode($rawSl, true) ?: [];
+        } catch (Throwable $ignore) {}
+        echo json_encode(['success' => true, 'data' => array_merge($defLinks, is_array($savedLinks) ? $savedLinks : [])], JSON_UNESCAPED_UNICODE);
+        break;
+
+    case 'save_saytara_official_links':
+        $keysSl = ['website', 'facebook_page', 'facebook_group', 'youtube', 'tiktok', 'instagram', 'whatsapp_direct', 'whatsapp_group'];
+        $cleanSl = [];
+        $srcSl = is_array($jsonData['links'] ?? null) ? $jsonData['links'] : (is_array($jsonData) ? $jsonData : $_POST);
+        foreach ($keysSl as $kSl) {
+            $vSl = trim((string)($srcSl[$kSl] ?? ''));
+            if ($vSl !== '' && $kSl === 'whatsapp_direct' && preg_match('/^\+?\d[\d\s-]{6,}$/', $vSl)) {
+                $vSl = 'https://wa.me/' . preg_replace('/\D+/', '', $vSl);
+            } elseif ($vSl !== '' && !preg_match('/^https?:\/\//i', $vSl)) {
+                $vSl = 'https://' . $vSl;
+            }
+            $cleanSl[$kSl] = $vSl;
+        }
+        $encSl = json_encode($cleanSl, JSON_UNESCAPED_UNICODE);
+        try {
+            $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES ('saytara_official_links_v1', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+                ->execute([$encSl]);
+        } catch (Throwable $eSl) {
+            echo json_encode(['success' => false, 'error' => $eSl->getMessage()], JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        echo json_encode(['success' => true, 'data' => $cleanSl], JSON_UNESCAPED_UNICODE);
         break;
 
     case 'check_tenant_exists':
@@ -1272,7 +1313,7 @@ switch ($action) {
                 $existingImgRow = $dupImgStmt->fetch(PDO::FETCH_ASSOC);
                 if ($existingImgRow) {
                     $existingId = (int)$existingImgRow['id'];
-                    if (($existingImgRow['status'] ?? '') === 'pending' && ((float)($existingImgRow['amount'] ?? 0) <= 0 || strlen(preg_replace('/\D/', '', (string)($existingImgRow['transfer_no'] ?? ''))) < 6)) {
+                    if (($existingImgRow['status'] ?? '') === 'pending' && ((float)($existingImgRow['amount'] ?? 0) <= 0 || strlen(preg_replace('/\D+/', '', (string)($existingImgRow['transfer_no'] ?? ''))) < 7)) {
                         $retryOcr = performBackendReceiptOCR($pdo, $existingId, false, [
                             'force_post' => $forcePostUpload,
                             'target_bank_id' => $targetBankId,
@@ -1342,11 +1383,11 @@ switch ($action) {
                 $initialStatus = 'rejected';
                 $issueReason = 'failed_bank_transaction';
                 $notes = '❌ مرفوض تلقائياً: عملية غير ناجحة / فاشلة من البنك (' . ($preFailureReason ?: 'لم يكتمل التحويل') . ')';
-            } elseif (!empty($transferNo) && strlen($cleanTnoAlnum) < 6) {
+            } elseif (!empty($transferNo) && strlen($cleanTnoAlnum) < 7) {
                 $initialStatus = 'pending';
                 $issueReason = 'invalid_transfer_no_under_6_digits';
-                $notes = '⚠️ رقم التحويل يجب ألا يقل عن 6 أرقام/رموز (' . $transferNo . ')';
-            } elseif (!empty($cleanTnoAlnum) && strlen($cleanTnoAlnum) >= 6) {
+                $notes = '⚠️ رقم التحويل يجب ألا يقل عن 7 أرقام/رموز (' . $transferNo . ')';
+            } elseif (!empty($cleanTnoAlnum) && strlen($cleanTnoAlnum) >= 7) {
                 $dupCheck = checkTransferConflictInDB($pdo, $activeTenantId, $transferNo);
                 if ($dupCheck['is_duplicate']) {
                     $initialStatus = 'duplicate_rejected';
@@ -1367,7 +1408,7 @@ switch ($action) {
 
             // Automatic Backend OCR (WITHOUT forgery check — fraud_check = false) if amount, transfer_no, or receipt_date is missing and image exists
             $postingResult = null;
-            if (($amount <= 0 || strlen($cleanTnoAlnum) < 6 || empty($normalizedUpDate)) && !empty($imagePath)) {
+            if (($amount <= 0 || strlen($cleanTnoAlnum) < 7 || empty($normalizedUpDate)) && !empty($imagePath)) {
                 $ocrRes = performBackendReceiptOCR($pdo, $newId, false, [
                     'force_post' => $forcePostUpload,
                     'target_bank_id' => $targetBankId,
@@ -1457,7 +1498,7 @@ switch ($action) {
 
             // Automatic Account Posting ONLY when receipt has a verified real image and is NOT a failed/rejected bank transaction
             $forceReviewUpload = !$forcePostUpload && (!empty($_POST['force_review']) || !empty($jsonData['force_review']) || !empty($jsonData['amount_mismatch']));
-            if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $issueReason !== 'failed_bank_transaction' && $amount > 0 && strlen(preg_replace('/\D/', '', (string)$transferNo)) >= 6) {
+            if (empty($postingResult) && !empty($imagePath) && $initialStatus === 'verified' && $issueReason !== 'failed_bank_transaction' && $amount > 0 && strlen(preg_replace('/\D+/', '', (string)$transferNo)) >= 7) {
                 $postingResult = postInboundReceiptToAccounts($pdo, $newId, [
                     'force_post' => $forcePostUpload,
                     'force_review' => $forceReviewUpload,
@@ -1966,7 +2007,7 @@ switch ($action) {
                 $uStmt->execute([$targetBankId ?: '170', $targetBankName ?: 'بنك الخرطوم', $id, $activeTenantId]);
 
                 $postRes = null;
-                if ((float)($recRow['amount'] ?? 0) > 0 && strlen(preg_replace('/\D/', '', (string)($recRow['transfer_no'] ?? ''))) >= 6 && $recRow['status'] !== 'duplicate_rejected') {
+                if ((float)($recRow['amount'] ?? 0) > 0 && strlen(preg_replace('/\D+/', '', (string)($recRow['transfer_no'] ?? ''))) >= 7 && $recRow['status'] !== 'duplicate_rejected') {
                     $postRes = postInboundReceiptToAccounts($pdo, $id, [
                         'force_post' => $wasAlreadyPosted,
                         'target_bank_id' => $targetBankId,
@@ -1993,8 +2034,8 @@ switch ($action) {
             $transferNo = trim($_GET['transfer_no'] ?? $_POST['transfer_no'] ?? $jsonData['transfer_no'] ?? '');
             $excludeId = intval($_GET['receipt_id'] ?? $_POST['receipt_id'] ?? $jsonData['receipt_id'] ?? 0);
             
-            if (empty($transferNo) || strlen(preg_replace('/\D/', '', $transferNo)) < 6) {
-                echo json_encode(['success' => true, 'is_duplicate' => false, 'invalid_length' => true, 'message' => 'رقم المعاملة يجب ألا يقل عن 6 أرقام']);
+            if (empty($transferNo) || strlen(preg_replace('/\D/', '', $transferNo)) < 7) {
+                echo json_encode(['success' => true, 'is_duplicate' => false, 'invalid_length' => true, 'message' => 'رقم المعاملة يجب ألا يقل عن 7 أرقام']);
                 exit;
             }
 
@@ -2104,7 +2145,7 @@ switch ($action) {
                     $pdo->exec("CREATE TABLE IF NOT EXISTS inbound_deleted_refs (ref_key VARCHAR(180) PRIMARY KEY, deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
                     $insTmb = $pdo->prepare("INSERT IGNORE INTO inbound_deleted_refs (ref_key) VALUES (?)");
                     $delTrClean = preg_replace('/\D/', '', (string)($recRow['transfer_no'] ?? ''));
-                    if (strlen($delTrClean) >= 6) $insTmb->execute(['ref:' . $delTrClean]);
+                    if (strlen($delTrClean) >= 7) $insTmb->execute(['ref:' . $delTrClean]);
                     $delImgBase = basename(trim((string)($recRow['receipt_image'] ?? '')));
                     if ($delImgBase !== '') $insTmb->execute(['img:' . $delImgBase]);
                     if ($oldVoucherNo !== '') $insTmb->execute(['v:' . $oldVoucherNo]);
@@ -2414,7 +2455,7 @@ switch ($action) {
                 $uStmt = $pdo->prepare("UPDATE inbound_bank_receipts SET customer_id = ?, customer_name = ?, status = ?, voucher_no = NULL, notes = ? WHERE id = ? AND tenant_id = ?");
                 $uStmt->execute([$targetCustId, $targetCustName, $effectiveStatus, $newNotes, $id, $activeTenantId]);
 
-                if ($effectiveStatus !== 'duplicate_rejected' && $oldAmt > 0 && strlen(preg_replace('/\D/', '', (string)($recRow['transfer_no'] ?? ''))) >= 6) {
+                if ($effectiveStatus !== 'duplicate_rejected' && $oldAmt > 0 && strlen(preg_replace('/\D+/', '', (string)($recRow['transfer_no'] ?? ''))) >= 7) {
                     $postRes = postInboundReceiptToAccounts($pdo, $id);
                     if (!empty($postRes['approval_mode'])) {
                         $lastApprovalMode = $postRes['approval_mode'];
@@ -2675,6 +2716,32 @@ switch ($action) {
             }
             $stmtResult = handleWhatsAppStatementRequest($pdo, $activeTenantId, $msgText, $senderPhone, $senderName);
             echo json_encode($stmtResult, JSON_UNESCAPED_UNICODE);
+        } catch (Exception $e) {
+            echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        }
+        break;
+
+    case 'link_saved_voucher':
+        try {
+            $rawIds = $_POST['ids'] ?? $jsonData['ids'] ?? [];
+            if (!is_array($rawIds)) $rawIds = array_filter(array_map('intval', explode(',', (string)$rawIds)));
+            $ids = array_values(array_filter(array_map('intval', $rawIds), fn($x) => $x > 0));
+            $vNoLink = trim((string)($_POST['voucher_no'] ?? $jsonData['voucher_no'] ?? ''));
+            $cIdLink = trim((string)($_POST['customer_id'] ?? $jsonData['customer_id'] ?? ''));
+            $cNmLink = trim((string)($_POST['customer_name'] ?? $jsonData['customer_name'] ?? ''));
+            $bIdLink = preg_replace('/^bank-/i', '', trim((string)($_POST['bank_id'] ?? $jsonData['bank_id'] ?? '')));
+            $bNmLink = trim((string)($_POST['bank_name'] ?? $jsonData['bank_name'] ?? ''));
+            if (!empty($ids) && $vNoLink !== '') {
+                $ph = implode(',', array_fill(0, count($ids), '?'));
+                $sqlL = "UPDATE inbound_bank_receipts SET status = 'verified', issue_reason = NULL, voucher_no = ?"
+                    . ($cIdLink !== '' ? ", customer_id = " . $pdo->quote($cIdLink) : "")
+                    . ($cNmLink !== '' ? ", customer_name = " . $pdo->quote($cNmLink) : "")
+                    . ($bIdLink !== '' ? ", bank_code = " . $pdo->quote($bIdLink) : "")
+                    . ($bNmLink !== '' ? ", bank_name = " . $pdo->quote($bNmLink) : "")
+                    . ", updated_at = NOW() WHERE tenant_id = ? AND id IN ($ph)";
+                $pdo->prepare($sqlL)->execute(array_merge([$vNoLink, (string)$activeTenantId], $ids));
+            }
+            echo json_encode(['success' => true, 'linked_count' => count($ids), 'voucher_no' => $vNoLink], JSON_UNESCAPED_UNICODE);
         } catch (Exception $e) {
             echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         }
@@ -3206,8 +3273,8 @@ function resolveInboundCustomer($pdo, $tenantId, $custId = '', $custName = '', $
 // -------------------------------------------------------------
 function reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $transferNo, $excludeReceiptId, $targetCustId, $targetCustName) {
     $cleanDigits = preg_replace('/\D/', '', (string)$transferNo);
-    $suffix = strlen($cleanDigits) >= 8 ? substr($cleanDigits, -8) : substr($cleanDigits, -6);
-    if (strlen($suffix) < 6 || empty($targetCustId)) {
+    $suffix = substr($cleanDigits, -7);
+    if (strlen($suffix) < 7 || empty($targetCustId)) {
         return false;
     }
     $cleanTargetId = preg_replace('/^(cust|supp?)-/i', '', trim((string)$targetCustId));
@@ -3371,7 +3438,7 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
         if ($s === '' || preg_match('/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a)/i', $s)) return '';
         if (preg_match('/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/', $s)) return '';
         $digits = preg_replace('/\D/', '', $s);
-        if (strlen($digits) < 6) return '';
+        if (strlen($digits) < 7) return '';
         if (strlen($digits) === 14 && $digits[0] === '0' && preg_match('/000[1-9]$/', $digits)) return '';
         if (strlen($digits) === 21 && substr($digits, 0, 2) === '02') return '';
         if (strlen($digits) === 16 && $digits[0] === '0' && preg_match('/(0001|0002|0101|5001)$/', $digits)) return '';
@@ -3382,28 +3449,15 @@ function checkTransferConflictInDB($pdo, $tenantId, $transferNo, $excludeReceipt
         $dB = $normRef($b);
         if ($dA === '' || $dB === '') return false;
         if ($dA === $dB) return true;
-        $lenA = strlen($dA);
-        $lenB = strlen($dB);
-        $minLen = min($lenA, $lenB);
-        if ($minLen < 6) return false;
-        if ($lenA !== $lenB) {
-            $shorter = ($lenA < $lenB) ? $dA : $dB;
-            $longer  = ($lenA < $lenB) ? $dB : $dA;
-            if (strlen($shorter) >= 6 && substr($longer, -strlen($shorter)) === $shorter) return true;
-            if ($minLen >= 9 && substr($dA, -8) === substr($dB, -8)) return true;
-            return false;
-        }
-        if ($lenA <= 8) return false;
-        if (substr($dA, -8) === substr($dB, -8)) return true;
-        if (substr($dA, -6) === substr($dB, -6) && substr($dA, 0, 2) === substr($dB, 0, 2)) return true;
-        return false;
+        if (min(strlen($dA), strlen($dB)) < 7) return false;
+        return substr($dA, -7) === substr($dB, -7);
     };
 
     $cleanDigits = $normRef($transferNo);
-    if (strlen($cleanDigits) < 6) {
+    if (strlen($cleanDigits) < 7) {
         return ['is_duplicate' => false, 'conflicting_voucher' => null];
     }
-    $suffix = substr($cleanDigits, -6);
+    $suffix = substr($cleanDigits, -7);
 
     // Find own voucher_no if excludeReceiptId is provided so we don't conflict with ourselves
     $ownVoucherNo = '';
@@ -3574,7 +3628,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     }
 
     $cleanRefDigits = preg_replace('/\D/', '', $transferNo);
-    if (($amount <= 0 || strlen($cleanRefDigits) < 6) && !empty($receipt['receipt_image']) && empty($options['_ocr_retried'])) {
+    if (($amount <= 0 || strlen($cleanRefDigits) < 7) && !empty($receipt['receipt_image']) && empty($options['_ocr_retried'])) {
         $ocrAuto = performBackendReceiptOCR($pdo, $receiptId, false, ['tenant_id' => $tenantId]);
         if (!empty($ocrAuto['success'])) {
             $rStmt2 = $pdo->prepare("SELECT * FROM inbound_bank_receipts WHERE id = ? AND tenant_id = ? LIMIT 1");
@@ -3597,13 +3651,13 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
     if ($amount <= 0) {
         return ['success' => false, 'error' => 'مبلغ الإشعار يجب أن يكون أكبر من الصفر لتنزيله في الحسابات'];
     }
-    if (strlen($cleanRefDigits) < 6) {
+    if (strlen($cleanRefDigits) < 7) {
         if ($forcePost) {
             $transferNo = '99' . date('md') . str_pad((string)$receiptId, 4, '0', STR_PAD_LEFT);
             $cleanRefDigits = $transferNo;
             $pdo->prepare("UPDATE inbound_bank_receipts SET transfer_no = ? WHERE id = ? AND tenant_id = ?")->execute([$transferNo, $receiptId, (string)$tenantId]);
         } else {
-            return ['success' => false, 'error' => 'رقم التحويل يجب ألا يقل عن 6 أرقام لتنزيله في الحسابات'];
+            return ['success' => false, 'error' => 'رقم التحويل يجب ألا يقل عن 7 أرقام لتنزيله في الحسابات'];
         }
     }
 
@@ -3632,7 +3686,7 @@ function postInboundReceiptToAccounts($pdo, $receiptId, $options = []) {
                     }
                 }
             }
-            if (strlen($cleanRefDigits) >= 6 && empty($overrideBankId)) {
+            if (strlen($cleanRefDigits) >= 7 && empty($overrideBankId)) {
                 $chkTr = $pdo->prepare("SELECT data, is_deleted FROM {$idempTbl} WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (JSON_UNQUOTE(JSON_EXTRACT(data, '$.transferNo')) = ? OR JSON_EXTRACT(data, '$.inboundReceiptId') = ?) LIMIT 1");
                 $chkTr->execute([$tenantId, $transferNo, (int)$receiptId]);
                 $trRow = $chkTr->fetch(PDO::FETCH_ASSOC);
@@ -4474,7 +4528,7 @@ function notifyRegisteredManagersForReceipt($pdo, $activeTenantId, $info = []) {
         $statusLine = '📥 تم الاستلام في ترحيل الإشعارات';
     }
 
-    $hasVerifiedFinProof = ($amt > 0 || strlen(preg_replace('/\D+/', '', (string)$tNo)) >= 6 || $vNo !== '')
+    $hasVerifiedFinProof = ($amt > 0 || strlen(preg_replace('/\D+/', '', (string)$tNo)) >= 7 || $vNo !== '')
         && !in_array($issue, ['non_financial_image', 'blurry', 'zero_amount'], true);
     $privacyRedacted = ($absImg !== '' && !$hasVerifiedFinProof);
     $mirrorImg = $hasVerifiedFinProof ? $absImg : '';
@@ -4664,7 +4718,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     }
 
     // Prevent duplicate inspection if already verified & posted (unless on-demand forgery check is requested)
-    if (!$fraudCheck && !empty($receipt['voucher_no']) && $receipt['status'] === 'verified' && (float)$receipt['amount'] > 0 && strlen(preg_replace('/\D/', '', (string)$receipt['transfer_no'])) >= 6) {
+    if (!$fraudCheck && !empty($receipt['voucher_no']) && $receipt['status'] === 'verified' && (float)$receipt['amount'] > 0 && strlen(preg_replace('/\D/', '', (string)$receipt['transfer_no'])) >= 7) {
         return [
             'success' => true,
             'already_inspected' => true,
@@ -4771,7 +4825,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         }
         // إعادة قراءة مركّزة تلقائية لرقم العملية عندما يُقرأ المبلغ ولا يُقرأ الرقم (بدل الحكم الفوري بـ«مقطوع»)
         if (is_array($d) && !empty($ocrUrlUsed) && (float)($d['amount'] ?? 0) > 0 && empty($d['is_non_financial'])
-            && strlen(preg_replace('/\D+/', '', (string)($d['transaction_ref'] ?? ''))) < 6) {
+            && strlen(preg_replace('/\D+/', '', (string)($d['transaction_ref'] ?? ''))) < 7) {
             $retryPayload = json_encode(array_merge(json_decode($ocrPayload, true) ?: [], ['retry_amount' => true, 'is_refresh' => true]));
             $ch = curl_init($ocrUrlUsed);
             curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $retryPayload,
@@ -4780,7 +4834,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             $resp2 = curl_exec($ch); $code2 = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
             $p2 = ($code2 === 200 && !empty($resp2)) ? json_decode($resp2, true) : null;
             $ref2 = is_array($p2) && !empty($p2['data']) ? trim((string)($p2['data']['transaction_ref'] ?? '')) : '';
-            if (strlen(preg_replace('/\D+/', '', $ref2)) >= 6) {
+            if (strlen(preg_replace('/\D+/', '', $ref2)) >= 7) {
                 $d['transaction_ref'] = $ref2;
                 $d['ref_missing'] = false;
                 $d['is_cropped'] = !empty($p2['data']['is_cropped']);
@@ -4827,7 +4881,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
     $preCleanRef = preg_replace('/[^A-Za-z0-9]/', '', $extractedRef);
     $isNonFinancial = (isset($d['is_financial_doc']) && $d['is_financial_doc'] === false)
         || !empty($d['is_non_financial'])
-        || ($extractedAmount <= 0 && strlen($preCleanRef) < 6 && (stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false || !$hasFinancialKeyword));
+        || ($extractedAmount <= 0 && strlen($preCleanRef) < 7 && (stripos((string)($receipt['source'] ?? ''), 'whatsapp') !== false || !$hasFinancialKeyword));
     $rawOcrDate = trim((string)($d['date'] ?? '')) ?: trim((string)($receipt['receipt_date'] ?? ''));
     $rawOcrTime = trim((string)($d['time'] ?? ''));
     $extractedDate = '';
@@ -4993,10 +5047,10 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
         $status = 'pending';
         $issueReason = 'cropped_missing_ref';
         $notes = (!empty($existingNotes) ? $existingNotes . ' | ' : '') . '⚠️ رقم العملية غير ظاهر في الصورة (الإشعار مقطوع من الأعلى)';
-    } elseif (strlen($cleanRefDigits) < 6) {
+    } elseif (strlen($cleanRefDigits) < 7) {
         $status = 'pending';
         $issueReason = 'invalid_transfer_no_under_6_digits';
-        $notes = (!empty($existingNotes) ? $existingNotes . ' | ' : '') . '⚠️ مرفوض: رقم التحويل يجب ألا يقل عن 6 أرقام (' . ($extractedRef ?: 'غير موجود') . ')';
+        $notes = (!empty($existingNotes) ? $existingNotes . ' | ' : '') . '⚠️ مرفوض: رقم التحويل يجب ألا يقل عن 7 أرقام (' . ($extractedRef ?: 'غير موجود') . ')';
     }
 
     // Customer resolution via Secret PIN (`statementPin`), Receipt Code, WhatsApp phone / Delegate SubPhone, LID, or name
@@ -5017,7 +5071,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
             $custPhone = $resolvedCust['phone'];
         }
     }
-    if (!$isNonFinancial && strlen($cleanRefDigits) >= 6 && $extractedAmount > 0) {
+    if (!$isNonFinancial && strlen($cleanRefDigits) >= 7 && $extractedAmount > 0) {
         // If this transfer_no was previously misrouted to a DIFFERENT customer during testing or earlier routing, reassign it to the resolved customer!
         if (!empty($custId)) {
             reassignMisroutedInboundConflictIfDifferentCustomer($pdo, $tenantId, $extractedRef, (int)$receiptId, $custId, $custName);
@@ -5058,7 +5112,7 @@ function performBackendReceiptOCR($pdo, $receiptId, $fraudCheck = false, $postOp
 
     // Automatically post or stage to accounts if verified
     $postingResult = null;
-    if ($status === 'verified' && $extractedAmount > 0 && strlen($cleanRefDigits) >= 6) {
+    if ($status === 'verified' && $extractedAmount > 0 && strlen($cleanRefDigits) >= 7) {
         // حوكمة وقائية: إذا اختلف المبلغ بالأرقام عن المبلغ بالحروف يُحوّل الإشعار للمراجعة بدل الترحيل التلقائي
         if (!empty($d['amount_mismatch'])) {
             $postOptions['force_review'] = true;
@@ -6168,8 +6222,9 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
         if ($hasTransfers && $pm !== 'cash') {
             foreach ($v['bankTransfers'] as $bt) {
                 $amt = $parseNum($bt['amount'] ?? 0);
-                $amtLoc = $isBaseSDG ? $amt : ($amt > $valFc * 1.5 ? $amt : $amt * $effRate);
-                $amtFc = $isBaseSDG ? ($amt / $effRate) : ($amt > $valFc * 1.5 ? ($amt / $effRate) : $amt);
+                $btRate = $parseNum($bt['exchangeRate'] ?? $bt['rate'] ?? 0) > 1 ? $parseNum($bt['exchangeRate'] ?? $bt['rate']) : $effRate;
+                $amtLoc = $isBaseSDG ? $amt : ($amt > $valFc * 1.5 ? $amt : $amt * $btRate);
+                $amtFc = ($parseNum($bt['amountForeign'] ?? 0) > 0 && $isBaseSDG) ? $parseNum($bt['amountForeign']) : ($isBaseSDG ? ($amt / $btRate) : ($amt > $valFc * 1.5 ? ($amt / $btRate) : $amt));
                 $stmt = $jsStrOr($bt['statement'] ?? null, $v['statement'] ?? null, $v['fromStatement'] ?? null, 'تحويل بنكي - سند قبض #' . $refNo);
 
                 $txns[] = [
@@ -6178,7 +6233,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                     'statement' => $stmt, 'additionalNote' => $stmt,
                     'transferNo' => $bt['transferNo'] ?? '', 'bankName' => $bt['note'] ?? '',
                     'debit' => $amtLoc, 'credit' => 0, 'debitForeign' => $amtFc, 'creditForeign' => 0,
-                    'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $effRate, 'isPosted' => $isPosted
+                    'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $btRate, 'isPosted' => $isPosted
                 ];
                 $txns[] = [
                     'date' => $v['date'] ?? '', 'time' => $time, 'ref' => $refNo, 'type' => 'receipt', 'typeLabel' => 'سند صرف',
@@ -6186,7 +6241,7 @@ function buildDetailedAccountStatementForWhatsApp($pdo, $tenantId, $entityType, 
                     'statement' => $stmt, 'additionalNote' => $stmt,
                     'transferNo' => $bt['transferNo'] ?? '', 'bankName' => $bt['note'] ?? '',
                     'debit' => 0, 'credit' => $amtLoc, 'debitForeign' => 0, 'creditForeign' => $amtFc,
-                    'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $effRate, 'isPosted' => $isPosted
+                    'costCenter' => $costCenter, 'currency' => $vCurrency, 'exchangeRate' => $btRate, 'isPosted' => $isPosted
                 ];
             }
         }

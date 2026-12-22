@@ -146,7 +146,7 @@ window.showToast = showToast;
 
 // ════════════════════════════════════════════════════════════════
 // شروط التحويل المالي لنسخة اللابتوب:
-// 1. عدم حفظ أي تحويلة أقل من 6 أرقام نهائياً.
+// 1. عدم حفظ أي تحويلة أقل من 7 أرقام نهائياً.
 // 2. منع تكرار آخر ستة أرقام على اليمين نهائياً مع أي تحويلة أخرى.
 // ════════════════════════════════════════════════════════════════
 
@@ -162,8 +162,8 @@ window.escapeHtml = window.escapeHtml || function(str) {
 function showShortTransferBlockingModal(transferNo) {
     if (typeof window.showCenteredWarningModal === 'function') {
         window.showCenteredWarningModal({
-            title: 'تنبيه: رقم التحويلة أقل من 6 خانات',
-            message: 'يجب أن يكون رقم التحويلة 6 خانات وما فوق',
+            title: 'تنبيه: رقم التحويلة أقل من 7 خانات',
+            message: 'يجب أن يكون رقم التحويلة 7 خانات وما فوق',
             buttonText: '✏️ تعديل الرقم',
             level: 'error',
             targetEl: document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null
@@ -190,14 +190,14 @@ function showShortTransferBlockingModal(transferNo) {
             <div style="position:relative; width:min(460px, 94vw); max-width:460px; background: radial-gradient(circle, #8b0000 0%, #2b0000 100%); border-radius:24px; display:flex; flex-direction:column; justify-content:center; align-items:center; border: 3px solid rgba(255,50,50,0.7); padding: 35px 25px; text-align:center; box-sizing:border-box; box-shadow:0 0 50px rgba(220, 20, 60, 0.5);">
                 <button type="button" onclick="document.getElementById('critical-alert-modal').remove()" style="position:absolute; top:12px; left:12px; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3); color:#fff; font-size:16px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:0.2s;" onmouseover="this.style.background='rgba(255,0,0,0.5)'" onmouseout="this.style.background='rgba(255,255,255,0.15)'">✕</button>
                 <div style="font-size: 4rem; text-shadow: 0 0 20px #ff0000; margin-bottom: 5px;">🚫</div>
-                <h2 style="color: #ffcccc; font-family: 'Tajawal', sans-serif; font-size: 1.8rem; margin: 8px 0; text-shadow: 0 0 10px #ff0000;">ممنوع الحفظ: رقم التحويلة أقل من 6 أرقام</h2>
+                <h2 style="color: #ffcccc; font-family: 'Tajawal', sans-serif; font-size: 1.8rem; margin: 8px 0; text-shadow: 0 0 10px #ff0000;">ممنوع الحفظ: رقم التحويلة أقل من 7 أرقام</h2>
                 <div style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,100,100,0.4); border-radius: 12px; padding: 12px 18px; margin: 12px 0; width: 100%; box-sizing: border-box;">
                     <div style="color: #cbd5e1; font-size: 0.95rem; margin-bottom: 4px;">رقم التحويلة المدخل:</div>
                     <div style="color: #fbbf24; font-size: 2rem; font-family: monospace; font-weight: 900; letter-spacing: 2px;">${safeTransferNo}</div>
-                    <div style="color: #f87171; font-size: 0.9rem; margin-top: 4px; font-weight: bold;">(يحتوي على ${count} خانات فقط - الحد الأدنى 6 أرقام)</div>
+                    <div style="color: #f87171; font-size: 0.9rem; margin-top: 4px; font-weight: bold;">(يحتوي على ${count} خانات فقط - الحد الأدنى 7 أرقام)</div>
                 </div>
                 <p style="color: #f1f5f9; font-size: 1.05rem; line-height: 1.6; margin: 10px 0 22px;">
-                    ⚠️ <strong>شروط التحويل المالي:</strong> يمنع النظام منعاً باتاً حفظ أي تحويلة يقل عدد أرقامها عن 6 أرقام.
+                    ⚠️ <strong>شروط التحويل المالي:</strong> يمنع النظام منعاً باتاً حفظ أي تحويلة يقل عدد أرقامها عن 7 أرقام.
                 </p>
                 <div style="display:flex; gap:10px; width:100%;">
                     <button type="button" onclick="document.getElementById('critical-alert-modal').remove()" style="flex:1; background: linear-gradient(135deg, #ef4444, #b91c1c); color: white; border: 2px solid #fca5a5; border-radius: 20px; padding: 12px 20px; font-size: 1.05rem; font-weight: 900; cursor: pointer; box-shadow: 0 0 20px rgba(239,68,68,0.5); font-family: 'Tajawal', sans-serif;">تعديل رقم التحويلة الآن</button>
@@ -239,14 +239,14 @@ function showDuplicateWarningModal(transferNo, dup = null) {
     document.addEventListener('keydown', handleEsc);
 
     const cleanDigits = String(transferNo || '').replace(/\D/g, '');
-    const candSuffix = window.escapeHtml(cleanDigits.length >= 6 ? cleanDigits.slice(-6) : cleanDigits);
+    const candSuffix = window.escapeHtml(cleanDigits.length >= 7 ? cleanDigits.slice(-7) : cleanDigits);
     const safeTransferNo = window.escapeHtml(transferNo || '');
     const vNo = window.escapeHtml(dup?.voucherNo || dup?.matchedVoucher || 'سند سابق');
     const date = dup?.date || dup?.matchedDate ? `بتاريخ: ${window.escapeHtml(dup.date || dup.matchedDate)}` : '';
     const bank = dup?.bank || dup?.matchedBank ? `البنك: ${window.escapeHtml(dup.bank || dup.matchedBank)}` : '';
     const rawAmt = dup?.amount ?? dup?.matchedAmount;
     const amount = rawAmt ? `المبلغ: ${Number(rawAmt).toLocaleString('en-US')} ج.س` : '';
-    const matchType = window.escapeHtml(dup?.matchType || 'تطابق آخر 6 أرقام');
+    const matchType = window.escapeHtml(dup?.matchType || 'تطابق آخر 7 أرقام');
     const matchedRef = window.escapeHtml(dup?.ref || dup?.matchedRef || '');
 
     const modalHTML = `
@@ -261,7 +261,7 @@ function showDuplicateWarningModal(transferNo, dup = null) {
                     <div style="color: #cbd5e1; font-size: 0.9rem; margin-bottom: 4px;">رقم التحويلة المطلوب حفظها:</div>
                     <div style="display:flex; justify-content:space-between; align-items:center;">
                         <span style="color:#fff; font-family:monospace; font-size:1.4rem; font-weight:bold;">${safeTransferNo}</span>
-                        <span style="background:#ff0044; color:#fff; padding:2px 8px; border-radius:6px; font-size:0.85rem; font-weight:bold;">آخر 6 أرقام: ${candSuffix}</span>
+                        <span style="background:#ff0044; color:#fff; padding:2px 8px; border-radius:6px; font-size:0.85rem; font-weight:bold;">آخر 7 أرقام: ${candSuffix}</span>
                     </div>
                 </div>
 
@@ -302,7 +302,10 @@ function onDBReady(fn) {
     const urlParams = new URLSearchParams(window.location.search);
     const voucherId = urlParams.get('id');
     const voucherType = urlParams.get('type');
-    if (!voucherId) return;
+        if (!voucherId) {
+            if (typeof window.hydrateInboundQueueInSingleVoucher === 'function') setTimeout(() => window.hydrateInboundQueueInSingleVoucher(), 35);
+            return;
+        }
 
     try {
         let parsed = null;
@@ -486,7 +489,11 @@ onDBReady(() => {
     if (window._activeDrilldownVoucher) {
         renderVoucher(window._activeDrilldownVoucher);
     } else if (!window.isVoucherLoadedFromDrilldown && !new URLSearchParams(window.location.search).get('id')) {
-        togglePaymentMethod();
+        if (sessionStorage.getItem('magaies_scp_inbound_queue_v1') && typeof window.hydrateInboundQueueInSingleVoucher === 'function') {
+            setTimeout(() => window.hydrateInboundQueueInSingleVoucher(), 35);
+        } else {
+            togglePaymentMethod();
+        }
     }
     if (window.renderDocumentUserBadge) {
         window.renderDocumentUserBadge('voucher-user-audit-container', {}, true);
@@ -500,7 +507,12 @@ onDBReady(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const voucherId = urlParams.get('id') || urlParams.get('voucher') || urlParams.get('edit');
         const voucherType = urlParams.get('type');
-        if (!voucherId) return;
+        if (!voucherId) {
+            if (!window._inboundQueueHydratedOnce && sessionStorage.getItem('magaies_scp_inbound_queue_v1') && typeof window.hydrateInboundQueueInSingleVoucher === 'function') {
+                setTimeout(() => window.hydrateInboundQueueInSingleVoucher(), 45);
+            }
+            return;
+        }
         
         if(document.getElementById('edit-warning-banner')) {
             document.getElementById('edit-warning-banner').style.display = 'flex';
@@ -589,8 +601,170 @@ onDBReady(() => {
                 if (typeof window.updateLiveTafqeetAndBalances === 'function') window.updateLiveTafqeetAndBalances();
             }, 150);
         }
+        if (!foundVoucher) {
+            setTimeout(() => { if (typeof window.hydrateInboundQueueInSingleVoucher === 'function') window.hydrateInboundQueueInSingleVoucher(); }, 90);
+        }
     }, 25); // Fast fallback render after DBReady
 });
+
+window.hydrateInboundQueueInSingleVoucher = function() {
+    let qObj = null;
+    try { qObj = JSON.parse(sessionStorage.getItem('magaies_scp_inbound_queue_v1') || 'null'); } catch (_) {}
+    if (!qObj || !Array.isArray(qObj.groups) || !qObj.groups.length) return false;
+    const step = Number(qObj.step || 0);
+    const grp = qObj.groups[step];
+    if (!grp || !Array.isArray(grp.items) || !grp.items.length) {
+        sessionStorage.removeItem('magaies_scp_inbound_queue_v1');
+        window._activeInboundQueueIds = null;
+        return false;
+    }
+    window._inboundQueueHydratedOnce = true;
+    if (typeof resetVoucherSilent === 'function') resetVoucherSilent();
+    if (typeof loadAccounts === 'function' && (!Array.isArray(ACCOUNTS) || !ACCOUNTS.length)) { try { loadAccounts(); } catch (_) {} }
+    const getTK = window.getTenantKey || ((k) => k);
+    const readArr = (k) => { try { return JSON.parse(localStorage.getItem(getTK(k)) || '[]') || []; } catch (_) { return []; } };
+    const custs = [...(window.SERVER_CUSTOMERS || []), ...readArr('erp_customers_v1')];
+    const sups = [...(window.SERVER_SUPPLIERS || []), ...readArr('erp_suppliers_v1')];
+    const banks = [...(window.SERVER_BANKS || []), ...readArr('erp_banks_v1')];
+    const safes = [...(window.SERVER_SAFES || []), ...readArr('erp_safes_v1')];
+    let fromId = String(grp.customerId || '').trim(), fromName = String(grp.customerName || grp.displayName || '').replace(/^👤\s*/, '').trim();
+    if (fromId && !/^(cust|supp|bank|safe|exp|emp|wh)-/i.test(fromId)) fromId = 'cust-' + fromId;
+    if (!fromId && fromName) {
+        const fnLow = fromName.toLowerCase();
+        const ha = (ACCOUNTS || []).find(a => a && a.id && String(a.name || '').trim().toLowerCase() === fnLow);
+        const hc = !ha ? custs.find(x => x && !x.deleted && String(x.name || '').trim().toLowerCase() === fnLow) : null;
+        const hs = (!ha && !hc) ? sups.find(x => x && !x.deleted && String(x.name || '').trim().toLowerCase() === fnLow) : null;
+        if (ha) { fromId = String(ha.id); fromName = ha.name || fromName; }
+        else if (hc) { fromId = String(hc.id).startsWith('cust-') ? hc.id : ('cust-' + hc.id); fromName = hc.name || fromName; }
+        else if (hs) { fromId = String(hs.id).startsWith('supp-') ? hs.id : ('supp-' + hs.id); fromName = hs.name || fromName; }
+    }
+    if (fromId && !fromName) {
+        const rawC = fromId.replace(/^(cust|supp|bank|safe|exp|emp|wh)-/i, '');
+        const hit = [...(ACCOUNTS || []), ...custs, ...sups].find(x => x && (String(x.id) === fromId || String(x.id) === rawC));
+        if (hit) fromName = hit.name || '';
+    }
+    const resolveBankObj = (bIdRaw, bNameRaw) => {
+        let tid = String(bIdRaw || '').trim(), tnm = String(bNameRaw || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim();
+        if (tid && tid !== 'bank-group' && !/^(bank|safe|cust|supp|exp|emp|wh)-/i.test(tid)) tid = 'bank-' + tid;
+        if (tid && tid !== 'bank-170') {
+            const hitAcc = (ACCOUNTS || []).find(a => a && String(a.id) === tid);
+            if (hitAcc && !tnm) tnm = hitAcc.name || '';
+        }
+        if ((!tid || tid === 'bank-170') && tnm) {
+            const tLow = tnm.toLowerCase();
+            const ha = (ACCOUNTS || []).find(a => a && a.id !== 'bank-group' && (String(a.name || '').toLowerCase() === tLow || String(a.name || '').toLowerCase().includes(tLow) || tLow.includes(String(a.name || '').toLowerCase())));
+            const hb = !ha ? banks.find(b => b && !b.deleted && (String(b.name || b.bankName || '').toLowerCase().includes(tLow) || tLow.includes(String(b.name || b.bankName || '').toLowerCase()))) : null;
+            const hsf = (!ha && !hb) ? safes.find(s => s && !s.deleted && String(s.name || '').trim().toLowerCase() === tLow) : null;
+            if (ha) { tid = String(ha.id); tnm = ha.name || tnm; }
+            else if (hb) { tid = String(hb.id).startsWith('bank-') ? hb.id : ('bank-' + hb.id); tnm = hb.name || hb.bankName || tnm; }
+            else if (hsf) { tid = String(hsf.id).startsWith('safe-') ? hsf.id : ('safe-' + hsf.id); tnm = hsf.name || tnm; }
+        }
+        if (!tid && banks.length > 0) { const fb = banks.find(b => b && !b.deleted) || banks[0]; if (fb) { tid = String(fb.id).startsWith('bank-') ? fb.id : ('bank-' + fb.id); tnm = tnm || fb.name || fb.bankName || ''; } }
+        return { id: tid, name: tnm };
+    };
+    const rowBanks = grp.items.map(it => resolveBankObj(it.bank_id || grp.bankId, it.bank_name || grp.bankName));
+    const distinctBankIds = Array.from(new Set(rowBanks.map(b => b.id || b.name).filter(Boolean)));
+    const isMultiToBank = distinctBankIds.length > 1 && rowBanks.every(b => /^bank-/i.test(b.id));
+    const hdrBank = isMultiToBank ? { id: 'bank-group', name: 'بنوكي (مجموعة بنوك)' } : (rowBanks[0] || resolveBankObj(grp.bankId, grp.bankName));
+    const toId = hdrBank.id, toName = hdrBank.name;
+    const fHid = document.getElementById('from-account'), fSrch = document.getElementById('from-account-search');
+    const tHid = document.getElementById('to-account'), tSrch = document.getElementById('to-account-search');
+    if (fHid) { if (fHid.tagName === 'SELECT' && fromId && !Array.from(fHid.options).some(o => o.value === String(fromId))) fHid.add(new Option(fromName || fromId, String(fromId))); fHid.value = fromId || ''; }
+    if (fSrch) { fSrch.value = fromName || ''; fSrch.readOnly = Boolean(fromName); fSrch.dataset.inboundLocked = fromName ? '1' : ''; if (document.activeElement === fSrch) fSrch.blur(); if (typeof window.adjustAccountNameFontSize === 'function') window.adjustAccountNameFontSize(fSrch); }
+    if (tHid) { if (tHid.tagName === 'SELECT' && toId && !Array.from(tHid.options).some(o => o.value === String(toId))) tHid.add(new Option(toName || toId, String(toId))); tHid.value = toId || ''; }
+    if (tSrch) { tSrch.value = toName || ''; tSrch.readOnly = Boolean(toName); tSrch.dataset.inboundLocked = toName ? '1' : ''; if (document.activeElement === tSrch) tSrch.blur(); if (typeof window.adjustAccountNameFontSize === 'function') window.adjustAccountNameFontSize(tSrch); }
+    ['from-account-dropdown-list', 'to-account-dropdown-list'].forEach(did => { const d = document.getElementById(did); if (d) { d.classList.remove('show'); d.style.display = 'none'; } });
+    if (typeof window.syncCashSafeGovernance === 'function') window.syncCashSafeGovernance(true);
+    if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
+    const benEl = document.getElementById('beneficiary-name');
+    if (benEl && fromName) benEl.value = fromName;
+    if (typeof updateLedgerButtons === 'function') updateLedgerButtons();
+    if (typeof updateBalances === 'function') setTimeout(() => updateBalances(false), 30);
+
+    let firstDate = '', firstTime = '';
+    for (const it of grp.items) {
+        const raw = String(it.receipt_date || '').trim();
+        const dm = raw.match(/\b(20\d{2}-\d{2}-\d{2})\b/), tm = raw.match(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b/);
+        if (!firstDate && dm) firstDate = dm[1];
+        if (!firstTime && tm) firstTime = tm[1].length === 5 ? (tm[1] + ':00') : tm[1];
+    }
+    const dtEl = document.getElementById('hdr-date') || document.getElementById('voucher-date');
+    const tmEl = document.getElementById('hdr-time');
+    if (dtEl && firstDate) dtEl.value = firstDate;
+    if (tmEl && firstTime) tmEl.value = firstTime;
+
+    const btnBank = document.getElementById('toggle-bank'), btnCash = document.getElementById('toggle-cash');
+    if (btnBank && !btnBank.classList.contains('active') && typeof window.togglePaymentSection === 'function') window.togglePaymentSection('bank');
+    else {
+        if (btnCash) btnCash.classList.remove('active');
+        if (btnBank) btnBank.classList.add('active');
+        const cashSec = document.getElementById('pay-cash-section'), bankSec = document.getElementById('pay-bank-section');
+        if (cashSec) cashSec.style.display = 'none';
+        if (bankSec) bankSec.style.display = 'flex';
+    }
+    const trCont = document.getElementById('transfers-container');
+    if (trCont) trCont.innerHTML = '';
+    let totAmt = 0;
+    grp.items.forEach((it, rIdx) => {
+        const amt = parseFloat(it.amount || 0) || 0;
+        totAmt += amt;
+        const rb = rowBanks[rIdx] || hdrBank;
+        const rowDt = String(it.receipt_date || '').trim() || ([firstDate, firstTime].filter(Boolean).join(' '));
+        const stmt = `إشعار تحويل (${rb.name || it.bank_name || 'بنك'}) رقم ${it.transfer_no || ''}${rowDt ? ' [' + rowDt + ']' : ''}${fromName ? ' - ' + fromName : ''}`;
+        const toArg = isMultiToBank ? (rb.id || rb.name || '') : (rb.name || it.bank_name || '');
+        if (typeof window.addTransferRow === 'function') window.addTransferRow(it.transfer_no || '', it.from_bank || '', amt, stmt, toArg, rowDt);
+    });
+    const amtLocEl = document.getElementById('amount-local');
+    if (amtLocEl && totAmt > 0) {
+        amtLocEl.value = Math.round(totAmt).toLocaleString('en-US');
+        amtLocEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const stmtTxt = `سداد إشعارات محولة (${grp.items.length}) - ${fromName || 'عميل'} إلى ${toName || 'البنك'}`;
+    ['voucher-desc', 'statement', 'from-statement', 'to-statement'].forEach(id => { const el = document.getElementById(id); if (el) el.value = stmtTxt; });
+    if (window.MagaiesSettlementEngine && typeof window.MagaiesSettlementEngine.scanAndBind === 'function') setTimeout(() => window.MagaiesSettlementEngine.scanAndBind(), 40);
+    if (typeof window.recalcPaymentSummary === 'function') setTimeout(() => window.recalcPaymentSummary(), 60);
+    if (typeof window.updateLiveTafqeetAndBalances === 'function') setTimeout(() => window.updateLiveTafqeetAndBalances(), 80);
+
+    window._activeInboundQueueIds = grp.items.map(x => Number(x.id || 0)).filter(n => n > 0);
+    let banner = document.getElementById('scp-inbound-queue-banner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'scp-inbound-queue-banner';
+        banner.style.cssText = 'margin:6px 0 10px;padding:8px 14px;border-radius:10px;background:linear-gradient(135deg,rgba(16,185,129,0.22),rgba(2,132,199,0.22));border:1.6px solid #34d399;color:#ecfdf5;font-family:Cairo,Tajawal,sans-serif;font-size:0.86rem;font-weight:900;display:flex;align-items:center;justify-content:space-between;gap:10px;';
+        const anchor = document.getElementById('transfers-container')?.parentElement || document.body;
+        anchor.insertBefore(banner, anchor.firstChild);
+    }
+    banner.style.display = 'flex';
+    banner.innerHTML = `<span>📥 ترحيل الإشعارات إلى الحركة المالية (${qObj.groups.length > 1 ? `العميل ${step + 1} من ${qObj.groups.length}: ` : ''}${fromName || 'اختر العميل'} — ${grp.items.length} تحويلة) • عدّل سعر الصرف أمام أي تحويلة إن لزم ثم اضغط <b>حفظ</b>.</span><button type="button" onclick="sessionStorage.removeItem('magaies_scp_inbound_queue_v1');window._activeInboundQueueIds=null;this.parentElement.style.display='none';" style="background:rgba(239,68,68,0.25);border:1px solid #f87171;color:#fff;border-radius:6px;padding:2px 9px;font-family:inherit;font-size:0.76rem;font-weight:900;cursor:pointer;">إلغاء الطابور</button>`;
+    return true;
+};
+
+window._onInboundQueueVoucherSaved = async function(voucherData) {
+    const ids = Array.isArray(window._activeInboundQueueIds) ? window._activeInboundQueueIds.slice() : [];
+    window._activeInboundQueueIds = null;
+    if (ids.length > 0 && voucherData && voucherData.id) {
+        try {
+            const uObj = JSON.parse(localStorage.getItem('user') || '{}');
+            const tId = String((window.SERVER_TENANT && window.SERVER_TENANT.id) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '');
+            await fetch('api/inbound_receipts.php?action=link_saved_voucher&tenant_id=' + encodeURIComponent(tId), {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids, voucher_no: voucherData.id, customer_id: String(voucherData.fromAccount || '').replace(/^cust-/i, ''), customer_name: voucherData.fromAccountName || '', bank_id: String(voucherData.toAccount || '').replace(/^bank-/i, ''), bank_name: voucherData.toAccountName || '' })
+            });
+            if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
+        } catch (_) {}
+    }
+    let qObj = null;
+    try { qObj = JSON.parse(sessionStorage.getItem('magaies_scp_inbound_queue_v1') || 'null'); } catch (_) {}
+    if (qObj && Array.isArray(qObj.groups) && (Number(qObj.step || 0) + 1) < qObj.groups.length) {
+        qObj.step = Number(qObj.step || 0) + 1;
+        sessionStorage.setItem('magaies_scp_inbound_queue_v1', JSON.stringify(qObj));
+        setTimeout(() => { window.hydrateInboundQueueInSingleVoucher(); }, 650);
+    } else {
+        sessionStorage.removeItem('magaies_scp_inbound_queue_v1');
+        const b = document.getElementById('scp-inbound-queue-banner');
+        if (b) b.style.display = 'none';
+    }
+};
 
 window.updateLiveTafqeetAndBalances = function() {
     const amtLocal = parseNum(document.getElementById('amount-local')?.value) || 0;
@@ -632,13 +806,13 @@ window.updateLiveTafqeetAndBalances = function() {
             fromBalEl.style.alignItems = 'center';
             fromBalEl.style.gap = '6px';
             if (isOverdraft) {
-                fromBalEl.style.background = 'rgba(185, 28, 28, 0.55)';
-                fromBalEl.style.borderColor = '#fbbf24';
-                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag} — <span style="color:#fde047; font-weight:900;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG (مكشوف ⚠️)</span></span>`;
+                fromBalEl.style.background = 'rgba(220, 38, 38, 0.10)';
+                fromBalEl.style.borderColor = '#ef4444';
+                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b>${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag} — <span style="font-weight:900;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG (مكشوف ⚠️)</span></span>`;
             } else {
-                fromBalEl.style.background = 'rgba(0,0,0,0.35)';
-                fromBalEl.style.borderColor = 'rgba(248, 113, 113, 0.45)';
-                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b style="color:#fff;">${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag}${amtLocal > 0 ? ` — <span style="color:#fef08a;">بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG ${afterInfo.shortTag}</span>` : ''}</span>`;
+                fromBalEl.style.background = '';
+                fromBalEl.style.borderColor = '';
+                fromBalEl.innerHTML = `<span style="white-space:nowrap;">الحالي: <b>${fmtB(beforeInfo.rawBalance)}</b> SDG ${beforeInfo.shortTag}${amtLocal > 0 ? ` — <span>بعد: <b>${fmtB(afterInfo.rawBalance)}</b> SDG ${afterInfo.shortTag}</span>` : ''}</span>`;
             }
         } else {
             fromBalEl.style.display = 'none';
@@ -673,6 +847,7 @@ function updateBalances(forceGLRebuild = false) {
     if (typeof window.rebuildGLFromAllTables === 'function' && (forceGLRebuild || !window._cachedLiveGLTs || (Date.now() - window._cachedLiveGLTs) > 30000)) {
         window._cachedLiveGLTxns = window.rebuildGLFromAllTables(false);
         window._cachedLiveGLTs = Date.now();
+        window._scpPartyBaseBalMemo = Object.create(null);
     }
     if (typeof window.updateLiveTafqeetAndBalances === 'function') {
         window.updateLiveTafqeetAndBalances();
@@ -1026,6 +1201,7 @@ function resetVoucherSilent() {
     currentViewedIndex = -1;
     document.getElementById('hdr-date').valueAsDate = new Date();
     
+    ['from-account-search', 'to-account-search'].forEach(i => { const e = document.getElementById(i); if (e) { e.readOnly = false; e.dataset.inboundLocked = ''; } });
     document.getElementById('to-account').value = '';
     document.getElementById('to-account-search').value = '';
     
@@ -1385,8 +1561,8 @@ function showProfessionalSuccess(voucherId, fromName, toName, amountLocal, curre
 function extractLast6Digits(str) {
     if (!str) return '';
     const digitsOnly = String(str).replace(/\D/g, '');
-    if (digitsOnly.length >= 6) {
-        return digitsOnly.slice(-6);
+    if (digitsOnly.length >= 7) {
+        return digitsOnly.slice(-7);
     }
     return '';
 }
@@ -1400,7 +1576,7 @@ function normalizeBankTransferDigitsStrict(val) {
     if (/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a)/i.test(s)) return '';
     if (/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/.test(s)) return '';
     const digits = s.replace(/\D/g, '');
-    if (digits.length < 6) return '';
+    if (digits.length < 7) return '';
     if (digits.length === 14 && digits[0] === '0' && /000[1-9]$/.test(digits)) return '';
     if (digits.length === 21 && digits.startsWith('02')) return '';
     if (digits.length === 16 && digits[0] === '0' && /(0001|0002|0101|5001)$/.test(digits)) return '';
@@ -1412,21 +1588,8 @@ function areBankTransferRefsEqualStrict(refA, refB) {
     const dB = normalizeBankTransferDigitsStrict(refB);
     if (!dA || !dB) return false;
     if (dA === dB) return true;
-    const lenA = dA.length;
-    const lenB = dB.length;
-    const minLen = Math.min(lenA, lenB);
-    if (minLen < 6) return false;
-    if (lenA !== lenB) {
-        const shorter = lenA < lenB ? dA : dB;
-        const longer  = lenA < lenB ? dB : dA;
-        if (shorter.length >= 6 && longer.slice(-shorter.length) === shorter) return true;
-        if (minLen >= 9 && dA.slice(-8) === dB.slice(-8)) return true;
-        return false;
-    }
-    if (lenA <= 8) return false;
-    if (dA.slice(-8) === dB.slice(-8)) return true;
-    if (dA.slice(-6) === dB.slice(-6) && dA.slice(0, 2) === dB.slice(0, 2)) return true;
-    return false;
+    if (Math.min(dA.length, dB.length) < 7) return false;
+    return dA.slice(-7) === dB.slice(-7);
 }
 
 function checkTransferDuplicate(tno, currentVoucherId) {
@@ -1436,8 +1599,8 @@ function checkTransferDuplicate(tno, currentVoucherId) {
                                 .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
     const cleanDigits = normTarget.replace(/\D/g, '');
 
-    // الشرط الأول: لا يمكن الحفظ إذا كان أقل من 6 أرقام
-    if (cleanDigits.length < 6) {
+    // الشرط الأول: لا يمكن الحفظ إذا كان أقل من 7 أرقام
+    if (cleanDigits.length < 7) {
         return {
             duplicate: false,
             isShort: true,
@@ -1446,7 +1609,7 @@ function checkTransferDuplicate(tno, currentVoucherId) {
         };
     }
 
-    const candSuffix = cleanDigits.slice(-6);
+    const candSuffix = cleanDigits.slice(-7);
 
     // 1. فحص التكرار مع أسطر التحويل الأخرى المدخلة حالياً في نفس الشاشة
     const transferRows = document.querySelectorAll('.transfer-row');
@@ -1593,14 +1756,14 @@ window.handleTransferNoBlur = async function(input) {
     const cleanDigits = val.replace(/\D/g, '');
     const currentVNo = (document.getElementById('voucher-number')?.innerText || '').trim();
 
-    // 1. فحص طول رقم التحويلة (يجب ألا يقل عن 6 أرقام)
-    if (cleanDigits.length < 6) {
+    // 1. فحص طول رقم التحويلة (يجب ألا يقل عن 7 أرقام)
+    if (cleanDigits.length < 7) {
         input.style.borderColor = '#ef4444';
-        showToast(`رقم التحويلة (${val}) أقل من 6 أرقام! يمنع النظام حفظ أي تحويلة أقل من 6 أرقام.`, 'error');
+        showToast(`رقم التحويلة (${val}) أقل من 7 أرقام! يمنع النظام حفظ أي تحويلة أقل من 7 أرقام.`, 'error');
         return;
     }
 
-    // 2. فحص منع تكرار آخر 6 أرقام محلياً في الذاكرة
+    // 2. فحص منع تكرار آخر 7 أرقام محلياً في الذاكرة
     const localDup = checkTransferDuplicate(val, currentVNo);
     if (localDup && localDup.duplicate) {
         input.style.borderColor = '#ef4444';
@@ -1878,8 +2041,8 @@ function submitVoucherInner() {
                 return;
             }
             const cleanDigits = trNo.replace(/\D/g, '');
-            if (cleanDigits.length < 6) {
-                showToast(`السطر ${idx + 1}: لا يمكن الحفظ! رقم التحويلة (${trNo}) أقل من 6 أرقام.`, "error");
+            if (cleanDigits.length < 7) {
+                showToast(`السطر ${idx + 1}: لا يمكن الحفظ! رقم التحويلة (${trNo}) أقل من 7 أرقام.`, "error");
                 showShortTransferBlockingModal(trNo);
                 row.querySelector('.transfer-no').focus();
                 row.querySelector('.transfer-no').style.borderColor = '#ef4444';
@@ -1897,7 +2060,12 @@ function submitVoucherInner() {
                 return;
             }
 
-            transfers.push({ transferNo: trNo, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
+            const trRowRateInp = row.querySelector('.mg-row-exrate-inp');
+            const trRowRateRaw = parseFloat(String(trRowRateInp?.value || '').replace(/[^\d.-]/g, '')) || 0;
+            const trEffRate = trRowRateRaw > 1 ? trRowRateRaw : (parseNum(document.getElementById('exchange-rate')?.value) || 1);
+            const trAmtFc = trEffRate > 0 ? +(trAmt / trEffRate).toFixed(4) : 0;
+            const trDtVal = (row.querySelector('.transfer-datetime')?.value || '').trim();
+            transfers.push({ transferNo: trNo, transferDateTime: trDtVal, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, exchangeRate: trEffRate, amountForeign: trAmtFc, statement: trStmt });
             totalTransfersAmount += trAmt;
         });
 
@@ -1997,7 +2165,11 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
+            const chRowRateInp = row.querySelector('.mg-row-exrate-inp');
+            const chRowRateRaw = parseFloat(String(chRowRateInp?.value || '').replace(/[^\d.-]/g, '')) || 0;
+            const chEffRate = chRowRateRaw > 1 ? chRowRateRaw : (parseNum(document.getElementById('exchange-rate')?.value) || 1);
+            const chAmtFc = chEffRate > 0 ? +(chAmt / chEffRate).toFixed(4) : 0;
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, exchangeRate: chEffRate, amountForeign: chAmtFc, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 
@@ -2096,8 +2268,8 @@ function submitVoucherInner() {
                 return;
             }
             const cleanDigits = trNo.replace(/\D/g, '');
-            if (cleanDigits.length < 6) {
-                showToast(`السطر ${idx + 1}: لا يمكن الحفظ! رقم التحويلة (${trNo}) أقل من 6 أرقام.`, "error");
+            if (cleanDigits.length < 7) {
+                showToast(`السطر ${idx + 1}: لا يمكن الحفظ! رقم التحويلة (${trNo}) أقل من 7 أرقام.`, "error");
                 showShortTransferBlockingModal(trNo);
                 if (trNoInput) {
                     trNoInput.focus();
@@ -2119,7 +2291,12 @@ function submitVoucherInner() {
                 return;
             }
 
-            transfers.push({ transferNo: trNo, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, statement: trStmt });
+            const trRowRateInp = row.querySelector('.mg-row-exrate-inp');
+            const trRowRateRaw = parseFloat(String(trRowRateInp?.value || '').replace(/[^\d.-]/g, '')) || 0;
+            const trEffRate = trRowRateRaw > 1 ? trRowRateRaw : (parseNum(document.getElementById('exchange-rate')?.value) || 1);
+            const trAmtFc = trEffRate > 0 ? +(trAmt / trEffRate).toFixed(4) : 0;
+            const trDtVal = (row.querySelector('.transfer-datetime')?.value || '').trim();
+            transfers.push({ transferNo: trNo, transferDateTime: trDtVal, fromBankAccountId: fromAcc === 'bank-group' ? fromBankVal : '', toBankAccountId: toAcc === 'bank-group' ? toBankVal : '', fromBank, toBank, note: trNote, bankName: trNote, amount: trAmt, exchangeRate: trEffRate, amountForeign: trAmtFc, statement: trStmt });
             totalTransfersAmount += trAmt;
         });
 
@@ -2177,7 +2354,11 @@ function submitVoucherInner() {
             }
             // تكرار رقم الشيك مسموح (لإمكانية تشابه رقم الشيك بين بنوك مختلفة)
 
-            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, statement: chStmt });
+            const chRowRateInp = row.querySelector('.mg-row-exrate-inp');
+            const chRowRateRaw = parseFloat(String(chRowRateInp?.value || '').replace(/[^\d.-]/g, '')) || 0;
+            const chEffRate = chRowRateRaw > 1 ? chRowRateRaw : (parseNum(document.getElementById('exchange-rate')?.value) || 1);
+            const chAmtFc = chEffRate > 0 ? +(chAmt / chEffRate).toFixed(4) : 0;
+            cheques.push({ checkNo: chNo, fromBankAccountId: fromAcc === 'bank-group' ? chFromBank : '', toBankAccountId: toAcc === 'bank-group' ? chToBank : '', fromBank: chFromBank, toBank: chToBank, checkBranch: chBranch || getAccountName(fromAcc) || '', checkDate: chDate, amount: chAmt, exchangeRate: chEffRate, amountForeign: chAmtFc, statement: chStmt });
             totalChequesAmount += chAmt;
         });
 
@@ -2438,7 +2619,13 @@ function submitVoucherInner() {
             if (typeof window.triggerAutoWADispatchOnSave === 'function') {
                 window.triggerAutoWADispatchOnSave(voucherData, voucherData.id);
             }
-            // مزامنة فورية مباشرة مع قاعدة البيانات MariaDB + طابور الأوفلاين الموحد
+        if (Array.isArray(window._activeInboundQueueIds) && window._activeInboundQueueIds.length > 0) {
+            voucherData.inboundReceiptIds = window._activeInboundQueueIds.slice();
+            voucherData.inboundReceiptId = Number(window._activeInboundQueueIds[0]) || 0;
+            voucherData.source = 'whatsapp_inbound';
+            voucherData.isWhatsAppInbound = true;
+        }
+        // مزامنة فورية مباشرة مع قاعدة البيانات MariaDB + طابور الأوفلاين الموحد
             try {
                 if (!navigator.onLine) {
                     voucherData.isOffline = true;
@@ -2458,6 +2645,9 @@ function submitVoucherInner() {
                     });
                 }
             } catch(e) {}
+            if (typeof window._onInboundQueueVoucherSaved === 'function') {
+                window._onInboundQueueVoucherSaved(voucherData);
+            }
         }
 
         // setTimeout(() => { resetVoucherSilent(); }, 2500); // Do not erase the form after saving based on user feedback
@@ -3508,6 +3698,7 @@ function renderAccountDropdown(type = 'from', filter = '') {
 
 function showAccountDropdown(type) {
     const inp = document.getElementById(type + '-account-search');
+    if (inp && inp.dataset.inboundLocked === '1') return;
     const hid = document.getElementById(type + '-account');
     const curVal = inp ? inp.value.trim() : '';
     const hasSelected = Boolean(hid && hid.value);
@@ -3550,6 +3741,8 @@ function hideAccountDropdownDelayed(type) {
 }
 
 function filterAccountDropdown(type) {
+    const inp = document.getElementById(type + '-account-search');
+    if (inp && inp.dataset.inboundLocked === '1') return;
     document.getElementById(type + '-account').value = '';
     updateLedgerButtons();
     renderAccountDropdown(type, document.getElementById(type + '-account-search').value);
@@ -4102,6 +4295,8 @@ window.refreshTransferRowButtons = function() {
     if (!container) return;
     const rows = container.querySelectorAll('.transfer-row');
     rows.forEach((row, idx) => {
+        const seq = row.querySelector('.scp-row-seq-badge');
+        if (seq) seq.textContent = String(idx + 1);
         const btnBox = row.querySelector('.transfer-row-btn-box');
         if (!btnBox) return;
         btnBox.innerHTML = idx === 0
@@ -4115,6 +4310,8 @@ window.refreshChequeRowButtons = function() {
     if (!container) return;
     const rows = container.querySelectorAll('.cheque-row');
     rows.forEach((row, idx) => {
+        const seq = row.querySelector('.scp-row-seq-badge');
+        if (seq) seq.textContent = String(idx + 1);
         const btnBox = row.querySelector('.cheque-row-btn-box');
         if (!btnBox) return;
         btnBox.innerHTML = idx === 0
@@ -4283,7 +4480,7 @@ window.buildScpSudanBankOptions = function(placeholderText, selectedVal = '') {
     return html;
 };
 
-window.addTransferRow = function(no = '', note = '', amt = 0, statement = '', toBankArg = '') {
+window.addTransferRow = function(no = '', note = '', amt = 0, statement = '', toBankArg = '', dtArg = '') {
     const container = document.getElementById('transfers-container');
     if (!container) return;
 
@@ -4299,15 +4496,16 @@ window.addTransferRow = function(no = '', note = '', amt = 0, statement = '', to
     if (!initFromBank && /^bank-/i.test(fAccVal)) initFromBank = (document.getElementById('from-account-search')?.value || '').trim();
     if (!initToBank && /^bank-/i.test(tAccVal)) initToBank = (document.getElementById('to-account-search')?.value || '').trim();
 
-    const isFirst = !container.querySelector('.payment-row-item');
+    const seqNum = container.querySelectorAll('.payment-row-item').length + 1;
+    const isFirst = (seqNum === 1);
     const gridCols = '1.1fr 1.1fr 1.25fr 1.2fr 30px';
     const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#38bdf8;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     if (isFirst && !container.querySelector('.payment-row-headers')) {
-        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">تحويلة — المبلغ</div><div style="${lblSty}">رقم التحويلة</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الصارف (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستلم (اختياري)</div><div></div></div>`);
+        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers scp-seq-outer-hdr" style="position:relative; display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">تحويلة — المبلغ</div><div style="${lblSty}">رقم التحويلة</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الصارف (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستلم (اختياري)</div><div></div></div>`);
     }
     const row = document.createElement('div');
     row.className = 'transfer-row payment-row-item';
-    row.style.cssText = 'display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 6px;';
+    row.style.cssText = 'position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: 6px; overflow: visible;';
 
     const buttonHTML = isFirst
         ? `<button type="button" onclick="addTransferRow()" style="background: rgba(6,182,212,0.15); border: 1.5px solid #06b6d4; color: #06b6d4; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة تحويل بنكي">+</button>`
@@ -4320,14 +4518,18 @@ window.addTransferRow = function(no = '', note = '', amt = 0, statement = '', to
     const toOpts = window.buildScpSudanBankOptions('إلى بنك المستلم (اختياري)', initToBank);
 
     row.innerHTML = `
+        <span class="scp-row-seq-badge scp-seq-bank" title="ترتيب الإشعار">${seqNum}</span>
         <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
             <input type="text" maxlength="14" class="v-input ctrl-input transfer-amount bt-amount-input dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? Math.round(amt).toLocaleString('en-US') : ''}" placeholder="المبلغ" oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleTransferAmountBlur(this);" style="${amountStyle}">
-            <input type="text" maxlength="30" class="v-input ctrl-input transfer-no bt-ref-input dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم التحويلة" onblur="if (typeof handleTransferNoBlur === 'function') handleTransferNoBlur(this);" oninput="if(this.value.replace(/\\D/g,'').length>=6) this.style.borderColor='rgba(6,182,212,0.5)';" style="${amountStyle}">
+            <input type="text" maxlength="30" class="v-input ctrl-input transfer-no bt-ref-input dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم التحويلة" onblur="if (typeof handleTransferNoBlur === 'function') handleTransferNoBlur(this);" oninput="if(this.value.replace(/\\D/g,'').length>=7) this.style.borderColor='rgba(6,182,212,0.5)';" style="${amountStyle}">
             <select class="v-input ctrl-input transfer-note transfer-from-bank" title="من بنك الصارف (اختياري)" style="${inputStyle}">${fromOpts}</select>
             <select class="v-input ctrl-input transfer-to-bank" title="إلى بنك المستلم (اختياري)" style="${inputStyle}">${toOpts}</select>
             <div class="transfer-row-btn-box" style="display: flex; justify-content: center; align-items: center; width: 100%;">${buttonHTML}</div>
         </div>
-        <input type="text" class="v-input ctrl-input transfer-statement bt-note-input" value="${statement}" placeholder="ملحوظة / بيان التحويل (اختياري)..." style="${noteStyle}">
+        <div style="display:grid; grid-template-columns: minmax(185px, 0.55fr) 1.45fr; gap:8px; align-items:center; width:100%;">
+            <input type="text" class="v-input ctrl-input transfer-datetime" value="${dtArg || ''}" placeholder="📅 التاريخ والزمن (YYYY-MM-DD HH:MM)" title="تاريخ وزمن الإشعار / العملية" style="${noteStyle} text-align:center; direction:ltr; font-family:'Inter','Consolas',monospace; color:#fde047; border-color:rgba(250,204,21,0.45);">
+            <input type="text" class="v-input ctrl-input transfer-statement bt-note-input" value="${statement}" placeholder="ملحوظة / بيان التحويل (اختياري)..." style="${noteStyle}">
+        </div>
     `;
     container.appendChild(row);
     if (typeof window.syncScpTransferAndChequeBankColumns === 'function') window.syncScpTransferAndChequeBankColumns();
@@ -4360,15 +4562,16 @@ window.addChequeRow = function(branch = '', no = '', date = '', amt = 0, stateme
         initToBank = (sp[1] || '').trim();
     }
     const defaultDueDate = date || document.getElementById('hdr-date')?.value || new Date().toISOString().split('T')[0];
-    const isFirst = !container.querySelector('.payment-row-item');
+    const chSeqNum = container.querySelectorAll('.payment-row-item').length + 1;
+    const isFirst = (chSeqNum === 1);
     const gridCols = '1.1fr 1.1fr 1.25fr 1.2fr 30px';
     const lblSty = 'font-size:0.75rem;font-weight:900;text-align:center;color:#c084fc;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
     if (isFirst && !container.querySelector('.payment-row-headers')) {
-        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">شيك — المبلغ</div><div style="${lblSty}">رقم الشيك</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الساحب (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستفيد (اختياري)</div><div></div></div>`);
+        container.insertAdjacentHTML('beforeend', `<div class="payment-row-headers scp-seq-outer-hdr" style="position:relative; display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: end; width: 100%; margin-bottom: 3px;"><div style="${lblSty}">شيك — المبلغ</div><div style="${lblSty}">رقم الشيك</div><div class="scp-hdr-from-bank" style="${lblSty}">من بنك الساحب (اختياري)</div><div class="scp-hdr-to-bank" style="${lblSty}">إلى بنك المستفيد (اختياري)</div><div></div></div>`);
     }
     const row = document.createElement('div');
     row.className = 'cheque-row payment-row-item';
-    row.style.cssText = 'display: flex; flex-direction: column; gap: 5px; width: 100%; margin-bottom: 6px;';
+    row.style.cssText = 'position: relative; display: flex; flex-direction: column; gap: 5px; width: 100%; margin-bottom: 6px; overflow: visible;';
 
     const buttonHTML = isFirst
         ? `<button type="button" onclick="addChequeRow()" style="background: rgba(168,85,247,0.15); border: 1.5px solid #a855f7; color: #a855f7; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1rem; padding: 0; outline: none;" title="إضافة شيك">+</button>`
@@ -4381,6 +4584,7 @@ window.addChequeRow = function(branch = '', no = '', date = '', amt = 0, stateme
     const toOpts = window.buildScpSudanBankOptions('إلى بنك المستفيد (اختياري)', initToBank);
 
     row.innerHTML = `
+        <span class="scp-row-seq-badge scp-seq-cheque" title="ترتيب الشيك">${chSeqNum}</span>
         <div class="pay-top-grid" style="display: grid; grid-template-columns: ${gridCols}; gap: 8px; align-items: center; width: 100%;">
             <input type="text" maxlength="14" class="v-input ctrl-input cheque-amount ch-amount-input dynamic-focus-input dynamic-focus-amount" value="${amt > 0 ? Math.round(amt).toLocaleString('en-US') : ''}" placeholder="المبلغ" oninput="restrictToNumbers(this); if (typeof recalcPaymentSummary === 'function') recalcPaymentSummary();" oncontextmenu="showNumberProperties(event, this)" onblur="handleChequeAmountBlur(this);" style="${amountStyle}">
             <input type="text" maxlength="20" class="v-input ctrl-input cheque-no ch-no-input dynamic-focus-input dynamic-focus-number" value="${no}" placeholder="رقم الشيك" style="${amountStyle}">
@@ -4503,8 +4707,13 @@ window.loadVoucherPaymentDetails = function(v) {
                     trFrom,
                     parseFloat(tr.amount) || 0,
                     tr.statement || tr.notes || stmt || '',
-                    trTo
+                    trTo,
+                    tr.transferDateTime || tr.dateTime || ''
                 );
+                if (parseFloat(tr.exchangeRate) > 1) {
+                    const lastTrRow = document.querySelector('#transfers-container .transfer-row:last-child');
+                    if (lastTrRow) lastTrRow.dataset.savedExrate = String(tr.exchangeRate);
+                }
             });
         } else {
             addTransferRow(refNo, bankName, amt, stmt);
@@ -4570,7 +4779,7 @@ function playClickSound() {
 // Hook setup into document load (skip wiping rows when opening a saved/linked voucher by ?id=...)
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof populateCashSafeSelect === 'function') populateCashSafeSelect();
-    if (!window.isVoucherLoadedFromDrilldown && !new URLSearchParams(window.location.search).get('id')) {
+    if (!window.isVoucherLoadedFromDrilldown && !new URLSearchParams(window.location.search).get('id') && !new URLSearchParams(window.location.search).get('from_inbound') && !sessionStorage.getItem('magaies_scp_inbound_queue_v1')) {
         initPaymentContainers();
     }
 });
@@ -5044,6 +5253,22 @@ window.getPartyAccountBalance = function(partyId, partyName, targetRole = 'debto
     const activeModalCurrency = window._waCurrentModalCurrency;
     const voucherCurrency = document.getElementById('currency')?.value || 'SDG';
     const targetCurrency = forcedCurrency || activeModalCurrency || voucherCurrency;
+    const vNo = (document.getElementById('voucher-number')?.innerText || document.getElementById('voucher-no-display')?.value || document.getElementById('voucher-no')?.value || '').trim();
+
+    // O(1) Keystroke Memoization: avoid 40 JSON.parse + 80,000 GL regex scans per digit typed
+    const memoKey = cleanId + '|' + cleanName + '|' + voucherCurrency + '|' + vNo;
+    const nowTs = Date.now();
+    if (!window._scpPartyBaseBalMemo) window._scpPartyBaseBalMemo = Object.create(null);
+    let cachedBase = window._scpPartyBaseBalMemo[memoKey];
+    let runningBal = 0;
+    let isVoucherAlreadyInGL = false;
+    if (cachedBase && (nowTs - cachedBase.ts) < 3500 && cachedBase.glTs === (window._cachedLiveGLTs || 0)) {
+        masterRec = cachedBase.masterRec;
+        entityType = cachedBase.entityType;
+        nativeCurrency = cachedBase.nativeCurrency;
+        runningBal = cachedBase.runningBal;
+        isVoucherAlreadyInGL = cachedBase.isVoucherAlreadyInGL;
+    } else {
 
     // 1. العملاء
     try {
@@ -5142,7 +5367,6 @@ window.getPartyAccountBalance = function(partyId, partyName, targetRole = 'debto
     let runningBal = intrinsicBal;
     let hasGLTxns = false;
     let isVoucherAlreadyInGL = false;
-    const vNo = (document.getElementById('voucher-number')?.innerText || document.getElementById('voucher-no-display')?.value || document.getElementById('voucher-no')?.value || '').trim();
 
     if (glTxns.length > 0) {
         const pRefPrefixed = (entityType === 'customer' ? 'cust-' : entityType === 'supplier' ? 'supp-' : entityType === 'bank' ? 'bank-' : entityType === 'safe' ? 'safe-' : 'exp-') + bareId;
@@ -5184,6 +5408,16 @@ window.getPartyAccountBalance = function(partyId, partyName, targetRole = 'debto
         } else {
             runningBal = cb;
         }
+    }
+    window._scpPartyBaseBalMemo[memoKey] = {
+        ts: nowTs,
+        glTs: window._cachedLiveGLTs || 0,
+        masterRec,
+        entityType,
+        nativeCurrency,
+        runningBal,
+        isVoucherAlreadyInGL
+    };
     }
 
     let finalBal = runningBal;

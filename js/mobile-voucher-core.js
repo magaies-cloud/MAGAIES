@@ -37,10 +37,10 @@
     window.showToast = showToast;
 
     // ════════════════════════════════════════════════════════════════
-    // نافذة التحذير الأمني لطول رقم التحويلة (< 6 أرقام) من شاشة حركة مالية
+    // نافذة التحذير الأمني لطول رقم التحويلة (< 7 أرقام) من شاشة حركة مالية
     // ════════════════════════════════════════════════════════════════
     // ════════════════════════════════════════════════════════════════
-    // نافذة التحذير الأمني لطول رقم التحويلة (< 6 أرقام) مع وسائل خروج متعددة
+    // نافذة التحذير الأمني لطول رقم التحويلة (< 7 أرقام) مع وسائل خروج متعددة
     // ════════════════════════════════════════════════════════════════
     let _lengthModalEscHandler = null;
     let _dupModalEscHandler = null;
@@ -98,8 +98,8 @@
 
             <div style="font-size: 3.8rem; text-shadow: 0 0 20px #ff0000; line-height:1;">⚠️</div>
             <h2 style="color: #ffcccc; font-family: 'Cairo', 'Tajawal', sans-serif; font-size: 1.8rem; margin: 12px 0 8px; text-shadow: 0 0 10px #ff0000; font-weight:900;">تنبيه: رقم التحويلة قصير</h2>
-            <p style="color: #fff; font-size: 1.15rem; font-weight:bold; line-height: 1.6;">رقم التحويلة <span style="color:#ffeb3b; font-size:1.6rem; font-family:monospace;">${transferNo}</span><br>أقل من 6 أرقام (${(transferNo||'').length} خانات)</p>
-            <p style="color: #ffaaaa; font-size: 0.9rem; margin-bottom: 24px; line-height:1.5;">يفضل أن يتكون رقم التحويل من 6 أرقام لتفادي الأخطاء، ولكن يمكنك المتابعة إذا كان الرقم صحيحاً.</p>
+            <p style="color: #fff; font-size: 1.15rem; font-weight:bold; line-height: 1.6;">رقم التحويلة <span style="color:#ffeb3b; font-size:1.6rem; font-family:monospace;">${transferNo}</span><br>أقل من 7 أرقام (${(transferNo||'').length} خانات)</p>
+            <p style="color: #ffaaaa; font-size: 0.9rem; margin-bottom: 24px; line-height:1.5;">يفضل أن يتكون رقم التحويل من 7 أرقام لتفادي الأخطاء، ولكن يمكنك المتابعة إذا كان الرقم صحيحاً.</p>
 
             <!-- أزرار الخروج والاختيار -->
             <div style="display:flex; gap:10px; width:100%;">
@@ -1260,9 +1260,9 @@
           return { match: true, matchType: 'تطابق تام', severity: 'hard' };
         }
 
-        // 2. تطابق آخر 6 أرقام (لأرقام التحويلات الطويلة >= 6) -> حظر صارم (hard)
-        if (cleanCandidate.length >= 6 && cleanRef.length >= 6 && cleanCandidate.slice(-6) === cleanRef.slice(-6)) {
-          return { match: true, matchType: 'تطابق آخر 6 أرقام', severity: 'hard' };
+        // 2. تطابق آخر 7 أرقام (لأرقام التحويلات الطويلة >= 6) -> حظر صارم (hard)
+        if (cleanCandidate.length >= 7 && cleanRef.length >= 7 && cleanCandidate.slice(-7) === cleanRef.slice(-7)) {
+          return { match: true, matchType: 'تطابق آخر 7 أرقام', severity: 'hard' };
         }
 
         // 3. تطابق لاحقة الرقم (Suffix match للأرقام >= 5 خانات) -> حظر صارم (hard)
@@ -1837,7 +1837,7 @@
       let targetSpacing = 0;
 
       if (len <= 6) {
-        // 6 أرقام أو أقل: تكبير فخم وموزون يملأ ارتفاع وعرض الخانة بوضوح تام
+        // 7 أرقام أو أقل: تكبير فخم وموزون يملأ ارتفاع وعرض الخانة بوضوح تام
         targetFontSize = 26;
         targetSpacing = 2.2;
       } else if (len <= 8) {
@@ -6265,7 +6265,7 @@
     }
 
     // ════════════════════════════════════════════════════════════════
-    // استخراج آخر 6 أرقام على اليمين للمقارنة ومنع التكرار (مطابق للكمبيوتر)
+    // استخراج آخر 7 أرقام على اليمين للمقارنة ومنع التكرار (مطابق للكمبيوتر)
     // ════════════════════════════════════════════════════════════════
     function extractLast6Digits(str) {
       if (!str) return '';
@@ -6277,11 +6277,11 @@
       return trimmed.length >= 6 ? trimmed.slice(-6) : trimmed;
     }
 
-    // البحث عن تكرار آخر 6 أرقام محلياً في الذاكرة
+    // البحث عن تكرار آخر 7 أرقام محلياً في الذاكرة
     function findLocalDuplicateTransfer(candidateVal, currentVoucherNo) {
       if (!candidateVal) return null;
       const candSuffix = extractLast6Digits(candidateVal);
-      if (!candSuffix || candSuffix.length < 6) return null;
+      if (!candSuffix || candSuffix.length < 7) return null;
 
       for (const v of vouchersList) {
         const vId = String(v.id || '').trim();
@@ -6379,7 +6379,7 @@
           showToast("رقم التحويلة قصير جداً (أقل من 3 أرقام)", "error");
           return false;
         }
-      } else if (digitsOnly.length < 6 && !_shortTransferAllowed) {
+      } else if (digitsOnly.length < 7 && !_shortTransferAllowed) {
         if (isSaveAction) {
           _wasAttemptingSave = true;
           showLengthWarningModal(val);

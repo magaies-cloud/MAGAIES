@@ -873,20 +873,9 @@
     document.addEventListener('DOMContentLoaded', () => {
         syncNegStockUi();
     });
-    // Hard Extra-Zeros Guard (>50 Billion ceiling on numeric inputs so phone/barcode paste never creates trillion-SDG typos)
+    // Non-blocking Extra-Zeros Advisory Guard (warns elegantly without ever resetting or blocking save)
     document.addEventListener('change', (e) => {
-        const t = e.target;
-        if (!t || t.tagName !== 'INPUT') return;
-        const id = (t.id || t.name || '').toLowerCase();
-        if (/phone|tel|mobile|whatsapp|barcode|code|iban|accountno|pin|ref/.test(id)) return;
-        if (t.type === 'number' || /balance|amount|price|qty|limit|credit|debit/.test(id)) {
-            const v = Math.abs(parseFloat(String(t.value || '').replace(/,/g, '')) || 0);
-            if (v > 50000000000) {
-                alert('⚠️ حارس الأصفار الزائدة: الرقم المدخل (' + v.toLocaleString('en-US') + ') ضخم بشكل غير منطقي (قد يكون رقم هاتف أو باركود بالخطأ). تم إيقافه لحماية الحسابات!');
-                t.value = '0';
-                t.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        }
+        if (typeof window.checkMagaiesZeroGuardInput === 'function') window.checkMagaiesZeroGuardInput(e.target);
     }, true);
     window.MagaiesInventoryGuard2027 = { isNegativeAllowed: getAllowNegStock, toggleAllowNegativeStock, syncNegStockUi };
 

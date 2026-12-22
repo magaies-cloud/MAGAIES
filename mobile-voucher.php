@@ -403,7 +403,7 @@ if (!function_exists('findTransferDuplicateInDb')) {
                             $severity = 'hard';
                         }
                         // 2. تطابق آخر 8 أرقام (أو آخر 6 أرقام لنفس البنك)
-                        elseif ($compLen >= 9 && strlen($cleanCr) >= 9 && (substr($cleanCr, -8) === substr($cleanRef, -8) || (substr($cleanCr, -6) === substr($cleanRef, -6) && substr($cleanCr, 0, 2) === substr($cleanRef, 0, 2)))) {
+                        elseif ($compLen >= 7 && strlen($cleanCr) >= 7 && substr($cleanCr, -7) === substr($cleanRef, -7)) {
                             $matched = true;
                             $matchType = 'تطابق رقم العملية البنكية';
                             $severity = 'hard';
@@ -4384,7 +4384,7 @@ $currenciesData = [
        ═════════════════════════════════════════════════════════════════ -->
   <!-- ═════════════════════════════════════════════════════════════════
        نافذة التنبيه اللطيف والمهذب والتحذيري (Polite Gentle & Warning Modal)
-       تدعم التنبيه اللطيف العادي والتنبيه التحذيري باللون الأحمر لرقم التحويلة المكرر وأقل من 6 أرقام
+       تدعم التنبيه اللطيف العادي والتنبيه التحذيري باللون الأحمر لرقم التحويلة المكرر وأقل من 7 أرقام
        ═════════════════════════════════════════════════════════════════ -->
   <div id="politeWarningModal" onclick="if(event.target === this) closePoliteWarningModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
     <div id="politeModalCard" class="relative bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border-2 border-amber-500/70 rounded-3xl p-5 max-w-sm w-full text-center shadow-[0_0_50px_rgba(245,158,11,0.25)] space-y-4 animate-in fade-in zoom-in-95 duration-200">

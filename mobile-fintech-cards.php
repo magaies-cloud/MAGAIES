@@ -124,11 +124,12 @@ function render(){
           <div><small style="opacity:.8">لنا بالعملاء</small><div style="font-family:monospace;font-size:13px">${fmt(s.recv)}</div></div>
         </div>
       </section>
-      <section class="orbs">
-        <a class="orb" href="mobile-dashboard.php?op=sales"><span class="orb-c">🧾</span><span>بيع</span></a>
-        <a class="orb" href="mobile-dashboard.php?op=purchase"><span class="orb-c">🛒</span><span>شراء</span></a>
-        <a class="orb" href="mobile-voucher.php"><span class="orb-c">💸</span><span>سند</span></a>
-        <button class="orb" onclick="if(window.openMobileVisualReports)window.openMobileVisualReports('risks');else tab('gl')"><span class="orb-c">🛡️</span><span>مخاطر AI</span></button>
+      <section class="orbs" style="grid-template-columns:repeat(5,1fr)">
+        <a class="orb" href="mobile-takeed.php"><span class="orb-c" style="border-color:#f59e0b;box-shadow:0 0 14px rgba(245,158,11,.35)">✓</span><span>تأكيد</span></a>
+        <a class="orb" href="mobile-cashier.php"><span class="orb-c" style="border-color:#10b981;box-shadow:0 0 14px rgba(16,185,129,.35)">🛒</span><span>كاشير</span></a>
+        <a class="orb" href="mobile-makhzani.php"><span class="orb-c" style="border-color:#8b5cf6;box-shadow:0 0 14px rgba(139,92,246,.35)">📦</span><span>مخزني</span></a>
+        <a class="orb" href="mobile-masroofy.php"><span class="orb-c" style="border-color:#ec4899;box-shadow:0 0 14px rgba(236,72,153,.35)">👛</span><span>مصروفي</span></a>
+        <a class="orb" href="mobile-siyolaty.php"><span class="orb-c" style="border-color:#06b6d4;box-shadow:0 0 14px rgba(6,182,212,.35)">💧</span><span>سيولتي</span></a>
       </section>
       <section class="hscroll">
         <div class="v-card"><div style="font-size:12.5px;font-weight:900">🍩 كعكة السيولة والمبيعات</div><div style="display:flex;align-items:center;gap:10px">${donut([{c:'#10b981',v:s.sales},{c:'#f59e0b',v:s.pur},{c:'#0284c7',v:s.liq}],fmt(s.sales))}<div style="font-size:11.5px;display:grid;gap:4px"><div>🟢 مبيعات: ${fmt(s.sales)}</div><div>🟠 مشتريات: ${fmt(s.pur)}</div><div>🔵 سيولة: ${fmt(s.liq)}</div></div></div></div>

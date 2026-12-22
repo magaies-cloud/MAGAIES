@@ -1356,8 +1356,53 @@
             }
         }, { passive: true });
 
+        window.openSaytaraOfficialHubModal = async function() {
+            let ov = document.getElementById('saytara-official-hub-modal');
+            if (ov) { ov.remove(); }
+            ov = document.createElement('div');
+            ov.id = 'saytara-official-hub-modal';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.86);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            ov.onclick = (ev) => { if (ev.target === ov) ov.remove(); };
+            ov.innerHTML = `<div style="width:100%;max-width:680px;background:linear-gradient(155deg,#070b14 0%,#0f172a 55%,#04070d 100%);border:2px solid #facc15;border-radius:20px;box-shadow:0 28px 70px rgba(0,0,0,0.94),0 0 32px rgba(250,204,21,0.22);padding:20px 22px;color:#fff;position:relative;"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1.5px solid rgba(250,204,21,0.28);padding-bottom:12px;margin-bottom:14px;"><div style="display:flex;align-items:center;gap:11px;"><span style="width:44px;height:44px;border-radius:12px;background:#000;border:1.8px solid #fde047;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(250,204,21,0.35);"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="السيطرة" style="width:34px;height:34px;object-fit:contain;"></span><div><h3 style="margin:0;font-size:1.14rem;font-weight:900;color:#fde047;">👑 منصات وحسابات السيطرة الرسمية</h3><div style="font-size:0.78rem;color:#cbd5e1;font-weight:800;margin-top:2px;">اختر المنصة الرسمية للانتقال المباشر بضغطة واحدة</div></div></div><div style="display:flex;align-items:center;gap:6px;"><button type="button" id="saytara-hub-toggle-sb" style="height:32px;padding:0 11px;border-radius:8px;background:rgba(56,189,248,0.16);border:1.2px solid #38bdf8;color:#7dd3fc;font-family:inherit;font-size:0.76rem;font-weight:900;cursor:pointer;">☰ القائمة الجانبية</button><button type="button" id="saytara-hub-close" style="width:32px;height:32px;border-radius:9px;background:rgba(239,68,68,0.22);border:1.2px solid #ef4444;color:#fecaca;font-size:1rem;font-weight:900;cursor:pointer;">✕</button></div></div><div id="saytara-hub-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;"><div style="grid-column:1/-1;text-align:center;padding:18px;color:#94a3b8;font-weight:800;">جاري تحميل الحسابات الرسمية...</div></div></div>`;
+            document.body.appendChild(ov);
+            ov.querySelector('#saytara-hub-close').onclick = () => ov.remove();
+            ov.querySelector('#saytara-hub-toggle-sb').onclick = () => { ov.remove(); const o = document.body.classList.toggle('sidebar-open'); if (!o) hidePanoramicFlyout(true); };
+            let links = {};
+            try {
+                const r = await fetch('api/inbound_receipts.php?action=get_saytara_official_links', { credentials: 'same-origin' });
+                const j = await r.json();
+                if (j && j.data) links = j.data;
+            } catch (_) {}
+            const items = [
+                { k: 'website', t: 'صفحة / موقع السيطرة', s: 'البوابة الرسمية للنظام', ic: '🌐', c: '#38bdf8', bg: 'rgba(14,165,233,0.14)' },
+                { k: 'facebook_page', t: 'صفحة السيطرة — فيسبوك', s: 'الصفحة الرسمية على Facebook', ic: '📘', c: '#60a5fa', bg: 'rgba(37,99,235,0.16)' },
+                { k: 'facebook_group', t: 'مجموعة السيطرة — فيسبوك', s: 'مجتمع وأعضاء السيطرة', ic: '👥', c: '#818cf8', bg: 'rgba(79,70,229,0.16)' },
+                { k: 'youtube', t: 'قناة السيطرة — يوتيوب', s: 'الشروحات والفيديوهات الرسمية', ic: '▶️', c: '#f87171', bg: 'rgba(220,38,38,0.16)' },
+                { k: 'tiktok', t: 'حساب السيطرة — تيك توك', s: 'مقاطع وشروحات سريعة TikTok', ic: '🎵', c: '#2dd4bf', bg: 'rgba(20,184,166,0.15)' },
+                { k: 'instagram', t: 'حساب السيطرة — إنستغرام', s: 'الحساب الرسمي على Instagram', ic: '📸', c: '#f472b6', bg: 'rgba(219,39,119,0.16)' },
+                { k: 'whatsapp_direct', t: 'واتساب السيطرة الرسمي', s: 'تواصل مباشر مع إدارة السيطرة', ic: '💬', c: '#34d399', bg: 'rgba(16,185,129,0.16)' },
+                { k: 'whatsapp_group', t: 'مجموعة واتساب السيطرة', s: 'انضم لمجموعة الواتساب الرسمية', ic: '🟢', c: '#4ade80', bg: 'rgba(34,197,94,0.16)' }
+            ];
+            const grd = ov.querySelector('#saytara-hub-grid');
+            if (!grd) return;
+            grd.innerHTML = items.map(it => {
+                const url = String(links[it.k] || '').trim();
+                return `<a href="${url || '#'}" ${url ? 'target="_blank" rel="noopener"' : ''} data-has-url="${url ? '1' : '0'}" style="text-decoration:none;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:${it.bg};border:1.5px solid ${url ? it.c : 'rgba(148,163,184,0.22)'};opacity:${url ? '1' : '0.62'};transition:transform .15s,box-shadow .15s;color:#fff;" onmouseover="this.style.boxShadow='0 0 16px ${it.bg}'" onmouseout="this.style.boxShadow='none'"><span style="width:36px;height:36px;border-radius:10px;background:rgba(2,6,23,0.72);border:1.2px solid ${it.c};display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">${it.ic}</span><span style="display:flex;flex-direction:column;min-width:0;"><strong style="font-size:0.86rem;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.t}</strong><small style="font-size:0.71rem;font-weight:800;color:${url ? it.c : '#94a3b8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${url ? it.s : 'يُغذّى الرابط من إدارة SaaS'}</small></span></a>`;
+            }).join('');
+            grd.querySelectorAll('a[data-has-url="0"]').forEach(a => {
+                a.onclick = (ev) => { ev.preventDefault(); if (typeof window.showToast === 'function') window.showToast('يرجى إضافة الرابط أولاً من زر (👑 الحسابات الرئيسية) في لوحة SaaS.', 'info'); };
+            });
+        };
+
         document.addEventListener('click', (e) => {
             const sbNow = document.querySelector('.global-sidebar');
+            const logoEmblem = e.target && e.target.closest ? e.target.closest('.global-sidebar .sb-saytara-3d-wrap') : null;
+            if (logoEmblem) {
+                e.preventDefault();
+                e.stopPropagation();
+                window.openSaytaraOfficialHubModal();
+                return;
+            }
             const hdr = e.target && e.target.closest ? e.target.closest('.global-sidebar .sidebar-header') : null;
             if (hdr) {
                 e.preventDefault();

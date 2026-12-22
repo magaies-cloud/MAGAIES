@@ -170,21 +170,28 @@ if (!function_exists('mgBuildCanonicalTenantGL')) {
             $toRaw = $strOr($v['toAccount'] ?? null, $v['toAccountId'] ?? null, 'safe-001');
             $from = $resolve($fromRaw);
             $to = $resolve($toRaw, 'safe-001');
-            if ($from !== '') $post($from, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, 0, $amtSdg, $r);
             $bts = is_array($v['bankTransfers'] ?? null) ? $v['bankTransfers'] : [];
-            if (($toRaw === 'bank-group' || $to === 'bank-group') && count($bts) > 0) {
+            if (count($bts) > 0) {
                 $cashPart = $num($v['cashAmount'] ?? 0);
                 if ($cur === 'USD' && $cashPart > 0 && $cashPart <= 50000) $cashPart *= $r;
-                if ($cashPart > 0) $post($resolve($strOr($v['cashSafe'] ?? null, 'safe-001'), 'safe-001'), $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $cashPart, 0, $r);
-                foreach ($bts as $bt) {
-                    $ba = $num($bt['amountLocal'] ?? $bt['amount'] ?? 0);
-                    if ($cur === 'USD' && !isset($bt['amountLocal']) && $ba > 0 && $ba <= 50000) $ba *= $r;
-                    if ($ba <= 0) continue;
-                    $bAcc = $resolve($strOr($bt['toBankAccountId'] ?? null, $bt['bankAccountId'] ?? null, $bt['bankId'] ?? null, $bt['bankName'] ?? null, 'bank-001'), 'bank-001');
-                    if ($bAcc !== '' && $bAcc !== 'bank-group') $post($bAcc, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $ba, 0, $r);
+                if ($cashPart > 0) {
+                    if ($from !== '') $post($from, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, 0, $cashPart, $r);
+                    $post($resolve($strOr($v['cashSafe'] ?? null, $toRaw, 'safe-001'), 'safe-001'), $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $cashPart, 0, $r);
                 }
-            } elseif ($to !== '' && $to !== 'bank-group') {
-                $post($to, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $amtSdg, 0, $r);
+                foreach ($bts as $bt) {
+                    $btR = $num($bt['exchangeRate'] ?? $bt['rate'] ?? 0) > 1 ? $num($bt['exchangeRate'] ?? $bt['rate']) : $r;
+                    $ba = $num($bt['amountLocal'] ?? $bt['amount'] ?? 0);
+                    if ($cur === 'USD' && !isset($bt['amountLocal']) && $ba > 0 && $ba <= 50000) $ba *= $btR;
+                    if ($ba <= 0) continue;
+                    if ($from !== '') $post($from, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, 0, $ba, $btR);
+                    $bAcc = ($toRaw === 'bank-group' || $to === 'bank-group')
+                        ? $resolve($strOr($bt['toBankAccountId'] ?? null, $bt['bankAccountId'] ?? null, $bt['bankId'] ?? null, $bt['bankName'] ?? null, 'bank-001'), 'bank-001')
+                        : $to;
+                    if ($bAcc !== '' && $bAcc !== 'bank-group') $post($bAcc, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $ba, 0, $btR);
+                }
+            } else {
+                if ($from !== '') $post($from, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, 0, $amtSdg, $r);
+                if ($to !== '' && $to !== 'bank-group') $post($to, $dt, $tm, $ref, 'receipt', 'سند قبض', $desc, $amtSdg, 0, $r);
             }
         }
 

@@ -1912,7 +1912,7 @@ class WhatsAppClient {
                                             if (op && op.success && op.data) {
                                                 precomputedAiByIndex[idx] = op.data;
                                                 const preRefCleanNow = String(op.data.transaction_ref || '').replace(/[^A-Za-z0-9]/g, '');
-                                                const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 6));
+                                                const isFinNow = (op.data.is_financial_doc !== false && op.data.doc_type !== 'non_financial' && (Number(op.data.amount) > 0 || preRefCleanNow.length >= 7));
                                                 if (isFinNow) sendInstantWelcomeIfEligible();
                                                 gotOk = true;
                                                 break;
@@ -1941,7 +1941,7 @@ class WhatsAppClient {
                     const isStrictNonFinancial = preAi && (
                         preAi.is_financial_doc === false ||
                         preAi.doc_type === 'non_financial' ||
-                        (!(Number(preAi.amount) > 0) && preRefDigits.length < 6)
+                        (!(Number(preAi.amount) > 0) && preRefDigits.length < 7)
                     );
                     if (isStrictNonFinancial) {
                         nonFinancialIgnored.push(item);
@@ -2036,7 +2036,7 @@ class WhatsAppClient {
                     resolvedBankName = data.bank_name;
                 }
                 // Trigger instant welcome greeting ONLY for registered phone + verified financial receipt (never on social/non-financial images!)
-                if (!data.rejected_deleted && data.issue_reason !== 'non_financial_image' && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 || data.voucher_no)) {
+                if (!data.rejected_deleted && data.issue_reason !== 'non_financial_image' && (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 7 || data.voucher_no)) {
                     sendInstantWelcomeIfEligible();
                 }
                 if (data.id) {
@@ -2051,7 +2051,7 @@ class WhatsAppClient {
                 if (data.rejected_deleted || data.issue_reason === 'non_financial_image' || data.issue_reason === 'unregistered_sender_blocked') {
                     nonFinancialIgnored.push(data);
                 } else {
-                    if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6) {
+                    if (Number(data.amount) > 0 || String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 7) {
                         sendInstantWelcomeIfEligible();
                     }
                     if (data.status === 'rejected' || data.issue_reason === 'failed_bank_transaction') {
@@ -2070,7 +2070,7 @@ class WhatsAppClient {
                         reviewHoldReceipts.push(data);
                     } else if (data.voucher_no && Number(data.amount) > 0) {
                         postedReceipts.push(data);
-                    } else if (Number(data.amount) > 0 && String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 6 && data.issue_reason !== 'cropped_missing_ref') {
+                    } else if (Number(data.amount) > 0 && String(data.transfer_no || '').replace(/[^A-Za-z0-9]/g, '').length >= 7 && data.issue_reason !== 'cropped_missing_ref') {
                         // Valid complete bank receipt awaiting review/posting (never falsely label as incomplete/cropped!)
                         reviewHoldReceipts.push(data);
                     } else {

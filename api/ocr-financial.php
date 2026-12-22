@@ -107,55 +107,12 @@ if (!function_exists('areBankReferencesEqual')) {
             return false;
         }
         // 1. Exact full digits match
-        if ($dA === $dB) {
-            return true;
-        }
+        if ($dA === $dB) { return true; }
         $lenA = strlen($dA);
         $lenB = strlen($dB);
         $minLen = min($lenA, $lenB);
-        if ($minLen < 6) {
-            return false;
-        }
-
-        // 2. One reference is a shorter numeric suffix (6-10 digits) manually entered from a full numeric reference
-        if ($lenA !== $lenB && ctype_digit($dA) && ctype_digit($dB)) {
-            $shorter = ($lenA < $lenB) ? $dA : $dB;
-            $longer  = ($lenA < $lenB) ? $dB : $dA;
-            if (strlen($shorter) >= 6 && substr($longer, -strlen($shorter)) === $shorter) {
-                return true;
-            }
-            // If both are >= 9 digits and share the exact last 8 digits
-            if ($minLen >= 9 && substr($dA, -8) === substr($dB, -8)) {
-                return true;
-            }
-            return false;
-        }
-
-        // 3. Same length references:
-        // 3a. If 6-8 digits, require exact match (already checked above)
-        if ($lenA <= 8) {
-            return false;
-        }
-        // 3b. If >= 9 digits, match if last 8 digits are identical
-        if (substr($dA, -8) === substr($dB, -8)) {
-            return true;
-        }
-        // 3c. Match if last 6 digits are identical AND first 2 digits match (same bank format)
-        if (substr($dA, -6) === substr($dB, -6) && substr($dA, 0, 2) === substr($dB, 0, 2)) {
-            return true;
-        }
-        // 3d. Top-clipped Bankak 11-digit reference resilience (e.g. 20125380642 vs 20125880042):
-        // Same 11-digit length, same 5-digit batch prefix (20125) and same 3-digit sequence suffix (042),
-        // with at least 9 of 11 positions identical
-        if ($lenA === 11 && substr($dA, 0, 5) === substr($dB, 0, 5) && substr($dA, -3) === substr($dB, -3)) {
-            $sameCount = 0;
-            for ($i = 0; $i < 11; $i++) {
-                if ($dA[$i] === $dB[$i]) $sameCount++;
-            }
-            if ($sameCount >= 9) {
-                return true;
-            }
-        }
+        if ($minLen < 7) { return false; }
+        if (substr($dA, -7) === substr($dB, -7)) { return true; }
         return false;
     }
 }
@@ -558,7 +515,7 @@ $refExpertRules = "
      • 'الرقم المرجعي' أو 'رقم المرجع' أو 'الكود المرجعي' أو 'رقم مرجعي' (هو نفسه transaction_ref: في فوري - بنك فيصل 12 رقماً؛ في مصرفك - مصرف المزارع التجاري FCB قد يكون أرقاماً أو كوداً مختلطاً مثل FT26106JCGKO أو FT253270PVRG أو FT253303WYW6 أو FT260262MN2P؛ في أوكاش - بنك أمدرمان الوطني 16 إلى 24 رقماً مثل 1010... أو 2604161106551421536).
      • 'مرجع البنك' (في تطبيق ساهل - بنك النيل، 18 رقماً).
      • 'تسلسل العملية'، 'رقم المعاملة'، 'رقم التحويل'، 'رقم السند'، 'رقم التفويض'، 'رقم البيان' (في شاشات تفاصيل الحركة)، 'Trx. ID'، 'Transaction ID'، 'Ref No'، 'Reference'، 'RRN'.
-   - قاعدة حديدية لعدد الخانات ودقة كل رقم: انقل رقم العملية كاملاً من اليسار لليمين خانة بخانة دون حذف أو اختصار أو تخمين أي رقم أبداً (ممنوع نهائياً الاكتفاء بـ 6 أرقام أو جزء من الرقم). دقق بصرياً في التمييز بين الأرقام المتشابهة (3 مقابل 8، 0 مقابل 5 و 6 و 9، 1 مقابل 7 و 4). إذا كان الرقم مقسوماً على سطرين أو به مسافات ادمج كل أرقامه بالترتيب الكامل.
+   - قاعدة حديدية لعدد الخانات ودقة كل رقم: انقل رقم العملية كاملاً من اليسار لليمين خانة بخانة دون حذف أو اختصار أو تخمين أي رقم أبداً (ممنوع نهائياً الاكتفاء بأقل من 7 أرقام أو جزء من الرقم). دقق بصرياً في التمييز بين الأرقام المتشابهة (3 مقابل 8، 0 مقابل 5 و 6 و 9، 1 مقابل 7 و 4). إذا كان الرقم مقسوماً على سطرين أو به مسافات ادمج كل أرقامه بالترتيب الكامل.
 2. الممنوعات القطعية (حقول يُمنع منعاً باتاً وضعها في transaction_ref تحت أي ظرف):
    - 'اسم الفاتورة' أو 'رقم الفاتورة' أو 'نوع العملية' (أبداً ليس رقم العملية).
    - 'من حساب' أو 'من الحساب' أو 'من' أو 'رقم المرسل' أو 'From Account' (أبداً ليس رقم العملية، بل يوضع في sender_account).

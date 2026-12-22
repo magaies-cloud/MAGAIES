@@ -1886,27 +1886,27 @@ html[data-theme="slate_twilight"], html[data-theme="twilight-indigo"], html[data
 :root,
 html,
 body {
-    --scp-red-bg: linear-gradient(135deg, rgba(127, 29, 29, 0.16) 0%, rgba(69, 10, 10, 0.32) 100%);
-    --scp-red-bg-hover: linear-gradient(135deg, rgba(127, 29, 29, 0.24) 0%, rgba(69, 10, 10, 0.42) 100%);
-    --scp-red-border: rgba(239, 68, 68, 0.55);
-    --scp-red-border-hover: rgba(248, 113, 113, 0.85);
-    --scp-red-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(239, 68, 68, 0.18), inset 0 1px 0 rgba(254, 202, 202, 0.1);
-    --scp-red-shadow-hover: 0 0 18px rgba(239, 68, 68, 0.32), inset 0 0 10px rgba(239, 68, 68, 0.12);
-    --scp-red-input-bg: rgba(24, 12, 14, 0.90);
-    --scp-red-input-border: rgba(248, 113, 113, 0.55);
-    --scp-red-label: #fecaca;
+    --scp-red-bg: radial-gradient(rgba(255, 228, 234, 0.085) 0.9px, transparent 0.9px) 0 0 / 5px 5px, radial-gradient(rgba(255, 205, 215, 0.055) 0.9px, transparent 0.9px) 2.5px 2.5px / 5px 5px, linear-gradient(140deg, rgba(168, 82, 102, 0.34) 0%, rgba(124, 62, 80, 0.28) 52%, rgba(92, 52, 68, 0.32) 100%);
+    --scp-red-bg-hover: radial-gradient(rgba(255, 228, 234, 0.10) 0.9px, transparent 0.9px) 0 0 / 5px 5px, radial-gradient(rgba(255, 205, 215, 0.065) 0.9px, transparent 0.9px) 2.5px 2.5px / 5px 5px, linear-gradient(140deg, rgba(182, 90, 112, 0.38) 0%, rgba(136, 68, 88, 0.32) 52%, rgba(102, 58, 76, 0.36) 100%);
+    --scp-red-border: rgba(251, 146, 164, 0.48);
+    --scp-red-border-hover: rgba(253, 164, 175, 0.72);
+    --scp-red-shadow: 0 4px 14px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 240, 244, 0.12);
+    --scp-red-shadow-hover: 0 6px 18px rgba(15, 23, 42, 0.26), 0 0 12px rgba(251, 146, 164, 0.18);
+    --scp-red-input-bg: #02050c;
+    --scp-red-input-border: rgba(251, 164, 180, 0.44);
+    --scp-red-label: #ffe4e8;
     --scp-red-amount-text: #b91c1c;
     --scp-red-amount-border: #dc2626;
 
-    --scp-green-bg: linear-gradient(135deg, rgba(6, 78, 59, 0.18) 0%, rgba(2, 44, 34, 0.32) 100%);
-    --scp-green-bg-hover: linear-gradient(135deg, rgba(6, 78, 59, 0.26) 0%, rgba(2, 44, 34, 0.42) 100%);
-    --scp-green-border: rgba(16, 185, 129, 0.55);
-    --scp-green-border-hover: rgba(52, 211, 153, 0.85);
-    --scp-green-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 12px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(167, 243, 208, 0.1);
-    --scp-green-shadow-hover: 0 0 18px rgba(16, 185, 129, 0.32), inset 0 0 10px rgba(16, 185, 129, 0.12);
-    --scp-green-input-bg: rgba(6, 26, 20, 0.90);
-    --scp-green-input-border: rgba(52, 211, 153, 0.55);
-    --scp-green-label: #a7f3d0;
+    --scp-green-bg: radial-gradient(rgba(220, 252, 236, 0.085) 0.9px, transparent 0.9px) 0 0 / 5px 5px, radial-gradient(rgba(187, 247, 218, 0.055) 0.9px, transparent 0.9px) 2.5px 2.5px / 5px 5px, linear-gradient(140deg, rgba(64, 148, 122, 0.34) 0%, rgba(48, 114, 96, 0.28) 52%, rgba(42, 88, 76, 0.32) 100%);
+    --scp-green-bg-hover: radial-gradient(rgba(220, 252, 236, 0.10) 0.9px, transparent 0.9px) 0 0 / 5px 5px, radial-gradient(rgba(187, 247, 218, 0.065) 0.9px, transparent 0.9px) 2.5px 2.5px / 5px 5px, linear-gradient(140deg, rgba(74, 162, 134, 0.38) 0%, rgba(56, 126, 106, 0.32) 52%, rgba(48, 98, 84, 0.36) 100%);
+    --scp-green-border: rgba(110, 231, 183, 0.46);
+    --scp-green-border-hover: rgba(134, 239, 198, 0.70);
+    --scp-green-shadow: 0 4px 14px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(236, 253, 245, 0.12);
+    --scp-green-shadow-hover: 0 6px 18px rgba(15, 23, 42, 0.26), 0 0 12px rgba(110, 231, 183, 0.18);
+    --scp-green-input-bg: #02050c;
+    --scp-green-input-border: rgba(134, 239, 198, 0.44);
+    --scp-green-label: #dcfce7;
 }
 
 html body .scp-from-card,
@@ -1914,7 +1914,7 @@ html body .glass-container.glass-red,
 html body .account-block.glass-red,
 html body .erp-unified-red-box {
     background: var(--scp-red-bg) !important;
-    border: 2px solid var(--scp-red-border) !important;
+    border: 1.8px solid var(--scp-red-border) !important;
     border-radius: 14px !important;
     box-shadow: var(--scp-red-shadow) !important;
 }
@@ -1936,7 +1936,7 @@ html body .glass-container.glass-green,
 html body .account-block.glass-green,
 html body .erp-unified-green-box {
     background: var(--scp-green-bg) !important;
-    border: 2px solid var(--scp-green-border) !important;
+    border: 1.8px solid var(--scp-green-border) !important;
     border-radius: 14px !important;
     box-shadow: var(--scp-green-shadow) !important;
 }

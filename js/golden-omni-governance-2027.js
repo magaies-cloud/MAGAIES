@@ -152,13 +152,25 @@
     var _omniAbort = null;
     var _omniTimer = null;
 
+    function ensureOmniWhiteGuardCss() {
+        if (document.getElementById('omni-search-white-guard-2027')) return;
+        var st = document.createElement('style');
+        st.id = 'omni-search-white-guard-2027';
+        st.textContent = '#dash-omni-search-pop,#omni-forensic-dossier-modal,#omni-receipt-zoom-lightbox{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}'
+            + '#dash-omni-search-pop .omni-wht,#omni-forensic-dossier-modal .omni-wht,#omni-receipt-zoom-lightbox .omni-wht{color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;}'
+            + '#dash-omni-search-pop .omni-gold,#omni-forensic-dossier-modal .omni-gold,#omni-receipt-zoom-lightbox .omni-gold{color:#fde047 !important;-webkit-text-fill-color:#fde047 !important;}'
+            + '#dash-omni-search-pop .omni-grn,#omni-forensic-dossier-modal .omni-grn{color:#6ee7b7 !important;-webkit-text-fill-color:#6ee7b7 !important;}';
+        (document.head || document.documentElement).appendChild(st);
+    }
+
     function ensureOmniPop() {
+        ensureOmniWhiteGuardCss();
         var p = document.getElementById('dash-omni-search-pop');
         if (!p) {
             p = document.createElement('div');
             p.id = 'dash-omni-search-pop';
             p.onclick = function (e) { e.stopPropagation(); };
-            p.style.cssText = 'display:none;position:fixed;z-index:2147483647;background:linear-gradient(165deg,#040917 0%,#0b152b 65%,#04241c 100%);border:2px solid #fde047;border-radius:14px;padding:8px;max-height:430px;overflow-y:auto;box-shadow:0 22px 55px rgba(0,0,0,0.92),0 0 22px rgba(251,191,36,0.3);direction:rtl;font-family:Cairo,sans-serif;color:#fff;';
+            p.style.cssText = 'display:none;position:fixed;z-index:2147483647;background:linear-gradient(165deg,#040917 0%,#0b152b 65%,#04241c 100%);border:2px solid #fde047;border-radius:14px;padding:10px;max-height:470px;overflow-y:auto;box-shadow:0 22px 55px rgba(0,0,0,0.94),0 0 22px rgba(251,191,36,0.32);direction:rtl;font-family:Cairo,Tajawal,sans-serif;color:#ffffff;';
             document.body.appendChild(p);
         }
         var wrap = document.getElementById('exec-golden-search-wrap');
@@ -285,17 +297,26 @@
             return;
         }
         p.innerHTML = hdr + hits.slice(0, 26).map(function (h, idx) {
-            var ledgerBtn = h.ledgerId ? '<button type="button" data-ledger-idx="' + idx + '" style="padding:3px 7px;border-radius:6px;background:#1e3a8a;border:1px solid #38bdf8;color:#fde047;font-size:10.5px;font-weight:900;cursor:pointer;margin-right:4px;">📒 أستاذ</button>' : '';
-            return '<div data-omni-idx="' + idx + '" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;margin-top:4px;border-radius:9px;background:rgba(15,23,42,0.86);border:1px solid rgba(255,255,255,0.12);cursor:pointer;">'
+            var ledgerBtn = h.ledgerId ? '<button type="button" data-ledger-idx="' + idx + '" class="omni-gold" style="padding:4px 8px;border-radius:6px;background:#1e3a8a;border:1px solid #38bdf8;color:#fde047;font-size:11.5px;font-weight:900;cursor:pointer;margin-right:4px;">📒 أستاذ</button>' : '';
+            var thumbBtn = h.image ? '<button type="button" data-zoom-idx="' + idx + '" title="اضغط لتكبير صورة الإشعار البنكي" style="padding:0;width:42px;height:42px;border-radius:8px;overflow:hidden;border:1.6px solid #fde047;background:#020617;cursor:zoom-in;flex-shrink:0;position:relative;"><img src="' + h.image + '" alt="إشعار" style="width:100%;height:100%;object-fit:cover;display:block;"><span style="position:absolute;bottom:1px;left:1px;background:rgba(0,0,0,0.78);color:#fde047;font-size:9px;line-height:1;padding:1px 3px;border-radius:4px;">🔍</span></button>' : '';
+            return '<div data-omni-idx="' + idx + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;margin-top:5px;border-radius:10px;background:rgba(15,23,42,0.92);border:1.2px solid rgba(255,255,255,0.18);cursor:pointer;">'
+                + thumbBtn
                 + '<div style="min-width:0;flex:1;">'
-                + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="padding:1px 6px;border-radius:5px;background:rgba(0,0,0,0.45);border:1px solid ' + (h.color || '#fde047') + ';color:' + (h.color || '#fde047') + ';font-size:10.5px;font-weight:900;">' + h.badge + '</span><strong style="font-size:12.8px;color:#fff;font-weight:900;">' + h.title + '</strong></div>'
-                + (h.subtitle ? '<div style="font-size:11.2px;color:#cbd5e1;font-weight:700;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + h.subtitle + '</div>' : '')
+                + '<div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;"><span style="padding:2px 7px;border-radius:6px;background:rgba(0,0,0,0.55);border:1px solid ' + (h.color || '#fde047') + ';color:' + (h.color || '#fde047') + ' !important;-webkit-text-fill-color:' + (h.color || '#fde047') + ' !important;font-size:11.5px;font-weight:900;">' + h.badge + '</span><strong class="omni-wht" style="font-size:15px;color:#ffffff !important;font-weight:900;letter-spacing:0.15px;">' + h.title + '</strong></div>'
+                + (h.subtitle ? '<div class="omni-wht" style="font-size:13.6px;color:#ffffff !important;font-weight:800;margin-top:3px;line-height:1.4;white-space:normal;">' + h.subtitle + '</div>' : '')
                 + '</div>'
-                + '<div style="text-align:left;flex-shrink:0;display:flex;align-items:center;gap:4px;">'
-                + '<div><div style="font-size:12.2px;font-weight:900;color:#34d399;direction:ltr;">' + (h.amount || '') + '</div>' + (h.date ? '<div style="font-size:10px;color:#94a3b8;direction:ltr;">' + h.date + '</div>' : '') + '</div>'
+                + '<div style="text-align:left;flex-shrink:0;display:flex;align-items:center;gap:5px;">'
+                + '<div><div class="omni-grn" style="font-size:14.4px;font-weight:900;color:#6ee7b7 !important;direction:ltr;">' + (h.amount || '') + '</div>' + (h.date ? '<div class="omni-wht" style="font-size:11.8px;font-weight:800;color:#ffffff !important;opacity:0.92;direction:ltr;">' + h.date + '</div>' : '') + '</div>'
                 + ledgerBtn
                 + '</div></div>';
         }).join('');
+        p.querySelectorAll('[data-zoom-idx]').forEach(function (zb) {
+            zb.onclick = function (ev) {
+                ev.stopPropagation();
+                var item = _lastOmniResults[parseInt(zb.getAttribute('data-zoom-idx'), 10)];
+                if (item && item.image) window.openOmniReceiptZoomLightbox(item.image, item.title);
+            };
+        });
         p.querySelectorAll('[data-omni-idx]').forEach(function (row) {
             row.onmouseenter = function () { row.style.borderColor = '#fde047'; };
             row.onmouseleave = function () { row.style.borderColor = 'rgba(255,255,255,0.12)'; };
@@ -363,32 +384,77 @@
         else window.openOmniForensicDossier(first);
     };
 
+    /* Full-Screen High-Clarity Receipt Zoom Lightbox (تكبير الإشعار البنكي بالحجم الكامل عند الضغط عليه) */
+    window.openOmniReceiptZoomLightbox = function (imgSrc, titleTxt) {
+        if (!imgSrc) return;
+        ensureOmniWhiteGuardCss();
+        var old = document.getElementById('omni-receipt-zoom-lightbox');
+        if (old) old.remove();
+        var scale = 1;
+        var lb = document.createElement('div');
+        lb.id = 'omni-receipt-zoom-lightbox';
+        lb.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+        lb.innerHTML = '<div style="width:100%;max-width:980px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding:8px 14px;border-radius:12px;background:rgba(15,23,42,0.95);border:1.8px solid #fde047;">'
+            + '<strong class="omni-wht" style="font-size:16px;font-weight:900;color:#ffffff !important;">🔍 معاينة وتكبير الإشعار: ' + (titleTxt || '') + '</strong>'
+            + '<div style="display:flex;align-items:center;gap:6px;">'
+            + '<button type="button" data-z="out" class="omni-wht" style="padding:5px 12px;border-radius:8px;background:#1e293b;border:1.4px solid #7dd3fc;font-weight:900;font-size:15px;cursor:pointer;">➖</button>'
+            + '<button type="button" data-z="rst" class="omni-gold" style="padding:5px 12px;border-radius:8px;background:#0f172a;border:1.4px solid #fde047;font-weight:900;font-size:13.5px;cursor:pointer;">100%</button>'
+            + '<button type="button" data-z="in" class="omni-wht" style="padding:5px 12px;border-radius:8px;background:#1e293b;border:1.4px solid #7dd3fc;font-weight:900;font-size:15px;cursor:pointer;">➕ تكبير</button>'
+            + '<button type="button" data-z="cls" class="omni-wht" style="padding:5px 13px;border-radius:8px;background:#991b1b;border:1.4px solid #fca5a5;font-weight:900;font-size:14px;cursor:pointer;">✕ إغلاق</button>'
+            + '</div></div>'
+            + '<div id="omni-zoom-stage" style="width:100%;max-width:980px;height:82vh;overflow:auto;display:flex;align-items:center;justify-content:center;background:#000000;border:2px solid rgba(253,224,71,0.55);border-radius:14px;padding:10px;box-sizing:border-box;">'
+            + '<img id="omni-zoom-img" src="' + imgSrc + '" alt="صورة الإشعار المكبرة" style="max-width:100%;max-height:78vh;object-fit:contain;border-radius:8px;transition:transform 0.16s ease;transform-origin:center center;cursor:zoom-in;box-shadow:0 12px 40px rgba(0,0,0,0.9);">'
+            + '</div>';
+        document.body.appendChild(lb);
+        var imgEl = lb.querySelector('#omni-zoom-img');
+        var rstBtn = lb.querySelector('[data-z="rst"]');
+        function applyZ(s) {
+            scale = Math.max(0.6, Math.min(4, Number(s.toFixed(2))));
+            imgEl.style.transform = 'scale(' + scale + ')';
+            imgEl.style.cursor = scale < 2 ? 'zoom-in' : 'zoom-out';
+            if (rstBtn) rstBtn.textContent = Math.round(scale * 100) + '%';
+        }
+        imgEl.onclick = function (e) { e.stopPropagation(); applyZ(scale < 1.8 ? 2 : 1); };
+        lb.querySelector('#omni-zoom-stage').onwheel = function (e) { e.preventDefault(); applyZ(scale + (e.deltaY < 0 ? 0.25 : -0.25)); };
+        lb.querySelector('[data-z="in"]').onclick = function () { applyZ(scale + 0.35); };
+        lb.querySelector('[data-z="out"]').onclick = function () { applyZ(scale - 0.35); };
+        rstBtn.onclick = function () { applyZ(1); };
+        lb.querySelector('[data-z="cls"]').onclick = function () { lb.remove(); };
+        lb.onclick = function (e) { if (e.target === lb || e.target.id === 'omni-zoom-stage') lb.remove(); };
+    };
+
     /* Instant Forensic Dossier Modal (بطاقة الكشف التفصيلي للإشعار أو الفاتورة أو القيد الرقابي) */
     window.openOmniForensicDossier = function (item) {
+        ensureOmniWhiteGuardCss();
         var old = document.getElementById('omni-forensic-dossier-modal');
         if (old) old.remove();
         var ov = document.createElement('div');
         ov.id = 'omni-forensic-dossier-modal';
-        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,sans-serif;';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.86);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
         var metaRows = '';
         var meta = item.meta || { 'العنوان': item.title, 'التفاصيل': item.subtitle || '—', 'القيمة': item.amount || '—', 'التاريخ': item.date || '—' };
         Object.keys(meta).forEach(function (k) {
-            metaRows += '<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,255,255,0.1);font-size:12.8px;"><span style="color:#94a3b8;font-weight:800;">' + k + ':</span><strong style="color:#fff;font-weight:900;text-align:left;">' + (meta[k] || '—') + '</strong></div>';
+            metaRows += '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 13px;border-radius:9px;background:rgba(15,23,42,0.94);border:1.3px solid rgba(255,255,255,0.2);font-size:15px;"><span class="omni-wht" style="color:#ffffff !important;font-weight:900;opacity:0.95;">' + k + ':</span><strong class="omni-wht" style="color:#ffffff !important;font-size:15.8px;font-weight:900;text-align:left;letter-spacing:0.2px;">' + (meta[k] || '—') + '</strong></div>';
         });
-        var imgHtml = item.image ? '<div style="margin-top:8px;text-align:center;"><img src="' + item.image + '" alt="صورة الإشعار" style="max-height:190px;max-width:100%;border-radius:10px;border:1.5px solid #fde047;"></div>' : '';
-        ov.innerHTML = '<div style="width:100%;max-width:540px;background:linear-gradient(160deg,#050d1f,#0f172a 60%,#052e23);border:2px solid #fde047;border-radius:16px;padding:16px;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,0.92);">'
-            + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(253,224,71,0.3);padding-bottom:10px;margin-bottom:10px;">'
-            + '<div><span style="font-size:11px;font-weight:900;padding:2px 8px;border-radius:6px;background:rgba(253,224,71,0.15);border:1px solid #fde047;color:#fde047;">' + (item.badge || 'كشف رقابي') + '</span><h3 style="margin:6px 0 0;font-size:16px;font-weight:900;color:#fff;">' + item.title + '</h3></div>'
-            + '<button type="button" id="omni-dossier-close" style="width:32px;height:32px;border-radius:8px;background:#7f1d1d;border:1px solid #fca5a5;color:#fff;font-weight:900;cursor:pointer;">✕</button></div>'
-            + '<div style="display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow-y:auto;">' + metaRows + imgHtml + '</div>'
+        var imgHtml = item.image ? '<div id="omni-dossier-img-box" title="اضغط لتكبير الإشعار بالحجم الكامل" style="margin-top:10px;text-align:center;cursor:zoom-in;padding:8px;border-radius:12px;background:rgba(2,6,23,0.92);border:1.8px dashed #fde047;"><div class="omni-gold" style="font-size:13px;font-weight:900;margin-bottom:6px;">🔍 اضغط على صورة الإشعار لتكبيرها بملء الشاشة</div><img src="' + item.image + '" alt="صورة الإشعار" style="max-height:255px;max-width:100%;border-radius:10px;border:2px solid #fde047;box-shadow:0 8px 24px rgba(0,0,0,0.75);"></div>' : '';
+        ov.innerHTML = '<div style="width:100%;max-width:630px;background:linear-gradient(160deg,#050d1f,#0f172a 60%,#052e23);border:2.2px solid #fde047;border-radius:16px;padding:18px;color:#ffffff;box-shadow:0 24px 60px rgba(0,0,0,0.94);">'
+            + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(253,224,71,0.35);padding-bottom:10px;margin-bottom:12px;">'
+            + '<div><span class="omni-gold" style="font-size:12px;font-weight:900;padding:2px 9px;border-radius:6px;background:rgba(253,224,71,0.16);border:1px solid #fde047;color:#fde047;">' + (item.badge || 'كشف رقابي') + '</span><h3 class="omni-wht" style="margin:7px 0 0;font-size:18px;font-weight:900;color:#ffffff !important;">' + item.title + '</h3></div>'
+            + '<button type="button" id="omni-dossier-close" class="omni-wht" style="width:34px;height:34px;border-radius:8px;background:#7f1d1d;border:1px solid #fca5a5;color:#ffffff;font-weight:900;cursor:pointer;">✕</button></div>'
+            + '<div style="display:flex;flex-direction:column;gap:7px;max-height:60vh;overflow-y:auto;">' + metaRows + imgHtml + '</div>'
             + '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap;">'
-            + (item.ledgerId ? '<button type="button" id="omni-dossier-ledger" style="padding:8px 14px;border-radius:9px;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border:1.5px solid #38bdf8;color:#fde047;font-weight:900;font-size:12.5px;cursor:pointer;">📒 فتح دفتر الأستاذ</button>' : '')
-            + (item.url ? '<a href="' + item.url + '" style="text-decoration:none;padding:8px 16px;border-radius:9px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #fde047;color:#fff;font-weight:900;font-size:12.5px;">🚀 فتح في الشاشة الأصلية</a>' : '')
-            + '<a href="audit-log.php" style="text-decoration:none;padding:8px 12px;border-radius:9px;background:#1e293b;border:1px solid #94a3b8;color:#e2e8f0;font-weight:800;font-size:12px;">🛡️ السجل الرقابي</a>'
+            + (item.image ? '<button type="button" id="omni-dossier-zoom-btn" class="omni-gold" style="padding:8px 15px;border-radius:9px;background:linear-gradient(135deg,#78350f,#b45309);border:1.5px solid #fde047;color:#fde047;font-weight:900;font-size:13.5px;cursor:pointer;">🔍 تكبير صورة الإشعار</button>' : '')
+            + (item.ledgerId ? '<button type="button" id="omni-dossier-ledger" class="omni-gold" style="padding:8px 14px;border-radius:9px;background:linear-gradient(135deg,#1e3a8a,#1d4ed8);border:1.5px solid #38bdf8;color:#fde047;font-weight:900;font-size:13px;cursor:pointer;">📒 فتح دفتر الأستاذ</button>' : '')
+            + (item.url ? '<a href="' + item.url + '" class="omni-wht" style="text-decoration:none;padding:8px 16px;border-radius:9px;background:linear-gradient(135deg,#059669,#047857);border:1.5px solid #fde047;color:#ffffff !important;font-weight:900;font-size:13px;">🚀 فتح في الشاشة الأصلية</a>' : '')
+            + '<a href="audit-log.php" class="omni-wht" style="text-decoration:none;padding:8px 12px;border-radius:9px;background:#1e293b;border:1px solid #94a3b8;color:#ffffff !important;font-weight:800;font-size:12.5px;">🛡️ السجل الرقابي</a>'
             + '</div></div>';
         document.body.appendChild(ov);
         ov.onclick = function (e) { if (e.target === ov) ov.remove(); };
         document.getElementById('omni-dossier-close').onclick = function () { ov.remove(); };
+        var imgBox = document.getElementById('omni-dossier-img-box');
+        if (imgBox && item.image) imgBox.onclick = function () { window.openOmniReceiptZoomLightbox(item.image, item.title); };
+        var zBtn = document.getElementById('omni-dossier-zoom-btn');
+        if (zBtn && item.image) zBtn.onclick = function () { window.openOmniReceiptZoomLightbox(item.image, item.title); };
         var lb = document.getElementById('omni-dossier-ledger');
         if (lb) lb.onclick = function () { ov.remove(); if (window.openGeneralLedgerForAccount) window.openGeneralLedgerForAccount(item.ledgerId, item.ledgerName); };
     };

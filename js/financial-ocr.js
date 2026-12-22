@@ -1775,11 +1775,11 @@
             if (/^\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM|ص|م))?$/i.test(s)) return '';
             if (/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/.test(s)) return '';
             const alphaClean = s.replace(/[^A-Za-z0-9]/g, '');
-            if (/[A-Za-z]/.test(alphaClean) && alphaClean.length >= 6 && alphaClean.length <= 32 && (alphaClean.match(/\d/g) || []).length >= 4 && !/^(OUTOFF|INOFF|OFF|WA\d|AUTO|TEMP|NULL|NONE)/i.test(alphaClean)) {
+            if (/[A-Za-z]/.test(alphaClean) && alphaClean.length >= 7 && alphaClean.length <= 32 && (alphaClean.match(/\d/g) || []).length >= 4 && !/^(OUTOFF|INOFF|OFF|WA\d|AUTO|TEMP|NULL|NONE)/i.test(alphaClean)) {
                 return alphaClean.toUpperCase();
             }
             const digits = s.replace(/\D/g, '');
-            if (digits.length < 6) return '';
+            if (digits.length < 7) return '';
             if (digits.length === 14 && digits[0] === '0' && /000[1-9]$/.test(digits)) return '';
             if (digits.length === 21 && digits.startsWith('02')) return '';
             if (digits.length === 16 && digits[0] === '0' && /(0001|0002|0101|5001)$/.test(digits)) return '';
@@ -1825,22 +1825,22 @@
                     isShort: true,
                     isDuplicate: false,
                     last6: '',
-                    message: 'رقم التحويلة / العملية مطلوب (يجب ألا يقل عن 6 أرقام/رموز).'
+                    message: 'رقم التحويلة / العملية مطلوب (يجب ألا يقل عن 7 أرقام/رموز).'
                 };
             }
 
             // Rule 1: Length must not be less than 6 valid characters (numeric or alphanumeric bank ref)
-            if (cleanDigits.length < 6) {
+            if (cleanDigits.length < 7) {
                 return {
                     valid: false,
                     isShort: true,
                     isDuplicate: false,
                     last6: cleanDigits,
-                    message: `⚠️ رقم العملية (${rawClean}) يتكون من ${cleanDigits.length} رموز فقط! يجب ألا يقل عن 6 أرقام/رموز.`
+                    message: `⚠️ رقم العملية (${rawClean}) يتكون من ${cleanDigits.length} رموز فقط! يجب ألا يقل عن 7 أرقام/رموز.`
                 };
             }
 
-            const last6 = cleanDigits.slice(-6);
+            const last6 = cleanDigits.slice(-7);
 
             // Rule 2: Intra-batch duplicate check
             if (this.batchItems && this.batchItems.length > 1) {
@@ -2591,7 +2591,7 @@
             const isGolden = !isDuplicate && !isSuspicious && (isNonFin || isAmtZero || hasApiError);
 
             // Tier 4: Cropped or missing reference number (سليم ومار ولكن مقطوع في التصوير أو ناقص رقم العملية)
-            const isRefMissing = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
+            const isRefMissing = (!refVal || refVal === '---' || refVal.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
             const isEffCropped = Boolean(data._manualCropped || (data.is_cropped && isRefMissing));
             const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || isEffCropped);
             const isClean = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef;
@@ -3096,7 +3096,7 @@
                 const rVal = refNoInput.value.trim();
                 data.transaction_ref = rVal;
                 data.cheque_number = rVal;
-                if (rVal.length >= 6 && rVal !== '---') {
+                if (rVal.length >= 7 && rVal !== '---') {
                     data.is_cropped = false;
                 }
             }
@@ -3476,7 +3476,7 @@
                 const tamperingScore = parseInt(d.tampering_score) || 0;
                 const isSuspicious = !isDuplicate && !isNF && (Boolean(d.is_suspicious) || tamperingScore >= 35);
                 const isGolden = !isDuplicate && !isSuspicious && (isNF || isAmtZero || Boolean(d.scan_error));
-                const isRefMis = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
+                const isRefMis = (!refVal || refVal === '---' || refVal.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
                 const isMissingRefCyan = !isDuplicate && !isSuspicious && !isGolden && !isNF && !d._manualCropped && isRefMis;
 
                 const attempts = item.autoRefreshAttempts || 0;
@@ -3546,7 +3546,7 @@
                 const tamperingScore = parseInt(extracted.tampering_score) || 0;
                 const isSuspicious = !isDuplicate && (Boolean(extracted.is_suspicious) || tamperingScore >= 35);
                 const isGolden = !isDuplicate && !isSuspicious && (amt <= 0 || Boolean(extracted.scan_error) || Boolean(extracted.is_non_financial));
-                const isCropped = !isDuplicate && !isSuspicious && !isGolden && (refVal.length < 6 || Boolean(extracted._manualCropped));
+                const isCropped = !isDuplicate && !isSuspicious && !isGolden && (refVal.length < 7 || Boolean(extracted._manualCropped));
 
                 if (this.currentBatchIndex === idx) {
                     this.lastExtractedData = extracted;
@@ -4487,7 +4487,7 @@
                 const ts = hasFc ? (parseInt(item.data.tampering_score) || 0) : 0;
                 const isSusp = !isDup && !isNonFin && hasFc && (Boolean(item.data.is_suspicious) || ts >= 35);
                 const isGold = !isDup && !isSusp && (isNonFin || a <= 0 || Boolean(item.data.scan_error));
-                const isRefMis = (!r || r === '---' || r.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
+                const isRefMis = (!r || r === '---' || r.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
                 const isCrp = !isDup && !isSusp && !isGold && (isRefMis || Boolean(item.data._manualCropped));
                 if (isDup || isSusp || isGold || isCrp) issueCount++;
             });
@@ -4511,7 +4511,7 @@
                     const curTs = curHasFc ? (parseInt(cur.data.tampering_score) || 0) : 0;
                     const curSusp = !curDup && !curNonFin && curHasFc && (Boolean(cur.data.is_suspicious) || curTs >= 35);
                     const curGold = !curDup && !curSusp && (curNonFin || curAmt <= 0 || Boolean(cur.data.scan_error));
-                    const curRefMis = (!curRef || curRef === '---' || curRef.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(curRef));
+                    const curRefMis = (!curRef || curRef === '---' || curRef.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(curRef));
                     const curCrp = !curDup && !curSusp && !curGold && (curRefMis || Boolean(cur.data._manualCropped));
                     const curIsClean = !curDup && !curSusp && !curGold && !curCrp;
                     if (curIsClean) {
@@ -4525,7 +4525,7 @@
                             const t = itHasFc ? (parseInt(it.data.tampering_score) || 0) : 0;
                             const s = !d && !nF && itHasFc && (Boolean(it.data.is_suspicious) || t >= 35);
                             const g = !d && !s && (nF || a <= 0 || Boolean(it.data.scan_error));
-                            const rm = (!r || r === '---' || r.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
+                            const rm = (!r || r === '---' || r.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(r));
                             const c = !d && !s && !g && (rm || Boolean(it.data._manualCropped));
                             return (d || s || g || c);
                         });
@@ -4572,7 +4572,7 @@
                     const tamperingScore = hasFraudCheck ? (parseInt(item.data.tampering_score) || 0) : 0;
                     const isSuspicious = !isDuplicate && !isNonFinancial && hasFraudCheck && (Boolean(item.data.is_suspicious) || tamperingScore >= 35);
                     const isGolden = !isDuplicate && !isSuspicious && (isNonFinancial || isAmtZero || Boolean(item.data.scan_error));
-                    const isRefMissing = (!refVal || refVal === '---' || refVal.length < 6 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
+                    const isRefMissing = (!refVal || refVal === '---' || refVal.length < 7 || /^(null|none|n\/?a|غير\s*متوفر|لا\s*يوجد|-)$/i.test(refVal));
                     const isCroppedOrMissingRef = !isDuplicate && !isSuspicious && !isGolden && (isRefMissing || Boolean(item.data._manualCropped));
                     const isMovementDetails = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef && Boolean(item.data.is_movement_details);
                     const isPaperReceipt = !isDuplicate && !isSuspicious && !isGolden && !isCroppedOrMissingRef && !isMovementDetails && Boolean(item.data.is_paper_receipt);
@@ -6256,12 +6256,13 @@
                 this.applyBatchToPurchase(cleanItems);
             } else if (target === 'sales') {
                 this.applyBatchToDirectSales(cleanItems);
-            } else if (target === 'single') {
-                this.applyBatchToSinglePayment(cleanItems);
             } else if (target === 'multi') {
                 this.applyBatchToMultiPayment(cleanItems);
-            } else if (target === 'inbound_pending') {
+            } else if (target === 'inbound_pending' || !document.getElementById('transfers-container')) {
                 await this.applyBatchToInboundPending(cleanItems);
+                return;
+            } else {
+                this.applyBatchToSinglePayment(cleanItems);
             }
 
             // حفظ نسخة للرجوع الفوري إلى الشاشة الثلاثية عند الحاجة لأي تعديل
@@ -6338,12 +6339,13 @@
                 this.applyBatchToPurchase([currentItem]);
             } else if (target === 'sales') {
                 this.applyBatchToDirectSales([currentItem]);
-            } else if (target === 'single') {
-                this.applyBatchToSinglePayment([currentItem]);
             } else if (target === 'multi') {
                 this.applyBatchToMultiPayment([currentItem]);
-            } else if (target === 'inbound_pending') {
+            } else if (target === 'inbound_pending' || !document.getElementById('transfers-container')) {
                 this.applyBatchToInboundPending([currentItem]);
+                return;
+            } else {
+                this.applyBatchToSinglePayment([currentItem]);
             }
 
             this.deleteCurrentItem();
@@ -6502,7 +6504,7 @@
         openInboundPendingBatch(pendingList, opts = {}) {
             if (!Array.isArray(pendingList) || !pendingList.length) return;
             const capped = pendingList.slice(0, 100);
-            this.activeContext = { target: 'inbound_pending', tenantId: opts.tenantId || '', uniformBankId: opts.uniformBankId || '', uniformBankName: opts.uniformBankName || '' };
+            this.activeContext = { target: 'inbound_pending', tenantId: opts.tenantId || '', customerId: opts.customerId || '', customerName: opts.customerName || '', uniformBankId: opts.uniformBankId || '', uniformBankName: opts.uniformBankName || '' };
             let autoMatchedCount = 0;
             this.batchItems = capped.map((r, idx) => {
                 const imgUrl = r.receipt_image ? (String(r.receipt_image).startsWith('http') || String(r.receipt_image).startsWith('data:') ? r.receipt_image : String(r.receipt_image).replace(/^\/+/, '')) : '';
@@ -6551,9 +6553,26 @@
                 modal.style.display = 'flex';
                 modal.style.zIndex = '2147483640';
             }
+            const firstMatched = this.batchItems.find(x => x?.data?.customer_name) || this.batchItems[0];
+            const initFromId = opts.customerId || firstMatched?.data?.customer_id || '';
+            const initFromName = opts.customerName || firstMatched?.data?.customer_name || '';
+            const initToId = opts.uniformBankId || firstMatched?.data?.bank_code || '';
+            const initToName = opts.uniformBankName || firstMatched?.data?.bank_name || 'بنك الخرطوم';
+            this.sync3ColFromToBar(initFromId, initFromName, initToId, initToName);
             this.renderBatchTabs();
             this.selectBatchItem(0);
-            this.showToast(`🔍 تم فتح (${capped.length}) إشعار في الشاشة الثلاثية — تم التعرف التلقائي على العميل لـ (${autoMatchedCount}) إشعار.`, 'info', 4500);
+            this.showToast(`🔍 تم فتح (${capped.length}) إشعار للعميل (${initFromName || 'محدد'}) في الفحص الثلاثي.`, 'info', 3500);
+        },
+
+        sync3ColFromToBar(fromId = '', fromName = '', toId = '', toName = '') {
+            const oldDd = document.getElementById('ocr-3col-acc-dd');
+            if (oldDd) oldDd.remove();
+            const fIdEl = document.getElementById('ocr-3col-from-id'), fNmEl = document.getElementById('ocr-3col-from-name');
+            const tIdEl = document.getElementById('ocr-3col-to-id'), tNmEl = document.getElementById('ocr-3col-to-name');
+            if (fIdEl) fIdEl.value = fromId || '';
+            if (fNmEl) fNmEl.value = fromName || 'غير محدد';
+            if (tIdEl) tIdEl.value = (toId && toId !== '170') ? toId : '';
+            if (tNmEl) tNmEl.value = toName || 'بنك الخرطوم';
         },
 
         loadBatchItem(index) {
@@ -6561,46 +6580,43 @@
         },
 
         async applyBatchToInboundPending(items) {
-            const ids = items.map(it => Number(it.inbound_receipt_id)).filter(id => id > 0);
-            if (!ids.length) return;
+            if (!Array.isArray(items) || !items.length) return;
+            const barFromId = (document.getElementById('ocr-3col-from-id')?.value || '').trim();
+            const barFromName = (document.getElementById('ocr-3col-from-name')?.value || '').trim();
+            const barToId = (document.getElementById('ocr-3col-to-id')?.value || '').trim();
+            const barToName = (document.getElementById('ocr-3col-to-name')?.value || '').trim();
             const tId = this.activeContext?.tenantId || (window.InboundBankakManager && window.InboundBankakManager.getActiveTenantId ? window.InboundBankakManager.getActiveTenantId() : '');
-            const rowTargets = {};
             for (const it of items) {
-                const rid = Number(it.inbound_receipt_id);
+                const rid = Number(it.inbound_receipt_id || 0);
                 if (!rid) continue;
-                rowTargets[rid] = { bank_id: it.bank_code || this.activeContext?.uniformBankId || '', bank_name: it.bank_name || this.activeContext?.uniformBankName || '' };
                 const fullDt = (it.date || '') + (it.date && it.time ? (' ' + it.time) : '');
                 try {
                     await fetch('api/inbound_receipts.php?action=update_receipt&tenant_id=' + encodeURIComponent(tId), {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ id: rid, amount: parseFloat(it.amount) || 0, transfer_no: String(it.transaction_ref || '').trim(), bank_name: it.bank_name || '', receipt_date: fullDt, customer_id: it.customer_id || '', customer_name: it.sender_name || it.customer_name || '' })
+                        body: JSON.stringify({ id: rid, amount: parseFloat(it.amount) || 0, transfer_no: String(it.transaction_ref || '').trim(), bank_name: barToName || it.bank_name || '', receipt_date: fullDt, customer_id: barFromId || it.customer_id || '', customer_name: barFromName || it.sender_name || it.customer_name || '' })
                     });
                 } catch (_) {}
             }
-            const chunkSize = 5;
-            for (let i = 0; i < ids.length; i += chunkSize) {
-                const chunkIds = ids.slice(i, i + chunkSize);
-                const chunkTargets = {};
-                chunkIds.forEach(cid => { if (rowTargets[cid]) chunkTargets[cid] = rowTargets[cid]; });
-                const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'approve_batch', tenant_id: tId, ids: chunkIds, bank_id: this.activeContext?.uniformBankId || '', bank_name: this.activeContext?.uniformBankName || '', row_targets: chunkTargets })
-                });
-                const rawTxt = await res.text();
-                let data = null;
-                try { const jS = rawTxt.indexOf('{'); data = JSON.parse(jS > 0 ? rawTxt.slice(jS) : rawTxt); } catch (_) {}
-                if (data && data.success && window.InboundBankakManager && Array.isArray(data.results)) {
-                    data.results.forEach(postRes => {
-                        if (postRes && postRes.success && postRes.voucher_no) {
-                            const rObj = (window.InboundBankakManager.receipts || []).find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
-                            rObj.status = 'verified'; rObj.issue_reason = null; rObj.voucher_no = postRes.voucher_no;
-                            if (typeof window.InboundBankakManager.syncPostedReceiptToLocalErp === 'function') window.InboundBankakManager.syncPostedReceiptToLocalErp(rObj, postRes);
-                        }
-                    });
-                }
+            const mapped = items.map(it => ({
+                id: Number(it.inbound_receipt_id || 0),
+                customer_id: barFromId || it.customer_id || this.activeContext?.customerId || (this.activeSessionBinding && this.activeSessionBinding.fromId) || '',
+                customer_name: barFromName || it.customer_name || it.sender_name || this.activeContext?.customerName || (this.activeSessionBinding && this.activeSessionBinding.fromName) || '',
+                bank_code: barToId || it.bank_code || this.activeContext?.uniformBankId || (this.activeSessionBinding && this.activeSessionBinding.toId) || '',
+                bank_name: barToName || it.bank_name || this.activeContext?.uniformBankName || (this.activeSessionBinding && this.activeSessionBinding.toName) || 'بنك الخرطوم',
+                amount: parseFloat(it.amount) || 0,
+                transfer_no: String(it.transaction_ref || '').trim(),
+                receipt_date: (it.date || '') + (it.date && it.time ? (' ' + it.time) : ''),
+                notes: it.notes || '',
+                receipt_image: it.receipt_image || ''
+            }));
+            this.closeReviewModal();
+            if (window.InboundBankakManager && typeof window.InboundBankakManager.routeReceiptsToFinancialMovement === 'function') {
+                window.InboundBankakManager.routeReceiptsToFinancialMovement(mapped);
+                return;
             }
-            if (window.InboundBankakManager && typeof window.InboundBankakManager.refreshReceipts === 'function') await window.InboundBankakManager.refreshReceipts();
-            if (window.MagaiesGlobalBadges) window.MagaiesGlobalBadges.applyBadges();
+            const f0 = mapped[0] || {};
+            sessionStorage.setItem('magaies_scp_inbound_queue_v1', JSON.stringify({ step: 0, total: 1, groups: [{ key: 'c0', customerId: f0.customer_id || '', customerName: f0.customer_name || '', displayName: f0.customer_name || 'عميل', bankId: f0.bank_code || '', bankName: f0.bank_name || 'بنك الخرطوم', items: mapped }], ts: Date.now() }));
+            window.location.href = 'single-cash-payment.php?type=receipt&from_inbound=1';
         },
 
         // Purchase Invoice Handler (Creates N Separate Distinct Rows in Purchase Screen)

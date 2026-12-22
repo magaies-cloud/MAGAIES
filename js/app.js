@@ -1426,7 +1426,7 @@ JSON.parse = function(val) {
             if (/^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a)/i.test(s)) return '';
             if (/^\d{4}\s+\d{4}(?:\s+\d{4}){1,2}$/.test(s)) return '';
             const digits = s.replace(/\D/g, '');
-            if (digits.length < 6) return '';
+            if (digits.length < 7) return '';
             if (digits.length === 14 && digits[0] === '0' && /000[1-9]$/.test(digits)) return '';
             if (digits.length === 21 && digits.startsWith('02')) return '';
             if (digits.length === 16 && digits[0] === '0' && /(0001|0002|0101|5001)$/.test(digits)) return '';
@@ -1438,19 +1438,8 @@ JSON.parse = function(val) {
             const dB = normRefDigits(b);
             if (!dA || !dB) return false;
             if (dA === dB) return true;
-            const lenA = dA.length, lenB = dB.length, minLen = Math.min(lenA, lenB);
-            if (minLen < 6) return false;
-            if (lenA !== lenB) {
-                const shorter = lenA < lenB ? dA : dB;
-                const longer  = lenA < lenB ? dB : dA;
-                if (shorter.length >= 6 && longer.slice(-shorter.length) === shorter) return true;
-                if (minLen >= 9 && dA.slice(-8) === dB.slice(-8)) return true;
-                return false;
-            }
-            if (lenA <= 8) return false;
-            if (dA.slice(-8) === dB.slice(-8)) return true;
-            if (dA.slice(-6) === dB.slice(-6) && dA.slice(0, 2) === dB.slice(0, 2)) return true;
-            return false;
+            if (Math.min(dA.length, dB.length) < 7) return false;
+            return dA.slice(-7) === dB.slice(-7);
         };
 
         const inputDigits = normRefDigits(num);
@@ -6312,8 +6301,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         if (hasTransfers) {
             validTransfers.forEach(bt => {
                 const amt = parseNum(bt.amount);
-                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-                const amtFc = isBaseSDG ? (amt / effRate) : (amt > valFc * 1.5 ? (amt / effRate) : amt);
+                const btRate = parseNum(bt.exchangeRate || bt.rate || 0) > 1 ? parseNum(bt.exchangeRate || bt.rate) : effRate;
+                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * btRate);
+                const amtFc = (parseNum(bt.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(bt.amountForeign) : (isBaseSDG ? (amt / btRate) : (amt > valFc * 1.5 ? (amt / btRate) : amt));
                 splitAssignedLoc += amtLoc;
                 const bName = bt.bankName || bt.note || '';
                 const tNo = bt.transferNo || bt.reference || '';
@@ -6327,7 +6317,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: amtLoc, credit: 0, debitForeign: amtFc, creditForeign: 0,
-                    costCenter, currency, exchangeRate: effRate, isPosted
+                    costCenter, currency, exchangeRate: btRate, isPosted
                 });
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'receipt', typeLabel: 'سند قبض',
@@ -6335,7 +6325,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: 0, credit: amtLoc, debitForeign: 0, creditForeign: amtFc,
-                    costCenter, currency, exchangeRate: effRate, isPosted
+                    costCenter, currency, exchangeRate: btRate, isPosted
                 });
             });
         }
@@ -6343,8 +6333,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         if (hasCheques) {
             validCheques.forEach(ch => {
                 const amt = parseNum(ch.amount);
-                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-                const amtFc = isBaseSDG ? (amt / effRate) : (amt > valFc * 1.5 ? (amt / effRate) : amt);
+                const chRate = parseNum(ch.exchangeRate || ch.rate || 0) > 1 ? parseNum(ch.exchangeRate || ch.rate) : effRate;
+                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * chRate);
+                const amtFc = (parseNum(ch.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(ch.amountForeign) : (isBaseSDG ? (amt / chRate) : (amt > valFc * 1.5 ? (amt / chRate) : amt));
                 splitAssignedLoc += amtLoc;
                 const cNo = ch.checkNo || ch.chequeNo || '';
                 const cBank = ch.checkBranch || ch.checkBank || '';
@@ -6481,8 +6472,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         if (hasTransfers) {
             validTransfers.forEach(bt => {
                 const amt = parseNum(bt.amount);
-                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-                const amtFc = isBaseSDG ? (amt / effRate) : (amt > valFc * 1.5 ? (amt / effRate) : amt);
+                const btRate = parseNum(bt.exchangeRate || bt.rate || 0) > 1 ? parseNum(bt.exchangeRate || bt.rate) : effRate;
+                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * btRate);
+                const amtFc = (parseNum(bt.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(bt.amountForeign) : (isBaseSDG ? (amt / btRate) : (amt > valFc * 1.5 ? (amt / btRate) : amt));
                 splitAssignedLoc += amtLoc;
                 const bName = bt.bankName || bt.note || '';
                 const tNo = bt.transferNo || bt.reference || '';
@@ -6497,7 +6489,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: amtLoc, credit: 0, debitForeign: amtFc, creditForeign: 0,
-                    costCenter, currency, exchangeRate: effRate, isPosted
+                    costCenter, currency, exchangeRate: btRate, isPosted
                 });
                 txns.push({
                     date: v.date, time: time, ref: refNo, type: 'payment', typeLabel: 'سند صرف',
@@ -6505,7 +6497,7 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
                     statement: stmt, additionalNote: bt.statement || detailTag,
                     transferNo: tNo, bankName: bName,
                     debit: 0, credit: amtLoc, debitForeign: 0, creditForeign: amtFc,
-                    costCenter, currency, exchangeRate: effRate, isPosted
+                    costCenter, currency, exchangeRate: btRate, isPosted
                 });
             });
         }
@@ -6513,8 +6505,9 @@ window.rebuildGLFromAllTables = function(skipSave = false) {
         if (hasCheques) {
             validCheques.forEach(ch => {
                 const amt = parseNum(ch.amount);
-                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-                const amtFc = isBaseSDG ? (amt / effRate) : (amt > valFc * 1.5 ? (amt / effRate) : amt);
+                const chRate = parseNum(ch.exchangeRate || ch.rate || 0) > 1 ? parseNum(ch.exchangeRate || ch.rate) : effRate;
+                const amtLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * chRate);
+                const amtFc = (parseNum(ch.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(ch.amountForeign) : (isBaseSDG ? (amt / chRate) : (amt > valFc * 1.5 ? (amt / chRate) : amt));
                 splitAssignedLoc += amtLoc;
                 const cNo = ch.checkNo || ch.chequeNo || '';
                 const cBank = ch.checkBranch || ch.checkBank || '';
@@ -8105,6 +8098,8 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
         (document.head || document.documentElement).appendChild(l6);
     }
     ['js/lazy-assets-2027.js?v=2027_lz1', 'js/delta-sync-client.js?v=2027_ds1', 'js/rtl-dmy-date-2027.js?v=2027_dmy4'].forEach((u) => {
+        const base = u.split('?')[0];
+        if (document.querySelector(`script[src*="${base}"]`)) return;
         const sc = document.createElement('script');
         sc.src = u;
         sc.defer = true;
@@ -8125,7 +8120,8 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
     document.addEventListener('input', (e) => _fitAmtEl(e.target), true);
     document.addEventListener('focusin', (e) => _fitAmtEl(e.target), true);
     document.addEventListener('blur', (e) => setTimeout(() => _fitAmtEl(e.target), 15), true);
-    setInterval(window.fitAllPaymentAmountInputs, 900);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(window.fitAllPaymentAmountInputs, 60), { once: true });
+    else setTimeout(window.fitAllPaymentAmountInputs, 60);
 }
 // تعميم الشريط الجانبي والشارات تلقائياً على أي شاشة فرعية لا تحتوي على includes/header.php
 (function(){
@@ -8157,7 +8153,7 @@ if (typeof document !== 'undefined' && !window.__MG_VOICE_FIELD_FILTER_LOADED__)
             ['engineering_tools.php','أدوات مساعدة','#ec4899','tol'],['settings.php','الإعدادات','#a3e635','set']
         ];
         const nav = items.map(it => `<a href="${it[0]}" data-href="${it[0]}" class="sidebar-item${p===it[0]?' active':''}"><span class="sidebar-icon" style="color:${it[2]}"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icons[it[3]]}</svg></span><span class="sidebar-text">${it[1]}</span></a>`).join('');
-        const sbLogo3D = `<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة • AL-SAYTARA"><span id="sb-saytara-active-stage" class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="السيطرة" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span></span>`;
+        const sbLogo3D = `<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة • AL-SAYTARA"><span id="sb-saytara-active-stage" class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span></span>`;
         const sbBrandTxt = `<span class="sidebar-logo-text sb-holo-brand-lockup"><span class="sb-brand-ar">السيطرة</span><span class="sb-brand-en">AL-SAYTARA</span></span>`;
         document.body.insertAdjacentHTML('afterbegin', `<aside class="global-sidebar"><div class="sidebar-header">${sbLogo3D}${sbBrandTxt}</div><nav class="sidebar-nav">${nav}</nav><div class="sidebar-footer"><a href="login.php" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">${icons.out}</svg></span><span class="sidebar-text">خروج</span></a></div></aside>`);
         document.body.classList.add('has-sidebar');

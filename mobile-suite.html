@@ -467,17 +467,17 @@
 
           <!-- 4 أزرار عملاقة بحجم الإبهام بدون أي تشويش بصري -->
           <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" onclick="openOperationalForm('sales')" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 text-white font-black text-sm shadow-lg flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+            <button type="button" onclick="window.location.href='mobile-cashier.php'" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 text-white font-black text-sm shadow-lg flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
               <span class="text-xl">🛒</span>
-              <span>فاتورة مبيعات</span>
+              <span>الكاشير العالمي</span>
             </button>
             <button type="button" onclick="openOperationalForm('finance')" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm shadow-lg flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
               <span class="text-xl">💸</span>
               <span>سند قبض / صرف</span>
             </button>
-            <button type="button" onclick="openUnifiedSmartCameraModal('ocr')" class="py-4 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-black text-sm flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
-              <span class="text-xl">📷</span>
-              <span>تصوير إشعار / باركود</span>
+            <button type="button" onclick="window.location.href='mobile-takeed.php'" class="py-4 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-emerald-500/60 text-emerald-300 font-black text-sm flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
+              <span class="text-xl">🛡️</span>
+              <span>تأكيد الإشعارات</span>
             </button>
             <button type="button" onclick="speakExecutiveSummaryNow()" class="py-4 px-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-black text-sm flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
               <span class="text-xl">🔊</span>
@@ -503,6 +503,46 @@
           </div>
 
           <div class="grid grid-cols-3 gap-2" id="operationsGrid">
+            <!-- 🛡️ زر تأكيد: بوابة توثيق ومطابقة وحوكمة الإشعارات المصرفية وتصديرها للحسابات -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-takeed.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/15 to-emerald-500/10" title="تأكيد — فحص ومطابقة إشعارات بنكك وفوري وأوكاش وحوكمة الفروع والتصدير للحسابات">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(245,158,11,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-shield-check fa-circle-check text-base"></i>
+              </div>
+              <span class="text-xs font-black text-amber-300">تأكيد</span>
+            </button>
+
+            <!-- 🛒 زر كاشير: منظومة الكاشير العالمية السداسية الموحدة -->
+            <button data-category="sales" data-core="true" onclick="window.location.href='mobile-cashier.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-emerald-400/70 bg-gradient-to-b from-emerald-500/15 to-sky-500/10" title="كاشير — شبكة لمس 0ms أوفلاين + 5 سلات معلقة + شاشة الزبون + المخزن + الكتالوج + نقاط الولاء + تأكيد">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(16,185,129,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-cash-register text-base"></i>
+              </div>
+              <span class="text-xs font-black text-emerald-300">كاشير</span>
+            </button>
+
+            <!-- 📦 زر مخزني: منظومة المستودعات وسلاسل الإمداد الذكية الموحدة -->
+            <button data-category="inventory" data-core="true" onclick="window.location.href='mobile-makhzani.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-violet-400/70 bg-gradient-to-b from-violet-500/15 to-sky-500/10" title="مخزني — خريطة الرفوف المصورة + صلاحيات FEFO وسيريال + استلام أوامر شراء + جرد أعمى + طباعة الباركود">
+              <div class="w-9 h-9 rounded-xl bg-violet-500/25 text-violet-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(139,92,246,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-boxes-stacked text-base"></i>
+              </div>
+              <span class="text-xs font-black text-violet-300">مخزني</span>
+            </button>
+
+            <!-- 👛 زر مصروفي: عجلة المصروفات والموازنات والمحافظ المشتركة -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-masroofy.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-pink-400/70 bg-gradient-to-b from-pink-500/15 to-amber-500/10" title="مصروفي — عجلة التصنيفات بلمستين + سقوف الموازنات وترحيل الفائض + المحافظ المشتركة + تقويم الالتزامات + دفتر PDF Passbook">
+              <div class="w-9 h-9 rounded-xl bg-pink-500/25 text-pink-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(236,72,153,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-wallet text-base"></i>
+              </div>
+              <span class="text-xs font-black text-pink-300">مصروفي</span>
+            </button>
+
+            <!-- 💧 زر سيولتي: شلالات السيولة والميزانية العمومية والتنبؤ الذكي -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-siyolaty.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-cyan-400/70 bg-gradient-to-b from-cyan-500/15 to-emerald-500/10" title="سيولتي — شلالات تدفق السيولة + صافي الثروة بالجنيه والدولار والذهب + كاشف فجوة الربح والكاش + تنبؤ 90 يوماً">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/25 text-cyan-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(6,182,212,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-chart-line text-base"></i>
+              </div>
+              <span class="text-xs font-black text-cyan-300">سيولتي</span>
+            </button>
+
             <!-- ═══ الصف الأول: عائلة المبيعات ومقتنياتها (3 أزرار) ═══ -->
             <!-- 1. فاتورة مبيعات (عملية أساسية Core 1) -->
             <button data-category="sales" data-core="true" onclick="openOperationalForm('sales'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="فاتورة مبيعات">

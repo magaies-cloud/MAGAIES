@@ -749,6 +749,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             <div class="nav-item" onclick="sidebarNav('tab-sovereign-shield-hub', this); if(window.loadSaasSovereignShieldHub) window.loadSaasSovereignShieldHub();" style="border-right:3px solid #10b981;"><span class="nav-icon">🛡️</span><span class="nav-label">درع السيادة الشامل</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-governance-matrix', this)" style="border-right:3px solid #38bdf8;"><span class="nav-icon">🖥️</span><span class="nav-label">شاشات الشركات (إظهار/إخفاء)</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-guardian-wa', this)" style="border-right:3px solid #10b981;"><span class="nav-icon">📲</span><span class="nav-label">الواتساب والسوشيال ميديا</span></div>
+            <div class="nav-item" onclick="openSaasSaytaraMainAccountsModal()" style="border-right:3px solid #facc15; background:rgba(250,204,21,0.08);"><span class="nav-icon">👑</span><span class="nav-label" style="color:#fde047;font-weight:900;">الحسابات الرئيسية للسيطرة</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-settings', this)"><span class="nav-icon">&#x2699;&#xFE0F;</span><span class="nav-label">الإعدادات</span></div>
             <div class="nav-item" onclick="sidebarNav('tab-archive', this); if(window.loadArchiveCenter) window.loadArchiveCenter('saas-archive-mount','saas');"><span class="nav-icon">&#x1F5C4;&#xFE0F;</span><span class="nav-label">الأرشيف</span></div>
         </div>
@@ -775,6 +776,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                         <div id="notif-list" style="color:var(--text-secondary); display:flex; flex-direction:column; gap:10px;">لا توجد تنبيهات حالياً.</div>
                     </div>
                 </div>
+                <button type="button" onclick="openSaasSaytaraMainAccountsModal()" style="display:inline-flex; align-items:center; gap:7px; background:linear-gradient(135deg,#451a03,#78350f); border:1.8px solid #facc15; color:#fde047; padding:7px 14px; border-radius:10px; font-family:inherit; font-size:0.86rem; font-weight:900; cursor:pointer; box-shadow:0 0 14px rgba(250,204,21,0.28); white-space:nowrap;" title="إدارة روابط وحسابات السيطرة الرسمية (فيسبوك، يوتيوب، تيك توك، إنستغرام، واتساب)">👑 الحسابات الرئيسية</button>
                 <div id="wa-status-widget" onclick="openAdminWhatsAppModal('otp')" style="display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(56,189,248,0.35); padding: 6px 12px; border-radius: 8px; font-size: 0.84rem; color:#d1d5db; cursor:pointer;" title="رقم واتساب مستقل لرموز التحقق (OTP) والأمان فقط">
                     <span id="wa-status-indicator" style="width:10px; height:10px; border-radius:50%; background:#ef4444; display:inline-block; box-shadow:0 0 8px #ef4444;"></span>
                     <span id="wa-status-text" style="font-weight:bold;">🔐 واتساب OTP: فحص...</span>
@@ -7744,6 +7746,44 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 showToast('خطأ في الاتصال', 'error');
             }
         }
+        window.openSaasSaytaraMainAccountsModal = async function() {
+            let ov = document.getElementById('saas-saytara-links-modal');
+            if (!ov) {
+                ov = document.createElement('div'); ov.id = 'saas-saytara-links-modal';
+                ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.86);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+                ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+                document.body.appendChild(ov);
+            }
+            const fields = [
+                ['website','🌐 صفحة / موقع السيطرة الرسمي','https://...'],['facebook_page','📘 صفحة السيطرة في فيسبوك','https://facebook.com/...'],
+                ['facebook_group','👥 مجموعة السيطرة في فيسبوك','https://facebook.com/groups/...'],['youtube','▶️ قناة السيطرة في يوتيوب','https://youtube.com/...'],
+                ['tiktok','🎵 حساب السيطرة في تيك توك','https://tiktok.com/@...'],['instagram','📸 حساب السيطرة في إنستغرام','https://instagram.com/...'],
+                ['whatsapp_direct','💬 واتساب السيطرة الرسمي','https://wa.me/...'],['whatsapp_group','🟢 رابط مجموعة واتساب السيطرة','https://chat.whatsapp.com/...']
+            ];
+            let links = {};
+            try { const r = await fetch('api/inbound_receipts.php?action=get_saytara_official_links&_=' + Date.now()); const d = await r.json(); if (d && d.links) links = d.links; } catch(e){}
+            ov.innerHTML = `<div style="width:min(680px,96vw);max-height:90vh;overflow-y:auto;background:linear-gradient(160deg,#090d1a,#131c36);border:2px solid #f59e0b;border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.85);color:#fff;font-family:Cairo,Tajawal,sans-serif" dir="rtl">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(245,158,11,0.3);padding-bottom:12px;margin-bottom:14px">
+                    <div style="font-size:1.18rem;font-weight:900;color:#fde047">👑 الحسابات الرئيسية للسيطرة (تظهر عند الضغط على الشعار الذهبي)</div>
+                    <button type="button" onclick="document.getElementById('saas-saytara-links-modal').style.display='none'" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:4px 12px;font-weight:900;cursor:pointer">✕</button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">${fields.map(([k,lbl,ph]) => `<div><label style="display:block;font-size:0.84rem;font-weight:900;color:#fcd34d;margin-bottom:4px">${lbl}</label><input id="saytara-lnk-${k}" type="url" dir="ltr" value="${(links[k]||'').replace(/"/g,'&quot;')}" placeholder="${ph}" style="width:100%;padding:9px 11px;border-radius:9px;border:1.5px solid rgba(245,158,11,0.45);background:#050811;color:#fff;font-weight:700;font-size:0.86rem"></div>`).join('')}</div>
+                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1)">
+                    <button type="button" onclick="document.getElementById('saas-saytara-links-modal').style.display='none'" style="padding:9px 18px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:800;cursor:pointer">إلغاء</button>
+                    <button type="button" onclick="saveSaasSaytaraMainAccounts()" style="padding:9px 24px;border-radius:10px;border:1.5px solid #fde047;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;font-weight:900;cursor:pointer">💾 حفظ الحسابات الرئيسية</button>
+                </div></div>`;
+            ov.style.display = 'flex';
+        };
+        window.saveSaasSaytaraMainAccounts = async function() {
+            const keys = ['website','facebook_page','facebook_group','youtube','tiktok','instagram','whatsapp_direct','whatsapp_group'], links = {};
+            keys.forEach(k => { const el = document.getElementById('saytara-lnk-' + k); links[k] = el ? el.value.trim() : ''; });
+            try {
+                const res = await fetch('api/inbound_receipts.php?action=save_saytara_official_links', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+SAAS_TOKEN}, body:JSON.stringify({links}) });
+                const d = await res.json();
+                if (d && d.ok) { try { localStorage.setItem('mg_saytara_official_links_v1', JSON.stringify(d.links || links)); } catch(e){} showToast('تم حفظ الحسابات الرئيسية للسيطرة بنجاح ✅'); document.getElementById('saas-saytara-links-modal').style.display='none'; }
+                else showToast((d && d.error) || 'تعذر الحفظ', 'error');
+            } catch(e) { showToast('خطأ في الاتصال بالخادم', 'error'); }
+        };
     </script>
 
 

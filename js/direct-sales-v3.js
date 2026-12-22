@@ -4225,8 +4225,8 @@ async function submitInvoice(ignoreWarnings = false) {
                 }
             };
             const isDup = /مكرر|مسجل مسبقاً|موجود مسبقاً|تم استخدامه من قبل/.test(msg);
-            const isShort = !isDup && /6 خانات|6 أرقام|أقل/.test(msg);
-            const titleTxt = isDup ? 'تنبيه: رقم مكرر مسبقاً' : (isShort ? 'تنبيه: رقم التحويلة أقل من 6 خانات' : 'تنبيه: يرجى مراجعة بيانات السداد');
+            const isShort = !isDup && /7 خانات|7 أرقام|أقل/.test(msg);
+            const titleTxt = isDup ? 'تنبيه: رقم مكرر مسبقاً' : (isShort ? 'تنبيه: رقم التحويلة أقل من 7 خانات' : 'تنبيه: يرجى مراجعة بيانات السداد');
             const isLight = document.documentElement.classList.contains('light-theme');
             const oldOv = document.getElementById('sal-pay-err-center-modal');
             if (oldOv) oldOv.remove();
@@ -4300,11 +4300,11 @@ async function submitInvoice(ignoreWarnings = false) {
                     return;
                 }
                 const cleanDigits = toLatinDigits(bt.reference);
-                if (cleanDigits.length < 6) {
-                    showSalesPayAlert(bt._refEl || '#bank-transfers-list', 'يجب أن يكون رقم التحويلة 6 خانات وما فوق');
+                if (cleanDigits.length < 7) {
+                    showSalesPayAlert(bt._refEl || '#bank-transfers-list', 'يجب أن يكون رقم التحويلة 7 خانات وما فوق');
                     return;
                 }
-                const last6 = cleanDigits.slice(-6);
+                const last6 = cleanDigits.slice(-7);
                 if (seenLocalLast6.has(last6)) {
                     showSalesPayAlert(bt._refEl || '#bank-transfers-list', 'رقم التحويلة (' + bt.reference + ') مكرر داخل نفس الفاتورة بين التحويلة رقم ' + seenLocalLast6.get(last6) + ' والتحويلة رقم ' + bt._rowNum);
                     return;
@@ -4322,7 +4322,7 @@ async function submitInvoice(ignoreWarnings = false) {
                         const refs = [rec.mobileTransferNo, rec.transferNo, rec.transferRef, ...(Array.isArray(rec.bankTransfers) ? rec.bankTransfers.map(x => x && (x.transferNo || x.reference)) : [])];
                         for (const r of refs) {
                             const d = toLatinDigits(r);
-                            if (d.length >= 6 && d.slice(-6) === last6) {
+                            if (d.length >= 7 && d.slice(-7) === last6) {
                                 showSalesPayAlert(bt._refEl || '#bank-transfers-list', 'رقم التحويلة (' + bt.reference + ') تم استخدامه من قبل في حركة مالية رقم (' + (recNo || 'سابق') + ')' + fmtDupDay(rec.date || rec.createdAt) + ' في ' + resolveDupScreen(rec, stKey));
                                 return;
                             }

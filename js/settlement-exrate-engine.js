@@ -20,7 +20,7 @@
             .mg-amt-exrate-row .mg-row-exrate-inp{width:74px;min-width:64px;max-width:82px;}
             .mg-row-exrate-inp::-webkit-outer-spin-button,.mg-row-exrate-inp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;display:none;}
             .mg-row-exrate-inp[data-custom-rate="1"]{border-color:#f59e0b;background:linear-gradient(135deg,#451a03,#78350f);color:#fde047;}
-            .mg-row-exrate-eq{display:none;font-size:0.74rem;font-weight:900;text-align:center;line-height:1.2;direction:ltr;white-space:nowrap;padding:2px 2px 0;letter-spacing:0.1px;overflow:hidden;text-overflow:ellipsis;}
+            .mg-row-exrate-eq{display:none;font-size:0.92rem !important;font-weight:900 !important;color:#fde047 !important;-webkit-text-fill-color:#fde047 !important;background:rgba(15,23,42,0.9);border:1px solid rgba(250,204,21,0.52);border-radius:5px;margin-top:2px;text-align:center;line-height:1.25;direction:ltr;white-space:nowrap;padding:2px 4px;letter-spacing:0.15px;overflow:hidden;text-overflow:ellipsis;}
             .mg-hdr-exrate{font-size:0.75rem;font-weight:900;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
             .payment-toggles{display:flex !important;gap:5px !important;flex-wrap:wrap;align-items:center;}
             .payment-toggles .pay-toggle-btn{font-size:0.86rem !important;padding:6px 11px !important;border-radius:16px !important;gap:4px !important;line-height:1.2 !important;white-space:nowrap;}
@@ -150,7 +150,8 @@
                     ? (`${formatCleanNum(eq, 0)} ج.س`)
                     : (`$${formatCleanNum(eq, 2)}`);
                 badgeEl.style.display = 'block';
-                badgeEl.style.color = isCustom ? '#34d399' : '#38bdf8';
+                badgeEl.style.color = '#fde047';
+                badgeEl.style.borderColor = isCustom ? '#34d399' : 'rgba(250,204,21,0.55)';
             }
         }
         syncHeaderForeignTotal();
@@ -194,7 +195,14 @@
         rateInp.inputMode = 'decimal';
         rateInp.autocomplete = 'off';
         rateInp.className = 'mg-row-exrate-inp';
-        rateInp.value = String(Math.round(getBaseRate() * 100) / 100);
+        const rowWrapSaved = amtEl.closest('.transfer-row, .cheque-row');
+        const savedRowRate = parseFloat(rowWrapSaved?.dataset?.savedExrate || '0');
+        if (savedRowRate > 1) {
+            rateInp.value = String(Math.round(savedRowRate * 100) / 100);
+            rateInp.dataset.customRate = '1';
+        } else {
+            rateInp.value = String(Math.round(getBaseRate() * 100) / 100);
+        }
         rateInp.placeholder = 'الصرف';
         rateInp.title = 'سعر الصرف الخاص بهذه الحركة (يرث السعر الرئيسي تلقائياً)';
         rateInp._linkedAmtEl = amtEl;

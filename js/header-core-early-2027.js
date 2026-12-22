@@ -354,7 +354,7 @@ if (window.self !== window.top) { try { const s = document.createElement('style'
             });
         }
     } catch(_ge) {}
-    var sbLogo3D='<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة • AL-SAYTARA"><span id="sb-saytara-active-stage" class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="السيطرة" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v2" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span></span>';
+    var sbLogo3D='<span class="sidebar-logo-icon sb-saytara-3d-wrap" title="السيطرة • AL-SAYTARA"><span id="sb-saytara-active-stage" class="sb-saytara-3d-stage"><span class="sb-holo-ring-outer"></span><span class="sb-holo-core-coin"><span class="sb-gold-face front"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span><span class="sb-gold-face back"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="" class="sb-holo-logo-img"><span class="sb-gold-sheen"></span></span></span></span></span>';
     var sbBrandTxt='<span class="sidebar-logo-text sb-holo-brand-lockup"><span class="sb-brand-ar">السيطرة</span><span class="sb-brand-en">AL-SAYTARA</span></span>';
     var html='<aside class="global-sidebar"><div class="sidebar-header">'+sbLogo3D+sbBrandTxt+'</div><nav class="sidebar-nav">'+nav+'</nav><div class="sidebar-footer"><a href="#" onclick="logout();return false;" class="sidebar-item sidebar-logout"><span class="sidebar-icon" style="color:#f87171"><svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">'+icons.out+'</svg></span><span class="sidebar-text">خروج</span></a></div></aside>';
     
@@ -431,4 +431,63 @@ if (window.self !== window.top) { try { const s = document.createElement('style'
             + '</div></div>';
         document.body.appendChild(ov);
     };
+
+    /* ═══ حارس الأصفار الأنيق الشامل لكل شاشات النظام (تحذيري فقط — لا يمنع ولا يحجب الحفظ مطلقاً) ═══ */
+    var _zgTimer = null, _zgHideTimer = null, _zgLastSig = '';
+    function _arabicScaleLabel(v) {
+        if (v >= 1e12) return (v / 1e12).toFixed(v % 1e12 === 0 ? 0 : 2) + ' تريليون';
+        if (v >= 1e9) return (v / 1e9).toFixed(v % 1e9 === 0 ? 0 : 2) + ' مليار';
+        if (v >= 1e6) return (v / 1e6).toFixed(v % 1e6 === 0 ? 0 : 2) + ' مليون';
+        return v.toLocaleString('en-US');
+    }
+    window.showMagaiesZeroGuardNotice = function(val, zerosCnt) {
+        if (!document.body) return;
+        var sig = val + '|' + zerosCnt;
+        var bar = document.getElementById('mg-universal-zero-guard-toast');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'mg-universal-zero-guard-toast';
+            bar.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483645;min-width:340px;max-width:min(640px,94vw);background:linear-gradient(135deg,#1c1002 0%,#3b1d04 52%,#170d02 100%);border:2px solid #fbbf24;border-radius:14px;padding:9px 15px;box-shadow:0 16px 40px rgba(0,0,0,0.82),0 0 20px rgba(251,191,36,0.38);direction:rtl;font-family:Cairo,Tajawal,sans-serif;color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:auto;transition:opacity 0.25s ease;';
+            document.body.appendChild(bar);
+        }
+        _zgLastSig = sig;
+        var fmt = Number(val).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        bar.innerHTML = '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+            + '<span style="width:34px;height:34px;border-radius:10px;background:rgba(251,191,36,0.18);border:1.5px solid #fde047;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">🛡️</span>'
+            + '<div style="min-width:0;line-height:1.35;">'
+            + '<div style="font-size:13.2px;font-weight:900;color:#fde047 !important;-webkit-text-fill-color:#fde047 !important;">تنبيه حارس الأصفار — مبلغ كبير (' + _arabicScaleLabel(val) + ' • ' + zerosCnt + ' أصفار)</div>'
+            + '<div style="font-size:12.4px;font-weight:800;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">الرقم المدخل: <b style="color:#6ee7b7 !important;-webkit-text-fill-color:#6ee7b7 !important;direction:ltr;display:inline-block;">' + fmt + '</b> — يرجى مراجعة الأصفار (تنبيه فقط ولا يمنع الحفظ ✓)</div>'
+            + '</div></div>'
+            + '<button type="button" onclick="this.parentElement.style.opacity=\'0\';setTimeout(function(){var b=document.getElementById(\'mg-universal-zero-guard-toast\');if(b)b.style.display=\'none\';},220);" style="background:rgba(255,255,255,0.1);border:1px solid rgba(253,224,71,0.45);color:#fde047 !important;-webkit-text-fill-color:#fde047 !important;width:26px;height:26px;border-radius:7px;font-weight:900;cursor:pointer;flex-shrink:0;">✕</button>';
+        bar.style.display = 'flex';
+        bar.style.opacity = '1';
+        if (_zgHideTimer) clearTimeout(_zgHideTimer);
+        _zgHideTimer = setTimeout(function() {
+            if (bar) { bar.style.opacity = '0'; setTimeout(function(){ if (bar && bar.style.opacity === '0') bar.style.display = 'none'; }, 240); }
+        }, 5500);
+    };
+    window.checkMagaiesZeroGuardInput = function(t) {
+        if (!t || t.tagName !== 'INPUT' || t.readOnly || t.disabled) return;
+        var tp = (t.type || 'text').toLowerCase();
+        if (tp !== 'text' && tp !== 'number' && tp !== 'tel') return;
+        var meta = ((t.id || '') + ' ' + (t.name || '') + ' ' + (t.className || '') + ' ' + (t.placeholder || '')).toLowerCase();
+        if (/phone|mobile|whatsapp|barcode|iban|accountno|pin|password|search|date|time|transfer-no|bt-ref|ch-no|cheque-no|ref-input|invoice-no|voucher-no|code/.test(meta)) return;
+        var isFin = (tp === 'number') || /amount|price|total|cash|credit|debit|balance|cost|paid|pay|rate|val|مبلغ|سعر|قيمة|اجمالي|مدفوع/.test(meta);
+        if (!isFin) return;
+        var raw = String(t.value || '').replace(/[,٬\s]/g, '').replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
+        if (!raw || !/^\-?\d+(\.\d+)?$/.test(raw)) return;
+        var intPart = raw.split('.')[0].replace(/^\-/, '');
+        var v = Math.abs(parseFloat(raw) || 0);
+        var zMatch = intPart.match(/0/g);
+        var zCnt = zMatch ? zMatch.length : 0;
+        if (v >= 10000000 || (v >= 1000000 && zCnt >= 6)) {
+            if (_zgLastSig !== (v + '|' + zCnt)) window.showMagaiesZeroGuardNotice(v, zCnt);
+        }
+    };
+    document.addEventListener('input', function(ev) {
+        var el = ev.target;
+        if (!el || el.tagName !== 'INPUT') return;
+        if (_zgTimer) clearTimeout(_zgTimer);
+        _zgTimer = setTimeout(function(){ window.checkMagaiesZeroGuardInput(el); }, 380);
+    }, true);
 })();

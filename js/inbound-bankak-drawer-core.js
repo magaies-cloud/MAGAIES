@@ -10,6 +10,7 @@ window.InboundBankakManager = {
     syncedVoucherNos: new Set(),
     _hasInitialLoaded: false,
     activeFilter: 'all',
+    activeCustomerKey: 'all',
     currentReceiptForAlert: null,
 
     getActiveTenantId: function() {
@@ -21,8 +22,25 @@ window.InboundBankakManager = {
         ).trim();
     },
 
+    _restoreFastListSnap: function() {
+        try {
+            const snap = JSON.parse(sessionStorage.getItem('mg_inb_snap_v1_' + this.getActiveTenantId()) || 'null');
+            if (snap && Array.isArray(snap.data) && snap.data.length) {
+                if (!this.receipts.length) this.receipts = snap.data;
+                if (snap.stats) this.updateStats(snap.stats);
+                return true;
+            }
+        } catch (_) {}
+        return false;
+    },
+
     init: function() {
-        this.syncMasterDataFromServer();
+        this._restoreFastListSnap();
+        const mKey = 'mg_inb_msync_' + this.getActiveTenantId();
+        if ((Date.now() - Number(sessionStorage.getItem(mKey) || 0)) > 180000) {
+            sessionStorage.setItem(mKey, String(Date.now()));
+            setTimeout(() => this.syncMasterDataFromServer(), 600);
+        }
         this.refreshReceipts();
         try {
             if (new URLSearchParams(window.location.search).get('open_platform') === '1') {
@@ -228,7 +246,7 @@ window.InboundBankakManager = {
 
     _ensureSidebarAboveDrawer: function(overlay) {
         if (overlay) {
-            overlay.style.setProperty('z-index', '9900', 'important');
+            overlay.style.setProperty('z-index', '2147483620', 'important');
             overlay.style.setProperty('right', 'var(--sb-collapsed, 62px)', 'important');
             overlay.style.setProperty('width', 'calc(100% - var(--sb-collapsed, 62px))', 'important');
         }
@@ -247,7 +265,8 @@ window.InboundBankakManager = {
         this._ensureSidebarAboveDrawer(overlay);
         overlay.style.display = 'flex';
         this._lastRenderedSig = '';
-        this.refreshReceipts();
+        if (this.receipts.length || this._restoreFastListSnap()) this.renderList();
+        this.refreshReceipts(true);
     },
 
     toggleDrawer: function() {
@@ -257,11 +276,7 @@ window.InboundBankakManager = {
         if (isShown) {
             this.closeDrawer();
         } else {
-            if (overlay.parentElement !== document.body) document.body.appendChild(overlay);
-            this._ensureSidebarAboveDrawer(overlay);
-            overlay.style.display = 'flex';
-            this._lastRenderedSig = '';
-            this.refreshReceipts();
+            this.openDrawer();
         }
     },
 
@@ -604,39 +619,44 @@ window.InboundBankakManager = {
                         } catch (e) {}
                     }
                     this.populateHeaderBankDropdown();
-
-                    if (Array.isArray(res.active_voucher_nos)) {
-                        this.pruneOrphanedInboundVouchers(res.active_voucher_nos);
+                    this.receipts = res.data;
+                    this.updateStats(res.stats);
+                    try { sessionStorage.setItem('mg_inb_snap_v1_' + tId, JSON.stringify({ data: res.data.slice(0, 80), stats: res.stats, ts: Date.now() })); } catch (_) {}
+                    const newSig = this.activeFilter + '|' + JSON.stringify((res.data || []).map(x => [x.id, x.status, x.issue_reason, x.voucher_no, x.amount, x.transfer_no, x.customer_name, x.bank_code, x.bank_name]));
+                    const activeEl = document.activeElement;
+                    const userTypingInDrawer = activeEl && activeEl.closest && activeEl.closest('#inbound-bankak-drawer-overlay') && activeEl.tagName === 'INPUT';
+                    if (!isSilent || newSig !== this._lastRenderedSig) {
+                        if (!isSilent || !userTypingInDrawer) {
+                            this._lastRenderedSig = newSig;
+                            this.renderList();
+                        }
                     }
 
-                    // Sync any backend-posted or staged receipts to local ERP storage & GL (batched rebuild once at end)
-                    let anySynced = false;
-                    res.data.forEach(r => {
-                        if (r.voucher_no && (r.status === 'verified' || r.status === 'reconciled' || r.issue_reason === 'awaiting_posting_approval')) {
-                            if (this.syncPostedReceiptToLocalErp(r, null, { skipRebuild: true })) {
-                                anySynced = true;
+                    // Run localStorage ERP & GL synchronization non-blockingly AFTER instant table render
+                    setTimeout(() => {
+                        if (Array.isArray(res.active_voucher_nos)) {
+                            this.pruneOrphanedInboundVouchers(res.active_voucher_nos);
+                        }
+                        let anySynced = false;
+                        res.data.forEach(r => {
+                            if (r.voucher_no && (r.status === 'verified' || r.status === 'reconciled' || r.issue_reason === 'awaiting_posting_approval')) {
+                                if (this.syncPostedReceiptToLocalErp(r, null, { skipRebuild: true })) anySynced = true;
+                            }
+                        });
+                        if (anySynced) {
+                            if (typeof window.buildAccountsArray === 'function') { try { window.buildAccountsArray(); } catch (e) {} }
+                            if (typeof window.rebuildGLFromAllTables === 'function') { try { window.rebuildGLFromAllTables(false); } catch (e) {} }
+                            if (typeof window.refreshVoucherNavigationList === 'function') { try { window.refreshVoucherNavigationList(); } catch (e) {} }
+                            if (typeof window.runReport === 'function' || typeof window.applyLedgerFilters === 'function') {
+                                try {
+                                    if (typeof window.buildAccountsList === 'function') window.buildAccountsList();
+                                    if (typeof window.extractFilters === 'function') window.extractFilters();
+                                    if (typeof window.runReport === 'function') window.runReport();
+                                    else if (typeof window.applyLedgerFilters === 'function') window.applyLedgerFilters();
+                                } catch (e) {}
                             }
                         }
-                    });
-                    if (anySynced) {
-                        if (typeof window.buildAccountsArray === 'function') {
-                            try { window.buildAccountsArray(); } catch (e) {}
-                        }
-                        if (typeof window.rebuildGLFromAllTables === 'function') {
-                            try { window.rebuildGLFromAllTables(false); } catch (e) {}
-                        }
-                        if (typeof window.refreshVoucherNavigationList === 'function') {
-                            try { window.refreshVoucherNavigationList(); } catch (e) {}
-                        }
-                        if (typeof window.runReport === 'function' || typeof window.applyLedgerFilters === 'function') {
-                            try {
-                                if (typeof window.buildAccountsList === 'function') window.buildAccountsList();
-                                if (typeof window.extractFilters === 'function') window.extractFilters();
-                                if (typeof window.runReport === 'function') window.runReport();
-                                else if (typeof window.applyLedgerFilters === 'function') window.applyLedgerFilters();
-                            } catch (e) {}
-                        }
-                    }
+                    }, 90);
 
                     // Auto-scan any pending receipts in batch (excluding forgery check)
                     const pendingWithImg = res.data.filter(r => r.status === 'pending' && r.issue_reason !== 'awaiting_posting_approval' && r.receipt_image && (!r.amount || parseFloat(r.amount) <= 0 || !r.transfer_no));
@@ -668,18 +688,6 @@ window.InboundBankakManager = {
                     } else {
                         res.data.forEach(r => this.knownReceiptIds.add(Number(r.id)));
                         this._hasInitialLoaded = true;
-                    }
-
-                    this.receipts = res.data;
-                    this.updateStats(res.stats);
-                    const newSig = this.activeFilter + '|' + JSON.stringify((res.data || []).map(x => [x.id, x.status, x.issue_reason, x.voucher_no, x.amount, x.transfer_no, x.customer_name, x.bank_code, x.bank_name]));
-                    const activeEl = document.activeElement;
-                    const userTypingInDrawer = activeEl && activeEl.closest && activeEl.closest('#inbound-bankak-drawer-overlay') && activeEl.tagName === 'INPUT';
-                    if (!isSilent || newSig !== this._lastRenderedSig) {
-                        if (!isSilent || !userTypingInDrawer) {
-                            this._lastRenderedSig = newSig;
-                            this.renderList();
-                        }
                     }
                 }
             })
@@ -806,7 +814,7 @@ window.InboundBankakManager = {
             const s = String(v || '').trim();
             if (!s || /^(OUT-OFF-|IN-OFF-|OFF-|WA\d|AUTO-|TEMP-|null|none|n\/a|---)/i.test(s)) return '';
             const d = s.replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).replace(/\D+/g, '');
-            if (d.length < 6) return '';
+            if (d.length < 7) return '';
             if (d.length === 14 && d[0] === '0' && /000[1-9]$/.test(d)) return '';
             if (d.length === 21 && d.startsWith('02')) return '';
             return d;
@@ -814,15 +822,8 @@ window.InboundBankakManager = {
         const refsMatch = (a, b) => {
             if (!a || !b) return false;
             if (a === b) return true;
-            const minL = Math.min(a.length, b.length);
-            if (minL < 6) return false;
-            if (a.length !== b.length) {
-                const sh = a.length < b.length ? a : b, lg = a.length < b.length ? b : a;
-                if (sh.length >= 6 && lg.endsWith(sh)) return true;
-                return minL >= 9 && a.slice(-8) === b.slice(-8);
-            }
-            if (a.length <= 8) return false;
-            return a.slice(-8) === b.slice(-8) || (a.slice(-6) === b.slice(-6) && a.slice(0, 2) === b.slice(0, 2));
+            if (Math.min(a.length, b.length) < 7) return false;
+            return a.slice(-7) === b.slice(-7);
         };
         // 1) Collect already-posted voucher transfer refs in tenant localStorage (receipts only)
         const erpRefs = [];
@@ -974,13 +975,14 @@ window.InboundBankakManager = {
                 filtered = filtered.filter(r => r.status === this.activeFilter);
             }
         } else {
-            // Unposted ("انتظار") receipts ALWAYS appear first at the top, followed by posted ("مرحّل") receipts
             filtered.sort((a, b) => {
-                const pa = isPostedRec(a) ? 1 : 0;
-                const pb = isPostedRec(b) ? 1 : 0;
-                if (pa !== pb) return pa - pb;
-                return (Number(b.id) || 0) - (Number(a.id) || 0);
+                const pa = isPostedRec(a) ? 1 : 0, pb = isPostedRec(b) ? 1 : 0;
+                return pa !== pb ? pa - pb : ((Number(b.id) || 0) - (Number(a.id) || 0));
             });
+        }
+        this.renderCustomerFilterBar(filtered);
+        if (this.activeCustomerKey && this.activeCustomerKey !== 'all') {
+            filtered = filtered.filter(r => this._getCustomerGroupKey(r).key === this.activeCustomerKey);
         }
 
         if (filtered.length === 0) {
@@ -1010,7 +1012,7 @@ window.InboundBankakManager = {
             if (!dtShort) dtShort = '—';
             const isFraudSusp = !isDup && (fraudScore >= 35 || r.issue_reason === 'suspicious_forgery');
             const isUnclear = !isDup && !isFraudSusp && (amtNum <= 0 || r.issue_reason === 'zero_amount' || r.issue_reason === 'non_financial_image' || r.issue_reason === 'blurry');
-            const isCropped = !isDup && !isFraudSusp && !isUnclear && (r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'invalid_transfer_no_under_6_digits' || refCleanAlnum.length < 6);
+            const isCropped = !isDup && !isFraudSusp && !isUnclear && (r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'invalid_transfer_no_under_6_digits' || refCleanAlnum.length < 7);
             const isNoDateWarn = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isPosted && isMissingDate;
             const isFuchsiaMov = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isNoDateWarn && /تفاصيل\s*الحركة|movement\s*details/i.test(notesRawAll);
             const isCopperPaper = !isDup && !isFraudSusp && !isUnclear && !isCropped && !isNoDateWarn && !isFuchsiaMov && /إيصال\s*ورقي|ورقي|paper/i.test(notesRawAll);
@@ -1607,129 +1609,264 @@ window.InboundBankakManager = {
     onAwaitingTabClick: function(btnEl) {
         this.filterTab('awaiting_approval', btnEl);
         const pending = this.getPending3ColCandidates();
-        if (pending.length > 0 && window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') {
-            this.openPendingIn3ColReview();
-        }
+        if (pending.length > 0) this.openPendingIn3ColReview();
     },
 
     getPending3ColCandidates: function() {
+        const liveDupMap = this._buildLiveDuplicateMap();
         return (this.receipts || []).filter(r =>
-            r && !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
+            r && r.status !== 'duplicate_rejected' && r.issue_reason !== 'duplicate' && !liveDupMap[Number(r.id)] &&
+            !((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no)
         );
     },
 
-    openPendingIn3ColReview: function() {
-        const pending = this.getPending3ColCandidates();
-        if (!pending.length) {
-            if (typeof showToast === 'function') showToast('✅ لا توجد إشعارات في الانتظار حالياً للمراجعة.', 'info');
-            return;
-        }
+    _launchRowsIn3ColReview: function(rows, custMeta = {}) {
+        if (!Array.isArray(rows) || !rows.length) return;
         const launch = () => {
-            window.FinancialOCR.openInboundPendingBatch(pending.slice(0, 100), {
+            window.FinancialOCR.openInboundPendingBatch(rows.slice(0, 100), {
                 tenantId: this.getActiveTenantId(),
+                customerId: custMeta.customerId || '',
+                customerName: custMeta.customerName || custMeta.displayName || '',
                 uniformBankId: document.getElementById('drawer-target-bank-select')?.value || '',
                 uniformBankName: (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim()
             });
         };
-        if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') {
-            launch();
-            return;
-        }
+        if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') { launch(); return; }
         const existing = document.querySelector('script[src*="js/financial-ocr.js"]');
         const sc = existing || Object.assign(document.createElement('script'), { src: 'js/financial-ocr.js?v=' + Date.now() });
-        sc.addEventListener('load', () => {
-            if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') launch();
-        }, { once: true });
+        sc.addEventListener('load', () => { if (window.FinancialOCR && typeof window.FinancialOCR.openInboundPendingBatch === 'function') launch(); }, { once: true });
         if (!existing) document.head.appendChild(sc);
+    },
+
+    openPendingIn3ColReview: function() {
+        let pending = this.getPending3ColCandidates();
+        if (this.activeCustomerKey && this.activeCustomerKey !== 'all') {
+            pending = pending.filter(r => this._getCustomerGroupKey(r).key === this.activeCustomerKey);
+        }
+        if (!pending.length) {
+            if (typeof showToast === 'function') showToast('✅ لا توجد إشعارات في الانتظار حالياً للمراجعة.', 'info');
+            return;
+        }
+        const byCust = new Map();
+        pending.forEach(r => {
+            const cg = this._getCustomerGroupKey(r);
+            if (!byCust.has(cg.key)) byCust.set(cg.key, { ...cg, rows: [], sum: 0, banks: new Set() });
+            const g = byCust.get(cg.key);
+            g.rows.push(r); g.sum += (parseFloat(r.amount || 0) || 0);
+            const inp = r.id ? document.querySelector(`.inbound-row-rec-input[data-row-id="${r.id}"]`) : null;
+            const bn = (inp && inp.dataset.accName) || r.bank_name || (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim() || 'بنك الخرطوم';
+            if (bn) g.banks.add(bn);
+        });
+        this.openCustomerBulkPickerModal(Array.from(byCust.values()), '3col');
+    },
+
+    _getCustomerGroupKey: function(r) {
+        const getTK = window.getTenantKey || ((k) => k);
+        let custs = [];
+        try { custs = JSON.parse(localStorage.getItem(getTK('erp_customers_v1')) || '[]') || []; } catch (_) {}
+        let cId = String(r?.customer_id || '').trim();
+        let cName = String(r?.customer_name || '').replace(/^[🏦🚚👥🗄️🏬💸👔👤]+\s*/, '').replace(/\s*[-•|]\s*تحويل.*$/i, '').trim();
+        const ph = String(r?.customer_phone || '').replace(/\D/g, '').slice(-9);
+        let hit = cId ? custs.find(c => c && !c.deleted && (String(c.id) === cId || String(c.id).replace(/^cust-/i, '') === cId.replace(/^cust-/i, ''))) : null;
+        if (!hit && ph.length >= 9) hit = custs.find(c => c && !c.deleted && [c.phone, c.mobile, c.whatsapp, c.phone2].some(p => String(p || '').replace(/\D/g, '').slice(-9) === ph));
+        if (!hit && cName) hit = custs.find(c => c && !c.deleted && String(c.name || '').trim() === cName);
+        if (hit) { cId = String(hit.id); cName = String(hit.name || cName).trim(); }
+        const disp = cName || (ph ? ('عميل واتساب ' + ph) : 'عميل غير محدد');
+        const key = (cId ? ('id:' + cId.replace(/^cust-/i, '').toLowerCase()) : ('nm:' + disp.toLowerCase()));
+        return { key, customerId: cId, customerName: cName, displayName: disp };
+    },
+
+    setCustomerFilter: function(key, labelTxt = '') {
+        this.activeCustomerKey = key || 'all';
+        const inp = document.getElementById('drawer-customer-search-input');
+        const clr = document.getElementById('drawer-customer-clear-btn');
+        if (inp) inp.value = (this.activeCustomerKey === 'all') ? '' : (labelTxt || inp.value || '');
+        if (clr) clr.style.display = (this.activeCustomerKey === 'all') ? 'none' : 'inline-flex';
+        const dd = document.getElementById('inbound-customer-dropdown-menu');
+        if (dd) dd.style.display = 'none';
+        this.renderList();
+    },
+
+    renderCustomerFilterBar: function(baseList) {
+        const map = new Map();
+        (baseList || []).forEach(r => {
+            const g = this._getCustomerGroupKey(r);
+            if (!map.has(g.key)) map.set(g.key, { ...g, phone: String(r.customer_phone || ''), count: 0, sum: 0 });
+            const o = map.get(g.key); o.count++; o.sum += (parseFloat(r.amount || 0) || 0);
+        });
+        this._cachedCustomerStats = Array.from(map.values()).sort((a, b) => b.count - a.count || b.sum - a.sum);
+        if (this.activeCustomerKey !== 'all' && !map.has(this.activeCustomerKey)) this.activeCustomerKey = 'all';
+        const inp = document.getElementById('drawer-customer-search-input');
+        const clr = document.getElementById('drawer-customer-clear-btn');
+        if (inp && document.activeElement !== inp) {
+            const cur = map.get(this.activeCustomerKey);
+            inp.value = cur ? `👤 ${cur.displayName} (${cur.count})` : '';
+            inp.placeholder = `كل العملاء (${this._cachedCustomerStats.length} عميل — ابحث بالاسم أو الهاتف)...`;
+        }
+        if (clr) clr.style.display = (this.activeCustomerKey === 'all') ? 'none' : 'inline-flex';
+    },
+
+    toggleCustomerSearchDropdown: function() {
+        const inp = document.getElementById('drawer-customer-search-input');
+        const dd = document.getElementById('inbound-customer-dropdown-menu');
+        if (dd && dd.style.display === 'block') { dd.style.display = 'none'; return; }
+        if (inp) this.openCustomerSearchDropdown(inp, true);
+    },
+
+    openCustomerSearchDropdown: function(inpEl, showAll = false) {
+        if (!inpEl) return;
+        let dd = document.getElementById('inbound-customer-dropdown-menu');
+        if (!dd) {
+            dd = document.createElement('div');
+            dd.id = 'inbound-customer-dropdown-menu';
+            dd.style.cssText = 'position:fixed;z-index:2147483646;background:#0b1222;border:1.8px solid #38bdf8;border-radius:10px;box-shadow:0 18px 45px rgba(0,0,0,0.88);max-height:320px;overflow-y:auto;direction:rtl;font-family:Cairo,Tajawal,sans-serif;display:none;scrollbar-width:thin;';
+            document.body.appendChild(dd);
+            document.addEventListener('mousedown', (ev) => { if (dd.style.display === 'block' && !dd.contains(ev.target) && ev.target !== inpEl) dd.style.display = 'none'; });
+        }
+        const rect = inpEl.getBoundingClientRect();
+        dd.style.top = (rect.bottom + 4) + 'px';
+        dd.style.left = Math.max(8, rect.left) + 'px';
+        dd.style.width = Math.max(300, rect.width) + 'px';
+        if ((!this._cachedCustomerStats || !this._cachedCustomerStats.length) && Array.isArray(this.receipts) && this.receipts.length) {
+            this.renderCustomerFilterBar(this.receipts.filter(Boolean));
+        }
+        const q = showAll ? '' : String(inpEl.value || '').replace(/^👤\s*/, '').replace(/\(\d+\)\s*$/, '').trim().toLowerCase();
+        const stats = this._cachedCustomerStats || [];
+        const matches = q ? stats.filter(c => c.displayName.toLowerCase().includes(q) || String(c.customerId || '').toLowerCase().includes(q) || String(c.phone || '').includes(q)) : stats;
+        const totAll = stats.reduce((s, x) => s + x.count, 0);
+        let html = `<div onmousedown="InboundBankakManager.setCustomerFilter('all','')" style="padding:8px 12px;border-bottom:1px solid rgba(148,163,184,0.18);cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:${this.activeCustomerKey === 'all' ? 'rgba(2,132,199,0.28)' : 'transparent'};color:#7dd3fc;font-weight:900;font-size:0.84rem;"><span>👥 عرض كل العملاء</span><span style="color:#fde047;font-size:0.78rem;">${totAll} إشعار</span></div>`;
+        html += matches.slice(0, 120).map(c => {
+            const lbl = `👤 ${c.displayName} (${c.count})`.replace(/'/g, "\\'");
+            const act = this.activeCustomerKey === c.key;
+            return `<div onmousedown="InboundBankakManager.setCustomerFilter('${c.key.replace(/'/g, "\\'")}','${lbl}')" style="padding:7px 12px;border-bottom:1px solid rgba(148,163,184,0.12);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;background:${act ? 'rgba(16,185,129,0.24)' : 'transparent'};" onmouseover="this.style.background='rgba(56,189,248,0.18)'" onmouseout="this.style.background='${act ? 'rgba(16,185,129,0.24)' : 'transparent'}'"><span style="color:#f8fafc;font-weight:800;font-size:0.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">👤 ${c.displayName}</span><span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;"><strong style="padding:1px 7px;border-radius:999px;background:rgba(16,185,129,0.22);color:#6ee7b7;font-size:0.75rem;">${c.count}</strong><strong style="color:#fde047;font-size:0.78rem;direction:ltr;">${Math.round(c.sum).toLocaleString('en-US')}</strong></span></div>`;
+        }).join('') || `<div style="padding:14px;text-align:center;color:#94a3b8;font-size:0.83rem;font-weight:800;">لا يوجد عميل مطابق للبحث</div>`;
+        dd.innerHTML = html;
+        dd.style.display = 'block';
+    },
+
+    routeReceiptsToFinancialMovement: function(rawRows) {
+        const list = (Array.isArray(rawRows) ? rawRows : []).filter(r => r && parseFloat(r.amount || 0) > 0);
+        if (!list.length) {
+            if (typeof showToast === 'function') showToast('⚠️ لا توجد إشعارات مكتملة المبلغ لنقلها إلى الحركة المالية.', 'warning');
+            return;
+        }
+        const uniformBankId = document.getElementById('drawer-target-bank-select')?.value || '';
+        const uniformBankName = (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim();
+        const groupsMap = new Map();
+        list.forEach(r => {
+            const inp = r.id ? document.querySelector(`.inbound-row-rec-input[data-row-id="${r.id}"]`) : null;
+            const bId = (inp && inp.dataset.accVal) || (r.bank_code && r.bank_code !== '170' ? r.bank_code : '') || uniformBankId || '';
+            const bName = (inp && inp.dataset.accName) || r.bank_name || uniformBankName || 'بنك الخرطوم';
+            const cg = this._getCustomerGroupKey(r);
+            let fullDt = String(r.receipt_date || r.transfer_date || '').trim();
+            if (!fullDt && r.notes) { const dm = String(r.notes).match(/\b(20\d{2}[-/]\d{2}[-/]\d{2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)\b/); if (dm) fullDt = dm[1].replace(/\//g, '-'); }
+            if (fullDt && !/\d{1,2}:\d{2}/.test(fullDt) && r.created_at) { const tm = String(r.created_at).match(/\b(\d{2}:\d{2}(?::\d{2})?)\b/); if (tm) fullDt += ' ' + tm[1]; }
+            if (!fullDt && r.created_at) fullDt = String(r.created_at).trim();
+            if (!groupsMap.has(cg.key)) groupsMap.set(cg.key, { key: cg.key, customerId: cg.customerId, customerName: cg.customerName, displayName: cg.displayName, bankId: bId, bankName: bName, items: [] });
+            groupsMap.get(cg.key).items.push({
+                id: Number(r.id || 0), amount: parseFloat(r.amount || 0) || 0, transfer_no: String(r.transfer_no || '').trim(),
+                bank_name: bName, bank_id: bId, from_bank: String(r.sender_bank || '').trim(),
+                customer_id: cg.customerId, customer_name: cg.customerName, receipt_date: fullDt,
+                notes: String(r.notes || '').trim(), receipt_image: String(r.receipt_image || '').trim()
+            });
+        });
+        const queue = Array.from(groupsMap.values());
+        sessionStorage.setItem('magaies_scp_inbound_queue_v1', JSON.stringify({ step: 0, total: queue.length, groups: queue, ts: Date.now() }));
+        if (typeof this.closeDrawer === 'function') this.closeDrawer();
+        if (/single-cash-payment\.php/i.test(window.location.pathname || '') && typeof window.hydrateInboundQueueInSingleVoucher === 'function') {
+            window.hydrateInboundQueueInSingleVoucher();
+            return;
+        }
+        window.location.href = 'single-cash-payment.php?type=receipt&from_inbound=1';
+    },
+
+    routeOrPickCustomerForMovement: function(rawRows, isSingleDirect = false) {
+        const list = (Array.isArray(rawRows) ? rawRows : []).filter(r => r && parseFloat(r.amount || 0) > 0);
+        if (!list.length) {
+            if (typeof showToast === 'function') showToast('⚠️ لا توجد إشعارات مكتملة المبلغ لنقلها إلى الحركة المالية.', 'warning');
+            return;
+        }
+        if (isSingleDirect || list.length === 1) { this.routeReceiptsToFinancialMovement(list); return; }
+        const byCust = new Map();
+        list.forEach(r => {
+            const cg = this._getCustomerGroupKey(r);
+            if (!byCust.has(cg.key)) byCust.set(cg.key, { ...cg, rows: [], sum: 0, banks: new Set() });
+            const g = byCust.get(cg.key);
+            g.rows.push(r); g.sum += (parseFloat(r.amount || 0) || 0);
+            const inp = r.id ? document.querySelector(`.inbound-row-rec-input[data-row-id="${r.id}"]`) : null;
+            const bn = (inp && inp.dataset.accName) || r.bank_name || (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim() || 'بنك الخرطوم';
+            if (bn) g.banks.add(bn);
+        });
+        if (byCust.size === 1) { this.routeReceiptsToFinancialMovement(list); return; }
+        this.openCustomerBulkPickerModal(Array.from(byCust.values()));
+    },
+
+    openCustomerBulkPickerModal: function(custGroups, mode = 'movement') {
+        this._pendingCustomerBulkMode = mode === '3col' ? '3col' : 'movement';
+        this._pendingCustomerBulkGroups = (custGroups || []).slice().sort((a, b) => b.rows.length - a.rows.length || b.sum - a.sum);
+        let m = document.getElementById('inbound-customer-bulk-picker-modal');
+        if (!m) {
+            m = document.createElement('div');
+            m.id = 'inbound-customer-bulk-picker-modal';
+            m.style.cssText = 'position:fixed;inset:0;z-index:2147483645;background:rgba(2,6,23,0.86);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+            m.onclick = (e) => { if (e.target === m) m.style.display = 'none'; };
+            document.body.appendChild(m);
+        }
+        const is3Col = this._pendingCustomerBulkMode === '3col';
+        const brdClr = is3Col ? '#a78bfa' : '#34d399';
+        const ttlTxt = is3Col ? '🔍 اختيار العميل للترحيل الجماعي إلى الفحص الثلاثي' : '👥 اختر العميل للترحيل الجماعي إلى الحركة المالية';
+        const ttlClr = is3Col ? '#ddd6fe' : '#6ee7b7';
+        const totRecs = this._pendingCustomerBulkGroups.reduce((s, g) => s + g.rows.length, 0);
+        m.innerHTML = `<div style="width:100%;max-width:720px;max-height:86vh;background:linear-gradient(155deg,#0b1222,#0f172a 60%,#060b16);border:2px solid ${brdClr};border-radius:16px;box-shadow:0 25px 60px rgba(0,0,0,0.92);padding:16px 18px;color:#fff;display:flex;flex-direction:column;gap:10px;"><div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid rgba(148,163,184,0.22);padding-bottom:8px;"><div><h3 style="margin:0;font-size:1.08rem;font-weight:900;color:${ttlClr};">${ttlTxt}</h3><div style="font-size:0.78rem;color:#cbd5e1;font-weight:800;margin-top:2px;">إجمالي (${totRecs}) إشعار لـ (${this._pendingCustomerBulkGroups.length}) عميل — ابحث بالاسم أو الكود أو الهاتف أو اختر العميل مباشرة:</div></div><button type="button" onclick="document.getElementById('inbound-customer-bulk-picker-modal').style.display='none'" style="width:30px;height:30px;border-radius:8px;background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fecaca;font-size:1rem;font-weight:900;cursor:pointer;">✕</button></div><input type="text" id="inbound-bulk-cust-filter-inp" autocomplete="off" oninput="InboundBankakManager.filterBulkCustomerPickerRows(this.value)" onkeydown="if(event.key==='Enter'){const b=document.querySelector('#inbound-bulk-cust-tbody tr[data-idx]');if(b)InboundBankakManager.pickCustomerForBulkMovement(Number(b.dataset.idx));}" placeholder="🔍 ابحث فوراً باسم العميل أو رقم الحساب أو الهاتف (اضغط Enter لاختيار أول عميل)..." style="width:100%;height:38px;box-sizing:border-box;background:#060b16;color:#ffffff;border:1.6px solid #38bdf8;border-radius:9px;padding:0 12px;font-family:inherit;font-size:0.88rem;font-weight:900;outline:none;"><div style="overflow-y:auto;max-height:56vh;border:1px solid rgba(148,163,184,0.22);border-radius:10px;"><table style="width:100%;border-collapse:collapse;font-size:0.84rem;"><thead style="position:sticky;top:0;background:#1e293b;color:#93c5fd;font-weight:900;"><tr><th style="padding:8px 10px;text-align:right;">العميل (من حساب)</th><th style="padding:8px 8px;text-align:center;">الإشعارات</th><th style="padding:8px 8px;text-align:right;">إلى حساب</th><th style="padding:8px 10px;text-align:left;">الإجمالي (SDG)</th><th style="padding:8px 10px;text-align:center;">إجراء</th></tr></thead><tbody id="inbound-bulk-cust-tbody"></tbody></table></div></div>`;
+        m.style.display = 'flex';
+        this.filterBulkCustomerPickerRows('');
+        setTimeout(() => document.getElementById('inbound-bulk-cust-filter-inp')?.focus(), 40);
+    },
+
+    filterBulkCustomerPickerRows: function(query) {
+        const tb = document.getElementById('inbound-bulk-cust-tbody');
+        if (!tb) return;
+        const is3Col = this._pendingCustomerBulkMode === '3col';
+        const btnBg = is3Col ? 'linear-gradient(135deg,#7c3aed,#4338ca)' : 'linear-gradient(135deg,#10b981,#047857)';
+        const btnBrd = is3Col ? '#c4b5fd' : '#6ee7b7';
+        const btnLbl = is3Col ? '🔍 للفحص الثلاثي ⬅' : '⚡ ترحيل ⬅';
+        const q = String(query || '').trim().toLowerCase();
+        const list = (this._pendingCustomerBulkGroups || []).map((g, i) => ({ g, i })).filter(({ g }) => !q || g.displayName.toLowerCase().includes(q) || String(g.customerId || '').toLowerCase().includes(q) || g.rows.some(r => String(r.customer_phone || '').includes(q)));
+        tb.innerHTML = list.map(({ g, i }) => {
+            const bTxt = Array.from(g.banks).join(' ، ') || 'بنك الخرطوم';
+            return `<tr data-idx="${i}" onclick="InboundBankakManager.pickCustomerForBulkMovement(${i})" style="border-bottom:1px solid rgba(148,163,184,0.14);cursor:pointer;background:rgba(15,23,42,0.75);" onmouseover="this.style.background='rgba(124,58,237,0.18)'" onmouseout="this.style.background='rgba(15,23,42,0.75)'"><td style="padding:8px 10px;font-weight:900;color:#fff;">👤 ${g.displayName}</td><td style="padding:8px 8px;text-align:center;"><span style="padding:2px 8px;border-radius:999px;background:rgba(16,185,129,0.22);border:1px solid #34d399;color:#6ee7b7;font-weight:900;font-size:0.77rem;">${g.rows.length}</span></td><td style="padding:8px 8px;color:#cbd5e1;font-weight:800;font-size:0.80rem;">${bTxt}</td><td style="padding:8px 10px;text-align:left;direction:ltr;color:#fde047;font-weight:900;">${Math.round(g.sum).toLocaleString('en-US')}</td><td style="padding:6px 10px;text-align:center;"><button type="button" style="height:30px;padding:0 11px;border-radius:7px;background:${btnBg};border:1px solid ${btnBrd};color:#fff;font-family:inherit;font-size:0.78rem;font-weight:900;cursor:pointer;white-space:nowrap;">${btnLbl}</button></td></tr>`;
+        }).join('') || `<tr><td colspan="5" style="padding:18px;text-align:center;color:#94a3b8;font-weight:800;">لا يوجد عميل مطابق للبحث</td></tr>`;
+    },
+
+    pickCustomerForBulkMovement: function(idx) {
+        const g = (this._pendingCustomerBulkGroups || [])[idx];
+        const m = document.getElementById('inbound-customer-bulk-picker-modal');
+        if (m) m.style.display = 'none';
+        if (!g || !Array.isArray(g.rows) || !g.rows.length) return;
+        if (this._pendingCustomerBulkMode === '3col') this._launchRowsIn3ColReview(g.rows, g);
+        else this.routeReceiptsToFinancialMovement(g.rows);
     },
 
     approveAllPendingReceipts: async function(btnEl) {
         const liveDupMap = this._buildLiveDuplicateMap();
-        const candidates = this.receipts.filter(r => {
+        let candidates = this.receipts.filter(r => {
             if (!r) return false;
             if (r.status === 'duplicate_rejected' || r.issue_reason === 'duplicate' || !!liveDupMap[Number(r.id)]) return false;
             if ((r.status === 'verified' || r.status === 'reconciled') && !!r.voucher_no) return false;
             const amt = parseFloat(r.amount || 0);
             const refClean = String(r.transfer_no || '').replace(/[^A-Za-z0-9]+/g, '');
             const fraudScore = parseInt(r.forgery_score || r.tampering_score || 0) || 0;
-            if (amt <= 0 || refClean.length < 6 || fraudScore >= 35 || r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'zero_amount' || r.issue_reason === 'suspicious_forgery') return false;
+            if (amt <= 0 || refClean.length < 7 || fraudScore >= 35 || r.issue_reason === 'cropped_missing_ref' || r.issue_reason === 'zero_amount' || r.issue_reason === 'suspicious_forgery') return false;
             return true;
         });
+        if (this.activeCustomerKey && this.activeCustomerKey !== 'all') {
+            candidates = candidates.filter(r => this._getCustomerGroupKey(r).key === this.activeCustomerKey);
+        }
         if (candidates.length === 0) {
             if (typeof showToast === 'function') showToast('✅ جميع الإشعارات السليمة مرحّلة بالفعل!', 'info');
             return;
         }
-        const uniformBankId = document.getElementById('drawer-target-bank-select')?.value || '';
-        const uniformBankName = (document.getElementById('drawer-target-acc-filter')?.value || '').replace(/^[🏦🚚👥🗄️🏬💸👔🔍]\s*/, '').trim();
-        const perRowTargets = {};
-        candidates.forEach(c => {
-            const inp = document.querySelector(`.inbound-row-rec-input[data-row-id="${c.id}"]`);
-            perRowTargets[c.id] = {
-                bank_id: (inp && inp.dataset.accVal) || c.bank_code || uniformBankId || '',
-                bank_name: (inp && inp.dataset.accName) || c.bank_name || uniformBankName || ''
-            };
-        });
-        const origHtml = btnEl ? btnEl.innerHTML : '';
-        if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = '<span>⏳</span> <span>جاري ترحيل الكل...</span>'; }
-        try {
-            const tId = this.getActiveTenantId();
-            const allIds = candidates.map(c => Number(c.id));
-            const chunkSize = 5;
-            let totalApproved = 0, totalSkipped = 0;
-            const errNotes = [];
-            for (let i = 0; i < allIds.length; i += chunkSize) {
-                const chunkIds = allIds.slice(i, i + chunkSize);
-                if (btnEl) btnEl.innerHTML = `<span>⏳</span> <span>ترحيل (${Math.min(i + chunkIds.length, allIds.length)}/${allIds.length})...</span>`;
-                const chunkTargets = {};
-                chunkIds.forEach(id => { if (perRowTargets[id]) chunkTargets[id] = perRowTargets[id]; });
-                const res = await fetch('api/inbound_receipts.php?action=approve_batch&tenant_id=' + encodeURIComponent(tId), {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        action: 'approve_batch',
-                        tenant_id: tId,
-                        ids: chunkIds,
-                        bank_id: uniformBankId,
-                        bank_name: uniformBankName,
-                        row_targets: chunkTargets
-                    })
-                });
-                const rawTxt = await res.text();
-                let data = null;
-                try {
-                    const jStart = rawTxt.indexOf('{');
-                    data = JSON.parse(jStart > 0 ? rawTxt.slice(jStart) : rawTxt);
-                } catch (_) {
-                    throw new Error('استجابة غير صالحة من الخادم (HTTP ' + res.status + ')');
-                }
-                if (data && data.success) {
-                    totalApproved += Number(data.approved_count || 0);
-                    totalSkipped += Number(data.skipped_count || 0);
-                    if (Array.isArray(data.errors) && data.errors.length) errNotes.push(...data.errors);
-                    if (Array.isArray(data.results)) {
-                        data.results.forEach(postRes => {
-                            if (postRes && postRes.success && postRes.voucher_no) {
-                                const rObj = this.receipts.find(x => Number(x.id) === Number(postRes.receipt_id)) || { id: postRes.receipt_id, voucher_no: postRes.voucher_no };
-                                rObj.status = 'verified'; rObj.issue_reason = null; rObj.voucher_no = postRes.voucher_no;
-                                this.syncPostedReceiptToLocalErp(rObj, postRes);
-                            }
-                        });
-                    }
-                } else {
-                    errNotes.push(data?.error || 'تعذر ترحيل دفعة');
-                }
-            }
-            await this.refreshReceipts();
-            if (typeof showToast === 'function') {
-                const skippedMsg = (totalSkipped > 0) ? ` (تجاوز ${totalSkipped} غير مكتمل)` : '';
-                showToast(`✅ تم ترحيل (${totalApproved}) إشعار بنجاح${skippedMsg}`, totalApproved > 0 ? 'success' : 'warning', 5000);
-            } else if (totalApproved === 0 && errNotes.length) {
-                alert(errNotes[0]);
-            }
-        } catch (e) {
-            alert('خطأ أثناء الترحيل: ' + e.message);
-        } finally {
-            if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml || '<span>✔️</span> <span>ترحيل الكل</span>'; }
-        }
+        this.routeOrPickCustomerForMovement(candidates, false);
     },
 
     loadBatchIntoMultiVoucher: function() {
@@ -2418,64 +2555,14 @@ window.InboundBankakManager = {
     },
 
     postToAccountsDirect: async function(receiptId, btnElement) {
-        if (btnElement) {
-            btnElement.disabled = true;
-            btnElement.innerHTML = 'جاري...';
+        const rowObj = this.receipts.find(x => Number(x.id) === Number(receiptId));
+        if (!rowObj) return;
+        if (parseFloat(rowObj.amount || 0) <= 0) {
+            const entered = prompt('أدخل مبلغ الإشعار لنقله إلى الحركة المالية:', '');
+            if (!entered || parseFloat(entered.replace(/,/g, '')) <= 0) return;
+            rowObj.amount = parseFloat(entered.replace(/,/g, ''));
         }
-        try {
-            const tId = this.getActiveTenantId();
-            const rowObj = this.receipts.find(x => Number(x.id) === Number(receiptId));
-            const rowInp = document.querySelector(`.inbound-row-rec-input[data-row-id="${receiptId}"]`);
-            const bankSel = document.getElementById('drawer-target-bank-select');
-            const bankId = (rowInp && rowInp.dataset.accVal) || (rowObj && rowObj.bank_code && rowObj.bank_code !== '170' ? rowObj.bank_code : '') || (bankSel && bankSel.value) || '';
-            const bankName = (rowInp && rowInp.dataset.accName) || (rowObj && rowObj.bank_name) || '';
-            let manualAmt = '';
-            if (rowObj && parseFloat(rowObj.amount || 0) <= 0) {
-                const entered = prompt('أدخل مبلغ الإشعار لإتمام الترحيل:', '');
-                if (!entered || parseFloat(entered.replace(/,/g, '')) <= 0) {
-                    if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
-                    return;
-                }
-                manualAmt = String(parseFloat(entered.replace(/,/g, '')));
-            }
-            const rowTr = btnElement && btnElement.closest ? btnElement.closest('tr') : null;
-            if (rowTr && this.currentFilter !== 'posted' && this.currentFilter !== 'all') {
-                rowTr.style.display = 'none';
-            }
-            const url = `api/inbound_receipts.php?action=post_to_accounts&id=${receiptId}&force_post=1&bank_id=${encodeURIComponent(bankId)}&target_bank_id=${encodeURIComponent(bankId)}&bank_name=${encodeURIComponent(bankName)}&target_bank_name=${encodeURIComponent(bankName)}${manualAmt ? '&amount=' + encodeURIComponent(manualAmt) : ''}&tenant_id=${encodeURIComponent(tId)}`;
-            const res = await fetch(url);
-            const rawTxt = await res.text();
-            const jsonStart = rawTxt.indexOf('{');
-            const data = jsonStart >= 0 ? JSON.parse(rawTxt.slice(jsonStart)) : { success: false, error: rawTxt.slice(0, 160) || 'استجابة غير صالحة من الخادم' };
-            if (data.success && data.voucher_no) {
-                const r = this.receipts.find(x => x.id == receiptId) || { id: receiptId, voucher_no: data.voucher_no };
-                r.voucher_no = data.voucher_no;
-                if (data.voucher && data.voucher.totalAmount) r.amount = data.voucher.totalAmount;
-                if (data.voucher && data.voucher.mobileTransferNo) r.transfer_no = data.voucher.mobileTransferNo;
-                if (data.customer_id) r.customer_id = data.customer_id;
-                if (data.customer_name) r.customer_name = data.customer_name;
-                if (data.bank_name) r.bank_name = data.bank_name;
-                r.status = 'verified';
-                r.issue_reason = null;
-                this.syncPostedReceiptToLocalErp(r, data);
-                this.refreshReceipts();
-                if (typeof window.applyLedgerFilters === 'function') {
-                    try { window.buildAccountsList(); window.extractFilters(); window.applyLedgerFilters(); } catch (e) {}
-                }
-                if (typeof showToast === 'function') {
-                    showToast(`✅ تم تمرير وتنزيل الإشعار في حساب (${data.customer_name}) وحساب (${data.bank_name || 'البنك'}) بالسند رقم (${data.voucher_no})!`, 'success');
-                }
-            } else {
-                if (rowTr) rowTr.style.display = '';
-                alert(data.error || 'تعذر تنزيل الإشعار في الحسابات');
-                if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
-            }
-        } catch (e) {
-            const rowTr = btnElement && btnElement.closest ? btnElement.closest('tr') : null;
-            if (rowTr) rowTr.style.display = '';
-            alert('خطأ أثناء التنزيل في الحسابات: ' + e.message);
-            if (btnElement) { btnElement.disabled = false; btnElement.innerHTML = '✔ ترحيل'; }
-        }
+        this.routeReceiptsToFinancialMovement([rowObj]);
     },
 
     // ═══ فحص سريع بالذكاء الاصطناعي من داخل الصينية ═══

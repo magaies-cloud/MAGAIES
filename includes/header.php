@@ -523,15 +523,13 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
         ?>
         <?php $is_home_root_screen = in_array($current_page_name, ['magaiees_unified_dashboard.php', 'index.php'], true); ?>
         <div id="magaiees-royal-6pod" class="hdr-royal-6pod">
-            <!-- الصف 1 عمود 1: كبسولة اللغة ⇄ عداد سرعة الإنترنت الحي (تقليب تلقائي كل 5 ثوانٍ) -->
-            <div style="grid-row:1;grid-column:1;position:relative;width:100%;height:100%;display:inline-flex;align-items:center;">
+            <!-- الصف 1 (3 أزرار متساوية تماماً 4+4+4): اللغة | الدولار | تثبيت أو رجوع -->
+            <div style="grid-row:1;grid-column:1 / span 4;position:relative;width:100%;height:100%;display:inline-flex;align-items:center;">
                 <button id="header-ext-lang-btn" type="button" data-keep-arabic="1" data-active-face="lang" onmouseenter="if(!window.__magaiesLang6PackV5&&!document.querySelector('script[src*=&quot;lang-6pack.js&quot;]')){var s=document.createElement('script');s.src='js/lang-6pack.js?v=<?= @filemtime(__DIR__ . "/../js/lang-6pack.js") ?: "2027_v8_atomic_oxford" ?>';(document.head||document.documentElement).appendChild(s);}" class="hdr-6pod-btn hdr-6pod-lang hdr-crown-jewel m7-solid-badge-guard" onclick="if(window.handleLangNetCapsuleClick){window.handleLangNetCapsuleClick(event);}else{event.stopPropagation();var p=document.getElementById('header-ext-lang-pop');if(p){if(p.parentElement!==document.body)document.body.appendChild(p);var r=this.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,r.left)+'px';p.style.display=(p.style.display==='flex'?'none':'flex');}}" title="اللغة ⇄ سرعة الإنترنت الحية (اضغط للتفاصيل)">
-                    <span id="hdr-lang-face-lang" style="display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;">
-                        <span class="hdr-6pod-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.2" stroke="#fde047" stroke-width="1.9"/><ellipse cx="12" cy="12" rx="4.2" ry="9.2" stroke="#38bdf8" stroke-width="1.6"/><line x1="3.2" y1="9" x2="20.8" y2="9" stroke="#ffffff" stroke-width="1.4"/><line x1="3.2" y1="15" x2="20.8" y2="15" stroke="#ffffff" stroke-width="1.4"/></svg></span>
+                    <span id="hdr-lang-face-lang" style="display:inline-flex;align-items:center;justify-content:center;width:100%;">
                         <span id="hdr-mini-lang-code" class="hdr-6pod-lbl m7-solid-badge-guard"><script>document.write(({ar:'العربية',en:'English',zh:'简体中文','zh-tw':'繁體中文',ur:'اردو',tr:'Türkçe',hi:'हिन्दी'})[(localStorage.getItem('erp_lang')||'ar').toLowerCase()]||'العربية')</script></span>
                     </span>
-                    <span id="hdr-lang-face-net" style="display:none;align-items:center;justify-content:center;gap:4px;width:100%;">
-                        <span class="hdr-6pod-ico" id="hdr-net-gauge-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 17a8.5 8.5 0 1 1 16 0" stroke="#7dd3fc" stroke-width="2.1" stroke-linecap="round"/><path d="M12 15l4.2-4.8" stroke="#fde047" stroke-width="2.1" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#ffffff"/></svg></span>
+                    <span id="hdr-lang-face-net" style="display:none;align-items:center;justify-content:center;width:100%;">
                         <span id="hdr-net-speed-val" class="hdr-6pod-lbl m7-solid-badge-guard" style="font-family:'Outfit','Cairo',sans-serif !important;font-size:12px !important;direction:ltr;">-- Mb/s</span>
                     </span>
                 </button>
@@ -547,46 +545,35 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
                     <button type="button" onclick="if(window.openHeaderNetSpeedPopover)window.openHeaderNetSpeedPopover();" style="padding:5px 8px;border-radius:7px;background:#022c22;border:1px solid #fde047;color:#fde047;font-weight:900;font-size:11px;cursor:pointer;text-align:center;">⚡ عرض وفحص سرعة الإنترنت</button>
                 </div>
             </div>
-            <!-- الصف 1 عمود 2: سعر الصرف الدولار -->
-            <button type="button" id="global-exchange-rate-box" style="grid-row:1;grid-column:2;" class="enterprise-fx-pill hdr-6pod-btn hdr-6pod-fx hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
-                <span class="fx-pill-inner m7-solid-badge-guard" style="display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; width:100%;">
-                    <span class="hdr-fx-coin-badge m7-solid-badge-guard">$</span>
+            <button type="button" id="global-exchange-rate-box" style="grid-row:1;grid-column:5 / span 4;" class="enterprise-fx-pill hdr-6pod-btn hdr-6pod-fx hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof openGlobalExchangeRateModal==='function'){openGlobalExchangeRateModal();}else if(typeof toggleExchangeHistory==='function'){toggleExchangeHistory(event);}" title="سعر الصرف — اضغط للتعديل أو سجل الأسعار">
+                <span class="fx-pill-inner m7-solid-badge-guard" style="display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap; width:100%;">
+                    <span style="color:#fde047;font-weight:900;font-size:12.5px;font-family:'Outfit',sans-serif;">$</span>
                     <span id="global-exchange-rate-trend" style="display:none;"></span>
                     <span id="global-exchange-rate-val" class="m7-solid-badge-guard"><?php echo number_format((float)$systemUsdRate, 0); ?></span>
-                    <span class="hdr-fx-unit-badge m7-solid-badge-guard">ج.س</span>
                 </span>
             </button>
-            <!-- الصف 1 عمود 3: تثبيت بالشاشة الرئيسية ⇄ رجوع بالشاشات الداخلية -->
             <?php if ($is_home_root_screen): ?>
-            <button id="magaiees-master-install-btn" type="button" style="grid-row:1;grid-column:3;" class="hdr-6pod-btn hdr-6pod-install hdr-crown-jewel m7-solid-badge-guard" onclick="window.openMagaieesSmartInstallModal && window.openMagaieesSmartInstallModal();" title="تثبيت أيقونة برنامج السيطرة على اللابتوب وسطح المكتب">
-                <span class="hdr-6pod-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="2.8" y="3.5" width="18.4" height="12.5" rx="2.2" stroke="#ffffff" stroke-width="1.8"/><path d="M12 7v5.5m0 0l-2.6-2.5M12 12.5l2.6-2.5" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 20h9" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <button id="magaiees-master-install-btn" type="button" style="grid-row:1;grid-column:9 / span 4;" class="hdr-6pod-btn hdr-6pod-install hdr-crown-jewel m7-solid-badge-guard" onclick="window.openMagaieesSmartInstallModal && window.openMagaieesSmartInstallModal();" title="تثبيت أيقونة برنامج السيطرة على اللابتوب وسطح المكتب">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">تثبيت</span>
             </button>
             <?php else: ?>
-            <button id="magaiees-master-back-btn" type="button" style="grid-row:1;grid-column:3;" class="hdr-6pod-btn hdr-6pod-back hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="الرجوع للشاشة السابقة">
-                <span class="hdr-6pod-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M14.5 7l5 5-5 5" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 12H8.5a4.5 4.5 0 0 0 0 9h2" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <button id="magaiees-master-back-btn" type="button" style="grid-row:1;grid-column:9 / span 4;" class="hdr-6pod-btn hdr-6pod-back hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.magaiesGoBackStepLIFO==='function'){window.magaiesGoBackStepLIFO();}else{magaieesGoBack();}" title="الرجوع للشاشة السابقة">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">رجوع</span>
             </button>
             <?php endif; ?>
-            <!-- الصف 2 عمود 1: السمات -->
-            <button id="magaiees-master-themes-btn" type="button" style="grid-row:2;grid-column:1;" class="hdr-6pod-btn hdr-6pod-themes hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.openUniversalErpTonePopover==='function'){window.openUniversalErpTonePopover(this);}else{openMaster7ThemesModal();}" title="السمات ونغمات النظام المعتمدة والموحدة">
-                <span class="hdr-6pod-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="11" height="14" rx="2.2" fill="#38bdf8" stroke="#ffffff" stroke-width="1.3"/><rect x="7" y="4" width="11" height="14" rx="2.2" fill="#c084fc" stroke="#ffffff" stroke-width="1.3"/><rect x="11" y="6" width="10" height="14" rx="2.2" fill="#fde047" stroke="#0f172a" stroke-width="1.2"/></svg></span>
+            <!-- الصف 2 (4 أزرار متساوية تماماً 3+3+3+3): السمات | المرشد | قفل | خروج -->
+            <button id="magaiees-master-themes-btn" type="button" style="grid-row:2;grid-column:1 / span 3;" class="hdr-6pod-btn hdr-6pod-themes hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.openUniversalErpTonePopover==='function'){window.openUniversalErpTonePopover(this);}else{openMaster7ThemesModal();}" title="السمات ونغمات النظام المعتمدة والموحدة">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">السمات</span>
             </button>
-            <!-- الصف 2 عمود 2: المرشد -->
-            <button id="header-smart-guide-btn" type="button" style="grid-row:2;grid-column:2;" class="hdr-6pod-btn hdr-6pod-guide hdr-crown-jewel m7-solid-badge-guard" onclick="window.loadMagaiesSmartGuide&&window.loadMagaiesSmartGuide(function(){if(window.openSmartGuide)window.openSmartGuide();})" title="المرشد الذكي التفاعلي 360° (F1)">
-                <span class="hdr-6pod-ico"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.2" stroke="#fde047" stroke-width="1.8"/><polygon points="16.2,7.8 13.8,13.8 7.8,16.2 10.2,10.2" fill="#fde047" stroke="#ffffff" stroke-width="1"/><circle cx="12" cy="12" r="1.5" fill="#0284c7"/></svg></span>
+            <button id="header-smart-guide-btn" type="button" style="grid-row:2;grid-column:4 / span 3;" class="hdr-6pod-btn hdr-6pod-guide hdr-crown-jewel m7-solid-badge-guard" onclick="window.loadMagaiesSmartGuide&&window.loadMagaiesSmartGuide(function(){if(window.openSmartGuide)window.openSmartGuide();})" title="المرشد الذكي التفاعلي 360° (F1)">
                 <span class="hdr-6pod-lbl m7-solid-badge-guard">المرشد</span>
             </button>
-            <!-- الصف 2 عمود 3: قفل | خروج -->
-            <div style="grid-row:2;grid-column:3;display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%;height:100%;box-sizing:border-box;">
-                <button id="magaiees-master-lock-btn" type="button" class="hdr-6pod-btn hdr-6pod-lock hdr-crown-jewel m7-solid-badge-guard" onclick="window.triggerMagaieesQuickLock && window.triggerMagaieesQuickLock()" title="قفل الشاشة الفوري بكلمة مرور المستخدم (F12)" style="padding:0 4px !important;border-radius:8px !important;">
-                    <span class="hdr-6pod-lbl m7-solid-badge-guard" style="font-size:13px !important;">قفل</span>
-                </button>
-                <button id="magaiees-master-logout-btn" type="button" class="hdr-6pod-btn hdr-6pod-logout hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="تسجيل الخروج النهائي" style="padding:0 4px !important;border-radius:8px !important;">
-                    <span class="hdr-6pod-lbl m7-solid-badge-guard" style="font-size:13px !important;">خروج</span>
-                </button>
-            </div>
+            <button id="magaiees-master-lock-btn" type="button" style="grid-row:2;grid-column:7 / span 3;" class="hdr-6pod-btn hdr-6pod-lock hdr-crown-jewel m7-solid-badge-guard" onclick="window.triggerMagaieesQuickLock && window.triggerMagaieesQuickLock()" title="قفل الشاشة الفوري بكلمة مرور المستخدم (F12)">
+                <span class="hdr-6pod-lbl m7-solid-badge-guard">قفل</span>
+            </button>
+            <button id="magaiees-master-logout-btn" type="button" style="grid-row:2;grid-column:10 / span 3;" class="hdr-6pod-btn hdr-6pod-logout hdr-crown-jewel m7-solid-badge-guard" onclick="if(typeof window.logout==='function'){window.logout();}else{localStorage.removeItem('authToken');localStorage.removeItem('user');window.location.href='login.php';}" title="تسجيل الخروج النهائي">
+                <span class="hdr-6pod-lbl m7-solid-badge-guard">خروج</span>
+            </button>
         </div>
         <script>document.addEventListener('click',function(){var p=document.getElementById('header-ext-lang-pop');if(p&&p.style.display==='flex')p.style.display='none';var np=document.getElementById('header-net-speed-pop');if(np&&np.style.display==='flex')np.style.display='none';});</script>
         <!-- زر الحوار والروبوت الذكي العائم في الركن أسفل اليسار (يُنقل خارج الترويسة لـ body حتى لا يظهر مطلقاً في منطقة الـ 6 أيقونات) -->

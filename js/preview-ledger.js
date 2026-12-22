@@ -2978,25 +2978,27 @@ function collectAllTransactions() {
         let assignedLoc = 0;
         validTransfers.forEach(bt => {
             const amt = parseNum(bt.amount);
-            const aLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-            const aFc = isBaseSDG ? (aLoc / effRate) : (amt > valFc * 1.5 ? (aLoc / effRate) : amt);
+            const btRate = parseNum(bt.exchangeRate || bt.rate || 0) > 1 ? parseNum(bt.exchangeRate || bt.rate) : effRate;
+            const aLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * btRate);
+            const aFc = (parseNum(bt.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(bt.amountForeign) : (isBaseSDG ? (aLoc / btRate) : (amt > valFc * 1.5 ? (aLoc / btRate) : amt));
             assignedLoc += aLoc;
             const bName = bt.bankName || bt.note || '';
             const tNo = bt.transferNo || bt.reference || '';
             const tag = `تحويلة بنكية${bName ? ' (' + bName + ')' : ''}${tNo ? ' رقم ' + tNo : ''}`;
             const stmt = bt.statement ? `${tag} - ${bt.statement}` : (v.statement ? `${tag} - ${v.statement}` : `${tag} - سند #${refNo}`);
-            pushPair(aLoc, aFc, stmt, bt.statement || tag, { transferNo: tNo, bankName: bName });
+            pushPair(aLoc, aFc, stmt, bt.statement || tag, { transferNo: tNo, bankName: bName, exchangeRate: btRate });
         });
         validCheques.forEach(ch => {
             const amt = parseNum(ch.amount);
-            const aLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * effRate);
-            const aFc = isBaseSDG ? (aLoc / effRate) : (amt > valFc * 1.5 ? (aLoc / effRate) : amt);
+            const chRate = parseNum(ch.exchangeRate || ch.rate || 0) > 1 ? parseNum(ch.exchangeRate || ch.rate) : effRate;
+            const aLoc = isBaseSDG ? amt : (amt > valFc * 1.5 ? amt : amt * chRate);
+            const aFc = (parseNum(ch.amountForeign || 0) > 0 && isBaseSDG) ? parseNum(ch.amountForeign) : (isBaseSDG ? (aLoc / chRate) : (amt > valFc * 1.5 ? (aLoc / chRate) : amt));
             assignedLoc += aLoc;
             const cNo = ch.checkNo || ch.chequeNo || '';
             const cBank = ch.checkBranch || ch.checkBank || '';
             const tag = `شيك${cBank ? ' (' + cBank + ')' : ''}${cNo ? ' رقم ' + cNo : ''}`;
             const stmt = ch.statement ? `${tag} - ${ch.statement}` : (v.statement ? `${tag} - ${v.statement}` : `${tag} - سند #${refNo}`);
-            pushPair(aLoc, aFc, stmt, ch.statement || tag, { checkNo: cNo, bankName: cBank });
+            pushPair(aLoc, aFc, stmt, ch.statement || tag, { checkNo: cNo, bankName: cBank, exchangeRate: chRate });
         });
         if (hasTransfers || hasCheques) {
             let cashRem = parseNum(v.cashAmount || 0);

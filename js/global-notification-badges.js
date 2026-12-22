@@ -17,6 +17,20 @@
         if (ov) {
             if (ov.parentElement !== document.body) document.body.appendChild(ov);
             ov.style.display = 'flex';
+            if (!document.querySelector('script[src*="inbound-bankak-drawer-core.js"]')) {
+                const sc = document.createElement('script');
+                sc.src = 'js/inbound-bankak-drawer-core.js?v=' + Date.now();
+                sc.onload = () => { if (window.InboundBankakManager) window.InboundBankakManager.openDrawer(); };
+                document.head.appendChild(sc);
+            } else {
+                let tries = 0;
+                const wt = setInterval(() => {
+                    if (window.InboundBankakManager && typeof window.InboundBankakManager.openDrawer === 'function') {
+                        clearInterval(wt);
+                        window.InboundBankakManager.openDrawer();
+                    } else if (++tries > 40) clearInterval(wt);
+                }, 40);
+            }
             return true;
         }
         window.location.href = 'posting-accounts.php?open_platform=1';
@@ -42,7 +56,9 @@
             #mg-floating-envelope-alert.mg-env-fresh-glow{background:linear-gradient(145deg,#064e3b,#78350f);color:#fde047;opacity:1;animation:mgEnvFreshBeacon 0.95s ease-in-out infinite;}
             #mg-floating-envelope-alert.mg-env-steady-lit{background:linear-gradient(145deg,#0f172a,#1e293b);border-color:#fbbf24;color:#fde047;opacity:1;box-shadow:0 0 14px rgba(251,191,36,0.58),0 0 24px rgba(56,189,248,0.25),inset 0 0 10px rgba(251,191,36,0.2);animation:none;transform:scale(1);}
             #mg-floating-envelope-alert .mg-env-ico{display:flex;align-items:center;justify-content:center;line-height:1;}
-            #mg-floating-envelope-alert .mg-env-cnt{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.74rem;font-weight:900;line-height:20px;text-align:center;border:1.6px solid #fecaca;box-shadow:0 2px 10px rgba(239,68,68,0.8);font-family:'Inter','Cairo',sans-serif;display:none;}
+            #mg-floating-envelope-alert .mg-env-cnt{position:absolute;top:-8px;right:-8px;min-width:23px;height:23px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:0.74rem;font-weight:900;line-height:20px;text-align:center;border:1.6px solid #fecaca;box-shadow:0 2px 10px rgba(239,68,68,0.82);font-family:'Inter','Cairo',sans-serif;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}
+            #mg-floating-envelope-alert .mg-env-incoming-cnt{position:absolute;top:-8px;left:-8px;min-width:23px;height:23px;padding:0 5px;border-radius:999px;background:linear-gradient(135deg,#10b981,#047857);color:#fff;font-size:0.74rem;font-weight:900;line-height:20px;text-align:center;border:1.6px solid #a7f3d0;box-shadow:0 2px 10px rgba(16,185,129,0.78);font-family:'Inter','Cairo',sans-serif;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}
+            #mg-floating-envelope-alert .mg-env-incoming-cnt.is-zero{opacity:0.78;background:linear-gradient(135deg,#065f46,#064e3b);box-shadow:0 1px 5px rgba(16,185,129,0.35);}
         `;
         (document.head || document.documentElement).appendChild(st);
     }
@@ -233,67 +249,6 @@
     let liveQueueBatches = [];
     let liveQueueActiveRem = 0;
 
-    function toggleEnvelopeQueuePopover(forceClose = false) {
-        const pid = 'mg-env-queue-popover';
-        const existing = document.getElementById(pid);
-        if (existing) { existing.remove(); if (forceClose) return; if (!forceClose) return; }
-        if (forceClose) return;
-        const pop = document.createElement('div');
-        pop.id = pid;
-        pop.style.cssText = 'position:fixed;bottom:78px;right:14px;width:min(92vw,365px);max-height:66vh;overflow:auto;z-index:2147483646;background:#0b1222;border:2px solid #38bdf8;border-radius:14px;padding:11px 12px;color:#fff;font-family:Cairo,Tajawal,sans-serif;direction:rtl;box-shadow:0 16px 42px rgba(0,0,0,0.82);';
-        const pendingNow = computeInboundPending();
-        const mRecNow = Number((window._mgLiveMirrorStats && window._mgLiveMirrorStats.received) || 0);
-        const mSentNow = Number((window._mgLiveMirrorStats && window._mgLiveMirrorStats.mirrored) || 0);
-        const actBatch = (liveQueueBatches || []).find(b => b.status === 'processing' && Number(b.remaining || 0) > 0) || (liveQueueBatches || [])[0] || null;
-        const centerRem = liveQueueActiveRem > 0 ? liveQueueActiveRem : (actBatch ? Number(actBatch.remaining || 0) : 0);
-        const centerTot = actBatch ? Number(actBatch.total_sent || 0) : 0;
-        const balanceBarHtml = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;margin-bottom:8px;border-radius:12px;background:rgba(15,23,42,0.95);border:1.5px solid rgba(56,189,248,0.45);">
-            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="الإشعارات التي استُلمت ونزلت (يزيد)">
-                <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #fca5a5;">${mRecNow}</span>
-                <span style="font-size:10px;font-weight:900;color:#fca5a5;">استلمنا ↗</span>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="المتبقي في الطابور الجاري نزوله (ينقص حتى 0)">
-                <span style="min-width:44px;height:34px;padding:0 9px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;font-weight:900;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #7dd3fc;">${centerRem}</span>
-                <span style="font-size:10px;font-weight:900;color:#7dd3fc;">متبقي ↘${centerTot > 0 ? ' من ' + centerTot : ''}</span>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:center;gap:2px;" title="الإشعارات التي انعكست للقنوات (يزيد)">
-                <span style="min-width:34px;height:34px;padding:0 7px;border-radius:999px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #86efac;">${mSentNow}</span>
-                <span style="font-size:10px;font-weight:900;color:#86efac;">عكسنا ↗</span>
-            </div>
-        </div>`;
-        const rowsHtml = liveQueueBatches.length ? liveQueueBatches.slice(0, 8).map(b => {
-            const isAct = b.status === 'processing' && Number(b.remaining || 0) > 0;
-            const stBadge = isAct
-                ? `<span style="padding:1px 7px;border-radius:999px;background:rgba(245,158,11,0.28);border:1px solid #fbbf24;color:#fde68a;font-size:0.70rem;font-weight:900;">⏳ شغال (متبقي ${b.remaining})</span>`
-                : `<span style="padding:1px 7px;border-radius:999px;background:rgba(16,185,129,0.24);border:1px solid #34d399;color:#a7f3d0;font-size:0.70rem;font-weight:900;">✅ اكتمل</span>`;
-            const pct = b.total_sent > 0 ? Math.min(100, Math.round((Number(b.processed || 0) / Number(b.total_sent)) * 100)) : 100;
-            return `<div style="background:rgba(30,41,59,0.75);border:1px solid ${isAct ? '#fbbf24' : 'rgba(56,189,248,0.32)'};border-radius:10px;padding:7px 9px;margin-bottom:6px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;">
-                    <strong style="font-size:0.84rem;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👤 ${String(b.customer_name || 'عميل واتساب').replace(/</g,'&lt;')}</strong>
-                    ${stBadge}
-                </div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:0.74rem;font-weight:900;">
-                    <span style="color:#7dd3fc;">أرسل: ${b.total_sent}</span>
-                    <span style="color:#34d399;">نزل سليم: ${b.valid_count}</span>
-                    ${Number(b.duplicate_count || 0) > 0 ? `<span style="color:#fca5a5;">مكرر: ${b.duplicate_count}</span>` : ''}
-                    ${Number(b.unclear_count || 0) > 0 ? `<span style="color:#fde047;">تدقيق: ${b.unclear_count}</span>` : ''}
-                    ${isAct ? `<span style="color:#fb923c;">متبقي: ${b.remaining}</span>` : ''}
-                </div>
-                <div style="margin-top:5px;height:5px;border-radius:999px;background:rgba(15,23,42,0.9);overflow:hidden;"><div style="width:${pct}%;height:100%;background:${isAct ? 'linear-gradient(90deg,#f59e0b,#10b981)' : '#10b981'};"></div></div>
-            </div>`;
-        }).join('') : `<div style="text-align:center;padding:12px 6px;color:#94a3b8;font-size:0.80rem;font-weight:800;">لا توجد دفعات واتساب نشطة الآن — بانتظار الترحيل حالياً: <strong style="color:#fde047;">${pendingNow}</strong></div>`;
-        pop.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,0.25);padding-bottom:7px;margin-bottom:8px;">
-            <strong style="font-size:0.88rem;color:#7dd3fc;">📬 ميزان ورادار دفعات الإشعارات</strong>
-            <button type="button" id="mg-eq-close" style="background:none;border:none;color:#94a3b8;font-size:1rem;cursor:pointer;font-weight:900;">✕</button>
-        </div>
-        ${balanceBarHtml}
-        <div>${rowsHtml}</div>
-        <button type="button" id="mg-eq-open" style="width:100%;height:34px;margin-top:4px;border-radius:9px;background:linear-gradient(135deg,#0284c7,#10b981);border:1.4px solid #7dd3fc;color:#fff;font-family:inherit;font-size:0.84rem;font-weight:900;cursor:pointer;">📥 فتح شاشة ترحيل الإشعارات (${pendingNow})</button>`;
-        document.body.appendChild(pop);
-        pop.querySelector('#mg-eq-close').onclick = () => pop.remove();
-        pop.querySelector('#mg-eq-open').onclick = () => { pop.remove(); window.openInboundReceiptsScreen(); };
-    }
-
     function applyEnvCorner(el) {
         const hasSb = document.body && (document.body.classList.contains('has-sidebar') || !!document.querySelector('.global-sidebar'));
         el.style.top = 'auto';
@@ -317,17 +272,17 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'mg-floating-envelope-alert';
-            el.title = 'بريد الإشعارات الواردة — اضغط لفتح ترحيل الإشعارات';
-            el.innerHTML = `<span class="mg-env-ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg></span><span class="mg-env-cnt">0</span>`;
+            el.title = 'بريد الإشعارات الواردة — اليمين (أحمر): منتظرة الترحيل | اليسار (أخضر): قادمة قيد الاستلام';
+            el.innerHTML = `<span class="mg-env-ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 6l-10 7L2 6"/></svg></span><span class="mg-env-cnt" title="إشعارات منتظرة الترحيل">0</span><span class="mg-env-incoming-cnt is-zero" title="إشعارات قادمة في الطريق">0</span>`;
             applyEnvCorner(el);
             el.addEventListener('click', () => {
                 freshGlowUntil = 0;
                 el.classList.remove('mg-env-fresh-glow');
                 if (lastKnownInbound > 0) el.classList.add('mg-env-steady-lit');
-                if (liveQueueBatches.length > 0 || (window._mgLiveMirrorStats && Number(window._mgLiveMirrorStats.received || 0) > 0)) toggleEnvelopeQueuePopover();
-                else window.openInboundReceiptsScreen();
+                const oldPop = document.getElementById('mg-env-queue-popover');
+                if (oldPop) oldPop.remove();
+                window.openInboundReceiptsScreen();
             });
-            el.addEventListener('dblclick', () => { toggleEnvelopeQueuePopover(true); window.openInboundReceiptsScreen(); });
             document.body.appendChild(el);
         }
         applyEnvCorner(el);
@@ -346,18 +301,25 @@
         else sessionStorage.removeItem('mg_env_seen_cnt_v1');
 
         const cntEl = el.querySelector('.mg-env-cnt');
+        const incEl = el.querySelector('.mg-env-incoming-cnt');
+        const incNum = Math.max(0, Number(liveQueueActiveRem || 0));
+        const pendNum = Math.max(0, Number(pendingCount || 0));
         el.style.display = 'flex';
-        if (pendingCount > 0 || liveQueueActiveRem > 0) {
-            if (cntEl) {
-                cntEl.textContent = liveQueueActiveRem > 0 ? `⏳${liveQueueActiveRem}` : (pendingCount > 99 ? '99+' : String(pendingCount));
-                cntEl.style.display = 'inline-block';
-            }
-            const isFresh = (Date.now() < freshGlowUntil) || (liveQueueActiveRem > 0);
+        if (cntEl) {
+            cntEl.textContent = pendNum > 999 ? '999+' : String(pendNum);
+            cntEl.style.display = 'inline-flex';
+        }
+        if (incEl) {
+            incEl.textContent = incNum > 999 ? '999+' : String(incNum);
+            incEl.style.display = 'inline-flex';
+            incEl.classList.toggle('is-zero', incNum === 0);
+        }
+        if (pendNum > 0 || incNum > 0) {
+            const isFresh = (Date.now() < freshGlowUntil) || (incNum > 0);
             el.classList.toggle('mg-env-fresh-glow', isFresh);
             el.classList.toggle('mg-env-steady-lit', !isFresh);
             el.classList.remove('mg-env-idle-off');
         } else {
-            if (cntEl) cntEl.style.display = 'none';
             el.classList.remove('mg-env-fresh-glow', 'mg-env-steady-lit');
             el.classList.add('mg-env-idle-off');
         }
@@ -402,11 +364,17 @@
             fetch(qUrl, { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(qj => {
                 if (qj && qj.success && Array.isArray(qj.batches)) {
                     liveQueueBatches = qj.batches;
+                    const prevRem = liveQueueActiveRem;
                     liveQueueActiveRem = Number(qj.active_remaining || 0);
                     applyBadges();
-                    if (document.getElementById('mg-env-queue-popover')) {
-                        toggleEnvelopeQueuePopover(true);
-                        toggleEnvelopeQueuePopover(false);
+                    if (liveQueueActiveRem > 0 || prevRem > 0) {
+                        if (!window._mgFastIncomingQueueTimer) {
+                            window._mgFastIncomingQueueTimer = setInterval(() => {
+                                if (liveQueueActiveRem <= 0) { clearInterval(window._mgFastIncomingQueueTimer); window._mgFastIncomingQueueTimer = null; }
+                                if (window.__mgInboundListCache) window.__mgInboundListCache.ts = 0;
+                                pollInboundReceiptsLive();
+                            }, 1800);
+                        }
                     }
                 }
             }).catch(() => {});
