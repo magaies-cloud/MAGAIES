@@ -312,6 +312,59 @@ if (!function_exists('mg_is_loopback_request')) {
             mg_assert_same_origin();
         }
 
+        // حوكمة SaaS الذرية المستقلة لإظهار/إخفاء الـ 20 منظومة (لابتوب لوحده ⇄ جوال لوحده)
+        if (!$isApi && $pdo && !empty($user['tenant_id'])) {
+            $scriptSlugMap = [
+                'mobile-cashier.php' => 'cashier', 'mobile-takeed.php' => 'takeed',
+                'mobile-makhzani.php' => 'makhzani', 'mobile-vansales.php' => 'vansales',
+                'mobile-masroofy.php' => 'masroofy', 'mobile-siyolaty.php' => 'siyolaty',
+                'mobile-governance-center.php' => 'governance', 'mobile-procurement.php' => 'procurement',
+                'mobile-pricing.php' => 'pricing', 'mobile-fleet.php' => 'fleet',
+                'mobile-pdc.php' => 'pdc', 'mobile-jv.php' => 'jv',
+                'mobile-labor.php' => 'labor', 'mobile-projects.php' => 'projects',
+                'mobile-mfg.php' => 'mfg', 'mobile-rentals.php' => 'rentals',
+                'mobile-zakat.php' => 'zakat', 'mobile-schedule.php' => 'schedule',
+                'mobile-crm.php' => 'crm', 'mobile-bookings.php' => 'bookings'
+            ];
+            $smartNewSlugs = ['procurement','pricing','fleet','pdc','jv','labor','projects','mfg','rentals','zakat','schedule','crm','bookings'];
+            $curScr = basename($_SERVER['SCRIPT_NAME'] ?? '');
+            if (isset($scriptSlugMap[$curScr])) {
+                $slug = $scriptSlugMap[$curScr];
+                $ua = strtolower((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+                $pref = (string)($_COOKIE['magaiees_view_preference'] ?? '');
+                $isMobDev = ($pref === 'mobile') || ($pref !== 'desktop' && preg_match('/android|iphone|ipad|ipod|mobile/i', $ua));
+                try {
+                    $stPm = $pdo->prepare("SELECT allowed_modules FROM tenant_package_matrix WHERE tenant_id = ? LIMIT 1");
+                    $stPm->execute([(int)$user['tenant_id']]);
+                    $rawMods = $stPm->fetchColumn();
+                    $modsArr = $rawMods ? json_decode((string)$rawMods, true) : null;
+                    if (is_array($modsArr)) {
+                        $blocked = false;
+                        if ($isMobDev) {
+                            $hasMobCfg = in_array('sys_opt_configured', $modsArr, true);
+                            if (!$hasMobCfg) { foreach ($modsArr as $mk) { if (strpos((string)$mk, 'mobile_') === 0) { $hasMobCfg = true; break; } } }
+                            $isSmartNew = in_array($slug, $smartNewSlugs, true);
+                            $hasSmartCfg = in_array('sys_opt_configured', $modsArr, true) || count(array_intersect(array_map(function($s){ return 'mobile_' . $s; }, $smartNewSlugs), $modsArr)) > 0;
+                            if ($isSmartNew) { $blocked = $hasSmartCfg && !in_array('mobile_' . $slug, $modsArr, true); }
+                            else { $blocked = $hasMobCfg && !in_array('mobile_' . $slug, $modsArr, true); }
+                        } else {
+                            $hasDeskCfg = in_array('dual_platform_configured', $modsArr, true);
+                            if (!$hasDeskCfg) { foreach ($modsArr as $mk) { if (strpos((string)$mk, 'desk_') === 0) { $hasDeskCfg = true; break; } } }
+                            if ($hasDeskCfg && !in_array('desk_' . $slug, $modsArr, true)) $blocked = true;
+                        }
+                        if ($blocked) {
+                            http_response_code(403);
+                            header('Content-Type: text/html; charset=UTF-8');
+                            $platLbl = $isMobDev ? 'الجوال 📱' : 'اللابتوب 💻';
+                            $backUrl = $isMobDev ? 'mobile-dashboard.php' : 'system-options-hub.php';
+                            echo '<!DOCTYPE html><html lang="ar" dir="rtl"><body style="background:#020617;color:#fff;font-family:Cairo,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px"><div style="background:#0f172a;border:2px solid #ef4444;border-radius:20px;padding:26px;max-width:440px"><div style="font-size:2.4rem">🔒</div><h2 style="margin:10px 0">هذه المنظومة غير مفعّلة لمنصة ' . $platLbl . ' في SaaS</h2><p style="color:#94a3b8;font-size:.9rem;margin-bottom:16px">تم تخصيص صلاحية هذه الوحدة بشكل مستقل بين اللابتوب والجوال من لوحة SaaS المركزية.</p><a href="' . $backUrl . '" style="display:inline-block;background:#0284c7;color:#fff;padding:10px 20px;border-radius:12px;text-decoration:none;font-weight:900">↩ العودة للرئيسية</a></div></body></html>';
+                            exit;
+                        }
+                    }
+                } catch (Throwable $e) {}
+            }
+        }
+
         return $user;
     }
 }

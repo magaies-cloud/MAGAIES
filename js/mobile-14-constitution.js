@@ -415,4 +415,64 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountConstitution14);
   else mountConstitution14();
+
+  // Auto-load Unified 5-Suite Offline Queue & SaaS Atomic Mobile Visibility Enforcer
+  if (!window.__MG_5SUITE_OFFLINE_INIT__) {
+    var scOff = document.createElement('script');
+    scOff.src = 'js/mobile-offline-5suite.js?v=2027_v1';
+    scOff.async = true;
+    document.head.appendChild(scOff);
+  }
+  if (!window.__MG_SYSOPT_EXPERT_GUIDE__) {
+    var scExp = document.createElement('script');
+    scExp.src = 'js/system-options-expert-guide.js?v=2027_v1';
+    scExp.async = true;
+    document.head.appendChild(scExp);
+  }
+  if (typeof window.openSaytaraOfficialHubModal !== 'function') {
+    window.openSaytaraOfficialHubModal = async function () {
+      var ov = document.getElementById('saytara-official-hub-modal');
+      if (ov) ov.remove();
+      ov = document.createElement('div');
+      ov.id = 'saytara-official-hub-modal';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.88);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
+      ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
+      ov.innerHTML = '<div style="width:100%;max-width:620px;max-height:90vh;overflow-y:auto;background:linear-gradient(155deg,#070b14,#0f172a,#04070d);border:2px solid #facc15;border-radius:20px;padding:16px 18px;color:#fff;"><div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(250,204,21,.28);padding-bottom:10px;margin-bottom:12px;"><div style="display:flex;align-items:center;gap:10px;"><span style="width:40px;height:40px;border-radius:11px;background:#000;border:1.8px solid #fde047;display:inline-flex;align-items:center;justify-content:center;"><img src="assets/logo_obsidian_24k.png?v=24k_v6" style="width:30px;height:30px;object-fit:contain;"></span><div><h3 style="margin:0;font-size:1.05rem;font-weight:900;color:#fde047;">👑 منصات وحسابات السيطرة الرسمية</h3><div style="font-size:.73rem;color:#cbd5e1;font-weight:700;">الحسابات الرسمية + الدليل الشامل 4K</div></div></div><button type="button" id="m-saytara-close" style="width:32px;height:32px;border-radius:9px;background:rgba(239,68,68,.24);border:1.2px solid #ef4444;color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div><div id="m-saytara-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:9px;">جاري التحميل...</div></div>';
+      document.body.appendChild(ov);
+      document.getElementById('m-saytara-close').onclick = function () { ov.remove(); };
+      var links = {};
+      try { var r = await fetch('api/inbound_receipts.php?action=get_saytara_official_links', { credentials: 'same-origin' }); var j = await r.json(); if (j && j.data) links = j.data; } catch (_) {}
+      var items = [
+        ['website','صفحة / موقع السيطرة','🌐','#38bdf8'],['facebook_page','صفحة فيسبوك','📘','#60a5fa'],
+        ['facebook_group','مجموعة فيسبوك','👥','#818cf8'],['youtube','قناة يوتيوب','▶️','#f87171'],
+        ['tiktok','حساب تيك توك','🎵','#2dd4bf'],['instagram','حساب إنستغرام','📸','#f472b6'],
+        ['whatsapp_direct','واتساب السيطرة الرسمي','💬','#34d399'],['whatsapp_group','مجموعة واتساب السيطرة','🟢','#4ade80']
+      ];
+      var grd = document.getElementById('m-saytara-grid');
+      if (!grd) return;
+      grd.innerHTML = items.map(function (it) {
+        var u = String(links[it[0]] || '').trim();
+        return '<a href="' + (u || '#') + '" ' + (u ? 'target="_blank"' : '') + ' style="text-decoration:none;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:rgba(15,23,42,.85);border:1.3px solid ' + (u ? it[3] : 'rgba(148,163,184,.25)') + ';color:#fff;font-weight:800;font-size:.82rem;"><span>' + it[2] + '</span><span>' + it[1] + '</span></a>';
+      }).join('') + '<div style="grid-column:1/-1;margin-top:4px;padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,.22),rgba(6,78,59,.38));border:2px solid #facc15;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;align-items:center;gap:9px;"><span style="font-size:1.45rem;">📘</span><div><strong style="color:#fef08a;font-size:.9rem;display:block;">الدليل الشامل لمنظومة السيطرة السحابية (4K PDF)</strong><small style="color:#d1fae5;font-size:.72rem;">يتحدّث ديناميكياً تلقائياً + تصدير للواتساب والإيميل</small></div></div><div style="display:flex;gap:6px;flex-wrap:wrap;"><a href="comprehensive-guide.php" style="flex:1;text-align:center;text-decoration:none;padding:8px;border-radius:9px;background:#facc15;color:#020617;font-size:.78rem;font-weight:900;">📖 فتح الدليل الشامل</a><a href="booklet/ALSAYTARA_BILINGUAL_AR_EN_WHATSAPP.pdf" download="الدليل_الشامل_السيطرة_عربي_انجليزي_واتساب.pdf" style="flex:1;text-align:center;text-decoration:none;padding:8px;border-radius:9px;background:#10b981;color:#022c22;font-size:.78rem;font-weight:900;">🌍💬 عربي+إنجليزي واتساب</a></div></div>';
+    };
+  }
+  (function applySaasMobileMask() {
+    var map = {
+      'mobile-cashier.php': 'mobile_cashier', 'mobile-takeed.php': 'mobile_takeed', 'mobile-makhzani.php': 'mobile_makhzani',
+      'mobile-masroofy.php': 'mobile_masroofy', 'mobile-siyolaty.php': 'mobile_siyolaty', 'mobile-governance-center.php': 'mobile_governance',
+      'mobile-vansales.php': 'mobile_vansales', 'mobile-procurement.php': 'mobile_procurement', 'mobile-pricing.php': 'mobile_pricing',
+      'mobile-fleet.php': 'mobile_fleet', 'mobile-pdc.php': 'mobile_pdc', 'mobile-jv.php': 'mobile_jv',
+      'mobile-labor.php': 'mobile_labor', 'mobile-projects.php': 'mobile_projects', 'mobile-mfg.php': 'mobile_mfg',
+      'mobile-rentals.php': 'mobile_rentals', 'mobile-zakat.php': 'mobile_zakat', 'mobile-schedule.php': 'mobile_schedule',
+      'mobile-crm.php': 'mobile_crm', 'mobile-bookings.php': 'mobile_bookings'
+    };
+    fetch('api/governance_command_api.php?action=allowed_mobile_modules').then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.success || !Array.isArray(j.allowed_mobile_modules)) return;
+      Object.keys(map).forEach(function (file) {
+        if (j.allowed_mobile_modules.indexOf(map[file]) === -1) {
+          document.querySelectorAll('a[href*="' + file + '"], button[onclick*="' + file + '"]').forEach(function (el) { el.style.display = 'none'; });
+        }
+      });
+    }).catch(function () {});
+  })();
 })();

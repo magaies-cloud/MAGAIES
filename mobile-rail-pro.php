@@ -151,8 +151,21 @@ function render(){
       <div class="card"><div class="card-h"><span>⚡ اختصارات تنفيذية</span></div>
         <div class="grid3">
           <a class="act" href="mobile-takeed.php" style="border-color:#f59e0b"><span class="bi">✓</span><span>تأكيد</span></a>
-          <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>كاشير</span></a>
-          <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>مخزني</span></a>
+          <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>كاشير POS</span></a>
+          <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>مخزني والمندوب</span></a>
+        <a class="act" href="mobile-procurement.php" style="border-color:#f59e0b"><span class="bi">🛡️</span><span>الدرع الذكي للمشتريات</span></a>
+        <a class="act" href="mobile-pricing.php" style="border-color:#0ea5e9"><span class="bi">⚡</span><span>درع التسعير الذكي</span></a>
+        <a class="act" href="mobile-fleet.php" style="border-color:#ea580c"><span class="bi">🚛</span><span>أسطولي الذكي</span></a>
+        <a class="act" href="mobile-pdc.php" style="border-color:#059669"><span class="bi">🏦</span><span>درع الشيكات والكمبيالات</span></a>
+        <a class="act" href="mobile-jv.php" style="border-color:#6366f1"><span class="bi">⚖️</span><span>ميزان الشراكات</span></a>
+        <a class="act" href="mobile-labor.php" style="border-color:#eab308"><span class="bi">👷</span><span>أجور العمال</span></a>
+        <a class="act" href="mobile-projects.php" style="border-color:#0284c7"><span class="bi">🏗️</span><span>مشاريعي</span></a>
+        <a class="act" href="mobile-mfg.php" style="border-color:#ec4899"><span class="bi">🏭</span><span>مصنعي</span></a>
+        <a class="act" href="mobile-rentals.php" style="border-color:#14b8a6"><span class="bi">🔑</span><span>إيجاراتي</span></a>
+        <a class="act" href="mobile-zakat.php" style="border-color:#10b981"><span class="bi">🕌</span><span>زكاتي</span></a>
+        <a class="act" href="mobile-schedule.php" style="border-color:#6366f1"><span class="bi">🗓️</span><span>مواعيدي</span></a>
+        <a class="act" href="mobile-crm.php" style="border-color:#f97316"><span class="bi">🤝</span><span>عملائي</span></a>
+        <a class="act" href="mobile-bookings.php" style="border-color:#06b6d4"><span class="bi">📅</span><span>حجوزاتي</span></a>
         </div></div>`;
   }else if(S.sec==='aging'){
     c.innerHTML=`
@@ -178,8 +191,22 @@ function render(){
     c.innerHTML=`<div class="card"><div class="card-h"><span>⚡ كافة الشاشات التشغيلية</span></div>
       <div class="grid2">
         <a class="act" href="mobile-takeed.php" style="border-color:#f59e0b"><span class="bi">✓</span><span>تأكيد الإشعارات</span></a>
-        <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>منظومة الكاشير</span></a>
-        <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>منظومة مخزني</span></a>
+        <a class="act" href="mobile-cashier.php" style="border-color:#10b981"><span class="bi">🛒</span><span>منظومة كاشير POS</span></a>
+        <a class="act" href="mobile-governance-center.php" style="border-color:#f59e0b"><span class="bi">🛡️</span><span>غرفة الحوكمة 5×1</span></a>
+        <a class="act" href="mobile-makhzani.php" style="border-color:#8b5cf6"><span class="bi">📦</span><span>مخزني والمندوب</span></a>
+        <a class="act" href="mobile-procurement.php" style="border-color:#f59e0b"><span class="bi">🛡️</span><span>الدرع الذكي للمشتريات</span></a>
+        <a class="act" href="mobile-pricing.php" style="border-color:#0ea5e9"><span class="bi">⚡</span><span>درع التسعير الذكي</span></a>
+        <a class="act" href="mobile-fleet.php" style="border-color:#ea580c"><span class="bi">🚛</span><span>أسطولي الذكي</span></a>
+        <a class="act" href="mobile-pdc.php" style="border-color:#059669"><span class="bi">🏦</span><span>درع الشيكات والكمبيالات</span></a>
+        <a class="act" href="mobile-jv.php" style="border-color:#6366f1"><span class="bi">⚖️</span><span>ميزان الشراكات</span></a>
+        <a class="act" href="mobile-labor.php" style="border-color:#eab308"><span class="bi">👷</span><span>أجور العمال</span></a>
+        <a class="act" href="mobile-projects.php" style="border-color:#0284c7"><span class="bi">🏗️</span><span>مشاريعي</span></a>
+        <a class="act" href="mobile-mfg.php" style="border-color:#ec4899"><span class="bi">🏭</span><span>مصنعي</span></a>
+        <a class="act" href="mobile-rentals.php" style="border-color:#14b8a6"><span class="bi">🔑</span><span>إيجاراتي</span></a>
+        <a class="act" href="mobile-zakat.php" style="border-color:#10b981"><span class="bi">🕌</span><span>زكاتي</span></a>
+        <a class="act" href="mobile-schedule.php" style="border-color:#6366f1"><span class="bi">🗓️</span><span>مواعيدي</span></a>
+        <a class="act" href="mobile-crm.php" style="border-color:#f97316"><span class="bi">🤝</span><span>عملائي</span></a>
+        <a class="act" href="mobile-bookings.php" style="border-color:#06b6d4"><span class="bi">📅</span><span>حجوزاتي</span></a>
         <a class="act" href="mobile-masroofy.php" style="border-color:#ec4899"><span class="bi">👛</span><span>منظومة مصروفي</span></a>
         <a class="act" href="mobile-siyolaty.php" style="border-color:#06b6d4"><span class="bi">💧</span><span>منظومة سيولتي</span></a>
         <a class="act" href="mobile-dashboard.php?op=purchase"><span class="bi">🛒</span><span>فاتورة مشتريات</span></a>

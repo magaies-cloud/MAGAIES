@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/atomic_governance_core.php';
 $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (!$pdo) {
     http_response_code(500);
@@ -47,20 +48,30 @@ if (!file_exists($stamp)) {
 }
 
 if ($action === 'add_position') {
+    $txUuid = (string)($jsonBody['tx_uuid'] ?? '');
+    if ($rep = agCheckIdempotency($pdo, $activeTid, 'siyolaty', $txUuid)) { echo json_encode($rep, JSON_UNESCAPED_UNICODE); exit; }
     $pType = in_array($jsonBody['pos_type'] ?? '', ['liquid_cash','fixed_asset','receivable_ar','payable_ap','planned_bill'], true) ? $jsonBody['pos_type'] : 'liquid_cash';
     $title = trim((string)($jsonBody['title'] ?? 'بند مالي')) ?: 'بند مالي';
     $amt = round((float)($jsonBody['amount_sdg'] ?? 0), 2);
     $due = trim((string)($jsonBody['due_date'] ?? '')) ?: null;
     if ($amt <= 0) { echo json_encode(['success' => false, 'error' => 'أدخل مبلغاً صحيحاً (> 0)'], JSON_UNESCAPED_UNICODE); exit; }
-    $pdo->prepare("INSERT INTO siyolaty_positions (tenant_id, pos_type, title, amount_sdg, due_date) VALUES (?, ?, ?, ?, ?)")
-        ->execute([$activeTid, $pType, $title, $amt, $due]);
-    echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId()], JSON_UNESCAPED_UNICODE);
+    $res = agRunAtomic($pdo, function() use ($pdo, $activeTid, $pType, $title, $amt, $due) {
+        $pdo->prepare("INSERT INTO siyolaty_positions (tenant_id, pos_type, title, amount_sdg, due_date) VALUES (?, ?, ?, ?, ?)")->execute([$activeTid, $pType, $title, $amt, $due]);
+        $nid = (int)$pdo->lastInsertId();
+        $seal = agSealEvent($pdo, $activeTid, 'siyolaty', 'position_added_' . $pType, 'info', 'إدارة السيولة', 'تسجيل مركز مالي [' . $pType . ']: ' . $title, $amt);
+        return ['success' => true, 'id' => $nid, 'governance_seal' => $seal];
+    });
+    agSaveIdempotency($pdo, $activeTid, 'siyolaty', $txUuid, $res);
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if ($action === 'reverse_position') {
     $id = (int)($jsonBody['id'] ?? 0);
-    $pdo->prepare("UPDATE siyolaty_positions SET is_reversed = 1 WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTid]);
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $id) {
+        $pdo->prepare("UPDATE siyolaty_positions SET is_reversed = 1 WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTid]);
+        agSealEvent($pdo, $activeTid, 'siyolaty', 'position_reversed', 'warn', 'إدارة السيولة', 'عكس مركز مالي #' . $id, 0);
+    });
     echo json_encode(['success' => true]);
     exit;
 }
@@ -90,10 +101,10 @@ try {
     }
 } catch (Throwable $e) {}
 
-// 2. Bank Confirmed Harvest from Ta'keed
+// 2. Bank Confirmed Harvest from Ta'keed (Exclude capture_mode='cashier_pos' already counted in salesPaid to prevent Double-Counting!)
 $takeedBankConfirmed = 0.0; $takeedPending = 0.0;
 try {
-    $stTk = $pdo->prepare("SELECT verify_state, COALESCE(SUM(amount),0) as s FROM takeed_receipt_meta WHERE tenant_id = ? AND verify_state != 'duplicate_blocked' GROUP BY verify_state");
+    $stTk = $pdo->prepare("SELECT verify_state, COALESCE(SUM(amount),0) as s FROM takeed_receipt_meta WHERE tenant_id = ? AND verify_state != 'duplicate_blocked' AND capture_mode != 'cashier_pos' GROUP BY verify_state");
     $stTk->execute([$activeTid]);
     while ($rt = $stTk->fetch(PDO::FETCH_ASSOC)) {
         if (in_array($rt['verify_state'], ['bank_confirmed','erp_posted'], true)) $takeedBankConfirmed += (float)$rt['s'];
@@ -214,5 +225,6 @@ echo json_encode([
         'day_90_sdg' => $proj90,
         'shortfall_alert' => ($proj30 < 0 || $proj60 < 0 || $proj90 < 0)
     ],
+    'governance_chain' => agVerifyChainIntegrity($pdo, $activeTid),
     'positions' => $positions
 ], JSON_UNESCAPED_UNICODE);

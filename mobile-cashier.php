@@ -17,7 +17,7 @@ $catSig = htmlspecialchars((string)($_GET['sig'] ?? ''), ENT_QUOTES, 'UTF-8');
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>الكاشير العالمي الموحد — السيطرة ERP 2027</title>
+<title>كاشير POS العالمي 9×1 — السيطرة ERP 2027</title>
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <style>
 :root{--bg:#020617;--card:#0f172a;--card2:#17253d;--inp:#090f1f;--bdr:#334155;--txt:#ffffff;--mut:#94a3b8;--ok:#10b981;--gold:#f59e0b;--err:#ef4444;--sky:#0284c7;--vio:#7c3aed;--bw:2px}
@@ -77,13 +77,16 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
   <div class="brand">
     <div class="gem">🛒</div>
     <div>
-      <div style="font-size:1.04rem"><?php echo $isPublicCatalog ? 'المتجر الرقمي والطلب الفوري' : 'الكاشير العالمي الموحد — السيطرة'; ?></div>
-      <div style="font-size:.7rem;color:var(--mut)" id="subStatus"><?php echo $isPublicCatalog ? 'اختر أصنافك وأرسل الطلب مباشرة للكاشير والواتساب' : '0ms أوفلاين • 5 سلات • باركود الميزان • ولاء • شاشة الزبون • المخزن • تأكيد'; ?></div>
+      <div style="font-size:1.04rem"><?php echo $isPublicCatalog ? 'المتجر الرقمي والطلب الفوري' : 'كاشير POS العالمي (9×1) — السيطرة'; ?></div>
+      <div style="font-size:.7rem;color:var(--mut)" id="subStatus"><?php echo $isPublicCatalog ? 'اختر أصنافك وأرسل الطلب مباشرة للكاشير والواتساب' : 'Aronium F2-F12 • Odoo أستاذ وائتمان • Shopify شبكة ذكية • Foodics/Toast مطبخ • شباك الصراف'; ?></div>
     </div>
   </div>
   <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+    <span class="pill p-ok" id="offQueueBadge" onclick="syncOfflineQueue()" style="cursor:pointer" title="طابور الأوفلاين المحلي">🟢 متصل (0)</span>
     <button type="button" class="ibtn" id="fxToggleBtn" onclick="toggleCurrency()">ج.س ⇄ $</button>
     <?php if (!$isPublicCatalog): ?>
+    <button type="button" class="ibtn" id="priceTierBtn" onclick="toggleWholesaleTier()" title="تبديل قطاعي / جملة">🏷️ قطاعي</button>
+    <button type="button" class="ibtn" onclick="reprintLastReceipt()" title="إعادة طباعة آخر إيصال أو إرساله واتساب">🖨️ آخر إيصال</button>
     <button type="button" class="ibtn" id="retModeBtn" onclick="toggleReturnMode()">↩ مرتجع</button>
     <button type="button" class="ibtn" onclick="toggleProfitEye()" title="إظهار/إخفاء رادار الربح اللحظي للمدير">👁 الربح</button>
     <a class="ibtn" href="mobile-takeed.php" style="border-color:#f59e0b;color:#fbbf24">✓ تأكيد</a>
@@ -96,11 +99,12 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
 <?php if (!$isPublicCatalog): ?>
 <nav class="nav6">
   <button type="button" class="ntab on" id="nt-pos" onclick="setMode('pos')">⚡ شاشة البيع (POS)</button>
-  <button type="button" class="ntab" id="nt-inbox" onclick="setMode('inbox')">📲 طلبات الكتالوج والواتساب (<span id="catInboxCnt">0</span>)</button>
+  <button type="button" class="ntab" id="nt-inbox" onclick="setMode('inbox')">🏦 شباك الصرّاف وطلبات الكتالوج (<span id="catInboxCnt">0</span>)</button>
   <button type="button" class="ntab" id="nt-cds" onclick="setMode('cds')">🖥️ شاشة مواجهة الزبون (CDS)</button>
   <button type="button" class="ntab" id="nt-kds" onclick="setMode('kds')">📦 شاشة تجهيز المخزن (KDS)</button>
   <button type="button" class="ntab" id="nt-catalog_cfg" onclick="setMode('catalog_cfg')">🌐 رابط الكتالوج الرقمي</button>
-  <button type="button" class="ntab" id="nt-shift" onclick="setMode('shift')">🔒 الجرد الأعمى وإغلاق الوردية</button>
+  <button type="button" class="ntab" id="nt-shift" onclick="setMode('shift')">🔒 الجرد الأعمى والوردية</button>
+  <button type="button" class="ntab" id="nt-aigov" onclick="setMode('aigov')">🤖 الذكاء والحوكمة الذرية</button>
 </nav>
 <?php endif; ?>
 
@@ -109,12 +113,23 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
   <!-- RIGHT/TOP: TOUCH GRID + BARCODE + SCALE DECODER -->
   <section class="card">
     <div style="display:flex;gap:6px">
-      <input id="qItem" placeholder="🔍 امسح الباركود أو باركود الميزان (20xxxx) أو ابحث بالاسم..." oninput="renderGrid()" onkeydown="if(event.key==='Enter')handleBarcodeEnter(this.value)">
+      <input id="qItem" placeholder="🔍 [F2] امسح الباركود أو الميزان (20xxxx) أو ابحث بالاسم/السعر..." oninput="renderGrid()" onkeydown="if(event.key==='Enter')handleBarcodeEnter(this.value)">
       <?php if (!$isPublicCatalog): ?>
-      <button type="button" class="ibtn" onclick="openQuickItemModal()" title="إضافة صنف فوري">+ صنف</button>
+      <button type="button" class="ibtn" onclick="startCamScanner()" title="مسح باركود بكاميرا الجوال">📷</button>
+      <button type="button" class="ibtn" onclick="startVoicePos()" title="بحث وإضافة بالصوت">🎙️</button>
+      <button type="button" class="ibtn" onclick="openQuickItemModal()" title="إضافة صنف أو طباعة ملصق باركود">+ صنف</button>
       <button type="button" class="ibtn" onclick="addFreeAmountItem()" title="مبلغ حر سريع">+ حر</button>
       <?php endif; ?>
     </div>
+    <?php if (!$isPublicCatalog): ?>
+    <div class="cats" id="smartTilesBar">
+      <button type="button" class="ibtn" id="favFilterBtn" onclick="toggleFavFilter()">⭐ المفضلة</button>
+      <button type="button" class="ibtn" style="border-color:#10b981;color:#34d399" onclick="instantCashCheckout()">⚡ قبض نقدي فوري (F10)</button>
+      <button type="button" class="ibtn" style="border-color:#38bdf8;color:#38bdf8" onclick="sendCartToCashierDesk()">📤 لشباك الكاشير (F9)</button>
+      <button type="button" class="ibtn" onclick="applyQuickPctDisc(5)">🏷️ خصم 5%</button>
+      <button type="button" class="ibtn" style="color:var(--err)" onclick="if(PARKS[P_IDX].length&&confirm('تفريغ السلة الحالية؟')){PARKS[P_IDX]=[];saveParks();renderParks();renderCart()}">🧹 تصفير</button>
+    </div>
+    <?php endif; ?>
     <div id="catBar" class="cats"></div>
     <div id="itemGrid" class="igrid"></div>
   </section>
@@ -123,12 +138,19 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
   <section class="card">
     <?php if (!$isPublicCatalog): ?>
     <div class="parks" id="parkBar"></div>
-    <div class="row2">
-      <select id="selCust" onchange="onSelectCustomer()"><option value="CASH-CUST|عميل نقدي|">👤 عميل نقدي سريع</option></select>
-      <input id="inCustPhone" dir="ltr" placeholder="هاتف العميل (لنقاط الولاء)" oninput="refreshLoyaltyBadge()">
+    <div class="row3">
+      <select id="selOrdType"><option value="direct">🛍️ بيع مباشر</option><option value="table">🍽️ صالة / طاولة</option><option value="delivery">🛵 توصيل</option><option value="showroom">🏢 معرض / جملة</option></select>
+      <input id="inOrdTag" placeholder="طاولة / ملاحظة طلب">
+      <input id="inSellerName" placeholder="البائع / المندوب">
     </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;font-size:.76rem">
+    <div class="row2" style="grid-template-columns:1fr 1fr auto">
+      <select id="selCust" onchange="onSelectCustomer()"><option value="CASH-CUST|عميل نقدي||0|0">👤 عميل نقدي سريع</option></select>
+      <input id="inCustPhone" dir="ltr" placeholder="هاتف العميل (ولاء/واتساب)" oninput="refreshLoyaltyBadge()">
+      <button type="button" class="ibtn" onclick="document.getElementById('qCustModal').classList.add('open')" title="تعريف عميل فوري">+ عميل</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:.75rem;flex-wrap:wrap;gap:4px">
       <span id="loyaltyInfo" class="pill p-warn">🎁 نقاط الولاء: 0 نقطة</span>
+      <span id="creditInfo" class="pill p-ok" style="display:none">💳 المتاح: 0</span>
       <span id="profitInfo" class="pill p-ok" style="display:none">📈 صافي الربح: 0</span>
     </div>
     <?php else: ?>
@@ -138,6 +160,7 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
     </div>
     <?php endif; ?>
 
+    <div id="aiSuggestBar" style="display:none;background:rgba(124,58,237,.16);border:1.5px solid #8b5cf6;border-radius:12px;padding:6px 10px;font-size:.77rem;align-items:center;justify-content:space-between;gap:6px"></div>
     <div id="cartLines" style="display:grid;gap:6px;max-height:36vh;overflow-y:auto"></div>
 
     <?php if (!$isPublicCatalog): ?>
@@ -157,7 +180,10 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
     </div>
 
     <?php if (!$isPublicCatalog): ?>
-    <button type="button" class="btn b-pay" id="btnOpenPay" onclick="openPayModal()">💳 الدفع والاعتماد (نقد • بنكك/تأكيد • مقسّم • آجل)</button>
+    <div class="row2">
+      <button type="button" class="btn b-pay" id="btnOpenPay" onclick="openPayModal()">💳 الدفع المتعدد F12 (نقد • بنكك • مقسّم • آجل)</button>
+      <button type="button" class="btn b-sky" onclick="sendCartToCashierDesk()">📤 إرسال لشباك الصرّاف F9</button>
+    </div>
     <?php else: ?>
     <button type="button" class="btn b-pay" onclick="submitPublicCatalogOrder()">📲 إرسال الطلب فوراً للكاشير</button>
     <?php endif; ?>
@@ -223,11 +249,51 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
     </div>
     <div id="shiftCloseBox" style="display:none;gap:8px">
       <div class="pill p-ok" id="shActiveBadge">وردية مفتوحة حالياً</div>
+      <div class="row3">
+        <input id="shIoAmt" type="number" step="0.01" placeholder="مبلغ نثريات/تغذية">
+        <button type="button" class="ibtn" onclick="shiftCashIo('in')">➕ تغذية الدرج</button>
+        <button type="button" class="ibtn" style="color:var(--err)" onclick="shiftCashIo('out')">➖ سحب مصروف</button>
+      </div>
       <p style="font-size:.78rem;color:var(--mut)">الجرد الأعمى للحوكمة: عدّ النقد الفعلي الموجود في الدرج الآن وأدخله أدناه قبل رؤية الرصيد الدفتري لكشف أي عجز أو زيادة بدقة:</p>
       <input id="shCountedCash" type="number" step="0.01" placeholder="أدخل النقد الفعلي المعدود في الدرج الآن...">
       <button type="button" class="btn b-gold" onclick="shiftAction('close_blind')">🏛️ إغلاق الوردية وإصدار ختم المطابقة Z-Report</button>
     </div>
     <div id="shiftResult" style="font-size:.86rem;line-height:1.6"></div>
+  </div>
+</div>
+
+<!-- 7. AI CO-PILOT & PREVENTIVE/ATOMIC GOVERNANCE RADAR -->
+<div id="view-aigov" style="display:none;max-width:880px;margin:14px auto;padding:0 12px">
+  <div class="card" style="border-color:#8b5cf6">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+      <span style="font-size:1.05rem">🤖 رادار الذكاء الاصطناعي والحوكمة الوقائية والذرية (AI & Atomic Governance)</span>
+      <div style="display:flex;gap:6px;align-items:center"><a class="ibtn" href="mobile-governance-center.php" style="border-color:#10b981;color:#34d399">🛡️ غرفة قيادة الـ 5×1 وواتساب المالك</a><span class="pill p-ok" id="aiGovScoreBadge">🛡️ مؤشر النزاهة: 100%</span></div>
+    </div>
+    <div class="row3">
+      <label class="cline" style="cursor:pointer"><input type="checkbox" id="govLockCost" checked onchange="saveGovCfg()" style="width:auto"> 🔒 قفل البيع تحت التكلفة نهائياً</label>
+      <label class="cline" style="cursor:pointer"><input type="checkbox" id="govLockStock" onchange="saveGovCfg()" style="width:auto"> 📦 منع البيع بالسالب (حوكمة المخزن)</label>
+      <label class="cline" style="cursor:pointer"><input type="checkbox" id="govLockDisc" checked onchange="saveGovCfg()" style="width:auto"> 🛡️ سقف الخصم الوقائي (15% كحد أقصى)</label>
+    </div>
+    <div id="aiInsightsBox" class="cline" style="border-color:#38bdf8;font-size:.82rem;line-height:1.65"></div>
+    <div style="font-size:.86rem;color:var(--mut)">⛓️ سجل الأختام الذرية المتسلسلة غير القابل للتلاعب (SHA-256 Hash-Chained Audit Trail):</div>
+    <div id="govAuditList" style="display:grid;gap:6px;max-height:42vh;overflow-y:auto"></div>
+  </div>
+</div>
+
+<!-- STANDALONE QUICK CUSTOMER MODAL & CAMERA BARCODE MODAL -->
+<div id="qCustModal" class="modal" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="mbox">
+    <div style="display:flex;justify-content:space-between"><span>👤 تعريف عميل فوري في الكاشير والذمم</span><button class="ibtn" onclick="document.getElementById('qCustModal').classList.remove('open')">✕</button></div>
+    <input id="qcName" placeholder="اسم العميل">
+    <div class="row2"><input id="qcPhone" dir="ltr" placeholder="رقم الهاتف / الواتساب"><input id="qcLimit" type="number" step="0.01" placeholder="سقف الائتمان الآجل (0 = مفتوح)"></div>
+    <button type="button" class="btn b-pay" onclick="saveQuickCustomer()">✓ حفظ العميل واختياره فوراً</button>
+  </div>
+</div>
+<div id="camScanModal" class="modal" onclick="if(event.target===this)stopCamScanner()">
+  <div class="mbox" style="text-align:center">
+    <div style="display:flex;justify-content:space-between"><span>📷 مسح الباركود بكاميرا الجوال المباشرة</span><button class="ibtn" onclick="stopCamScanner()">✕</button></div>
+    <video id="camVideo" autoplay playsinline style="width:100%;max-height:260px;border-radius:14px;background:#000"></video>
+    <div style="font-size:.76rem;color:var(--mut)" id="camHint">وجّه الكاميرا نحو الباركود ليُضاف تلقائياً في جزء من الثانية</div>
   </div>
 </div>
 
@@ -273,7 +339,10 @@ html[data-mode="light"] .pbtn.on{color:#92400e;background:#fef3c7}
     <input id="qiName" placeholder="اسم الصنف">
     <div class="row2"><input id="qiPrice" type="number" step="0.01" placeholder="سعر البيع (ج.س)"><input id="qiCost" type="number" step="0.01" placeholder="التكلفة (لحساب الربح)"></div>
     <div class="row3"><input id="qiBar" dir="ltr" placeholder="الباركود"><input id="qiUnit" value="قطعة" placeholder="الوحدة"><input id="qiStock" type="number" step="0.01" value="0" placeholder="رصيد افتتاحي"></div>
-    <button type="button" class="btn b-pay" onclick="saveQuickItem()">✓ حفظ الصنف وإضافته للشبكة فوراً</button>
+    <div class="row2">
+      <button type="button" class="btn b-pay" onclick="saveQuickItem()">✓ حفظ الصنف للشبكة</button>
+      <button type="button" class="btn b-gold" onclick="printItemBarcodeLabel()">🏷️ طباعة ملصق باركود</button>
+    </div>
   </div>
 </div>
 <?php endif; ?>
@@ -288,10 +357,14 @@ const CAT_SIG = <?php echo json_encode($catSig); ?>;
 const LS_CACHE = 'tenant_' + TID + '_super_cashier_cache';
 const LS_PARKS = 'tenant_' + TID + '_super_cashier_parks';
 const LS_OFF_SALES = 'tenant_' + TID + '_super_cashier_off_q';
+const LS_FAVS = 'tenant_' + TID + '_super_cashier_favs';
+const LS_LAST_RCP = 'tenant_' + TID + '_super_cashier_last_rcp';
 const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('alsaytara_cds_' + TID) : null;
 
 let ITEMS = [], CUSTOMERS = [], LOYALTY = {}, FX = 2600, CUR = 'SDG', IS_RETURN = false, SHOW_PROFIT = false;
 let ACTIVE_CAT = 'الكل', PARKS = [[], [], [], [], []], P_IDX = 0, PAY_METHOD = 'cash', ACTIVE_CAT_ORD_ID = null;
+let FAV_IDS = [], ONLY_FAVS = false, IS_WHOLESALE = false, AI_PAIRS = {}, GOV_LOGS = [], CAM_STREAM = null, CAM_TIMER = null;
+const LS_GOV_CFG = 'tenant_' + TID + '_super_cashier_gov_cfg';
 
 function fmt(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 function dispAmt(sdg) { return CUR === 'USD' ? ('$' + fmt(sdg / FX)) : (fmt(sdg) + ' ج.س'); }
@@ -300,7 +373,10 @@ function initTheme() {
   const m = localStorage.getItem('magaies_takeed_mode') || 'dark';
   document.documentElement.setAttribute('data-mode', m);
   try { const sv = JSON.parse(localStorage.getItem(LS_PARKS) || 'null'); if (Array.isArray(sv) && sv.length === 5) PARKS = sv; } catch (e) {}
+  try { const fv = JSON.parse(localStorage.getItem(LS_FAVS) || '[]'); if (Array.isArray(fv)) FAV_IDS = fv; } catch (e) {}
   try { const cc = JSON.parse(localStorage.getItem(LS_CACHE) || '{}'); if (cc.items) ITEMS = cc.items; if (cc.fx) FX = cc.fx; } catch (e) {}
+  try { const gc = JSON.parse(localStorage.getItem(LS_GOV_CFG) || 'null'); if (gc && document.getElementById('govLockCost')) { document.getElementById('govLockCost').checked = !!gc.cost; document.getElementById('govLockStock').checked = !!gc.stock; document.getElementById('govLockDisc').checked = !!gc.disc; } } catch (e) {}
+  updateOfflineBadge();
 }
 function toggleTheme() {
   const n = document.documentElement.getAttribute('data-mode') === 'light' ? 'dark' : 'light';
@@ -318,12 +394,13 @@ function toggleReturnMode() {
 function toggleProfitEye() { SHOW_PROFIT = !SHOW_PROFIT; document.getElementById('profitInfo').style.display = SHOW_PROFIT ? 'inline-flex' : 'none'; renderCart(); }
 
 function setMode(m) {
-  ['pos','inbox','cds','kds','catalog_cfg','shift'].forEach(k => {
+  ['pos','inbox','cds','kds','catalog_cfg','shift','aigov'].forEach(k => {
     const v = document.getElementById('view-' + k), t = document.getElementById('nt-' + k);
     if (v) v.style.display = (k === m) ? (k === 'pos' ? 'grid' : 'block') : 'none';
     if (t) t.classList.toggle('on', k === m);
   });
   if (m === 'cds') refreshCdsScreen();
+  if (m === 'aigov') renderAiGovernancePanel();
 }
 
 async function bootstrapCashier() {
@@ -338,9 +415,10 @@ async function bootstrapCashier() {
     const j = await r.json();
     if (!j.success) return;
     ITEMS = j.items || []; CUSTOMERS = j.customers || []; LOYALTY = j.loyalty_map || {}; FX = j.fx_rate || 2600;
+    AI_PAIRS = j.ai_pairs || {}; GOV_LOGS = j.governance_logs || [];
     localStorage.setItem(LS_CACHE, JSON.stringify({ items: ITEMS, fx: FX }));
     const sc = document.getElementById('selCust');
-    if (sc) sc.innerHTML = '<option value="CASH-CUST|عميل نقدي|">👤 عميل نقدي سريع</option>' + CUSTOMERS.map(c => `<option value="${c.id}|${c.name}|${c.phone}">${c.name} (${c.phone || 'بدون هاتف'})</option>`).join('');
+    if (sc) sc.innerHTML = '<option value="CASH-CUST|عميل نقدي||0|0">👤 عميل نقدي سريع</option>' + CUSTOMERS.map(c => `<option value="${c.id}|${c.name}|${c.phone}|${c.credit_limit||0}|${c.balance||0}">${c.name} (${c.phone || 'بدون هاتف'})</option>`).join('');
     if (j.catalog_url) {
       document.getElementById('catUrlInput').value = j.catalog_url;
       document.getElementById('catQrImg').src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(j.catalog_url);
@@ -374,22 +452,39 @@ function handleBarcodeEnter(code) {
 
 function renderGrid() {
   const q = (document.getElementById('qItem').value || '').trim().toLowerCase();
-  const list = ITEMS.filter(x => (ACTIVE_CAT === 'الكل' || (x.category || 'عام') === ACTIVE_CAT) && (!q || x.name.toLowerCase().includes(q) || String(x.barcode || '').toLowerCase().includes(q)));
-  document.getElementById('itemGrid').innerHTML = list.map(it => `<div class="itile" onclick='addToCartById(${JSON.stringify(it.id)})'>
-    <div class="it-nm">${it.name}</div>
+  const list = ITEMS.filter(x => (!ONLY_FAVS || FAV_IDS.includes(x.id)) && (ACTIVE_CAT === 'الكل' || (x.category || 'عام') === ACTIVE_CAT) && (!q || x.name.toLowerCase().includes(q) || String(x.barcode || '').toLowerCase().includes(q) || String(x.price || '').includes(q)));
+  document.getElementById('itemGrid').innerHTML = list.map(it => {
+    const isFav = FAV_IDS.includes(it.id), actPr = (IS_WHOLESALE && it.wholesale_price > 0) ? it.wholesale_price : it.price;
+    return `<div class="itile" onclick='addToCartById(${JSON.stringify(it.id)})'>
+    <div style="display:flex;justify-content:space-between;gap:4px"><span class="it-nm">${it.name}</span><span onclick="event.stopPropagation();toggleItemFav(${JSON.stringify(it.id).replace(/"/g,"'")})" style="font-size:.95rem">${isFav?'⭐':'☆'}</span></div>
     <div>
-      <div class="it-pr">${dispAmt(it.price)}</div>
-      <div class="it-st"><span>${it.unit}</span><span>مخزون: ${it.stock}</span></div>
+      <div class="it-pr">${dispAmt(actPr)}</div>
+      <div class="it-st"><span>${it.unit}</span><span style="color:${it.stock<=0?'var(--err)':'var(--mut)'}">مخزون: ${it.stock}</span></div>
     </div>
-  </div>`).join('') || `<div style="grid-column:1/-1;text-align:center;color:var(--mut);padding:20px;font-size:.84rem">${IS_PUB_CAT ? 'لا توجد أصناف معروضة حالياً' : 'لا توجد أصناف مطابقة — اضغط (+ صنف) لإضافة صنف جديد أو (+ حر) لبيع مبلغ فوري.'}</div>`;
+  </div>`;
+  }).join('') || `<div style="grid-column:1/-1;text-align:center;color:var(--mut);padding:20px;font-size:.84rem">${IS_PUB_CAT ? 'لا توجد أصناف معروضة حالياً' : 'لا توجد أصناف مطابقة — اضغط (+ صنف/ملصق) لإضافة صنف جديد أو (+ حر) لبيع مبلغ فوري.'}</div>`;
 }
 
-function addToCartById(id) { const it = ITEMS.find(x => x.id === id); if (it) addToCart(it, 1); }
+function addToCartById(id) {
+  const it = ITEMS.find(x => x.id === id);
+  if (!it) return;
+  if (Array.isArray(it.variants) && it.variants.length) {
+    const ch = prompt('اختر المتغير/المقاس (' + it.variants.map((v,i)=>(i+1)+':'+v.name).join(' | ') + '):', '1');
+    const v = it.variants[(parseInt(ch||'1',10)||1)-1] || it.variants[0];
+    addToCart(Object.assign({}, it, { id: it.id + '-' + v.name, name: it.name + ' (' + v.name + ')', price: Number(v.price || it.price) }), 1);
+    return;
+  }
+  addToCart(it, 1);
+}
 function addToCart(it, qtyDelta) {
-  const cart = PARKS[P_IDX];
-  const ex = cart.find(x => x.id === it.id && x.unit === it.unit);
+  if (!IS_PUB_CAT && !IS_RETURN && document.getElementById('govLockStock')?.checked && (Number(it.stock || 0) <= 0)) {
+    logGovEvent('stock_negative_blocked', 'warn', 'منع وقائي لبيع الصنف بدون رصيد: ' + it.name, 0);
+    alert('📦 حوكمة المخزن الوقائية: الصنف (' + it.name + ') رصيده 0 وممنوع البيع بالسالب!'); return;
+  }
+  const cart = PARKS[P_IDX], usePr = (IS_WHOLESALE && it.wholesale_price > 0) ? Number(it.wholesale_price) : Number(it.price || 0);
+  const ex = cart.find(x => x.id === it.id && x.unit === it.unit && !x.note);
   if (ex) ex.qty = Math.round((ex.qty + qtyDelta) * 1000) / 1000;
-  else cart.push({ db_id: it.db_id || 0, id: it.id, name: it.name, unit: it.unit || 'قطعة', factor: 1, units: it.units || [{ name: it.unit || 'قطعة', factor: 1, price: it.price }], price_sdg: Number(it.price || 0), cost_sdg: Number(it.cost || 0), qty: qtyDelta });
+  else cart.push({ db_id: it.db_id || 0, id: it.id, name: it.name, unit: it.unit || 'قطعة', factor: 1, units: it.units || [{ name: it.unit || 'قطعة', factor: 1, price: usePr }], price_sdg: usePr, cost_sdg: Number(it.cost || 0), qty: qtyDelta, note: '' });
   saveParks(); renderParks(); renderCart();
 }
 function addFreeAmountItem() {
@@ -409,7 +504,11 @@ function renderParks() {
 
 function updateLineQty(idx, val) {
   const q = parseFloat(val);
-  if (!q || q <= 0) PARKS[P_IDX].splice(idx, 1);
+  if (!q || q <= 0) {
+    const rm = PARKS[P_IDX][idx];
+    if (!IS_PUB_CAT && rm) logGovEvent('line_void', 'info', 'حذف سطر من السلة بعد المسح: ' + rm.name + ' x' + rm.qty, rm.price_sdg * rm.qty);
+    PARKS[P_IDX].splice(idx, 1);
+  }
   else PARKS[P_IDX][idx].qty = Math.round(q * 1000) / 1000;
   saveParks(); renderParks(); renderCart();
 }
@@ -423,6 +522,15 @@ function changeLineUnit(idx, uName) {
 function onSelectCustomer() {
   const parts = (document.getElementById('selCust').value || '').split('|');
   if (parts[2]) document.getElementById('inCustPhone').value = parts[2];
+  const lim = parseFloat(parts[3] || '0') || 0, bal = parseFloat(parts[4] || '0') || 0, crEl = document.getElementById('creditInfo');
+  if (crEl) {
+    if (parts[0] && parts[0] !== 'CASH-CUST') {
+      crEl.style.display = 'inline-flex';
+      const avail = lim > 0 ? (lim - bal) : 0;
+      crEl.textContent = lim > 0 ? ('💳 مديونية: ' + fmt(bal) + ' • متاح: ' + fmt(avail)) : ('📒 رصيد العميل: ' + fmt(bal));
+      crEl.className = 'pill ' + (lim > 0 && avail <= 0 ? 'p-warn' : 'p-ok');
+    } else crEl.style.display = 'none';
+  }
   refreshLoyaltyBadge();
 }
 function refreshLoyaltyBadge() {
@@ -447,17 +555,20 @@ function calcTotals() {
 
 function renderCart() {
   const cart = PARKS[P_IDX];
-  document.getElementById('cartLines').innerHTML = cart.map((x, i) => `<div class="cline">
-    <div class="ctop"><span>${x.name}</span><b style="font-family:monospace;color:var(--ok)">${dispAmt(x.price_sdg * x.qty)}</b></div>
+  document.getElementById('cartLines').innerHTML = cart.map((x, i) => {
+    const underCost = !IS_PUB_CAT && x.cost_sdg > 0 && x.price_sdg < (x.cost_sdg * (x.factor || 1));
+    return `<div class="cline" style="${underCost?'border-color:var(--err)':''}">
+    <div class="ctop"><span>${x.name}${x.note?` <small style="color:#f59e0b">[${x.note}]</small>`:''}${underCost?' <small style="color:var(--err)">⚠️ تحت التكلفة</small>':''}</span><b style="font-family:monospace;color:var(--ok)">${dispAmt(x.price_sdg * x.qty)}</b></div>
     <div class="cctrl">
       <button type="button" class="qbtn" onclick="updateLineQty(${i},${x.qty - 1})">-</button>
-      <input type="number" step="0.001" value="${x.qty}" onchange="updateLineQty(${i},this.value)" style="width:72px;padding:4px;text-align:center">
+      <input type="number" step="0.001" value="${x.qty}" onchange="updateLineQty(${i},this.value)" style="width:68px;padding:4px;text-align:center">
       <button type="button" class="qbtn" onclick="updateLineQty(${i},${x.qty + 1})">+</button>
-      ${(x.units && x.units.length > 1) ? `<select onchange="changeLineUnit(${i},this.value)" style="width:auto;padding:4px">${x.units.map(u => `<option value="${u.name}" ${u.name===x.unit?'selected':''}>${u.name}</option>`).join('')}</select>` : `<span style="font-size:.75rem;color:var(--mut)">${x.unit}</span>`}
-      <input type="number" step="0.01" value="${x.price_sdg}" onchange="PARKS[P_IDX][${i}].price_sdg=parseFloat(this.value)||0;saveParks();renderCart()" style="width:92px;padding:4px" title="السعر">
+      ${(x.units && x.units.length > 1) ? `<select onchange="changeLineUnit(${i},this.value)" style="width:auto;padding:4px">${x.units.map(u => `<option value="${u.name}" ${u.name===x.unit?'selected':''}>${u.name}</option>`).join('')}</select>` : `<span style="font-size:.74rem;color:var(--mut)">${x.unit}</span>`}
+      ${!IS_PUB_CAT ? `<input type="number" step="0.01" value="${x.price_sdg}" onchange="PARKS[P_IDX][${i}].price_sdg=parseFloat(this.value)||0;saveParks();renderCart()" style="width:86px;padding:4px" title="السعر"><button type="button" class="qbtn" title="ملاحظة/إضافات" onclick="editLineNote(${i})">📝</button>` : ''}
       <button type="button" class="qbtn" style="color:var(--err)" onclick="updateLineQty(${i},0)">✕</button>
     </div>
-  </div>`).join('') || '<div style="text-align:center;color:var(--mut);font-size:.82rem;padding:16px">السلة فارغة — المس الأصناف أو امسح الباركود للبدء.</div>';
+  </div>`;
+  }).join('') || '<div style="text-align:center;color:var(--mut);font-size:.82rem;padding:16px">السلة فارغة — المس الأصناف أو امسح الباركود للبدء.</div>';
 
   const t = calcTotals();
   document.getElementById('totMain').textContent = CUR === 'SDG' ? (fmt(t.grand) + ' ج.س') : ('$' + fmt(t.grand / FX));
@@ -468,6 +579,7 @@ function renderCart() {
     pf.className = 'pill ' + (t.profit < 0 ? 'p-warn' : 'p-ok');
   }
   broadcastCds(cart, t);
+  renderAiCrossSell(cart);
 }
 
 function broadcastCds(cart, t) {
@@ -523,12 +635,39 @@ function calcChange() {
 
 async function completeCheckout() {
   const t = calcTotals();
-  const cParts = (document.getElementById('selCust').value || 'CASH-CUST|عميل نقدي|').split('|');
+  const cParts = (document.getElementById('selCust').value || 'CASH-CUST|عميل نقدي||0|0').split('|');
+  const underItem = PARKS[P_IDX].find(x => x.cost_sdg > 0 && x.price_sdg < (x.cost_sdg * (x.factor || 1)));
+  if (!IS_RETURN && underItem) {
+    if (document.getElementById('govLockCost')?.checked) {
+      logGovEvent('under_cost_blocked', 'critical', 'حظر ذري للبيع تحت التكلفة للصنف: ' + underItem.name, underItem.cost_sdg - underItem.price_sdg);
+      document.getElementById('payErr').textContent = '🔒 الحوكمة الوقائية: ممنوع البيع أقل من التكلفة للصنف (' + underItem.name + ')!';
+      alert('🔒 حوكمة وقائية صارمة: تم حظر بيع (' + underItem.name + ') لأنه أقل من التكلفة!'); return;
+    }
+    if (!confirm('🚨 حوكمة التسعير: الصنف (' + underItem.name + ') مسعّر أقل من التكلفة! متابعة؟')) return;
+  }
+  const discVal = parseFloat(document.getElementById('inDisc')?.value || '0') || 0;
+  if (!IS_RETURN && document.getElementById('govLockDisc')?.checked && t.sub > 0 && (discVal / t.sub) > 0.15) {
+    logGovEvent('excess_discount_blocked', 'warn', 'حظر تجاوز سقف الخصم الوقائي 15%', discVal);
+    document.getElementById('payErr').textContent = '🛡️ الحوكمة الوقائية: الخصم يتجاوز السقف المسموح (15%)!';
+    alert('🛡️ الحوكمة الوقائية: الخصم المدخل يتجاوز سقف 15% المسموح به للكاشير!'); return;
+  }
+  const lim = parseFloat(cParts[3] || '0') || 0, bal = parseFloat(cParts[4] || '0') || 0;
+  const cIn = (PAY_METHOD === 'cash' || PAY_METHOD === 'split') ? (parseFloat(document.getElementById('pmCashIn').value||'0')||0) : 0;
+  const bIn = (PAY_METHOD === 'bank' || PAY_METHOD === 'split') ? (parseFloat(document.getElementById('pmBankAmt').value||'0')||0) : 0;
+  const remDebt = PAY_METHOD === 'credit' ? t.grand : Math.max(0, t.grand - (cIn + bIn));
+  if (!IS_RETURN && remDebt > 0 && (cParts[0] === 'CASH-CUST' || (lim > 0 && (bal + remDebt) > lim))) {
+    document.getElementById('payErr').textContent = cParts[0] === 'CASH-CUST' ? '🚨 حوكمة الائتمان: اختر عميلاً مسجلاً للبيع الآجل.' : ('🚨 حوكمة الائتمان: الفاتورة تتجاوز سقف ائتمان العميل المتاح (' + fmt(lim - bal) + ' ج.س)!');
+    return;
+  }
   const payload = {
     action: 'checkout',
+    tx_uuid: 'TX-' + TID + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
     is_return: IS_RETURN,
     branch_name: document.getElementById('shBranch')?.value || 'الفرع الرئيسي',
     cashier_name: document.getElementById('shCashier')?.value || 'كاشير 1',
+    seller_name: document.getElementById('inSellerName')?.value.trim() || document.getElementById('shCashier')?.value || 'كاشير 1',
+    order_type: document.getElementById('selOrdType')?.value || 'direct',
+    order_tag: document.getElementById('inOrdTag')?.value.trim() || '',
     customer_id: cParts[0],
     customer_name: cParts[1] || 'عميل نقدي',
     customer_phone: document.getElementById('inCustPhone').value.trim(),
@@ -550,12 +689,27 @@ async function completeCheckout() {
     const q = JSON.parse(localStorage.getItem(LS_OFF_SALES) || '[]');
     q.push(payload);
     localStorage.setItem(LS_OFF_SALES, JSON.stringify(q));
+    updateOfflineBadge();
+    printThermalReceipt('OFF-' + Date.now(), payload, t, '', 0);
     finishSaleReset('OFF-' + Date.now(), t.grand, 0, '');
     return;
   }
   const r = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
   const j = await r.json();
+  if (!j.success && j.requires_manager_pin) {
+    const pin = prompt(j.error + '\nأدخل رمز المدير السري للموافقة:');
+    if (!pin) { document.getElementById('payErr').textContent = j.error; return; }
+    payload.manager_pin = pin.trim();
+    const r2 = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const j2 = await r2.json();
+    if (!j2.success) { document.getElementById('payErr').textContent = j2.error || 'رمز المدير غير صحيح'; return; }
+    localStorage.setItem(LS_LAST_RCP, JSON.stringify({ inv: j2.invoice_no, p: payload, t, zatca: j2.zatca_tlv, pts: j2.loyalty_balance }));
+    printThermalReceipt(j2.invoice_no, payload, t, j2.zatca_tlv, j2.loyalty_balance);
+    finishSaleReset(j2.invoice_no, j2.grand_sdg, j2.change_due, j2.loyalty_balance);
+    return;
+  }
   if (!j.success) { document.getElementById('payErr').textContent = j.error || 'تعذر الحفظ'; return; }
+  localStorage.setItem(LS_LAST_RCP, JSON.stringify({ inv: j.invoice_no, p: payload, t, zatca: j.zatca_tlv, pts: j.loyalty_balance }));
   printThermalReceipt(j.invoice_no, payload, t, j.zatca_tlv, j.loyalty_balance);
   finishSaleReset(j.invoice_no, j.grand_sdg, j.change_due, j.loyalty_balance);
 }
@@ -585,20 +739,22 @@ function printThermalReceipt(invNo, p, t, zatcaTlv, ptsBal) {
 }
 
 function renderOrdersAndKds(orders) {
-  const catInb = orders.filter(o => o.kds_status === 'catalog_pending');
+  const catInb = orders.filter(o => o.kds_status === 'catalog_pending' || o.kds_status === 'desk_pending');
   document.getElementById('catInboxCnt').textContent = catInb.length;
-  document.getElementById('inboxList').innerHTML = catInb.map(o => `<div class="cline">
-    <div class="ctop"><span>📲 ${o.customer_name} (${o.customer_phone || '-'}) — #${o.invoice_no}</span><b style="color:var(--ok)">${fmt(o.total_sdg)} ج.س</b></div>
-    <button type="button" class="btn b-sky" style="padding:8px;font-size:.82rem" onclick='loadCatalogOrderToCart(${o.id},${o.items_json})'>🛒 سحب الطلب فوراً لسلة الكاشير لإتمام الدفع</button>
-  </div>`).join('') || '<div style="text-align:center;color:var(--mut);padding:14px">لا توجد طلبات كتالوج معلقة حالياً.</div>';
+  document.getElementById('inboxList').innerHTML = catInb.map(o => `<div class="cline" style="border-color:${o.kds_status==='desk_pending'?'#38bdf8':'#10b981'}">
+    <div class="ctop"><span>${o.kds_status==='desk_pending'?'🏦 تذكرة صالة ('+o.cashier_name+')':'📲 طلب كتالوج'} — ${o.customer_name} (${o.customer_phone || '-'}) #${o.invoice_no}</span><b style="color:var(--ok)">${fmt(o.total_sdg)} ج.س</b></div>
+    <button type="button" class="btn b-sky" style="padding:8px;font-size:.82rem" onclick='loadCatalogOrderToCart(${o.id},${o.items_json})'>💳 سحب الفاتورة لشباك الكاشير لإتمام القبض</button>
+  </div>`).join('') || '<div style="text-align:center;color:var(--mut);padding:14px">لا توجد تذاكر صالة أو طلبات كتالوج بانتظار التحصيل.</div>';
 
   const kdsAct = orders.filter(o => o.kds_status === 'preparing' || o.kds_status === 'ready');
   document.getElementById('kdsGrid').innerHTML = kdsAct.map(o => {
     let arr = []; try { arr = JSON.parse(o.items_json || '[]'); } catch (e) {}
-    return `<div class="card" style="border-color:${o.kds_status==='ready'?'#10b981':'#f59e0b'}">
-      <div class="ctop"><b>#${o.invoice_no}</b><span class="pill ${o.kds_status==='ready'?'p-ok':'p-warn'}">${o.kds_status==='ready'?'جاهز للتسليم':'قيد التجهيز'}</span></div>
+    const mins = Math.max(0, Math.floor((Date.now() - new Date(String(o.created_at||'').replace(' ','T')).getTime()) / 60000)) || 0;
+    const tCol = mins >= 15 ? 'var(--err)' : (mins >= 7 ? '#f59e0b' : '#10b981');
+    return `<div class="card" style="border-color:${o.kds_status==='ready'?'#10b981':tCol}">
+      <div class="ctop"><b>#${o.invoice_no}</b><span class="pill ${o.kds_status==='ready'?'p-ok':'p-warn'}">${o.kds_status==='ready'?'جاهز للتسليم':'⏱️ ' + mins + ' د • قيد التجهيز'}</span></div>
       <div style="font-size:.78rem;color:var(--mut)">👤 ${o.customer_name} • 🕒 ${String(o.created_at||'').slice(11,16)}</div>
-      <div style="display:grid;gap:4px">${arr.map(i => `<div>▪ ${i.name} — <b>${i.qty} ${i.unit||''}</b></div>`).join('')}</div>
+      <div style="display:grid;gap:4px">${arr.map(i => `<div>▪ ${i.name} — <b>${i.qty} ${i.unit||''}</b>${i.note?` <small style="color:#f59e0b">[${i.note}]</small>`:''}</div>`).join('')}</div>
       <div class="row2">
         <button class="ibtn" onclick="kdsSet(${o.id},'ready')">🔔 جاهز</button>
         <button class="ibtn on" onclick="kdsSet(${o.id},'handed_over')">✅ تم التسليم</button>
@@ -640,14 +796,157 @@ async function submitPublicCatalogOrder() {
   if (j.success) { PARKS[0] = []; renderCart(); alert('🎉 تم إرسال طلبك بنجاح للكاشير برقم [' + j.order_no + '] وإجمالي ' + fmt(j.total) + ' ج.س!'); }
 }
 
-window.addEventListener('online', async () => {
+window.addEventListener('online', syncOfflineQueue);
+window.addEventListener('offline', updateOfflineBadge);
+
+function updateOfflineBadge() {
+  const b = document.getElementById('offQueueBadge');
+  if (!b) return;
+  const q = JSON.parse(localStorage.getItem(LS_OFF_SALES) || '[]');
+  const on = navigator.onLine;
+  b.textContent = (on ? '🟢 متصل' : '🟠 أوفلاين') + ' (' + q.length + ')';
+  b.className = 'pill ' + (on && !q.length ? 'p-ok' : 'p-warn');
+}
+async function syncOfflineQueue() {
+  updateOfflineBadge();
+  if (!navigator.onLine) return;
   const q = JSON.parse(localStorage.getItem(LS_OFF_SALES) || '[]');
   if (!q.length) return;
   const rem = [];
   for (const s of q) { try { await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) }); } catch (e) { rem.push(s); } }
   localStorage.setItem(LS_OFF_SALES, JSON.stringify(rem));
+  updateOfflineBadge();
   bootstrapCashier();
+}
+function toggleItemFav(id) {
+  FAV_IDS = FAV_IDS.includes(id) ? FAV_IDS.filter(x => x !== id) : [...FAV_IDS, id];
+  localStorage.setItem(LS_FAVS, JSON.stringify(FAV_IDS)); renderGrid();
+}
+function toggleFavFilter() { ONLY_FAVS = !ONLY_FAVS; document.getElementById('favFilterBtn')?.classList.toggle('on', ONLY_FAVS); renderGrid(); }
+function toggleWholesaleTier() {
+  IS_WHOLESALE = !IS_WHOLESALE;
+  const b = document.getElementById('priceTierBtn');
+  if (b) { b.textContent = IS_WHOLESALE ? '🏢 جملة' : '🏷️ قطاعي'; b.classList.toggle('on', IS_WHOLESALE); }
+  renderGrid();
+}
+function applyQuickPctDisc(pct) { const s = calcTotals().sub; document.getElementById('inDisc').value = Math.round(s * (pct / 100) * 100) / 100; renderCart(); }
+function editLineNote(i) { const v = prompt('ملاحظة / إضافات الصنف (تظهر للمطبخ والمستودع والفاتورة):', PARKS[P_IDX][i].note || ''); if (v !== null) { PARKS[P_IDX][i].note = v.trim(); saveParks(); renderCart(); } }
+function instantCashCheckout() { if (!PARKS[P_IDX].length) return; PAY_METHOD = 'cash'; document.getElementById('pmCashIn').value = calcTotals().grand; document.getElementById('pmBankAmt').value = 0; completeCheckout(); }
+async function sendCartToCashierDesk() {
+  if (!PARKS[P_IDX].length) return;
+  const cParts = (document.getElementById('selCust').value || 'CASH-CUST|عميل صالة|').split('|');
+  const r = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'park_to_desk', customer_name: cParts[1] || 'عميل صالة', customer_phone: document.getElementById('inCustPhone').value.trim(), seller_name: document.getElementById('inSellerName')?.value.trim() || 'بائع الصالة', order_tag: document.getElementById('inOrdTag')?.value.trim() || '', branch_name: document.getElementById('shBranch')?.value || 'الفرع الرئيسي', items: PARKS[P_IDX] }) });
+  const j = await r.json();
+  if (j.success) { PARKS[P_IDX] = []; saveParks(); renderParks(); renderCart(); bootstrapCashier(); alert('📤 أُرسلت التذكرة لشباك الكاشير برقم [' + j.ticket_no + '] وإجمالي ' + fmt(j.total) + ' ج.س'); }
+}
+async function shiftCashIo(ioType) {
+  const amt = parseFloat(document.getElementById('shIoAmt').value || '0') || 0;
+  if (amt <= 0) return;
+  const r = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'shift_action', sub: 'cash_io', io_type: ioType, amount: amt }) });
+  const j = await r.json();
+  if (j.success) { document.getElementById('shIoAmt').value = ''; alert('✅ تم تسجيل حركة الدرج • الرصيد الدفتري المتوقع الآن: ' + fmt(j.new_expected) + ' ج.س'); } else alert(j.error || 'تنبيه');
+}
+function reprintLastReceipt() {
+  const d = JSON.parse(localStorage.getItem(LS_LAST_RCP) || 'null');
+  if (!d) { alert('لا توجد فاتورة سابقة محفوظة على هذا الجهاز بعد.'); return; }
+  printThermalReceipt(d.inv, d.p, d.t, d.zatca, d.pts);
+  if (d.p.customer_phone && confirm('إرسال نسخة إيصال واتساب للعميل (' + d.p.customer_phone + ')؟')) {
+    const txt = '🧾 *فاتورة ' + d.inv + '*\n' + d.p.items.map(x => '• ' + x.name + ' x' + x.qty + ' = ' + fmt(x.price_sdg * x.qty)).join('\n') + '\n*الإجمالي: ' + fmt(d.t.grand) + ' ج.س*';
+    window.open('https://wa.me/' + d.p.customer_phone.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(txt), '_blank');
+  } else window.print();
+}
+function printItemBarcodeLabel() {
+  const nm = document.getElementById('qiName').value || 'صنف', pr = document.getElementById('qiPrice').value || '0', br = document.getElementById('qiBar').value || ('20' + String(Date.now()).slice(-10) + '1');
+  document.getElementById('printArea').innerHTML = `<div style="text-align:center;font-family:monospace;padding:6px"><b>${nm}</b><div>${fmt(pr)} ج.س</div><div style="font-size:18px;letter-spacing:2px;margin-top:4px">||| ${br} |||</div></div>`;
+  window.print();
+}
+document.addEventListener('keydown', e => {
+  if (IS_PUB_CAT) return;
+  if (e.key === 'F2') { e.preventDefault(); document.getElementById('qItem')?.focus(); }
+  else if (e.key === 'F4') { e.preventDefault(); document.getElementById('inDisc')?.focus(); }
+  else if (e.key === 'F8') { e.preventDefault(); P_IDX = (P_IDX + 1) % 5; renderParks(); renderCart(); }
+  else if (e.key === 'F9') { e.preventDefault(); sendCartToCashierDesk(); }
+  else if (e.key === 'F10') { e.preventDefault(); instantCashCheckout(); }
+  else if (e.key === 'F12') { e.preventDefault(); openPayModal(); }
+  else if (e.key === 'Escape') { document.querySelectorAll('.modal.open').forEach(m => m.classList.remove('open')); stopCamScanner(); }
 });
+
+function saveGovCfg() {
+  localStorage.setItem(LS_GOV_CFG, JSON.stringify({ cost: !!document.getElementById('govLockCost')?.checked, stock: !!document.getElementById('govLockStock')?.checked, disc: !!document.getElementById('govLockDisc')?.checked }));
+}
+function logGovEvent(event_type, severity, details, amount) {
+  fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'gov_event', event_type, severity, cashier_name: document.getElementById('shCashier')?.value || 'كاشير 1', details, amount }) }).catch(() => {});
+}
+function renderAiCrossSell(cart) {
+  const bar = document.getElementById('aiSuggestBar');
+  if (!bar || IS_PUB_CAT || !cart.length) { if (bar) bar.style.display = 'none'; return; }
+  const inIds = new Set(cart.map(x => String(x.id).split('-')[0]));
+  const scores = {};
+  inIds.forEach(id => { const mp = AI_PAIRS[id] || {}; Object.keys(mp).forEach(k => { if (!inIds.has(k)) scores[k] = (scores[k] || 0) + mp[k]; }); });
+  let bestId = Object.keys(scores).sort((a, b) => scores[b] - scores[a])[0];
+  let sug = bestId ? ITEMS.find(x => String(x.id) === bestId && x.stock > 0) : ITEMS.find(x => !inIds.has(String(x.id)) && x.stock > 0 && x.price > 0);
+  if (!sug) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span>🤖 <b>اقتراح الذكاء الاصطناعي:</b> يُشترى مع السلة غالباً «${sug.name}» (${dispAmt(sug.price)})</span><button type="button" class="ibtn" style="border-color:#a78bfa;padding:3px 8px" onclick='addToCartById(${JSON.stringify(sug.id)})'>+ أضف</button>`;
+}
+function renderAiGovernancePanel() {
+  const lowStock = ITEMS.filter(x => x.stock <= 3).slice(0, 4);
+  const topMargin = [...ITEMS].sort((a, b) => ((b.price - b.cost) - (a.price - a.cost))).slice(0, 3);
+  const crits = GOV_LOGS.filter(g => g.severity === 'critical').length, warns = GOV_LOGS.filter(g => g.severity === 'warn').length;
+  const score = Math.max(40, 100 - (crits * 12) - (warns * 4));
+  const sb = document.getElementById('aiGovScoreBadge');
+  if (sb) { sb.textContent = '🛡️ مؤشر النزاهة والحوكمة: ' + score + '%'; sb.className = 'pill ' + (score >= 85 ? 'p-ok' : 'p-warn'); }
+  const ib = document.getElementById('aiInsightsBox');
+  if (ib) ib.innerHTML = `<div>🧠 <b>تحليل الذكاء الاصطناعي للمخزون والربحية:</b></div>
+    <div>• <b>تنبيه وشك النفاد الوقائي:</b> ${lowStock.length ? lowStock.map(x => `${x.name} (${x.stock})`).join(' ، ') : 'لا توجد أصناف حرجة تحت حد الأمان.'}</div>
+    <div>• <b>الأعلى هامش ربح للترشيح الذكي:</b> ${topMargin.length ? topMargin.map(x => `${x.name} (+${fmt(x.price - x.cost)})`).join(' ، ') : 'بانتظار حركة الأصناف.'}</div>`;
+  const gl = document.getElementById('govAuditList');
+  if (gl) gl.innerHTML = GOV_LOGS.map(g => `<div class="cline" style="border-color:${g.severity==='critical'?'var(--err)':(g.severity==='warn'?'#f59e0b':'#334155')}">
+    <div class="ctop"><span>${g.severity==='critical'?'🚨':(g.severity==='warn'?'⚠️':'ℹ️')} ${g.details}</span><small style="font-family:monospace;color:#38bdf8">#${g.seal_hash}</small></div>
+    <div style="font-size:.72rem;color:var(--mut)">👤 ${g.cashier_name} • 💰 ${fmt(g.amount_sdg)} ج.س • 🕒 ${g.created_at}</div>
+  </div>`).join('') || '<div style="text-align:center;color:var(--mut);padding:12px">سجل الحوكمة الذرية نظيف 100% — لا توجد مخالفات أو تجاوزات مسجلة.</div>';
+}
+async function saveQuickCustomer() {
+  const r = await fetch('api/cashier_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'quick_add_customer', name: document.getElementById('qcName').value, phone: document.getElementById('qcPhone').value, credit_limit: document.getElementById('qcLimit').value }) });
+  const j = await r.json();
+  if (j.success && j.customer) {
+    const c = j.customer; CUSTOMERS.unshift(c);
+    const sc = document.getElementById('selCust'), val = `${c.id}|${c.name}|${c.phone}|${c.credit_limit}|0`;
+    sc.insertAdjacentHTML('beforeend', `<option value="${val}">${c.name} (${c.phone || 'بدون هاتف'})</option>`);
+    sc.value = val; onSelectCustomer();
+    document.getElementById('qCustModal').classList.remove('open');
+  } else alert(j.error || 'تعذر حفظ العميل');
+}
+async function startCamScanner() {
+  document.getElementById('camScanModal').classList.add('open');
+  try {
+    CAM_STREAM = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = document.getElementById('camVideo'); v.srcObject = CAM_STREAM;
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector();
+      CAM_TIMER = setInterval(async () => {
+        try { const codes = await det.detect(v); if (codes.length && codes[0].rawValue) { handleBarcodeEnter(codes[0].rawValue); stopCamScanner(); } } catch (e) {}
+      }, 280);
+    } else document.getElementById('camHint').textContent = 'متصفح الجهاز لا يفعل BarcodeDetector الأصلي — استخدم حقل المسح المباشر أو قارئ البلوتوث.';
+  } catch (e) { document.getElementById('camHint').textContent = 'تعذر الوصول للكاميرا — تأكد من منح إذن الكاميرا للمتصفح.'; }
+}
+function stopCamScanner() {
+  if (CAM_TIMER) { clearInterval(CAM_TIMER); CAM_TIMER = null; }
+  if (CAM_STREAM) { CAM_STREAM.getTracks().forEach(t => t.stop()); CAM_STREAM = null; }
+  document.getElementById('camScanModal')?.classList.remove('open');
+}
+function startVoicePos() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { alert('البحث الصوتي غير مدعوم في هذا المتصفح.'); return; }
+  const rec = new SR(); rec.lang = 'ar-SA';
+  rec.onresult = (ev) => {
+    const spoken = (ev.results[0][0].transcript || '').trim();
+    document.getElementById('qItem').value = spoken; renderGrid();
+    const exact = ITEMS.find(x => x.name.trim() === spoken);
+    if (exact) addToCart(exact, 1);
+  };
+  rec.start();
+}
 
 initTheme();
 if (!IS_PUB_CAT && ['cds','kds'].includes(INIT_MODE)) setMode(INIT_MODE);

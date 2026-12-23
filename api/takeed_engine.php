@@ -6,6 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/atomic_governance_core.php';
 $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (!$pdo) {
     http_response_code(500);
@@ -27,6 +28,18 @@ function takeedSignToken($tid, $branch, $cashier, $shift) {
 // Resolve tenant strictly (supports authenticated session OR HMAC-signed walk-in customer QR token)
 $activeTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTenantId($pdo, $jsonBody) : 0;
 $isPublicDrop = ($action === 'public_customer_drop');
+$isAutoWebhook = ($action === 'auto_bank_webhook');
+if ($activeTid <= 0 && $isAutoWebhook) {
+    $qTid = (int)($_GET['t'] ?? $jsonBody['tenant_id'] ?? 0);
+    $qTok = trim((string)($_GET['token'] ?? $jsonBody['token'] ?? ''));
+    if ($qTid > 0 && $qTok !== '' && hash_equals(takeedSignToken($qTid, 'AUTO_BANK_HOOK', 'OWNER', '24H'), $qTok)) {
+        $activeTid = $qTid;
+    } else {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid webhook signature'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
 if ($activeTid <= 0 && $isPublicDrop) {
     $qTid = (int)($_GET['t'] ?? $jsonBody['tenant_id'] ?? 0);
     $qBranch = trim((string)($_GET['b'] ?? $jsonBody['branch_name'] ?? 'الفرع الرئيسي'));
@@ -45,7 +58,7 @@ if ($activeTid <= 0) {
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
 
 // Ensure Takeed metadata table (strictly zero-clean per tenant, zero demo rows!)
-$stamp = sys_get_temp_dir() . '/magaies_takeed_meta_v2.stamp';
+$stamp = sys_get_temp_dir() . '/magaies_takeed_meta_v3.stamp';
 if (!file_exists($stamp)) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS takeed_receipt_meta (
@@ -89,8 +102,7 @@ if (!file_exists($stamp)) {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_tkc_tenant (tenant_id, is_cleared)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        @unlink($stamp);
-        @file_put_contents($stamp . '_v3', (string)time());
+        @file_put_contents($stamp, (string)time());
     } catch (Throwable $e) {}
 }
 try {
@@ -193,6 +205,8 @@ if ($action === 'make_qr_link') {
 }
 
 if ($action === 'submit_receipt' || $action === 'public_customer_drop') {
+    $txUuid = (string)($jsonBody['tx_uuid'] ?? '');
+    if ($rep = agCheckIdempotency($pdo, $activeTid, 'takeed', $txUuid)) { echo json_encode($rep, JSON_UNESCAPED_UNICODE); exit; }
     $rawRef = (string)($jsonBody['transfer_no'] ?? '');
     $normRef = takeedNormalizeRef($rawRef);
     $amount = round((float)($jsonBody['amount'] ?? 0), 2);
@@ -257,6 +271,7 @@ if ($action === 'submit_receipt' || $action === 'public_customer_drop') {
     }
 
     if ($dupRow) {
+        agSealEvent($pdo, $activeTid, 'takeed', 'duplicate_receipt_blocked', 'critical', $cashier, 'إحباط محاولة تمرير إشعار مكرر رقم ' . $normRef . ' (' . ($dupRow['visual_match'] ?? 'رقم مكرر') . ')', $amount);
         echo json_encode([
             'success' => false,
             'hard_blocked' => true,
@@ -305,39 +320,42 @@ if ($action === 'submit_receipt' || $action === 'public_customer_drop') {
         }
     }
 
-    // 5. Mirror into inbound_bank_receipts so Desktop Financial & 4-WhatsApp Governance see it live!
-    $inboundId = null;
-    try {
-        $stInb = $pdo->prepare("INSERT INTO inbound_bank_receipts (tenant_id, customer_name, receipt_image, bank_name, transfer_no, receipt_date, amount, currency, status, source, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)");
-        $stInb->execute([
-            (string)$activeTid,
-            $customer . ' (' . $branch . ' - ' . $cashier . ')',
-            $savedRelPath,
-            $bankLabel,
-            $normRef,
-            date('Y-m-d'),
-            $amount,
-            $currency,
-            'takeed_' . $captureMode,
-            $notes
-        ]);
-        $inboundId = (int)$pdo->lastInsertId();
-    } catch (Throwable $e) {}
+    // 5. ATOMIC Mirror into inbound_bank_receipts + takeed_receipt_meta + Governance Seal
+    $txRes = agRunAtomic($pdo, function() use ($pdo, $activeTid, $customer, $branch, $cashier, $savedRelPath, $bankLabel, $normRef, $amount, $currency, $captureMode, $notes, $bankKey, $benefAcc, $benefOk, $shift, $imgSha, $imgDhash, $verifyState) {
+        $inboundId = null;
+        try {
+            $stInb = $pdo->prepare("INSERT INTO inbound_bank_receipts (tenant_id, customer_name, receipt_image, bank_name, transfer_no, receipt_date, amount, currency, status, source, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)");
+            $stInb->execute([$activeTid, $customer . ' (' . $branch . ' - ' . $cashier . ')', $savedRelPath, $bankLabel, $normRef, date('Y-m-d'), $amount, $currency, 'takeed_' . $captureMode, $notes]);
+            $inboundId = (int)$pdo->lastInsertId();
+        } catch (Throwable $e) {}
+        $stIns = $pdo->prepare("INSERT INTO takeed_receipt_meta (tenant_id, inbound_id, transfer_no, bank_key, bank_label, beneficiary_acc, beneficiary_ok, amount, currency, branch_name, cashier_name, shift_name, capture_mode, img_sha256, img_dhash, verify_state, customer_name, receipt_image, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stIns->execute([$activeTid, $inboundId, $normRef, $bankKey, $bankLabel, $benefAcc ?: null, $benefOk, $amount, $currency, $branch, $cashier, $shift, $captureMode, $imgSha ?: null, $imgDhash ?: null, $verifyState, $customer, $savedRelPath, $notes ?: null]);
+        $newId = (int)$pdo->lastInsertId();
+        $seal = agSealEvent($pdo, $activeTid, 'takeed', $benefOk ? 'receipt_captured' : 'beneficiary_mismatch', $benefOk ? 'info' : 'critical', $cashier, 'قيد إشعار بنكي #' . $normRef . ' (' . $bankLabel . ')', $amount);
+        return ['id' => $newId, 'inbound_id' => $inboundId, 'seal' => $seal];
+    });
 
-    $stIns = $pdo->prepare("INSERT INTO takeed_receipt_meta (tenant_id, inbound_id, transfer_no, bank_key, bank_label, beneficiary_acc, beneficiary_ok, amount, currency, branch_name, cashier_name, shift_name, capture_mode, img_sha256, img_dhash, verify_state, customer_name, receipt_image, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stIns->execute([$activeTid, $inboundId, $normRef, $bankKey, $bankLabel, $benefAcc ?: null, $benefOk, $amount, $currency, $branch, $cashier, $shift, $captureMode, $imgSha ?: null, $imgDhash ?: null, $verifyState, $customer, $savedRelPath, $notes ?: null]);
-
-    echo json_encode([
+    $tkResp = [
         'success' => true,
-        'id' => (int)$pdo->lastInsertId(),
-        'inbound_id' => $inboundId,
+        'id' => $txRes['id'],
+        'inbound_id' => $txRes['inbound_id'],
         'transfer_no' => $normRef,
         'bank_label' => $bankLabel,
         'beneficiary_ok' => (bool)$benefOk,
         'verify_state' => $verifyState,
+        'governance_seal' => $txRes['seal'],
         'message' => $benefOk ? 'تم قبول الإشعار وفحص عدم تكراره عبر كل الفروع بنجاح.' : 'تم الحفظ مع تحذير: رقم حساب المستفيد لا يطابق حساب المنشأة المسجل!'
-    ], JSON_UNESCAPED_UNICODE);
+    ];
+    agSaveIdempotency($pdo, $activeTid, 'takeed', $txUuid, $tkResp);
+    echo json_encode($tkResp, JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// AUTO BANK SMS WEBHOOK (Executed BEFORE match_bank_feed so it feeds straight into the matcher!)
+if ($action === 'auto_bank_webhook') {
+    $jsonBody['feed_text'] = (string)($jsonBody['text'] ?? $jsonBody['notification'] ?? $_POST['text'] ?? $_GET['text'] ?? '');
+    $jsonBody['source_type'] = 'auto_phone_webhook';
+    $action = 'match_bank_feed';
 }
 
 // ZERO-BANK-API RECONCILIATION (Matches pasted Bank SMS / Push Notification lines OR CSV/Excel rows!)
@@ -376,9 +394,12 @@ if ($action === 'match_bank_feed') {
         }
     }
     if (!empty($matchedIds)) {
-        $inPh = implode(',', array_fill(0, count($matchedIds), '?'));
-        $params = array_merge([$sourceType, $activeTid], $matchedIds);
-        $pdo->prepare("UPDATE takeed_receipt_meta SET verify_state = 'bank_confirmed', verify_source = ? WHERE tenant_id = ? AND id IN ($inPh)")->execute($params);
+        agRunAtomic($pdo, function() use ($pdo, $activeTid, $sourceType, $matchedIds, $matchedRefs) {
+            $inPh = implode(',', array_fill(0, count($matchedIds), '?'));
+            $params = array_merge([$sourceType, $activeTid], $matchedIds);
+            $pdo->prepare("UPDATE takeed_receipt_meta SET verify_state = 'bank_confirmed', verify_source = ? WHERE tenant_id = ? AND id IN ($inPh)")->execute($params);
+            agSealEvent($pdo, $activeTid, 'takeed', 'bank_reconciled', 'info', 'محرك المطابقة الآلي', 'مطابقة بنكية آلية لعدد ' . count($matchedIds) . ' إشعار: ' . implode(',', array_slice($matchedRefs, 0, 5)), 0);
+        });
     }
     echo json_encode([
         'success' => true,
@@ -387,21 +408,6 @@ if ($action === 'match_bank_feed') {
         'remaining_pending' => max(0, count($pending) - count($matchedIds))
     ], JSON_UNESCAPED_UNICODE);
     exit;
-}
-
-// ONE-CLICK ATOMIC ERP APPROVAL / VOUCHER LINK + BULK EXPORT TO ACCOUNTS & SHIFT GOVERNANCE SEAL
-if ($action === 'auto_bank_webhook') {
-    $qTid = (int)($_GET['t'] ?? $jsonBody['tenant_id'] ?? 0);
-    $qTok = trim((string)($_GET['token'] ?? $jsonBody['token'] ?? ''));
-    if ($qTid <= 0 || !hash_equals(takeedSignToken($qTid, 'AUTO_BANK_HOOK', 'OWNER', '24H'), $qTok)) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'error' => 'Invalid webhook signature'], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-    $activeTid = $qTid;
-    $jsonBody['feed_text'] = (string)($jsonBody['text'] ?? $jsonBody['notification'] ?? $_POST['text'] ?? $_GET['text'] ?? '');
-    $jsonBody['source_type'] = 'auto_phone_webhook';
-    $action = 'match_bank_feed';
 }
 
 if ($action === 'bulk_export_to_accounts') {
@@ -447,13 +453,21 @@ if ($action === 'approve_to_erp') {
         echo json_encode(['success' => false, 'error' => 'الإشعار غير موجود'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    $pdo->prepare("UPDATE takeed_receipt_meta SET verify_state = 'erp_posted', verify_source = COALESCE(verify_source, 'manual_audit') WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTid]);
-    if (!empty($row['inbound_id'])) {
-        try {
-            $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'verified' WHERE id = ? AND tenant_id = ?")->execute([(int)$row['inbound_id'], (string)$activeTid]);
-        } catch (Throwable $e) {}
-    }
-    echo json_encode(['success' => true, 'voucher_url' => 'mobile-voucher.php?prefill_ref=' . rawurlencode($row['transfer_no']) . '&prefill_amt=' . rawurlencode((string)$row['amount']) . '&prefill_cust=' . rawurlencode((string)$row['customer_name'])], JSON_UNESCAPED_UNICODE);
+    $vNoAuto = agRunAtomic($pdo, function() use ($pdo, $activeTid, $id, $row) {
+        $pdo->prepare("UPDATE takeed_receipt_meta SET verify_state = 'erp_posted', verify_source = COALESCE(verify_source, 'manual_audit') WHERE id = ? AND tenant_id = ?")->execute([$id, $activeTid]);
+        $vNo = 'TKV-' . $id . '-' . substr(preg_replace('/[^A-Z0-9]/', '', (string)$row['transfer_no']), -5);
+        if (!empty($row['inbound_id'])) {
+            try { $pdo->prepare("UPDATE inbound_bank_receipts SET status = 'verified', voucher_no = ? WHERE id = ? AND tenant_id = ?")->execute([$vNo, (int)$row['inbound_id'], (string)$activeTid]); } catch (Throwable $e) {}
+        }
+        // Auto Double-Entry GL Voucher (Skip cashier_pos since Cashier already posted bankTransfers to sales_invoices!)
+        if (($row['capture_mode'] ?? '') !== 'cashier_pos' && (float)$row['amount'] > 0) {
+            $glRc = ['id' => $vNo, 'voucherNo' => $vNo, 'date' => date('Y-m-d'), 'time' => date('H:i'), 'currency' => $row['currency'] ?: 'SDG', 'amount' => (float)$row['amount'], 'amountLocal' => (float)$row['amount'], 'fromAccount' => $row['customer_name'] ?: 'عميل تحويل', 'toAccount' => 'bank-001', 'transferNo' => $row['transfer_no'], 'inboundReceiptId' => $row['inbound_id'], 'notes' => 'ترحيل آلي من تأكيد #' . $row['transfer_no'] . ' (' . $row['bank_label'] . ')', 'source' => 'takeed_auto_gl', 'deleted' => false];
+            try { $pdo->prepare("INSERT INTO single_receipts (tenant_id, data) VALUES (?, ?)")->execute([$activeTid, json_encode($glRc, JSON_UNESCAPED_UNICODE)]); } catch (Throwable $e) {}
+        }
+        agSealEvent($pdo, $activeTid, 'takeed', 'erp_approved', 'info', 'المراجعة المالية', 'اعتماد وترحيل آلي للأستاذ العام لإشعار #' . $row['transfer_no'] . ' [' . $vNo . ']', (float)$row['amount']);
+        return $vNo;
+    });
+    echo json_encode(['success' => true, 'gl_voucher_no' => $vNoAuto, 'voucher_url' => 'mobile-voucher.php?prefill_ref=' . rawurlencode($row['transfer_no']) . '&prefill_amt=' . rawurlencode((string)$row['amount']) . '&prefill_cust=' . rawurlencode((string)$row['customer_name'])], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

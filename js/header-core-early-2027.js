@@ -191,7 +191,8 @@ if (window.self !== window.top) { try { const s = document.createElement('style'
         out: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>',
         brand: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>',
         mob: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>',
-        shd: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 3v5.5c0 4.8-3.2 8.3-7 9.5-3.8-1.2-7-4.7-7-9.5V6l7-3z"/>'
+        shd: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3l7 3v5.5c0 4.8-3.2 8.3-7 9.5-3.8-1.2-7-4.7-7-9.5V6l7-3z"/>',
+        opt: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>'
     };
     var items = [
         ['magaiees_unified_dashboard.php','لوحة التحكم','#22d3ee','dash'],
@@ -200,6 +201,7 @@ if (window.self !== window.top) { try { const s = document.createElement('style'
         ['inventory-report.php','تقارير المخازن','#a78bfa','inv'],
         ['vouchers-hub.php','المعاملات المالية','#fbbf24','fin'],
         ['analytics.php','تقارير مالية','#38bdf8','rep'],
+        ['system-options-hub.php','خيارات النظام','#10b981','opt'],
         ['master-data.php','البيانات الأساسية','#f472b6','mas'],
         ['alarm.php','التنبيهات','#f87171','alr'],
         ['engineering_tools.php','أدوات مساعدة','#ec4899','tol'],

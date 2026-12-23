@@ -353,6 +353,34 @@
                 { title: 'مركز الحوكمة والإقفال والمطابقة البنكية', icon: '🔒', color: '#0ea5e9', rgb: '14, 165, 233', href: 'governance-center.php' }
             ]
         },
+        'system-options-hub.php': {
+            title: 'خيارات النظام — المنظومات الذكية (مرتبطة بصلاحيات SaaS)',
+            icon: '🧩',
+            accent: '#10b981',
+            accentRgb: '16, 185, 129',
+            items: [
+                { title: 'مخزني والمندوب (10×1)', icon: '📦', color: '#8b5cf6', rgb: '139, 92, 246', href: 'mobile-makhzani.php', saasKey: 'mobile_makhzani' },
+                { title: 'المخزن المتحرك (الشاحنة)', icon: '🚚', color: '#38bdf8', rgb: '56, 189, 248', href: 'mobile-vansales.php', saasKey: 'mobile_vansales' },
+                { title: 'الدرع الذكي للمشتريات (10×1)', icon: '🛡️', color: '#f97316', rgb: '249, 115, 22', href: 'mobile-procurement.php', saasKey: 'mobile_procurement' },
+                { title: 'درع التسعير الذكي (10×1)', icon: '⚡', color: '#facc15', rgb: '250, 204, 21', href: 'mobile-pricing.php', saasKey: 'mobile_pricing' },
+                { title: 'أسطولي الذكي (الأسطول والوقود)', icon: '🚛', color: '#22c55e', rgb: '34, 197, 94', href: 'mobile-fleet.php', saasKey: 'mobile_fleet' },
+                { title: 'درع الشيكات والكمبيالات (12×1)', icon: '🏦', color: '#0ea5e9', rgb: '14, 165, 233', href: 'mobile-pdc.php', saasKey: 'mobile_pdc' },
+                { title: 'ميزان الشراكات والحاويات (15×1)', icon: '⚖️', color: '#a855f7', rgb: '168, 85, 247', href: 'mobile-jv.php', saasKey: 'mobile_jv' },
+                { title: 'أجور العمال (المقاولات والورش)', icon: '👷', color: '#f59e0b', rgb: '245, 158, 11', href: 'mobile-labor.php', saasKey: 'mobile_labor' },
+                { title: 'مشاريعي (تكاليف المقاولات)', icon: '🏗️', color: '#fb923c', rgb: '251, 146, 60', href: 'mobile-projects.php', saasKey: 'mobile_projects' },
+                { title: 'مصنعي (التصنيع والتقطيع 15×1)', icon: '🏭', color: '#ec4899', rgb: '236, 72, 153', href: 'mobile-mfg.php', saasKey: 'mobile_mfg' },
+                { title: 'إيجاراتي (الأملاك والمعدات)', icon: '🔑', color: '#14b8a6', rgb: '20, 184, 166', href: 'mobile-rentals.php', saasKey: 'mobile_rentals' },
+                { title: 'زكاتي (الزكاة وتطهير الأموال)', icon: '🕌', color: '#10b981', rgb: '16, 185, 129', href: 'mobile-zakat.php', saasKey: 'mobile_zakat' },
+                { title: 'مواعيدي (الحوكمة الزمنية والوثائق)', icon: '🗓️', color: '#6366f1', rgb: '99, 102, 241', href: 'mobile-schedule.php', saasKey: 'mobile_schedule' },
+                { title: 'عملائي (العلاقات والمنقطعين)', icon: '🤝', color: '#f97316', rgb: '249, 115, 22', href: 'mobile-crm.php', saasKey: 'mobile_crm' },
+                { title: 'حجوزاتي (العيادات والمغاسل 20×1)', icon: '📅', color: '#06b6d4', rgb: '6, 182, 212', href: 'mobile-bookings.php', saasKey: 'mobile_bookings' },
+                { title: 'كاشير POS السريع', icon: '🛒', color: '#34d399', rgb: '52, 211, 153', href: 'mobile-cashier.php', saasKey: 'mobile_cashier' },
+                { title: 'تأكيد (إشعارات التحويلات)', icon: '✓', color: '#22d3ee', rgb: '34, 211, 238', href: 'mobile-takeed.php', saasKey: 'mobile_takeed' },
+                { title: 'مصروفي (الموازنات والمصاريف)', icon: '💸', color: '#f472b6', rgb: '244, 114, 182', href: 'mobile-masroofy.php', saasKey: 'mobile_masroofy' },
+                { title: 'سيولتي (السيولة الذكية)', icon: '🌊', color: '#38bdf8', rgb: '56, 189, 248', href: 'mobile-siyolaty.php', saasKey: 'mobile_siyolaty' },
+                { title: 'غرفة الحوكمة الذرية SHA-256', icon: '🛡️', color: '#fbbf24', rgb: '251, 191, 36', href: 'mobile-governance-center.php', saasKey: 'mobile_governance' }
+            ]
+        },
         'master-data.php': {
             title: 'البيانات الأساسية',
             icon: '🏛️',
@@ -1210,9 +1238,25 @@
             document.getElementById('pf-title').textContent = trFn(menuConfig.title);
 
             const grid = document.getElementById('pf-grid');
+            if (!window.__MG_SMART_MODS_FETCHED) {
+                window.__MG_SMART_MODS_FETCHED = true;
+                fetch('api/governance_command_api.php?action=allowed_mobile_modules').then(r => r.json()).then(j => {
+                    if (j && j.success && Array.isArray(j.allowed_desktop_modules)) {
+                        window.__MG_ALLOWED_DESK_MODS = j.allowed_desktop_modules;
+                        window.__pfDomCache = {};
+                    }
+                }).catch(() => {});
+            }
             window.__pfDomCache = window.__pfDomCache || {};
             if (!window.__pfDomCache[cacheKey]) {
-                const visibleItems = menuConfig.items.filter(item => !(window.__saasIsItemHidden && window.__saasIsItemHidden(item.href, false)));
+                const visibleItems = menuConfig.items.filter(item => {
+                    if (window.__saasIsItemHidden && window.__saasIsItemHidden(item.href, false)) return false;
+                    if (item.saasKey && Array.isArray(window.__MG_ALLOWED_DESK_MODS)) {
+                        const dk = item.saasKey.replace(/^mobile_/, 'desk_');
+                        if (!window.__MG_ALLOWED_DESK_MODS.includes(dk)) return false;
+                    }
+                    return true;
+                });
                 const cards = visibleItems.map((item, idx) => {
                     const card = document.createElement('a');
                     card.href = item.href;
@@ -1388,7 +1432,20 @@
             grd.innerHTML = items.map(it => {
                 const url = String(links[it.k] || '').trim();
                 return `<a href="${url || '#'}" ${url ? 'target="_blank" rel="noopener"' : ''} data-has-url="${url ? '1' : '0'}" style="text-decoration:none;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:${it.bg};border:1.5px solid ${url ? it.c : 'rgba(148,163,184,0.22)'};opacity:${url ? '1' : '0.62'};transition:transform .15s,box-shadow .15s;color:#fff;" onmouseover="this.style.boxShadow='0 0 16px ${it.bg}'" onmouseout="this.style.boxShadow='none'"><span style="width:36px;height:36px;border-radius:10px;background:rgba(2,6,23,0.72);border:1.2px solid ${it.c};display:inline-flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;">${it.ic}</span><span style="display:flex;flex-direction:column;min-width:0;"><strong style="font-size:0.86rem;font-weight:900;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.t}</strong><small style="font-size:0.71rem;font-weight:800;color:${url ? it.c : '#94a3b8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${url ? it.s : 'يُغذّى الرابط من إدارة SaaS'}</small></span></a>`;
-            }).join('');
+            }).join('') + `
+            <div style="grid-column:1/-1;margin-top:4px;padding:12px 14px;border-radius:15px;background:linear-gradient(135deg,rgba(245,158,11,0.22),rgba(6,78,59,0.35));border:2px solid #facc15;box-shadow:0 0 22px rgba(250,204,21,0.25);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <a href="comprehensive-guide.php" target="_blank" style="text-decoration:none;display:flex;align-items:center;gap:10px;color:#fff;flex:1;min-width:220px;">
+                    <span style="width:42px;height:42px;border-radius:12px;background:#020617;border:1.8px solid #fde047;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;">📘</span>
+                    <span style="display:flex;flex-direction:column;">
+                        <strong style="font-size:0.95rem;font-weight:900;color:#fef08a;">الدليل الشامل لمنظومة السيطرة السحابية (4K PDF)</strong>
+                        <small style="font-size:0.74rem;font-weight:800;color:#d1fae5;">شرح الخبير الديناميكي لكافة الشاشات والـ 20 منظومة • يتحدث تلقائياً + تصدير واتساب وإيميل</small>
+                    </span>
+                </a>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <a href="comprehensive-guide.php" target="_blank" style="text-decoration:none;padding:7px 12px;border-radius:9px;background:#facc15;color:#020617;font-size:0.78rem;font-weight:900;">📖 فتح الدليل 4K</a>
+                    <a href="booklet/ALSAYTARA_BILINGUAL_AR_EN_WHATSAPP.pdf" download="الدليل_الشامل_السيطرة_عربي_انجليزي_واتساب.pdf" style="text-decoration:none;padding:7px 12px;border-radius:9px;background:#10b981;color:#022c22;font-size:0.78rem;font-weight:900;">🌍💬 عربي+إنجليزي واتساب</a>
+                </div>
+            </div>`;
             grd.querySelectorAll('a[data-has-url="0"]').forEach(a => {
                 a.onclick = (ev) => { ev.preventDefault(); if (typeof window.showToast === 'function') window.showToast('يرجى إضافة الرابط أولاً من زر (👑 الحسابات الرئيسية) في لوحة SaaS.', 'info'); };
             });

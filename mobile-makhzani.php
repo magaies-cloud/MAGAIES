@@ -12,7 +12,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>مخزني — منظومة المستودعات وسلاسل الإمداد الذكية | السيطرة ERP</title>
+<title>مخزني والمندوب — المستودع الرئيسي والمتحرك (Van Sales 10×1) | السيطرة ERP</title>
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <style>
 :root{--bg:#020617;--card:#0f172a;--card2:#17253d;--inp:#090f1f;--bdr:#334155;--txt:#ffffff;--mut:#94a3b8;--ok:#10b981;--gold:#f59e0b;--err:#ef4444;--sky:#0284c7;--vio:#8b5cf6;--bw:2px}
@@ -58,13 +58,26 @@ input,select{width:100%;background:var(--inp);color:var(--txt);border:var(--bw) 
   <div class="brand">
     <div class="gem">📦</div>
     <div>
-      <div style="font-size:1.05rem">مخزني — المستودعات وسلاسل الإمداد الذكية</div>
-      <div style="font-size:.71rem;color:var(--mut)">0ms أوفلاين • خريطة الرفوف • صلاحيات FEFO وسيريال • استلام أوامر شراء • جرد أعمى • باركود</div>
+      <div style="font-size:1.05rem">مخزني والمندوب — المستودع الرئيسي والمتحرك</div>
+      <div style="font-size:.71rem;color:var(--mut)">المخزن الثابت + الشاحنة المتحركة (Van Sales 10×1) • GPS • اقتراح AI • تصفية عمياء • FEFO • باركود</div>
     </div>
   </div>
   <div style="display:flex;gap:5px;flex-wrap:wrap">
     <button type="button" class="ibtn" onclick="toggleCur()">ج.س ⇄ $</button>
-    <a class="ibtn" href="mobile-cashier.php" style="border-color:#10b981;color:#34d399">🛒 كاشير</a>
+    <a class="ibtn" href="mobile-makhzani.php" style="display:none"></a><a class="ibtn" href="mobile-procurement.php" style="border-color:#f59e0b;color:#fde68a">🛡️ الدرع الذكي للمشتريات</a>
+    <a class="ibtn" href="mobile-pricing.php" style="border-color:#0ea5e9;color:#38bdf8">⚡ التسعير الذكي</a>
+    <a class="ibtn" href="mobile-fleet.php" style="border-color:#ea580c;color:#fdba74">🚛 أسطولي الذكي</a>
+    <a class="ibtn" href="mobile-pdc.php" style="border-color:#10b981;color:#6ee7b7">🏦 الشيكات والكمبيالات</a>
+    <a class="ibtn" href="mobile-jv.php" style="border-color:#6366f1;color:#a5b4fc">⚖️ ميزان الشراكات</a>
+    <a class="ibtn" href="mobile-labor.php" style="border-color:#eab308;color:#fde047">👷 أجور العمال</a>
+    <a class="ibtn" href="mobile-projects.php" style="border-color:#0284c7;color:#7dd3fc">🏗️ مشاريعي</a>
+    <a class="ibtn" href="mobile-mfg.php" style="border-color:#ec4899;color:#f9a8d4">🏭 مصنعي</a>
+    <a class="ibtn" href="mobile-rentals.php" style="border-color:#14b8a6;color:#5eead4">🔑 إيجاراتي</a>
+    <a class="ibtn" href="mobile-zakat.php" style="border-color:#10b981;color:#6ee7b7">🕌 زكاتي</a>
+    <a class="ibtn" href="mobile-schedule.php" style="border-color:#6366f1;color:#a5b4fc">🗓️ مواعيدي</a>
+    <a class="ibtn" href="mobile-crm.php" style="border-color:#f97316;color:#fdba74">🤝 عملائي</a>
+    <a class="ibtn" href="mobile-bookings.php" style="border-color:#06b6d4;color:#67e8f9">📅 حجوزاتي</a>
+    <a class="ibtn" href="mobile-cashier.php" style="border-color:#10b981;color:#34d399">🛒 كاشير POS</a>
     <a class="ibtn" href="mobile-takeed.php" style="border-color:#f59e0b;color:#fbbf24">✓ تأكيد</a>
     <a class="ibtn" href="magaiees_unified_dashboard.php?force_desktop=1">💻 اللابتوب</a>
     <a class="ibtn" href="mobile-dashboard.php">📱 الجوال</a>
@@ -73,8 +86,9 @@ input,select{width:100%;background:var(--inp);color:var(--txt);border:var(--bw) 
 </header>
 
 <nav class="nav6">
-  <button type="button" class="ntab on" id="tb-move" onclick="showTab('move')">⚡ حركة سريعة واستلام PO + تكلفة الاستيراد</button>
-  <button type="button" class="ntab" id="tb-folders" onclick="showTab('folders')">🗂️ خريطة الرفوف والأصناف والتنبؤ AI</button>
+  <button type="button" class="ntab on" id="tb-move" onclick="showTab('move')">⚡ حركة المستودع الرئيسي</button>
+  <button type="button" class="ntab" id="tb-van" onclick="showTab('van')" style="border-color:#10b981">🚚 المخزن المتحرك والمندوب (Van Sales)</button>
+  <button type="button" class="ntab" id="tb-folders" onclick="showTab('folders')">🗂️ الرفوف والتنبؤ AI</button>
   <button type="button" class="ntab" id="tb-blind" onclick="showTab('blind')">🙈 الجرد الأعمى المحكوم</button>
   <button type="button" class="ntab" id="tb-fefo" onclick="showTab('fefo')">⏳ الصلاحيات FEFO والبضاعة بالطريق</button>
   <button type="button" class="ntab" id="tb-bundle" onclick="showTab('bundle')">🧩 تجميع الأطقم المركبة</button>
@@ -131,6 +145,63 @@ input,select{width:100%;background:var(--inp);color:var(--txt);border:var(--bw) 
 
     <button type="button" class="btn b-ok" onclick="submitMovement()">✓ اعتماد الحركة وتحديث الرصيد والتكلفة الواصلة فوراً</button>
     <div id="mvMsg" style="font-size:.86rem"></div>
+  </section>
+
+  <!-- TAB 1B: ATOMIC MOBILE TRUCK WAREHOUSE & VAN SALES (10x1: SAP DSD + Pepperi + Ivy + Bizom + BeatRoute + Odoo) -->
+  <section id="pane-van" class="card" style="display:none;border-color:#10b981">
+    <div class="chdr">
+      <span>🚚 المخزن المتحرك ومناديب التوزيع (Van Sales 10×1 — SAP DSD • Pepperi • Ivy • Bizom • BeatRoute)</span>
+      <span class="pill p-ok" id="vanTripBadge">بانتظار تحميل الشاحنة</span>
+    </div>
+    <div class="row3">
+      <div><label>🚚 كود الشاحنة / السيارة</label><input id="vsVanCode" value="شاحنة توزيع 1"></div>
+      <div><label>👤 اسم المندوب</label><input id="vsRepName" value="مندوب 1"></div>
+      <div><label>🗺️ خط السير (Route)</label><input id="vsRoute" value="خط السوق الرئيسي"></div>
+    </div>
+    <div class="row3">
+      <div><label>📦 الصنف للتحميل من الرئيسي للشاحنة</label><select id="vsLoadItem"></select></div>
+      <div><label>🔢 الكمية المحمّلة بعهدة الشاحنة</label><input id="vsLoadQty" type="number" step="0.001" value="1"></div>
+      <div style="display:flex;align-items:end"><button type="button" class="btn b-ok" onclick="vanLoadOut()">⬆️ إذن تحميل للشاحنة (خصم من الرئيسي)</button></div>
+    </div>
+
+    <div id="vanActiveZone" style="display:none;gap:10px;border-top:1.5px dashed var(--bdr);padding-top:10px">
+      <div class="kpis" id="vanKpis"></div>
+      <div style="font-size:.82rem;color:#38bdf8">📦 عهدة البضاعة الحالية على ظهر الشاحنة (لا يمكن بيع أكثر منها):</div>
+      <div id="vanStockGrid" style="display:grid;gap:6px"></div>
+
+      <div class="item" style="border-color:#38bdf8">
+        <div class="itop"><span>🛒 فاتورة ميدانية / زيارة GPS / مرتجع سوق</span><button type="button" class="ibtn" onclick="captureVanGps()">📍 التقاط GPS الآن</button></div>
+        <div class="row3">
+          <div><label>التاجر / العميل على الخط</label><select id="vsCust" onchange="loadVanAiSuggest()"><option value="CASH-CUST|تاجر سوق نقدي">👤 تاجر سوق نقدي</option></select></div>
+          <div><label>نوع الزيارة</label><select id="vsVisitType" onchange="onVanVisitType()"><option value="sale">💰 فاتورة بيع من الشاحنة</option><option value="no_order">📝 زيارة بدون شراء (Bizom)</option><option value="return_good">↩ مرتجع سليم للشاحنة</option><option value="return_damaged">⚠️ مرتجع تالف (إنذار حوكمة)</option></select></div>
+          <div><label>الصنف من حمولة الشاحنة</label><select id="vsSellItem"></select></div>
+        </div>
+        <div id="vsAiBar" style="display:none;font-size:.76rem;color:#c4b5fd;background:rgba(139,92,246,.16);padding:6px 9px;border-radius:10px"></div>
+        <div class="row3" id="vsSaleRow">
+          <div><label>الكمية المباعة/المرتجعة</label><input id="vsSellQty" type="number" step="0.001" value="1"></div>
+          <div><label>طريقة التحصيل</label><select id="vsPayMethod"><option value="cash">💵 نقدي</option><option value="bank">🏦 بنكك / فوري (تأكيد)</option><option value="credit">📒 آجل (حد الائتمان)</option></select></div>
+          <div><label>رقم عملية التحويل (للبنك >= 8 خانات)</label><input id="vsBankRef" dir="ltr" placeholder="اختياري للدفع البنكي"></div>
+        </div>
+        <div class="row2" id="vsNoOrderRow" style="display:none">
+          <div><label>سبب عدم الشراء الإلزامي (حوكمة الخط)</label><input id="vsNoReason" placeholder="مثال: المحل مغلق / لديه مخزون / لم يسدد القديم"></div>
+          <div><label>إحداثيات GPS الملتقطة</label><input id="vsGpsTxt" dir="ltr" readonly placeholder="اضغط التقاط GPS"></div>
+        </div>
+        <button type="button" class="btn b-sky" onclick="submitVanVisit()">✓ اعتماد الحركة الميدانية وترحيل الأستاذ العام</button>
+      </div>
+
+      <div class="item" style="border-color:#f59e0b">
+        <div class="itop"><span>🔒 التصفية العمياء آخر النهار (Blind EOD Settlement — Ivy + SAP DSD)</span></div>
+        <div class="row3">
+          <div><label>💵 النقد الفعلي المسلم من المندوب (أعمى)</label><input id="vsEodCash" type="number" step="0.01" placeholder="أدخل النقد المعدود"></div>
+          <div><label>🚗 عدّاد المركبة عند العودة</label><input id="vsEodOdo" type="number" step="0.1" placeholder="اختياري"></div>
+          <div style="display:flex;align-items:end"><button type="button" class="btn b-gold" onclick="settleVanEod()">🏛️ تصفية الشاحنة وإعادة المتبقي للرئيسي</button></div>
+        </div>
+        <div id="vsEodRes" style="font-size:.82rem"></div>
+      </div>
+
+      <div style="font-size:.82rem;color:var(--mut)">📍 سجل زيارات ومبيعات الرحلة الحالية:</div>
+      <div id="vanVisitsList" style="display:grid;gap:6px"></div>
+    </div>
   </section>
 
   <!-- TAB 2: SORTLY VISUAL FOLDERS + AI VELOCITY REORDER + EXCEL EXPORT -->
@@ -218,10 +289,12 @@ function toggleMode() {
 }
 function toggleCur() { CUR = (CUR === 'SDG') ? 'USD' : 'SDG'; loadMakhzani(); }
 function showTab(t) {
-  ['move','folders','blind','fefo','bundle','labels'].forEach(k => {
-    document.getElementById('pane-' + k).style.display = (k === t) ? 'grid' : 'none';
-    document.getElementById('tb-' + k).classList.toggle('on', k === t);
+  ['move','van','folders','blind','fefo','bundle','labels'].forEach(k => {
+    const el = document.getElementById('pane-' + k), tb = document.getElementById('tb-' + k);
+    if (el) el.style.display = (k === t) ? 'grid' : 'none';
+    if (tb) tb.classList.toggle('on', k === t);
   });
+  if (t === 'van') loadVanSales();
 }
 function onMoveTypeChange() {
   document.getElementById('whToWrap').style.display = (document.getElementById('mvType').value === 'transfer_transit') ? 'block' : 'none';
@@ -255,7 +328,7 @@ async function loadMakhzani() {
 
     const opts = ITEMS.map(x => `<option value="${x.db_id}">${x.name} (${x.barcode})</option>`).join('');
     const optsWithStock = ITEMS.map(x => `<option value="${x.db_id}">${x.name} — الرصيد: ${x.stock} ${x.unit}</option>`).join('');
-    ['mvItem','lbItem','bdC1','bdC2'].forEach(id => { document.getElementById(id).innerHTML = optsWithStock; });
+    ['mvItem','lbItem','bdC1','bdC2','vsLoadItem'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = optsWithStock; });
     // Blind count intentionally hides book stock!
     document.getElementById('blItem').innerHTML = opts;
     syncUnits();
@@ -361,6 +434,74 @@ window.addEventListener('online', async () => {
   loadMakhzani();
 });
 loadMakhzani();
+let VAN_TRIP = null, VAN_GPS = { lat: null, lng: null };
+try { const _ut = new URLSearchParams(location.search).get('tab'); if (_ut === 'van' || _ut === 'vansales') setTimeout(() => showTab('van'), 220); } catch(e) {}
+function onVanVisitType() {
+  const v = document.getElementById('vsVisitType').value;
+  document.getElementById('vsSaleRow').style.display = (v === 'no_order') ? 'none' : 'grid';
+  document.getElementById('vsNoOrderRow').style.display = (v === 'no_order') ? 'grid' : 'none';
+}
+function captureVanGps() {
+  if (!navigator.geolocation) { alert('المتصفح لا يدعم GPS'); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    VAN_GPS = { lat: p.coords.latitude, lng: p.coords.longitude };
+    const el = document.getElementById('vsGpsTxt'); if (el) el.value = VAN_GPS.lat.toFixed(5) + ', ' + VAN_GPS.lng.toFixed(5);
+    alert('📍 تم تثبيت موقع الزيارة GPS بدقة!');
+  }, () => alert('يرجى السماح بصلاحية الموقع GPS'));
+}
+async function loadVanSales() {
+  try {
+    const r = await fetch('api/vansales_engine.php?action=bootstrap');
+    const j = await r.json();
+    if (!j.success) return;
+    VAN_TRIP = j.active_trip;
+    const sc = document.getElementById('vsCust');
+    if (sc) sc.innerHTML = '<option value="CASH-CUST|تاجر سوق نقدي">👤 تاجر سوق نقدي</option>' + (j.customers || []).map(c => `<option value="${c.id}|${c.name}">${c.name} (رصيد: ${fmt(c.balance)})</option>`).join('');
+    const az = document.getElementById('vanActiveZone'), bd = document.getElementById('vanTripBadge');
+    if (!VAN_TRIP) { az.style.display = 'none'; bd.textContent = 'لا توجد رحلة نشطة — ابدأ بإذن التحميل'; return; }
+    az.style.display = 'grid';
+    bd.textContent = '🟢 رحلة نشطة: ' + VAN_TRIP.trip_no + ' (' + VAN_TRIP.van_code + ')';
+    document.getElementById('vanKpis').innerHTML = `<div class="kbox"><div class="kl">💵 نقد محصّل</div><div class="kv" style="color:var(--ok)">${dispMoney(VAN_TRIP.cash_collected)}</div></div><div class="kbox"><div class="kl">🏦 بنكك/تحويل</div><div class="kv" style="color:#38bdf8">${dispMoney(VAN_TRIP.bank_collected)}</div></div><div class="kbox"><div class="kl">📒 آجل</div><div class="kv" style="color:var(--gold)">${dispMoney(VAN_TRIP.credit_sold)}</div></div><div class="kbox"><div class="kl">↩ مرتجع</div><div class="kv" style="color:var(--err)">${dispMoney(VAN_TRIP.returns_val)}</div></div>`;
+    const vs = j.van_stock || [];
+    document.getElementById('vsSellItem').innerHTML = vs.map(x => `<option value="${x.item_db_id}">${x.item_name} — متبقي بالشاحنة: ${x.remaining_qty} ${x.unit_name} (${fmt(x.unit_price)})</option>`).join('');
+    document.getElementById('vanStockGrid').innerHTML = vs.map(x => `<div class="item"><div class="itop"><b>📦 ${x.item_name}</b><span class="pill ${x.remaining_qty>0?'p-ok':'p-warn'}">متبقي: ${x.remaining_qty} ${x.unit_name}</span></div><div class="imeta"><span>محمّل: ${x.loaded_qty}</span><span>مباع: ${x.sold_qty}</span><span>مرتجع سليم: ${x.returned_good_qty}</span><span>تالف: ${x.returned_damaged_qty}</span></div></div>`).join('');
+    document.getElementById('vanVisitsList').innerHTML = (j.visits || []).map(v => `<div class="item"><div class="itop"><span>${v.visit_type==='sale'?'💰':(v.visit_type==='no_order'?'📝':'↩')} <b>${v.customer_name}</b> ${v.invoice_no?'#'+v.invoice_no:''}</span><b>${v.amount_sdg>0?dispMoney(v.amount_sdg):(v.no_order_reason||'')}</b></div><div class="imeta"><span>${v.pay_method||v.visit_type}</span>${v.gps_lat?`<span>📍 ${Number(v.gps_lat).toFixed(4)},${Number(v.gps_lng).toFixed(4)}</span>`:''}<span>🕒 ${String(v.created_at||'').slice(11,16)}</span></div></div>`).join('') || '<div style="color:var(--mut);font-size:.8rem">لم تسجل زيارات في هذه الرحلة بعد.</div>';
+  } catch (e) {}
+}
+async function loadVanAiSuggest() {
+  const cid = (document.getElementById('vsCust').value || '').split('|')[0];
+  const bar = document.getElementById('vsAiBar');
+  if (!cid || cid === 'CASH-CUST') { bar.style.display = 'none'; return; }
+  const r = await fetch('api/vansales_engine.php?action=van_ai_suggest&customer_id=' + encodeURIComponent(cid));
+  const j = await r.json();
+  if (j.success && (j.suggestions || []).length) {
+    bar.style.display = 'block';
+    bar.innerHTML = '🤖 <b>اقتراح الذكاء الاصطناعي لهذا التاجر (BeatRoute):</b> ' + j.suggestions.map(s => `${s.name} (≈ ${s.suggested_qty})`).join(' • ');
+  } else bar.style.display = 'none';
+}
+async function vanLoadOut() {
+  const r = await fetch('api/vansales_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'van_load_out', trip_id: VAN_TRIP ? VAN_TRIP.id : 0, van_code: document.getElementById('vsVanCode').value, rep_name: document.getElementById('vsRepName').value, route_name: document.getElementById('vsRoute').value, items: [{ item_db_id: document.getElementById('vsLoadItem').value, qty: document.getElementById('vsLoadQty').value }] }) });
+  const j = await r.json();
+  if (j.success) { alert('✅ تم تحميل البضاعة لعهدة الشاحنة بختم #' + (j.governance_seal || 'OFFLINE')); loadMakhzani(); loadVanSales(); } else alert(j.error || 'خطأ');
+}
+async function submitVanVisit() {
+  if (!VAN_TRIP) return;
+  const cP = (document.getElementById('vsCust').value || 'CASH-CUST|تاجر سوق').split('|');
+  const vt = document.getElementById('vsVisitType').value;
+  const payload = { action: 'van_visit_action', trip_id: VAN_TRIP.id, visit_type: vt, customer_id: cP[0], customer_name: cP[1] || 'تاجر سوق', gps_lat: VAN_GPS.lat, gps_lng: VAN_GPS.lng, no_order_reason: document.getElementById('vsNoReason').value, item_db_id: document.getElementById('vsSellItem').value, qty: document.getElementById('vsSellQty').value, pay_method: document.getElementById('vsPayMethod').value, bank_ref: document.getElementById('vsBankRef').value.trim(), items: [{ item_db_id: document.getElementById('vsSellItem').value, qty: document.getElementById('vsSellQty').value }] };
+  const r = await fetch('api/vansales_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  const j = await r.json();
+  if (j.success) { document.getElementById('vsBankRef').value = ''; alert('✅ تم التوثيق بنجاح' + (j.invoice_no ? (' فاتورة #' + j.invoice_no + ' بقيمة ' + fmt(j.grand_sdg) + ' ج.س') : '') + ' | ختم #' + (j.governance_seal || 'OFF')); loadVanSales(); } else alert(j.error || 'خطأ');
+}
+async function settleVanEod() {
+  if (!VAN_TRIP || !confirm('إغلاق الرحلة وتصفية عهدة الشاحنة وإعادة المتبقي للمخزن الرئيسي؟')) return;
+  const r = await fetch('api/vansales_engine.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'van_blind_settle', trip_id: VAN_TRIP.id, counted_cash: document.getElementById('vsEodCash').value, closing_odometer: document.getElementById('vsEodOdo').value }) });
+  const j = await r.json();
+  if (j.success) {
+    document.getElementById('vsEodRes').innerHTML = `✅ تمت تصفية الشاحنة بختم <b>#${j.seal_hash}</b> • نقد متوقع: ${fmt(j.expected_cash)} / مستلم: ${fmt(j.counted_cash)} • الفارق: <b style="color:${j.cash_variance<0?'var(--err)':'var(--ok)'}">${fmt(j.cash_variance)} ج.س</b>`;
+    loadMakhzani(); loadVanSales();
+  } else alert(j.error || 'خطأ');
+}
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_v14"></script>
 </body>

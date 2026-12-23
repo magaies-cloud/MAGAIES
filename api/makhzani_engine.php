@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/atomic_governance_core.php';
 $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (!$pdo) {
     http_response_code(500);
@@ -152,6 +153,8 @@ function makhzaniAdjustItem($pdo, $tid, $dbId, $deltaQty, $newAvgCost = null, $b
 
 // 1. BOXHERO + INFLOW + ZOHO + LANDED COST UNIFIED MOVEMENT
 if ($action === 'record_movement') {
+    $txUuid = (string)($jsonBody['tx_uuid'] ?? '');
+    if ($rep = agCheckIdempotency($pdo, $activeTid, 'makhzani', $txUuid)) { echo json_encode($rep, JSON_UNESCAPED_UNICODE); exit; }
     $dbId = (int)($jsonBody['item_db_id'] ?? 0);
     $mType = (string)($jsonBody['move_type'] ?? 'in'); // in | out | po_grn | transfer_transit | landed_cost
     $qty = round((float)($jsonBody['qty'] ?? 0), 3);
@@ -181,17 +184,41 @@ if ($action === 'record_movement') {
     // Landed Cost per base unit (Base Cost + Distributed Freight/Customs/Labor)
     $landedUnitCost = ($baseCost > 0 || $freightExtra > 0) ? (($baseCost / $factor) + ($freightExtra / max(0.001, $baseUnitsQty))) : null;
 
-    $res = makhzaniAdjustItem($pdo, $activeTid, $dbId, $delta, !$isOut ? $landedUnitCost : null, $bin ?: null);
-    if (!$res) {
-        echo json_encode(['success' => false, 'error' => 'الصنف غير موجود في هذه المنشأة'], JSON_UNESCAPED_UNICODE);
-        exit;
+    // Preventive Governance: Block Negative Stock on Out/Transit unless Manager PIN Verified!
+    $allowNeg = !empty($jsonBody['allow_negative']);
+    if ($isOut && $allowNeg) {
+        $pinRes = agVerifyManagerPin($pdo, $activeTid, (string)($jsonBody['manager_pin'] ?? ''));
+        if ($pinRes['configured'] && !$pinRes['valid']) {
+            agSealEvent($pdo, $activeTid, 'makhzani', 'manager_pin_rejected', 'critical', $actor, 'حظر تجاوز الصرف بالسالب بدون رمز المدير الصحيح', 0);
+            echo json_encode(['success' => false, 'requires_manager_pin' => true, 'error' => '🔐 حوكمة المدير: تجاوز الصرف بالسالب يتطلب رمز المدير السري!'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
     }
-
-    $transitSt = ($mType === 'transfer_transit') ? 'in_transit' : 'completed';
-    $stIns = $pdo->prepare("INSERT INTO makhzani_movements (tenant_id, item_db_id, item_name, move_type, qty_delta, unit_name, warehouse_from, warehouse_to, bin_folder, batch_no, expiry_date, serial_numbers, unit_cost_sdg, landed_extra_sdg, po_ref, transit_status, actor_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $stIns->execute([$activeTid, $dbId, $res['name'], $mType, $delta, $unitName, $whFrom, $whTo ?: null, $bin ?: null, $batchNo ?: null, $expiry, $serials ?: null, round($landedUnitCost ?? 0, 2), round($freightExtra, 2), $poRef ?: null, $transitSt, $actor, $notes ?: null]);
-
-    echo json_encode(['success' => true, 'item_name' => $res['name'], 'new_qty' => $res['new_qty'], 'landed_unit_cost' => round($landedUnitCost ?? 0, 2)], JSON_UNESCAPED_UNICODE);
+    try {
+        $txRes = agRunAtomic($pdo, function() use ($pdo, $activeTid, $dbId, $delta, $isOut, $allowNeg, $landedUnitCost, $bin, $mType, $unitName, $whFrom, $whTo, $batchNo, $expiry, $serials, $freightExtra, $poRef, $actor, $notes) {
+            if ($isOut && !$allowNeg) {
+                $stChk = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1");
+                $stChk->execute([$dbId, $activeTid]);
+                $dChk = json_decode((string)$stChk->fetchColumn(), true) ?: [];
+                $curQ = isset($dChk['quantity']) ? (float)$dChk['quantity'] : (float)($dChk['stock'][0]['qty'] ?? $dChk['stock'][0]['quantity'] ?? 0);
+                if (($curQ + $delta) < -0.0001) {
+                    throw new RuntimeException('📦 حوكمة وقائية: الرصيد المتاح (' . $curQ . ') لا يكفي لصرف (' . abs($delta) . ') — ممنوع الصرف بالسالب!');
+                }
+            }
+            $res = makhzaniAdjustItem($pdo, $activeTid, $dbId, $delta, !$isOut ? $landedUnitCost : null, $bin ?: null);
+            if (!$res) throw new RuntimeException('الصنف غير موجود في هذه المنشأة');
+            $transitSt = ($mType === 'transfer_transit') ? 'in_transit' : 'completed';
+            $pdo->prepare("INSERT INTO makhzani_movements (tenant_id, item_db_id, item_name, move_type, qty_delta, unit_name, warehouse_from, warehouse_to, bin_folder, batch_no, expiry_date, serial_numbers, unit_cost_sdg, landed_extra_sdg, po_ref, transit_status, actor_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$activeTid, $dbId, $res['name'], $mType, $delta, $unitName, $whFrom, $whTo ?: null, $bin ?: null, $batchNo ?: null, $expiry, $serials ?: null, round($landedUnitCost ?? 0, 2), round($freightExtra, 2), $poRef ?: null, $transitSt, $actor, $notes ?: null]);
+            $seal = agSealEvent($pdo, $activeTid, 'makhzani', 'move_' . $mType, $isOut ? 'warn' : 'info', $actor, 'حركة مخزن [' . $mType . '] للصنف ' . $res['name'] . ' بكمية ' . $delta, round(($landedUnitCost ?? 0) * abs($delta), 2));
+            return ['success' => true, 'item_name' => $res['name'], 'new_qty' => $res['new_qty'], 'landed_unit_cost' => round($landedUnitCost ?? 0, 2), 'governance_seal' => $seal];
+        });
+        agSaveIdempotency($pdo, $activeTid, 'makhzani', $txUuid, $txRes);
+        echo json_encode($txRes, JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        agSealEvent($pdo, $activeTid, 'makhzani', 'negative_stock_blocked', 'critical', $actor, $e->getMessage(), 0);
+        echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
     exit;
 }
 
@@ -203,8 +230,11 @@ if ($action === 'receive_transit') {
     $mv = $st->fetch(PDO::FETCH_ASSOC);
     if (!$mv) { echo json_encode(['success' => false, 'error' => 'الشحنة غير موجودة أو مستلمة مسبقاً'], JSON_UNESCAPED_UNICODE); exit; }
     $restoreQty = abs((float)$mv['qty_delta']);
-    makhzaniAdjustItem($pdo, $activeTid, (int)$mv['item_db_id'], $restoreQty, null, $mv['warehouse_to'] . ' / مستلم');
-    $pdo->prepare("UPDATE makhzani_movements SET transit_status = 'completed', move_type = 'transfer_received' WHERE id = ? AND tenant_id = ?")->execute([$movId, $activeTid]);
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $movId, $mv, $restoreQty) {
+        makhzaniAdjustItem($pdo, $activeTid, (int)$mv['item_db_id'], $restoreQty, null, $mv['warehouse_to'] . ' / مستلم');
+        $pdo->prepare("UPDATE makhzani_movements SET transit_status = 'completed', move_type = 'transfer_received' WHERE id = ? AND tenant_id = ?")->execute([$movId, $activeTid]);
+        agSealEvent($pdo, $activeTid, 'makhzani', 'transit_received', 'info', 'أمين المخزن', 'استلام شحنة معلقة #' . $movId . ' للصنف ' . $mv['item_name'] . ' (+' . $restoreQty . ')', 0);
+    });
     echo json_encode(['success' => true]);
     exit;
 }
@@ -240,12 +270,15 @@ if ($action === 'approve_blind_audit') {
     $au = $st->fetch(PDO::FETCH_ASSOC);
     if (!$au) { echo json_encode(['success' => false, 'error' => 'سجل الجرد غير موجود'], JSON_UNESCAPED_UNICODE); exit; }
     $var = (float)$au['variance_qty'];
-    if (abs($var) > 0.0001) {
-        makhzaniAdjustItem($pdo, $activeTid, (int)$au['item_db_id'], $var);
-        $pdo->prepare("INSERT INTO makhzani_movements (tenant_id, item_db_id, item_name, move_type, qty_delta, warehouse_from, actor_name, notes) VALUES (?, ?, ?, 'blind_adj', ?, ?, 'اعتماد الإدارة', ?)")
-            ->execute([$activeTid, (int)$au['item_db_id'], $au['item_name'], $var, $au['warehouse_name'], 'تسوية جرد أعمى ختم #' . $au['seal_hash']]);
-    }
-    $pdo->prepare("UPDATE makhzani_blind_audits SET status = 'approved_adjusted' WHERE id = ? AND tenant_id = ?")->execute([$aid, $activeTid]);
+    agRunAtomic($pdo, function() use ($pdo, $activeTid, $aid, $au, $var) {
+        if (abs($var) > 0.0001) {
+            makhzaniAdjustItem($pdo, $activeTid, (int)$au['item_db_id'], $var);
+            $pdo->prepare("INSERT INTO makhzani_movements (tenant_id, item_db_id, item_name, move_type, qty_delta, warehouse_from, actor_name, notes) VALUES (?, ?, ?, 'blind_adj', ?, ?, 'اعتماد الإدارة', ?)")
+                ->execute([$activeTid, (int)$au['item_db_id'], $au['item_name'], $var, $au['warehouse_name'], 'تسوية جرد أعمى ختم #' . $au['seal_hash']]);
+        }
+        $pdo->prepare("UPDATE makhzani_blind_audits SET status = 'approved_adjusted' WHERE id = ? AND tenant_id = ?")->execute([$aid, $activeTid]);
+        agSealEvent($pdo, $activeTid, 'makhzani', 'blind_audit_approved', abs($var) > 0 ? 'warn' : 'info', 'اعتماد الإدارة', 'اعتماد جرد أعمى للصنف ' . $au['item_name'] . ' بفارق ' . $var, 0);
+    });
     echo json_encode(['success' => true]);
     exit;
 }
@@ -257,21 +290,34 @@ if ($action === 'build_bundle') {
     $kitPrice = max(0.0, (float)($jsonBody['bundle_price'] ?? 0));
     $comps = isset($jsonBody['components']) && is_array($jsonBody['components']) ? $jsonBody['components'] : [];
     if ($kitName === '' || empty($comps)) { echo json_encode(['success' => false, 'error' => 'حدد اسم الطقم المركب ومكوناته'], JSON_UNESCAPED_UNICODE); exit; }
-    $totKitCost = 0.0;
-    foreach ($comps as $cp) {
-        $cid = (int)($cp['db_id'] ?? 0);
-        $cQty = max(0.001, (float)($cp['qty'] ?? 1)) * $kitQty;
-        $cCost = max(0.0, (float)($cp['cost'] ?? 0));
-        if ($cid > 0) {
-            makhzaniAdjustItem($pdo, $activeTid, $cid, -$cQty);
-            $totKitCost += ($cCost * ($cQty / $kitQty));
-        }
+    try {
+        agRunAtomic($pdo, function() use ($pdo, $activeTid, $kitName, $kitQty, $kitPrice, $comps) {
+            $totKitCost = 0.0;
+            foreach ($comps as $cp) {
+                $cid = (int)($cp['db_id'] ?? 0);
+                $cQty = max(0.001, (float)($cp['qty'] ?? 1)) * $kitQty;
+                $cCost = max(0.0, (float)($cp['cost'] ?? 0));
+                if ($cid > 0) {
+                    $stC = $pdo->prepare("SELECT data FROM items WHERE id = ? AND tenant_id = ? LIMIT 1");
+                    $stC->execute([$cid, $activeTid]);
+                    $dC = json_decode((string)$stC->fetchColumn(), true) ?: [];
+                    $curQ = isset($dC['quantity']) ? (float)$dC['quantity'] : (float)($dC['stock'][0]['qty'] ?? $dC['stock'][0]['quantity'] ?? 0);
+                    if ($curQ < $cQty - 0.0001) throw new RuntimeException('رصيد المكون (' . ($dC['name'] ?? $cid) . ') لا يكفي لتجميع الطقم (المتاح: ' . $curQ . ')');
+                    makhzaniAdjustItem($pdo, $activeTid, $cid, -$cQty);
+                    $totKitCost += ($cCost * ($cQty / $kitQty));
+                }
+            }
+            $fid = 'KIT-' . round(microtime(true) * 1000);
+            $dKit = ['id' => $fid, 'name' => $kitName, 'unit' => 'طقم مركب', 'baseUnit' => 'طقم مركب', 'price' => $kitPrice, 'sellPrice' => $kitPrice, 'avgCost' => round($totKitCost, 2), 'costPrice' => round($totKitCost, 2), 'quantity' => $kitQty, 'category' => 'أصناف مركبة', 'binFolder' => 'المستودع الرئيسي / قسم التجميع', 'barcode' => 'KIT' . mt_rand(100000, 999999), 'status' => 'active', 'isDeleted' => false];
+            $pdo->prepare("INSERT INTO items (tenant_id, data) VALUES (?, ?)")
+                ->execute([$activeTid, json_encode($dKit, JSON_UNESCAPED_UNICODE)]);
+            agSealEvent($pdo, $activeTid, 'makhzani', 'bundle_built', 'info', 'قسم التجميع', 'تجميع طقم ذري [' . $kitName . '] عدد ' . $kitQty, round($totKitCost * $kitQty, 2));
+        });
+        echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        agSealEvent($pdo, $activeTid, 'makhzani', 'bundle_rollback', 'critical', 'قسم التجميع', $e->getMessage(), 0);
+        echo json_encode(['success' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
     }
-    $fid = 'KIT-' . round(microtime(true) * 1000);
-    $dKit = ['id' => $fid, 'name' => $kitName, 'unit' => 'طقم مركب', 'baseUnit' => 'طقم مركب', 'price' => $kitPrice, 'sellPrice' => $kitPrice, 'avgCost' => round($totKitCost, 2), 'costPrice' => round($totKitCost, 2), 'quantity' => $kitQty, 'category' => 'أصناف مركبة', 'binFolder' => 'المستودع الرئيسي / قسم التجميع', 'barcode' => 'KIT' . mt_rand(100000, 999999)];
-    $pdo->prepare("INSERT INTO items (tenant_id, data, search_name, search_barcode, category_val, status_val, frontend_id, is_deleted) VALUES (?, ?, ?, ?, 'أصناف مركبة', 'active', ?, 0)")
-        ->execute([$activeTid, json_encode($dKit, JSON_UNESCAPED_UNICODE), $kitName, $dKit['barcode'], $fid]);
-    echo json_encode(['success' => true]);
     exit;
 }
 

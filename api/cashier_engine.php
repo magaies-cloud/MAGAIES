@@ -6,6 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/atomic_governance_core.php';
 $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (!$pdo) {
     http_response_code(500);
@@ -40,7 +41,7 @@ if ($activeTid <= 0) {
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
 
 // Ensure Cashier auxiliary tables (100% zero-clean per tenant, zero hardcoded demo seeds!)
-$stamp = sys_get_temp_dir() . '/magaies_super_cashier_v2.stamp';
+$stamp = sys_get_temp_dir() . '/magaies_super_cashier_v4.stamp';
 if (!file_exists($stamp)) {
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS cashier_shifts (
@@ -92,8 +93,37 @@ if (!file_exists($stamp)) {
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY uq_loy_phone (tenant_id, customer_phone)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        @$pdo->exec("ALTER TABLE cashier_kds_orders MODIFY COLUMN kds_status VARCHAR(32) NOT NULL DEFAULT 'preparing'");
+        @$pdo->exec("ALTER TABLE cashier_kds_orders MODIFY COLUMN order_source VARCHAR(32) NOT NULL DEFAULT 'pos'");
+        @$pdo->exec("ALTER TABLE cashier_kds_orders ADD COLUMN tx_uuid VARCHAR(64) NULL, ADD UNIQUE INDEX uq_kds_tx (tenant_id, tx_uuid)");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cashier_governance_log (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tenant_id INT NOT NULL,
+            event_type VARCHAR(48) NOT NULL,
+            severity ENUM('info','warn','critical') NOT NULL DEFAULT 'warn',
+            cashier_name VARCHAR(120) NOT NULL DEFAULT 'الكاشير',
+            details TEXT NOT NULL,
+            amount_sdg DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+            prev_hash VARCHAR(32) NOT NULL DEFAULT 'GENESIS',
+            seal_hash VARCHAR(32) NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_cgl_tenant (tenant_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         @file_put_contents($stamp, (string)time());
     } catch (Throwable $e) {}
+}
+
+function appendGovernanceSeal($pdo, $tid, $type, $sev, $cashier, $details, $amt = 0.0) {
+    try {
+        if (function_exists('agSealEvent')) agSealEvent($pdo, $tid, 'cashier', $type, $sev, $cashier, $details, $amt);
+        $stP = $pdo->prepare("SELECT seal_hash FROM cashier_governance_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
+        $stP->execute([$tid]);
+        $prev = (string)($stP->fetchColumn() ?: 'GENESIS');
+        $seal = strtoupper(substr(hash('sha256', $tid . '|' . $prev . '|' . $type . '|' . $amt . '|' . $details), 0, 20));
+        $pdo->prepare("INSERT INTO cashier_governance_log (tenant_id, event_type, severity, cashier_name, details, amount_sdg, prev_hash, seal_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$tid, $type, $sev, $cashier, $details, round((float)$amt, 2), $prev, $seal]);
+        return $seal;
+    } catch (Throwable $e) { return ''; }
 }
 
 // ZATCA Phase-1 TLV Base64 QR Encoder (International Tax Compliance)
@@ -137,9 +167,11 @@ function loadTenantItems($pdo, $tid) {
                 'category' => (string)($d['category'] ?? $r['category_val'] ?? 'عام'),
                 'unit' => (string)($d['unit'] ?? 'قطعة'),
                 'price' => $price,
+                'wholesale_price' => (float)($d['wholesalePrice'] ?? $d['minSellPrice'] ?? $price),
                 'cost' => $cost,
                 'stock' => round($qty, 3),
                 'units' => $units,
+                'variants' => (!empty($d['variants']) && is_array($d['variants'])) ? $d['variants'] : [],
                 'image' => (string)($d['image'] ?? '')
             ];
         }
@@ -173,6 +205,41 @@ if ($action === 'submit_catalog_order') {
     exit;
 }
 
+if ($action === 'quick_add_customer') {
+    $cn = trim((string)($jsonBody['name'] ?? ''));
+    $ph = preg_replace('/[^0-9+]/', '', (string)($jsonBody['phone'] ?? ''));
+    $lim = max(0.0, round((float)($jsonBody['credit_limit'] ?? 0), 2));
+    if ($cn === '') { echo json_encode(['success' => false, 'error' => 'أدخل اسم العميل'], JSON_UNESCAPED_UNICODE); exit; }
+    $cid = 'CUST-' . round(microtime(true) * 1000);
+    $cObj = ['id' => $cid, 'name' => $cn, 'phone' => $ph, 'creditLimit' => $lim, 'currentBalance' => 0, 'status' => 'active', 'deleted' => false];
+    $pdo->prepare("INSERT INTO customers (tenant_id, customer_id, data) VALUES (?, ?, ?)")
+        ->execute([$activeTid, $cid, json_encode($cObj, JSON_UNESCAPED_UNICODE)]);
+    echo json_encode(['success' => true, 'customer' => ['id' => $cid, 'name' => $cn, 'phone' => $ph, 'credit_limit' => $lim, 'balance' => 0]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'gov_event') {
+    $seal = appendGovernanceSeal($pdo, $activeTid, (string)($jsonBody['event_type'] ?? 'audit'), in_array($jsonBody['severity'] ?? '', ['info','warn','critical'], true) ? $jsonBody['severity'] : 'warn', trim((string)($jsonBody['cashier_name'] ?? 'الكاشير')), trim((string)($jsonBody['details'] ?? '')), (float)($jsonBody['amount'] ?? 0));
+    echo json_encode(['success' => true, 'seal_hash' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+if ($action === 'park_to_desk') {
+    $custName = trim((string)($jsonBody['customer_name'] ?? 'عميل صالة')) ?: 'عميل صالة';
+    $custPhone = preg_replace('/[^0-9+]/', '', (string)($jsonBody['customer_phone'] ?? ''));
+    $seller = trim((string)($jsonBody['seller_name'] ?? 'بائع الصالة')) ?: 'بائع الصالة';
+    $orderTag = trim((string)($jsonBody['order_tag'] ?? ''));
+    $items = isset($jsonBody['items']) && is_array($jsonBody['items']) ? $jsonBody['items'] : [];
+    if (empty($items)) { echo json_encode(['success' => false, 'error' => 'السلة فارغة'], JSON_UNESCAPED_UNICODE); exit; }
+    $tot = 0.0;
+    foreach ($items as $it) $tot += ((float)($it['price_sdg'] ?? $it['price'] ?? 0)) * ((float)($it['qty'] ?? 1));
+    $ordNo = 'DSK-' . date('His') . '-' . mt_rand(10, 99);
+    $st = $pdo->prepare("INSERT INTO cashier_kds_orders (tenant_id, invoice_no, order_source, customer_name, customer_phone, items_json, total_sdg, kds_status, branch_name, cashier_name) VALUES (?, ?, 'seller_desk', ?, ?, ?, ?, 'desk_pending', ?, ?)");
+    $st->execute([$activeTid, $ordNo, $custName . ($orderTag !== '' ? ' [' . $orderTag . ']' : ''), $custPhone, json_encode($items, JSON_UNESCAPED_UNICODE), round($tot, 2), trim((string)($jsonBody['branch_name'] ?? 'الفرع الرئيسي')), $seller]);
+    echo json_encode(['success' => true, 'ticket_no' => $ordNo, 'total' => round($tot, 2)], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'quick_add_item') {
     $name = trim((string)($jsonBody['name'] ?? ''));
     $price = round((float)($jsonBody['price'] ?? 0), 2);
@@ -182,9 +249,9 @@ if ($action === 'quick_add_item') {
     $unit = trim((string)($jsonBody['unit'] ?? 'قطعة')) ?: 'قطعة';
     if ($name === '') { echo json_encode(['success' => false, 'error' => 'أدخل اسم الصنف'], JSON_UNESCAPED_UNICODE); exit; }
     $fid = 'ITEM-' . round(microtime(true) * 1000);
-    $dataObj = ['id' => $fid, 'name' => $name, 'unit' => $unit, 'baseUnit' => $unit, 'price' => $price, 'sellPrice' => $price, 'costPrice' => $cost, 'avgCost' => $cost, 'barcode' => $barcode, 'category' => $cat, 'quantity' => (float)($jsonBody['stock'] ?? 0), 'unitsArray' => [['name' => $unit, 'factor' => 1, 'price' => $price]]];
-    $st = $pdo->prepare("INSERT INTO items (tenant_id, data, search_name, search_barcode, category_val, status_val, frontend_id, is_deleted) VALUES (?, ?, ?, ?, ?, 'active', ?, 0)");
-    $st->execute([$activeTid, json_encode($dataObj, JSON_UNESCAPED_UNICODE), $name, $barcode, $cat, $fid]);
+    $dataObj = ['id' => $fid, 'name' => $name, 'unit' => $unit, 'baseUnit' => $unit, 'price' => $price, 'sellPrice' => $price, 'costPrice' => $cost, 'avgCost' => $cost, 'barcode' => $barcode, 'category' => $cat, 'quantity' => (float)($jsonBody['stock'] ?? 0), 'status' => 'active', 'deleted' => false, 'unitsArray' => [['name' => $unit, 'factor' => 1, 'price' => $price]]];
+    $st = $pdo->prepare("INSERT INTO items (tenant_id, data) VALUES (?, ?)");
+    $st->execute([$activeTid, json_encode($dataObj, JSON_UNESCAPED_UNICODE)]);
     echo json_encode(['success' => true, 'items' => loadTenantItems($pdo, $activeTid)], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -222,6 +289,18 @@ if ($action === 'shift_action') {
         echo json_encode(['success' => true]);
         exit;
     }
+    if ($sub === 'cash_io') {
+        $amt = round((float)($jsonBody['amount'] ?? 0), 2);
+        $ioType = ($jsonBody['io_type'] ?? 'in') === 'out' ? 'out' : 'in';
+        $delta = ($ioType === 'out') ? -abs($amt) : abs($amt);
+        $st = $pdo->prepare("SELECT id, expected_cash FROM cashier_shifts WHERE tenant_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");
+        $st->execute([$activeTid]);
+        $sh = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$sh) { echo json_encode(['success' => false, 'error' => 'افتح وردية الكاشير أولاً لتسجيل إيداع أو سحب نثريات'], JSON_UNESCAPED_UNICODE); exit; }
+        $pdo->prepare("UPDATE cashier_shifts SET expected_cash = expected_cash + ? WHERE id = ? AND tenant_id = ?")->execute([$delta, (int)$sh['id'], $activeTid]);
+        echo json_encode(['success' => true, 'new_expected' => round((float)$sh['expected_cash'] + $delta, 2)], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     if ($sub === 'close_blind') {
         $counted = round((float)($jsonBody['counted_cash'] ?? 0), 2);
         $st = $pdo->prepare("SELECT * FROM cashier_shifts WHERE tenant_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");
@@ -238,6 +317,15 @@ if ($action === 'shift_action') {
 }
 
 if ($action === 'checkout') {
+    $txUuid = preg_replace('/[^A-Za-z0-9\-_]/', '', (string)($jsonBody['tx_uuid'] ?? ''));
+    if ($txUuid !== '') {
+        $stIdem = $pdo->prepare("SELECT invoice_no, total_sdg FROM cashier_kds_orders WHERE tenant_id = ? AND tx_uuid = ? LIMIT 1");
+        $stIdem->execute([$activeTid, $txUuid]);
+        if ($exTx = $stIdem->fetch(PDO::FETCH_ASSOC)) {
+            echo json_encode(['success' => true, 'idempotent_replay' => true, 'invoice_no' => $exTx['invoice_no'], 'grand_sdg' => (float)$exTx['total_sdg'], 'change_due' => 0, 'loyalty_balance' => 0, 'zatca_tlv' => ''], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
     $isReturn = !empty($jsonBody['is_return']);
     $items = isset($jsonBody['items']) && is_array($jsonBody['items']) ? $jsonBody['items'] : [];
     if (empty($items)) { echo json_encode(['success' => false, 'error' => 'سلة الكاشير فارغة'], JSON_UNESCAPED_UNICODE); exit; }
@@ -284,6 +372,19 @@ if ($action === 'checkout') {
     $grandSdg = round($netBeforeTax + $vatSdg, 2);
     $profitSdg = round(($isReturn ? -1 : 1) * ($netBeforeTax - $costSdg), 2);
 
+    // Server-Side Preventive Governance: Require Manager PIN on Sensitive Operations if Configured!
+    $isHighDisc = (!$isReturn && $subSdg > 0 && ($discount / $subSdg) > 0.15);
+    $isUnderCost = (!$isReturn && $costSdg > 0 && $profitSdg < -0.01);
+    if ($isReturn || $isHighDisc || $isUnderCost) {
+        $pinRes = agVerifyManagerPin($pdo, $activeTid, (string)($jsonBody['manager_pin'] ?? ''));
+        if ($pinRes['configured'] && !$pinRes['valid']) {
+            $reason = $isReturn ? 'مرتجع فاتورة' : ($isUnderCost ? 'بيع تحت التكلفة' : 'خصم يتجاوز 15%');
+            agSealEvent($pdo, $activeTid, 'cashier', 'manager_pin_rejected', 'critical', $cashier, 'حظر عملية حساسة (' . $reason . ') لعدم إدخال رمز المدير الصحيح', $grandSdg);
+            echo json_encode(['success' => false, 'requires_manager_pin' => true, 'error' => '🔐 حوكمة المدير: عملية (' . $reason . ') تتطلب رمز المدير السري المعتمد!'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+
     $cashPaid = round((float)($jsonBody['cash_paid'] ?? ($payMethod === 'cash' ? $grandSdg : 0)), 2);
     $bankPaid = round((float)($jsonBody['bank_paid'] ?? ($payMethod === 'bank' ? $grandSdg : 0)), 2);
     $bankRef = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string)($jsonBody['bank_ref'] ?? '')));
@@ -320,6 +421,9 @@ if ($action === 'checkout') {
         'source' => 'super_cashier_2027',
         'branchName' => $branch,
         'cashierName' => $cashier,
+        'sellerName' => trim((string)($jsonBody['seller_name'] ?? $cashier)),
+        'orderType' => trim((string)($jsonBody['order_type'] ?? 'direct')),
+        'orderTag' => trim((string)($jsonBody['order_tag'] ?? '')),
         'customerId' => $custId,
         'customerName' => $custName,
         'customerPhone' => $custPhone,
@@ -329,20 +433,38 @@ if ($action === 'checkout') {
         'subTotal' => round($subSdg, 2),
         'discount' => round($discount + $ptsValueSdg, 2),
         'taxAmount' => $vatSdg,
+        'grandTotal' => $isReturn ? -$grandSdg : $grandSdg,
+        'netTotal' => $isReturn ? -$grandSdg : $grandSdg,
         'totalAmount' => $isReturn ? -$grandSdg : $grandSdg,
+        'cashAmount' => $isReturn ? 0 : round(min($grandSdg, $cashPaid), 2),
+        'bankTransfers' => (!$isReturn && $bankPaid > 0) ? [['amount' => $bankPaid, 'amountLocal' => $bankPaid, 'transferNo' => $bankRef, 'bankName' => $bankKey]] : [],
         'paidAmount' => round($cashPaid + $bankPaid, 2),
         'remainingAmount' => $creditRem,
+        'paymentMethod' => $payMethod,
         'payMethod' => $payMethod,
         'bankRef' => $bankRef,
+        'status' => $isReturn ? 'returned' : ($creditRem > 0 ? 'partial' : 'paid'),
+        'deleted' => false,
         'cogsAmount' => round($costSdg, 2),
         'profitAmount' => $profitSdg
     ];
 
-    // 1. Atomic Post to ERP sales_invoices
+    // 1-5. ATOMIC DATABASE TRANSACTION (All-or-Nothing Financial & Stock Integrity)
     try {
-        $stInv = $pdo->prepare("INSERT INTO sales_invoices (tenant_id, invoice_no, data, customer_id_val, date_val, total_val, status_val, frontend_id, is_deleted, currency_val, exchange_rate_val) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)");
-        $stInv->execute([$activeTid, $invNo, json_encode($invData, JSON_UNESCAPED_UNICODE), $custId, date('Y-m-d'), $isReturn ? -$grandSdg : $grandSdg, $isReturn ? 'returned' : ($creditRem > 0 ? 'partial' : 'paid'), $invNo, $currency, $fxRate]);
-    } catch (Throwable $e) {}
+        $pdo->beginTransaction();
+        $stInv = $pdo->prepare("INSERT INTO sales_invoices (tenant_id, invoice_no, data) VALUES (?, ?, ?)");
+        $stInv->execute([$activeTid, $invNo, json_encode($invData, JSON_UNESCAPED_UNICODE)]);
+
+        if ($custId !== '' && $custId !== 'CASH-CUST' && ($creditRem > 0 || ($isReturn && $payMethod === 'credit'))) {
+            $debtDelta = $isReturn ? -$grandSdg : $creditRem;
+            $stCu = $pdo->prepare("SELECT id, data FROM customers WHERE tenant_id = ? AND (customer_id = ? OR frontend_id = ?) AND is_deleted = 0 LIMIT 1");
+            $stCu->execute([$activeTid, $custId, $custId]);
+            if ($cuRow = $stCu->fetch(PDO::FETCH_ASSOC)) {
+                $cuD = json_decode((string)$cuRow['data'], true) ?: [];
+                $cuD['currentBalance'] = round(((float)($cuD['currentBalance'] ?? 0)) + $debtDelta, 2);
+                $pdo->prepare("UPDATE customers SET data = ? WHERE id = ? AND tenant_id = ?")->execute([json_encode($cuD, JSON_UNESCAPED_UNICODE), (int)$cuRow['id'], $activeTid]);
+            }
+        }
 
     // 2. Deduct / Restore Stock in items table
     foreach ($items as $it) {
@@ -364,9 +486,9 @@ if ($action === 'checkout') {
         } catch (Throwable $e) {}
     }
 
-    // 3. Route to Warehouse Pick & Pack KDS
-    $pdo->prepare("INSERT INTO cashier_kds_orders (tenant_id, invoice_no, order_source, customer_name, customer_phone, items_json, total_sdg, cost_sdg, profit_sdg, pay_method, bank_ref, kds_status, branch_name, cashier_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-        ->execute([$activeTid, $invNo, $isReturn ? 'return' : 'pos', $custName, $custPhone, json_encode($items, JSON_UNESCAPED_UNICODE), $grandSdg, $costSdg, $profitSdg, $payMethod, $bankRef ?: null, $isReturn ? 'handed_over' : 'preparing', $branch, $cashier]);
+    // 3. Route to Warehouse Pick & Pack KDS with Idempotency UUID
+    $pdo->prepare("INSERT INTO cashier_kds_orders (tenant_id, invoice_no, tx_uuid, order_source, customer_name, customer_phone, items_json, total_sdg, cost_sdg, profit_sdg, pay_method, bank_ref, kds_status, branch_name, cashier_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        ->execute([$activeTid, $invNo, $txUuid ?: null, $isReturn ? 'return' : 'pos', $custName, $custPhone, json_encode($items, JSON_UNESCAPED_UNICODE), $grandSdg, $costSdg, $profitSdg, $payMethod, $bankRef ?: null, $isReturn ? 'handed_over' : 'preparing', $branch, $cashier]);
 
     if (!empty($jsonBody['catalog_order_id'])) {
         $pdo->prepare("UPDATE cashier_kds_orders SET kds_status = 'handed_over' WHERE id = ? AND tenant_id = ?")->execute([(int)$jsonBody['catalog_order_id'], $activeTid]);
@@ -399,6 +521,15 @@ if ($action === 'checkout') {
             $stB->execute([$activeTid, $custPhone]);
             $newPtsBal = (int)$stB->fetchColumn();
         } catch (Throwable $e) {}
+    }
+        if ($isReturn) appendGovernanceSeal($pdo, $activeTid, 'return_invoice', 'critical', $cashier, 'مرتجع فاتورة #' . $invNo . ' للعميل ' . $custName, $grandSdg);
+        elseif ($discount > 0 && ($subSdg > 0 && ($discount / $subSdg) >= 0.10)) appendGovernanceSeal($pdo, $activeTid, 'high_discount', 'warn', $cashier, 'خصم مرتفع (' . round(($discount / $subSdg) * 100, 1) . '%) على #' . $invNo, $discount);
+        elseif ($profitSdg < 0) appendGovernanceSeal($pdo, $activeTid, 'under_cost_sale', 'critical', $cashier, 'بيع تحت التكلفة في #' . $invNo, abs($profitSdg));
+        $pdo->commit();
+    } catch (Throwable $txErr) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        echo json_encode(['success' => false, 'error' => 'تم التراجع الذري لحماية الحسابات: ' . $txErr->getMessage()], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     $zatcaQr = buildZatcaTlvBase64('AL-SAYTARA ERP', '300000000000003', date('c'), $grandSdg, $vatSdg);
@@ -465,6 +596,23 @@ $host = $_SERVER['HTTP_HOST'] ?? '127.0.0.1';
 $baseDir = rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/ELSAJANA2/magaies/api/cashier_engine.php'))), '/');
 $catalogUrl = $scheme . '://' . $host . $baseDir . '/mobile-cashier.php?mode=catalog&t=' . $activeTid . '&sig=' . cashierSignCatalog($activeTid);
 
+$govLogs = []; $aiPairs = [];
+try {
+    $stG = $pdo->prepare("SELECT event_type, severity, cashier_name, details, amount_sdg, seal_hash, created_at FROM cashier_governance_log WHERE tenant_id = ? ORDER BY id DESC LIMIT 25");
+    $stG->execute([$activeTid]);
+    $govLogs = $stG->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($kdsOrders as $ko) {
+        $arr = json_decode((string)($ko['items_json'] ?? '[]'), true) ?: [];
+        $ids = array_values(array_unique(array_filter(array_map(function($x){ return (string)($x['id'] ?? ''); }, $arr))));
+        for ($a = 0; $a < count($ids); $a++) {
+            for ($b = $a + 1; $b < count($ids); $b++) {
+                $aiPairs[$ids[$a]][$ids[$b]] = ($aiPairs[$ids[$a]][$ids[$b]] ?? 0) + 1;
+                $aiPairs[$ids[$b]][$ids[$a]] = ($aiPairs[$ids[$b]][$ids[$a]] ?? 0) + 1;
+            }
+        }
+    }
+} catch (Throwable $e) {}
+
 echo json_encode([
     'success' => true,
     'tenant_id' => $activeTid,
@@ -474,5 +622,7 @@ echo json_encode([
     'items' => $items,
     'customers' => $customers,
     'loyalty_map' => $loyaltyMap,
-    'orders' => $kdsOrders
+    'orders' => $kdsOrders,
+    'governance_logs' => $govLogs,
+    'ai_pairs' => $aiPairs
 ], JSON_UNESCAPED_UNICODE);

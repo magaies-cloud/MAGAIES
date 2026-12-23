@@ -2857,6 +2857,25 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                     <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="whatsapp_ocr" checked style="width:auto;"> 💬 واتساب وOCR الذكي</label>
                     <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;"><input type="checkbox" class="saas-mod-cb" value="ai_governance" checked style="width:auto;"> 🧠 الذكاء الاصطناعي والحوكمة</label>
                     <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;grid-column:1/-1;color:#34d399;font-weight:700;"><input type="checkbox" class="saas-mod-cb" value="customer_portal" checked style="width:auto;"> 🌐 بوابة صلاحيات العملاء والموردين الخارجية</label>
+                    <div style="grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.2);font-size:12px;color:#38bdf8;font-weight:800;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;">
+                        <span>💻+📱 التحكم المستقل لـ «خيارات النظام» (لابتوب لوحده ⇄ جوال لوحده):</span>
+                        <span style="display:flex;gap:4px;flex-wrap:wrap;">
+                            <button type="button" onclick="toggleSaasPlat('desk_',true)" style="padding:2px 6px;border-radius:5px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;font-size:10px;cursor:pointer;font-weight:800;">💻 كل اللابتوب</button>
+                            <button type="button" onclick="toggleSaasPlat('desk_',false)" style="padding:2px 6px;border-radius:5px;border:1px solid #64748b;background:#1e293b;color:#cbd5e1;font-size:10px;cursor:pointer;font-weight:800;">إلغاء اللابتوب</button>
+                            <button type="button" onclick="toggleSaasPlat('mobile_',true)" style="padding:2px 6px;border-radius:5px;border:1px solid #10b981;background:#064e3b;color:#d1fae5;font-size:10px;cursor:pointer;font-weight:800;">📱 كل الجوال</button>
+                            <button type="button" onclick="toggleSaasPlat('mobile_',false)" style="padding:2px 6px;border-radius:5px;border:1px solid #64748b;background:#1e293b;color:#cbd5e1;font-size:10px;cursor:pointer;font-weight:800;">إلغاء الجوال</button>
+                            <button type="button" onclick="applySaasPreset('shop')" style="padding:2px 6px;border-radius:5px;border:1px solid #f59e0b;background:#78350f;color:#fde68a;font-size:10px;cursor:pointer;font-weight:800;">دكان</button>
+                            <button type="button" onclick="applySaasPreset('wholesale')" style="padding:2px 6px;border-radius:5px;border:1px solid #f97316;background:#7c2d12;color:#fed7aa;font-size:10px;cursor:pointer;font-weight:800;">جملة</button>
+                            <button type="button" onclick="applySaasPreset('contracting')" style="padding:2px 6px;border-radius:5px;border:1px solid #a855f7;background:#581c87;color:#f3e8ff;font-size:10px;cursor:pointer;font-weight:800;">مقاولات/مصنع</button>
+                            <button type="button" onclick="applySaasPreset('services')" style="padding:2px 6px;border-radius:5px;border:1px solid #06b6d4;background:#164e63;color:#cffafe;font-size:10px;cursor:pointer;font-weight:800;">عيادة/مغسلة</button>
+                        </span>
+                    </div>
+                    <div id="saas-dual-matrix-wrap" style="grid-column:1/-1;max-height:235px;overflow-y:auto;border:1px solid rgba(56,189,248,0.25);border-radius:8px;background:rgba(2,6,23,0.45);padding:6px;">
+                        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                            <thead><tr style="border-bottom:1px solid rgba(255,255,255,0.12);color:#94a3b8;"><th style="text-align:right;padding:4px 6px;">المنظومة (خيارات النظام)</th><th style="text-align:center;padding:4px;color:#38bdf8;">💻 لابتوب</th><th style="text-align:center;padding:4px;color:#34d399;">📱 جوال</th></tr></thead>
+                            <tbody id="saas-dual-matrix-body"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
             <div class="form-group" style="background: rgba(16,185,129,0.1); padding: 10px; border-radius: 8px; border-right: 3px solid #10b981; margin-top: 15px;">
@@ -5927,10 +5946,53 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
                 document.getElementById('edit-tenant-payment-desc').value = '';
                 const devSel = document.getElementById('edit-tenant-device-access');
                 if (devSel) devSel.value = t.device_access || 'both';
-                const allowedMods = Array.isArray(t.allowed_modules) ? t.allowed_modules : ['dashboard', 'sales', 'purchase', 'inventory', 'accounting', 'reports', 'whatsapp_ocr', 'ai_governance', 'customer_portal'];
-                document.querySelectorAll('.saas-mod-cb').forEach(cb => { cb.checked = allowedMods.includes(cb.value); });
+                const SAAS_DUAL_MODS = [
+                    ['cashier','🛒 كاشير POS'],['takeed','✓ تأكيد (التحويلات)'],['makhzani','📦 مخزني والمندوب'],['vansales','🚚 المخزن المتحرك (الشاحنة)'],
+                    ['masroofy','💸 مصروفي'],['siyolaty','🌊 سيولتي'],['governance','🛡️ غرفة الحوكمة الذرية'],['procurement','🛡️ الدرع الذكي للمشتريات'],
+                    ['pricing','⚡ درع التسعير الذكي'],['fleet','🚛 أسطولي الذكي'],['pdc','🏦 درع الشيكات والكمبيالات'],['jv','⚖️ ميزان الشراكات والحاويات'],
+                    ['labor','👷 أجور العمال'],['projects','🏗️ مشاريعي (المقاولات)'],['mfg','🏭 مصنعي (التصنيع والتقطيع)'],['rentals','🔑 إيجاراتي (الأملاك والمعدات)'],
+                    ['zakat','🕌 زكاتي (الزكاة والتطهير)'],['schedule','🗓️ مواعيدي (الحوكمة الزمنية)'],['crm','🤝 عملائي (العلاقات والمنقطعين)'],['bookings','📅 حجوزاتي (الخدمات والطابور)']
+                ];
+                const dBody = document.getElementById('saas-dual-matrix-body');
+                if (dBody && !dBody.dataset.built) {
+                    dBody.innerHTML = SAAS_DUAL_MODS.map(m => `<tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:4px 6px;font-weight:700;">${m[1]}</td><td style="text-align:center;"><input type="checkbox" class="saas-mod-cb" value="desk_${m[0]}" checked style="width:auto;cursor:pointer;"></td><td style="text-align:center;"><input type="checkbox" class="saas-mod-cb" value="mobile_${m[0]}" checked style="width:auto;cursor:pointer;"></td></tr>`).join('');
+                    dBody.dataset.built = '1';
+                }
+                const smartNewSlugs = ['procurement','pricing','fleet','pdc','jv','labor','projects','mfg','rentals','zakat','schedule','crm','bookings'];
+                const allMobKeys = SAAS_DUAL_MODS.map(m => 'mobile_' + m[0]);
+                const allDeskKeys = SAAS_DUAL_MODS.map(m => 'desk_' + m[0]);
+                const defaultAllMods = ['dashboard', 'sales', 'purchase', 'inventory', 'accounting', 'reports', 'whatsapp_ocr', 'ai_governance', 'customer_portal', ...allMobKeys, ...allDeskKeys];
+                const allowedMods = Array.isArray(t.allowed_modules) ? t.allowed_modules : defaultAllMods;
+                const hasAnyMobKey = allowedMods.some(k => String(k).startsWith('mobile_'));
+                const hasSmartCfg = allowedMods.includes('sys_opt_configured') || smartNewSlugs.some(s => allowedMods.includes('mobile_' + s));
+                const hasDeskCfg = allowedMods.includes('dual_platform_configured') || allowedMods.some(k => String(k).startsWith('desk_'));
+                document.querySelectorAll('.saas-mod-cb').forEach(cb => {
+                    const v = String(cb.value);
+                    if (v.startsWith('desk_')) cb.checked = hasDeskCfg ? allowedMods.includes(v) : true;
+                    else if (v.startsWith('mobile_')) cb.checked = allowedMods.includes(v) || (!hasAnyMobKey) || (!hasSmartCfg && smartNewSlugs.includes(v.slice(7)));
+                    else cb.checked = allowedMods.includes(v);
+                });
                 document.getElementById('edit-modal').style.display = 'flex';
             }
+        }
+
+        function toggleSaasPlat(prefix, state) {
+            document.querySelectorAll('.saas-mod-cb').forEach(cb => { if (String(cb.value).startsWith(prefix)) cb.checked = !!state; });
+        }
+        function applySaasPreset(kind) {
+            const presets = {
+                shop: ['cashier','takeed','makhzani','masroofy','siyolaty','pricing','zakat','schedule','crm','governance'],
+                wholesale: ['cashier','takeed','makhzani','vansales','masroofy','siyolaty','procurement','pricing','fleet','pdc','jv','zakat','schedule','crm','governance'],
+                contracting: ['makhzani','masroofy','siyolaty','procurement','fleet','pdc','labor','projects','mfg','rentals','zakat','schedule','governance'],
+                services: ['cashier','takeed','masroofy','siyolaty','rentals','zakat','schedule','crm','bookings','governance']
+            };
+            const set = presets[kind];
+            if (!set) return;
+            document.querySelectorAll('.saas-mod-cb').forEach(cb => {
+                const v = String(cb.value);
+                if (v.startsWith('mobile_')) cb.checked = set.includes(v.slice(7));
+                else if (v.startsWith('desk_')) cb.checked = set.includes(v.slice(5));
+            });
         }
 
         async function saveTenantUpdate() {
@@ -5958,6 +6020,8 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
             const paymentDesc = document.getElementById('edit-tenant-payment-desc').value;
             const deviceAccess = document.getElementById('edit-tenant-device-access') ? document.getElementById('edit-tenant-device-access').value : 'both';
             const allowedModules = Array.from(document.querySelectorAll('.saas-mod-cb:checked')).map(cb => cb.value);
+            if (!allowedModules.includes('sys_opt_configured')) allowedModules.push('sys_opt_configured');
+            if (!allowedModules.includes('dual_platform_configured')) allowedModules.push('dual_platform_configured');
 
             try {
                 const res = await fetch(apiUrl('saas', 'tenants', 'update'), {

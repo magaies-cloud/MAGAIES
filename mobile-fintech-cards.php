@@ -126,8 +126,22 @@ function render(){
       </section>
       <section class="orbs" style="grid-template-columns:repeat(5,1fr)">
         <a class="orb" href="mobile-takeed.php"><span class="orb-c" style="border-color:#f59e0b;box-shadow:0 0 14px rgba(245,158,11,.35)">✓</span><span>تأكيد</span></a>
-        <a class="orb" href="mobile-cashier.php"><span class="orb-c" style="border-color:#10b981;box-shadow:0 0 14px rgba(16,185,129,.35)">🛒</span><span>كاشير</span></a>
-        <a class="orb" href="mobile-makhzani.php"><span class="orb-c" style="border-color:#8b5cf6;box-shadow:0 0 14px rgba(139,92,246,.35)">📦</span><span>مخزني</span></a>
+        <a class="orb" href="mobile-cashier.php"><span class="orb-c" style="border-color:#10b981;box-shadow:0 0 14px rgba(16,185,129,.35)">🛒</span><span>كاشير POS</span></a>
+        <a class="orb" href="mobile-governance-center.php"><span class="orb-c" style="border-color:#f59e0b;box-shadow:0 0 14px rgba(245,158,11,.35)">🛡️</span><span>الحوكمة</span></a>
+        <a class="orb" href="mobile-makhzani.php"><span class="orb-c" style="border-color:#8b5cf6;box-shadow:0 0 14px rgba(139,92,246,.35)">📦</span><span>مخزني والمندوب</span></a>
+        <a class="orb" href="mobile-procurement.php"><span class="orb-c" style="border-color:#f59e0b;box-shadow:0 0 14px rgba(245,158,11,.35)">🛡️</span><span>درع المشتريات</span></a>
+        <a class="orb" href="mobile-pricing.php"><span class="orb-c" style="border-color:#0ea5e9;box-shadow:0 0 14px rgba(14,165,233,.35)">⚡</span><span>التسعير الذكي</span></a>
+        <a class="orb" href="mobile-fleet.php"><span class="orb-c" style="border-color:#ea580c;box-shadow:0 0 14px rgba(234,88,12,.35)">🚛</span><span>أسطولي الذكي</span></a>
+        <a class="orb" href="mobile-pdc.php"><span class="orb-c" style="border-color:#059669;box-shadow:0 0 14px rgba(5,150,105,.35)">🏦</span><span>الشيكات والكمبيالات</span></a>
+        <a class="orb" href="mobile-jv.php"><span class="orb-c" style="border-color:#6366f1;box-shadow:0 0 14px rgba(99,102,241,.35)">⚖️</span><span>ميزان الشراكات</span></a>
+        <a class="orb" href="mobile-labor.php"><span class="orb-c" style="border-color:#eab308;box-shadow:0 0 14px rgba(234,179,8,.35)">👷</span><span>أجور العمال</span></a>
+        <a class="orb" href="mobile-projects.php"><span class="orb-c" style="border-color:#0284c7;box-shadow:0 0 14px rgba(2,132,199,.35)">🏗️</span><span>مشاريعي</span></a>
+        <a class="orb" href="mobile-mfg.php"><span class="orb-c" style="border-color:#ec4899;box-shadow:0 0 14px rgba(236,72,153,.35)">🏭</span><span>مصنعي</span></a>
+        <a class="orb" href="mobile-rentals.php"><span class="orb-c" style="border-color:#14b8a6;box-shadow:0 0 14px rgba(20,184,166,.35)">🔑</span><span>إيجاراتي</span></a>
+        <a class="orb" href="mobile-zakat.php"><span class="orb-c" style="border-color:#10b981;box-shadow:0 0 14px rgba(16,185,129,.35)">🕌</span><span>زكاتي</span></a>
+        <a class="orb" href="mobile-schedule.php"><span class="orb-c" style="border-color:#6366f1;box-shadow:0 0 14px rgba(99,102,241,.35)">🗓️</span><span>مواعيدي</span></a>
+        <a class="orb" href="mobile-crm.php"><span class="orb-c" style="border-color:#f97316;box-shadow:0 0 14px rgba(249,115,22,.35)">🤝</span><span>عملائي</span></a>
+        <a class="orb" href="mobile-bookings.php"><span class="orb-c" style="border-color:#06b6d4;box-shadow:0 0 14px rgba(6,182,212,.35)">📅</span><span>حجوزاتي</span></a>
         <a class="orb" href="mobile-masroofy.php"><span class="orb-c" style="border-color:#ec4899;box-shadow:0 0 14px rgba(236,72,153,.35)">👛</span><span>مصروفي</span></a>
         <a class="orb" href="mobile-siyolaty.php"><span class="orb-c" style="border-color:#06b6d4;box-shadow:0 0 14px rgba(6,182,212,.35)">💧</span><span>سيولتي</span></a>
       </section>

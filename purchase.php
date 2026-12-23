@@ -337,6 +337,8 @@ try {
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <span style="font-size: 1.22rem; font-weight: 900;">📦 سجل فواتير المشتريات</span>
                     <button type="button" onclick="if(window.openPurchaseAIAuditModal) window.openPurchaseAIAuditModal();" style="height: 34px; padding: 0 13px; border-radius: 9px; background: linear-gradient(135deg, #7c3aed, #4f46e5); border: 2px solid #c4b5fd; color: #ffffff !important; font-size: 0.85rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(124,58,237,0.35);">🤖 الذكاء الاصطناعي للأسعار</button>
+                    <a href="mobile-procurement.php" style="height: 34px; padding: 0 13px; border-radius: 9px; background: linear-gradient(135deg, #d97706, #059669); border: 2px solid #fde68a; color: #ffffff !important; font-size: 0.85rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: 0 3px 10px rgba(5,150,105,0.35);">🛡️ الدرع الذكي للمشتريات</a>
+                    <a href="mobile-pricing.php" style="height: 34px; padding: 0 13px; border-radius: 9px; background: linear-gradient(135deg, #0284c7, #10b981); border: 2px solid #7dd3fc; color: #ffffff !important; font-size: 0.85rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: 0 3px 10px rgba(2,132,199,0.35);">⚡ درع التسعير الذكي</a>
                     
                 </div>
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-right:auto;">

@@ -216,10 +216,23 @@
 
     <!-- APP HEADER -->
     <header class="app-main-header px-2.5 pt-1.5 pb-1 bg-slate-900/95 backdrop-blur-xl border-b border-slate-800/80 sticky top-0 z-30 shrink-0">
-      <!-- 🌟 الصف الأول: السيطرة + السمات + البحث + المايك AI + العين + سجل التدقيق والمزامنة -->
+      <!-- 🌟 الصف الأول: أيقونة السيطرة المتلألئة 3D + السيطرة + السمات + البحث + المايك AI + العين + سجل التدقيق والمزامنة -->
+      <style>
+        @keyframes mobCoinSpin360{0%{transform:rotateY(0deg)}100%{transform:rotateY(360deg)}}
+        @keyframes mobRingGlow{0%,100%{box-shadow:0 0 0 1.5px #fde047,0 0 12px rgba(250,204,21,.55)}50%{box-shadow:0 0 0 2px #fef08a,0 0 22px rgba(250,204,21,.95)}}
+        .mob-saytara-3d-btn{width:34px;height:34px;border-radius:10px;background:#000;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:none;padding:0;flex-shrink:0;animation:mobRingGlow 2.4s ease-in-out infinite;perspective:240px}
+        .mob-saytara-3d-btn img{width:26px;height:26px;object-fit:contain;animation:mobCoinSpin360 6.8s linear infinite}
+        #saytaraMobileSplash{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(circle at 50% 42%,rgba(250,204,21,.22),#020617 65%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;transition:opacity .35s ease}
+        #saytaraMobileSplash .sp-coin{width:84px;height:84px;border-radius:22px;background:#000;border:2.4px solid #fde047;display:flex;align-items:center;justify-content:center;box-shadow:0 0 38px rgba(250,204,21,.75);perspective:400px}
+        #saytaraMobileSplash .sp-coin img{width:64px;height:64px;object-fit:contain;animation:mobCoinSpin360 3.2s linear infinite}
+      </style>
+      <div id="saytaraMobileSplash"><div class="sp-coin"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة"></div><div style="color:#fef08a;font-weight:900;font-size:1rem;font-family:Cairo,sans-serif">👑 منظومة السيطرة السحابية ERP</div></div>
+      <script>setTimeout(function(){var s=document.getElementById('saytaraMobileSplash');if(s){s.style.opacity='0';setTimeout(function(){if(s)s.remove();},360);}},550);</script>
       <div class="flagship-top-bar" id="flagshipTopBar">
+        <button id="mobileSaytara3DEmblemBtn" type="button" onclick="if(window.openSaytaraOfficialHubModal){window.openSaytaraOfficialHubModal();}else{window.open('comprehensive-guide.php','_blank');} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="mob-saytara-3d-btn" title="👑 أيقونة السيطرة المتلألئة — الحسابات الرسمية + الدليل الشامل 4K">
+          <img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة 24K">
+        </button>
         <button id="headerBrandLogoBadge" onclick="if(window.toggleMobileLayoutMode){window.toggleMobileLayoutMode();}else{switchTab('dashboard');} if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — اضغط لاختيار إحدى الواجهات الأربع">
-          <img src="assets/logo.png?v=saytara_gold_v4" alt="شعار السيطرة" class="w-5 h-5 object-contain shrink-0 drop-shadow-[0_0_5px_rgba(249,115,22,0.8)]">
           <span id="headerBrandText" class="brand-text text-[11.5px] font-black tracking-tight shrink-0">السيطرة ⇄</span>
         </button>
 
@@ -469,7 +482,7 @@
           <div class="grid grid-cols-2 gap-2.5">
             <button type="button" onclick="window.location.href='mobile-cashier.php'" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-sky-600 to-blue-600 text-white font-black text-sm shadow-lg flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
               <span class="text-xl">🛒</span>
-              <span>الكاشير العالمي</span>
+              <span>كاشير POS العالمي</span>
             </button>
             <button type="button" onclick="openOperationalForm('finance')" class="py-4 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm shadow-lg flex flex-col items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer">
               <span class="text-xl">💸</span>
@@ -516,7 +529,7 @@
               <div class="w-9 h-9 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(16,185,129,0.5)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-cash-register text-base"></i>
               </div>
-              <span class="text-xs font-black text-emerald-300">كاشير</span>
+              <span class="text-xs font-black text-emerald-300">كاشير POS</span>
             </button>
 
             <!-- 📦 زر مخزني: منظومة المستودعات وسلاسل الإمداد الذكية الموحدة -->
@@ -524,7 +537,111 @@
               <div class="w-9 h-9 rounded-xl bg-violet-500/25 text-violet-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(139,92,246,0.5)] group-hover:scale-110 transition">
                 <i class="fa-solid fa-boxes-stacked text-base"></i>
               </div>
-              <span class="text-xs font-black text-violet-300">مخزني</span>
+              <span class="text-xs font-black text-violet-300">مخزني والمندوب</span>
+            </button>
+
+            <!-- ⚖️ زر مشترياتي الذكية: مقارنة الموردين والمطابقة الثلاثية ورادار الأسعار 10×1 -->
+            <button data-category="purchases" data-core="true" onclick="window.location.href='mobile-procurement.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/15 to-emerald-500/10" title="الدرع الذكي للمشتريات — مصفوفة مقارنة أسعار الموردين RFQ + المطابقة الثلاثية 3-Way Match + رادار الأسعار + كشف التواطؤ Coupa + تقييم الموردين">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/25 text-amber-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(245,158,11,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-scale-balanced text-base"></i>
+              </div>
+              <span class="text-xs font-black text-amber-300">الدرع الذكي للمشتريات</span>
+            </button>
+
+            <!-- ⚡ زر درع التسعير الذكي: تحديث الصرف والشحن وحماية الهامش -->
+            <button data-category="inventory" data-core="true" onclick="window.location.href='mobile-pricing.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-sky-400/70 bg-gradient-to-b from-sky-500/15 to-emerald-500/10" title="درع التسعير الذكي — تحديث الصرف والشحن دفعة واحدة + شرائح الجملة والحد الأرضي + رادار تآكل الهامش + التراجع الذري الفوري">
+              <div class="w-9 h-9 rounded-xl bg-sky-500/25 text-sky-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(14,165,233,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-bolt text-base"></i>
+              </div>
+              <span class="text-xs font-black text-sky-300">درع التسعير الذكي</span>
+            </button>
+
+            <!-- 🚛 زر أسطولي الذكي: تتبع الأسطول والديزل وغيار الزيت وتكلفة النقلة 7×1 AI -->
+            <button data-category="inventory" data-core="true" onclick="window.location.href='mobile-fleet.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-orange-400/70 bg-gradient-to-b from-orange-500/15 to-amber-500/10" title="أسطولي الذكي — رادار سرقة الديزل + غيار الزيت PM + عداد الساعات للمولدات + ربحية النقلة وتصفية العهدة + فحص السلامة DVIR + الإطارات">
+              <div class="w-9 h-9 rounded-xl bg-orange-500/25 text-orange-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(234,88,12,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-truck-fast text-base"></i>
+              </div>
+              <span class="text-xs font-black text-orange-300">أسطولي الذكي</span>
+            </button>
+
+            <!-- 🏦 زر درع الشيكات والكمبيالات وأعمار الديون 12×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-pdc.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-teal-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="درع الشيكات والكمبيالات — منع الارتداد قبل 7 أيام + الشيكات الراجعة وأعمار الديون AI + التظهير والأقساط + دفاتر الشيكات Positive Pay">
+              <div class="w-9 h-9 rounded-xl bg-teal-500/25 text-teal-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(20,184,166,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-money-check-dollar text-base"></i>
+              </div>
+              <span class="text-xs font-black text-teal-300">درع الشيكات والكمبيالات</span>
+            </button>
+
+            <!-- ⚖️ زر ميزان الشراكات: الحاويات المشكّلة CBM/KG وشلال توزيع الأرباح 15×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-jv.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-indigo-400/70 bg-gradient-to-b from-indigo-500/15 to-emerald-500/10" title="ميزان الشراكات — توزيع تكاليف الحاوية المشكّلة بالحجم CBM والوزن KG والقيمة والتعرفة + شلال أرباح الشركاء والمضاربة الشرعية">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(99,102,241,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-handshake text-base"></i>
+              </div>
+              <span class="text-xs font-black text-indigo-300">ميزان الشراكات</span>
+            </button>
+
+            <!-- 👷 زر أجور العمال: المقاولات والورش والأجرة بالقطعة والسُلف 10×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-labor.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-yellow-400/70 bg-gradient-to-b from-yellow-500/15 to-orange-500/10" title="أجور العمال — يوميات وساعة وإضافي وبالقطعة مع فحص التالف + حظر السُلف المكشوفة + منع العامل الوهمي + صرفية الخميس الذرية">
+              <div class="w-9 h-9 rounded-xl bg-yellow-500/25 text-yellow-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(234,179,8,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-helmet-safety text-base"></i>
+              </div>
+              <span class="text-xs font-black text-yellow-300">أجور العمال</span>
+            </button>
+
+            <!-- 🏗️ زر مشاريعي: تكاليف المشاريع والمقاولات والمستخلصات 10×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-projects.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-blue-400/70 bg-gradient-to-b from-blue-500/15 to-indigo-500/10" title="مشاريعي — المقايسة BOQ + مواد وسحب تلقائي لأجور العمال + مقاولي الباطن وحجز الضمان + أوامر التغيير + مستخلصات المالك + AI EAC">
+              <div class="w-9 h-9 rounded-xl bg-blue-500/25 text-blue-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(59,130,246,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-building text-base"></i>
+              </div>
+              <span class="text-xs font-black text-blue-300">مشاريعي</span>
+            </button>
+
+            <!-- 🏭 زر مصنعي: التصنيع الخفيف والخلطات وتقطيع المواد 1D/2D 15×1 AI -->
+            <button data-category="inventory" data-core="true" onclick="window.location.href='mobile-mfg.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-fuchsia-400/70 bg-gradient-to-b from-fuchsia-500/15 to-violet-500/10" title="مصنعي — تقطيع الحديد والألمنيوم 1D + الألواح والخشب والقماش 2D + خلطات BOM وخصم خامات مخزني ذرياً + كشف هدر الخامات">
+              <div class="w-9 h-9 rounded-xl bg-fuchsia-500/25 text-fuchsia-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(217,70,239,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-industry text-base"></i>
+              </div>
+              <span class="text-xs font-black text-fuchsia-300">مصنعي</span>
+            </button>
+
+            <!-- 🔑 زر إيجاراتي: الأملاك والمحلات وتأجير المعدات بالساعة واليوم 11×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-rentals.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-cyan-400/70 bg-gradient-to-b from-teal-500/15 to-sky-500/10" title="إيجاراتي — إيجارات المحلات والشقق وتأجير المعدات بالساعة/اليوم + حظر التأجير المزدوج + خزينة التأمين + تنبيه انتهاء العقود">
+              <div class="w-9 h-9 rounded-xl bg-teal-500/25 text-teal-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(20,184,166,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-key text-base"></i>
+              </div>
+              <span class="text-xs font-black text-teal-300">إيجاراتي</span>
+            </button>
+
+            <!-- 🕌 زر زكاتي: الزكاة الشرعية وتطهير الأموال (الكتاب والسنة) -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-zakat.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-emerald-400/70 bg-gradient-to-b from-emerald-500/15 to-teal-500/10" title="زكاتي — حساب الزكاة الشرعية (عروض التجارة، السيولة، الذهب، الزراعة، الأنعام، الديون المرجوة) وتطهير الأموال والمصارف الثمانية">
+              <div class="w-9 h-9 rounded-xl bg-emerald-500/25 text-emerald-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(16,185,129,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-mosque text-base"></i>
+              </div>
+              <span class="text-xs font-black text-emerald-300">زكاتي</span>
+            </button>
+
+            <!-- 🗓️ زر مواعيدي: الحوكمة الزمنية والوثائق والجرس اللحظي والتكرار الذكي 15×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-schedule.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-indigo-400/70 bg-gradient-to-b from-indigo-500/15 to-violet-500/10" title="مواعيدي — خزنة الوثائق والرخص والإقامة والضمان + جرس المواعيد والاتصالات والتكرار الذكي + الرياضة والعلاج وصيام الاثنين والخميس والأيام البيض">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/25 text-indigo-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(99,102,241,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-bell text-base"></i>
+              </div>
+              <span class="text-xs font-black text-indigo-300">مواعيدي</span>
+            </button>
+
+            <!-- 🤝 زر عملائي: علاقات العملاء المصغرة ورادار المنقطعين وطلبات البضاعة 15×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-crm.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-orange-400/70 bg-gradient-to-b from-orange-500/15 to-amber-500/10" title="عملائي — رادار العملاء المنقطعين (17 / 20 / 30 يوماً أو حسب وتيرة الشراء) + سجل الطلبات المختصر + تنبيه وصول البضاعة للمخزن + استعادة واتساب">
+              <div class="w-9 h-9 rounded-xl bg-orange-500/25 text-orange-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(249,115,22,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-handshake text-base"></i>
+              </div>
+              <span class="text-xs font-black text-orange-300">عملائي</span>
+            </button>
+
+            <!-- 📅 زر حجوزاتي: الحجوزات المدفوعة والخدمات وطابور الانتظار 20×1 AI -->
+            <button data-category="finance" data-core="true" onclick="window.location.href='mobile-bookings.php'; if(window.triggerHapticPulse)triggerHapticPulse(18);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px] border-2 border-cyan-400/70 bg-gradient-to-b from-cyan-500/15 to-sky-500/10" title="حجوزاتي — عيادات، استشارات، مغاسل، مراكز خدمة + منع الحجز المزدوج + طابور الانتظار + العربون ومكافحة الغياب + باقات الجلسات + العمولات">
+              <div class="w-9 h-9 rounded-xl bg-cyan-500/25 text-cyan-300 flex items-center justify-center mb-1.5 shadow-[0_0_14px_rgba(6,182,212,0.5)] group-hover:scale-110 transition">
+                <i class="fa-solid fa-calendar-check text-base"></i>
+              </div>
+              <span class="text-xs font-black text-cyan-300">حجوزاتي</span>
             </button>
 
             <!-- 👛 زر مصروفي: عجلة المصروفات والموازنات والمحافظ المشتركة -->
@@ -8523,5 +8640,6 @@
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_03_v12','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
+<script src="js/mobile-14-constitution.js?v=2027_v15" defer></script>
 </body>
 </html>

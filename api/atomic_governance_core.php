@@ -1,0 +1,181 @@
+<?php
+// MAGAIEES ERP 2027 - Unified Atomic, Preventive, Deterministic & AI Governance Shield (Zero-Error 5-Suite Core)
+if (!function_exists('agEnsureTables')) {
+    function agEnsureTables($pdo) {
+        static $done = false;
+        if ($done || !$pdo) return;
+        $done = true;
+        $stFile = sys_get_temp_dir() . '/magaies_atomic_gov_core_v2.stamp';
+        if (file_exists($stFile)) return;
+        try {
+            $pdo->exec("CREATE TABLE IF NOT EXISTS magaies_atomic_gov_chain (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tenant_id INT NOT NULL,
+                module_name VARCHAR(32) NOT NULL,
+                event_type VARCHAR(48) NOT NULL,
+                severity ENUM('info','warn','critical') NOT NULL DEFAULT 'info',
+                actor_name VARCHAR(120) NOT NULL DEFAULT 'النظام',
+                amount_sdg DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+                details VARCHAR(450) NOT NULL,
+                prev_hash VARCHAR(32) NOT NULL DEFAULT 'GENESIS',
+                seal_hash VARCHAR(32) NOT NULL,
+                wa_dispatched TINYINT(1) NOT NULL DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_agc_tenant (tenant_id, module_name, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            @$pdo->exec("ALTER TABLE magaies_atomic_gov_chain ADD COLUMN wa_dispatched TINYINT(1) NOT NULL DEFAULT 0");
+
+            $pdo->exec("CREATE TABLE IF NOT EXISTS magaies_idempotency_keys (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                tenant_id INT NOT NULL,
+                module_name VARCHAR(32) NOT NULL,
+                tx_uuid VARCHAR(80) NOT NULL,
+                response_json MEDIUMTEXT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_mik_tx (tenant_id, module_name, tx_uuid)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+            @file_put_contents($stFile, (string)time());
+        } catch (Throwable $e) {}
+    }
+
+    function agCheckIdempotency($pdo, $tid, $module, $txUuid) {
+        $txUuid = preg_replace('/[^A-Za-z0-9\-_]/', '', (string)$txUuid);
+        if ($txUuid === '' || !$pdo) return null;
+        agEnsureTables($pdo);
+        try {
+            $st = $pdo->prepare("SELECT response_json FROM magaies_idempotency_keys WHERE tenant_id = ? AND module_name = ? AND tx_uuid = ? LIMIT 1");
+            $st->execute([$tid, $module, $txUuid]);
+            $raw = $st->fetchColumn();
+            if ($raw) {
+                $dec = json_decode((string)$raw, true);
+                if (is_array($dec)) { $dec['idempotent_replay'] = true; return $dec; }
+            }
+        } catch (Throwable $e) {}
+        return null;
+    }
+
+    function agSaveIdempotency($pdo, $tid, $module, $txUuid, $respArr) {
+        $txUuid = preg_replace('/[^A-Za-z0-9\-_]/', '', (string)$txUuid);
+        if ($txUuid === '' || !$pdo) return;
+        agEnsureTables($pdo);
+        try {
+            $pdo->prepare("INSERT IGNORE INTO magaies_idempotency_keys (tenant_id, module_name, tx_uuid, response_json) VALUES (?, ?, ?, ?)")
+                ->execute([$tid, $module, $txUuid, json_encode($respArr, JSON_UNESCAPED_UNICODE)]);
+        } catch (Throwable $e) {}
+    }
+
+    function agGetOwnerAlertPhone($pdo, $tid) {
+        try {
+            $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $st->execute(['tenant_' . $tid . '_gov_owner_wa']);
+            $v = preg_replace('/[^\d]/', '', (string)$st->fetchColumn());
+            if (strlen($v) >= 9) return $v;
+            $stT = $pdo->prepare("SELECT owner_phone FROM tenants WHERE id = ? LIMIT 1");
+            $stT->execute([$tid]);
+            $v2 = preg_replace('/[^\d]/', '', (string)$stT->fetchColumn());
+            return strlen($v2) >= 9 ? $v2 : '';
+        } catch (Throwable $e) { return ''; }
+    }
+
+    function agDispatchOwnerWhatsApp($pdo, $tid, $module, $eventType, $actor, $details, $amount, $seal) {
+        $phone = agGetOwnerAlertPhone($pdo, $tid);
+        if ($phone === '') return false;
+        $modLabels = ['cashier' => 'كاشير POS', 'takeed' => 'تأكيد', 'makhzani' => 'مخزني والمندوب', 'vansales' => 'المخزن المتحرك (الشاحنة)', 'procurement' => 'الدرع الذكي للمشتريات', 'pricing' => 'درع التسعير الذكي', 'fleet' => 'أسطولي الذكي (الأسطول والوقود)', 'pdc' => 'درع الشيكات والكمبيالات', 'jv' => 'ميزان الشراكات والحاويات', 'labor' => 'أجور العمال (المقاولات والورش)', 'projects' => 'مشاريعي (المقاولات والعمارات)', 'mfg' => 'مصنعي (التصنيع والخلطات والتقطيع)', 'rentals' => 'إيجاراتي (الأملاك والمعدات)', 'zakat' => 'زكاتي (الزكاة وتطهير الأموال)', 'schedule' => 'مواعيدي (الحوكمة الزمنية والوثائق)', 'crm' => 'عملائي (العلاقات ومتابعة التجارة)', 'bookings' => 'حجوزاتي (الحجوزات والخدمات)', 'masroofy' => 'مصروفي', 'siyolaty' => 'سيولتي', 'governance' => 'غرفة الحوكمة'];
+        $mLbl = $modLabels[$module] ?? $module;
+        $msg = "🚨 *إنذار حوكمة ذرية فوري — السيطرة ERP*\n"
+             . "📌 الوحدة: *{$mLbl}*\n"
+             . "👤 المنفذ: {$actor}\n"
+             . "⚠️ التفاصيل: {$details}\n"
+             . ($amount > 0 ? "💰 المبلغ: " . number_format((float)$amount, 2) . " ج.س\n" : "")
+             . "⛓️ الختم المشفر: `#{$seal}`\n"
+             . "🕒 الوقت: " . date('Y-m-d H:i:s');
+        if (!function_exists('curl_init')) return false;
+        $ch = @curl_init('http://127.0.0.1:3001/send-message');
+        if (!$ch) return false;
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode(['tenantId' => (string)$tid, 'to' => $phone, 'message' => $msg], JSON_UNESCAPED_UNICODE),
+            CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => 2
+        ]);
+        $resp = @curl_exec($ch);
+        $code = (int)@curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        @curl_close($ch);
+        return ($resp !== false && $code >= 200 && $code < 300);
+    }
+
+    function agSealEvent($pdo, $tid, $module, $eventType, $severity, $actor, $details, $amount = 0.0) {
+        if (!$pdo) return '';
+        agEnsureTables($pdo);
+        try {
+            $stP = $pdo->prepare("SELECT seal_hash FROM magaies_atomic_gov_chain WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
+            $stP->execute([$tid]);
+            $prev = (string)($stP->fetchColumn() ?: 'GENESIS');
+            $sev = in_array($severity, ['info', 'warn', 'critical'], true) ? $severity : 'info';
+            $detStr = is_array($details) ? json_encode($details, JSON_UNESCAPED_UNICODE) : (string)$details;
+            $cleanDet = mb_substr($detStr, 0, 440, 'UTF-8');
+            $seal = strtoupper(substr(hash('sha256', $tid . '|' . $prev . '|' . $module . '|' . $eventType . '|' . round((float)$amount, 2) . '|' . $cleanDet), 0, 20));
+            $waSent = 0;
+            if ($sev === 'critical') {
+                $waSent = agDispatchOwnerWhatsApp($pdo, $tid, $module, $eventType, $actor ?: 'النظام', $cleanDet, $amount, $seal) ? 1 : 0;
+            }
+            $pdo->prepare("INSERT INTO magaies_atomic_gov_chain (tenant_id, module_name, event_type, severity, actor_name, amount_sdg, details, prev_hash, seal_hash, wa_dispatched) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$tid, $module, $eventType, $sev, $actor ?: 'النظام', round((float)$amount, 2), $cleanDet, $prev, $seal, $waSent]);
+            return $seal;
+        } catch (Throwable $e) { return ''; }
+    }
+
+    function agRunAtomic($pdo, callable $fn) {
+        $started = !$pdo->inTransaction();
+        if ($started) $pdo->beginTransaction();
+        try {
+            $res = $fn();
+            if ($started && $pdo->inTransaction()) $pdo->commit();
+            return $res;
+        } catch (Throwable $e) {
+            if ($started && $pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    function agHasManagerPin($pdo, $tid) {
+        try {
+            $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $st->execute(['tenant_' . $tid . '_gov_mgr_pin_hash']);
+            return trim((string)$st->fetchColumn()) !== '';
+        } catch (Throwable $e) { return false; }
+    }
+
+    function agSetManagerPin($pdo, $tid, $rawPin) {
+        $pin = trim((string)$rawPin);
+        $hash = ($pin === '') ? '' : hash('sha256', 'MAGAIEES_PIN_2027|' . $tid . '|' . $pin);
+        $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+            ->execute(['tenant_' . $tid . '_gov_mgr_pin_hash', $hash]);
+        return $hash !== '';
+    }
+
+    function agVerifyManagerPin($pdo, $tid, $rawPin) {
+        try {
+            $st = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+            $st->execute(['tenant_' . $tid . '_gov_mgr_pin_hash']);
+            $stored = trim((string)$st->fetchColumn());
+            if ($stored === '') return ['configured' => false, 'valid' => true];
+            $calc = hash('sha256', 'MAGAIEES_PIN_2027|' . $tid . '|' . trim((string)$rawPin));
+            return ['configured' => true, 'valid' => hash_equals($stored, $calc)];
+        } catch (Throwable $e) { return ['configured' => false, 'valid' => true]; }
+    }
+
+    function agVerifyChainIntegrity($pdo, $tid) {
+        agEnsureTables($pdo);
+        $st = $pdo->prepare("SELECT id, module_name, event_type, amount_sdg, details, prev_hash, seal_hash FROM magaies_atomic_gov_chain WHERE tenant_id = ? ORDER BY id ASC");
+        $st->execute([$tid]);
+        $prev = 'GENESIS'; $count = 0; $broken = 0;
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            $count++;
+            $expected = strtoupper(substr(hash('sha256', $tid . '|' . $prev . '|' . $r['module_name'] . '|' . $r['event_type'] . '|' . round((float)$r['amount_sdg'], 2) . '|' . $r['details']), 0, 20));
+            if ($r['prev_hash'] !== $prev || !hash_equals($expected, (string)$r['seal_hash'])) $broken++;
+            $prev = (string)$r['seal_hash'];
+        }
+        return ['checked_blocks' => $count, 'broken_links' => $broken, 'intact' => ($broken === 0)];
+    }
+}

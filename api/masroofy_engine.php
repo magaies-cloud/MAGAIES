@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
 require_once __DIR__ . '/../db_bridge.php';
+require_once __DIR__ . '/atomic_governance_core.php';
 $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (!$pdo) {
     http_response_code(500);
@@ -87,14 +88,28 @@ if ($action === 'reverse_entry') {
     $st->execute([$id, $activeTid]);
     $orig = $st->fetch(PDO::FETCH_ASSOC);
     if (!$orig) { echo json_encode(['success' => false, 'error' => 'القيد غير موجود'], JSON_UNESCAPED_UNICODE); exit; }
-    $revKind = ($orig['entry_kind'] === 'income') ? 'expense' : 'income';
-    $pdo->prepare("INSERT INTO masroofy_entries (tenant_id, entry_kind, category_key, category_label, wallet_name, cost_center, amount_sdg, currency_orig, payee_name, notes, entry_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE())")
-        ->execute([$activeTid, $revKind, $orig['category_key'], $orig['category_label'], $orig['wallet_name'], $orig['cost_center'], $orig['amount_sdg'], $orig['currency_orig'], $orig['payee_name'], '[قيد عكسي غير قابل للمسح لإلغاء الحركة #' . $id . ']']);
-    echo json_encode(['success' => true, 'reversed_id' => (int)$pdo->lastInsertId()], JSON_UNESCAPED_UNICODE);
+    $stDupRev = $pdo->prepare("SELECT id FROM masroofy_entries WHERE tenant_id = ? AND notes LIKE ? LIMIT 1");
+    $stDupRev->execute([$activeTid, '%لإلغاء الحركة #' . $id . ']%']);
+    if ($stDupRev->fetchColumn()) { echo json_encode(['success' => false, 'error' => '🛡️ حوكمة وقائية: تم عكس هذه الحركة مسبقاً ولا يمكن عكسها مرتين!'], JSON_UNESCAPED_UNICODE); exit; }
+    $revId = agRunAtomic($pdo, function() use ($pdo, $activeTid, $id, $orig) {
+        $revKind = ($orig['entry_kind'] === 'income') ? 'expense' : 'income';
+        $pdo->prepare("INSERT INTO masroofy_entries (tenant_id, entry_kind, category_key, category_label, wallet_name, cost_center, amount_sdg, currency_orig, payee_name, notes, entry_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURDATE())")
+            ->execute([$activeTid, $revKind, $orig['category_key'], $orig['category_label'], $orig['wallet_name'], $orig['cost_center'], $orig['amount_sdg'], $orig['currency_orig'], $orig['payee_name'], '[قيد عكسي غير قابل للمسح لإلغاء الحركة #' . $id . ']']);
+        $rid = (int)$pdo->lastInsertId();
+        $vNo = 'MS-REV-' . $rid;
+        $glRow = ['id' => $vNo, 'voucherNo' => $vNo, 'date' => date('Y-m-d'), 'time' => date('H:i'), 'currency' => 'SDG', 'amount' => (float)$orig['amount_sdg'], 'amountLocal' => (float)$orig['amount_sdg'], 'fromAccount' => $revKind === 'income' ? ('exp-' . $orig['category_key']) : 'safe-001', 'toAccount' => $revKind === 'income' ? 'safe-001' : ('exp-' . $orig['category_key']), 'notes' => 'قيد عكسي آلي (مصروفي #' . $id . ')', 'source' => 'masroofy_auto_gl', 'deleted' => false];
+        $tblGl = ($revKind === 'income') ? 'single_receipts' : 'single_payments';
+        try { $pdo->prepare("INSERT INTO `$tblGl` (tenant_id, data) VALUES (?, ?)")->execute([$activeTid, json_encode($glRow, JSON_UNESCAPED_UNICODE)]); } catch (Throwable $e) {}
+        agSealEvent($pdo, $activeTid, 'masroofy', 'entry_reversed', 'warn', 'المدير المالي', 'قيد عكسي ذري + أستاذ عام للحركة #' . $id . ' (' . $orig['category_label'] . ')', (float)$orig['amount_sdg']);
+        return $rid;
+    });
+    echo json_encode(['success' => true, 'reversed_id' => $revId], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 if ($action === 'add_entry') {
+    $txUuid = (string)($jsonBody['tx_uuid'] ?? '');
+    if ($rep = agCheckIdempotency($pdo, $activeTid, 'masroofy', $txUuid)) { echo json_encode($rep, JSON_UNESCAPED_UNICODE); exit; }
     $kind = (($jsonBody['entry_kind'] ?? 'expense') === 'income') ? 'income' : 'expense';
     $cKey = (string)($jsonBody['category_key'] ?? 'other_exp');
     $cLbl = isset($catMap[$cKey]) ? $catMap[$cKey]['label'] : trim((string)($jsonBody['category_label'] ?? 'تشغيل ونثريات'));
@@ -110,10 +125,41 @@ if ($action === 'add_entry') {
     $nextDue = $isRec ? date('Y-m-d', strtotime($dt . ($cycle === 'weekly' ? ' +7 days' : ' +1 month'))) : null;
 
     if ($amt <= 0) { echo json_encode(['success' => false, 'error' => 'أدخل مبلغاً صحيحاً (> 0)'], JSON_UNESCAPED_UNICODE); exit; }
-
-    $st = $pdo->prepare("INSERT INTO masroofy_entries (tenant_id, entry_kind, category_key, category_label, wallet_name, cost_center, amount_sdg, currency_orig, payee_name, notes, is_recurring, recur_cycle, next_due_date, entry_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    $st->execute([$activeTid, $kind, $cKey, $cLbl, $wallet, $cc, $amt, $curOrig, $payee ?: null, $notes ?: null, $isRec, $cycle, $nextDue, $dt]);
-    echo json_encode(['success' => true, 'id' => (int)$pdo->lastInsertId()], JSON_UNESCAPED_UNICODE);
+    $strictCap = !empty($jsonBody['strict_budget_lock']);
+    $budgetWarn = '';
+    if ($kind === 'expense') {
+        $stCap = $pdo->prepare("SELECT monthly_limit_sdg, rollover_enabled, rollover_carry_sdg FROM masroofy_budgets WHERE tenant_id = ? AND category_key = ? LIMIT 1");
+        $stCap->execute([$activeTid, $cKey]);
+        if ($bRow = $stCap->fetch(PDO::FETCH_ASSOC)) {
+            $effCap = (float)$bRow['monthly_limit_sdg'] + ($bRow['rollover_enabled'] ? (float)$bRow['rollover_carry_sdg'] : 0.0);
+            if ($effCap > 0) {
+                $stSp = $pdo->prepare("SELECT COALESCE(SUM(amount_sdg),0) FROM masroofy_entries WHERE tenant_id = ? AND entry_kind='expense' AND category_key = ? AND DATE_FORMAT(entry_date,'%Y-%m') = ?");
+                $stSp->execute([$activeTid, $cKey, substr($dt, 0, 7)]);
+                $newTot = (float)$stSp->fetchColumn() + $amt;
+                if ($newTot > $effCap) {
+                    $budgetWarn = 'تجاوز سقف موازنة (' . $cLbl . '): ' . number_format($newTot, 0) . ' من أصل ' . number_format($effCap, 0);
+                    if ($strictCap) {
+                        agSealEvent($pdo, $activeTid, 'masroofy', 'budget_cap_blocked', 'critical', 'حارس الموازنة', $budgetWarn, $amt);
+                        echo json_encode(['success' => false, 'error' => '🛡️ حوكمة الموازنة الوقائية: ' . $budgetWarn], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                }
+            }
+        }
+    }
+    $res = agRunAtomic($pdo, function() use ($pdo, $activeTid, $kind, $cKey, $cLbl, $wallet, $cc, $amt, $curOrig, $payee, $notes, $isRec, $cycle, $nextDue, $dt, $budgetWarn) {
+        $pdo->prepare("INSERT INTO masroofy_entries (tenant_id, entry_kind, category_key, category_label, wallet_name, cost_center, amount_sdg, currency_orig, payee_name, notes, is_recurring, recur_cycle, next_due_date, entry_date, posted_to_gl) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)")
+            ->execute([$activeTid, $kind, $cKey, $cLbl, $wallet, $cc, $amt, $curOrig, $payee ?: null, $notes ?: null, $isRec, $cycle, $nextDue, $dt]);
+        $nid = (int)$pdo->lastInsertId();
+        $vNo = 'MS-' . $nid;
+        $glRow = ['id' => $vNo, 'voucherNo' => $vNo, 'date' => $dt, 'time' => date('H:i'), 'currency' => 'SDG', 'amount' => $amt, 'amountLocal' => $amt, 'fromAccount' => $kind === 'expense' ? 'safe-001' : ('exp-' . $cKey), 'toAccount' => $kind === 'expense' ? ('exp-' . $cKey) : 'safe-001', 'beneficiaryName' => $payee ?: $cLbl, 'notes' => trim($cLbl . ' - ' . $notes), 'source' => 'masroofy_auto_gl', 'deleted' => false];
+        $tblGl = ($kind === 'expense') ? 'single_payments' : 'single_receipts';
+        try { $pdo->prepare("INSERT INTO `$tblGl` (tenant_id, data) VALUES (?, ?)")->execute([$activeTid, json_encode($glRow, JSON_UNESCAPED_UNICODE)]); } catch (Throwable $e) {}
+        $seal = agSealEvent($pdo, $activeTid, 'masroofy', $budgetWarn ? 'budget_overrun' : 'entry_' . $kind, $budgetWarn ? 'warn' : 'info', $wallet, ($budgetWarn ?: ('تسجيل ' . $cLbl . ' في ' . $wallet)) . ' [أستاذ عام #' . $vNo . ']', $amt);
+        return ['success' => true, 'id' => $nid, 'gl_voucher_no' => $vNo, 'governance_seal' => $seal, 'budget_warning' => $budgetWarn];
+    });
+    agSaveIdempotency($pdo, $activeTid, 'masroofy', $txUuid, $res);
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -131,12 +177,15 @@ if ($action === 'save_budget') {
 
 if ($action === 'post_month_to_gl') {
     $ym = preg_replace('/[^0-9-]/', '', (string)($jsonBody['month'] ?? date('Y-m')));
-    $st = $pdo->prepare("SELECT COUNT(*), COALESCE(SUM(amount_sdg),0) FROM masroofy_entries WHERE tenant_id = ? AND DATE_FORMAT(entry_date,'%Y-%m') = ? AND posted_to_gl = 0");
-    $st->execute([$activeTid, $ym]);
-    [$cnt, $sum] = $st->fetch(PDO::FETCH_NUM);
-    $pdo->prepare("UPDATE masroofy_entries SET posted_to_gl = 1 WHERE tenant_id = ? AND DATE_FORMAT(entry_date,'%Y-%m') = ? AND posted_to_gl = 0")->execute([$activeTid, $ym]);
-    $seal = strtoupper(substr(hash('sha256', $activeTid . '|MASROOFY|' . $ym . '|' . $sum), 0, 14));
-    echo json_encode(['success' => true, 'posted_count' => (int)$cnt, 'posted_sum' => round((float)$sum, 2), 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    $res = agRunAtomic($pdo, function() use ($pdo, $activeTid, $ym) {
+        $st = $pdo->prepare("SELECT COUNT(*), COALESCE(SUM(amount_sdg),0) FROM masroofy_entries WHERE tenant_id = ? AND DATE_FORMAT(entry_date,'%Y-%m') = ? AND posted_to_gl = 0");
+        $st->execute([$activeTid, $ym]);
+        [$cnt, $sum] = $st->fetch(PDO::FETCH_NUM);
+        $pdo->prepare("UPDATE masroofy_entries SET posted_to_gl = 1 WHERE tenant_id = ? AND DATE_FORMAT(entry_date,'%Y-%m') = ? AND posted_to_gl = 0")->execute([$activeTid, $ym]);
+        $seal = agSealEvent($pdo, $activeTid, 'masroofy', 'gl_month_post', 'info', 'الترحيل للأستاذ', 'ترحيل شهر ' . $ym . ' (' . $cnt . ' حركة)', (float)$sum);
+        return ['success' => true, 'posted_count' => (int)$cnt, 'posted_sum' => round((float)$sum, 2), 'seal' => $seal];
+    });
+    echo json_encode($res, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
