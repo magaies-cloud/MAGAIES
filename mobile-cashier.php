@@ -953,6 +953,6 @@ if (!IS_PUB_CAT && ['cds','kds'].includes(INIT_MODE)) setMode(INIT_MODE);
 bootstrapCashier();
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g8" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g10" defer></script>
 </body>
 </html>

@@ -235,10 +235,10 @@
         </div>
         <div class="mg-tabs" id="mgSheetTabs">
           <button class="mg-tab" data-tab="wa_tray" onclick="window.MgMobileAI2027.switchTab('wa_tray')">🔔 صينية الواتساب</button>
+          <button class="mg-tab" data-tab="ocr_cam" onclick="window.MgMobileAI2027.switchTab('ocr_cam')">📷 كاميرا OCR</button>
+          <button class="mg-tab" data-tab="barcode" onclick="window.MgMobileAI2027.switchTab('barcode')">📦 جرد باركود</button>
           <button class="mg-tab" data-tab="quick_cust" onclick="window.MgMobileAI2027.switchTab('quick_cust')">👤 عملاء + كشف حساب</button>
           <button class="mg-tab" data-tab="approvals" onclick="window.MgMobileAI2027.switchTab('approvals')">✅ الاعتمادات</button>
-          <button class="mg-tab" data-tab="voice_ocr" onclick="window.MgMobileAI2027.switchTab('voice_ocr')">🎙️ صوت + 📷 OCR</button>
-          <button class="mg-tab" data-tab="barcode" onclick="window.MgMobileAI2027.switchTab('barcode')">📦 جرد باركود</button>
           <button class="mg-tab" data-tab="ai_hub" onclick="window.MgMobileAI2027.switchTab('ai_hub')">🧠 الذكاء والأتمتة</button>
           <button class="mg-tab" data-tab="cyber" onclick="window.MgMobileAI2027.switchTab('cyber')">🛡️ الأمن السيبراني</button>
           <button class="mg-tab" data-tab="offline" onclick="window.MgMobileAI2027.switchTab('offline')">📶 الأوفلاين</button>
@@ -262,16 +262,17 @@
   }
   function switchTab(tab) {
     if (tab !== 'barcode') stopBarcodeCamera();
-    state.activeTab = tab;
-    document.querySelectorAll('#mgSheetTabs .mg-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    if (tab === 'wa_tray') renderWhatsAppTray();
-    else if (tab === 'quick_cust') renderQuickCustomersTab();
-    else if (tab === 'approvals') renderApprovalsTab();
-    else if (tab === 'voice_ocr') renderVoiceAndOcrTab();
-    else if (tab === 'barcode') renderBarcodeTab();
-    else if (tab === 'ai_hub') renderAiAutomationTab();
-    else if (tab === 'cyber') renderCyberShieldTab();
-    else if (tab === 'offline') renderOfflineTab();
+    const effTab = (tab === 'voice_ocr') ? 'ocr_cam' : tab;
+    state.activeTab = effTab;
+    document.querySelectorAll('#mgSheetTabs .mg-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === effTab));
+    if (effTab === 'wa_tray') renderWhatsAppTray();
+    else if (effTab === 'ocr_cam') renderDirectOcrCameraTab();
+    else if (effTab === 'quick_cust') renderQuickCustomersTab();
+    else if (effTab === 'approvals') renderApprovalsTab();
+    else if (effTab === 'barcode') renderBarcodeTab();
+    else if (effTab === 'ai_hub') renderAiAutomationTab();
+    else if (effTab === 'cyber') renderCyberShieldTab();
+    else if (effTab === 'offline') renderOfflineTab();
   }
 
   // ---- TAB 1: WhatsApp Inbound Client Receipts Tray (صينية إشعارات العملاء الواردة) ----
@@ -614,75 +615,57 @@
     } else toast(r.error || 'تتطلب صلاحية المدير', true);
   }
 
-  // ---- TAB 3: Smart Arabic Voice-to-ERP + Instant Mobile Camera OCR ----
-  function renderVoiceAndOcrTab() {
+  // ---- TAB 3: Direct Instant Mobile Camera OCR + Barcode Bridge (Voice unified in #mgVoiceFab) ----
+  function renderDirectOcrCameraTab() {
     const body = document.getElementById('mgSheetBody');
     body.innerHTML = `
-      <div class="mg-card" style="border-color:rgba(56,189,248,.4)">
-        <div style="font-size:13px;font-weight:900;color:#38bdf8;margin-bottom:6px">🎙️ الإملاء الصوتي الذكي (باللهجة العربية والسودانية)</div>
-        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">قل مثلاً: "بيع لأبو الهول 5 سكر آجل" أو "قبض 100 ألف من أبو الهول" أو "كم رصيد الخزنة اليوم؟"</div>
-        <div style="display:flex;gap:6px;margin-bottom:8px">
-          <button id="mgVoiceRecBtn" class="mg-btn mg-btn-blue" style="flex:1" onclick="window.MgMobileAI2027.startVoiceCapture()">🎙️ اضغط وتحدث الآن</button>
-          <button class="mg-btn mg-btn-purple" onclick="window.MgMobileAI2027.parseVoiceText()">⚡ تحليل النص</button>
-        </div>
-        <input id="mgVoiceInput" class="mg-inp" placeholder="أو اكتب الأمر هنا مباشرة (مثال: قبض 50 الف من ابو الهول)..." />
-        <div id="mgVoiceResultBox" style="margin-top:8px"></div>
-      </div>
-
-      <div class="mg-card" style="border-color:rgba(16,185,129,.4)">
-        <div style="font-size:13px;font-weight:900;color:#34d399;margin-bottom:6px">📷 مسح الكاميرا الفوري للفواتير وإشعارات بنكك (OCR + كشف تزوير)</div>
-        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">التقط صورة إشعار بنكي أو فاتورة — يقرأ الذكاء الاصطناعي المبلغ والمرجع ويفحص التكرار تلقائياً.</div>
-        <label class="mg-btn mg-btn-green" style="display:block;text-align:center;width:100%">
-          📷 افتح الكاميرا أو اختر صورة إشعار / فاتورة
+      <div class="mg-card" style="border-color:rgba(16,185,129,.55);background:linear-gradient(135deg,rgba(6,78,59,.28),#0f172a)">
+        <div style="font-size:13.5px;font-weight:900;color:#34d399;margin-bottom:6px">📷 الكاميرا الذكية المباشرة (OCR إشعارات بنكك والفواتير)</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:10px">التقط صورة إشعار بنكي أو فاتورة — يقرأ الذكاء الاصطناعي المبلغ ورقم المرجع ويفحص التكرار والتزوير لحظياً.</div>
+        <label class="mg-btn mg-btn-green" style="display:block;text-align:center;width:100%;padding:12px;font-size:13px">
+          📷 فتح الكاميرا الآن أو اختيار صورة إشعار / فاتورة
           <input type="file" accept="image/*" capture="environment" style="display:none" onchange="window.MgMobileAI2027.handleOcrFile(this)">
         </label>
         <div id="mgOcrResultBox" style="margin-top:8px"></div>
+      </div>
+
+      <div class="mg-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:rgba(245,158,11,.45)">
+        <div>
+          <div style="font-size:12.5px;font-weight:900;color:#fbbf24">📦 مسح الباركود وجرد الأصناف</div>
+          <div style="font-size:10.5px;color:#94a3b8">فتح كاميرا الباركود المباشرة للاستلام والجرد</div>
+        </div>
+        <button type="button" class="mg-btn mg-btn-amber" onclick="window.MgMobileAI2027.switchTab('barcode')">مسح باركود ◀</button>
+      </div>
+
+      <div class="mg-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-color:rgba(56,189,248,.4)">
+        <div>
+          <div style="font-size:12px;font-weight:900;color:#38bdf8">🎙️ هل تريد الإملاء الصوتي؟</div>
+          <div style="font-size:10.5px;color:#94a3b8">تم توحيد المايك القيادي في زر 🎙️ العائم أسفل الشاشة ليعمل من كل مكان</div>
+        </div>
+        <button type="button" class="mg-btn mg-btn-blue" onclick="window.MgMobileAI2027.close(); if(window.MgVoiceCommand)window.MgVoiceCommand.open();">🎙️ فتح</button>
       </div>
     `;
   }
 
   function startVoiceCapture() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast('⚠️ المتصفح لا يدعم الإملاء الصوتي — اكتب الأمر في المربع وسأحلله فوراً', true); return; }
-    const btn = document.getElementById('mgVoiceRecBtn');
-    const rec = new SR();
-    rec.lang = 'ar-SD';
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    btn.textContent = '🔴 جاري الاستماع... تحدث الآن';
-    rec.onresult = (ev) => {
-      const txt = ev.results?.[0]?.[0]?.transcript || '';
-      const inp = document.getElementById('mgVoiceInput');
-      if (inp) inp.value = txt;
-      btn.textContent = '🎙️ اضغط وتحدث الآن';
-      if (txt) parseVoiceText();
-    };
-    rec.onerror = () => { btn.textContent = '🎙️ اضغط وتحدث الآن'; toast('تعذر التقاط الصوت — تأكد من إذن الميكروفون', true); };
-    rec.onend = () => { if (btn) btn.textContent = '🎙️ اضغط وتحدث الآن'; };
-    rec.start();
+    if (window.MgVoiceCommand && typeof window.MgVoiceCommand.open === 'function') {
+      close();
+      window.MgVoiceCommand.open();
+    }
   }
 
-  async function parseVoiceText() {
-    const txt = (document.getElementById('mgVoiceInput')?.value || '').trim();
-    const box = document.getElementById('mgVoiceResultBox');
-    if (!txt) { toast('اكتب أو تحدث بالأمر أولاً', true); return; }
-    box.innerHTML = '<div style="font-size:11px;color:#94a3b8">⏳ جاري التحليل بالذكاء الاصطناعي...</div>';
+  async function parseVoiceText(customText) {
+    const txt = String(customText || '').trim();
+    if (!txt) return null;
     const r = await apiJson('api/ai_automation_cyber_engine.php?action=parse_voice_command', {
       method: 'POST',
       body: JSON.stringify({ transcript: txt })
     });
-    if (!r || !r.success || !r.result) { box.innerHTML = `<div style="color:#f87171">${esc(r?.error || 'فشل التحليل')}</div>`; return; }
-    const res = r.result;
-    state.voiceDraft = res;
-    let actionBtn = '';
-    if (res.intent === 'create_receipt_voucher' || res.intent === 'create_payment_voucher' || res.intent === 'create_sales_invoice') {
-      actionBtn = `<button class="mg-btn mg-btn-green" style="width:100%;margin-top:8px" onclick="window.MgMobileAI2027.commitVoiceDraft()">✅ اعتماد وترحيل المسودة الآن (يدعم الأوفلاين)</button>`;
+    if (r && r.success && r.result) {
+      state.voiceDraft = r.result;
+      return r.result;
     }
-    box.innerHTML = `<div style="background:#0f172a;padding:10px;border-radius:12px;border:1px solid rgba(56,189,248,.35)">
-      <div style="font-size:12px;font-weight:900;color:#7dd3fc">🤖 ${esc(res.reply || '')}</div>
-      ${res.draft ? `<pre style="font-size:10px;color:#cbd5e1;white-space:pre-wrap;margin-top:6px">${esc(JSON.stringify(res.draft, null, 2))}</pre>` : ''}
-      ${actionBtn}
-    </div>`;
+    return null;
   }
 
   async function commitVoiceDraft() {
@@ -977,16 +960,15 @@
       document.cookie = 'magaiees_mobile_layout_mode=' + encodeURIComponent(clean) + '; path=/; max-age=315360000; SameSite=Lax';
     } catch (e) {}
     const lbl = document.getElementById('headerBrandText');
-    if (lbl) lbl.textContent = clean === 'zen_global' ? 'السيطرة ✨' : 'السيطرة ⇄';
+    if (lbl) lbl.textContent = clean === 'zen_global' ? 'السيطرة ✨' : 'السيطرة';
     if (notify) {
       toast(clean === 'zen_global'
-        ? '✨ تم التبديل إلى: التصميم العالمي المبسّط (بطاقات كبيرة بصفر تشتت) — اضغط على السيطرة للرجوع'
-        : '🏛️ تم التبديل إلى: التصميم الكامل المعتاد — اضغط على السيطرة للتبديل للمبسّط');
+        ? '✨ تم التبديل إلى: التصميم العالمي المبسّط (بطاقات كبيرة بصفر تشتت)'
+        : '🏛️ تم التبديل إلى: التصميم الكلاسيكي الشامل');
     }
   }
   window.applyMobileLayoutMode = applyMobileLayoutMode;
   window.toggleMobileLayoutMode = function () {
-    // 1-Tap Direct Sequential Switch: UI 1 (classic) -> UI 2 (zen_global) -> UI 3 (rail-pro) -> UI 4 (fintech) -> UI 1
     const cur = document.documentElement.getAttribute('data-mobile-layout') || 'classic';
     if (cur === 'classic') {
       applyMobileLayoutMode('zen_global', false);
@@ -995,10 +977,14 @@
     }
   };
 
-  // ── Restore Missing Engines (Smart Camera, Offline Queue, Unified General Ledger) + Top Bar Reliability + Back Guard + Lightweight Visual Reports ──
+  // ── Direct Smart Camera Bridge (OCR / Barcode directly without Voice tab clutter) ──
   if (typeof window.openUnifiedSmartCameraModal !== 'function') {
     window.openUnifiedSmartCameraModal = function (mode) {
-      if (window.MgMobileAI2027 && typeof window.MgMobileAI2027.open === 'function') { window.MgMobileAI2027.open('voice_ocr'); return; }
+      if (window.MgMobileAI2027 && typeof window.MgMobileAI2027.open === 'function') {
+        const targetTab = (mode === 'qr' || mode === 'barcode') ? 'barcode' : 'ocr_cam';
+        window.MgMobileAI2027.open(targetTab);
+        return;
+      }
       if (typeof window.openQrScanner === 'function') window.openQrScanner();
     };
   }
@@ -1006,7 +992,7 @@
     window.UnifiedOfflineQueueEngine = {
       openSyncCenter() {
         if (window.MagaiesOffline && typeof window.MagaiesOffline.showSyncAuditModal === 'function') window.MagaiesOffline.showSyncAuditModal();
-        else open('voice_ocr');
+        else open('offline');
       },
       flushCompressedBatches(notify) { flushOfflineQueue(!notify); },
       enqueueDemoOfflineInvoice() { toast('⚡ طابور الأوفلاين نشط وجاهز للمزامنة الفورية'); }

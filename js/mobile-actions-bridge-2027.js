@@ -330,4 +330,326 @@
     try { localStorage.setItem('mg_zen_pocket_mode', isNowOpen ? '1' : '0'); } catch (_) {}
     toast(isNowOpen ? '⚡ تم تفعيل وضع التركيز السريع بيد واحدة' : '↩️ تم الرجوع للوضع الكامل');
   };
+
+  // 16. Instant Floating Spotlight Search (Works from ANY tab — Screens + Accounts + Items)
+  window.openInstantMobileSearch = function () {
+    let ov = document.getElementById('mgInstantSearchModal');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'mgInstantSearchModal';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483635;background:rgba(2,6,23,.82);display:none;align-items:flex-start;justify-content:center;padding:14px 10px;direction:rtl;font-family:Cairo,Tajawal,system-ui,sans-serif';
+      ov.addEventListener('click', (e) => { if (e.target === ov) ov.style.display = 'none'; });
+      document.body.appendChild(ov);
+    }
+
+    const SCREENS = [
+      { n: '🛒 كاشير POS العالمي', u: 'mobile-cashier.php', k: 'كاشير مبيعات نقطة بيع pos' },
+      { n: '✓ تأكيد إشعارات بنكك', u: 'mobile-takeed.php', k: 'تأكيد بنكك إشعارات تحويلات' },
+      { n: '📦 مخزني والمندوب', u: 'mobile-makhzani.php', k: 'مخزني مخزن جرد أصناف' },
+      { n: '🛡️ درع المشتريات الذكي', u: 'mobile-procurement.php', k: 'مشتريات موردين أوامر شراء' },
+      { n: '💵 سند قبض / صرف مالي', u: 'mobile-voucher.php', k: 'سند قبض صرف تحويل مالي' },
+      { n: '👛 مصروفي (المصروفات)', u: 'mobile-masroofy.php', k: 'مصروفي مصروفات موازنة' },
+      { n: '💧 سيولتي (السيولة)', u: 'mobile-siyolaty.php', k: 'سيولتي كاش تدفق نقدي' },
+      { n: '🏛️ غرفة الحوكمة الذرية', u: 'mobile-governance-center.php', k: 'حوكمة حارس طوارئ أختام' },
+      { n: '⚡ درع التسعير الذكي', u: 'mobile-pricing.php', k: 'تسعير أسعار هامش' },
+      { n: '🏦 درع الشيكات والكمبيالات', u: 'mobile-pdc.php', k: 'شيكات كمبيالات' },
+      { n: '🚛 أسطولي الذكي', u: 'mobile-fleet.php', k: 'أسطول مركبات وقود' },
+      { n: '⚖️ ميزان الشراكات', u: 'mobile-jv.php', k: 'شراكات حاويات' },
+      { n: '👷 أجور العمال', u: 'mobile-labor.php', k: 'أجور عمال رواتب' },
+      { n: '🏗️ مشاريعي', u: 'mobile-projects.php', k: 'مشاريع مقاولات' },
+      { n: '🏭 مصنعي', u: 'mobile-mfg.php', k: 'تصنيع إنتاج' },
+      { n: '🔑 إيجاراتي', u: 'mobile-rentals.php', k: 'إيجارات عقارات' },
+      { n: '🕌 زكاتي', u: 'mobile-zakat.php', k: 'زكاة' },
+      { n: '🗓️ مواعيدي', u: 'mobile-schedule.php', k: 'مواعيد وثائق' },
+      { n: '🤝 عملائي CRM', u: 'mobile-crm.php', k: 'عملاء مبيعات متابعة' },
+      { n: '📅 حجوزاتي', u: 'mobile-bookings.php', k: 'حجوزات خدمات' }
+    ];
+
+    ov.innerHTML = `<div style="width:100%;max-width:460px;max-height:84dvh;overflow-y:auto;background:#0b1222;color:#f8fafc;border:2px solid #38bdf8;border-radius:22px;padding:12px;display:grid;gap:9px;box-shadow:0 22px 60px rgba(0,0,0,.7)">
+      <div style="display:flex;align-items:center;gap:6px">
+        <input id="mgInstSrchInp" type="search" placeholder="🔍 ابحث عن عميل، مورد، صنف، أو شاشة..." style="flex:1;padding:10px 12px;border-radius:13px;border:1.8px solid #38bdf8;background:#0f172a;color:#fff;font-size:.86rem;font-weight:900;outline:none">
+        <button type="button" id="mgInstSrchClose" style="width:36px;height:36px;border-radius:11px;border:1.5px solid #ef4444;background:rgba(239,68,68,.18);color:#fca5a5;font-weight:900;cursor:pointer">✕</button>
+      </div>
+      <div id="mgInstSrchRes" style="display:grid;gap:6px;max-height:66dvh;overflow-y:auto"></div>
+    </div>`;
+
+    const inp = ov.querySelector('#mgInstSrchInp');
+    const resBox = ov.querySelector('#mgInstSrchRes');
+    ov.querySelector('#mgInstSrchClose').onclick = () => { ov.style.display = 'none'; };
+
+    const paint = (qRaw) => {
+      const q = String(qRaw || '').trim().toLowerCase();
+      let html = '';
+      // 1. Live Accounts (Customers + Suppliers)
+      const custs = (window.SuiteSalesPOS && Array.isArray(window.SuiteSalesPOS.dbCustomers)) ? window.SuiteSalesPOS.dbCustomers : [];
+      const supps = (window.SuitePurchasePOS && Array.isArray(window.SuitePurchasePOS.dbSuppliers)) ? window.SuitePurchasePOS.dbSuppliers : [];
+      const items = (window.SuiteSalesPOS && Array.isArray(window.SuiteSalesPOS.dbItems)) ? window.SuiteSalesPOS.dbItems : [];
+
+      if (q.length >= 1) {
+        const hitCust = custs.filter((c) => String(c.name || '').toLowerCase().includes(q)).slice(0, 6);
+        const hitSupp = supps.filter((s) => String(s.name || '').toLowerCase().includes(q)).slice(0, 4);
+        const hitItem = items.filter((i) => String(i.name || '').toLowerCase().includes(q) || String(i.barcode || '').includes(q)).slice(0, 6);
+
+        if (hitCust.length || hitSupp.length) {
+          html += '<div style="font-size:.7rem;font-weight:900;color:#38bdf8">👤 الحسابات والعملاء والموردون</div>';
+          hitCust.forEach((c) => {
+            const bal = Number(c.currentBalance || c.balanceNum || 0).toLocaleString('en-US');
+            html += `<button type="button" data-acc="${escHtml(c.name)}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:11px;border:1px solid rgba(56,189,248,.35);background:rgba(15,23,42,.8);color:#fff;font-size:.78rem;font-weight:900;cursor:pointer"><span>👤 ${escHtml(c.name)}</span><span style="font-family:monospace;color:#34d399">${bal}</span></button>`;
+          });
+          hitSupp.forEach((s) => {
+            const bal = Number(s.currentBalance || s.balanceNum || 0).toLocaleString('en-US');
+            html += `<button type="button" data-acc="${escHtml(s.name)}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:11px;border:1px solid rgba(245,158,11,.35);background:rgba(15,23,42,.8);color:#fff;font-size:.78rem;font-weight:900;cursor:pointer"><span>🏭 ${escHtml(s.name)}</span><span style="font-family:monospace;color:#fbbf24">${bal}</span></button>`;
+          });
+        }
+        if (hitItem.length) {
+          html += '<div style="font-size:.7rem;font-weight:900;color:#34d399;margin-top:2px">📦 الأصناف والمخزون</div>';
+          hitItem.forEach((i) => {
+            const qty = Number(i.stock ?? i.quantity ?? 0).toLocaleString('en-US');
+            html += `<a href="mobile-makhzani.php" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:11px;border:1px solid rgba(16,185,129,.35);background:rgba(15,23,42,.8);color:#fff;font-size:.78rem;font-weight:900"><span>📦 ${escHtml(i.name)}</span><span style="font-family:monospace;color:#7dd3fc">رصيد: ${qty}</span></a>`;
+          });
+        }
+      }
+
+      // 2. Quick Screens
+      const hitScr = SCREENS.filter((s) => !q || s.n.toLowerCase().includes(q) || s.k.includes(q)).slice(0, q ? 8 : 10);
+      if (hitScr.length) {
+        html += '<div style="font-size:.7rem;font-weight:900;color:#fbbf24;margin-top:2px">🚀 الشاشات والأدوات السريعة</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
+        html += hitScr.map((s) => `<a href="${s.u}" style="text-decoration:none;padding:8px 9px;border-radius:11px;border:1px solid rgba(148,163,184,.28);background:rgba(30,41,59,.75);color:#f8fafc;font-size:.75rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.n}</a>`).join('');
+        html += '</div>';
+      }
+
+      resBox.innerHTML = html || '<div style="text-align:center;opacity:.7;padding:16px;font-size:.8rem">لا توجد نتائج مطابقة</div>';
+      resBox.querySelectorAll('[data-acc]').forEach((b) => {
+        b.onclick = () => {
+          const nm = b.getAttribute('data-acc') || '';
+          ov.style.display = 'none';
+          const omni = document.getElementById('omniSearchInput');
+          if (omni && typeof window.performOmniSearch === 'function') {
+            if (typeof window.switchTab === 'function') window.switchTab('dashboard');
+            omni.value = nm;
+            window.performOmniSearch(nm);
+            if (typeof window.triggerStatementPopup === 'function') window.triggerStatementPopup();
+          } else if (window.UnifiedStatementEngine && typeof window.UnifiedStatementEngine.open === 'function') {
+            window.UnifiedStatementEngine.open();
+          }
+        };
+      });
+    };
+
+    inp.oninput = () => paint(inp.value);
+    paint('');
+    ov.style.display = 'flex';
+    setTimeout(() => inp.focus(), 60);
+  };
+
+  // Auto-hide PWA install button when already running installed standalone app
+  try {
+    const isInstalled = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    if (isInstalled) {
+      const ib = document.getElementById('headerPwaInstallBtn');
+      if (ib) ib.style.display = 'none';
+    }
+  } catch (_) {}
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 17. ADAPTIVE AI PINNED OPERATIONS (100% World-Class Behavioral Personalization)
+  // Learns the manager's real top-4 daily operations (tenant + user scoped) and
+  // floats an ultra-clean 4-tile quick strip right above #operationsGrid.
+  // ═══════════════════════════════════════════════════════════════════════════
+  function initAdaptiveAiPinnedOps() {
+    const grid = document.getElementById('operationsGrid');
+    if (!grid || grid.__mgAiPinsWired) return;
+    grid.__mgAiPinsWired = true;
+
+    let tid = '0', uid = '0';
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      tid = String((typeof window.TID !== 'undefined' && window.TID) || (u && u.tenant_id) || localStorage.getItem('currentTenantId') || '0');
+      uid = String((u && (u.id || u.user_id)) || '0');
+    } catch (_) {}
+    const STORE_KEY = `tenant_${tid}_u_${uid}_mg_ai_op_freq_v1`;
+
+    function loadScores() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object') ? obj : {};
+      } catch (_) { return {}; }
+    }
+    function saveScores(obj) {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(obj)); } catch (_) {}
+    }
+
+    function getOpKey(btn) {
+      const lbl = (btn.querySelector('span')?.textContent || btn.getAttribute('title') || '').trim();
+      return lbl.slice(0, 42);
+    }
+
+    function renderPinnedStrip() {
+      const scores = loadScores();
+      const btns = Array.from(grid.querySelectorAll('button.op-btn'));
+      if (!btns.length) return;
+      const now = Date.now();
+      const ranked = btns
+        .map((btn) => {
+          const k = getOpKey(btn);
+          const rec = scores[k];
+          if (!rec || !rec.c) return null;
+          // Mild recency boost (14-day half-life) so current workflow priorities rise naturally
+          const ageDays = Math.max(0, (now - (rec.t || now)) / 86400000);
+          const score = rec.c * Math.pow(0.5, ageDays / 14);
+          return { btn, key: k, count: rec.c, score };
+        })
+        .filter(Boolean)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4);
+
+      let strip = document.getElementById('mgAiPinnedOpsStrip');
+      if (ranked.length < 2) {
+        if (strip) strip.remove();
+        return;
+      }
+      if (!strip) {
+        strip = document.createElement('div');
+        strip.id = 'mgAiPinnedOpsStrip';
+        strip.style.cssText = 'margin-bottom:8px;padding:7px 8px;border-radius:16px;border:1.5px solid rgba(56,189,248,.42);background:linear-gradient(135deg,rgba(2,132,199,.14),rgba(15,23,42,.86));direction:rtl;display:grid;gap:6px';
+        grid.parentNode.insertBefore(strip, grid);
+      }
+      const isLight = document.documentElement.getAttribute('data-theme-mode') === 'light';
+      if (isLight) {
+        strip.style.background = 'linear-gradient(135deg,#f0f9ff,#ffffff)';
+        strip.style.borderColor = '#0284c7';
+      }
+      strip.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:.68rem;font-weight:900;color:${isLight ? '#0369a1' : '#7dd3fc'}">
+          <span>⚡ الأكثر استخداماً لك (ترتيب ذكي AI)</span>
+          <button type="button" id="mgAiPinsResetBtn" style="border:none;background:transparent;color:inherit;opacity:.75;font-size:.66rem;font-weight:900;cursor:pointer" title="إعادة ضبط الترتيب الذكي">↺ ضبط</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(${ranked.length},minmax(0,1fr));gap:5px" id="mgAiPinsRow"></div>
+      `;
+      const row = strip.querySelector('#mgAiPinsRow');
+      ranked.forEach((item) => {
+        const clone = document.createElement('button');
+        clone.type = 'button';
+        clone.style.cssText = `padding:7px 4px;border-radius:12px;border:1.4px solid ${isLight ? '#0f172a' : 'rgba(56,189,248,.45)'};background:${isLight ? '#ffffff' : 'rgba(15,23,42,.92)'};color:${isLight ? '#020617' : '#f8fafc'};font-size:.68rem;font-weight:900;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;line-height:1.15;min-height:50px`;
+        const iconHtml = item.btn.querySelector('i')?.outerHTML || item.btn.querySelector('svg')?.outerHTML || '<span>⚡</span>';
+        clone.innerHTML = `<span style="font-size:.95rem;line-height:1">${iconHtml}</span><span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(item.key)}</span>`;
+        clone.onclick = () => {
+          if (navigator.vibrate) try { navigator.vibrate(14); } catch (_) {}
+          item.btn.click();
+        };
+        row.appendChild(clone);
+      });
+      const resetBtn = strip.querySelector('#mgAiPinsResetBtn');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          saveScores({});
+          strip.remove();
+          toast('↺ تم إعادة ضبط الاختصارات الذكية');
+        };
+      }
+    }
+
+    grid.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest && ev.target.closest('button.op-btn');
+      if (!btn) return;
+      const k = getOpKey(btn);
+      if (!k) return;
+      const scores = loadScores();
+      const prev = scores[k] || { c: 0, t: 0 };
+      scores[k] = { c: Math.min(999, (prev.c || 0) + 1), t: Date.now() };
+      saveScores(scores);
+      setTimeout(renderPinnedStrip, 120);
+    }, true);
+
+    setTimeout(renderPinnedStrip, 450);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 18. CONTEXTUAL LONG-PRESS QUICK ACTIONS + GRADUATED HAPTIC MICRO-FEEDBACK
+  // Zero interference with normal 1-tap clicks or scroll gestures!
+  // ═══════════════════════════════════════════════════════════════════════════
+  function bindLongPress(elId, label, actionFn) {
+    const el = document.getElementById(elId);
+    if (!el || el.__mgLongPressWired) return;
+    el.__mgLongPressWired = true;
+    let timer = null;
+    let startX = 0, startY = 0;
+    let fired = false;
+
+    const cancel = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+
+    el.addEventListener('touchstart', (ev) => {
+      if (!ev.touches || ev.touches.length !== 1) return;
+      fired = false;
+      startX = ev.touches[0].clientX;
+      startY = ev.touches[0].clientY;
+      cancel();
+      timer = setTimeout(() => {
+        fired = true;
+        if (navigator.vibrate) try { navigator.vibrate([18, 28, 24]); } catch (_) {}
+        toast('⚡ اختصار الضغط المطوّل: ' + label);
+        try { actionFn(); } catch (_) {}
+      }, 480);
+    }, { passive: true });
+
+    el.addEventListener('touchmove', (ev) => {
+      if (!timer || !ev.touches || ev.touches.length !== 1) return;
+      if (Math.abs(ev.touches[0].clientX - startX) > 10 || Math.abs(ev.touches[0].clientY - startY) > 10) {
+        cancel();
+      }
+    }, { passive: true });
+
+    el.addEventListener('touchend', cancel, { passive: true });
+    el.addEventListener('touchcancel', cancel, { passive: true });
+
+    // Prevent normal onclick from firing right after a successful long-press
+    el.addEventListener('click', (ev) => {
+      if (fired) {
+        fired = false;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
+  }
+
+  function initContextualLongPressSuite() {
+    bindLongPress('headerBrandLogoBadge', '🛑 زر الطوارئ الأحمر', () => {
+      if (window.MgSovereignGuardian) window.MgSovereignGuardian.open('panic');
+      else window.location.href = 'mobile-governance-center.php';
+    });
+    bindLongPress('quickWaTrayHeaderBtn', '🛡️ الحارس الأمين (7 ركائز)', () => {
+      if (window.MgSovereignGuardian) window.MgSovereignGuardian.open('pulse');
+      else window.location.href = 'mobile-governance-center.php';
+    });
+    bindLongPress('bankOcrQuickBtn', '📦 مسح الباركود المباشر', () => {
+      if (window.MgMobileAI2027) window.MgMobileAI2027.open('barcode');
+    });
+    bindLongPress('quickFxRateHeaderBtn', '🔄 تحديث سعر الدولار فوراً', () => {
+      if (window.PWAManager && typeof window.PWAManager.syncRealData === 'function') window.PWAManager.syncRealData(true);
+      if (window.MgMobileGovBourse2027 && typeof window.MgMobileGovBourse2027.refresh === 'function') window.MgMobileGovBourse2027.refresh();
+    });
+    bindLongPress('quickCalcHeaderBtn', '🔊 قراءة الملخص المالي صوتياً', () => {
+      if (typeof window.speakExecutiveSummaryNow === 'function') window.speakExecutiveSummaryNow();
+    });
+    bindLongPress('row2BourseHeaderBtn', '🏛️ إخفاء/إظهار شريط البورصة فوراً', () => {
+      if (window.MgMobileGovBourse2027 && typeof window.MgMobileGovBourse2027.toggleBourseStrip === 'function') {
+        window.MgMobileGovBourse2027.toggleBourseStrip();
+      } else if (window.MgMobileGovBourse2027) {
+        window.MgMobileGovBourse2027.openBourseDrawer();
+      }
+    });
+    bindLongPress('privacyToggleBtn', '⚡ وضع التركيز السريع بيد واحدة', () => {
+      if (typeof window.toggleZenPocketBedMode === 'function') window.toggleZenPocketBedMode();
+    });
+  }
+
+  function bootCrown100() {
+    initAdaptiveAiPinnedOps();
+    initContextualLongPressSuite();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootCrown100, { once: true });
+  else bootCrown100();
 })();

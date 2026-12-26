@@ -26,7 +26,7 @@
     st.textContent = `
       #mgVoiceFab {
         position: fixed;
-        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        bottom: calc(66px + env(safe-area-inset-bottom, 0px));
         right: 12px;
         z-index: 62;
         width: 44px;
@@ -41,8 +41,12 @@
         justify-content: center;
         box-shadow: 0 8px 24px rgba(2, 132, 199, 0.45);
         cursor: pointer;
-        opacity: 0.92;
+        opacity: 0.94;
         transition: transform 0.14s ease, opacity 0.14s ease;
+      }
+      html[data-mg-hand="left"] #mgVoiceFab {
+        right: auto;
+        left: 12px;
       }
       #mgVoiceFab:active { transform: scale(0.92); }
       #mgVoiceCmdOverlay {
@@ -111,8 +115,8 @@
     const btn = document.createElement('button');
     btn.id = 'mgVoiceFab';
     btn.type = 'button';
-    btn.title = 'الأمر الصوتي التنفيذي الشامل (تحدث لتنفيذ سند أو استعلام من أي شاشة)';
-    btn.setAttribute('aria-label', 'الأمر الصوتي التنفيذي');
+    btn.title = 'المايك القيادي الموحّد (سندات، فواتير، كشوفات، وفتح الشاشات صوتياً)';
+    btn.setAttribute('aria-label', 'الأمر الصوتي التنفيذي الموحد');
     btn.textContent = '🎙️';
     btn.addEventListener('click', openModal);
     document.body.appendChild(btn);
@@ -120,6 +124,30 @@
 
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  async function commitDirectOfflineAware(cmd) {
+    const box = document.getElementById('mgVcPreviewBox');
+    if (cmd && cmd._aiDraft && window.MgMobileAI2027 && typeof window.MgMobileAI2027.commitVoiceDraft === 'function') {
+      await window.MgMobileAI2027.commitVoiceDraft();
+      const ov = document.getElementById('mgVoiceCmdOverlay');
+      if (ov) ov.classList.remove('open');
+      return;
+    }
+    if (cmd && (cmd.intent === 'voucher_receipt' || cmd.intent === 'voucher_payment') && window.MgMobileAI2027 && typeof window.MgMobileAI2027.postOrQueue === 'function') {
+      const r = await window.MgMobileAI2027.postOrQueue('save_voucher', {
+        type: cmd.intent === 'voucher_receipt' ? 'receipt' : 'payment',
+        amount: Number(cmd.amount || 0),
+        partyName: cmd.party || '',
+        paymentMethod: /بنك|تحويل/i.test(String(cmd.method || '')) ? 'bank' : 'cash',
+        notes: 'سند صوتي قيادي موحّد'
+      }, (cmd.intent === 'voucher_receipt' ? 'قبض صوتي ' : 'صرف صوتي ') + Number(cmd.amount || 0).toLocaleString('en-US'));
+      if (box) {
+        box.innerHTML = `<div class="mg-vc-preview" style="border-color:#10b981"><b>${r && r.queued_offline ? '📶 تم الحفظ أوفلاين بنجاح وسيُرحّل فور عودة الشبكة' : (r && r.success ? '✅ تم الترحيل المحاسبي الفوري بنجاح!' : '⚠️ ' + esc((r && r.error) || 'تعذر الترحيل المباشر — يمكنك الفتح في شاشة السند'))}</b></div>`;
+      }
+      return;
+    }
+    executeParsed(cmd);
   }
 
   function renderPreview(cmd) {
@@ -142,7 +170,19 @@
         <div>👤 الطرف: <b>${esc(cmd.party || 'غير محدد')}</b></div>
         <div>💰 المبلغ: <b style="font-family:monospace;font-size:1rem">${Number(cmd.amount || 0).toLocaleString('en-US')} ${esc(cmd.currency || 'SDG')}</b> ${taf ? ('<div style="font-size:.74rem;color:#38bdf8">' + esc(taf) + '</div>') : ''}</div>
         <div>🏦 الطريقة: <b>${esc(cmd.method || 'نقدي')}</b></div>
-        <button type="button" id="mgVcExecBtn" style="margin-top:4px;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,#10b981,#047857);color:#fff;font-weight:900;font-size:.88rem;cursor:pointer">✅ تأكيد وفتح السند جاهزاً للتنفيذ</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
+          <button type="button" id="mgVcDirectPostBtn" style="padding:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#059669,#047857);color:#fff;font-weight:900;font-size:.8rem;cursor:pointer">⚡ ترحيل فوري (أوفلاين/أونلاين)</button>
+          <button type="button" id="mgVcExecBtn" style="padding:10px;border:1.5px solid #38bdf8;border-radius:12px;background:rgba(2,132,199,.2);color:inherit;font-weight:900;font-size:.8rem;cursor:pointer">📝 فتح بشاشة السند</button>
+        </div>
+      `;
+    } else if (cmd.intent === 'ai_sales_draft') {
+      const d = cmd._aiDraft || {};
+      const taf = (typeof window.alsaytaraTafqeet === 'function' && Number(d.total || d.amount || 0) > 0) ? window.alsaytaraTafqeet(Number(d.total || d.amount)) : '';
+      bodyHtml += `
+        <div>🤖 ${esc(cmd.reply || 'مسودة عملية محاسبية جاهزة للاعتماد')}</div>
+        ${d.partyName || d.customerName ? `<div>👤 الطرف: <b>${esc(d.partyName || d.customerName)}</b></div>` : ''}
+        ${(d.total || d.amount) ? `<div>💰 القيمة: <b style="font-family:monospace;font-size:1rem">${Number(d.total || d.amount).toLocaleString('en-US')} ج.س</b>${taf ? ('<div style="font-size:.74rem;color:#38bdf8">' + esc(taf) + '</div>') : ''}</div>` : ''}
+        <button type="button" id="mgVcDirectPostBtn" style="margin-top:4px;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,#10b981,#047857);color:#fff;font-weight:900;font-size:.86rem;cursor:pointer">✅ اعتماد وترحيل المسودة الآن (يدعم الأوفلاين)</button>
       `;
     } else if (cmd.intent === 'navigate_screen') {
       bodyHtml += `<button type="button" id="mgVcExecBtn" style="margin-top:4px;padding:10px;border:none;border-radius:12px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;cursor:pointer">🚀 فتح الشاشة فوراً</button>`;
@@ -169,9 +209,9 @@
 
     box.innerHTML = `<div class="mg-vc-preview">${bodyHtml}</div>`;
     const execBtn = document.getElementById('mgVcExecBtn');
-    if (execBtn) {
-      execBtn.onclick = () => executeParsed(cmd);
-    }
+    if (execBtn) execBtn.onclick = () => executeParsed(cmd);
+    const directBtn = document.getElementById('mgVcDirectPostBtn');
+    if (directBtn) directBtn.onclick = () => commitDirectOfflineAware(cmd);
   }
 
   function executeParsed(cmd) {
@@ -189,7 +229,7 @@
     const clean = String(text || '').trim();
     if (!clean) return;
     const box = document.getElementById('mgVcPreviewBox');
-    if (box) box.innerHTML = '<div style="font-size:.8rem;color:#38bdf8">🤖 جاري تحليل الأمر بالذكاء المالي...</div>';
+    if (box) box.innerHTML = '<div style="font-size:.8rem;color:#38bdf8">🤖 جاري تحليل الأمر بالذكاء المالي الموحّد...</div>';
     try {
       const r = await fetch(API_URL, {
         method: 'POST',
@@ -198,7 +238,25 @@
         body: JSON.stringify({ action: 'parse_voice_command', text: clean })
       });
       const j = await r.json();
-      if (j && j.success && j.command) renderPreview(j.command);
+      if (j && j.success && j.command && j.command.intent !== 'unknown') {
+        renderPreview(j.command);
+        return;
+      }
+      // Seamless Dual-Engine Fallback for Sales Invoice / Complex ERP Voice Dictation (Zero Raw JSON!)
+      if (window.MgMobileAI2027 && typeof window.MgMobileAI2027.parseVoiceText === 'function') {
+        const aiRes = await window.MgMobileAI2027.parseVoiceText(clean);
+        if (aiRes && aiRes.intent && aiRes.intent !== 'unknown') {
+          renderPreview({
+            intent: aiRes.draft ? 'ai_sales_draft' : 'unknown',
+            label: aiRes.intent === 'create_sales_invoice' ? '🧾 مسودة فاتورة مبيعات صوتية' : '💵 مسودة عملية مالية صوتية',
+            reply: aiRes.reply || '',
+            confidence: Math.round((aiRes.confidence || 0.88) * 100),
+            _aiDraft: aiRes.draft || null
+          });
+          return;
+        }
+      }
+      renderPreview((j && j.command) || { intent: 'unknown', label: 'لم يُفهم الأمر بعد — جرّب مثالاً من الأعلى' });
     } catch (_) {
       if (box) box.innerHTML = '<div style="color:#f87171;font-size:.8rem">⚠️ تعذر الاتصال بالخادم — تحقق من الإنترنت.</div>';
     }

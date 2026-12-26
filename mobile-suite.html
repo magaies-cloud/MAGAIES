@@ -184,7 +184,7 @@
   <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_26_compact1">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_26_compact1">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_26_lux2x5">
     <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
@@ -230,60 +230,43 @@
       <div id="saytaraMobileSplash"><div class="sp-coin"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة"></div><div style="color:#fef08a;font-weight:900;font-size:1rem;font-family:Cairo,sans-serif">👑 منظومة السيطرة السحابية ERP</div></div>
       <script>setTimeout(function(){var s=document.getElementById('saytaraMobileSplash');if(s){s.style.opacity='0';setTimeout(function(){if(s)s.remove();},360);}},550);</script>
       <div class="flagship-top-bar" id="flagshipTopBar">
-        <button id="mobileSaytara3DEmblemBtn" type="button" onclick="if(window.openSaytaraOfficialHubModal){window.openSaytaraOfficialHubModal();}else{window.open('comprehensive-guide.php','_blank');} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="mob-saytara-3d-btn" title="👑 أيقونة السيطرة المتلألئة — الحسابات الرسمية + الدليل الشامل 4K">
-          <img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة 24K">
-        </button>
-        <button id="headerBrandLogoBadge" onclick="if(window.toggleMobileLayoutMode){window.toggleMobileLayoutMode();}else{switchTab('dashboard');} if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(25);" class="flagship-tile flagship-brand-badge is-online" title="السيطرة — اضغط لاختيار إحدى الواجهات الأربع">
-          <span id="headerBrandText" class="brand-text text-[11.5px] font-black tracking-tight shrink-0">السيطرة ⇄</span>
-        </button>
-
-        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-theme relative" title="السمات المحاسبية السبع المعتمدة + تكبير الخط">
-          <i class="fa-solid fa-palette text-amber-400 text-base"></i>
-          <span id="activeThemeBadge" class="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">A+</span>
+        <!-- 1. شعار السيطرة الملكي 24K + الرئيسية -->
+        <button id="headerBrandLogoBadge" type="button" onclick="if(typeof switchTab==='function')switchTab('dashboard'); if(window.AudioEngine)AudioEngine.play('numpad'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-brand-badge is-online" title="منظومة السيطرة — العودة للرئيسية">
+          <span class="mob-saytara-3d-mini"><img src="assets/logo_obsidian_24k.png?v=24k_v6" alt="السيطرة"></span>
+          <span id="headerBrandText" class="brand-text font-black tracking-tight shrink-0">السيطرة</span>
         </button>
 
-        <div class="relative inline-flex" data-keep-arabic="1">
-          <button id="mobileLangToggleBtn" type="button" data-keep-arabic="1" ontouchstart="if(!window.__magaiesLang6PackV5&&!document.querySelector('script[src*=&quot;lang-6pack.js&quot;]')){var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}" onmouseenter="if(!window.__magaiesLang6PackV5&&!document.querySelector('script[src*=&quot;lang-6pack.js&quot;]')){var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}" onclick="event.stopPropagation();var p=document.getElementById('mobileLangPop');if(p)p.style.display=(p.style.display==='flex'?'none':'flex');if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile relative" style="padding:0 5px;min-width:34px;gap:2px;border:1.4px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fef08a;font-size:10px;font-weight:900;" title="تغيير اللغة (7 لغات عالمية)">
-            <span>🌐</span><span id="hdr-mini-lang-code"><script>document.write(({ar:'ع',en:'EN',zh:'简','zh-tw':'繁',ur:'اردو',tr:'TR',hi:'हि'})[(localStorage.getItem('erp_lang')||'ar').toLowerCase()]||'ع')</script></span>
-          </button>
-          <div id="mobileLangPop" data-keep-arabic="1" onclick="event.stopPropagation()" style="display:none;position:fixed;top:40px;right:48px;z-index:2147483647;background:#0b1222;border:1.8px solid #38bdf8;border-radius:11px;padding:6px;gap:5px;flex-direction:column;min-width:158px;box-shadow:0 16px 36px rgba(0,0,0,0.88);">
-            <button type="button" onclick="window.setMagaiesSystemLang('ar',false)" style="padding:6px 10px;border-radius:8px;background:#065f46;border:1px solid #34d399;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇸🇦 العربية</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('en',false)" style="padding:6px 10px;border-radius:8px;background:#1e3a8a;border:1px solid #60a5fa;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇬🇧 English</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('zh',false)" style="padding:6px 10px;border-radius:8px;background:#7c2d12;border:1px solid #fb923c;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇨🇳 简体中文</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('zh-tw',false)" style="padding:6px 10px;border-radius:8px;background:#581c87;border:1px solid #e879f9;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇭🇰 繁體中文</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('ur',false)" style="padding:6px 10px;border-radius:8px;background:#14532d;border:1px solid #86efac;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇵🇰 اردو</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('tr',false)" style="padding:6px 10px;border-radius:8px;background:#881337;border:1px solid #fda4af;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇹🇷 Türkçe</button>
-            <button type="button" onclick="window.setMagaiesSystemLang('hi',false)" style="padding:6px 10px;border-radius:8px;background:#0c4a6e;border:1px solid #7dd3fc;color:#fff;font-weight:900;font-size:12px;cursor:pointer;text-align:right;">🇮🇳 हिन्दी</button>
-          </div>
-        </div>
-
-        <button id="headerOmniSearchBtn" onclick="focusOmniSearch(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-search" title="البحث الذكي الشامل">
-          <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+        <!-- 2. البحث الذكي الفوري العائم (يعمل من أي تبويب) -->
+        <button id="headerOmniSearchBtn" type="button" onclick="if(window.openInstantMobileSearch){window.openInstantMobileSearch();}else if(typeof focusOmniSearch==='function'){focusOmniSearch();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-search" title="البحث الذكي الفوري (حسابات، أصناف، شاشات)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
           </svg>
         </button>
 
-        <button id="headerAiVoiceBtn" onclick="if(window.MgMobileAI2027){window.MgMobileAI2027.open('voice_ocr');}else if(typeof openAiVoiceConsole==='function'){openAiVoiceConsole();} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="flagship-tile flagship-action-tile flagship-tile-mic" title="الإملاء الصوتي الذكي AI">
-          <svg class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
+        <!-- 3. درع الخصوصية الفوري (إخفاء/إظهار الأرقام بلمسة واحدة) -->
+        <button id="privacyToggleBtn" type="button" onclick="togglePrivacyMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-eye" title="وضع الخصوصية: إخفاء الأرقام فوراً">
+          <svg id="privacyIconEyeOpen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
           </svg>
-          <span class="absolute -top-1 -right-1 bg-gradient-to-r from-cyan-400 to-sky-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">AI</span>
-        </button>
-
-        <button id="privacyToggleBtn" onclick="togglePrivacyMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-eye" title="وضع الخصوصية: إخفاء الأرقام">
-          <svg id="privacyIconEyeOpen" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-          </svg>
-          <svg id="privacyIconEyeClosed" class="w-5 h-5 transition-transform hidden text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>
+          <svg id="privacyIconEyeClosed" class="w-4 h-4 hidden text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/>
           </svg>
         </button>
 
-        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="سجل التدقيق والمزامنة وطابور الأوفلاين">
+        <!-- 4. المزامنة وطابور الأوفلاين (هادئ عند 0، ينبض عند انقطاع الشبكة أو وجود عمليات) -->
+        <button id="suiteSyncAuditHeaderBtn" type="button" onclick="window.UnifiedOfflineQueueEngine ? window.UnifiedOfflineQueueEngine.openSyncCenter() : (window.MagaiesOffline && window.MagaiesOffline.showSyncAuditModal()); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-shield relative" title="المزامنة الفورية وطابور الأوفلاين">
           <i id="headerOfflineShieldIcon" class="fa-solid fa-cloud-arrow-up text-emerald-400 text-sm"></i>
-          <span id="suiteSyncAuditPendingBadge" class="absolute -top-1.5 -right-1.5 bg-emerald-500 text-slate-950 text-[8.5px] font-mono font-black px-1.5 py-0.2 rounded-full shadow border border-slate-950">0</span>
+          <span id="suiteSyncAuditPendingBadge" class="absolute -top-1 -right-1 bg-emerald-500 text-slate-950 text-[8px] font-mono font-black px-1 rounded-full shadow border border-slate-950">0</span>
+        </button>
+
+        <!-- 5. مركز السيطرة والإعدادات الموحد (الواجهات + السمات + الخطوط + اللغات + الحارس + الطوارئ + التثبيت + الدليل) -->
+        <button id="btnThemePalette" type="button" onclick="openThemePaletteDrawer(event); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="flagship-tile flagship-action-tile flagship-tile-theme relative" title="مركز الإعدادات الشامل: الواجهات، السمات، اللغات، الحارس الأمين، الدليل">
+          <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <span id="activeThemeBadge" class="absolute -top-1 -right-1 bg-amber-400 text-slate-950 text-[7px] font-black px-1 rounded-full shadow">الكل</span>
         </button>
       </div>
 
@@ -299,73 +282,62 @@
         </div>
       </div>
 
-      <!-- نافذة سريعة لاختيار إحدى السمات السبع المعتمدة وإعدادات الخط وراحة العين مباشرة بجوار السيطرة -->
-      <div id="suiteQuickThemeDrawer" class="hidden absolute top-[54px] right-2.5 w-72 rounded-2xl bg-slate-900 border-2 border-amber-500/60 p-2.5 shadow-2xl z-[999] space-y-1.5 text-right" dir="rtl" style="background:#0f172a !important; border-color:rgba(245,158,11,0.65) !important;">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-1" style="border-color:#1e293b !important;">
-          <span class="text-[11px] font-black text-amber-400" style="color:#fbbf24 !important;">🎨 السمات المحاسبية الـ 7 وراحة العين</span>
-          <button type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs font-bold px-1" style="color:#94a3b8 !important;">✕</button>
+      <!-- 🏛️ مركز السيطرة والتخصيص الموحد (يجمع كل الإعدادات والواجهات واللغات والحارس والدليل بأناقة فائقة) -->
+      <div id="suiteQuickThemeDrawer" class="hidden absolute top-[46px] left-2 right-2 max-w-[360px] mx-auto max-h-[82vh] overflow-y-auto rounded-2xl bg-slate-900 border-2 border-amber-500/70 p-3 shadow-2xl z-[999] space-y-2.5 text-right" dir="rtl" style="background:#0b1222 !important; border-color:rgba(245,158,11,0.75) !important;">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2" style="border-color:#1e293b !important;">
+          <span class="text-xs font-black text-amber-400" style="color:#fbbf24 !important;">⚙️ مركز التخصيص والسيطرة الشامل</span>
+          <button type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-xs font-black flex items-center justify-center cursor-pointer" style="color:#cbd5e1 !important;">✕</button>
         </div>
-        <div class="text-[9.5px] font-bold text-slate-400" style="color:#94a3b8 !important;">☀️ سمات نهارية فاتحة (خط داكن حاد):</div>
-        <div class="grid grid-cols-3 gap-1">
-          <button type="button" data-vtheme="warm-alabaster" onclick="applyTheme('warm-alabaster'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/60 flex flex-col items-center gap-0.5 text-[9.5px] font-black transition active:scale-95" style="background:#FBF8F1 !important; color:#18130A !important;">
-            <span style="color:#18130A !important;">📜 بيج كريمي</span>
-          </button>
-          <button type="button" data-vtheme="pure-platinum" onclick="applyTheme('pure-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 flex flex-col items-center gap-0.5 text-[9.5px] font-black transition active:scale-95" style="background:#FFFFFF !important; color:#000000 !important;">
-            <span style="color:#000000 !important;">☀️ أبيض ناصع</span>
-          </button>
-          <button type="button" data-vtheme="pearl-platinum" onclick="applyTheme('pearl-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center gap-0.5 text-[9.5px] font-black transition active:scale-95" style="background:#EEF2F6 !important; color:#0F172A !important;">
-            <span style="color:#0F172A !important;">🏛️ بلاتيني</span>
-          </button>
+
+        <!-- 1. الحارس الأمين والطوارئ وملف الراحة -->
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-black text-emerald-300" style="color:#6ee7b7 !important;">🛡️ الحارس الأمين وراحة الشاشة:</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden'); if(window.MgSovereignGuardian)window.MgSovereignGuardian.open('pulse'); else window.location.href='mobile-governance-center.php';" class="p-2 rounded-xl border border-emerald-500/60 bg-emerald-950/70 text-emerald-200 text-[10.5px] font-black cursor-pointer">🛡️ الحارس الأمين (7 ركائز)</button>
+            <button type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden'); if(window.MgSovereignGuardian)window.MgSovereignGuardian.open('panic');" class="p-2 rounded-xl border border-rose-500/70 bg-rose-950/70 text-rose-200 text-[10.5px] font-black cursor-pointer">🛑 زر الطوارئ الأحمر</button>
+            <button type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden'); if(window.MgMobileWorldClass)window.MgMobileWorldClass.openErgonomics();" class="p-2 rounded-xl border border-sky-500/60 bg-sky-950/70 text-sky-200 text-[10.5px] font-black cursor-pointer">📏 ملف الراحة (السحب/اليد)</button>
+            <a href="mobile-governance-center.php" class="p-2 rounded-xl border border-amber-500/60 bg-amber-950/60 text-amber-200 text-[10.5px] font-black text-center block">🏛️ غرفة الحوكمة الذرية</a>
+          </div>
         </div>
-        <div class="text-[9.5px] font-bold text-slate-400 pt-1" style="color:#94a3b8 !important;">🌙 سمات ليلية داكنة (خط فاتح ناصع):</div>
-        <div class="grid grid-cols-2 gap-1">
-          <a href="mobile-rail-pro.php" class="col-span-1 p-1.5 rounded-xl border border-sky-400/70 bg-sky-950/90 text-sky-200 text-[9.5px] font-black text-center block">🧭 واجهة الشريط الجانبي</a>
-          <a href="mobile-fintech-cards.php" class="col-span-1 p-1.5 rounded-xl border border-emerald-400/70 bg-emerald-950/90 text-emerald-200 text-[9.5px] font-black text-center block">💳 واجهة Fintech العالمية</a>
+
+        <!-- 2. تبديل مدارس الواجهات الـ 4 -->
+        <div class="border-t border-slate-800 pt-2 space-y-1.5" style="border-color:#1e293b !important;">
+          <div class="text-[10px] font-black text-sky-300" style="color:#7dd3fc !important;">🖥️ اختر مدرسة الواجهة (4 واجهات عالمية):</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="if(window.applyMobileLayoutMode)window.applyMobileLayoutMode('classic',true); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-600 bg-slate-800/90 text-slate-100 text-[10px] font-black cursor-pointer">🏛️ 1. الكلاسيكية الشاملة</button>
+            <button type="button" onclick="if(window.applyMobileLayoutMode)window.applyMobileLayoutMode('zen_global',true); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-indigo-400/70 bg-indigo-950/80 text-indigo-200 text-[10px] font-black cursor-pointer">✨ 2. العالمية المبسّطة</button>
+            <a href="mobile-rail-pro.php" class="p-1.5 rounded-xl border border-sky-400/70 bg-sky-950/80 text-sky-200 text-[10px] font-black text-center block">🧭 3. الشريط الجانبي</a>
+            <a href="mobile-fintech-cards.php" class="p-1.5 rounded-xl border border-emerald-400/70 bg-emerald-950/80 text-emerald-200 text-[10px] font-black text-center block">💳 4. البطاقات Fintech</a>
+          </div>
         </div>
-        <div class="grid grid-cols-2 gap-1">
-          <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-indigo-500/50 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#04091A !important; color:#F8FAFC !important;">
-            <span style="color:#F8FAFC !important;">🌌 كحلي ملكي</span>
-          </button>
-          <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-600/50 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#1A110B !important; color:#FDF8F5 !important;">
-            <span style="color:#FDF8F5 !important;">☕ بني موكا</span>
-          </button>
-          <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-zinc-600 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#000000 !important; color:#FFFFFF !important;">
-            <span style="color:#FFFFFF !important;">🌑 أسود OLED</span>
-          </button>
-          <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-500 flex items-center justify-center gap-1 text-[9.5px] font-black transition active:scale-95" style="background:#1E293B !important; color:#F8FAFC !important;">
-            <span style="color:#F8FAFC !important;">🛡️ رمادي داكن</span>
-          </button>
+
+        <!-- 3. السمات المحاسبية الـ 7 -->
+        <div class="border-t border-slate-800 pt-2 space-y-1.5" style="border-color:#1e293b !important;">
+          <div class="text-[10px] font-black text-amber-300" style="color:#fcd34d !important;">🎨 السمات الـ 7 (نهارية حادة وليلية مريحة):</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-vtheme="warm-alabaster" onclick="applyTheme('warm-alabaster'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-400/60 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#FBF8F1 !important; color:#18130A !important;"><span style="color:#18130A !important;">📜 بيج كريمي</span></button>
+            <button type="button" data-vtheme="pure-platinum" onclick="applyTheme('pure-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-300 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#FFFFFF !important; color:#000000 !important;"><span style="color:#000000 !important;">☀️ أبيض ناصع</span></button>
+            <button type="button" data-vtheme="pearl-platinum" onclick="applyTheme('pearl-platinum'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-400 flex flex-col items-center text-[9.5px] font-black cursor-pointer" style="background:#EEF2F6 !important; color:#0F172A !important;"><span style="color:#0F172A !important;">🏛️ بلاتيني</span></button>
+          </div>
+          <div class="grid grid-cols-2 gap-1">
+            <button type="button" data-vtheme="midnight-executive" onclick="applyTheme('midnight-executive'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-indigo-500/50 text-[9.5px] font-black cursor-pointer" style="background:#04091A !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🌌 كحلي ملكي</span></button>
+            <button type="button" data-vtheme="sepia-brown" onclick="applyTheme('sepia-brown'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-amber-600/50 text-[9.5px] font-black cursor-pointer" style="background:#1A110B !important; color:#FDF8F5 !important;"><span style="color:#FDF8F5 !important;">☕ بني موكا</span></button>
+            <button type="button" data-vtheme="obsidian-charcoal" onclick="applyTheme('obsidian-charcoal'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-zinc-600 text-[9.5px] font-black cursor-pointer" style="background:#000000 !important; color:#FFFFFF !important;"><span style="color:#FFFFFF !important;">🌑 أسود OLED</span></button>
+            <button type="button" data-vtheme="twilight-indigo" onclick="applyTheme('twilight-indigo'); document.getElementById('suiteQuickThemeDrawer').classList.add('hidden');" class="p-1.5 rounded-xl border border-slate-500 text-[9.5px] font-black cursor-pointer" style="background:#1E293B !important; color:#F8FAFC !important;"><span style="color:#F8FAFC !important;">🛡️ رمادي داكن</span></button>
+          </div>
         </div>
-        <!-- إعدادات الخط والوضوح الشمسي المدمجة لراحة العين -->
-        <div class="border-t border-slate-800 pt-2 mt-1.5 space-y-2" style="border-color:#1e293b !important;">
+
+        <!-- 4. الخطوط وراحة النظر -->
+        <div class="border-t border-slate-800 pt-2 space-y-1.5" style="border-color:#1e293b !important;">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] font-bold text-cyan-300" style="color:#67e8f9 !important;">🔤 الخطوط وراحة النظر (الخطوط وحجم العرض):</span>
-            <button type="button" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.resetDefaults();" class="text-[9px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 active:scale-95 transition">🔄 افتراضي</button>
+            <span class="text-[10px] font-black text-cyan-300" style="color:#67e8f9 !important;">🔤 الخطوط وحجم النص:</span>
+            <button type="button" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.resetDefaults();" class="text-[9px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 cursor-pointer">🔄 افتراضي</button>
           </div>
-
-          <!-- 3 خيارات الخطوط المعتمدة للجوال -->
-          <div class="grid grid-cols-1 gap-1">
-            <button type="button" data-mobile-font-opt="default" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('default');" class="p-1.5 rounded-xl bg-slate-800/90 border border-cyan-400/60 flex items-center justify-between text-right text-[10px] font-bold text-slate-100 active:scale-95 transition">
-              <span>1. الخط الافتراضي (الحالي)</span>
-              <span class="mobile-font-badge text-[8.5px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ مفعل</span>
-            </button>
-            <button type="button" data-mobile-font-opt="ibm_plex" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('ibm_plex');" class="p-1.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between text-right text-[10px] font-bold text-slate-100 active:scale-95 transition" style="font-family:'IBM Plex Sans Arabic',sans-serif !important;">
-              <div>
-                <div class="font-bold">2. خط IBM Plex Sans Arabic</div>
-                <div class="text-[8.5px] text-slate-400">لوضوح الأرقام والشاشات ضعيفة الدقة</div>
-              </div>
-              <span class="mobile-font-badge hidden text-[8.5px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ مفعل</span>
-            </button>
-            <button type="button" data-mobile-font-opt="readex_pro" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('readex_pro');" class="p-1.5 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-between text-right text-[10px] font-bold text-slate-100 active:scale-95 transition" style="font-family:'Readex Pro',sans-serif !important;">
-              <div>
-                <div class="font-bold">3. خط Readex Pro (طبي مريح)</div>
-                <div class="text-[8.5px] text-slate-400">لضعاف النظر وبدون نظارة قراءة</div>
-              </div>
-              <span class="mobile-font-badge hidden text-[8.5px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ مفعل</span>
-            </button>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-mobile-font-opt="default" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('default');" class="p-1.5 rounded-xl bg-slate-800/90 border border-cyan-400/60 text-[9.5px] font-black text-slate-100 cursor-pointer">1. قياسي</button>
+            <button type="button" data-mobile-font-opt="ibm_plex" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('ibm_plex');" class="p-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-[9.5px] font-black text-slate-100 cursor-pointer">2. IBM Plex</button>
+            <button type="button" data-mobile-font-opt="readex_pro" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setFont('readex_pro');" class="p-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-[9.5px] font-black text-slate-100 cursor-pointer">3. طبي مريح</button>
           </div>
-
-          <!-- شريط التحكم بحجم النص (Font Scaling) بالمستويات الـ 4 -->
           <div class="bg-slate-950/80 p-2 rounded-xl border border-slate-800 space-y-1.5">
             <div class="flex items-center justify-between text-[9.5px]">
               <span class="text-slate-300 font-semibold">حجم النص والعرض:</span>
@@ -373,39 +345,51 @@
             </div>
             <input type="range" id="mobileFontScaleSlider" min="90" max="125" step="5" value="100" oninput="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(this.value, true);" onchange="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(this.value, false);" class="w-full accent-cyan-400 cursor-pointer h-1.5">
             <div class="grid grid-cols-4 gap-1">
-              <button type="button" data-mobile-scale-btn="90" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(90);" class="py-1 px-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 active:scale-95 transition">مدمج 90%</button>
-              <button type="button" data-mobile-scale-btn="100" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(100);" class="py-1 px-1 rounded-lg bg-cyan-600 border border-cyan-400 text-[8.5px] font-bold text-white active:scale-95 transition">قياسي 100%</button>
-              <button type="button" data-mobile-scale-btn="110" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(110);" class="py-1 px-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 active:scale-95 transition">مريح 110%</button>
-              <button type="button" data-mobile-scale-btn="125" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(125);" class="py-1 px-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 active:scale-95 transition">كبير 125%</button>
+              <button type="button" data-mobile-scale-btn="90" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(90);" class="py-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 cursor-pointer">90%</button>
+              <button type="button" data-mobile-scale-btn="100" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(100);" class="py-1 rounded-lg bg-cyan-600 border border-cyan-400 text-[8.5px] font-bold text-white cursor-pointer">100%</button>
+              <button type="button" data-mobile-scale-btn="110" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(110);" class="py-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 cursor-pointer">110%</button>
+              <button type="button" data-mobile-scale-btn="125" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.setScalePct(125);" class="py-1 rounded-lg bg-slate-800 border border-slate-700 text-[8.5px] font-bold text-slate-300 cursor-pointer">125%</button>
             </div>
           </div>
-
-          <div class="grid grid-cols-3 gap-1.5 pt-0.5">
-            <button id="fontSizeCycleBtn" type="button" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.openModal(); else cycleFontSize();" class="p-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center gap-1 text-cyan-200 text-[9.5px] font-bold relative active:scale-95 transition" title="فتح نافذة الخطوط وراحة النظر الكاملة">
-              <span>نافذة +A</span>
-              <span id="fontSizeBadge" class="luminous-number-badge badge-cyan-glow !min-w-[16px] !h-[16px] !text-[8.5px]">100%</span>
-            </button>
-            <button id="fontBoldToggleBtn" type="button" onclick="toggleFontBold(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="p-1.5 rounded-xl bg-slate-800/90 border border-amber-500/40 flex items-center justify-center gap-1 text-amber-300 text-[9.5px] font-bold active:scale-95 transition" title="الخط العريض (أعلى وضوح)">
-              <span>عريض B</span>
-            </button>
-            <button id="sunlightModeBtn" type="button" onclick="toggleSunlightMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="p-1.5 rounded-xl bg-slate-800/90 border border-yellow-500/40 flex items-center justify-center gap-1 text-yellow-300 text-[9.5px] font-bold active:scale-95 transition" title="وضع السطوع الشمسي فائق التباين">
-              <span>☀️ شمس</span>
-            </button>
+          <div class="grid grid-cols-3 gap-1">
+            <button id="fontSizeCycleBtn" type="button" onclick="if(window.MobileTypographyStudio) window.MobileTypographyStudio.openModal(); else cycleFontSize();" class="p-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[9.5px] font-black cursor-pointer">+A <span id="fontSizeBadge" class="font-mono">100%</span></button>
+            <button id="fontBoldToggleBtn" type="button" onclick="toggleFontBold(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="p-1.5 rounded-xl bg-slate-800/90 border border-amber-500/40 text-amber-300 text-[9.5px] font-black cursor-pointer">عريض B</button>
+            <button id="sunlightModeBtn" type="button" onclick="toggleSunlightMode(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="p-1.5 rounded-xl bg-slate-800/90 border border-yellow-500/40 text-yellow-300 text-[9.5px] font-black cursor-pointer">☀️ شمس</button>
           </div>
+        </div>
+
+        <!-- 5. اللغات العالمية الـ 7 -->
+        <div class="border-t border-slate-800 pt-2 space-y-1.5" data-keep-arabic="1" style="border-color:#1e293b !important;">
+          <div class="text-[10px] font-black text-indigo-300" style="color:#a5b4fc !important;">🌐 اللغة (7 لغات عالمية):</div>
+          <div id="mobileUnifiedLangGrid" class="grid grid-cols-4 gap-1" data-keep-arabic="1">
+            <button type="button" onclick="window.setMagaiesSystemLang('ar',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-emerald-900/90 border border-emerald-400/60 text-white text-[9.5px] font-black cursor-pointer">🇸🇦 عربي</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('en',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-blue-900/90 border border-blue-400/60 text-white text-[9.5px] font-black cursor-pointer">🇬🇧 EN</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('zh',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-orange-950/90 border border-orange-400/60 text-white text-[9.5px] font-black cursor-pointer">🇨🇳 简体</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('zh-tw',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-purple-950/90 border border-purple-400/60 text-white text-[9.5px] font-black cursor-pointer">🇭🇰 繁體</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('ur',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-green-950/90 border border-green-400/60 text-white text-[9.5px] font-black cursor-pointer">🇵🇰 اردو</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('tr',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-rose-950/90 border border-rose-400/60 text-white text-[9.5px] font-black cursor-pointer">🇹🇷 TR</button>
+            <button type="button" onclick="window.setMagaiesSystemLang('hi',false);document.getElementById('suiteQuickThemeDrawer').classList.add('hidden')" class="py-1.5 rounded-lg bg-sky-950/90 border border-sky-400/60 text-white text-[9.5px] font-black cursor-pointer">🇮🇳 हिं</button>
+          </div>
+        </div>
+
+        <!-- 6. التثبيت على الجوال + المنصات الرسمية والدليل 4K -->
+        <div class="border-t border-slate-800 pt-2 grid grid-cols-2 gap-1.5" style="border-color:#1e293b !important;">
+          <button id="headerPwaInstallBtn" type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden'); handlePwaInstallClick();" class="p-2 rounded-xl border border-cyan-400/60 bg-cyan-950/70 text-cyan-200 text-[10px] font-black cursor-pointer">📲 تثبيت التطبيق</button>
+          <button id="mobileSaytara3DEmblemBtn" type="button" onclick="document.getElementById('suiteQuickThemeDrawer').classList.add('hidden'); if(window.openSaytaraOfficialHubModal){window.openSaytaraOfficialHubModal();}else{window.open('comprehensive-guide.php','_blank');}" class="p-2 rounded-xl border border-yellow-400/70 bg-amber-950/70 text-yellow-200 text-[10px] font-black cursor-pointer">👑 الدليل 4K والمنصات</button>
         </div>
       </div>
 
-      <!-- Action Quick Bar (الصف الثاني: الكاميرا + العملاء + الحاسبة + الدولار + البورصة بالعدادين + التثبيت) -->
-      <div class="mt-2 grid grid-cols-6 gap-1.5 items-center" id="row2OperationalBar">
-        <button id="bankOcrQuickBtn" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية الموحدة (OCR + QR)">
+      <!-- 💎 الصف الثاني (5 أزرار مالية يومية فسيحة وفخمة بدون أي تكرار): الكاميرا الفورية + التنبيهات/واتساب + الحاسبة + الدولار + البورصة -->
+      <div class="mt-1.5 grid grid-cols-5 gap-1.5 items-center" id="row2OperationalBar">
+        <button id="bankOcrQuickBtn" type="button" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية المباشرة (مسح إشعارات بنكك + فواتير + باركود)">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </button>
 
-        <button id="quickWaTrayHeaderBtn" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="إشعارات التحويلات الواردة من العملاء بالواتساب">
+        <button id="quickWaTrayHeaderBtn" type="button" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="إشعارات التحويلات الواردة بالواتساب وتنبيهات الحارس الأمين">
           <svg class="row2-inner-icon text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
         </button>
 
-        <button id="quickCalcHeaderBtn" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-rose flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition group" title="الآلة الحاسبة الذكية">
+        <button id="quickCalcHeaderBtn" type="button" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-rose flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition group" title="الآلة الحاسبة المحاسبية الذكية">
           <svg class="row2-inner-icon text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor">
             <rect x="4" y="2" width="16" height="20" rx="3" stroke-width="2.3"/>
             <line x1="7.5" y1="6.5" x2="16.5" y2="6.5" stroke-width="2.3" stroke-linecap="round"/>
@@ -414,23 +398,17 @@
           </svg>
         </button>
 
-        <button id="quickFxRateHeaderBtn" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="مصدر وسعر الدولار (المنشأة / ساس / البورصة / يدوي للجوال)">
-          <span class="flex items-center gap-0.5 font-mono text-[13px] font-black whitespace-nowrap">
+        <button id="quickFxRateHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027){window.MgMobileGovBourse2027.openFxSettings();}else if(window.SuiteFXManager){SuiteFXManager.openModal();} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-emerald px-1.5 flex items-center justify-center text-emerald-300 relative active:scale-95 transition cursor-pointer" title="سعر الدولار الحي ومصدره (المنشأة / ساس / البورصة / يدوي)">
+          <span class="flex items-center gap-0.5 font-mono text-[13.5px] font-black whitespace-nowrap">
             <span class="text-amber-400">$</span>
             <span id="headerQuickFxRateVal">...</span>
           </span>
         </button>
 
-        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-1 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: عروض (أخضر) وطلبات (أحمر) + إخفاء/إظهار الشريط + بلاغات وحظر">
+        <button id="row2BourseHeaderBtn" type="button" onclick="if(window.MgMobileGovBourse2027)window.MgMobileGovBourse2027.openBourseDrawer(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-gold flex items-center justify-center gap-1 relative active:scale-95 transition cursor-pointer" title="بورصة السيطرة: طلبات (أحمر) وعروض (أخضر) + التحكم بالشريط">
           <span id="row2BourseReqCnt" class="mb-r2-cnt" style="background:#dc2626">0</span>
           <span style="font-size:15px;line-height:1;flex-shrink:0">🏛️</span>
           <span id="row2BourseOffCnt" class="mb-r2-cnt" style="background:#059669">0</span>
-        </button>
-
-        <button id="headerPwaInstallBtn" onclick="handlePwaInstallClick(); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-cyan flex items-center justify-center text-sky-300 relative active:scale-95 transition cursor-pointer" title="تثبيت أيقونة التطبيق على شاشة الجوال">
-          <svg class="row2-inner-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-          </svg>
         </button>
       </div>
     </header>
@@ -2608,13 +2586,13 @@
         <span class="dock-active-pill"></span>
       </button>
 
-      <!-- 6. التنبيهات (مطابق للابتوب) -->
-      <button onclick="switchTab('alerts')" id="navTabAlerts" class="bottom-dock-tab tab-alerts" title="التنبيهات والمخاطر">
+      <!-- 6. المخاطر والرقابة (درع رادار مميّز بدون تكرار جرس الإشعارات العلوي) -->
+      <button onclick="switchTab('alerts')" id="navTabAlerts" class="bottom-dock-tab tab-alerts" title="رادار المخاطر والرقابة الذرية">
         <div class="dock-tab-emblem relative">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8v4m0 4h.01"/></svg>
           <span id="badgeAlertsCount" class="luminous-number-badge badge-amber-glow absolute -top-1.5 -right-2 hidden">0</span>
         </div>
-        <span class="dock-tab-label">التنبيهات</span>
+        <span class="dock-tab-label">المخاطر</span>
         <span class="dock-active-pill"></span>
       </button>
     </nav>
@@ -8629,7 +8607,7 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_02_v11" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_26_lux2x5" defer></script>
   <script src="js/mobile-ledger-pro-2027.js?v=2027_12_03_v2" defer></script>
   <script src="js/sovereign-defense-shield-2027.js?v=2027_12_03_v1" defer></script>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=2027';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>
@@ -8640,8 +8618,8 @@
 <script src="js/print-governance.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_06_v2" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g8" defer></script>
-<script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_26_font2','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g10" defer></script>
+<script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_26_font3','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 <script src="js/mobile-14-constitution.js?v=2027_v15" defer></script>
 </body>
