@@ -243,4 +243,12 @@ jobs:
             fi
           done
 
-          nginx -t && systemctl reload nginx
+          nginx -t && (systemctl is-active --quiet nginx && systemctl reload nginx || systemctl start nginx)
+          systemctl is-active --quiet nginx || systemctl restart nginx
+          for svc in mariadb mysql php8.3-fpm php8.2-fpm php8.1-fpm php8.0-fpm php7.4-fpm; do
+            if systemctl list-unit-files "${svc}.service" 2>/dev/null | grep -q "^${svc}\.service"; then
+              systemctl is-active --quiet "$svc" || systemctl start "$svc" || true
+            fi
+          done
+          systemctl is-active nginx
+          curl -skI --max-time 8 http://127.0.0.1/ | head -n 5 || true
