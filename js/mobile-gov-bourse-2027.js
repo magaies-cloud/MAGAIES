@@ -177,14 +177,14 @@
     if (document.getElementById('mgMobBourseCss')) return;
     const s = document.createElement('style'); s.id = 'mgMobBourseCss';
     s.textContent = `
-      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:10.5px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
-      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:1px 0;min-height:20px;line-height:1.15;margin:0;cursor:pointer;direction:ltr}
-      #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.5)}
-      #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1px solid rgba(52,211,153,.55)}
+      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:9.8px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
+      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:18px;min-height:18px;line-height:1;margin:0;cursor:pointer;direction:ltr}
+      #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.45)}
+      #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1px solid rgba(52,211,153,.5)}
       #mgMobileBourseWrap .mb-run{display:flex;align-items:center;width:max-content;will-change:transform;animation:mgBourseLoop var(--mb-dur,20s) linear infinite !important}
-      #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:8px;padding-inline:4px;flex-shrink:0}
+      #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:6px;padding-inline:4px;flex-shrink:0}
       #mgMobileBourseWrap .mb-strip:hover .mb-run,#mgMobileBourseWrap .mb-strip:active .mb-run{animation-play-state:paused !important}
-      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:4px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.26);padding:0 7px;border-radius:999px;border:1px solid rgba(255,255,255,.3);text-decoration:none;color:inherit;line-height:1.3}
+      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:3px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.26);padding:0 6px;height:15px;border-radius:999px;border:1px solid rgba(255,255,255,.28);text-decoration:none;color:inherit;line-height:1.15}
       #mgMobileBourseToggleMini{position:fixed;bottom:62px;left:10px;z-index:45;padding:5px 9px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
       #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
       #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
@@ -207,6 +207,7 @@
     if (isHidden('mobile:bourse_ticker')) {
       document.getElementById('mgMobileBourseWrap')?.remove();
       document.getElementById('mgMobileBourseToggleMini')?.remove();
+      if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
       return;
     }
     const reqItems = st.bourseItems.filter(it => (it.type || '') === 'order' || /طلب|buy|request|مطلوب/i.test(String(it.type || it.title || '')));
@@ -238,14 +239,17 @@
     if (!anyVisible) {
       if (bar) bar.style.display = 'none';
       if (mini) mini.style.display = hasRow2Btn ? 'none' : 'inline-flex';
+      if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
       return;
     }
     if (mini) mini.style.display = 'none';
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'mgMobileBourseWrap';
+      const chromeHost = document.getElementById('mgMobileTopChrome');
       const anchor = document.querySelector('header.app-main-header, header.topbar, header.hdr');
-      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+      if (chromeHost) chromeHost.appendChild(bar);
+      else if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
       else document.body.insertBefore(bar, document.body.firstChild);
     }
     const buildUnitHtml = (list, isReqStrip) => {
@@ -284,6 +288,7 @@
     bar.style.display = 'flex';
     if (st.lastStripSig === sig && bar.childElementCount > 0) {
       applySpeedOnly();
+      if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
       return;
     }
     st.lastStripSig = sig;
@@ -310,6 +315,7 @@
     fillSeamless(bar.querySelector('#mgBourseStripGreen'), offUnit, st.offerSpeedLvl);
     const rs = bar.querySelector('#mgBourseStripRed'); if (rs) rs.onclick = () => openBourseControlDrawer();
     const gs = bar.querySelector('#mgBourseStripGreen'); if (gs) gs.onclick = () => openBourseControlDrawer();
+    if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
   }
 
   function openBourseControlDrawer() {

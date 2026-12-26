@@ -30,13 +30,13 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:var(--magaiees
 .rail-btn.active{background:var(--card2);border-color:var(--acc);color:var(--txt);box-shadow:0 4px 12px rgba(2,132,199,.25)}
 .rail-spacer{flex:1}
 /* Main Workspace */
-.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
-.topbar{height:56px;flex-shrink:0;padding:0 12px;background:var(--rail);border-bottom:var(--bw) solid var(--bdr);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.top-title{font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top-acts{display:flex;align-items:center;gap:6px}
-.pill{height:36px;padding:0 10px;border-radius:11px;border:var(--bw) solid var(--bdr);background:var(--card);color:var(--txt);font-size:13.5px;font-weight:900;display:inline-flex;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
-.fx-pill{font-family:monospace;font-size:15px;color:var(--ok);border-color:var(--ok)}
-.canvas{flex:1;overflow-y:auto;padding:12px;display:grid;gap:11px;align-content:start}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%;position:relative;overflow:hidden}
+.topbar{height:44px;flex-shrink:0;padding:0 10px;background:var(--rail);border-bottom:var(--bw) solid var(--bdr);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.top-title{font-size:14.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-acts{display:flex;align-items:center;gap:5px}
+.pill{height:31px;padding:0 8px;border-radius:9px;border:var(--bw) solid var(--bdr);background:var(--card);color:var(--txt);font-size:12.5px;font-weight:900;display:inline-flex;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
+.fx-pill{font-family:monospace;font-size:14px;color:var(--ok);border-color:var(--ok)}
+.canvas{flex:1;overflow-y:auto;padding:10px;display:grid;gap:10px;align-content:start}
 .card{background:var(--card);border:var(--bw) solid var(--bdr);border-radius:18px;padding:13px;display:grid;gap:9px;box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .card-h{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:900}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -76,14 +76,16 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:var(--magaiees
   </aside>
 
   <div class="main">
-    <header class="topbar">
-      <div class="top-title" id="secTitle">🧭 لوحة القيادة الجانبية</div>
-      <div class="top-acts">
-        <span class="pill fx-pill" id="fxBox">$ ...</span>
-        <button class="pill" onclick="togglePrivacy()" id="eyeBtn" title="إخفاء الأرقام">👁️</button>
-        <button class="pill" onclick="loadData(true)" title="تحديث حي">🔄</button>
-      </div>
-    </header>
+    <div id="mgMobileTopChrome" class="mg-top-chrome">
+      <header class="topbar">
+        <div class="top-title" id="secTitle">🧭 لوحة القيادة الجانبية</div>
+        <div class="top-acts">
+          <span class="pill fx-pill" id="fxBox">$ ...</span>
+          <button class="pill" onclick="togglePrivacy()" id="eyeBtn" title="إخفاء الأرقام">👁️</button>
+          <button class="pill" onclick="loadData(true)" title="تحديث حي">🔄</button>
+        </div>
+      </header>
+    </div>
     <main class="canvas" id="canvas"><div class="card" style="text-align:center">⏳ جاري تحميل المؤشرات الحية من قاعدة البيانات...</div></main>
   </div>
 </div>
@@ -237,8 +239,9 @@ document.getElementById('modeIc').textContent=document.documentElement.getAttrib
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(S.sec!=='home'){go('home');history.pushState({s:1},'');}});}catch(e){}
 loadData(false);
 </script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_compact1" defer></script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v11" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_compact1" defer></script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

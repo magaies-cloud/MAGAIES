@@ -19,11 +19,11 @@ header('Cache-Control: private, max-age=0, must-revalidate');
 html[data-mode="light"]{--bg:#EEF3F9;--surf:#FFFFFF;--surf2:#F1F5F9;--bdr:#0F172A;--txt:#020617;--mut:#1E293B;--acc:#047857;--bw:3px}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{min-height:100dvh;max-width:100vw;overflow-x:hidden;font-family:var(--magaiees-active-font, Cairo, Tajawal, system-ui, sans-serif);background:var(--bg);color:var(--txt);font-weight:900;font-size:calc(15px * var(--magaiees-font-scale, 1));padding-bottom:86px}
-.hdr{position:sticky;top:0;z-index:30;padding:12px 16px;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
-.brand{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:900;cursor:pointer}
-.brand img{width:30px;height:30px}
-.ic-btn{width:40px;height:40px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);color:var(--txt);font-size:17px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.wrap{padding:0 14px;display:grid;gap:14px;max-width:520px;margin:0 auto}
+.hdr{position:relative;padding:6px 12px;background:var(--bg);display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:900;cursor:pointer}
+.brand img{width:25px;height:25px}
+.ic-btn{width:34px;height:34px;border-radius:999px;border:var(--bw) solid var(--bdr);background:var(--surf);color:var(--txt);font-size:15px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.wrap{padding:6px 14px 0;display:grid;gap:14px;max-width:520px;margin:0 auto}
 /* Hero Fintech 3D Liquidity Card (Apple Wallet / Revolut School) */
 .hero-card{border-radius:26px;padding:18px;background:linear-gradient(135deg,#0f172a 0%,#064e3b 58%,#0284c7 100%);color:#fff;border:2.5px solid rgba(52,211,153,.55);box-shadow:0 14px 32px rgba(2,6,23,.45);display:grid;gap:12px;position:relative;overflow:hidden}
 html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#047857 100%);border:3px solid #020617}
@@ -54,17 +54,19 @@ html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,
     <script src="js/lang.js?v=2027"></script>
 </head>
 <body>
+<div id="mgMobileTopChrome" class="mg-top-chrome mg-top-chrome-sticky">
 <header class="hdr">
   <div class="brand" onclick="window.location.href='mobile-dashboard.php?layout=classic'" title="العودة للواجهة 1">
     <img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة">
     <span>السيطرة Fintech ⇄</span>
   </div>
-  <div style="display:flex;gap:7px">
+  <div style="display:flex;gap:6px">
     <button class="ic-btn" onclick="togglePriv()" id="pBtn">👁️</button>
     <button class="ic-btn" onclick="toggleMode()" id="mBtn">☀️</button>
     <button class="ic-btn" onclick="load()" title="تحديث">🔄</button>
   </div>
 </header>
+</div>
 
 <main class="wrap" id="view"><div class="card" style="text-align:center">⏳ جاري تجهيز المحفظة والتقارير البصرية...</div></main>
 
@@ -177,8 +179,9 @@ document.getElementById('mBtn').textContent=document.documentElement.getAttribut
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(F.t!=='wallet'){tab('wallet');history.pushState({s:1},'');}});}catch(e){}
 load();
 </script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_compact1" defer></script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_02_v11" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_compact1" defer></script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>
