@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-26-golden-chrome-v163';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-26-guardian-7pillars-v166';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -47,6 +47,11 @@ const PRECACHE_ASSETS = [
     './js/mobile-offline-pro-2027.js',
     './js/mobile-ai-automation-2027.js',
     './js/mobile-top-chrome-2027.js',
+    './js/mobile-actions-bridge-2027.js',
+    './js/mobile-worldclass-suite-2027.js',
+    './js/sovereign-biometric-guard-2027.js',
+    './js/mobile-voice-command-2027.js',
+    './js/sovereign-guardian-hud-2027.js',
     './js/mobile-suite.js'
 ];
 

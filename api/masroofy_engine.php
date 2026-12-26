@@ -27,6 +27,7 @@ if ($activeTid <= 0) {
     exit;
 }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, ['add_entry', 'post_month_to_gl'], ['reverse_entry'], ['bootstrap']);
 
 $stamp = sys_get_temp_dir() . '/magaies_masroofy_v2.stamp';
 if (!file_exists($stamp)) {

@@ -90,6 +90,39 @@ if ($action === 'test_wa_alert') {
     exit;
 }
 
+if ($action === 'ergonomics_profile') {
+    $uid = (int)($_SESSION['user_id'] ?? $jsonBody['user_id'] ?? 0);
+    $key = 'tenant_' . $activeTid . '_u_' . $uid . '_mobile_ergo_v1';
+    if ($method === 'POST') {
+        $rawPct = (float)($jsonBody['reveal_pct'] ?? 0.20);
+        if (!in_array($rawPct, [0.15, 0.20, 0.25], true)) {
+            $rawPct = ($rawPct <= 0.17) ? 0.15 : (($rawPct >= 0.23) ? 0.25 : 0.20);
+        }
+        $hand = (string)($jsonBody['hand_mode'] ?? 'right');
+        if (!in_array($hand, ['right', 'left', 'both'], true)) $hand = 'right';
+        $idleMin = max(0, min(30, (int)($jsonBody['auto_draft_idle_min'] ?? 3)));
+        $compactHdr = isset($jsonBody['compact_header']) ? (bool)$jsonBody['compact_header'] : true;
+        $prof = [
+            'reveal_pct' => $rawPct,
+            'hand_mode' => $hand,
+            'auto_draft_idle_min' => $idleMin,
+            'compact_header' => $compactHdr,
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
+        $pdo->prepare("INSERT INTO global_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)")
+            ->execute([$key, json_encode($prof, JSON_UNESCAPED_UNICODE)]);
+        echo json_encode(['success' => true, 'profile' => $prof], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $stE = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
+    $stE->execute([$key]);
+    $dec = json_decode((string)$stE->fetchColumn(), true);
+    $prof = is_array($dec) ? array_merge(['reveal_pct' => 0.20, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true], $dec)
+        : ['reveal_pct' => 0.20, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true];
+    echo json_encode(['success' => true, 'profile' => $prof], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // DASHBOARD: Full 5-Suite Chain Verification + Per-Module Integrity Score + Filterable Timeline
 $modFilter = trim((string)($_GET['module'] ?? 'all'));
 $sevFilter = trim((string)($_GET['severity'] ?? 'all'));

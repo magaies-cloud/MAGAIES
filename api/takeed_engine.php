@@ -56,6 +56,7 @@ if ($activeTid <= 0) {
     exit;
 }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, ['approve_to_erp', 'bulk_export_to_accounts', 'custody_action'], [], ['dashboard', 'public_customer_drop', 'auto_bank_webhook']);
 
 // Ensure Takeed metadata table (strictly zero-clean per tenant, zero demo rows!)
 $stamp = sys_get_temp_dir() . '/magaies_takeed_meta_v3.stamp';

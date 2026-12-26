@@ -39,6 +39,7 @@ if ($activeTid <= 0) {
     exit;
 }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, ['shift_action'], ['gov_event'], ['public_catalog']);
 
 // Ensure Cashier auxiliary tables (100% zero-clean per tenant, zero hardcoded demo seeds!)
 $stamp = sys_get_temp_dir() . '/magaies_super_cashier_v4.stamp';

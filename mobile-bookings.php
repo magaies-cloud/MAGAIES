@@ -11,7 +11,7 @@ if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>📅 حجوزاتي — الحجوزات المدفوعة والخدمات وطابور الانتظار</title>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/local-fonts.css?v=2027">
 <script src="js/mobile-offline-5suite.js"></script>
 <style>
 :root{--bg:#060b16;--card:#0f172a;--card2:#162442;--bd:#283a61;--txt:#f8fafc;--mut:#94a3b8;--pri:#06b6d4;--ok:#10b981;--gold:#f59e0b;--red:#ef4444;--pur:#a855f7}
@@ -253,6 +253,6 @@ document.getElementById('bStart').value = d0.toISOString().slice(0,16);
 api('bootstrap');
 </script>
 <script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_golden2" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g7" defer></script>
 </body>
 </html>

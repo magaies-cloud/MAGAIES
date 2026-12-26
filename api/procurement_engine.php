@@ -21,6 +21,7 @@ $activeTid = function_exists('resolveCurrentTenantId') ? (int)resolveCurrentTena
 if ($activeTid <= 0) { http_response_code(401); echo json_encode(['success' => false, 'error' => 'يلزم تسجيل الدخول للمنشأة أولاً'], JSON_UNESCAPED_UNICODE); exit; }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
 agEnsureTables($pdo);
+agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, ['award_po', 'approve_po'], [], ['bootstrap', 'price_radar']);
 
 // Zero-Clean Procurement Tables (Strictly tenant-isolated, zero hardcoded demo rows!)
 $stamp = sys_get_temp_dir() . '/magaies_procurement_v1.stamp';

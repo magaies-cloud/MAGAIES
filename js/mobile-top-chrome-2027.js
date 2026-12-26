@@ -27,7 +27,7 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  const SHOW_VIEWPORT_PCT = 0.20;      // 20% of viewport height in ONE continuous downward gesture
+  let showViewportPct = 0.20;          // Adaptive Ergonomics: 0.15 | 0.20 (Golden) | 0.25
   const TOP_ARRIVAL_PULL_PCT = 0.10;   // 10% continuous pull when arriving at scrollTop <= 2 from deep scroll
   const HIDE_VIEWPORT_PCT = 0.045;     // ~4.5% of viewport height (~32-40px) to smoothly hide on upward swipe
   const ANIM_LOCK_MS = 280;
@@ -38,6 +38,17 @@
   const EDGE_COMMIT_PCT = 0.28;        // Must drag >= 28% of screen width horizontally
   const EDGE_MIN_COMMIT_PX = 92;
   const EDGE_HORIZ_RATIO = 2.1;        // Strictly horizontal (|dx| > 2.1 * |dy|)
+
+  // Hydrate saved reveal_pct early so zero-frame delay on first swipe
+  try {
+    const _u = JSON.parse(localStorage.getItem('user') || '{}');
+    const _tid = String((typeof window.TID !== 'undefined' && window.TID) || (_u && _u.tenant_id) || localStorage.getItem('currentTenantId') || '0');
+    const _raw = localStorage.getItem('tenant_' + _tid + '_mg_ergo_profile_v1');
+    if (_raw) {
+      const _p = JSON.parse(_raw);
+      if (_p && [0.15, 0.20, 0.25].includes(Number(_p.reveal_pct))) showViewportPct = Number(_p.reveal_pct);
+    }
+  } catch (_) {}
 
   let chromeEl = null;
   let slotEl = null;
@@ -62,7 +73,7 @@
     return Math.max(window.innerWidth || document.documentElement.clientWidth || 360, 300);
   }
   function getShowThresholdPx() {
-    return Math.max(110, Math.round(getVh() * SHOW_VIEWPORT_PCT));
+    return Math.max(96, Math.round(getVh() * showViewportPct));
   }
   function getTopArrivalPullPx() {
     return Math.max(56, Math.round(getVh() * TOP_ARRIVAL_PULL_PCT));
@@ -1022,6 +1033,22 @@
       setTimeout(syncHeight, 350);
       setTimeout(syncHeight, 1400);
     }
+    // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
+    const waveMods = [
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g7'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g7'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g7'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g7'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g7']
+    ];
+    waveMods.forEach(([needle, src]) => {
+      if (!document.querySelector('script[src*="' + needle + '"]')) {
+        const s = document.createElement('script');
+        s.src = src;
+        s.defer = true;
+        document.body.appendChild(s);
+      }
+    });
   }
 
   window.MgMobileTopChrome = {
@@ -1030,11 +1057,20 @@
     hide: () => setHidden(true),
     isHidden: () => hidden,
     smartBack: performSmartBack,
+    setErgonomicsProfile: (prof) => {
+      if (prof && [0.15, 0.20, 0.25].includes(Number(prof.reveal_pct))) {
+        showViewportPct = Number(prof.reveal_pct);
+      }
+      if (handleEl) {
+        const pct = Math.round(showViewportPct * 100);
+        handleEl.title = 'اسحب ' + pct + '% للأسفل أو اضغط لإظهار الشريط العلوي';
+      }
+    },
     clearDirtyFlags: () => {
       document.querySelectorAll('[data-mg-dirty="1"]').forEach((el) => el.removeAttribute('data-mg-dirty'));
     },
     getThresholds: () => ({
-      showPct: SHOW_VIEWPORT_PCT,
+      showPct: showViewportPct,
       showPx: getShowThresholdPx(),
       hidePct: HIDE_VIEWPORT_PCT,
       hidePx: getHideThresholdPx()

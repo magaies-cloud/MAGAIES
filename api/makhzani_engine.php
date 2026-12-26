@@ -27,6 +27,7 @@ if ($activeTid <= 0) {
     exit;
 }
 if (session_status() === PHP_SESSION_ACTIVE) { @session_write_close(); }
+agEnforcePanicLockOnPost($pdo, $activeTid, $method, $action, [], ['approve_blind_audit'], ['bootstrap']);
 
 // Ensure Makhzani tables (100% zero-clean per tenant, zero hardcoded demo seeds!)
 $stamp = sys_get_temp_dir() . '/magaies_makhzani_v2.stamp';

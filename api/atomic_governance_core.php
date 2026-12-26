@@ -165,6 +165,25 @@ if (!function_exists('agEnsureTables')) {
         } catch (Throwable $e) { return ['configured' => false, 'valid' => true]; }
     }
 
+    function agVerifyManagerAuth($pdo, $tid, $rawPin = '', $bioToken = '', $expectedAction = '') {
+        $bioToken = trim((string)$bioToken);
+        if ($bioToken !== '') {
+            if (!function_exists('sgv2VerifyApprovalToken')) {
+                if (!defined('SGV2_LIB_ONLY')) define('SGV2_LIB_ONLY', true);
+                @require_once __DIR__ . '/sovereign_governance_v2_api.php';
+            }
+            if (function_exists('sgv2VerifyApprovalToken')) {
+                $chk = sgv2VerifyApprovalToken($bioToken, (int)$tid, (string)$expectedAction);
+                if (!empty($chk['valid'])) {
+                    return ['configured' => true, 'valid' => true, 'method' => 'webauthn', 'seal' => $chk['seal'] ?? ''];
+                }
+            }
+        }
+        $pinRes = agVerifyManagerPin($pdo, $tid, $rawPin);
+        $pinRes['method'] = 'pin';
+        return $pinRes;
+    }
+
     function agVerifyChainIntegrity($pdo, $tid) {
         agEnsureTables($pdo);
         $st = $pdo->prepare("SELECT id, module_name, event_type, amount_sdg, details, prev_hash, seal_hash FROM magaies_atomic_gov_chain WHERE tenant_id = ? ORDER BY id ASC");
@@ -177,5 +196,117 @@ if (!function_exists('agEnsureTables')) {
             $prev = (string)$r['seal_hash'];
         }
         return ['checked_blocks' => $count, 'broken_links' => $broken, 'intact' => ($broken === 0)];
+    }
+
+    function agGetFreezeState($pdo, $tid) {
+        $def = ['active' => false, 'freeze_cash_payouts' => false, 'freeze_deletes_voids' => false, 'freeze_all_writes' => false, 'frozen_user_ids' => [], 'reason' => '', 'activated_by' => '', 'seal_hash' => '', 'activated_at' => null];
+        if (!$pdo || (int)$tid <= 0) return $def;
+        try {
+            $st = $pdo->prepare("SELECT * FROM magaies_panic_freeze_state WHERE tenant_id = ? LIMIT 1");
+            $st->execute([(int)$tid]);
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$r) return $def;
+            $uids = json_decode((string)($r['frozen_user_ids_json'] ?? '[]'), true);
+            if (!is_array($uids)) $uids = [];
+            $fCash = !empty($r['freeze_cash_payouts']);
+            $fDel = !empty($r['freeze_deletes_voids']);
+            $fAll = !empty($r['freeze_all_writes']);
+            return [
+                'active' => ($fCash || $fDel || $fAll || count($uids) > 0),
+                'freeze_cash_payouts' => $fCash,
+                'freeze_deletes_voids' => $fDel,
+                'freeze_all_writes' => $fAll,
+                'frozen_user_ids' => array_values(array_map('intval', $uids)),
+                'reason' => (string)($r['reason'] ?? ''),
+                'activated_by' => (string)($r['activated_by'] ?? ''),
+                'seal_hash' => (string)($r['seal_hash'] ?? ''),
+                'activated_at' => $r['activated_at'] ?? null
+            ];
+        } catch (Throwable $e) {
+            return $def;
+        }
+    }
+
+    /**
+     * Pillar 3 Atomic Guard: blocks frozen tenant operations or frozen user IDs in <1ms.
+     * $opType: 'write' | 'cash_payout' | 'delete_void'
+     */
+    function agAssertNotFrozen($pdo, $tid, $opType = 'write', $userId = 0, $freezeOverride = null) {
+        $st = is_array($freezeOverride) ? $freezeOverride : agGetFreezeState($pdo, $tid);
+        if (empty($st['active'])) return ['allowed' => true];
+        $uid = (int)$userId;
+        if (!empty($st['freeze_all_writes'])) {
+            return ['allowed' => false, 'code' => 'PANIC_LOCKDOWN_ALL', 'error' => '🛑 المنشأة في وضع التجميد الطارئ الشامل بأمر المدير! ' . (!empty($st['reason']) ? '(' . $st['reason'] . ')' : '')];
+        }
+        if ($uid > 0 && in_array($uid, (array)($st['frozen_user_ids'] ?? []), true)) {
+            return ['allowed' => false, 'code' => 'PANIC_USER_FROZEN', 'error' => '🛑 تم تجميد صلاحيات هذا المستخدم فورياً بأمر المدير!'];
+        }
+        if ($opType === 'cash_payout' && !empty($st['freeze_cash_payouts'])) {
+            return ['allowed' => false, 'code' => 'PANIC_CASH_FROZEN', 'error' => '🛑 الصرف النقدي والتحويلات مجمّدة حالياً بأمر الطوارئ من المدير!'];
+        }
+        if ($opType === 'delete_void' && !empty($st['freeze_deletes_voids'])) {
+            return ['allowed' => false, 'code' => 'PANIC_DELETE_FROZEN', 'error' => '🛑 عمليات الحذف والإلغاء والعكس مجمّدة حالياً بأمر الطوارئ من المدير!'];
+        }
+        return ['allowed' => true];
+    }
+
+    /**
+     * Pillar 3 One-Line Endpoint Guard: enforces active Panic Kill-Switch on POST mutations.
+     * Classifies action into cash_payout / delete_void / write and halts with HTTP 423 Locked when blocked.
+     */
+    function agEnforcePanicLockOnPost($pdo, $tid, $method, $action, $cashActions = [], $deleteActions = [], $exemptActions = [], $userId = 0) {
+        if (strtoupper((string)$method) !== 'POST') return true;
+        $act = strtolower(trim((string)$action));
+        if ($act === '' || in_array($act, $exemptActions, true)) return true;
+        $opType = 'write';
+        if (in_array($act, $deleteActions, true) || preg_match('/(delete|void|reverse|cancel|remove|purge)/i', $act)) {
+            $opType = 'delete_void';
+        } elseif (in_array($act, $cashActions, true) || preg_match('/(payout|payment|expense|voucher|transfer|cash|disburse|salary|wage|withdraw|approve_to_erp|bulk_export|add_entry|post_month)/i', $act)) {
+            $opType = 'cash_payout';
+        }
+        $uid = (int)$userId;
+        if ($uid <= 0 && isset($_SESSION)) {
+            $uid = (int)($_SESSION['mg_user_id'] ?? $_SESSION['user_id'] ?? $_SESSION['user']['id'] ?? 0);
+        }
+        $chk = agAssertNotFrozen($pdo, (int)$tid, $opType, $uid);
+        if (empty($chk['allowed'])) {
+            http_response_code(423);
+            echo json_encode([
+                'success' => false,
+                'panic_frozen' => true,
+                'code' => $chk['code'] ?? 'PANIC_FROZEN',
+                'error' => $chk['error'] ?? '🛑 العملية مجمّدة بأمر الطوارئ من المدير'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        return true;
+    }
+
+    /**
+     * Pillar 6 Atomic Four-Eyes Guard (COSO / SOX Maker-Checker):
+     * Strictly forbids the maker (creator) from self-approving a sensitive financial document.
+     */
+    function agEnforceMakerChecker($pdo, $tid, $makerUserId, $checkerUserId, $makerName, $checkerName, $module, $docRef, $amountSdg = 0.0, $ownerBiometricBypass = false) {
+        if ($ownerBiometricBypass) {
+            return ['allowed' => true, 'bypass' => 'owner_biometric'];
+        }
+        $mId = (int)$makerUserId;
+        $cId = (int)$checkerUserId;
+        $mNm = mb_strtolower(trim((string)$makerName), 'UTF-8');
+        $cNm = mb_strtolower(trim((string)$checkerName), 'UTF-8');
+        $samePerson = ($mId > 0 && $cId > 0 && $mId === $cId) || ($mNm !== '' && $cNm !== '' && $mNm === $cNm);
+        if ($samePerson) {
+            $seal = '';
+            if ($pdo) {
+                $seal = agSealEvent($pdo, (int)$tid, (string)$module, 'maker_checker_breach', 'critical', $checkerName ?: 'مستخدم', "⚖️ حظر مخالفة قاعدة العينين (Maker=Checker): حاول [{$checkerName}] اعتماد مستنده الخاص ({$docRef}) ذاتياً!", (float)$amountSdg);
+            }
+            return [
+                'allowed' => false,
+                'code' => 'MAKER_CHECKER_VIOLATION',
+                'seal' => $seal,
+                'error' => "⚖️ مرفوض بقاعدة العينين (فصل الصلاحيات): لا يجوز لمنشئ العملية ({$makerName}) أن يعتمدها أو يلغيها بنفسه — يلزم اعتماد موظف ثانٍ أو بصمة المالك!"
+            ];
+        }
+        return ['allowed' => true];
     }
 }

@@ -182,7 +182,6 @@
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
   <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_26_compact1">
-  <link rel="stylesheet" href="css/mobile-constitutions.css?v=2026_11_04_fw0ms">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
     <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_26_compact1">
@@ -843,14 +842,14 @@
                 <path class="text-slate-800" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                 <path class="text-emerald-400 drop-shadow-[0_0_6px_#10b981]" stroke-dasharray="94, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
               </svg>
-              <span class="absolute text-[11px] font-black text-emerald-300 font-mono">94%</span>
+              <span id="dashHealthPctVal" class="absolute text-[11px] font-black text-emerald-300 font-mono">0%</span>
             </div>
             <div>
               <span class="text-xs font-black text-white block flex items-center gap-1.5">
                 <span>مؤشر السلامة المالية</span>
                 <span class="bg-emerald-950 border border-emerald-500/40 text-emerald-300 text-[9px] font-bold px-1.5 py-0.2 rounded-full">سيولة فائقة</span>
               </span>
-              <span class="text-[11px] text-slate-400">تغطية الالتزامات المستعجلة 1:3.4</span>
+              <span id="dashHealthCoverTxt" class="text-[11px] text-slate-400">يُحتسب لحظياً من السيولة والالتزامات</span>
             </div>
           </div>
 
@@ -908,7 +907,7 @@
           <!-- شريط الخلاصة الذكية بالذكاء الاصطناعي + مشاركة واتساب للمالك -->
           <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800/90 rounded-xl px-2.5 py-1.5">
             <p id="execCompAiVerdictText" class="text-[10px] font-bold text-slate-300 truncate">
-              🤖 خلاصة المقارنة: المبيعات متفوقة <span class="text-emerald-400 font-black">+18.0%</span> عن الأسبوع الماضي و<span class="text-emerald-400 font-black">+25.7%</span> عن متوسط الشهر.
+              🤖 خلاصة المقارنة: جاري تحليل المبيعات مقارنةً بالأسبوع الماضي ومتوسط الشهر من قاعدة البيانات الحية...
             </p>
             <button type="button" onclick="window.ExecutiveComparatorEngine.shareWhatsAppComparison()" class="shrink-0 px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[9.5px] font-black cursor-pointer flex items-center gap-1">
               <span>📲 تقرير مقارنة</span>
@@ -961,7 +960,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="text-[10px] font-black text-emerald-300">= الرصيد الفعلي في الخزينة والبنك الآن:</span>
-                <span id="wfNetDeltaPill" class="text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40">صافي اليوم: +$7,770</span>
+                <span id="wfNetDeltaPill" class="text-[9px] font-mono font-black bg-emerald-500/20 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-500/40">صافي اليوم: $0</span>
               </div>
               <p id="wfClosingBreakdownText" class="text-[9.5px] text-slate-300 font-bold truncate mt-0.5">
                 💵 الدرج: $0 • 🔐 الخزنة: $0 • 🏦 البنوك: $0
@@ -1021,7 +1020,7 @@
             <div class="card-glass rounded-2xl p-3 border-r-4 border-r-rose-500 flex flex-col justify-between">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-black text-rose-300">⚠️ الديون المستحقة لنا</span>
-                <span class="text-[9px] bg-rose-500/15 text-rose-300 px-1.5 py-0.5 rounded-md font-bold">5 متأخرين</span>
+                <span id="unifiedOverdueBadge" class="text-[9px] bg-rose-500/15 text-rose-300 px-1.5 py-0.5 rounded-md font-bold">0 متأخر</span>
               </div>
               <p id="unifiedPulseDebtVal" class="text-lg font-black text-rose-400 font-mono my-1 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               <div class="flex items-center justify-between pt-1.5 border-t border-slate-800/80">
@@ -1041,28 +1040,28 @@
               <div onclick="openModal('modalSafes')" class="card-glass rounded-xl p-2.5 border border-emerald-500/20 cursor-pointer hover:border-emerald-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">💵 الدرج النقدي</span>
-                  <span class="text-[9px] text-emerald-400 font-bold">14.5%</span>
+                  <span id="unifiedCashDrawerPct" class="text-[9px] text-emerald-400 font-bold">0%</span>
                 </div>
                 <p id="unifiedCashDrawerVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('modalSafes')" class="card-glass rounded-xl p-2.5 border border-cyan-500/20 cursor-pointer hover:border-cyan-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">🔐 الخزنة الرئيسية</span>
-                  <span class="text-[9px] text-cyan-400 font-bold">39.7%</span>
+                  <span id="unifiedMainSafePct" class="text-[9px] text-cyan-400 font-bold">0%</span>
                 </div>
                 <p id="unifiedMainSafeVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('modalBanks')" class="card-glass rounded-xl p-2.5 border border-blue-500/20 cursor-pointer hover:border-blue-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">🏦 الحسابات البنكية (3)</span>
-                  <span class="text-[9px] text-blue-400 font-bold">45.8%</span>
+                  <span id="unifiedBanksPct" class="text-[9px] text-blue-400 font-bold">0%</span>
                 </div>
                 <p id="unifiedBanksTotalVal" class="text-sm font-black text-white font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
               <div onclick="openModal('mgChequeAndBankGuardModal')" class="card-glass rounded-xl p-2.5 border border-amber-500/20 cursor-pointer hover:border-amber-500/50 transition">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold text-slate-300">📑 شيكات برسم التحصيل</span>
-                  <span class="text-[9px] text-amber-400 font-bold">4 شيكات</span>
+                  <span id="unifiedChequesCnt" class="text-[9px] text-amber-400 font-bold">0 شيك</span>
                 </div>
                 <p id="unifiedChequesTotalVal" class="text-sm font-black text-amber-400 font-mono mt-0.5 privacy-mask" data-original="$0" data-star="••••••">$0</p>
               </div>
@@ -1089,7 +1088,7 @@
               </div>
               <div class="text-[11px] text-emerald-400 font-bold mt-1.5 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
-                <span>↑ 14.8% عن الشهر السابق</span>
+                <span id="dashSalesTrendTxt">بيانات الشهر الحالي</span>
               </div>
             </div>
 
@@ -1100,7 +1099,7 @@
               </div>
               <div class="text-[11px] text-rose-400 font-bold mt-1.5 flex items-center gap-1">
                 <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-                <span>↓ 6.2% انخفاض المشتريات</span>
+                <span id="dashPurchasesTrendTxt">بيانات الشهر الحالي</span>
               </div>
             </div>
 
@@ -1134,7 +1133,7 @@
                   <span class="privacy-mask" data-original="$0" data-star="•••••••••">$0</span>
                 </div>
                 <div class="text-[11px] text-slate-300 font-mono">
-                  <span class="privacy-mask" data-usd-val="182400" data-original="1,094,217,600" data-star="••••••••••">1,094,217,600</span> <span class="text-[10px] text-slate-400">ج.س</span>
+                  <span id="dashInventoryValSdg" class="privacy-mask" data-usd-val="0" data-original="0" data-star="••••••">0</span> <span class="text-[10px] text-slate-400">ج.س</span>
                 </div>
               </div>
             </div>
@@ -1341,7 +1340,7 @@
           </div>
           <div class="bg-slate-900/90 p-2 rounded-xl border border-slate-800">
             <span class="text-[10px] text-slate-400 block">الأمان الائتماني</span>
-            <span class="text-xs font-black text-cyan-400 font-mono">92% ممتاز</span>
+            <span id="ledgerCreditSafetyVal" class="text-xs font-black text-cyan-400 font-mono">100% آمن</span>
           </div>
         </div>
 
@@ -1357,7 +1356,7 @@
 
         <!-- Ledger Modules Navigation Chips -->
         <div class="flex gap-1.5 overflow-x-auto py-1 no-scrollbar text-[11px] font-bold">
-          <button onclick="switchLedgerSubModule('accountsList')" id="subTabAccountsList" class="bg-blue-600 text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">📋 كشف الحسابات (15)</button>
+          <button onclick="switchLedgerSubModule('accountsList')" id="subTabAccountsList" class="bg-blue-600 text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">📋 كشف الحسابات</button>
           <button onclick="switchLedgerSubModule('statement')" id="subTabStatement" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">1. كشف حساب تفصيلي</button>
           <button onclick="switchLedgerSubModule('aging')" id="subTabAging" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">2. ميزانية التقادم والديون</button>
           <button onclick="switchLedgerSubModule('checks')" id="subTabChecks" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">3. شيكات المديونية</button>
@@ -1644,19 +1643,19 @@
         <div id="approvalsFilterChips" class="flex gap-1.5 overflow-x-auto py-1 no-scrollbar text-xs font-bold">
           <button type="button" onclick="filterMobileApprovals('all', this)" class="bg-rose-600 text-white px-3 py-1.5 rounded-xl shrink-0 shadow flex items-center gap-1.5">
             <span>الكل</span>
-            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">3</span>
+            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">0</span>
           </button>
           <button type="button" onclick="filterMobileApprovals('reqCard1', this)" class="bg-slate-800 text-slate-300 hover:text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1.5 border border-slate-700">
             <span>سقف الائتمان</span>
-            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">1</span>
+            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">0</span>
           </button>
           <button type="button" onclick="filterMobileApprovals('reqCard2', this)" class="bg-slate-800 text-slate-300 hover:text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1.5 border border-slate-700">
             <span>سندات صرف</span>
-            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">1</span>
+            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">0</span>
           </button>
           <button type="button" onclick="filterMobileApprovals('reqCard3', this)" class="bg-slate-800 text-slate-300 hover:text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1.5 border border-slate-700">
             <span>أوامر شراء</span>
-            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">1</span>
+            <span class="luminous-number-badge badge-rose-glow !min-w-[19px] !h-[19px] !text-[11px]">0</span>
           </button>
         </div>
 
@@ -8641,7 +8640,7 @@
 <script src="js/print-governance.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_06_v2" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_golden2" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g7" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_26_compact1','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 <script src="js/mobile-14-constitution.js?v=2027_v15" defer></script>

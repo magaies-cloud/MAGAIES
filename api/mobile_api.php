@@ -146,6 +146,12 @@ $action = $_GET['action'] ?? ($_POST['action'] ?? '');
 if (empty($action) && $reqMethod === 'POST' && is_array($parsedBodyCache) && !empty($parsedBodyCache['action'])) {
     $action = $parsedBodyCache['action'];
 }
+if ($reqMethod === 'POST' && file_exists(__DIR__ . '/atomic_governance_core.php')) {
+    require_once __DIR__ . '/atomic_governance_core.php';
+    if (function_exists('agEnforcePanicLockOnPost')) {
+        agEnforcePanicLockOnPost($pdo, $tenant_id, $reqMethod, $action, ['save_voucher', 'add_voucher', 'payment_voucher', 'save_expense', 'transfer_funds', 'save_purchase'], ['delete_invoice', 'delete_voucher', 'void_invoice', 'cancel_invoice'], ['dashboard_summary', 'get_dashboard', 'ping'], (int)($authUser['id'] ?? 0));
+    }
+}
 
 /**
  * Helper: Normalize balance into SDG and USD accurately

@@ -371,6 +371,7 @@ function quickMarkdown(){ document.getElementById('pMode').value='fefo_markdown'
 loadData();
 </script>
 <script src="js/mobile-offline-5suite.js?v=2027"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_golden2" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g7" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v15" defer></script>
 </body>
 </html>
