@@ -510,8 +510,20 @@
         } catch (_) {}
     };
 
+    const _isSeamlessCarrierFrame = (function(){
+        try { return (window.self !== window.top) && !!(window.frameElement && window.frameElement.id === 'elsajana-seamless-carrier'); } catch (_) { return false; }
+    })();
+    const _navKeepRadio = function(destUrl) {
+        if (!destUrl) return false;
+        if (window.self === window.top && typeof window.trySeamlessNavigate === 'function' && window.trySeamlessNavigate(destUrl)) {
+            return true;
+        }
+        window.location.href = destUrl;
+        return true;
+    };
+
     try {
-        const isEmbeddedPreview = (window.self !== window.top) || window.location.search.includes('inModal=1') || curPath.includes('preview-balances-design.php') || curPath.includes('preview-ledger.php');
+        const isEmbeddedPreview = (window.self !== window.top && !_isSeamlessCarrierFrame) || window.location.search.includes('inModal=1') || curPath.includes('preview-balances-design.php') || curPath.includes('preview-ledger.php');
         if (!isEmbeddedPreview) {
             let stack = JSON.parse(sessionStorage.getItem(STACK_KEY) || '[]');
             if (!Array.isArray(stack)) stack = [];
@@ -548,7 +560,7 @@
         window.isNavigatingBack = true;
         window.formDirty = false;
         window.onbeforeunload = null;
-        window.location.href = targetUrl;
+        _navKeepRadio(targetUrl);
         return window;
     };
     window.open = function(url, target, features) {
@@ -569,7 +581,7 @@
 
     // 1-Step Sequential Back (LIFO: Open Modal/Preview -> Direct Return if Drilled-In -> Editor-to-Hub -> Previous Screen in Stack)
     window.magaiesGoBackStepLIFO = function() {
-        if (window.self !== window.top && window.parent && window.parent !== window) {
+        if (window.self !== window.top && !_isSeamlessCarrierFrame && window.parent && window.parent !== window) {
             const pModal = window.parent.document.getElementById('preset-preview-modal');
             if (pModal && window.parent.getComputedStyle(pModal).display !== 'none') {
                 if (typeof window.parent.closeBalancesPresetModal === 'function') window.parent.closeBalancesPresetModal();
@@ -620,17 +632,23 @@
                 sessionStorage.setItem(STACK_KEY, JSON.stringify(stack));
                 sessionStorage.setItem('magaies_lifo_returning', '1');
                 if (prev && prev !== curPath) {
-                    window.location.href = prev;
+                    _navKeepRadio(prev);
                     return false;
                 }
             }
         } catch (_) {}
+        if (window.self === window.top && typeof window.trySeamlessNavigate === 'function') {
+            if (document.referrer && document.referrer.indexOf(window.location.origin) === 0 && !document.referrer.includes('login.php')) {
+                if (window.trySeamlessNavigate(document.referrer)) return false;
+            }
+            if (window.trySeamlessNavigate('magaiees_unified_dashboard.php')) return false;
+        }
         if (window.history.length > 1 && document.referrer && document.referrer.indexOf(window.location.origin) === 0 && !document.referrer.includes('login.php')) {
             window.history.back();
             return false;
         }
         if (typeof window.magaieesGoBack === 'function') return window.magaieesGoBack();
-        window.location.href = 'magaiees_unified_dashboard.php';
+        _navKeepRadio('magaiees_unified_dashboard.php');
         return false;
     };
 
@@ -640,7 +658,7 @@
         window.isNavigatingBack = true;
         window.formDirty = false;
         window.onbeforeunload = null;
-        window.location.href = 'magaiees_unified_dashboard.php';
+        _navKeepRadio('magaiees_unified_dashboard.php');
         return false;
     };
 })();

@@ -179,30 +179,19 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
 
     <script>
         const CHANNELS = {
-            majd: {
-                title: "تلفزيون وإذاعة المجد للقرآن الكريم",
-                sub: "تلاوات عطرة خاشعة متواصلة 24/7",
-                url: "https://backup.qurango.net/radio/tarateel",
-                emoji: "📺"
-            },
-            makkah: {
-                title: "تلفزيون مكة المكرمة - الحرم المكي الشريف",
-                sub: "بث حي ومباشر من بيت الله الحرام 24/7",
-                url: "https://backup.qurango.net/radio/maher",
-                emoji: "🕋"
-            },
-            madinah: {
-                title: "تلفزيون المدينة المنورة - المسجد النبوي",
-                sub: "بث حي ومباشر من الروضة الشريفة 24/7",
-                url: "https://backup.qurango.net/radio/ali_alhuthaifi",
-                emoji: "🕌"
-            },
-            hadith: {
-                title: "إذاعة صحيح البخاري والحديث الشريف",
-                sub: "أحاديث النبي ﷺ والسنة النبوية المطهرة 24/7",
-                url: "https://backup.qurango.net/radio/saheh-bokharee",
-                emoji: "📜"
-            }
+            majd: { title: "إذاعة المجد للقرآن الكريم", sub: "تلاوات عطرة خاشعة متواصلة 24/7", url: "https://backup.qurango.net/radio/tarateel", backup: "https://qurango.net/radio/tarateel", emoji: "📻" },
+            makkah: { title: "إذاعة مكة المكرمة — الشيخ ماهر المعيقلي", sub: "بث حي ومباشر من بيت الله الحرام 24/7", url: "https://backup.qurango.net/radio/maher", backup: "https://qurango.net/radio/maher", emoji: "🕋" },
+            madinah: { title: "إذاعة المدينة المنورة — الشيخ علي الحذيفي", sub: "بث حي ومباشر من الروضة الشريفة 24/7", url: "https://backup.qurango.net/radio/ali_alhuthaifi", backup: "https://qurango.net/radio/ali_alhuthaifi", emoji: "🕌" },
+            quran_mp3: { title: "إذاعة القرآن الكريم MP3", sub: "تلاوات خاشعة لكبار القراء 24/7", url: "https://backup.qurango.net/radio/tarateel", backup: "https://qurango.net/radio/tarateel", emoji: "🎧" },
+            hadith: { title: "إذاعة صحيح البخاري والحديث الشريف", sub: "أحاديث النبي ﷺ والسنة النبوية المطهرة 24/7", url: "https://backup.qurango.net/radio/saheh-bokharee", backup: "https://qurango.net/radio/saheh-bokharee", emoji: "📜" },
+            hadith_bukhari: { title: "إذاعة صحيح البخاري", sub: "قراءة أحاديث الجامع الصحيح للإمام البخاري", url: "https://backup.qurango.net/radio/saheh-bokharee", backup: "https://qurango.net/radio/saheh-bokharee", emoji: "📜" },
+            hadith_muslim: { title: "إذاعة صحيح مسلم", sub: "قراءة أحاديث صحيح مسلم رحمه الله", url: "https://backup.qurango.net/radio/saheh-muslim", backup: "https://qurango.net/radio/saheh-muslim", emoji: "📗" },
+            hadith_riyad: { title: "إذاعة رياض الصالحين", sub: "كتاب رياض الصالحين للإمام النووي", url: "https://backup.qurango.net/radio/riyad", backup: "https://qurango.net/radio/riyad_assaliheen", emoji: "🌿" },
+            hadith_shmaeel: { title: "إذاعة الشمائل المحمدية", sub: "أحاديث صفات وأخلاق النبي ﷺ", url: "https://backup.qurango.net/radio/shmaeel", backup: "https://qurango.net/radio/shmaeel", emoji: "✨" },
+            hadith_siyra: { title: "إذاعة في ظلال السيرة النبوية", sub: "400 حلقة متواصلة في سيرة الحبيب ﷺ", url: "https://backup.qurango.net/radio/fi_zilal_alsiyra", backup: "https://backup.qurango.net/radio/almukhtasar_fi_alsiyra", emoji: "🕌" },
+            hadith_sahabah: { title: "إذاعة صور من حياة الصحابة", sub: "مواقف وأحاديث جيل الصحابة", url: "https://backup.qurango.net/radio/sahabah", backup: "https://qurango.net/radio/sahabah", emoji: "👥" },
+            aljazeera: { title: "قناة الجزيرة الإخبارية (صوتي مباشر)", sub: "تغطية إخبارية حية 24/7", url: "https://live-hls-audio-web-aja.getaj.net/VOICE-AJA/index.m3u8", backup: "https://live-hls-web-aja.getaj.net/AJA/index.m3u8", emoji: "🔴" },
+            bbc_arabic: { title: "إذاعة BBC عربي (بث مباشر)", sub: "الأخبار والبرامج المباشرة 24/7", url: "https://vs-hls-pushb-ww-live.akamaized.net/x=4/i=urn:bbc:pips:service:bbc_arabic_tv/mobile_wifi_main_hd_abr_v2.m3u8", backup: "https://vs-hls-pushb-ww.live.cf.md.bbci.co.uk/x=4/i=urn:bbc:pips:service:bbc_arabic_tv/pc_hd_abr_v2.m3u8", emoji: "🌐" }
         };
 
         const initialKey = '<?= $channelKey ?>' || 'majd';
@@ -210,6 +199,82 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
         const titleEl = document.getElementById('ch-title');
         const subEl = document.getElementById('ch-sub');
         const iconEl = document.getElementById('ch-icon');
+        let currentUrl = '', backupUrl = '', failoverTimer = null, reconnectTimer = null, popHls = null, playToken = 0;
+
+        function getStorageKeys() {
+            const keys = ['elsajana_global_media_state'];
+            try {
+                const tid = localStorage.getItem('currentTenantId');
+                if (tid) keys.push('tenant_' + tid + '_elsajana_global_media_state');
+            } catch(_) {}
+            return keys;
+        }
+
+        function ensureHls(cb) {
+            if (typeof Hls !== 'undefined') { cb(); return; }
+            const s = document.createElement('script');
+            s.src = 'js/hls.light.min.js';
+            s.onload = s.onerror = cb;
+            document.head.appendChild(s);
+        }
+
+        function startStreamUrl(url, fallback, token) {
+            clearTimeout(failoverTimer);
+            clearTimeout(reconnectTimer);
+            if (popHls) { try { popHls.destroy(); } catch(_) {} popHls = null; }
+            currentUrl = url;
+            backupUrl = fallback || '';
+
+            if (url.indexOf('.m3u8') !== -1 && !audio.canPlayType('application/vnd.apple.mpegurl')) {
+                ensureHls(function() {
+                    if (token !== playToken) return;
+                    if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                        popHls = new Hls({ enableWorker: true, startLevel: 0, autoLevelCapping: 0, maxBufferLength: 18, maxMaxBufferLength: 36, liveSyncDurationCount: 2, manifestLoadingTimeOut: 7000, fragLoadingTimeOut: 10000 });
+                        popHls.loadSource(url);
+                        popHls.attachMedia(audio);
+                        popHls.on(Hls.Events.MANIFEST_PARSED, function() { audio.play().catch(function(){}); });
+                        popHls.on(Hls.Events.ERROR, function(ev, data) {
+                            if (data && data.fatal) {
+                                if (backupUrl && currentUrl !== backupUrl) startStreamUrl(backupUrl, url, token);
+                                else try { popHls.startLoad(); } catch(_) {}
+                            }
+                        });
+                    }
+                });
+                return;
+            }
+
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+            audio.src = url;
+            audio.play().catch(function(){});
+
+            if (backupUrl && backupUrl !== url) {
+                failoverTimer = setTimeout(function() {
+                    if (token === playToken && (audio.readyState < 2 || audio.paused)) {
+                        startStreamUrl(backupUrl, url, token);
+                    }
+                }, 4000);
+            }
+        }
+
+        audio.addEventListener('playing', function() { clearTimeout(failoverTimer); clearTimeout(reconnectTimer); });
+        ['error', 'stalled', 'ended'].forEach(function(evName) {
+            audio.addEventListener(evName, function() {
+                if (!currentUrl) return;
+                clearTimeout(reconnectTimer);
+                const tok = playToken;
+                reconnectTimer = setTimeout(function() {
+                    if (tok !== playToken) return;
+                    const nextUrl = (backupUrl && backupUrl !== currentUrl) ? backupUrl : currentUrl;
+                    startStreamUrl(nextUrl, currentUrl, tok);
+                }, evName === 'stalled' ? 5000 : 1800);
+            });
+        });
+        window.addEventListener('online', function() {
+            if (currentUrl && (audio.paused || audio.readyState < 2)) startStreamUrl(currentUrl, backupUrl, ++playToken);
+        });
 
         let bc = null;
         try {
@@ -220,12 +285,15 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
                     if (st.extraMeta && st.extraMeta.channelKey && CHANNELS[st.extraMeta.channelKey]) {
                         switchChannel(st.extraMeta.channelKey, false);
                     } else if (st.sourceUrl) {
-                        audio.src = st.sourceUrl;
                         titleEl.innerText = st.title || 'بث مباشر';
                         if (st.extraMeta && st.extraMeta.sub) subEl.innerText = st.extraMeta.sub;
-                        audio.play().catch(e => {});
+                        startStreamUrl(st.sourceUrl, (st.extraMeta && st.extraMeta.backupAudioUrl) || '', ++playToken);
                     }
                 } else if (ev.data && ev.data.type === 'STOP_ALL') {
+                    clearTimeout(failoverTimer);
+                    clearTimeout(reconnectTimer);
+                    currentUrl = '';
+                    if (popHls) { try { popHls.destroy(); } catch(_) {} popHls = null; }
                     audio.pause();
                 }
             };
@@ -236,8 +304,7 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
             titleEl.innerText = ch.title;
             subEl.innerText = ch.sub;
             iconEl.innerText = ch.emoji;
-            audio.src = ch.url;
-            audio.play().catch(e => console.log('Autoplay error:', e));
+            startStreamUrl(ch.url, ch.backup || '', ++playToken);
 
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             const activeBtn = document.getElementById('btn-' + key);
@@ -245,27 +312,34 @@ $channelKey = isset($_GET['ch']) ? htmlspecialchars($_GET['ch']) : 'majd';
 
             if (notify) {
                 try {
-                    localStorage.setItem('elsajana_global_media_state', JSON.stringify({
+                    const payload = {
                         active: true,
                         type: 'tv',
                         sourceUrl: ch.url,
                         title: ch.title,
-                        extraMeta: { channelKey: key, sub: ch.sub },
+                        extraMeta: { channelKey: key, sub: ch.sub, backupAudioUrl: ch.backup || '' },
                         startedAt: Date.now(),
                         usePopout: true,
                         activeTabId: 'POPOUT_PLAYER'
-                    }));
-                    if (bc) bc.postMessage({ type: 'STATE_CHANGED', state: { active: true, sourceUrl: ch.url, title: ch.title, extraMeta: { channelKey: key, sub: ch.sub } } });
+                    };
+                    const json = JSON.stringify(payload);
+                    getStorageKeys().forEach(function(k) { localStorage.setItem(k, json); });
+                    localStorage.setItem('erp_bg_media_playing', '1');
+                    if (bc) bc.postMessage({ type: 'STATE_CHANGED', state: payload });
                 } catch(e) {}
             }
         }
 
         window.addEventListener('beforeunload', function() {
             try {
-                const st = JSON.parse(localStorage.getItem('elsajana_global_media_state') || '{}');
-                st.usePopout = false;
-                st.activeTabId = '';
-                localStorage.setItem('elsajana_global_media_state', JSON.stringify(st));
+                getStorageKeys().forEach(function(k) {
+                    const raw = localStorage.getItem(k);
+                    if (!raw) return;
+                    const st = JSON.parse(raw);
+                    st.usePopout = false;
+                    st.activeTabId = '';
+                    localStorage.setItem(k, JSON.stringify(st));
+                });
                 if (bc) bc.postMessage({ type: 'POPOUT_CLOSED' });
             } catch(e) {}
         });

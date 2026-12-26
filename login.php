@@ -127,20 +127,19 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
     <link rel="preload" as="image" href="assets/user_bg_fast.jpg">
     <title>السيطرة 2026 - تسجيل الدخول</title>
     <!-- PWA & Favicon Configuration -->
-    <link rel="manifest" href="manifest.json?v=2026_m_v6">
+    <link rel="manifest" href="manifest.json?v=2027_glow9">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="السيطرة ERP">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2026_m_v6">
-    <link rel="icon" type="image/svg+xml" href="assets/icon.svg?v=2026_m_v6">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=2026_m_v6">
-    <link rel="icon" type="image/png" sizes="256x256" href="assets/icon-256.png?v=2026_m_v6">
-    <link rel="icon" type="image/png" sizes="384x384" href="assets/icon-384.png?v=2026_m_v6">
-    <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png?v=2026_m_v6">
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=2026_m_v6">
-    <link rel="shortcut icon" href="assets/favicon.ico?v=2026_m_v6">
+    <meta name="apple-mobile-web-app-title" content="السيطرة">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow9">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow9">
+    <link rel="icon" type="image/png" sizes="256x256" href="assets/alsaytara-glow-256.png?v=2027_glow9">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/alsaytara-glow-512.png?v=2027_glow9">
+    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow9">
+    <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow9">
     <meta name="theme-color" content="#0F172A">
+    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow9' ?>"></script>
     <link rel="stylesheet" href="css/all.min.css?v=2027">
     <style>
         *, *::before, *::after {

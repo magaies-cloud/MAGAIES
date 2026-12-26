@@ -173,13 +173,23 @@
         const style = document.createElement('style');
         style.id = 'pm-dock-styles';
         style.textContent = `
+            html.elsajana-carrier-active,
+            html.elsajana-carrier-active body {
+                overflow: hidden !important;
+                height: 100vh !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            html.elsajana-carrier-active > body > :not(#persistent-media-dock):not(#header-media-popover):not(#header-media-backdrop) {
+                display: none !important;
+            }
             #persistent-media-dock {
                 display: none;
                 position: fixed !important;
                 bottom: 22px !important;
                 left: 50% !important;
                 transform: translateX(-50%) !important;
-                z-index: 999999999 !important;
+                z-index: 2147483646 !important;
                 width: auto !important;
                 max-width: calc(100vw - 32px) !important;
                 box-sizing: border-box !important;
@@ -420,6 +430,62 @@
     // ════════════════════════════════════════════════════════════════════════
     // 💾 Storage State Synchronization (Multi-Tenant & Mutex-Aware)
     // ════════════════════════════════════════════════════════════════════════
+    const VOLUME_KEY = 'elsajana_global_media_volume';
+    const HOST_PREF_KEY = 'elsajana_radio_host_pref';
+
+    function getSavedVolume() {
+        try {
+            const raw = localStorage.getItem(VOLUME_KEY);
+            if (raw !== null) {
+                const v = parseFloat(raw);
+                if (!isNaN(v) && v >= 0 && v <= 1) return v;
+            }
+            const slider = document.getElementById('header-media-vol');
+            if (slider) {
+                const sv = parseFloat(slider.value);
+                if (!isNaN(sv) && sv >= 0 && sv <= 1) return sv;
+            }
+        } catch (e) {}
+        return 0.8;
+    }
+
+    function saveVolume(val) {
+        const v = Math.min(1, Math.max(0, parseFloat(val)));
+        if (isNaN(v)) return 0.8;
+        try { localStorage.setItem(VOLUME_KEY, String(v)); } catch (e) {}
+        return v;
+    }
+
+    function getHostFromUrl(url) {
+        try { return new URL(url).host.toLowerCase(); } catch (e) { return ''; }
+    }
+
+    function markFastestHost(url) {
+        const h = getHostFromUrl(url);
+        if (!h || (h !== 'backup.qurango.net' && h !== 'qurango.net')) return;
+        try {
+            localStorage.setItem(HOST_PREF_KEY, JSON.stringify({ host: h, ts: Date.now() }));
+        } catch (e) {}
+    }
+
+    function getOrderedLiveUrls(primaryUrl, backupUrl) {
+        if (!backupUrl || backupUrl === primaryUrl) return [primaryUrl];
+        try {
+            const raw = localStorage.getItem(HOST_PREF_KEY);
+            if (raw) {
+                const pref = JSON.parse(raw);
+                if (pref && pref.host && pref.ts && (Date.now() - pref.ts) < 6 * 3600 * 1000) {
+                    const pHost = getHostFromUrl(primaryUrl);
+                    const bHost = getHostFromUrl(backupUrl);
+                    if (bHost === pref.host && pHost !== pref.host) {
+                        return [backupUrl, primaryUrl];
+                    }
+                }
+            }
+        } catch (e) {}
+        return [primaryUrl, backupUrl];
+    }
+
     function getScopedMediaKey() {
         return (typeof window.getTenantKey === 'function') ? window.getTenantKey(STORAGE_KEY) : STORAGE_KEY;
     }
@@ -429,18 +495,32 @@
             if (!isTopWindow && window.top && window.top.getStoredMediaState) {
                 try { return window.top.getStoredMediaState(); } catch(e) {}
             }
-            const raw = localStorage.getItem(getScopedMediaKey());
+            const scopedKey = getScopedMediaKey();
+            let raw = localStorage.getItem(scopedKey);
+            if (!raw && scopedKey !== STORAGE_KEY) {
+                raw = localStorage.getItem(STORAGE_KEY);
+            }
             return raw ? JSON.parse(raw) : null;
         } catch (e) {
             return null;
         }
     }
 
-    function saveMediaState(state) {
+    function saveMediaState(state, shouldBroadcast = true) {
         try {
             const json = JSON.stringify(state);
-            localStorage.setItem(getScopedMediaKey(), json);
-            if (broadcastChannel) {
+            const scopedKey = getScopedMediaKey();
+            localStorage.setItem(scopedKey, json);
+            if (scopedKey !== STORAGE_KEY) {
+                localStorage.setItem(STORAGE_KEY, json);
+            }
+            if (state && state.active) {
+                localStorage.setItem('erp_bg_media_playing', '1');
+            } else {
+                localStorage.removeItem('erp_bg_media_playing');
+                localStorage.removeItem('magaies_live_tv_active');
+            }
+            if (shouldBroadcast && broadcastChannel) {
                 broadcastChannel.postMessage({ type: 'STATE_CHANGED', state: state });
             }
         } catch (e) {}
@@ -449,6 +529,9 @@
     function clearMediaState() {
         try {
             localStorage.removeItem(getScopedMediaKey());
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem('erp_bg_media_playing');
+            localStorage.removeItem('magaies_live_tv_active');
             if (broadcastChannel) {
                 broadcastChannel.postMessage({ type: 'STOP_ALL' });
             }
@@ -456,9 +539,111 @@
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // 🧱 Build or Ensure Persistent Audio Player in DOM (Audio Master Window Only)
+    // 🧱 Build or Ensure Persistent Audio Player & Live Resilience Engine
     // ════════════════════════════════════════════════════════════════════════
     let lastTimeSaveTimestamp = 0;
+    let playSessionId = 0;
+    let connectFailoverTimer = null;
+    let stallWatchdogTimer = null;
+    let reconnectTimer = null;
+    let liveHeartbeatInterval = null;
+    let reconnectAttempts = 0;
+    let lastHeartbeatAudioTime = -1;
+    let lastHeartbeatStuckCount = 0;
+    let currentPlaybackStatus = 'idle'; // 'idle' | 'connecting' | 'playing' | 'reconnecting'
+    let activeStreamUrls = [];
+    let activeStreamUrlIndex = 0;
+    let activeHlsSourceUrl = '';
+    let isIntentionalStop = false;
+
+    function clearStreamTimers() {
+        if (connectFailoverTimer) { clearTimeout(connectFailoverTimer); connectFailoverTimer = null; }
+        if (stallWatchdogTimer) { clearTimeout(stallWatchdogTimer); stallWatchdogTimer = null; }
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        if (liveHeartbeatInterval) { clearInterval(liveHeartbeatInterval); liveHeartbeatInterval = null; }
+        lastHeartbeatAudioTime = -1;
+        lastHeartbeatStuckCount = 0;
+    }
+
+    function setPlaybackStatus(status) {
+        if (currentPlaybackStatus === status) return;
+        currentPlaybackStatus = status;
+        syncHeaderPopoverUI();
+    }
+
+    function startLiveHeartbeat(sessionId) {
+        if (liveHeartbeatInterval) { clearInterval(liveHeartbeatInterval); liveHeartbeatInterval = null; }
+        lastHeartbeatAudioTime = -1;
+        lastHeartbeatStuckCount = 0;
+        liveHeartbeatInterval = setInterval(function() {
+            if (sessionId !== playSessionId || isIntentionalStop) {
+                clearInterval(liveHeartbeatInterval);
+                liveHeartbeatInterval = null;
+                return;
+            }
+            const audioPlayer = document.getElementById('persistent-audio-player');
+            const st = getStoredMediaState();
+            if (!audioPlayer || !st || !st.active || st.usePopout || !isLiveStreamState(st)) {
+                clearInterval(liveHeartbeatInterval);
+                liveHeartbeatInterval = null;
+                return;
+            }
+            if (audioPlayer.paused) return;
+            const curT = audioPlayer.currentTime || 0;
+            if (lastHeartbeatAudioTime >= 0 && Math.abs(curT - lastHeartbeatAudioTime) < 0.05) {
+                lastHeartbeatStuckCount++;
+                if (lastHeartbeatStuckCount >= 1) {
+                    lastHeartbeatStuckCount = 0;
+                    scheduleLiveReconnect('heartbeat_stalled', true, sessionId);
+                }
+            } else {
+                lastHeartbeatAudioTime = curT;
+                lastHeartbeatStuckCount = 0;
+            }
+        }, 12000);
+    }
+
+    function scheduleLiveReconnect(reason, switchMirror, sessionId) {
+        if (!isTopWindow || isIntentionalStop) return;
+        const tok = (typeof sessionId === 'number') ? sessionId : playSessionId;
+        if (tok !== playSessionId) return;
+        const st = getStoredMediaState();
+        if (!st || !st.active || st.usePopout || (st.activeTabId && st.activeTabId !== WINDOW_INSTANCE_ID)) return;
+        if (!activeStreamUrls.length && st.sourceUrl) {
+            activeStreamUrls = getOrderedLiveUrls(st.sourceUrl, st.extraMeta && st.extraMeta.backupAudioUrl);
+            activeStreamUrlIndex = 0;
+        }
+        if (!activeStreamUrls.length) return;
+        if (reconnectAttempts >= 12) return;
+
+        if (connectFailoverTimer) { clearTimeout(connectFailoverTimer); connectFailoverTimer = null; }
+        if (stallWatchdogTimer) { clearTimeout(stallWatchdogTimer); stallWatchdogTimer = null; }
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+
+        if (switchMirror && activeStreamUrls.length > 1) {
+            activeStreamUrlIndex = (activeStreamUrlIndex + 1) % activeStreamUrls.length;
+        }
+        const delayMs = (reason === 'fast_failover')
+            ? 50
+            : Math.min(10000, [900, 1800, 3000, 5000, 7500, 10000][Math.min(reconnectAttempts, 5)]);
+        reconnectAttempts++;
+        setPlaybackStatus('reconnecting');
+
+        reconnectTimer = setTimeout(function() {
+            reconnectTimer = null;
+            if (tok !== playSessionId || isIntentionalStop) return;
+            const audioPlayer = document.getElementById('persistent-audio-player');
+            const latest = getStoredMediaState();
+            if (!audioPlayer || !latest || !latest.active || latest.usePopout) return;
+            const targetUrl = activeStreamUrls[activeStreamUrlIndex] || latest.sourceUrl;
+            const isHls = (typeof targetUrl === 'string' && targetUrl.indexOf('.m3u8') !== -1);
+            if (isHls) {
+                loadAndPlayStream(audioPlayer, targetUrl, latest.extraMeta && latest.extraMeta.backupAudioUrl, true, 0, false, tok);
+            } else {
+                loadAndPlayDirectAudio(audioPlayer, targetUrl, true, 0, false, tok, true);
+            }
+        }, delayMs);
+    }
 
     function ensureMediaDock() {
         if (!isTopWindow) {
@@ -475,6 +660,7 @@
         injectDockStyles();
         let dock = document.getElementById('persistent-media-dock');
         if (dock) {
+            dock.style.display = '';
             attachAudioEventListeners();
             return dock;
         }
@@ -486,7 +672,7 @@
             <audio id="persistent-audio-player" class="pm-audio-player" preload="auto"></audio>
             <div id="pm-resume-prompt" class="pm-prompt-resume" onclick="resumeBackgroundPlayback()">
                 <div class="pm-prompt-pulse-dot"></div>
-                <span>🔊 اضغط هنا لمواصلة استماع البث بالخلفية (مكة / القرآن)</span>
+                <span>🔊 اضغط هنا لمواصلة استماع الإذاعة بالخلفية</span>
                 <span class="pm-prompt-btn">متابعة ▶</span>
             </div>
         `;
@@ -511,9 +697,59 @@
         if (!audioPlayer || audioPlayer.__listenersAttached) return;
         audioPlayer.__listenersAttached = true;
 
+        audioPlayer.addEventListener('playing', function() {
+            if (connectFailoverTimer) { clearTimeout(connectFailoverTimer); connectFailoverTimer = null; }
+            if (stallWatchdogTimer) { clearTimeout(stallWatchdogTimer); stallWatchdogTimer = null; }
+            if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+            reconnectAttempts = 0;
+            lastHeartbeatAudioTime = audioPlayer.currentTime || 0;
+            lastHeartbeatStuckCount = 0;
+            markFastestHost(audioPlayer.currentSrc || audioPlayer.src);
+            const dock = document.getElementById('persistent-media-dock');
+            if (dock) dock.classList.remove('pm-prompt-active');
+            clearInteractionListeners();
+            setPlaybackStatus('playing');
+        });
+
+        audioPlayer.addEventListener('canplay', function() {
+            if (connectFailoverTimer) { clearTimeout(connectFailoverTimer); connectFailoverTimer = null; }
+        });
+
+        audioPlayer.addEventListener('waiting', function() {
+            if (isIntentionalStop) return;
+            const st = getStoredMediaState();
+            if (!st || !st.active || !isLiveStreamState(st)) return;
+            if (currentPlaybackStatus === 'playing') setPlaybackStatus('reconnecting');
+            const tok = playSessionId;
+            if (stallWatchdogTimer) clearTimeout(stallWatchdogTimer);
+            stallWatchdogTimer = setTimeout(function() {
+                stallWatchdogTimer = null;
+                if (tok !== playSessionId || isIntentionalStop) return;
+                if (!audioPlayer.paused && audioPlayer.readyState < 3) {
+                    scheduleLiveReconnect('waiting_timeout', true, tok);
+                }
+            }, 6500);
+        });
+
+        audioPlayer.addEventListener('stalled', function() {
+            if (isIntentionalStop) return;
+            const st = getStoredMediaState();
+            if (!st || !st.active || !isLiveStreamState(st)) return;
+            const tok = playSessionId;
+            if (stallWatchdogTimer) clearTimeout(stallWatchdogTimer);
+            stallWatchdogTimer = setTimeout(function() {
+                stallWatchdogTimer = null;
+                if (tok !== playSessionId || isIntentionalStop) return;
+                if (!audioPlayer.paused && audioPlayer.readyState < 3) {
+                    scheduleLiveReconnect('stalled', true, tok);
+                }
+            }, 5500);
+        });
+
         audioPlayer.addEventListener('timeupdate', function() {
             const now = Date.now();
-            if (now - lastTimeSaveTimestamp > 600) {
+            // Throttle recorded Quran MP3 position saves to every 5s (zero overhead for live radio streams!)
+            if (now - lastTimeSaveTimestamp > 5000) {
                 lastTimeSaveTimestamp = now;
                 saveGlobalMediaPlaybackPosition(audioPlayer);
             }
@@ -527,22 +763,37 @@
         });
 
         audioPlayer.addEventListener('ended', function() {
+            if (isIntentionalStop) return;
             const st = getStoredMediaState();
-            if (st) {
-                st.currentTime = 0;
-                st.active = false;
-                saveMediaState(st);
+            if (!st || !st.active) return;
+            // 🛡️ CRITICAL FIX: Live radio streams emit 'ended' when Icecast resets a TCP socket — NEVER stop! Auto-reconnect!
+            if (isLiveStreamState(st)) {
+                scheduleLiveReconnect('live_ended', true, playSessionId);
+                return;
             }
-            syncHeaderPopoverUI();
+            st.currentTime = 0;
+            st.active = false;
+            saveMediaState(st, true);
+            setPlaybackStatus('idle');
         });
 
-        audioPlayer.addEventListener('error', function(e) {
-            console.warn('Audio player encountered error on:', audioPlayer.src);
+        audioPlayer.addEventListener('error', function() {
+            if (isIntentionalStop || !audioPlayer.getAttribute('src')) return;
             const st = getStoredMediaState();
-            if (st && st.extraMeta && st.extraMeta.backupAudioUrl && audioPlayer.src !== st.extraMeta.backupAudioUrl) {
-                console.warn('Auto-switching audio to backup URL:', st.extraMeta.backupAudioUrl);
-                audioPlayer.src = st.extraMeta.backupAudioUrl;
-                audioPlayer.play().catch(function(err){ console.warn('Backup audio play failed:', err.message); });
+            if (st && st.active) {
+                scheduleLiveReconnect('error', true, playSessionId);
+            }
+        });
+    }
+
+    if (isTopWindow) {
+        window.addEventListener('online', function() {
+            if (isIntentionalStop) return;
+            const st = getStoredMediaState();
+            const audioPlayer = document.getElementById('persistent-audio-player');
+            if (st && st.active && !st.usePopout && audioPlayer && (audioPlayer.paused || audioPlayer.readyState < 2)) {
+                reconnectAttempts = 0;
+                scheduleLiveReconnect('network_online', false, playSessionId);
             }
         });
     }
@@ -564,13 +815,8 @@
             const state = getStoredMediaState();
             if (!state || !state.active || state.type !== 'audio') return;
 
-            // 🛡️ Live radio/TV stations are continuous 24/7 streams — NEVER save currentTime!
-            if (isLiveStreamState(state)) {
-                state.currentTime = 0;
-                state.lastSavedAt = Date.now();
-                saveMediaState(state);
-                return;
-            }
+            // 🛡️ Live radio/TV stations are continuous 24/7 streams — NEVER spam localStorage or BroadcastChannel!
+            if (isLiveStreamState(state)) return;
 
             const audio = explicitAudio || document.getElementById('persistent-audio-player');
             if (!audio || !audio.src) return;
@@ -581,7 +827,8 @@
             state.currentTime = t;
             state.duration = isNaN(audio.duration) ? 0 : audio.duration;
             state.lastSavedAt = Date.now();
-            saveMediaState(state);
+            // Save silently without flooding BroadcastChannel every tick
+            saveMediaState(state, false);
         } catch (e) {}
     }
     window.saveGlobalMediaPlaybackPosition = saveGlobalMediaPlaybackPosition;
@@ -614,8 +861,8 @@
 
             // 🛡️ MUTEX CHECK: If another window or popout is the active leader, PAUSE THIS TAB IMMEDIATELY!
             if (st.usePopout || (st.activeTabId && st.activeTabId !== WINDOW_INSTANCE_ID)) {
+                clearStreamTimers();
                 if (audioPlayer && !audioPlayer.paused) {
-                    console.log('🔇 [Mutex] Another tab/window claimed audio leadership. Pausing this window.');
                     audioPlayer.pause();
                 }
             } else if (isTopWindow && (!st.activeTabId || st.activeTabId === WINDOW_INSTANCE_ID)) {
@@ -623,7 +870,6 @@
             }
             syncHeaderPopoverUI();
         } else if (msg.type === 'POPOUT_CLOSED') {
-            // Popout closed: top window can resume if media was active
             syncHeaderPopoverUI();
         } else if (msg.type === 'STOP_ALL') {
             stopPersistentMedia(false);
@@ -637,10 +883,9 @@
                 const audioPlayer = document.getElementById('persistent-audio-player');
 
                 if (newState && newState.active) {
-                    // 🛡️ MUTEX CHECK: If another tab or popout is actively playing, PAUSE THIS TAB!
                     if (newState.usePopout || (newState.activeTabId && newState.activeTabId !== WINDOW_INSTANCE_ID)) {
+                        clearStreamTimers();
                         if (audioPlayer && !audioPlayer.paused) {
-                            console.log('🔇 [Mutex] Storage event: Another tab/popout is playing. Pausing this window to avoid echo.');
                             audioPlayer.pause();
                         }
                     }
@@ -658,8 +903,9 @@
     function isInternalNavigationUrl(url) {
         if (!url || typeof url !== 'string') return false;
         url = url.trim();
-        if (url.startsWith('#') || url.startsWith('javascript:') || url.startsWith('mailto:') || url.startsWith('tel:')) return false;
-        if (url.includes('login.php') || url.includes('logout.php') || url.includes('register.php')) return false;
+        if (!url || url.startsWith('#') || url.startsWith('javascript:') || url.startsWith('mailto:') || url.startsWith('tel:') || url.startsWith('whatsapp:')) return false;
+        if (/(login|logout|register|saas-admin|background_player)\.php/i.test(url)) return false;
+        if (/(print|export|pdf|barcode|qr-gun)/i.test(url)) return false;
 
         try {
             const u = new URL(url, window.location.href);
@@ -672,37 +918,66 @@
         }
     }
 
+    function ensureMediaOverlaysOnBody() {
+        if (!document.body) return;
+        ['persistent-media-dock', 'header-media-backdrop', 'header-media-popover'].forEach(function(id) {
+            const el = document.getElementById(id);
+            if (el && el.parentNode !== document.body) {
+                document.body.appendChild(el);
+            }
+        });
+    }
+
     function activateSeamlessCarrier(destUrl) {
         if (!isTopWindow) {
             window.location.href = destUrl;
             return;
         }
 
+        ensureMediaDock();
+        ensureHeaderMediaElements();
+        ensureMediaOverlaysOnBody();
+
+        const isLight = document.documentElement.classList.contains('light-theme');
+        const bgFallback = isLight ? '#fbf7ee' : '#0b1120';
+
         let carrier = document.getElementById('elsajana-seamless-carrier');
         if (!carrier) {
             carrier = document.createElement('iframe');
             carrier.id = 'elsajana-seamless-carrier';
-            carrier.setAttribute('allow', 'autoplay');
-            carrier.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;z-index:999990;background:#0b1120;';
+            carrier.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
+            carrier.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;border:none;margin:0;padding:0;z-index:2147483600;background:' + bgFallback + ';';
 
             carrier.addEventListener('load', function() {
                 try {
                     const doc = carrier.contentDocument;
                     const win = carrier.contentWindow;
-                    if (doc && doc.title) {
-                        document.title = doc.title;
-                    }
                     if (win && win.location && win.location.href) {
+                        const fileLow = (win.location.pathname || '').toLowerCase();
+                        if (/(login|logout|register|saas-admin)\.php$/.test(fileLow)) {
+                            window.location.href = win.location.href;
+                            return;
+                        }
                         const targetPath = win.location.pathname.split('/').pop() + win.location.search + win.location.hash;
                         if (targetPath && !targetPath.includes('about:blank')) {
                             window.history.replaceState({ carrier: true, path: targetPath }, '', targetPath);
                         }
                     }
+                    if (doc && doc.title) {
+                        document.title = doc.title;
+                    }
+                    // Immediately sync the newly loaded child page's header radio button
+                    syncHeaderPopoverUI();
                 } catch (err) {}
             });
 
             document.documentElement.appendChild(carrier);
+        } else {
+            carrier.style.background = bgFallback;
         }
+
+        // Freeze background top-page layout/paint so child page renders at 100% speed with zero audio stutter
+        document.documentElement.classList.add('elsajana-carrier-active');
 
         carrier.src = destUrl;
         try {
@@ -710,6 +985,16 @@
         } catch (e) {}
     }
     window.activateSeamlessCarrier = activateSeamlessCarrier;
+
+    function trySeamlessNavigate(destUrl) {
+        if (!isTopWindow) return false;
+        const state = getStoredMediaState();
+        if (!state || !state.active || state.usePopout) return false;
+        if (!isInternalNavigationUrl(destUrl)) return false;
+        activateSeamlessCarrier(destUrl);
+        return true;
+    }
+    window.trySeamlessNavigate = trySeamlessNavigate;
 
     if (isTopWindow) {
         window.addEventListener('popstate', function(e) {
@@ -721,24 +1006,34 @@
                     } catch (err) {}
                 } else {
                     try { carrier.remove(); } catch (err) {}
+                    document.documentElement.classList.remove('elsajana-carrier-active');
                 }
             }
         });
 
-        // Intercept top window navigation clicks when media is active
+        // Intercept top-window navigation clicks when radio is active (0.000s audio cut!)
         document.addEventListener('click', function(e) {
+            if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (typeof e.button === 'number' && e.button !== 0)) return;
             const state = getStoredMediaState();
-            if (!state || !state.active) return;
+            if (!state || !state.active || state.usePopout) return;
 
-            const el = e.target.closest('a, [data-href], .sidebar-item, .hub-btn, .bento-card');
+            const el = e.target && e.target.closest ? e.target.closest('a[href], [data-href], .sidebar-item, .hub-btn, .bento-card, button[onclick], [onclick*="location"]') : null;
             if (!el) return;
-
             if (el.getAttribute('target') === '_blank' || el.hasAttribute('download')) return;
 
-            let dest = el.getAttribute('data-href') || el.getAttribute('href') || el.dataset?.href;
+            // Let sidebar-panoramic-flyout.js handle flyout opening & same-page actions cleanly
+            if (el.classList.contains('pf-bento-card')) return;
+            if (el.closest('.global-sidebar')) {
+                const isSidebarUnlocked = document.body.classList.contains('sidebar-open');
+                if (!isSidebarUnlocked || el.querySelector('.sb-panoramic-chevron')) return;
+            }
+
+            let dest = el.getAttribute('data-href') || el.getAttribute('href') || (el.dataset ? el.dataset.href : '');
             if (!dest || dest === '#' || dest.startsWith('javascript:')) {
                 const onclickStr = el.getAttribute('onclick') || '';
-                const match = onclickStr.match(/window\.location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/);
+                // Skip complex conditional onclicks that run modals unless pure navigation
+                if (/open[A-Z]|Modal|show[A-Z]|toggle[A-Z]|magaiesGoBackStepLIFO|magaieesGoBack|magaiesExitToMainDashboard/.test(onclickStr)) return;
+                const match = onclickStr.match(/(?:window\.)?location(?:\.href\s*=\s*|\.assign\s*\(\s*)['"]([^'"]+)['"]/);
                 if (match && match[1]) {
                     dest = match[1];
                 }
@@ -955,6 +1250,7 @@
             _hlsLoadPromise = new Promise((resolve) => {
                 const s = document.createElement('script');
                 s.src = 'js/hls.light.min.js';
+                s.async = true;
                 s.onload = s.onerror = () => resolve();
                 (document.head || document.documentElement).appendChild(s);
             });
@@ -962,11 +1258,210 @@
         _hlsLoadPromise.then(cb);
     }
 
-    function playPersistentMedia(type, sourceUrl, title, extraMeta) {
-        if (typeof sourceUrl === 'string' && sourceUrl.indexOf('.m3u8') !== -1 && typeof Hls === 'undefined') {
-            ensureHlsReady(() => playPersistentMedia(type, sourceUrl, title, extraMeta));
+    function createOptimizedHlsInstance() {
+        const baseCfg = {
+            enableWorker: true,
+            lowLatencyMode: false,
+            startLevel: 0,
+            autoLevelCapping: 0,
+            maxBufferLength: 18,
+            maxMaxBufferLength: 36,
+            backBufferLength: 8,
+            liveSyncDurationCount: 2,
+            liveMaxLatencyDurationCount: 6,
+            manifestLoadingTimeOut: 7000,
+            manifestLoadingMaxRetry: 4,
+            manifestLoadingRetryDelay: 700,
+            levelLoadingTimeOut: 7000,
+            levelLoadingMaxRetry: 4,
+            fragLoadingTimeOut: 10000,
+            fragLoadingMaxRetry: 6,
+            fragLoadingRetryDelay: 700
+        };
+        try {
+            return new Hls(baseCfg);
+        } catch (err) {
+            baseCfg.enableWorker = false;
+            return new Hls(baseCfg);
+        }
+    }
+
+    function loadAndPlayDirectAudio(audioPlayer, targetUrl, isLive, targetTime, allowAutoplayPrompt, sessionId, forceReset) {
+        if (!audioPlayer || sessionId !== playSessionId) return;
+        const dock = document.getElementById('persistent-media-dock');
+        const currentSrc = audioPlayer.getAttribute('src') || audioPlayer.src || '';
+        const isSameUrl = (currentSrc === targetUrl);
+
+        if (connectFailoverTimer) { clearTimeout(connectFailoverTimer); connectFailoverTimer = null; }
+
+        const triggerPlay = () => {
+            if (sessionId !== playSessionId) return;
+            const playPromise = audioPlayer.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    if (sessionId !== playSessionId) return;
+                    if (dock) dock.classList.remove('pm-prompt-active');
+                    clearInteractionListeners();
+                }).catch(err => {
+                    if (sessionId !== playSessionId) return;
+                    if (err && err.name === 'AbortError') return;
+                    if (allowAutoplayPrompt && dock) {
+                        dock.classList.add('pm-prompt-active');
+                    }
+                    attachUniversalInteractionListener();
+                });
+            }
+        };
+
+        if (isLive) {
+            if (forceReset || !isSameUrl || audioPlayer.readyState === 0 || audioPlayer.error) {
+                try { audioPlayer.pause(); } catch (_) {}
+                audioPlayer.preload = 'auto';
+                if (forceReset) {
+                    audioPlayer.removeAttribute('src');
+                    try { audioPlayer.load(); } catch (_) {}
+                }
+                audioPlayer.src = targetUrl;
+            }
+            triggerPlay();
+
+            // ⚡ Fast-Failover Watchdog: if primary live mirror hasn't buffered in 3.5s, switch instantly to alternate mirror!
+            if (activeStreamUrls.length > 1) {
+                connectFailoverTimer = setTimeout(function() {
+                    connectFailoverTimer = null;
+                    if (sessionId !== playSessionId || isIntentionalStop) return;
+                    if (audioPlayer.readyState < 2 || (audioPlayer.paused && !interactionListenerAttached)) {
+                        scheduleLiveReconnect('fast_failover', true, sessionId);
+                    }
+                }, 3500);
+            }
+            startLiveHeartbeat(sessionId);
             return;
         }
+
+        // Recorded Quran MP3 track with optional resume position
+        if (targetTime > 0 && (!isSameUrl || forceReset)) {
+            let playbackStarted = false;
+            audioPlayer.src = targetUrl;
+            audioPlayer.preload = 'auto';
+            const onReadyToResume = () => {
+                if (playbackStarted || sessionId !== playSessionId) return;
+                playbackStarted = true;
+                try { audioPlayer.currentTime = targetTime; } catch (e) {}
+                triggerPlay();
+            };
+            audioPlayer.addEventListener('loadedmetadata', onReadyToResume, { once: true });
+            audioPlayer.addEventListener('canplay', onReadyToResume, { once: true });
+            setTimeout(() => { if (!playbackStarted) onReadyToResume(); }, 900);
+        } else {
+            if (!isSameUrl || forceReset) {
+                audioPlayer.src = targetUrl;
+                audioPlayer.preload = 'auto';
+            }
+            if (targetTime > 0 && Math.abs((audioPlayer.currentTime || 0) - targetTime) > 1.5) {
+                try { audioPlayer.currentTime = targetTime; } catch (e) {}
+            }
+            triggerPlay();
+        }
+    }
+
+    function loadAndPlayStream(audioPlayer, sourceUrl, backupUrl, isLive, targetTime, allowAutoplayPrompt, sessionId) {
+        if (!audioPlayer || sessionId !== playSessionId) return;
+        const dock = document.getElementById('persistent-media-dock');
+        const isHls = (typeof sourceUrl === 'string' && sourceUrl.indexOf('.m3u8') !== -1);
+
+        audioPlayer.volume = getSavedVolume();
+
+        const triggerPlay = () => {
+            if (sessionId !== playSessionId) return;
+            const playPromise = audioPlayer.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    if (sessionId !== playSessionId) return;
+                    if (dock) dock.classList.remove('pm-prompt-active');
+                    clearInteractionListeners();
+                }).catch(err => {
+                    if (sessionId !== playSessionId) return;
+                    if (err && err.name === 'AbortError') return;
+                    if (allowAutoplayPrompt && dock) {
+                        dock.classList.add('pm-prompt-active');
+                    }
+                    attachUniversalInteractionListener();
+                });
+            }
+        };
+
+        if (isHls) {
+            // If exact same HLS stream is already playing smoothly, do NOT tear it down and rebuffer!
+            if (activeHlsInstance && activeHlsSourceUrl === sourceUrl && !audioPlayer.paused && audioPlayer.readyState >= 2) {
+                setPlaybackStatus('playing');
+                return;
+            }
+            if (audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                destroyActiveHls();
+                activeHlsSourceUrl = sourceUrl;
+                if (audioPlayer.src !== sourceUrl) audioPlayer.src = sourceUrl;
+                triggerPlay();
+                if (isLive) startLiveHeartbeat(sessionId);
+            } else if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+                destroyActiveHls();
+                activeHlsSourceUrl = sourceUrl;
+                activeHlsInstance = createOptimizedHlsInstance();
+                activeHlsInstance.loadSource(sourceUrl);
+                activeHlsInstance.attachMedia(audioPlayer);
+                activeHlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
+                    if (sessionId !== playSessionId) return;
+                    triggerPlay();
+                });
+                let triedFallback = false;
+                let mediaRecoveries = 0;
+                activeHlsInstance.on(Hls.Events.ERROR, function(event, data) {
+                    if (sessionId !== playSessionId || isIntentionalStop) return;
+                    if (data && data.fatal) {
+                        if (!triedFallback && backupUrl && backupUrl !== sourceUrl) {
+                            triedFallback = true;
+                            activeHlsSourceUrl = backupUrl;
+                            try {
+                                activeHlsInstance.loadSource(backupUrl);
+                                activeHlsInstance.startLoad();
+                                return;
+                            } catch (e) {}
+                        }
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                setPlaybackStatus('reconnecting');
+                                try { activeHlsInstance.startLoad(); } catch (e) {}
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                if (mediaRecoveries < 3) {
+                                    mediaRecoveries++;
+                                    try { activeHlsInstance.recoverMediaError(); } catch (e) {}
+                                } else {
+                                    scheduleLiveReconnect('hls_media_error', true, sessionId);
+                                }
+                                break;
+                            default:
+                                scheduleLiveReconnect('hls_fatal', true, sessionId);
+                                break;
+                        }
+                    }
+                });
+                if (isLive) startLiveHeartbeat(sessionId);
+            } else {
+                destroyActiveHls();
+                activeHlsSourceUrl = '';
+                loadAndPlayDirectAudio(audioPlayer, sourceUrl, isLive, targetTime, allowAutoplayPrompt, sessionId, false);
+            }
+            return;
+        }
+
+        destroyActiveHls();
+        activeHlsSourceUrl = '';
+        const chosenUrl = (isLive && activeStreamUrls.length) ? activeStreamUrls[activeStreamUrlIndex] : sourceUrl;
+        loadAndPlayDirectAudio(audioPlayer, chosenUrl, isLive, targetTime, allowAutoplayPrompt, sessionId, false);
+    }
+
+    function playPersistentMedia(type, sourceUrl, title, extraMeta) {
         if (!isTopWindow && window.top && window.top.playPersistentMedia) {
             try { window.top.playPersistentMedia(type, sourceUrl, title, extraMeta); return; } catch(e) {}
         }
@@ -974,112 +1469,46 @@
         ensureMediaDock();
         ensureHeaderMediaElements();
 
-        const audioPlayer = document.getElementById('persistent-audio-player');
-        const dock = document.getElementById('persistent-media-dock');
+        isIntentionalStop = false;
+        clearStreamTimers();
+        reconnectAttempts = 0;
+        const sessionId = ++playSessionId;
+        const meta = extraMeta || {};
+        const backupUrl = meta.backupAudioUrl || null;
 
-        if (audioPlayer) {
-            audioPlayer.volume = 1.0;
-            const isHls = (typeof sourceUrl === 'string' && sourceUrl.indexOf('.m3u8') !== -1);
-
-            const triggerPlay = () => {
-                const playPromise = audioPlayer.play();
-                if (playPromise !== undefined) {
-                    playPromise.then(() => {
-                        if (dock) dock.classList.remove('pm-prompt-active');
-                        clearInteractionListeners();
-                    }).catch(err => {
-                        console.log('Autoplay blocked pending user interaction:', err.message);
-                        if (dock) dock.classList.add('pm-prompt-active');
-                        attachUniversalInteractionListener();
-                    });
-                }
-            };
-
-            if (isHls) {
-                if (audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
-                    destroyActiveHls();
-                    if (audioPlayer.src !== sourceUrl) {
-                        audioPlayer.src = sourceUrl;
-                    }
-                    triggerPlay();
-                } else if (typeof Hls !== 'undefined' && Hls.isSupported()) {
-                    destroyActiveHls();
-                    activeHlsInstance = new Hls({
-                        enableWorker: false,
-                        lowLatencyMode: false,
-                        maxBufferLength: 30,
-                        maxMaxBufferLength: 60,
-                        backBufferLength: 10,
-                        liveSyncDurationCount: 3,
-                        manifestLoadingTimeOut: 15000,
-                        levelLoadingTimeOut: 15000,
-                        fragLoadingTimeOut: 15000
-                    });
-                    activeHlsInstance.loadSource(sourceUrl);
-                    activeHlsInstance.attachMedia(audioPlayer);
-                    activeHlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
-                        triggerPlay();
-                    });
-                    let triedFallback = false;
-                    activeHlsInstance.on(Hls.Events.ERROR, function(event, data) {
-                        if (data && data.fatal) {
-                            if (!triedFallback && extraMeta && extraMeta.backupAudioUrl) {
-                                triedFallback = true;
-                                console.warn('HLS stream fallback activated:', extraMeta.backupAudioUrl);
-                                try {
-                                    activeHlsInstance.loadSource(extraMeta.backupAudioUrl);
-                                    activeHlsInstance.startLoad();
-                                    return;
-                                } catch(e) {}
-                            }
-                            switch (data.type) {
-                                case Hls.ErrorTypes.NETWORK_ERROR:
-                                    try { activeHlsInstance.startLoad(); } catch(e) {}
-                                    break;
-                                case Hls.ErrorTypes.MEDIA_ERROR:
-                                    try { activeHlsInstance.recoverMediaError(); } catch(e) {}
-                                    break;
-                                default:
-                                    destroyActiveHls();
-                                    break;
-                            }
-                        }
-                    });
-                } else {
-                    destroyActiveHls();
-                    if (audioPlayer.src !== sourceUrl) {
-                        audioPlayer.src = sourceUrl;
-                    }
-                    triggerPlay();
-                }
-            } else {
-                destroyActiveHls();
-                if (audioPlayer.src !== sourceUrl) {
-                    audioPlayer.src = sourceUrl;
-                }
-                triggerPlay();
-            }
-        }
-
-        const mainQuranPlayer = document.getElementById('main-quran-audio-player');
-        if (mainQuranPlayer) {
-            mainQuranPlayer.src = sourceUrl;
-        }
-
-        // 🛡️ Claim Leadership under WINDOW_INSTANCE_ID
-        saveMediaState({
+        const nextState = {
             active: true,
             activeTabId: WINDOW_INSTANCE_ID,
             usePopout: false,
             type: type,
             sourceUrl: sourceUrl,
             title: title,
-            extraMeta: extraMeta || {},
+            extraMeta: meta,
             currentTime: 0,
             startedAt: Date.now()
-        });
+        };
+        const isLive = isLiveStreamState(nextState);
+        activeStreamUrls = isLive ? getOrderedLiveUrls(sourceUrl, backupUrl) : [sourceUrl];
+        activeStreamUrlIndex = 0;
 
+        // Show immediate connecting feedback & claim leadership right away
+        currentPlaybackStatus = 'connecting';
+        saveMediaState(nextState, true);
         syncHeaderPopoverUI();
+
+        const audioPlayer = document.getElementById('persistent-audio-player');
+        if (!audioPlayer) return;
+
+        const isHls = (typeof sourceUrl === 'string' && sourceUrl.indexOf('.m3u8') !== -1);
+        if (isHls && typeof Hls === 'undefined' && !audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+            ensureHlsReady(() => {
+                if (sessionId !== playSessionId || isIntentionalStop) return;
+                loadAndPlayStream(audioPlayer, sourceUrl, backupUrl, isLive, 0, true, sessionId);
+            });
+            return;
+        }
+
+        loadAndPlayStream(audioPlayer, sourceUrl, backupUrl, isLive, 0, true, sessionId);
     }
 
     function applyMediaState(state, allowAutoplayPrompt = true) {
@@ -1093,10 +1522,10 @@
         ensureHeaderMediaElements();
 
         const audioPlayer = document.getElementById('persistent-audio-player');
-        const dock = document.getElementById('persistent-media-dock');
 
         // 🛡️ MUTEX CHECK: If another tab or popout is the audio leader, DO NOT PLAY HERE!
         if (state.usePopout || (state.activeTabId && state.activeTabId !== WINDOW_INSTANCE_ID)) {
+            clearStreamTimers();
             if (audioPlayer && !audioPlayer.paused) {
                 audioPlayer.pause();
             }
@@ -1104,133 +1533,53 @@
             return;
         }
 
-        if (audioPlayer) {
-            const isHls = (typeof state.sourceUrl === 'string' && state.sourceUrl.indexOf('.m3u8') !== -1);
-            if (isHls && typeof Hls === 'undefined' && !audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
-                ensureHlsReady(() => applySavedMediaState(allowAutoplayPrompt));
-                return;
-            }
-            const isSameTrack = (audioPlayer.src === state.sourceUrl);
-            const isLive = isLiveStreamState(state);
-            // 🛡️ Live radio/TV stations must NEVER seek — only seek recorded Quran MP3 tracks!
-            const targetTime = (!isLive && state.type === 'audio' && typeof state.currentTime === 'number' && state.currentTime > 0) ? state.currentTime : 0;
-            let playbackStarted = false;
+        if (!audioPlayer) return;
 
-            const triggerPlay = () => {
-                const playPromise = audioPlayer.play();
-                if (playPromise !== undefined) {
-                    playPromise.then(() => {
-                        if (dock) dock.classList.remove('pm-prompt-active');
-                        clearInteractionListeners();
-                    }).catch(err => {
-                        console.log('Autoplay blocked on resume:', err.message);
-                        if (allowAutoplayPrompt && dock) {
-                            dock.classList.add('pm-prompt-active');
-                        }
-                        attachUniversalInteractionListener();
-                    });
-                }
-            };
+        const isLive = isLiveStreamState(state);
+        const backupUrl = (state.extraMeta && state.extraMeta.backupAudioUrl) ? state.extraMeta.backupAudioUrl : null;
+        const isHls = (typeof state.sourceUrl === 'string' && state.sourceUrl.indexOf('.m3u8') !== -1);
 
-            if (isHls) {
-                if (audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
-                    destroyActiveHls();
-                    if (!isSameTrack) audioPlayer.src = state.sourceUrl;
-                    triggerPlay();
-                } else if (typeof Hls !== 'undefined' && Hls.isSupported()) {
-                    destroyActiveHls();
-                    activeHlsInstance = new Hls({
-                        enableWorker: false,
-                        lowLatencyMode: false,
-                        maxBufferLength: 30,
-                        maxMaxBufferLength: 60,
-                        backBufferLength: 10,
-                        liveSyncDurationCount: 3,
-                        manifestLoadingTimeOut: 15000,
-                        levelLoadingTimeOut: 15000,
-                        fragLoadingTimeOut: 15000
-                    });
-                    activeHlsInstance.loadSource(state.sourceUrl);
-                    activeHlsInstance.attachMedia(audioPlayer);
-                    activeHlsInstance.on(Hls.Events.MANIFEST_PARSED, function() {
-                        triggerPlay();
-                    });
-                    let triedResumeFallback = false;
-                    activeHlsInstance.on(Hls.Events.ERROR, function(event, data) {
-                        if (data && data.fatal) {
-                            if (!triedResumeFallback && state.extraMeta && state.extraMeta.backupAudioUrl) {
-                                triedResumeFallback = true;
-                                console.warn('HLS resume fallback activated:', state.extraMeta.backupAudioUrl);
-                                try {
-                                    activeHlsInstance.loadSource(state.extraMeta.backupAudioUrl);
-                                    activeHlsInstance.startLoad();
-                                    return;
-                                } catch(e) {}
-                            }
-                            switch (data.type) {
-                                case Hls.ErrorTypes.NETWORK_ERROR:
-                                    try { activeHlsInstance.startLoad(); } catch(e) {}
-                                    break;
-                                case Hls.ErrorTypes.MEDIA_ERROR:
-                                    try { activeHlsInstance.recoverMediaError(); } catch(e) {}
-                                    break;
-                                default:
-                                    destroyActiveHls();
-                                    break;
-                            }
-                        }
-                    });
-                } else {
-                    destroyActiveHls();
-                    if (!isSameTrack) audioPlayer.src = state.sourceUrl;
-                    triggerPlay();
-                }
-            } else {
-                destroyActiveHls();
-                if (targetTime > 0 && !isSameTrack) {
-                    audioPlayer.src = state.sourceUrl;
-                    audioPlayer.preload = 'auto';
-
-                    const onReadyToResume = () => {
-                        if (playbackStarted) return;
-                        playbackStarted = true;
-                        try {
-                            audioPlayer.currentTime = targetTime;
-                        } catch (e) {}
-                        triggerPlay();
-                    };
-
-                    audioPlayer.addEventListener('loadedmetadata', onReadyToResume, { once: true });
-                    audioPlayer.addEventListener('canplay', onReadyToResume, { once: true });
-
-                    setTimeout(() => {
-                        if (!playbackStarted) {
-                            onReadyToResume();
-                        }
-                    }, 900);
-                } else {
-                    if (!isSameTrack) {
-                        audioPlayer.src = state.sourceUrl;
-                    }
-                    if (targetTime > 0) {
-                        try { audioPlayer.currentTime = targetTime; } catch(e) {}
-                    }
-                    triggerPlay();
-                }
-            }
+        // If exact same stream is already playing smoothly in this window, keep it untouched (0 stutter!)
+        const curSrc = audioPlayer.currentSrc || audioPlayer.src || '';
+        const matchesActiveUrl = (curSrc === state.sourceUrl || (backupUrl && curSrc === backupUrl) || (isHls && activeHlsSourceUrl === state.sourceUrl));
+        if (matchesActiveUrl && !audioPlayer.paused && audioPlayer.readyState >= 2) {
+            setPlaybackStatus('playing');
+            return;
         }
 
+        isIntentionalStop = false;
+        clearStreamTimers();
+        reconnectAttempts = 0;
+        const sessionId = ++playSessionId;
+        activeStreamUrls = isLive ? getOrderedLiveUrls(state.sourceUrl, backupUrl) : [state.sourceUrl];
+        activeStreamUrlIndex = 0;
+
+        // 🛡️ Live radio/TV stations must NEVER seek — only seek recorded Quran MP3 tracks!
+        const targetTime = (!isLive && state.type === 'audio' && typeof state.currentTime === 'number' && state.currentTime > 0) ? state.currentTime : 0;
+
+        currentPlaybackStatus = 'connecting';
         syncHeaderPopoverUI();
+
+        if (isHls && typeof Hls === 'undefined' && !audioPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+            ensureHlsReady(() => {
+                if (sessionId !== playSessionId || isIntentionalStop) return;
+                const latest = getStoredMediaState();
+                if (latest && latest.active) applyMediaState(latest, allowAutoplayPrompt);
+            });
+            return;
+        }
+
+        loadAndPlayStream(audioPlayer, state.sourceUrl, backupUrl, isLive, targetTime, allowAutoplayPrompt, sessionId);
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // 🛡️ Universal Autoplay Interaction Listeners
+    // 🛡️ Universal Autoplay Interaction Listeners (Trusted Gestures ONLY!)
     // ════════════════════════════════════════════════════════════════════════
     let interactionListenerAttached = false;
 
     function universalResumeAction() {
+        // Keep listeners armed until play() actually resolves! (Never clear on failed/non-gesture attempt)
         resumeBackgroundPlayback();
-        clearInteractionListeners();
     }
 
     function attachUniversalInteractionListener() {
@@ -1240,14 +1589,12 @@
         const btn = document.getElementById('header-media-btn');
         if (btn) btn.classList.add('is-waiting-gesture');
 
+        // ONLY trusted user-activation events (mousemove/scroll/wheel fail play() and used to destroy the listeners!)
         const opts = { capture: true, passive: true };
         window.addEventListener('pointerdown', universalResumeAction, opts);
         window.addEventListener('click', universalResumeAction, opts);
         window.addEventListener('keydown', universalResumeAction, opts);
         window.addEventListener('touchstart', universalResumeAction, opts);
-        window.addEventListener('scroll', universalResumeAction, opts);
-        window.addEventListener('wheel', universalResumeAction, opts);
-        window.addEventListener('mousemove', universalResumeAction, opts);
     }
 
     function clearInteractionListeners() {
@@ -1260,9 +1607,6 @@
         window.removeEventListener('click', universalResumeAction, opts);
         window.removeEventListener('keydown', universalResumeAction, opts);
         window.removeEventListener('touchstart', universalResumeAction, opts);
-        window.removeEventListener('scroll', universalResumeAction, opts);
-        window.removeEventListener('wheel', universalResumeAction, opts);
-        window.removeEventListener('mousemove', universalResumeAction, opts);
     }
 
     function resumeBackgroundPlayback() {
@@ -1275,13 +1619,23 @@
 
         if (audioPlayer) {
             const state = getStoredMediaState();
-            // Re-claim leadership
-            if (state) {
-                state.activeTabId = WINDOW_INSTANCE_ID;
-                state.usePopout = false;
-                saveMediaState(state);
+            if (!state || !state.active) {
+                clearInteractionListeners();
+                if (dock) dock.classList.remove('pm-prompt-active');
+                return;
             }
-            const targetTime = (state && state.type === 'audio' && typeof state.currentTime === 'number') ? state.currentTime : 0;
+            // Re-claim leadership
+            state.activeTabId = WINDOW_INSTANCE_ID;
+            state.usePopout = false;
+            saveMediaState(state, false);
+
+            const isLive = isLiveStreamState(state);
+            const targetTime = (!isLive && state.type === 'audio' && typeof state.currentTime === 'number') ? state.currentTime : 0;
+
+            if (!audioPlayer.src && !activeHlsInstance) {
+                applyMediaState(state, true);
+                return;
+            }
 
             audioPlayer.play().then(() => {
                 if (dock) dock.classList.remove('pm-prompt-active');
@@ -1289,7 +1643,9 @@
                 if (targetTime > 0 && Math.abs(audioPlayer.currentTime - targetTime) > 2) {
                     try { audioPlayer.currentTime = targetTime; } catch(e) {}
                 }
-            }).catch(e => console.log('Resume error:', e));
+            }).catch(() => {
+                // Stay armed for the next real click/tap
+            });
         }
     }
 
@@ -1297,6 +1653,15 @@
         if (!isTopWindow && window.top && window.top.stopPersistentMedia) {
             try { window.top.stopPersistentMedia(shouldBroadcast); return; } catch(e) {}
         }
+
+        isIntentionalStop = true;
+        playSessionId++;
+        clearStreamTimers();
+        reconnectAttempts = 0;
+        activeStreamUrls = [];
+        activeStreamUrlIndex = 0;
+        activeHlsSourceUrl = '';
+        currentPlaybackStatus = 'idle';
 
         const audioPlayer = document.getElementById('persistent-audio-player');
         const mainQuranPlayer = document.getElementById('main-quran-audio-player');
@@ -1341,7 +1706,7 @@
 
         if (pop) {
             pop.focus();
-            // Pause local tab audio; leadership transfers to popout
+            clearStreamTimers();
             const audioPlayer = document.getElementById('persistent-audio-player');
             if (audioPlayer) audioPlayer.pause();
         }
@@ -1370,7 +1735,6 @@
         let backdrop = document.getElementById('header-media-backdrop');
         if (!pop) return;
 
-        // Ensure backdrop element exists
         if (!backdrop && document.body) {
             backdrop = document.createElement('div');
             backdrop.id = 'header-media-backdrop';
@@ -1379,7 +1743,6 @@
             document.body.appendChild(backdrop);
         }
 
-        // Physically attach both to body if not already
         if (pop.parentNode !== document.body && document.body) {
             document.body.appendChild(pop);
         }
@@ -1393,7 +1756,6 @@
             pop.style.display = 'none';
             if (backdrop) backdrop.style.display = 'none';
         } else {
-            // Position Dead-Center on Screen Face (على وجه الشاشة تماماً بدون أي حجب)
             pop.style.position = 'fixed';
             pop.style.top = '50%';
             pop.style.left = '50%';
@@ -1435,9 +1797,10 @@
         if (!isTopWindow && window.top && window.top.setHeaderMediaVolume) {
             try { window.top.setHeaderMediaVolume(val); return; } catch(e) {}
         }
+        const v = saveVolume(val);
         const audioPlayer = document.getElementById('persistent-audio-player');
         if (audioPlayer) {
-            audioPlayer.volume = parseFloat(val);
+            audioPlayer.volume = v;
         }
     }
 
@@ -1452,7 +1815,6 @@
         // Toggle OFF if already playing this channel or Hadith category
         if (state && state.active) {
             const isHadithActive = (chKey === 'hadith' || (chKey && chKey.startsWith('hadith_')));
-            const isHadithReq = (channelKey === 'hadith' || (channelKey && channelKey.startsWith('hadith_')));
             if (chKey === channelKey || (isHadithActive && channelKey === 'hadith')) {
                 stopPersistentMedia(true);
                 syncHeaderPopoverUI();
@@ -1465,10 +1827,10 @@
         }
 
         if (channelKey === 'quran_mp3') {
-            const state = getStoredMediaState();
             if (state && state.type === 'audio' && state.sourceUrl) {
+                state.active = true;
                 state.activeTabId = WINDOW_INSTANCE_ID;
-                saveMediaState(state);
+                saveMediaState(state, true);
                 applyMediaState(state, true);
                 syncHeaderPopoverUI();
                 return;
@@ -1478,11 +1840,8 @@
                 closeHeaderMediaPopover();
                 return;
             } else {
-                if (isTopWindow) {
-                    activateSeamlessCarrier('engineering_tools.php?tab=quran_mp3');
-                } else {
-                    window.location.href = 'engineering_tools.php?tab=quran_mp3';
-                }
+                playTvChannel('quran_mp3');
+                syncHeaderPopoverUI();
                 return;
             }
         }
@@ -1499,44 +1858,64 @@
         syncHeaderPopoverUI();
     }
 
+    function applyHeaderButtonStateToDoc(doc, isPlaying, chKey, stateType) {
+        if (!doc) return;
+        const btn = doc.getElementById('header-media-btn');
+        const label = doc.getElementById('header-media-label');
+        const dot = doc.getElementById('header-media-dot');
+        if (!btn) return;
+        if (isPlaying) {
+            btn.classList.add('is-playing');
+            if (dot) dot.style.display = 'inline-block';
+            if (label) {
+                if (chKey === 'makkah') label.innerText = 'مكة 🔴';
+                else if (chKey === 'madinah') label.innerText = 'المدينة 🔴';
+                else if (chKey === 'majd') label.innerText = 'المجد 🔴';
+                else if (chKey === 'hadith' || (chKey && chKey.startsWith('hadith_'))) {
+                    if (chKey === 'hadith_bukhari') label.innerText = 'البخاري 📜';
+                    else if (chKey === 'hadith_muslim') label.innerText = 'مسلم 📗';
+                    else if (chKey === 'hadith_riyad') label.innerText = 'الرياض 🌿';
+                    else if (chKey === 'hadith_shmaeel') label.innerText = 'الشمائل ✨';
+                    else if (chKey === 'hadith_siyra') label.innerText = 'السيرة 🕌';
+                    else if (chKey === 'hadith_sahabah') label.innerText = 'الصحابة 👥';
+                    else label.innerText = 'الحديث 📜';
+                }
+                else if (chKey === 'aljazeera') label.innerText = 'الجزيرة 🔴';
+                else if (chKey === 'bbc_arabic') label.innerText = 'BBC 🔴';
+                else if (chKey === 'quran_mp3' || stateType === 'audio') label.innerText = 'القرآن 🟢';
+                else label.innerText = 'شغال 🔴';
+            }
+        } else {
+            btn.classList.remove('is-playing');
+            if (dot) dot.style.display = 'none';
+            if (label) label.innerText = 'الإذاعة';
+        }
+    }
+
     function syncHeaderPopoverUI() {
         const state = getStoredMediaState();
-        const isPlaying = state && state.active;
+        const isPlaying = !!(state && state.active);
 
-        const btn = document.getElementById('header-media-btn');
-        const label = document.getElementById('header-media-label');
-        const dot = document.getElementById('header-media-dot');
         const popTitle = document.getElementById('popover-media-title');
         const popDot = document.getElementById('popover-status-dot');
-
+        const volSlider = document.getElementById('header-media-vol');
         const chKey = (state && state.extraMeta && state.extraMeta.channelKey) ? state.extraMeta.channelKey : null;
 
-        if (btn) {
-            if (isPlaying) {
-                btn.classList.add('is-playing');
-                if (dot) dot.style.display = 'inline-block';
-                if (label) {
-                    if (chKey === 'makkah') label.innerText = 'مكة 🔴';
-                    else if (chKey === 'madinah') label.innerText = 'المدينة 🔴';
-                    else if (chKey === 'majd') label.innerText = 'المجد 🔴';
-                    else if (chKey === 'hadith' || (chKey && chKey.startsWith('hadith_'))) {
-                        if (chKey === 'hadith_bukhari') label.innerText = 'البخاري 📜';
-                        else if (chKey === 'hadith_muslim') label.innerText = 'مسلم 📗';
-                        else if (chKey === 'hadith_riyad') label.innerText = 'رياض الصالحين 🌿';
-                        else if (chKey === 'hadith_shmaeel') label.innerText = 'الشمائل ✨';
-                        else if (chKey === 'hadith_siyra') label.innerText = 'السيرة 🕌';
-                        else if (chKey === 'hadith_sahabah') label.innerText = 'الصحابة 👥';
-                        else label.innerText = 'الحديث 📜';
-                    }
-                    else if (chKey === 'aljazeera') label.innerText = 'الجزيرة 🔴';
-                    else if (chKey === 'bbc_arabic') label.innerText = 'BBC 🔴';
-                    else if (chKey === 'quran_mp3' || state.type === 'audio') label.innerText = 'القرآن 🟢';
-                    else label.innerText = 'شغال 🔴';
+        // Sync top-window button AND active seamless-carrier iframe button instantaneously
+        applyHeaderButtonStateToDoc(document, isPlaying, chKey, state ? state.type : null);
+        if (isTopWindow) {
+            try {
+                const carrier = document.getElementById('elsajana-seamless-carrier');
+                if (carrier && carrier.contentDocument) {
+                    applyHeaderButtonStateToDoc(carrier.contentDocument, isPlaying, chKey, state ? state.type : null);
                 }
-            } else {
-                btn.classList.remove('is-playing');
-                if (dot) dot.style.display = 'none';
-                if (label) label.innerText = 'التلفاز';
+            } catch (_) {}
+        }
+
+        if (volSlider) {
+            const sv = getSavedVolume();
+            if (Math.abs(parseFloat(volSlider.value) - sv) > 0.01) {
+                volSlider.value = String(sv);
             }
         }
 
@@ -1546,10 +1925,22 @@
         const popBadge = document.getElementById('popover-status-badge');
         if (popBadge) {
             if (isPlaying) {
-                popBadge.innerHTML = '🟢 شغال الآن بالخلفية';
-                popBadge.style.background = 'rgba(16, 185, 129, 0.25)';
-                popBadge.style.color = '#34d399';
-                popBadge.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+                if (currentPlaybackStatus === 'connecting') {
+                    popBadge.innerHTML = '⏳ جاري الاتصال بالإذاعة...';
+                    popBadge.style.background = 'rgba(245, 158, 11, 0.25)';
+                    popBadge.style.color = '#fde047';
+                    popBadge.style.borderColor = 'rgba(245, 158, 11, 0.6)';
+                } else if (currentPlaybackStatus === 'reconnecting') {
+                    popBadge.innerHTML = '🔄 جاري إعادة الاتصال...';
+                    popBadge.style.background = 'rgba(245, 158, 11, 0.25)';
+                    popBadge.style.color = '#fbbf24';
+                    popBadge.style.borderColor = 'rgba(245, 158, 11, 0.6)';
+                } else {
+                    popBadge.innerHTML = '🟢 شغال الآن بالخلفية';
+                    popBadge.style.background = 'rgba(16, 185, 129, 0.25)';
+                    popBadge.style.color = '#34d399';
+                    popBadge.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+                }
             } else {
                 popBadge.innerHTML = '⏹️ متوقف حالياً';
                 popBadge.style.background = 'rgba(100, 116, 139, 0.25)';
@@ -1583,15 +1974,16 @@
         }
     }
 
-    // Close popover when clicking anywhere outside
+    // Close popover (and backdrop) when clicking anywhere outside
     document.addEventListener('click', function(e) {
         const wrap = document.getElementById('header-media-control-wrap');
+        const btn = document.getElementById('header-media-btn');
         const pop = document.getElementById('header-media-popover');
         if (pop && pop.style.display !== 'none') {
-            const isClickInsideBtn = wrap && wrap.contains(e.target);
+            const isClickInsideBtn = (wrap && wrap.contains(e.target)) || (btn && btn.contains(e.target));
             const isClickInsidePop = pop.contains(e.target);
             if (!isClickInsideBtn && !isClickInsidePop) {
-                pop.style.display = 'none';
+                closeHeaderMediaPopover();
             }
         }
     });
@@ -1605,20 +1997,17 @@
             ensureMediaDock();
             const saved = getStoredMediaState();
             if (saved && saved.active) {
-                // If saved state belongs to another tab or popout, do NOT steal audio
                 if (saved.usePopout || (saved.activeTabId && saved.activeTabId !== WINDOW_INSTANCE_ID && saved.activeTabId === 'POPOUT_PLAYER')) {
                     syncHeaderPopoverUI();
                 } else {
-                    // Claim leadership for this tab
                     saved.activeTabId = WINDOW_INSTANCE_ID;
-                    saveMediaState(saved);
+                    saveMediaState(saved, true);
                     applyMediaState(saved, true);
                 }
             } else {
                 syncHeaderPopoverUI();
             }
         } else {
-            // Child frame: ensure no rogue audio
             const rogue = document.getElementById('persistent-audio-player');
             if (rogue) rogue.remove();
             syncHeaderPopoverUI();
@@ -1632,6 +2021,7 @@
     }
 
     // Expose all necessary APIs to window
+    window.__BGM_ENGINE_READY = true;
     window.initGlobalMedia = initGlobalMedia;
     window.applyMediaState = applyMediaState;
     window.toggleHeaderMediaPopover = toggleHeaderMediaPopover;

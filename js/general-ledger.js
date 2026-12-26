@@ -3480,7 +3480,8 @@ window.renderLedgerPresets = renderLedgerPresets;
 })();
 
 async function openPresetModal(presetIndex, presetName, isLocked = false) {
-    if (window.self !== window.top && typeof window.loadPreset === 'function') {
+    const _isCarrierFrame = (function(){ try { return !!(window.frameElement && window.frameElement.id === 'elsajana-seamless-carrier'); } catch(_) { return false; } })();
+    if (window.self !== window.top && !_isCarrierFrame && typeof window.loadPreset === 'function') {
         window.loadPreset(presetIndex);
         return;
     }
@@ -3556,7 +3557,8 @@ window.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') window.closeLedgerPresetModal(false);
 });
 window.addEventListener('load', function() {
-    if (window.self !== window.top || window.location.pathname.includes('preview-ledger.php') || !document.getElementById('recent-table')) return;
+    const _isCarrierFrame = (function(){ try { return !!(window.frameElement && window.frameElement.id === 'elsajana-seamless-carrier'); } catch(_) { return false; } })();
+    if ((window.self !== window.top && !_isCarrierFrame) || window.location.pathname.includes('preview-ledger.php') || !document.getElementById('recent-table')) return;
     try {
         sessionStorage.removeItem('gl_open_preset_idx');
         const urlParams = new URLSearchParams(window.location.search);

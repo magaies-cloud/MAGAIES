@@ -600,12 +600,10 @@
         }
 
         playPersistentMedia('audio', audioUrl, title, { channelKey: 'quran_mp3', surahNum: surahNum, reciterId: reciter.id });
-        // Sync studio audio player UI bar without double audio output
+        // Avoid downloading a second duplicate stream in main-quran-audio-player (prevents bandwidth contention & stutter)
         const studioPlayer = document.getElementById('main-quran-audio-player');
         if (studioPlayer) {
-            studioPlayer.muted = true;
-            studioPlayer.src = audioUrl;
-            studioPlayer.play().catch(() => {});
+            try { studioPlayer.pause(); studioPlayer.removeAttribute('src'); } catch (_) {}
         }
         if (typeof showFiqhToast === 'function') showFiqhToast('▶️ جاري تشغيل سورة ' + surah.name + ' بصوت ' + reciter.name + ' في الخلفية');
     }

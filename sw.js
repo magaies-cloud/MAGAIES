@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-21-crown-golden-v156';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-26-glow-install-v157';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';
@@ -12,7 +12,11 @@ const OFFLINE_PAGE_URL = './offline.html';
 const PRECACHE_ASSETS = [
     OFFLINE_PAGE_URL,
     './manifest.json',
+    './assets/alsaytara-glow-192.png',
+    './assets/alsaytara-glow-512.png',
+    './assets/alsaytara-glow-2027.ico',
     './assets/favicon.ico',
+    './js/saytara-auto-install-2027.js',
     './css/local-fonts.css',
     './css/design-system.css',
     './css/theme.css',

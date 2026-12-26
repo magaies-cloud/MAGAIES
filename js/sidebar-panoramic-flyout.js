@@ -1157,8 +1157,11 @@
             }
         }
 
-        // 3. Otherwise navigate to the target URL
+        // 3. Otherwise navigate to the target URL (keep radio streaming seamlessly when active)
         hidePanoramicFlyout(true);
+        if (window.self === window.top && typeof window.trySeamlessNavigate === 'function' && window.trySeamlessNavigate(itemConfig.href)) {
+            return;
+        }
         window.location.href = itemConfig.href;
     }
 

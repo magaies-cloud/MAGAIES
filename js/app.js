@@ -64,12 +64,27 @@
 
 // 📡 AUTO-BOOTSTRAP GLOBAL BACKGROUND MEDIA ONLY WHEN ACTIVE (Zero bandwidth on weak internet)
 (function() {
+    if (window.self !== window.top) return;
     let mediaActive = false;
-    try { mediaActive = !!(localStorage.getItem('erp_bg_media_playing') === '1' || localStorage.getItem('magaies_live_tv_active') === '1'); } catch(e) {}
+    try {
+        if (localStorage.getItem('erp_bg_media_playing') === '1' || localStorage.getItem('magaies_live_tv_active') === '1') {
+            mediaActive = true;
+        } else {
+            const raw = localStorage.getItem('elsajana_global_media_state');
+            if (raw && raw.indexOf('"active":true') !== -1) mediaActive = true;
+            if (!mediaActive) {
+                const tid = localStorage.getItem('currentTenantId') || '';
+                if (tid) {
+                    const tRaw = localStorage.getItem('tenant_' + tid + '_elsajana_global_media_state');
+                    if (tRaw && tRaw.indexOf('"active":true') !== -1) mediaActive = true;
+                }
+            }
+        }
+    } catch(e) {}
     if (mediaActive && typeof window.playPersistentMedia !== 'function' && !document.querySelector('script[src*="global_background_media"]')) {
         const ms = document.createElement('script');
-        ms.src = 'js/global_background_media.js?v=2026_seamless_v5';
-        ms.defer = true;
+        ms.src = 'js/global_background_media.js?v=2027_zero_cut_v1';
+        ms.async = true;
         if (document.head) document.head.appendChild(ms);
         else document.addEventListener('DOMContentLoaded', () => document.head.appendChild(ms));
     }

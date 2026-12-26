@@ -413,6 +413,7 @@ window.__MAGAIES_SERVER_DISPLAY_CFG__ = <?= json_encode($serverDisplaySettingsCf
 <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=<?= file_exists(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') ? filemtime(__DIR__ . '/../css/ophthalmic-ergonomics-2027.css') : time() ?>">
 <link id="magaies-featherweight-layers-css" rel="stylesheet" href="css/featherweight-layers-2027.css?v=<?= file_exists(__DIR__ . '/../css/featherweight-layers-2027.css') ? filemtime(__DIR__ . '/../css/featherweight-layers-2027.css') : time() ?>">
 <script src="js/header-core-early-2027.js?v=<?= @filemtime(__DIR__ . '/../js/header-core-early-2027.js') ?: '2027.1' ?>"></script>
+<script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/../js/saytara-auto-install-2027.js') ?: '2027_glow9' ?>" defer></script>
 <script defer src="js/sidebar-panoramic-flyout.js?v=<?= file_exists(__DIR__ . '/../js/sidebar-panoramic-flyout.js') ? filemtime(__DIR__ . '/../js/sidebar-panoramic-flyout.js') : '2027_natural_v6' ?>"></script>
 <script defer src="js/system-options-expert-guide.js?v=<?= file_exists(__DIR__ . '/../js/system-options-expert-guide.js') ? filemtime(__DIR__ . '/../js/system-options-expert-guide.js') : '2027_v1' ?>"></script>
 <script defer src="js/global-notification-badges.js?v=<?= file_exists(__DIR__ . '/../js/global-notification-badges.js') ? filemtime(__DIR__ . '/../js/global-notification-badges.js') : '2027_v2' ?>"></script>
@@ -728,43 +729,132 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
 (function(){
     var bgmVer = "<?php echo file_exists(__DIR__ . '/../js/global_background_media.js') ? filemtime(__DIR__ . '/../js/global_background_media.js') : '2027'; ?>";
-    var bgmLoaded = false, bgmQueue = [];
+    var isChildFrame = (window.self !== window.top);
+    var topHasMedia = false;
+    if (isChildFrame) {
+        try { topHasMedia = !!(window.top && typeof window.top.toggleHeaderMediaPopover === 'function'); } catch(_) { topHasMedia = false; }
+    }
+
+    // 1. Inside seamless carrier iframe: delegate directly to window.top in 0ms (zero duplicate 82KB script download, zero echo)
+    if (isChildFrame && topHasMedia) {
+        var delegateFns = ['toggleHeaderMediaPopover','closeHeaderMediaPopover','quickHeaderPlay','setHeaderMediaVolume','quickHeaderStop','openBackgroundPopout','playPersistentMedia','playTvChannel','playQuranAudio','stopPersistentMedia','resumeBackgroundPlayback','getStoredMediaState'];
+        delegateFns.forEach(function(fn) {
+            window[fn] = function() {
+                try {
+                    if (window.top && typeof window.top[fn] === 'function') {
+                        return window.top[fn].apply(window.top, arguments);
+                    }
+                } catch(_) {}
+            };
+        });
+        window.ensureGlobalBgMedia = function(cb) { if (cb) try { cb(); } catch(_) {} };
+        var syncChildBtn = function() {
+            try { if (window.top && typeof window.top.syncHeaderPopoverUI === 'function') window.top.syncHeaderPopoverUI(); } catch(_) {}
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncChildBtn, { once: true });
+        else syncChildBtn();
+        return;
+    }
+
+    // 2. Top window: instant preconnect + hover warm-up + gesture-preserving fast start
+    var bgmLoaded = false, bgmQueue = [], preconnected = false, hlsPrefetched = false;
+    function warmRadioConnections(includeHls) {
+        if (!preconnected) {
+            preconnected = true;
+            ['https://backup.qurango.net', 'https://qurango.net'].forEach(function(origin) {
+                try {
+                    var l1 = document.createElement('link'); l1.rel = 'dns-prefetch'; l1.href = origin;
+                    var l2 = document.createElement('link'); l2.rel = 'preconnect'; l2.href = origin; l2.crossOrigin = 'anonymous';
+                    (document.head || document.documentElement).appendChild(l1);
+                    (document.head || document.documentElement).appendChild(l2);
+                } catch(_) {}
+            });
+        }
+        if (includeHls && !hlsPrefetched) {
+            hlsPrefetched = true;
+            ['https://live-hls-audio-web-aja.getaj.net', 'https://vs-hls-pushb-ww-live.akamaized.net'].forEach(function(origin) {
+                try {
+                    var lp = document.createElement('link'); lp.rel = 'preconnect'; lp.href = origin; lp.crossOrigin = 'anonymous';
+                    (document.head || document.documentElement).appendChild(lp);
+                } catch(_) {}
+            });
+            try {
+                if (typeof window.Hls === 'undefined' && !document.querySelector('link[href*="hls.light.min.js"]')) {
+                    var pf = document.createElement('link'); pf.rel = 'prefetch'; pf.as = 'script'; pf.href = 'js/hls.light.min.js';
+                    (document.head || document.documentElement).appendChild(pf);
+                }
+            } catch(_) {}
+        }
+    }
+
     window.ensureGlobalBgMedia = function(cb) {
-        if (bgmLoaded) { if (cb) cb(); return; }
+        if (bgmLoaded && typeof window.__BGM_ENGINE_READY === 'boolean' && window.__BGM_ENGINE_READY) { if (cb) cb(); return; }
         if (cb) bgmQueue.push(cb);
+        warmRadioConnections(false);
         if (document.querySelector('script[data-lazy-bgm="1"]')) return;
         var s = document.createElement('script');
         s.src = 'js/global_background_media.js?v=' + bgmVer;
         s.dataset.lazyBgm = '1';
+        s.async = true;
         s.onload = function() {
             bgmLoaded = true;
             var q = bgmQueue.splice(0);
             for (var i = 0; i < q.length; i++) { try { q[i](); } catch(_) {} }
         };
-        document.body.appendChild(s);
+        (document.head || document.body || document.documentElement).appendChild(s);
     };
-    // Instant 0ms Popover Opener so clicking 📻 الإذاعة opens immediately on every screen including index.php
+
+    // Preserve browser user-gesture activation if user taps a station before global_background_media.js finishes loading
+    function primeAudioElementInGesture() {
+        try {
+            var a = document.getElementById('persistent-audio-player');
+            if (!a && document.body) {
+                var dock = document.getElementById('persistent-media-dock');
+                if (!dock) {
+                    dock = document.createElement('div');
+                    dock.id = 'persistent-media-dock';
+                    dock.style.display = 'none';
+                    dock.innerHTML = '<audio id="persistent-audio-player" class="pm-audio-player" preload="auto"></audio><div id="pm-resume-prompt" class="pm-prompt-resume" onclick="resumeBackgroundPlayback()"><div class="pm-prompt-pulse-dot"></div><span>🔊 اضغط هنا لمواصلة استماع الإذاعة بالخلفية</span><span class="pm-prompt-btn">متابعة ▶</span></div>';
+                    document.body.appendChild(dock);
+                }
+                a = document.getElementById('persistent-audio-player');
+            }
+            if (a && a.paused && !a.src) {
+                a.preload = 'auto';
+                a.load();
+            }
+            var badge = document.getElementById('popover-status-badge');
+            if (badge) {
+                badge.innerHTML = '⏳ جاري الاتصال بالإذاعة...';
+                badge.style.background = 'rgba(245, 158, 11, 0.25)';
+                badge.style.color = '#fde047';
+                badge.style.borderColor = 'rgba(245, 158, 11, 0.6)';
+            }
+        } catch(_) {}
+    }
+
+    // Instant 0ms Popover Opener so clicking 📻 الإذاعة opens immediately on every screen
     window.toggleHeaderMediaPopover = function(e) {
         if (e && e.stopPropagation) e.stopPropagation();
         var pop = document.getElementById('header-media-popover');
         var bd = document.getElementById('header-media-backdrop');
         if (!pop) return;
-        if (pop.parentElement !== document.body) document.body.appendChild(pop);
-        if (bd && bd.parentElement !== document.body) document.body.appendChild(bd);
+        if (pop.parentElement !== document.body && document.body) document.body.appendChild(pop);
+        if (bd && bd.parentElement !== document.body && document.body) document.body.appendChild(bd);
         var isVis = pop.style.display === 'block';
         if (isVis) {
             pop.style.display = 'none';
             if (bd) bd.style.display = 'none';
             return;
         }
-        var btn = document.getElementById('header-media-btn');
-        var r = btn ? btn.getBoundingClientRect() : { bottom: 72, left: 20 };
         pop.style.position = 'fixed';
-        pop.style.top = Math.max(8, Math.round(r.bottom + 8)) + 'px';
-        pop.style.left = Math.max(10, Math.min(window.innerWidth - 360, Math.round(r.left))) + 'px';
-        pop.style.zIndex = '2147483646';
+        pop.style.top = '50%';
+        pop.style.left = '50%';
+        pop.style.transform = 'translate(-50%, -50%)';
+        pop.style.zIndex = '2147483647';
         pop.style.display = 'block';
-        if (bd) { bd.style.position = 'fixed'; bd.style.inset = '0'; bd.style.zIndex = '2147483645'; bd.style.display = 'block'; }
+        if (bd) { bd.style.position = 'fixed'; bd.style.inset = '0'; bd.style.zIndex = '2147483640'; bd.style.display = 'block'; }
+        warmRadioConnections(true);
         window.ensureGlobalBgMedia();
     };
     window.closeHeaderMediaPopover = function(e) {
@@ -774,18 +864,57 @@ document.addEventListener('DOMContentLoaded', function() {
         if (pop) pop.style.display = 'none';
         if (bd) bd.style.display = 'none';
     };
-    ['quickHeaderPlay','setHeaderMediaVolume','quickHeaderStop','openBackgroundPopout','toggleHeaderMediaDropdown','playPersistentMedia'].forEach(function(fn){
+    ['quickHeaderPlay','setHeaderMediaVolume','quickHeaderStop','openBackgroundPopout','toggleHeaderMediaDropdown','playPersistentMedia','playTvChannel','playQuranAudio'].forEach(function(fn){
         if (typeof window[fn] !== 'function') {
             var stub = function() {
                 var args = arguments;
+                if (fn === 'quickHeaderPlay' || fn === 'playPersistentMedia' || fn === 'playTvChannel' || fn === 'playQuranAudio') {
+                    primeAudioElementInGesture();
+                    if (args[0] === 'aljazeera' || args[0] === 'bbc_arabic') warmRadioConnections(true);
+                }
                 window.ensureGlobalBgMedia(function(){ if (typeof window[fn] === 'function' && window[fn] !== stub) window[fn].apply(window, args); });
             };
             window[fn] = stub;
         }
     });
+
+    // Warm up script & DNS/TLS on hover/focus of the Radio button so first click is instant (0ms wait)
+    function bindWarmupListeners() {
+        var btn = document.getElementById('header-media-btn');
+        if (btn && !btn.__radioWarmBound) {
+            btn.__radioWarmBound = true;
+            var warm = function() { warmRadioConnections(false); window.ensureGlobalBgMedia(); };
+            btn.addEventListener('pointerenter', warm, { once: true, passive: true });
+            btn.addEventListener('focus', warm, { once: true, passive: true });
+        }
+        ['hdr-ch-aljazeera', 'hdr-ch-bbc_arabic'].forEach(function(id) {
+            var el = document.getElementById(id);
+            if (el && !el.__hlsWarmBound) {
+                el.__hlsWarmBound = true;
+                el.addEventListener('pointerenter', function() { warmRadioConnections(true); }, { once: true, passive: true });
+            }
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindWarmupListeners, { once: true });
+    else bindWarmupListeners();
+
+    // Auto-resume immediately (0ms delay) whenever radio state is active in ANY storage key
     try {
-        if (localStorage.getItem('erp_bg_media_playing') === '1' || localStorage.getItem('magaies_live_tv_active') === '1') {
-            window.addEventListener('DOMContentLoaded', function(){ setTimeout(function(){ window.ensureGlobalBgMedia(); }, 300); }, { once: true });
+        var hasActiveRadio = (localStorage.getItem('erp_bg_media_playing') === '1' || localStorage.getItem('magaies_live_tv_active') === '1');
+        if (!hasActiveRadio) {
+            var rawSt = localStorage.getItem('elsajana_global_media_state');
+            if (rawSt && rawSt.indexOf('"active":true') !== -1) hasActiveRadio = true;
+        }
+        if (!hasActiveRadio) {
+            var tid = localStorage.getItem('currentTenantId') || '';
+            if (tid) {
+                var tSt = localStorage.getItem('tenant_' + tid + '_elsajana_global_media_state');
+                if (tSt && tSt.indexOf('"active":true') !== -1) hasActiveRadio = true;
+            }
+        }
+        if (hasActiveRadio) {
+            warmRadioConnections(false);
+            window.ensureGlobalBgMedia();
         }
     } catch(_) {}
 })();
