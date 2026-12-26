@@ -377,7 +377,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
 (function(){
     try {
         if (document.head && !document.querySelector('link[rel="manifest"]')) {
-            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow9'; document.head.appendChild(ml);
+            var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow10'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }, { once: true });
@@ -429,7 +429,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
         ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
         ov.innerHTML = '<div style="width:100%;max-width:450px;background:linear-gradient(165deg,#0f172a,#070d1e);border:2px solid #fbbf24;border-radius:18px;padding:18px;color:#fff;box-shadow:0 26px 65px rgba(0,0,0,0.92);">'
             + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.28);">'
-            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-192.png?v=2027_glow9" style="width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(251,191,36,0.75));"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتلألئة</div></div>'
+            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-192.png?v=2027_glow10" style="width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(251,191,36,0.75));"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتلألئة</div></div>'
             + '<button type="button" onclick="document.getElementById(\'mg-smart-install-modal\').remove()" style="width:30px;height:30px;border-radius:8px;border:1px solid #f87171;background:rgba(239,68,68,0.2);color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div>'
             + '<div id="mg-inst-status-banner" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(6,95,70,0.85);border:1.5px solid #34d399;color:#ecfdf5;font-size:0.88rem;line-height:1.5;"></div>'
             + '<div style="display:flex;flex-direction:column;gap:10px;">'

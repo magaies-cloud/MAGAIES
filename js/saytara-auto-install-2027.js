@@ -29,10 +29,10 @@
     // Never run inside embedded iframes or seamless radio carrier child frames
     if (window.self !== window.top) return;
 
-    const ICON_192 = 'assets/alsaytara-glow-192.png?v=2027_glow9';
-    const ICON_512 = 'assets/alsaytara-glow-512.png?v=2027_glow9';
-    const ICON_ICO = 'assets/alsaytara-glow-2027.ico?v=2027_glow9';
-    const MANIFEST_URL = 'manifest.json?v=2027_glow9';
+    const ICON_192 = 'assets/alsaytara-glow-192.png?v=2027_glow10';
+    const ICON_512 = 'assets/alsaytara-glow-512.png?v=2027_glow10';
+    const ICON_ICO = 'assets/alsaytara-glow-2027.ico?v=2027_glow10';
+    const MANIFEST_URL = 'manifest.json?v=2027_glow10';
     const INSTALLED_KEY = 'saytara_pwa_installed_v2';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v2';
@@ -209,21 +209,23 @@
             }
             .saytara-inst-icon-wrap {
                 position: relative !important;
-                width: 50px !important;
-                height: 50px !important;
+                width: 52px !important;
+                height: 52px !important;
                 border-radius: 14px !important;
-                background: radial-gradient(circle, rgba(251, 191, 36, 0.32) 0%, rgba(2, 6, 23, 0.96) 72%) !important;
+                background: #000000 !important;
                 border: 1.8px solid #fde047 !important;
                 display: flex !important;
                 align-items: center !important;
                 justify-content: center !important;
                 flex-shrink: 0 !important;
+                overflow: hidden !important;
                 box-shadow: 0 0 18px rgba(251, 191, 36, 0.55) !important;
             }
             .saytara-inst-icon-wrap img {
-                width: 42px !important;
-                height: 42px !important;
+                width: 100% !important;
+                height: 100% !important;
                 object-fit: contain !important;
+                background: #000000 !important;
                 animation: saytaraGlowFloat 2.4s ease-in-out infinite !important;
             }
             .saytara-inst-copy {

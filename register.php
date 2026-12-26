@@ -8,14 +8,14 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="manifest" href="manifest.json?v=2027_glow9">
+    <link rel="manifest" href="manifest.json?v=2027_glow10">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="السيطرة">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow9">
-    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow9">
-    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow9">
-    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow9' ?>"></script>
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/alsaytara-glow-192.png?v=2027_glow10">
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/alsaytara-glow-192.png?v=2027_glow10">
+    <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
+    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>"></script>
     <title>تسجيل شركة جديدة - السيطرة (AL-SAYTARA) SaaS</title>
     <link rel="stylesheet" href="css/design-system.css">
     <link rel="stylesheet" href="css/theme.css">

@@ -328,7 +328,7 @@ window.PWAManager = {
                 <button type="button" onclick="document.getElementById('${modalId}').remove()" style="position:absolute; top:14px; left:16px; background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:50%; width:30px; height:30px; cursor:pointer; font-weight:bold;">✕</button>
 
                 <div style="width:68px; height:68px; border-radius:20px; background:#020617; border:2px solid #fbbf24; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; overflow:hidden; box-shadow:0 0 25px rgba(251,191,36,0.55);">
-                    <img src="assets/alsaytara-glow-192.png?v=2027_glow9" alt="أيقونة السيطرة المتلألئة" style="width:86%; height:86%; object-fit:contain;">
+                    <img src="assets/alsaytara-glow-192.png?v=2027_glow10" alt="أيقونة السيطرة المتلألئة" style="width:86%; height:86%; object-fit:contain;">
                 </div>
 
                 <h3 style="font-size:1.15rem; font-weight:900; margin:0 0 4px; color:#fef08a;">✨ تثبيت أيقونة السيطرة المتلألئة</h3>
