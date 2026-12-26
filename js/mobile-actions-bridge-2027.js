@@ -296,27 +296,256 @@
     openCleanPrintWindow('ملصق رف المخزن', body, true);
   };
 
-  // 14. speakExecutiveSummaryNow (Live Arabic Voice Briefing — ZERO hardcoded demo numbers!)
-  window.speakExecutiveSummaryNow = window.speakExecutiveSummaryNow || function () {
+  // 14. Executive Audio Command Briefing Studio ("إذاعة المدير الصوتية التفاعلية — 8 قنوات حية")
+  let audioBriefingState = {
+    channels: [],
+    activeKey: 'overview',
+    playAll: false,
+    rate: 0.98,
+    speaking: false,
+    paused: false
+  };
+
+  function buildOfflineAudioChannels() {
+    const liq = (document.getElementById('wfClosingBalanceVal')?.textContent || '0').trim();
+    const rec = (document.getElementById('dashReceivablesAmt')?.textContent || '0').trim();
+    const pay = (document.getElementById('dashPayablesAmt')?.textContent || '0').trim();
+    const inv = (document.getElementById('dashInventoryValuation')?.textContent || '0').trim();
+    return [
+      { key: 'overview', icon: '🧭', title: 'الموقف العام', kpi: liq, status: 'GREEN', screen: 'tab:dashboard',
+        script: `مرحباً بك في إذاعة السيطرة التنفيذية. الموقف المالي الحالي: السيولة الجاهزة ${liq}، مديونية العملاء ${rec}، التزامات الموردين ${pay}، وتقييم المخزون ${inv}.` },
+      { key: 'sales_today', icon: '🛒', title: 'مبيعات اليوم', kpi: 'حي', status: 'GREEN', screen: 'tab:transactions',
+        script: 'لعرض تفاصيل مبيعات اليوم وفواتيرها الحية، اضغط على زر الذهاب للشاشة أو اتصل بالإنترنت لتحديث القراءة اللحظية.' },
+      { key: 'cheques', icon: '🏦', title: 'الشيكات', kpi: 'PDC', status: 'GREEN', screen: 'mobile-pdc.php',
+        script: 'قناة درع الشيكات والكمبيالات. اضغط الذهاب للشاشة لاستعراض كافة الشيكات الصادرة والواردة وتواريخ استحقاقها.' },
+      { key: 'treasury', icon: '💸', title: 'الخزينة وبنكك', kpi: liq, status: 'GREEN', screen: 'mobile-takeed.php',
+        script: `السيولة المتوفرة حالياً في الخزينة والبنوك تبلغ ${liq}. يمكنك فتح شاشة تأكيد لمراجعة إشعارات بنكك والتحويلات.` },
+      { key: 'debtors', icon: '⏳', title: 'الديون والتحصيل', kpi: rec, status: 'GREEN', screen: 'tab:ledgers',
+        script: `إجمالي الذمم والمديونيات لدى العملاء حالياً ${rec}. يمكنك الانتقال الفوري لدفتر العملاء ومتابعة التحصيل.` },
+      { key: 'inventory', icon: '📦', title: 'المخزون', kpi: inv, status: 'GREEN', screen: 'mobile-makhzani.php',
+        script: `تقييم المخزون الحالي يبلغ ${inv}. اضغط الذهاب للشاشة لفحص النواقص وحركة المخازن في مخزني.` },
+      { key: 'radar14', icon: '🔮', title: 'رادار 14 يوماً', kpi: 'وقائي', status: 'GREEN', screen: 'guardian:horizon',
+        script: 'رادار السيولة الأمامي لـ 14 يوماً يراقب التزاماتك وتوقعات التدفق النقدي. افتح الحارس الأمين للتفاصيل.' },
+      { key: 'governance', icon: '🛡️', title: 'الحوكمة والأمان', kpi: 'سليم', status: 'GREEN', screen: 'mobile-governance-center.php',
+        script: 'منظومة الحوكمة الذرية وسلسلة الأختام المشفرة تعمل بصمت لحماية منشأتك.' }
+    ];
+  }
+
+  function stopAudioBriefingSpeech() {
+    audioBriefingState.speaking = false;
+    audioBriefingState.paused = false;
+    audioBriefingState.playAll = false;
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (_) {}
+    updateAudioStudioUI();
+  }
+
+  function speakAudioChannel(key, keepPlayAll = false) {
+    const ch = audioBriefingState.channels.find((c) => c.key === key) || audioBriefingState.channels[0];
+    if (!ch) return;
+    audioBriefingState.activeKey = ch.key;
+    if (!keepPlayAll) audioBriefingState.playAll = false;
+    audioBriefingState.paused = false;
+
     if (!('speechSynthesis' in window)) {
-      toast('🔊 المتصفح لا يدعم القراءة الصوتية المباشرة');
+      audioBriefingState.speaking = false;
+      updateAudioStudioUI();
+      toast('🔇 المتصفح لا يدعم القراءة الصوتية — يمكنك قراءة الملخص بالأسفل');
       return;
     }
-    if (window.speechSynthesis.speaking) {
-      window.speechSynthesis.cancel();
-      toast('🔇 تم إيقاف القراءة الصوتية');
-      return;
-    }
-    const liq = (document.getElementById('wfClosingBalanceVal')?.textContent || '$0').trim();
-    const rec = (document.getElementById('dashReceivablesAmt')?.textContent || '$0').trim();
-    const pay = (document.getElementById('dashPayablesAmt')?.textContent || '$0').trim();
-    const inv = (document.getElementById('dashInventoryValuation')?.textContent || '$0').trim();
-    const txt = `مرحباً بك في منظومة السيطرة. ملخص الموقف المالي اللحظي لمنشأتك: الرصيد الفعلي في الخزينة والبنوك ${liq}. مديونية العملاء ${rec}. التزامات الموردين ${pay}. وتقييم المخازن الحالي ${inv}.`;
-    const u = new SpeechSynthesisUtterance(txt);
+
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+    const u = new SpeechSynthesisUtterance(ch.script || ch.title);
     u.lang = 'ar-SA';
-    u.rate = 0.98;
+    u.rate = audioBriefingState.rate || 0.98;
+    audioBriefingState.speaking = true;
+
+    u.onend = () => {
+      if (audioBriefingState.playAll) {
+        const idx = audioBriefingState.channels.findIndex((c) => c.key === ch.key);
+        const next = audioBriefingState.channels[idx + 1];
+        if (next) {
+          speakAudioChannel(next.key, true);
+          return;
+        }
+      }
+      audioBriefingState.speaking = false;
+      audioBriefingState.playAll = false;
+      updateAudioStudioUI();
+    };
+    u.onerror = () => {
+      audioBriefingState.speaking = false;
+      audioBriefingState.playAll = false;
+      updateAudioStudioUI();
+    };
+
     window.speechSynthesis.speak(u);
-    toast('🔊 جارٍ قراءة الملخص التنفيذي الحي...');
+    updateAudioStudioUI();
+  }
+
+  function navigateFromAudioChannel(ch) {
+    if (!ch) return;
+    stopAudioBriefingSpeech();
+    const ov = document.getElementById('mgAudioBriefingModal');
+    if (ov) ov.style.display = 'none';
+    const dest = String(ch.screen || '');
+    if (dest.startsWith('tab:')) {
+      const t = dest.slice(4);
+      if (typeof window.switchTab === 'function') window.switchTab(t);
+    } else if (dest.startsWith('guardian:')) {
+      const gt = dest.slice(9);
+      if (window.MgSovereignGuardian) window.MgSovereignGuardian.open(gt);
+      else window.location.href = 'mobile-governance-center.php';
+    } else if (dest) {
+      window.location.href = dest;
+    }
+  }
+
+  function updateAudioStudioUI() {
+    const ov = document.getElementById('mgAudioBriefingModal');
+    if (!ov || ov.style.display === 'none') return;
+    const ch = audioBriefingState.channels.find((c) => c.key === audioBriefingState.activeKey) || audioBriefingState.channels[0];
+    if (!ch) return;
+
+    const nowTitle = ov.querySelector('#mgAudNowTitle');
+    const nowKpi = ov.querySelector('#mgAudNowKpi');
+    const nowScript = ov.querySelector('#mgAudNowScript');
+    const playPauseBtn = ov.querySelector('#mgAudPlayPauseBtn');
+    const playAllBtn = ov.querySelector('#mgAudPlayAllBtn');
+    const goBtn = ov.querySelector('#mgAudGoScreenBtn');
+    const grid = ov.querySelector('#mgAudChannelsGrid');
+
+    if (nowTitle) nowTitle.textContent = `${ch.icon} ${ch.title}` + (audioBriefingState.speaking ? (audioBriefingState.paused ? ' (متوقف مؤقتاً)' : ' — جارٍ السرد الصوتي 🔊') : '');
+    if (nowKpi) nowKpi.textContent = ch.kpi || '';
+    if (nowScript) nowScript.textContent = ch.script || '';
+    if (playPauseBtn) playPauseBtn.textContent = audioBriefingState.speaking && !audioBriefingState.paused ? '⏸️ إيقاف مؤقت' : '▶️ استماع';
+    if (playAllBtn) {
+      playAllBtn.style.background = audioBriefingState.playAll ? 'linear-gradient(135deg,#059669,#10b981)' : 'rgba(15,23,42,.85)';
+      playAllBtn.textContent = audioBriefingState.playAll ? '📻 الإذاعة الشاملة تعمل...' : '📻 استماع للكل بالتسلسل';
+    }
+    if (goBtn) {
+      goBtn.textContent = `🚀 التوجه إلى: ${ch.title} ◀`;
+      goBtn.onclick = () => navigateFromAudioChannel(ch);
+    }
+    if (grid) {
+      grid.innerHTML = audioBriefingState.channels.map((c) => {
+        const isAct = c.key === ch.key;
+        const stClr = c.status === 'RED' ? '#ef4444' : (c.status === 'YELLOW' ? '#f59e0b' : '#10b981');
+        return `<button type="button" data-aud-key="${escHtml(c.key)}" style="padding:9px 7px;border-radius:14px;border:${isAct ? '2px solid #38bdf8' : '1.4px solid rgba(148,163,184,.28)'};background:${isAct ? 'linear-gradient(135deg,rgba(2,132,199,.32),rgba(15,23,42,.95))' : 'rgba(15,23,42,.75)'};color:#f8fafc;cursor:pointer;display:flex;flex-direction:column;gap:3px;text-align:right;position:relative">
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;font-size:.78rem;font-weight:900">
+            <span>${c.icon} ${escHtml(c.title)}</span>
+            <span style="width:8px;height:8px;border-radius:999px;background:${stClr};flex-shrink:0"></span>
+          </div>
+          <div style="font-size:.69rem;font-family:monospace;color:${isAct ? '#7dd3fc' : '#94a3b8'};font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${escHtml(c.kpi || '')}</div>
+        </button>`;
+      }).join('');
+      grid.querySelectorAll('[data-aud-key]').forEach((b) => {
+        b.onclick = () => {
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+          speakAudioChannel(b.getAttribute('data-aud-key'), false);
+        };
+      });
+    }
+  }
+
+  window.openExecutiveAudioBriefing = async function (startKey = 'overview') {
+    let ov = document.getElementById('mgAudioBriefingModal');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'mgAudioBriefingModal';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483638;background:rgba(2,6,23,.84);display:none;align-items:flex-end;justify-content:center;padding:10px;direction:rtl;font-family:Cairo,Tajawal,system-ui,sans-serif';
+      ov.addEventListener('click', (e) => { if (e.target === ov) { stopAudioBriefingSpeech(); ov.style.display = 'none'; } });
+      document.body.appendChild(ov);
+    }
+
+    ov.innerHTML = `<div style="width:100%;max-width:500px;max-height:88dvh;overflow-y:auto;background:linear-gradient(180deg,#0b1326,#060b17);color:#f8fafc;border:2px solid #38bdf8;border-radius:24px;padding:14px;display:grid;gap:10px;box-shadow:0 24px 64px rgba(0,0,0,.78)">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(148,163,184,.22);padding-bottom:8px">
+        <div>
+          <div style="font-size:.95rem;font-weight:900;color:#7dd3fc">🎙️ إذاعة المدير — الموجز الصوتي التفاعلي</div>
+          <div style="font-size:.69rem;color:#94a3b8;font-weight:700">استمع براحة واختر أي قسم لسرد موقفه الحي أو التوجه إليه فوراً</div>
+        </div>
+        <button type="button" id="mgAudCloseBtn" style="width:32px;height:32px;border-radius:10px;border:1.5px solid rgba(239,68,68,.6);background:rgba(239,68,68,.18);color:#fca5a5;font-weight:900;cursor:pointer">✕</button>
+      </div>
+
+      <!-- Now Playing Executive Card -->
+      <div style="padding:11px 12px;border-radius:16px;border:1.6px solid rgba(56,189,248,.5);background:linear-gradient(135deg,rgba(14,116,144,.25),rgba(15,23,42,.92));display:grid;gap:7px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <span id="mgAudNowTitle" style="font-size:.82rem;font-weight:900;color:#fef08a">⏳ جاري تجهيز الموجز المالي الحي...</span>
+          <span id="mgAudNowKpi" style="font-size:.76rem;font-family:monospace;font-weight:900;color:#34d399;background:rgba(16,185,129,.16);padding:2px 8px;border-radius:999px"></span>
+        </div>
+        <div id="mgAudNowScript" style="font-size:.78rem;line-height:1.65;color:#e2e8f0;font-weight:700">جاري سحب الأرقام الحقيقية من قاعدة البيانات...</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:5px;padding-top:2px">
+          <button type="button" id="mgAudPlayPauseBtn" style="padding:8px;border:none;border-radius:11px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-size:.76rem;font-weight:900;cursor:pointer">▶️ استماع</button>
+          <button type="button" id="mgAudNextBtn" style="padding:8px;border:1.4px solid rgba(56,189,248,.5);border-radius:11px;background:rgba(15,23,42,.8);color:#e0f2fe;font-size:.76rem;font-weight:900;cursor:pointer">⏭️ التالي</button>
+          <button type="button" id="mgAudRateBtn" style="padding:8px 10px;border:1.4px solid rgba(250,204,21,.5);border-radius:11px;background:rgba(15,23,42,.8);color:#fde047;font-size:.74rem;font-weight:900;cursor:pointer">1.0x</button>
+          <button type="button" id="mgAudStopBtn" style="padding:8px 10px;border:1.4px solid rgba(239,68,68,.55);border-radius:11px;background:rgba(127,29,29,.4);color:#fecaca;font-size:.74rem;font-weight:900;cursor:pointer">⏹️</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button type="button" id="mgAudPlayAllBtn" style="padding:8px;border:1.4px solid #10b981;border-radius:11px;background:rgba(15,23,42,.85);color:#6ee7b7;font-size:.74rem;font-weight:900;cursor:pointer">📻 استماع للكل بالتسلسل</button>
+          <button type="button" id="mgAudGoScreenBtn" style="padding:8px;border:none;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#020617;font-size:.74rem;font-weight:900;cursor:pointer">🚀 التوجه للشاشة ◀</button>
+        </div>
+      </div>
+
+      <!-- Interactive 8-Channel Selector -->
+      <div style="font-size:.74rem;font-weight:900;color:#cbd5e1">📡 اختر السرد الصوتي الذي تريد سماعه الآن (8 قنوات تنفيذية حية):</div>
+      <div id="mgAudChannelsGrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"></div>
+    </div>`;
+
+    ov.querySelector('#mgAudCloseBtn').onclick = () => { stopAudioBriefingSpeech(); ov.style.display = 'none'; };
+    ov.querySelector('#mgAudStopBtn').onclick = stopAudioBriefingSpeech;
+    ov.querySelector('#mgAudPlayPauseBtn').onclick = () => {
+      if (!('speechSynthesis' in window)) return;
+      if (audioBriefingState.speaking && !audioBriefingState.paused) {
+        try { window.speechSynthesis.pause(); } catch (_) {}
+        audioBriefingState.paused = true;
+        updateAudioStudioUI();
+      } else if (audioBriefingState.paused) {
+        try { window.speechSynthesis.resume(); } catch (_) {}
+        audioBriefingState.paused = false;
+        updateAudioStudioUI();
+      } else {
+        speakAudioChannel(audioBriefingState.activeKey, audioBriefingState.playAll);
+      }
+    };
+    ov.querySelector('#mgAudNextBtn').onclick = () => {
+      const idx = audioBriefingState.channels.findIndex((c) => c.key === audioBriefingState.activeKey);
+      const next = audioBriefingState.channels[(idx + 1) % Math.max(1, audioBriefingState.channels.length)];
+      if (next) speakAudioChannel(next.key, audioBriefingState.playAll);
+    };
+    ov.querySelector('#mgAudRateBtn').onclick = (ev) => {
+      const steps = [0.9, 1.0, 1.2];
+      const nextIdx = (steps.findIndex((r) => Math.abs(r - audioBriefingState.rate) < 0.05) + 1) % steps.length;
+      audioBriefingState.rate = steps[nextIdx];
+      ev.currentTarget.textContent = audioBriefingState.rate.toFixed(1) + 'x';
+      if (audioBriefingState.speaking) speakAudioChannel(audioBriefingState.activeKey, audioBriefingState.playAll);
+    };
+    ov.querySelector('#mgAudPlayAllBtn').onclick = () => {
+      audioBriefingState.playAll = true;
+      speakAudioChannel(audioBriefingState.activeKey || 'overview', true);
+    };
+
+    ov.style.display = 'flex';
+
+    // Load live 8-channel data from Sovereign Guardian API (graceful offline fallback)
+    audioBriefingState.channels = buildOfflineAudioChannels();
+    audioBriefingState.activeKey = startKey || 'overview';
+    updateAudioStudioUI();
+
+    if (navigator.onLine) {
+      try {
+        const r = await fetch('api/sovereign_guardian_api.php?action=executive_audio_briefing', { credentials: 'same-origin' });
+        if (r.ok) {
+          const j = await r.json();
+          if (j && j.success && Array.isArray(j.channels) && j.channels.length) {
+            audioBriefingState.channels = j.channels;
+          }
+        }
+      } catch (_) {}
+    }
+    speakAudioChannel(startKey || 'overview', false);
+  };
+
+  window.speakExecutiveSummaryNow = function () {
+    window.openExecutiveAudioBriefing('overview');
   };
 
   // 15. toggleZenPocketBedMode

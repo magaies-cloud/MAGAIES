@@ -177,14 +177,14 @@
     if (document.getElementById('mgMobBourseCss')) return;
     const s = document.createElement('style'); s.id = 'mgMobBourseCss';
     s.textContent = `
-      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:13px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
-      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:26px;min-height:26px;line-height:1.15;margin:0;cursor:pointer;direction:ltr}
+      #mgMobileBourseWrap{width:100%;display:flex;flex-direction:column;gap:0;padding:0;margin:0;font-family:Cairo,Tajawal,sans-serif;font-size:16px;font-weight:900;direction:rtl;overflow:hidden;position:relative;z-index:25;flex-shrink:0}
+      #mgMobileBourseWrap .mb-strip{width:100%;display:flex;align-items:center;overflow:hidden;white-space:nowrap;padding:0;height:32px;min-height:32px;line-height:1.15;margin:0;cursor:pointer;direction:ltr}
       #mgMobileBourseWrap .mb-strip-red{background:linear-gradient(90deg,#450a0a,#7f1d1d,#450a0a);color:#fee2e2;border-bottom:1px solid rgba(248,113,113,.45)}
       #mgMobileBourseWrap .mb-strip-green{background:linear-gradient(90deg,#022c22,#065f46,#022c22);color:#d1fae5;border-bottom:1px solid rgba(52,211,153,.5)}
       #mgMobileBourseWrap .mb-run{display:flex;align-items:center;width:max-content;will-change:transform;animation:mgBourseLoop var(--mb-dur,20s) linear infinite !important}
-      #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:8px;padding-inline:6px;flex-shrink:0}
+      #mgMobileBourseWrap .mb-seq{display:inline-flex;align-items:center;gap:10px;padding-inline:8px;flex-shrink:0}
       #mgMobileBourseWrap .mb-strip:hover .mb-run,#mgMobileBourseWrap .mb-strip:active .mb-run{animation-play-state:paused !important}
-      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:4px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.26);padding:0 8px;height:21px;border-radius:999px;border:1px solid rgba(255,255,255,.32);text-decoration:none;color:inherit;line-height:1.15}
+      #mgMobileBourseWrap .mb-item{display:inline-flex;align-items:center;gap:5px;direction:rtl;flex-shrink:0;background:rgba(0,0,0,.28);padding:0 10px;height:26px;border-radius:999px;border:1.2px solid rgba(255,255,255,.36);text-decoration:none;color:inherit;line-height:1.15}
       #mgMobileBourseToggleMini{position:fixed;bottom:62px;left:10px;z-index:45;padding:5px 9px;border-radius:16px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#ffffff;border:2px solid #38bdf8;font-size:11px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;display:none;align-items:center;gap:6px}
       #mgMobileBourseToggleMini .mb-cnt-req{background:#dc2626;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}
       #mgMobileBourseToggleMini .mb-cnt-off{background:#059669;color:#fff;min-width:19px;height:19px;padding:0 4px;border-radius:999px;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid #fff}

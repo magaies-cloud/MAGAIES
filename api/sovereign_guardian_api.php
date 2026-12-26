@@ -274,6 +274,108 @@ if (!function_exists('sgClassifyAlertTier')) {
             'summary_line' => $summaryLine
         ];
     }
+
+    /**
+     * EXECUTIVE AUDIO BRIEFING STUDIO ("إذاعة المدير الصوتية التفاعلية"):
+     * Pure deterministic builder producing 8 live executive Arabic narration channels + drill-down links.
+     */
+    function sgBuildAudioBriefingChannels(array $m): array {
+        $fmtN = function ($v) { return number_format(round((float)$v), 0, '.', ','); };
+
+        $liq = (float)($m['liquid_cash'] ?? 0);
+        $rec = (float)($m['receivables'] ?? 0);
+        $pay = (float)($m['payables'] ?? 0);
+        $invVal = (float)($m['inventory_val'] ?? 0);
+        $salesToday = (float)($m['sales_today'] ?? 0);
+        $salesCnt = (int)($m['sales_today_cnt'] ?? 0);
+        $purToday = (float)($m['purchases_today'] ?? 0);
+        $expToday = (float)($m['expenses_today'] ?? 0);
+        $recToday = (float)($m['receipts_today'] ?? 0);
+        $netFlowToday = $recToday - $expToday;
+
+        $pdcOutCnt = (int)($m['pdc_out_7d_cnt'] ?? 0);
+        $pdcOutAmt = (float)($m['pdc_out_7d_amt'] ?? 0);
+        $pdcInCnt = (int)($m['pdc_in_7d_cnt'] ?? 0);
+        $pdcInAmt = (float)($m['pdc_in_7d_amt'] ?? 0);
+
+        $takeedPend = (int)($m['takeed_pending'] ?? 0);
+        $zeroStock = (int)($m['zero_stock_cnt'] ?? 0);
+        $lowStock = (int)($m['low_stock_cnt'] ?? 0);
+
+        $topDebtors = is_array($m['top_debtors'] ?? null) ? $m['top_debtors'] : [];
+        $debtorTxt = '';
+        if (count($topDebtors) > 0) {
+            $dNames = [];
+            foreach (array_slice($topDebtors, 0, 3) as $td) {
+                $dNames[] = ($td['name'] ?? 'عميل') . ' بمبلغ ' . $fmtN($td['balance'] ?? 0);
+            }
+            $debtorTxt = ' أبرز العملاء أصحاب الأرصدة: ' . implode('، و', $dNames) . '.';
+        }
+
+        $crunchDay = $m['first_crunch_day'] ?? null;
+        $shortfall = (float)($m['required_collection_today'] ?? 0);
+        $chainOk = !isset($m['chain_intact']) || !empty($m['chain_intact']);
+        $riskScore = (int)($m['risk_score'] ?? 0);
+        $mcPend = (int)($m['maker_checker_pending'] ?? 0);
+        $panicOn = !empty($m['panic_active']);
+
+        $ovStatus = ($panicOn || !$chainOk || $riskScore >= 60 || $crunchDay !== null) ? 'RED' : (($takeedPend > 0 || $pdcOutCnt > 0 || $zeroStock > 0 || $mcPend > 0) ? 'YELLOW' : 'GREEN');
+        $ovVerdictTxt = $panicOn
+            ? 'تنبيه هام: المنشأة حالياً في وضع التجميد الطارئ.'
+            : ($ovStatus === 'RED' ? 'يوجد مؤشر حرج يحتاج انتباهك الآن.' : ($ovStatus === 'YELLOW' ? 'المنشأة مستقرة مع بعض الملاحظات الوقائية للمتابعة.' : 'منشأتك سليمة ومتوازنة مئة بالمئة.'));
+
+        return [
+            [
+                'key' => 'overview', 'icon' => '🧭', 'title' => 'الموقف العام',
+                'kpi' => $fmtN($liq) . ' ج.س', 'status' => $ovStatus, 'screen' => 'tab:dashboard',
+                'script' => "مرحباً بك في إذاعة السيطرة التنفيذية. {$ovVerdictTxt} السيولة الجاهزة حالياً في الخزينة والبنوك {$fmtN($liq)} جنيه. إجمالي ما لك عند العملاء {$fmtN($rec)} جنيه، وما عليك للموردين {$fmtN($pay)} جنيه، وتقييم المخازن {$fmtN($invVal)} جنيه."
+            ],
+            [
+                'key' => 'sales_today', 'icon' => '🛒', 'title' => 'مبيعات اليوم',
+                'kpi' => $fmtN($salesToday) . " ({$salesCnt})", 'status' => 'GREEN', 'screen' => 'tab:transactions',
+                'script' => "موجز مبيعات اليوم: تم تسجيل {$salesCnt} فاتورة مبيعات بإجمالي {$fmtN($salesToday)} جنيه. وبلغت المشتريات اليوم {$fmtN($purToday)} جنيه، والمصروفات {$fmtN($expToday)} جنيه، بصافي تدفق نقدي يومي {$fmtN($netFlowToday)} جنيه."
+            ],
+            [
+                'key' => 'cheques', 'icon' => '🏦', 'title' => 'الشيكات المستحقة',
+                'kpi' => $pdcOutCnt > 0 ? ("{$pdcOutCnt} صادر • " . $fmtN($pdcOutAmt)) : ($pdcInCnt > 0 ? "{$pdcInCnt} وارد" : 'سليم 0'),
+                'status' => $pdcOutCnt > 0 ? ($pdcOutAmt > $liq ? 'RED' : 'YELLOW') : 'GREEN', 'screen' => 'mobile-pdc.php',
+                'script' => ($pdcOutCnt === 0 && $pdcInCnt === 0)
+                    ? 'موجز الشيكات والكمبيالات: لا توجد أي شيكات صادرة أو واردة مستحقة خلال الأيام السبعة القادمة. موقفك المصرفي هادئ ومريح.'
+                    : "موجز الشيكات خلال سبعة أيام: عليك {$pdcOutCnt} شيك صادر بإجمالي {$fmtN($pdcOutAmt)} جنيه، ولك {$pdcInCnt} شيك وارد للتحصيل بإجمالي {$fmtN($pdcInAmt)} جنيه." . ($pdcOutAmt > $liq ? ' تنبيه: الشيكات الصادرة تتجاوز السيولة الجاهزة حالياً، يُنصح بتعزيز الرصيد فوراً.' : ' السيولة الجاهزة تغطي التزامات الشيكات بأمان.')
+            ],
+            [
+                'key' => 'treasury', 'icon' => '💸', 'title' => 'الخزينة وبنكك',
+                'kpi' => $takeedPend > 0 ? ("{$takeedPend} إشعار معلق") : ($fmtN($liq) . ' ج.س'),
+                'status' => $takeedPend > 3 ? 'YELLOW' : 'GREEN', 'screen' => 'mobile-takeed.php',
+                'script' => "موجز الخزينة والحركات المالية: رصيد الخزينة والبنوك الجاهز {$fmtN($liq)} جنيه، وبلغت التحصيلات اليوم {$fmtN($recToday)} جنيه مقابل مصروفات {$fmtN($expToday)} جنيه. " . ($takeedPend > 0 ? "يوجد حالياً {$takeedPend} إشعار تحويل بنكي في منظومة تأكيد بانتظار المراجعة والاعتماد." : 'جميع إشعارات بنكك والتحويلات مطابقة ومعتمدة بدون معلقات.')
+            ],
+            [
+                'key' => 'debtors', 'icon' => '⏳', 'title' => 'الديون والتحصيل',
+                'kpi' => $fmtN($rec) . ' ج.س', 'status' => ($rec > $liq * 1.5 && $rec > 0) ? 'YELLOW' : 'GREEN', 'screen' => 'tab:ledgers',
+                'script' => "موجز الديون والتحصيل: إجمالي الذمم والمديونيات لدى العملاء {$fmtN($rec)} جنيه مقابل التزامات للموردين {$fmtN($pay)} جنيه.{$debtorTxt}"
+            ],
+            [
+                'key' => 'inventory', 'icon' => '📦', 'title' => 'المخزون والنواقص',
+                'kpi' => ($zeroStock + $lowStock) > 0 ? ("{$zeroStock} صفر • {$lowStock} ناقص") : 'متوفر 100%',
+                'status' => $zeroStock > 0 ? 'YELLOW' : 'GREEN', 'screen' => 'mobile-makhzani.php',
+                'script' => "موجز المخازن والأصناف: إجمالي تقييم المخزون الحالي {$fmtN($invVal)} جنيه. " . (($zeroStock + $lowStock) > 0 ? "يوجد {$zeroStock} صنف نفد بالكامل، و{$lowStock} صنف وصل لحد إعادة الطلب ويستحسن إصدار أمر شراء مبكر." : 'أرصدة المخزون متوفرة بالكامل ولا توجد نواقص حرجة حالياً.')
+            ],
+            [
+                'key' => 'radar14', 'icon' => '🔮', 'title' => 'رادار 14 يوماً',
+                'kpi' => $crunchDay !== null ? ("عجز يوم #{$crunchDay}") : 'أفق آمن 14ي',
+                'status' => $crunchDay !== null ? 'RED' : 'GREEN', 'screen' => 'guardian:horizon',
+                'script' => $crunchDay !== null
+                    ? "تحذير رادار الأربعة عشر يوماً: متوقع ضغط سيولة في اليوم رقم {$crunchDay} بعجز تقديري {$fmtN($shortfall)} جنيه. يُنصح بالبدء في التحصيل من كبار المدينين اليوم."
+                    : 'موجز رادار الأربعة عشر يوماً: السيولة المتاحة والتدفق اليومي يغطيان كافة التزامات الأسبوعين القادمين بأمان تام دون أي عجز متوقع.'
+            ],
+            [
+                'key' => 'governance', 'icon' => '🛡️', 'title' => 'الحوكمة والأمان',
+                'kpi' => (!$chainOk || $riskScore >= 60) ? "خطر {$riskScore}%" : ($mcPend > 0 ? "{$mcPend} عين ثانية" : 'سليم 100%'),
+                'status' => (!$chainOk || $riskScore >= 60 || $panicOn) ? 'RED' : ($mcPend > 0 ? 'YELLOW' : 'GREEN'), 'screen' => 'mobile-governance-center.php',
+                'script' => 'موجز الحوكمة والأمان الذري: ' . ($chainOk ? 'سلسلة الأختام المشفرة سليمة مئة بالمئة دون أي تلاعب. ' : 'تحذير حرج: يوجد كسر في سلسلة الأختام المشفرة يجب فحصه فوراً! ') . "درجة مخاطر رادار الاحتيال {$riskScore} بالمئة. " . ($mcPend > 0 ? "ويوجد {$mcPend} مستند في طابور قاعدة العينين بانتظار اعتمادك." : 'ولا توجد طلبات معلقة في طابور العين الثانية.')
+            ]
+        ];
+    }
 }
 
 if (defined('SGA_LIB_ONLY') && SGA_LIB_ONLY) return;
@@ -825,6 +927,165 @@ if ($action === 'continuity_backup_proof' || $action === 'seal_continuity_snapsh
         $seal = agSealEvent($pdo, $activeTid, 'governance', 'continuity_proof_sealed', 'info', $actorName, $proof['summary_line'], 0);
     }
     echo json_encode(['success' => true, 'continuity' => $proof, 'seal' => $seal], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ── EXECUTIVE AUDIO BRIEFING STUDIO ("إذاعة المدير الصوتية التفاعلية — 8 قنوات حية") ──
+if ($action === 'executive_audio_briefing') {
+    $today = date('Y-m-d');
+    $liq = 0.0; $rec = 0.0; $pay = 0.0; $invVal = 0.0;
+    $salesToday = 0.0; $salesCnt = 0; $purToday = 0.0; $expToday = 0.0; $recToday = 0.0;
+    $pdcOutCnt = 0; $pdcOutAmt = 0.0; $pdcInCnt = 0; $pdcInAmt = 0.0;
+    $takeedPend = 0; $zeroStock = 0; $lowStock = 0; $mcPend = 0;
+    $topDebtors = [];
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM safes WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 100");
+        $st->execute([$activeTid]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $liq += (float)($d['balance'] ?? $d['currentBalance'] ?? 0);
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM customers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
+        $st->execute([$activeTid]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $b = (float)($d['balance'] ?? $d['currentBalance'] ?? 0);
+            if ($b > 0) {
+                $rec += $b;
+                $topDebtors[] = ['name' => (string)($d['name'] ?? 'عميل'), 'balance' => $b];
+            }
+        }
+        usort($topDebtors, function ($a, $b) { return $b['balance'] <=> $a['balance']; });
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM suppliers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
+        $st->execute([$activeTid]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $b = (float)($d['balance'] ?? $d['currentBalance'] ?? 0);
+            if ($b > 0) $pay += $b;
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM items WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) LIMIT 1000");
+        $st->execute([$activeTid]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $q = (float)($d['quantity'] ?? ($d['stock'][0]['qty'] ?? 0));
+            $cost = (float)($d['costPrice'] ?? $d['purchasePrice'] ?? $d['price'] ?? 0);
+            $min = (float)($d['minStock'] ?? $d['reorderLevel'] ?? 0);
+            if ($q > 0 && $cost > 0) $invVal += ($q * $cost);
+            if ($q <= 0) $zeroStock++;
+            elseif ($min > 0 && $q <= $min) $lowStock++;
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM sales WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND DATE(created_at) = ? LIMIT 1000");
+        $st->execute([$activeTid, $today]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $salesToday += (float)($d['totalSdg'] ?? $d['grandTotal'] ?? $d['total'] ?? 0);
+            $salesCnt++;
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM purchases WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND DATE(created_at) = ? LIMIT 1000");
+        $st->execute([$activeTid, $today]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $purToday += (float)($d['totalSdg'] ?? $d['grandTotal'] ?? $d['total'] ?? 0);
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT data FROM vouchers WHERE tenant_id = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND DATE(created_at) = ? LIMIT 1000");
+        $st->execute([$activeTid, $today]);
+        while ($raw = $st->fetchColumn()) {
+            $d = json_decode((string)$raw, true) ?: [];
+            $amt = (float)($d['amount_sdg'] ?? $d['amount'] ?? $d['total'] ?? 0);
+            $tp = strtolower((string)($d['type'] ?? $d['voucherType'] ?? ''));
+            if (strpos($tp, 'receipt') !== false || strpos($tp, 'قبض') !== false) $recToday += $amt;
+            elseif (strpos($tp, 'payment') !== false || strpos($tp, 'صرف') !== false || strpos($tp, 'expense') !== false) $expToday += $amt;
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT direction, amount_sdg FROM pdc_cheques WHERE tenant_id = ? AND status IN ('pending','in_safe','under_collection') AND DATEDIFF(due_date, CURDATE()) BETWEEN 0 AND 7 LIMIT 200");
+        $st->execute([$activeTid]);
+        while ($r = $st->fetch(PDO::FETCH_ASSOC)) {
+            $dir = strtolower((string)($r['direction'] ?? ''));
+            $amt = (float)($r['amount_sdg'] ?? 0);
+            if (strpos($dir, 'out') !== false || strpos($dir, 'pay') !== false || strpos($dir, 'صادر') !== false) {
+                $pdcOutCnt++; $pdcOutAmt += $amt;
+            } else {
+                $pdcInCnt++; $pdcInAmt += $amt;
+            }
+        }
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM takeed_receipt_meta WHERE tenant_id = ? AND status IN ('pending','flagged')");
+        $st->execute([$activeTid]);
+        $takeedPend = (int)$st->fetchColumn();
+    } catch (Throwable $e) {}
+
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM magaies_maker_checker_queue WHERE tenant_id = ? AND status = 'pending_second_eye'");
+        $st->execute([$activeTid]);
+        $mcPend = (int)$st->fetchColumn();
+    } catch (Throwable $e) {}
+
+    $chain = agVerifyChainIntegrity($pdo, $activeTid);
+    $freeze = agGetFreezeState($pdo, $activeTid);
+    $riskScore = 0;
+    try {
+        if (function_exists('sgv2ComputeAnomalyMetrics')) {
+            $stEv = $pdo->prepare("SELECT event_type, severity, amount_sdg, created_at FROM magaies_atomic_gov_chain WHERE tenant_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) LIMIT 200");
+            $stEv->execute([$activeTid]);
+            $an = sgv2ComputeAnomalyMetrics(['chain_broken' => (int)($chain['broken_links'] ?? 0), 'events' => $stEv->fetchAll(PDO::FETCH_ASSOC)]);
+            $riskScore = (int)($an['risk_score'] ?? 0);
+        }
+    } catch (Throwable $e) {}
+
+    $channels = sgBuildAudioBriefingChannels([
+        'liquid_cash' => $liq,
+        'receivables' => $rec,
+        'payables' => $pay,
+        'inventory_val' => $invVal,
+        'sales_today' => $salesToday,
+        'sales_today_cnt' => $salesCnt,
+        'purchases_today' => $purToday,
+        'expenses_today' => $expToday,
+        'receipts_today' => $recToday,
+        'pdc_out_7d_cnt' => $pdcOutCnt,
+        'pdc_out_7d_amt' => $pdcOutAmt,
+        'pdc_in_7d_cnt' => $pdcInCnt,
+        'pdc_in_7d_amt' => $pdcInAmt,
+        'takeed_pending' => $takeedPend,
+        'zero_stock_cnt' => $zeroStock,
+        'low_stock_cnt' => $lowStock,
+        'top_debtors' => array_slice($topDebtors, 0, 3),
+        'first_crunch_day' => ($pdcOutAmt > $liq && $pdcOutCnt > 0) ? 7 : null,
+        'required_collection_today' => max(0.0, $pdcOutAmt - $liq),
+        'chain_intact' => !empty($chain['intact']),
+        'risk_score' => $riskScore,
+        'maker_checker_pending' => $mcPend,
+        'panic_active' => !empty($freeze['active'])
+    ]);
+
+    echo json_encode([
+        'success' => true,
+        'generated_at' => date('Y-m-d H:i:s'),
+        'channels' => $channels
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

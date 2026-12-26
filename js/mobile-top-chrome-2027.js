@@ -1028,11 +1028,11 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g10'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g10'],
-      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g10'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g10'],
-      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g10']
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g11'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g11'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g11'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g11'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g11']
     ];
     waveMods.forEach(([needle, src]) => {
       if (!document.querySelector('script[src*="' + needle + '"]')) {
