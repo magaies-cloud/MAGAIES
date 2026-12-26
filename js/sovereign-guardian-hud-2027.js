@@ -273,15 +273,215 @@
       }
       .mg-gd-cta-red { background: linear-gradient(135deg, #dc2626, #991b1b); }
       .mg-gd-cta-gold { background: linear-gradient(135deg, #d97706, #b45309); }
+      /* ── Dark-Cockpit / Calm-by-Default Executive Mode (Zero Clutter when GREEN) ── */
+      html.mg-guardian-alert-red #mgMobileTopChrome > header.app-main-header,
+      html.mg-guardian-alert-red #mgMobileTopChrome > header.topbar,
+      html.mg-guardian-alert-red #mgMobileTopChrome > header.hdr {
+        background: linear-gradient(135deg, rgba(127, 29, 29, 0.96), rgba(185, 28, 28, 0.92), rgba(69, 10, 10, 0.96)) !important;
+        border-bottom: 2px solid #f87171 !important;
+        box-shadow: 0 4px 20px rgba(239, 68, 68, 0.48) !important;
+      }
+      html.mg-guardian-alert-yellow #mgMobileTopChrome > header.app-main-header,
+      html.mg-guardian-alert-yellow #mgMobileTopChrome > header.topbar,
+      html.mg-guardian-alert-yellow #mgMobileTopChrome > header.hdr {
+        background: linear-gradient(135deg, rgba(120, 53, 15, 0.95), rgba(180, 83, 9, 0.9), rgba(69, 26, 3, 0.96)) !important;
+        border-bottom: 2px solid #fbbf24 !important;
+        box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35) !important;
+      }
+      @keyframes mgGuardianAlertPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+        50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+      }
+      .mg-g-bell-badge {
+        position: absolute;
+        top: -4px;
+        left: -4px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: #dc2626;
+        color: #ffffff;
+        border: 1.5px solid #ffffff;
+        font-size: 9.5px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        z-index: 6;
+        animation: mgGuardianAlertPulse 1.6s infinite;
+      }
+      .mg-g-bell-badge.is-yellow {
+        background: #d97706;
+        animation: none;
+      }
+      #mgGuardianTopAlertBar {
+        width: 100%;
+        padding: 5px 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+        font-size: 0.74rem;
+        font-weight: 900;
+        color: #ffffff;
+        cursor: pointer;
+        direction: rtl;
+        border: none;
+        text-align: right;
+      }
+      #mgGuardianTopAlertBar.is-red {
+        background: linear-gradient(90deg, #991b1b, #dc2626, #991b1b);
+        border-bottom: 1.5px solid #fca5a5;
+      }
+      #mgGuardianTopAlertBar.is-yellow {
+        background: linear-gradient(90deg, #92400e, #d97706, #92400e);
+        border-bottom: 1.5px solid #fde68a;
+      }
+      #mgGuardianAlertsPageBanner {
+        margin-bottom: 10px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        border: 1.8px solid #ef4444;
+        background: linear-gradient(135deg, rgba(127, 29, 29, 0.38), rgba(15, 23, 42, 0.94));
+        color: #ffffff;
+        display: grid;
+        gap: 6px;
+        direction: rtl;
+        cursor: pointer;
+      }
+      #mgGuardianAlertsPageBanner.is-yellow {
+        border-color: #f59e0b;
+        background: linear-gradient(135deg, rgba(120, 53, 15, 0.34), rgba(15, 23, 42, 0.94));
+      }
       @media print {
-        #mgGuardianHeartbeatCard, #mgGuardianDrawerOverlay { display: none !important; }
+        #mgGuardianHeartbeatCard, #mgGuardianDrawerOverlay, #mgGuardianTopAlertBar, .mg-g-bell-badge { display: none !important; }
       }
     `;
     document.head.appendChild(st);
   }
 
+  function isGovernanceCenterPage() {
+    return /mobile-governance-center\.php/i.test(location.pathname || '');
+  }
+
+  function applyAmbientDarkCockpit(data) {
+    const v = (data && data.verdict) || { status: 'GREEN', headline: '', red_count: 0, yellow_count: 0 };
+    const status = String(v.status || 'GREEN').toUpperCase();
+    const panicOn = Boolean(data && data.panic_freeze && data.panic_freeze.active);
+    const issueCount = panicOn
+      ? Math.max(1, Number(v.red_count || 0))
+      : (status === 'RED' ? Math.max(1, Number(v.red_count || 0)) : (status === 'YELLOW' ? Math.max(1, Number(v.yellow_count || 0)) : 0));
+
+    // 1. Ambient Top Header Bar Red/Amber Tint (Zero tint when GREEN!)
+    document.documentElement.classList.toggle('mg-guardian-alert-red', status === 'RED' || panicOn);
+    document.documentElement.classList.toggle('mg-guardian-alert-yellow', status === 'YELLOW' && !panicOn);
+
+    // 2. Wire Alerts Bell Button & Bottom Alerts Tab with pulsing badge ONLY when YELLOW/RED
+    const bellBtns = [
+      document.getElementById('quickWaTrayHeaderBtn'),
+      document.getElementById('navTabAlerts')
+    ].filter(Boolean);
+
+    bellBtns.forEach((btn) => {
+      let badge = btn.querySelector('.mg-g-bell-badge');
+      if (issueCount > 0) {
+        if (getComputedStyle(btn).position === 'static') btn.style.position = 'relative';
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'mg-g-bell-badge';
+          btn.appendChild(badge);
+        }
+        badge.textContent = String(issueCount);
+        badge.classList.toggle('is-yellow', status === 'YELLOW' && !panicOn);
+        btn.setAttribute('data-mg-guardian-alert', status);
+      } else {
+        if (badge) badge.remove();
+        btn.removeAttribute('data-mg-guardian-alert');
+      }
+    });
+
+    // Attach 1-time capture interceptor on Alerts bell so tapping it when RED/YELLOW opens exact Guardian Error Details
+    const topBell = document.getElementById('quickWaTrayHeaderBtn');
+    if (topBell && !topBell.__mgGuardianWired) {
+      topBell.__mgGuardianWired = true;
+      topBell.addEventListener('click', (ev) => {
+        const st = topBell.getAttribute('data-mg-guardian-alert');
+        if (st === 'RED' || st === 'YELLOW') {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          openDrawer('pulse');
+        }
+      }, true);
+    }
+
+    // 3. Slim Clickable Alert Ribbon inside #mgMobileTopChrome ONLY on Error/Warning (Hidden completely when GREEN!)
+    const chrome = document.getElementById('mgMobileTopChrome');
+    let ribbon = document.getElementById('mgGuardianTopAlertBar');
+    if (issueCount > 0 && chrome && !isGovernanceCenterPage()) {
+      if (!ribbon) {
+        ribbon = document.createElement('button');
+        ribbon.id = 'mgGuardianTopAlertBar';
+        ribbon.type = 'button';
+        ribbon.onclick = () => openDrawer('pulse');
+        const bourse = document.getElementById('mgMobileBourseWrap');
+        if (bourse && bourse.parentNode === chrome) chrome.insertBefore(ribbon, bourse);
+        else chrome.appendChild(ribbon);
+      }
+      ribbon.className = (status === 'RED' || panicOn) ? 'is-red' : 'is-yellow';
+      const issuePillars = ((data && data.pillars) || []).filter((p) => p.status === 'RED' || p.status === 'YELLOW');
+      const brief = issuePillars.map((p) => `${p.icon} ${p.label}: ${p.detail}`).slice(0, 2).join(' • ');
+      ribbon.innerHTML = `
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${panicOn ? '🛑 تجميد طارئ مفعّل' : (status === 'RED' ? '🚨 تنبيه حرج: ' : '⚠️ ملاحظة وقائية: ')}${esc(brief || v.headline)}</span>
+        <span style="background:rgba(0,0,0,.32);padding:2px 8px;border-radius:999px;flex-shrink:0;font-size:.68rem">عرض الخطأ ◀</span>
+      `;
+      if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
+    } else if (ribbon) {
+      ribbon.remove();
+      if (window.MgMobileTopChrome) window.MgMobileTopChrome.syncHeight();
+    }
+
+    // 4. Mirror live error banner inside #pageAlerts if present (so pressing Alerts tab shows exact Guardian errors!)
+    const alertsPage = document.getElementById('pageAlerts');
+    let alertsBanner = document.getElementById('mgGuardianAlertsPageBanner');
+    if (alertsPage && issueCount > 0) {
+      if (!alertsBanner) {
+        alertsBanner = document.createElement('div');
+        alertsBanner.id = 'mgGuardianAlertsPageBanner';
+        alertsBanner.onclick = () => openDrawer('pulse');
+        alertsPage.insertBefore(alertsBanner, alertsPage.firstChild);
+      }
+      alertsBanner.className = (status === 'RED' || panicOn) ? '' : 'is-yellow';
+      const badPillars = ((data && data.pillars) || []).filter((p) => p.status !== 'GREEN');
+      alertsBanner.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:.82rem;font-weight:900">
+          <span>${esc(v.headline)}</span>
+          <span style="font-size:.7rem;background:rgba(0,0,0,.35);padding:2px 8px;border-radius:999px">🛡️ افتح الحارس</span>
+        </div>
+        <div style="display:grid;gap:4px;font-size:.74rem">
+          ${badPillars.map((p) => `<div>${p.status === 'RED' ? '🔴' : '🟡'} <b>${p.icon} ${esc(p.label)}:</b> ${esc(p.detail)}</div>`).join('')}
+        </div>
+      `;
+    } else if (alertsBanner) {
+      alertsBanner.remove();
+    }
+  }
+
   function renderHeartbeatStrip(data) {
-    const dash = document.getElementById('pageDashboard') || document.getElementById('guardianMountSlot');
+    // Always apply Dark-Cockpit ambient status first (Red/Amber top bar on error, 100% silent calm on GREEN!)
+    applyAmbientDarkCockpit(data);
+
+    // Full 5-pillar card is ONLY rendered inside the dedicated Governance Center (Audit Room).
+    // On operational Dashboards (Classic, Zen, Rail Pro, Fintech), ZERO green card clutter!
+    if (!isGovernanceCenterPage()) {
+      const existing = document.getElementById('mgGuardianHeartbeatCard');
+      if (existing) existing.remove();
+      return;
+    }
+
+    const dash = document.getElementById('guardianMountSlot');
     if (!dash) return;
     let card = document.getElementById('mgGuardianHeartbeatCard');
     if (!card) {
@@ -328,7 +528,7 @@
   }
 
   async function refreshHeartbeat() {
-    renderHeartbeatStrip(lastHeartbeat);
+    if (isGovernanceCenterPage()) renderHeartbeatStrip(lastHeartbeat);
     if (!navigator.onLine) return lastHeartbeat;
     try {
       const r = await fetch(API_URL + '?action=guardian_heartbeat', { credentials: 'same-origin' });
@@ -642,8 +842,11 @@
 
   function init() {
     injectStyles();
-    if (document.getElementById('pageDashboard') || document.getElementById('guardianMountSlot')) {
-      setTimeout(refreshHeartbeat, 250);
+    if (document.getElementById('pageDashboard') || document.getElementById('guardianMountSlot') || document.getElementById('mgMobileTopChrome')) {
+      setTimeout(refreshHeartbeat, 350);
+      setInterval(() => {
+        if (!document.hidden && navigator.onLine) refreshHeartbeat();
+      }, 90000);
     }
   }
 

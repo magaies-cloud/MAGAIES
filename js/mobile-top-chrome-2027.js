@@ -27,8 +27,7 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  let showViewportPct = 0.20;          // Adaptive Ergonomics: 0.15 | 0.20 (Golden) | 0.25
-  const TOP_ARRIVAL_PULL_PCT = 0.10;   // 10% continuous pull when arriving at scrollTop <= 2 from deep scroll
+  let showViewportPct = 0.35;          // Long Deliberate Pull: 0.25 | 0.35 (Default Long Pull) | 0.45
   const HIDE_VIEWPORT_PCT = 0.045;     // ~4.5% of viewport height (~32-40px) to smoothly hide on upward swipe
   const ANIM_LOCK_MS = 280;
   const WHEEL_IDLE_RESET_MS = 260;
@@ -43,10 +42,10 @@
   try {
     const _u = JSON.parse(localStorage.getItem('user') || '{}');
     const _tid = String((typeof window.TID !== 'undefined' && window.TID) || (_u && _u.tenant_id) || localStorage.getItem('currentTenantId') || '0');
-    const _raw = localStorage.getItem('tenant_' + _tid + '_mg_ergo_profile_v1');
+    const _raw = localStorage.getItem('tenant_' + _tid + '_mg_ergo_profile_v2');
     if (_raw) {
       const _p = JSON.parse(_raw);
-      if (_p && [0.15, 0.20, 0.25].includes(Number(_p.reveal_pct))) showViewportPct = Number(_p.reveal_pct);
+      if (_p && [0.25, 0.35, 0.45].includes(Number(_p.reveal_pct))) showViewportPct = Number(_p.reveal_pct);
     }
   } catch (_) {}
 
@@ -73,10 +72,7 @@
     return Math.max(window.innerWidth || document.documentElement.clientWidth || 360, 300);
   }
   function getShowThresholdPx() {
-    return Math.max(96, Math.round(getVh() * showViewportPct));
-  }
-  function getTopArrivalPullPx() {
-    return Math.max(56, Math.round(getVh() * TOP_ARRIVAL_PULL_PCT));
+    return Math.max(220, Math.round(getVh() * showViewportPct));
   }
   function getHideThresholdPx() {
     return Math.max(28, Math.round(getVh() * HIDE_VIEWPORT_PCT));
@@ -510,25 +506,22 @@
         setHidden(true);
       }
     } else {
-      // Scrolling up / moving content DOWN -> strict Golden 20% single-gesture rule
+      // Scrolling up / moving content DOWN -> strict Long Continuous Pull rule (small pulls NEVER reveal!)
       downAccum = 0;
-      const inTouchOrMomentum = isTouching || (Date.now() - lastTouchEndTime < 650);
+      const inTouchOrMomentum = isTouching || (Date.now() - lastTouchEndTime < 750);
 
+      // During touch & touch momentum, ONLY the strict uninterrupted long touch pull in onTouchMove reveals the bar
       if (inTouchOrMomentum) {
-        const effStartY = isTouching ? touchStartScrollY : lastGestureStartScrollY;
-        const effPull = isTouching ? touchPullDownAccum : lastGesturePullDown;
-        if (hidden && scrollY <= 2 && prevY > 2 && effStartY > 40 && effPull >= getTopArrivalPullPx()) {
-          setHidden(false);
-        }
         return;
       }
 
-      // Non-touch (mouse wheel / scrollbar / keyboard): require 20% continuous scroll within idle window
+      // Non-touch (mouse wheel / scrollbar / keyboard): require full continuous long scroll >= showPx within idle window
       upAccum += -dy;
       if (wheelIdleTimer) clearTimeout(wheelIdleTimer);
       wheelIdleTimer = setTimeout(() => { upAccum = 0; }, WHEEL_IDLE_RESET_MS);
 
-      if (hidden && (upAccum >= showPx || (scrollY <= 2 && prevY > 24))) {
+      if (hidden && upAccum >= showPx) {
+        upAccum = 0;
         setHidden(false);
       }
     }
@@ -815,7 +808,7 @@
       }
     }
 
-    // ── B. Vertical Single-Gesture Top Chrome Hide / 20% Show ──
+    // ── B. Vertical Single-Gesture Top Chrome Hide / Strict Long Pull Show ──
     if (!hasTopChrome || touchLastY === null) return;
     const stepY = curY - touchLastY; // > 0 = pulling finger DOWN; < 0 = pushing finger UP
     const stepX = Math.abs(curX - touchLastX);
@@ -830,22 +823,22 @@
     if (stepX > Math.abs(stepY) * 1.35 || Math.abs(stepY) < 0.5) return;
 
     if (stepY > 0) {
-      // Pulling finger DOWN ("السحب لأسفل"): require continuous 20% of viewport height in ONE gesture
+      // Pulling finger DOWN ("السحب الطويل لأسفل"): require ONE long uninterrupted pull >= 35% (min 220px)
       touchPushUpAccum = 0;
       touchPullDownAccum += stepY;
 
       if (hidden) {
         const showPx = getShowThresholdPx();
-        const scTop = getScrollerTop(touchTargetScroller);
-        const arrivedAtTop = (touchStartScrollY > 40 && scTop <= 2 && touchPullDownAccum >= getTopArrivalPullPx());
-        if (touchPullDownAccum >= showPx || arrivedAtTop) {
+        const netDown = touchStartY !== null ? Math.max(0, curY - touchStartY) : touchPullDownAccum;
+        if (touchPullDownAccum >= showPx && netDown >= showPx * 0.85) {
           touchPullDownAccum = 0;
           setHidden(false);
         }
       }
     } else {
-      // Pushing finger UP ("الرفع لأعلى"): immediately reset downward pull accumulator & hide cleanly
+      // Pushing finger UP ("الرفع لأعلى"): immediately reset downward pull & re-anchor startY so small oscillations never accumulate
       touchPullDownAccum = 0;
+      touchStartY = curY;
       touchPushUpAccum += -stepY;
       if (!hidden && touchPushUpAccum >= getHideThresholdPx()) {
         if (isStickyMode()) {
@@ -1035,11 +1028,11 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g7'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g7'],
-      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g7'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g7'],
-      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g7']
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g8'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g8'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g8'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g8'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g8']
     ];
     waveMods.forEach(([needle, src]) => {
       if (!document.querySelector('script[src*="' + needle + '"]')) {
@@ -1058,7 +1051,7 @@
     isHidden: () => hidden,
     smartBack: performSmartBack,
     setErgonomicsProfile: (prof) => {
-      if (prof && [0.15, 0.20, 0.25].includes(Number(prof.reveal_pct))) {
+      if (prof && [0.25, 0.35, 0.45].includes(Number(prof.reveal_pct))) {
         showViewportPct = Number(prof.reveal_pct);
       }
       if (handleEl) {

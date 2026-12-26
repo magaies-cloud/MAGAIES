@@ -180,9 +180,9 @@ document.getElementById('mBtn').textContent=document.documentElement.getAttribut
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(F.t!=='wallet'){tab('wallet');history.pushState({s:1},'');}});}catch(e){}
 load();
 </script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g7" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g8" defer></script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_compact1" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_font2" defer></script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

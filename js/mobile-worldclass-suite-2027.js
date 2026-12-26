@@ -31,12 +31,12 @@
 
   const TID = resolveTenantId();
   const PAGE = (location.pathname.split('/').pop() || 'mobile').replace(/[^a-z0-9_.-]/gi, '_');
-  const ERGO_KEY = 'tenant_' + TID + '_mg_ergo_profile_v1';
+  const ERGO_KEY = 'tenant_' + TID + '_mg_ergo_profile_v2';
   const DRAFT_KEY = 'tenant_' + TID + '_mg_autodraft_v1_' + PAGE;
   const DRAFT_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours max draft retention
 
   const DEFAULT_PROFILE = {
-    reveal_pct: 0.20,
+    reveal_pct: 0.35,
     hand_mode: 'right',
     auto_draft_idle_min: 3,
     compact_header: true
@@ -56,8 +56,8 @@
   function normalizeProfile(p) {
     const src = p && typeof p === 'object' ? p : {};
     let pct = Number(src.reveal_pct);
-    if (![0.15, 0.20, 0.25].includes(pct)) {
-      pct = pct > 0 && pct <= 0.17 ? 0.15 : (pct >= 0.23 ? 0.25 : 0.20);
+    if (![0.25, 0.35, 0.45].includes(pct)) {
+      pct = pct > 0 && pct <= 0.29 ? 0.25 : (pct >= 0.40 ? 0.45 : 0.35);
     }
     const hand = ['right', 'left', 'both'].includes(src.hand_mode) ? src.hand_mode : 'right';
     const idle = Math.max(0, Math.min(30, parseInt(src.auto_draft_idle_min ?? 3, 10) || 0));
@@ -491,11 +491,11 @@
           </div>
 
           <div style="display:grid;gap:6px">
-            <div style="font-size:.8rem;font-weight:900">📏 مسافة السحب لأسفل لإظهار الشريط العلوي والبورصة:</div>
+            <div style="font-size:.8rem;font-weight:900">📏 مسافة السحب الطويلة لأسفل لإظهار الشريط العلوي والبورصة:</div>
             <div class="mg-wc-pill-row">
-              <button type="button" data-pct="0.15" class="mg-wc-opt ${draftProf.reveal_pct === 0.15 ? 'on' : ''}">15%<br><small style="opacity:.8">سريع</small></button>
-              <button type="button" data-pct="0.20" class="mg-wc-opt ${draftProf.reveal_pct === 0.20 ? 'on' : ''}">20% ⭐<br><small style="opacity:.8">الذهبي</small></button>
-              <button type="button" data-pct="0.25" class="mg-wc-opt ${draftProf.reveal_pct === 0.25 ? 'on' : ''}">25%<br><small style="opacity:.8">قفل مشدد</small></button>
+              <button type="button" data-pct="0.25" class="mg-wc-opt ${draftProf.reveal_pct === 0.25 ? 'on' : ''}">25%<br><small style="opacity:.8">متوسط</small></button>
+              <button type="button" data-pct="0.35" class="mg-wc-opt ${draftProf.reveal_pct === 0.35 ? 'on' : ''}">35% ⭐<br><small style="opacity:.8">سحب طويل</small></button>
+              <button type="button" data-pct="0.45" class="mg-wc-opt ${draftProf.reveal_pct === 0.45 ? 'on' : ''}">45%<br><small style="opacity:.8">قفل مشدد</small></button>
             </div>
           </div>
 

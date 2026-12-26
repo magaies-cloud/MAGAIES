@@ -92,11 +92,11 @@ if ($action === 'test_wa_alert') {
 
 if ($action === 'ergonomics_profile') {
     $uid = (int)($_SESSION['user_id'] ?? $jsonBody['user_id'] ?? 0);
-    $key = 'tenant_' . $activeTid . '_u_' . $uid . '_mobile_ergo_v1';
+    $key = 'tenant_' . $activeTid . '_u_' . $uid . '_mobile_ergo_v2';
     if ($method === 'POST') {
-        $rawPct = (float)($jsonBody['reveal_pct'] ?? 0.20);
-        if (!in_array($rawPct, [0.15, 0.20, 0.25], true)) {
-            $rawPct = ($rawPct <= 0.17) ? 0.15 : (($rawPct >= 0.23) ? 0.25 : 0.20);
+        $rawPct = (float)($jsonBody['reveal_pct'] ?? 0.35);
+        if (!in_array($rawPct, [0.25, 0.35, 0.45], true)) {
+            $rawPct = ($rawPct <= 0.29) ? 0.25 : (($rawPct >= 0.40) ? 0.45 : 0.35);
         }
         $hand = (string)($jsonBody['hand_mode'] ?? 'right');
         if (!in_array($hand, ['right', 'left', 'both'], true)) $hand = 'right';
@@ -117,8 +117,8 @@ if ($action === 'ergonomics_profile') {
     $stE = $pdo->prepare("SELECT setting_value FROM global_settings WHERE setting_key = ? LIMIT 1");
     $stE->execute([$key]);
     $dec = json_decode((string)$stE->fetchColumn(), true);
-    $prof = is_array($dec) ? array_merge(['reveal_pct' => 0.20, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true], $dec)
-        : ['reveal_pct' => 0.20, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true];
+    $prof = is_array($dec) ? array_merge(['reveal_pct' => 0.35, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true], $dec)
+        : ['reveal_pct' => 0.35, 'hand_mode' => 'right', 'auto_draft_idle_min' => 3, 'compact_header' => true];
     echo json_encode(['success' => true, 'profile' => $prof], JSON_UNESCAPED_UNICODE);
     exit;
 }
