@@ -11,12 +11,12 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  const HIDE_SCROLL_MIN = 20;
-  const HIDE_DOWN_DELTA = 14;
-  const SHOW_UP_DELTA = 10;
-  const TOUCH_SHOW_DELTA = 14;
-  const TOUCH_HIDE_DELTA = 26;
-  const ANIM_LOCK_MS = 320;
+  const HIDE_SCROLL_MIN = 14;
+  const HIDE_DOWN_DELTA = 10;
+  const SHOW_UP_DELTA = 6;
+  const TOUCH_SHOW_DELTA = 10;
+  const TOUCH_HIDE_DELTA = 20;
+  const ANIM_LOCK_MS = 270;
 
   let chromeEl = null;
   let handleEl = null;
@@ -40,7 +40,7 @@
         margin-top: 0 !important;
         opacity: 1 !important;
         overflow: visible !important;
-        transition: margin-top 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease !important;
+        transition: margin-top 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
         will-change: margin-top, opacity;
       }
       #mgMobileTopChrome > header.app-main-header {
@@ -48,7 +48,7 @@
         top: auto !important;
       }
       html.mg-top-chrome-hidden #mgMobileTopChrome {
-        margin-top: calc(var(--mg-top-chrome-h, 106px) * -1) !important;
+        margin-top: calc((var(--mg-top-chrome-h, 106px) + 2px) * -1) !important;
         opacity: 0 !important;
         pointer-events: none !important;
       }
@@ -327,10 +327,11 @@
       touchPullDownAccum = 0;
       touchPushUpAccum += -stepY;
       if (!hidden && touchPushUpAccum >= TOUCH_HIDE_DELTA) {
+        const isSticky = chromeEl && chromeEl.classList.contains('mg-top-chrome-sticky');
         const sc = touchTargetScroller;
-        const canScroll = sc && (sc.scrollHeight - sc.clientHeight > 20);
+        const canScroll = sc && (sc.scrollHeight - sc.clientHeight > 16);
         const curTop = sc ? (sc === document.scrollingElement || sc === document.documentElement ? (window.pageYOffset || sc.scrollTop || 0) : (sc.scrollTop || 0)) : 0;
-        if (canScroll && curTop >= 12) {
+        if (!isSticky || (canScroll && curTop >= 10)) {
           touchPushUpAccum = 0;
           setHidden(true);
         }
@@ -349,8 +350,10 @@
   function onWheel(ev) {
     if (Date.now() < lockUntil) return;
     if (isIgnoredContainer(ev.target)) return;
-    if (hidden && ev.deltaY < -6) {
+    if (hidden && ev.deltaY < -4) {
       setHidden(false);
+    } else if (!hidden && ev.deltaY > 14 && !(chromeEl && chromeEl.classList.contains('mg-top-chrome-sticky'))) {
+      setHidden(true);
     }
   }
 
@@ -367,6 +370,13 @@
         ro.observe(chromeEl);
       } catch (_) {}
     }
+
+    chromeEl.addEventListener('transitionend', (ev) => {
+      if (ev.target === chromeEl && (ev.propertyName === 'margin-top' || ev.propertyName === 'transform')) {
+        rebaselineScrollers();
+        if (!hidden) syncHeight();
+      }
+    }, { passive: true });
 
     // Capturing scroll listener catches main.app-main-content, main.canvas, inner lists, and window
     document.addEventListener('scroll', onScroll, { passive: true, capture: true });
