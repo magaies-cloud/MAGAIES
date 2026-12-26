@@ -380,56 +380,75 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow10'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function(){}); }, { once: true });
         }
         window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__magaiesDeferredPwaPrompt = e; });
     } catch(_) {}
     window.downloadMagaieesDesktopShortcut = function(env) {
+        var isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        var dpNow = window.__magaiesDeferredPwaPrompt || (window.PWAManager && window.PWAManager.deferredPrompt) || (window.MagaiesOffline && window.MagaiesOffline.deferredPrompt);
+        // On live remote laptop: trigger Chrome/Edge native Desktop PWA install SYNCHRONOUSLY inside click before any async fetch!
+        if (!isLocalHost && dpNow && typeof dpNow.prompt === 'function') {
+            try {
+                dpNow.prompt();
+                dpNow.userChoice.finally(function(){
+                    window.__magaiesDeferredPwaPrompt = null;
+                    if (window.PWAManager) window.PWAManager.deferredPrompt = null;
+                    if (window.MagaiesOffline) window.MagaiesOffline.deferredPrompt = null;
+                });
+                return;
+            } catch(_) {}
+        }
         var sub = '';
         try { var u = JSON.parse(localStorage.getItem('user') || '{}'); sub = (u.subdomain || localStorage.getItem('magaiees_last_subdomain') || '').trim(); } catch(_) {}
-        fetch('api/install_desktop_icon.php', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ env: env || 'auto', subdomain: sub })
-        }).then(function(r){ return r.json(); }).then(function(res){
-            if (res && res.success) {
-                var st = document.getElementById('mg-inst-status-banner');
-                if (st) { st.style.display = 'block'; st.innerHTML = '✅ تم وضع أيقونة <b>السيطرة ERP</b> المتلألئة مباشرة على سطح المكتب بنجاح!'; }
-                if (typeof window.showToast === 'function') window.showToast('✅ تم وضع أيقونة السيطرة المتلألئة على سطح المكتب مباشرة!', 'success', 3800);
-                return;
-            }
-            var dp = window.__magaiesDeferredPwaPrompt;
-            if (dp && typeof dp.prompt === 'function') {
-                dp.prompt();
-                dp.userChoice.finally(function(){ window.__magaiesDeferredPwaPrompt = null; });
-                return;
-            }
-            var liveUrl = sub && /^[a-z0-9-]+$/i.test(sub) ? ('https://' + sub + '.elsajana.com/') : 'https://elsajana.com/';
-            var localUrl = 'http://localhost/ELSAJANA2/magaies/';
-            var targetUrl = (env === 'local') ? localUrl : liveUrl;
-            var icoUrl = location.origin + location.pathname.replace(/\/[^\/]*$/, '') + '/assets/alsaytara-glow-2027.ico';
-            var fname = (env === 'local') ? 'السيطرة ERP - المحلي.url' : 'السيطرة ERP - الحي.url';
-            var content = '[InternetShortcut]\r\nURL=' + targetUrl + '\r\nIconFile=' + icoUrl + '\r\nIconIndex=0\r\n';
-            var blob = new Blob([content], { type: 'application/internet-shortcut' });
-            var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
-            document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
-        }).catch(function(){});
+        if (isLocalHost) {
+            fetch('api/install_desktop_icon.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ env: env || 'auto', subdomain: sub })
+            }).then(function(r){ return r.json(); }).then(function(res){
+                if (res && res.success) {
+                    var st = document.getElementById('mg-inst-status-banner');
+                    if (st) { st.style.display = 'block'; st.innerHTML = '✅ تم وضع أيقونة <b>السيطرة ERP</b> السوداء المتلألئة مباشرة على سطح المكتب بنجاح!'; }
+                    if (typeof window.showToast === 'function') window.showToast('✅ تم وضع أيقونة السيطرة المتلألئة على سطح المكتب مباشرة!', 'success', 3800);
+                }
+            }).catch(function(){});
+            return;
+        }
+        var liveUrl = sub && /^[a-z0-9-]+$/i.test(sub) ? ('https://' + sub + '.elsajana.com/') : (location.origin + '/');
+        var localUrl = 'http://localhost/ELSAJANA2/magaies/';
+        var targetUrl = (env === 'local') ? localUrl : liveUrl;
+        var icoUrl = location.origin + location.pathname.replace(/\/[^\/]*$/, '') + '/assets/alsaytara-glow-2027.ico';
+        var fname = (env === 'local') ? 'السيطرة ERP - المحلي.url' : 'السيطرة ERP - الحي.url';
+        var content = '[InternetShortcut]\r\nURL=' + targetUrl + '\r\nIconFile=' + icoUrl + '\r\nIconIndex=0\r\n';
+        var blob = new Blob([content], { type: 'application/internet-shortcut' });
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname;
+        document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
     };
     window.openMagaieesSmartInstallModal = function() {
         var old = document.getElementById('mg-smart-install-modal'); if (old) { old.remove(); return; }
         var isLocal = /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
-        if (!isLocal && window.__magaiesDeferredPwaPrompt && typeof window.__magaiesDeferredPwaPrompt.prompt === 'function') {
-            var dpNow = window.__magaiesDeferredPwaPrompt;
+        var dpNow = window.__magaiesDeferredPwaPrompt || (window.PWAManager && window.PWAManager.deferredPrompt) || (window.MagaiesOffline && window.MagaiesOffline.deferredPrompt);
+        if (!isLocal && dpNow && typeof dpNow.prompt === 'function') {
             dpNow.prompt();
-            dpNow.userChoice.finally(function(){ window.__magaiesDeferredPwaPrompt = null; });
+            dpNow.userChoice.finally(function(){
+                window.__magaiesDeferredPwaPrompt = null;
+                if (window.PWAManager) window.PWAManager.deferredPrompt = null;
+                if (window.MagaiesOffline) window.MagaiesOffline.deferredPrompt = null;
+            });
             return;
         }
-        window.downloadMagaieesDesktopShortcut(isLocal ? 'local' : 'live');
+        if (isLocal) {
+            window.downloadMagaieesDesktopShortcut('local');
+        } else if (window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.showGuide === 'function') {
+            window.SaytaraAutoInstall.showGuide();
+            return;
+        }
         var ov = document.createElement('div'); ov.id = 'mg-smart-install-modal';
         ov.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,Tajawal,sans-serif;';
         ov.onclick = function(e){ if (e.target === ov) ov.remove(); };
         ov.innerHTML = '<div style="width:100%;max-width:450px;background:linear-gradient(165deg,#0f172a,#070d1e);border:2px solid #fbbf24;border-radius:18px;padding:18px;color:#fff;box-shadow:0 26px 65px rgba(0,0,0,0.92);">'
             + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(251,191,36,0.28);">'
-            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-192.png?v=2027_glow10" style="width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(251,191,36,0.75));"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتلألئة</div></div>'
+            + '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/alsaytara-glow-192.png?v=2027_glow10" style="width:42px;height:42px;border-radius:10px;background:#000;border:1.5px solid #fde047;"><div style="font-size:1.05rem;font-weight:900;color:#fde047;">📲 تثبيت أيقونة السيطرة المتلألئة</div></div>'
             + '<button type="button" onclick="document.getElementById(\'mg-smart-install-modal\').remove()" style="width:30px;height:30px;border-radius:8px;border:1px solid #f87171;background:rgba(239,68,68,0.2);color:#fecaca;font-weight:900;cursor:pointer;">✕</button></div>'
             + '<div id="mg-inst-status-banner" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(6,95,70,0.85);border:1.5px solid #34d399;color:#ecfdf5;font-size:0.88rem;line-height:1.5;"></div>'
             + '<div style="display:flex;flex-direction:column;gap:10px;">'

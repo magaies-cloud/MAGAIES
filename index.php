@@ -2749,8 +2749,8 @@ $page_title = 'السيطرة ERP — رصدٌ دقيق لأصغر التفاص�
 
         // Register PWA service worker
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js')
-                .then(reg => console.log('Service Worker registered successfully:', reg.scope))
+            navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+                .then(reg => { try { reg.update(); } catch (_) {} })
                 .catch(err => console.error('Service Worker registration failed:', err));
         }
 

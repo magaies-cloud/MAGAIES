@@ -51,8 +51,20 @@ foreach ($browserCandidates as $cand) {
 
 $psLines = [
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
-    '$desk = [Environment]::GetFolderPath("Desktop")',
-    'if (-not $desk -or -not (Test-Path $desk)) { $desk = Join-Path $env:USERPROFILE "Desktop" }',
+    '$deskDirs = New-Object System.Collections.Generic.List[string]',
+    '$d0 = [Environment]::GetFolderPath("Desktop")',
+    'if ($d0 -and (Test-Path $d0) -and ($d0 -notmatch "systemprofile|ServiceProfiles")) { $deskDirs.Add($d0) }',
+    'if (Test-Path "C:\\Users") {',
+    '    Get-ChildItem "C:\\Users" -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notin @("Public","Default","Default User","All Users","defaultuser0") } | ForEach-Object {',
+    '        $uDesk = Join-Path $_.FullName "Desktop"',
+    '        if ((Test-Path $uDesk) -and -not $deskDirs.Contains($uDesk)) { $deskDirs.Add($uDesk) }',
+    '        Get-ChildItem $_.FullName -Directory -Filter "OneDrive*" -ErrorAction SilentlyContinue | ForEach-Object {',
+    '            $odDesk = Join-Path $_.FullName "Desktop"',
+    '            if ((Test-Path $odDesk) -and -not $deskDirs.Contains($odDesk)) { $deskDirs.Add($odDesk) }',
+    '        }',
+    '    }',
+    '}',
+    'if ($deskDirs.Count -eq 0 -and (Test-Path "C:\\Users\\Public\\Desktop")) { $deskDirs.Add("C:\\Users\\Public\\Desktop") }',
     '$wsh = New-Object -ComObject WScript.Shell',
     '$created = @()'
 ];
@@ -63,23 +75,27 @@ foreach ($targets as $t) {
     $safeIco = str_replace('"', '', (string)$icoPath);
     $safeExe = str_replace('"', '', $browserExe);
 
-    $psLines[] = '$lnkPath = Join-Path $desk ("' . $safeName . '.lnk")';
-    $psLines[] = '$sc = $wsh.CreateShortcut($lnkPath)';
+    $psLines[] = 'foreach ($desk in $deskDirs) {';
+    $psLines[] = '    try {';
+    $psLines[] = '        $lnkPath = Join-Path $desk ("' . $safeName . '.lnk")';
+    $psLines[] = '        $sc = $wsh.CreateShortcut($lnkPath)';
     if ($safeExe !== '') {
-        $psLines[] = '$sc.TargetPath = "' . $safeExe . '"';
-        $psLines[] = '$sc.Arguments = "--app=' . $safeUrl . '"';
+        $psLines[] = '        $sc.TargetPath = "' . $safeExe . '"';
+        $psLines[] = '        $sc.Arguments = "--app=' . $safeUrl . '"';
     } else {
-        $psLines[] = '$sc.TargetPath = "' . $safeUrl . '"';
+        $psLines[] = '        $sc.TargetPath = "' . $safeUrl . '"';
     }
-    $psLines[] = '$sc.Description = "منظومة السيطرة ERP"';
+    $psLines[] = '        $sc.Description = "منظومة السيطرة ERP"';
     if ($safeIco !== '') {
-        $psLines[] = '$sc.IconLocation = "' . $safeIco . ',0"';
+        $psLines[] = '        $sc.IconLocation = "' . $safeIco . ',0"';
     }
-    $psLines[] = '$sc.Save()';
-    $psLines[] = '$created += $lnkPath';
+    $psLines[] = '        $sc.Save()';
+    $psLines[] = '        if (Test-Path $lnkPath) { $created += $lnkPath }';
+    $psLines[] = '    } catch {}';
+    $psLines[] = '}';
 }
 $psLines[] = 'Start-Process -FilePath "ie4uinit.exe" -ArgumentList "-show" -WindowStyle Hidden -ErrorAction SilentlyContinue';
-$psLines[] = 'Write-Output ($created -join "|")';
+$psLines[] = 'Write-Output ("OK:" + $created.Count + "|" + ($created -join "|"))';
 
 $tmpPs1 = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'mg_desk_ico_' . uniqid() . '.ps1';
 file_put_contents($tmpPs1, "\xEF\xBB\xBF" . implode("\r\n", $psLines));
@@ -87,10 +103,18 @@ $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -File ' . escapeshellarg($
 $out = trim((string)shell_exec($cmd));
 @unlink($tmpPs1);
 
-$paths = array_values(array_filter(explode('|', $out), function($p) { return strpos($p, '.lnk') !== false && file_exists(trim($p)); }));
+$createdCount = 0;
+if (preg_match('/OK:(\d+)/', $out, $m)) {
+    $createdCount = (int)$m[1];
+}
+$paths = array_values(array_filter(explode('|', $out), function($p) {
+    $p = trim($p);
+    return strpos($p, '.lnk') !== false && file_exists($p);
+}));
 
 echo json_encode([
-    'success' => count($paths) > 0,
+    'success' => ($createdCount > 0 || count($paths) > 0),
+    'count' => max($createdCount, count($paths)),
     'created' => $paths,
     'icon' => basename((string)$icoPath)
 ], JSON_UNESCAPED_UNICODE);

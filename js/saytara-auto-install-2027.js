@@ -36,7 +36,6 @@
     const INSTALLED_KEY = 'saytara_pwa_installed_v2';
     const DISMISS_SESSION_KEY = 'saytara_install_dismissed_session';
     const LOCAL_DESK_KEY = 'saytara_local_desk_ico_v2';
-    const FIRST_TAP_KEY = 'saytara_first_tap_prompted_v1';
 
     const ua = navigator.userAgent || '';
     const isIOS = (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !window.MSStream;
@@ -386,27 +385,31 @@
             stepsHtml = `
                 <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
                     <span style="width:26px;height:26px;border-radius:50%;background:#0284c7;color:#fff;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">1</span>
-                    <span>اضغط أيقونة التثبيت <b>(⊕)</b> في شريط العنوان أعلى المتصفح ثم <b>«تثبيت»</b></span>
+                    <span>في شريط العنوان أعلى المتصفح (يمين أو يسار الرابط) اضغط أيقونة التثبيت <b>(🖥️↓ أو ⊕)</b> ثم اضغط <b>«تثبيت / Install»</b></span>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                    <span style="width:26px;height:26px;border-radius:50%;background:#f59e0b;color:#020617;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">2</span>
+                    <span>أو اضغط القائمة <b>(⋮)</b> أعلى المتصفح ← <b>«البث والحفظ والمشاركة»</b> ← <b>«تثبيت الصفحة كتطبيق»</b> لتنزل الأيقونة السوداء المتلألئة مباشرة على سطح المكتب</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;">
-                    <span style="width:26px;height:26px;border-radius:50%;background:#10b981;color:#fff;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">2</span>
-                    <span>أو اضغط الزر بالأسفل لتنزيل أيقونة السيطرة المتلألئة مباشرة على سطح المكتب</span>
+                    <span style="width:26px;height:26px;border-radius:50%;background:#10b981;color:#fff;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">3</span>
+                    <span>إذا كنت مثبتاً نسخة قديمة سابقاً: احذفها أولاً من سطح المكتب أو <b>chrome://apps</b> ثم حدّث الصفحة</span>
                 </div>`;
         }
 
         const desktopAction = !isMobile
-            ? '<button type="button" id="saytara-guide-dl-btn" style="width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1.5px solid #fef08a;background:linear-gradient(135deg,#f59e0b,#d97706);color:#020617;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;">💻 تنزيل أيقونة سطح المكتب الآن</button>'
+            ? '<button type="button" id="saytara-guide-dl-btn" style="width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1.5px solid #fef08a;background:linear-gradient(135deg,#f59e0b,#d97706);color:#020617;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer;">💻 تنزيل اختصار لسطح المكتب (بديل فوري)</button>'
             : '';
 
         modal.innerHTML = `
-            <div style="width:100%;max-width:430px;background:linear-gradient(160deg,#04091a,#0f172a);border:2px solid #fbbf24;border-radius:22px;padding:20px;color:#fff;box-shadow:0 24px 65px rgba(0,0,0,0.92),0 0 35px rgba(251,191,36,0.35);position:relative;text-align:center;">
+            <div style="width:100%;max-width:450px;background:linear-gradient(160deg,#04091a,#0f172a);border:2px solid #fbbf24;border-radius:22px;padding:20px;color:#fff;box-shadow:0 24px 65px rgba(0,0,0,0.92),0 0 35px rgba(251,191,36,0.35);position:relative;text-align:center;">
                 <button type="button" id="saytara-guide-close-x" style="position:absolute;top:12px;left:12px;width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.08);color:#fff;font-weight:900;cursor:pointer;">✕</button>
-                <div style="width:74px;height:74px;margin:0 auto 10px;border-radius:20px;background:radial-gradient(circle,rgba(251,191,36,0.35),#020617 72%);border:2px solid #fde047;display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px rgba(251,191,36,0.6);">
-                    <img src="${ICON_192}" alt="السيطرة" style="width:60px;height:60px;object-fit:contain;">
+                <div style="width:74px;height:74px;margin:0 auto 10px;border-radius:18px;background:#000000;border:2px solid #fde047;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 28px rgba(251,191,36,0.6);">
+                    <img src="${ICON_192}" alt="السيطرة" style="width:100%;height:100%;object-fit:contain;background:#000000;">
                 </div>
-                <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;color:#fef08a;">✨ تثبيت أيقونة السيطرة المتلألئة</h3>
-                <p style="margin:0 0 14px;font-size:12px;color:#cbd5e1;font-weight:700;">لتعمل مباشرة من الشاشة الرئيسية / سطح المكتب بدل الرابط</p>
-                <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(251,191,36,0.3);border-radius:14px;padding:13px;text-align:right;font-size:12.8px;line-height:1.65;color:#f8fafc;">
+                <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:900;color:#fef08a;">✨ تثبيت أيقونة السيطرة على سطح المكتب</h3>
+                <p style="margin:0 0 14px;font-size:12px;color:#cbd5e1;font-weight:700;">لتعمل مباشرة من سطح المكتب / الشاشة الرئيسية بدل الرابط</p>
+                <div style="background:rgba(30,41,59,0.75);border:1px solid rgba(251,191,36,0.3);border-radius:14px;padding:13px;text-align:right;font-size:12.6px;line-height:1.65;color:#f8fafc;">
                     ${stepsHtml}
                 </div>
                 ${desktopAction}
@@ -422,27 +425,48 @@
         if (dlBtn) dlBtn.onclick = function () { downloadDesktopShortcutFile(); closeFn(); };
     }
 
-    async function triggerInstantInstall() {
-        // 1. Native 1-Tap PWA Install Dialog (Android Chrome/Edge/Samsung + Windows/Mac Chrome/Edge)
-        const promptEv = deferredPrompt || window.__magaiesDeferredPwaPrompt || (window.PWAManager && window.PWAManager.deferredPrompt);
+    function getActiveDeferredPrompt() {
+        return deferredPrompt
+            || window.__magaiesDeferredPwaPrompt
+            || (window.PWAManager && window.PWAManager.deferredPrompt)
+            || (window.MagaiesOffline && window.MagaiesOffline.deferredPrompt)
+            || null;
+    }
+
+    function clearAllDeferredPrompts() {
+        deferredPrompt = null;
+        window.__magaiesDeferredPwaPrompt = null;
+        if (window.PWAManager) window.PWAManager.deferredPrompt = null;
+        if (window.MagaiesOffline) window.MagaiesOffline.deferredPrompt = null;
+    }
+
+    function triggerInstantInstall() {
+        // 1. MUST invoke prompt() SYNCHRONOUSLY inside user click (zero awaits beforehand!) so Chrome/Edge Desktop never drops user activation
+        const promptEv = getActiveDeferredPrompt();
         if (promptEv && typeof promptEv.prompt === 'function') {
             try {
-                promptEv.prompt();
-                const choice = await promptEv.userChoice;
-                deferredPrompt = null;
-                window.__magaiesDeferredPwaPrompt = null;
-                if (window.PWAManager) window.PWAManager.deferredPrompt = null;
-                if (choice && choice.outcome === 'accepted') {
-                    promptResolved = true;
-                    try {
-                        localStorage.setItem(INSTALLED_KEY, '1');
-                        localStorage.setItem('magaiees_pwa_installed', '1');
-                    } catch (_) {}
-                    removeInstallBar();
-                    showSparklingToast('🎉 تم تثبيت أيقونة السيطرة المتلألئة بنجاح! يمكنك الفتح منها مباشرة بدون الرابط.');
-                }
+                const pRet = promptEv.prompt();
+                Promise.resolve(pRet).then(function () {
+                    return promptEv.userChoice;
+                }).then(function (choice) {
+                    clearAllDeferredPrompts();
+                    if (choice && choice.outcome === 'accepted') {
+                        promptResolved = true;
+                        try {
+                            localStorage.setItem(INSTALLED_KEY, '1');
+                            localStorage.setItem('magaiees_pwa_installed', '1');
+                        } catch (_) {}
+                        removeInstallBar();
+                        showSparklingToast('🎉 تم تثبيت أيقونة السيطرة المتلألئة بنجاح على سطح المكتب / الشاشة الرئيسية!');
+                    }
+                }).catch(function () {
+                    clearAllDeferredPrompts();
+                    showVisualInstallGuideModal();
+                });
                 return true;
-            } catch (_) {}
+            } catch (_) {
+                clearAllDeferredPrompts();
+            }
         }
 
         // 2. Android In-App Browser (WhatsApp / Facebook): open directly in Chrome for instant 1-tap install
@@ -457,23 +481,25 @@
 
         // 3. Local Windows Laptop (XAMPP localhost): create real glowing .lnk directly on Desktop
         if (isLocalhost && !isMobile) {
-            try {
-                const r = await fetch('api/install_desktop_icon.php', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ env: 'auto', subdomain: getCurrentSubdomain() })
-                });
-                const res = await r.json();
+            fetch('api/install_desktop_icon.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ env: 'auto', subdomain: getCurrentSubdomain() })
+            }).then(function (r) { return r.json(); }).then(function (res) {
                 if (res && res.success) {
                     try { localStorage.setItem(LOCAL_DESK_KEY, '1'); } catch (_) {}
                     removeInstallBar();
                     showSparklingToast('✨ تم وضع أيقونة السيطرة المتلألئة على سطح المكتب مباشرة بنجاح!');
-                    return true;
+                } else {
+                    showVisualInstallGuideModal();
                 }
-            } catch (_) {}
+            }).catch(function () {
+                showVisualInstallGuideModal();
+            });
+            return true;
         }
 
-        // 4. iOS Safari or Non-PWA browser fallback -> visual guide (+ desktop .url/.webloc download)
+        // 4. iOS Safari or Desktop browser when Chrome already consumed/suppressed beforeinstallprompt -> clear guide + shortcut download
         showVisualInstallGuideModal();
         return false;
     }
@@ -487,14 +513,14 @@
 
         injectStyles();
         let bar = document.getElementById('saytara-first-open-install-bar');
-        const hasNativePrompt = !!(deferredPrompt || window.__magaiesDeferredPwaPrompt || (window.PWAManager && window.PWAManager.deferredPrompt));
+        const hasNativePrompt = !!getActiveDeferredPrompt();
 
-        let title = '✨ تثبيت أيقونة السيطرة المتلألئة';
+        let title = isMobile ? '✨ تثبيت أيقونة السيطرة المتلألئة' : '✨ تثبيت أيقونة السيطرة على اللابتوب';
         let sub = isMobile
             ? 'ثبّت الأيقونة على شاشة الجوال الآن لتفتح النظام مباشرة بدل الرابط'
-            : 'ثبّت أيقونة السيطرة على سطح المكتب الآن لتعمل مباشرة بدل الرابط';
+            : 'اضغط للتثبيت المباشر على سطح المكتب لتفتح النظام بأيقونة السيطرة بدل الرابط';
         let ctaLabel = hasNativePrompt
-            ? '📲 تثبيت الأيقونة الآن'
+            ? (isMobile ? '📲 تثبيت الأيقونة الآن' : '💻 تثبيت على سطح المكتب الآن')
             : (isIOS ? '📲 إضافة للشاشة الرئيسية' : (isAndroid && isInAppBrowser ? '🌐 فتح في Chrome وتثبيت' : (isMobile ? '📲 تثبيت التطبيق' : '💻 تثبيت على سطح المكتب')));
 
         if (isAndroid && isInAppBrowser && !hasNativePrompt) {
@@ -506,8 +532,10 @@
         if (bar) {
             const btn = bar.querySelector('.saytara-inst-cta');
             const subEl = bar.querySelector('.saytara-inst-sub');
+            const titleEl = bar.querySelector('.saytara-inst-title');
             if (btn) btn.textContent = ctaLabel;
             if (subEl) subEl.textContent = sub;
+            if (titleEl) titleEl.textContent = title;
             return;
         }
 
@@ -535,52 +563,27 @@
         if (closeBtn) closeBtn.addEventListener('click', function (ev) { ev.stopPropagation(); dismissInstallBar(); });
     }
 
-    // Smart First-Neutral-Tap Auto-Prompt: when native install prompt is ready on first open,
-    // tapping any non-interactive empty space triggers the OS Install dialog immediately without blocking forms/buttons
-    function armFirstTapAutoPrompt() {
-        try {
-            if (sessionStorage.getItem(FIRST_TAP_KEY) === '1' || sessionStorage.getItem(DISMISS_SESSION_KEY) === '1') return;
-        } catch (_) {}
-        const onFirstTap = function (ev) {
-            const promptEv = deferredPrompt || window.__magaiesDeferredPwaPrompt;
-            if (!promptEv) return;
-            const t = ev.target;
-            if (t && t.closest && t.closest('input, textarea, select, button, a, label, form, [role="button"], #saytara-first-open-install-bar')) return;
-            try { sessionStorage.setItem(FIRST_TAP_KEY, '1'); } catch (_) {}
-            window.removeEventListener('click', onFirstTap, true);
-            triggerInstantInstall();
-        };
-        window.addEventListener('click', onFirstTap, true);
-    }
-
-    // Capture native Chromium install prompt IMMEDIATELY (before DOMContentLoaded)
+    // Capture native Chromium install prompt IMMEDIATELY (never consume on random clicks; keep ready for CTA click!)
     window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferredPrompt = e;
         window.__magaiesDeferredPwaPrompt = e;
         if (window.PWAManager) window.PWAManager.deferredPrompt = e;
+        if (window.MagaiesOffline) window.MagaiesOffline.deferredPrompt = e;
         // Browser confirms app is NOT currently installed -> clear any stale installed flag
         try { localStorage.removeItem(INSTALLED_KEY); } catch (_) {}
         if (document.body) {
             renderFirstOpenInstallBar();
-            armFirstTapAutoPrompt();
         } else {
-            document.addEventListener('DOMContentLoaded', function () {
-                renderFirstOpenInstallBar();
-                armFirstTapAutoPrompt();
-            }, { once: true });
+            document.addEventListener('DOMContentLoaded', renderFirstOpenInstallBar, { once: true });
         }
     });
 
     // Listen for confirmed OS installation
     window.addEventListener('appinstalled', function () {
         promptResolved = true;
-        deferredPrompt = null;
-        window.__magaiesDeferredPwaPrompt = null;
-        if (window.PWAManager) {
-            window.PWAManager.deferredPrompt = null;
-            window.PWAManager.isStandalone = true;
-        }
+        clearAllDeferredPrompts();
+        if (window.PWAManager) window.PWAManager.isStandalone = true;
         try {
             localStorage.setItem(INSTALLED_KEY, '1');
             localStorage.setItem('magaiees_pwa_installed', '1');
@@ -593,7 +596,7 @@
     function bootFirstOpenInstall() {
         if (isStandalone || promptResolved) return;
 
-        // 1. Local Windows Laptop: silently place the sparkling .lnk icon directly on Desktop on very first open!
+        // 1. Local Windows Laptop: auto-drop glowing .lnk directly on Desktop on first open; if backend drop fails, fall back to bar
         if (isLocalhost && !isMobile) {
             let alreadyLocalDone = false;
             try { alreadyLocalDone = localStorage.getItem(LOCAL_DESK_KEY) === '1'; } catch (_) {}
@@ -606,8 +609,12 @@
                     if (res && res.success) {
                         try { localStorage.setItem(LOCAL_DESK_KEY, '1'); } catch (_) {}
                         showSparklingToast('✨ تم وضع أيقونة السيطرة المتلألئة على سطح المكتب تلقائياً!');
+                    } else {
+                        renderFirstOpenInstallBar();
                     }
-                }).catch(function () {});
+                }).catch(function () {
+                    renderFirstOpenInstallBar();
+                });
                 return;
             }
         }
@@ -615,14 +622,13 @@
         // 2. Skip auto-banner ONLY if already confirmed installed on this browser (beforeinstallprompt still overrides this if uninstalled!)
         let alreadyInstalled = false;
         try { alreadyInstalled = localStorage.getItem(INSTALLED_KEY) === '1'; } catch (_) {}
-        if (alreadyInstalled && !deferredPrompt) return;
+        if (alreadyInstalled && !getActiveDeferredPrompt()) return;
 
-        // 3. Show sparkling first-open install bar immediately on iOS / In-App WebViews / or after short grace wait for beforeinstallprompt
-        const delayMs = (deferredPrompt || isIOS || isInAppBrowser) ? 350 : 1200;
+        // 3. Show sparkling first-open install bar
+        const delayMs = (getActiveDeferredPrompt() || isIOS || isInAppBrowser) ? 300 : 1100;
         setTimeout(function () {
             if (!isStandalone && !promptResolved) {
                 renderFirstOpenInstallBar();
-                if (deferredPrompt) armFirstTapAutoPrompt();
             }
         }, delayMs);
     }
