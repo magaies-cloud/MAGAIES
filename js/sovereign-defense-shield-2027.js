@@ -395,7 +395,7 @@
         </div>
         <input type="search" value="${esc(st.search)}" oninput="window.MgSovereignDefenseShield.setSearch(this.value)" placeholder="🔍 ابحث في التنبيهات (صنف، عميل، مورد، بنك، سقف، هجمة)..." style="width:100%;padding:7px 10px;border-radius:11px;border:1.5px solid rgba(148,163,184,.35);background:rgba(15,23,42,.5);color:inherit;font-family:inherit;font-size:12px;font-weight:800">` : ''}
       </div>
-      <div class="sh-body">
+      <div class="sh-body" id="mgDefenseShieldBody">
         ${st.tab === 'rules' ? renderRulesTab() : (st.tab === 'attendance' ? renderAttendanceTab() : (list.length ? list.map(a => {
           const [sl, sc] = sevMeta[a.sev] || ['تنبيه', '#38bdf8'];
           return `<div class="sh-card ${a.sev}">
@@ -412,6 +412,26 @@
         }).join('') : '<div class="sh-card P3" style="text-align:center;padding:22px">✅ لا توجد مخاطر ضمن هذا التصنيف — المنظومة في أمان تام.</div>'))}
       </div>
     </div>`;
+    m._paintBodyOnly = () => {
+      const bd = document.getElementById('mgDefenseShieldBody');
+      if (!bd || st.tab !== 'radar') return;
+      const q2 = st.search.trim().toLowerCase();
+      const filtered = all.filter(a => (st.domain === 'ALL' || a.domain === st.domain) && (st.sev === 'ALL' || a.sev === st.sev) && (!q2 || `${a.title} ${a.detail} ${a.sub} ${a.metric || ''}`.toLowerCase().includes(q2)));
+      bd.innerHTML = filtered.length ? filtered.map(a => {
+        const [sl, sc] = sevMeta[a.sev] || ['تنبيه', '#38bdf8'];
+        return `<div class="sh-card ${a.sev}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <b style="font-size:12.5px">${a.icon} ${esc(a.title)}</b>
+            <span style="padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:900;background:${sc}25;color:${sc};white-space:nowrap">${sl}</span>
+          </div>
+          <div style="font-size:11.5px;opacity:.86;line-height:1.45">${esc(a.detail)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:4px;border-top:1px solid rgba(148,163,184,.14)">
+            <span style="font-size:10.5px;font-weight:900;opacity:.78">${esc(a.sub)}${a.metric ? ' • ' + esc(a.metric) : ''}</span>
+            ${a.actionLabel ? `<button type="button" onclick="window.MgSovereignDefenseShield.close();${a.actionJs}" style="padding:4px 10px;border-radius:9px;border:none;background:#0284c7;color:#fff;font-weight:900;font-size:11px;cursor:pointer">${a.actionLabel}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('') : '<div class="sh-card P3" style="text-align:center;padding:22px">✅ لا توجد مخاطر ضمن هذا التصنيف — المنظومة في أمان تام.</div>';
+    };
     m.classList.add('open');
   }
 
@@ -421,7 +441,15 @@
     setTab(t) { st.tab = t || 'radar'; render(); },
     setDomain(d) { st.domain = d || 'ALL'; render(); },
     setSev(v) { st.sev = v || 'ALL'; render(); },
-    setSearch(q) { st.search = String(q || ''); render(); const inp = document.querySelector('#mgDefenseShieldModal input[type="search"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } },
+    setSearch(q) {
+      st.search = String(q || '');
+      clearTimeout(st._srchTm);
+      st._srchTm = setTimeout(() => {
+        const m = document.getElementById('mgDefenseShieldModal');
+        if (m && typeof m._paintBodyOnly === 'function') m._paintBodyOnly();
+        else render();
+      }, 180);
+    },
     setChannel(ch) { st.cfg.channel = ch === 'both' ? 'both' : 'in_app'; saveCfg(st.cfg); render(); },
     toggleRule(id) { st.cfg.rules[id] = !isRuleOn(id); saveCfg(st.cfg); render(); },
     applyPreset(p) {

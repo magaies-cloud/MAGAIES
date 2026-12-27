@@ -3,7 +3,7 @@
  * - Offline-First App Shell + Zero Stale Cross-Tenant Cache
  */
 
-const CACHE_NAME = 'saytara-sovereign-v2027-12-27-ledger-chrome25-v178';
+const CACHE_NAME = 'saytara-sovereign-v2027-12-27-mobile-ux-v180';
 const PREFETCH_CACHE = 'saytara-prefetch-warm-v1';
 const PREFETCH_TTL_MS = 20000;
 const OFFLINE_PAGE_URL = './offline.html';

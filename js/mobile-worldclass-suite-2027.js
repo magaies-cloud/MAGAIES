@@ -360,9 +360,13 @@
         a.style.display = 'none';
         a.setAttribute('data-mg-overflowed', '1');
       } else {
-        // Make home button ultra-compact
-        a.setAttribute('title', txt);
-        a.textContent = '🏠';
+        // Keep Exit/Home button unmistakably visible & easy to tap!
+        a.setAttribute('title', 'خروج والعودة للرئيسية');
+        a.setAttribute('aria-label', 'خروج');
+        a.textContent = '✕ خروج';
+        a.style.background = '#dc2626';
+        a.style.borderColor = '#fca5a5';
+        a.style.color = '#ffffff';
       }
     });
 

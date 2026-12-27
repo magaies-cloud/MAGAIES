@@ -83,6 +83,7 @@ html,body{height:100%;max-width:100vw;overflow:hidden;font-family:var(--magaiees
           <span class="pill fx-pill" id="fxBox">$ ...</span>
           <button class="pill" onclick="togglePrivacy()" id="eyeBtn" title="إخفاء الأرقام">👁️</button>
           <button class="pill" onclick="loadData(true)" title="تحديث حي">🔄</button>
+          <a class="pill" href="mobile-dashboard.php?layout=classic" style="background:#dc2626;border-color:#fca5a5;color:#fff;text-decoration:none" title="خروج للرئيسية" aria-label="خروج">✕</a>
         </div>
       </header>
     </div>
@@ -183,13 +184,13 @@ function render(){
       <div class="card"><div class="card-h"><span>🔥 الأصناف الأكثر مبيعاً (مكعبات)</span></div>${blocks(m.topI,['#059669','#10b981','#0284c7','#6366f1','#8b5cf6','#0ea5e9'])}</div>
       <div class="card"><div class="card-h"><span>🧊 الأصناف الأقل حركة / الراكدة</span></div>${blocks(m.lowI,['#dc2626','#e11d48','#d97706','#f59e0b','#64748b','#475569'])}</div>`;
   }else if(S.sec==='ledger'){
-    const all=[...m.customers.map(x=>({id:x.id,name:x.name,type:'customer',lb:'عميل',bal:Number(x.balance_sdg??x.balance??0)})),...m.suppliers.map(x=>({id:x.id,name:x.name,type:'supplier',lb:'مورد',bal:Number(x.balance_sdg??x.balance??0)}))].filter(x=>!S.q||String(x.name).toLowerCase().includes(S.q.toLowerCase()));
     c.innerHTML=`
       <div class="card"><div class="card-h"><span>📖 دفتر الأستاذ العام (كشف الحساب)</span></div>
-        <input class="inp" placeholder="🔍 ابحث باسم العميل أو المورد..." value="${esc(S.q)}" oninput="S.q=this.value;render()">
+        <input id="railLedgerSearchInp" type="search" class="inp" placeholder="🔍 ابحث باسم العميل أو المورد..." value="${esc(S.q)}" autocomplete="off" oninput="onRailLedgerSearch(this.value)">
         <div id="glDetail"></div>
-        ${all.slice(0,25).map(a=>`<div class="row-item" style="cursor:pointer" onclick="openGL('${esc(a.type)}','${esc(a.id)}','${esc(a.name)}')"><div><div>${esc(a.name)}</div><small style="color:var(--mut)">${a.lb} — دفتر الأستاذ العام</small></div><b style="font-family:monospace;color:${a.bal>=0?'var(--ok)':'var(--err)'}">${fmt(a.bal)}</b></div>`).join('')||'<div style="text-align:center;opacity:.7">لا توجد حسابات</div>'}
+        <div id="railLedgerList"></div>
       </div>`;
+    renderRailLedgerList();
   }else{
     c.innerHTML=`<div class="card"><div class="card-h"><span>⚡ كافة الشاشات التشغيلية</span></div>
       <div class="grid2">
@@ -221,13 +222,23 @@ function render(){
   }
 }
 
+let _railSearchTm=null;
+function normAr(s){return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();}
+function onRailLedgerSearch(v){S.q=String(v||'');clearTimeout(_railSearchTm);_railSearchTm=setTimeout(renderRailLedgerList,180);}
+function renderRailLedgerList(){
+  const box=document.getElementById('railLedgerList');if(!box)return;
+  const m=metrics(),q=normAr(S.q);
+  const all=[...m.customers.map(x=>({id:x.id,name:x.name,type:'customer',lb:'عميل',bal:Number(x.balance_sdg??x.balance??0)})),...m.suppliers.map(x=>({id:x.id,name:x.name,type:'supplier',lb:'مورد',bal:Number(x.balance_sdg??x.balance??0)}))].filter(x=>!q||normAr(x.name).includes(q));
+  box.innerHTML=all.slice(0,30).map(a=>`<div class="row-item" style="cursor:pointer" onclick="openGL('${esc(a.type)}','${esc(a.id)}','${esc(a.name)}')"><div><div>${esc(a.name)}</div><small style="color:var(--mut)">${a.lb} — دفتر الأستاذ العام</small></div><b style="font-family:monospace;color:${a.bal>=0?'var(--ok)':'var(--err)'}">${fmt(a.bal)}</b></div>`).join('')||'<div style="text-align:center;opacity:.7;padding:12px">لا توجد حسابات مطابقة</div>';
+}
+
 async function openGL(type,id,name){
   const box=document.getElementById('glDetail');if(!box)return;
   box.innerHTML='<div class="kpi">⏳ جاري جلب حركات دفتر الأستاذ العام لـ '+esc(name)+'...</div>';
   try{
     const r=await fetch(`api/ar_ap_ledger.php?type=${encodeURIComponent(type)}&party_id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`,{credentials:'same-origin',headers:hdrs()}).then(x=>x.json());
     const rows=r?.entries||r?.rows||r?.ledger||[];
-    box.innerHTML=`<div class="kpi" style="border-color:var(--acc)"><div class="card-h"><span>📖 أستاذ عام: ${esc(name)}</span><b>الرصيد: ${fmt(r?.balance||0)}</b></div>${rows.slice(0,15).map(x=>`<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid rgba(148,163,184,.2);padding-top:4px"><span>${esc(x.description||x.ref_no||'قيد')} (${esc((x.date||x.created_at||'').slice(0,10))})</span><b style="font-family:monospace">${x.debit>0?'+'+fmt(x.debit):'-'+fmt(x.credit)}</b></div>`).join('')||'<small>لا توجد حركات مسجلة</small>'}</div>`;
+    box.innerHTML=`<div class="kpi" style="border-color:var(--acc)"><div class="card-h"><span>📖 أستاذ عام: ${esc(name)}</span><div style="display:flex;align-items:center;gap:6px"><b>الرصيد: ${fmt(r?.balance||0)}</b><button type="button" class="pill" style="background:#dc2626;color:#fff;border-color:#fca5a5" onclick="document.getElementById('glDetail').innerHTML=''">✕</button></div></div>${rows.slice(0,15).map(x=>`<div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid rgba(148,163,184,.2);padding-top:4px"><span>${esc(x.description||x.ref_no||'قيد')} (${esc((x.date||x.created_at||'').slice(0,10))})</span><b style="font-family:monospace">${x.debit>0?'+'+fmt(x.debit):'-'+fmt(x.credit)}</b></div>`).join('')||'<small>لا توجد حركات مسجلة</small>'}</div>`;
   }catch(e){box.innerHTML='<div class="kpi">تعذر الاتصال بالخادم</div>';}
 }
 
@@ -240,9 +251,9 @@ document.getElementById('modeIc').textContent=document.documentElement.getAttrib
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(S.sec!=='home'){go('home');history.pushState({s:1},'');}});}catch(e){}
 loadData(false);
 </script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_font4" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20" defer></script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

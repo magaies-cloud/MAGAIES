@@ -137,9 +137,12 @@ if ($channel === '') $channel = 'default_gate';
                 <div style="font-size:0.75rem; color:#6ee7b7; font-weight:700;">وضع المسح المتتابع الفوري بدون لمس (Zero-Click Stream)</div>
             </div>
         </div>
-        <span style="background:rgba(16,185,129,0.2); border:1px solid #34d399; color:#6ee7b7; padding:4px 10px; border-radius:99px; font-size:0.75rem; font-weight:900;">
-            متصل حياً ⚡
-        </span>
+        <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+            <span style="background:rgba(16,185,129,0.2); border:1px solid #34d399; color:#6ee7b7; padding:4px 9px; border-radius:99px; font-size:0.72rem; font-weight:900;">
+                متصل ⚡
+            </span>
+            <a href="mobile-dashboard.php" onclick="if(history.length>1){event.preventDefault();history.back();}" style="background:#dc2626; border:1.5px solid #fca5a5; color:#fff; padding:5px 10px; border-radius:10px; font-size:0.78rem; font-weight:900; text-decoration:none; display:inline-flex; align-items:center; gap:4px;" aria-label="خروج">✕ خروج</a>
+        </div>
     </div>
 
     <!-- Live Feedback Banner -->

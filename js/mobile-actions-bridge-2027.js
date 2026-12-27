@@ -64,25 +64,49 @@
   }
 
   function openCleanPrintWindow(title, bodyHtml, isThermal) {
-    const w = window.open('', '_blank', 'width=' + (isThermal ? '360' : '820') + ',height=700');
-    if (!w) { window.print(); return; }
     const co = escHtml(getCompanyName());
     const dt = new Date().toLocaleString('ar-EG');
-    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${escHtml(title)}</title>
+    const docBlock = `<div style="font-family:'Cairo','Tajawal',Tahoma,sans-serif;color:#0f172a;background:#fff;direction:rtl;${isThermal ? 'font-size:12px;' : 'font-size:13.5px;'}">
+      <div style="border-bottom:2.5px solid #0f172a;padding-bottom:8px;margin-bottom:10px;text-align:center">
+        <h2 style="margin:0 0 4px;font-size:${isThermal ? '15px' : '18px'};color:#08205b">${co}</h2>
+        <div><b>${escHtml(title)}</b></div>
+        <div style="font-size:11px;color:#475569;margin-top:2px">${escHtml(dt)}</div>
+      </div>
+      <style>.mgb-pr table{width:100%;border-collapse:collapse;margin-top:8px}.mgb-pr th,.mgb-pr td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-weight:700}.mgb-pr th{background:#f1f5f9}</style>
+      <div class="mgb-pr">${bodyHtml}</div>
+      <div style="margin-top:14px;border-top:1px dashed #64748b;padding-top:6px;text-align:center;font-size:11px;color:#475569">منظومة السيطرة السحابية ERP • مستند موثق</div>
+    </div>`;
+
+    if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+      window.MgMobilePdfViewer.open({
+        title: title || 'تقرير PDF',
+        filename: String(title || 'report').replace(/[^\w\u0600-\u06FF]+/g, '_') + '.pdf',
+        a4Html: docBlock,
+        baseWidth: isThermal ? 360 : 780,
+        isThermal: Boolean(isThermal)
+      });
+      return;
+    }
+
+    const w = window.open('', '_blank', 'width=' + (isThermal ? '380' : '860') + ',height=720');
+    if (!w) { window.print(); return; }
+    w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes">
+      <title>${escHtml(title)}</title>
       <style>
-        body{font-family:'Cairo','Tajawal',Tahoma,sans-serif;margin:0;padding:${isThermal ? '8px' : '18px'};color:#0f172a;background:#fff;${isThermal ? 'width:76mm;font-size:12px;' : 'font-size:14px;'}}
-        .hd{border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px;text-align:center}
-        .hd h2{margin:0 0 4px;font-size:${isThermal ? '15px' : '19px'}}
-        .meta{font-size:11px;color:#475569}
-        table{width:100%;border-collapse:collapse;margin-top:8px}
-        th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-weight:700}
-        th{background:#f1f5f9}
-        .ft{margin-top:14px;border-top:1px dashed #64748b;padding-top:6px;text-align:center;font-size:11px;color:#475569}
+        body{font-family:'Cairo','Tajawal',Tahoma,sans-serif;margin:0;padding:${isThermal ? '8px' : '14px'};color:#0f172a;background:#fff}
+        .no-print{position:sticky;top:0;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0f172a;color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:12px}
+        .no-print button{border:none;border-radius:8px;padding:7px 14px;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer}
+        .np-close{background:#dc2626;color:#fff}.np-print{background:#0284c7;color:#fff}
+        @media print{.no-print{display:none!important}body{padding:0}}
       </style></head><body>
-      <div class="hd"><h2>${co}</h2><div><b>${escHtml(title)}</b></div><div class="meta">${escHtml(dt)}</div></div>
-      ${bodyHtml}
-      <div class="ft">منظومة السيطرة السحابية ERP • مستند موثق</div>
-      <script>window.onload=function(){setTimeout(function(){window.print();},180);};<\/script></body></html>`);
+      <div class="no-print">
+        <button type="button" class="np-close" onclick="window.close()">✕ إغلاق والرجوع</button>
+        <span style="font-size:12px;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(title)}</span>
+        <button type="button" class="np-print" onclick="window.print()">🖨️ طباعة / PDF</button>
+      </div>
+      ${docBlock}
+      </body></html>`);
     w.document.close();
   }
 
@@ -245,6 +269,15 @@
   };
 
   window.shareStatementWhatsApp = window.shareStatementWhatsApp || function () {
+    // Prefer Mobile-Designed WhatsApp Version Sheet when an active account exists in Ledger Pro
+    if (window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.openWhatsAppSheet === 'function') {
+      const act = window.activeStatementAccount || (window.UnifiedStatementEngine && window.UnifiedStatementEngine.activeAccount);
+      const actId = act && (act.id || act.account_id);
+      if (actId) {
+        window.MgMobileLedgerPro2027.openWhatsAppSheet(String(actId));
+        return;
+      }
+    }
     const st = getStatementTextBlocks();
     const summary = st.rows.length
       ? st.rows.slice(0, 18).map((r) => r.join(' | ')).join('\n')
@@ -612,8 +645,17 @@
     const resBox = ov.querySelector('#mgInstSrchRes');
     ov.querySelector('#mgInstSrchClose').onclick = () => { ov.style.display = 'none'; };
 
+    const normArSearch = (s) => String(s || '')
+      .toLowerCase()
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     const paint = (qRaw) => {
-      const q = String(qRaw || '').trim().toLowerCase();
+      const q = normArSearch(qRaw);
       let html = '';
       // 1. Live Accounts (Customers + Suppliers)
       const custs = (window.SuiteSalesPOS && Array.isArray(window.SuiteSalesPOS.dbCustomers)) ? window.SuiteSalesPOS.dbCustomers : [];
@@ -621,9 +663,9 @@
       const items = (window.SuiteSalesPOS && Array.isArray(window.SuiteSalesPOS.dbItems)) ? window.SuiteSalesPOS.dbItems : [];
 
       if (q.length >= 1) {
-        const hitCust = custs.filter((c) => String(c.name || '').toLowerCase().includes(q)).slice(0, 6);
-        const hitSupp = supps.filter((s) => String(s.name || '').toLowerCase().includes(q)).slice(0, 4);
-        const hitItem = items.filter((i) => String(i.name || '').toLowerCase().includes(q) || String(i.barcode || '').includes(q)).slice(0, 6);
+        const hitCust = custs.filter((c) => normArSearch(c.name).includes(q)).slice(0, 6);
+        const hitSupp = supps.filter((s) => normArSearch(s.name).includes(q)).slice(0, 4);
+        const hitItem = items.filter((i) => normArSearch(i.name).includes(q) || String(i.barcode || '').includes(q)).slice(0, 6);
 
         if (hitCust.length || hitSupp.length) {
           html += '<div style="font-size:.7rem;font-weight:900;color:#38bdf8">👤 الحسابات والعملاء والموردون</div>';
@@ -646,7 +688,7 @@
       }
 
       // 2. Quick Screens
-      const hitScr = SCREENS.filter((s) => !q || s.n.toLowerCase().includes(q) || s.k.includes(q)).slice(0, q ? 8 : 10);
+      const hitScr = SCREENS.filter((s) => !q || normArSearch(s.n).includes(q) || normArSearch(s.k).includes(q)).slice(0, q ? 8 : 10);
       if (hitScr.length) {
         html += '<div style="font-size:.7rem;font-weight:900;color:#fbbf24;margin-top:2px">🚀 الشاشات والأدوات السريعة</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';
         html += hitScr.map((s) => `<a href="${s.u}" style="text-decoration:none;padding:8px 9px;border-radius:11px;border:1px solid rgba(148,163,184,.28);background:rgba(30,41,59,.75);color:#f8fafc;font-size:.75rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s.n}</a>`).join('');
@@ -671,7 +713,11 @@
       });
     };
 
-    inp.oninput = () => paint(inp.value);
+    let _instDeb = null;
+    inp.oninput = () => {
+      clearTimeout(_instDeb);
+      _instDeb = setTimeout(() => paint(inp.value), 160);
+    };
     paint('');
     ov.style.display = 'flex';
     setTimeout(() => inp.focus(), 60);
@@ -883,6 +929,26 @@
     bindLongPress('privacyToggleBtn', '⚡ وضع التركيز السريع بيد واحدة', () => {
       if (typeof window.toggleZenPocketBedMode === 'function') window.toggleZenPocketBedMode();
     });
+  }
+
+  if (!window.UnifiedBalanceEngine) {
+    window.UnifiedBalanceEngine = {
+      open() {
+        if (window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.openBalances === 'function') {
+          window.MgMobileLedgerPro2027.openBalances();
+        } else if (typeof window.switchTab === 'function') {
+          window.switchTab('ledgers');
+        }
+      },
+      close() {
+        if (window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.close === 'function') {
+          window.MgMobileLedgerPro2027.close();
+        }
+        if (typeof window.closeModal === 'function') {
+          window.closeModal('modalOpBalanceInquiry');
+        }
+      }
+    };
   }
 
   function bootCrown100() {

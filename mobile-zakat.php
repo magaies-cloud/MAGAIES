@@ -50,7 +50,7 @@ label{display:block;font-size:.76rem;color:var(--mut);font-weight:800;margin-bot
 .alert.warn{background:#f59e0b1f;border-color:#f59e0b;color:#fde68a}
 .alert.info{background:#38bdf81f;border-color:#38bdf8;color:#bae6fd}
 body.light .alert.critical{color:#991b1b}body.light .alert.warn{color:#92400e}body.light .alert.info{color:#075985}
-.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px;z-index:40}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1.5px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));z-index:50;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
 .bnav a{color:var(--txt);text-decoration:none;font-size:.72rem;font-weight:800;text-align:center}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#065f46;color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;display:none;z-index:99;box-shadow:0 8px 24px #0006}
 </style>
@@ -67,8 +67,7 @@ body.light .alert.critical{color:#991b1b}body.light .alert.warn{color:#92400e}bo
       <button class="btn gold" onclick="toggleCur()" id="curBtn">ج.س ⇄ $</button>
       <button class="btn" onclick="toggleTheme()">🌓 سمة</button>
       <button class="btn pri" onclick="shareWhatsapp()">💬 شهادة زكاة واتساب</button>
-      <a class="btn" href="mobile-governance-center.php">🛡️ الحوكمة</a>
-      <a class="btn" href="mobile-makhzani.php">📦 مخزني</a>
+      <a class="btn red" href="mobile-dashboard.php" aria-label="خروج ورجوع للرئيسية">✕ خروج</a>
     </div>
   </div>
 
@@ -197,11 +196,11 @@ body.light .alert.critical{color:#991b1b}body.light .alert.warn{color:#92400e}bo
 </div>
 
 <div class="bnav">
+  <a href="mobile-dashboard.php">🏠<br>الرئيسية</a>
   <a href="mobile-makhzani.php">📦<br>مخزني</a>
   <a href="mobile-pdc.php">🏦<br>الشيكات</a>
   <a href="mobile-rentals.php">🔑<br>إيجاراتي</a>
   <a href="mobile-zakat.php" style="color:var(--pri)">🕌<br>زكاتي</a>
-  <a href="mobile-governance-center.php">🛡️<br>الحوكمة</a>
 </div>
 
 <script>
@@ -352,7 +351,7 @@ function shareWhatsapp(){
 toggleAssetFields();
 api('bootstrap');
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

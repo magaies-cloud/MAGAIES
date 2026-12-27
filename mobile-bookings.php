@@ -46,7 +46,7 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 .pill.in_service{background:#f59e0b26;color:#fbbf24;border:1px solid #f59e0b66}
 .pill.completed{background:#10b98126;color:#34d399;border:1px solid #10b98166}
 .pill.no_show,.pill.cancelled{background:#ef444426;color:#f87171;border:1px solid #ef444466}
-.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px;z-index:40}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1.5px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));z-index:50;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
 .bnav a{color:var(--txt);text-decoration:none;font-size:.72rem;font-weight:800;text-align:center}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#0e7490;color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;display:none;z-index:99;box-shadow:0 8px 24px #0006}
 </style>
@@ -62,8 +62,7 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
     <div class="tbtns">
       <button class="btn gold" onclick="toggleCur()" id="curBtn">ج.س ⇄ $</button>
       <button class="btn" onclick="toggleTheme()">🌓 سمة</button>
-      <a class="btn" href="mobile-crm.php">🤝 عملائي</a>
-      <a class="btn" href="mobile-makhzani.php">📦 مخزني</a>
+      <a class="btn red" href="mobile-dashboard.php" aria-label="خروج ورجوع للرئيسية">✕ خروج</a>
     </div>
   </div>
 
@@ -154,11 +153,11 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 </div>
 
 <div class="bnav">
+  <a href="mobile-dashboard.php">🏠<br>الرئيسية</a>
   <a href="mobile-makhzani.php">📦<br>مخزني</a>
   <a href="mobile-crm.php">🤝<br>عملائي</a>
   <a href="mobile-bookings.php" style="color:var(--pri)">📅<br>حجوزاتي</a>
   <a href="mobile-schedule.php">🗓️<br>مواعيدي</a>
-  <a href="mobile-governance-center.php">🛡️<br>الحوكمة</a>
 </div>
 
 <script>
@@ -252,7 +251,7 @@ const d0 = new Date(Date.now()+30*60000); d0.setMinutes(d0.getMinutes()-d0.getTi
 document.getElementById('bStart').value = d0.toISOString().slice(0,16);
 api('bootstrap');
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

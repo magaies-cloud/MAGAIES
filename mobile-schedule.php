@@ -50,7 +50,7 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 .dayChip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 #ringModal{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:120;padding:16px}
 .ringCard{background:linear-gradient(145deg,#312e81,#0f172a);border:2px solid #f59e0b;border-radius:20px;padding:20px;max-width:440px;width:100%;color:#fff;text-align:center;box-shadow:0 0 40px #f59e0b66}
-.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px;z-index:40}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1.5px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));z-index:50;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
 .bnav a{color:var(--txt);text-decoration:none;font-size:.72rem;font-weight:800;text-align:center}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#312e81;color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;display:none;z-index:99;box-shadow:0 8px 24px #0006}
 </style>
@@ -80,10 +80,10 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
     </div>
     <div class="tbtns">
       <button class="btn gold" onclick="testBell()">🔔 اختبار الجرس</button>
-      <button class="btn" onclick="enableNotif()">📢 تفعيل إشعارات الجهاز</button>
+      <button class="btn" onclick="enableNotif()">📢 الإشعارات</button>
       <button class="btn" onclick="toggleCur()" id="curBtn">ج.س ⇄ $</button>
       <button class="btn" onclick="toggleTheme()">🌓 سمة</button>
-      <a class="btn" href="mobile-makhzani.php">📦 مخزني</a>
+      <a class="btn red" href="mobile-dashboard.php" aria-label="خروج ورجوع للرئيسية">✕ خروج</a>
     </div>
   </div>
 
@@ -199,11 +199,11 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 </div>
 
 <div class="bnav">
+  <a href="mobile-dashboard.php">🏠<br>الرئيسية</a>
   <a href="mobile-makhzani.php">📦<br>مخزني</a>
   <a href="mobile-pdc.php">🏦<br>الشيكات</a>
   <a href="mobile-zakat.php">🕌<br>زكاتي</a>
   <a href="mobile-schedule.php" style="color:#818cf8">🗓️<br>مواعيدي</a>
-  <a href="mobile-governance-center.php">🛡️<br>الحوكمة</a>
 </div>
 
 <script>
@@ -404,7 +404,7 @@ defDt.setMinutes(defDt.getMinutes() - defDt.getTimezoneOffset());
 document.getElementById('eDue').value = defDt.toISOString().slice(0,16);
 api('bootstrap');
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

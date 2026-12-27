@@ -79,7 +79,7 @@ input,select{width:100%;background:var(--inp);color:var(--txt);border:var(--bw) 
   <section class="card">
     <div class="itop"><span>🔮 التنبؤ المستقبلي بالسيولة (30 / 60 / 90 يوماً) ومحاكي الصفقات (ماذا لو؟)</span></div>
     <div class="row3">
-      <input id="whatIfInp" type="number" step="0.01" placeholder="محاكاة: ماذا لو اشتريت صفقة اليوم بمبلغ..." oninput="loadSiyolaty()">
+      <input id="whatIfInp" type="number" step="0.01" placeholder="محاكاة: ماذا لو اشتريت صفقة اليوم بمبلغ..." oninput="clearTimeout(window._syTm);window._syTm=setTimeout(loadSiyolaty,340)">
       <div class="item"><span style="font-size:.74rem;color:var(--mut)">بعد 30 يوماً</span><b class="kv" id="f30">0</b></div>
       <div class="item"><span style="font-size:.74rem;color:var(--mut)">بعد 60 / 90 يوماً</span><b class="kv" id="f6090">0</b></div>
     </div>
@@ -179,7 +179,7 @@ async function loadSiyolaty() {
 document.documentElement.setAttribute('data-mode', localStorage.getItem('magaies_takeed_mode') || 'dark');
 loadSiyolaty();
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

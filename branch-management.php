@@ -45,6 +45,7 @@ $page_title = 'إدارة الفروع المستقلة وصلاحياتها و�
                 <div id="bm-quota-sub" style="font-size:0.88rem;font-weight:800;opacity:0.92;margin-top:4px;">جاري فحص الفروع المرخصة...</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="mobile-dashboard.php" class="bm-btn" style="background:linear-gradient(135deg,#dc2626,#991b1b);border-color:#fca5a5;">✕ رجوع للجوال</a>
                 <button type="button" class="bm-btn" style="background:linear-gradient(135deg,#0f766e,#0d9488);border-color:#5eead4;" onclick="window.toggleMobileBranchCustomizer && window.toggleMobileBranchCustomizer()">📱 تخصيص واختصار عرض الجوال</button>
                 <button type="button" class="bm-btn" style="background:linear-gradient(135deg,#6d28d9,#9333ea);border-color:#e9d5ff;" onclick="runPureIsolationAudit16()">🧪 محاكاة الضغط العالي والعزل الذري (25/25)</button>
                 <a href="financial-reports.php" class="bm-btn" style="background:linear-gradient(135deg,#1e3a8a,#2563eb);">📑 التقارير العادية المستقلة للفرع الحالي</a>

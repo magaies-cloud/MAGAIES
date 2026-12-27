@@ -49,7 +49,7 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .chip{padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--txt);font-weight:800;font-size:.78rem;cursor:pointer}
 .chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
-.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px;z-index:40}
+.bnav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1.5px solid var(--bd);display:flex;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom,0px));z-index:50;box-shadow:0 -6px 20px rgba(0,0,0,.35)}
 .bnav a{color:var(--txt);text-decoration:none;font-size:.72rem;font-weight:800;text-align:center}
 #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#9a3412;color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;display:none;z-index:99;box-shadow:0 8px 24px #0006}
 </style>
@@ -65,8 +65,7 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
     <div class="tbtns">
       <button class="btn gold" onclick="toggleCur()" id="curBtn">ج.س ⇄ $</button>
       <button class="btn" onclick="toggleTheme()">🌓 سمة</button>
-      <a class="btn" href="mobile-schedule.php">🗓️ مواعيدي</a>
-      <a class="btn" href="mobile-makhzani.php">📦 مخزني</a>
+      <a class="btn red" href="mobile-dashboard.php" aria-label="خروج ورجوع للرئيسية">✕ خروج</a>
     </div>
   </div>
 
@@ -149,11 +148,11 @@ label{display:block;font-size:.75rem;color:var(--mut);font-weight:800;margin-bot
 </div>
 
 <div class="bnav">
+  <a href="mobile-dashboard.php">🏠<br>الرئيسية</a>
   <a href="mobile-makhzani.php">📦<br>مخزني</a>
   <a href="mobile-schedule.php">🗓️<br>مواعيدي</a>
   <a href="mobile-crm.php" style="color:var(--pri)">🤝<br>عملائي</a>
   <a href="mobile-zakat.php">🕌<br>زكاتي</a>
-  <a href="mobile-governance-center.php">🛡️<br>الحوكمة</a>
 </div>
 
 <script>
@@ -261,7 +260,7 @@ async function saveProfile(){
 document.getElementById('rProm').value = new Date(Date.now()+3*86400000).toISOString().slice(0,10);
 api('bootstrap');
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

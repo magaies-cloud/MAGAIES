@@ -5537,86 +5537,66 @@ window.SuiteSalesPOS = {
           </tr>`;
         });
 
-        const printWin = window.open('', '_blank', 'width=800,height=750');
-        printWin.document.write(`
-          <html dir="rtl" lang="ar">
-          <head>
-            <title>فاتورة مبيعات - #${invNo}</title>
-            <style>
-              body { font-family: 'Cairo', Tahoma, sans-serif; padding: 25px; color: #111; }
-              .header { display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 15px; }
-              table { width:100%; border-collapse:collapse; margin-top:15px; }
-              th { background:#f3f4f6; border:1px solid #ccc; padding:8px; font-size:12px; }
-              .total-box { margin-top:20px; padding:12px; background:#f9fafb; border:1.5px solid #d1d5db; font-size:1.15rem; font-weight:bold; }
-              .qr-container { text-align:center; }
-              .qr-container img { width:110px; height:110px; border:1px solid #ccc; padding:3px; background:#fff; }
-            
-    /* ── MOBILE ENHANCEMENTS: ZERO-LAG KEYBOARD & SAFE AREA ── */
-    html, body {
-      overscroll-behavior-y: contain;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-    }
-    .modal-backdrop > div {
-      max-height: 92dvh !important;
-      max-height: 92vh;
-      scroll-padding-bottom: 90px !important;
-      padding-bottom: env(safe-area-inset-bottom, 16px) !important;
-    }
-    @supports (height: 100dvh) {
-      .modal-backdrop > div {
-        max-height: calc(100dvh - 24px) !important;
-      }
-    }
-    input, select, textarea {
-      font-size: 16px !important; /* Prevents auto-zoom on iOS Safari */
-    }
-    .pos-field-interactive input {
-      /* Keep large fonts for numbers in POS */
-    }
-
-  </style>
-          </head>
-          <body>
-            <div class="header">
+        const invBodyHtml = `
+          <div style="font-family:'Cairo',Tahoma,sans-serif;color:#111;direction:rtl;padding:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #000;padding-bottom:12px;margin-bottom:15px">
               <div>
-                <h2 style="margin:0 0 4px 0; color:#0f172a;">مؤسسة السجانة لمواد البناء والتجارة</h2>
-                <p style="margin:2px 0; color:#475569; font-size:12px;">فاتورة مبيعات إلكترونية معتمدة • نظام السيطرة ERP</p>
-                <div style="font-size:12px; margin-top:8px;">
+                <h2 style="margin:0 0 4px 0;color:#0f172a">مؤسسة السجانة لمواد البناء والتجارة</h2>
+                <p style="margin:2px 0;color:#475569;font-size:12px">فاتورة مبيعات إلكترونية معتمدة • نظام السيطرة ERP</p>
+                <div style="font-size:12px;margin-top:8px">
                   <div><strong>رقم الفاتورة:</strong> #${invNo} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>التاريخ:</strong> ${date}</div>
-                  <div style="margin-top:4px;"><strong>العميل:</strong> ${cust} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>طريقة السداد:</strong> ${payMethod}</div>
-                  <div style="margin-top:4px;"><strong>مركز الكلفة:</strong> ${this.selectedCostCenter || 'الرئيسي'}</div>
+                  <div style="margin-top:4px"><strong>العميل:</strong> ${cust} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>طريقة السداد:</strong> ${payMethod}</div>
+                  <div style="margin-top:4px"><strong>مركز الكلفة:</strong> ${this.selectedCostCenter || 'الرئيسي'}</div>
                 </div>
               </div>
-              <div class="qr-container">
-                <img src="${qrUrl}" alt="QR Code" />
-                <div style="font-size:10px; color:#64748b; margin-top:2px;">رمز الفوترة الإلكترونية</div>
+              <div style="text-align:center">
+                <img src="${qrUrl}" alt="QR Code" style="width:110px;height:110px;border:1px solid #ccc;padding:3px;background:#fff" />
+                <div style="font-size:10px;color:#64748b;margin-top:2px">رمز الفوترة الإلكترونية</div>
               </div>
             </div>
-
-            <table>
+            <table style="width:100%;border-collapse:collapse;margin-top:15px">
               <thead>
                 <tr>
-                  <th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>الجملة</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">#</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الصنف</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الوحدة</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الكمية</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">السعر</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الخصم</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الجملة</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-
-            <div class="total-box" style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="margin-top:20px;padding:12px;background:#f9fafb;border:1.5px solid #d1d5db;font-size:1.15rem;font-weight:bold;display:flex;justify-content:space-between;align-items:center">
               <span>الصافي الكلي النهائي:</span>
-              <span style="color:#059669;">${grandTotal.toLocaleString()} SDG</span>
+              <span style="color:#059669">${grandTotal.toLocaleString()} SDG</span>
             </div>
-
-            <div style="display:flex; justify-content:space-between; margin-top:45px; text-align:center; font-size:12px;">
+            <div style="display:flex;justify-content:space-between;margin-top:45px;text-align:center;font-size:12px">
               <div>توقيع واستلام العميل: ....................</div>
               <div>ختم وتوقيع المحاسب / الكاشير: ....................</div>
             </div>
+          </div>`;
 
-            <script>window.onload = function() { window.print(); }<\/script>
-          </body>
-          </html>
-        `);
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `فاتورة مبيعات #${invNo}`,
+            filename: `sales_invoice_${invNo}.pdf`,
+            a4Html: invBodyHtml,
+            baseWidth: 780
+          });
+          return;
+        }
+
+        const printWin = window.open('', '_blank', 'width=840,height=760');
+        if (!printWin) { window.print(); return; }
+        printWin.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes">
+          <title>فاتورة مبيعات - #${invNo}</title>
+          <style>body{margin:0;padding:14px;background:#fff;font-family:'Cairo',Tahoma,sans-serif}.no-print{position:sticky;top:0;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0f172a;color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:12px}.no-print button{border:none;border-radius:8px;padding:7px 14px;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer}.np-close{background:#dc2626;color:#fff}.np-print{background:#0284c7;color:#fff}@media print{.no-print{display:none!important}body{padding:0}}</style>
+          </head><body>
+          <div class="no-print"><button type="button" class="np-close" onclick="window.close()">✕ إغلاق والرجوع</button><span style="font-size:12px;font-weight:900">فاتورة مبيعات #${invNo}</span><button type="button" class="np-print" onclick="window.print()">🖨️ طباعة / PDF</button></div>
+          ${invBodyHtml}</body></html>`);
         printWin.document.close();
       },
 
@@ -7286,77 +7266,65 @@ window.SuiteSalesPOS = {
           </tr>`;
         });
 
-        const printWin = window.open('', '_blank', 'width=800,height=750');
-        printWin.document.write(`
-          <html dir="rtl" lang="ar">
-          <head>
-            <title>فاتورة مشتريات - #${purNo}</title>
-            <style>
-              body { font-family: 'Cairo', Tahoma, sans-serif; padding: 25px; color: #111; }
-              .header { display:flex; justify-content:space-between; align-items:center; border-bottom: 2px dashed #000; padding-bottom: 12px; margin-bottom: 15px; }
-              table { width:100%; border-collapse:collapse; margin-top:15px; }
-              th { background:#f3f4f6; border:1px solid #ccc; padding:8px; font-size:12px; }
-            
-    /* ── MOBILE ENHANCEMENTS: ZERO-LAG KEYBOARD & SAFE AREA ── */
-    html, body {
-      overscroll-behavior-y: contain;
-      -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
-    }
-    .modal-backdrop > div {
-      max-height: 92dvh !important;
-      max-height: 92vh;
-      scroll-padding-bottom: 90px !important;
-      padding-bottom: env(safe-area-inset-bottom, 16px) !important;
-    }
-    @supports (height: 100dvh) {
-      .modal-backdrop > div {
-        max-height: calc(100dvh - 24px) !important;
-      }
-    }
-    input, select, textarea {
-      font-size: 16px !important; /* Prevents auto-zoom on iOS Safari */
-    }
-    .pos-field-interactive input {
-      /* Keep large fonts for numbers in POS */
-    }
-
-  </style>
-          </head>
-          <body>
-            <div class="header">
+        const purBodyHtml = `
+          <div style="font-family:'Cairo',Tahoma,sans-serif;color:#111;direction:rtl;padding:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px dashed #000;padding-bottom:12px;margin-bottom:15px">
               <div>
-                <h2 style="margin:0 0 4px 0; color:#0f172a;">فاتورة مشتريات وتوريد</h2>
-                <p style="margin:2px 0; color:#475569; font-size:12px;">مؤسسة السجانة لمواد البناء</p>
-                <div style="font-size:12px; margin-top:8px;">
+                <h2 style="margin:0 0 4px 0;color:#0f172a">فاتورة مشتريات وتوريد</h2>
+                <p style="margin:2px 0;color:#475569;font-size:12px">مؤسسة السجانة لمواد البناء</p>
+                <div style="font-size:12px;margin-top:8px">
                   <div><strong>رقم الفاتورة:</strong> #${purNo} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>التاريخ:</strong> ${date}</div>
-                  <div style="margin-top:4px;"><strong>المورد:</strong> ${supp} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>طريقة السداد:</strong> ${payMethod}</div>
-                  <div style="margin-top:4px;"><strong>المستودع:</strong> ${this.selectedWarehouse} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>مركز الكلفة:</strong> ${this.selectedCostCenter}</div>
+                  <div style="margin-top:4px"><strong>المورد:</strong> ${supp} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>طريقة السداد:</strong> ${payMethod}</div>
+                  <div style="margin-top:4px"><strong>المستودع:</strong> ${this.selectedWarehouse} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>مركز الكلفة:</strong> ${this.selectedCostCenter}</div>
                 </div>
               </div>
             </div>
-            <table>
+            <table style="width:100%;border-collapse:collapse;margin-top:15px">
               <thead>
                 <tr>
-                  <th>#</th><th>الصنف</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الخصم</th><th>إضافة/إعالة</th><th>الإجمالي</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">#</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الصنف</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الوحدة</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الكمية</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">السعر</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الخصم</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">إضافة/إعالة</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:8px;font-size:12px">الإجمالي</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
               <tfoot>
                 <tr>
-                  <th colspan="7" style="text-align:left; padding:10px; font-size:14px;">الإجمالي الصافي النهائي:</th>
-                  <th style="padding:10px; font-size:16px; color:#d97706; text-align:center;">${grandTotal.toLocaleString()} SDG</th>
+                  <th colspan="7" style="background:#f3f4f6;border:1px solid #ccc;text-align:left;padding:10px;font-size:14px">الإجمالي الصافي النهائي:</th>
+                  <th style="background:#f3f4f6;border:1px solid #ccc;padding:10px;font-size:16px;color:#d97706;text-align:center">${grandTotal.toLocaleString()} SDG</th>
                 </tr>
               </tfoot>
             </table>
-            <div style="display:flex; justify-content:space-between; margin-top:50px; text-align:center; font-size:12px;">
+            <div style="display:flex;justify-content:space-between;margin-top:50px;text-align:center;font-size:12px">
               <div>توقيع واستلام أمين المخزن: ....................</div>
               <div>ختم وتوقيع قسم المشتريات / الحسابات: ....................</div>
             </div>
-            <script>window.onload = function() { window.print(); }<\/script>
-          </body>
-          </html>
-        `);
+          </div>`;
+
+        if (window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.open === 'function') {
+          window.MgMobilePdfViewer.open({
+            title: `فاتورة مشتريات #${purNo}`,
+            filename: `purchase_invoice_${purNo}.pdf`,
+            a4Html: purBodyHtml,
+            baseWidth: 780
+          });
+          return;
+        }
+
+        const printWin = window.open('', '_blank', 'width=840,height=760');
+        if (!printWin) { window.print(); return; }
+        printWin.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes">
+          <title>فاتورة مشتريات - #${purNo}</title>
+          <style>body{margin:0;padding:14px;background:#fff;font-family:'Cairo',Tahoma,sans-serif}.no-print{position:sticky;top:0;z-index:99;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#0f172a;color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:12px}.no-print button{border:none;border-radius:8px;padding:7px 14px;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer}.np-close{background:#dc2626;color:#fff}.np-print{background:#0284c7;color:#fff}@media print{.no-print{display:none!important}body{padding:0}}</style>
+          </head><body>
+          <div class="no-print"><button type="button" class="np-close" onclick="window.close()">✕ إغلاق والرجوع</button><span style="font-size:12px;font-weight:900">فاتورة مشتريات #${purNo}</span><button type="button" class="np-print" onclick="window.print()">🖨️ طباعة / PDF</button></div>
+          ${purBodyHtml}</body></html>`);
         printWin.document.close();
       },
 

@@ -60,10 +60,11 @@ html[data-mode="light"] .hero-card{background:linear-gradient(135deg,#0f172a 0%,
     <img src="assets/logo.png?v=saytara_gold_v4" alt="السيطرة">
     <span>السيطرة Fintech ⇄</span>
   </div>
-  <div style="display:flex;gap:6px">
-    <button class="ic-btn" onclick="togglePriv()" id="pBtn">👁️</button>
-    <button class="ic-btn" onclick="toggleMode()" id="mBtn">☀️</button>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button class="ic-btn" onclick="togglePriv()" id="pBtn" title="إخفاء الأرقام">👁️</button>
+    <button class="ic-btn" onclick="toggleMode()" id="mBtn" title="تبديل السمة">☀️</button>
     <button class="ic-btn" onclick="load()" title="تحديث">🔄</button>
+    <a class="ic-btn" href="mobile-dashboard.php?layout=classic" style="background:#dc2626;border-color:#fca5a5;color:#fff;text-decoration:none;font-weight:900" title="خروج للرئيسية" aria-label="خروج">✕</a>
   </div>
 </header>
 </div>
@@ -180,9 +181,9 @@ document.getElementById('mBtn').textContent=document.documentElement.getAttribut
 try{history.replaceState({r:1},'');history.pushState({s:1},'');window.addEventListener('popstate',()=>{if(F.t!=='wallet'){tab('wallet');history.pushState({s:1},'');}});}catch(e){}
 load();
 </script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 <script src="js/mobile-visual-bi-2027.js?v=2027_12_02_v2" defer></script>
-<script src="js/mobile-gov-bourse-2027.js?v=2027_12_26_font4" defer></script>
+<script src="js/mobile-gov-bourse-2027.js?v=2027_12_27_gl20" defer></script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>
 </html>

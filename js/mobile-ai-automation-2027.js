@@ -1011,11 +1011,15 @@
         this._accounts = list;
         this._renderSelect();
       },
+      _normAr(s) {
+        return String(s || '').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+      },
       _renderSelect(q = '') {
-        const sel = document.getElementById('quickStatementAccountSelect'); if (!sel) return;
-        const ql = (q || '').trim().toLowerCase();
-        const f = this._accounts.filter(a => (this._cat === 'all' || a.cat === this._cat) && (!ql || a.name.toLowerCase().includes(ql)));
+        const sel = document.getElementById('quickStatementAccountSelect'); if (!sel) return [];
+        const ql = this._normAr(q);
+        const f = this._accounts.filter(a => (this._cat === 'all' || a.cat === this._cat) && (!ql || this._normAr(a.name).includes(ql)));
         sel.innerHTML = f.length ? f.map(a => `<option value="${esc(a.id)}">${esc(a.name)} — ${fmt(a.bal)} ج.س</option>`).join('') : '<option value="">دفتر الأستاذ العام — لا توجد حسابات مطابقة</option>';
+        return f;
       },
       filterAccountCategory(cat, btn) {
         this._cat = cat || 'all';
@@ -1023,7 +1027,15 @@
         if (btn) { btn.classList.add('bg-cyan-600', 'text-white'); btn.classList.remove('bg-slate-800', 'text-slate-300'); }
         this._renderSelect(document.getElementById('stmtQuickFilterInput')?.value || '');
       },
-      onSearchAccountInput(v) { this._renderSelect(v); },
+      onSearchAccountInput(v) {
+        clearTimeout(this._srchTm);
+        this._srchTm = setTimeout(() => {
+          const matches = this._renderSelect(v);
+          if (matches && matches.length && String(v || '').trim().length >= 2) {
+            this.selectAccountById(matches[0].id);
+          }
+        }, 240);
+      },
       async selectAccountById(id) {
         const acc = this._accounts.find(a => a.id === String(id) || a.name === String(id)) || { id, name: String(id || 'دفتر الأستاذ العام'), cat: 'customer', bal: 0 };
         this._active = acc;

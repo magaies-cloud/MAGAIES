@@ -5870,7 +5870,7 @@
       document.getElementById('recipientFromNameDisplay').textContent = fromName || '---';
 
       selectWhatsAppRecipient('to');
-      updateSendWhatsAppMessagePreview();
+      selectVoucherWaTemplate(currentVoucherWaTemplate);
       document.getElementById('modalSendWhatsApp').classList.remove('hidden');
     }
 
@@ -5945,21 +5945,204 @@
 ✅ *تم القيد والاعتماد بنجاح في النظام المحاسبي*`;
     }
 
-    function updateSendWhatsAppMessagePreview() {
-      const container = document.getElementById('whatsAppMessagePreview');
-      if (!container) return;
-      const msg = generateFormattedVoucherMessage();
-      container.innerHTML = msg.replace(/\n/g, '<br>').replace(/\*(.*?)\*/g, '<strong>$1</strong>');
+    let currentVoucherWaTemplate = (function () {
+      try { return localStorage.getItem('mg_voucher_wa_tpl_v1') || 'royal_mobile'; } catch (_) { return 'royal_mobile'; }
+    })();
+
+    function selectVoucherWaTemplate(tplKey) {
+      currentVoucherWaTemplate = (tplKey === 'clean_white' || tplKey === 'dark_vip') ? tplKey : 'royal_mobile';
+      try { localStorage.setItem('mg_voucher_wa_tpl_v1', currentVoucherWaTemplate); } catch (_) {}
+      const map = {
+        royal_mobile: 'btnWaTplRoyal',
+        clean_white: 'btnWaTplWhite',
+        dark_vip: 'btnWaTplVip'
+      };
+      Object.keys(map).forEach((k) => {
+        const b = document.getElementById(map[k]);
+        if (!b) return;
+        b.className = k === currentVoucherWaTemplate
+          ? 'py-1.5 px-1.5 rounded-xl bg-emerald-600 text-white border border-amber-300 shadow transition'
+          : 'py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 transition';
+      });
+      updateSendWhatsAppMessagePreview();
     }
 
-    function executeSendWhatsApp(action) {
-      const phone = (document.getElementById('whatsAppRecipientPhone')?.value || '').replace(/\D/g, '');
+    function escVoucherHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function buildMobileVoucherNoticeHtml(tplKey) {
+      const v = vouchersList[currentIndex] || vouchersList[0] || {};
+      const voucherNum = document.getElementById('currentVoucherDisplay')?.textContent || v.id || '---';
+      const dateVal = document.getElementById('voucherDate')?.value || v.date || '';
+      const sdgVal = Number(document.getElementById('sdgAmount')?.value || v.sdg || 0);
+      const usdVal = Number(document.getElementById('usdAmount')?.value || v.usd || 0);
+      const fromAcc = document.getElementById('fromSearchInput')?.value || v.from || '---';
+      const toAcc = document.getElementById('toSearchInput')?.value || v.to || '---';
+      const refNum = document.getElementById('transferInput')?.value || v.refNo || '---';
+      const bankVal = document.getElementById('bankNameInput')?.value || v.bankName || 'بنك الخرطوم';
+      const notesVal = document.getElementById('voucherNotes')?.value || v.notes || 'سند حركة مالية';
+      const costCenter = document.getElementById('costCenterInput')?.value || v.costCenter || 'المخزن الرئيسي';
+      let coName = 'مؤسسة السيطرة للتجارة والخدمات';
+      try {
+        const u = JSON.parse(localStorage.getItem('user') || '{}');
+        if (u.company_name || u.tenant_name) coName = u.company_name || u.tenant_name;
+      } catch (_) {}
+
+      const mode = tplKey || currentVoucherWaTemplate || 'royal_mobile';
+      const isWhite = mode === 'clean_white';
+      const isVip = mode === 'dark_vip';
+      const bg = isWhite ? '#ffffff' : (isVip ? '#070b14' : '#08182e');
+      const fg = isWhite ? '#0f172a' : '#f8fafc';
+      const cardBg = isWhite ? '#f8fafc' : (isVip ? '#111827' : '#0f2342');
+      const brd = isWhite ? '#cbd5e1' : (isVip ? 'rgba(250,204,21,.45)' : 'rgba(56,189,248,.35)');
+      const hdrBg = isWhite
+        ? 'linear-gradient(135deg,#0f172a,#1e3a8a)'
+        : (isVip ? 'linear-gradient(135deg,#1f1607,#78350f)' : 'linear-gradient(135deg,#064e3b,#08205b)');
+      const accent = isVip ? '#fde047' : '#34d399';
+
+      return `<div style="width:100%;max-width:412px;margin:0 auto;background:${bg};color:${fg};border:2px solid ${brd};border-radius:16px;overflow:hidden;font-family:Cairo,Tajawal,sans-serif;direction:rtl;box-sizing:border-box">
+        <div style="background:${hdrBg};color:#fff;padding:11px 13px;border-bottom:3px solid ${accent};display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <div>
+            <div style="font-size:10px;color:${accent};font-weight:900">📱 إشعار مالي معتمد • نسخة الجوال</div>
+            <div style="font-size:13.5px;font-weight:900;margin-top:2px">${escVoucherHtml(coName)}</div>
+          </div>
+          <div style="text-align:left;background:rgba(255,255,255,.14);padding:4px 9px;border-radius:10px">
+            <div style="font-size:9px;opacity:.85">سند رقم</div>
+            <div style="font-size:13px;font-weight:900;font-family:Outfit,monospace;color:#fde047">#${escVoucherHtml(voucherNum)}</div>
+          </div>
+        </div>
+        <div style="padding:10px 12px;display:grid;gap:8px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <div style="background:${cardBg};border:1.5px solid ${brd};border-radius:12px;padding:8px;text-align:center">
+              <div style="font-size:9.5px;opacity:.78;font-weight:800">🇸🇩 المبلغ المحلي</div>
+              <div style="font-size:15px;font-weight:900;color:#10b981;font-family:Outfit,monospace;margin-top:2px">${sdgVal.toLocaleString('en-US')} <span style="font-size:10px">ج.س</span></div>
+            </div>
+            <div style="background:${cardBg};border:1.5px solid ${brd};border-radius:12px;padding:8px;text-align:center">
+              <div style="font-size:9.5px;opacity:.78;font-weight:800">🇺🇸 المعادل بالدولار</div>
+              <div style="font-size:15px;font-weight:900;color:#38bdf8;font-family:Outfit,monospace;margin-top:2px">$${usdVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            </div>
+          </div>
+          <div style="background:${cardBg};border:1px solid ${brd};border-radius:12px;padding:8px 10px;display:grid;gap:5px;font-size:11.5px;font-weight:800">
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="opacity:.75">🔴 من حساب:</span><span style="font-weight:900;text-align:left">${escVoucherHtml(fromAcc)}</span></div>
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="opacity:.75">🟢 إلى حساب:</span><span style="font-weight:900;color:#10b981;text-align:left">${escVoucherHtml(toAcc)}</span></div>
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="opacity:.75">📅 التاريخ:</span><span style="font-family:Outfit,monospace">${escVoucherHtml(dateVal)}</span></div>
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="opacity:.75">🏦 البنك / المرجع:</span><span>${escVoucherHtml(bankVal)} • #${escVoucherHtml(refNum)}</span></div>
+            <div style="display:flex;justify-content:space-between;gap:8px"><span style="opacity:.75">🏢 المركز:</span><span>${escVoucherHtml(costCenter)}</span></div>
+          </div>
+          <div style="background:${cardBg};border-right:3.5px solid ${accent};border-radius:10px;padding:7px 9px;font-size:11px;line-height:1.45">
+            <span style="opacity:.75;font-weight:900">📝 البيان: </span><b>${escVoucherHtml(notesVal)}</b>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:5px;border-top:1px dashed ${brd};font-size:9.5px;font-weight:800;opacity:.85">
+            <span>✅ تم القيد والاعتماد بنجاح</span>
+            <span>منظومة السيطرة ERP</span>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function ensureVoucherHtml2Pdf() {
+      if (window.html2pdf) return Promise.resolve(window.html2pdf);
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'js/html2pdf.bundle.min.js?v=2027_12_27_gl20';
+        s.async = true;
+        s.onload = () => window.html2pdf ? resolve(window.html2pdf) : reject(new Error('html2pdf unavailable'));
+        s.onerror = () => reject(new Error('Failed to load html2pdf'));
+        document.head.appendChild(s);
+      });
+    }
+
+    function updateSendWhatsAppMessagePreview() {
+      const container = document.getElementById('whatsAppMessagePreview');
+      if (container) {
+        const msg = generateFormattedVoucherMessage();
+        container.innerHTML = msg.replace(/\n/g, '<br>').replace(/\*(.*?)\*/g, '<strong>$1</strong>');
+      }
+      const cardPrev = document.getElementById('whatsAppMobileCardPreview');
+      if (cardPrev) {
+        cardPrev.innerHTML = buildMobileVoucherNoticeHtml(currentVoucherWaTemplate);
+      }
+    }
+
+    async function executeSendWhatsApp(action) {
+      const phoneRaw = (document.getElementById('whatsAppRecipientPhone')?.value || '').replace(/\D/g, '');
+      const cleanPhone = phoneRaw.length >= 9 ? phoneRaw : '';
       const msg = generateFormattedVoucherMessage();
+      const v = vouchersList[currentIndex] || vouchersList[0] || {};
+      const voucherNum = String(document.getElementById('currentVoucherDisplay')?.textContent || v.id || 'voucher').replace(/[^\w\u0600-\u06FF]+/g, '_');
+
+      if (action === 'mobile_image' || action === 'mobile_pdf') {
+        const btn = document.getElementById(action === 'mobile_image' ? 'btnSendVoucherWaImg' : 'btnSendVoucherWaPdf');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) { btn.disabled = true; btn.innerHTML = '⏳ جاري تجهيز نسخة الجوال...'; }
+        try {
+          const html2pdf = await ensureVoucherHtml2Pdf();
+          const bg = currentVoucherWaTemplate === 'clean_white' ? '#ffffff' : (currentVoucherWaTemplate === 'dark_vip' ? '#070b14' : '#08182e');
+          const host = document.createElement('div');
+          host.style.cssText = `position:fixed;left:-10000px;top:0;width:412px;z-index:-1;background:${bg};padding:6px;box-sizing:border-box;direction:rtl`;
+          host.innerHTML = buildMobileVoucherNoticeHtml(currentVoucherWaTemplate);
+          document.body.appendChild(host);
+          await new Promise(r => setTimeout(r, 80));
+
+          let blob, file, fname;
+          if (action === 'mobile_image') {
+            const canvas = await html2pdf().from(host).set({
+              html2canvas: { scale: 2, useCORS: true, width: 412, windowWidth: 412, backgroundColor: bg }
+            }).toCanvas().get('canvas');
+            blob = await new Promise(res => canvas.toBlob(res, 'image/png', 0.96));
+            fname = `اشعار_سند_${voucherNum}_جوال.png`;
+            file = new File([blob], fname, { type: 'image/png' });
+          } else {
+            const hMm = Math.max(145, Math.ceil((host.scrollHeight || 480) * 0.285) + 10);
+            blob = await html2pdf().from(host).set({
+              margin: 4,
+              image: { type: 'jpeg', quality: 0.96 },
+              html2canvas: { scale: 2, useCORS: true, width: 412, windowWidth: 412, backgroundColor: bg },
+              jsPDF: { unit: 'mm', format: [115, hMm], orientation: 'portrait' }
+            }).outputPdf('blob');
+            fname = `اشعار_سند_${voucherNum}_جوال.pdf`;
+            file = new File([blob], fname, { type: 'application/pdf' });
+          }
+          host.remove();
+
+          const caption = `🧾 إشعار سند رقم #${voucherNum} — نسخة الجوال الموزونة`;
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: caption, text: caption });
+            showToastNotification('✅ تم فتح مشاركة نسخة الجوال عبر واتساب!');
+          } else {
+            const dlUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { a.remove(); URL.revokeObjectURL(dlUrl); }, 1500);
+            const waUrl = cleanPhone
+              ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`
+              : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+            window.open(waUrl, '_blank', 'noopener');
+            showToastNotification('📥 تم حفظ إشعار نسخة الجوال — أرفقه في محادثة واتساب الآن!');
+          }
+        } catch (err) {
+          if (!err || err.name !== 'AbortError') {
+            showToastNotification('⚠️ تعذر تصدير الصورة — سيتم الإرسال النصي المباشر');
+            const waUrl = cleanPhone
+              ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`
+              : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+            window.open(waUrl, '_blank', 'noopener');
+          }
+        } finally {
+          if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        }
+        return;
+      }
 
       if (action === 'direct') {
-        const cleanPhone = phone || '249912345678';
-        const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
-        window.open(url, '_blank');
+        const url = cleanPhone
+          ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`
+          : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+        window.open(url, '_blank', 'noopener');
         showToastNotification('📲 تم فتح الواتساب بنجاح لإرسال الإشعار للعميل!');
       } else {
         if (navigator.clipboard) {

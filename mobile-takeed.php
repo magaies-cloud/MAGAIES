@@ -254,7 +254,7 @@ html[data-mode="light"] .al-ok{color:#065f46;background:#d1fae5}html[data-mode="
       <span>📋 سجل إشعارات الوردية الحية</span>
       <input type="date" id="fltDate" value="<?php echo date('Y-m-d'); ?>" onchange="loadDashboard()" style="width:auto;padding:5px 8px;font-size:.8rem">
     </div>
-    <input id="fltSearch" placeholder="🔍 ابحث برقم العملية أو اسم العميل أو الكاشير عند تسليم الوردية..." oninput="loadDashboard()">
+    <input id="fltSearch" type="search" autocomplete="off" placeholder="🔍 ابحث برقم العملية أو اسم العميل أو الكاشير عند تسليم الوردية..." oninput="clearTimeout(window._tkSrchTm);window._tkSrchTm=setTimeout(loadDashboard,300)">
     <div id="receiptsStream" style="display:grid;gap:8px"></div>
   </section>
   <?php endif; ?>
@@ -650,7 +650,7 @@ updateOfflineBadge();
 window.addEventListener('online', flushOfflineQueue);
 if (!IS_CUST_QR) loadDashboard();
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

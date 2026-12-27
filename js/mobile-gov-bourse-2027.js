@@ -397,9 +397,21 @@
         <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('offer')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='offer'?'#059669':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🟢 عروض</button>
         <button type="button" onclick="window.MgMobileGovBourse2027.setFilter('order')" style="flex:1;padding:7px;border-radius:10px;border:none;background:${st.bourseFilter==='order'?'#dc2626':'#334155'};color:#fff;font-weight:900;font-size:11px;cursor:pointer">🔴 طلبات</button>
       </div>
-      <div style="display:grid;gap:8px">${all.length ? all.slice(0, 40).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:14px">لا توجد عروض أو طلبات نشطة مطابقة</div>'}</div>
+      <div id="mgBourseResultsList" style="display:grid;gap:8px">${all.length ? all.slice(0, 40).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:14px">لا توجد عروض أو طلبات نشطة مطابقة</div>'}</div>
     </div>`;
     m.style.display = 'flex';
+    m._paintBourseResultsOnly = () => {
+      const box = document.getElementById('mgBourseResultsList');
+      if (!box) return;
+      const q2 = String(st.searchQuery || '').trim().toLowerCase();
+      const filtered = [...st.ownerPending, ...st.bourseItems].filter(x => {
+        if (st.bourseFilter === 'offer' && x.type !== 'offer') return false;
+        if (st.bourseFilter === 'order' && x.type !== 'order') return false;
+        if (q2 && !`${x.text||''} ${x.title||''} ${x.merchant_name||''} ${x.company_name||''}`.toLowerCase().includes(q2)) return false;
+        return true;
+      });
+      box.innerHTML = filtered.length ? filtered.slice(0, 40).map(rowHtml).join('') : '<div style="text-align:center;opacity:.75;padding:14px">لا توجد عروض أو طلبات نشطة مطابقة</div>';
+    };
   }
 
   async function init() {
@@ -497,7 +509,15 @@
     isHidden, openFxSettings: openMobileFxSettingsModal, openBourseDrawer: openBourseControlDrawer,
     getEffectiveRate,
     setFilter(f) { st.bourseFilter = f || 'all'; renderBourseBar(); openBourseControlDrawer(); },
-    setSearch(q) { st.searchQuery = String(q || ''); openBourseControlDrawer(); const inp = document.querySelector('#mgBourseCtrlModal input[type="search"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } },
+    setSearch(q) {
+      st.searchQuery = String(q || '');
+      clearTimeout(st._srchTm);
+      st._srchTm = setTimeout(() => {
+        const m = document.getElementById('mgBourseCtrlModal');
+        if (m && typeof m._paintBourseResultsOnly === 'function') m._paintBourseResultsOnly();
+        else openBourseControlDrawer();
+      }, 180);
+    },
     toggleAddForm() { st.showAddForm = !st.showAddForm; openBourseControlDrawer(); },
     setPostType(t) { st.postType = t === 'order' ? 'order' : 'offer'; openBourseControlDrawer(); },
     async refreshNow() {

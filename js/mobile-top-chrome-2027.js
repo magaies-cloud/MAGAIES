@@ -201,6 +201,38 @@
         transform: translate(-50%, 0);
       }
 
+      /* Always-Accessible Mini Exit/Back Pill when Top Chrome Auto-Hides on Sub-Screens & Reports */
+      #mgTopChromeFloatClose {
+        position: fixed;
+        top: max(env(safe-area-inset-top, 0px), 6px);
+        left: 8px;
+        z-index: 62;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1.5px solid rgba(252, 165, 165, 0.85);
+        background: rgba(220, 38, 38, 0.94);
+        color: #ffffff;
+        font-family: 'Cairo', 'Tajawal', system-ui, sans-serif;
+        font-size: 11.5px;
+        font-weight: 900;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate3d(0, -14px, 0) scale(0.88);
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+      }
+      html.mg-top-chrome-hidden.mg-can-quick-back #mgTopChromeFloatClose {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+
       /* Safe Visual Edge-Swipe Back Indicator Pill */
       #mgEdgeBackPill {
         position: fixed;
@@ -398,9 +430,39 @@
         pointer-events: auto !important;
         transform: translate(-50%, 0) !important;
       }
+      [data-mg-auto-chrome-close] {
+        position: absolute !important;
+        top: max(env(safe-area-inset-top, 0px), 6px) !important;
+        left: 8px !important;
+        z-index: 58 !important;
+        height: 30px !important;
+        padding: 0 10px !important;
+        border-radius: 999px !important;
+        border: 1.5px solid rgba(252, 165, 165, 0.88) !important;
+        background: rgba(220, 38, 38, 0.94) !important;
+        color: #ffffff !important;
+        font-family: 'Cairo', 'Tajawal', system-ui, sans-serif !important;
+        font-size: 11.5px !important;
+        font-weight: 900 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        cursor: pointer !important;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transform: translate3d(0, -14px, 0) scale(0.88) !important;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+      }
+      [data-mg-auto-chrome-scope].mg-sc-chrome-hidden [data-mg-auto-chrome-close] {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: translate3d(0, 0, 0) scale(1) !important;
+      }
 
       @media print {
-        #mgTopChromeHandle, #mgEdgeBackPill, #mgPullRefreshPill, #mgSwUpdateToast, [data-mg-auto-chrome-handle] { display: none !important; }
+        #mgTopChromeHandle, #mgTopChromeFloatClose, #mgEdgeBackPill, #mgPullRefreshPill, #mgSwUpdateToast, [data-mg-auto-chrome-handle], [data-mg-auto-chrome-close] { display: none !important; }
       }
     `;
     document.head.appendChild(st);
@@ -471,7 +533,37 @@
         document.body.appendChild(handleEl);
       }
     }
+    if (!document.getElementById('mgTopChromeFloatClose')) {
+      const fb = document.createElement('button');
+      fb.id = 'mgTopChromeFloatClose';
+      fb.type = 'button';
+      fb.setAttribute('aria-label', 'خروج ورجوع');
+      fb.title = 'رجوع / خروج سريع';
+      fb.textContent = '✕ رجوع';
+      fb.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (!performSmartBack()) {
+          if (typeof window.switchTab === 'function') window.switchTab('dashboard');
+          else window.location.href = 'mobile-dashboard.php';
+        }
+      });
+      document.body.appendChild(fb);
+    }
+    syncQuickBackVisibility();
     return handleEl;
+  }
+
+  function syncQuickBackVisibility() {
+    try {
+      const p = (window.location.pathname || '').toLowerCase();
+      const isMainHub = /(mobile-dashboard\.php|mobile-suite\.(html|php)|mobile_erp_global_suite\.php)$/.test(p);
+      const dash = document.getElementById('pageDashboard');
+      const onSubTab = Boolean(dash && dash.classList.contains('hidden'));
+      const onRailSub = Boolean(window.S && typeof window.S.sec === 'string' && window.S.sec !== 'home');
+      const onFintechSub = Boolean(window.F && typeof window.F.t === 'string' && window.F.t !== 'wallet');
+      const canQuickBack = (!isMainHub && !isPublicCustomerPortal()) || onSubTab || onRailSub || onFintechSub;
+      document.documentElement.classList.toggle('mg-can-quick-back', canQuickBack);
+    } catch (_) {}
   }
 
   function ensureEdgePill() {
@@ -550,9 +642,14 @@
   }
 
   // Sticky-Slot state machine (zero blank holes, zero layout jump)
+  function isUserTypingNow() {
+    const ae = document.activeElement;
+    return Boolean(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.type !== 'button' && ae.type !== 'checkbox' && ae.type !== 'radio');
+  }
+
   function setStickyState(nextDetached, nextHidden, instant) {
     if (!hasTopChrome || !chromeEl) return;
-    if (nextHidden && isOverlayOrMenuOpen()) return;
+    if (nextHidden && (isOverlayOrMenuOpen() || isUserTypingNow())) return;
     if (nextDetached === detached && nextHidden === hidden) return;
 
     if (instant) {
@@ -568,6 +665,7 @@
 
     document.documentElement.classList.toggle('mg-top-chrome-detached', detached);
     document.documentElement.classList.toggle('mg-top-chrome-hidden', hidden);
+    syncQuickBackVisibility();
 
     if (instant) {
       // Force layout flush before re-enabling transitions so detach/dock has zero slide glitch
@@ -601,7 +699,7 @@
       return;
     }
 
-    if (next && isOverlayOrMenuOpen()) return;
+    if (next && (isOverlayOrMenuOpen() || isUserTypingNow())) return;
     if (next === hidden) return;
     if (next) syncHeight();
     hidden = next;
@@ -609,6 +707,7 @@
     upAccum = 0;
     lockUntil = Date.now() + ANIM_LOCK_MS;
     document.documentElement.classList.toggle('mg-top-chrome-hidden', hidden);
+    syncQuickBackVisibility();
     setTimeout(() => {
       rebaselineScrollers();
       if (!hidden) syncHeight();
@@ -751,7 +850,7 @@
     if (langPop && langPop.style.display === 'flex') return 'popover';
     const themeDrawer = document.getElementById('suiteQuickThemeDrawer');
     if (themeDrawer && !themeDrawer.classList.contains('hidden')) return 'popover';
-    const customModals = ['mgLedgerProModal', 'mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
+    const customModals = ['mgTxDrillModal', 'mgGovAuditModal', 'mgWaMobileShareModal', 'mgPdfFreeViewer', 'mgLedgerProModal', 'mgDefenseShieldModal', 'mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'mgGuardianDrawerOverlay', 'mgAudioBriefingModal', 'mgInstantSearchModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
     for (const id of customModals) {
       const m = document.getElementById(id);
       if (isElementVisible(m)) return 'customModal:' + id;
@@ -802,6 +901,14 @@
       const td = document.getElementById('suiteQuickThemeDrawer');
       if (td && !td.classList.contains('hidden')) { td.classList.add('hidden'); return true; }
     }
+    if (state === 'customModal:mgPdfFreeViewer' && window.MgMobilePdfViewer && typeof window.MgMobilePdfViewer.close === 'function') {
+      window.MgMobilePdfViewer.close();
+      return true;
+    }
+    if (state === 'customModal:mgWaMobileShareModal' && window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.closeWhatsAppSheet === 'function') {
+      window.MgMobileLedgerPro2027.closeWhatsAppSheet();
+      return true;
+    }
     if (state === 'customModal:mgLedgerProModal' && window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.close === 'function') {
       window.MgMobileLedgerPro2027.close();
       return true;
@@ -809,9 +916,9 @@
     if (state.startsWith('customModal:')) {
       const m = document.getElementById(state.slice(12));
       if (m) {
-        const closeBtn = m.querySelector('[data-close], .close, #m-saytara-close');
+        const closeBtn = m.querySelector('[data-close], .close, #m-saytara-close, .mgl-ico-close');
         if (closeBtn) closeBtn.click();
-        else m.style.display = 'none';
+        else { m.classList.remove('open'); m.style.display = 'none'; }
         return true;
       }
     }
@@ -985,7 +1092,7 @@
     if (!el.closest) return false;
     if (el.closest(
       'nav.app-bottom-nav, .rail, .dock, .hscroll, .switcher, .nav6, .nav5, .bnav, ' +
-      '.modal-backdrop, .modal, [id^="modalOp"], #mgLedgerProModal, [data-mg-auto-chrome-scope], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
+      '.modal-backdrop, .modal, [id^="modalOp"], #mgLedgerProModal, #mgPdfFreeViewer, #mgWaMobileShareModal, #mgTxDrillModal, #mgGovAuditModal, #mgDefenseShieldModal, [data-mg-auto-chrome-scope], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
       '#mgUltimate2027Modal, #mgBiModal, #saytara-official-hub-modal, #omniSuggestions, ' +
       '#suiteQuickThemeDrawer, #mobileLangPop, #v14Numpad, #mgMobileBourseWrap, ' +
       '#mgAudioBriefModal, #mgInstantSearchModal, #mgLongPressSheet, #mgVoiceSheet, #mgVoiceCmdOverlay, #mgVoiceWalkieBar, #mgSwUpdateToast'
@@ -1430,6 +1537,7 @@
         } else if (tabId === 'dashboard') {
           tabHistoryPushed = false;
         }
+        syncQuickBackVisibility();
         return res;
       };
       wrapped.__mgGoldenWrapped = true;
@@ -1492,6 +1600,15 @@
       hBtn.innerHTML = '<span></span>';
       card.insertBefore(hBtn, body);
     }
+    if (!card.querySelector(':scope > [data-mg-auto-chrome-close]')) {
+      const cBtn = document.createElement('button');
+      cBtn.type = 'button';
+      cBtn.setAttribute('data-mg-auto-chrome-close', '1');
+      cBtn.setAttribute('aria-label', 'إغلاق ورجوع');
+      cBtn.title = 'إغلاق والرجوع للخلف';
+      cBtn.textContent = '✕ إغلاق';
+      card.insertBefore(cBtn, body);
+    }
     syncScopedChrome(card);
     return card;
   }
@@ -1511,7 +1628,8 @@
     const st = getScopedState(scopeEl);
     if (nextHidden) {
       const ae = document.activeElement;
-      if (ae && bar.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      if (ae && (bar.contains(ae) || scopeEl.contains(ae)) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      if (scopeEl.querySelector('#mglUnifiedAccBox.is-searching, #mglAccDropList.open')) return;
       syncScopedChrome(scopeEl);
     }
     const isNowHidden = scopeEl.classList.contains('mg-sc-chrome-hidden');
@@ -1530,6 +1648,24 @@
     let activeScope = null;
 
     document.addEventListener('click', (ev) => {
+      const closeHit = ev.target && ev.target.closest && ev.target.closest('[data-mg-auto-chrome-close]');
+      if (closeHit) {
+        ev.stopPropagation();
+        const sc = closeHit.closest('[data-mg-auto-chrome-scope]');
+        const modalRoot = closeHit.closest('#mgLedgerProModal, [id^="modalOp"], .modal-backdrop');
+        if (modalRoot && modalRoot.id === 'mgLedgerProModal' && window.MgMobileLedgerPro2027) {
+          window.MgMobileLedgerPro2027.close();
+          return;
+        }
+        if (modalRoot && modalRoot.id && typeof window.closeModal === 'function') {
+          window.closeModal(modalRoot.id);
+          return;
+        }
+        const nativeClose = sc && sc.querySelector('.mgl-ico-close, [onclick*="closeModal"], [onclick*="close()"], [aria-label="إغلاق"]');
+        if (nativeClose) nativeClose.click();
+        else if (modalRoot) { modalRoot.classList.remove('open'); modalRoot.classList.add('hidden'); }
+        return;
+      }
       const handleHit = ev.target && ev.target.closest && ev.target.closest('[data-mg-auto-chrome-handle]');
       if (!handleHit) return;
       const sc = handleHit.closest('[data-mg-auto-chrome-scope]');
@@ -1540,7 +1676,7 @@
       activeScope = null;
       if (!ev.touches || ev.touches.length !== 1) return;
       const tgt = ev.target;
-      if (tgt && tgt.closest && tgt.closest('[data-mg-auto-chrome-bar], [data-mg-auto-chrome-handle], #mglTplSelectorSheet')) return;
+      if (tgt && tgt.closest && tgt.closest('[data-mg-auto-chrome-bar], [data-mg-auto-chrome-handle], [data-mg-auto-chrome-close], #mglTplSelectorSheet, #mgPdfFreeViewer, #mgWaMobileShareModal')) return;
       const sc = ensureAutoModalScope(tgt);
       if (!sc) return;
       activeScope = sc;
@@ -1692,11 +1828,11 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_27_gl19'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_27_gl19'],
-      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl19'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_27_gl19'],
-      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl19']
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_27_gl21'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_27_gl21'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl21'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_27_gl21'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl21']
     ];
     waveMods.forEach(([needle, src]) => {
       if (!document.querySelector('script[src*="' + needle + '"]')) {

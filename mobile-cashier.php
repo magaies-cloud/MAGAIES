@@ -952,7 +952,7 @@ initTheme();
 if (!IS_PUB_CAT && ['cds','kds'].includes(INIT_MODE)) setMode(INIT_MODE);
 bootstrapCashier();
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v14"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
 </body>
 </html>

@@ -3982,67 +3982,95 @@ $currenciesData = [
   <div id="modalWhatsAppIntake" class="hidden"></div>
 
   <!-- ═════════════════════════════════════════════════════════════════
-       نافذة منبثقة: إرسال تقرير السند للعميل عبر الواتساب (📲 إرسال)
+       نافذة منبثقة: إرسال إشعار السند عبر الواتساب (نسخة الجوال الموزونة 📲)
        ═════════════════════════════════════════════════════════════════ -->
   <div id="modalSendWhatsApp" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-3 bg-black/85 backdrop-blur-md select-none" dir="rtl">
-    <div class="bg-slate-900 border border-emerald-500/50 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl space-y-3 max-h-[88vh] flex flex-col">
+    <div class="bg-slate-900 border border-emerald-500/60 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-3.5 shadow-2xl space-y-2.5 max-h-[92dvh] flex flex-col">
       
-      <!-- رأس النافذة -->
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+      <!-- رأس النافذة مع زر إغلاق واضح -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2 shrink-0">
         <div class="flex items-center gap-2">
           <div class="w-8 h-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-md">
             <i class="fa-brands fa-whatsapp text-lg"></i>
           </div>
           <div>
             <h3 class="text-sm font-black text-white">إرسال إشعار السند عبر الواتساب</h3>
-            <span class="text-[10px] text-emerald-400 font-bold">مشاركة فورية مع العميل أو الحساب</span>
+            <span class="text-[10px] text-emerald-400 font-bold">اختر النسخة المصممة والموزونة لمقاس الجوال</span>
           </div>
         </div>
-        <button type="button" onclick="closeSendWhatsAppModal()" class="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 flex items-center justify-center text-xs">
-          ✕
+        <button type="button" onclick="closeSendWhatsAppModal()" class="px-2.5 h-8 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-black flex items-center justify-center text-xs shadow">
+          ✕ إغلاق
         </button>
       </div>
 
-      <!-- اختيار الطرف المستلم -->
-      <div class="bg-slate-950 p-2.5 rounded-2xl border border-slate-800 space-y-2">
-        <label class="block text-[11px] font-bold text-slate-300">إرسال الإشعار إلى:</label>
-        <div class="grid grid-cols-2 gap-2 text-xs font-bold">
-          <button type="button" onclick="selectWhatsAppRecipient('to')" id="btnRecipientTo" class="py-2 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-400 flex flex-col items-center justify-center gap-0.5 shadow-sm transition">
-            <span class="text-[10px] opacity-80">المستلم (إلى حساب)</span>
-            <span class="font-black truncate max-w-[130px]" id="recipientToNameDisplay">---</span>
-          </button>
-          <button type="button" onclick="selectWhatsAppRecipient('from')" id="btnRecipientFrom" class="py-2 px-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 flex flex-col items-center justify-center gap-0.5 hover:bg-slate-700 transition">
-            <span class="text-[10px] opacity-80">المرسل (من حساب)</span>
-            <span class="font-black truncate max-w-[130px]" id="recipientFromNameDisplay">---</span>
-          </button>
-        </div>
-
-        <!-- حقل رقم الواتساب -->
-        <div>
-          <label class="block text-[10.5px] font-bold text-slate-400 mb-1">رقم الواتساب (مع رمز الدولة):</label>
-          <div class="relative">
-            <i class="fa-solid fa-phone absolute left-3 top-3 text-slate-400 text-xs"></i>
-            <input type="tel" id="whatsAppRecipientPhone" value="" placeholder="+249XXXXXXXXX" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-400" style="direction: ltr; text-align: left;">
+      <!-- جسم النافذة القابل للتمرير -->
+      <div class="overflow-y-auto space-y-2.5 pr-0.5 flex-1 min-h-0">
+        <!-- اختيار النسخة المصممة للجوال -->
+        <div class="bg-slate-950 p-2.5 rounded-2xl border border-emerald-500/35 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-black text-amber-300">⭐ اختر نسخة الإشعار المصممة للجوال:</label>
+            <span class="text-[9.5px] font-bold text-emerald-400">موزونة 412px</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[10.5px] font-black">
+            <button type="button" id="btnWaTplRoyal" onclick="selectVoucherWaTemplate('royal_mobile')" class="py-1.5 px-1.5 rounded-xl bg-emerald-600 text-white border border-amber-300 transition">🏛️ الملكي الجوال</button>
+            <button type="button" id="btnWaTplWhite" onclick="selectVoucherWaTemplate('clean_white')" class="py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 transition">🤍 الأبيض الرسمي</button>
+            <button type="button" id="btnWaTplVip" onclick="selectVoucherWaTemplate('dark_vip')" class="py-1.5 px-1.5 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 transition">💎 VIP فاخر</button>
           </div>
         </div>
+
+        <!-- معاينة بطاقة الإشعار الموزونة للجوال -->
+        <div class="space-y-1">
+          <span class="text-[10.5px] font-bold text-slate-300 block">👁️ معاينة النسخة التي ستصل على جوال المستلم:</span>
+          <div id="whatsAppMobileCardPreview" class="rounded-2xl border-2 border-emerald-500/50 bg-slate-950 p-2 overflow-hidden"></div>
+        </div>
+
+        <!-- اختيار الطرف المستلم ورقم الواتساب -->
+        <div class="bg-slate-950 p-2.5 rounded-2xl border border-slate-800 space-y-2">
+          <label class="block text-[11px] font-bold text-slate-300">إرسال الإشعار إلى:</label>
+          <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+            <button type="button" onclick="selectWhatsAppRecipient('to')" id="btnRecipientTo" class="py-2 px-2 rounded-xl bg-emerald-600 text-white border border-emerald-400 flex flex-col items-center justify-center gap-0.5 shadow-sm transition">
+              <span class="text-[10px] opacity-80">المستلم (إلى حساب)</span>
+              <span class="font-black truncate max-w-[130px]" id="recipientToNameDisplay">---</span>
+            </button>
+            <button type="button" onclick="selectWhatsAppRecipient('from')" id="btnRecipientFrom" class="py-2 px-2 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 flex flex-col items-center justify-center gap-0.5 hover:bg-slate-700 transition">
+              <span class="text-[10px] opacity-80">المرسل (من حساب)</span>
+              <span class="font-black truncate max-w-[130px]" id="recipientFromNameDisplay">---</span>
+            </button>
+          </div>
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-400 mb-1">رقم الواتساب (مع رمز الدولة):</label>
+            <div class="relative">
+              <i class="fa-solid fa-phone absolute left-3 top-3 text-slate-400 text-xs"></i>
+              <input type="tel" id="whatsAppRecipientPhone" value="" placeholder="+249XXXXXXXXX" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono font-bold text-xs focus:outline-none focus:border-emerald-400" style="direction: ltr; text-align: left;">
+            </div>
+          </div>
+        </div>
+
+        <!-- معاينة النص المرفق (اختياري) -->
+        <details class="rounded-2xl bg-emerald-950/25 border border-emerald-500/25 p-2">
+          <summary class="text-[10.5px] font-bold text-emerald-300 cursor-pointer">📝 معاينة النص المنسق المرفق</summary>
+          <div class="pt-2 text-emerald-100 text-[10.5px] leading-relaxed font-mono overflow-y-auto max-h-28 no-scrollbar" id="whatsAppMessagePreview"></div>
+        </details>
       </div>
 
-      <!-- معاينة رسالة الواتساب المنسقة الفاخرة -->
-      <div class="space-y-1">
-        <span class="text-[10.5px] font-bold text-slate-300 block">معاينة نص الرسالة الصادرة:</span>
-        <div class="p-3 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-emerald-100 text-[11px] leading-relaxed font-mono overflow-y-auto max-h-36 no-scrollbar" id="whatsAppMessagePreview"></div>
-      </div>
-
-      <!-- أزرار الإرسال والنسخ -->
-      <div class="pt-2 border-t border-slate-800 flex items-center gap-2">
-        <button type="button" onclick="executeSendWhatsApp('direct')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-900/50 transition">
+      <!-- أزرار إرسال نسخة الجوال -->
+      <div class="pt-2 border-t border-slate-800 space-y-1.5 shrink-0">
+        <button type="button" id="btnSendVoucherWaImg" onclick="executeSendWhatsApp('mobile_image')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-95 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-900/50 transition">
           <i class="fa-brands fa-whatsapp text-sm"></i>
-          <span>فتح الواتساب والإرسال الآن 🚀</span>
+          <span>📲 إرسال نسخة الجوال المختارة (صورة HD للواتساب)</span>
         </button>
-        <button type="button" onclick="executeSendWhatsApp('copy')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1">
-          <i class="fa-regular fa-copy text-xs"></i>
-          <span>نسخ</span>
-        </button>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" id="btnSendVoucherWaPdf" onclick="executeSendWhatsApp('mobile_pdf')" class="py-2 px-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-black text-[11px] flex items-center justify-center gap-1">
+            <span>📄 PDF جوال</span>
+          </button>
+          <button type="button" onclick="executeSendWhatsApp('direct')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 font-black text-[11px] flex items-center justify-center gap-1">
+            <span>💬 نص مباشر</span>
+          </button>
+          <button type="button" onclick="executeSendWhatsApp('copy')" class="py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] flex items-center justify-center gap-1">
+            <i class="fa-regular fa-copy text-xs"></i>
+            <span>نسخ</span>
+          </button>
+        </div>
       </div>
 
     </div>
@@ -4478,7 +4506,7 @@ $currenciesData = [
   </div>
 
   <!-- Application Logic -->
-  <script src="js/mobile-voucher-core.js?v=20261029_fast"></script>
+  <script src="js/mobile-voucher-core.js?v=2027_12_27_gl20"></script>
   <!-- =========================================================================
        MOBILE CONSTITUTION 2 OF 10 INHERITANCE (Voucher Sub-Screen)
        Refined Soft Borders, Locked Input Contrast, Viewport Scale & Keyboard Guard

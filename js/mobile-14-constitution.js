@@ -14,10 +14,23 @@
   var K_FREQ   = 'tenant_' + TID + '_v14_freq_' + PAGE;
   var K_PRIV   = 'tenant_' + TID + '_v14_privacy';
 
+  /* ── Detect whether page already has its own bottom navigation / hub shell ── */
+  function isMainMobileHubPage() {
+    return Boolean(
+      document.querySelector('nav.app-bottom-nav, .mobile-app-wrapper, #pageDashboard') ||
+      /mobile-(suite|dashboard)\.(html|php)$/i.test(location.pathname || '')
+    );
+  }
+  function hasNativeBottomBar() {
+    return Boolean(document.querySelector('nav.app-bottom-nav, .bnav, nav.dock, .bottom-bar-fixed'));
+  }
+
   /* ── Inject Compact Ergonomic CSS (One-Thumb Dock + Numpad + Camera Strip + Undo + Tafqeet + Privacy) ── */
   var st = document.createElement('style');
+  st.id = 'mgV14ConstitutionCss';
   st.textContent = [
-    'body{padding-bottom:138px!important}',
+    'html.v14-has-dock body{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))!important}',
+    'html.v14-has-bnav body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}',
     '.v14-tafqeet{font-size:.74rem;font-weight:900;color:#38bdf8;margin-top:3px;min-height:16px;line-height:1.35}',
     'html[data-mode="light"] .v14-tafqeet{color:#0369a1}',
     '.v14-tafqeet.v14-zero-warn{color:#ef4444!important;background:rgba(239,68,68,.14);padding:3px 7px;border-radius:8px;border:1px solid #ef4444}',
@@ -26,9 +39,11 @@
     '#v14CamStrip{display:none;position:sticky;top:54px;z-index:48;background:#020617;border-bottom:2px solid #10b981;padding:6px 10px;align-items:center;justify-content:space-between;gap:8px}',
     '#v14CamStrip.open{display:flex}',
     '#v14CamVideo{width:118px;height:64px;object-fit:cover;border-radius:10px;border:2px solid #34d399;background:#000}',
-    '#v14ThumbDock{position:fixed;bottom:0;left:0;right:0;z-index:75;background:var(--card,#0f172a);border-top:2px solid var(--bdr,#334155);padding:7px 10px calc(7px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,1fr);gap:6px;box-shadow:0 -10px 26px rgba(0,0,0,.55)}',
-    '.v14-dbtn{border:1.8px solid var(--bdr,#334155);background:var(--card2,#17253d);color:var(--txt,#fff);border-radius:12px;padding:9px 4px;font-size:.78rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}',
-    '.v14-dbtn-go{background:linear-gradient(135deg,#10b981,#047857);color:#fff;border-color:#34d399}',
+    '#v14ThumbDock{position:fixed;bottom:0;left:0;right:0;z-index:55;background:var(--card,#0f172a);border-top:1.8px solid var(--bdr,#334155);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));display:grid;gap:6px;box-shadow:0 -8px 22px rgba(0,0,0,.48)}',
+    '.v14-dbtn{border:1.5px solid var(--bdr,#334155);background:var(--card2,#17253d);color:var(--txt,#fff);border-radius:11px;padding:8px 4px;font-size:.76rem;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;text-decoration:none;min-height:38px}',
+    '.v14-dbtn-go{background:linear-gradient(135deg,#10b981,#047857);color:#fff!important;border-color:#34d399}',
+    '.v14-dbtn-exit{background:rgba(220,38,38,.18);color:#fca5a5!important;border-color:rgba(248,113,113,.65)}',
+    'html[data-mode="light"] .v14-dbtn-exit,html[data-theme-mode="light"] .v14-dbtn-exit{background:#fee2e2!important;color:#b91c1c!important;border-color:#dc2626!important}',
     '#v14Numpad{position:fixed;left:0;right:0;bottom:0;z-index:95;background:var(--card,#0f172a);border-top:3px solid #f59e0b;border-radius:22px 22px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));display:none;box-shadow:0 -18px 45px rgba(0,0,0,.78);max-width:540px;margin:0 auto}',
     '#v14Numpad.open{display:block}',
     '.v14-np-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}',
@@ -36,7 +51,8 @@
     '.v14-nk:active{background:#0284c7;color:#fff}',
     '.v14-nk-acc{background:rgba(245,158,11,.18);border-color:#f59e0b;color:#fbbf24}',
     'html[data-mode="light"] .v14-nk-acc{color:#92400e;background:#fef3c7}',
-    '#v14UndoToast{position:fixed;bottom:68px;left:12px;right:12px;max-width:480px;margin:0 auto;z-index:88;background:#0f172a;color:#fff;border:2px solid #f59e0b;border-radius:14px;padding:9px 12px;display:none;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 12px 30px rgba(0,0,0,.7)}'
+    '#v14UndoToast{position:fixed;bottom:70px;left:12px;right:12px;max-width:480px;margin:0 auto;z-index:88;background:#0f172a;color:#fff;border:2px solid #f59e0b;border-radius:14px;padding:9px 12px;display:none;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 12px 30px rgba(0,0,0,.7)}',
+    'html.v14-has-dock #mgVoiceFab,html.v14-has-bnav #mgVoiceFab{bottom:calc(68px + env(safe-area-inset-bottom,0px))!important}'
   ].join('');
   document.head.appendChild(st);
 
@@ -180,6 +196,14 @@
 
   /* ── Rule 10: 1-Click Compressed WhatsApp Receipt / Z-Report Image Generator ── */
   window.shareSummaryImageWhatsApp = function () {
+    if (typeof window.openSendWhatsAppModal === 'function' && document.getElementById('modalSendWhatsApp')) {
+      window.openSendWhatsAppModal();
+      return;
+    }
+    if (window.MgMobileLedgerPro2027 && document.getElementById('mgLedgerProModal')?.classList.contains('open')) {
+      window.MgMobileLedgerPro2027.openWhatsAppSheet();
+      return;
+    }
     var cv = document.createElement('canvas');
     cv.width = 720; cv.height = 920;
     var cx = cv.getContext('2d');
@@ -344,8 +368,39 @@
     localStorage.setItem(K_OUTBOX, JSON.stringify(rem));
   });
 
-  /* ── Mount UI Shell (Privacy Eye + Continuous Camera Strip + One-Thumb Bottom Dock + Numpad + Undo Toast) ── */
+  /* ── Helper: Find Currently Visible Primary Action Button on Pocket Screen ── */
+  function findVisiblePrimaryAction() {
+    var selectors = ['#btnOpenPay', '#btnSubmit', '.pane.active .b-save', '.pane.active .b-ok', '.pane.active .b-pink', '.tab-pane.active .b-save', '.tab-pane.active .b-ok', '#pane-move .b-ok', '#pane-wheel .b-pink', '.b-save', '.b-ok', '.b-pink'];
+    for (var i = 0; i < selectors.length; i++) {
+      var list = document.querySelectorAll(selectors[i]);
+      for (var j = 0; j < list.length; j++) {
+        var el = list[j];
+        if (!el || el.disabled) continue;
+        var st = getComputedStyle(el);
+        if (st.display !== 'none' && st.visibility !== 'hidden' && el.offsetParent !== null) return el;
+      }
+    }
+    return document.querySelector('#btnOpenPay, #btnSubmit, .b-save, .b-ok, .b-pink');
+  }
+
+  function supportsBarcodeScanning() {
+    return (
+      /mobile-(cashier|makhzani|qr-gun)\.php/i.test(location.pathname || '') ||
+      typeof window.handleBarcodeEnter === 'function' ||
+      typeof window.scanSelect === 'function'
+    );
+  }
+
+  /* ── Mount UI Shell (Zero-Overlap, Zero-Duplicate Context-Aware Mobile Shell) ── */
   function mountConstitution14() {
+    // 1. NEVER touch Main Suite Hub (mobile-suite.html / mobile-dashboard.php) — it already has nav.app-bottom-nav, header camera, privacy eye & accounting numpad!
+    if (isMainMobileHubPage()) {
+      var strayDock = document.getElementById('v14ThumbDock');
+      if (strayDock) strayDock.remove();
+      return;
+    }
+
+    // 2. Privacy Eye ONLY in header (never duplicated in bottom dock!)
     var hdr = document.querySelector('.hdr > div:last-child');
     if (hdr && !document.getElementById('v14PrivBtn')) {
       var pb = document.createElement('button');
@@ -355,27 +410,57 @@
       hdr.insertBefore(pb, hdr.firstChild);
     }
 
-    var cam = document.createElement('div');
-    cam.id = 'v14CamStrip';
-    cam.innerHTML = '<video id="v14CamVideo" playsinline muted></video><div style="flex:1;font-size:.78rem"><div style="color:#34d399">📷 المسح المستمر بالكاميرا نشط (+1 تلقائي)</div><div id="v14CamHint" style="color:#94a3b8">وجّه الكاميرا للباركود دون إغلاق الشاشة...</div></div><button type="button" class="ibtn" onclick="toggleV14ContinuousCam()">✕ إيقاف</button>';
-    var hdrEl = document.querySelector('.hdr');
-    if (hdrEl) hdrEl.insertAdjacentElement('afterend', cam);
+    // 3. Continuous Barcode Camera Strip ONLY on barcode-capable screens (cashier, makhzani)
+    var hasBarcode = supportsBarcodeScanning();
+    if (hasBarcode && !document.getElementById('v14CamStrip')) {
+      var cam = document.createElement('div');
+      cam.id = 'v14CamStrip';
+      cam.innerHTML = '<video id="v14CamVideo" playsinline muted></video><div style="flex:1;font-size:.78rem"><div style="color:#34d399">📷 المسح المستمر بالكاميرا نشط (+1 تلقائي)</div><div id="v14CamHint" style="color:#94a3b8">وجّه الكاميرا للباركود دون إغلاق الشاشة...</div></div><button type="button" class="ibtn" onclick="toggleV14ContinuousCam()">✕ إيقاف</button>';
+      var hdrEl = document.querySelector('.hdr');
+      if (hdrEl) hdrEl.insertAdjacentElement('afterend', cam);
+    }
 
-    var primaryBtn = document.querySelector('#btnOpenPay, #btnSubmit, .b-save, .b-ok, .b-pink');
-    var dock = document.createElement('div');
-    dock.id = 'v14ThumbDock';
-    dock.className = 'no-print';
-    dock.innerHTML = [
-      '<button type="button" class="v14-dbtn v14-dbtn-go" id="v14DockPrimary">✓ تنفيذ فوري</button>',
-      '<button type="button" class="v14-dbtn" onclick="toggleV14ContinuousCam()">📷 مسح مستمر</button>',
-      '<button type="button" class="v14-dbtn" onclick="shareSummaryImageWhatsApp()">💬 صورة واتساب</button>',
-      '<button type="button" class="v14-dbtn" onclick="toggleV14Privacy()">👁 ****</button>'
-    ].join('');
-    document.body.appendChild(dock);
-    document.getElementById('v14DockPrimary').onclick = function () {
-      var b = document.querySelector('#btnOpenPay, #btnSubmit, #pane-move .b-ok, #pane-wheel .b-pink') || primaryBtn;
-      if (b) b.click();
-    };
+    // 4. Bottom Bar Coordination: NEVER cover an existing .bnav / .dock / .bottom-bar-fixed!
+    if (hasNativeBottomBar()) {
+      document.documentElement.classList.add('v14-has-bnav');
+    } else if (!document.getElementById('v14ThumbDock')) {
+      document.documentElement.classList.add('v14-has-dock');
+      var primaryBtn = findVisiblePrimaryAction();
+      var dock = document.createElement('div');
+      dock.id = 'v14ThumbDock';
+      dock.className = 'no-print';
+      var btnsHtml = [];
+      if (primaryBtn) {
+        var isPay = primaryBtn.id === 'btnOpenPay';
+        btnsHtml.push('<button type="button" class="v14-dbtn v14-dbtn-go" id="v14DockPrimary">' + (isPay ? '💳 دفع فوري' : '✓ تنفيذ سريع') + '</button>');
+      }
+      if (hasBarcode) {
+        btnsHtml.push('<button type="button" class="v14-dbtn" onclick="toggleV14ContinuousCam()">📷 باركود</button>');
+      }
+      btnsHtml.push('<button type="button" class="v14-dbtn" onclick="shareSummaryImageWhatsApp()">💬 واتساب جوال</button>');
+      btnsHtml.push('<button type="button" class="v14-dbtn v14-dbtn-exit" id="v14DockExitBtn">↩ خروج</button>');
+      dock.style.gridTemplateColumns = 'repeat(' + btnsHtml.length + ', minmax(0, 1fr))';
+      dock.innerHTML = btnsHtml.join('');
+      document.body.appendChild(dock);
+
+      var pBtnEl = document.getElementById('v14DockPrimary');
+      if (pBtnEl) {
+        pBtnEl.onclick = function () {
+          var b = findVisiblePrimaryAction();
+          if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.click(); }
+        };
+      }
+      var exitBtnEl = document.getElementById('v14DockExitBtn');
+      if (exitBtnEl) {
+        exitBtnEl.onclick = function () {
+          if (window.MgMobileTopChrome && typeof window.MgMobileTopChrome.smartBack === 'function') {
+            window.MgMobileTopChrome.smartBack();
+          } else {
+            window.location.href = 'mobile-dashboard.php';
+          }
+        };
+      }
+    }
 
     var np = document.createElement('div');
     np.id = 'v14Numpad';
