@@ -228,13 +228,13 @@
       <div class="mg-sheet" onclick="event.stopPropagation()">
         <div class="mg-sheet-hdr">
           <div>
-            <div style="font-size:14px;font-weight:900;color:#fff">🚀 مركز الجوال الذكي 2027 — الإشعارات والذكاء والأمن</div>
-            <div id="mgSheetSubtitle" style="font-size:10.5px;color:#94a3b8;font-weight:700">مزامنة حية • عزل تام • جاهز لشبكات 2G والأوفلاين</div>
+            <div style="font-size:14px;font-weight:900;color:#fff">✉️ رسائل وترحيلات الإشعارات والحسابات</div>
+            <div id="mgSheetSubtitle" style="font-size:10.5px;color:#94a3b8;font-weight:700">رسائل إشعارات العملاء الواردة • الترحيل المباشر • جاهز للأوفلاين</div>
           </div>
           <button type="button" class="mg-btn mg-btn-slate" onclick="window.MgMobileAI2027.close()">✕ إغلاق</button>
         </div>
         <div class="mg-tabs" id="mgSheetTabs">
-          <button class="mg-tab" data-tab="wa_tray" onclick="window.MgMobileAI2027.switchTab('wa_tray')">🔔 صينية الواتساب</button>
+          <button class="mg-tab" data-tab="wa_tray" onclick="window.MgMobileAI2027.switchTab('wa_tray')">✉️ رسائل الترحيل</button>
           <button class="mg-tab" data-tab="ocr_cam" onclick="window.MgMobileAI2027.switchTab('ocr_cam')">📷 كاميرا OCR</button>
           <button class="mg-tab" data-tab="barcode" onclick="window.MgMobileAI2027.switchTab('barcode')">📦 جرد باركود</button>
           <button class="mg-tab" data-tab="quick_cust" onclick="window.MgMobileAI2027.switchTab('quick_cust')">👤 عملاء + كشف حساب</button>

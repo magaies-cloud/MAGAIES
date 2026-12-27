@@ -27,7 +27,7 @@
   'use strict';
   if (window.MgMobileTopChrome) return;
 
-  let showViewportPct = 0.35;          // Long Deliberate Pull: 0.25 | 0.35 (Default Long Pull) | 0.45
+  let showViewportPct = 0.25;          // Universal 25% Deliberate Pull Default: 0.25 | 0.35 | 0.45
   const HIDE_VIEWPORT_PCT = 0.045;     // ~4.5% of viewport height (~32-40px) to smoothly hide on upward swipe
   const ANIM_LOCK_MS = 280;
   const WHEEL_IDLE_RESET_MS = 260;
@@ -72,7 +72,7 @@
     return Math.max(window.innerWidth || document.documentElement.clientWidth || 360, 300);
   }
   function getShowThresholdPx() {
-    return Math.max(220, Math.round(getVh() * showViewportPct));
+    return Math.max(150, Math.round(getVh() * showViewportPct));
   }
   function getHideThresholdPx() {
     return Math.max(28, Math.round(getVh() * HIDE_VIEWPORT_PCT));
@@ -348,8 +348,59 @@
         cursor: pointer;
         white-space: nowrap;
       }
+      /* Universal Scoped 25% Auto-Hide Chrome for Modals & Inner Option Bars (All Screens) */
+      [data-mg-auto-chrome-scope] {
+        position: relative !important;
+      }
+      [data-mg-auto-chrome-bar] {
+        flex-shrink: 0 !important;
+        margin-top: 0 !important;
+        opacity: 1 !important;
+        transition: margin-top 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+        will-change: margin-top, opacity;
+      }
+      [data-mg-auto-chrome-scope].mg-sc-chrome-hidden [data-mg-auto-chrome-bar] {
+        margin-top: calc((var(--mg-sc-bar-h, 76px) + 2px) * -1) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      [data-mg-auto-chrome-handle] {
+        position: absolute !important;
+        top: max(env(safe-area-inset-top, 0px), 2px) !important;
+        left: 50% !important;
+        transform: translate(-50%, -18px) !important;
+        z-index: 52 !important;
+        padding: 3px 20px 8px !important;
+        background: transparent !important;
+        border: none !important;
+        cursor: pointer !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      [data-mg-auto-chrome-handle] span {
+        display: block;
+        width: 44px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.78);
+        box-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
+      }
+      html[data-theme-mode="light"] [data-mg-auto-chrome-handle] span,
+      html[data-mode="light"] [data-mg-auto-chrome-handle] span {
+        background: rgba(15, 23, 42, 0.55);
+      }
+      [data-mg-auto-chrome-scope].mg-sc-chrome-hidden [data-mg-auto-chrome-handle] {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: translate(-50%, 0) !important;
+      }
+
       @media print {
-        #mgTopChromeHandle, #mgEdgeBackPill, #mgPullRefreshPill, #mgSwUpdateToast { display: none !important; }
+        #mgTopChromeHandle, #mgEdgeBackPill, #mgPullRefreshPill, #mgSwUpdateToast, [data-mg-auto-chrome-handle] { display: none !important; }
       }
     `;
     document.head.appendChild(st);
@@ -377,6 +428,13 @@
         chromeEl.parentNode.insertBefore(slotEl, chromeEl);
         slotEl.appendChild(chromeEl);
       }
+      // Absorb immediate top option/tab bar (nav.nav6 / nav.nav5 / nav.tabs) right below header.hdr
+      // so BOTH top header & top option buttons hide on swipe-up and reappear ONLY on >=25% downward pull!
+      const anchor = slotEl || chromeEl;
+      const nextSib = anchor && anchor.nextElementSibling;
+      if (nextSib && nextSib.matches && nextSib.matches('nav.nav6, nav.nav5, nav.tabs')) {
+        chromeEl.appendChild(nextSib);
+      }
     }
 
     const bourse = document.getElementById('mgMobileBourseWrap');
@@ -394,7 +452,7 @@
       handleEl.id = 'mgTopChromeHandle';
       handleEl.type = 'button';
       handleEl.setAttribute('aria-label', 'إظهار الشريط العلوي');
-      handleEl.title = 'اسحب 20% للأسفل أو اضغط لإظهار الشريط العلوي';
+      handleEl.title = 'اسحب 25% للأسفل أو اضغط لإظهار الشريط العلوي';
       handleEl.innerHTML = '<span></span>';
       handleEl.addEventListener('click', () => {
         if (isStickyMode()) {
@@ -457,7 +515,7 @@
     if (!el.closest) return false;
     return Boolean(el.closest(
       '#mgMobileTopChrome, nav.app-bottom-nav, .rail, .dock, .hscroll, .switcher, .nav6, .nav5, .bnav, ' +
-      '.modal-backdrop, .modal, #mgBourseCtrlModal, #mgMobileFxModal, #mgUltimate2027Modal, ' +
+      '.modal-backdrop, .modal, #mgLedgerProModal, [data-mg-auto-chrome-scope], #mgBourseCtrlModal, #mgMobileFxModal, #mgUltimate2027Modal, ' +
       '#mgBiModal, #saytara-official-hub-modal, #omniSuggestions, #suiteQuickThemeDrawer, #mobileLangPop, #v14Numpad'
     ));
   }
@@ -693,7 +751,7 @@
     if (langPop && langPop.style.display === 'flex') return 'popover';
     const themeDrawer = document.getElementById('suiteQuickThemeDrawer');
     if (themeDrawer && !themeDrawer.classList.contains('hidden')) return 'popover';
-    const customModals = ['mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
+    const customModals = ['mgLedgerProModal', 'mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
     for (const id of customModals) {
       const m = document.getElementById(id);
       if (isElementVisible(m)) return 'customModal:' + id;
@@ -743,6 +801,10 @@
       if (lp && lp.style.display === 'flex') { lp.style.display = 'none'; return true; }
       const td = document.getElementById('suiteQuickThemeDrawer');
       if (td && !td.classList.contains('hidden')) { td.classList.add('hidden'); return true; }
+    }
+    if (state === 'customModal:mgLedgerProModal' && window.MgMobileLedgerPro2027 && typeof window.MgMobileLedgerPro2027.close === 'function') {
+      window.MgMobileLedgerPro2027.close();
+      return true;
     }
     if (state.startsWith('customModal:')) {
       const m = document.getElementById(state.slice(12));
@@ -923,7 +985,7 @@
     if (!el.closest) return false;
     if (el.closest(
       'nav.app-bottom-nav, .rail, .dock, .hscroll, .switcher, .nav6, .nav5, .bnav, ' +
-      '.modal-backdrop, .modal, [id^="modalOp"], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
+      '.modal-backdrop, .modal, [id^="modalOp"], #mgLedgerProModal, [data-mg-auto-chrome-scope], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
       '#mgUltimate2027Modal, #mgBiModal, #saytara-official-hub-modal, #omniSuggestions, ' +
       '#suiteQuickThemeDrawer, #mobileLangPop, #v14Numpad, #mgMobileBourseWrap, ' +
       '#mgAudioBriefModal, #mgInstantSearchModal, #mgLongPressSheet, #mgVoiceSheet, #mgVoiceCmdOverlay, #mgVoiceWalkieBar, #mgSwUpdateToast'
@@ -1391,10 +1453,199 @@
     });
   }
 
+  // ── 5. Universal Scoped 25% Auto-Hide Chrome for Modals & Inner Screens ──
+  // Applies the EXACT same rule as the outer screen to #mgLedgerProModal & ALL [id^="modalOp"] modals:
+  //   • Swipe UP (~4.5% vh) -> smoothly hide top header + top option buttons so 100% of screen is operations.
+  //   • Small downward pull (< 25% vh) -> stays hidden (strict single-gesture reset on touchend).
+  //   • Continuous downward pull >= 25% vh (or 1-tap top grabber pill) -> reveals top header & options cleanly.
+  const scopedStateMap = new WeakMap();
+
+  function getScopedState(scopeEl) {
+    let st = scopedStateMap.get(scopeEl);
+    if (!st) {
+      st = { hidden: false, lockUntil: 0, startY: null, lastY: null, lastX: null, pullDown: 0, pushUp: 0, wheelUp: 0, wheelDown: 0, wheelTimer: null };
+      scopedStateMap.set(scopeEl, st);
+    }
+    return st;
+  }
+
+  function ensureAutoModalScope(el) {
+    if (!el || !el.closest) return null;
+    const explicit = el.closest('[data-mg-auto-chrome-scope]');
+    if (explicit) return explicit;
+    // Auto-enhance operational modals (#modalOpStatement, #modalOpBalanceInquiry, etc.)
+    const modalRoot = el.closest('[id^="modalOp"]:not(.hidden)');
+    if (!modalRoot) return null;
+    const card = modalRoot.firstElementChild;
+    if (!card || !card.children || card.children.length < 2) return null;
+    const hdr = card.children[0];
+    const body = Array.from(card.children).find((ch, idx) => idx > 0 && ch.classList && ch.classList.contains('overflow-y-auto'));
+    if (!hdr || !body) return null;
+    card.setAttribute('data-mg-auto-chrome-scope', '1');
+    hdr.setAttribute('data-mg-auto-chrome-bar', '1');
+    if (!card.querySelector(':scope > [data-mg-auto-chrome-handle]')) {
+      const hBtn = document.createElement('button');
+      hBtn.type = 'button';
+      hBtn.setAttribute('data-mg-auto-chrome-handle', '1');
+      hBtn.setAttribute('aria-label', 'إظهار الشريط العلوي');
+      hBtn.title = 'اسحب 25% للأسفل أو اضغط لإظهار الخيارات';
+      hBtn.innerHTML = '<span></span>';
+      card.insertBefore(hBtn, body);
+    }
+    syncScopedChrome(card);
+    return card;
+  }
+
+  function syncScopedChrome(scopeEl) {
+    if (!scopeEl) return;
+    const bar = scopeEl.querySelector(':scope > [data-mg-auto-chrome-bar]') || scopeEl.querySelector('[data-mg-auto-chrome-bar]');
+    if (!bar) return;
+    const h = Math.ceil(bar.offsetHeight || bar.getBoundingClientRect().height || 0);
+    if (h > 16) scopeEl.style.setProperty('--mg-sc-bar-h', h + 'px');
+  }
+
+  function setScopedChromeHidden(scopeEl, nextHidden) {
+    if (!scopeEl) return;
+    const bar = scopeEl.querySelector(':scope > [data-mg-auto-chrome-bar]') || scopeEl.querySelector('[data-mg-auto-chrome-bar]');
+    if (!bar) return;
+    const st = getScopedState(scopeEl);
+    if (nextHidden) {
+      const ae = document.activeElement;
+      if (ae && bar.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      syncScopedChrome(scopeEl);
+    }
+    const isNowHidden = scopeEl.classList.contains('mg-sc-chrome-hidden');
+    if (nextHidden === isNowHidden) { st.hidden = nextHidden; return; }
+    st.hidden = nextHidden;
+    st.pullDown = 0;
+    st.pushUp = 0;
+    st.wheelUp = 0;
+    st.wheelDown = 0;
+    st.lockUntil = Date.now() + ANIM_LOCK_MS;
+    scopeEl.classList.toggle('mg-sc-chrome-hidden', nextHidden);
+    if (!nextHidden) setTimeout(() => syncScopedChrome(scopeEl), ANIM_LOCK_MS + 20);
+  }
+
+  function installScopedModalAutoChrome() {
+    let activeScope = null;
+
+    document.addEventListener('click', (ev) => {
+      const handleHit = ev.target && ev.target.closest && ev.target.closest('[data-mg-auto-chrome-handle]');
+      if (!handleHit) return;
+      const sc = handleHit.closest('[data-mg-auto-chrome-scope]');
+      if (sc) setScopedChromeHidden(sc, false);
+    }, true);
+
+    document.addEventListener('touchstart', (ev) => {
+      activeScope = null;
+      if (!ev.touches || ev.touches.length !== 1) return;
+      const tgt = ev.target;
+      if (tgt && tgt.closest && tgt.closest('[data-mg-auto-chrome-bar], [data-mg-auto-chrome-handle], #mglTplSelectorSheet')) return;
+      const sc = ensureAutoModalScope(tgt);
+      if (!sc) return;
+      activeScope = sc;
+      const st = getScopedState(sc);
+      st.hidden = sc.classList.contains('mg-sc-chrome-hidden');
+      st.startY = ev.touches[0].clientY;
+      st.lastY = ev.touches[0].clientY;
+      st.lastX = ev.touches[0].clientX;
+      st.pullDown = 0;
+      st.pushUp = 0;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (ev) => {
+      if (!activeScope || !ev.touches || ev.touches.length !== 1) return;
+      const st = getScopedState(activeScope);
+      if (st.lastY === null) return;
+      const curY = ev.touches[0].clientY;
+      const curX = ev.touches[0].clientX;
+      const stepY = curY - st.lastY;
+      const stepX = Math.abs(curX - st.lastX);
+      st.lastY = curY;
+      st.lastX = curX;
+
+      if (Date.now() < st.lockUntil) {
+        st.pullDown = 0;
+        st.pushUp = 0;
+        return;
+      }
+      if (stepX > Math.abs(stepY) * 1.35 || Math.abs(stepY) < 0.5) return;
+
+      st.hidden = activeScope.classList.contains('mg-sc-chrome-hidden');
+
+      if (stepY > 0) {
+        // Pulling DOWN: NEVER reveal on small pull; require ONE continuous pull >= 25% of viewport height!
+        st.pushUp = 0;
+        st.pullDown += stepY;
+        if (st.hidden) {
+          const showPx = getShowThresholdPx();
+          const netDown = st.startY !== null ? Math.max(0, curY - st.startY) : st.pullDown;
+          if (st.pullDown >= showPx && netDown >= showPx * 0.85) {
+            st.pullDown = 0;
+            setScopedChromeHidden(activeScope, false);
+          }
+        }
+      } else {
+        // Pushing UP (scrolling content up): reset downward pull & hide bar after ~4.5% vh
+        st.pullDown = 0;
+        st.startY = curY;
+        st.pushUp += -stepY;
+        if (!st.hidden && st.pushUp >= getHideThresholdPx()) {
+          st.pushUp = 0;
+          setScopedChromeHidden(activeScope, true);
+        }
+      }
+    }, { passive: true });
+
+    const resetActiveTouch = () => {
+      if (activeScope) {
+        const st = getScopedState(activeScope);
+        st.startY = null;
+        st.lastY = null;
+        st.lastX = null;
+        st.pullDown = 0;
+        st.pushUp = 0;
+      }
+      activeScope = null;
+    };
+    document.addEventListener('touchend', resetActiveTouch, { passive: true });
+    document.addEventListener('touchcancel', resetActiveTouch, { passive: true });
+
+    document.addEventListener('wheel', (ev) => {
+      const tgt = ev.target;
+      if (tgt && tgt.closest && tgt.closest('[data-mg-auto-chrome-bar], #mglTplSelectorSheet')) return;
+      const sc = ensureAutoModalScope(tgt);
+      if (!sc) return;
+      const st = getScopedState(sc);
+      if (Date.now() < st.lockUntil) return;
+      st.hidden = sc.classList.contains('mg-sc-chrome-hidden');
+      if (ev.deltaY > 1) {
+        st.wheelUp = 0;
+        st.wheelDown += ev.deltaY;
+        if (st.wheelTimer) clearTimeout(st.wheelTimer);
+        st.wheelTimer = setTimeout(() => { st.wheelDown = 0; }, WHEEL_IDLE_RESET_MS);
+        if (!st.hidden && st.wheelDown >= getHideThresholdPx()) {
+          st.wheelDown = 0;
+          setScopedChromeHidden(sc, true);
+        }
+      } else if (ev.deltaY < -1) {
+        st.wheelDown = 0;
+        st.wheelUp += -ev.deltaY;
+        if (st.wheelTimer) clearTimeout(st.wheelTimer);
+        st.wheelTimer = setTimeout(() => { st.wheelUp = 0; }, WHEEL_IDLE_RESET_MS);
+        if (st.hidden && st.wheelUp >= getShowThresholdPx()) {
+          st.wheelUp = 0;
+          setScopedChromeHidden(sc, false);
+        }
+      }
+    }, { passive: true });
+  }
+
   function init() {
     injectStyles();
     installDirtyFormTracker();
     installSwAutoUpdateWatcher();
+    installScopedModalAutoChrome();
 
     // Always enable Safe Visual Edge-Swipe Back + Pull-to-Refresh (including Category 2 bottom-nav screens)
     document.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -1441,11 +1692,11 @@
     }
     // Bootstrap Action Bridge, Wave 1 (UX/Auto-Draft), Wave 2 (Biometric), Wave 3 (Voice) & 7-Pillar Guardian HUD
     const waveMods = [
-      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_26_g14'],
-      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_26_g14'],
-      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_26_g14'],
-      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_26_g14'],
-      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_26_g14']
+      ['mobile-actions-bridge-2027.js', 'js/mobile-actions-bridge-2027.js?v=2027_12_27_gl19'],
+      ['mobile-worldclass-suite-2027.js', 'js/mobile-worldclass-suite-2027.js?v=2027_12_27_gl19'],
+      ['sovereign-biometric-guard-2027.js', 'js/sovereign-biometric-guard-2027.js?v=2027_12_27_gl19'],
+      ['mobile-voice-command-2027.js', 'js/mobile-voice-command-2027.js?v=2027_12_27_gl19'],
+      ['sovereign-guardian-hud-2027.js', 'js/sovereign-guardian-hud-2027.js?v=2027_12_27_gl19']
     ];
     waveMods.forEach(([needle, src]) => {
       if (!document.querySelector('script[src*="' + needle + '"]')) {
@@ -1462,6 +1713,9 @@
     show: () => setHidden(false),
     hide: () => setHidden(true),
     isHidden: () => hidden,
+    syncScopedChrome,
+    revealScopedChrome: (el) => setScopedChromeHidden(el, false),
+    hideScopedChrome: (el) => setScopedChromeHidden(el, true),
     smartBack: performSmartBack,
     refresh: performSmartAppRefresh,
     setErgonomicsProfile: (prof) => {

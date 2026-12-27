@@ -91,7 +91,7 @@
       rules.push('#navTabApprovals,#quickWaTrayHeaderBtn{display:none!important}');
     }
     if (isHidden('mobile:alerts')) {
-      rules.push('#navTabAlerts{display:none!important}');
+      rules.push('#navTabAlerts,#quickSmartAlertsHeaderBtn{display:none!important}');
     }
     if (isHidden('mobile:ai_voice_ocr')) {
       rules.push('#headerAiVoiceBtn,#bankOcrQuickBtn{display:none!important}');

@@ -1022,7 +1022,7 @@ input[type=range]{width:100%;accent-color:#f59e0b;cursor:pointer;height:6px}
 // Load Mobile Top-Chrome + Pull-to-Refresh + Sovereign Voice FAB automatically on Mobile/Tablet viewports
 if (window.innerWidth <= 980 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '')) {
   const s = document.createElement('script');
-  s.src = 'js/mobile-top-chrome-2027.js?v=2027_12_26_g14';
+  s.src = 'js/mobile-top-chrome-2027.js?v=2027_12_27_gl19';
   s.defer = true;
   document.body.appendChild(s);
 }

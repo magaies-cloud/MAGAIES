@@ -36,7 +36,7 @@
   const DRAFT_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours max draft retention
 
   const DEFAULT_PROFILE = {
-    reveal_pct: 0.35,
+    reveal_pct: 0.25,
     hand_mode: 'right',
     auto_draft_idle_min: 3,
     compact_header: true
@@ -57,7 +57,7 @@
     const src = p && typeof p === 'object' ? p : {};
     let pct = Number(src.reveal_pct);
     if (![0.25, 0.35, 0.45].includes(pct)) {
-      pct = pct > 0 && pct <= 0.29 ? 0.25 : (pct >= 0.40 ? 0.45 : 0.35);
+      pct = pct >= 0.40 ? 0.45 : (pct >= 0.31 ? 0.35 : 0.25);
     }
     const hand = ['right', 'left', 'both'].includes(src.hand_mode) ? src.hand_mode : 'right';
     const idle = Math.max(0, Math.min(30, parseInt(src.auto_draft_idle_min ?? 3, 10) || 0));
@@ -493,8 +493,8 @@
           <div style="display:grid;gap:6px">
             <div style="font-size:.8rem;font-weight:900">📏 مسافة السحب الطويلة لأسفل لإظهار الشريط العلوي والبورصة:</div>
             <div class="mg-wc-pill-row">
-              <button type="button" data-pct="0.25" class="mg-wc-opt ${draftProf.reveal_pct === 0.25 ? 'on' : ''}">25%<br><small style="opacity:.8">متوسط</small></button>
-              <button type="button" data-pct="0.35" class="mg-wc-opt ${draftProf.reveal_pct === 0.35 ? 'on' : ''}">35% ⭐<br><small style="opacity:.8">سحب طويل</small></button>
+              <button type="button" data-pct="0.25" class="mg-wc-opt ${draftProf.reveal_pct === 0.25 ? 'on' : ''}">25% ⭐<br><small style="opacity:.8">افتراضي متوازن</small></button>
+              <button type="button" data-pct="0.35" class="mg-wc-opt ${draftProf.reveal_pct === 0.35 ? 'on' : ''}">35%<br><small style="opacity:.8">سحب طويل</small></button>
               <button type="button" data-pct="0.45" class="mg-wc-opt ${draftProf.reveal_pct === 0.45 ? 'on' : ''}">45%<br><small style="opacity:.8">قفل مشدد</small></button>
             </div>
           </div>

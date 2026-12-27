@@ -6316,15 +6316,28 @@ window.SuiteSalesPOS = {
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `✅ *موثقة برمز QR الإلكتروني - مؤسسة السجانة لمواد البناء*`;
 
-        let rawPhone = (document.getElementById('suiteShareWhatsappPhone')?.value || '').replace(/[^0-9+]/g, '');
-        if (rawPhone.startsWith('00')) rawPhone = rawPhone.slice(2);
-        else if (rawPhone.startsWith('+')) rawPhone = rawPhone.slice(1);
-        else if (rawPhone.startsWith('09') || rawPhone.startsWith('01')) rawPhone = '249' + rawPhone.slice(1);
-
-        const waUrl = rawPhone
-          ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(text)}`
-          : `https://wa.me/?text=${encodeURIComponent(text)}`;
-        window.open(waUrl, '_blank');
+        let rawPhone = String(document.getElementById('suiteShareWhatsappPhone')?.value || '').trim()
+          .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660))
+          .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06F0));
+        const hadPlus = rawPhone.startsWith('+');
+        rawPhone = rawPhone.replace(/\D/g, '');
+        while (rawPhone.startsWith('00')) rawPhone = rawPhone.slice(2);
+        for (const [bad, good] of [['2490','249'],['9660','966'],['9710','971'],['9680','968'],['9740','974'],['9650','965'],['9730','973'],['9620','962'],['9670','967'],['200','20']]) {
+          if (rawPhone.startsWith(bad) && rawPhone.length >= bad.length + 7) { rawPhone = good + rawPhone.slice(bad.length); break; }
+        }
+        if (!(hadPlus && rawPhone.length >= 10 && rawPhone.length <= 15) && !(/^(249|966|971|968|974|965|973|962|967|20)\d{8,12}$/.test(rawPhone))) {
+          if (/^0[19]\d{8}$/.test(rawPhone)) rawPhone = '249' + rawPhone.slice(1);
+          else if (/^[19]\d{8}$/.test(rawPhone)) rawPhone = '249' + rawPhone;
+          else if (/^01[0125]\d{8}$/.test(rawPhone)) rawPhone = '20' + rawPhone.slice(1);
+          else if (/^05\d{8}$/.test(rawPhone)) rawPhone = '966' + rawPhone.slice(1);
+          else if (/^[79]\d{7}$/.test(rawPhone)) rawPhone = '968' + rawPhone;
+          else if (/^0\d{7,9}$/.test(rawPhone)) rawPhone = '249' + rawPhone.slice(1);
+        }
+        const validPhone = (rawPhone.length >= 10 && rawPhone.length <= 15) ? rawPhone : '';
+        const waUrl = validPhone
+          ? `https://api.whatsapp.com/send?phone=${validPhone}&text=${encodeURIComponent(text)}`
+          : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+        window.open(waUrl, '_blank', 'noopener');
         this.closeShareInvoiceModal();
       },
 
@@ -10844,27 +10857,23 @@ async function commitOpSales(andPay = false) {
         // 6. الاستعلام الفوري عن الأرصدة (modalOpBalanceInquiry)
         const balContainer = document.getElementById('quickBalanceItemsContainer');
         if (balContainer && accounts.length > 0) {
-          balContainer.innerHTML = accounts.slice(0, 30).map(a => {
-            const isCash = a.category === 'cash';
-            const isVendor = a.category === 'vendor';
-            const borderCol = isCash ? 'border-emerald-500/30' : (isVendor ? 'border-amber-500/30' : 'border-rose-500/30');
-            const badgeCol = isCash ? 'bg-emerald-500/20 text-emerald-400' : (isVendor ? 'bg-amber-500/20 text-amber-400' : 'bg-rose-500/20 text-rose-400');
-            const textCol = isCash ? 'text-emerald-400' : (isVendor ? 'text-amber-400' : 'text-rose-400');
-            const iconClass = isCash ? 'fa-building-columns' : (isVendor ? 'fa-industry' : 'fa-user');
+          balContainer.innerHTML = accounts.slice(0, 60).map(a => {
+            const rawSdg = Number(a.balanceSdg || 0);
+            const rawUsd = Number(a.balanceUsd || 0);
+            const isCredit = a.category === 'vendor' ? rawSdg >= 0 : rawSdg < 0;
+            const isZero = Math.abs(rawSdg) < 0.01 && Math.abs(rawUsd) < 0.01;
+            const borderCol = isZero ? 'border-slate-700/60' : (isCredit ? 'border-r-4 border-r-emerald-500 border-slate-800' : 'border-r-4 border-r-rose-500 border-slate-800');
+            const textCol = isZero ? 'text-slate-400' : (isCredit ? 'text-emerald-400' : 'text-rose-400');
+            const sign = isZero ? '' : (isCredit ? '+' : '−');
             return `
-              <div class="quick-bal-card p-2.5 bg-slate-900/90 rounded-2xl border ${borderCol} flex justify-between items-center" data-category="${a.category}">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-8 h-8 rounded-xl ${badgeCol} flex items-center justify-center font-bold">
-                    <i class="fa-solid ${iconClass}"></i>
-                  </div>
-                  <div>
-                    <span class="font-bold text-white block">${a.name}</span>
-                    <span class="text-[10px] ${textCol}">${a.typeLabel} • متصل بقاعدة البيانات 🟢</span>
-                  </div>
+              <div class="quick-bal-card px-2.5 py-2 bg-slate-900/90 rounded-xl border ${borderCol} flex justify-between items-center gap-2" data-category="${a.category}">
+                <div class="min-w-0 flex-1">
+                  <span class="font-bold text-xs text-white block truncate">${a.name}</span>
+                  ${a.phone ? `<span class="text-[9.5px] text-slate-400 font-mono block truncate">${a.phone}</span>` : ''}
                 </div>
-                <div class="text-left font-mono">
-                  <span class="text-sm font-black ${textCol} block">$${Math.abs(a.balanceUsd).toLocaleString()}</span>
-                  <span class="text-[10px] text-slate-400">${Math.abs(a.balanceSdg).toLocaleString()} ج.س</span>
+                <div class="text-left font-mono shrink-0 leading-tight">
+                  <span class="text-xs font-black ${textCol} block">${sign}${Math.round(Math.abs(rawSdg)).toLocaleString('en-US')} ج.س</span>
+                  <span class="text-[10px] font-bold ${textCol} opacity-90 block">${sign}$${Math.abs(rawUsd).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>
             `;
@@ -12721,12 +12730,20 @@ async function commitOpSales(andPay = false) {
       }
     }
 
+    function buildSafeWhatsAppUrl(rawPhone, encodedText) {
+      const norm = (typeof window.mgNormalizeWhatsAppPhone === 'function')
+        ? window.mgNormalizeWhatsAppPhone(rawPhone)
+        : String(rawPhone || '').replace(/\D/g, '').replace(/^00/, '');
+      return norm
+        ? `https://api.whatsapp.com/send?phone=${norm}&text=${encodedText}`
+        : `https://api.whatsapp.com/send?text=${encodedText}`;
+    }
+
     function sendCustomerCareWhatsApp(clientName, phone) {
       AudioEngine.play('success');
       triggerHapticPulse(40);
       const text = encodeURIComponent(`السلام عليكم ورحمة الله وبركاته، السادة / ${clientName} المحترمون، نأمل أن تكونوا بخير. نسعد بتواصلنا معكم ونود إحاطتكم بتوفر تشكيلة جديدة وتخفيضات خاصة على طلبياتكم القادمة.`);
-      const url = `https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${text}`;
-      window.open(url, '_blank');
+      window.open(buildSafeWhatsAppUrl(phone, text), '_blank', 'noopener');
       showFloatingToast(`📲 جاري فتح تطبيق واتساب للتواصل مع ${clientName}`);
     }
 
@@ -12734,9 +12751,8 @@ async function commitOpSales(andPay = false) {
       AudioEngine.play('approve');
       triggerHapticPulse(45);
       const text = encodeURIComponent(`عاجل - إشعار رقابي من الإدارة العامة:\nالسادة / ${personOrRole} المحترمون،\nيرجى معالجة الموضوع التالي فوراً:\n${taskDetails}\nوموافاتنا بتقرير كتابي بالإجراء المتخذ.`);
-      const phone = (alertRulesConfig.managerWhatsAppPhone || '+249912300000').replace(/[^0-9]/g, '');
-      const url = `https://wa.me/${phone}?text=${text}`;
-      window.open(url, '_blank');
+      const phone = alertRulesConfig.managerWhatsAppPhone || '+249912300000';
+      window.open(buildSafeWhatsAppUrl(phone, text), '_blank', 'noopener');
       showFloatingToast(`📲 تم تحويل التكليف إلى واتساب ${personOrRole}`);
     }
 
@@ -12765,8 +12781,7 @@ async function commitOpSales(andPay = false) {
       AudioEngine.play('success');
       triggerHapticPulse([60, 40, 60]);
       const text = encodeURIComponent(`🔔 تجربة إشعار إدارة المخاطر من نظام السيطرة ERP:\nتم تأكيد تفعيل قناة الإشعارات المباشرة لواتساب الإدارة بنجاح.`);
-      const url = `https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${text}`;
-      window.open(url, '_blank');
+      window.open(buildSafeWhatsAppUrl(phone, text), '_blank', 'noopener');
       showFloatingToast(`📲 جاري تجربة إرسال إشعار فوري إلى واتساب المدير: ${phone}`);
     }
 

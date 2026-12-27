@@ -250,7 +250,12 @@
       ? st.rows.slice(0, 18).map((r) => r.join(' | ')).join('\n')
       : (st.rawText || '').slice(0, 900);
     const msg = `📑 *${st.title} — ${getCompanyName()}*\n${summary}`;
-    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+    const rawPhone = (window.activeStatementAccount && (window.activeStatementAccount.phone || window.activeStatementAccount.whatsapp || window.activeStatementAccount.mobile)) || '';
+    const normPhone = typeof window.mgNormalizeWhatsAppPhone === 'function' ? window.mgNormalizeWhatsAppPhone(rawPhone) : '';
+    const url = normPhone
+      ? `https://api.whatsapp.com/send?phone=${normPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(url, '_blank', 'noopener');
   };
 
   // 11. openQrBarcodeModal
@@ -851,6 +856,10 @@
       else window.location.href = 'mobile-governance-center.php';
     });
     bindLongPress('quickWaTrayHeaderBtn', '🛡️ الحارس الأمين (7 ركائز)', () => {
+      if (window.MgSovereignGuardian) window.MgSovereignGuardian.open('pulse');
+      else window.location.href = 'mobile-governance-center.php';
+    });
+    bindLongPress('quickSmartAlertsHeaderBtn', '🛡️ الحارس الأمين (7 ركائز)', () => {
       if (window.MgSovereignGuardian) window.MgSovereignGuardian.open('pulse');
       else window.location.href = 'mobile-governance-center.php';
     });

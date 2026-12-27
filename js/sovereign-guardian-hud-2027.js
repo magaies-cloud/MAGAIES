@@ -379,9 +379,9 @@
     document.documentElement.classList.toggle('mg-guardian-alert-red', status === 'RED' || panicOn);
     document.documentElement.classList.toggle('mg-guardian-alert-yellow', status === 'YELLOW' && !panicOn);
 
-    // 2. Wire Alerts Bell Button & Bottom Alerts Tab with pulsing badge ONLY when YELLOW/RED
+    // 2. Wire Alerts Bell Button & Bottom Alerts Tab with pulsing badge ONLY when YELLOW/RED (never hijack Envelope posting button!)
     const bellBtns = [
-      document.getElementById('quickWaTrayHeaderBtn'),
+      document.getElementById('quickSmartAlertsHeaderBtn'),
       document.getElementById('navTabAlerts')
     ].filter(Boolean);
 
@@ -402,20 +402,6 @@
         btn.removeAttribute('data-mg-guardian-alert');
       }
     });
-
-    // Attach 1-time capture interceptor on Alerts bell so tapping it when RED/YELLOW opens exact Guardian Error Details
-    const topBell = document.getElementById('quickWaTrayHeaderBtn');
-    if (topBell && !topBell.__mgGuardianWired) {
-      topBell.__mgGuardianWired = true;
-      topBell.addEventListener('click', (ev) => {
-        const st = topBell.getAttribute('data-mg-guardian-alert');
-        if (st === 'RED' || st === 'YELLOW') {
-          ev.preventDefault();
-          ev.stopImmediatePropagation();
-          openDrawer('pulse');
-        }
-      }, true);
-    }
 
     // 3. Slim Clickable Alert Ribbon inside #mgMobileTopChrome ONLY on Error/Warning (Hidden completely when GREEN!)
     const chrome = document.getElementById('mgMobileTopChrome');

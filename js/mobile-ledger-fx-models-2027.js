@@ -15,8 +15,8 @@
     s.id = 'mgLedgerFx6ModelsCss';
     s.textContent = `
       /* ═══ SHARED ZERO-TRUNCATION & AUTO-FIT TABULAR NUMBER PRIMITIVES (tpl_11 .. tpl_16) ═══ */
-      .mfx-wrap{display:grid;gap:9px;direction:rtl;font-family:Cairo,Tajawal,system-ui,sans-serif}
-      .mfx-card{background:#0b1426;color:#f8fafc;border:1.8px solid #2a3e66;border-radius:16px;overflow:hidden;display:grid;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+      .mfx-wrap{display:flex;flex-direction:column;gap:9px;direction:rtl;font-family:Cairo,Tajawal,system-ui,sans-serif;width:100%;min-width:0;max-width:100%}
+      .mfx-card{background:#0b1426;color:#f8fafc;border:1.8px solid #2a3e66;border-radius:16px;overflow:hidden;display:grid;box-shadow:0 6px 18px rgba(0,0,0,.28);width:100%;min-width:0}
       .mfx-card.op{border-color:#d97706}
       .mfx-crown{background:linear-gradient(135deg,#0f2042,#0b1730);border-bottom:1.5px solid #263a60;padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
       .mfx-dt-grp{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;font-weight:900;color:#e2e8f0}
@@ -61,8 +61,10 @@
       .mfx-m13-card.opening{border-right-color:#f59e0b}
       .mfx-m13-box{margin:7px 9px;background:rgba(30,58,138,.22);border:1.4px solid rgba(56,189,248,.32);border-radius:12px;padding:7px 9px;display:grid;gap:4px}
       .mfx-m13-wings{display:grid;grid-template-columns:1fr 1fr;border-top:1.6px solid #263a60}
+      .mfx-m13-wings.single-cur{grid-template-columns:1fr}
       .mfx-m13-wing{padding:8px 7px;display:grid;gap:5px;min-width:0;overflow:hidden}
       .mfx-m13-wing:first-child{border-left:1.8px solid #334e7d;background:rgba(245,158,11,.05)}
+      .mfx-m13-wings.single-cur .mfx-m13-wing:first-child{border-left:none}
       .mfx-m13-wing:last-child{background:rgba(56,189,248,.05)}
       .mfx-m13-wrow{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:9.8px;font-weight:900}
       .mfx-m13-wbal{background:rgba(15,23,42,.72);border:1.3px solid rgba(251,191,36,.42);border-radius:10px;padding:4px 6px;display:grid;gap:1px;text-align:center}
@@ -81,7 +83,7 @@
       .mfx-m14-headbar{display:grid;grid-template-columns:44px 1fr 1fr 1.06fr;background:#162a50;color:#e2e8f0;font-size:9.6px;font-weight:900;text-align:center;padding:6px 0;border-bottom:2px solid #38bdf8}
 
       /* MODEL 15: Dual-Currency Timeline Stream */
-      .mfx-m15-wrap{position:relative;padding-right:18px;display:grid;gap:10px}
+      .mfx-m15-wrap{position:relative;padding-right:18px;display:flex;flex-direction:column;gap:10px}
       .mfx-m15-wrap::before{content:'';position:absolute;top:8px;bottom:8px;right:6px;width:3px;border-radius:999px;background:linear-gradient(180deg,#38bdf8,#10b981,#f59e0b)}
       .mfx-m15-node{position:relative;background:#0c172c;border:1.7px solid #2d446e;border-radius:16px;overflow:hidden;display:grid}
       .mfx-m15-dot{position:absolute;top:11px;right:-17px;width:13px;height:13px;border-radius:999px;border:2.5px solid #070e1d;background:#10b981;box-shadow:0 0 0 2px #10b981}
@@ -101,8 +103,10 @@
       .mfx-footer{background:linear-gradient(135deg,#081938,#0f2754);border:2px solid #f59e0b;border-radius:17px;overflow:hidden;color:#f8fafc;display:grid}
       .mfx-ft-hd{background:linear-gradient(135deg,#0c285e,#11387d);padding:7px 10px;border-bottom:1.5px solid rgba(251,191,36,.5);display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:900;color:#fde047}
       .mfx-ft-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+      .mfx-ft-grid.single-cur{grid-template-columns:1fr}
       .mfx-ft-col{padding:8px 9px;display:grid;gap:4px;min-width:0;overflow:hidden}
       .mfx-ft-col:first-child{border-left:1.6px solid rgba(251,191,36,.35)}
+      .mfx-ft-grid.single-cur .mfx-ft-col:first-child{border-left:none}
       .mfx-ft-row{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10px;font-weight:800}
       .mfx-ft-net{margin-top:2px;padding-top:4px;border-top:1.4px dashed rgba(251,191,36,.45);display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;font-weight:900}
       .mfx-ft-reval{background:rgba(245,158,11,.15);border-top:1.5px solid rgba(251,191,36,.55);padding:7px 10px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:10.5px;font-weight:900;color:#fef08a}
@@ -181,6 +185,9 @@
 
   function renderReconciliationFooter(ctx) {
     const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+    const cur = ctx.currency || 'BOTH';
+    const showSdg = cur !== 'USD';
+    const showUsd = cur !== 'SDG';
     const s = ctx.summary;
     const diff = Number(s.fxRevalDiffSdg || 0);
     const diffSign = diff > 0.5 ? '+' : (diff < -0.5 ? '−' : '');
@@ -194,19 +201,19 @@
           <span>🏁 تذييل المطابقة الختامية (${ctx.rows.length} حركة)</span>
           <span>💱 السعر الحالي: ${Math.round(ctx.rate).toLocaleString('en-US')}</span>
         </div>
-        <div class="mfx-ft-grid">
-          <div class="mfx-ft-col">
+        <div class="mfx-ft-grid ${showSdg && showUsd ? '' : 'single-cur'}">
+          ${showSdg ? `<div class="mfx-ft-col">
             <div style="font-size:9.5px;font-weight:900;color:#fde68a">🇸🇩 ملخص المحلي (ج.س)</div>
             <div class="mfx-ft-row"><span>إجمالي له محلي</span>${fitNum(fmtNumSdg(s.totCreditSdg), 'mfx-cr')}</div>
             <div class="mfx-ft-row"><span>إجمالي عليه محلي</span>${fitNum(fmtNumSdg(s.totDebitSdg), 'mfx-dr')}</div>
             <div class="mfx-ft-net"><span>صافي المحلي</span>${fitNum(fmtSignedSdg(s.closeSdg), 'mfx-bl')}</div>
-          </div>
-          <div class="mfx-ft-col">
+          </div>` : ''}
+          ${showUsd ? `<div class="mfx-ft-col">
             <div style="font-size:9.5px;font-weight:900;color:#7dd3fc">🇺🇸 ملخص الأجنبي ($)</div>
             <div class="mfx-ft-row"><span>إجمالي له أجنبي</span>${fitNum('$' + fmtNumUsd(s.totCreditUsd), 'mfx-cr')}</div>
             <div class="mfx-ft-row"><span>إجمالي عليه أجنبي</span>${fitNum('$' + fmtNumUsd(s.totDebitUsd), 'mfx-dr')}</div>
             <div class="mfx-ft-net"><span>صافي الأجنبي</span>${fitNum(fmtSignedUsd(s.closeUsd), 'mfx-usd')}</div>
-          </div>
+          </div>` : ''}
         </div>
         <div class="mfx-ft-reval">
           <span>⚖️ فرق تقييم العملة (مقابل سعر ${Math.round(ctx.rate).toLocaleString('en-US')}):</span>
@@ -242,6 +249,9 @@
       printTheme: 'royal_navy',
       render(ctx) {
         const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+        const cur = ctx.currency || 'BOTH';
+        const showSdg = cur !== 'USD';
+        const showUsd = cur !== 'SDG';
         const items = ctx.rows.map((row) => `
           <div class="mfx-card ${row.type === 'opening' ? 'op' : ''}">
             ${renderCrown(row, esc)}
@@ -249,18 +259,18 @@
             <div class="mfx-m11-grid">
               <div class="mfx-m11-col">
                 <div class="mfx-m11-chd mfx-cr">له (دائن)</div>
-                <div>${fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr')}<span class="mfx-m11-sub">محلي</span></div>
-                <div>${fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-usd')}<span class="mfx-m11-sub">أجنبي $</span></div>
+                ${showSdg ? `<div>${fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr')}<span class="mfx-m11-sub">محلي</span></div>` : ''}
+                ${showUsd ? `<div>${fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-usd')}<span class="mfx-m11-sub">أجنبي $</span></div>` : ''}
               </div>
               <div class="mfx-m11-col">
                 <div class="mfx-m11-chd mfx-dr">عليه (مدين)</div>
-                <div>${fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr')}<span class="mfx-m11-sub">محلي</span></div>
-                <div>${fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-usd')}<span class="mfx-m11-sub">أجنبي $</span></div>
+                ${showSdg ? `<div>${fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr')}<span class="mfx-m11-sub">محلي</span></div>` : ''}
+                ${showUsd ? `<div>${fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-usd')}<span class="mfx-m11-sub">أجنبي $</span></div>` : ''}
               </div>
               <div class="mfx-m11-col bal">
                 <div class="mfx-m11-chd mfx-bl">الرصيد التراكمي</div>
-                <div>${fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl')}<span class="mfx-m11-sub">رصيد محلي</span></div>
-                <div>${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}<span class="mfx-m11-sub">رصيد أجنبي</span></div>
+                ${showSdg ? `<div>${fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl')}<span class="mfx-m11-sub">رصيد محلي</span></div>` : ''}
+                ${showUsd ? `<div>${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}<span class="mfx-m11-sub">رصيد أجنبي</span></div>` : ''}
               </div>
             </div>
           </div>`).join('');
@@ -278,7 +288,7 @@
       group: 'mobile_fx',
       icon: '🔀',
       shortName: 'الكلاسيكي بمبدّل فوري',
-      name: 'نموذج (12): الكلاسيكي ذو مبدّل العملة الفوري',
+      name: 'التقرير الثاني عشر: الكلاسيكي ذو مبدّل العملة الفوري',
       school: 'Instant Currency-Toggle Classic — قلب فوري (محلي / أجنبي / مزدوج)',
       badge: 'مبدّل عملة فوري',
       subtitle: 'أعمدة واسعة + مبدّل لحظي',
@@ -333,7 +343,7 @@
       group: 'mobile_fx',
       icon: '🛡️',
       shortName: 'بطاقات التدقيق المظللة',
-      name: 'نموذج (13): بطاقات التدقيق المظللة (Executive Audit Cards)',
+      name: 'التقرير الثالث عشر: بطاقات التدقيق المظللة (Executive Audit Cards)',
       school: 'Executive Audit Cards — شريط جانبي ملون + جناحا المحلي والأجنبي',
       badge: 'بطاقات تدقيق',
       subtitle: 'شريط ملون + جناحا عملتين',
@@ -342,6 +352,9 @@
       printTheme: 'royal_navy',
       render(ctx) {
         const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+        const cur = ctx.currency || 'BOTH';
+        const showSdg = cur !== 'USD';
+        const showUsd = cur !== 'SDG';
         const items = ctx.rows.map((row) => {
           const isDeb = row.debitSdg >= row.creditSdg;
           const cls = row.type === 'opening' ? 'opening' : (isDeb ? 'debit' : 'credit');
@@ -349,19 +362,19 @@
             <div class="mfx-m13-card ${cls}">
               ${renderCrown(row, esc)}
               ${renderNarrative(row, esc, true)}
-              <div class="mfx-m13-wings">
-                <div class="mfx-m13-wing">
+              <div class="mfx-m13-wings ${showSdg && showUsd ? '' : 'single-cur'}">
+                ${showSdg ? `<div class="mfx-m13-wing">
                   <div style="font-size:9.3px;font-weight:900;color:#fbbf24">🇸🇩 العملة المحلية (ج.س)</div>
                   <div class="mfx-m13-wrow"><span class="mfx-cr">له محلي</span>${fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr')}</div>
                   <div class="mfx-m13-wrow"><span class="mfx-dr">عليه محلي</span>${fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr')}</div>
                   <div class="mfx-m13-wbal"><span style="font-size:8.5px;opacity:.8">الرصيد المحلي</span>${fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl')}</div>
-                </div>
-                <div class="mfx-m13-wing">
+                </div>` : ''}
+                ${showUsd ? `<div class="mfx-m13-wing">
                   <div style="font-size:9.3px;font-weight:900;color:#7dd3fc">🇺🇸 العملة الأجنبية ($)</div>
                   <div class="mfx-m13-wrow"><span class="mfx-cr">له أجنبي</span>${fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-cr')}</div>
                   <div class="mfx-m13-wrow"><span class="mfx-dr">عليه أجنبي</span>${fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-dr')}</div>
                   <div class="mfx-m13-wbal"><span style="font-size:8.5px;opacity:.8">الرصيد الأجنبي</span>${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}</div>
-                </div>
+                </div>` : ''}
               </div>
             </div>`;
         }).join('');
@@ -379,7 +392,7 @@
       group: 'mobile_fx',
       icon: '🦓',
       shortName: 'الزيبرا المزدوج',
-      name: 'نموذج (14): جدول الطابقين الزيبرا الاحترافي',
+      name: 'التقرير الرابع عشر: جدول الطابقين الزيبرا الاحترافي',
       school: 'Two-Story Zebra ERP Grid — تظليل متناوب + طابق بيان وطابق صفّين رقميين',
       badge: 'زيبرا طابقين',
       subtitle: 'تظليل متناوب + صفّان للعملتين',
@@ -388,23 +401,26 @@
       printTheme: 'royal_navy',
       render(ctx) {
         const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+        const cur = ctx.currency || 'BOTH';
+        const showSdg = cur !== 'USD';
+        const showUsd = cur !== 'SDG';
         const rowsHtml = ctx.rows.map((row) => `
           <div class="mfx-m14-row">
             ${renderCrown(row, esc)}
             ${renderNarrative(row, esc, false)}
             <div class="mfx-m14-f2">
-              <div class="mfx-m14-line">
+              ${showSdg ? `<div class="mfx-m14-line">
                 <div class="mfx-m14-tag" style="color:#fbbf24">ج.س</div>
                 <div class="mfx-m14-cell">${fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr')}</div>
                 <div class="mfx-m14-cell">${fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr')}</div>
                 <div class="mfx-m14-cell">${fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl')}</div>
-              </div>
-              <div class="mfx-m14-line">
+              </div>` : ''}
+              ${showUsd ? `<div class="mfx-m14-line">
                 <div class="mfx-m14-tag" style="color:#7dd3fc">USD $</div>
                 <div class="mfx-m14-cell">${fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-cr')}</div>
                 <div class="mfx-m14-cell">${fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-dr')}</div>
                 <div class="mfx-m14-cell">${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}</div>
-              </div>
+              </div>` : ''}
             </div>
           </div>`).join('');
 
@@ -429,7 +445,7 @@
       group: 'mobile_fx',
       icon: '⏱️',
       shortName: 'الخط الزمني المصرفي',
-      name: 'نموذج (15): الخط الزمني المصرفي المزدوج (Timeline Stream)',
+      name: 'التقرير الخامس عشر: الخط الزمني المصرفي المزدوج',
       school: 'Dual-Currency Timeline — مسار زمني متصل لكشف تسلسل الحركات والأرصدة',
       badge: 'خط زمني',
       subtitle: 'مسار زمني + كبسولات حركة ورصيد',
@@ -438,6 +454,9 @@
       printTheme: 'royal_navy',
       render(ctx) {
         const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+        const cur = ctx.currency || 'BOTH';
+        const showSdg = cur !== 'USD';
+        const showUsd = cur !== 'SDG';
         const nodes = ctx.rows.map((row) => {
           const isDeb = row.debitSdg >= row.creditSdg;
           const cls = row.type === 'opening' ? 'opening' : (isDeb ? 'debit' : 'credit');
@@ -453,13 +472,13 @@
               <div class="mfx-m15-pills">
                 <div class="mfx-m15-pbox">
                   <span style="font-size:9px;font-weight:900" class="${mvCls}">${mvTag}</span>
-                  ${fitNum(mvSdg + (mvSdg !== '—' ? ' ج.س' : ''), mvCls)}
-                  ${fitNum(mvUsd, 'mfx-usd')}
+                  ${showSdg ? fitNum(mvSdg + (mvSdg !== '—' ? ' ج.س' : ''), mvCls) : ''}
+                  ${showUsd ? fitNum(mvUsd, 'mfx-usd') : ''}
                 </div>
                 <div class="mfx-m15-pbox bal">
                   <span style="font-size:9px;font-weight:900;color:#fde68a">الرصيد التراكمي</span>
-                  ${fitNum(fmtSignedSdg(row.runningSdg) + ' ج.س', 'mfx-bl')}
-                  ${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}
+                  ${showSdg ? fitNum(fmtSignedSdg(row.runningSdg) + ' ج.س', 'mfx-bl') : ''}
+                  ${showUsd ? fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd') : ''}
                 </div>
               </div>
             </div>`;
@@ -478,7 +497,7 @@
       group: 'mobile_fx',
       icon: '📐',
       shortName: 'مدقّق فروقات الصرف',
-      name: 'نموذج (16): الميزان التنفيذي لتدقيق فروقات الصرف (FX-Audit Sheet)',
+      name: 'التقرير السادس عشر: الميزان التنفيذي لتدقيق فروقات الصرف',
       school: 'Executive FX-Audit Ledger — يعرض فرق سعر صرف كل حركة مقابل اليوم',
       badge: 'تدقيق فروقات $',
       subtitle: 'فرق صرف كل حركة + تقييم ختامي',
@@ -487,6 +506,9 @@
       printTheme: 'royal_gold',
       render(ctx) {
         const { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd } = ctx.h;
+        const cur = ctx.currency || 'BOTH';
+        const showSdg = cur !== 'USD';
+        const showUsd = cur !== 'SDG';
         const curRate = ctx.rate;
         const items = ctx.rows.map((row) => {
           const netUsd = row.debitUsd - row.creditUsd;
@@ -504,19 +526,19 @@
               ${renderNarrative(row, esc, false)}
               <div class="mfx-m11-grid">
                 <div class="mfx-m11-col">
-                  <div class="mfx-m11-chd mfx-cr">له (محلي / $)</div>
-                  ${fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr')}
-                  ${fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-usd')}
+                  <div class="mfx-m11-chd mfx-cr">له</div>
+                  ${showSdg ? fitNum(row.creditSdg > 0.005 ? fmtNumSdg(row.creditSdg) : '—', 'mfx-cr') : ''}
+                  ${showUsd ? fitNum(row.creditUsd > 0.005 ? ('$' + fmtNumUsd(row.creditUsd)) : '—', 'mfx-usd') : ''}
                 </div>
                 <div class="mfx-m11-col">
-                  <div class="mfx-m11-chd mfx-dr">عليه (محلي / $)</div>
-                  ${fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr')}
-                  ${fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-usd')}
+                  <div class="mfx-m11-chd mfx-dr">عليه</div>
+                  ${showSdg ? fitNum(row.debitSdg > 0.005 ? fmtNumSdg(row.debitSdg) : '—', 'mfx-dr') : ''}
+                  ${showUsd ? fitNum(row.debitUsd > 0.005 ? ('$' + fmtNumUsd(row.debitUsd)) : '—', 'mfx-usd') : ''}
                 </div>
                 <div class="mfx-m11-col bal">
-                  <div class="mfx-m11-chd mfx-bl">الرصيد (محلي / $)</div>
-                  ${fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl')}
-                  ${fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd')}
+                  <div class="mfx-m11-chd mfx-bl">الرصيد</div>
+                  ${showSdg ? fitNum(fmtSignedSdg(row.runningSdg), 'mfx-bl') : ''}
+                  ${showUsd ? fitNum(fmtSignedUsd(row.runningUsd), 'mfx-usd') : ''}
                 </div>
               </div>
             </div>`;

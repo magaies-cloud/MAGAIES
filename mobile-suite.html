@@ -181,10 +181,10 @@
   })();
   </script>
   <!-- External Modular Stylesheet (Split for Fast Caching & Maintainability) -->
-  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_26_compact1">
+  <link rel="stylesheet" href="css/mobile-suite.css?v=2027_12_27_gl19">
     <style id="global-zero-lag-css">.ambient-bg,.ambient-bg .orb,.preset-ribbon-btn::after,.preset-btn::after,.btn-action-hero::after,.btn-run::after,.action-tab.active::before,.sticky-footer::before{display:none!important;content:none!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;animation:none!important}button,a,input,select,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}button,.btn,.modern-btn,.preset-ribbon-btn,.preset-btn,.btn-action-hero,.btn-run,.action-tab,.fin-card,.pos-grid tbody tr{transition:background-color .08s ease,border-color .08s ease,opacity .08s ease!important}button:hover,.btn:hover,.modern-btn:hover,.preset-ribbon-btn:hover,.preset-btn:hover,.btn-action-hero:hover,.del-btn:hover,.modal-close:hover{transform:none!important}</style>
     <link id="magaies-ophthalmic-ergo-css" rel="stylesheet" href="css/ophthalmic-ergonomics-2027.css?v=2027_gold_v15">
-    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_26_lux2x5">
+    <link id="magaies-mobile-light-bold-css" rel="stylesheet" href="css/mobile-light-bold-2027.css?v=2027_12_27_gl19">
     <script>(function(){try{var ck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_theme=([^;]+)/)||[])[1];var t=localStorage.getItem('magaiees_mobile_theme')||(ck?decodeURIComponent(ck):'')||localStorage.getItem('magaiees_global_theme')||'midnight-executive';var aliases={'warm_cream':'warm-alabaster','ivory':'warm-alabaster','paper-ivory':'warm-alabaster','ultra_white':'pure-platinum','light':'pure-platinum','exec_gray':'pearl-platinum','midnight_obsidian':'midnight-executive','dark':'midnight-executive','mocha_brown':'sepia-brown','pure_oled':'obsidian-charcoal','slate_twilight':'twilight-indigo'};if(aliases[t])t=aliases[t];var light=['warm-alabaster','pure-platinum','pearl-platinum'].indexOf(t)!==-1;document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-theme-mode',light?'light':'dark');var lck=(document.cookie.match(/(?:^|;\s*)magaiees_mobile_layout_mode=([^;]+)/)||[])[1];var ulm=(new URLSearchParams(location.search)).get('layout');var lm=(ulm==='classic'||ulm==='zen_global')?ulm:(localStorage.getItem('magaiees_mobile_layout_mode')||(lck?decodeURIComponent(lck):'')||'classic');if(ulm){try{localStorage.setItem('magaiees_mobile_layout_mode',lm);}catch(e){}}document.documentElement.setAttribute('data-mobile-layout',lm);}catch(e){}})();</script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen p-0 md:p-6 flex flex-col justify-start items-center">
@@ -383,14 +383,19 @@
         </div>
       </div>
 
-      <!-- 💎 الصف الثاني (5 أزرار مالية يومية فسيحة وفخمة بدون أي تكرار): الكاميرا الفورية + التنبيهات/واتساب + الحاسبة + الدولار + البورصة -->
-      <div class="mt-1.5 grid grid-cols-5 gap-1.5 items-center" id="row2OperationalBar">
+      <!-- 💎 الصف الثاني (6 أزرار مالية يومية): الكاميرا + رسائل وترحيلات الإشعارات (ظرف) + جرس التنبيهات الذكية + الحاسبة + الدولار + البورصة -->
+      <div class="mt-1.5 grid grid-cols-6 gap-1.5 items-center" id="row2OperationalBar">
         <button id="bankOcrQuickBtn" type="button" onclick="openUnifiedSmartCameraModal('ocr'); if(window.triggerHapticPulse)triggerHapticPulse(15);" class="row2-glass-tile r2-mint flex items-center justify-center text-emerald-300 transition relative group active:scale-95 cursor-pointer" title="الكاميرا الذكية المباشرة (مسح إشعارات بنكك + فواتير + باركود)">
           <svg class="row2-inner-icon text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </button>
 
-        <button id="quickWaTrayHeaderBtn" type="button" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="إشعارات التحويلات الواردة بالواتساب وتنبيهات الحارس الأمين">
+        <button id="quickWaTrayHeaderBtn" type="button" onclick="if(window.MgMobileAI2027)window.MgMobileAI2027.open('wa_tray'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-indigo flex items-center justify-center text-sky-300 relative cursor-pointer active:scale-95 transition" title="رسائل وترحيلات الإشعارات والحسابات الواردة من العملاء">
+          <svg class="row2-inner-icon text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        </button>
+
+        <button id="quickSmartAlertsHeaderBtn" type="button" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openAlerts();}else{switchTab('alerts');} if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-amber flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition" title="جرس التنبيهات الذكية الشاملة (السيولة، الديون، المخازن، الشيكات)">
           <svg class="row2-inner-icon text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span id="mgSmartAlertsBellBadge" class="mg-hdr-alerts-badge" style="display:none">0</span>
         </button>
 
         <button id="quickCalcHeaderBtn" type="button" onclick="openAccountingNumpad(null, 'الآلة الحاسبة'); if(window.triggerHapticPulse)triggerHapticPulse(20);" class="row2-glass-tile r2-rose flex items-center justify-center text-amber-300 relative cursor-pointer active:scale-95 transition group" title="الآلة الحاسبة المحاسبية الذكية">
@@ -488,14 +493,14 @@
         <!-- ======================================================== -->
         <section id="sectionOperations" class="pt-0 space-y-2">
           <!-- تبويبان مبسّطان فقط لراحة الذهن (المختصر 6 ⇄ الكل 13) بدون تشتيت -->
-          <div class="grid grid-cols-2 gap-2 py-0.5 text-xs font-black" id="opCategoryTabs">
-            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-3 py-2 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-2 font-black" title="أهم 6 عمليات يومية فقط بدون إجهاد ذهني">
+          <div class="grid grid-cols-2 gap-1.5 py-0 text-[11px] font-black" id="opCategoryTabs">
+            <button type="button" id="opTabCoreBtn" onclick="filterOperationsCategory('core', this)" class="op-cat-btn active bg-amber-500 text-slate-950 px-2.5 py-1.5 rounded-xl transition shadow-[0_0_12px_rgba(245,158,11,0.45)] cursor-pointer flex items-center justify-center gap-1.5 font-black" title="أهم 6 عمليات يومية فقط بدون إجهاد ذهني">
               <span>⚡ المختصر (الأساسي)</span>
-              <span class="luminous-number-badge badge-amber-glow !min-w-[20px] !h-[20px] !text-[11px]">6</span>
+              <span class="luminous-number-badge badge-amber-glow !min-w-[18px] !h-[18px] !text-[10px]">6</span>
             </button>
-            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-3 py-2 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-2 font-black" title="عرض كافة العمليات الـ 13">
+            <button type="button" id="opTabAllBtn" onclick="filterOperationsCategory('all', this)" class="op-cat-btn bg-slate-900/80 hover:bg-slate-800 text-slate-300 px-2.5 py-1.5 rounded-xl border border-slate-700/60 transition cursor-pointer flex items-center justify-center gap-1.5 font-black" title="عرض كافة العمليات الـ 13">
               <span>⊞ الكل</span>
-              <span class="luminous-number-badge badge-cyan-glow !min-w-[20px] !h-[20px] !text-[11px]">13</span>
+              <span class="luminous-number-badge badge-cyan-glow !min-w-[18px] !h-[18px] !text-[10px]">13</span>
             </button>
           </div>
 
@@ -737,13 +742,21 @@
               <span class="text-xs font-black text-slate-200">تحويل مخازن</span>
             </button>
 
-            <!-- ═══ دفتر الأستاذ والتقارير البصرية ═══ -->
-            <!-- 12. دفتر الأستاذ العام (كشف الحساب متعدد المدارس ثنائي العملة) -->
-            <button data-category="reports" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openLedger();}else if(window.UnifiedStatementEngine){window.UnifiedStatementEngine.open();}else{openOperationalForm('accountStatement');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn p-2 rounded-2xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[74px]" title="دفتر الأستاذ العام وكشف الحساب الشامل — 3 مدارس عالمية ثنائية العملة">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1.5 shadow-[0_0_12px_rgba(59,130,246,0.35)] group-hover:scale-110 transition">
-                <i class="fa-solid fa-file-invoice-dollar text-base"></i>
+            <!-- ═══ دفتر الأستاذ والأرصدة المخزنية (أزرار صغيرة لتوفير المساحة) ═══ -->
+            <!-- 12. دفتر الأستاذ -->
+            <button data-category="reports" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openLedger();}else if(window.UnifiedStatementEngine){window.UnifiedStatementEngine.open();}else{openOperationalForm('accountStatement');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn px-1.5 py-1.5 rounded-xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[52px]" title="دفتر الأستاذ العام — كشوفات الحسابات متعددة النماذج والعملات">
+              <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center mb-1 shadow-[0_0_10px_rgba(59,130,246,0.32)] group-hover:scale-105 transition">
+                <i class="fa-solid fa-file-invoice-dollar text-xs"></i>
               </div>
-              <span class="text-xs font-black text-slate-200">دفتر الأستاذ العام</span>
+              <span class="text-[10.5px] font-black text-slate-200 leading-tight">دفتر الأستاذ</span>
+            </button>
+
+            <!-- 12b. الأرصدة المخزنية / جرد المخازن (زر صغير ومستقل) -->
+            <button data-category="inventory" data-core="true" onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}else{switchTab('inventory');} if(window.triggerHapticPulse)triggerHapticPulse(15);" class="op-btn px-1.5 py-1.5 rounded-xl flex flex-col items-center justify-center text-center group active:scale-95 transition cursor-pointer min-h-[52px]" title="الأرصدة المخزنية وجرد الأصناف الحي">
+              <div class="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 flex items-center justify-center mb-1 shadow-[0_0_10px_rgba(168,85,247,0.32)] group-hover:scale-105 transition">
+                <i class="fa-solid fa-clipboard-list text-xs"></i>
+              </div>
+              <span class="text-[10.5px] font-black text-slate-200 leading-tight">الأرصدة المخزنية</span>
             </button>
 
             <!-- 13. التقارير البصرية الذكية بلمحة واحدة -->
@@ -1156,9 +1169,9 @@
 
               <button 
                 onclick="openNonZeroBalancesModal()" 
-                class="px-3.5 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white font-black text-xs shadow-[0_0_18px_rgba(16,185,129,0.35)] flex items-center justify-center gap-1.5 active:scale-95 transition shrink-0 border border-emerald-400/40"
+                class="px-2.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 text-white font-black text-[10.5px] shadow flex items-center justify-center gap-1 active:scale-95 transition shrink-0 border border-emerald-400/40"
                 title="عرض جميع الحسابات التي بها رصيد فقط">
-                <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-3.5 h-3.5 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                 </svg>
                 <span>الأرصدة</span>
@@ -1326,44 +1339,44 @@
           </div>
         </div>
 
-        <!-- QUICK TOOLS BAR FOR LEDGERS (بدون أزرار بحث مكررة) -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar text-xs font-bold">
-          <button onclick="exportPageLedgerPDF()" class="royal-btn royal-btn-print px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">
-            <span>🖨️ طباعة / PDF مجمع</span>
+        <!-- QUICK TOOLS BAR FOR LEDGERS (أزرار مضغوطة لتوفير المساحة) -->
+        <div class="flex gap-1 overflow-x-auto no-scrollbar text-[10px] font-bold">
+          <button onclick="exportPageLedgerPDF()" class="royal-btn royal-btn-print px-2 py-1 rounded-lg shrink-0 flex items-center gap-1">
+            <span>🖨️ PDF</span>
           </button>
-          <button onclick="sharePageLedgerWhatsApp()" class="royal-btn royal-btn-whatsapp px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">
-            <span>📲 تذكيرات واتساب فورية</span>
+          <button onclick="sharePageLedgerWhatsApp()" class="royal-btn royal-btn-whatsapp px-2 py-1 rounded-lg shrink-0 flex items-center gap-1">
+            <span>📲 واتساب</span>
           </button>
         </div>
 
         <!-- Ledger Modules Navigation Chips -->
-        <div class="flex gap-1.5 overflow-x-auto py-1 no-scrollbar text-[11px] font-bold">
-          <button onclick="switchLedgerSubModule('accountsList')" id="subTabAccountsList" class="bg-blue-600 text-white px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">📋 كشف الحسابات</button>
-          <button onclick="switchLedgerSubModule('statement')" id="subTabStatement" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">1. كشف حساب تفصيلي</button>
-          <button onclick="switchLedgerSubModule('aging')" id="subTabAging" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">2. ميزانية التقادم والديون</button>
-          <button onclick="switchLedgerSubModule('checks')" id="subTabChecks" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">3. شيكات المديونية</button>
-          <button onclick="switchLedgerSubModule('creditLimit')" id="subTabCredit" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">4. سقف الائتمان</button>
-          <button onclick="switchLedgerSubModule('movements')" id="subTabMovements" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">5. حركات الأرصدة والمتسلسل</button>
-          <button onclick="switchLedgerSubModule('settlement')" id="subTabSettlement" class="bg-slate-800 text-slate-400 hover:text-white px-3 py-1.5 rounded-xl shrink-0">6. السداد البنكي والمطابقة</button>
+        <div class="flex gap-1 overflow-x-auto py-0.5 no-scrollbar text-[10px] font-bold">
+          <button onclick="switchLedgerSubModule('accountsList')" id="subTabAccountsList" class="bg-blue-600 text-white px-2 py-1 rounded-lg shrink-0">كشف الحسابات</button>
+          <button onclick="switchLedgerSubModule('statement')" id="subTabStatement" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">كشف تفصيلي</button>
+          <button onclick="switchLedgerSubModule('aging')" id="subTabAging" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">التقادم</button>
+          <button onclick="switchLedgerSubModule('checks')" id="subTabChecks" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">الشيكات</button>
+          <button onclick="switchLedgerSubModule('creditLimit')" id="subTabCredit" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">الائتمان</button>
+          <button onclick="switchLedgerSubModule('movements')" id="subTabMovements" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">الحركات</button>
+          <button onclick="switchLedgerSubModule('settlement')" id="subTabSettlement" class="bg-slate-800 text-slate-400 hover:text-white px-2 py-1 rounded-lg shrink-0">السداد</button>
         </div>
 
                 <!-- SUB-MODULE 0: دليل الحسابات الموحد الحي (اضغط على أي حساب لفتح كشف الحساب العالمي الشامل) -->
-        <div id="subViewAccountsList" class="glass-base p-3.5 rounded-3xl border border-blue-500/40 space-y-2.5">
-          <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+        <div id="subViewAccountsList" class="glass-base p-3 rounded-2xl border border-blue-500/40 space-y-2">
+          <div class="flex justify-between items-center pb-1.5 border-b border-slate-800">
             <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold border border-blue-500/30">
+              <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold border border-blue-500/30">
                 <i class="fa-solid fa-book-open-reader text-xs"></i>
               </div>
               <div>
-                <h4 class="text-xs font-black text-white">دليل الحسابات والأرصدة الحية</h4>
-                <span class="text-[10px] text-blue-300">اضغط على أي حساب لفتح كشف الحساب التفصيلي الشامل</span>
+                <h4 class="text-xs font-black text-white">دليل الحسابات والأرصدة</h4>
+                <span class="text-[9.5px] text-blue-300">اضغط على أي حساب لفتح كشف الحساب</span>
               </div>
             </div>
-            <button type="button" onclick="window.UnifiedStatementEngine && window.UnifiedStatementEngine.open()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-[11px] font-black shadow cursor-pointer">
-              📊 فتح كشف الحساب الشامل
+            <button type="button" onclick="window.UnifiedStatementEngine && window.UnifiedStatementEngine.open()" class="px-2 py-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-[10px] font-black shadow cursor-pointer">
+              كشف الحساب
             </button>
           </div>
-          <div id="accountsListEmbeddedContainer" class="space-y-1.5 max-h-[420px] overflow-y-auto pr-1 no-scrollbar"></div>
+          <div id="accountsListEmbeddedContainer" class="space-y-1.5"></div>
         </div>
 
         <!-- SUB-MODULE 1: كشف الحساب الموحد (يفتح الكشف العالمي الشامل المدمج) -->
@@ -1501,16 +1514,19 @@
           </div>
         </div>
 
-        <!-- QUICK INVENTORY TOOLS BAR (بدون زر باركود مكرر) -->
-        <div class="flex gap-1.5 overflow-x-auto no-scrollbar text-xs font-bold">
-          <button onclick="openOperationalForm('addItemMaster')" class="bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white px-3.5 py-1.5 rounded-xl border border-indigo-400/50 shadow-[0_0_15px_rgba(99,102,241,0.35)] shrink-0 flex items-center gap-1.5 font-black">
-            <span>➕ إضافة صنف جديد (كامل)</span>
+        <!-- QUICK INVENTORY TOOLS BAR (أزرار مضغوطة لتوفير المساحة) -->
+        <div class="flex gap-1 overflow-x-auto no-scrollbar text-[10px] font-bold">
+          <button onclick="if(window.MgMobileLedgerPro2027){window.MgMobileLedgerPro2027.openStock();}" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white px-2 py-1 rounded-lg border border-purple-400/50 shadow shrink-0 font-black">
+            الأرصدة المخزنية
           </button>
-          <button onclick="openOperationalForm('warehouseTransfer')" class="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-3 py-1.5 rounded-xl border border-slate-700 shrink-0 flex items-center gap-1">
-            <span>🔄 مناقلة بين المستودعات</span>
+          <button onclick="openOperationalForm('addItemMaster')" class="bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white px-2 py-1 rounded-lg border border-indigo-400/50 shadow shrink-0 font-black">
+            + إضافة صنف
           </button>
-          <button onclick="openOperationalForm('damagedStock')" class="bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 px-3 py-1.5 rounded-xl border border-rose-500/40 shrink-0 flex items-center gap-1">
-            <span>📉 تسوية جرد وتالف</span>
+          <button onclick="openOperationalForm('warehouseTransfer')" class="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded-lg border border-slate-700 shrink-0">
+            مناقلة مستودعات
+          </button>
+          <button onclick="openOperationalForm('damagedStock')" class="bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 px-2 py-1 rounded-lg border border-rose-500/40 shrink-0">
+            تسوية وتالف
           </button>
         </div>
 
@@ -5296,55 +5312,55 @@
         </div>
 
         <!-- Scrollable Body -->
-        <div class="flex-1 overflow-y-auto space-y-2.5 pr-0.5 no-scrollbar">
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5 no-scrollbar">
 
-          <!-- 2. Smart Account Selector + Instant Search + Category Filter Chips -->
-          <div class="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-2">
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[10px] font-black" id="stmtAccountCatChips">
-              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('all', this)" class="px-2.5 py-1 rounded-lg bg-cyan-600 text-white shrink-0 cursor-pointer">الكل</button>
-              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('customer', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 shrink-0 cursor-pointer">👥 العملاء</button>
-              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('vendor', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 shrink-0 cursor-pointer">🚛 الموردون</button>
-              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('cash', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 shrink-0 cursor-pointer">🏦 البنوك والخزائن</button>
-              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('expense', this)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 shrink-0 cursor-pointer">💸 المصروفات</button>
+          <!-- 2. Smart Account Selector + Instant Search + Single-Line Text-Only Category Tabs -->
+          <div class="p-2 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-1.5">
+            <div class="grid grid-cols-5 gap-1 text-[9.5px] font-black" id="stmtAccountCatChips">
+              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('all', this)" class="py-1 px-1 rounded-lg bg-cyan-600 text-white text-center truncate cursor-pointer">الكل</button>
+              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('customer', this)" class="py-1 px-1 rounded-lg bg-slate-800 text-slate-300 text-center truncate cursor-pointer">العملاء</button>
+              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('vendor', this)" class="py-1 px-1 rounded-lg bg-slate-800 text-slate-300 text-center truncate cursor-pointer">الموردون</button>
+              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('cash', this)" class="py-1 px-1 rounded-lg bg-slate-800 text-slate-300 text-center truncate cursor-pointer">البنوك والخزن</button>
+              <button type="button" onclick="window.UnifiedStatementEngine.filterAccountCategory('expense', this)" class="py-1 px-1 rounded-lg bg-slate-800 text-slate-300 text-center truncate cursor-pointer">المصروفات</button>
             </div>
 
             <div class="grid grid-cols-12 gap-1.5">
               <div class="col-span-5 relative">
-                <input type="text" id="stmtQuickFilterInput" oninput="window.UnifiedStatementEngine.onSearchAccountInput(this.value)" placeholder="🔍 ابحث باسم الحساب..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-2.5 py-2 text-[11px] text-white placeholder-slate-500 outline-none focus:border-cyan-400 font-bold" />
+                <input type="text" id="stmtQuickFilterInput" oninput="window.UnifiedStatementEngine.onSearchAccountInput(this.value)" placeholder="ابحث باسم الحساب..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 outline-none focus:border-cyan-400 font-bold" />
               </div>
               <div class="col-span-7">
-                <select id="quickStatementAccountSelect" onchange="window.UnifiedStatementEngine.selectAccountById(this.value)" class="w-full bg-slate-950 border border-cyan-500/40 rounded-xl px-2.5 py-2 text-[11px] text-white font-black outline-none focus:border-cyan-400 cursor-pointer"></select>
+                <select id="quickStatementAccountSelect" onchange="window.UnifiedStatementEngine.selectAccountById(this.value)" class="w-full bg-slate-950 border border-cyan-500/40 rounded-xl px-2.5 py-1.5 text-[11px] text-white font-black outline-none focus:border-cyan-400 cursor-pointer"></select>
               </div>
             </div>
           </div>
 
           <!-- 3. Executive 4-Card Summary (Opening, Total Debit, Total Credit, Net Balance in USD & SDG + Tafqeet) -->
-          <div class="p-3 bg-gradient-to-b from-slate-900/95 to-slate-950 rounded-2xl border border-cyan-500/30 space-y-2" id="quickStatementSummary">
+          <div class="p-2.5 bg-gradient-to-b from-slate-900/95 to-slate-950 rounded-2xl border border-cyan-500/30 space-y-2" id="quickStatementSummary">
             <div class="grid grid-cols-3 gap-1.5 text-center">
               <div class="bg-slate-950/90 p-1.5 rounded-xl border border-slate-800">
                 <span class="text-[9.5px] text-slate-400 font-bold block">رصيد أول الفترة</span>
                 <span id="stmtOpenBalUsd" class="text-xs font-black font-mono text-slate-200 block">$0</span>
               </div>
-              <div class="bg-emerald-950/30 p-1.5 rounded-xl border border-emerald-500/30">
-                <span class="text-[9.5px] text-emerald-300 font-bold block">إجمالي المدين (+)</span>
-                <span id="stmtTotalDebitUsd" class="text-xs font-black font-mono text-emerald-400 block">$0</span>
-              </div>
               <div class="bg-rose-950/30 p-1.5 rounded-xl border border-rose-500/30">
-                <span class="text-[9.5px] text-rose-300 font-bold block">إجمالي الدائن (-)</span>
-                <span id="stmtTotalCreditUsd" class="text-xs font-black font-mono text-rose-400 block">$0</span>
+                <span class="text-[9.5px] text-rose-300 font-bold block">مدين (−)</span>
+                <span id="stmtTotalDebitUsd" class="text-xs font-black font-mono text-rose-400 block">$0</span>
+              </div>
+              <div class="bg-emerald-950/30 p-1.5 rounded-xl border border-emerald-500/30">
+                <span class="text-[9.5px] text-emerald-300 font-bold block">دائن (+)</span>
+                <span id="stmtTotalCreditUsd" class="text-xs font-black font-mono text-emerald-400 block">$0</span>
               </div>
             </div>
 
             <!-- Dual Currency Net Balance Hero Row -->
-            <div class="grid grid-cols-2 gap-2 pt-1">
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
               <div class="bg-amber-950/35 border border-amber-500/40 rounded-xl p-2 text-center">
-                <span class="text-[9.5px] text-amber-300 font-bold block">الصافي بالعملة المحلية (ج.س)</span>
+                <span class="text-[9.5px] text-amber-300 font-bold block">الصافي (ج.س)</span>
                 <span id="statementPopupSdg" class="text-xs sm:text-sm font-black text-amber-300 font-mono block mt-0.5">0 ج.س</span>
               </div>
               <div class="bg-cyan-950/40 border border-cyan-500/40 rounded-xl p-2 text-center">
                 <div class="flex items-center justify-center gap-1">
-                  <span class="text-[9.5px] text-cyan-300 font-bold">الصافي بالدولار (USD)</span>
-                  <span id="statementPopupStatus" class="text-[8.5px] bg-rose-950 text-rose-300 border border-rose-500/40 px-1.5 py-0.2 rounded-full font-black">مدين</span>
+                  <span class="text-[9.5px] text-cyan-300 font-bold">الصافي ($)</span>
+                  <span id="statementPopupStatus" class="text-[8.5px] bg-rose-950 text-rose-300 border border-rose-500/40 px-1.5 py-0.2 rounded-full font-black">−</span>
                 </div>
                 <span id="statementPopupBalance" class="text-xs sm:text-sm font-black text-white font-mono block mt-0.5">$0 USD</span>
               </div>
@@ -5378,13 +5394,13 @@
           </div>
 
           <!-- 4. Period Filter Chips + Custom Date Range + Movement Type Filter -->
-          <div class="p-2.5 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-2">
+          <div class="p-2 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-1.5">
             <div id="quickStatementPeriodChips" class="flex gap-1 overflow-x-auto no-scrollbar text-[10px] font-black">
-              <button type="button" id="btnPeriodAll" onclick="setStatementPeriod('all')" class="bg-gradient-to-r from-cyan-600 to-blue-600 text-white px-2.5 py-1 rounded-xl shrink-0 shadow cursor-pointer">الكل (كل الفترة)</button>
+              <button type="button" id="btnPeriodAll" onclick="setStatementPeriod('all')" class="bg-gradient-to-r from-cyan-600 to-blue-600 text-white px-2.5 py-1 rounded-xl shrink-0 shadow cursor-pointer">الكل</button>
               <button type="button" id="btnPeriodToday" onclick="setStatementPeriod('today')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">اليوم</button>
-              <button type="button" id="btnPeriodWeek" onclick="setStatementPeriod('week')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">آخر 7 أيام</button>
-              <button type="button" id="btnPeriodMonth" onclick="setStatementPeriod('month')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">هذا الشهر</button>
-              <button type="button" id="btnPeriodCustom" onclick="setStatementPeriod('custom')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">📅 من تاريخ إلى تاريخ</button>
+              <button type="button" id="btnPeriodWeek" onclick="setStatementPeriod('week')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">7 أيام</button>
+              <button type="button" id="btnPeriodMonth" onclick="setStatementPeriod('month')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">الشهر</button>
+              <button type="button" id="btnPeriodCustom" onclick="setStatementPeriod('custom')" class="bg-slate-800 text-slate-300 hover:text-white px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">فترة مخصصة</button>
             </div>
 
             <div id="statementCustomDateRow" class="hidden grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-800">
@@ -5402,54 +5418,54 @@
             <div class="flex items-center gap-1.5">
               <select id="stmtTxTypeFilter" onchange="window.UnifiedStatementEngine.renderTransactions()" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-1.5 text-[10px] text-slate-200 font-bold outline-none cursor-pointer shrink-0">
                 <option value="all">كل الحركات</option>
-                <option value="invoice">فواتير مبيعات/مشتريات</option>
-                <option value="payment">سندات قبض/صرف وبنكك</option>
-                <option value="opening">أرصدة افتتاحية وتسويات</option>
+                <option value="invoice">فواتير</option>
+                <option value="payment">سندات وبنكك</option>
+                <option value="opening">افتتاحي</option>
               </select>
-              <input type="text" id="stmtTxSearchInput" oninput="window.UnifiedStatementEngine.renderTransactions()" placeholder="🔎 بحث برقم السند أو البيان داخل الكشف..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[10px] text-white placeholder-slate-500 outline-none focus:border-cyan-400" />
+              <input type="text" id="stmtTxSearchInput" oninput="window.UnifiedStatementEngine.renderTransactions()" placeholder="بحث برقم السند أو البيان..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[10px] text-white placeholder-slate-500 outline-none focus:border-cyan-400" />
             </div>
           </div>
 
-          <!-- 5. Interactive Running Balance Ledger Table -->
+          <!-- 5. Interactive Running Balance Ledger Table (Unified Scroll — No Clipped Box) -->
           <div class="space-y-1.5">
             <div class="text-[10px] font-black text-slate-400 flex justify-between px-2.5 py-1 bg-slate-900/90 rounded-xl border border-slate-800">
               <span>التاريخ / البيان ورقم السند</span>
               <div class="flex items-center gap-3">
-                <span>مدين / دائن</span>
-                <span>الرصيد المتسلسل</span>
+                <span>الحركة</span>
+                <span>الرصيد</span>
               </div>
             </div>
-            <div id="quickStatementEntries" class="space-y-1.5 max-h-52 overflow-y-auto pr-0.5 no-scrollbar"></div>
+            <div id="quickStatementEntries" class="space-y-1.5 pr-0.5"></div>
             <div id="statementTxContainer" class="hidden"></div>
           </div>
 
-          <!-- 6. Quick Operational Shortcut Strip for This Account (سند قبض فوري / فاتورة / مصادقة رصيد) -->
+          <!-- 6. Quick Operational Shortcut Strip for This Account -->
           <div class="grid grid-cols-3 gap-1.5 pt-0.5">
             <button type="button" onclick="window.UnifiedStatementEngine.quickRecordPayment()" class="py-1.5 px-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/40 text-emerald-300 text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer">
-              <span>💵 تسجيل دفعة/سند</span>
+              <span>تسجيل دفعة</span>
             </button>
             <button type="button" onclick="window.UnifiedStatementEngine.quickNewInvoice()" class="py-1.5 px-2 rounded-xl bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-300 text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer">
-              <span>🛒 فاتورة للحساب</span>
+              <span>فاتورة جديدة</span>
             </button>
             <button type="button" onclick="window.UnifiedStatementEngine.sendBalanceAuditConfirmation()" class="py-1.5 px-2 rounded-xl bg-cyan-950/70 hover:bg-cyan-900/80 border border-cyan-500/40 text-cyan-300 text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer">
-              <span>✅ مصادقة الرصيد</span>
+              <span>مصادقة الرصيد</span>
             </button>
           </div>
         </div>
 
-        <!-- 7. World-Class Export & Share Dock (Direct WhatsApp + Official PDF/Share + Thermal 80mm + Exit) -->
-        <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-800/90 shrink-0">
-          <button type="button" onclick="shareStatementWhatsApp()" class="royal-btn royal-btn-whatsapp py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer shadow">
-            <i class="fa-brands fa-whatsapp text-sm"></i> واتساب
+        <!-- 7. Compact Executive Icon-Only Action Dock -->
+        <div class="flex items-center justify-center gap-2 pt-1.5 border-t border-slate-800/90 shrink-0">
+          <button type="button" onclick="shareStatementWhatsApp()" title="إرسال عبر واتساب" aria-label="واتساب" class="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-brands fa-whatsapp text-base"></i>
           </button>
-          <button type="button" onclick="exportStatementPDF()" class="royal-btn royal-btn-new py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer shadow">
-            <i class="fa-solid fa-file-pdf text-sm"></i> PDF / مشاركة
+          <button type="button" onclick="exportStatementPDF()" title="طباعة / PDF" aria-label="PDF" class="w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-solid fa-file-pdf text-sm"></i>
           </button>
-          <button type="button" onclick="printStatementThermal()" class="royal-btn royal-btn-print py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer">
-            <i class="fa-solid fa-print text-sm"></i> حراري 80mm
+          <button type="button" onclick="printStatementThermal()" title="طباعة حرارية 80mm" aria-label="طباعة" class="w-9 h-9 rounded-xl bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-solid fa-print text-sm"></i>
           </button>
-          <button type="button" onclick="closeModal('modalOpStatement')" class="royal-btn royal-btn-exit py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer">
-            <span>🚪 خروج</span>
+          <button type="button" onclick="closeModal('modalOpStatement')" title="إغلاق" aria-label="إغلاق" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center active:scale-95 transition cursor-pointer">
+            <i class="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
 
@@ -5460,118 +5476,112 @@
     <!-- ⚖️ OPERATIONAL MODAL 9: WORLD-CLASS UNIFIED LIVE BALANCE INQUIRY & AI TRIAL BALANCE (ميزان واستعلام الأرصدة الحية بالذكاء الاصطناعي 3×1) -->
     <!-- ======================================================== -->
     <div id="modalOpBalanceInquiry" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-1.5 sm:p-3" dir="rtl">
-      <div class="glass-base w-full max-w-md rounded-3xl border border-amber-500/60 p-3.5 space-y-2.5 max-h-[94vh] flex flex-col bg-slate-950/98 shadow-[0_0_40px_rgba(245,158,11,0.22)] overflow-hidden">
+      <div class="glass-base w-full max-w-md rounded-3xl border border-amber-500/60 p-3 space-y-2 max-h-[94vh] flex flex-col bg-slate-950/98 shadow-[0_0_40px_rgba(245,158,11,0.22)] overflow-hidden">
 
-        <!-- 1. Header + AI Voice & Sync Controls -->
-        <div class="flex justify-between items-center border-b border-slate-800/90 pb-2 shrink-0">
+        <!-- 1. Compact Header + Icon Controls -->
+        <div class="flex justify-between items-center border-b border-slate-800/90 pb-1.5 shrink-0">
           <div class="flex items-center gap-2 min-w-0">
-            <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-500/25 to-emerald-600/25 border border-amber-400/50 text-amber-300 flex items-center justify-center font-black shrink-0 shadow">
-              <i class="fa-solid fa-scale-balanced text-sm"></i>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <h4 class="text-xs sm:text-sm font-black text-white truncate">ميزان واستعلام الأرصدة الحية (AI)</h4>
-                <span id="ubTotalCountBadge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-black shrink-0">7 حسابات</span>
-              </div>
-              <span class="text-[9.5px] text-emerald-300 font-bold block mt-0.5">مربوط حياً بكل التقارير والشاشات والذكاء الاصطناعي ✓</span>
-            </div>
+            <h4 class="text-xs sm:text-sm font-black text-white truncate">أرصدة الحسابات</h4>
+            <span id="ubTotalCountBadge" class="text-[9px] bg-amber-950 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full font-black shrink-0">7</span>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="window.UnifiedBalanceEngine.speakAiBalanceBrief()" class="px-2 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[9.5px] font-black cursor-pointer flex items-center gap-1" title="قراءة وتحليل الأرصدة صوتياً بالذكاء الاصطناعي">
-              <span>🤖 نطق AI</span>
+            <button type="button" onclick="window.UnifiedBalanceEngine.speakAiBalanceBrief()" class="w-7 h-7 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 flex items-center justify-center text-xs cursor-pointer" title="قراءة وتحليل الأرصدة صوتياً" aria-label="نطق">
+              <i class="fa-solid fa-volume-high text-[11px]"></i>
             </button>
-            <button type="button" onclick="window.UnifiedBalanceEngine.syncAllScreensNow(true)" class="w-7 h-7 rounded-xl bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs cursor-pointer" title="تحديث وتسميع الأرصدة في كل الشاشات والتقارير">🔄</button>
-            <button type="button" onclick="closeModal('modalOpBalanceInquiry')" class="w-7 h-7 rounded-full bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 flex items-center justify-center font-black cursor-pointer transition active:scale-90">✕</button>
+            <button type="button" onclick="window.UnifiedBalanceEngine.syncAllScreensNow(true)" class="w-7 h-7 rounded-lg bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 flex items-center justify-center text-xs cursor-pointer" title="تحديث الأرصدة" aria-label="تحديث">
+              <i class="fa-solid fa-rotate text-[11px]"></i>
+            </button>
+            <button type="button" onclick="closeModal('modalOpBalanceInquiry')" class="w-7 h-7 rounded-full bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-300 flex items-center justify-center font-black cursor-pointer transition active:scale-90" aria-label="إغلاق">
+              <i class="fa-solid fa-xmark text-xs"></i>
+            </button>
           </div>
         </div>
 
-        <!-- Scrollable Body -->
-        <div class="flex-1 overflow-y-auto space-y-2.5 pr-0.5 no-scrollbar">
+        <!-- Unified Scrollable Body (Entire Screen Scrolls Up So Accounts Take Full Height!) -->
+        <div class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5 no-scrollbar">
 
-          <!-- 2. Executive 4-Pillar Trial Balance Pulse (السيولة • مديونية العملاء • التزامات الموردين • صافي الموقف) -->
-          <div class="grid grid-cols-4 gap-1.5 text-center">
-            <div onclick="window.UnifiedBalanceEngine.setCategory('cash')" class="bg-emerald-950/35 p-2 rounded-2xl border border-emerald-500/40 cursor-pointer hover:bg-emerald-950/50 transition">
-              <span class="text-[9px] text-emerald-300 font-bold block">🏦 السيولة الحاضرة</span>
-              <span id="ubSumCashUsd" class="text-xs font-black font-mono text-white block mt-0.5">$0</span>
-              <span id="ubSumCashSdg" class="text-[8.5px] font-mono text-emerald-400 font-bold block">148.0M ج.س</span>
+          <!-- 2. Executive 4-Pillar Trial Balance Pulse -->
+          <div class="grid grid-cols-4 gap-1 text-center">
+            <div onclick="window.UnifiedBalanceEngine.setCategory('cash')" class="bg-emerald-950/35 p-1.5 rounded-xl border border-emerald-500/40 cursor-pointer hover:bg-emerald-950/50 transition">
+              <span class="text-[8.5px] text-emerald-300 font-bold block">السيولة</span>
+              <span id="ubSumCashUsd" class="text-[11px] font-black font-mono text-white block mt-0.5">$0</span>
+              <span id="ubSumCashSdg" class="text-[8px] font-mono text-emerald-400 font-bold block">148.0M</span>
             </div>
-            <div onclick="window.UnifiedBalanceEngine.setCategory('customer')" class="bg-rose-950/35 p-2 rounded-2xl border border-rose-500/40 cursor-pointer hover:bg-rose-950/50 transition">
-              <span class="text-[9px] text-rose-300 font-bold block">👥 ديون العملاء</span>
-              <span id="ubSumCustUsd" class="text-xs font-black font-mono text-rose-400 block">$21,600</span>
-              <span id="ubSumCustSdg" class="text-[8.5px] font-mono text-rose-300 font-bold block">60.5M ج.س</span>
+            <div onclick="window.UnifiedBalanceEngine.setCategory('customer')" class="bg-rose-950/35 p-1.5 rounded-xl border border-rose-500/40 cursor-pointer hover:bg-rose-950/50 transition">
+              <span class="text-[8.5px] text-rose-300 font-bold block">مطلوب (−)</span>
+              <span id="ubSumCustUsd" class="text-[11px] font-black font-mono text-rose-400 block">$21,600</span>
+              <span id="ubSumCustSdg" class="text-[8px] font-mono text-rose-300 font-bold block">60.5M</span>
             </div>
-            <div onclick="window.UnifiedBalanceEngine.setCategory('vendor')" class="bg-amber-950/35 p-2 rounded-2xl border border-amber-500/40 cursor-pointer hover:bg-amber-950/50 transition">
-              <span class="text-[9px] text-amber-300 font-bold block">🚛 للموردين</span>
-              <span id="ubSumVendUsd" class="text-xs font-black font-mono text-amber-400 block">$14,200</span>
-              <span id="ubSumVendSdg" class="text-[8.5px] font-mono text-amber-300 font-bold block">39.8M ج.س</span>
+            <div onclick="window.UnifiedBalanceEngine.setCategory('vendor')" class="bg-emerald-950/25 p-1.5 rounded-xl border border-emerald-500/35 cursor-pointer hover:bg-emerald-950/40 transition">
+              <span class="text-[8.5px] text-emerald-300 font-bold block">لهم (+)</span>
+              <span id="ubSumVendUsd" class="text-[11px] font-black font-mono text-emerald-400 block">$14,200</span>
+              <span id="ubSumVendSdg" class="text-[8px] font-mono text-emerald-300 font-bold block">39.8M</span>
             </div>
-            <div onclick="window.UnifiedBalanceEngine.setCategory('all')" class="bg-cyan-950/35 p-2 rounded-2xl border border-cyan-500/40 cursor-pointer hover:bg-cyan-950/50 transition">
-              <span class="text-[9px] text-cyan-300 font-bold block">⚖️ صافي المركز</span>
-              <span id="ubSumNetUsd" class="text-xs font-black font-mono text-cyan-300 block">+$60,250</span>
-              <span id="ubTrialStatusBadge" class="text-[8.5px] text-emerald-400 font-black block">متزن 100% ✓</span>
+            <div onclick="window.UnifiedBalanceEngine.setCategory('all')" class="bg-cyan-950/35 p-1.5 rounded-xl border border-cyan-500/40 cursor-pointer hover:bg-cyan-950/50 transition">
+              <span class="text-[8.5px] text-cyan-300 font-bold block">الصافي</span>
+              <span id="ubSumNetUsd" class="text-[11px] font-black font-mono text-cyan-300 block">+$60,250</span>
+              <span id="ubTrialStatusBadge" class="text-[8px] text-emerald-400 font-black block">متزن ✓</span>
             </div>
           </div>
 
-          <!-- 3. AI Financial Advisor & Risk Radar Banner (الذكاء الاصطناعي لتحليل الأرصدة والمخاطر) -->
-          <div class="p-2.5 rounded-2xl bg-gradient-to-r from-indigo-950/80 via-slate-900/95 to-emerald-950/70 border border-indigo-500/40 space-y-1.5" id="ubAiAdvisorCard">
+          <!-- 3. AI Financial Advisor & Risk Radar Banner -->
+          <div class="p-2 rounded-xl bg-gradient-to-r from-indigo-950/80 via-slate-900/95 to-emerald-950/70 border border-indigo-500/40 space-y-1" id="ubAiAdvisorCard">
             <div class="flex items-center justify-between">
-              <span class="text-[10px] font-black text-indigo-300 flex items-center gap-1">
-                <span>🧠 المستشار الذكي للأرصدة والائتمان (AI Balance Radar)</span>
-              </span>
-              <button type="button" onclick="window.UnifiedBalanceEngine.runAiDeepDiagnosis()" class="px-2 py-0.5 rounded-lg bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] font-black cursor-pointer">⚡ فحص ذكي فوري</button>
+              <span class="text-[9.5px] font-black text-indigo-300">المستشار الذكي للأرصدة</span>
+              <button type="button" onclick="window.UnifiedBalanceEngine.runAiDeepDiagnosis()" class="px-2 py-0.5 rounded-lg bg-indigo-500/25 border border-indigo-400/50 text-indigo-200 text-[9px] font-black cursor-pointer">فحص ذكي</button>
             </div>
-            <p id="ubAiInsightText" class="text-[10.5px] text-slate-200 font-bold leading-relaxed">
-              💡 تحليل AI: السيولة النقدية والبنكية تغطي التزامات الموردين بنسبة 372% (أمان ممتاز). يوصى بتحصيل دفعة من (محلات الصادق للتوزيع - $9,150) لرفع التدفق النقدي.
+            <p id="ubAiInsightText" class="text-[10px] text-slate-200 font-bold leading-relaxed">
+              تحليل AI: السيولة النقدية والبنكية تغطي التزامات الموردين بنسبة 372% (أمان ممتاز).
             </p>
           </div>
 
-          <!-- 4. Instant Search + Zero/Non-Zero Toggle + Sort + Category Filter Pills -->
-          <div class="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-2">
-            <div class="flex items-center gap-1.5">
-              <div class="relative flex-1">
-                <input type="text" id="quickBalanceSearchInput" oninput="window.UnifiedBalanceEngine.setSearch(this.value)" placeholder="🔍 بحث فوري بالاسم، الكود، الهاتف، أو الرصيد..." class="w-full bg-slate-950 border border-slate-700/90 rounded-xl py-2 pr-8 pl-2.5 text-white placeholder-slate-500 outline-none focus:border-amber-400 text-[11px] font-bold" />
-                <i class="fa-solid fa-magnifying-glass absolute right-2.5 top-2.5 text-amber-400 text-xs"></i>
-              </div>
-              <button type="button" id="ubToggleNonZeroBtn" onclick="window.UnifiedBalanceEngine.toggleNonZeroOnly()" class="px-2.5 py-2 rounded-xl bg-emerald-600/25 border border-emerald-500/50 text-emerald-300 text-[10px] font-black shrink-0 cursor-pointer" title="إظهار الحسابات ذات الرصيد فقط أو الكل">
-                ✓ غير الصفري
-              </button>
-              <select id="ubSortSelect" onchange="window.UnifiedBalanceEngine.setSort(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-[10px] text-amber-300 font-black outline-none cursor-pointer shrink-0">
-                <option value="high">الأعلى رصيداً ↓</option>
-                <option value="low">الأقل رصيداً ↑</option>
-                <option value="name">أبجدياً (أ-ي)</option>
-                <option value="risk">الأعلى مخاطر 🚨</option>
-              </select>
+          <!-- 4. Single-Line Text-Only Categories + Instant Search -->
+          <div class="p-2 bg-slate-900/90 rounded-2xl border border-slate-800 space-y-1.5">
+            <!-- Single-Line 5-Column Text-Only Category Bar (Zero Emojis!) -->
+            <div class="grid grid-cols-5 gap-1 text-[9.5px] font-black" id="ubCategoryPillsWrap">
+              <button type="button" data-cat="all" onclick="window.UnifiedBalanceEngine.setCategory('all', this)" class="bal-cat-pill active bg-amber-500 text-slate-950 py-1 px-1 rounded-lg text-center truncate cursor-pointer shadow">الكل</button>
+              <button type="button" data-cat="customer" onclick="window.UnifiedBalanceEngine.setCategory('customer', this)" class="bal-cat-pill bg-slate-800 text-slate-300 py-1 px-1 rounded-lg text-center truncate cursor-pointer">العملاء</button>
+              <button type="button" data-cat="vendor" onclick="window.UnifiedBalanceEngine.setCategory('vendor', this)" class="bal-cat-pill bg-slate-800 text-slate-300 py-1 px-1 rounded-lg text-center truncate cursor-pointer">الموردون</button>
+              <button type="button" data-cat="cash" onclick="window.UnifiedBalanceEngine.setCategory('cash', this)" class="bal-cat-pill bg-slate-800 text-slate-300 py-1 px-1 rounded-lg text-center truncate cursor-pointer">البنوك والخزن</button>
+              <button type="button" data-cat="expense" onclick="window.UnifiedBalanceEngine.setCategory('expense', this)" class="bal-cat-pill bg-slate-800 text-slate-300 py-1 px-1 rounded-lg text-center truncate cursor-pointer">المصروفات</button>
             </div>
 
-            <!-- Category Pills -->
-            <div class="flex gap-1 overflow-x-auto no-scrollbar py-0.5 text-[10px] font-black" id="ubCategoryPillsWrap">
-              <button type="button" data-cat="all" onclick="window.UnifiedBalanceEngine.setCategory('all', this)" class="bal-cat-pill active bg-amber-500 text-slate-950 px-2.5 py-1 rounded-xl shrink-0 cursor-pointer shadow">الكل</button>
-              <button type="button" data-cat="cash" onclick="window.UnifiedBalanceEngine.setCategory('cash', this)" class="bal-cat-pill bg-slate-800 text-slate-300 px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">🏦 خزن وبنوك</button>
-              <button type="button" data-cat="customer" onclick="window.UnifiedBalanceEngine.setCategory('customer', this)" class="bal-cat-pill bg-slate-800 text-slate-300 px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">👥 العملاء (مدين)</button>
-              <button type="button" data-cat="vendor" onclick="window.UnifiedBalanceEngine.setCategory('vendor', this)" class="bal-cat-pill bg-slate-800 text-slate-300 px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">🚛 الموردون (دائن)</button>
-              <button type="button" data-cat="expense" onclick="window.UnifiedBalanceEngine.setCategory('expense', this)" class="bal-cat-pill bg-slate-800 text-slate-300 px-2.5 py-1 rounded-xl shrink-0 cursor-pointer">💸 المصروفات</button>
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1">
+                <input type="text" id="quickBalanceSearchInput" oninput="window.UnifiedBalanceEngine.setSearch(this.value)" placeholder="بحث بالاسم أو الكود أو الهاتف..." class="w-full bg-slate-950 border border-slate-700/90 rounded-xl py-1.5 pr-7 pl-2 text-white placeholder-slate-500 outline-none focus:border-amber-400 text-[11px] font-bold" />
+                <i class="fa-solid fa-magnifying-glass absolute right-2.5 top-2 text-amber-400 text-[11px]"></i>
+              </div>
+              <button type="button" id="ubToggleNonZeroBtn" onclick="window.UnifiedBalanceEngine.toggleNonZeroOnly()" class="px-2 py-1.5 rounded-xl bg-emerald-600/25 border border-emerald-500/50 text-emerald-300 text-[9.5px] font-black shrink-0 cursor-pointer" title="إظهار الحسابات ذات الرصيد فقط">
+                غير صفري
+              </button>
+              <select id="ubSortSelect" onchange="window.UnifiedBalanceEngine.setSort(this.value)" class="bg-slate-950 border border-slate-700 rounded-xl px-1.5 py-1.5 text-[9.5px] text-amber-300 font-black outline-none cursor-pointer shrink-0">
+                <option value="high">الأعلى ↓</option>
+                <option value="low">الأقل ↑</option>
+                <option value="name">أ-ي</option>
+                <option value="risk">مخاطر</option>
+              </select>
             </div>
           </div>
 
-          <!-- 5. Live Balances Cards Stream -->
-          <div class="space-y-2 max-h-60 overflow-y-auto no-scrollbar pr-0.5" id="quickBalanceItemsContainer"></div>
+          <!-- 5. Live Balances Cards Stream (Full Free Flow — No Tiny Nested Scroll!) -->
+          <div class="space-y-1.5 pr-0.5" id="quickBalanceItemsContainer"></div>
           <div id="nonZeroBalancesList" class="hidden"></div>
 
         </div>
 
-        <!-- 6. Bottom Export, Share & Cross-Report Sync Dock -->
-        <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-800/90 shrink-0">
-          <button type="button" onclick="window.UnifiedBalanceEngine.shareBalancesWhatsApp()" class="royal-btn royal-btn-whatsapp py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer shadow">
-            <i class="fa-brands fa-whatsapp text-sm"></i> واتساب
+        <!-- 6. Compact Icon-Only Export & Share Dock -->
+        <div class="flex items-center justify-center gap-2 pt-1.5 border-t border-slate-800/90 shrink-0">
+          <button type="button" onclick="window.UnifiedBalanceEngine.shareBalancesWhatsApp()" title="إرسال عبر واتساب" aria-label="واتساب" class="w-9 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-brands fa-whatsapp text-base"></i>
           </button>
-          <button type="button" onclick="window.UnifiedBalanceEngine.exportBalancesOfficialPDF()" class="royal-btn royal-btn-new py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer shadow">
-            <i class="fa-solid fa-file-pdf text-sm"></i> PDF ميزان
+          <button type="button" onclick="window.UnifiedBalanceEngine.exportBalancesOfficialPDF()" title="طباعة / PDF" aria-label="PDF" class="w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-solid fa-file-pdf text-sm"></i>
           </button>
-          <button type="button" onclick="window.UnifiedBalanceEngine.printBalancesThermal()" class="royal-btn royal-btn-print py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer">
-            <i class="fa-solid fa-print text-sm"></i> طباعة
+          <button type="button" onclick="window.UnifiedBalanceEngine.printBalancesThermal()" title="طباعة" aria-label="طباعة" class="w-9 h-9 rounded-xl bg-sky-600 hover:bg-sky-500 text-white flex items-center justify-center active:scale-95 transition cursor-pointer shadow">
+            <i class="fa-solid fa-print text-sm"></i>
           </button>
-          <button type="button" onclick="closeModal('modalOpBalanceInquiry')" class="royal-btn royal-btn-exit py-2.5 px-1.5 rounded-xl font-black text-[10.5px] flex items-center justify-center gap-1 active:scale-95 transition cursor-pointer">
-            <span>🚪 خروج</span>
+          <button type="button" onclick="closeModal('modalOpBalanceInquiry')" title="إغلاق" aria-label="إغلاق" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center active:scale-95 transition cursor-pointer">
+            <i class="fa-solid fa-xmark text-sm"></i>
           </button>
         </div>
 
@@ -7222,7 +7232,7 @@
       </div>
   </div>
   
-  <script src="js/mobile-suite.js?v=2027_12_02_v11" defer></script>
+  <script src="js/mobile-suite.js?v=2027_12_27_gl19" defer></script>
   
   <!-- ============================================================================ -->
   <!-- 🏛️ الدستور الأول لنسخة الجوال (1 من 10): البوابة المزدوجة، الواجهة العالمية  -->
@@ -8611,10 +8621,10 @@
 </div>
 
   
-  <script src="js/mobile-ai-automation-2027.js?v=2027_12_26_gl16" defer></script>
-  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_26_gl16" defer></script>
-  <script src="js/mobile-ledger-templates-2027.js?v=2027_12_26_gl16" defer></script>
-  <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_26_gl16" defer></script>
+  <script src="js/mobile-ai-automation-2027.js?v=2027_12_27_gl19" defer></script>
+  <script src="js/mobile-ledger-pro-2027.js?v=2027_12_27_gl19" defer></script>
+  <script src="js/mobile-ledger-templates-2027.js?v=2027_12_27_gl19" defer></script>
+  <script src="js/mobile-ledger-fx-models-2027.js?v=2027_12_27_gl19" defer></script>
   <script src="js/sovereign-defense-shield-2027.js?v=2027_12_03_v1" defer></script>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=2027';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
@@ -8624,7 +8634,7 @@
 <script src="js/print-governance.js?v=2027_12_06" defer></script>
 <script src="js/mobile-offline-pro-2027.js?v=2027_12_06_v2" defer></script>
 <script src="js/saas-behavior-telemetry-2027.js?v=2027_12_16" defer></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_26_g14" defer></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl19" defer></script>
 <script>(function(){var mods=['js/mobile-visual-bi-2027.js?v=2027_12_02_v2','js/mobile-gov-bourse-2027.js?v=2027_12_26_font4','js/auto-charts-domains-2027.js?v=2027_d1','js/auto-charts.js?v=2027_d1','js/voice-field-filter.js?v=2027_ai9'],loaded=false;function loadSec(){if(loaded)return;loaded=true;mods.forEach(function(src){var s=document.createElement('script');s.src=src;s.defer=true;document.body.appendChild(s);});}window.mgLoadSecondaryMobileModules=loadSec;var c=navigator.connection||{};var weak=Boolean(c.saveData||/^(slow-2g|2g)$/i.test(String(c.effectiveType||''))||!navigator.onLine);if(weak){['pointerdown','touchstart','scroll'].forEach(function(ev){window.addEventListener(ev,loadSec,{once:true,passive:true});});}else{if(window.requestIdleCallback)requestIdleCallback(loadSec,{timeout:2500});else setTimeout(loadSec,1200);}})();</script>
 <script>(function(){document.addEventListener('click',function(){var p=document.getElementById('mobileLangPop');if(p&&p.style.display==='flex')p.style.display='none';});window.setMagaiesSystemLang=window.setMagaiesSystemLang||function(l){l=String(l||'ar').toLowerCase();localStorage.setItem('erp_lang',l);for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&/^tenant_\d+_erp_lang$/.test(k))localStorage.setItem(k,l);}document.cookie='erp_lang='+l+';path=/;max-age=31536000;SameSite=Lax';var p=document.getElementById('mobileLangPop');if(p)p.style.display='none';document.documentElement.setAttribute('dir',(l==='ar'||l==='ur')?'rtl':'ltr');document.documentElement.setAttribute('lang',l);if(l==='ar'){if(window.applyMagaiesMultiLang)window.applyMagaiesMultiLang('ar');return;}if(window.__magaiesLang6PackV5&&window.applyMagaiesMultiLang){window.applyMagaiesMultiLang(l);return;}var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';s.onload=function(){if(window.setMagaiesSystemLang)window.setMagaiesSystemLang(l,false);};document.head.appendChild(s);};var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 <script src="js/mobile-14-constitution.js?v=2027_v15" defer></script>

@@ -137,22 +137,22 @@ html[data-theme-mode="light"] #pageDashboard .grid > div[onclick] .text-\[11px\]
   font-weight: 900 !important;
 }
 
-/* 4. Vivid Deep Colors — Eliminate All Faint/Pastel Text on Light Themes */
-html[data-theme-mode="light"] h1,
-html[data-theme-mode="light"] h2,
-html[data-theme-mode="light"] h3,
-html[data-theme-mode="light"] h4,
-html[data-theme-mode="light"] p,
-html[data-theme-mode="light"] label,
-html[data-theme-mode="light"] td,
-html[data-theme-mode="light"] th,
-html[data-theme-mode="light"] .text-white,
-html[data-theme-mode="light"] .text-slate-100,
-html[data-theme-mode="light"] .text-slate-200,
-html[data-theme-mode="light"] .text-slate-300,
-html[data-theme-mode="light"] .text-slate-400,
-html[data-theme-mode="light"] .text-gray-300,
-html[data-theme-mode="light"] .text-gray-400 {
+/* 4. Vivid Deep Colors — Eliminate All Faint/Pastel Text on Light Themes (excluding self-themed General Ledger reports) */
+html[data-theme-mode="light"] h1:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] h2:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] h3:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] h4:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] p:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] label:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] td:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] th:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-white:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-slate-100:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-slate-200:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-slate-300:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-slate-400:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-gray-300:not(#mgLedgerProModal *),
+html[data-theme-mode="light"] .text-gray-400:not(#mgLedgerProModal *) {
   color: var(--ml-text) !important;
   font-weight: 900 !important;
 }
@@ -436,8 +436,8 @@ html #flagshipTopBar .flagship-tile > span.absolute {
 
 html #row2OperationalBar {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 0.85fr)) minmax(0, 1.32fr) minmax(0, 1.25fr) !important;
-  gap: 6px !important;
+  grid-template-columns: repeat(4, minmax(0, 0.78fr)) minmax(0, 1.24fr) minmax(0, 1.18fr) !important;
+  gap: 5px !important;
   margin-top: 5px !important;
   padding: 0 !important;
   width: 100% !important;
@@ -453,13 +453,16 @@ html #row2OperationalBar .row2-glass-tile {
   padding: 0 4px !important;
   overflow: visible !important;
 }
-html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 6px !important; }
+html #row2OperationalBar #quickFxRateHeaderBtn { padding: 0 5px !important; }
 html #row2OperationalBar #quickFxRateHeaderBtn > span,
-html #row2OperationalBar #headerQuickFxRateVal { font-size: 0.92rem !important; font-weight: 900 !important; letter-spacing: -0.2px !important; line-height: 1 !important; white-space: nowrap !important; }
-html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 5px !important; gap: 4px !important; justify-content: center !important; }
-html #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 20px !important; height: 20px !important; padding: 0 5px !important; border-radius: 999px !important; font-size: 0.68rem !important; font-weight: 900 !important; color: #ffffff !important; border: 1.5px solid rgba(255,255,255,.88) !important; line-height: 1 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; }
+html #row2OperationalBar #headerQuickFxRateVal { font-size: 0.88rem !important; font-weight: 900 !important; letter-spacing: -0.25px !important; line-height: 1 !important; white-space: nowrap !important; }
+html #row2OperationalBar #row2BourseHeaderBtn { padding: 0 4px !important; gap: 3px !important; justify-content: center !important; }
+html #row2OperationalBar #row2BourseHeaderBtn .mb-r2-cnt { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 19px !important; height: 19px !important; padding: 0 4px !important; border-radius: 999px !important; font-size: 0.65rem !important; font-weight: 900 !important; color: #ffffff !important; border: 1.5px solid rgba(255,255,255,.88) !important; line-height: 1 !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; }
 html #row2OperationalBar .row2-glass-tile svg.row2-inner-icon,
 html #row2OperationalBar .row2-glass-tile svg { width: 18px !important; height: 18px !important; min-width: 18px !important; min-height: 18px !important; }
+html #row2OperationalBar .mg-hdr-alerts-badge { position: absolute !important; top: -5px !important; right: -5px !important; min-width: 18px !important; height: 18px !important; padding: 0 4px !important; border-radius: 999px !important; background: #f59e0b !important; color: #090d16 !important; font-size: 9.5px !important; font-weight: 900 !important; display: none; align-items: center !important; justify-content: center !important; border: 1.5px solid #0f172a !important; box-shadow: 0 2px 6px rgba(245,158,11,.55) !important; pointer-events: none !important; z-index: 8 !important; }
+html #row2OperationalBar .mg-hdr-alerts-badge.is-critical { background: #dc2626 !important; color: #ffffff !important; box-shadow: 0 2px 6px rgba(220,38,38,.6) !important; }
+html[data-theme-mode="light"] #row2OperationalBar .mg-hdr-alerts-badge { border-color: #ffffff !important; }
 html #row2OperationalBar .row2-corner-badge { position: absolute !important; top: -3px !important; right: -3px !important; padding: 0.5px 3.5px !important; border-radius: 999px !important; font-size: 0.45rem !important; font-weight: 900 !important; line-height: 1.15 !important; z-index: 6 !important; border: 1.5px solid #0f172a !important; box-shadow: 0 1px 4px rgba(0,0,0,.35) !important; pointer-events: none !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-corner-badge { border-color: #ffffff !important; }
 html #suiteQuickThemeDrawer { top: 46px !important; }
@@ -491,16 +494,17 @@ html[data-theme-mode="light"] #flagshipTopBar #headerOmniSearchBtn { color: #0c4
 html[data-theme-mode="light"] #flagshipTopBar #privacyToggleBtn { color: #090d16 !important; }
 html[data-theme-mode="light"] #flagshipTopBar #btnThemePalette { color: #92400e !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-gold { background: #fef3c7 !important; border-color: #78350f !important; color: #451a03 !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-amber { background: #fef08a !important; border-color: #92400e !important; color: #78350f !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-mint { background: #d1fae5 !important; border-color: #064e3b !important; color: #022c22 !important; }
-html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-indigo { background: #e0e7ff !important; border-color: #1e1b4b !important; color: #1e1b4b !important; }
+html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-indigo { background: #e0f2fe !important; border-color: #0369a1 !important; color: #0c4a6e !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-rose { background: #ffedd5 !important; border-color: #7c2d12 !important; color: #431407 !important; }
 html[data-theme-mode="light"] #row2OperationalBar .row2-glass-tile.r2-emerald { background: #ccfbf1 !important; border-color: #134e4a !important; color: #042f2e !important; }
 html[data-theme-mode="light"] #row2OperationalBar #headerQuickFxRateVal { color: #020617 !important; font-weight: 900 !important; }
 html[data-theme-mode="light"] #flagshipTopBar .flagship-tile > span.absolute { border-color: #ffffff !important; }
 html[data-theme-mode="light"] .op-btn,
 html[data-theme-mode="light"] .glass-base,
-html[data-theme-mode="light"] input,
-html[data-theme-mode="light"] select,
+html[data-theme-mode="light"] input:not(.mgl-inp),
+html[data-theme-mode="light"] select:not(.mgl-inp),
 html[data-theme-mode="light"] textarea { border-width: 3px !important; border-color: var(--ml-border-strong) !important; }
 html[data-theme-mode="light"] .op-btn i { font-weight: 900 !important; filter: contrast(1.45) brightness(0.62); }
 html[data-theme-mode="light"] .op-btn > div,
