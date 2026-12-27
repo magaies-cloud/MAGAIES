@@ -26,31 +26,55 @@
     pill.textContent = syncing ? '🔄 جارٍ مزامنة طابور الأوفلاين...' : (off ? ('🟠 وضع الأوفلاين النشط (' + q.length + ' بانتظار المزامنة)') : ('☁️ مزامنة ' + q.length + ' حركات محفوظة أوفلاين'));
   }
 
+  const getAuthHeaders = (base) => {
+    const h = new Headers(base || {});
+    try {
+      const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+      const tid = getTid();
+      if (tok && !h.has('Authorization')) h.set('Authorization', 'Bearer ' + tok);
+      if (tid && tid !== '0' && !h.has('X-Tenant-Id')) h.set('X-Tenant-Id', tid);
+    } catch (_) {}
+    return h;
+  };
+
+  function enqueueOp(url, bodyObj, label) {
+    if (!bodyObj || typeof bodyObj !== 'object') return;
+    if (!bodyObj.tx_uuid) bodyObj.tx_uuid = 'OFF5-' + getTid() + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    const q = loadQ();
+    q.push({ url, body: bodyObj, label: label || '', ts: Date.now() });
+    saveQ(q);
+    return bodyObj.tx_uuid;
+  }
+
   const origFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
     const url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+    const isLocalApi = /^(?:\/?api\/|api_index\.php)/i.test(url) || url.indexOf('/api/') !== -1;
+    let reqInit = init;
+    if (isLocalApi) {
+      reqInit = Object.assign({}, init || {});
+      if (!reqInit.credentials) reqInit.credentials = 'same-origin';
+      reqInit.headers = getAuthHeaders(reqInit.headers || (input instanceof Request ? input.headers : undefined));
+    }
+
     const isTarget = TARGET_APIS.some(t => url.indexOf(t) !== -1);
-    const isPost = init && String(init.method || 'GET').toUpperCase() === 'POST' && typeof init.body === 'string';
-    if (!isTarget || !isPost || (init && init.__mgBypassOffline)) return origFetch(input, init);
+    const isPost = reqInit && String(reqInit.method || 'GET').toUpperCase() === 'POST' && typeof reqInit.body === 'string';
+    if (!isTarget || !isPost || (reqInit && reqInit.__mgBypassOffline)) return origFetch(input, reqInit);
 
     let bodyObj = null;
-    try { bodyObj = JSON.parse(init.body); } catch (e) {}
-    if (!bodyObj || typeof bodyObj !== 'object') return origFetch(input, init);
+    try { bodyObj = JSON.parse(reqInit.body); } catch (e) {}
+    if (!bodyObj || typeof bodyObj !== 'object') return origFetch(input, reqInit);
     if (!bodyObj.tx_uuid) bodyObj.tx_uuid = 'OFF5-' + getTid() + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    const patchedInit = Object.assign({}, init, { body: JSON.stringify(bodyObj) });
+    const patchedInit = Object.assign({}, reqInit, { body: JSON.stringify(bodyObj) });
 
     if (!navigator.onLine) {
-      const q = loadQ();
-      q.push({ url, body: bodyObj, ts: Date.now() });
-      saveQ(q);
+      enqueueOp(url, bodyObj);
       return new Response(JSON.stringify({ success: true, offline_queued: true, tx_uuid: bodyObj.tx_uuid, message: '🟠 تم الحفظ الآمن في طابور الأوفلاين المحلي — سيُرفع ذرياً فور عودة الشبكة.' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     try {
       return await origFetch(input, patchedInit);
     } catch (netErr) {
-      const q = loadQ();
-      q.push({ url, body: bodyObj, ts: Date.now() });
-      saveQ(q);
+      enqueueOp(url, bodyObj);
       return new Response(JSON.stringify({ success: true, offline_queued: true, tx_uuid: bodyObj.tx_uuid, message: '🟠 انقطعت الشبكة — حُفظت العملية ذرياً في طابور الأوفلاين للمزامنة التلقائية.' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
   };
@@ -62,7 +86,8 @@
     const rem = [];
     for (const item of q) {
       try {
-        const r = await origFetch(item.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item.body), __mgBypassOffline: true });
+        const hdrs = getAuthHeaders({ 'Content-Type': 'application/json' });
+        const r = await origFetch(item.url, { method: 'POST', credentials: 'same-origin', headers: hdrs, body: JSON.stringify(item.body), __mgBypassOffline: true });
         if (!r.ok && r.status >= 500) rem.push(item);
       } catch (e) { rem.push(item); }
     }
@@ -74,4 +99,5 @@
   window.addEventListener('online', () => flushQueue(false));
   window.addEventListener('offline', () => renderPill(false));
   window.mgFlush5SuiteOffline = () => flushQueue(true);
+  window.MobileOffline5Suite = { enqueue: enqueueOp, flush: flushQueue, list: loadQ };
 })();

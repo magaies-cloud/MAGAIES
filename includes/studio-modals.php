@@ -1,4 +1,4 @@
-﻿<div id="long-press-hud" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:999999; pointer-events:none; background:rgba(15,23,42,0.96); border:3px solid #eab308; color:#fff; padding:25px 35px; border-radius:24px; box-shadow:0 25px 60px rgba(0,0,0,0.8); text-align:center; min-width:320px; max-width:90%; backdrop-filter:blur(12px);">
+<div id="long-press-hud" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:999999; pointer-events:none; background:rgba(15,23,42,0.96); border:3px solid #eab308; color:#fff; padding:25px 35px; border-radius:24px; box-shadow:0 25px 60px rgba(0,0,0,0.8); text-align:center; min-width:320px; max-width:90%; backdrop-filter:blur(12px);">
     <div id="hud-icon" style="font-size:3.5rem; margin-bottom:10px;">⏳</div>
     <div id="hud-title" style="font-size:1.25rem; font-weight:900; color:#fef08a; margin-bottom:6px;">جاري الحفظ والتثبيت...</div>
     <div id="hud-desc" style="font-size:0.9rem; opacity:0.9; margin-bottom:18px; line-height:1.4;">استمر بالضغط المتواصل لمدة 8 ثوانٍ لحفظ تصميم التقرير النهائي</div>

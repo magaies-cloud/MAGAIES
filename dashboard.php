@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 /**
  * ═════════════════════════════════════════════════════════════════════
@@ -64,6 +64,9 @@ if ($isDesktopOrLaptop && $savedPref !== 'mobile') {
 }
 
 // 3. Client-Side 0ms Dynamic Viewport Detection (Handles Hybrid Laptops, iPads, Resized Windows)
+if (!headers_sent()) {
+    header('Content-Type: text/html; charset=UTF-8');
+}
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">

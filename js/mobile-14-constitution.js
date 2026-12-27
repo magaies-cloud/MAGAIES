@@ -337,7 +337,8 @@
   /* ── Rule 1 & Rule 2: Silent Background Outbox Queue + Shadow Double-Entry Metadata ── */
   var origFetch = window.fetch;
   window.fetch = async function (url, opts) {
-    if (opts && opts.method === 'POST' && typeof opts.body === 'string' && /_engine\.php/.test(String(url))) {
+    var urlStr = typeof url === 'string' ? url : (url && url.url ? url.url : '');
+    if (opts && opts.method === 'POST' && typeof opts.body === 'string' && /_engine\.php/.test(urlStr)) {
       try {
         var bodyObj = JSON.parse(opts.body);
         bodyObj._shadow_double_entry = true;
@@ -348,9 +349,9 @@
           window.bumpV14Freq(bodyObj.category_key || bodyObj.item_db_id || bodyObj.bank_key);
         }
       } catch (e) {}
-      if (!navigator.onLine) {
+      if (!navigator.onLine && !window.__MG_5SUITE_OFFLINE_INIT__) {
         var ob = JSON.parse(localStorage.getItem(K_OUTBOX) || '[]');
-        ob.push({ url: url, body: opts.body, ts: Date.now() });
+        ob.push({ url: urlStr, body: opts.body, ts: Date.now() });
         localStorage.setItem(K_OUTBOX, JSON.stringify(ob));
         return new Response(JSON.stringify({ success: true, offline_queued: true, message: 'حُفظت فوراً محلياً وستُزامن في الخلفية بصمت' }), { headers: { 'Content-Type': 'application/json' } });
       }
@@ -361,8 +362,12 @@
     var ob = JSON.parse(localStorage.getItem(K_OUTBOX) || '[]');
     if (!ob.length) return;
     var rem = [];
+    var tok = '';
+    try { tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || ''; } catch (_) {}
+    var hdrs = { 'Content-Type': 'application/json' };
+    if (tok) hdrs['Authorization'] = 'Bearer ' + tok;
     for (var i = 0; i < ob.length; i++) {
-      try { await origFetch(ob[i].url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: ob[i].body }); }
+      try { await origFetch(ob[i].url, { method: 'POST', credentials: 'same-origin', headers: hdrs, body: ob[i].body }); }
       catch (e) { rem.push(ob[i]); }
     }
     localStorage.setItem(K_OUTBOX, JSON.stringify(rem));

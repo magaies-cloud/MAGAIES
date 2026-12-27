@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 if (session_status() === PHP_SESSION_NONE) @session_start();
 require_once __DIR__ . '/db_bridge.php';
 $drRole = strtolower((string)($_SESSION['user']['role'] ?? ($_SESSION['role'] ?? '')));
@@ -18,7 +18,7 @@ if (!$drIsAdmin) {
     http_response_code(403);
     die('<!DOCTYPE html><html dir="rtl" lang="ar">
 <head>
-    <meta charset="UTF-8"><meta charset="utf-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div><script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar';if(lg!=='ar'){document.documentElement.setAttribute('dir','ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v6_oxford';document.head.appendChild(s);}})();</script>
+    <meta charset="UTF-8"><body style="background:#0f172a;color:#f87171;font-family:Tajawal,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;"><div><h2>⛔ وصول مرفوض — صلاحية المدير العام مطلوبة</h2><a href="magaiees_unified_dashboard.php" style="color:#38bdf8;">العودة للوحة الرئيسية</a></div><script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh)(?:;|$)/),lg=localStorage.getItem(\'erp_lang\')||(m?m[1]:\'ar\')||\'ar\';if(lg!==\'ar\'){document.documentElement.setAttribute(\'dir\',\'ltr\');document.documentElement.setAttribute(\'lang\',lg);var s=document.createElement(\'script\');s.src=\'js/lang-6pack.js?v=2027_v6_oxford\';document.head.appendChild(s);}})();</script>
 </body></html>');
 }
  $page_title = 'تصفير بيانات التطبيق'; ?>

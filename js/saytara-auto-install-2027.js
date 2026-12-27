@@ -106,7 +106,7 @@
     if ('serviceWorker' in navigator) {
         const regSw = function () {
             try {
-                navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).catch(function () {});
             } catch (_) {}
         };
         if (document.readyState === 'complete' || document.readyState === 'interactive') regSw();

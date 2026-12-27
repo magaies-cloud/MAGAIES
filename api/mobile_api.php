@@ -48,9 +48,7 @@ if ($reqMethod === 'OPTIONS') {
     exit(0);
 }
 
-if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
-    @ob_start('ob_gzhandler');
-}
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // 1. Strict Authentication & Tenant Isolation (MGD1. HMAC / users.token / PHP Session) — NEVER fallback to Tenant #12
 $tenant_id = 0;

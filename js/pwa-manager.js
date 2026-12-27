@@ -30,8 +30,15 @@ window.PWAManager = {
         this.renderFirstTimeInstallPrompts();
         this.updateFlagshipInstallButton();
         this.setupConnectionMonitor();
-        this.loadCachedDataFirst();
-        this.syncRealData();
+        const isMobileSuitePage = Boolean(
+            document.getElementById('pageDashboard') ||
+            document.querySelector('.mobile-app-wrapper') ||
+            /mobile-(suite|dashboard)\.(html|php)/i.test(location.pathname || '')
+        );
+        if (isMobileSuitePage) {
+            this.loadCachedDataFirst();
+            this.syncRealData();
+        }
 
         console.log('[Magaiees Mobile Engine] Initialized successfully with Real Data & Hardware Calibration 🚀');
     },
@@ -176,16 +183,7 @@ window.PWAManager = {
                         document.cookie = 'saas_token=' + encodeURIComponent(savedToken) + '; path=/; max-age=31536000; SameSite=Lax';
                     }
                 } catch (e) {}
-                navigator.serviceWorker.register('./sw.js?v=2026_11_15_natural_v4', { scope: './', updateViaCache: 'none' }).then((reg) => {
-                    if (navigator.onLine) {
-                        try { reg.update(); } catch (e) {}
-                        setTimeout(() => {
-                            const swTarget = navigator.serviceWorker.controller || reg.active || reg.waiting;
-                            if (swTarget) {
-                                swTarget.postMessage({ type: 'WARM_OFFLINE_CACHE', token: savedToken });
-                            }
-                        }, 1200);
-                    }
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then((reg) => {
                     if (reg && reg.sync && typeof reg.sync.register === 'function') {
                         reg.sync.register('sync-offline-outbox').catch(() => {});
                     }
@@ -614,12 +612,24 @@ window.PWAManager = {
             if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
             if (token) headers['Authorization'] = 'Bearer ' + token;
 
-            const res = await fetch(`api/mobile_api.php?action=get_full_mobile_data&_t=${Date.now()}`, {
+            const fetchSyncOnce = () => fetch(`api/mobile_api.php?action=get_full_mobile_data&_t=${Date.now()}`, {
                 method: 'GET',
                 credentials: 'same-origin',
                 headers: headers,
                 cache: 'no-store'
             });
+
+            let res = null;
+            try {
+                res = await fetchSyncOnce();
+                if (res && (res.status === 408 || res.status === 502 || res.status === 503 || res.status === 504)) {
+                    await new Promise(r => setTimeout(r, 450));
+                    res = await fetchSyncOnce();
+                }
+            } catch (firstErr) {
+                await new Promise(r => setTimeout(r, 450));
+                res = await fetchSyncOnce();
+            }
 
             if (!res.ok) throw new Error('فشل استجابة الخادم: ' + res.status);
             const data = await res.json();
@@ -718,7 +728,7 @@ window.PWAManager = {
             if (!el || valStr === undefined || valStr === null) return;
             const targetSpan = el.querySelector('.privacy-mask') || el;
             targetSpan.setAttribute('data-original', String(valStr));
-            targetSpan.textContent = isPriv ? '??????' : String(valStr);
+            targetSpan.textContent = isPriv ? '••••••' : String(valStr);
         };
 
         if (data.kpis) {
@@ -729,7 +739,7 @@ window.PWAManager = {
 
             const bentoSalesCard = document.getElementById('mgBentoSalesVal');
             if (bentoSalesCard && bentoSalesCard.nextElementSibling) {
-                bentoSalesCard.nextElementSibling.textContent = `+ ?????? (${k.total_sales_count || 0} ????? ????????) ?`;
+                bentoSalesCard.nextElementSibling.textContent = `مبيعات اليوم (${k.total_sales_count || 0} فاتورة)`;
             }
 
             setMaskedVal('cardBankBalanceAmt', k.total_bank_balance_sdg);
@@ -740,13 +750,13 @@ window.PWAManager = {
             setMaskedVal('dashInventoryValuation', k.total_inventory_valuation_usd || '$0');
 
             const salesCountEl = document.getElementById('dashSalesCountBadge');
-            if (salesCountEl) salesCountEl.textContent = `${k.total_sales_count} ??????`;
+            if (salesCountEl) salesCountEl.textContent = `${k.total_sales_count} فاتورة`;
 
             const invCountEl = document.getElementById('dashInventoryItemsCount');
-            if (invCountEl) invCountEl.textContent = `${k.total_items_count} ??? (${Math.round(k.total_inventory_qty || 0).toLocaleString('en-US')} ????)`;
+            if (invCountEl) invCountEl.textContent = `${k.total_items_count} صنف (${Math.round(k.total_inventory_qty || 0).toLocaleString('en-US')} وحدة)`;
         }
 
-        // 3. Sync Unified Executive Pulse, Waterfall, Comparator, Aging Debtors, Statements, Cheques & AI Engines
+        // 3. Sync Unified Executive Pulse, Waterfall, Comparator, Aging Debtors, Statements & AI Engines
         if (window.UnifiedExecutivePulseEngine && typeof window.UnifiedExecutivePulseEngine.syncFromRealDb === 'function') {
             window.UnifiedExecutivePulseEngine.syncFromRealDb(data);
         }
@@ -758,9 +768,6 @@ window.PWAManager = {
         }
         if (window.UnifiedAgingDebtCollectorEngine && typeof window.UnifiedAgingDebtCollectorEngine.syncFromRealDb === 'function') {
             window.UnifiedAgingDebtCollectorEngine.syncFromRealDb(data);
-        }
-        if (window.UnifiedChequeAndBankEngine && typeof window.UnifiedChequeAndBankEngine.syncFromRealDb === 'function') {
-            window.UnifiedChequeAndBankEngine.syncFromRealDb(data);
         }
         if (window.UnifiedSecurityAndAlertsEngine && typeof window.UnifiedSecurityAndAlertsEngine.syncFromRealDb === 'function') {
             window.UnifiedSecurityAndAlertsEngine.syncFromRealDb(data);

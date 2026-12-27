@@ -1,4 +1,4 @@
-<?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php 
 $page_title = 'الإعدادات'; 
 require_once __DIR__ . '/db_bridge.php';
@@ -1499,7 +1499,6 @@ try {
 <script defer src="js/localforage.min.js"></script>
 <script defer src="js/leaflet.js"></script>
 <script defer src="js/modern-alerts.js?v=<?php echo file_exists('js/modern-alerts.js') ? filemtime('js/modern-alerts.js') : '1'; ?>"></script>
-<script defer src="js/permissions-manager.js?v=20261016_v28"></script>
 <script defer src="js/app.js?v=<?php echo filemtime('js/app.js'); ?>"></script>
 <script defer src="js/whatsapp-integration.js?v=<?php echo filemtime('js/whatsapp-integration.js'); ?>"></script>
 <script>

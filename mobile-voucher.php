@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 /**
  * ════════════════════════════════════════════════════════════════════════════
@@ -23,10 +23,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 
 header("Cache-Control: private, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
-
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
-    ob_start('ob_gzhandler');
-}
 
 require_once __DIR__ . '/db_bridge.php';
 require_once __DIR__ . '/mobile_auth_guard.php';
@@ -1566,10 +1562,14 @@ $currenciesData = [
     'EGP' => ['name' => 'جنيه مصري', 'symbol' => 'ج.م', 'flag' => '🇪🇬', 'defaultRate' => 55, 'isBase' => false],
     'EUR' => ['name' => 'يورو أوروبي', 'symbol' => '€', 'flag' => '🇪🇺', 'defaultRate' => 2900, 'isBase' => false],
 ];
+if (!headers_sent()) {
+    header('Content-Type: text/html; charset=UTF-8');
+}
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <meta charset="UTF-8">
   <script>
     <?php $mgJsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT; ?>
     window.SYSTEM_USD_RATE = <?php echo json_encode((float)$systemUsdRate, $mgJsonFlags); ?>;
@@ -1632,7 +1632,7 @@ $currenciesData = [
   <!-- Local Fast Assets with Instant 0ms Load & CDN Fallback -->
   <link rel="stylesheet" href="css/all.min.css">
   <link rel="stylesheet" href="css/mobile-tailwind.min.css?v=2026_11_03_fast">
-  <script src="js/magaies-offline-sync.js?v=2026_10_16_v23" defer></script>
+  <script src="js/magaies-offline-sync.js?v=2027_12_27_v182" defer></script>
   
   <!-- Google Fonts: Cairo (Arabic) + Top 3 Clear Number Fonts (JetBrains Mono, Inter, Montserrat) -->
   <link rel="stylesheet" href="css/local-fonts.css?v=2027">
@@ -4506,7 +4506,7 @@ $currenciesData = [
   </div>
 
   <!-- Application Logic -->
-  <script src="js/mobile-voucher-core.js?v=2027_12_27_gl20"></script>
+  <script src="js/mobile-voucher-core.js?v=2027_12_27_v182"></script>
   <!-- =========================================================================
        MOBILE CONSTITUTION 2 OF 10 INHERITANCE (Voucher Sub-Screen)
        Refined Soft Borders, Locked Input Contrast, Viewport Scale & Keyboard Guard
@@ -4981,12 +4981,9 @@ $currenciesData = [
       };
     })();
   </script>
-<script src="js/mobile-ai-automation-2027.js?v=2027_12_01_v1" defer></script>
+<script src="js/mobile-ai-automation-2027.js?v=2027_12_27_v182" defer></script>
 <script src="js/lazy-assets-2027.js?v=2027_12_06" defer></script>
-<script src="js/delta-sync-client.js?v=2027_12_06" defer></script>
-<script src="js/ai-risk-radar-2027.js?v=2027_12_06" defer></script>
-<script src="js/print-governance.js?v=2027_12_06" defer></script>
-<script src="js/mobile-offline-pro-2027.js?v=2027_12_06" defer></script>
+<script src="js/mobile-offline-pro-2027.js?v=2027_12_27_v182" defer></script>
 <script>(function(){var l=0;window.loadMagaiesSmartGuide=function(c){if(l){if(c)c();return;}l=1;var s=document.createElement('script');s.src='js/magaies-smart-guide.js?v=<?= @filemtime(__DIR__."/js/magaies-smart-guide.js")?:2027 ?>';s.onload=function(){if(c)c();};document.body.appendChild(s);};window.addEventListener('keydown',function(e){if(e.key==='F1'){e.preventDefault();window.loadMagaiesSmartGuide();}});})();</script>
 <script>(function(){var m=document.cookie.match(/(?:^|;\s*)erp_lang=(ar|en|zh-tw|zh|ur|tr|hi)(?:;|$)/i),lg=(localStorage.getItem('erp_lang')||(m?m[1]:'ar')||'ar').toLowerCase();if(lg!=='ar'){document.documentElement.setAttribute('dir',lg==='ur'?'rtl':'ltr');document.documentElement.setAttribute('lang',lg);var s=document.createElement('script');s.src='js/lang-6pack.js?v=2027_v8_atomic_oxford';document.head.appendChild(s);}})();</script>
 </body>

@@ -733,7 +733,6 @@ if (file_exists(__DIR__ . '/includes/sidebar.php')) include __DIR__ . '/includes
 </main>
 
 <script src="js/localforage.min.js"></script>
-<script defer src="js/permissions-manager.js"></script>
 <script src="js/app.js"></script>
 
 <script>

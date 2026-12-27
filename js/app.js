@@ -1958,7 +1958,7 @@ JSON.parse = function(val) {
 
     // تسجيل Service Worker وتفعيل محرك الأوفلاين الموحد تلقائياً في كافة شاشات اللابتوب والجوال
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=2026_10_16_offline_v23', { scope: './', updateViaCache: 'none' }).catch(() => {});
+        (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).catch(() => {});
         navigator.serviceWorker.addEventListener('message', (event) => {
             if (!event.data) return;
             if (event.data.type === 'CLOUD_PUSH_COMPLETED_BY_SW') {

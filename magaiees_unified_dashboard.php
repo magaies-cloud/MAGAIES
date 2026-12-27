@@ -1,4 +1,4 @@
-<?php if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php
 // ═════════════════════════════════════════════════════════════════════
 // 🌐 SMART DEVICE ROUTER (Unified Link Architecture)
@@ -16,6 +16,7 @@ if ($forceDesktop || $isLaptopOrPC) {
     exit;
 }
 if (!headers_sent()) {
+    header('Content-Type: text/html; charset=UTF-8');
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');
 }
@@ -130,7 +131,6 @@ function switchToMobileEdition() {
     <link rel="icon" type="image/x-icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
     <link rel="shortcut icon" href="assets/alsaytara-glow-2027.ico?v=2027_glow10">
     <meta name="theme-color" content="#0F172A">
-    <script src="js/saytara-auto-install-2027.js?v=<?= @filemtime(__DIR__ . '/js/saytara-auto-install-2027.js') ?: '2027_glow10' ?>"></script>
 
     <link rel="stylesheet" href="css/local-fonts.css?v=2027">
     <title>السيطرة ERP - التحكم المتكاملة | الشاشة العالمية الموحدة</title>
@@ -868,7 +868,6 @@ function switchToMobileEdition() {
         </div>
 
 <script src="js/screens/magaiees_unified_dashboard-j3.js?v=<?= @filemtime(__DIR__ . '/js/screens/magaiees_unified_dashboard-j3.js') ?: '2027' ?>"></script>
-<script defer src="js/global-notification-badges.js?v=<?= @filemtime(__DIR__ . '/js/global-notification-badges.js') ?: '2027' ?>"></script>
     
         <!-- Client Support Tickets FAB (Removed as per user request to integrate into AI menu) -->
 

@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 require_once __DIR__ . '/db_bridge.php';
 $page_title = 'مركز إدارة المهام والأعمال التنفيذية وأوامر الشغل 360°';
@@ -1364,6 +1364,5 @@ $header_theme_class = 'header-theme-dashboard';
         }
     </script>
     <!-- bg-media lazy-loaded via includes/header.php -->
-    <script src="js/magaiees_back.js?v=2026_back_v2" defer></script>
 </body>
 </html>

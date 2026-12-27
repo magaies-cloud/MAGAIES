@@ -101,7 +101,7 @@ if (isset($_GET['api']) && ($_GET['api'] === 'set_posted_batch' || $_GET['api'] 
     echo json_encode(['success' => true, 'updated' => $updated], JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php $page_title = 'ترحيل الحسابات'; ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -319,7 +319,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
     <script defer src="js/localforage.min.js"></script>
     <script defer src="js/app.js?v=<?php echo file_exists('js/app.js') ? filemtime('js/app.js') : 1; ?>"></script>
     <script defer src="js/posting-accounts.js?v=<?php echo file_exists('js/posting-accounts.js') ? filemtime('js/posting-accounts.js') : 1; ?>"></script>
-    <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
     <script>
         function injectDummyData() {
             if (window.showToast) window.showToast('محظور بموجب دستور العزل السيادي: لا يُسمح بحقن بيانات تجريبية.', 'warning');

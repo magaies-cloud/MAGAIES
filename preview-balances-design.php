@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 
 // preview-balances-design.php
 // Excel-Style Preview Page for Balances - Pro Edition with Studio Tabs & Page Setup
@@ -632,8 +632,6 @@ if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compres
 <script src="js/preview-balances.js?v=<?= file_exists(__DIR__ . '/js/preview-balances.js') ? filemtime(__DIR__ . '/js/preview-balances.js') : time() ?>_v30"></script>
 
 <!-- bg-media lazy-loaded via includes/header.php -->
-<script src="js/magaiees_back.js?v=2026_back_v2" defer></script>
 <script src="js/entity-smart-ai-context.js?v=<?= file_exists(__DIR__ . '/js/entity-smart-ai-context.js') ? filemtime(__DIR__ . '/js/entity-smart-ai-context.js') : time() ?>" defer></script>
-<script src="js/md-delayed-tooltips.js?v=<?= file_exists(__DIR__ . '/js/md-delayed-tooltips.js') ? filemtime(__DIR__ . '/js/md-delayed-tooltips.js') : time() ?>" defer></script>
 </body>
 </html>

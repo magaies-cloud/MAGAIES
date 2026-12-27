@@ -1,5 +1,5 @@
 <?php
-if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 if (!headers_sent()) { header('Content-Type: text/html; charset=UTF-8'); }
 
 if (file_exists(__DIR__ . '/api/tenant_subdomain_guard.php')) {
@@ -1722,7 +1722,7 @@ window.DETECTED_TENANT_ID = <?php echo json_encode($detectedTenantId); ?>;
         (function() {
             try {
                 if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-                    navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
+                    (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then(r => { try { r.update(); } catch(_) {} }).catch(()=>{});
                 }
                 if (!localStorage.getItem('saytara_sw_flush_v109')) {
                     localStorage.setItem('saytara_sw_flush_v109', '1');

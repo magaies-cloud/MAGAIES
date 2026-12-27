@@ -1,4 +1,4 @@
-<?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php
 $isCoaStandalone = (strtolower(trim((string)($_GET['tab'] ?? ''))) === 'accounts');
 $page_title = $isCoaStandalone ? 'شجرة الحسابات الموحدة' : 'البيانات الأساسية';
@@ -2005,6 +2005,5 @@ try { localStorage.setItem('erp_sudan_banks_directory_v1', JSON.stringify(window
             transform: none !important;
         }
     </style>
-    <script defer src="js/md-delayed-tooltips.js?v=<?= @filemtime(__DIR__ . '/js/md-delayed-tooltips.js') ?: '1' ?>"></script>
 </body>
 </html>

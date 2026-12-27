@@ -1271,7 +1271,7 @@
         initServiceWorkerAndCache() {
             if (!('serviceWorker' in navigator)) return;
             try {
-                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).catch(() => {});
             } catch (e) {}
         },
 

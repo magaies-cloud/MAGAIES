@@ -3808,7 +3808,7 @@
             { pct: 100, txt: '✅ اكتمل التثبيت العام بنجاح! النظام جاهز للعمل أوفلاين.' }
         ];
         if ('serviceWorker' in navigator) {
-            try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+            try { (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).catch(() => {}); } catch (e) {}
         }
         if (window.MagaiesOfflineSync && typeof window.MagaiesOfflineSync.syncNow === 'function') {
             try { window.MagaiesOfflineSync.syncNow(); } catch (e) {}

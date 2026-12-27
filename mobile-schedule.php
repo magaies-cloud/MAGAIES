@@ -5,6 +5,7 @@ $pdo = function_exists('getDBConnection') ? getDBConnection() : null;
 if (function_exists('requireMobileAuth')) requireMobileAuth($pdo, false);
 $companyName = htmlspecialchars($_SESSION['company_name'] ?? 'السيطرة ERP', ENT_QUOTES, 'UTF-8');
 if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
+if (!headers_sent()) header('Content-Type: text/html; charset=UTF-8');
 ?>
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -12,7 +13,7 @@ if (session_status() === PHP_SESSION_ACTIVE) @session_write_close();
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>🗓️ مواعيدي — الحوكمة الزمنية وخزنة الوثائق والجرس اللحظي</title>
 <link rel="stylesheet" href="css/local-fonts.css?v=2027">
-<script src="js/mobile-offline-5suite.js"></script>
+<script src="js/mobile-offline-5suite.js?v=2027_12_27_v182"></script>
 <style>
 :root{--bg:#060916;--card:#0f172a;--card2:#172544;--bd:#283a61;--txt:#f8fafc;--mut:#94a3b8;--pri:#6366f1;--ok:#10b981;--gold:#f59e0b;--red:#ef4444;--sky:#38bdf8}
 body.light{--bg:#f4f6fb;--card:#ffffff;--card2:#eef2ff;--bd:#cbd5e1;--txt:#0f172a;--mut:#475569}
@@ -404,7 +405,7 @@ defDt.setMinutes(defDt.getMinutes() - defDt.getTimezoneOffset());
 document.getElementById('eDue').value = defDt.toISOString().slice(0,16);
 api('bootstrap');
 </script>
-<script src="js/mobile-14-constitution.js?v=2027_v16"></script>
-<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_gl20" defer></script>
+<script src="js/mobile-14-constitution.js?v=2027_12_27_v182"></script>
+<script src="js/mobile-top-chrome-2027.js?v=2027_12_27_v182" defer></script>
 </body>
 </html>

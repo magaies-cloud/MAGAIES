@@ -1,7 +1,5 @@
 <?php
-if (!headers_sent() && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
-    @ob_start('ob_gzhandler');
-}
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 if (!defined('ALLOW_OFFLINE_DB_FALLBACK')) {
     define('ALLOW_OFFLINE_DB_FALLBACK', true);
 }
@@ -655,7 +653,6 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <!-- تم إخفاء الزر العائم لإظهار الترويسة بناءً على طلبك لمنع حجب الرؤية في أرصدة الحسابات ودفتر الأستاذ -->
-<div id="auto-scroll-header-pill" class="auto-scroll-return-pill" style="display:none!important;" aria-hidden="true"></div>
 
 <!-- 📻 12 AUDIO RADIO CHANNELS POPOVER (كل القنوات الإذاعية الصوتية الـ 12 السابقة بدون تلفاز مرئي) -->
 <div id="header-media-backdrop" onclick="closeHeaderMediaPopover(event)" style="display: none;"></div>
@@ -950,8 +947,7 @@ document.addEventListener('DOMContentLoaded', function() {
             window.loadMagaiesSmartGuide(function(){ if (window.openSmartGuide) window.openSmartGuide(); });
         }
     });
-    // Auto-load Smart Guide + Universal Google AI Studio 24kHz HD Broadcast Voice across ALL screens (blocks robotic Windows SAPI!)
-    setTimeout(function(){ window.loadMagaiesSmartGuide(); }, 350);
+    // Smart Guide & HD Voice load strictly on-demand (F1, guide button, double-right-click, or speechSynthesis.speak) to keep all laptop screens ultra-fast.
     if ('speechSynthesis' in window && !window.__aistudioGlobalVoiceHooked) {
         window.__aistudioGlobalVoiceHooked = true;
         var _origSpeak = window.speechSynthesis.speak.bind(window.speechSynthesis);

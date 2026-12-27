@@ -1227,20 +1227,36 @@
       if (ptrRefreshing) return;
       try {
         const lastReload = parseInt(sessionStorage.getItem('mg_sw_reloaded_ts') || '0', 10) || 0;
-        if (Date.now() - lastReload < 15000) return;
+        if (Date.now() - lastReload < 60000) return;
       } catch (_) {}
-
-      const activeState = getActiveSubPageOrModalState();
-      const isBusy = hasUnsavedVisibleInput() || Boolean(activeState && activeState !== 'revealChrome');
-      if (isBusy) {
-        showSwUpdateBanner(false);
-      } else {
-        try { sessionStorage.setItem('mg_sw_reloaded_ts', String(Date.now())); } catch (_) {}
-        showSwUpdateBanner(true);
-        setTimeout(() => window.location.reload(), 950);
-      }
+      // Show non-blocking update banner instead of abruptly reloading and aborting user clicks/fetches
+      showSwUpdateBanner(false);
     });
   }
+
+  // Lightweight Auth-Header Bridge for Mobile Sub-Apps (mobile-cashier, mobile-masroofy, mobile-bookings, etc.)
+  (function ensureMobileSubAppApiAuth() {
+    if (window.__mgMobFetchGuardInstalled || window.__mgSubAppAuthBridge || typeof window.fetch !== 'function') return;
+    window.__mgSubAppAuthBridge = true;
+    const _orig = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+      const isLocalApi = /^(?:\/?api\/|api_index\.php)/i.test(url) || url.indexOf('/api/') !== -1;
+      if (!isLocalApi) return _orig(input, init);
+      const opts = Object.assign({}, init || {});
+      if (!opts.credentials) opts.credentials = 'same-origin';
+      const hdrs = new Headers(opts.headers || (input instanceof Request ? input.headers : undefined));
+      try {
+        const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+        const uObj = JSON.parse(localStorage.getItem('user') || '{}');
+        const tid = String((typeof window.TID !== 'undefined' && window.TID) || uObj.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+        if (tok && !hdrs.has('Authorization')) hdrs.set('Authorization', 'Bearer ' + tok);
+        if (tid && tid !== '0' && !hdrs.has('X-Tenant-Id')) hdrs.set('X-Tenant-Id', tid);
+      } catch (_) {}
+      opts.headers = hdrs;
+      return _orig(input, opts);
+    };
+  })();
 
   function onTouchStart(ev) {
     if (!ev.touches || ev.touches.length !== 1) return;

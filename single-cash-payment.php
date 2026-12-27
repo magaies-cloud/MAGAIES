@@ -1,4 +1,4 @@
-<?php if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
+<?php if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); } ?>
 <?php
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Cache-Control: post-check=0, pre-check=0", false);
@@ -1518,7 +1518,6 @@ $voucher_no = 'E-' . ($maxSeq + 1);
         window.SERVER_SINGLE_RECEIPTS = <?php echo $SERVER_SINGLE_RECEIPTS_json; ?>;
         window.DB_ALL_TRANSFER_REFS = <?php echo $SERVER_ALL_TRANSFERS_json; ?>;
     </script>
-    <script defer src="js/master-banks-helper.js?v=<?php echo file_exists('js/master-banks-helper.js') ? filemtime('js/master-banks-helper.js') : '1'; ?>"></script>
     <script defer src="js/voucher-qr-barcode-suite.js?v=20261103"></script>
     <script defer src="js/ai-risk-radar-2027.js?v=<?php echo file_exists('js/ai-risk-radar-2027.js') ? filemtime('js/ai-risk-radar-2027.js') : '2027'; ?>"></script>
     <script defer src="js/single-cash-payment.js?v=<?php echo file_exists('js/single-cash-payment.js') ? filemtime('js/single-cash-payment.js') : '20261117'; ?>"></script>
@@ -1756,7 +1755,6 @@ $voucher_no = 'E-' . ($maxSeq + 1);
     <script defer src="js/magaies-offline-sync.js?v=20261014"></script>
     <script defer src="js/financial-ocr.js?v=<?php echo file_exists('js/financial-ocr.js') ? filemtime('js/financial-ocr.js') : 1; ?>"></script>
     <script defer src="js/settlement-exrate-engine.js?v=<?php echo file_exists('js/settlement-exrate-engine.js') ? filemtime('js/settlement-exrate-engine.js') : 1; ?>"></script>
-    <script defer src="js/elsajana-universal-ui-2027.js?v=<?php echo file_exists('js/elsajana-universal-ui-2027.js') ? filemtime('js/elsajana-universal-ui-2027.js') : 1; ?>"></script>
     <script defer src="js/purchase-ai-voice-pilot-2027.js?v=<?= @filemtime(__DIR__ . '/js/purchase-ai-voice-pilot-2027.js') ?: '2027' ?>"></script>
 
     

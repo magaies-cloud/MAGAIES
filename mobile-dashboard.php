@@ -1,4 +1,5 @@
 <?php
+@ini_set('display_errors', '0');
 /**
  * ═════════════════════════════════════════════════════════════════════
  * 📱 MAGAIEES ERP 2026 - ULTRA-FAST 2G POCKET EXECUTIVE GATEWAY
@@ -45,27 +46,30 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 
-// 4. Serve the Mobile Suite with Gzip compression & ETag support for 2G speed
+// 4. Serve the Mobile Suite cleanly with strict UTF-8 & zero double-gzip risk
 $suiteFile = __DIR__ . '/mobile-suite.html';
 if (!file_exists($suiteFile)) {
     $suiteFile = __DIR__ . '/mobile_erp_global_suite.html';
 }
 
 if (file_exists($suiteFile)) {
-    $mtime = filemtime($suiteFile);
-    $etag = '"' . md5($mtime . '-' . filesize($suiteFile) . '-v26') . '"';
+    // Discard any stray buffered warnings/whitespace before streaming UTF-8 HTML
+    while (ob_get_level() > 0 && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
+        @ob_end_clean();
+    }
 
-    header('Content-Type: text/html; charset=UTF-8');
-    header('Vary: Accept-Encoding');
-    header('X-Content-Type-Options: nosniff');
-    header('X-Frame-Options: SAMEORIGIN');
-    header('Referrer-Policy: strict-origin-when-cross-origin');
-    header('Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)');
-    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-    header('Pragma: no-cache');
-    header('Expires: 0');
+    if (!headers_sent()) {
+        header('Content-Type: text/html; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: camera=(self), microphone=(self), geolocation=(self)');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+    }
 
-    // Never start a nested ob_gzhandler (api/db.php or Nginx already handles compression — double gzip causes garbled symbols!)
+    // Never start a nested ob_gzhandler (Apache mod_deflate / Nginx gzip / Cloudflare compresses cleanly once)
     readfile($suiteFile);
     exit;
 }

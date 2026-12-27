@@ -10,18 +10,7 @@
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
-if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
-    @session_start(['read_and_close' => true]);
-}
-
-if (
-    !headers_sent()
-    && stripos($_SERVER['SERVER_SOFTWARE'] ?? '', 'nginx') === false
-    && extension_loaded('zlib')
-    && !ini_get('zlib.output_compression')
-    && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false
-    && !in_array('ob_gzhandler', ob_list_handlers(), true)
-) {
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) {
     @ob_start('ob_gzhandler');
 }
 

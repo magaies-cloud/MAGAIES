@@ -1,6 +1,6 @@
 <?php
 if (!headers_sent()) { header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0'); header('Pragma: no-cache'); }
-if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() <= 1 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
+if (PHP_SAPI === 'cli-server' && !headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression') && ob_get_level() === 0 && (int)ob_get_length() === 0 && stripos($_SERVER['HTTP_ACCEPT_ENCODING'] ?? '', 'gzip') !== false && !in_array('ob_gzhandler', ob_list_handlers(), true)) { @ob_start('ob_gzhandler'); }
 $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
 ?>
 <!DOCTYPE html>
@@ -3105,7 +3105,7 @@ $page_title = 'SaaS Super Admin - السيطرة (AL-SAYTARA)';
     <script>
         // Register PWA service worker
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js')
+            (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }))
                 .then(function(reg) { console.log('Service Worker registered:', reg.scope); })
                 .catch(function(err) { console.error('Service Worker registration failed:', err); });
         }

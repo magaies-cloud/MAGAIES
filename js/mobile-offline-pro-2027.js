@@ -397,22 +397,16 @@
   }
 
   function mountPill() {
-    if (d.getElementById('mgMobileProPill') || !d.body) return;
-    const btn = d.createElement('button');
-    btn.id = 'mgMobileProPill';
-    btn.type = 'button';
-    btn.title = 'درع الجوال: الموجز التنفيذي، الأوفلاين، والتفويضات';
-    btn.style.cssText = 'position:fixed;bottom:14px;left:12px;z-index:9990;padding:6px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.45);background:rgba(15,23,42,.92);color:#f8fafc;font:900 11px/1.2 Cairo,Tajawal,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;';
-    btn.onclick = openGovernanceDrawer;
-    d.body.appendChild(btn);
+    // Removed redundant floating pill overlay (#mgMobileProPill) to keep mobile viewport clean & fast;
+    // openGovernanceDrawer() remains directly callable via MagaiesMobilePro.openGovernanceDrawer().
+    const stale = d.getElementById('mgMobileProPill');
+    if (stale) stale.remove();
     updatePill();
   }
 
   function init() {
     enforceZeroTrustTenantBoundary();
     mountPill();
-    resetIdleTimer();
-    ['click', 'touchstart', 'keydown'].forEach(ev => d.addEventListener(ev, resetIdleTimer, { passive: true }));
     w.addEventListener('online', () => { updatePill(); flushOfflineQueue(); });
     w.addEventListener('offline', updatePill);
     if (navigator.connection && navigator.connection.addEventListener) {

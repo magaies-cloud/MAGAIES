@@ -7940,7 +7940,7 @@
 
     // تسجيل Service Worker لفتح الشاشة فوراً (0ms) عند انقطاع الإنترنت والرفع الذاتي في الخلفية
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=2026_10_16_offline_v23', { scope: './', updateViaCache: 'none' }).then((reg) => {
+      (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then((reg) => {
         if (reg && reg.sync && typeof reg.sync.register === 'function') {
           reg.sync.register('sync-offline-outbox').catch(() => {});
         }

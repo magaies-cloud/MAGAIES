@@ -380,7 +380,7 @@ if (window.self !== window.top && !(function(){ try { return !!(window.frameElem
             var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.json?v=2027_glow10'; document.head.appendChild(ml);
         }
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function(){}); }, { once: true });
+            window.addEventListener('load', function(){ (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).catch(function(){}); }, { once: true });
         }
         window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); window.__magaiesDeferredPwaPrompt = e; });
     } catch(_) {}

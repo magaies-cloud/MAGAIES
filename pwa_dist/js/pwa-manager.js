@@ -30,8 +30,15 @@ window.PWAManager = {
         this.renderFirstTimeInstallPrompts();
         this.updateFlagshipInstallButton();
         this.setupConnectionMonitor();
-        this.loadCachedDataFirst();
-        this.syncRealData();
+        const isMobileSuitePage = Boolean(
+            document.getElementById('pageDashboard') ||
+            document.querySelector('.mobile-app-wrapper') ||
+            /mobile-(suite|dashboard)\.(html|php)/i.test(location.pathname || '')
+        );
+        if (isMobileSuitePage) {
+            this.loadCachedDataFirst();
+            this.syncRealData();
+        }
 
         console.log('[Magaiees Mobile Engine] Initialized successfully with Real Data & Hardware Calibration 🚀');
     },
@@ -176,16 +183,7 @@ window.PWAManager = {
                         document.cookie = 'saas_token=' + encodeURIComponent(savedToken) + '; path=/; max-age=31536000; SameSite=Lax';
                     }
                 } catch (e) {}
-                navigator.serviceWorker.register('./sw.js?v=2026_10_16_royal_v28', { scope: './', updateViaCache: 'none' }).then((reg) => {
-                    if (navigator.onLine) {
-                        try { reg.update(); } catch (e) {}
-                        setTimeout(() => {
-                            const swTarget = navigator.serviceWorker.controller || reg.active || reg.waiting;
-                            if (swTarget) {
-                                swTarget.postMessage({ type: 'WARM_OFFLINE_CACHE', token: savedToken });
-                            }
-                        }, 1200);
-                    }
+                (window.__mgSwRegPromise = window.__mgSwRegPromise || navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })).then((reg) => {
                     if (reg && reg.sync && typeof reg.sync.register === 'function') {
                         reg.sync.register('sync-offline-outbox').catch(() => {});
                     }
@@ -219,23 +217,25 @@ window.PWAManager = {
     },
 
     listenInstallPrompt() {
+        if (!this.deferredPrompt && window.__magaiesDeferredPwaPrompt) {
+            this.deferredPrompt = window.__magaiesDeferredPwaPrompt;
+        }
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             this.deferredPrompt = e;
-            console.log('[Magaiees PWA] beforeinstallprompt captured!');
+            window.__magaiesDeferredPwaPrompt = e;
             this.showInstallUI();
         });
 
         window.addEventListener('appinstalled', () => {
             this.deferredPrompt = null;
+            window.__magaiesDeferredPwaPrompt = null;
             this.isStandalone = true;
-            try { localStorage.setItem('magaiees_pwa_installed', '1'); } catch (e) {}
+            try { localStorage.setItem('magaiees_pwa_installed', '1'); localStorage.setItem('saytara_pwa_installed_v2', '1'); } catch (e) {}
             this.hideAllInstallBanners();
             this.updateFlagshipInstallButton();
             if (window.showModernToast) {
-                window.showModernToast('🎉 تم تثبيت تطبيق السيطرة بنجاح على الشاشة الرئيسية!', 'success', 5000);
-            } else {
-                alert('🎉 تم تثبيت تطبيق السيطرة بنجاح على الشاشة الرئيسية!');
+                window.showModernToast('🎉 تم تثبيت أيقونة السيطرة المتلألئة بنجاح على الشاشة الرئيسية!', 'success', 5000);
             }
         });
     },
@@ -260,7 +260,6 @@ window.PWAManager = {
     },
 
     renderFloatingInstallPill() {
-        // Disabled so it does not obscure the top header bar
         const existingPill = document.getElementById('magaiees-floating-install-pill');
         if (existingPill) existingPill.remove();
         return;
@@ -273,20 +272,21 @@ window.PWAManager = {
     },
 
     triggerInstall() {
-        if (this.deferredPrompt) {
-            // Android 1-Click Native Dialog
-            this.deferredPrompt.prompt();
-            this.deferredPrompt.userChoice.then((choiceResult) => {
+        const dp = this.deferredPrompt || window.__magaiesDeferredPwaPrompt;
+        if (dp) {
+            dp.prompt();
+            dp.userChoice.then((choiceResult) => {
                 if (choiceResult.outcome === 'accepted') {
-                    console.log('[Magaiees PWA] User accepted installation');
-                    try { localStorage.setItem('magaiees_pwa_installed', '1'); } catch (e) {}
+                    try { localStorage.setItem('magaiees_pwa_installed', '1'); localStorage.setItem('saytara_pwa_installed_v2', '1'); } catch (e) {}
                     this.isStandalone = true;
                 }
                 this.deferredPrompt = null;
+                window.__magaiesDeferredPwaPrompt = null;
                 this.hideAllInstallBanners();
             });
+        } else if (window.SaytaraAutoInstall && typeof window.SaytaraAutoInstall.trigger === 'function') {
+            window.SaytaraAutoInstall.trigger();
         } else if (this.isIOS && !this.isStandalone) {
-            // iOS Visual Guide
             this.showIOSInstallModal();
         } else {
             if (this.isStandalone) {
@@ -322,14 +322,14 @@ window.PWAManager = {
         const isApple = this.isIOS;
 
         sheet.innerHTML = `
-            <div style="background:#0f172a; border:2px solid rgba(56,189,248,0.5); border-radius:30px; padding:24px 20px; width:100%; max-width:440px; color:#fff; text-align:center; box-shadow:0 25px 60px rgba(0,0,0,0.8); position:relative;">
+            <div style="background:#0f172a; border:2px solid rgba(251,191,36,0.75); border-radius:30px; padding:24px 20px; width:100%; max-width:440px; color:#fff; text-align:center; box-shadow:0 25px 60px rgba(0,0,0,0.8), 0 0 32px rgba(251,191,36,0.35); position:relative;">
                 <button type="button" onclick="document.getElementById('${modalId}').remove()" style="position:absolute; top:14px; left:16px; background:rgba(255,255,255,0.1); border:none; color:#fff; border-radius:50%; width:30px; height:30px; cursor:pointer; font-weight:bold;">✕</button>
 
-                <div style="width:68px; height:68px; border-radius:20px; background:#020617; border:2px solid #38bdf8; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; overflow:hidden; box-shadow:0 0 25px rgba(56,189,248,0.5);">
-                    <img src="assets/icon-192.png?v=2026_m_v7" alt="أيقونة السيطرة" style="width:100%; height:100%; object-fit:cover;" onerror="this.src='assets/apple-touch-icon.png'">
+                <div style="width:68px; height:68px; border-radius:20px; background:#020617; border:2px solid #fbbf24; margin:0 auto 12px; display:flex; align-items:center; justify-content:center; overflow:hidden; box-shadow:0 0 25px rgba(251,191,36,0.55);">
+                    <img src="assets/alsaytara-glow-192.png?v=2027_glow10" alt="أيقونة السيطرة المتلألئة" style="width:86%; height:86%; object-fit:contain;">
                 </div>
 
-                <h3 style="font-size:1.15rem; font-weight:900; margin:0 0 4px; color:#f8fafc;">تثبيت تطبيق السيطرة على الجوال</h3>
+                <h3 style="font-size:1.15rem; font-weight:900; margin:0 0 4px; color:#fef08a;">✨ تثبيت أيقونة السيطرة المتلألئة</h3>
                 <p style="font-size:0.8rem; color:#94a3b8; margin:0 0 18px;">لتثبيت أيقونة التطبيق على شاشة هاتفك والتشغيل بشاشة كاملة وبأعلى سرعة</p>
 
                 <div style="background:rgba(30, 41, 59, 0.7); border:1px solid rgba(255,255,255,0.08); border-radius:20px; padding:14px; text-align:right; font-size:0.85rem; line-height:1.6; margin-bottom:20px; space-y-2;">
@@ -557,12 +557,27 @@ window.PWAManager = {
     // ────────────────────────────────────────────────────────────────────
     // 3. REAL DATABASE DATA SYNCHRONIZATION WITH COMPUTER
     // ────────────────────────────────────────────────────────────────────
+    _getActiveTenantId() {
+        try {
+            const u = JSON.parse(localStorage.getItem('user') || '{}');
+            return String((window.SERVER_TENANT && window.SERVER_TENANT.id) || u.tenant_id || localStorage.getItem('currentTenantId') || '').trim();
+        } catch (e) { return String(localStorage.getItem('currentTenantId') || '').trim(); }
+    },
+
+    _getLiveCacheKey() {
+        const tid = this._getActiveTenantId();
+        return tid ? ('tenant_' + tid + '_magaiees_mobile_live_cache') : 'magaiees_mobile_live_cache';
+    },
+
     loadCachedDataFirst() {
         try {
-            const cached = localStorage.getItem('magaiees_mobile_live_cache');
+            const activeTid = this._getActiveTenantId();
+            // Purge legacy global unscoped mobile cache so Tenant A never bleeds into Tenant B
+            if (activeTid) { try { localStorage.removeItem('magaiees_mobile_live_cache'); } catch(_) {} }
+            const cached = localStorage.getItem(this._getLiveCacheKey());
             if (cached) {
                 const data = JSON.parse(cached);
-                if (data && data.success && Number(data.tenant_id) === 12) {
+                if (data && data.success && (!activeTid || String(data.tenant_id) === String(activeTid))) {
                     this.liveData = data;
                     window.MAGAIEES_REAL_DB = data;
                     this.hydrateViewsWithRealData(data, true);
@@ -590,25 +605,41 @@ window.PWAManager = {
         }
 
         try {
-            const token = localStorage.getItem('authToken') || '';
-            const savedTid = localStorage.getItem('currentTenantId');
-            const tenantId = (savedTid && savedTid !== '2') ? savedTid : '12';
+            const token = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+            const tenantId = this._getActiveTenantId();
 
-            const headers = { 'X-Tenant-Id': String(tenantId) };
+            const headers = {};
+            if (tenantId) headers['X-Tenant-Id'] = String(tenantId);
             if (token) headers['Authorization'] = 'Bearer ' + token;
 
-            const res = await fetch(`api/mobile_api.php?action=get_full_mobile_data&tenant_id=${tenantId}`, {
+            const fetchSyncOnce = () => fetch(`api/mobile_api.php?action=get_full_mobile_data&_t=${Date.now()}`, {
                 method: 'GET',
+                credentials: 'same-origin',
                 headers: headers,
-                cache: 'no-cache'
+                cache: 'no-store'
             });
+
+            let res = null;
+            try {
+                res = await fetchSyncOnce();
+                if (res && (res.status === 408 || res.status === 502 || res.status === 503 || res.status === 504)) {
+                    await new Promise(r => setTimeout(r, 450));
+                    res = await fetchSyncOnce();
+                }
+            } catch (firstErr) {
+                await new Promise(r => setTimeout(r, 450));
+                res = await fetchSyncOnce();
+            }
 
             if (!res.ok) throw new Error('فشل استجابة الخادم: ' + res.status);
             const data = await res.json();
 
             if (data && data.success) {
+                if (tenantId && data.tenant_id && String(data.tenant_id) !== String(tenantId)) {
+                    throw new Error('تعارض معرف المنشأة');
+                }
                 this.liveData = data;
-                localStorage.setItem('magaiees_mobile_live_cache', JSON.stringify(data));
+                localStorage.setItem(this._getLiveCacheKey(), JSON.stringify(data));
                 this.lastSyncTimestamp = new Date();
 
                 this.hydrateViewsWithRealData(data, false);
@@ -697,7 +728,7 @@ window.PWAManager = {
             if (!el || valStr === undefined || valStr === null) return;
             const targetSpan = el.querySelector('.privacy-mask') || el;
             targetSpan.setAttribute('data-original', String(valStr));
-            targetSpan.textContent = isPriv ? '??????' : String(valStr);
+            targetSpan.textContent = isPriv ? '••••••' : String(valStr);
         };
 
         if (data.kpis) {
@@ -708,7 +739,7 @@ window.PWAManager = {
 
             const bentoSalesCard = document.getElementById('mgBentoSalesVal');
             if (bentoSalesCard && bentoSalesCard.nextElementSibling) {
-                bentoSalesCard.nextElementSibling.textContent = `+ ?????? (${k.total_sales_count || 0} ????? ????????) ?`;
+                bentoSalesCard.nextElementSibling.textContent = `مبيعات اليوم (${k.total_sales_count || 0} فاتورة)`;
             }
 
             setMaskedVal('cardBankBalanceAmt', k.total_bank_balance_sdg);
@@ -719,13 +750,13 @@ window.PWAManager = {
             setMaskedVal('dashInventoryValuation', k.total_inventory_valuation_usd || '$0');
 
             const salesCountEl = document.getElementById('dashSalesCountBadge');
-            if (salesCountEl) salesCountEl.textContent = `${k.total_sales_count} ??????`;
+            if (salesCountEl) salesCountEl.textContent = `${k.total_sales_count} فاتورة`;
 
             const invCountEl = document.getElementById('dashInventoryItemsCount');
-            if (invCountEl) invCountEl.textContent = `${k.total_items_count} ??? (${Math.round(k.total_inventory_qty || 0).toLocaleString('en-US')} ????)`;
+            if (invCountEl) invCountEl.textContent = `${k.total_items_count} صنف (${Math.round(k.total_inventory_qty || 0).toLocaleString('en-US')} وحدة)`;
         }
 
-        // 3. Sync Unified Executive Pulse, Waterfall, Comparator, Aging Debtors, Statements, Cheques & AI Engines
+        // 3. Sync Unified Executive Pulse, Waterfall, Comparator, Aging Debtors, Statements & AI Engines
         if (window.UnifiedExecutivePulseEngine && typeof window.UnifiedExecutivePulseEngine.syncFromRealDb === 'function') {
             window.UnifiedExecutivePulseEngine.syncFromRealDb(data);
         }
@@ -737,9 +768,6 @@ window.PWAManager = {
         }
         if (window.UnifiedAgingDebtCollectorEngine && typeof window.UnifiedAgingDebtCollectorEngine.syncFromRealDb === 'function') {
             window.UnifiedAgingDebtCollectorEngine.syncFromRealDb(data);
-        }
-        if (window.UnifiedChequeAndBankEngine && typeof window.UnifiedChequeAndBankEngine.syncFromRealDb === 'function') {
-            window.UnifiedChequeAndBankEngine.syncFromRealDb(data);
         }
         if (window.UnifiedSecurityAndAlertsEngine && typeof window.UnifiedSecurityAndAlertsEngine.syncFromRealDb === 'function') {
             window.UnifiedSecurityAndAlertsEngine.syncFromRealDb(data);
