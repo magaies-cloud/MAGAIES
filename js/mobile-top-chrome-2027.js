@@ -850,7 +850,7 @@
     if (langPop && langPop.style.display === 'flex') return 'popover';
     const themeDrawer = document.getElementById('suiteQuickThemeDrawer');
     if (themeDrawer && !themeDrawer.classList.contains('hidden')) return 'popover';
-    const customModals = ['mgTxDrillModal', 'mgGovAuditModal', 'mgWaMobileShareModal', 'mgPdfFreeViewer', 'mgLedgerProModal', 'mgDefenseShieldModal', 'mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'mgGuardianDrawerOverlay', 'mgAudioBriefingModal', 'mgInstantSearchModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
+    const customModals = ['mgTxDrillModal', 'mgGovAuditModal', 'mgLedgerAnalyticsModal', 'mgWaMobileShareModal', 'mgPdfFreeViewer', 'mgLedgerProModal', 'mgDefenseShieldModal', 'mgBourseCtrlModal', 'mgMobileFxModal', 'mgUltimate2027Modal', 'mgBiModal', 'mgGuardianDrawerOverlay', 'mgAudioBriefingModal', 'mgInstantSearchModal', 'saytara-official-hub-modal', 'mgVoiceCmdOverlay'];
     for (const id of customModals) {
       const m = document.getElementById(id);
       if (isElementVisible(m)) return 'customModal:' + id;
@@ -1092,7 +1092,7 @@
     if (!el.closest) return false;
     if (el.closest(
       'nav.app-bottom-nav, .rail, .dock, .hscroll, .switcher, .nav6, .nav5, .bnav, ' +
-      '.modal-backdrop, .modal, [id^="modalOp"], #mgLedgerProModal, #mgPdfFreeViewer, #mgWaMobileShareModal, #mgTxDrillModal, #mgGovAuditModal, #mgDefenseShieldModal, [data-mg-auto-chrome-scope], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
+      '.modal-backdrop, .modal, [id^="modalOp"], #mgLedgerProModal, #mgPdfFreeViewer, #mgWaMobileShareModal, #mgTxDrillModal, #mgGovAuditModal, #mgLedgerAnalyticsModal, #mgDefenseShieldModal, [data-mg-auto-chrome-scope], .glass-base-modal, #mgBourseCtrlModal, #mgMobileFxModal, ' +
       '#mgUltimate2027Modal, #mgBiModal, #saytara-official-hub-modal, #omniSuggestions, ' +
       '#suiteQuickThemeDrawer, #mobileLangPop, #v14Numpad, #mgMobileBourseWrap, ' +
       '#mgAudioBriefModal, #mgInstantSearchModal, #mgLongPressSheet, #mgVoiceSheet, #mgVoiceCmdOverlay, #mgVoiceWalkieBar, #mgSwUpdateToast'

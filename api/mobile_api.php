@@ -386,6 +386,17 @@ try {
                 if ($r > 1 && $r < 200000) return round($r, 2);
                 return round(max(1.0, $fallbackRate), 2);
             };
+            $extractAttachment = function(array $rowData): string {
+                foreach (['attachment', 'attachmentUrl', 'attachment_url', 'receiptImage', 'receipt_image', 'bankakImage', 'bankak_image', 'imageUrl', 'image_url', 'fileUrl', 'file_url', 'image', 'photo'] as $ak) {
+                    if (!empty($rowData[$ak]) && is_string($rowData[$ak])) {
+                        $v = trim($rowData[$ak]);
+                        if ($v !== '' && (stripos($v, 'uploads/') !== false || stripos($v, 'http') === 0 || stripos($v, 'data:image/') === 0 || preg_match('/\.(jpg|jpeg|png|webp|pdf)(\?.*)?$/i', $v))) {
+                            return $v;
+                        }
+                    }
+                }
+                return '';
+            };
             $resolvePartyMovements = function($partyId, $numericId, $partyName, $openingBalSdg, $currency, $rateUsd) use (&$accountMovementsById, &$accountMovementsByName) {
                 $movs = [];
                 $seen = [];
@@ -591,7 +602,8 @@ try {
                             'creditSdg' => round($paidAmt, 2),
                             'debitUsd' => round($total / max(1, $txRate), 2),
                             'creditUsd' => round($paidAmt / max(1, $txRate), 2),
-                            'amountSdg' => $total
+                            'amountSdg' => $total,
+                            'attachment' => $extractAttachment($invData)
                         ], $custIdInv);
                     }
 
@@ -761,7 +773,8 @@ try {
                         'creditSdg' => round($amtSdg, 2),
                         'debitUsd' => 0.0,
                         'creditUsd' => round($amtSdg / max(1, $txRate), 2),
-                        'amountSdg' => $amtSdg
+                        'amountSdg' => $amtSdg,
+                        'attachment' => $extractAttachment($rData)
                     ], $partyIdRec);
 
                     if (strpos($method, 'check') !== false || strpos($method, 'cheque') !== false || strpos($method, 'شيك') !== false || !empty($rData['chequeNo']) || !empty($rData['checkNo'])) {
@@ -869,7 +882,8 @@ try {
                         'creditSdg' => 0.0,
                         'debitUsd' => $amtUsdExact,
                         'creditUsd' => 0.0,
-                        'amountSdg' => $amtSdg
+                        'amountSdg' => $amtSdg,
+                        'attachment' => $extractAttachment($pData)
                     ], $toPartyId);
 
                     if ($fromPartyId !== '' || ($fromPartyName !== '' && $fromPartyName !== $beneficiary)) {
@@ -886,7 +900,8 @@ try {
                             'creditSdg' => round($amtSdg, 2),
                             'debitUsd' => 0.0,
                             'creditUsd' => $amtUsdExact,
-                            'amountSdg' => $amtSdg
+                            'amountSdg' => $amtSdg,
+                            'attachment' => $extractAttachment($pData)
                         ], $fromPartyId);
                     }
                 }
@@ -1031,6 +1046,7 @@ try {
                     'code' => 'CUST-' . ($d['receiptCodeNum'] ?? $row['id']),
                     'name' => $name,
                     'phone' => $phone,
+                    'email' => trim((string)($d['email'] ?? '')),
                     'category' => 'customer',
                     'type' => 'عميل',
                     'typeLabel' => ($balSdg >= 0) ? 'عميل (مدين)' : 'عميل (دائن)',
@@ -1041,7 +1057,7 @@ try {
                     'sdgFormatted' => number_format(abs($balSdg)) . ' ج.س',
                     'nature' => $nature,
                     'natureClass' => $natureClass,
-                    'creditLimit' => (float)($d['creditLimit'] ?? 10000),
+                    'creditLimit' => (float)($d['creditLimit'] ?? ($d['credit_limit'] ?? 0)),
                     'bankAccounts' => $d['bankAccounts'] ?? [],
                     'movements' => $movs
                 ];
@@ -1110,6 +1126,8 @@ try {
                     'code' => 'SUP-' . ($d['receiptCodeNum'] ?? $row['id']),
                     'name' => $name,
                     'phone' => $phone,
+                    'email' => trim((string)($d['email'] ?? '')),
+                    'creditLimit' => (float)($d['creditLimit'] ?? ($d['credit_limit'] ?? 0)),
                     'category' => 'vendor',
                     'type' => 'مورد',
                     'typeLabel' => 'مورد (دائن)',

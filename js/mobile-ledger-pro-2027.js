@@ -13,6 +13,9 @@
   const LS_TPL_CANON = 'selected_ledger_template_id';
   const LS_WA_TPL_MODE = 'mg_mob_wa_ledger_tpl_v1';
   const LS_DISPATCH_LOG = 'mg_mob_ledger_dispatch_audit_v1';
+  const LS_AUTO_SCHED = 'mg_mob_ledger_auto_sched_v1';
+  const LS_GOV_CACHE = 'mg_mob_ledger_gov_status_v1';
+  const LS_ATT_CACHE = 'mg_mob_ledger_att_cache_v1';
   const MOBILE_BALANCED_TPL_IDS = ['tpl_01', 'tpl_05', 'tpl_06', 'tpl_02', 'tpl_03', 'tpl_04'];
 
   function normAr(s) {
@@ -140,6 +143,10 @@
     sharePdfLayout: 'mobile', // 'mobile' | 'a4'
     lastDisplayRows: [],
     lastActiveAccId: '',
+    govFetchedFor: {},
+    govStatusMap: {},
+    schedMap: {},
+    attMap: {},
     loading: false,
     db: null
   };
@@ -291,11 +298,15 @@
         const signedSdg = invertSign ? -Math.abs(rawSdg) * (rawSdg < 0 ? -1 : 1) : rawSdg;
         const signedUsd = signedSdg / r;
         const rawPhone = String(a.phone || a.whatsapp || a.mobile || a.tel || a.phone_number || a.phone1 || a.wa_phone || a.contact_phone || '').trim();
+        const rawEmail = String(a.email || a.mail || a.contact_email || '').trim();
+        const rawCreditLimit = num(a.creditLimit ?? a.credit_limit ?? a.creditLimitSdg ?? 0);
         list.push({
           id: String(a.id || a.code || a.name),
           code: String(a.code || a.id || ''),
           name: String(a.name || 'حساب'),
           phone: rawPhone,
+          email: rawEmail,
+          creditLimit: rawCreditLimit,
           cat, catLabel, icon, accent,
           signedSdg, signedUsd,
           absSdg: Math.abs(signedSdg),
@@ -807,11 +818,11 @@
       .mgpdf-canvas-box{position:relative;margin:0 auto;transform-origin:top left}
       .mgpdf-paper{background:#ffffff;color:#090d16;border-radius:10px;box-shadow:0 12px 38px rgba(0,0,0,.55);padding:14px;box-sizing:border-box;direction:rtl;transform-origin:top left;will-change:transform}
 
-      /* ═══ EXECUTIVE 3-OPTION SHARE HUB (#mgWaMobileShareModal) + DRILL/AUDIT MODALS ═══ */
-      #mgWaMobileShareModal,#mgTxDrillModal,#mgGovAuditModal{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:2147483645;background:rgba(2,6,23,.88);display:none;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif}
-      #mgWaMobileShareModal.open,#mgTxDrillModal.open,#mgGovAuditModal.open{display:flex}
+      /* ═══ EXECUTIVE 3-OPTION SHARE HUB (#mgWaMobileShareModal) + DRILL/AUDIT/ANALYTICS MODALS ═══ */
+      #mgWaMobileShareModal,#mgTxDrillModal,#mgGovAuditModal,#mgLedgerAnalyticsModal{position:fixed;inset:0;width:100%;height:100%;height:100dvh;z-index:2147483645;background:rgba(2,6,23,.88);display:none;align-items:flex-end;justify-content:center;direction:rtl;font-family:Cairo,Tajawal,sans-serif}
+      #mgWaMobileShareModal.open,#mgTxDrillModal.open,#mgGovAuditModal.open,#mgLedgerAnalyticsModal.open{display:flex}
       .mgwa-sheet{width:100%;max-width:520px;max-height:92dvh;background:#081226;color:#ffffff;border-radius:22px 22px 0 0;border-top:3px solid #16a34a;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -16px 46px rgba(0,0,0,.75)}
-      @media(min-width:600px){#mgWaMobileShareModal,#mgTxDrillModal,#mgGovAuditModal{align-items:center;padding:12px}.mgwa-sheet{border-radius:22px;border:2px solid #16a34a;max-height:90dvh}}
+      @media(min-width:600px){#mgWaMobileShareModal,#mgTxDrillModal,#mgGovAuditModal,#mgLedgerAnalyticsModal{align-items:center;padding:12px}.mgwa-sheet{border-radius:22px;border:2px solid #16a34a;max-height:90dvh}}
       .mgwa-hdr{flex:0 0 auto;padding:10px 12px;background:linear-gradient(135deg,#064e3b,#08205b);border-bottom:1.8px solid #34d399;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#ffffff}
       .mgwa-body{flex:1 1 0%;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
       .mgsh-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -830,6 +841,40 @@
       .mgsh-ch-native{background:linear-gradient(135deg,#7c3aed,#4f46e5);border-color:#c4b5fd}
       .mgsh-ch-save{background:#16284a;border-color:#38bdf8}
       .mgsh-ch-copy{background:#1e293b;border-color:#94a3b8}
+
+      /* ═══ IN-REPORT SMART AGING BAR (0-30/31-60/61-90/+90) & CREDIT LIMIT GAUGE ═══ */
+      .mgl-aging-card{margin-top:6px;background:#0b172e;border:1.6px solid #38bdf8;border-radius:13px;padding:8px 10px;display:grid;gap:7px;color:#ffffff}
+      .mgl-aging-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:10.6px;font-weight:900;color:#fde047}
+      .mgl-aging-bar{display:flex;width:100%;height:9px;border-radius:999px;overflow:hidden;background:#1e293b;border:1px solid #475569}
+      .mgl-ag-seg{height:100%;transition:width .25s ease}
+      .mgl-ag-0{background:#10b981}.mgl-ag-31{background:#38bdf8}.mgl-ag-61{background:#f59e0b}.mgl-ag-90{background:#f43f5e}
+      .mgl-aging-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+      .mgl-ag-box{background:#122343;border:1.2px solid #2c4673;border-top:3px solid;border-radius:9px;padding:5px 3px;text-align:center;display:grid;gap:1.5px;min-width:0}
+      .mgl-ag-box.b0{border-top-color:#10b981}.mgl-ag-box.b31{border-top-color:#38bdf8}.mgl-ag-box.b61{border-top-color:#f59e0b}.mgl-ag-box.b90{border-top-color:#f43f5e}
+      .mgl-ag-box small{font-size:8.6px;font-weight:900;color:#e2e8f0;white-space:nowrap}
+      .mgl-ag-box b{font-family:Outfit,Cairo,monospace;font-size:clamp(8.8px,2.3vw,10.6px);font-weight:900;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .mgl-ag-box span{font-size:8.2px;font-weight:900;color:#bae6fd;font-family:Outfit,monospace}
+      .mgl-cr-wrap{padding-top:6px;border-top:1px dashed #334e7d;display:grid;gap:4px}
+      .mgl-cr-row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:10px;font-weight:900;color:#ffffff;flex-wrap:wrap}
+      .mgl-cr-track{width:100%;height:8px;border-radius:999px;background:#1e293b;overflow:hidden;border:1px solid #475569}
+      .mgl-cr-fill{height:100%;border-radius:999px}
+      .mgl-cr-fill.ok{background:linear-gradient(90deg,#059669,#10b981)}
+      .mgl-cr-fill.warn{background:linear-gradient(90deg,#d97706,#f59e0b)}
+      .mgl-cr-fill.over{background:linear-gradient(90deg,#dc2626,#f43f5e)}
+
+      /* LIVE CUSTOMER CONFIRMATION BADGE & DRILL-DOWN ATTACHMENTS & OFF-SCREEN ANALYTICS */
+      .mgl-conf-pill{display:inline-flex;align-items:center;gap:4px;padding:2.5px 8px;border-radius:999px;font-size:9.6px;font-weight:900;white-space:nowrap}
+      .mgl-conf-pill.confirmed{background:#065f46;color:#d1fae5;border:1.2px solid #10b981}
+      .mgl-conf-pill.disputed{background:#78350f;color:#fef08a;border:1.2px solid #f59e0b}
+      .mgl-conf-pill.sched{background:#1e3a8a;color:#dbeafe;border:1.2px solid #38bdf8}
+      .mgl-att-box{background:#0f1f3d;border:1.5px solid #38bdf8;border-radius:12px;padding:9px;display:grid;gap:7px}
+      .mgl-att-thumb{width:100%;max-height:170px;object-fit:contain;border-radius:9px;background:#ffffff;border:1.5px solid #94a3b8;cursor:pointer}
+      .mgl-rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      .mgl-rec-card{background:#0f1f3d;border:1.4px solid #334e7d;border-radius:11px;padding:8px 9px;display:grid;gap:2px}
+      .mgl-rec-card small{font-size:9.6px;font-weight:900;color:#bae6fd}
+      .mgl-rec-card b{font-size:13.5px;font-weight:900;font-family:Outfit,Cairo,monospace;color:#ffffff}
+      .mgl-spark-box{background:#0b172e;border:1.5px solid #38bdf8;border-radius:13px;padding:9px 10px;display:grid;gap:6px}
+
       html[data-theme-mode="light"] .mgwa-sheet,html[data-mode="light"] .mgwa-sheet{background:#ffffff!important;color:#090d16!important}
       html[data-theme-mode="light"] .mgsh-mode,html[data-mode="light"] .mgsh-mode{background:#f8fafc!important;color:#090d16!important;border-color:#94a3b8!important}
       html[data-theme-mode="light"] .mgsh-mode .sub,html[data-mode="light"] .mgsh-mode .sub{color:#0369a1!important}
@@ -837,6 +882,21 @@
       html[data-theme-mode="light"] .mgsh-mode.active .sub,html[data-mode="light"] .mgsh-mode.active .sub{color:#fde047!important}
       html[data-theme-mode="light"] .mgsh-ch-save,html[data-mode="light"] .mgsh-ch-save,
       html[data-theme-mode="light"] .mgsh-ch-copy,html[data-mode="light"] .mgsh-ch-copy{background:#e2e8f0!important;color:#090d16!important;border-color:#64748b!important}
+      html[data-theme-mode="light"] .mgl-aging-card,html[data-mode="light"] .mgl-aging-card,
+      html[data-theme-mode="light"] .mgl-spark-box,html[data-mode="light"] .mgl-spark-box,
+      html[data-theme-mode="light"] .mgl-att-box,html[data-mode="light"] .mgl-att-box{background:#ffffff!important;color:#090d16!important;border-color:#08205b!important}
+      html[data-theme-mode="light"] .mgl-aging-hd,html[data-mode="light"] .mgl-aging-hd{color:#08205b!important}
+      html[data-theme-mode="light"] .mgl-ag-box,html[data-mode="light"] .mgl-ag-box,
+      html[data-theme-mode="light"] .mgl-rec-card,html[data-mode="light"] .mgl-rec-card{background:#f8fafc!important;border-color:#94a3b8!important}
+      html[data-theme-mode="light"] .mgl-ag-box small,html[data-mode="light"] .mgl-ag-box small,
+      html[data-theme-mode="light"] .mgl-ag-box b,html[data-mode="light"] .mgl-ag-box b,
+      html[data-theme-mode="light"] .mgl-cr-row,html[data-mode="light"] .mgl-cr-row,
+      html[data-theme-mode="light"] .mgl-rec-card b,html[data-mode="light"] .mgl-rec-card b{color:#090d16!important}
+      html[data-theme-mode="light"] .mgl-ag-box span,html[data-mode="light"] .mgl-ag-box span,
+      html[data-theme-mode="light"] .mgl-rec-card small,html[data-mode="light"] .mgl-rec-card small{color:#0369a1!important}
+      html[data-theme-mode="light"] .mgl-conf-pill.confirmed,html[data-mode="light"] .mgl-conf-pill.confirmed{background:#dcfce7!important;color:#065f46!important}
+      html[data-theme-mode="light"] .mgl-conf-pill.disputed,html[data-mode="light"] .mgl-conf-pill.disputed{background:#fef3c7!important;color:#78350f!important}
+      html[data-theme-mode="light"] .mgl-conf-pill.sched,html[data-mode="light"] .mgl-conf-pill.sched{background:#dbeafe!important;color:#08205b!important}
     `;
     document.head.appendChild(s);
   }
@@ -1010,10 +1070,15 @@
       const fullDesc = rawDesc || (refStr ? `${typeLbl} رقم #${refStr}` : typeLbl);
       const parties = resolveRowParties(m, acc, dSdg, cSdg);
 
+      const attUrl = String(m.attachment || m.attachmentUrl || m.receiptImage || m.receipt_image || m.bankakImage || m.imageUrl || m.image || '').trim();
+      const txKey = `${refStr || typeLbl}|${rawDate || 'op'}|${Math.round(dSdg)}|${Math.round(cSdg)}`;
+
       return {
         date: (m.type === 'opening' || rawDate === '0000-00-00' || !rawDate) ? 'افتتاحي' : rawDate,
         rawDate,
         ref: refStr,
+        txKey,
+        attachment: attUrl,
         type: String(m.type || 'entry'),
         typeLabel: typeLbl,
         desc: fullDesc,
@@ -1106,6 +1171,41 @@
     return REPORT_ORDINALS_AR[idx] || (`التقرير (${num})`);
   }
 
+  function govAuthHeaders(isJson = false) {
+    const tok = localStorage.getItem('saas_token') || localStorage.getItem('authToken') || localStorage.getItem('erp_token') || '';
+    const tid = resolveCurrentTid();
+    const h = { Accept: 'application/json' };
+    if (isJson) h['Content-Type'] = 'application/json';
+    if (tok) h['Authorization'] = 'Bearer ' + tok;
+    if (tid) h['X-Tenant-Id'] = tid;
+    return h;
+  }
+
+  function buildLiveVerifyUrl(sigCode) {
+    try {
+      const origin = (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.origin)) ? window.location.origin : '';
+      const path = (typeof window !== 'undefined' && window.location && window.location.pathname) ? window.location.pathname.replace(/[^/]*$/, '') : '/';
+      return `${origin}${path}verify_statement.php?sig=${encodeURIComponent(sigCode)}`;
+    } catch (_) {
+      return `verify_statement.php?sig=${encodeURIComponent(sigCode)}`;
+    }
+  }
+
+  function readScopedJson(key, fallback) {
+    try {
+      const tid = resolveCurrentTid();
+      const raw = localStorage.getItem((tid ? 'tenant_' + tid + '_' : '') + key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) { return fallback; }
+  }
+
+  function writeScopedJson(key, val) {
+    try {
+      const tid = resolveCurrentTid();
+      localStorage.setItem((tid ? 'tenant_' + tid + '_' : '') + key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
   function computeStatementSeal(acc, summary, rowsCount) {
     const co = getCompanyTitleSafe();
     let issuer = 'الإدارة المالية';
@@ -1123,13 +1223,255 @@
     }
     const hex = (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
     const code = `SIG-${hex.slice(0, 4)}-${hex.slice(4, 8)}`;
-    return { code, issuer, ts, company: co };
+    return { code, issuer, ts, company: co, verifyUrl: buildLiveVerifyUrl(code) };
+  }
+
+  function registerStatementSealLive(acc, summary, rowsCount, periodLabel) {
+    const seal = computeStatementSeal(acc, summary, rowsCount);
+    if (typeof fetch !== 'function' || navigator.onLine === false) return Promise.resolve(seal);
+    return fetch('api/statement_governance.php?action=register_seal', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: govAuthHeaders(true),
+      body: JSON.stringify({
+        sig_code: seal.code,
+        account_id: acc.id,
+        account_code: acc.code,
+        account_name: acc.name,
+        company_name: seal.company,
+        issuer_name: seal.issuer,
+        signed_sdg: acc.signedSdg,
+        signed_usd: acc.signedUsd,
+        nature_txt: acc.natureTxt,
+        rows_count: rowsCount,
+        fx_rate: getRate(),
+        period_label: periodLabel || 'كل الفترات',
+        issued_at: seal.ts
+      })
+    }).then(r => r.json()).then(j => {
+      if (j && j.success && j.verify_url) seal.verifyUrl = j.verify_url;
+      return seal;
+    }).catch(() => seal);
+  }
+
+  function getCachedAccountGov(accId) {
+    const id = String(accId || '');
+    if (!id) return null;
+    if (st.govStatusMap[id] !== undefined) return st.govStatusMap[id];
+    const all = readScopedJson(LS_GOV_CACHE, {});
+    return all[id] || null;
+  }
+
+  function getCachedAccountSched(accId) {
+    const id = String(accId || '');
+    if (!id) return null;
+    if (st.schedMap[id] !== undefined) return st.schedMap[id];
+    const all = readScopedJson(LS_AUTO_SCHED, {});
+    return all[id] || null;
+  }
+
+  function resolveRowAttachment(accId, row) {
+    if (!row) return null;
+    if (row.attachment) return { url: row.attachment, mime: /\.pdf(\?|$)/i.test(row.attachment) ? 'application/pdf' : 'image/jpeg' };
+    const id = String(accId || '');
+    const map = st.attMap[id] || readScopedJson(LS_ATT_CACHE, {})[id] || {};
+    const hit = (row.txKey && map[row.txKey]) || (row.ref && map[row.ref]);
+    if (!hit) return null;
+    return typeof hit === 'string' ? { url: hit, mime: 'image/jpeg' } : hit;
+  }
+
+  function fetchAccountGovernanceStatus(accId, force = false) {
+    const id = String(accId || '');
+    if (!id || typeof fetch !== 'function' || navigator.onLine === false) return;
+    const last = st.govFetchedFor[id] || 0;
+    if (!force && (Date.now() - last) < 25000) return;
+    st.govFetchedFor[id] = Date.now();
+    fetch(`api/statement_governance.php?action=account_status&account_id=${encodeURIComponent(id)}&_t=${Date.now()}`, {
+      credentials: 'same-origin',
+      headers: govAuthHeaders(false)
+    }).then(r => r.json()).then((j) => {
+      if (!j || !j.success) return;
+      const prevSeal = JSON.stringify(st.govStatusMap[id] || null);
+      const prevSched = JSON.stringify(st.schedMap[id] || null);
+      st.govStatusMap[id] = j.latest_seal || null;
+      st.schedMap[id] = j.schedule || null;
+      st.attMap[id] = j.attachments || {};
+      const gAll = readScopedJson(LS_GOV_CACHE, {}); gAll[id] = st.govStatusMap[id]; writeScopedJson(LS_GOV_CACHE, gAll);
+      const sAll = readScopedJson(LS_AUTO_SCHED, {}); sAll[id] = st.schedMap[id]; writeScopedJson(LS_AUTO_SCHED, sAll);
+      const aAll = readScopedJson(LS_ATT_CACHE, {}); aAll[id] = st.attMap[id]; writeScopedJson(LS_ATT_CACHE, aAll);
+      if (st.mode === 'ledger' && st.selectedId === id && (prevSeal !== JSON.stringify(st.govStatusMap[id]) || prevSched !== JSON.stringify(st.schedMap[id]))) {
+        updateBodyOnly();
+      }
+    }).catch(() => {});
+  }
+
+  function computeNextScheduleDate(freq) {
+    const d = new Date();
+    if (freq === 'weekly_thu') {
+      const diff = (4 - d.getDay() + 7) % 7 || 7;
+      d.setDate(d.getDate() + diff);
+      return d.toISOString().slice(0, 10);
+    }
+    if (freq === 'weekly_sat') {
+      const diff = (6 - d.getDay() + 7) % 7 || 7;
+      d.setDate(d.getDate() + diff);
+      return d.toISOString().slice(0, 10);
+    }
+    if (freq === 'monthly_end') {
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+      return last.toISOString().slice(0, 10);
+    }
+    if (freq === 'monthly_1') {
+      const next1 = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+      return next1.toISOString().slice(0, 10);
+    }
+    return '';
+  }
+
+  /**
+   * FIFO Aging Buckets (0–30 / 31–60 / 61–90 / +90 days) & Credit Limit Consumption Gauge
+   * Rendered directly INSIDE the report body (tpl_01..tpl_06 + A4 + Mobile exports).
+   */
+  function computeAgingAndCredit(acc, rows, curRate) {
+    const todayMs = Date.now();
+    const rate = curRate > 1 ? curRate : getRate();
+    const debitLots = [];
+    let totalCreditSdg = 0;
+    (Array.isArray(rows) ? rows : []).forEach((r) => {
+      if (r.creditSdg > 0.005) totalCreditSdg += r.creditSdg;
+      if (r.debitSdg > 0.005) {
+        const ms = (r.rawDate && r.rawDate !== '0000-00-00') ? Date.parse(r.rawDate) : NaN;
+        const ageDays = isFinite(ms) ? Math.max(0, Math.floor((todayMs - ms) / 86400000)) : 95;
+        debitLots.push({ amt: r.debitSdg, ageDays });
+      }
+    });
+    // FIFO offset oldest debits by total credits
+    let remCredit = totalCreditSdg;
+    const buckets = { b0: 0, b31: 0, b61: 0, b90: 0 };
+    debitLots.forEach((lot) => {
+      let unpaid = lot.amt;
+      if (remCredit > 0) {
+        const used = Math.min(remCredit, unpaid);
+        unpaid -= used;
+        remCredit -= used;
+      }
+      if (unpaid <= 0.01) return;
+      if (lot.ageDays <= 30) buckets.b0 += unpaid;
+      else if (lot.ageDays <= 60) buckets.b31 += unpaid;
+      else if (lot.ageDays <= 90) buckets.b61 += unpaid;
+      else buckets.b90 += unpaid;
+    });
+
+    const totalUnpaid = buckets.b0 + buckets.b31 + buckets.b61 + buckets.b90;
+    const pct = (v) => totalUnpaid > 0.01 ? Math.round((v / totalUnpaid) * 100) : 0;
+
+    // Resolve credit limit in SDG (if stored in USD-scale < 200000 while SDG balance is huge, keep clear)
+    let limitSdg = num(acc && acc.creditLimit);
+    if (limitSdg > 0 && limitSdg < 100000 && Math.abs(num(acc && acc.signedSdg)) > limitSdg * 10 && rate > 100) {
+      limitSdg = Math.round(limitSdg * rate);
+    }
+    const exposureSdg = Math.max(0, num(acc && acc.signedSdg));
+    const limitPct = limitSdg > 0 ? Math.round((exposureSdg / limitSdg) * 100) : 0;
+    return {
+      buckets,
+      totalUnpaid,
+      p0: pct(buckets.b0),
+      p31: pct(buckets.b31),
+      p61: pct(buckets.b61),
+      p90: pct(buckets.b90),
+      limitSdg,
+      exposureSdg,
+      limitPct,
+      rate
+    };
+  }
+
+  function renderReportAgingCreditBlock(acc, rows, curRate) {
+    if (!acc || (acc.cat !== 'customer' && acc.cat !== 'vendor')) return '';
+    const ag = computeAgingAndCredit(acc, rows, curRate);
+    const fmtBucket = (v) => st.currency === 'USD'
+      ? ('$' + fmtNumUsd(v / Math.max(1, ag.rate)))
+      : (fmtNumSdg(v) + ' ج.س');
+
+    const limBarHtml = ag.limitSdg > 0 ? (() => {
+      const clamped = Math.min(100, ag.limitPct);
+      const cls = ag.limitPct >= 95 ? 'over' : (ag.limitPct >= 70 ? 'warn' : 'ok');
+      const statusTxt = ag.limitPct > 100 ? `⚠️ تجاوز السقف (${ag.limitPct}%)` : `مستهلك ${ag.limitPct}% من السقف`;
+      return `<div class="mgl-cr-wrap">
+        <div class="mgl-cr-row">
+          <span>🛡️ سقف الائتمان المعتمد: <b style="font-family:Outfit,monospace">${fmtNumSdg(ag.limitSdg)} ج.س</b></span>
+          <span style="color:${cls === 'over' ? '#fb7185' : (cls === 'warn' ? '#fbbf24' : '#34d399')}">${statusTxt}</span>
+        </div>
+        <div class="mgl-cr-track"><div class="mgl-cr-fill ${cls}" style="width:${clamped}%"></div></div>
+      </div>`;
+    })() : '';
+
+    return `<div class="mgl-aging-card">
+      <div class="mgl-aging-hd">
+        <span>⏳ أعمار الذمم والتحصيل (Aging Analysis)</span>
+        <span style="font-family:Outfit,Cairo,monospace">${ag.totalUnpaid > 1 ? ('المستحق: ' + fmtBucket(ag.totalUnpaid)) : '✓ لا توجد ذمم متأخرة'}</span>
+      </div>
+      <div class="mgl-aging-bar">
+        <div class="mgl-ag-seg mgl-ag-0" style="width:${ag.p0}%"></div>
+        <div class="mgl-ag-seg mgl-ag-31" style="width:${ag.p31}%"></div>
+        <div class="mgl-ag-seg mgl-ag-61" style="width:${ag.p61}%"></div>
+        <div class="mgl-ag-seg mgl-ag-90" style="width:${ag.p90}%"></div>
+      </div>
+      <div class="mgl-aging-grid">
+        <div class="mgl-ag-box b0"><small>0–30 يوم</small><b>${fmtBucket(ag.buckets.b0)}</b><span>${ag.p0}%</span></div>
+        <div class="mgl-ag-box b31"><small>31–60 يوم</small><b>${fmtBucket(ag.buckets.b31)}</b><span>${ag.p31}%</span></div>
+        <div class="mgl-ag-box b61"><small>61–90 يوم</small><b>${fmtBucket(ag.buckets.b61)}</b><span>${ag.p61}%</span></div>
+        <div class="mgl-ag-box b90"><small>+90 يوم</small><b>${fmtBucket(ag.buckets.b90)}</b><span>${ag.p90}%</span></div>
+      </div>
+      ${limBarHtml}
+    </div>`;
+  }
+
+  function buildBalanceSparklineSvg(rows) {
+    const pts = (Array.isArray(rows) ? rows : []).map(r => num(r.runningSdg));
+    if (pts.length < 2) {
+      return `<div style="text-align:center;padding:12px;font-size:11px;font-weight:800">يلزم حركتان على الأقل لرسم منحنى اتجاه الرصيد</div>`;
+    }
+    const w = 320, h = 88, padX = 10, padY = 12;
+    const minV = Math.min(...pts);
+    const maxV = Math.max(...pts);
+    const span = Math.max(1, maxV - minV);
+    const coords = pts.map((v, i) => {
+      const x = padX + (i / (pts.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((v - minV) / span) * (h - padY * 2);
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+    });
+    const linePts = coords.map(([x, y]) => `${x},${y}`).join(' ');
+    const areaPts = `${padX},${h - padY} ${linePts} ${w - padX},${h - padY}`;
+    const startV = pts[0], endV = pts[pts.length - 1];
+    const trendingDown = endV < startV;
+    const strokeCol = trendingDown ? '#10b981' : (endV > startV ? '#f43f5e' : '#38bdf8');
+    const lastPt = coords[coords.length - 1];
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="92" style="display:block;overflow:visible">
+      <defs>
+        <linearGradient id="mgSparkGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.38"/>
+          <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="rgba(148,163,184,.25)" stroke-dasharray="3 3"/>
+      <line x1="${padX}" y1="${h / 2}" x2="${w - padX}" y2="${h / 2}" stroke="rgba(148,163,184,.22)" stroke-dasharray="3 3"/>
+      <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="rgba(148,163,184,.3)"/>
+      <polygon points="${areaPts}" fill="url(#mgSparkGrad)"/>
+      <polyline points="${linePts}" fill="none" stroke="${strokeCol}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${coords[0][0]}" cy="${coords[0][1]}" r="3.8" fill="#fde047" stroke="#08205b" stroke-width="1.5"/>
+      <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="4.6" fill="${strokeCol}" stroke="#ffffff" stroke-width="1.8"/>
+    </svg>`;
   }
 
   function renderDigitalSealFooter(acc, summary, rowsCount) {
     const seal = computeStatementSeal(acc, summary, rowsCount);
+    const gov = getCachedAccountGov(acc.id);
+    const confTag = gov && gov.confirm_status === 'confirmed'
+      ? ` • <span style="color:#10b981">✅ مصادَق عليه من العميل (${esc(String(gov.confirmed_at || '').slice(0, 10))})</span>`
+      : (gov && gov.confirm_status === 'disputed' ? ' • <span style="color:#f59e0b">⚠️ ملاحظة عميل قيد المراجعة</span>' : '');
     return `<div class="mgl-seal-bar">
-      <span>🔒 موثّق ذرياً • المُصدِر: <b>${esc(seal.issuer)}</b> • ${esc(seal.ts)}</span>
+      <span>🔒 موثّق ذرياً • المُصدِر: <b>${esc(seal.issuer)}</b> • ${esc(seal.ts)}${confTag}</span>
       <span class="mgl-seal-code">${esc(seal.code)}</span>
     </div>`;
   }
@@ -1187,15 +1529,30 @@
 
   function renderExecutiveGovStrip(acc, rows, sum, curRate) {
     const ins = buildExecutiveInsights(acc, rows, sum, curRate);
+    const gov = getCachedAccountGov(acc.id);
+    const sched = getCachedAccountSched(acc.id);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const confPill = gov && gov.confirm_status === 'confirmed'
+      ? `<span class="mgl-conf-pill confirmed">✅ مصادَق عليه من العميل (${esc(String(gov.confirmed_at || '').slice(0, 10))})</span>`
+      : (gov && gov.confirm_status === 'disputed'
+        ? `<span class="mgl-conf-pill disputed" onclick="window.MgMobileLedgerPro2027.openGovSealModal('${esc(acc.id)}')" style="cursor:pointer">⚠️ ملاحظة عميل للمراجعة</span>`
+        : '');
+    const schedDue = sched && sched.freq && sched.freq !== 'off' && sched.next_run_date && sched.next_run_date <= todayStr;
+    const schedPill = sched && sched.freq && sched.freq !== 'off'
+      ? `<span class="mgl-conf-pill sched" onclick="window.MgMobileLedgerPro2027.openReconciliationAndScheduleModal('${esc(acc.id)}')" style="cursor:pointer">${schedDue ? '⏰ إرسال مجدول مستحق اليوم!' : '⏰ مجدول: ' + esc(sched.next_run_date)}</span>`
+      : '';
+
     return `<div class="mgl-gov-strip">
       <div class="mgl-gov-ai">
         <span>🧠 ${esc(ins.summaryLine)}</span>
         <span class="mgl-gov-risk ${ins.riskCls}">${esc(ins.riskLabel)}</span>
       </div>
+      ${(confPill || schedPill) ? `<div style="display:flex;gap:5px;flex-wrap:wrap">${confPill}${schedPill}</div>` : ''}
       <div class="mgl-gov-actions">
-        <button type="button" class="mgl-gov-btn seal" onclick="window.MgMobileLedgerPro2027.openGovSealModal('${esc(acc.id)}')">🔐 الختم والمصادقة QR</button>
-        <button type="button" class="mgl-gov-btn" onclick="window.MgMobileLedgerPro2027.openDispatchAuditModal('${esc(acc.id)}')">📜 سجل الإرسال (${ins.dispatchCount})</button>
-        <button type="button" class="mgl-gov-btn" onclick="window.MgMobileLedgerPro2027.openWhatsAppSheet('${esc(acc.id)}')">📤 إرسال ومشاركة</button>
+        <button type="button" class="mgl-gov-btn seal" onclick="window.MgMobileLedgerPro2027.openGovSealModal('${esc(acc.id)}')">🔐 الختم والمصادقة</button>
+        <button type="button" class="mgl-gov-btn" onclick="window.MgMobileLedgerPro2027.openReconciliationAndScheduleModal('${esc(acc.id)}')">📊 التسوية والجدولة</button>
+        <button type="button" class="mgl-gov-btn" onclick="window.MgMobileLedgerPro2027.openDispatchAuditModal('${esc(acc.id)}')">📜 السجل (${ins.dispatchCount})</button>
+        <button type="button" class="mgl-gov-btn" onclick="window.MgMobileLedgerPro2027.openWhatsAppSheet('${esc(acc.id)}')">📤 مشاركة</button>
       </div>
     </div>`;
   }
@@ -1537,8 +1894,10 @@
         </div>
       </div>`;
 
+    fetchAccountGovernanceStatus(acc.id, false);
     const govStrip = renderExecutiveGovStrip(acc, displayRows, sum, r);
-    const sealFooterHtml = () => renderDigitalSealFooter(acc, sum, displayRows.length);
+    const agingFooterHtml = () => renderReportAgingCreditBlock(acc, displayRows, r);
+    const sealFooterHtml = () => renderReportAgingCreditBlock(acc, displayRows, r) + renderDigitalSealFooter(acc, sum, displayRows.length);
 
     const tplCtx = {
       acc,
@@ -1550,6 +1909,7 @@
       dateFrom: st.dateFrom,
       dateTo: st.dateTo,
       m12Mode: st.m12Mode,
+      agingFooterHtml,
       sealFooterHtml,
       h: { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd, balTagAr }
     };
@@ -2053,7 +2413,21 @@
           </tr>
         </tfoot>
       </table>
-      <div style="margin-top:10px;padding:7px 10px;border:1.5px dashed #08205b;border-radius:10px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;color:#090d16">
+      ${(() => {
+        if (acc.cat !== 'customer' && acc.cat !== 'vendor') return '';
+        const ag = computeAgingAndCredit(acc, norm.rows, r);
+        const limTxt = ag.limitSdg > 0 ? ` • سقف الائتمان: ${fmtNumSdg(ag.limitSdg)} ج.س (${ag.limitPct}%)` : '';
+        return `<div style="margin-top:8px;padding:7px 10px;border:1.2px solid #08205b;border-radius:10px;background:#f8fafc;color:#090d16;font-size:10px;font-weight:900">
+          <div style="display:flex;justify-content:space-between;margin-bottom:5px"><span>⏳ أعمار الذمم (0–30 / 31–60 / 61–90 / +90 يوماً)${limTxt}</span><span>المستحق: ${fmtNumSdg(ag.totalUnpaid)} ج.س</span></div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
+            <div style="border:1px solid #10b981;border-radius:7px;padding:4px;background:#ecfdf5">0–30: <b>${fmtNumSdg(ag.buckets.b0)}</b> (${ag.p0}%)</div>
+            <div style="border:1px solid #0284c7;border-radius:7px;padding:4px;background:#f0f9ff">31–60: <b>${fmtNumSdg(ag.buckets.b31)}</b> (${ag.p31}%)</div>
+            <div style="border:1px solid #d97706;border-radius:7px;padding:4px;background:#fffbeb">61–90: <b>${fmtNumSdg(ag.buckets.b61)}</b> (${ag.p61}%)</div>
+            <div style="border:1px solid #dc2626;border-radius:7px;padding:4px;background:#fff1f2">+90: <b>${fmtNumSdg(ag.buckets.b90)}</b> (${ag.p90}%)</div>
+          </div>
+        </div>`;
+      })()}
+      <div style="margin-top:8px;padding:7px 10px;border:1.5px dashed #08205b;border-radius:10px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:900;color:#090d16">
         <span>🔒 كشف حساب موثّق ذرياً • المُصدِر: ${esc(seal.issuer)} • ${esc(seal.ts)}</span>
         <span style="background:#08205b;color:#fde047;padding:2px 8px;border-radius:6px;font-family:Outfit,monospace">${esc(seal.code)}</span>
       </div>
@@ -2087,7 +2461,8 @@
     const isBoth = st.currency === 'BOTH';
     const accBalCls = acc.nature === 'debit' ? 'mgl-bal-dr' : (acc.nature === 'credit' ? 'mgl-bal-cr' : 'mgl-bal-zr');
     const accBalSign = acc.nature === 'debit' ? '−' : (acc.nature === 'credit' ? '+' : '');
-    const sealFooterHtml = () => renderDigitalSealFooter(acc, sum, normalized.rows.length);
+    const agingFooterHtml = () => renderReportAgingCreditBlock(acc, normalized.rows, r);
+    const sealFooterHtml = () => renderReportAgingCreditBlock(acc, normalized.rows, r) + renderDigitalSealFooter(acc, sum, normalized.rows.length);
 
     const tplCtx = {
       acc,
@@ -2099,6 +2474,7 @@
       dateFrom: st.dateFrom,
       dateTo: st.dateTo,
       m12Mode: st.m12Mode,
+      agingFooterHtml,
       sealFooterHtml,
       h: { esc, fmtNumSdg, fmtNumUsd, fmtSignedSdg, fmtSignedUsd, balTagAr }
     };
@@ -2713,7 +3089,8 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // ATOMIC GOVERNANCE & TAP-TO-DRILL-DOWN MODALS (#mgTxDrillModal / #mgGovAuditModal)
+  // ATOMIC GOVERNANCE, DRILL-DOWN ATTACHMENT VIEWER & OFF-SCREEN ANALYTICS MODALS
+  // (#mgTxDrillModal / #mgGovAuditModal / #mgLedgerAnalyticsModal)
   // ═══════════════════════════════════════════════════════════════════════════
   function openRowDrillDownModal(rowIdx) {
     const idx = Number(rowIdx);
@@ -2739,6 +3116,7 @@
     const fxDeltaSdg = Math.round((curRate - row.rate) * signedMvUsd);
     const mvTitle = isCr ? '▲ معاملة دائن (+ له)' : (isDr ? '▼ معاملة مدين (− عليه)' : '⚖️ رصيد افتتاحي');
     const mvColor = isCr ? '#10b981' : (isDr ? '#f43f5e' : '#f59e0b');
+    const att = resolveRowAttachment(acc.id, row);
     const singleTxt = [
       `📄 *تفاصيل قيد محاسبي موثّق — ${acc.name}*`,
       `📅 التاريخ: ${row.date}${row.ref ? ' • المرجع: #' + row.ref : ''}`,
@@ -2751,6 +3129,33 @@
 
     m.dataset.copyText = singleTxt;
     m.dataset.phone = normalizeWhatsAppPhone(acc.phone);
+    m.dataset.rowIdx = String(idx);
+    m.dataset.accId = acc.id;
+    m.dataset.txKey = row.txKey || row.ref || String(idx);
+    m.dataset.attUrl = att ? att.url : '';
+    m.dataset.attMime = att ? att.mime : '';
+
+    const attSectionHtml = `<div class="mgl-att-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900">
+        <span>📎 المستند والمرفق الأصلي للقيد</span>
+        <span style="font-size:9.6px;color:${att ? '#34d399' : '#fbbf24'}">${att ? '✓ مرفق أصلي متوفر' : 'معاينة السند / إرفاق صورة'}</span>
+      </div>
+      ${att ? (
+        /pdf/i.test(att.mime || '')
+          ? `<div style="padding:10px;background:#08205b;color:#fde047;border-radius:9px;text-align:center;font-size:11.5px;font-weight:900">📄 مرفق PDF أصلي مرتبط بهذا القيد</div>`
+          : `<img class="mgl-att-thumb" src="${esc(att.url)}" alt="صورة الإشعار أو الفاتورة الأصلية" onclick="window.MgMobileLedgerPro2027.viewDrillAttachmentFull()">`
+      ) : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        ${att
+          ? `<button type="button" class="mgl-gov-btn seal" onclick="window.MgMobileLedgerPro2027.viewDrillAttachmentFull()">🖼️ عرض الصورة بتكبير حر</button>`
+          : `<button type="button" class="mgl-gov-btn seal" onclick="window.MgMobileLedgerPro2027.previewDrillVoucherDoc()">🧾 معاينة السند / الفاتورة</button>`}
+        <label class="mgl-gov-btn" style="cursor:pointer;margin:0">
+          <span>📷 ${att ? 'تحديث صورة الإشعار' : 'إرفاق صورة إشعار'}</span>
+          <input type="file" accept="image/*,application/pdf" style="display:none" onchange="window.MgMobileLedgerPro2027.uploadDrillAttachment(this)">
+        </label>
+        ${att ? `<button type="button" class="mgl-gov-btn" style="grid-column:1/-1" onclick="window.MgMobileLedgerPro2027.previewDrillVoucherDoc()">🧾 معاينة نسخة السند / الفاتورة المحاسبية</button>` : ''}
+      </div>
+    </div>`;
 
     m.innerHTML = `<div class="mgwa-sheet" style="border-top-color:${mvColor}">
       <div class="mgwa-hdr" style="background:linear-gradient(135deg,#08205b,#1e3a8a);border-bottom-color:${mvColor}">
@@ -2804,6 +3209,8 @@
           </div>
         </div>
 
+        ${attSectionHtml}
+
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
           <button type="button" class="mgsh-ch-btn mgsh-ch-wa" style="grid-column:auto;font-size:12px" onclick="window.MgMobileLedgerPro2027.shareDrillRowWhatsApp()">
             ${CH_SVG.wa}<span>إرسال القيد واتساب</span>
@@ -2811,6 +3218,134 @@
           <button type="button" class="mgsh-ch-btn mgsh-ch-save" style="font-size:12px" onclick="window.MgMobileLedgerPro2027.copyDrillRowText()">
             ${CH_SVG.copy}<span>نسخ القيد</span>
           </button>
+        </div>
+      </div>
+    </div>`;
+
+    m.classList.add('open');
+  }
+
+  /**
+   * Dedicated Off-Screen Modal (#mgLedgerAnalyticsModal) keeping the main ledger screen spacious & uncluttered:
+   *  1) Opening vs Closing Period Reconciliation (تسوية الرصيد الافتتاحي مقابل الختامي)
+   *  2) High-Contrast SVG Balance Trend Sparkline (منحنى اتجاه الرصيد)
+   *  3) Automated Recurring Dispatch Scheduler (جدولة الإرسال التلقائي الدوري عبر واتساب/الإيميل)
+   */
+  function renderReconciliationAndScheduleModal(accId) {
+    const acc = collectAllAccounts().find(a => a.id === String(accId || st.selectedId));
+    if (!acc) return;
+    injectStyles();
+    let m = document.getElementById('mgLedgerAnalyticsModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'mgLedgerAnalyticsModal';
+      m.addEventListener('click', (e) => { if (e.target === m) window.MgMobileLedgerPro2027.closeReconciliationModal(); });
+      document.body.appendChild(m);
+    }
+
+    const r = getRate();
+    const norm = normalizeLedgerRows(filterMovementsByDate(acc.movements), r, acc);
+    const sum = norm.summary;
+    const rows = norm.rows;
+    const deltaSdg = Math.round((sum.closeSdg - sum.openSdg) * 100) / 100;
+    const deltaUsd = Math.round((sum.closeUsd - sum.openUsd) * 100) / 100;
+    const trendTxt = deltaSdg < -1 ? '📉 الرصيد يتناقص (تحصيل إيجابي)' : (deltaSdg > 1 ? '📈 الرصيد يتصاعد خلال الفترة' : '⚖️ الرصيد ثابت ومستقر');
+    const trendCol = deltaSdg < -1 ? '#10b981' : (deltaSdg > 1 ? '#f43f5e' : '#38bdf8');
+    const firstDt = rows.length ? rows[0].date : '—';
+    const lastDt = rows.length ? rows[rows.length - 1].date : '—';
+    const peakSdg = rows.length ? Math.max(...rows.map(x => Math.abs(x.runningSdg))) : 0;
+
+    const sched = getCachedAccountSched(acc.id) || { freq: 'off', channel: 'whatsapp', format_mode: 'screen', target: normalizeWhatsAppPhone(acc.phone) || acc.email || '', next_run_date: '' };
+
+    m.innerHTML = `<div class="mgwa-sheet" style="border-top-color:#38bdf8">
+      <div class="mgwa-hdr" style="background:linear-gradient(135deg,#08205b,#0369a1);border-bottom-color:#fde047">
+        <div style="min-width:0">
+          <div style="font-size:13.8px;font-weight:900;color:#fde047">📊 التسوية الافتتاحية والمنحنى والجدولة التلقائية</div>
+          <div style="font-size:10.6px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(acc.name)} (${esc(acc.code)})</div>
+        </div>
+        <button type="button" class="mgl-ico-btn mgl-ico-close" onclick="window.MgMobileLedgerPro2027.closeReconciliationModal()" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="mgwa-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+          <b style="font-size:12px">1️⃣ تسوية الرصيد الافتتاحي مقابل الختامي</b>
+          <span style="background:${trendCol}22;color:${trendCol};border:1.2px solid ${trendCol};padding:2px 8px;border-radius:999px;font-size:10px;font-weight:900">${trendTxt}</span>
+        </div>
+        <div class="mgl-rec-grid">
+          <div class="mgl-rec-card" style="border-right:3.5px solid #f59e0b">
+            <small>📌 الرصيد الافتتاحي</small>
+            <b>${fmtSignedSdg(sum.openSdg)} ج.س</b>
+            <small style="font-family:Outfit,monospace">${fmtSignedUsd(sum.openUsd)}</small>
+          </div>
+          <div class="mgl-rec-card" style="border-right:3.5px solid #f43f5e">
+            <small>▼ إجمالي المدين (+ عليه)</small>
+            <b class="mgl-c-dr">${fmtNumSdg(sum.totDebitSdg)} ج.س</b>
+            <small style="font-family:Outfit,monospace">$${fmtNumUsd(sum.totDebitUsd)}</small>
+          </div>
+          <div class="mgl-rec-card" style="border-right:3.5px solid #10b981">
+            <small>▲ إجمالي الدائن (− له)</small>
+            <b class="mgl-c-cr">${fmtNumSdg(sum.totCreditSdg)} ج.س</b>
+            <small style="font-family:Outfit,monospace">$${fmtNumUsd(sum.totCreditUsd)}</small>
+          </div>
+          <div class="mgl-rec-card" style="border-right:3.5px solid #38bdf8">
+            <small>🏁 الرصيد الختامي الصافي</small>
+            <b>${fmtSignedSdg(sum.closeSdg)} ج.س</b>
+            <small style="font-family:Outfit,monospace">${fmtSignedUsd(sum.closeUsd)} (Δ ${deltaSdg >= 0 ? '+' : '−'}${fmtNumSdg(Math.abs(deltaSdg))})</small>
+          </div>
+        </div>
+
+        <div class="mgl-spark-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900">
+            <span>📈 منحنى اتجاه الرصيد (${rows.length} حركة)</span>
+            <span style="font-size:10px;font-family:Outfit,Cairo,monospace">أعلى ذروة: ${fmtNumSdg(peakSdg)} ج.س</span>
+          </div>
+          ${buildBalanceSparklineSvg(rows)}
+          <div style="display:flex;justify-content:space-between;font-size:9.8px;font-weight:900;font-family:Outfit,Cairo,monospace">
+            <span>البداية: ${esc(firstDt)}</span>
+            <span>صافي التغيّر ($): ${deltaUsd >= 0 ? '+' : '−'}$${fmtNumUsd(Math.abs(deltaUsd))}</span>
+            <span>الختام: ${esc(lastDt)}</span>
+          </div>
+        </div>
+
+        <div class="mgl-card" style="border-color:#10b981;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <b style="font-size:12px">⏰ 2️⃣ جدولة الإرسال التلقائي الدوري</b>
+            ${sched.freq && sched.freq !== 'off' ? `<span class="mgl-conf-pill sched">الموعد القادم: ${esc(sched.next_run_date || computeNextScheduleDate(sched.freq))}</span>` : '<span style="font-size:10px;font-weight:900">غير مفعّلة</span>'}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <div style="display:grid;gap:3px">
+              <label for="mgSchedFreq" style="font-size:10px;font-weight:900">التكرار الدوري:</label>
+              <select id="mgSchedFreq" class="mgl-inp" style="height:34px">
+                <option value="off" ${sched.freq === 'off' ? 'selected' : ''}>⛔ إيقاف الجدولة</option>
+                <option value="weekly_thu" ${sched.freq === 'weekly_thu' ? 'selected' : ''}>📅 أسبوعياً (كل خميس)</option>
+                <option value="weekly_sat" ${sched.freq === 'weekly_sat' ? 'selected' : ''}>📅 أسبوعياً (كل سبت)</option>
+                <option value="monthly_end" ${sched.freq === 'monthly_end' ? 'selected' : ''}>🗓️ شهرياً (نهاية الشهر)</option>
+                <option value="monthly_1" ${sched.freq === 'monthly_1' ? 'selected' : ''}>🗓️ شهرياً (يوم 1)</option>
+              </select>
+            </div>
+            <div style="display:grid;gap:3px">
+              <label for="mgSchedChannel" style="font-size:10px;font-weight:900">قناة الإرسال:</label>
+              <select id="mgSchedChannel" class="mgl-inp" style="height:34px">
+                <option value="whatsapp" ${sched.channel !== 'email' ? 'selected' : ''}>🟢 واتساب</option>
+                <option value="email" ${sched.channel === 'email' ? 'selected' : ''}>📧 البريد الإلكتروني</option>
+              </select>
+            </div>
+            <div style="display:grid;gap:3px">
+              <label for="mgSchedFormat" style="font-size:10px;font-weight:900">صيغة التقرير:</label>
+              <select id="mgSchedFormat" class="mgl-inp" style="height:34px">
+                <option value="screen" ${sched.format_mode === 'screen' ? 'selected' : ''}>📱 نفس الشاشة الحالية</option>
+                <option value="pdf" ${sched.format_mode === 'pdf' ? 'selected' : ''}>📄 ملف PDF موثّق</option>
+                <option value="text" ${sched.format_mode === 'text' ? 'selected' : ''}>💬 التقرير التقليدي</option>
+              </select>
+            </div>
+            <div style="display:grid;gap:3px">
+              <label for="mgSchedTarget" style="font-size:10px;font-weight:900">رقم/إيميل المستلم:</label>
+              <input id="mgSchedTarget" type="text" class="mgl-inp" style="height:34px;direction:ltr;text-align:left;font-family:Outfit,monospace" value="${esc(sched.target || normalizeWhatsAppPhone(acc.phone) || acc.email || '')}" placeholder="249... أو email">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
+            <button type="button" id="mgSaveSchedBtn" class="mgsh-ch-btn mgsh-ch-wa" style="grid-column:auto;font-size:11.8px" onclick="window.MgMobileLedgerPro2027.saveAccountAutoSchedule('${esc(acc.id)}')">💾 حفظ الجدولة</button>
+            <button type="button" class="mgsh-ch-btn mgsh-ch-mail" style="font-size:11.8px" onclick="window.MgMobileLedgerPro2027.closeReconciliationModal();window.MgMobileLedgerPro2027.openWhatsAppSheet('${esc(acc.id)}')">📤 إرسال الآن</button>
+          </div>
         </div>
       </div>
     </div>`;
@@ -3149,16 +3684,167 @@
       if (!m) return;
       copyTextSafe(m.dataset.copyText || '').then(() => notifyToast('✅ تم نسخ تفاصيل القيد بنجاح'));
     },
+    viewDrillAttachmentFull() {
+      const m = document.getElementById('mgTxDrillModal');
+      if (!m) return;
+      const url = m.dataset.attUrl || '';
+      const mime = m.dataset.attMime || '';
+      if (!url) { notifyToast('⚠️ لا يوجد مرفق محفوظ لهذا القيد'); return; }
+      if (/pdf/i.test(mime) || /\.pdf(\?|$)/i.test(url)) {
+        window.open(url, '_blank', 'noopener');
+        return;
+      }
+      window.MgMobilePdfViewer.open({
+        title: '🖼️ معاينة المرفق الأصلي للقيد',
+        filename: 'receipt_attachment.pdf',
+        a4Html: `<div style="text-align:center;background:#ffffff;padding:10px;border-radius:10px"><img src="${esc(url)}" alt="المرفق الأصلي" style="max-width:100%;height:auto;border-radius:8px;border:1.5px solid #94a3b8"></div>`,
+        baseWidth: 700
+      });
+    },
+    previewDrillVoucherDoc() {
+      const m = document.getElementById('mgTxDrillModal');
+      if (!m) return;
+      const idx = Number(m.dataset.rowIdx || 0);
+      const row = Array.isArray(st.lastDisplayRows) ? st.lastDisplayRows[idx] : null;
+      const acc = collectAllAccounts().find(a => a.id === String(m.dataset.accId || st.lastActiveAccId || st.selectedId));
+      if (!row || !acc) return;
+      const isCr = row.creditSdg > 0.005 || row.creditUsd > 0.005;
+      const mvSdg = isCr ? row.creditSdg : row.debitSdg;
+      const mvUsd = isCr ? row.creditUsd : row.debitUsd;
+      const co = getCompanyTitleSafe();
+      const docHtml = `<div style="font-family:Cairo,Tahoma,sans-serif;color:#090d16;direction:rtl;border:2px solid #08205b;border-radius:14px;overflow:hidden">
+        <div style="background:linear-gradient(135deg,#08205b,#065f46);color:#ffffff;padding:14px 16px;border-bottom:3px solid #fde047;display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:11px;color:#fde047;font-weight:900">${esc(co)}</div><h2 style="margin:3px 0 0;font-size:17px">🧾 مستند قيد: ${esc(row.typeLabel)}</h2></div>
+          <div style="text-align:left;font-size:12px;font-weight:900"><div>المرجع: #${esc(row.ref || (idx + 1))}</div><div>التاريخ: ${esc(row.date)}</div></div>
+        </div>
+        <div style="padding:16px;display:grid;gap:10px;font-size:13px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px">
+            <div><b>الحساب:</b> ${esc(acc.name)} (${esc(acc.code)})</div>
+            <div><b>سعر الصرف وقت القيد:</b> ${Math.round(row.rate).toLocaleString('en-US')} ج.س</div>
+            <div><b>من حساب / طرف:</b> ${esc(row.fromParty || '—')}</div>
+            <div><b>إلى حساب / طرف:</b> ${esc(row.toParty || '—')}</div>
+          </div>
+          <div style="background:#fffbeb;border:1.5px solid #d97706;border-radius:10px;padding:11px"><b>البيان التفصيلي:</b><div style="margin-top:4px;font-size:14px;font-weight:900">${esc(row.desc)}</div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center">
+            <div style="background:${isCr ? '#ecfdf5' : '#fff1f2'};border:2px solid ${isCr ? '#10b981' : '#f43f5e'};border-radius:10px;padding:10px">
+              <div style="font-size:11px;font-weight:900">القيمة بالعملة المحلية (${isCr ? '+ له' : '− عليه'})</div>
+              <div style="font-size:19px;font-weight:900;font-family:Outfit,monospace;color:${isCr ? '#047857' : '#b91c1c'}">${fmtNumSdg(mvSdg)} ج.س</div>
+            </div>
+            <div style="background:${isCr ? '#ecfdf5' : '#fff1f2'};border:2px solid ${isCr ? '#10b981' : '#f43f5e'};border-radius:10px;padding:10px">
+              <div style="font-size:11px;font-weight:900">القيمة بالعملة الأجنبية</div>
+              <div style="font-size:19px;font-weight:900;font-family:Outfit,monospace;color:${isCr ? '#047857' : '#b91c1c'}">$${fmtNumUsd(mvUsd)}</div>
+            </div>
+          </div>
+          <div style="background:#f1f5f9;border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;font-weight:900">
+            <span>الرصيد بعد هذا القيد:</span>
+            <span style="font-family:Outfit,monospace">${fmtSignedSdg(row.runningSdg)} ج.س | ${fmtSignedUsd(row.runningUsd)}</span>
+          </div>
+        </div>
+      </div>`;
+      window.MgMobilePdfViewer.open({
+        title: `مستند ${row.typeLabel} #${row.ref || (idx + 1)}`,
+        filename: `voucher_${row.ref || (idx + 1)}.pdf`,
+        a4Html: docHtml,
+        baseWidth: 740
+      });
+    },
+    uploadDrillAttachment(inputEl) {
+      const file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        notifyToast('⚠️ حجم الملف يتجاوز 5 ميجابايت');
+        return;
+      }
+      const m = document.getElementById('mgTxDrillModal');
+      if (!m) return;
+      const accId = m.dataset.accId || st.selectedId;
+      const txKey = m.dataset.txKey || '';
+      const rowIdx = Number(m.dataset.rowIdx || 0);
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        if (!dataUrl) return;
+        notifyToast('⏳ جاري حفظ المرفق وربطه بالقيد...');
+        let savedUrl = dataUrl;
+        let savedMime = file.type || 'image/jpeg';
+        try {
+          if (typeof fetch === 'function' && navigator.onLine !== false) {
+            const res = await fetch('api/statement_governance.php?action=attach_receipt', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: govAuthHeaders(true),
+              body: JSON.stringify({ account_id: accId, tx_key: txKey, data_url: dataUrl })
+            });
+            const j = await res.json().catch(() => null);
+            if (j && j.success && j.url) {
+              savedUrl = j.url;
+              savedMime = j.mime || savedMime;
+            }
+          }
+        } catch (_) {}
+        if (!st.attMap[accId]) st.attMap[accId] = {};
+        st.attMap[accId][txKey] = { url: savedUrl, mime: savedMime };
+        const aAll = readScopedJson(LS_ATT_CACHE, {});
+        if (!aAll[accId]) aAll[accId] = {};
+        aAll[accId][txKey] = { url: savedUrl, mime: savedMime };
+        writeScopedJson(LS_ATT_CACHE, aAll);
+        notifyToast('✅ تم ربط المرفق بالقيد بنجاح');
+        openRowDrillDownModal(rowIdx);
+      };
+      reader.readAsDataURL(file);
+    },
+    openReconciliationAndScheduleModal(accId) {
+      renderReconciliationAndScheduleModal(accId);
+    },
+    closeReconciliationModal() {
+      document.getElementById('mgLedgerAnalyticsModal')?.classList.remove('open');
+    },
+    async saveAccountAutoSchedule(accId) {
+      const acc = collectAllAccounts().find(a => a.id === String(accId || st.selectedId));
+      if (!acc) return;
+      const freq = document.getElementById('mgSchedFreq')?.value || 'off';
+      const channel = document.getElementById('mgSchedChannel')?.value || 'whatsapp';
+      const format_mode = document.getElementById('mgSchedFormat')?.value || 'screen';
+      const target = String(document.getElementById('mgSchedTarget')?.value || '').trim();
+      const next_run_date = computeNextScheduleDate(freq);
+      const schedObj = { freq, channel, format_mode, target, next_run_date };
+      const btn = document.getElementById('mgSaveSchedBtn');
+      const prevTxt = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري الحفظ...'; }
+
+      st.schedMap[acc.id] = schedObj;
+      const sAll = readScopedJson(LS_AUTO_SCHED, {});
+      sAll[acc.id] = schedObj;
+      writeScopedJson(LS_AUTO_SCHED, sAll);
+
+      try {
+        if (typeof fetch === 'function' && navigator.onLine !== false) {
+          await fetch('api/statement_governance.php?action=save_schedule', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: govAuthHeaders(true),
+            body: JSON.stringify(Object.assign({ account_id: acc.id, account_name: acc.name }, schedObj))
+          });
+        }
+      } catch (_) {}
+
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+      if (st.mode === 'ledger') updateBodyOnly();
+      renderReconciliationAndScheduleModal(acc.id);
+      notifyToast(freq === 'off' ? '⛔ تم إيقاف الجدولة التلقائية لهذا الحساب' : `✅ تم حفظ الجدولة التلقائية (الموعد القادم: ${next_run_date})`);
+    },
     closeGovAuditModal() { document.getElementById('mgGovAuditModal')?.classList.remove('open'); },
     openGovSealModal(accId) {
       const acc = collectAllAccounts().find(a => a.id === String(accId || st.selectedId));
       if (!acc) return;
       const r = getRate();
       const norm = normalizeLedgerRows(filterMovementsByDate(acc.movements), r, acc);
+      const presetLabels = { ALL: 'كل الفترات', TODAY: 'اليوم', WEEK: 'آخر 7 أيام', MONTH: 'هذا الشهر', YEAR: 'هذا العام', CUSTOM: 'فترة مخصصة' };
+      const periodLabel = presetLabels[st.datePreset] || 'كل الفترات';
       const seal = computeStatementSeal(acc, norm.summary, norm.rows.length);
       const co = getCompanyTitleSafe();
-      const qrData = `MAGAIES-VERIFY|${seal.code}|${acc.code}|SDG:${Math.round(acc.signedSdg)}|USD:${acc.signedUsd.toFixed(2)}|${seal.ts}`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=176x176&margin=6&data=${encodeURIComponent(qrData)}`;
+      const gov = getCachedAccountGov(acc.id);
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=176x176&margin=6&data=${encodeURIComponent(seal.verifyUrl)}`;
       const confirmMsg = [
         `🔐 *طلب مصادقة رصيد رسمي — ${co}*`,
         `السادة / *${acc.name}* (${acc.code})`,
@@ -3166,33 +3852,58 @@
         `🇸🇩 المحلي: *${fmtSignedSdg(acc.signedSdg)} ج.س* (${acc.natureTxt})`,
         `🇺🇸 الأجنبي: *${fmtSignedUsd(acc.signedUsd)}*`,
         `🔏 رمز الختم الذري: *${seal.code}*`,
-        `نرجو الرد بكلمة *(مطابق)* أو إشعارنا بأي ملاحظة خلال 48 ساعة.`
+        `🔗 للمعاينة والمصادقة الإلكترونية بنقرة واحدة:`,
+        seal.verifyUrl
       ].join('\n');
+
+      const confStatusCard = gov && gov.confirm_status === 'confirmed'
+        ? `<div class="mgl-card" style="border-color:#10b981;background:rgba(16,185,129,.16);text-align:center;gap:3px">
+            <b style="color:#34d399;font-size:12.5px">✅ مصادَق عليه رسمياً من العميل</b>
+            <div style="font-size:10.8px;font-weight:800">المصادِق: ${esc(gov.confirmed_by || 'العميل')} • ${esc(gov.confirmed_at || '')}</div>
+          </div>`
+        : (gov && gov.confirm_status === 'disputed'
+          ? `<div class="mgl-card" style="border-color:#f59e0b;background:rgba(245,158,11,.16);gap:4px">
+              <b style="color:#fbbf24;font-size:12px">⚠️ ملاحظة مسجّلة من العميل للمراجعة</b>
+              <div style="font-size:11px;font-weight:800">${esc(gov.confirm_note || 'طلب مراجعة رصيد')}</div>
+              <div style="font-size:10px;font-weight:800">${esc(gov.confirmed_by || '')} • ${esc(gov.confirmed_at || '')}</div>
+            </div>`
+          : `<div class="mgl-card" style="border-color:#38bdf8;text-align:center;font-size:11px;font-weight:900">⏳ بانتظار مصادقة العميل عبر الرابط الحي أو مسح الـ QR</div>`);
 
       const bodyHtml = `
         <div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
           <div style="background:#ffffff;padding:10px;border-radius:14px;border:2.5px solid #fde047;display:inline-flex">
-            <img src="${qrUrl}" alt="QR التحقق الذري" width="168" height="168" style="display:block;border-radius:6px">
+            <img src="${qrUrl}" alt="QR التحقق الذري الحي" width="168" height="168" style="display:block;border-radius:6px">
           </div>
           <div class="mgl-seal-code" style="font-size:14px;padding:4px 12px">${esc(seal.code)}</div>
-          <div style="font-size:11px;font-weight:800;line-height:1.5">
-            <div>المُصدِر المعتمد: <b>${esc(seal.issuer)}</b></div>
-            <div>توقيت التوثيق: <b style="font-family:Outfit,monospace">${esc(seal.ts)}</b></div>
+          <div style="font-size:10.6px;font-weight:800;line-height:1.5">
+            <div>المُصدِر المعتمد: <b>${esc(seal.issuer)}</b> • <span style="font-family:Outfit,monospace">${esc(seal.ts)}</span></div>
             <div>الرصيد الموثّق: <b>${fmtSignedSdg(acc.signedSdg)} ج.س</b> | <b>${fmtSignedUsd(acc.signedUsd)}</b></div>
           </div>
         </div>
+        ${confStatusCard}
         <div style="display:grid;gap:7px">
           <button type="button" class="mgsh-ch-btn mgsh-ch-wa" style="grid-column:auto" onclick="window.MgMobileLedgerPro2027.sendBalanceConfirmationWa('${esc(acc.id)}')">
-            ${CH_SVG.wa}<span>إرسال طلب مصادقة الرصيد للعميل (واتساب)</span>
+            ${CH_SVG.wa}<span>إرسال رابط المصادقة الحي للعميل (واتساب)</span>
           </button>
-          <button type="button" class="mgsh-ch-btn mgsh-ch-save" onclick="window.MgMobileLedgerPro2027.copyGovSealText()">
-            ${CH_SVG.copy}<span>نسخ رمز التحقق ونص المصادقة</span>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <button type="button" class="mgsh-ch-btn mgsh-ch-mail" style="font-size:11.5px" onclick="window.open('${esc(seal.verifyUrl)}','_blank','noopener')">🌐 فتح صفحة التحقق</button>
+            <button type="button" class="mgsh-ch-btn mgsh-ch-save" style="font-size:11.5px" onclick="window.MgMobileLedgerPro2027.refreshGovSealStatus('${esc(acc.id)}')">🔄 تحديث المصادقة</button>
+          </div>
+          <button type="button" class="mgsh-ch-btn mgsh-ch-copy" onclick="window.MgMobileLedgerPro2027.copyGovSealText()">
+            ${CH_SVG.copy}<span>نسخ رابط التحقق ونص المصادقة</span>
           </button>
         </div>`;
 
-      const m = openGovAuditContainer('🔐 الختم الذري وطلب مصادقة الرصيد', `${acc.name} (${acc.code})`, bodyHtml);
+      const m = openGovAuditContainer('🔐 الختم الذري وبوابة المصادقة الحية QR', `${acc.name} (${acc.code})`, bodyHtml);
       m.dataset.confirmMsg = confirmMsg;
       m.dataset.phone = normalizeWhatsAppPhone(acc.phone);
+      registerStatementSealLive(acc, norm.summary, norm.rows.length, periodLabel);
+      fetchAccountGovernanceStatus(acc.id, true);
+    },
+    refreshGovSealStatus(accId) {
+      notifyToast('🔄 جاري فحص حالة مصادقة العميل من الخادم...');
+      fetchAccountGovernanceStatus(accId, true);
+      setTimeout(() => { this.openGovSealModal(accId); }, 650);
     },
     sendBalanceConfirmationWa(accId) {
       const m = document.getElementById('mgGovAuditModal');
@@ -3200,6 +3911,8 @@
       const msg = m?.dataset.confirmMsg || '';
       const phone = m?.dataset.phone || (acc ? normalizeWhatsAppPhone(acc.phone) : '');
       if (acc) {
+        const norm = normalizeLedgerRows(filterMovementsByDate(acc.movements), getRate(), acc);
+        registerStatementSealLive(acc, norm.summary, norm.rows.length, st.datePreset);
         logStatementDispatch(acc, 'confirmation', 'whatsapp', phone || 'مصادقة رصيد');
         if (st.mode === 'ledger') updateBodyOnly();
       }
@@ -3207,11 +3920,11 @@
         ? `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(msg)}`
         : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
       window.open(url, '_blank', 'noopener');
-      notifyToast('✅ تم فتح واتساب وتوثيق طلب المصادقة في سجل الحوكمة');
+      notifyToast('✅ تم توثيق الختم على الخادم وفتح واتساب برابط المصادقة');
     },
     copyGovSealText() {
       const m = document.getElementById('mgGovAuditModal');
-      copyTextSafe(m?.dataset.confirmMsg || '').then(() => notifyToast('✅ تم نسخ رمز الختم الذري ونص المصادقة'));
+      copyTextSafe(m?.dataset.confirmMsg || '').then(() => notifyToast('✅ تم نسخ رابط التحقق الذري ونص المصادقة'));
     },
     openDispatchAuditModal(accId) {
       const acc = collectAllAccounts().find(a => a.id === String(accId || st.selectedId));
@@ -3282,6 +3995,8 @@
     async executeShareChannel(channel) {
       const acc = collectAllAccounts().find(a => a.id === String(waShareState.accountId));
       if (!acc) return;
+      const normForSeal = normalizeLedgerRows(filterMovementsByDate(acc.movements), getRate(), acc);
+      registerStatementSealLive(acc, normForSeal.summary, normForSeal.rows.length, st.datePreset);
       const mode = st.shareMode || 'screen';
       const pdfLayout = st.sharePdfLayout || 'mobile';
       const phone = normalizeWhatsAppPhone(document.getElementById('mgWaPhoneInp')?.value || acc.phone);
